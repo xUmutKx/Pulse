@@ -193,7 +193,11 @@ class FeedAdapter(
                                 append(dayLabel(event.beginMs))
                                 if (!event.allDay) {
                                     append("  ")
-                                    append(com.supernova.launcher.AppFormat.time(context, event.beginMs))
+                                    append(
+                                        DateUtils.formatDateTime(
+                                            context, event.beginMs, DateUtils.FORMAT_SHOW_TIME
+                                        )
+                                    )
                                 }
                                 append("  ")
                                 append(event.title)
@@ -202,7 +206,6 @@ class FeedAdapter(
                             textSize = 14f
                             maxLines = 1
                             setPadding(0, dp(6), 0, dp(6))
-                            foreground = PressScale.ripple(textColor, dp(EVENT_CORNER_DP).toFloat())
                             setOnClickListener { callbacks.onOpenEvent(event.eventId) }
                         }
                         binding.calendarEvents.addView(row)
@@ -218,7 +221,10 @@ class FeedAdapter(
                 DateUtils.isToday(timeMs) -> context.getString(R.string.today)
                 DateUtils.isToday(timeMs - DateUtils.DAY_IN_MILLIS) ->
                     context.getString(R.string.tomorrow)
-                else -> com.supernova.launcher.AppFormat.date(context, timeMs, com.supernova.launcher.AppFormat.WEEKDAY)
+                else -> DateUtils.formatDateTime(
+                    context, timeMs,
+                    DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_ABBREV_WEEKDAY
+                )
             }
         }
     }
@@ -263,8 +269,6 @@ class FeedAdapter(
                             }
                         }
                         tile.contentDescription = contact.displayName
-                        tile.foreground = PressScale.ripple(textColor, size / 2f)
-                        PressScale.attach(tile)
                         tile.setOnClickListener { callbacks.onOpenContact(contact, it) }
                         binding.contactsRow.addView(
                             tile,
@@ -348,7 +352,6 @@ class FeedAdapter(
         private const val TYPE_CONTACTS = 2
         private const val TYPE_CUSTOM = 3
         private const val TYPE_EMPTY = 5
-        private const val EVENT_CORNER_DP = 8
 
         // The ready-made cards as the empty page names them.
         val BUILT_IN_LABELS = mapOf(

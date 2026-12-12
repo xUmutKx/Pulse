@@ -4,8 +4,6 @@ import android.content.Context
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.net.Uri
-import androidx.annotation.StringRes
-import com.supernova.launcher.R
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -21,7 +19,7 @@ internal sealed interface PickedBackup {
 }
 
 // The file is no backup this can read, or too big to be one.
-internal class UnreadableBackupException(@param:StringRes val reason: Int) : Exception("unreadable backup")
+internal class UnreadableBackupException(message: String) : Exception(message)
 
 internal object BackupFiles {
 
@@ -29,7 +27,7 @@ internal object BackupFiles {
         // The picker's own provider can refuse a file it listed (one outside
         // the folders it may read): said plainly, with what gets around it.
         val raw = runCatching { context.contentResolver.openInputStream(uri) }.getOrNull()
-            ?: throw UnreadableBackupException(R.string.import_cant_open)
+            ?: throw UnreadableBackupException("can't open the file; a copy of it in Downloads may open")
         BufferedInputStream(raw).use { stream ->
             stream.mark(ARCHIVE_MARK.size)
             val head = ByteArray(ARCHIVE_MARK.size)
@@ -37,7 +35,7 @@ internal object BackupFiles {
             stream.reset()
             if (read == head.size && head.contentEquals(ARCHIVE_MARK)) {
                 val layout = BackupLayouts.layout(archive(context, stream))
-                    ?: throw UnreadableBackupException(R.string.import_no_layout)
+                    ?: throw UnreadableBackupException("no home screen layout in the file")
                 return PickedBackup.Other(layout)
             }
             return PickedBackup.Own(bytes(stream, OWN_LIMIT).toString(Charsets.UTF_8))
@@ -54,7 +52,7 @@ internal object BackupFiles {
             val parts = Parts(dir)
             ZipInputStream(stream).use { zip ->
                 generateSequence { zip.nextEntry }.forEachIndexed { index, entry ->
-                    if (index >= ENTRY_LIMIT) throw UnreadableBackupException(R.string.import_too_many_files)
+                    if (index >= ENTRY_LIMIT) throw UnreadableBackupException("too many files in the backup")
                     if (!entry.isDirectory) parts.take(entry.name.substringAfterLast('/').lowercase(), zip)
                 }
             }
@@ -133,7 +131,7 @@ internal object BackupFiles {
             val count = from.read(buffer)
             if (count < 0) return
             total += count
-            if (total > limit) throw UnreadableBackupException(R.string.import_too_big)
+            if (total > limit) throw UnreadableBackupException("the file is too big for a backup")
             to.write(buffer, 0, count)
         }
     }

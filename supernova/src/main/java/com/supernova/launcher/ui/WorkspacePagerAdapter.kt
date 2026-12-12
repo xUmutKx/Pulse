@@ -144,10 +144,6 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
 
     fun isAddPage(position: Int): Boolean = addSlot && realPage(position) == pageCount
 
-    // While looping, the last position of each copy scrolls onto the next
-    // copy's first page: the wrap from the last page round to the first.
-    fun wrapsAfter(position: Int): Boolean = looping && realPage(position) == span - 1
-
     // Target position for a programmatic jump to a real page: the middle copy
     // while looping, the page itself otherwise.
     fun centerPosition(realPage: Int): Int {
@@ -183,13 +179,10 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             if (looping) rebuildAround(pager, current) else notifyItemInserted(pageCount)
         } else {
             if (!addSlot || slotRemovalPending) return
-            if (isAddPage(pager.currentItem) && Animations.scrollPages(host.state().prefs)) {
+            if (isAddPage(pager.currentItem)) {
                 slotRemovalPending = true
                 pager.setCurrentItem(pager.currentItem - 1, true)
             } else {
-                // With animations off the pager lands on the last page at
-                // once and never settles, so the slot goes now.
-                if (isAddPage(pager.currentItem)) pager.setCurrentItem(pager.currentItem - 1, false)
                 removeSlot(pager)
             }
         }
@@ -359,14 +352,12 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             .sortedBy { it.id }
             .joinToString(";") {
                 "${it.id}:${it.cellX},${it.cellY},${it.spanX},${it.spanY},${it.halfCells}," +
-                    "${it.workspaceX},${it.workspaceY},${it.label},${it.hideLabel}," +
-                    // An app that switched its launcher activity draws another icon (#433).
-                    "${it.packageName}/${it.className}," +
+                    "${it.workspaceX},${it.workspaceY},${it.label}," +
                     "${it.swipeAction},${it.swipeActionDown},${it.swipeToOpen},${it.widgetPadding}," +
                     // A restored widget's new id swaps its placeholder for the real view.
                     "${it.appWidgetId}" +
-                    // Pausing an app greys its icon.
-                    PausedIcon.mark(state, it) +
+                    // Pausing work apps greys their icons.
+                    PausedIcon.mark(state, it.userSerial) +
                     FolderIconDrawable.customIconKey(it) +
                     // A folder's icon is drawn from its members, which live
                     // in the FOLDER container: an app dropped in from the

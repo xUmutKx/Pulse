@@ -15,7 +15,6 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.ComponentActivity
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.core.content.withStyledAttributes
 import androidx.core.view.updateLayoutParams
@@ -37,14 +36,9 @@ sealed class ActionPick {
     data object None : ActionPick()
     data class Action(val action: GestureAction, val label: String) : ActionPick()
     data class Page(val index: Int, val label: String) : ActionPick()
-    // A position in the folder the swiped icon stands for; index is 0-based.
-    data class FolderItem(val index: Int, val label: String) : ActionPick()
     data class App(val app: LaunchableApp) : ActionPick()
     data class Shortcut(val app: LaunchableApp, val shortcutId: String, val label: String) : ActionPick()
     data class Legacy(val component: ComponentName, val label: String) : ActionPick()
-    // Any exported activity of any app, as the add sheet's Activities row
-    // places one: its launch intent, as an intent URI.
-    data class Activity(val intentUri: String, val label: String) : ActionPick()
 }
 
 // The action picker for gestures and icon swipes: three tabs, each a list
@@ -191,36 +185,19 @@ class ActionPickerSheet private constructor(
         val offered = com.supernova.launcher.gesture.ActionShortcut.offered(
             actions, viewModel.appCatalog().hasPrivateSpace()
         )
-        val actionRows = offered.map { action ->
-            // A folder's own swipe picks a position inside it (the first
-            // app); the payload leaves room for others.
-            val folderItem = action == GestureAction.LAUNCH_FOLDER_ITEM
+        return listOf(none) + offered.map { action ->
             val label = context.getString(EnumLabels.of(action))
             // The same shaped tile the action gets as a home icon.
             val tile = AppCompatResources.getDrawable(context, ActionIcons.of(action))
                 ?.let { viewModel.appCatalog().renderActionTile(it) }
             Row(tile, label) {
-                when {
-                    folderItem -> picked(ActionPick.FolderItem(0, label))
-                    action == GestureAction.JUMP_TO_PAGE ->
-                        pickPage { index, pageLabel -> picked(ActionPick.Page(index, pageLabel)) }
-                    else -> picked(ActionPick.Action(action, label))
+                if (action == GestureAction.JUMP_TO_PAGE) {
+                    pickPage { index, pageLabel -> picked(ActionPick.Page(index, pageLabel)) }
+                } else {
+                    picked(ActionPick.Action(action, label))
                 }
             }
         }
-        // Last, as in the add sheet's launcher group: any app's exported
-        // activity, picked from the same Activities list.
-        val activities = (context as? ComponentActivity)?.let { host ->
-            val tile = AppCompatResources.getDrawable(context, ActionIcons.of(GestureAction.LAUNCH_INTENT))
-                ?.let { viewModel.appCatalog().renderActionTile(it) }
-            Row(tile, context.getString(R.string.add_category_activities)) {
-                ActivitiesPickerSheet.show(host, WidgetPickerIcons.of(viewModel.appCatalog())) { pick ->
-                    val intent = Intent().setComponent(pick.component).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    picked(ActionPick.Activity(intent.toUri(Intent.URI_INTENT_SCHEME), pick.label))
-                }
-            }
-        }
-        return listOf(none) + actionRows + listOfNotNull(activities)
     }
 
     private fun appRows(): List<Row> =
@@ -267,8 +244,16 @@ class ActionPickerSheet private constructor(
             }
     }
 
-    private fun pickPage(onPage: (Int, String) -> Unit) =
-        PagePicker.show(context, viewModel.state.value.model.pageCount, onPage)
+    // Jump to page: one row per home page, 0-based.
+    private fun pickPage(onPage: (Int, String) -> Unit) {
+        val pageCount = viewModel.state.value.model.pageCount.coerceAtLeast(1)
+        val labels = (1..pageCount).map { context.getString(R.string.page_number, it) }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.action_jump_to_page)
+            .setItems(labels.toTypedArray()) { _, which -> onPage(which, labels[which]) }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
 
     private class RowAdapter(private val textColor: Int) : RecyclerView.Adapter<RowAdapter.Holder>() {
 

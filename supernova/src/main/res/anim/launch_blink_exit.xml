@@ -6,7 +6,7 @@
     android:shareInterpolator="false"
     android:zAdjustment="normal">
     <alpha
-        android:duration="120"
+        android:duration="200"
         android:fillAfter="true"
         android:fillBefore="true"
         android:fillEnabled="true"
@@ -14,7 +14,7 @@
         android:interpolator="@android:interpolator/decelerate_cubic"
         android:toAlpha="0" />
     <scale
-        android:duration="170"
+        android:duration="300"
         android:fillAfter="true"
         android:fillBefore="true"
         android:fillEnabled="true"
@@ -26,7 +26,7 @@
         android:toXScale="0.95"
         android:toYScale="0.95" />
     <alpha
-        android:duration="170"
+        android:duration="540"
         android:fromAlpha="1"
         android:toAlpha="1" />
 </set>

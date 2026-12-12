@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.provider.CalendarContract
+import android.text.format.DateUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -106,10 +107,9 @@ object SearchBarButtons {
         return view
     }
 
-    fun dateText(context: Context): String = com.supernova.launcher.AppFormat.date(
-        context,
-        System.currentTimeMillis(),
-        com.supernova.launcher.AppFormat.MONTH_DAY
+    fun dateText(context: Context): String = DateUtils.formatDateTime(
+        context, System.currentTimeMillis(),
+        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_ABBREV_MONTH or DateUtils.FORMAT_NO_YEAR
     )
 
     // What a tap on [anchor] does. Each is blind-started: a missing handler
@@ -118,8 +118,13 @@ object SearchBarButtons {
         val context = anchor.context
         when (chip) {
             SearchBarChip.VOICE -> VoiceSearch.start(context)
-            // Same as the ASSISTANT gesture action.
-            SearchBarChip.ASSISTANT -> AssistantLaunch.start(context)
+            // Same ladder as the ASSISTANT gesture action, with the
+            // voice-command front door first.
+            SearchBarChip.ASSISTANT -> {
+                if (runCatching { context.startActivity(Intent(Intent.ACTION_VOICE_COMMAND)) }.isFailure) {
+                    runLogged("open assistant") { context.startActivity(Intent(Intent.ACTION_ASSIST)) }
+                }
+            }
             // The documented "open calendar at a day" deep link.
             SearchBarChip.DATE -> {
                 val uri = CalendarContract.CONTENT_URI.buildUpon()

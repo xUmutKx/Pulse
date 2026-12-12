@@ -7,8 +7,6 @@ import com.supernova.launcher.Diagnostics
 import com.supernova.launcher.runLogged
 import com.supernova.launcher.widget.SupernovaWidgetHost
 import java.io.File
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 // A settings store that can't be read (a write cut short, a bad disk) used to
 // throw on every read, so the launcher crashed on every start. The store is
@@ -39,7 +37,7 @@ object StoreRecovery {
         }
     }
 
-    // After a corrupt store was replaced: the newest readable automatic backup back in
+    // After a corrupt store was replaced: the newest automatic backup back in
     // (layout and settings), and the first-run wizard kept away. True when a
     // backup was restored.
     suspend fun recover(
@@ -48,30 +46,20 @@ object StoreRecovery {
         preferences: LauncherPreferences,
         catalog: AppCatalog
     ): Boolean {
-        if (!corrupted) return false
-        val restored = withContext(Dispatchers.IO) {
+        val newest = repository.autoBackups().firstOrNull()?.takeIf { corrupted } ?: return false
+        corrupted = false
+        return runLogged("restore settings after an unreadable store") {
             val manager = AppWidgetManager.getInstance(context)
             val bound = SupernovaWidgetHost(context, SupernovaWidgetHost.HOST_ID).appWidgetIds.toSet()
-            restoreLatest(repository.autoBackups()) { raw ->
-                repository.importBackup(
-                    raw, catalog::isInstalled,
-                    widgetBound = { id, provider ->
-                        id in bound && manager.getAppWidgetInfo(id)?.provider?.flattenToString() == provider
-                    },
-                    snapshotFirst = false
-                )
-            }
-        }
-        if (restored != null) {
-            corrupted = false
+            repository.importBackup(
+                newest.readText(), preferences.snapshot(), catalog::isInstalled,
+                widgetBound = { id, provider ->
+                    id in bound && manager.getAppWidgetInfo(id)?.provider?.flattenToString() == provider
+                },
+                snapshotFirst = false
+            )
             preferences.markOnboardingComplete()
-            Diagnostics.note("settings store unreadable", "Restored ${restored.name}")
-        }
-        return restored != null
+            Diagnostics.note("settings store unreadable", "Restored ${newest.name}")
+        }.isSuccess
     }
-
-    internal suspend fun restoreLatest(backups: List<File>, restore: suspend (String) -> Unit): File? =
-        backups.firstOrNull { file ->
-            runLogged("restore automatic backup ${file.name}") { restore(file.readText()) }.isSuccess
-        }
 }

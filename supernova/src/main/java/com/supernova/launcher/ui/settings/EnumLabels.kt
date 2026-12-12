@@ -76,7 +76,6 @@ object EnumLabels {
         GestureAction.ASSISTANT -> R.string.action_assistant
         GestureAction.LAUNCH_APP -> R.string.action_launch_app
         GestureAction.LAUNCH_SHORTCUT -> R.string.action_launch_shortcut
-        GestureAction.LAUNCH_FOLDER_ITEM -> R.string.action_first_item_in_folder
         GestureAction.TOGGLE_STATUS_BAR -> R.string.action_toggle_status_bar
         GestureAction.TOGGLE_DOCK -> R.string.action_toggle_dock
         GestureAction.JUMP_TO_PAGE -> R.string.action_jump_to_page
@@ -144,7 +143,6 @@ object EnumLabels {
         PopupExtraRow.CLOSE_APP -> R.string.popup_row_close_app
         PopupExtraRow.RELAUNCH -> R.string.popup_row_relaunch
         PopupExtraRow.SAVE_APK -> R.string.popup_row_save_apk
-        PopupExtraRow.DRAWER_GROUPS -> R.string.drawer_groups
     }
 
     @StringRes
@@ -311,6 +309,7 @@ object EnumLabels {
     fun of(style: IndicatorStyle): Int = when (style) {
         IndicatorStyle.NONE -> R.string.indicator_none
         IndicatorStyle.DOTS -> R.string.indicator_dots
+        IndicatorStyle.CIRCLE -> R.string.indicator_circle
         IndicatorStyle.LINE -> R.string.indicator_line
     }
 

@@ -29,7 +29,7 @@ commit Pulse matches into `base`, and from then on `--check` follows it.
 
 ## Vendored modules (three-way merge)
 
-Today: **Supernova Launcher** in `supernova/` (AGPL-3.0, upstream 0.3.5).
+Today: **Supernova Launcher** in `supernova/` (AGPL-3.0, upstream 0.3.0; 0.3.5 is held back, see its record's notes).
 
 A vendored module (or a port with a `map`) uses these fields of its record:
 
@@ -38,6 +38,7 @@ A vendored module (or a port with a `map`) uses these fields of its record:
 - `map`: upstream folder → Pulse folder
 - `renames`: single files Pulse keeps under another path or name
 - `skip`: upstream files Pulse never takes (glob patterns, for example translations)
+- `hold`: why Pulse stays on `base` on purpose; `--check` shows HELD and a plain merge refuses (only `--to <tag>` merges)
 - `watch`: upstream build files that are only shown as a diff, because Pulse's Gradle files are its own
 - `notes`: what Pulse changed on purpose, for whoever does the next merge
 

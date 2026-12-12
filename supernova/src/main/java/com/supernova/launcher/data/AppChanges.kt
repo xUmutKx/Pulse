@@ -1,25 +1,19 @@
 package com.supernova.launcher.data
 
-import android.content.Context
 import android.content.pm.LauncherApps
 import android.os.Handler
 import android.os.Looper
-import android.os.Process
 import android.os.UserHandle
 
 // The system's package callbacks, passed on as AppChanges. One listener per
 // live view model; the system callback behind them is registered once and
-// stays for as long as any of them does. Inside a private profile the
-// system may hold the callbacks back, and PackageBroadcasts is added. Should
-// both come, nothing is done twice: an app already placed isn't added again.
+// stays for as long as any of them does.
 class AppChanges(
-    context: Context,
     private val launcherApps: LauncherApps,
     private val serialFor: (UserHandle) -> Long
 ) {
     private var callback: LauncherApps.Callback? = null
     private val listeners = java.util.concurrent.CopyOnWriteArraySet<(AppChange) -> Unit>()
-    private val broadcasts = PackageBroadcasts(context, { serialFor(Process.myUserHandle()) }, ::dispatch)
 
     fun register(onChange: (AppChange) -> Unit) {
         listeners += onChange
@@ -47,18 +41,9 @@ class AppChanges(
             override fun onPackagesUnavailable(packageNames: Array<out String>, user: UserHandle, replacing: Boolean) {
                 dispatch(AppChange.Updated(serialFor(user)))
             }
-
-            override fun onPackagesSuspended(packageNames: Array<out String>, user: UserHandle) {
-                dispatch(AppChange.Suspension)
-            }
-
-            override fun onPackagesUnsuspended(packageNames: Array<out String>, user: UserHandle) {
-                dispatch(AppChange.Suspension)
-            }
         }
         callback = created
         launcherApps.registerCallback(created, Handler(Looper.getMainLooper()))
-        if (launcherApps.isPrivateProfile(Process.myUserHandle())) broadcasts.register()
     }
 
     fun unregister(onChange: (AppChange) -> Unit) {
@@ -66,7 +51,6 @@ class AppChanges(
         if (listeners.isNotEmpty()) return
         callback?.let(launcherApps::unregisterCallback)
         callback = null
-        broadcasts.unregister()
     }
 
     private fun dispatch(change: AppChange) {

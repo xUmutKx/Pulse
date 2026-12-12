@@ -13,7 +13,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 // Backup export and import through the system file picker, for every screen
 // that offers them (Settings, the first-run wizard). A field of the activity,
@@ -21,9 +20,11 @@ import java.io.File
 // An import takes Supernova's own backup or another launcher's backup file,
 // told apart by what is inside.
 //
-// Export and a confirmed restore finish across recreation. Preview belongs to
-// the screen that shows it. All file access takes place off the main thread,
-// since opening a file in a cloud provider can start a download.
+// Both run to the end even if the screen is recreated meanwhile (a rotation,
+// a dark-mode switch while a cloud file downloads): cancelled, an import
+// reported itself failed and restored nothing. The file is read and written
+// off the main thread: one in a cloud drive downloads as it is opened, and a
+// slow network was an ANR.
 class BackupTransfer(
     private val activity: ComponentActivity,
     private val viewModel: () -> LauncherViewModel,
@@ -74,7 +75,7 @@ class BackupTransfer(
                 Toast.makeText(app, R.string.backup_exported, Toast.LENGTH_SHORT).show()
             }.onFailure {
                 Toast.makeText(
-                    app, app.getString(R.string.backup_export_failed, it.reason(app)), Toast.LENGTH_LONG
+                    app, app.getString(R.string.backup_export_failed, it.message ?: "unknown"), Toast.LENGTH_LONG
                 ).show()
             }
         }
@@ -83,35 +84,21 @@ class BackupTransfer(
     // The file is read before anything changes, so an unreadable one fails
     // here; a readable one is confirmed, since it replaces the layout (and,
     // for Supernova's own, every setting).
-    private fun import(uri: Uri) = preview {
-        viewModel().readBackupFile(uri) to displayName(uri)
-    }
-
-    fun pickAutomaticBackup(file: File, name: String) = preview {
-        PickedBackup.Own(file.readText()) to name
-    }
-
-    private fun preview(read: suspend () -> Pair<PickedBackup, String?>) {
+    private fun import(uri: Uri) {
         val app = activity.applicationContext
         activity.lifecycleScope.launch {
-            val preview = withContext(Dispatchers.IO) {
-                com.supernova.launcher.runLogged("preview backup") {
-                    val (picked, name) = read()
-                    val result = viewModel().importPicked(picked, preview = true)
-                    Triple(picked, name, result.summary(app.resources, preview = true))
-                }
-            }
-            preview.onFailure {
+            val read = withContext(NonCancellable) { runCatching { viewModel().readBackupFile(uri) } }
+            read.onFailure {
                 Toast.makeText(
-                    app, app.getString(R.string.backup_import_failed, it.reason(app)), Toast.LENGTH_LONG
+                    app, app.getString(R.string.backup_import_failed, it.message ?: "unknown"), Toast.LENGTH_LONG
                 ).show()
             }
-            val (picked, name, summary) = preview.getOrNull() ?: return@launch
+            val picked = read.getOrNull() ?: return@launch
             if (activity.isFinishing || activity.isDestroyed) return@launch
             val effect = activity.getString(
                 if (picked is PickedBackup.Own) R.string.import_confirm_own else R.string.import_confirm_other
             )
-            val message = listOfNotNull(name, effect, summary).joinToString("\n\n")
+            val message = displayName(uri)?.let { "$it\n\n$effect" } ?: effect
             MaterialAlertDialogBuilder(activity)
                 .setTitle(R.string.restore_backup_q)
                 .setMessage(message)
@@ -140,7 +127,7 @@ class BackupTransfer(
                 if (!activity.isDestroyed) onImported()
             }.onFailure {
                 Toast.makeText(
-                    app, app.getString(R.string.backup_import_failed, it.reason(app)), Toast.LENGTH_LONG
+                    app, app.getString(R.string.backup_import_failed, it.message ?: "unknown"), Toast.LENGTH_LONG
                 ).show()
             }
         }

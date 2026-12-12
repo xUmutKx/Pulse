@@ -20,10 +20,9 @@ import androidx.core.graphics.withClip
 import androidx.core.graphics.withTranslation
 import com.supernova.launcher.data.CustomShapeSpec
 import com.supernova.launcher.data.GlassPainter
-import com.supernova.launcher.data.GlassPrefs
+import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.LauncherPrefs
-import com.supernova.launcher.data.PaneGlass
 import com.supernova.launcher.data.SettingEnumSerializer
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -67,7 +66,7 @@ class FolderIconDrawable(
     private val prioritizeFirst: Boolean = false,
     // The plate as glass, the pane an icon with this colour's background
     // gets; OFF fills it with plateColor.
-    private val glass: PaneGlass? = null,
+    private val glass: IconGlass = IconGlass.OFF,
     // The icons' drop shadow, cast by the plate's outline.
     private val shadow: Boolean = false
 ) : Drawable() {
@@ -75,6 +74,9 @@ class FolderIconDrawable(
     private val platePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = plateColor
     }
+    // The plate's pane takes the colour without its alpha; the glass sets
+    // how much of it shows.
+    private val paneColor = plateColor or OPAQUE_ALPHA
 
     // The plate, its shadow and rim, painted once per size and drawn from
     // here every frame: a blur and a pane are too slow for draw(). It runs
@@ -175,10 +177,10 @@ class FolderIconDrawable(
                 withTranslation(0f, drop) { drawPath(local, shadowPaint) }
                 drawPath(local, Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = CLEAR })
             }
-            if (glass == null) {
+            if (glass == IconGlass.OFF) {
                 drawPath(local, platePaint)
             } else {
-                withClip(local) { painter.drawPane(this, glass, size, bounds.height()) }
+                withClip(local) { painter.drawPane(this, glass, paneColor, size, bounds.height()) }
                 painter.drawEdge(this, local, glass, size, bounds.height())
             }
         }
@@ -383,8 +385,9 @@ class FolderIconDrawable(
         fun plateShape(folderIconShape: String, prefs: LauncherPrefs): IconShape =
             if (folderIconShape.isEmpty()) prefs.iconShape else IconShape.fromName(folderIconShape)
 
-        fun glassFor(prefs: LauncherPrefs): PaneGlass? = GlassPrefs.icons(prefs)
+        fun glassFor(prefs: LauncherPrefs): IconGlass = prefs.iconGlass
 
+        private const val OPAQUE_ALPHA = 0xFF000000.toInt()
         private const val SHADOW_COLOR = 0x4D000000
         private const val BASE_SIZE = 48f
         private const val SHADOW_BLUR = 2f

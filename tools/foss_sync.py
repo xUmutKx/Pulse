@@ -18,6 +18,7 @@ Every FOSS project Pulse takes code, data or an APK from has a record in tools/f
       "watch": ["app/build.gradle.kts"],           # upstream build files, shown as a diff, merged by hand
       "gradle": "group:artifact",     # kind dependency: the version is read from app/build.gradle.kts
       "mirror": "fossify-messages",   # kind apk-mirror: the id in tools/mirror_foss.py and extras/manifest.json
+      "hold": "why",                  # kept on `base` on purpose: --check says HELD, a plain merge refuses (only --to merges)
       "notes": ["what Pulse changed on purpose"]
     }
 
@@ -202,6 +203,8 @@ def main():
             c = json.load(open(cfgs[d]))
             cur, new = current_version(c), newest(c)
             old = is_newer(c, cur, new)
+            held = bool(old and c.get("hold"))
+            old = old and not held
             behind += old
             how = ""
             if old:
@@ -210,7 +213,7 @@ def main():
                        "native-pin": "move the pinned commit and rebuild the JNI"}.get(c.get("kind", "vendored"), "compare by hand")
                 if c.get("kind") == "port" and not c.get("map"):
                     how = "compare by hand"
-            state = ("UPDATE: " + how) if old else ("Pulse reads the newest release itself" if c.get("kind") == "release-link" else"base not recorded: compare by hand" if cur == "not recorded" and new != "-"
+            state = ("HELD: " + c["hold"]) if held else ("UPDATE: " + how) if old else ("Pulse reads the newest release itself" if c.get("kind") == "release-link" else"base not recorded: compare by hand" if cur == "not recorded" and new != "-"
                                                      else "nothing to merge" if new == "-" else "up to date")
             print(f"{d:22} {short(cur):14} newest {short(new):14} {state}")
         sys.exit(10 if behind else 0)
@@ -221,6 +224,8 @@ def main():
     if not cfg.get("map"):
         sys.exit(f"{a.module} is a {cfg.get('kind')} record with no map: update it as docs/FOSS.md says for that kind")
 
+    if cfg.get("hold") and not a.to:
+        sys.exit(f"{a.module} is held on {cfg['base']}: {cfg['hold']}\nMerge a given release by hand with --to <tag> only when the owner asks.")
     if a.to:
         target = a.to
     elif cfg.get("track") == "head":

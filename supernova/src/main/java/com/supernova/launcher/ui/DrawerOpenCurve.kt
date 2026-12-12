@@ -27,10 +27,8 @@ object DrawerOpenCurve {
     const val SCRIM_MAX = 0.5f
 
     // The animated opens and closes, before the Animation speed pref: the
-    // slide, and Zoom and Fade, which play in place. All of them ease out
-    // (Motion.OUT), the closes too: a close that starts slowly reads as lag.
+    // slide, and Zoom and Fade, which play in place.
     const val SLIDE_MS = 240L
-    const val SLIDE_CLOSE_MS = 180L
     const val IN_PLACE_MS = 200L
     // Zoom comes in from twice its size, as if from in front of the
     // screen, and leaves the same way, on every open and close.

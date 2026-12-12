@@ -32,8 +32,7 @@ object ActionIcons {
         GestureAction.LAUNCH_APP,
         GestureAction.LAUNCH_SHORTCUT,
         GestureAction.LAUNCH_INTENT -> R.drawable.ic_action_drawer
-        GestureAction.LAUNCH_FOLDER_ITEM -> R.drawable.ic_action_folder_item
-        GestureAction.JUMP_TO_PAGE -> R.drawable.ic_action_jump_page
+        GestureAction.JUMP_TO_PAGE -> R.drawable.ic_action_home
         GestureAction.NONE -> R.drawable.ic_action_drawer
     }
 }

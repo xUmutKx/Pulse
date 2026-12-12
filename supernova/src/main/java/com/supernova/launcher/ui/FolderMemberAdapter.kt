@@ -9,7 +9,6 @@ import android.view.ViewGroup
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
 import com.supernova.launcher.data.AppCatalog
-import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPrefs
@@ -46,14 +45,6 @@ class FolderMemberAdapter(
     // too (by swipeKey). Unset in the private space, where tiles have none.
     var attachSwipe: ((View, LauncherItem) -> Unit)? = null
 
-    // Where a tile's views come from: FolderPopup has some ready.
-    var newTile: (ViewGroup) -> ItemIconBinding = { parent ->
-        ItemIconBinding.inflate(LayoutInflater.from(parent.context), parent, false)
-    }
-
-    // A folder inside was touched or let go of (IconTileLayout.onTouched).
-    var onFolderTouched: ((LauncherItem, Boolean) -> Unit)? = null
-
     // The key a member's extra swipes are kept under: its own id on home, the
     // drawer key of its app or folder in a drawer folder.
     var swipeKey: (LauncherItem) -> String = { it.id }
@@ -86,8 +77,7 @@ class FolderMemberAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): MemberViewHolder {
-        val binding = newTile(parent)
-        PressScale.attachIcon(binding.icon)
+        val binding = ItemIconBinding.inflate(LayoutInflater.from(parent.context), parent, false)
         // Fill the grid cell so the tile centres in it; the shared item_icon
         // layout wraps its content for the workspace and dock.
         binding.root.layoutParams = binding.root.layoutParams.apply {
@@ -116,10 +106,13 @@ class FolderMemberAdapter(
         @SuppressLint("ClickableViewAccessibility")
         fun bind(item: LauncherItem) {
             binding.root.alpha = if (item.id == hiddenItemId) 0f else 1f
-            bindName(item)
+            // An app's own name and hidden label, from its Edit here.
+            val own = item.appEdit
+            val label = own?.customLabel ?: item.label
+            binding.label.text = label
             labelPrefs?.let { LabelStyler.apply(binding.label, it, onWallpaper = false, context = LabelContext.FOLDER) }
-            binding.label.visibility =
-                if (showLabels && ownEdit(item)?.hideLabel != true) View.VISIBLE else View.GONE
+            binding.label.visibility = if (showLabels && own?.hideLabel != true) View.VISIBLE else View.GONE
+            binding.root.contentDescription = label
             binding.icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             // Sized, not scaled, as on the desktop: scaleX/scaleY drew a big
             // icon out past its box, where the tile's padding cut it square
@@ -140,11 +133,6 @@ class FolderMemberAdapter(
                     ?: binding.root.context.getDrawable(com.supernova.launcher.R.drawable.ic_folder)
             )
             binding.icon.foreground = swipeMark(item)
-            binding.root.onTouched = if (opensOnTap(item)) {
-                { down -> onFolderTouched?.invoke(item, down) }
-            } else {
-                null
-            }
             binding.root.setOnClickListener { onClick(item) }
             binding.root.setOnLongClickListener {
                 onLongPress(it, item)
@@ -155,32 +143,10 @@ class FolderMemberAdapter(
             attachSwipe?.invoke(binding.root, item)
         }
 
-        // A member's own Edit, as on the home screen (overrideFor): a
-        // shortcut's, or an app copy's. Its Hide label went unread for a
-        // shortcut, and a drawer folder's apps carry the drawer's (#493).
-        private fun ownEdit(item: LauncherItem) =
-            if (item.itemType == ItemType.SHORTCUT) item.shortcutEdit else item.appEdit
-
-        // The label, and what a screen reader says even when it is hidden or
-        // blank. An app's own name is from its Edit here.
-        private fun bindName(item: LauncherItem) {
-            val own = ownEdit(item)?.customLabel
-            val name = own ?: item.label
-            binding.label.text = own ?: item.shownLabel
-            binding.root.contentDescription =
-                if (item.itemType == ItemType.FOLDER) binding.root.context.shownFolderName(name) else name
-        }
-
-        // A folder opens on a tap, unless it is swipe-to-open: its tap opens
-        // its first app, as on home.
-        private fun opensOnTap(item: LauncherItem) = item.itemType == ItemType.FOLDER && !item.swipeToOpen
-
         // The same mark a home icon with a swipe shows, in the folder's
         // label color.
         private fun swipeMark(item: LauncherItem): Drawable? {
-            val swipes = item.swipeAction != null || item.swipeActionDown != null ||
-                (item.itemType == ItemType.FOLDER && item.swipeToOpen) ||
-                com.supernova.launcher.ui.IconSwipes.extra(binding.root.context, swipeKey(item)).isNotEmpty()
+            val swipes = item.swipeAction != null || item.swipeActionDown != null || com.supernova.launcher.ui.IconSwipes.extra(binding.root.context, swipeKey(item)).isNotEmpty()
             if (!swipes || attachSwipe == null || labelPrefs?.iconSwipeIndicator == false) return null
             return SwipeIndicatorDrawable(binding.root.resources.displayMetrics.density, binding.label.currentTextColor)
         }

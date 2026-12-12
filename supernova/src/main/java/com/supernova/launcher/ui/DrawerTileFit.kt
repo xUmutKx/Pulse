@@ -111,8 +111,7 @@ data class DrawerTileFit(
 
         private fun fitLabel(label: TextView, fit: DrawerTileFit) {
             if (fit.singleLine) LabelStyler.capLines(label, 1)
-            val ownGap = label.resources.getDimensionPixelSize(R.dimen.icon_label_gap)
-            val gap = (ownGap * fit.labelScale).roundToInt()
+            val gap = (LABEL_GAP_DP * label.resources.displayMetrics.density * fit.labelScale).roundToInt()
             val params = label.layoutParams as LinearLayout.LayoutParams
             if (params.topMargin != gap) {
                 params.topMargin = gap
@@ -127,5 +126,8 @@ data class DrawerTileFit(
             label.setTag(R.id.tag_tile_label_base_px, base)
             label.setTag(R.id.tag_tile_label_px, label.textSize)
         }
+
+        // item_drawer_app's gap between icon and label.
+        const val LABEL_GAP_DP = 7
     }
 }

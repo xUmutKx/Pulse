@@ -18,8 +18,7 @@ enum class WebProvider(val displayName: String) {
     YANDEX("Yandex"),
     KAGI("Kagi"),
 
-    // A search URL the user typed (searchWebCustomUrl): see WebEngine. No
-    // brand: Settings has its name in the user's language.
+    // A search URL the user typed (searchWebCustomUrl): see WebEngine.
     CUSTOM("Custom");
 
     fun searchUrl(query: String): String = when (this) {
