@@ -357,18 +357,15 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "play" to tr("YTX: drag to the start while a video loads and it starts from the beginning.", "YTX: video yüklenirken başa sararsan baştan başlıyor."),
-    "store" to tr("Punk Store: Windows looks, Steam sales and play time widgets, price history.", "Punk Store: Windows görünümleri, Steam indirim ve oynama süresi widget'ları, fiyat geçmişi."),
-    "apps" to tr("Panels: white accent on AMOLED black; one edge panel instead of two.", "Paneller: AMOLED siyahta beyaz vurgu; iki yerine tek kenar paneli."),
-    "heart" to tr("Health: Start measures steps, route and pulse by itself, no sensors to switch on.", "Sağlık: Başlat'a basınca adım, rota ve nabız kendiliğinden ölçülüyor, sensör açmaya gerek yok."),
-    "palette" to tr("New Fluent colour icons for Health, Terminal, Bookmarks and Game Hub.", "Sağlık, Terminal, Yer imleri ve Game Hub için yeni renkli Fluent ikonlar."),
-    "apps" to tr("Panels: hidden drag-only edge, Samsung-style clipboard, tool items and an icon editor.", "Paneller: gizli sürükle-aç kenar, Samsung tarzı pano, araç öğeleri ve simge düzenleyici."),
-    "camera" to tr("Camera: swipe between modes, AMOLED settings, sharper shots, longer motion photos.", "Kamera: modlar arası kaydırma, AMOLED ayarlar, daha net çekimler, daha uzun hareketli fotoğraflar."),
-    "navigation" to tr("Maps: black controls, opens at your location, 3D lamps and trees, routing that follows the road.", "Haritalar: siyah kontroller, konumunda açılıyor, 3D lamba ve ağaçlar, yolu izleyen rota."),
-    "keyboard" to tr("Keyboard: long press the three dots to edit the bar; smaller quick-paste preview.", "Klavye: üç noktaya uzun basınca çubuk düzenleniyor; daha küçük hızlı yapıştırma önizlemesi."),
-    "music" to tr("Music map names more regions; Spotify sign-in no longer closes at once.", "Müzik haritası daha çok bölge adlandırıyor; Spotify girişi artık hemen kapanmıyor."),
-    "dice" to tr("Game Hub side menu and quick open; CyberDrift with pedestrians, roadworks and more traffic.", "Game Hub yan menü ve hızlı açma; CyberDrift'te yayalar, yol çalışmaları ve daha çok trafik."),
-    "folder" to tr("Files picker home page, smoother SMS, Punk Store with smaller APKs.", "Dosya seçici ana sayfası, daha akıcı SMS, daha küçük APK'lı Punk Store."),
+    "music" to tr("Song search hears better and tries again in the background, also after you are offline.", "Şarkı arama daha iyi duyuyor, bulamazsa arka planda, çevrimdışıyken de sonra tekrar deniyor."),
+    "apps" to tr("New App info page: data, battery, storage, screen time and a floating Open / Uninstall bar.", "Yeni Uygulama bilgisi sayfası: veri, pil, depolama, ekran süresi ve yüzen Aç / Kaldır çubuğu."),
+    "timer" to tr("Clock: timer and stopwatch as live notifications; the floating timer runs on the Clock.", "Saat: zamanlayıcı ve kronometre canlı bildirim; yüzen zamanlayıcı Saat'in kendi zamanlayıcısıyla."),
+    "dice" to tr("Game Hub: 83 new arcade games in one pack.", "Game Hub: tek pakette 83 yeni arcade oyunu."),
+    "store" to tr("Punk Store: wallpaper behind the Windows looks, no grey cards, rounded pictures.", "Punk Store: Windows görünümlerinin arkasında duvar kağıdı, gri kartlar yok, yuvarlak resimler."),
+    "keyboard" to tr("Keyboard: Ctrl+V and double Esc in terminals, learned sites, APKs in quick paste.", "Klavye: terminalde Ctrl+V ve çift Esc, öğrenilen siteler, hızlı yapıştırmada APK'lar."),
+    "battery" to tr("Charging animation: every look opens, and it wakes the screen when you plug in.", "Şarj animasyonu: her görünüm açılıyor, şarja takınca ekranı uyandırıyor."),
+    "image" to tr("Photos strip glides; screen cover window closes with a double tap.", "Fotoğraf şeridi kayarak duruyor; ekran kaplamasındaki pencere çift dokunuşla kapanıyor."),
+    "search" to tr("Circle to Search: more copy choices, faster AI fallback.", "Ekranı Daire İçine Al: daha çok kopyalama seçeneği, daha hızlı AI yedeği."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
