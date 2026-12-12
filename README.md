@@ -51,7 +51,9 @@ https://github.com/user-attachments/assets/e582096e-a6d9-41b2-84a0-473d02aca9a1
 https://github.com/user-attachments/assets/f3ad02ad-b30b-4174-8fca-da37350e7aee
 
 
-**An all-in-one toolbox for Android, in the style of Windows or Material.** Pulse started as the tools I wanted on my own phone and grew into one app: a Windows desktop launcher (Windows 11, 10, 7, XP, 95 and Windows Phone looks) with real windows, Settings, Control Panel, Task Manager and Registry Editor, and the Supernova home screen for Material and AMOLED; a task manager and system monitor; a music player with Winamp, Poweramp, Windows Media Player, BitChord and Spotify looks; YTXTube (YouTube without ads); a video player with online subtitles; a keyboard that learns; Circle to Search; Files, Photos, Calendar, Contacts, Notes, Office, Studio, a code editor and a browser; Game Hub with a 3D box shelf and a CD rack; a screen cover with dozens of clocks and charging animations; a toolkit of 50+ tools; Health with a gym library; a Buds and Wear OS watch manager with Pulse Watch; and on-device AI. 33 of its apps also install on their own. Every screen is drawn for every look. Free, open source (GPL-3.0), no ads, no account.
+**One app for your whole Android phone, in the look of Windows or Material.** Pulse began as the tools I wanted on my own phone and grew into a full suite. At its heart is a Windows desktop launcher (Windows 11, 10, 7, XP, 95 and Windows Phone looks) with real windows, Settings, Control Panel, Task Manager and Registry Editor, and Supernova, a clean home screen for the Material and AMOLED looks.
+
+Around it: a task manager and system monitor; a music player with Winamp, Poweramp, Windows Media Player, BitChord and Spotify looks; YTXTube, YouTube without ads; a video player with online subtitles; a keyboard that learns; Circle to Search; Files, Photos, Office, Notes, Studio and a code editor; Game Hub; a screen cover with dozens of clocks; a toolkit of 50+ tools; a Galaxy Buds and Wear OS manager; and AI that runs on the phone. 33 of the apps also install on their own, and every screen is drawn for every look. Free and open source (GPL-3.0), with no ads and no account.
 
 ### Every feature on one map
 
@@ -61,21 +63,6 @@ https://github.com/user-attachments/assets/f3ad02ad-b30b-4174-8fca-da37350e7aee
 
 Lines marked 🧪 below are in the code but still need a test on a real device.
 
-<details><summary><b>🆕 New lately</b>: 2.4.7 to 2.4.9</summary>
-
-- **Keyboard**: autocorrect mends words with two or more slips at once (*rşyler → şeyler*); measured on 21,000 real typos, 65–70% corrected; names and spoken endings (*geliyom*, *yapcam*) are left as typed. Suggestions are never cut, a long one gets smaller.
-- **Music**: a **library map** (every song by genre or artist on one zoomable map, play or shuffle a region), **smart shuffle** that learns from skips, new cover styles, Download in the ⋮ menu, Spotify playlists in BitChord.
-- **Lyrics**: **live lyrics in the status bar**, word by word; bold notification lyrics.
-- **YTXTube**: a wider home feed from several channels; open a video in the music player.
-- **Files**: the file picker opens on Images, Videos and Documents tiles and Recents; with root it can replace the system file picker.
-- **Studio**: SoundCraft has four tracks with moving clips, mute and Bounce Mix; Edit in Studio opens a photo directly.
-- **Games**: 245 mini games plus 32 bigger ones; look-alikes are skins of one game (🎨 switches them); Drift 3D has a map and car picker.
-- **Lock screen**: widgets on the lock screen with an opening animation.
-- **Look**: window material, the launcher's Windows 11 blur behind Pulse; Pulse apps in desktop windows take the desktop's look.
-- **Battery**: time left learns how your phone drains and charges.
-- **NetLab**: devices on Wi-Fi with names, kind, model and open ports. **LSPosed module**: signature check, downgrade, backup, screenshots in secure apps, tethering, WhatsApp black.
-</details>
-
 <p align="center"><img src="docs/media/banner-looks.jpg" width="900" alt="One app. Every look."></p>
 
 <details><summary><b>🎨 Looks and themes</b>: Windows 95, XP, 7, 10, 11, Material, AMOLED</summary>
@@ -83,6 +70,7 @@ Lines marked 🧪 below are in the code but still need a test on a real device.
 - Every screen, dialog, menu, icon and animation is drawn for each look; looks change at once, nothing needs a restart.
 - **Windows 11**, **Windows 10**, **Windows 7**, **Windows XP** and **Windows 95** (with dark versions), **Windows Phone** tiles, **Material You** and **AMOLED**; One UI and ColorOS styles where they exist. Each has its own title bar, buttons and window edge.
 - Light, dark or the system setting. The Windows 11, Windows 10 and Material looks have an accent colour (White, the phone's Material You colour, or a colour saved in Palette). The sidebar looks have a backdrop: None, Mica, Mica Alt, Acrylic or Glass. Windows 11 can be see-through, with a Transparency switch and level.
+- **Window material**: the launcher's Windows 11 blur shows behind Pulse's own screens.
 - Pop-up windows, dialogs and menus can use the Windows, Material or AMOLED black look.
 - Icons: Microsoft Fluent outline, filled and colour sets; Windows 11 Fluent colour, Fluent filled and line packs; Windows 7 / Vista and XP pictures; downloadable packs for Windows 95, XP, 7, old Windows 11, One UI and ColorOS.
 - Windows boot screens and sign-in screens at start (switchable), the look's own wallpapers (each look can have its own; sliders place it), 4K wallpaper packs in the store, framed Windows pages (This PC, Recycle Bin, Task Manager, Control Panel, Paint, Settings) in the launcher.
@@ -131,7 +119,7 @@ One player with these looks: Material, Poweramp, Winamp, Windows Media Player, B
 - **Search**: type and it looks through songs, artists and albums, and, from three letters on, through lyrics too. A lyrics hit shows the matching line with the line above and the line below.
 - **YouTube Music** inside the player (Home, Explore, Library, and your liked songs and playlists when you are signed in to YTXTube); when the queue ends it goes on with YouTube Music's own radio. **Spotify**: sign in, your playlists and Liked Songs as a shelf. Online songs can be downloaded from the ⋮ menu.
 - **Canvas**: the short looping videos of Apple Music and Spotify behind every look, kept on the phone after the first play.
-- **BitChord addons**: search lossless and Hi-Res music across addons, play it or download it into `Music/Pulse Lossless`.
+- **BitChord addons**: search lossless and Hi-Res music across addons, play it or download it into `Music/Pulse Lossless`; Spotify playlists open in BitChord too.
 - **Lyrics**: synced and word-synced, searched by song or by text, shown in bold, with an editor and sharing. **Lyrics on the lock screen** (1 to 5 lines), **live lyrics in the status bar** word by word, and bold lyrics in the notification.
 - **Covers**: the three-dot button on the cover searches the internet for album art (iTunes catalogue, no account needed); a lookup ignores compilation names ("No.1 Classics", "Greatest Hits") and tag noise (Remastered, feat., track numbers). Tags (title, artist, album) can be edited from the same menu. The **cover maker** draws over 80 cover styles for songs with no art.
 - **Cover gestures**: swipe sideways and the cover swings on an arc with a slight tilt. Pull it up or down and it follows your finger out of its frame; a long pull sends it across the page and opens the previous screen.
@@ -176,7 +164,7 @@ Also we got TheIntroDb implemention for skipping intros recaps etc and one of my
 - **FilmCraft**: a clip timeline (videos and photos; split, trim, reorder, fade), effects, titles, 16:9 / 9:16 / 1:1 / 4:5 frames, export as one video.
 - **SoundCraft**: four tracks with clips that move, mute per track, Bounce Mix, fades, presets (Nightcore, Slowed, Chipmunk, Deep, 30 s ringtone) and recording.
 - Free sound and video effects found online (Openverse, Wikimedia Commons), straight into the timeline.
-- "Edit in Studio" from Photos, the photo editor, the video player and the music player.
+- "Edit in Studio" from Photos, the photo editor, the video player and the music player; a photo opens straight in the editor.
 - **Media tools**: compress pictures, videos and music; a GIF editor; cut a part of a video or audio without re-encoding; convert files; join PDFs.
 </details>
 
@@ -258,6 +246,7 @@ Settings has one **Apps** card for everything optional: the standalone apps, the
 - **Folder lock** with fingerprint or screen lock, and **Hide** for Pulse only, galleries and players, or every app.
 - **Cleanup**: temporary files, thumbnails, large and old files, installer APKs, empty folders, with the total that can be freed. Cache cleaner (SD Maid SE rules).
 - Root browsing of `/data/data` (a folder of hundreds of entries fills in smoothly), HTML pages served from their folder like a web server, its own file picker.
+- **File picker**: opens on Images, Videos and Documents tiles and your recent files; with root it can replace the system file picker.
 - A Save-to panel for anything shared to Pulse.
 </details>
 
@@ -316,7 +305,7 @@ Settings has one **Apps** card for everything optional: the standalone apps, the
 - **Fun**: dice, coin flip, magic 8 ball, rock paper scissors, spin the bottle, wheel of names. Dice, coin and sound mode act right in the Quick Settings panel without opening the app.
 - **Photo tools**: ASCII art and halftone QR.
 - **Terminal**: runs commands on the phone's shell, with ADB-style quick commands (model, battery, packages, logcat and more). A Run in Termux button sends a command to Termux instead.
-- **Network**: data use per app (mobile and Wi-Fi), **DNS** (Private DNS as Auto, Off or Manual, with root or Shizuku), **NetLab** (devices on Wi-Fi, a Wi-Fi map, channels, a services scan, traceroute, a Bluetooth LE explorer), Wi-Fi portal sign-in.
+- **Network**: data use per app (mobile and Wi-Fi), **DNS** (Private DNS as Auto, Off or Manual, with root or Shizuku), **NetLab** (devices on Wi-Fi with their names, kind, model and open ports, a Wi-Fi map, channels, a services scan, traceroute, a Bluetooth LE explorer), Wi-Fi portal sign-in.
 - **Security**: **App lock** (pattern, PIN or password with fingerprint; covers the app before you see it, also in bubbles and floating windows), a password **Vault** with autofill, an **Authenticator** for TOTP codes.
 - **Cache cleaner**, **folder sizes**, **type breakdown** and **temperature graph**, from the Tools page.
 - Settings > Report > **Create crash report**: the last crash and the device details in one text (saved in Download/Pulse/Crash and shared); searching "crash" finds it.
@@ -327,7 +316,7 @@ Settings has one **Apps** card for everything optional: the standalone apps, the
 - Game Hub shows your games as a Boxshelf 3D shelf of cases in the console you pick (Steam, PS5, Switch, Xbox ...), as a **CD rack** (KMP Odd Scroll's CD Rack by mejdi14, GPL-3.0, see `THIRD_PARTY.md`), or as a classic grid; the grid button goes from one to the next. Built-in and web games are drawn on demand (no pictures kept on the phone); hidden apps are listed; an optional native shelf is drawn by Rust and wgpu.
 - An in-game menu on the screen edge with brightness, volume and the screen cover; on-screen buttons only for the keys a game uses; play time of each game.
 - Chess, Checkers and Power of 4 of Pulse's own, each with its own logo: against the computer (four levels), two players on one phone, or two phones over Bluetooth (no internet).
-- The big games: **VoxelCraft 3D** (an endless block world with villages, crafting, the Nether, the End and more), **Calradia: Warband Conquest**, **CyberDrift Highway** and **Drift 3D**, **Lost Path**, **Blade Arena**, **Nebula Voyager**, **SpellMerge Dungeon** and more.
+- The big games: **VoxelCraft 3D** (an endless block world with villages, crafting, the Nether, the End and more), **Calradia: Warband Conquest**, **CyberDrift Highway** and **Drift 3D** (with a map and a car picker), **Lost Path**, **Blade Arena**, **Nebula Voyager**, **SpellMerge Dungeon** and more.
 - 245 mini games plus 32 bigger ones; look-alikes that share an engine are skins of one game (🎨 switches them while playing).
 </details>
 
