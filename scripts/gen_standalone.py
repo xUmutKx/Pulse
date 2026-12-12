@@ -113,6 +113,8 @@ for e in doc.getElementsByTagName("activity-alias"):
 def owner_of(tag, name):
     base = name.split(".")[-1]
     if tag == "activity-alias":
+        # Punk Store's Play-link alias goes with Punk Store (another app's alias name could end the same way)
+        if base.endswith("PunkLinks"): return "punk"
         for i, alias in ALIAS_OF.items():
             if base.endswith(alias): return i
         if base == "ArtCraftLauncher" or base.endswith("ArtCraftLauncher"): return "artcraft"
