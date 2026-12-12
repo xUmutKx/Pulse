@@ -237,7 +237,7 @@ fun CameraHub(back: () -> Unit) {
 
     // the photo session follows the camera, shape, size, RAW need and motion photo
     val wantRaw = mode == CamMode.RAW || (mode == CamMode.PRO && rawToo)
-    val wantMotion = motionOn && mode == CamMode.PHOTO
+    val wantMotion = motionOn && (mode == CamMode.PHOTO || (mode == CamMode.PRO && !rawToo))
     LaunchedEffect(mode, keepMode) { if (keepMode && capture == null) prefs.edit().putString("mode", mode.name).apply() }
     LaunchedEffect(tex, cam?.id, wide, highRes, wantRaw, wantMotion, motionLen, running && mode.video) {
         val t = tex ?: return@LaunchedEffect; val c = cam ?: return@LaunchedEffect
@@ -308,18 +308,23 @@ fun CameraHub(back: () -> Unit) {
                         if (capture == "image") { busy = tr("Saving", "Kaydediliyor"); withContext(Dispatchers.IO) { handBackPicture(act, j, captureOut) }; return@launch }
                         val ring = engine.motion
                         if (mode == CamMode.PRO && rawToo) withContext(Dispatchers.IO) { saveDng(ctx, engine, 1, deviceDeg) }
-                        if (mode == CamMode.PHOTO && filter == 0 && !watermark && ratio != "1:1") {
-                            busy = if (ring != null) tr("Saving motion photo", "Hareketli fotoğraf kaydediliyor") else null
-                            val clip = ring?.clip(ctx.cacheDir, engine.jpegOrientation(deviceDeg), engine.motionBeforeUs, engine.motionAfterMs)
-                            // a selfie as it was previewed (mirrored), and the place, go into the picture before the clip is added
-                            val bytes = withContext(Dispatchers.Default) {
-                                var x = j
-                                if (c.front && mirror) x = java.io.ByteArrayOutputStream().also { mirrored(Merge.decode(j, 60_000_000)).compress(Bitmap.CompressFormat.JPEG, jpegQ, it) }.toByteArray()
-                                if (geotag) x = CameraStore.geotag(ctx, x)
-                                x
+                        if ((mode == CamMode.PHOTO || (mode == CamMode.PRO && ring != null)) && filter == 0 && !watermark && ratio != "1:1") {
+                            // the thumbnail at once and the shutter free again: the clip (it waits for the frames after the press) and the file are made in the background
+                            lastThumb = withContext(Dispatchers.Default) { Merge.decode(j, 200_000).let { t -> if (c.front && mirror) mirrored(t) else t } }
+                            val orient = engine.jpegOrientation(deviceDeg); val before = engine.motionBeforeUs; val after = engine.motionAfterMs
+                            val front = c.front && mirror; val q = jpegQ; val geo = geotag
+                            // not the screen's scope: leaving the camera must not lose the picture
+                            camSaves.launch {
+                                val clip = runCatching { ring?.clip(ctx.cacheDir, orient, before, after) }.getOrNull()
+                                // a selfie as it was previewed (mirrored), and the place, go into the picture before the clip is added
+                                val bytes = withContext(Dispatchers.Default) {
+                                    var x = j
+                                    if (front) x = java.io.ByteArrayOutputStream().also { mirrored(Merge.decode(j, 60_000_000)).compress(Bitmap.CompressFormat.JPEG, q, it) }.toByteArray()
+                                    if (geo) x = CameraStore.geotag(ctx, x)
+                                    x
+                                }
+                                withContext(Dispatchers.IO) { MotionRing.save(ctx, bytes, clip) }?.let { lastUri = it }
                             }
-                            lastUri = withContext(Dispatchers.IO) { MotionRing.save(ctx, bytes, clip) }
-                            lastThumb = withContext(Dispatchers.Default) { Merge.decode(bytes, 200_000) }
                         } else withContext(Dispatchers.Default) {
                             finishPicture(Merge.decode(j, 60_000_000), if (mode == CamMode.FOOD) "FOOD" else "", if (mode == CamMode.FOOD) CamFilters.food else null)
                         }
@@ -392,6 +397,10 @@ fun CameraHub(back: () -> Unit) {
                                     // the time-lapse of the night sky, one frame per exposure
                                     if (video == null) CameraStore.video(ctx, "ASTRO")?.let { o -> video = runCatching { FrameVideo(o, if (b.width > b.height) 1920 else 1080, if (b.width > b.height) 1080 else 1920) }.getOrNull() }
                                     runCatching { video?.add(b) }
+                                } else {
+                                    // light trails: also a video of the trails being drawn, each frame the picture so far
+                                    if (video == null) CameraStore.video(ctx, "TRAILS")?.let { o -> video = runCatching { FrameVideo(o, if (b.width > b.height) 1920 else 1080, if (b.width > b.height) 1080 else 1920) }.getOrNull() }
+                                    trails?.result()?.let { r -> runCatching { video?.add(r) }; r.recycle() }
                                 }
                                 b.recycle()
                             }
@@ -523,7 +532,7 @@ fun CameraHub(back: () -> Unit) {
                 if (!mode.video) Text(mpLabel(cam), color = if (highRes) Yellow else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clickable { highRes = !highRes; saveSettings() }.padding(8.dp))
                 Box(Modifier.size(44.dp).clickable { sheet = "filters" }, contentAlignment = Alignment.Center) { PIcon("palette", if (filter != 0) Yellow else Color.White, 22.dp) }
-                if (mode == CamMode.PHOTO) Box(Modifier.size(44.dp).clickable { motionOn = !motionOn; saveSettings() }, contentAlignment = Alignment.Center) {
+                if (mode == CamMode.PHOTO || mode == CamMode.PRO) Box(Modifier.size(44.dp).clickable { motionOn = !motionOn; saveSettings() }, contentAlignment = Alignment.Center) {
                     PIcon("play", if (motionOn) Yellow else Color.White.copy(alpha = .6f), 22.dp)
                 }
             }
@@ -907,3 +916,6 @@ private fun handBackPicture(act: android.app.Activity?, jpeg: ByteArray, out: Ur
 /** The picture flipped left to right, the way a selfie looked on the preview. */
 private fun mirrored(b: Bitmap): Bitmap =
     Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { preScale(-1f, 1f) }, true).also { if (it !== b) b.recycle() }
+
+/** Saves that go on after the camera screen is left (a motion photo waits for its clip). */
+private val camSaves = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
