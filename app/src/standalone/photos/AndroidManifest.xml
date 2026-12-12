@@ -158,6 +158,7 @@
         <activity-alias android:name="com.umutk.pulse.GlassGreenArtCraftLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberArtCraftLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PunkLinks" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.YtxLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassYtxLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyYtxLauncher" tools:node="remove" />
