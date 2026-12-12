@@ -50,7 +50,7 @@ object Steam {
     val greenA get() = pal.greenA; val greenB get() = pal.greenB; val hero get() = pal.hero; val corner get() = pal.corner
     val priceBg = Color(0xFF4C6B22)
     /** 2006 teması: sivri köşeli, kabartma (bevel) kenarlı */
-    val bevel get() = pal === PAL_2006
+    val bevel get() = pal === PAL_2006 || com.umutk.pulse.extras.punklooks.winBevel(pal)
     val panelGrad get() = if (amoled) listOf(Color.Black, Color(0xFF080808)) else pal.pGrad
     val edgeHi get() = if (amoled) Color(0xFF181818) else pal.edgeHi
     val edgeLo get() = if (amoled) Color.Black else pal.edgeLo
@@ -76,7 +76,7 @@ private fun steamScheme() = darkColorScheme(
 fun PunkTheme(design: Design, dark: Boolean, amoled: Boolean, content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     val scheme = when (design) {
-        Design.STEAM, Design.STEAM2013, Design.STEAM2006 -> steamScheme()
+        Design.STEAM, Design.STEAM2013, Design.STEAM2006, Design.WIN11, Design.WIN10, Design.WIN7, Design.WINXP, Design.WIN95 -> steamScheme()
         Design.MATERIAL -> {
             val useDark = dark || amoled
             val base = if (Build.VERSION.SDK_INT >= 31) {
@@ -93,4 +93,4 @@ fun PunkTheme(design: Design, dark: Boolean, amoled: Boolean, content: @Composab
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-fun palFor(d: Design) = when (d) { Design.STEAM2013 -> PAL_2013; Design.STEAM2006 -> PAL_2006; else -> PAL_MODERN }
+fun palFor(d: Design) = when (d) { Design.STEAM2013 -> PAL_2013; Design.STEAM2006 -> PAL_2006; else -> com.umutk.pulse.extras.punklooks.winPal(d) ?: PAL_MODERN }

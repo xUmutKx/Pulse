@@ -42,7 +42,7 @@ data class Filters(
 /** An app's tags for the tag filter: its categories and tags, cleaned. */
 fun AppItem.tagSet(): Set<String> = (categories + tags).map { it.trim() }.filter { it.isNotBlank() && it.length < 40 }.toSet()
 
-enum class Design(val steam: Boolean) { STEAM(true), STEAM2013(true), STEAM2006(true), MATERIAL(false) }
+enum class Design(val steam: Boolean) { STEAM(true), STEAM2013(true), STEAM2006(true), WIN11(true), WIN10(true), WIN7(true), WINXP(true), WIN95(true), MATERIAL(false) }
 
 class Store(app: Application) : AndroidViewModel(app) {
     private val prefs = app.getSharedPreferences("punk", Context.MODE_PRIVATE)

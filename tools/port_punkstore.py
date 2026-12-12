@@ -8,7 +8,10 @@ What it does, every time from scratch (the port is generated, do not edit it by 
   its MainActivity becomes PunkActivity, R and the version come from Pulse;
 - every resource gets the prefix punk_ (drawable, layout, xml, font, colour, id), its theme is Theme.PulsePunk;
   the store's own launcher icon is replaced by Pulse's AMOLED one (drawable/launch_punk.xml, kept by hand);
-- its assets go to assets/punk/;
+- its assets go to assets/punk/, except the screenshots of my own apps (assets/umutk, 4 MB): the store loads those from
+  PunkStore's repository at the commit it was ported from (UMUTK_SHOTS), so they are not in every APK of Pulse;
+- Pulse's Windows looks (extras/punklooks/PunkLooks.kt, kept by hand) are added to its designs: Microsoft Store (Windows 11),
+  Windows 10 Store, Windows 7, Windows XP and Windows 95, beside its Steam looks, Material You and AMOLED black;
 - a few lines are changed so it can live inside another app (the PATCHES list): no self update (Pulse updates itself),
   its own notification channels, ids and file provider, and the crash screen only reads its own process.
 """
@@ -26,6 +29,10 @@ PKG = "com.umutk.pulse.extras.punk"
 PREFIX = "punk_"
 
 ver = re.search(r'versionName\s*=\s*"([^"]+)"', open(os.path.join(SRC, "app/build.gradle.kts")).read()).group(1)
+# the commit of the PunkStore checkout: the screenshots of my own apps are read from it (raw.githubusercontent.com)
+SHA = os.popen(f"git -C '{SRC}' rev-parse HEAD").read().strip()
+if not re.fullmatch(r"[0-9a-f]{40}", SHA): sys.exit("port_punkstore: the PunkStore checkout has no git commit (its screenshots are linked by commit)")
+UMUTK_SHOTS = f"https://raw.githubusercontent.com/xUmutKx/PunkStore/{SHA}/app/src/main/assets/umutk/"
 
 # ---- resources ------------------------------------------------------------------------------------------------------------------------------------------------
 # the store's own launcher icon (adaptive, blue) is not copied: Pulse's AMOLED icon stands in for it everywhere
@@ -75,7 +82,7 @@ for d, _, fs in os.walk(os.path.join(S_MAIN, "res")):
 
 # ---- assets ----------------------------------------------------------------------------------------------------------------------------------------------------
 shutil.rmtree(D_ASSETS, ignore_errors=True)
-if os.path.isdir(os.path.join(S_MAIN, "assets")): shutil.copytree(os.path.join(S_MAIN, "assets"), D_ASSETS)
+if os.path.isdir(os.path.join(S_MAIN, "assets")): shutil.copytree(os.path.join(S_MAIN, "assets"), D_ASSETS, ignore=lambda d, fs: ["umutk"] if os.path.samefile(d, os.path.join(S_MAIN, "assets")) else [])
 
 # ---- code ------------------------------------------------------------------------------------------------------------------------------------------------------
 # (file, old, new): every one has to match, so a change upstream that moves the line stops the port instead of leaving the store half adapted
@@ -99,7 +106,19 @@ PATCHES = [
     ("DownloadService.kt", ".notify(2, build(", ".notify(PunkInfo.NOTE_DOWNLOADS, build("),
     ("SteamDbWeb.kt", 'assets.open("steamdb.js")', 'assets.open("punk/steamdb.js")'),
     ("Extras101.kt", "val ai = pi.applicationInfo\n", "val ai = pi.appInfo\n"),
-    ("GitHubRepo.kt", '"file:///android_asset/umutk/$f"', '"file:///android_asset/punk/umutk/$f"'),
+    ("GitHubRepo.kt", '"file:///android_asset/umutk/$f"', '"' + UMUTK_SHOTS + '$f"'),
+    # Pulse's Windows looks (extras/punklooks): new designs, their palettes, the raised edge of Windows 95 and their names in both design lists
+    ("Store.kt", "enum class Design(val steam: Boolean) { STEAM(true), STEAM2013(true), STEAM2006(true), MATERIAL(false) }",
+     "enum class Design(val steam: Boolean) { STEAM(true), STEAM2013(true), STEAM2006(true), WIN11(true), WIN10(true), WIN7(true), WINXP(true), WIN95(true), MATERIAL(false) }"),
+    ("Theme.kt", "Design.STEAM, Design.STEAM2013, Design.STEAM2006 -> steamScheme()",
+     "Design.STEAM, Design.STEAM2013, Design.STEAM2006, Design.WIN11, Design.WIN10, Design.WIN7, Design.WINXP, Design.WIN95 -> steamScheme()"),
+    ("Theme.kt", "fun palFor(d: Design) = when (d) { Design.STEAM2013 -> PAL_2013; Design.STEAM2006 -> PAL_2006; else -> PAL_MODERN }",
+     "fun palFor(d: Design) = when (d) { Design.STEAM2013 -> PAL_2013; Design.STEAM2006 -> PAL_2006; else -> com.umutk.pulse.extras.punklooks.winPal(d) ?: PAL_MODERN }"),
+    ("Theme.kt", "val bevel get() = pal === PAL_2006", "val bevel get() = pal === PAL_2006 || com.umutk.pulse.extras.punklooks.winBevel(pal)"),
+    ("Screens.kt", 'Design.STEAM2006 -> t("Steam 2006 (zeytin yeşili)", "Steam 2006 (olive)"); else -> "Material You" }',
+     'Design.STEAM2006 -> t("Steam 2006 (zeytin yeşili)", "Steam 2006 (olive)"); Design.MATERIAL -> "Material You"; else -> com.umutk.pulse.extras.punklooks.winTitle(d).first }'),
+    ("SteamSettings.kt", 'else -> "Material You" to t("Android\'in kendi renkleri", "Android\'s own colors")',
+     'Design.MATERIAL -> "Material You" to t("Android\'in kendi renkleri", "Android\'s own colors")\n                    else -> com.umutk.pulse.extras.punklooks.winTitle(d)'),
 ]
 # notification channels: the app's channels are shared by all of Pulse, so the store's get names of their own
 CHANNELS = ["downloads", "confirm", "sales", "updates"]
