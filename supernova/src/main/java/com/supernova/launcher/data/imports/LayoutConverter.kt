@@ -6,7 +6,6 @@ import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.data.LauncherPrefs
 import com.supernova.launcher.data.LauncherRepository
 import com.supernova.launcher.data.Pref
-import com.supernova.launcher.data.PrefSpec
 import com.supernova.launcher.gesture.ActionShortcut
 import com.supernova.launcher.gesture.GestureAction
 import java.util.UUID
@@ -44,7 +43,6 @@ internal object LayoutConverter {
         val widgetName: (provider: String, userSerial: Long) -> String? = { provider, _ -> provider },
         // Whether the app is on this phone, for the drawer's tabs and folders.
         val installed: (packageName: String, userSerial: Long) -> Boolean = { _, _ -> true },
-        val groupNames: GroupNames = GroupNames(),
         val newId: () -> String = { UUID.randomUUID().toString() }
     )
 
@@ -103,18 +101,15 @@ internal object LayoutConverter {
         private fun prefs(dockPages: Int): LauncherPrefs {
             val grid = layout.grid
             val groups = layout.groups
-            val looked = layout.folderLook?.appliedTo(base) ?: base
-            return looked.copy(
+            return base.copy(
                 gridCols = cols,
                 gridRows = rows,
                 dockCount = dockCount,
                 dockPages = Pref.dockPages.clamped(dockPages),
                 dockEnabled = base.dockEnabled || dock.isNotEmpty(),
                 subgrid = base.subgrid || grid.subgrid || halfCells,
-                drawerColumns = count(grid.drawerCols, Pref.drawerColumns, base.drawerColumns),
-                drawerRows = count(grid.drawerRows, Pref.drawerRows, base.drawerRows),
-                drawerColumnsLand = count(grid.drawerColsLand, Pref.drawerColumnsLand, base.drawerColumnsLand),
-                drawerRowsLand = count(grid.drawerRowsLand, Pref.drawerRowsLand, base.drawerRowsLand),
+                drawerColumns = grid.drawerCols?.let { Pref.drawerColumns.clamped(max(1, it)) } ?: base.drawerColumns,
+                drawerRows = grid.drawerRows?.let { Pref.drawerRows.clamped(max(1, it)) } ?: base.drawerRows,
                 folderColumns = grid.folderCols?.let { Pref.folderColumns.clamped(max(1, it)) } ?: base.folderColumns,
                 smartFolders = base.smartFolders && groups == null,
                 drawerGroups = groups?.let { DrawerGroupConverter.merged(it, base.drawerGroups, maker.phone) }
@@ -186,9 +181,6 @@ internal object LayoutConverter {
             val w = spanX.coerceAtLeast(1)
             val h = spanY.coerceAtLeast(1)
             val whole = listOf(x, y, w, h).all { it % 2 == 0 }
-            // Like an icon off its cells, it turns Subgrid positioning on,
-            // which it is resized in (#536).
-            if (!whole) halfCells = true
             val unit = if (whole) 2 else 1
             return made.copy(
                 cellX = x / unit, cellY = y / unit, spanX = w / unit, spanY = h / unit, halfCells = !whole
@@ -277,8 +269,8 @@ internal object LayoutConverter {
                 intent == null -> null
                 // One of the other launcher's own actions: Supernova's twin
                 // of it, or nothing.
-                ownAction != null -> ownAction(ownAction, intent.extras[PAGE_NUMBER])?.let {
-                    start.copy(itemType = ItemType.SHORTCUT, intentUri = it)
+                ownAction != null -> ownAction(ownAction)?.let {
+                    start.copy(itemType = ItemType.SHORTCUT, intentUri = ActionShortcut.encode(it))
                 }
                 // An app's own entry, kept as an intent.
                 intent.action == ACTION_MAIN && CATEGORY_LAUNCHER in intent.categories && intent.component != null ->
@@ -293,20 +285,8 @@ internal object LayoutConverter {
     private fun halves(cells: Float): Int = (cells * 2f).roundToInt().coerceAtLeast(0)
 
     // The launcher's own settings screen is named after it, so by its ending.
-    // Its page jump keeps its 0-based page; one with no page goes to the
-    // home page, as it does there.
-    private fun ownAction(name: String, page: String?): String? {
-        if (name == GOTO_SCREEN) {
-            val index = page?.toIntOrNull()?.coerceAtLeast(0)
-            return if (index == null) {
-                ActionShortcut.encode(GestureAction.DEFAULT_PAGE)
-            } else {
-                ActionShortcut.encode(GestureAction.JUMP_TO_PAGE, index.toString())
-            }
-        }
-        val action = OWN_ACTIONS[name] ?: GestureAction.OPEN_SETTINGS.takeIf { name.endsWith("_SETTINGS") }
-        return action?.let { ActionShortcut.encode(it) }
-    }
+    private fun ownAction(name: String): GestureAction? =
+        OWN_ACTIONS[name] ?: GestureAction.OPEN_SETTINGS.takeIf { name.endsWith("_SETTINGS") }
 
     private val OWN_ACTIONS = mapOf(
         "APP_DRAWER" to GestureAction.OPEN_DRAWER,
@@ -326,13 +306,6 @@ internal object LayoutConverter {
     private const val EDGE = 0.05f
     private const val HALF = 0.5f
     private const val OWN_ACTION = "LAUNCHER_ACTION"
-    private const val GOTO_SCREEN = "GOTO_SCREEN"
-    private const val PAGE_NUMBER = "PAGE_NUMBER"
     private const val ACTION_MAIN = "android.intent.action.MAIN"
     private const val CATEGORY_LAUNCHER = "android.intent.category.LAUNCHER"
 }
-
-// A count the backup states, held to the setting's range; the setting as it
-// was where the backup says nothing.
-private fun count(stated: Int?, spec: PrefSpec<Int>, kept: Int): Int =
-    stated?.let { spec.clamped(max(1, it)) } ?: kept

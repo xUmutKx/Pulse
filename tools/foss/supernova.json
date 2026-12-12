@@ -6,9 +6,10 @@
   "pulse": [
     "supernova/"
   ],
-  "base": "v0.3.5",
-  "base_commit": "a358d1c96914eb8f2a99b753e4768e450d34be39",
+  "base": "v0.3.0",
+  "base_commit": "4d410437ec0d299b4d75a987a236def44d76b563",
   "track": "tags",
+  "hold": "0.3.5 broke app Edit, Settings and icon sizes on the phone; the owner asked for 0.3.0 back (2026-12-12)",
   "map": [
     [
       "app/src/main",
@@ -53,7 +54,9 @@
     "gradle/libs.versions.toml"
   ],
   "notes": [
-    "Pulse ships English and Turkish only, so upstream's translations are skipped and its per-app language picker is off (AppLanguage.offered = false).",
-    "SupernovaApp is a holder in Pulse, not the Application; upstream's Application-only code is left out of it."
+    "Pulse ships English and Turkish only, so upstream's translations are skipped.",
+    "SupernovaApp is a holder in Pulse, not the Application; upstream's Application-only code is left out of it.",
+    "2026-12-12: v0.3.5 taken back out at the owner's request (merged as #77 on 2026-12-11). On the phone it broke app Edit, greyed out Settings and drew legacy icons oversized. Pulse is on its 0.3.0 copy again with Pulse's own changes; do not merge 0.3.x newer than 0.3.0 by the automatic update. Bring upstream changes in by hand, one feature at a time, each checked on the phone.",
+    "Pulse's open animations stay as in 0.3.0 (the app opens after the launcher's part); opening at the tap (#75) made the shrinking icon flash and is left out."
   ]
 }

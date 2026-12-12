@@ -28,8 +28,6 @@ import com.supernova.launcher.runLogged
 class DesktopPreviewsOverlay(
     private val context: Context,
     private val container: ViewGroup,
-    // A duration under the launcher's animation settings (Animations.duration).
-    private val animationMs: (Long) -> Long,
     private val host: Host
 ) {
 
@@ -96,47 +94,14 @@ class DesktopPreviewsOverlay(
         overlay = scrim
         thumbRow = row
         rebuild()
-        // Opened on the page shown, which past the first few pages (#453)
-        // would start off the screen.
-        scroll.post {
-            val thumb = row.getChildAt(host.currentPage()) ?: return@post
-            scroll.scrollTo(thumb.left + thumb.width / 2 - scroll.width / 2, 0)
-        }
-        val duration = animationMs(OPEN_MS)
-        if (duration <= 0L) return
-        scrim.alpha = 0f
-        scrim.animate().alpha(1f).setDuration(duration).setInterpolator(Motion.OUT).start()
-        scroll.scaleX = FROM_SCALE
-        scroll.scaleY = FROM_SCALE
-        scroll.animate().scaleX(1f).scaleY(1f).setDuration(duration).setInterpolator(Motion.OUT).start()
     }
 
-    // Closed at once; only its picture fades. The scrim still takes the
-    // touches on it meanwhile, and its controls do nothing (onTap). instant:
-    // for a reset nobody sees, where a fade might not run.
-    fun dismiss(instant: Boolean = false) {
+    fun dismiss() {
         val scrim = overlay ?: return
         overlay = null
         thumbRow = null
-        // Those on show now: opened again mid-fade, it has its own.
-        val shown = bitmaps.toList()
-        bitmaps.clear()
-        scrim.animate().cancel()
-        val remove = Runnable {
-            container.removeView(scrim)
-            shown.forEach { it.recycle() }
-        }
-        val duration = if (instant) 0L else animationMs(CLOSE_MS)
-        if (duration <= 0L) {
-            remove.run()
-        } else {
-            scrim.animate().alpha(0f).setDuration(duration).setInterpolator(Motion.OUT).withEndAction(remove).start()
-        }
-    }
-
-    // A control's tap, while it is on an overlay that is still open.
-    private fun View.onTap(action: () -> Unit) = setOnClickListener {
-        if (thumbRow != null) action()
+        container.removeView(scrim)
+        recycleBitmaps()
     }
 
     // Repository ops round-trip through DataStore; the caller re-invokes this
@@ -180,9 +145,7 @@ class DesktopPreviewsOverlay(
             background = thumbBackground(highlighted = page == current, accent = accent)
             layoutParams = LinearLayout.LayoutParams(thumbWidth, thumbHeight)
             contentDescription = context.getString(R.string.page_desc, page + 1, pages)
-            foreground = PressScale.ripple(Color.WHITE, context.dp(THUMB_CORNER_DP).toFloat())
-            PressScale.attach(this)
-            onTap {
+            setOnClickListener {
                 host.jumpToPage(page)
                 dismiss()
             }
@@ -263,9 +226,7 @@ class DesktopPreviewsOverlay(
             contentDescription = context.getString(R.string.add_page)
             layoutParams = LinearLayout.LayoutParams(thumbWidth, thumbHeight)
             visibility = if (pages < LauncherRepository.MAX_PAGES) View.VISIBLE else View.GONE
-            foreground = PressScale.ripple(Color.WHITE, context.dp(THUMB_CORNER_DP).toFloat())
-            PressScale.attach(this)
-            onTap { host.addPage() }
+            setOnClickListener { host.addPage() }
         }
     }
 
@@ -291,7 +252,7 @@ class DesktopPreviewsOverlay(
     private fun thumbBackground(highlighted: Boolean, accent: Int): GradientDrawable =
         GradientDrawable().apply {
             setColor(THUMB_BG)
-            cornerRadius = context.dp(THUMB_CORNER_DP).toFloat()
+            cornerRadius = context.dp(12).toFloat()
             if (highlighted) setStroke(context.dp(2), accent) else setStroke(context.dp(1), THUMB_STROKE)
         }
 
@@ -303,9 +264,7 @@ class DesktopPreviewsOverlay(
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             contentDescription = context.getString(descriptionRes)
             setPadding(context.dp(10), context.dp(6), context.dp(10), context.dp(6))
-            background = PressScale.ripple(Color.WHITE, context.dp(THUMB_CORNER_DP).toFloat())
-            PressScale.attach(this)
-            onTap(onClick)
+            setOnClickListener { onClick() }
         }
 
     private fun recycleBitmaps() {
@@ -319,10 +278,5 @@ class DesktopPreviewsOverlay(
         const val SCRIM_COLOR = -0x4D000000
         const val THUMB_BG = 0x33000000
         const val THUMB_STROKE = 0x66FFFFFF
-        const val THUMB_CORNER_DP = 12
-
-        const val FROM_SCALE = 0.95f
-        const val OPEN_MS = 150L
-        const val CLOSE_MS = 100L
     }
 }

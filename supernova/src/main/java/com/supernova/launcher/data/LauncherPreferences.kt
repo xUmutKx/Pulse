@@ -42,17 +42,6 @@ class LauncherPreferences(private val context: Context) {
         // device-local state, not settings, and stay out of both.
         fun writeAll(target: MutablePreferences, prefs: LauncherPrefs) = PrefStoreFormat.write(target, prefs)
 
-        // updateDrawerGroups inside an edit that writes more than the groups.
-        internal fun editDrawerGroups(
-            prefs: MutablePreferences,
-            transform: (List<DrawerGroup>) -> List<DrawerGroup>
-        ) {
-            val stored = prefs[Pref.drawerGroups.key].orEmpty()
-            val undecodable = stored.filter { DrawerGroup.decode(it) == null }
-            val groups = stored.mapNotNull { DrawerGroup.decode(it) }
-            prefs[Pref.drawerGroups.key] = (undecodable + transform(groups).map { it.encode() }).toSet()
-        }
-
         // The read-side twin: what the store holds, on LauncherPrefs' defaults.
         fun decode(values: Preferences): LauncherPrefs = PrefStoreFormat.read(values)
 
@@ -77,29 +66,17 @@ class LauncherPreferences(private val context: Context) {
             // generated again.
             val smartOrder = stored.mapNotNull { DrawerGroup.decode(it) }
                 .filter { it.smart }
-                .associate { smartKey(it) to it.order }
+                .associate { it.name to it.order }
             return userGroups + generated
-                // Never shadow a user-created group of the same name (or of
-                // the key's, its English one), or bring back a dismissed one.
-                .filterNot { it.name in userNames || it.id in userNames || it.id in dismissed }
-                // A generated folder's id is its category's key, unless a
-                // user group holds that id (one from before ids, renamed since).
+                // Never shadow a user-created group of the same name, or bring
+                // back a dismissed one.
+                .filterNot { it.name in userNames || it.name in dismissed }
+                // A generated folder's id is its name, unless a user group
+                // holds that id (one from before ids, renamed since).
                 .map {
-                    val id = if (it.id in userIds) SMART_ID_PREFIX + it.id else it.id
-                    it.copy(smart = true, order = smartOrder[it.id] ?: it.order, id = id).encode()
+                    val id = if (it.id in userIds) SMART_ID_PREFIX + it.name else it.id
+                    it.copy(smart = true, order = smartOrder[it.name] ?: it.order, id = id).encode()
                 }
-        }
-
-        // The category (SmartCategory.key) a smart folder is for.
-        fun smartKey(group: DrawerGroup): String = group.id.removePrefix(SMART_ID_PREFIX)
-
-        // The smart folders under their names in the language in use
-        // ([names], by category key); everything else about them, and every
-        // other group, stays. Only a smart folder still has the name it was
-        // made with: a rename makes it the user's.
-        fun withSmartNames(groups: List<DrawerGroup>, names: Map<String, String>): List<DrawerGroup> = groups.map {
-            val name = names[smartKey(it)]
-            if (it.smart && name != null && name != it.name) it.copy(name = name) else it
         }
     }
 
@@ -140,7 +117,12 @@ class LauncherPreferences(private val context: Context) {
     // checklist quickly and the second save, built on a copy without the
     // first app, took it back out. Entries that don't decode are kept.
     suspend fun updateDrawerGroups(transform: (List<DrawerGroup>) -> List<DrawerGroup>) {
-        context.supernovaStore.edit { prefs -> editDrawerGroups(prefs, transform) }
+        context.supernovaStore.edit { prefs ->
+            val stored = prefs[Pref.drawerGroups.key].orEmpty()
+            val undecodable = stored.filter { DrawerGroup.decode(it) == null }
+            val groups = stored.mapNotNull { DrawerGroup.decode(it) }
+            prefs[Pref.drawerGroups.key] = (undecodable + transform(groups).map { it.encode() }).toSet()
+        }
     }
 
     suspend fun setGestureBinding(gesture: String, encoded: String) {
@@ -177,21 +159,16 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
-    suspend fun setSearchBarWidget(id: Int, provider: String, expectedId: Int? = null): Int {
-        var previous = 0
+    suspend fun setSearchBarWidget(id: Int, provider: String) {
         context.supernovaStore.edit {
-            val current = it[Pref.searchBarWidgetId.key] ?: 0
-            if (expectedId != null && current != expectedId) return@edit
-            previous = current
             it[Pref.searchBarWidgetId.key] = id
             it[Pref.searchBarWidgetProvider.key] = provider
         }
-        return previous
     }
 
     // Smart Folders bookkeeping: one atomic edit replaces every smart-marked
     // group so a regeneration can never interleave with a user edit. The
-    // dismissed keys are read (and [dismiss] joins them) in that same edit:
+    // dismissed names are read (and [dismiss] joins them) in that same edit:
     // on a fresh install the launcher's own first pass can land after the
     // wizard's, and must still leave out the folders that one left out. A
     // pass that started before Smart Folders went off (an import turns them
@@ -206,9 +183,9 @@ class LauncherPreferences(private val context: Context) {
         }
     }
 
-    suspend fun dismissSmartGroup(key: String) {
+    suspend fun dismissSmartGroup(name: String) {
         context.supernovaStore.edit {
-            it[Pref.smartFoldersDismissed.key] = it[Pref.smartFoldersDismissed.key].orEmpty() + key
+            it[Pref.smartFoldersDismissed.key] = it[Pref.smartFoldersDismissed.key].orEmpty() + name
         }
     }
 

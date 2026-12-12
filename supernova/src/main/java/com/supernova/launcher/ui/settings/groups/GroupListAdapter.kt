@@ -30,8 +30,6 @@ class GroupListAdapter(
         fun step(group: DrawerGroup, delta: Int)
         // A press on a row's handle.
         fun startDrag(holder: RecyclerView.ViewHolder)
-        // A tap on the preview's hidden-tab-bar notice.
-        fun showTabBarSetting()
     }
 
     private var rows: List<GroupListRow> = emptyList()
@@ -98,7 +96,7 @@ class GroupListAdapter(
         val inflater = LayoutInflater.from(parent.context)
         return when (viewType) {
             R.layout.item_group_preview ->
-                GroupPreviewHolder(ItemGroupPreviewBinding.inflate(inflater, parent, false), icons, listener)
+                GroupPreviewHolder(ItemGroupPreviewBinding.inflate(inflater, parent, false), icons)
             R.layout.item_setting_group_label ->
                 GroupHeaderHolder(ItemSettingGroupLabelBinding.inflate(inflater, parent, false))
             R.layout.item_group_row ->

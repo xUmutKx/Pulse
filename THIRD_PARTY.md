@@ -90,8 +90,8 @@ package (`com.supernova.launcher`); the changes for Pulse are: no Application cl
 first use), no HOME filter or drawer icon (Pulse's launcher holds the home role and hands the screen over), its own FileProvider class,
 three resource names prefixed `sn_`, an AMOLED-black dark palette and dark theme by default, and a Settings row back to Pulse's looks.
 Under GPL-3.0 section 13 the combined work is distributed with the module's AGPL-3.0 terms intact; its source is this repository.
-The copy is Supernova 0.3.5 (`tools/foss/supernova.json` names the exact upstream commit); upstream's translations and its
-per-app language picker are left out, as Pulse ships English and Turkish. Updates are merged with `tools/foss_sync.py` (see `docs/FOSS.md`).
+The copy is Supernova 0.3.0 (`tools/foss/supernova.json` names the exact upstream commit; 0.3.5 was taken back out); upstream's
+translations are left out, as Pulse ships English and Turkish. Its menu and settings glyphs are Fluent UI System Icons (MIT). Updates are merged with `tools/foss_sync.py` (see `docs/FOSS.md`).
 
 ## TextGrab (Circle to Search text selection)
 

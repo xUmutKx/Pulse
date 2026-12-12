@@ -3,11 +3,10 @@ package com.supernova.launcher.onboarding
 import android.content.Context
 import android.graphics.drawable.Drawable
 import com.supernova.launcher.data.CustomShapeSpec
-import com.supernova.launcher.data.GlassPrefs
+import com.supernova.launcher.data.IconGlass
 import com.supernova.launcher.data.IconRenderer
 import com.supernova.launcher.data.IconShape
 import com.supernova.launcher.data.LauncherPrefs
-import com.supernova.launcher.data.PaneGlass
 import com.supernova.launcher.data.ReshapeLegacy
 import com.supernova.launcher.runLogged
 import java.util.concurrent.ConcurrentHashMap
@@ -26,7 +25,7 @@ internal class PreviewIcons(context: Context, private val source: (component: St
     private data class Look(
         val shape: IconShape,
         val custom: String,
-        val glass: PaneGlass?,
+        val glass: IconGlass,
         val reshape: ReshapeLegacy,
         val shadow: Boolean
     )
@@ -76,10 +75,6 @@ internal class PreviewIcons(context: Context, private val source: (component: St
     }
 
     private fun lookOf(prefs: LauncherPrefs) = Look(
-        prefs.iconShape,
-        prefs.iconShapeCustom,
-        GlassPrefs.icons(prefs),
-        ReshapeLegacy.fromPrefs(prefs),
-        prefs.iconShadow
+        prefs.iconShape, prefs.iconShapeCustom, prefs.iconGlass, ReshapeLegacy.fromPrefs(prefs), prefs.iconShadow
     )
 }

@@ -105,9 +105,8 @@ class ActionRunner(
             GestureAction.RECENTS -> globalAction(SupernovaAccessibilityService.showRecents())
             GestureAction.QUICK_SETTINGS -> globalAction(SupernovaAccessibilityService.showQuickSettings())
             GestureAction.ASSISTANT -> {
-                if (!AssistantLaunch.start(activity)) {
-                    Toast.makeText(activity, R.string.assistant_unavailable, Toast.LENGTH_SHORT).show()
-                }
+                runLogged("open assistant") { activity.startActivity(Intent(Intent.ACTION_ASSIST)) }
+                    .onFailure { Toast.makeText(activity, R.string.assistant_unavailable, Toast.LENGTH_SHORT).show() }
                 true
             }
             GestureAction.LAUNCH_APP -> {
@@ -118,9 +117,6 @@ class ActionRunner(
                 launchShortcut(bound.payload)
                 true
             }
-            // Only a folder's own icon knows which folder it means; the swipe
-            // path (LauncherActivity.launchSwipeAction) launches the item.
-            GestureAction.LAUNCH_FOLDER_ITEM -> false
             GestureAction.LAUNCH_INTENT -> {
                 bound.payload?.let(host::launchIntentUri)
                 bound.payload != null

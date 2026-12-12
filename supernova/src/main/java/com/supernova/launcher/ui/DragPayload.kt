@@ -1,6 +1,7 @@
 package com.supernova.launcher.ui
 
 import android.appwidget.AppWidgetProviderInfo
+import android.graphics.drawable.Drawable
 import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
@@ -22,7 +23,8 @@ sealed interface DragPayload {
         val packageName: String,
         val shortcutId: String,
         val userSerial: Long,
-        val label: String
+        val label: String,
+        val icon: Drawable?
     ) : DragPayload {
         override val isNew: Boolean get() = true
     }

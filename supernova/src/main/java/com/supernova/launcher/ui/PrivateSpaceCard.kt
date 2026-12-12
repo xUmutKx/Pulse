@@ -167,8 +167,6 @@ class PrivateSpaceCard(
             showTitle = true,
             showCount = prefs.folderShowCount,
             shadow = prefs.folderShadow,
-            glass = com.supernova.launcher.data.GlassPrefs.folder(prefs),
-            blurPercent = com.supernova.launcher.data.GlassPrefs.folderBlur(prefs),
             animate = Animations.enabled(prefs),
             speed = Animations.factor(prefs),
             titleEditable = false,
@@ -233,7 +231,7 @@ class PrivateSpaceCard(
             }
         }
         catalog.privateSpaceSettings()?.let { sender ->
-            menu.addRow(activity.getString(R.string.private_space_open_settings), R.drawable.ic_menu_settings) {
+            menu.addRow(activity.getString(R.string.private_space_open_settings), R.drawable.ic_tab_settings) {
                 start(sender)
             }
         }

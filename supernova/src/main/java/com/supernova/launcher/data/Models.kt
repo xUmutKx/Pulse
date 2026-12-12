@@ -106,16 +106,8 @@ data class LauncherItem(
     // the dock or a folder. Its name and hidden label are the copy's own; an
     // icon, shape or style set here is too, and with none set the copy draws
     // the drawer's (appOverrides) - see AppItemEdits.
-    val appEdit: AppOverride? = null,
-    // Folders only, Edit's Hide label: the icon shows no label. The name
-    // stays, for the open folder, search and screen readers. Apps and
-    // shortcuts keep theirs in appEdit and shortcutEdit.
-    val hideLabel: Boolean = false
-) {
-    // The label as drawn under the icon. A folder's hidden one is blank, not
-    // gone, so it keeps its line and the icon stays level with its row.
-    val shownLabel: String get() = if (hideLabel) "" else label
-}
+    val appEdit: AppOverride? = null
+)
 
 // Per-app customization, keyed "userSerial/pkg/cls" in LauncherModel: the
 // drawer entry's. A placed copy of the app draws its icon too unless it has
@@ -209,9 +201,6 @@ data class LauncherPrefs(
     val desktopOffsetH: Int = 0,
     val desktopOffsetV: Int = 0,
     val desktopLocked: Boolean = false,
-    // Unlocked from edit mode's padlock or the "locked" message, the layout
-    // locks again after the next app launch or screen off (#539).
-    val desktopAutoRelock: Boolean = true,
     val dockEnabled: Boolean = true,
     // Dock rank space is page * dockCount + slot; extra pages swipe in place.
     val dockPages: Int = 1,
@@ -219,10 +208,6 @@ data class LauncherPrefs(
     val dockBgOpacity: Float = 0.3f,
     // The dock background's corner radius, in dp.
     val dockBgRadius: Int = 14,
-    // How strongly the wallpaper blurs behind the dock background, 0-100;
-    // 0 is off, the default. Only offered on a One UI model that blurs
-    // behind views (SamsungBlur).
-    val dockBgBlur: Int = 0,
     // Dock background runs flush to the window's bottom edge (no side or
     // bottom margins, square bottom corners), meeting the transparent nav
     // bar the way a draw-behind-navigation option reads. The window
@@ -247,11 +232,6 @@ data class LauncherPrefs(
     val drawerColumns: Int = 0,
     // Rows for the paged drawer style; 0 = derive from the sheet height.
     val drawerRows: Int = 0,
-    // The landscape grid (#472), set apart from the portrait one as the
-    // reference does. 0 = Auto: the portrait counts, scaled to the wider,
-    // shorter window (DrawerController.columnCount / pageRows).
-    val drawerColumnsLand: Int = 0,
-    val drawerRowsLand: Int = 0,
     // Opening the drawer focuses search and shows the IME; the keyboard goes
     // back down with the sheet on close.
     val drawerAutoKeyboard: Boolean = false,
@@ -278,9 +258,9 @@ data class LauncherPrefs(
     val drawerFrequentRow: Boolean = false,
     // Keep the scroll position across close/reopen instead of resetting to top.
     val drawerRememberPosition: Boolean = false,
-    // Hide the drawer when an app is launched from it, which is the default;
-    // false keeps it open behind the launched app.
-    val drawerAutoClose: Boolean = true,
+    // Hide the drawer when an app is launched from it; false keeps it open
+    // behind the launched app, which is the default.
+    val drawerAutoClose: Boolean = false,
     // FOLDER-type groups render before apps in the drawer grid; false merges
     // them into the list alphabetically.
     val drawerFoldersFirst: Boolean = true,
@@ -301,10 +281,6 @@ data class LauncherPrefs(
     val drawerMatchDesktop: Boolean = true,
     // Pulse: semi-transparent black by default, the wallpaper showing through
     val drawerBgOpacity: Float = 0.6f,
-    // How strongly the wallpaper blurs behind the open drawer, 0-100; 0 is
-    // off, the default. Only offered where the phone can blur behind a
-    // window (WindowBlur.isSupported).
-    val drawerBgBlur: Int = 0,
     // On by default.
     val drawerFastScroller: Boolean = true,
     // Overscrolling past the bottom of the drawer list opens global search.
@@ -368,16 +344,8 @@ data class LauncherPrefs(
     // On by default. The shadow falls outside the icon, which keeps
     // its size (ShadowedIconDrawable).
     val iconShadow: Boolean = true,
-    // Icon backgrounds as glass: OFF, or CLEAR for glass as iconGlassFrost
-    // and iconGlassTint set it. FROSTED and SMOKED are the styles from before
-    // those two, read as their Frost and Tint until one changes
-    // (GlassPrefs.icons).
+    // IconGlass name (OFF/FROSTED/CLEAR/SMOKED): icon backgrounds as glass.
     val iconGlass: IconGlass = IconGlass.OFF,
-    // How frosted the icons' glass is, 0 (clear) to 100 (frosted).
-    val iconGlassFrost: Int = 0,
-    // The colour over the icons' glass as ARGB hex, its opacity in it;
-    // "" = none.
-    val iconGlassTint: String = "",
     // A short bar under any icon that has a swipe action bound. An icon swipe
     // is invisible without it, so it stays on by default; it only ever draws
     // on icons that actually carry one.
@@ -419,19 +387,6 @@ data class LauncherPrefs(
     // Drop shadow under the folder card. Off flattens it onto the wallpaper,
     // which is what a translucent folder surface usually wants.
     val folderShadow: Boolean = true,
-    // The open folder's window as glass in place of its colour and shadow:
-    // OFF, or CLEAR for glass as folderGlassFrost and folderGlassTint set it.
-    // FROSTED and SMOKED are the styles it had before those two, read as
-    // their Frost and Tint until one changes (GlassPrefs.folder).
-    val folderGlass: IconGlass = IconGlass.OFF,
-    // How frosted the window's glass is, 0 (clear) to 100 (frosted).
-    val folderGlassFrost: Int = 0,
-    // The colour over the window's glass as ARGB hex, its opacity in it;
-    // "" = none.
-    val folderGlassTint: String = "",
-    // How much the window's glass blurs what lies behind it, in percent,
-    // where the phone blurs (FolderBlur); 0 = none.
-    val folderGlassBlur: Int = 0,
     // VERTICAL scrolls the folder grid; HORIZONTAL, the default, pages it
     // (FolderScroll).
     val folderScroll: FolderScroll = FolderScroll.HORIZONTAL,
@@ -525,10 +480,7 @@ data class LauncherPrefs(
     val searchCalculator: Boolean = true,
     // Apps hidden from the drawer still turn up in search. Off by default.
     val searchHiddenApps: Boolean = false,
-    // Recent searches: kept and shown in the empty search window (#368).
     val searchHistory: Boolean = true,
-    // The recently opened apps in the empty search window (#509).
-    val searchRecentApps: Boolean = true,
     // Sets IME_FLAG_NO_PERSONALIZED_LEARNING on the search field. On by
     // default.
     val searchPrivateKeyboard: Boolean = true,
@@ -616,12 +568,6 @@ data class LauncherPrefs(
     val feedEnabled: Boolean = true,
     val feedEdgeSwipe: Boolean = true,
     val feedShowSearch: Boolean = true,
-    // The wallpaper's blur behind the feed page, as drawerBgBlur is the
-    // drawer's; 0 is off, the default.
-    val feedBgBlur: Int = 0,
-    // The shade over the wallpaper behind the feed, an ARGB string;
-    // "" is the default, half-opaque black (Pref.FEED_SHADE_DEFAULT).
-    val feedShadeColor: String = "",
     // The buttons at the feed bar's right end, as drawerActionButtons; the
     // date and Settings (the Feed page) until changed.
     val feedBarButtons: String = "DATE,SETTINGS",
@@ -690,14 +636,8 @@ data class DrawerGroup(
     // share one. A group stored before ids existed has its name as its id,
     // which is what tabs and the default tab already hold for it; a new
     // group gets a fresh one (newId).
-    val id: String = name,
-    // A folder's Hide label, as a placed folder has (LauncherItem.hideLabel).
-    // Never set on a tab.
-    val hideLabel: Boolean = false
+    val id: String = name
 ) {
-    // As LauncherItem.shownLabel.
-    val shownLabel: String get() = if (hideLabel) "" else name
-
     val hasCustomIcon: Boolean get() = iconName != null || !iconBase64.isNullOrEmpty()
 
     // A home or dock folder made from this drawer folder (Add to Home, or
@@ -722,9 +662,8 @@ data class DrawerGroup(
     // read parts 0..2, so a FOLDER group degrades to a TAB there. The keep
     // segment is "keep", "move" or absent (null). A custom icon adds pack,
     // name, "raw" and photo after it; none of them can hold a "|". An id
-    // other than the name comes next; an entry without one has its name as
+    // other than the name comes last; an entry without one has its name as
     // its id, so groups stored before ids keep the identity tabs hold them by.
-    // "hide" comes last for a folder whose label is hidden, always after an id.
     fun encode(): String {
         val base = "$name|${members.joinToString(",")}|$order|${type.name}|${if (smart) SMART_MARKER else ""}"
         val keep = when (keepInMain) {
@@ -735,8 +674,7 @@ data class DrawerGroup(
         val raw = if (iconRaw) RAW_MARKER else ""
         val icon = "${iconPack.orEmpty()}|${iconName.orEmpty()}|$raw|${iconBase64.orEmpty()}"
         return when {
-            hideLabel -> "$base|$keep|$icon|$id|$HIDE_MARKER"
-            // An id other than the name follows the segments before it.
+            // An id other than the name follows every other segment.
             id != name -> "$base|$keep|$icon|$id"
             hasCustomIcon -> "$base|$keep|$icon"
             keepInMain == null -> base
@@ -754,9 +692,7 @@ data class DrawerGroup(
         private const val ICON_RAW_FIELD = 8
         private const val ICON_PHOTO_FIELD = 9
         private const val ID_FIELD = 10
-        private const val HIDE_LABEL_FIELD = 11
         private const val RAW_MARKER = "raw"
-        private const val HIDE_MARKER = "hide"
         private const val ID_PREFIX = "#"
 
         // A fresh id: "#" and 12 random hex digits, never a ',' or
@@ -787,8 +723,7 @@ data class DrawerGroup(
                 iconName = parts.getOrNull(ICON_NAME_FIELD)?.ifEmpty { null },
                 iconBase64 = parts.getOrNull(ICON_PHOTO_FIELD)?.ifEmpty { null },
                 iconRaw = parts.getOrNull(ICON_RAW_FIELD) == RAW_MARKER,
-                id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name,
-                hideLabel = parts.getOrNull(HIDE_LABEL_FIELD) == HIDE_MARKER
+                id = parts.getOrNull(ID_FIELD)?.takeIf { it.isNotBlank() } ?: name
             )
         }
     }

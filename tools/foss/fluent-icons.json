@@ -4,7 +4,8 @@
   "license": "MIT",
   "kind": "data",
   "pulse": [
-    "app/src/main/java/com/umutk/pulse/FluentPaths.kt (tools/fetch_icons.py)"
+    "app/src/main/java/com/umutk/pulse/FluentPaths.kt (tools/fetch_icons.py)",
+    "supernova/src/main/res/drawable/ic_settings_*, ic_menu_* and other menu/toolbar glyphs (24 regular, one vector per icon)"
   ],
   "base": "not recorded",
   "track": "head"

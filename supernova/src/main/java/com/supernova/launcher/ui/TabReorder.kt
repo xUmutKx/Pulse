@@ -23,8 +23,6 @@ class TabReorder(
     private val tabs: TabLayout,
     // The bar's indicator colour, put back when a drag ends.
     private val indicatorColor: () -> Int,
-    // A duration under the launcher's animation settings (Animations.duration).
-    private val animationMs: (Long) -> Long,
     // The group tabs' ids in their new order.
     private val onMoved: (List<String>) -> Unit
 ) {
@@ -174,9 +172,7 @@ class TabReorder(
                 i in target until from -> view.width.toFloat()
                 else -> 0f
             }
-            if (other.translationX != shift) {
-                other.animate().translationX(shift).setDuration(animationMs(SHIFT_MS)).start()
-            }
+            if (other.translationX != shift) other.animate().translationX(shift).setDuration(SHIFT_MS).start()
         }
     }
 
