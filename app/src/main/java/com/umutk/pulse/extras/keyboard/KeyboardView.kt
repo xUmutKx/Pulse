@@ -2802,6 +2802,9 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 // the view of the items: list, two columns, or columns sized by the pictures
                 Text(when (KeyboardPrefs.clipLayout) { "grid" -> "▦"; "photos" -> "▥"; else -> "☰" }, color = th.text, fontSize = 18.sp,
                     modifier = Modifier.clickable { KeyboardPrefs.clipLayout = when (KeyboardPrefs.clipLayout) { "list" -> "grid"; "grid" -> "photos"; else -> "list" }; KeyboardPrefs.save(ctxForClip) }.padding(8.dp))
+                // the grid and photo layouts: one or two columns
+                if (KeyboardPrefs.clipLayout != "list") Text(if (KeyboardPrefs.clipCols == 1) "▯" else "▯▯", color = th.text, fontSize = 16.sp,
+                    modifier = Modifier.clickable { KeyboardPrefs.clipCols = if (KeyboardPrefs.clipCols == 1) 2 else 1; KeyboardPrefs.save(ctxForClip) }.padding(8.dp))
                 if (st.clipItems.any { !it.pinned }) Text(tr("Clear unpinned", "Sabitlenmeyenleri temizle"), color = th.accent, fontSize = 14.sp, modifier = Modifier.clickable { act.clipClear() }.padding(8.dp))
                 // the search, at the right end: a tap opens its box and the keys under the list
                 Box(Modifier.size(40.dp).clickable { st.clipQuery = "" }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "Search"), null, tint = th.text, modifier = Modifier.size(22.dp)) }
@@ -2863,11 +2866,11 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                 }
             }
             if (KeyboardPrefs.clipLayout == "photos") androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid(
-                androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(2), listMod.fillMaxWidth().padding(horizontal = 6.dp),
+                androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells.Fixed(KeyboardPrefs.clipCols), listMod.fillMaxWidth().padding(horizontal = 6.dp),
                 verticalItemSpacing = 6.dp, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(shown, key = { it.id }) { tile(it) }
             } else androidx.compose.foundation.lazy.grid.LazyVerticalGrid(
-                androidx.compose.foundation.lazy.grid.GridCells.Fixed(2), listMod.fillMaxWidth().padding(horizontal = 6.dp),
+                androidx.compose.foundation.lazy.grid.GridCells.Fixed(KeyboardPrefs.clipCols), listMod.fillMaxWidth().padding(horizontal = 6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 items(shown, key = { it.id }) { tile(it) }
             }
