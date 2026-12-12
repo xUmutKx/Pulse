@@ -1,10 +1,9 @@
 name: FlowNet library
 # Pulse Camera's optional AI alignment: builds libpulseflow.so (ncnn on the CPU + FlowNet's three layers + Pulse's JNI) and puts it, with
 # Photon camera's FlowNet-v2 model, on the release flow-1. The app downloads them only when the person turns AI alignment on.
+# Run by hand only: the app pins the SHA-256 of these files (FlowNet.kt), so a rebuild needs new sums there.
 on:
   workflow_dispatch:
-  push:
-    paths: [native/flownet/**, .github/workflows/flownet.yml]
 permissions:
   contents: write
 env:

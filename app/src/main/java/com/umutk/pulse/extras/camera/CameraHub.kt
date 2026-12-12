@@ -145,6 +145,10 @@ fun CameraHub(back: () -> Unit) {
     var video4k by remember { mutableStateOf(prefs.getBoolean("v4k", false)) }
     var video60 by remember { mutableStateOf(prefs.getBoolean("v60", false)) }
     var stabilise by remember { mutableStateOf(prefs.getBoolean("stab", true)) }
+    // AI alignment for Night and Unlimited: Photon's FlowNet, downloaded on request (FlowPack); off, or not downloaded, keeps the global shift
+    var aiAlign by remember { mutableStateOf(prefs.getBoolean("aialign", true)) }
+    var aiHave by remember { mutableStateOf(FlowPack.installed(ctx)) }
+    var aiLoad by remember { mutableStateOf<Float?>(null) }
     fun saveSettings() = prefs.edit().putString("ratio", ratio).putBoolean("hires", highRes).putInt("flash", flash).putBoolean("motion", motionOn)
         .putBoolean("grid", grid).putBoolean("level", level).putBoolean("peaking", peaking).putBoolean("histo", histo).putBoolean("sound", shutterSound)
         .putBoolean("watermark", watermark).putBoolean("rawtoo", rawToo).putBoolean("v4k", video4k).putBoolean("v60", video60).putBoolean("stab", stabilise).apply()
@@ -285,7 +289,7 @@ fun CameraHub(back: () -> Unit) {
                         while (n < total && (mode == CamMode.NIGHT || running)) {
                             busy = if (mode == CamMode.NIGHT) tr("Hold still · ${n + 1}/$total", "Sabit tut · ${n + 1}/$total") else tr("Merging ${n + 1} frames", "${n + 1} kare birleşiyor")
                             val j = engine.shoot(deviceDeg) { engine.fixed(it, iso, e) } ?: break
-                            withContext(Dispatchers.Default) { val b = Merge.decode(j, 8_000_000); (stack ?: Merge.Stack(b.width, b.height).also { stack = it }).add(b); b.recycle() }
+                            withContext(Dispatchers.Default) { val b = Merge.decode(j, 8_000_000); (stack ?: Merge.Stack(b.width, b.height, net = if (aiAlign && aiHave) FlowNet.get(ctx) else null).also { stack = it }).add(b); b.recycle() }
                             n++
                         }
                         running = false; busy = tr("Processing", "İşleniyor")
@@ -594,6 +598,30 @@ fun CameraHub(back: () -> Unit) {
                 SetRow(tr("4K video", "4K video"), video4k) { video4k = it; saveSettings() }
                 SetRow(tr("60 fps video", "60 fps video"), video60) { video60 = it; saveSettings() }
                 SetRow(tr("Video stabilisation", "Video sabitleme"), stabilise) { stabilise = it; saveSettings() }
+                if (FlowPack.supported) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("AI alignment (Night)", "Yapay zeka hizalama (Gece)"), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    val load = aiLoad
+                    when {
+                        load != null -> Text((load * 100).toInt().let { tr("$it%", "%$it") }, color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        aiHave -> {
+                            Box(Modifier.size(36.dp).clip(CircleShape).clickable { FlowPack.delete(ctx); aiHave = false }, contentAlignment = Alignment.Center) { PIcon("delete", Color.White, 20.dp) }
+                            Spacer(Modifier.width(8.dp))
+                            PSwitch(aiAlign) { aiAlign = it; prefs.edit().putBoolean("aialign", it).apply() }
+                        }
+                        else -> Row(Modifier.clip(RoundedCornerShape(50)).clickable {
+                            aiLoad = 0f
+                            scope.launch {
+                                val ok = FlowPack.download(ctx) { p -> scope.launch { aiLoad = p } }
+                                aiLoad = null; aiHave = ok && FlowPack.installed(ctx)
+                                if (!ok) android.widget.Toast.makeText(ctx, tr("Download failed", "İndirilemedi"), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PIcon("download", Yellow, 18.dp); Spacer(Modifier.width(6.dp))
+                            Text("${FlowPack.SIZE_MB} MB", color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
                 // the phone's camera app: capture requests of other apps, the camera key and the double press of the power key open here
                 var defRev by remember { mutableIntStateOf(0) }
                 val isDef = remember(defRev) { com.umutk.pulse.extraIsDefault(ctx, "CameraLauncher") }
