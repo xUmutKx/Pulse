@@ -30,7 +30,7 @@ internal object HtmlGames {
     class Item(val id: String, val name: String, val desc: String)
 
     private fun root(c: Context) = File(c.filesDir, "htmlgames").apply { mkdirs() }
-    fun dir(c: Context, id: String) = File(root(c), id)
+    fun dir(c: Context, id: String) = if (ArcadePack.owns(id)) ArcadePack.dir(c, id) else File(root(c), id)
     fun coverFile(c: Context, id: String) = File(dir(c, id), "cover.jpg")
     fun isHtml(pkg: String) = pkg.startsWith(PREFIX)
     fun idOf(pkg: String) = pkg.removePrefix(PREFIX)
@@ -40,12 +40,14 @@ internal object HtmlGames {
         List(a.length()) { i -> a.getJSONObject(i).let { Item(it.getString("id"), it.getString("name"), it.optString("desc")) } }
     }.getOrDefault(emptyList()).filter { File(dir(c, it.id), "index.html").isFile }
         // the games added before the drawn boxes get theirs once
-        .onEach { if (!File(dir(c, it.id), COVER_MARK).isFile) runCatching { makeCover(c, it.id, it.name, it.desc) } }
+        .onEach { if (!File(dir(c, it.id), COVER_MARK).isFile) runCatching { makeCover(c, it.id, it.name, it.desc) } } +
+        // the Arcade pack's games: their own cover where they came with one, a drawn box otherwise
+        ArcadePack.games(c).also { ArcadePack.drawCovers(c, it) }
 
     fun get(c: Context, pkg: String): Item? = list(c).firstOrNull { it.id == idOf(pkg) }
 
     private fun save(c: Context, l: List<Item>) {
-        val a = JSONArray(); l.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("desc", it.desc)) }
+        val a = JSONArray(); l.filter { !ArcadePack.owns(it.id) }.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("desc", it.desc)) }
         prefs(c).edit().putString("htmlGames", a.toString()).apply()
     }
 
@@ -97,6 +99,7 @@ internal object HtmlGames {
 
     fun remove(c: Context, pkg: String) {
         val id = idOf(pkg)
+        if (ArcadePack.owns(id)) { ArcadePack.hide(c, id); return }
         dir(c, id).deleteRecursively()
         save(c, list(c).filter { it.id != id })
     }
@@ -105,7 +108,7 @@ internal object HtmlGames {
     private const val COVER_MARK = "cover.v2"
 
     /** The box drawn for a web game when it is added (see [CoverArt]): its kind and mark read from its name and description. */
-    private fun makeCover(c: Context, id: String, name: String, desc: String) {
+    internal fun makeCover(c: Context, id: String, name: String, desc: String) {
         val (cat, icon) = CoverArt.guess("$name $desc")
         val bmp = CoverArt.draw(600, 900, name, icon, cat, name)
         File(dir(c, id), "cover.jpg").outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
@@ -182,4 +185,51 @@ class HtmlGameActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() { finish() }
+}
+
+/** The Arcade pack (extras/packs/arcade.zip, built by scripts/arcadepack.py): small web games, one folder each, shown with the web games
+ *  as "html:arc<folder>". Fetched once by itself when Game Hub lists its games and the pack is missing or older than this APK expects. */
+internal object ArcadePack {
+    const val ID = "arcade"
+    private const val P = "arc"
+    private var asked = false
+    fun owns(id: String) = id.startsWith(P) && !id.startsWith("h")
+    fun dir(c: Context, id: String) = File(com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID), id.removePrefix(P))
+    private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("arcHidden", emptySet()) ?: emptySet()
+    fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("arcHidden", hidden(c) + id).apply() }
+    @Volatile private var cache: Pair<Long, List<HtmlGames.Item>>? = null
+    fun games(c: Context): List<HtmlGames.Item> {
+        ensure(c)
+        val base = com.umutk.pulse.extras.store.StoreInstaller.dataDir(c, ID)
+        val stamp = base.lastModified()
+        val all = cache?.takeIf { it.first == stamp }?.second ?: (base.listFiles()?.filter { File(it, "index.html").isFile }?.sortedBy { it.name }?.map { d ->
+            val text = runCatching { File(d, "index.html").bufferedReader().use { r -> CharArray(4000).let { b -> String(b, 0, r.read(b).coerceAtLeast(0)) } } }.getOrDefault("")
+            val title = Regex("<title[^>]*>([^<]{1,80})</title>", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
+            val desc = Regex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']{1,300})", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim().orEmpty()
+            HtmlGames.Item(P + d.name, title ?: d.name.replaceFirstChar { it.uppercase() }, desc)
+        } ?: emptyList()).also { cache = stamp to it }
+        val h = hidden(c)
+        return all.filter { it.id !in h }
+    }
+    @Volatile private var drawing = false
+    /** Boxes for the games that came without a cover, drawn off the main thread. */
+    fun drawCovers(c: Context, l: List<HtmlGames.Item>) {
+        val miss = l.filter { !HtmlGames.coverFile(c, it.id).isFile }
+        if (miss.isEmpty() || drawing) return
+        drawing = true
+        val app = c.applicationContext
+        Thread { try { miss.forEach { runCatching { HtmlGames.makeCover(app, it.id, it.name, it.desc) } } } finally { drawing = false } }.start()
+    }
+    fun current(c: Context): Boolean {
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return true
+        val v = com.umutk.pulse.extras.store.StoreInstaller.installedVersion(c, m) ?: return false
+        return com.umutk.pulse.extras.store.compareVersions(m.surum, v) <= 0
+    }
+    /** Downloads the pack once per run when it is not there (or is older). */
+    fun ensure(c: Context) {
+        if (asked || current(c)) return
+        asked = true
+        val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return
+        if (com.umutk.pulse.extras.store.StoreInstaller.state(c, m) != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) runCatching { com.umutk.pulse.extras.store.StoreInstaller.download(c.applicationContext, m) }
+    }
 }

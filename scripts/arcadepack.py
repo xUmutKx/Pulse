@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+"""Builds extras/packs/arcade.zip, the Arcade web games of Game Hub.
+  arcadepack.py <games-folder>   one folder per game (its .html, art), covers in assets/arcade/<folder>.webp
+  arcadepack.py --zip <built>    only zips an already built folder (<id>/index.html, cover.jpg)
+Prints size and SHA-256: put them in the "arcade" entry of HdWalls.fallback (InlinePack.kt) and raise its version."""
+import base64, hashlib, io, os, re, shutil, sys, tempfile, zipfile
+root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
+out = os.path.join(root, 'extras', 'packs', 'arcade.zip')
+
+def build(src, dst):
+    from PIL import Image
+    covers = os.path.join(src, 'assets', 'arcade'); cov = {}
+    if os.path.isdir(covers):
+        for f in os.listdir(covers): cov[f.split('.')[0]] = os.path.join(covers, f)
+    def shrink(raw):
+        im = Image.open(io.BytesIO(raw)); im.load()
+        if max(im.size) > 1024: im.thumbnail((1024, 1024))
+        o = io.BytesIO(); im.save(o, 'WEBP', quality=72, method=6); b = o.getvalue()
+        return b if len(b) < len(raw) else raw
+    def rep(m):
+        try: return 'data:image/webp;base64,' + base64.b64encode(shrink(base64.b64decode(m.group(2)))).decode()
+        except Exception: return m.group(0)
+    n = 0
+    for d in sorted(os.listdir(src)):
+        p = os.path.join(src, d)
+        if d in ('assets', 'guides', 'experiments') or not os.path.isdir(p): continue
+        fs = os.listdir(p)
+        main = d + '.html' if d + '.html' in fs else ('index.html' if 'index.html' in fs else next((f for f in fs if f.endswith('.html')), None))
+        if not main: continue
+        o = os.path.join(dst, re.sub(r'[^a-z0-9]', '', d.lower())); os.makedirs(o)
+        for r, _, files in os.walk(p):
+            for f in files:
+                rel = os.path.relpath(os.path.join(r, f), p); b = open(os.path.join(r, f), 'rb').read()
+                name = 'index.html' if rel == main else rel
+                if name.endswith(('.html', '.js')):
+                    t = b.decode('utf-8', 'surrogateescape')
+                    if name.endswith('.html'): t = re.sub(r'^\s*<!--.*?-->\s*', '', t, count=1, flags=re.S)  # design notes, not the game
+                    t = re.sub(r'data:(image/(?:webp|png|jpeg));base64,([A-Za-z0-9+/=]+)', rep, t)
+                    b = t.encode('utf-8', 'surrogateescape')
+                os.makedirs(os.path.dirname(os.path.join(o, name)), exist_ok=True)
+                open(os.path.join(o, name), 'wb').write(b)
+        if d in cov:
+            im = Image.open(cov[d]).convert('RGB'); im.thumbnail((600, 900)); im.save(os.path.join(o, 'cover.jpg'), quality=82)
+        n += 1
+    print(n, 'games', file=sys.stderr)
+
+def pack(src):
+    files = sorted(os.path.relpath(os.path.join(d, f), src).replace(os.sep, '/') for d, _, fs in os.walk(src) for f in fs)
+    with zipfile.ZipFile(out, 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+        for rel in files:
+            info = zipfile.ZipInfo(rel, date_time=(2026, 1, 1, 0, 0, 0)); info.compress_type = zipfile.ZIP_DEFLATED
+            z.writestr(info, open(os.path.join(src, rel), 'rb').read())
+    data = open(out, 'rb').read(); print(len(data), hashlib.sha256(data).hexdigest())
+
+if sys.argv[1] == '--zip': pack(sys.argv[2])
+else:
+    t = tempfile.mkdtemp(); build(sys.argv[1], t); pack(t); shutil.rmtree(t)
