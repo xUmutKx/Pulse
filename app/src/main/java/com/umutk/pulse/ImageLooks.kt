@@ -114,13 +114,13 @@ private fun ImgFilmstrip(items: List<ImgSrc>, index: Int, onPick: (Int) -> Unit,
     // a finger on the strip: from its first drag until the strip (and its fling) has stopped
     var scrubbing by remember { mutableStateOf(false) }
     LaunchedEffect(ls) { ls.interactionSource.interactions.collect { if (it is androidx.compose.foundation.interaction.DragInteraction.Start) scrubbing = true } }
-    LaunchedEffect(ls) { androidx.compose.runtime.snapshotFlow { ls.isScrollInProgress }.collect { if (!it) scrubbing = false } }
     // the picture in the middle of the strip
     fun middle(): Int {
         val li = ls.layoutInfo
         val mid = (li.viewportStartOffset + li.viewportEndOffset) / 2
         return li.visibleItemsInfo.minByOrNull { kotlin.math.abs(it.offset + it.size / 2 - mid) }?.index ?: -1
     }
+    LaunchedEffect(ls) { androidx.compose.runtime.snapshotFlow { ls.isScrollInProgress }.collect { if (!it && scrubbing) { middle().let { m -> if (m >= 0) pick(m) }; scrubbing = false } } }
     LaunchedEffect(scrubbing) { if (scrubbing) androidx.compose.runtime.snapshotFlow { middle() }.collect { if (it >= 0) pick(it) } }
     // the current picture (a swipe of the big picture, a tap, the strip coming to rest) goes to the middle, unless a finger is on the strip
     LaunchedEffect(index, items.size, scrubbing) { if (!scrubbing && index in items.indices) runCatching { ls.animateScrollToItem(index) } }
@@ -128,7 +128,8 @@ private fun ImgFilmstrip(items: List<ImgSrc>, index: Int, onPick: (Int) -> Unit,
     androidx.compose.foundation.layout.BoxWithConstraints(modifier.fillMaxWidth().height(62.dp)) {
         // the padding that lets the first and the last picture reach the middle
         val pad = ((maxWidth - item) / 2).coerceAtLeast(0.dp)
-        LazyRow(state = ls, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = pad, vertical = 5.dp),
+        // a fling keeps gliding (decay) and comes to rest with a picture in the middle
+        LazyRow(state = ls, flingBehavior = androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior(ls), modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = pad, vertical = 5.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
             itemsIndexed(items, key = { _, s -> s.uri.toString() }) { i, s ->
                 val on = i == index

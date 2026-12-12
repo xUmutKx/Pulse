@@ -4,6 +4,7 @@ import android.graphics.Typeface
 import androidx.compose.foundation.background
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -146,7 +147,7 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
         Box(Modifier.align(Alignment.TopEnd).padding(top = with(androidx.compose.ui.platform.LocalDensity.current) { (frac * trackPx).toDp() })
             .size(width = 28.dp, height = 56.dp)
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectVerticalDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, dy ->
+                detectVerticalDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, dy ->
                     ch.consume()
                     val ed = h.ed ?: return@detectVerticalDragGestures
                     val f = (frac + dy / trackPx).coerceIn(0f, 1f); frac = f
