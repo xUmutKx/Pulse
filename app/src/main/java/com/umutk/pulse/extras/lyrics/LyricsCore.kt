@@ -70,6 +70,15 @@ fun parseLrc(lrc: String): List<LrcLine> {
     for (raw in lrc.lines()) {
         val stamps = stamp.findAll(raw).toList()
         if (stamps.isEmpty()) continue
+        // the word-by-word LRC that puts a [mm:ss.xx] before every word instead of a <mm:ss.xx> ("[00:12.30]Hello [00:12.80]world[00:13.40]"): the stamps at the start
+        // are the line's, the ones after its first word are the words' (read as the usual word tags; a line that only repeats stamps at its start is not this shape)
+        val lead = run { var pos = raw.length - raw.trimStart().length; var n = 0; while (n < stamps.size && stamps[n].range.first == pos) { pos = stamps[n].range.last + 1; n++ }; n }
+        if (lead in 1 until stamps.size && raw.substring(stamps[lead - 1].range.last + 1, stamps[lead].range.first).isNotBlank()) {
+            val asTags = raw.substring(0, stamps[lead - 1].range.last + 1) + "<" + stamps[lead - 1].value.trim('[', ']') + ">" +
+                raw.substring(stamps[lead - 1].range.last + 1).replace(stamp) { "<" + it.value.trim('[', ']') + ">" }
+            out += parseLrc(asTags)
+            continue
+        }
         // word-by-word tags <00:12.30>, stray stamps in the text, and lines that are only numbers (a broken file shows seconds) are not lyrics
         val body = raw.substring(stamps.last().range.last + 1)
         val text = body.replace(wordTag, "").replace(stamp, "").trim()

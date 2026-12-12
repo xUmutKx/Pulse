@@ -104,6 +104,11 @@ object LiveLyrics {
     /** How many lines the lock screen shows: the one sung and the next ones (1 to 5, 2 by default; as LockArt 4.9). */
     /** The line in the status bar, word by word. */
     fun statusBar(c: Context) = prefs(c).getBoolean("status_bar", false)
+    /** The words being sung, one after another, at the top left of the status bar beside the live notification, in Pulse's font; only for lyrics with word or syllable times. Off by default. */
+    fun wordChip(c: Context) = prefs(c).getBoolean("word_chip", false)
+    /** Where that strip starts, as a share of the screen width from the left (beside the clock and the live notification by default). */
+    fun wordChipX(c: Context): Float = prefs(c).getFloat("word_chip_x", 0.30f).coerceIn(0f, 0.7f)
+    fun setWordChipX(c: Context, v: Float) = prefs(c).edit().putFloat("word_chip_x", v.coerceIn(0f, 0.7f)).apply()
     fun lockLines(c: Context): Int = prefs(c).getInt("lock_lines", 2).coerceIn(1, 5)
     fun setLockLines(c: Context, v: Int) = prefs(c).edit().putInt("lock_lines", v.coerceIn(1, 5)).apply()
     /** How a new line comes in on the lock screen: "up" (the lines move up like a list, the default), "fade", "zoom" or "none" (as LockArt). */
@@ -285,8 +290,10 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
                 runCatching { tick() }
                 // a line must reach the notification as it is sung: twice a second while playing, five times a second for the lock screen lyrics
                 val lockLyrics = LiveLyrics.lockScreen(ctx) && engine.state.value.isPlaying && lockedNow()
+                // the word strip moves with each word: about eight times a second while it is up
+                val chip = LiveLyrics.wordChip(ctx) && engine.state.value.isPlaying && WordChipLyrics.showing
                 // screen off: nobody sees the line, so nothing is redrawn (battery); it catches up at once when the screen comes on
-                delay(if (!pm.isInteractive) (if (engine.state.value.isPlaying) 3_000L else 30_000L) else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
+                delay(if (!pm.isInteractive) (if (engine.state.value.isPlaying) 3_000L else 30_000L) else if (chip) 120L else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
             }
         }
     }
@@ -344,7 +351,8 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
             val pos = engine.positionMs + AHEAD_MS
             val lines = LiveLyrics.lineAt(res, pos)
             val cl = LiveLyrics.currentLine(res, pos)
-            val sung = if (cl != null && cl.words.isNotEmpty() && LiveLyrics.wordSync(ctx)) LiveLyrics.sungChars(cl, pos) else -1
+            // the window is drawn at once (no notification lag): the words are lit at their own time, not the notification's 0.7 s early
+            val sung = if (cl != null && cl.words.isNotEmpty() && LiveLyrics.wordSync(ctx)) LiveLyrics.sungChars(cl, engine.positionMs + WORD_AHEAD_MS) else -1
             // a gap between two lines keeps the last one on screen instead of blinking the window out
             if (lines != null && lines.second.isNotBlank()) {
                 val more = LiveLyrics.linesFrom(res, pos, LiveLyrics.lockLines(ctx) - 1).drop(1).filter { it.isNotBlank() }
@@ -361,10 +369,23 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
             val cl = LiveLyrics.currentLine(res, pos)
             val ln = LiveLyrics.lineAt(res, pos)?.second?.takeIf { it.isNotBlank() }
             if (ln != null) {
-                val k = if (cl != null && cl.words.isNotEmpty()) LiveLyrics.sungChars(cl, pos) else -1
+                val k = if (cl != null && cl.words.isNotEmpty()) LiveLyrics.sungChars(cl, engine.positionMs + WORD_AHEAD_MS) else -1
                 StatusLyrics.show(ctx, ln, if (k > 0) ln.take(k) else ln)
             }
         } else StatusLyrics.hide(ctx)
+        // the word strip beside the live notification: the words of the line one by one as they are sung, only when the lyrics have word (or syllable) times
+        if (LiveLyrics.wordChip(ctx) && st.isPlaying && cur != null && pm.isInteractive && !lockedNow()) {
+            val res = LiveLyrics.resultFor(ctx, cur)
+            val wp = engine.positionMs + WORD_AHEAD_MS
+            val cl = LiveLyrics.currentLine(res, wp)
+            val wi = cl?.words?.indexOfLast { it.timeMs <= wp } ?: -1
+            when {
+                res == null || res.lines.none { it.words.isNotEmpty() } -> WordChipLyrics.hide(ctx)
+                cl != null && wi >= 0 -> WordChipLyrics.show(ctx, cl, wi)
+                // a line without word times, or the gap before the first word: the last words stay a moment, then the strip goes
+                else -> WordChipLyrics.idle(ctx)
+            }
+        } else WordChipLyrics.hide(ctx)
         var line = if (wanted && st.isPlaying) {
             st.current?.let { LiveLyrics.lineAt(LiveLyrics.resultFor(ctx, it), engine.positionMs + AHEAD_MS) }?.second?.takeIf { it.isNotBlank() }
         } else null
@@ -387,6 +408,8 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
 
     /** The notification is drawn a moment after the tick: the lines are taken a little early so they do not trail the voice. */
     private val AHEAD_MS = 700
+    /** The windows (lock screen, status bar, word strip) are drawn at once: their words are taken only a little early. */
+    private val WORD_AHEAD_MS = 120
 
     // the last line shown and the song it belongs to, so a gap between lines keeps it instead of blanking the notification out
     private var lastLineText: String? = null
@@ -492,6 +515,8 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
     var player by remember { mutableStateOf(LiveLyrics.player(c)) }
     var floating by remember { mutableStateOf(LiveLyrics.floating(c)) }
     var sbar by remember { mutableStateOf(LiveLyrics.statusBar(c)) }
+    var chipOn by remember { mutableStateOf(LiveLyrics.wordChip(c)) }
+    var chipX by remember { mutableStateOf(LiveLyrics.wordChipX(c)) }
     var notif by remember { mutableStateOf(LiveLyrics.notification(c)) }
     var lock by remember { mutableStateOf(LiveLyrics.lockScreen(c)) }
     var spread by remember { mutableStateOf(LiveLyrics.spreadPlain(c)) }
@@ -566,6 +591,16 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
                 if (it) MiniLyrics.start(c) else MiniLyrics.stop(c)
             }
             SwitchRow(tr("In the status bar, word by word", "Durum çubuğunda, kelime kelime"), sbar) { sbar = it; LiveLyrics.set(c, "status_bar", it) }
+            SwitchRow(tr("Beside the live notification, one word at a time", "Canlı bildirimin yanında, kelime kelime"), chipOn) {
+                chipOn = it; LiveLyrics.set(c, "word_chip", it)
+                if (!it) WordChipLyrics.hide(c)
+                else if (com.umutk.pulse.features.CoverAccessibilityService.instance == null && !com.umutk.pulse.Compat.canOverlay(c))
+                    runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${c.packageName}")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            if (chipOn) {
+                Text(tr("Position", "Konum"), color = T.sub, fontSize = 12.sp)
+                com.umutk.pulse.PSlider(chipX, { chipX = it; LiveLyrics.setWordChipX(c, it); WordChipLyrics.place(c) }, 0f..0.7f, onDone = {})
+            }
             Text(tr("Always-on display: needs the LSPosed module, not in this build yet", "Ambiyans ekranı: LSPosed modülü gerekir, bu sürümde yok"), color = T.sub, fontSize = 12.sp)
         }
         SettingsSection(tr("Look", "Görünüm"), startOpen = true) {

@@ -555,6 +555,8 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             // whether Pulse's launcher is the window in front (the keyboard and the system's own panels do not count as another app)
             if (p == packageName && k.contains("LauncherActivity")) launcherFront = true
             else if (p != packageName && !p.contains("systemui", true) && !p.contains("inputmethod", true) && !p.contains("keyboard", true)) launcherFront = false
+            // a home screen came to the front (Pulse's launcher or any other): the lock screen lyrics go at once, they must not stay over the home screen while the unlock finishes
+            if ((p == packageName && k.contains("LauncherActivity")) || (p != packageName && p in homePackages())) com.umutk.pulse.extras.lyrics.LockLyricsOverlay.homeShown(this)
             // the lock screen itself has a camera shortcut (a window or view with "camera" in its name, drawn the moment the screen wakes): that is not the camera opening
             val sys = p.contains("systemui", true) || p.contains("keyguard", true) || p.contains("lockscreen", true) || p.contains("launcher", true)
             if (p != packageName && !sys && (p.contains("camera", true) || k.contains("camera", true))) {
@@ -566,6 +568,12 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
         if (event?.eventType == android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED &&
             com.umutk.pulse.extras.lyrics.LockLyricsOverlay.focusMeansTyping(event)) com.umutk.pulse.extras.lyrics.LockLyricsOverlay.suppress(this)
     }
+    private var homes: Set<String>? = null
+    /** The apps that can be the home screen (asked once). */
+    private fun homePackages(): Set<String> = homes ?: runCatching {
+        packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .map { it.activityInfo.packageName }.filter { it != "android" && it != packageName }.toSet()
+    }.getOrDefault(emptySet()).also { homes = it }
     override fun onInterrupt() {}
     override fun onUnbind(intent: Intent?): Boolean { runCatching { EdgePanel.hide(this) }; tick.removeCallbacks(idleCheck); if (instance === this) instance = null; runCatching { unregisterReceiver(power) }; return super.onUnbind(intent) }
     override fun onDestroy() { if (instance === this) instance = null; super.onDestroy() }

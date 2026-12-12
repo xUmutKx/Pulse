@@ -90,9 +90,10 @@ object LockLyricsOverlay {
         watchCtx = app; quietSince = 0L
         watch.removeCallbacks(tick); watch.postDelayed(tick, 2000L)
         if (unlockRx == null) {
-            val rx = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: android.content.Intent) { hide(app) } }
+            // unlocked, or a home screen came to the front (Pulse's launcher tells it from its own process): the window goes at once, not on the next check
+            val rx = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: android.content.Intent) { if (i.action == HOME_SHOWN) homeShown(app) else hide(app) } }
             runCatching {
-                val f = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT)
+                val f = android.content.IntentFilter(android.content.Intent.ACTION_USER_PRESENT).apply { addAction(HOME_SHOWN) }
                 if (android.os.Build.VERSION.SDK_INT >= 33) app.registerReceiver(rx, f, Context.RECEIVER_NOT_EXPORTED) else app.registerReceiver(rx, f)
                 unlockRx = rx
             }
@@ -127,7 +128,7 @@ object LockLyricsOverlay {
         val fs = fontSize(app)
         if (now != null && kotlin.math.abs(now!!.textSize / (app.resources.displayMetrics.scaledDensity.takeIf { it > 0f } ?: 1f) - fs) > .6f) { now?.textSize = fs; more.forEach { it.textSize = fs - 4f } }
         // with word times the words sung are white and the ones to come dimmer, so the line fills as it is sung
-        val shown: CharSequence = if (sung >= 0) LiveLyrics.sungSpan(current, sung, Color.WHITE, 0x88FFFFFF.toInt()) else current
+        val shown: CharSequence = if (sung >= 0) LiveLyrics.sungSpan(current, sung, Color.WHITE, 0x5CFFFFFF) else current
         val changed = now?.text?.toString() != current
         if (changed) {
             // a new line comes in the way chosen (as LockArt): the lines move up like a list, fade, zoom, or just change
@@ -209,6 +210,21 @@ object LockLyricsOverlay {
         box = l; now = a; next = made.firstOrNull(); more.clear(); more.addAll(made); host = base
         startWatch(app)
         return true
+    }
+
+    /** Sent by Pulse's launcher (its own process) each time the home screen comes to the front. */
+    const val HOME_SHOWN = "com.umutk.pulse.action.HOME_SHOWN"
+
+    /** The home screen is in front: whatever the lock state still says during the unlock animation, the lyrics go now and stay away until the screen goes off. */
+    fun homeShown(ctx: Context) {
+        // the very moment of waking, with the lock screen still up, is not the home screen in front (a launcher may stir behind the lock screen then)
+        if (android.os.SystemClock.elapsedRealtime() - screenOnAt < 1500L && lockedNow(ctx.applicationContext)) return
+        suppress(ctx)
+    }
+
+    /** Pulse's launcher came to the front: tells the window (it lives in the music's process) to go. */
+    fun tellHomeShown(ctx: Context) {
+        runCatching { ctx.sendBroadcast(android.content.Intent(HOME_SHOWN).setPackage(ctx.packageName)) }
     }
 
     fun hide(ctx: Context) {

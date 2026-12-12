@@ -132,11 +132,22 @@ object Lyrics {
         val key = "w2|${artist.trim().lowercase()}|${title.trim().lowercase()}"
         if (missed(app, key, 24L * 3600 * 1000)) return false
         val sec = (durationMs / 1000).toInt().takeIf { it > 0 }
-        var rec = runCatching { wordUpgrade(LrclibClient(LyricsCache(null)), title, artist, sec) }.getOrNull()
-        if (rec == null && netease(app)) rec = runCatching { NeteaseClient.find(title, artist, durationMs) }.getOrNull()?.takeIf { it.hasWords }
-        val res = rec?.let { toResult(it, "lrclib") }
-        if (res == null || !sameWords(local, res)) { markMiss(app, key); return false }
-        return runCatching { editFile(app, path).apply { parentFile?.mkdirs() }.writeText(lrcText(res)) }.isSuccess
+        // each source in turn (LRCLIB, NetEase, then BetterLyrics / LyricsPlus / Unison / SimpMusic / QQ / KuGou with their Apple-style TTML and syllable times):
+        // the first word-timed find whose lines are the song's lines is kept
+        val tries = ArrayList<suspend () -> LyricsRecord?>()
+        tries.add { wordUpgrade(LrclibClient(LyricsCache(null)), title, artist, sec) }
+        if (netease(app)) tries.add { NeteaseClient.find(title, artist, durationMs)?.takeIf { it.hasWords } }
+        tries.add { MoreLyrics.find(title, artist, null, durationMs)?.first?.takeIf { WordLyrics.hasWordTags(it) }?.let { LyricsRecord(0, title, artist, null, false, null, it) } }
+        var res: LyricsResult? = null
+        for (f in tries) {
+            val r = runCatching { f() }.getOrNull()?.let { toResult(it, "lrclib") } ?: continue
+            if (r.lines.any { it.words.isNotEmpty() } && sameWords(local, r)) { res = r; break }
+        }
+        if (res == null) { markMiss(app, key); return false }
+        val ok = runCatching { editFile(app, path).apply { parentFile?.mkdirs() }.writeText(lrcText(res)) }.isSuccess
+        // the song gets its word times now, not only the next time it is played: what was kept in memory for it is dropped
+        if (ok) { forget(title, durationMs, path); LiveLyrics.dropped() }
+        return ok
     }
 
     /** The lyrics kept on the phone for a song (its tag, a .lrc beside it), without any search; null when it has none. */
@@ -411,7 +422,13 @@ object Lyrics {
     /** LRC text gives synced lines, anything else becomes unsynced lines. */
     internal fun fromText(text: String, source: String): LyricsResult? {
         if (text.isBlank() || text.trim().equals("null", true)) return null
-        val timed = parseLrc(text)
+        // the other word-timed shapes become an enhanced LRC first: Apple-style TTML (a span per word or syllable), and NetEase / QQ's "[start,length]word(start,length,0)"
+        val asLrc = when {
+            Regex("""<tt[\s>]""", RegexOption.IGNORE_CASE).containsMatchIn(text) || text.contains("&lt;tt", true) -> MoreLyrics.toLrc(text)
+            Regex("""^\s*\[\d+,\d+]""", RegexOption.MULTILINE).containsMatchIn(text) -> WordLyrics.fromYrc(text)
+            else -> null
+        } ?: text
+        val timed = parseLrc(asLrc)
         if (timed.isNotEmpty()) return LyricsResult(timed.map { LyricLine(it.timeMs, it.text, it.words) }, true, source)
         return LyricsResult(text.lines().map { LyricLine(-1, it.trim()) }, false, source)
     }
