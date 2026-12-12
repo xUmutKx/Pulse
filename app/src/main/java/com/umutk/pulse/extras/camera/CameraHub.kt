@@ -607,7 +607,7 @@ fun CameraHub(back: () -> Unit) {
                         aiHave -> {
                             Box(Modifier.size(36.dp).clip(CircleShape).clickable { FlowPack.delete(ctx); aiHave = false }, contentAlignment = Alignment.Center) { PIcon("delete", Color.White, 20.dp) }
                             Spacer(Modifier.width(8.dp))
-                            PSwitch(aiAlign) { aiAlign = it; prefs.edit().putBoolean("aialign", it).apply() }
+                            PSwitch(aiAlign, { aiAlign = it; prefs.edit().putBoolean("aialign", it).apply() })
                         }
                         else -> Row(Modifier.clip(RoundedCornerShape(50)).clickable {
                             aiLoad = 0f
