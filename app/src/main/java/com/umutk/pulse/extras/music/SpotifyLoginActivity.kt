@@ -32,12 +32,17 @@ import com.umutk.pulse.tr
 
 /**
  * Spotify's sign-in page on a whole screen of its own (inside a dialog the page stayed grey). The jar is the app's own, so a Spotify
- * session already open in Pulse's browser is taken at once; otherwise the sp_dc cookie is picked up the moment Spotify sets it,
- * saved, and the screen closes. Nothing is cleared first: other sites stay signed in.
+ * session already open in Pulse's browser is taken when Spotify still accepts it; otherwise the sp_dc cookie is picked up the moment
+ * Spotify sets it, saved, and the screen closes. Only a dead Spotify session is cleared: other sites stay signed in.
+ *
+ * The screen used to take any sp_dc it found in the jar before it even showed, and close: a dead cookie (written back into the jar by
+ * every token fetch) made both sign-in buttons look as if they did nothing. Now a cookie that is already there is checked first.
  */
 class SpotifyLoginActivity : ComponentActivity() {
     private val main = Handler(Looper.getMainLooper())
     private var done = false
+    /** The sp_dc that was in the jar when the screen opened and that Spotify turned down: never taken as a new sign-in. */
+    @Volatile private var stale: String? = null
 
     private fun cookie(): String? {
         val cm = CookieManager.getInstance()
@@ -47,7 +52,7 @@ class SpotifyLoginActivity : ComponentActivity() {
 
     private fun check() {
         if (done) return
-        val v = cookie() ?: return
+        val v = cookie()?.takeIf { it != stale } ?: return
         done = true
         CookieManager.getInstance().flush()
         ArtCanvas.setSpDc(this, v)
@@ -63,8 +68,24 @@ class SpotifyLoginActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CookieManager.getInstance().setAcceptCookie(true)
-        check()
-        if (done) return
+        // a session already in the jar: checked against Spotify before it counts (the page waits meanwhile, so a dead session does not
+        // carry it straight past the sign-in form); a dead one is cleared and the sign-in form opens
+        val found = cookie()
+        val checking = androidx.compose.runtime.mutableStateOf(found != null)
+        if (found != null) {
+            stale = found
+            Thread {
+                ArtCanvas.setSpDc(this, found)
+                val ok = runCatching { ArtCanvas.spotifyToken(this) }.getOrNull() != null
+                main.post {
+                    if (isFinishing || isDestroyed) return@post
+                    if (ok) { done = true; setResult(RESULT_OK); finish(); return@post }
+                    ArtCanvas.forgetBadSignIn(this)
+                    // the jar is cleared on the main thread by the line above; the page loads after it
+                    main.post { checking.value = false; web?.loadUrl(LOGIN) }
+                }
+            }.start()
+        }
         // "desktop": the computer version of the page (opened from "Sign in in the browser"); the phone page is the default
         val desktopStart = intent.getBooleanExtra(EXTRA_DESKTOP, false)
         setContent {
@@ -80,6 +101,10 @@ class SpotifyLoginActivity : ComponentActivity() {
                         com.umutk.pulse.PIcon(if (desktop) "phone" else "tablet", Color.White, 20.dp)
                     }
                     Box(Modifier.size(44.dp).clickable { web?.reload() }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("refresh", Color.White, 20.dp) }
+                }
+                if (checking.value) Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Color(0xFF1DB954), strokeWidth = 2.dp)
+                    androidx.compose.material3.Text(tr("Checking your Spotify session…", "Spotify oturumun kontrol ediliyor…"), color = Color.White.copy(alpha = .7f), fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp))
                 }
                 if (progress in 1..99) androidx.compose.material3.LinearProgressIndicator(progress = { progress / 100f }, modifier = Modifier.fillMaxWidth(), color = Color(0xFF1DB954), trackColor = Color.Transparent)
                 AndroidView({ c ->
@@ -104,7 +129,8 @@ class SpotifyLoginActivity : ComponentActivity() {
                                 return true
                             }
                         }
-                        loadUrl(LOGIN)
+                        // while a session found in the jar is checked, the page waits (it loads when the check ends)
+                        if (!checking.value) loadUrl(LOGIN)
                         web = this
                     }
                 }, Modifier.fillMaxWidth().weight(1f), onRelease = { runCatching { it.stopLoading(); it.destroy() }; web = null })
