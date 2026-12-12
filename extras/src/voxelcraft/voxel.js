@@ -105,7 +105,7 @@ Voxel={
   this.mobs=[];this.animals=[];this.tnts=[];this.drops=[];this.golems=0;this.goal=0;this.mineT=0;this.mineAt=null;this.swing=0;this.menu=null;this.saveT=0;this.ovT=0;this.creative=false;
   this.inv={};this.bp={};this.hot=[0,0,0,0,0,0,0,0,0];this.sel=0;this.time=this.DAYLEN*.3;
   this.buildHud();
-  const ii=new Image();ii.onload=()=>{this.itemsImg=ii;this._ic={};if(this.ready){this.drawHud();this.refreshHand()}};ii.src="items.png";
+  const ii=new Image();ii.onload=()=>{this.itemsImg=ii;this._ic={};this._ic3={};if(this.ready){this.drawHud();this.refreshHand()}};ii.src="items.png";
   const img=new Image();img.onload=()=>{const i2=new Image();i2.onload=()=>{this._t2=i2;const i3=new Image();i3.onload=()=>{this._t3=i3;this.start(img)};i3.onerror=()=>this.start(img);i3.src="terrain3.png"};i2.onerror=()=>this.start(img);i2.src="terrain2.png"};img.onerror=()=>this.start(null);img.src="terrain.png"},
  start(img){if(!this.a)return;
   const c=document.createElement("canvas");c.width=256;c.height=768;const x=c.getContext("2d");
@@ -493,11 +493,15 @@ Voxel={
    else if(id===108){P("#3a8a2a",[[3,10,10,2]]);P("#e84a4a",[[4,5,8,5]]);P("#222",[[6,7,1,1],[9,7,1,1]])}}
   (this._icC=this._icC||{})[id]=c;return this._ic[id]=c.toDataURL()},
  /* the picture of an item in the inventory, hotbar and lists: furniture, figures and every item that is not a block are photographed from their 3D model at a corner angle on a see-through background (blocks keep their little cube); the flat picture stays for the hand and the dropped item */
- icon3(id){this._ic3=this._ic3||{};if(this._ic3[id])return this._ic3[id];const flat=this.icon(id);if(this.B[id]&&!this.FURN[id]||!window.THREE||!this.atlasCanvas)return flat;let src=null;try{src=this.icon3r(id)}catch(e){src=null}return this._ic3[id]=src||flat},
+ icon3(id){this._ic3=this._ic3||{};if(this._ic3[id])return this._ic3[id];const flat=this.icon(id);const Bk=this.B[id];if(Bk&&!this.FURN[id]&&(Bk.cross||Bk.door||!Bk.t||!this.atlas)||!window.THREE||!this.atlasCanvas)return flat;let src=null;try{src=this.icon3r(id)}catch(e){src=null}return this._ic3[id]=src||flat},
  icon3r(id){const S=96;if(!this._icR){const cv=document.createElement("canvas");cv.width=cv.height=S;const R=new THREE.WebGLRenderer({canvas:cv,alpha:true,antialias:true,preserveDrawingBuffer:true});R.setPixelRatio(1);R.setSize(S,S,false);R.setClearColor(0x000000,0);this._icR=R;
    const sc=this._icS=new THREE.Scene();sc.add(new THREE.AmbientLight(0xffffff,.62));const d=new THREE.DirectionalLight(0xffffff,.7);d.position.set(-3,6,-4);sc.add(d);const d2=new THREE.DirectionalLight(0xffffff,.25);d2.position.set(4,2,3);sc.add(d2);this._icCam=new THREE.OrthographicCamera(-1,1,1,-1,.01,100)}
   const R=this._icR,sc=this._icS,cam=this._icCam,ft=this.FURN[id];let o,dir;
-  if(ft){o=this.furnMesh({type:ft,x:-.5,y:0,z:-.5,r:0,col:"#c62828"});o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=false}});dir=new THREE.Vector3(-1,.82,-1.25)}
+  /* a block: a real cube of its own textures, top lit, the two sides in two shades (as the original's inventory shows them) */
+  const Bc=!ft&&this.B[id];if(Bc&&Bc.t&&!Bc.cross){const t=Bc.t,fT=[t[1]??t[0],t[1]??t[0],t[0],t[2]??t[0],t[1]??t[0],t[1]??t[0]],sh=[.8,.8,1,.5,.62,.62],geo=new THREE.BoxGeometry(1,1,1),uv=geo.attributes.uv;
+   for(let f=0;f<6;f++){const tt=fT[f],u0=(tt%16)/16,v1=1-(tt>>4)/48;for(let k=0;k<4;k++){const i=f*4+k;uv.setXY(i,u0+uv.getX(i)/16,v1-1/48+uv.getY(i)/48)}}
+   const ms=sh.map(k=>new THREE.MeshBasicMaterial({map:this.atlas,color:new THREE.Color(k,k,k),alphaTest:.5,transparent:false}));o=new THREE.Group();o.add(new THREE.Mesh(geo,ms));dir=new THREE.Vector3(1,.82,1)}
+  else if(ft){o=this.furnMesh({type:ft,x:-.5,y:0,z:-.5,r:0,col:"#c62828"});o.traverse(m=>{if(m.isMesh){m.castShadow=false;m.receiveShadow=false}});dir=new THREE.Vector3(-1,.82,-1.25)}
   else{const c=this._icC&&this._icC[id];if(!c)return null;const m=this.extrude(c,1);o=new THREE.Group();o.add(m);m.rotation.set(.12,-.55,0);dir=new THREE.Vector3(0,.12,1)}
   sc.add(o);o.updateMatrixWorld(true);const box=new THREE.Box3().setFromObject(o),ctr=box.getCenter(new THREE.Vector3());dir.normalize();
   cam.position.copy(ctr).addScaledVector(dir,20);cam.lookAt(ctr);cam.updateMatrixWorld(true);
@@ -883,7 +887,7 @@ Voxel={
  /* a pack read by an older version put pictures of the classic layout (cake, doors, wheat) on tiles the game uses for other blocks: those tiles are left out, the game's own art shows */
  packTiles(){let l=JSON.parse(localStorage.getItem("vxPackTiles")||"[]");if(localStorage.getItem("vxPackVer")!=="2"){const bad=new Set([25,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101,103,104,113,114,116,117,119,120,121,122,128,129,130,132,144,145,177,178,193]);l=l.filter(t=>!bad.has(t));localStorage.setItem("vxPackTiles",JSON.stringify(l));localStorage.setItem("vxPackVer","2")}return l},
  texMode(){const m=localStorage.getItem("vxTexMode");return m==="classic"||m==="pack"&&localStorage.getItem("vxPackAtlas")?m:"modern"},
- packDone(){if(this.atlas)this.atlas.needsUpdate=true;this._ic={};this._ftx={};if(this.ready){this.drawHud();this.refreshHand();if(this.buildFurn)this.buildFurn()}},
+ packDone(){if(this.atlas)this.atlas.needsUpdate=true;this._ic={};this._ic3={};this._ftx={};if(this.ready){this.drawHud();this.refreshHand();if(this.buildFurn)this.buildFurn()}},
  async packLoad(file){const buf=new Uint8Array(await file.arrayBuffer()),dv=new DataView(buf.buffer),files={};
   // the zip's central directory: every block texture (textures/block/ or textures/blocks/) by its name
   let e=buf.length-22;while(e>0&&dv.getUint32(e,true)!==0x06054b50)e--;if(e<=0)throw new Error("zip");let n=dv.getUint16(e+10,true),q=dv.getUint32(e+16,true);
