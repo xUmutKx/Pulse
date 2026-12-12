@@ -13,8 +13,10 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CaptureRequest
 import android.media.MediaActionSound
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.provider.MediaStore
 import android.util.Size
 import android.view.OrientationEventListener
 import android.view.TextureView
@@ -117,8 +119,17 @@ fun CameraHub(back: () -> Unit) {
     var front by remember { mutableStateOf(false) }
     val cam = cams.firstOrNull { it.front == front } ?: cams.firstOrNull()
 
+    // started by another app or by the system as the phone's camera: a capture request hands its picture or clip back and closes
+    val act = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity } }
+    val action = act?.intent?.action.orEmpty()
+    val capture = when (action) { MediaStore.ACTION_IMAGE_CAPTURE, MediaStore.ACTION_IMAGE_CAPTURE_SECURE -> "image"; MediaStore.ACTION_VIDEO_CAPTURE -> "video"; else -> null }
+    val captureOut = remember { if (Build.VERSION.SDK_INT >= 33) act?.intent?.getParcelableExtra(MediaStore.EXTRA_OUTPUT, Uri::class.java) else @Suppress("DEPRECATION") act?.intent?.getParcelableExtra<Uri>(MediaStore.EXTRA_OUTPUT) }
+    // opened over the lock screen (double press of the power key): no gallery, nothing of the phone shows
+    val secure = action.endsWith("_SECURE")
+    LaunchedEffect(secure) { if (secure && Build.VERSION.SDK_INT >= 27) act?.setShowWhenLocked(true) }
+
     // settings, kept between visits
-    var mode by remember { mutableStateOf(CamMode.PHOTO) }
+    var mode by remember { mutableStateOf(if (capture == "video" || action == MediaStore.INTENT_ACTION_VIDEO_CAMERA) CamMode.VIDEO else CamMode.PHOTO) }
     var ratio by remember { mutableStateOf(prefs.getString("ratio", "3:4") ?: "3:4") }      // 3:4, 9:16, 1:1, Full
     var highRes by remember { mutableStateOf(prefs.getBoolean("hires", false)) }
     var flash by remember { mutableIntStateOf(prefs.getInt("flash", 0)) }
@@ -134,6 +145,10 @@ fun CameraHub(back: () -> Unit) {
     var video4k by remember { mutableStateOf(prefs.getBoolean("v4k", false)) }
     var video60 by remember { mutableStateOf(prefs.getBoolean("v60", false)) }
     var stabilise by remember { mutableStateOf(prefs.getBoolean("stab", true)) }
+    // AI alignment for Night and Unlimited: Photon's FlowNet, downloaded on request (FlowPack); off, or not downloaded, keeps the global shift
+    var aiAlign by remember { mutableStateOf(prefs.getBoolean("aialign", true)) }
+    var aiHave by remember { mutableStateOf(FlowPack.installed(ctx)) }
+    var aiLoad by remember { mutableStateOf<Float?>(null) }
     fun saveSettings() = prefs.edit().putString("ratio", ratio).putBoolean("hires", highRes).putInt("flash", flash).putBoolean("motion", motionOn)
         .putBoolean("grid", grid).putBoolean("level", level).putBoolean("peaking", peaking).putBoolean("histo", histo).putBoolean("sound", shutterSound)
         .putBoolean("watermark", watermark).putBoolean("rawtoo", rawToo).putBoolean("v4k", video4k).putBoolean("v60", video60).putBoolean("stab", stabilise).apply()
@@ -254,6 +269,7 @@ fun CameraHub(back: () -> Unit) {
                     CamMode.PHOTO, CamMode.PRO, CamMode.FOOD -> {
                         click()
                         val j = engine.shoot(deviceDeg) ?: return@launch
+                        if (capture == "image") { busy = tr("Saving", "Kaydediliyor"); withContext(Dispatchers.IO) { handBackPicture(act, j, captureOut) }; return@launch }
                         val ring = engine.motion
                         if (mode == CamMode.PRO && rawToo) withContext(Dispatchers.IO) { saveDng(ctx, engine, 1, deviceDeg) }
                         if (mode == CamMode.PHOTO && filter == 0 && !watermark && ratio != "1:1") {
@@ -273,7 +289,7 @@ fun CameraHub(back: () -> Unit) {
                         while (n < total && (mode == CamMode.NIGHT || running)) {
                             busy = if (mode == CamMode.NIGHT) tr("Hold still · ${n + 1}/$total", "Sabit tut · ${n + 1}/$total") else tr("Merging ${n + 1} frames", "${n + 1} kare birleşiyor")
                             val j = engine.shoot(deviceDeg) { engine.fixed(it, iso, e) } ?: break
-                            withContext(Dispatchers.Default) { val b = Merge.decode(j, 8_000_000); (stack ?: Merge.Stack(b.width, b.height).also { stack = it }).add(b); b.recycle() }
+                            withContext(Dispatchers.Default) { val b = Merge.decode(j, 8_000_000); (stack ?: Merge.Stack(b.width, b.height, net = if (aiAlign && aiHave) FlowNet.get(ctx) else null).also { stack = it }).add(b); b.recycle() }
                             n++
                         }
                         running = false; busy = tr("Processing", "İşleniyor")
@@ -362,7 +378,9 @@ fun CameraHub(back: () -> Unit) {
                             c.videoSizes.filter { it.width <= want.width && it.height <= want.height && abs(it.width.toFloat() / it.height - 16f / 9) < .03f }.maxByOrNull { it.width * it.height } ?: Size(1280, 720)
                         }
                         val fps = hs?.second ?: if (video60 && mode != CamMode.HYPERLAPSE) 60 else 30
-                        val out = CameraStore.video(ctx, mode.name) ?: return@launch
+                        val out = (if (capture == "video" && captureOut != null) runCatching { ctx.contentResolver.openFileDescriptor(captureOut, "rw") }.getOrNull()
+                            ?.let { pfd -> CameraStore.VideoOut(pfd.fileDescriptor, null, captureOut) { runCatching { pfd.close() } } } else null)
+                            ?: CameraStore.video(ctx, mode.name) ?: return@launch
                         val captureFps = when (mode) { CamMode.HYPERLAPSE -> 30.0 / hyperSpeed; CamMode.SLOWMO, CamMode.SUPERSLOW -> fps.toDouble(); else -> null }
                         val br = when { size.width >= 3840 -> 56_000_000; mode == CamMode.PROVIDEO -> 32_000_000; else -> (size.width * size.height * fps / 4).coerceAtMost(24_000_000) }
                         if (shutterSound) runCatching { sound.play(MediaActionSound.START_VIDEO_RECORDING) }
@@ -377,7 +395,9 @@ fun CameraHub(back: () -> Unit) {
                                 if (System.currentTimeMillis() - recStart > 10_000) running = false
                             }
                         }
-                        engine.stopVideo()
+                        val saved = engine.stopVideo()
+                        if (capture == "video") { act?.setResult(if (saved) android.app.Activity.RESULT_OK else android.app.Activity.RESULT_CANCELED,
+                            Intent().setData(out.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); act?.finish(); return@launch }
                         if (shutterSound) runCatching { sound.play(MediaActionSound.STOP_VIDEO_RECORDING) }
                         if (snaps.isNotEmpty()) withContext(Dispatchers.Default) {
                             // Single take: the clip plus its moments, each in another look
@@ -524,8 +544,8 @@ fun CameraHub(back: () -> Unit) {
             }
 
             // the mode strip
-            val strip = listOf(CamMode.NIGHT, CamMode.PRO, CamMode.PHOTO, CamMode.VIDEO)
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
+            val strip = if (capture != null) emptyList() else listOf(CamMode.NIGHT, CamMode.PRO, CamMode.PHOTO, CamMode.VIDEO)
+            if (capture == null) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center) {
                 Spacer(Modifier.width(24.dp))
                 strip.forEach { m -> ModeTab(m.label, mode == m) { if (!running) { mode = m; doubleFirst = null } } }
                 if (mode.more) ModeTab(mode.label, true) {}
@@ -535,7 +555,7 @@ fun CameraHub(back: () -> Unit) {
 
             // gallery, shutter, switch
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 28.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF222222)).border(1.5.dp, Color.White.copy(alpha = .5f), CircleShape).clickable {
+                if (secure || capture != null) Spacer(Modifier.size(54.dp)) else Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF222222)).border(1.5.dp, Color.White.copy(alpha = .5f), CircleShape).clickable {
                     lastUri?.let { u -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 }, contentAlignment = Alignment.Center) { lastThumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: PIcon("image", Color.White, 22.dp) }
                 val rec = mode.video
@@ -578,6 +598,39 @@ fun CameraHub(back: () -> Unit) {
                 SetRow(tr("4K video", "4K video"), video4k) { video4k = it; saveSettings() }
                 SetRow(tr("60 fps video", "60 fps video"), video60) { video60 = it; saveSettings() }
                 SetRow(tr("Video stabilisation", "Video sabitleme"), stabilise) { stabilise = it; saveSettings() }
+                if (FlowPack.supported) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("AI alignment (Night)", "Yapay zeka hizalama (Gece)"), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    val load = aiLoad
+                    when {
+                        load != null -> Text((load * 100).toInt().let { tr("$it%", "%$it") }, color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                        aiHave -> {
+                            Box(Modifier.size(36.dp).clip(CircleShape).clickable { FlowPack.delete(ctx); aiHave = false }, contentAlignment = Alignment.Center) { PIcon("delete", Color.White, 20.dp) }
+                            Spacer(Modifier.width(8.dp))
+                            PSwitch(aiAlign, { aiAlign = it; prefs.edit().putBoolean("aialign", it).apply() })
+                        }
+                        else -> Row(Modifier.clip(RoundedCornerShape(50)).clickable {
+                            aiLoad = 0f
+                            scope.launch {
+                                val ok = FlowPack.download(ctx) { p -> scope.launch { aiLoad = p } }
+                                aiLoad = null; aiHave = ok && FlowPack.installed(ctx)
+                                if (!ok) android.widget.Toast.makeText(ctx, tr("Download failed", "İndirilemedi"), android.widget.Toast.LENGTH_SHORT).show()
+                            }
+                        }.padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PIcon("download", Yellow, 18.dp); Spacer(Modifier.width(6.dp))
+                            Text("${FlowPack.SIZE_MB} MB", color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
+                // the phone's camera app: capture requests of other apps, the camera key and the double press of the power key open here
+                var defRev by remember { mutableIntStateOf(0) }
+                val isDef = remember(defRev) { com.umutk.pulse.extraIsDefault(ctx, "CameraLauncher") }
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Default camera", "Varsayılan kamera"), color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    if (isDef) PIcon("check", Yellow, 20.dp)
+                    else Text(tr("Make default", "Varsayılan yap"), color = Yellow, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(RoundedCornerShape(50)).clickable { com.umutk.pulse.extraSetDefault(ctx, "CameraLauncher") { defRev++ } }.padding(horizontal = 12.dp, vertical = 6.dp))
+                }
             }
             "filters" -> Sheet({ sheet = null }) {
                 Text(tr("Filters", "Filtreler"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
@@ -688,4 +741,22 @@ private suspend fun saveDng(ctx: Context, engine: CameraEngine, n: Int, deviceDe
     val buf = java.io.ByteArrayOutputStream()
     if (!engine.rawStack(n, deviceDeg) { buf }) return null
     return CameraStore.save(ctx, "PULSE_${CameraStore.stamp()}_RAW.dng", "image/x-adobe-dng") { it.write(buf.toByteArray()) }
+}
+
+/**
+ * Hands a capture request's picture back: written to the address the app gave (EXTRA_OUTPUT), or, with none, a small picture in "data".
+ * The picture is not put in the gallery: it belongs to the app that asked.
+ */
+private fun handBackPicture(act: android.app.Activity?, jpeg: ByteArray, out: Uri?) {
+    act ?: return
+    val ok = if (out != null) runCatching { act.contentResolver.openOutputStream(out, "w")?.use { it.write(jpeg) } != null }.getOrDefault(false) else true
+    val data = Intent()
+    if (out == null) runCatching {
+        val o = BitmapFactory.Options().apply { inSampleSize = 8 }
+        // small, so it fits in the answer to the app (an intent carries well under a megabyte)
+        val b = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, o) ?: return@runCatching
+        val k = 320f / maxOf(b.width, b.height)
+        data.putExtra("data", if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true) else b)
+    } else data.setData(out)
+    act.runOnUiThread { act.setResult(if (ok) android.app.Activity.RESULT_OK else android.app.Activity.RESULT_CANCELED, data); act.finish() }
 }

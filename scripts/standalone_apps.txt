@@ -5,6 +5,8 @@ contacts|ContactsLauncher|Pulse Contacts|Pulse-Contacts|app/src/main/java/com/um
 photos|PhotosLauncher|Pulse Photos|Pulse-Photos|app/src/main/java/com/umutk/pulse/Photos*.kt,app/src/main/java/com/umutk/pulse/ImageViewer.kt
 ytx|YtxLauncher|YTXTube|Pulse-YTXTube|app/src/main/java/com/umutk/pulse/extras/ytx
 island|IslandLauncher|Pulse Island|Pulse-Island|app/src/main/java/com/umutk/pulse/extras/island
+camera|CameraLauncher|Pulse Camera|Pulse-Camera|app/src/main/java/com/umutk/pulse/extras/camera
+maps|MapsLauncher|Pulse Maps|Pulse-Maps|app/src/main/java/com/umutk/pulse/extras/maps
 music|MusicLauncher|Pulse Music Player|Pulse-MusicPlayer|app/src/main/java/com/umutk/pulse/extras/music
 video|VideoLauncher|Pulse Video Player|Pulse-VideoPlayer|app/src/main/java/com/umutk/pulse/extras/video
 whitenoise|WhiteNoiseLauncher|Pulse White Noise|Pulse-WhiteNoise|app/src/main/java/com/umutk/pulse/extras/whitenoise
