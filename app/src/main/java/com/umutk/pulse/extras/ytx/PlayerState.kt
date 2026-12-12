@@ -268,6 +268,9 @@ class PlayerState(private val scope: CoroutineScope) {
     private var loadJob: Job? = null
 
     private var pendingStart: VideoItem? = null
+    /** A seek the person made while the video was still loading (video id, place): it wins over the saved resume place, so pulling the bar
+     *  back to the start before the video appears starts it from the beginning; with no such seek the video still opens where it was left. */
+    private var earlySeek: Pair<String, Long>? = null
 
 
 
@@ -413,6 +416,7 @@ class PlayerState(private val scope: CoroutineScope) {
         decodedHeight = null
         playingFormat = null
         loading = true
+        earlySeek = null
         sheet = null
         comments.clearFor(item.id)
         liveChat.stop()
@@ -526,7 +530,9 @@ class PlayerState(private val scope: CoroutineScope) {
         }
         holdOld = false
 
-        replaceCurrent(player, item, positionMs = ResumeStore.startPosition(item.id))
+        val early = earlySeek?.takeIf { it.first == item.id }?.second
+        earlySeek = null
+        replaceCurrent(player, item, positionMs = early ?: ResumeStore.startPosition(item.id))
         player.play()
         if (selectedSubtitleLanguage != null) setSubtitleLanguage(selectedSubtitleLanguage)
         refreshTracks()
@@ -1018,6 +1024,14 @@ class PlayerState(private val scope: CoroutineScope) {
     }
 
     fun seekTo(ms: Long) {
+        // the new video is not in the player yet (its stream is still being found): the place is kept for it, the old item is left alone
+        val id = current?.id
+        if (id != null && controller?.currentMediaItem?.mediaId != id) {
+            val target = ms.coerceAtLeast(0L)
+            earlySeek = id to target
+            positionMs = target
+            return
+        }
         val player = controller ?: return
         val max = player.duration.takeIf { it > 0 } ?: Long.MAX_VALUE
         val target = ms.coerceIn(0L, max)
@@ -1195,9 +1209,17 @@ class PlayerState(private val scope: CoroutineScope) {
         }
 
         isBuffering = player.playbackState == Player.STATE_BUFFERING || StreamRecovery.recovering == current?.id
+        val cur = current
+        if (cur != null && player.currentMediaItem?.mediaId != cur.id) {
+            // the new video is still loading: the bar shows its own place (the early seek, else where it was left), not the old item's
+            positionMs = earlySeek?.takeIf { it.first == cur.id }?.second ?: ResumeStore.startPosition(cur.id)
+            bufferedMs = 0L
+            durationMs = cur.durationSec * 1000L
+        } else {
         positionMs = player.currentPosition.coerceAtLeast(0L)
         bufferedMs = player.bufferedPosition.coerceAtLeast(0L)
         durationMs = player.duration.takeIf { it > 0 } ?: ((current?.durationSec ?: 0L) * 1000L)
+        }
         speed = player.playbackParameters.speed
         loopEnabled = player.repeatMode == Player.REPEAT_MODE_ONE
         loopAll = player.repeatMode == Player.REPEAT_MODE_ALL
