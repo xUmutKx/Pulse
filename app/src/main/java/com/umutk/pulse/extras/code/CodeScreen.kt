@@ -2,6 +2,8 @@ package com.umutk.pulse.extras.code
 
 import android.graphics.Typeface
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -88,7 +90,11 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
     val bg = ground.toArgb()
     // the view is made once: what it calls on a change must be the latest
     val onTextNow by androidx.compose.runtime.rememberUpdatedState(onText)
-    AndroidView(modifier = modifier, factory = { c ->
+    // where the view is (0 top … 1 bottom), for the thumb on the right edge
+    var frac by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var long by androidx.compose.runtime.remember { mutableStateOf(false) }
+    Box(modifier) {
+    AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         PulseCode.init(c)
         CodeEditor(c).also { ed ->
             h.ed = ed
@@ -109,6 +115,9 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
                     ed.post { h.quiet { PulseCode.unfoldLine(ed, h.folds, line) } }
                 }
             }
+            ed.subscribeEvent(io.github.rosemoe.sora.event.ScrollEvent::class.java) { _, _ ->
+                val max = ed.scrollMaxY; long = max > ed.height; frac = if (max > 0) ed.offsetY.toFloat() / max else 0f
+            }
             h.sync()
         }
     }, update = { ed ->
@@ -128,7 +137,30 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
         if (ed.isEditable != editable) ed.setEditable(editable)
         if (ed.isWordwrap != wrap) ed.setWordwrap(wrap)
         if (h.sizeSet != textSp) { h.sizeSet = textSp; ed.setTextSize(textSp) }
+        ed.post { long = ed.scrollMaxY > ed.height }
     }, onRelease = { it.release() })
+    // the scroll thumb: held and dragged, the file goes along with it (a long file is crossed in one move)
+    if (long) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val trackPx = with(androidx.compose.ui.platform.LocalDensity.current) { (maxHeight - 56.dp).toPx() }
+        var dragging by androidx.compose.runtime.remember { mutableStateOf(false) }
+        Box(Modifier.align(Alignment.TopEnd).padding(top = with(androidx.compose.ui.platform.LocalDensity.current) { (frac * trackPx).toDp() })
+            .size(width = 28.dp, height = 56.dp)
+            .pointerInput(Unit) {
+                androidx.compose.foundation.gestures.detectVerticalDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, dy ->
+                    ch.consume()
+                    val ed = h.ed ?: return@detectVerticalDragGestures
+                    val f = (frac + dy / trackPx).coerceIn(0f, 1f); frac = f
+                    val y = (f * ed.scrollMaxY).toInt()
+                    ed.scroller.forceFinished(true)
+                    ed.scroller.startScroll(ed.offsetX, ed.offsetY, 0, y - ed.offsetY, 0)
+                    ed.invalidate()
+                }
+            }, contentAlignment = Alignment.CenterEnd) {
+            Box(Modifier.padding(end = 3.dp).size(width = if (dragging) 8.dp else 5.dp, height = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                .background(if (dragging) Look.accent else T.sub.copy(alpha = .55f)))
+        }
+    }
+    }
 }
 
 /** The keys a phone keyboard hides, above the keyboard while editing. */
