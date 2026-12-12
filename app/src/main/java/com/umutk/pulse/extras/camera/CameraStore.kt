@@ -41,6 +41,34 @@ object CameraStore {
         }
     }.getOrNull()
 
+    /**
+     * Location tags: the phone's last known place written into the picture's EXIF (GPS), before the motion-photo video is added.
+     * Returns the bytes unchanged when there is no permission or no place.
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun geotag(c: Context, jpeg: ByteArray): ByteArray = runCatching {
+        if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_FINE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED &&
+            androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return jpeg
+        val lm = c.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+        val loc = lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time } ?: return jpeg
+        val f = File(c.cacheDir, "geo_${System.nanoTime()}.jpg")
+        try {
+            f.writeBytes(jpeg)
+            android.media.ExifInterface(f.absolutePath).apply {
+                // degrees, minutes and seconds as EXIF rationals, with the hemisphere in the Ref tags
+                fun dms(v: Double): String { val a = kotlin.math.abs(v); val d = a.toInt(); val m = ((a - d) * 60).toInt(); val s = ((a - d - m / 60.0) * 3600 * 1000).toLong(); return "$d/1,$m/1,$s/1000" }
+                setAttribute(android.media.ExifInterface.TAG_GPS_LATITUDE, dms(loc.latitude))
+                setAttribute(android.media.ExifInterface.TAG_GPS_LATITUDE_REF, if (loc.latitude >= 0) "N" else "S")
+                setAttribute(android.media.ExifInterface.TAG_GPS_LONGITUDE, dms(loc.longitude))
+                setAttribute(android.media.ExifInterface.TAG_GPS_LONGITUDE_REF, if (loc.longitude >= 0) "E" else "W")
+                if (loc.hasAltitude()) setAttribute(android.media.ExifInterface.TAG_GPS_ALTITUDE_REF, if (loc.altitude >= 0) "0" else "1")
+                if (loc.hasAltitude()) setAttribute(android.media.ExifInterface.TAG_GPS_ALTITUDE, "${(kotlin.math.abs(loc.altitude) * 100).toLong()}/100")
+                saveAttributes()
+            }
+            f.readBytes()
+        } finally { f.delete() }
+    }.getOrDefault(jpeg)
+
     fun jpeg(c: Context, b: Bitmap, tag: String, q: Int = 95): Uri? = save(c, "PULSE_${stamp()}_$tag.jpg", "image/jpeg") { b.compress(Bitmap.CompressFormat.JPEG, q, it) }
     fun jpegBytes(c: Context, bytes: ByteArray, tag: String): Uri? = save(c, "PULSE_${stamp()}_$tag.jpg", "image/jpeg") { it.write(bytes) }
 

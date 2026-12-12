@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Camera: a graphite body with a blue lens and a yellow flash dot (a Fluent colour style picture: one main gradient and accent colours) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:pathData="M8.6,3.5 H15.4 A1.6,1.6 0 0 1 16.8,4.3 L17.8,6 H19 A3,3 0 0 1 22,9 V17.5 A3,3 0 0 1 19,20.5 H5 A3,3 0 0 1 2,17.5 V9 A3,3 0 0 1 5,6 H6.2 L7.2,4.3 A1.6,1.6 0 0 1 8.6,3.5 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="2" android:startY="3.5" android:endX="22" android:endY="20.5"><item android:offset="0.00" android:color="#FF7A8594" /><item android:offset="1.00" android:color="#FF2B313A" /></gradient></aapt:attr></path>
+    <path android:pathData="M12,8 A5.2,5.2 0 1 1 11.99,8 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="7" android:startY="8" android:endX="17" android:endY="18.4"><item android:offset="0.00" android:color="#FFE6EAF0" /><item android:offset="1.00" android:color="#FF9AA4B2" /></gradient></aapt:attr></path>
+    <path android:pathData="M12,9.4 A3.8,3.8 0 1 1 11.99,9.4 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="8.2" android:startY="9.4" android:endX="15.8" android:endY="17"><item android:offset="0.00" android:color="#FF4FC3FF" /><item android:offset="1.00" android:color="#FF0B3D91" /></gradient></aapt:attr></path>
+    <path android:fillColor="#FF0A1A3A" android:pathData="M12,11.3 A1.9,1.9 0 1 1 11.99,11.3 Z" />
+    <path android:fillColor="#B3FFFFFF" android:pathData="M10.6,10.6 A0.9,0.9 0 1 1 10.59,10.6 Z" />
+    <path android:fillColor="#FFFFC83D" android:pathData="M18.3,7.9 A0.95,0.95 0 1 1 18.29,7.9 Z" />
+</vector>

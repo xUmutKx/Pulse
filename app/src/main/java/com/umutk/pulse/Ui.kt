@@ -403,7 +403,8 @@ private val FC_PIC = mapOf("processes" to "processes", "performance" to "perform
 
 /** The extra apps that wear a many-colour gradient picture (fc_x_*.xml): one main colour and two or three accents. */
 val FC_GRADIENT = mapOf("extraClock" to "x_clock", "tool_clock" to "x_clock", "extraOffice" to "x_office", "tool_office" to "x_office", "extraStudio" to "x_studio", "extraGameHub" to "x_gamehub",
-    "extraCalculator" to "x_calc", "extraEbook" to "x_book", "extraCode" to "x_code", "extraAi" to "x_ai")
+    "extraCalculator" to "x_calc", "extraEbook" to "x_book", "extraCode" to "x_code", "extraAi" to "x_ai",
+    "extraCamera" to "x_camera", "tool_camera" to "x_camera", "extraMaps" to "x_maps", "tool_maps" to "x_maps")
 
 private val FC_NAMED = FC_GRADIENT + mapOf("extraYtx" to "ytx", "extraCts" to "cts", "extraLocalSend" to "localsend", "extraKeyboard" to "keyboard", "extraPalette" to "palette", "extraBlackOut" to "blackout", "extraIsland" to "island", "extraFiles" to "files", "extraPhotos" to "photos", "extraCalendar" to "calendar", "extraContacts" to "contacts", "extraPaint" to "paint", "extraArtCraft" to "artcraft",
     "extraMusic" to "music", "extraVideo" to "video", "extraWhiteNoise" to "whitenoise", "extraVoice" to "voice", "extraNotes" to "notes", "extraWeather" to "weather", "extraMessages" to "messages",

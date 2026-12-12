@@ -18,12 +18,13 @@ import kotlin.math.sqrt
 class Place(val name: String, val detail: String, val lat: Double, val lon: Double)
 
 /** One turn of a route: what to do, where, and the road it leads onto. */
-class RouteStep(val text: String, val lat: Double, val lon: Double, val type: String, val modifier: String)
+class RouteStep(val text: String, val lat: Double, val lon: Double, val type: String, val modifier: String, val idx: Int = 0, val voice: String = text)
 
 class Route(val coords: List<DoubleArray>, val meters: Double, val seconds: Double, val steps: List<RouteStep>, val profile: String)
 
 /**
- * Search (OpenStreetMap's Nominatim) and routing (OSRM on routing.openstreetmap.de, for car, bike and walking).
+ * Search (OpenStreetMap's Nominatim) and routing: Valhalla on valhalla1.openstreetmap.de first (it picks the right side of the road
+ * from the heading and speaks the turns in the app's language), OSRM on routing.openstreetmap.de when Valhalla gives no route.
  * Both are free public services with fair-use rules: one request at a time, a real User-Agent, no bulk use.
  */
 object MapNav {
@@ -62,11 +63,63 @@ object MapNav {
         }.getOrNull()
     }
 
-    /** [profile]: car, bike or foot. */
-    suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String): Route? = withContext(Dispatchers.IO) {
+    /** [profile]: car, bike or foot. [heading]: the way the person is moving (degrees), so the route starts on their side of the road. */
+    suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float? = null): Route? =
+        valhalla(fromLat, fromLon, toLat, toLon, profile, heading) ?: osrm(fromLat, fromLon, toLat, toLon, profile, heading)
+
+    private suspend fun valhalla(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float?): Route? = withContext(Dispatchers.IO) {
+        runCatching {
+            val start = JSONObject().put("lat", fromLat).put("lon", fromLon).put("radius", 30)
+            if (heading != null) start.put("heading", heading.roundToInt()).put("heading_tolerance", 45)
+            val req = JSONObject()
+                .put("locations", JSONArray().put(start).put(JSONObject().put("lat", toLat).put("lon", toLon)))
+                .put("costing", when (profile) { "bike" -> "bicycle"; "foot" -> "pedestrian"; else -> "auto" })
+                .put("directions_options", JSONObject().put("language", tr("en-US", "tr-TR")).put("units", "kilometers"))
+            val o = JSONObject(get("https://valhalla1.openstreetmap.de/route?json=" + URLEncoder.encode(req.toString(), "UTF-8")))
+            val trip = o.getJSONObject("trip")
+            if (trip.optInt("status", 0) != 0) return@runCatching null
+            val coords = ArrayList<DoubleArray>(); val steps = ArrayList<RouteStep>()
+            val legs = trip.getJSONArray("legs")
+            for (l in 0 until legs.length()) {
+                val leg = legs.getJSONObject(l)
+                val off = coords.size
+                coords += polyline6(leg.getString("shape"))
+                val ms = leg.getJSONArray("maneuvers")
+                for (i in 0 until ms.length()) {
+                    val m = ms.getJSONObject(i)
+                    val at = (off + m.optInt("begin_shape_index", 0)).coerceIn(0, coords.size - 1)
+                    val type = when (m.optInt("type")) { 1, 2, 3 -> "depart"; 4, 5, 6 -> "arrive"; else -> "turn" }
+                    val text = m.optString("instruction")
+                    val voice = m.optString("verbal_pre_transition_instruction").ifBlank { text }
+                    steps += RouteStep(text, coords[at][1], coords[at][0], type, "", at, voice)
+                }
+            }
+            if (coords.size < 2) return@runCatching null
+            val sum = trip.getJSONObject("summary")
+            Route(coords, sum.getDouble("length") * 1000, sum.getDouble("time"), steps, profile)
+        }.getOrNull()
+    }
+
+    /** Valhalla's line: Google's encoded polyline with six decimals. */
+    private fun polyline6(e: String): List<DoubleArray> {
+        val out = ArrayList<DoubleArray>(); var i = 0; var lat = 0L; var lon = 0L
+        while (i < e.length) {
+            for (k in 0..1) {
+                var r = 0L; var sh = 0; var b: Int
+                do { b = e[i++].code - 63; r = r or ((b and 0x1f).toLong() shl sh); sh += 5 } while (b >= 0x20 && i < e.length)
+                val d = if (r and 1L != 0L) (r shr 1).inv() else r shr 1
+                if (k == 0) lat += d else lon += d
+            }
+            out += doubleArrayOf(lon / 1e6, lat / 1e6)
+        }
+        return out
+    }
+
+    private suspend fun osrm(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float?): Route? = withContext(Dispatchers.IO) {
         runCatching {
             val o = JSONObject(get("https://routing.openstreetmap.de/routed-$profile/route/v1/driving/" +
-                "$fromLon,$fromLat;$toLon,$toLat?overview=full&geometries=geojson&steps=true"))
+                "$fromLon,$fromLat;$toLon,$toLat?overview=full&geometries=geojson&steps=true&radiuses=30;unlimited" +
+                (if (heading != null) "&bearings=${heading.roundToInt() % 360},45;" else "")))
             if (o.optString("code") != "Ok") return@runCatching null
             val r = o.getJSONArray("routes").getJSONObject(0)
             val g = r.getJSONObject("geometry").getJSONArray("coordinates")
@@ -78,7 +131,8 @@ object MapNav {
                 for (i in 0 until s.length()) {
                     val st = s.getJSONObject(i); val m = st.getJSONObject("maneuver"); val loc = m.getJSONArray("location")
                     val type = m.optString("type"); val mod = m.optString("modifier")
-                    steps += RouteStep(say(type, mod, st.optString("name"), m.optInt("exit", 0)), loc.getDouble(1), loc.getDouble(0), type, mod)
+                    val at = nearest(loc.getDouble(1), loc.getDouble(0), coords, steps.lastOrNull()?.idx ?: 0)
+                    steps += RouteStep(say(type, mod, st.optString("name"), m.optInt("exit", 0)), loc.getDouble(1), loc.getDouble(0), type, mod, at)
                 }
             }
             Route(coords, r.getDouble("distance"), r.getDouble("duration"), steps, profile)
@@ -115,6 +169,17 @@ object MapNav {
         val r = 6371000.0; val dLat = Math.toRadians(lat2 - lat1); val dLon = Math.toRadians(lon2 - lon1)
         val a = sin(dLat / 2) * sin(dLat / 2) + cos(Math.toRadians(lat1)) * cos(Math.toRadians(lat2)) * sin(dLon / 2) * sin(dLon / 2)
         return 2 * r * atan2(sqrt(a), sqrt(1 - a))
+    }
+
+    /** The route point nearest to a place, looking from [from] on (the route's own order). */
+    fun nearest(lat: Double, lon: Double, coords: List<DoubleArray>, from: Int = 0): Int {
+        var best = from.coerceIn(0, maxOf(0, coords.size - 1)); var bd = Double.MAX_VALUE
+        val k = cos(Math.toRadians(lat))
+        for (i in best until coords.size) {
+            val dx = (coords[i][0] - lon) * k; val dy = coords[i][1] - lat; val d = dx * dx + dy * dy
+            if (d < bd) { bd = d; best = i }
+        }
+        return best
     }
 
     /** How far a point is from the route line (metres, to the nearest segment, flat-earth within a segment). */

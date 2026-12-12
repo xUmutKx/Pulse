@@ -115,7 +115,8 @@ fun MapsHub(back: () -> Unit) {
     var threeD by remember { mutableStateOf(sp.getBoolean("3d", true)) }
     var amoled by remember { mutableStateOf(sp.getBoolean("amoled", T.id == "amoled")) }
     var night by remember { mutableStateOf(sp.getBoolean("night", false)) }
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("amoled", amoled).putBoolean("night", night).apply()
+    var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("amoled", amoled).putBoolean("night", night).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -137,6 +138,8 @@ fun MapsHub(back: () -> Unit) {
     var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
     var egg by remember { mutableStateOf<Landmark?>(null) }
     var bearing by remember { mutableFloatStateOf(0f) }
+    var progress by remember { mutableIntStateOf(0) }       // the route point the person has reached
+    var idleTick by remember { mutableIntStateOf(0) }       // the camera stopped: lamps and trees are rebuilt
 
     // offline
     val saved = remember { mutableStateListOf<SavedArea>() }
@@ -178,13 +181,17 @@ fun MapsHub(back: () -> Unit) {
             m.uiSettings.setCompassEnabled(false)
             m.uiSettings.setAttributionTintColor(android.graphics.Color.GRAY)
             val last = sp.getString("cam", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
+            // the person's own place right away (the phone's last fix), close enough to read the streets; the live fix then takes over
+            val here = if (startAt == "me" && hasLoc) lastFix(ctx) else null
+            if (here != null) { me = me ?: here; follow = true }
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
-                .target(if (last != null && last.size == 3) LatLng(last[0], last[1]) else LatLng(39.0, 35.0))
-                .zoom(last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 45.0 else 0.0).build()))
+                .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size == 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
+                .zoom(if (here != null) 16.5 else last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 50.0 else 0.0).build()))
             m.addOnCameraMoveStartedListener { reason -> if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) follow = false }
             m.addOnCameraIdleListener {
                 val c = m.cameraPosition; bearing = c.bearing.toFloat()
                 c.target?.let { t -> sp.edit().putString("cam", "${t.latitude},${t.longitude},${c.zoom}").apply() }
+                idleTick++
             }
             m.addOnMapClickListener { p ->
                 // a famous building under the finger: it lights up, the camera circles it and it tells a line
@@ -215,6 +222,7 @@ fun MapsHub(back: () -> Unit) {
         val src = MapSources.byId(ctx, sourceId)
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, amoled))) { s ->
             MapSources.decorate(s, threeD, amoled, night)
+            MapProps.install(s, night || amoled)
             s.addSource(GeoJsonSource("pulse-route", EMPTY))
             s.addSource(GeoJsonSource("pulse-me", EMPTY))
             s.addSource(GeoJsonSource("pulse-pin", EMPTY))
@@ -236,6 +244,20 @@ fun MapsHub(back: () -> Unit) {
             s.addLayer(CircleLayer("pulse-me", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
                 PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
             style = s
+        }
+    }
+    // street lamps and trees, close up in 3D
+    LaunchedEffect(style, idleTick, threeD) {
+        val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
+        delay(250)
+        if (!threeD || m.cameraPosition.zoom < 15.5) { MapProps.clear(s); return@LaunchedEffect }
+        runCatching { MapProps.update(s, m.projection.visibleRegion.latLngBounds, night || amoled) }
+    }
+    // the first time Maps opens without the location permission, it asks (so it can open where the person is)
+    LaunchedEffect(Unit) {
+        if (!hasLoc && startAt == "me" && !sp.getBoolean("asked_loc", false)) {
+            sp.edit().putBoolean("asked_loc", true).apply()
+            askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
     }
     // Pulse's layers follow the state
@@ -266,8 +288,9 @@ fun MapsHub(back: () -> Unit) {
         val from = me ?: run { if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)); return }
         busy = true
         scope.launch {
-            val r = MapNav.route(from.latitude, from.longitude, p.lat, p.lon, profile)
-            busy = false; route = r; stepIdx = 0; spoken = 0
+            val heading = if (from.hasBearing() && from.hasSpeed() && from.speed > 2f) from.bearing else null
+            val r = MapNav.route(from.latitude, from.longitude, p.lat, p.lon, profile, heading)
+            busy = false; route = r; stepIdx = 0; spoken = 0; progress = 0
             if (r == null) saveMsg = tr("No route found", "Rota bulunamadı")
             else if (!navigating) map?.let { m ->
                 val b = LatLngBounds.Builder(); r.coords.forEach { b.include(LatLng(it[1], it[0])) }
@@ -310,21 +333,28 @@ fun MapsHub(back: () -> Unit) {
         val m = map ?: return@LaunchedEffect
         if (follow || navigating) m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
             .target(LatLng(loc.latitude, loc.longitude))
-            .zoom(if (navigating) 17.0 else maxOf(m.cameraPosition.zoom, 15.0))
+            .zoom(if (navigating) 17.5 else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
             .tilt(if (navigating) 60.0 else m.cameraPosition.tilt)
             .bearing(if (navigating && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing).build()), 800)
         val r = route ?: return@LaunchedEffect
         if (!navigating) return@LaunchedEffect
-        // the turn that comes next: skip the ones already passed
-        while (stepIdx < r.steps.size - 1 && MapNav.meters(loc.latitude, loc.longitude, r.steps[stepIdx].lat, r.steps[stepIdx].lon) < 20) { stepIdx++; spoken = 0 }
+        // the turn that comes next: where the person is along the route line, then the first turn ahead of that point
+        // (a fix that jumps past a turn still moves on, unlike a circle around each turn)
+        progress = MapNav.nearest(loc.latitude, loc.longitude, r.coords, maxOf(0, progress - 3))
+        var next = r.steps.indexOfFirst { s -> s.idx > progress || (s.idx == progress && MapNav.meters(loc.latitude, loc.longitude, s.lat, s.lon) > 15) }
+        if (next < 0) next = r.steps.size - 1
+        if (next == 0 && r.steps.size > 1) next = 1
+        if (next > stepIdx) { stepIdx = next; spoken = 0 }
         val st = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
         val d = MapNav.meters(loc.latitude, loc.longitude, st.lat, st.lon)
         if (st.type == "arrive" && d < 25) { say(st.text); navigating = false; route = null; return@LaunchedEffect }
-        if (spoken < 1 && d < 300 && d > 100) { say(tr("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.text.replaceFirstChar { it.lowercase() }); spoken = 1 }
-        if (spoken < 2 && d <= 80) { say(st.text); spoken = 2 }
+        val near = if (profile == "car") 300 else 120; val now0 = if (profile == "car") 80 else 30
+        if (spoken < 1 && d < near && d > now0 + 20) { say(tr("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); spoken = 1 }
+        if (spoken < 2 && d <= now0) { say(st.voice); spoken = 2 }
         // off the route by more than 60 m: a new route from here (at most every 10 s)
         val now = System.currentTimeMillis()
-        if (MapNav.offRoute(loc.latitude, loc.longitude, r.coords) > 60 && now - lastReroute > 10_000) {
+        val slack = 45 + minOf(loc.accuracy.toDouble(), 40.0)
+        if (MapNav.offRoute(loc.latitude, loc.longitude, r.coords) > slack && now - lastReroute > 8_000) {
             lastReroute = now
             place?.let { p -> say(tr("Rerouting", "Rota yeniden hesaplanıyor")); routeTo(p) }
         }
@@ -398,8 +428,9 @@ fun MapsHub(back: () -> Unit) {
         // right: layers, 3D, north, my location
         Column(Modifier.align(Alignment.CenterEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             @Composable fun Fab(key: String?, label: String?, on: Boolean = false, click: () -> Unit) =
-                Box(Modifier.size(46.dp).clip(shape).background(if (on) T.accent else glass).clickable { click() }, contentAlignment = Alignment.Center) {
-                    if (key != null) PIcon(key, if (on) Color.White else ink, 22.dp) else Text(label ?: "", color = if (on) Color.White else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                // black like the rest of the map's controls; a switch that is on shows in the accent colour
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (on) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { click() }, contentAlignment = Alignment.Center) {
+                    if (key != null) PIcon(key, if (on) T.accent else ink, 22.dp) else Text(label ?: "", color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             Fab("layers", null) { panel = "layers"; reloadSaved() }
             Fab(null, "3D", threeD) {
@@ -480,6 +511,11 @@ fun MapsHub(back: () -> Unit) {
                 Switch(tr("3D buildings", "3D binalar"), threeD) { threeD = it; save() }
                 Switch(tr("AMOLED black", "AMOLED siyah"), amoled) { amoled = it; save() }
                 Switch(tr("City lights", "Şehir ışıkları"), night) { night = it; save() }
+                Text(tr("Opens at", "Açılışta"), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PChip(startAt == "me", tr("My location", "Konumum")) { startAt = "me"; save(); if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
+                    PChip(startAt == "last", tr("Where I left off", "Son bakılan yer")) { startAt = "last"; save() }
+                }
                 com.umutk.pulse.ExtraDefaultRow("MapsLauncher")
 
                 // the person's own tile address (for example a service they have the right to use)
@@ -523,3 +559,10 @@ fun MapsHub(back: () -> Unit) {
         }
     }
 }
+
+/** The phone's freshest saved fix from any provider, without waiting for a new one. */
+@SuppressLint("MissingPermission")
+private fun lastFix(c: Context): Location? = runCatching {
+    val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
+}.getOrNull()

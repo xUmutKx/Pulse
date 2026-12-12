@@ -75,9 +75,13 @@ object MapSources {
             val id = l.id.lowercase()
             when {
                 l is org.maplibre.android.style.layers.BackgroundLayer -> l.setProperties(PropertyFactory.backgroundColor("#000000"))
-                l is org.maplibre.android.style.layers.FillLayer && id.contains("water") -> l.setProperties(PropertyFactory.fillColor("#04070d"))
-                l is org.maplibre.android.style.layers.FillLayer && (id.contains("landuse") || id.contains("landcover") || id.contains("park")) ->
-                    l.setProperties(PropertyFactory.fillColor("#07090a"))
+                l is org.maplibre.android.style.layers.FillLayer && id.contains("water") -> l.setProperties(PropertyFactory.fillColor("#061426"))
+                // parks, woods and grass stay a deep green on black, so the city keeps its shape
+                l is org.maplibre.android.style.layers.FillLayer && (id.contains("park") || id.contains("wood") || id.contains("grass") || id.contains("forest")) ->
+                    l.setProperties(PropertyFactory.fillColor("#0B2012"))
+                l is org.maplibre.android.style.layers.FillLayer && (id.contains("landuse") || id.contains("landcover")) ->
+                    l.setProperties(PropertyFactory.fillColor("#0A0B0C"))
+                l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#17171B"))
             }
         }
         val src = vectorSourceId(style) ?: return
