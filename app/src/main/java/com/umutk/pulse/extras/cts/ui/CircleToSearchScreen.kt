@@ -3475,7 +3475,7 @@ fun CircleToSearchScreen(
                 .onSizeChanged { barH = it.height }
                 .pointerInput(barRange) {
                     val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                    androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                    detectVerticalDragGestures(
                         onDragStart = { vt.resetTracking() },
                         onVerticalDrag = { ch, dy ->
                             vt.addPosition(ch.uptimeMillis, ch.position)
