@@ -357,6 +357,8 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "dice" to tr("VoxelCraft: blocks in the inventory are real 3D cubes.", "VoxelCraft: envanterdeki bloklar gerçek 3D küp."),
+    "search" to tr("Circle to Search: sources switch at once, pages open faster.", "Ekranı Daire İçine Al: kaynaklar anında değişiyor, sayfalar daha hızlı açılıyor."),
     "music" to tr("Song search hears better and tries again in the background, also after you are offline.", "Şarkı arama daha iyi duyuyor, bulamazsa arka planda, çevrimdışıyken de sonra tekrar deniyor."),
     "apps" to tr("New App info page: data, battery, storage, screen time and a floating Open / Uninstall bar.", "Yeni Uygulama bilgisi sayfası: veri, pil, depolama, ekran süresi ve yüzen Aç / Kaldır çubuğu."),
     "timer" to tr("Clock: timer and stopwatch as live notifications; the floating timer runs on the Clock.", "Saat: zamanlayıcı ve kronometre canlı bildirim; yüzen zamanlayıcı Saat'in kendi zamanlayıcısıyla."),
