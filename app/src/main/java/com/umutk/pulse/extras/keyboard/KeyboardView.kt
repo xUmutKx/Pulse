@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Functions
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Gif
 import androidx.compose.material.icons.rounded.Notifications
@@ -489,6 +490,7 @@ private fun Panel(p: String, th: KbTheme, st: KbState, act: KbActions, keyH: and
             "dict" -> DictPanel(th, st, act, keyH)
             "stickers" -> StickerPanel(th, st, act, keyH)
             "notes" -> NotesPanel(th, st, act, keyH)
+            "bookmarks" -> BookmarksPanel(th, st, act, keyH)
             "aiWrite" -> AiWritePanel(th, st, act, keyH)
             "apps" -> AppsPanel(th, st, keyH)
             "voice" -> VoicePanel(th, st, act, keyH)
@@ -1191,7 +1193,7 @@ private fun BarIcon(th: KbTheme, icon: ImageVector, on: Boolean = false, onClick
 }
 
 internal fun toolIcon(th: KbTheme, id: String): ImageVector = when (id) {
-    "clip", "paste" -> kbIcon(th, "ContentPaste"); "auth" -> Icons.Rounded.Lock; "vault" -> Icons.Rounded.Key; "dict" -> Icons.Rounded.MenuBook; "gif" -> Icons.Rounded.Gif; "stickers" -> Icons.Rounded.StickyNote2; "notes" -> Icons.Rounded.Edit; "grammar" -> Icons.Rounded.Spellcheck; "scan" -> Icons.Rounded.DocumentScanner; "calc" -> Icons.Rounded.Calculate; "convert" -> Icons.Rounded.SwapHoriz; "media" -> Icons.Rounded.PlayArrow; "mediaNext" -> Icons.Rounded.SkipNext; "gamepad" -> Icons.Rounded.SportsEsports; "emoji" -> kbIcon(th, "EmojiEmotions"); "selectAll" -> kbIcon(th, "SelectAll"); "copy" -> kbIcon(th, "ContentCopy")
+    "clip", "paste" -> kbIcon(th, "ContentPaste"); "auth" -> Icons.Rounded.Lock; "vault" -> Icons.Rounded.Key; "dict" -> Icons.Rounded.MenuBook; "gif" -> Icons.Rounded.Gif; "stickers" -> Icons.Rounded.StickyNote2; "notes" -> Icons.Rounded.Edit; "bookmarks" -> Icons.Rounded.BookmarkBorder; "grammar" -> Icons.Rounded.Spellcheck; "scan" -> Icons.Rounded.DocumentScanner; "calc" -> Icons.Rounded.Calculate; "convert" -> Icons.Rounded.SwapHoriz; "media" -> Icons.Rounded.PlayArrow; "mediaNext" -> Icons.Rounded.SkipNext; "gamepad" -> Icons.Rounded.SportsEsports; "emoji" -> kbIcon(th, "EmojiEmotions"); "selectAll" -> kbIcon(th, "SelectAll"); "copy" -> kbIcon(th, "ContentCopy")
     "cut" -> kbIcon(th, "ContentCut"); "undo" -> kbIcon(th, "Undo"); "redo" -> kbIcon(th, "Redo"); "menu" -> kbIcon(th, "MoreHoriz"); "resize" -> kbIcon(th, "AspectRatio")
     "incognito" -> kbIcon(th, "VisibilityOff"); "arrows" -> kbIcon(th, "OpenWith"); "proRow" -> kbIcon(th, "Dashboard"); "keyset" -> kbIcon(th, "Keyboard"); "numbers" -> kbIcon(th, "Pin")
     "layout" -> kbIcon(th, "Dashboard")
@@ -3225,6 +3227,53 @@ private fun AiWritePanel(th: KbTheme, st: KbState, act: KbActions, keyH: android
  * A tap puts a note's text in; the pin on a card, or a swipe to the side, pins it. + adds a quick note inline; the arrow brings notes in
  * (Google Keep Takeout, text files from Samsung Notes; both apps can also share a note to "Pulse Notes").
  */
+@Composable
+private fun BookmarksPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // the saved links of Bookmarks: a tap types the link where the cursor is
+    var tab by remember { mutableStateOf("all") }
+    val rev = com.umutk.pulse.extras.bookmarks.Bookmarks.rev.intValue
+    val all = remember(rev) { runCatching { com.umutk.pulse.extras.bookmarks.Bookmarks.load(ctx) }.getOrDefault(emptyList()) }
+    val list = remember(all, tab) {
+        all.filter { when (tab) { "fav" -> it.fav; "later" -> it.state == "later"; else -> true } }
+            .sortedWith(compareByDescending<com.umutk.pulse.extras.bookmarks.Bookmark> { maxOf(it.opened, it.added) }).take(150)
+    }
+    Column(Modifier.fillMaxWidth().background(th.menu)) {
+        Row(Modifier.fillMaxWidth().height(40.dp).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.BookmarkBorder, null, tint = th.accent, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(tr("Bookmarks", "Yer imleri"), color = th.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Spacer(Modifier.width(8.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                listOf("all" to tr("All", "Tümü"), "fav" to tr("Favourites", "Favoriler"), "later" to tr("Later", "Sonra")).forEach { (k, n) ->
+                    Text(n, color = if (tab == k) th.accent else th.sub, fontSize = 13.sp, maxLines = 1,
+                        modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(if (tab == k) th.accent.copy(alpha = .15f) else androidx.compose.ui.graphics.Color.Transparent).clickable { tab = k }.padding(horizontal = 9.dp, vertical = 4.dp))
+                }
+            }
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { act.menu("bookmarksApp") }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.OpenInNew, tr("Open Bookmarks", "Yer imlerini aç"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { st.panel = "keys" }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Close", "Kapat"), tint = th.sub, modifier = Modifier.size(20.dp)) }
+        }
+        Box(Modifier.fillMaxWidth().height(keyH * 2.2f)) {
+            if (list.isEmpty()) Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Icon(Icons.Rounded.BookmarkBorder, null, tint = th.sub.copy(alpha = .5f), modifier = Modifier.size(32.dp))
+                Spacer(Modifier.height(6.dp))
+                Text(tr("No bookmarks", "Yer imi yok"), color = th.sub, fontSize = 13.sp)
+            }
+            else LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                items(list, key = { it.id }) { b ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(th.key).clickable { act.menu("bmIn:" + b.id) }.padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(b.shownTitle, color = th.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(b.host.ifEmpty { b.url }, color = th.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (b.fav) Icon(Icons.Rounded.Favorite, null, tint = th.accent, modifier = Modifier.padding(start = 6.dp).size(16.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun NotesPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.compose.ui.unit.Dp) {

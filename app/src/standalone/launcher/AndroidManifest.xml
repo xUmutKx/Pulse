@@ -750,5 +750,7 @@
         <receiver android:name="com.umutk.pulse.extras.punk.DownloadsMaterialWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.ReposWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.ReposMaterialWidget" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.BookmarksLauncher" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.bookmarks.BookmarkShareActivity" tools:node="remove" />
     </application>
 </manifest>

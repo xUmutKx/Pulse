@@ -24,13 +24,13 @@ object ExtraKeys {
     /** The tools the bar above the keys can hold: id and name. */
     val toolbar = listOf(
         "auth" to "Quick auth", "vault" to "Passwords", "clip" to "Clipboard", "gamepad" to "Gamepad", "layout" to "Key layout", "arrows" to "Key bar", "emoji" to "Emoji", "translate" to "Translate", "selectAll" to "Select all", "copy" to "Copy", "cut" to "Cut", "paste" to "Paste", "undo" to "Undo", "redo" to "Redo",
-        "aifix" to "AI fix", "aiWrite" to "AI write", "dict" to "Dictionary", "notes" to "Notes", "calc" to "Calculator", "convert" to "Convert", "stickers" to "Stickers", "grammar" to "Grammar", "scan" to "Scan text", "media" to "Play / pause", "mediaNext" to "Next track", "menu" to "Menu", "email" to "E-mail @", "resize" to "Resize", "incognito" to "Incognito", "proRow" to "Extra keys", "keyset" to "Key set", "numbers" to "Numbers", "theme" to "Theme", "settings" to "Settings", "lang" to "Language",
+        "aifix" to "AI fix", "aiWrite" to "AI write", "dict" to "Dictionary", "notes" to "Notes", "bookmarks" to "Bookmarks", "calc" to "Calculator", "convert" to "Convert", "stickers" to "Stickers", "grammar" to "Grammar", "scan" to "Scan text", "media" to "Play / pause", "mediaNext" to "Next track", "menu" to "Menu", "email" to "E-mail @", "resize" to "Resize", "incognito" to "Incognito", "proRow" to "Extra keys", "keyset" to "Key set", "numbers" to "Numbers", "theme" to "Theme", "settings" to "Settings", "lang" to "Language",
         "passgen" to "Password generator", "case" to "Change case", "lineStart" to "Line start", "lineEnd" to "Line end", "findFile" to "Find a file",
         "apps" to "Open an app", "emojimix" to "Emoji mix", "torch" to "Flashlight", "websearch" to "Search the web", "alarm" to "Set an alarm",
     )
     /** The tiles the menu behind the three dots can hold. */
     val menu = listOf(
-        "auth" to "Quick auth", "vault" to "Passwords", "clip" to "Clipboard", "gamepad" to "Gamepad", "translate" to "Translate", "emoji" to "Emoji", "settings" to "Settings", "theme" to "Themes", "languages" to "Languages", "notes" to "Notes",
+        "auth" to "Quick auth", "vault" to "Passwords", "clip" to "Clipboard", "gamepad" to "Gamepad", "translate" to "Translate", "emoji" to "Emoji", "settings" to "Settings", "theme" to "Themes", "languages" to "Languages", "notes" to "Notes", "bookmarks" to "Bookmarks",
         "resize" to "Resize", "float" to "Floating keyboard", "toys" to "Toolkit", "incognito" to "Incognito", "onehand" to "One-handed", "keyPreview" to "Key preview", "cursorLeft" to "Cursor left", "cursorRight" to "Cursor right", "arrows" to "Key bar", "proRow" to "Extra keys", "keyset" to "Key set", "numbers" to "Numbers",
         "lang" to "Language", "layout" to "Key layout", "aifix" to "AI fix", "aiWrite" to "AI write", "dict" to "Dictionary", "calc" to "Calculator", "convert" to "Convert", "stickers" to "Stickers", "grammar" to "Grammar", "scan" to "Scan text", "media" to "Play / pause", "mediaNext" to "Next track",
         "passgen" to "Password generator", "case" to "Change case", "lineStart" to "Line start", "lineEnd" to "Line end",
@@ -40,10 +40,10 @@ object ExtraKeys {
     val hold = listOf(
         "none" to "None", "email" to "E-mail @", "voice" to "Voice typing", "clip" to "Clipboard", "gamepad" to "Gamepad", "layout" to "Key layout", "translate" to "Translate", "emoji" to "Emoji",
         "lang" to "Language", "menu" to "Menu", "settings" to "Settings", "theme" to "Theme", "resize" to "Resize", "incognito" to "Incognito", "gif" to "GIF",
-        "notes" to "Notes", "calc" to "Calculator", "dict" to "Dictionary", "convert" to "Convert", "stickers" to "Stickers", "grammar" to "Grammar", "scan" to "Scan text", "glide" to "Swipe typing", "onehand" to "One-handed", "numbers" to "Numbers row",
+        "notes" to "Notes", "bookmarks" to "Bookmarks", "calc" to "Calculator", "dict" to "Dictionary", "convert" to "Convert", "stickers" to "Stickers", "grammar" to "Grammar", "scan" to "Scan text", "glide" to "Swipe typing", "onehand" to "One-handed", "numbers" to "Numbers row",
         "passgen" to "Password generator", "case" to "Change case", "lineStart" to "Line start", "lineEnd" to "Line end",
         "apps" to "Open an app", "emojimix" to "Emoji mix", "torch" to "Flashlight", "websearch" to "Search the web", "alarm" to "Set an alarm",
     )
-    const val DEFAULT_MENU = "theme,languages,resize,incognito,keyPreview,cursorLeft,cursorRight,arrows,proRow,keyset,numbers,dict,notes,aiWrite,findFile"
+    const val DEFAULT_MENU = "theme,languages,resize,incognito,keyPreview,cursorLeft,cursorRight,arrows,proRow,keyset,numbers,dict,notes,bookmarks,aiWrite,findFile"
     const val DEFAULT_TOOLBAR = "selectAll,copy,cut,paste,layout,clip,auth,menu,translate,settings"
 }
