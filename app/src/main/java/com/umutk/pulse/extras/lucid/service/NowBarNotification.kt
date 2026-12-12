@@ -111,7 +111,8 @@ class NowBarNotification(private val context: Context) {
         if (android.os.Build.VERSION.SDK_INT < 36) return n
         return runCatching {
             val b = Notification.Builder.recoverBuilder(context, n)
-            b.setColorized(false).setOngoing(true).setShortCriticalText(chipText).setRequestPromotedOngoing(true)
+            b.setColorized(false).setOngoing(true).setShortCriticalText(chipText)
+            b.extras.putBoolean("android.requestPromotedOngoing", true)
             if (whenMs != null) b.setWhen(whenMs).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(countDown)
             else b.setUsesChronometer(false).setShowWhen(false)
             if (total > 0) {
