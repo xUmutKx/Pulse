@@ -1301,6 +1301,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             addFlags(Intent.FLAG_ACTIVITY_NO_ANIMATION) // Disable animation for faster feel
             searchModeOverride?.let { putExtra("EXTRA_SEARCH_MODE_OVERRIDE", it) }
+            // the rotation of the app under it, so a screen turned upside down stays upside down
+            putExtra("EXTRA_ROTATION", runCatching { (getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation }.getOrDefault(-1))
         }
         OverlayActivity.start(this, intent)
     }

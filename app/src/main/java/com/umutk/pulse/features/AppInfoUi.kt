@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -132,7 +133,9 @@ internal fun AppInfoHeader(pkg: String, label: String, version: String, o: AppOv
 @Composable
 internal fun InfoGroup(title: String, content: @Composable () -> Unit) {
     Text(title, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 2.dp))
-    PCard(Modifier.fillMaxWidth()) { content() }
+    // a light accent tint, half see-through, in place of the flat grey card
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Look.accent.copy(alpha = .10f)).border(1.dp, Look.accent.copy(alpha = .18f), RoundedCornerShape(24.dp))
+        .padding(horizontal = 12.dp, vertical = 6.dp)) { content() }
 }
 
 /** A row of a group: an icon, its name and what it is now; a tap opens its page. */
@@ -216,12 +219,14 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
 /** The floating bar at the bottom: open, uninstall, force stop (as the system's app info). */
 @Composable
 internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -> Unit, onUninstall: () -> Unit, onStop: () -> Unit) {
-    // opaque: the panel colour, a little lighter than the page so it stands over the rows
-    val bg = T.text.copy(alpha = .08f).compositeOver(T.panel)
-    Row(modifier.clip(RoundedCornerShape(if (T.material || T.id in setOf("oneui", "coloros", "amoled")) 32.dp else T.radius)).background(bg).padding(horizontal = 12.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    // the accent, half see-through over the panel colour: it stands over the rows without a grey slab
+    val bg = Look.accent.copy(alpha = .22f).compositeOver(T.panel)
+    Row(modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(if (T.material || T.id in setOf("oneui", "coloros", "amoled")) 32.dp else T.radius)).background(bg)
+        .border(1.dp, Look.accent.copy(alpha = .35f), RoundedCornerShape(if (T.material || T.id in setOf("oneui", "coloros", "amoled")) 32.dp else T.radius))
+        .padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         @Composable fun b(icon: String, text: String, tint: Color, f: () -> Unit) {
-            Column(Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = f).padding(horizontal = 16.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                PIcon(icon, tint, 24.dp); Spacer(Modifier.height(2.dp)); Text(text, color = T.text, fontSize = 13.sp)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(onClick = f).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                PIcon(icon, Look.accent, 24.dp); Spacer(Modifier.height(4.dp)); Text(text, color = T.text, fontSize = 13.sp, maxLines = 1)
             }
         }
         b("open", tr("Open", "Aç"), T.text, onOpen)

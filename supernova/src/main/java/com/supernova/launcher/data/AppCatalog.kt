@@ -847,6 +847,12 @@ class AppCatalog(
         // the owner's own apps open Settings' page in a task of its own: LauncherApps puts it over the app's task on some phones (Realme, ColorOS),
         // so Back from the info page opened the app; a work-profile app still needs LauncherApps for its user
         if (user == null || user == android.os.Process.myUserHandle()) {
+            // inside Pulse: Pulse's own App info page (Material), not the phone's Settings page
+            if (runCatching {
+                context.startActivity(Intent().setClassName(context.packageName, "com.umutk.pulse.ExtraToolActivity")
+                    .putExtra("route", "app:$packageName").putExtra("look", "material")
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NEW_DOCUMENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK))
+            }.isSuccess) return
             runCatching {
                 context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                     data = Uri.parse("package:$packageName")
