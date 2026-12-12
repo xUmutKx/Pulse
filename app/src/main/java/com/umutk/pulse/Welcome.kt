@@ -357,19 +357,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "apps" to tr("Panels: the panel follows your finger, can be 80 dp narrow, and has a pencil to edit it.", "Paneller: panel parmağını takip ediyor, 80 dp'ye kadar daralıyor ve düzenleme kalemi var."),
-    "dice" to tr("VoxelCraft: blocks in the inventory are real 3D cubes.", "VoxelCraft: envanterdeki bloklar gerçek 3D küp."),
-    "search" to tr("Circle to Search: sources switch at once, pages open faster.", "Ekranı Daire İçine Al: kaynaklar anında değişiyor, sayfalar daha hızlı açılıyor."),
-    "music" to tr("Song search hears better and tries again in the background, also after you are offline.", "Şarkı arama daha iyi duyuyor, bulamazsa arka planda, çevrimdışıyken de sonra tekrar deniyor."),
-    "apps" to tr("New App info page: data, battery, storage, screen time and a floating Open / Uninstall bar.", "Yeni Uygulama bilgisi sayfası: veri, pil, depolama, ekran süresi ve yüzen Aç / Kaldır çubuğu."),
-    "timer" to tr("Clock: timer and stopwatch as live notifications; the floating timer runs on the Clock.", "Saat: zamanlayıcı ve kronometre canlı bildirim; yüzen zamanlayıcı Saat'in kendi zamanlayıcısıyla."),
-    "dice" to tr("Game Hub: 83 new arcade games in one pack.", "Game Hub: tek pakette 83 yeni arcade oyunu."),
-    "store" to tr("Punk Store: wallpaper behind the Windows looks, no grey cards, rounded pictures.", "Punk Store: Windows görünümlerinin arkasında duvar kağıdı, gri kartlar yok, yuvarlak resimler."),
-    "keyboard" to tr("Keyboard: Ctrl+V and double Esc in terminals, learned sites, APKs in quick paste.", "Klavye: terminalde Ctrl+V ve çift Esc, öğrenilen siteler, hızlı yapıştırmada APK'lar."),
-    "battery" to tr("Charging animation: every look opens, and it wakes the screen when you plug in.", "Şarj animasyonu: her görünüm açılıyor, şarja takınca ekranı uyandırıyor."),
-    "image" to tr("Photos strip glides; screen cover window closes with a double tap.", "Fotoğraf şeridi kayarak duruyor; ekran kaplamasındaki pencere çift dokunuşla kapanıyor."),
-    "search" to tr("Circle to Search: more copy choices, faster AI fallback.", "Ekranı Daire İçine Al: daha çok kopyalama seçeneği, daha hızlı AI yedeği."),
-    "camera" to tr("Camera: motion photos in Pro, light trails as video, faster saving.", "Kamera: Pro'da hareketli fotoğraf, video olarak ışık izi, daha hızlı kaydetme."),
+    "apps" to tr("Panels: hold the edge handle and drag it to move it where you like; the screen no longer darkens when a panel opens.", "Paneller: kenar tutamacını basılı tutup sürükleyerek istediğin yere taşı; panel açılınca ekran artık kararmıyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {

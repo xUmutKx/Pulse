@@ -397,6 +397,27 @@ class PanelsService : AccessibilityService() {
         // the panel follows the finger after it opened from this swipe: how far in, and whether the last move went in
         private var following = false; private var lastIn = 0f; private var peakIn = 0f
         private val holdRun = Runnable { if (!moved && !done) { done = true; fire(this, h.hold, h.side) } }
+        // long press with no hold action: the handle comes loose and follows the finger along its edge
+        private var dragging = false
+        private val dragRun = Runnable { if (!moved && !done) { dragging = true; done = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); paint.alpha = 160; invalidate() } }
+
+        private fun moveTo(e: MotionEvent) {
+            val (sw, sh) = screenSize()
+            val lp = layoutParams as? WindowManager.LayoutParams ?: return
+            val len = dp(h.length)
+            if (h.side == "bottom") lp.x = (e.rawX - len / 2f).toInt().coerceIn(0, (sw - len.toInt()).coerceAtLeast(0))
+            else lp.y = (e.rawY - len / 2f).toInt().coerceIn(0, (sh - len.toInt()).coerceAtLeast(0))
+            runCatching { wm.updateViewLayout(this, lp) }
+        }
+
+        private fun dropAt(e: MotionEvent) {
+            dragging = false; paint.alpha = (h.alpha * 255).toInt().coerceIn(0, 255); invalidate()
+            val (sw, sh) = screenSize()
+            val p = if (h.side == "bottom") e.rawX / sw else e.rawY / sh
+            val ctx = this@PanelsService
+            PanelsCfg.handles = PanelsCfg.handles.map { if (it.side == h.side) it.copy(pos = p.coerceIn(.05f, .95f)) else it }
+            PanelsCfg.save(ctx)
+        }
 
         override fun onDraw(c: Canvas) {
             val w = dp(h.width); val r = w / 2f
@@ -411,10 +432,12 @@ class PanelsService : AccessibilityService() {
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val min = dp(PanelsCfg.minSwipe)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) }
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; dragging = false
+                    if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) else postDelayed(dragRun, 550) }
                 MotionEvent.ACTION_MOVE -> {
+                    if (dragging) { moveTo(e); return true }
                     val dx = e.rawX - x0; val dy = e.rawY - y0
-                    if (hypot(dx, dy) > dp(8)) { moved = true; removeCallbacks(holdRun) }
+                    if (hypot(dx, dy) > dp(8)) { moved = true; removeCallbacks(holdRun); removeCallbacks(dragRun) }
                     if (!done && hypot(dx, dy) >= min) {
                         done = true
                         val a = when (h.side) {
@@ -434,7 +457,8 @@ class PanelsService : AccessibilityService() {
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    removeCallbacks(holdRun)
+                    removeCallbacks(holdRun); removeCallbacks(dragRun)
+                    if (dragging) { dropAt(e); return true }
                     // let go: the panel stays open, unless the finger was pulled back out (well back from its furthest point, or nearly to the edge)
                     if (following) {
                         following = false
