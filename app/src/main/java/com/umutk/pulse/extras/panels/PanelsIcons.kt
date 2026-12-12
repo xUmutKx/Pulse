@@ -17,7 +17,7 @@ import androidx.core.graphics.drawable.toBitmap
 
 /** An app that can be started: its launcher entry ("pkg/cls"), its name, and when it was installed and last updated. */
 data class LaunchApp(val comp: String, val label: String, val installed: Long, val updated: Long) {
-    val pkg get() = comp.substringBefore('/')
+    val pkg get() = PanelsIcons.bare(comp).substringBefore('/')
 }
 
 /**
@@ -31,8 +31,58 @@ object PanelsIcons {
 
     fun clear() { cache.evictAll(); packFor = "\u0000" }
 
-    /** Every app with a launcher entry, sorted as asked (name / installed / updated). */
-    fun apps(c: Context, sort: String = PanelsCfg.appSort): List<LaunchApp> {
+    /** "u150:pkg/cls" (an app of another profile: Secure Folder, a work profile, a clone) -> "pkg/cls". */
+    fun bare(comp: String): String = if (comp.length > 2 && comp[0] == 'u' && comp.indexOf(':') in 2..6) comp.substringAfter(':') else comp
+    fun userOf(comp: String): Int? = if (comp.length > 2 && comp[0] == 'u' && comp.indexOf(':') in 2..6) comp.substring(1, comp.indexOf(':')).toIntOrNull() else null
+
+    /**
+     * The apps of the phone's other profiles (Samsung's Secure Folder, a work profile, dual apps), each as "u<id>:pkg/cls" and marked with a lock.
+     * The profiles the launcher service shows come first; with root, Secure Folder's own user (which it hides) is read too.
+     */
+    fun profileApps(c: Context): List<LaunchApp> {
+        val out = ArrayList<LaunchApp>()
+        val me = android.os.Process.myUserHandle()
+        val la = c.getSystemService(android.content.pm.LauncherApps::class.java)
+        runCatching {
+            for (u in la.profiles) {
+                if (u == me) continue
+                val id = runCatching { u.javaClass.getMethod("getIdentifier").invoke(u) as Int }.getOrDefault(u.hashCode())
+                la.getActivityList(null, u).forEach { a -> out += LaunchApp("u$id:${a.componentName.flattenToString()}", a.label.toString() + " \uD83D\uDD12", a.firstInstallTime, a.firstInstallTime) }
+            }
+        }
+        // the root read is slow: it runs on its own thread, and the panel shows what it found the last time
+        if (com.umutk.pulse.Shell.root == true && System.currentTimeMillis() - rootAt > 120_000) { rootAt = System.currentTimeMillis(); Thread { rootApps = readRootApps(c, out.mapNotNull { userOf(it.comp) }.toSet()) }.start() }
+        return out + rootApps.filter { r -> out.none { it.comp == r.comp } }
+    }
+    @Volatile private var rootApps: List<LaunchApp> = emptyList()
+    @Volatile private var rootAt = 0L
+    private fun readRootApps(c: Context, seen: Set<Int>): List<LaunchApp> {
+        val out = ArrayList<LaunchApp>()
+        runCatching {
+            val users = Regex("UserInfo\\{(\\d+):").findAll(com.umutk.pulse.Shell.runRoot("pm list users")).map { it.groupValues[1].toInt() }.filter { it != 0 && it !in seen }.toList()
+            for (u in users) {
+                val pkgs = com.umutk.pulse.Shell.runRoot("pm list packages -3 --user $u").lines().mapNotNull { it.trim().removePrefix("package:").takeIf { p -> p.isNotEmpty() } }
+                for (p in pkgs) {
+                    val cn = c.packageManager.getLaunchIntentForPackage(p)?.component ?: continue
+                    val label = runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p)
+                    out += LaunchApp("u$u:${cn.flattenToString()}", "$label \uD83D\uDD12", 0L, 0L)
+                }
+            }
+        }
+        return out
+    }
+
+    /** Every app with a launcher entry, sorted as asked (name / installed / updated); the apps of Secure Folder and the other profiles are among them. */
+    fun apps(c: Context, sort: String = PanelsCfg.appSort): List<LaunchApp> = (ownApps(c, sort) + profileApps(c)).let { l ->
+        when (sort) {
+            "installed" -> l.sortedByDescending { it.installed }
+            "updated" -> l.sortedByDescending { it.updated }
+            "used" -> l
+            else -> l.sortedBy { it.label.lowercase() }
+        }
+    }
+
+    private fun ownApps(c: Context, sort: String = PanelsCfg.appSort): List<LaunchApp> {
         val pm = c.packageManager
         val list = runCatching { pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0) }.getOrDefault(emptyList())
             .mapNotNull { r ->
@@ -54,14 +104,17 @@ object PanelsIcons {
     fun label(c: Context, comp: String): String = PanelsCfg.customLabels[comp] ?: PanelsCfg.customLabels[comp.substringBefore('/')] ?: ownLabel(c, comp)
 
     /** The app's own name, whatever the person named it on the panels. */
-    fun ownLabel(c: Context, comp: String): String = runCatching {
+    fun ownLabel(c: Context, comp0: String): String = (if (userOf(comp0) != null) " \uD83D\uDD12" else "").let { lock -> ownLabelBare(c, bare(comp0)) + lock }
+
+    private fun ownLabelBare(c: Context, comp: String): String = runCatching {
         // a bare package (the recent apps) has no activity part: its app's own name (the package itself was shown before)
         val cn = ComponentName.unflattenFromString(comp) ?: return@runCatching c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(comp, 0)).toString()
         c.packageManager.getActivityInfo(cn, 0).loadLabel(c.packageManager).toString()
     }.getOrElse { runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(comp.substringBefore('/'), 0)).toString() }.getOrDefault(comp) }
 
     /** The icon of an app ("pkg/cls" or a bare package), [px] pixels wide, in the look of the settings. */
-    fun app(c: Context, comp: String, px: Int): Bitmap? {
+    fun app(c: Context, comp0: String, px: Int): Bitmap? {
+        val comp = if (userOf(comp0) != null && !PanelsCfg.customLabels.containsKey(comp0)) bare(comp0) else comp0
         val key = "$comp|$px|${PanelsCfg.iconShape}|${PanelsCfg.iconPack}|${PanelsCfg.themedIcons}|${PanelsCfg.accentColor}|${PanelsCfg.iconTick}"
         cache.get(key)?.let { return it }
         // a picture the person chose for this app comes first, cut to the panels' shape

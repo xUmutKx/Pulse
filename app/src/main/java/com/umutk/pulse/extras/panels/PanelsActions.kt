@@ -223,6 +223,15 @@ object PanelsActions {
     }
 
     fun launch(c: Context, comp: String, adjacent: Boolean = false): Boolean {
+        // an app of Secure Folder or another profile: started in its own user
+        PanelsIcons.userOf(comp)?.let { u ->
+            val target = ComponentName.unflattenFromString(PanelsIcons.bare(comp)) ?: return false
+            val la = c.getSystemService(android.content.pm.LauncherApps::class.java)
+            val h = runCatching { la.profiles.firstOrNull { (it.javaClass.getMethod("getIdentifier").invoke(it) as Int) == u } }.getOrNull()
+            if (h != null && runCatching { la.startMainActivity(target, h, null, null); true }.getOrDefault(false)) return true
+            if (rooted()) { root("am start --user $u -n '${target.flattenToShortString()}'"); return true }
+            return false
+        }
         val cn = ComponentName.unflattenFromString(comp)
         val i = if (cn != null) Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(cn)
             else c.packageManager.getLaunchIntentForPackage(comp) ?: return false
