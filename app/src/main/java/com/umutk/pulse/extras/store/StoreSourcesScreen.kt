@@ -95,19 +95,6 @@ private suspend fun installGithub(c: Context, key: String, repo: String, name: S
     StoreSources.track(c, StoreSources.Tracked("github", repo, name, t, null))
 }
 
-/** The row in Extra apps that opens the sources. */
-@Composable
-internal fun StoreSourcesRow(onOpen: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon("globe", T.text, 26.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(tr("App sources", "Uygulama kaynakları"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text("F-Droid, GitHub, Obtainium, Steam", color = T.sub, fontSize = 12.sp)
-        }
-    }
-}
-
 /** F-Droid, GitHub, Obtainium and a Steam library, one chip each. */
 @Composable
 fun StoreSourcesScreen(onBack: () -> Unit) {
