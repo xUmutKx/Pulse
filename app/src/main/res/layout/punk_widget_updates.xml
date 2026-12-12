@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/punk_wu_root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/punk_widget_bg_steam">
+    <LinearLayout android:id="@+id/punk_wu_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:background="@drawable/punk_widget_head_steam">
+        <ImageView android:id="@+id/punk_wu_logo" android:layout_width="18dp" android:layout_height="18dp" android:scaleType="fitCenter" android:src="@drawable/launch_punk" />
+        <TextView android:id="@+id/punk_wu_title" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="7dp"
+            android:text="PUNK STORE" android:textColor="#66C0F4" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12" android:singleLine="true" />
+        <TextView android:id="@+id/punk_wu_time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#8F98A0" android:textSize="10sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/punk_wu_count" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="0" android:textColor="#FFFFFF" android:textSize="30sp" android:textStyle="bold" android:singleLine="true" />
+            <TextView android:id="@+id/punk_wu_sub" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="" android:textColor="#8F98A0" android:textSize="11sp" android:singleLine="true" />
+        </LinearLayout>
+        <TextView android:id="@+id/punk_wu_all" android:layout_width="wrap_content" android:layout_height="wrap_content" android:background="@drawable/punk_widget_btn_steam"
+            android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp"
+            android:text="GÜNCELLE" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/punk_wu_apps" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingBottom="10dp" android:visibility="gone">
+        <ImageView android:id="@+id/punk_wu_a1" android:layout_width="30dp" android:layout_height="30dp" android:layout_marginEnd="6dp" android:padding="3dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="fitCenter" android:src="@drawable/launch_punk" android:visibility="gone" />
+        <ImageView android:id="@+id/punk_wu_a2" android:layout_width="30dp" android:layout_height="30dp" android:layout_marginEnd="6dp" android:padding="3dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="fitCenter" android:src="@drawable/launch_punk" android:visibility="gone" />
+        <ImageView android:id="@+id/punk_wu_a3" android:layout_width="30dp" android:layout_height="30dp" android:layout_marginEnd="6dp" android:padding="3dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="fitCenter" android:src="@drawable/launch_punk" android:visibility="gone" />
+        <ImageView android:id="@+id/punk_wu_a4" android:layout_width="30dp" android:layout_height="30dp" android:layout_marginEnd="6dp" android:padding="3dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="fitCenter" android:src="@drawable/launch_punk" android:visibility="gone" />
+        <ImageView android:id="@+id/punk_wu_a5" android:layout_width="30dp" android:layout_height="30dp" android:layout_marginEnd="6dp" android:padding="3dp" android:background="@drawable/punk_widget_tile_steam" android:scaleType="fitCenter" android:src="@drawable/launch_punk" android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

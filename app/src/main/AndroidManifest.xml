@@ -66,6 +66,8 @@
     <!-- launcher: "Set as phone wallpaper" in the launcher settings -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Punk Store: an update of an app it installed goes in without Android's confirmation screen (Android 12+) -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -103,6 +105,10 @@
         <package android:name="com.spotify.music" />
         <package android:name="com.google.android.googlequicksearchbox" />
         <package android:name="com.akslabs.circletosearch" />
+        <!-- Punk Store: Google Play services (signed in to Play) and the APKMirror helper of Morphe -->
+        <package android:name="com.google.android.gms" />
+        <package android:name="dev.rushi.apkdownloadhelper" />
+        <intent><action android:name="app.morphe.manager.action.DOWNLOAD_ORIGINAL_APK" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="text/*" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="audio/*" /></intent>
     </queries>
@@ -798,6 +804,72 @@
         <receiver android:name=".UpdateDownloadReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.features.TimerReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.extras.localsend.LocalSendActionReceiver" android:exported="false" />
+        <!-- Punk Store (extras/punk, GPL-3.0, github.com/xUmutKx/PunkStore, ported by tools/port_punkstore.py): F-Droid, Google Play and Steam in one store.
+             Its own process (its crash handler and downloads stay out of Pulse's), its own task. It installs APK files: not in the Play and mini builds. -->
+        <activity android:name="com.umutk.pulse.extras.punk.PunkActivity" android:process=":punk" android:exported="true" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.punk"
+            android:label="Punk Store" android:icon="@drawable/launch_punk" android:roundIcon="@drawable/launch_punk" android:theme="@style/Theme.PulsePunk"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize" />
+        <!-- the launcher entry; its links (punkstore://, market:// and Google Play pages) only open Punk Store while the entry is switched on -->
+        <activity-alias android:name=".PunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk" android:roundIcon="@drawable/launch_punk" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="punkstore" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="market" android:host="details" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="play.google.com" />
+                <data android:pathPrefix="/store/apps/details" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name="com.umutk.pulse.extras.punk.CrashReportActivity" android:process=":punkcrash" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="com.umutk.pulse.punkcrash" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" android:authorities="${applicationId}.punkfiles" android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/punk_file_paths" />
+        </provider>
+        <service android:name="com.umutk.pulse.extras.punk.DownloadService" android:process=":punk" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" android:process=":punk" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name="com.umutk.pulse.extras.punk.InstallReceiver" android:process=":punk" android:exported="false" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DlActionReceiver" android:process=":punk" android:exported="false" />
+        <receiver android:name="com.umutk.pulse.extras.punk.UpdatesWidget" android:process=":punk" android:exported="false" android:label="Punk Store Updates · Steam">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_updates_steam_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.UpdatesMaterialWidget" android:process=":punk" android:exported="false" android:label="Punk Store Updates · Material">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_updates_material_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.DownloadsWidget" android:process=":punk" android:exported="false" android:label="Punk Store Downloads · Steam">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_downloads_steam_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.DownloadsMaterialWidget" android:process=":punk" android:exported="false" android:label="Punk Store Downloads · Material">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_downloads_material_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.ReposWidget" android:process=":punk" android:exported="false" android:label="Punk Store My apps · Steam">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_repos_steam_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.ReposMaterialWidget" android:process=":punk" android:exported="false" android:label="Punk Store My apps · Material">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_repos_material_info" />
+        </receiver>
         <!-- YTXTube (extras/ytx, GPL-3.0, Koustubh12345/YTXTube): YouTube and YouTube Music client, its own task and its own process (so video, the keyboard and the music player do not share one main thread) -->
         <activity android:name="com.umutk.pulse.extras.ytx.YtxActivity" android:process=":ytx" android:exported="true" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.ytx"
             android:supportsPictureInPicture="true" android:resizeableActivity="true" android:label="YTXTube" android:icon="@drawable/ytx_ic_brand" android:roundIcon="@drawable/ytx_ic_brand"

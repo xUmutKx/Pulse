@@ -134,6 +134,10 @@ SOFTWARE.
 - **ArtCraft Android** by MostafaXS1 and contributors (MIT, github.com/MostafaXS1/artcraft-android): unofficial Android builds of the ArtCraft apps. Pulse lists and downloads the APKs of its newest release; no code of it is in Pulse. The app icons in `app/src/main/assets/artcraft/` come from that repository's `launcher/assets`; the ArtCraft names and icons belong to the ArtCraft Team.
 - **CalibRaw** by Duecki1 (github.com/Duecki1/CalibRaw): Pulse opens RAW photos in it when it is installed, and links its newest release otherwise.
 
+## Punk Store (the built-in store)
+
+- **Punk Store** by xUmutKx (GPL-3.0, github.com/xUmutKx/PunkStore): the store for F-Droid repositories, Google Play and Steam. Its 1.01 source is in `app/src/main/java/com/umutk/pulse/extras/punk/`, copied by `tools/port_punkstore.py`; every file keeps its header. It uses **gplayapi** by Aurora OSS (Apache-2.0, gitlab.com/AuroraOSS/gplayapi), **protobuf-javalite** by Google (BSD-3-Clause) and **jsoup** by Jonathan Hedley (MIT). The Russo One font (`res/font/punk_russo_one.ttf`) is by Jovanny Lemonad (SIL Open Font License 1.1).
+
 ## sdocx (reading Samsung Notes files)
 
 - **sdocx** by twangodev (GPL-3.0, crates.io/crates/sdocx): the layout of Samsung Notes' `.sdocx` files (the note header, the page and layer records, the stroke points and pressures, the text and the media list) follows this crate. Pulse reads the files with its own Kotlin code (`extras/notes/SamsungNotesImport.kt`); nothing of Samsung Notes itself is copied.

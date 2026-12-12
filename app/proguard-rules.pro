@@ -106,3 +106,14 @@
 
 # the floating keyboard's key server, started by name through app_process as the shell user
 -keep class com.umutk.pulse.extras.keyboard.KeyServer { public static void main(java.lang.String[]); }
+
+# Punk Store (extras/punk): the Play library reads its classes by reflection, protobuf-lite reads its fields by name
+-keep class com.aurora.gplayapi.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn org.slf4j.**
+-dontwarn javax.annotation.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+-dontwarn org.jspecify.annotations.**
+-dontwarn com.google.re2j.**

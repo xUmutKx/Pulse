@@ -2584,3 +2584,9 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Root / Shizuku (IslandPriv): gizlilik noktaları (kamera, mikrofon, konum), durum çubuğu simgelerini/saati/açılır bildirimleri gizleme (her zaman ya da ada bir şey gösterirken; kilit ekranında tam)
 - Ayarlar 12 kategori sayfasına bölündü, canlı önizleme (örnek: şarkı, bildirim, arama, şarj, boş; açık/kapalı; koyu/açık arka plan)
 
+
+## 2026-12-12 Punk Store 1.01 Pulse'un içinde (derlenmedi)
+- Punk Store 1.01 (xUmutKx/PunkStore, duet-1.01 e5839dd) extras/punk altına taşındı: F-Droid depoları, Google Play, Steam, indirmeler, güncellemeler, 6 widget; kendi :punk sürecinde çalışır, kendini güncelleme kapalı (Pulse getirir)
+- Yeni simge launch_punk: AMOLED siyah zemin, beyaz çizgili alışveriş çantası, içinde Steam tarzı amblem
+- Ayarlar > Ekstra uygulamalar, ⋮ menü ve Mağaza sayfasından açılır; play/mini sürümlerinde ve Android 8 altında yok
+- Güncellemek için: python3 -I tools/port_punkstore.py <PunkStore klonu> (tools/foss/punkstore.json)

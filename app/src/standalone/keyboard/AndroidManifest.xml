@@ -684,5 +684,20 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanTerminalLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenTerminalLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberTerminalLauncher" tools:node="remove" />
+        <!-- Punk Store (extras/punk) is not part of the standalone apps -->
+        <activity android:name="com.umutk.pulse.extras.punk.PunkActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.punk.CrashReportActivity" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PunkLauncher" tools:node="remove" />
+        <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.InstallReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DlActionReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.UpdatesWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.UpdatesMaterialWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DownloadsWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.DownloadsMaterialWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.ReposWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.ReposMaterialWidget" tools:node="remove" />
     </application>
 </manifest>
