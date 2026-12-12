@@ -34,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -107,9 +108,13 @@ object LibraryMap {
     }
 }
 
-/** The map page. [bg], [fg], [sub] and [accent] are the player's own colours, so it sits in every look of the player. */
+/**
+ * The map page. [bg], [fg], [sub] and [accent] are the player's own colours, so it sits in every look of the player.
+ * [pageBg] fills the page behind the map; a player whose lists sit on its blurred/blended cover passes a clear colour so the cover shows through
+ * (the name tags keep [bg] behind them, so they stay readable).
+ */
 @Composable
-fun LibraryMapPage(tracks: List<Track>, bg: Color, fg: Color, sub: Color, accent: Color, onPlay: (List<Track>, Boolean) -> Unit, onClose: (() -> Unit)? = null) {
+fun LibraryMapPage(tracks: List<Track>, bg: Color, fg: Color, sub: Color, accent: Color, onPlay: (List<Track>, Boolean) -> Unit, onClose: (() -> Unit)? = null, pageBg: Color = bg) {
     val ctx = LocalContext.current
     var rev by remember { mutableIntStateOf(0) }
     val model by produceState<LibraryMap.Model?>(null, tracks, rev) { value = withContext(Dispatchers.Default) { LibraryMap.build(tracks) } }
@@ -133,7 +138,7 @@ fun LibraryMapPage(tracks: List<Track>, bg: Color, fg: Color, sub: Color, accent
         lens == 2 -> m.dots.count { (plays[it.track.path] ?: 0) == 0 }.let { tr("$it tracks never played", "$it şarkı hiç çalınmadı") }
         else -> m.dots.count { (skips[it.track.path] ?: 0) >= 2 }.let { tr("$it tracks often skipped", "$it şarkı sık atlanıyor") }
     }
-    Column(Modifier.fillMaxSize().background(bg)) {
+    Column(Modifier.fillMaxSize().background(pageBg)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(headline, color = sub, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
             Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { rev++; zoom = 1f; pan = Offset.Zero; picked = null }, contentAlignment = Alignment.Center) { TIcon("repeat", fg, 22.dp) }
@@ -178,17 +183,33 @@ fun LibraryMapPage(tracks: List<Track>, bg: Color, fg: Color, sub: Color, accent
                     }
                     drawCircle(if (picked != null && picked != d.region) c.copy(alpha = c.alpha * .35f) else c, r, p)
                 }
-                // the names of the larger regions; zooming in shows more of them
-                val show = (6 * zoom * zoom).toInt().coerceAtLeast(4)
-                val ranked = m.regions.indices.sortedByDescending { m.regions[it].tracks.size }.take(show).toMutableSet().apply { picked?.let { add(it) } }
-                ranked.forEach { i ->
+                // the names of the regions: the larger ones first, as many as fit on screen without covering each other; zooming in shows more
+                val maxLabels = (16 * zoom).toInt().coerceIn(12, 80)
+                val placed = ArrayList<Rect>()
+                val gap = 4.dp.toPx()
+                val bySize = m.regions.indices.sortedByDescending { m.regions[it].tracks.size }
+                val order = (listOfNotNull(picked) + bySize).distinct()
+                var shown = 0
+                for ((rank, i) in order.withIndex()) {
+                    if (shown >= maxLabels) break
                     val rg = m.regions[i]
-                    val lay = measurer.measure(rg.name, TextStyle(color = fg, fontSize = 15.sp, fontWeight = if (i == picked) FontWeight.Bold else FontWeight.Medium), maxLines = 1)
-                    val p = scr(rg.cx, rg.cy) - Offset(lay.size.width / 2f, lay.size.height / 2f)
-                    val pad = 8.dp.toPx()
-                    drawRoundRect(bg.copy(alpha = .82f), p - Offset(pad, pad / 2), Size(lay.size.width + pad * 2, lay.size.height + pad), CornerRadius(pad * 1.4f))
-                    if (i == picked) drawRoundRect(fg, p - Offset(pad, pad / 2), Size(lay.size.width + pad * 2, lay.size.height + pad), CornerRadius(pad * 1.4f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
-                    drawText(lay, topLeft = p)
+                    val c = scr(rg.cx, rg.cy)
+                    if (c.x < 0f || c.y < 0f || c.x > size.width || c.y > size.height) continue
+                    val big = rank < 6 || i == picked
+                    val lay = measurer.measure(rg.name, TextStyle(color = fg, fontSize = if (big) 15.sp else 12.sp,
+                        fontWeight = if (i == picked) FontWeight.Bold else FontWeight.Medium), maxLines = 1)
+                    val pad = (if (big) 8 else 6).dp.toPx()
+                    val w = lay.size.width + pad * 2; val hh = lay.size.height + pad
+                    // keep the tag inside the map: a region near the edge gets its tag pushed in, not cut off
+                    val left = (c.x - w / 2f).coerceIn(0f, (size.width - w).coerceAtLeast(0f))
+                    val top = (c.y - hh / 2f).coerceIn(0f, (size.height - hh).coerceAtLeast(0f))
+                    val box = Rect(left, top, left + w, top + hh)
+                    if (i != picked && placed.any { it.overlaps(box.inflate(gap)) }) continue
+                    placed += box
+                    shown++
+                    drawRoundRect(bg.copy(alpha = if (big) .82f else .72f), box.topLeft, box.size, CornerRadius(pad * 1.4f))
+                    if (i == picked) drawRoundRect(fg, box.topLeft, box.size, CornerRadius(pad * 1.4f), style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx()))
+                    drawText(lay, topLeft = Offset(box.left + pad, box.top + pad / 2f))
                 }
             }
         }
