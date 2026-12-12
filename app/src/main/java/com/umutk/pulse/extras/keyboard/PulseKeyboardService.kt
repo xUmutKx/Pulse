@@ -699,11 +699,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private val videosTaken = LinkedHashSet<Long>()
     private var shotPinned = false
     private var shotAt = 0L
-    private val shotObserver = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+    // the observer's calls come on a thread of their own: while thousands of files change (an archive unpacked, a copy), the keyboard's main thread
+    // was handed every one of them and stopped answering touches ("InputMethod is not responding", issue 132)
+    private val shotThread by lazy { android.os.HandlerThread("kb-shots").apply { start() } }
+    private val shotObserver = object : android.database.ContentObserver(android.os.Handler(shotThread.looper)) {
+        @Volatile private var lastAt = 0L
         // looked at four times, the first one quick (a downloaded file or a screenshot shows in the bar as soon as it is finished); a file that is still being written is taken by a later look
         // one look at a time: a change that comes while the looks of the last one are still going (a zip unpacked sends hundreds of them) starts them over instead of piling up another set, which had made the keyboard heavy
         private var job: kotlinx.coroutines.Job? = null
         override fun onChange(selfChange: Boolean) {
+            // a storm of changes: at most one restart every 400 ms
+            val now = android.os.SystemClock.uptimeMillis(); if (now - lastAt < 400 && job?.isActive == true) return; lastAt = now
             job?.cancel()
             job = scope.launch {
                 // (a burst of changes, e.g. while the notification panel is open and apps write their files, is looked at once after it calms down)
