@@ -491,8 +491,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val top = remember { Environment.getExternalStorageDirectory() }
     FilesPrefs.load(ctx)
     FilesLock.load(ctx)
-    var here by rememberSaveable { mutableStateOf(ExNav.lastHere?.takeIf { File(it).isDirectory && it.startsWith(top.path) } ?: FilesPrefs.start.takeIf { it.isNotEmpty() && File(it).isDirectory } ?: top.path) }
-    LaunchedEffect(here) { ExNav.lastHere = here; if (standalone && here != top.path) com.umutk.pulse.files.home.RecentDirs.add(ctx, here) }
+    var here by rememberSaveable { mutableStateOf((ExNav.lastHere ?: FilesPrefs.lastDir.takeIf { it.isNotEmpty() && FilesPrefs.start.isEmpty() })?.takeIf { File(it).isDirectory && it.startsWith(top.path) } ?: FilesPrefs.start.takeIf { it.isNotEmpty() && File(it).isDirectory } ?: top.path) }
+    LaunchedEffect(here) { ExNav.lastHere = here; if (standalone) { FilesPrefs.lastDir = here; com.umutk.pulse.filesPrefs(ctx).edit().putString("ex_last_dir", here).apply() }; if (standalone && here != top.path) com.umutk.pulse.files.home.RecentDirs.add(ctx, here) }
     var clip by remember { mutableStateOf<Clip?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
     var dialog by remember { mutableStateOf<Pair<String, File>?>(null) }
@@ -696,6 +696,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     LaunchedEffect(resultsFor) { hitSel = emptySet() }
     // the search looks under this folder; the button beside the field widens it to the whole storage
     var searchAll by remember { mutableStateOf(false) }
+    // this folder only, or the folders under it too (the setting, or a long press on the search button for this search)
+    var searchDeep by remember { mutableStateOf(FilesPrefs.searchDeep) }
     // the Search tab of the standalone app opens the search over every folder
     LaunchedEffect(com.umutk.pulse.files.home.FilesHomeNav.openSearchAll) {
         if (com.umutk.pulse.files.home.FilesHomeNav.openSearchAll) {
@@ -705,19 +707,21 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
     var finding by remember { mutableStateOf(false) }
-    LaunchedEffect(resultsFor, here, showHidden, searchAll) {
+    LaunchedEffect(resultsFor, here, showHidden, searchAll, searchDeep) {
         found = null; finding = false
         val q = resultsFor ?: return@LaunchedEffect
         // the names come in as they are found (media index first, then the walk); a new text cancels this search at once (the old one used to block until its walk ended)
         // the floating search looks in this folder and under it only; the whole phone is the top search (FilesSearchPage)
         finding = true
         var names: List<File> = emptyList()
-        FileSearch.stream(ctx, if (searchAll) top else dir, q, showHidden).collect { names = it.files; found = it.files }
+        val flat = !searchAll && !searchDeep
+        fun keep(l: List<File>) = if (flat) l.filter { it.parentFile?.path == dir.path } else l
+        FileSearch.stream(ctx, if (searchAll) top else dir, q, showHidden).collect { names = keep(it.files); found = names }
         finding = false
         if (found == null) found = emptyList()
         // then the documents whose text holds the words
         val inside = withContext(Dispatchers.IO) { DocText.contentHits(ctx, if (searchAll) top else dir, q, showHidden, budgetMs = 5_000) }
-        if (inside.isNotEmpty()) found = (names + inside).distinct()
+        if (inside.isNotEmpty()) found = (names + keep(inside)).distinct()
     }
     // typing searches this folder and everything under it by itself, a moment after the last key
     LaunchedEffect(query, searchOpen) {
@@ -1098,6 +1102,50 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
             }
         }
+    // the ⋮ menu: drawn under the ⋮ of the list header, or of the column view (whichever is on screen), so it opens from both
+    val ovfMenu: @Composable () -> Unit = {
+            val openTool = com.umutk.pulse.LocalOpenTool.current
+            val sep: @Composable () -> Unit = { Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(T.line)) }
+            ThemedMenu(ovf, { ovf = false }) {
+                @Composable fun row(label: String, ic: androidx.compose.ui.graphics.vector.ImageVector, checked: Boolean? = null, act: () -> Unit) =
+                    ThemedMenuItem(label, { ovf = false; act() }, icon = ic, checked = checked)
+                row(if (FilesPrefs.grid) tr("List", "Liste") else tr("Grid", "Izgara"), if (FilesPrefs.grid) Icons.Outlined.ViewList else Icons.Outlined.GridView) { FilesPrefs.grid = !FilesPrefs.grid; FilesPrefs.save(ctx) }
+                val colFit = exColumnsFit()
+                row(tr("Columns", "Sütunlar"), Icons.Outlined.ViewColumn, FilesPrefs.columns && colFit) { if (!colFit) { FilesPrefs.columnsAll = true; FilesPrefs.columns = true } else FilesPrefs.columns = !FilesPrefs.columns; FilesPrefs.save(ctx) }
+                row(tr("Icons for picked files", "Seçilenler için simgeler"), Icons.Outlined.GridView, FilesPrefs.selIcons) { FilesPrefs.selIcons = !FilesPrefs.selIcons; FilesPrefs.save(ctx) }
+                row(tr("Sort", "Sırala"), Icons.Outlined.Sort) { sortMenu = true }
+                // said plainly what it does, and kept for the next start
+                row(if (showHidden) tr("Hide hidden files", "Gizli dosyaları gizle") else tr("Show hidden files", "Gizli dosyaları göster"), if (showHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility) {
+                    showHidden = !showHidden; FilesPrefs.hidden = showHidden; FilesPrefs.save(ctx)
+                }
+                row(tr("Sizes and dates", "Boyut ve tarih"), Icons.Outlined.Straighten, showSizes) { showSizes = !showSizes }
+                row(tr("Recycle bin", "Çöp kutusu"), Icons.Outlined.Delete) { onTab("bin") }
+                row(tr("Recent", "Son"), Icons.Outlined.History, recentView) { recentView = !recentView; query = "" }
+                row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
+                row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
+                row(tr("Same names", "Aynı adlılar"), Icons.Outlined.ContentCopy) { finder = "dupes" }
+                // the private (locked) folder: reachable from here, it opens after the unlock
+                row(tr("Private folder", "Özel klasör"), Icons.Outlined.VisibilityOff) { go(FilesLock.defaultBox(ctx).path) }
+                sep()
+                row(tr("Select all", "Tümünü seç"), Icons.Outlined.SelectAll) { sel = shown.map { it.path }.toSet() }
+                row(tr("Invert selection", "Seçimi ters çevir"), Icons.Outlined.Deselect) { sel = shown.map { it.path }.toSet() - sel }
+                sep()
+                row(if (dir.path in marks) tr("Remove bookmark", "Yer imini kaldır") else tr("Add bookmark", "Yer imi ekle"), if (dir.path in marks) Icons.Outlined.Star else Icons.Outlined.StarBorder) { mark(dir.path) }
+                row(tr("Home", "Ana klasör"), Icons.Outlined.Home) { go(top.path) }
+                row(tr("Refresh", "Yenile"), Icons.Outlined.Refresh) { AppDataFolders.forget(); refresh++ }
+                row(tr("Properties", "Özellikler"), Icons.Outlined.Info) { propsOf = dir }
+                undoStack.lastOrNull()?.let { u -> row(tr("Undo", "Geri al") + if (undoStack.size > 1) " (${undoStack.size})" else "", Icons.Outlined.Undo) { scope.launch { undoStack = undoStack.dropLast(1); note = withContext(Dispatchers.IO) { exUndo(u) }; refresh++ } } }
+                sep()
+                row(tr("Folder sizes", "Klasör boyutları"), Icons.Outlined.Straighten) { onTab("tree") }
+                row(tr("File types", "Dosya türleri"), Icons.Outlined.Category) { onTab("types") }
+                row(tr("Cleanup", "Temizlik"), Icons.Outlined.AutoDelete) { onTab("cleanup") }
+                row(tr("Clean cache", "Önbelleği temizle"), Icons.Outlined.CleaningServices) { onTab("cache") }
+                row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
+                row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
+                row(tr("Duplicates", "Kopyalar"), Icons.Outlined.FileCopy) { finder = "dupes" }
+                row(tr("Settings", "Ayarlar"), Icons.Outlined.Settings) { openTool("files_settings") }
+            }
+    }
     // the list's scroll, kept out here so the + button can follow it
     val exScroll = rememberScrollState()
     Box(Modifier.fillMaxSize().onPreviewKeyEvent(onKey).focusRequester(rootFr).focusable()) {
@@ -1119,52 +1167,10 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
             // a wide screen: the way back to the columns (the list view's own button; it is also in the menu)
             if (exColumnsFit() && !FilesPrefs.columns) Box(Modifier.size(40.dp).clickable { FilesPrefs.columns = true; FilesPrefs.save(ctx) }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.ViewColumn, "columns", T.text, 22.dp) }
-            // the search at the top looks through the whole phone (its own page, the field at the very top); the round button at the bottom left searches this folder
-            Box(Modifier.size(40.dp).clickable { fsPage = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Search, "search", T.text, 22.dp) }
-            Box {
+                        Box {
                 Box(Modifier.size(40.dp).clickable { ovf = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.MoreVert, "more", T.text, 22.dp) }
-                val openTool = com.umutk.pulse.LocalOpenTool.current
-                val sep: @Composable () -> Unit = { Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(T.line)) }
-                ThemedMenu(ovf, { ovf = false }) {
-                    @Composable fun row(label: String, ic: androidx.compose.ui.graphics.vector.ImageVector, checked: Boolean? = null, act: () -> Unit) =
-                        ThemedMenuItem(label, { ovf = false; act() }, icon = ic, checked = checked)
-                    row(if (FilesPrefs.grid) tr("List", "Liste") else tr("Grid", "Izgara"), if (FilesPrefs.grid) Icons.Outlined.ViewList else Icons.Outlined.GridView) { FilesPrefs.grid = !FilesPrefs.grid; FilesPrefs.save(ctx) }
-                    val colFit = exColumnsFit()
-                    row(tr("Columns", "Sütunlar"), Icons.Outlined.ViewColumn, FilesPrefs.columns && colFit) { if (!colFit) { FilesPrefs.columnsAll = true; FilesPrefs.columns = true } else FilesPrefs.columns = !FilesPrefs.columns; FilesPrefs.save(ctx) }
-                    row(tr("Icons for picked files", "Seçilenler için simgeler"), Icons.Outlined.GridView, FilesPrefs.selIcons) { FilesPrefs.selIcons = !FilesPrefs.selIcons; FilesPrefs.save(ctx) }
-                    row(tr("Sort", "Sırala"), Icons.Outlined.Sort) { sortMenu = true }
-                    // said plainly what it does, and kept for the next start
-                    row(if (showHidden) tr("Hide hidden files", "Gizli dosyaları gizle") else tr("Show hidden files", "Gizli dosyaları göster"), if (showHidden) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility) {
-                        showHidden = !showHidden; FilesPrefs.hidden = showHidden; FilesPrefs.save(ctx)
-                    }
-                    row(tr("Sizes and dates", "Boyut ve tarih"), Icons.Outlined.Straighten, showSizes) { showSizes = !showSizes }
-                    row(tr("Recycle bin", "Çöp kutusu"), Icons.Outlined.Delete) { onTab("bin") }
-                    row(tr("Recent", "Son"), Icons.Outlined.History, recentView) { recentView = !recentView; query = "" }
-                    row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
-                    row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
-                    row(tr("Same names", "Aynı adlılar"), Icons.Outlined.ContentCopy) { finder = "dupes" }
-                    // the private (locked) folder: reachable from here, it opens after the unlock
-                    row(tr("Private folder", "Özel klasör"), Icons.Outlined.VisibilityOff) { go(FilesLock.defaultBox(ctx).path) }
-                    sep()
-                    row(tr("Select all", "Tümünü seç"), Icons.Outlined.SelectAll) { sel = shown.map { it.path }.toSet() }
-                    row(tr("Invert selection", "Seçimi ters çevir"), Icons.Outlined.Deselect) { sel = shown.map { it.path }.toSet() - sel }
-                    sep()
-                    row(if (dir.path in marks) tr("Remove bookmark", "Yer imini kaldır") else tr("Add bookmark", "Yer imi ekle"), if (dir.path in marks) Icons.Outlined.Star else Icons.Outlined.StarBorder) { mark(dir.path) }
-                    row(tr("Home", "Ana klasör"), Icons.Outlined.Home) { go(top.path) }
-                    row(tr("Refresh", "Yenile"), Icons.Outlined.Refresh) { AppDataFolders.forget(); refresh++ }
-                    row(tr("Properties", "Özellikler"), Icons.Outlined.Info) { propsOf = dir }
-                    undoStack.lastOrNull()?.let { u -> row(tr("Undo", "Geri al") + if (undoStack.size > 1) " (${undoStack.size})" else "", Icons.Outlined.Undo) { scope.launch { undoStack = undoStack.dropLast(1); note = withContext(Dispatchers.IO) { exUndo(u) }; refresh++ } } }
-                    sep()
-                    row(tr("Folder sizes", "Klasör boyutları"), Icons.Outlined.Straighten) { onTab("tree") }
-                    row(tr("File types", "Dosya türleri"), Icons.Outlined.Category) { onTab("types") }
-                    row(tr("Cleanup", "Temizlik"), Icons.Outlined.AutoDelete) { onTab("cleanup") }
-                    row(tr("Clean cache", "Önbelleği temizle"), Icons.Outlined.CleaningServices) { onTab("cache") }
-                    row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
-                    row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
-                    row(tr("Duplicates", "Kopyalar"), Icons.Outlined.FileCopy) { finder = "dupes" }
-                    row(tr("Settings", "Ayarlar"), Icons.Outlined.Settings) { openTool("files_settings") }
-                }
-                sortUi()
+                if (!colHead) ovfMenu()
+                if (!colHead) sortUi()
             }
         } else Row(Modifier.then(if (colHead && sel.isEmpty()) Modifier.height(0.dp).clipToBounds() else Modifier), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clickable { drawer = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Menu, "menu", T.text, 24.dp) }
@@ -1174,7 +1180,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             // tap: the folder sizes of the whole storage; hold: the same tree, opened in the folder you are in
             if (FilesPrefs.analysis) ExToolbar({ onTab(it) }) { k -> if (k == "tree") openTreeAt(dir); onTab(k) }
             val openTool = com.umutk.pulse.LocalOpenTool.current
-            Box(Modifier.size(36.dp).clickable { fsPage = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Search, "search", T.text, 22.dp) }
             if (!full) Box(Modifier.size(36.dp).clickable(onClick = onToggleFull), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.OpenInFull, null, Modifier.size(20.dp), T.sub) }
             }
         }
@@ -1239,7 +1244,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
         if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true }, sort = sort,
             sel = sel, onToggle = { f -> sel = if (f.path in sel) sel - f.path else sel + f.path },
-            onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, onSearch = { fsPage = true }, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
+            onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, moreMenu = ovfMenu, sortMenuUi = sortUi, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
         else Column(Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f + 0.5f * folderIn.value; translationX = (1f - folderIn.value) * 16.dp.toPx(); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }.onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // the bookmarked folders as a row of chips above the list: off by default (it took room at the top; they are in the menu), a setting turns it on
         if (FilesPrefs.barMarks && bookmarks.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1874,7 +1879,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 Text(q, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             val hits = found?.filterNot { FilesLock.hiddenFromSearch(it) }
-            if (hitSel.isNotEmpty()) SearchSelectBar(hitSel.size, hits.orEmpty().size, { hitSel = emptySet() }, { hitSel = hits.orEmpty().map { it.path }.toSet() }) {
+            if (hitSel.isNotEmpty()) SearchSelectBar(hitSel.size, hits.orEmpty().size, { hitSel = emptySet() }, { hitSel = hits.orEmpty().map { it.path }.toSet() },
+                onClip = { move -> val picked = hits.orEmpty().filter { it.path in hitSel }; clip = Clip(picked, move); hitSel = emptySet(); resultsFor = null; searchOpen = false; query = ""
+                    note = if (move) tr("${picked.size} cut", "${picked.size} öğe kesildi") else tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }) {
                 val n = searchTrash(ctx, hits.orEmpty().filter { it.path in hitSel }); found = found?.filterNot { it.path in hitSel }; hitSel = emptySet(); refresh++
                 note = tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı")
             }
@@ -1890,7 +1897,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
         }
     }
-    if (arcFile == null && !fsPage) ExSearchBar(false, searchOpen, { searchAll = false; searchOpen = true }, query, { query = it }, { if (query.isNotBlank()) resultsFor = query.trim() }, { searchOpen = false; query = ""; resultsFor = null; searchAll = false }, searchAll) { searchAll = !searchAll; if (query.trim().length >= 2) resultsFor = query.trim() }
+    if (arcFile == null && !fsPage) ExSearchBar(false, searchOpen, { searchAll = false; searchDeep = FilesPrefs.searchDeep; searchOpen = true }, query, { query = it }, { if (query.isNotBlank()) resultsFor = query.trim() }, { searchOpen = false; query = ""; resultsFor = null; searchAll = false }, searchAll, deep = searchDeep, onDeep = { searchDeep = !searchDeep }, onLongOpen = { searchAll = false; searchDeep = true; searchOpen = true }) { searchAll = !searchAll; if (query.trim().length >= 2) resultsFor = query.trim() }
     if (recentView) RecentScreen({ openFile(it) }, { recentView = false }, { f -> f.parentFile?.let { d -> com.umutk.pulse.files.home.FilesHomeNav.pendingDir = d.path; com.umutk.pulse.files.home.FilesHomeNav.pendingSelect = f.path; recentView = false } })
     ExMiniPlayer()
     if (fsPage) FilesSearchPage(top, showHidden, onOpen = { f -> fsPage = false; if (f.isDirectory) go(f.path) else { f.parentFile?.let { go(it.path) }; openFile(f) } }, onClose = { fsPage = false })
@@ -2214,6 +2221,25 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             dismissButton = { TextButton({ bulkRen = null }) { Text("Cancel") } })
     }
     dialog?.let { (kind, f) ->
+        // OK, the Enter key and the keyboard's Send all make it
+        fun commit() {
+            if (kind == "newfile") {
+                val (b, x) = newFileSplit(name, newExt)
+                val made = runCatching { com.umutk.pulse.ofCreateIn(f, b.ifBlank { "New" }, x) }.getOrNull()
+                note = if (made != null) "" else "Could not use that name"
+                dialog = null; refresh++
+                return
+            }
+            val target = if (kind == "rename") File(f.parentFile, name.trim()) else File(f, name.trim())
+            val ok = name.isNotBlank() && !target.exists() && runCatching {
+                if (kind == "rename") f.renameTo(target) else target.mkdirs()
+            }.getOrDefault(false)
+            note = if (ok) "" else "Could not use that name"
+            // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
+            if (ok && kind != "rename") { sel = emptySet(); query = "" }
+            dialog = null
+            refresh++
+        }
         WinAlert(onDismissRequest = { dialog = null },
             title = { Text(if (kind == "rename") "Rename" else if (kind == "newfile") tr("New file", "Yeni dosya") + " (." + newFileSplit(name, newExt).second + ")" else "New folder") },
             text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -2223,9 +2249,15 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
                     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
                     LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() }; kb?.show() }
-                    androidx.compose.material3.OutlinedTextField(tv, { tv = it; name = it.text }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(fr))
-                } else
-                PField(name, { name = it }, "Name", Modifier.fillMaxWidth())
+                    androidx.compose.material3.OutlinedTextField(tv, { tv = it; name = it.text }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(fr),
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { commit() }))
+                } else {
+                    // a new folder or file: the field has the cursor and the keyboard is up at once
+                    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+                    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                    LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() }; kb?.show() }
+                    PField(name, { name = it }, tr("Name", "Ad"), Modifier.fillMaxWidth().focusRequester(fr), icon = if (kind == "newfile") "document" else "folder", onDone = { commit() })
+                }
                 if (kind == "newfile") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     // a chip sets the extension; one already typed in the name is replaced by it
                     (listOf("docx", "xlsx", "pptx", "pdf", "txt") + tr("Other…", "Diğer…")).forEachIndexed { i, e ->
@@ -2237,24 +2269,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     }
                 }
             } },
-            confirmButton = { TextButton({
-                if (kind == "newfile") {
-                    val (b, x) = newFileSplit(name, newExt)
-                    val made = runCatching { com.umutk.pulse.ofCreateIn(f, b.ifBlank { "New" }, x) }.getOrNull()
-                    note = if (made != null) "" else "Could not use that name"
-                    dialog = null; refresh++
-                    return@TextButton
-                }
-                val target = if (kind == "rename") File(f.parentFile, name.trim()) else File(f, name.trim())
-                val ok = name.isNotBlank() && !target.exists() && runCatching {
-                    if (kind == "rename") f.renameTo(target) else target.mkdirs()
-                }.getOrDefault(false)
-                note = if (ok) "" else "Could not use that name"
-                // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
-                if (ok && kind != "rename") { sel = emptySet(); query = "" }
-                dialog = null
-                refresh++
-            }) { Text("OK") } },
+            confirmButton = { TextButton({ commit() }) { Text("OK") } },
             dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } })
     }
 }
@@ -3298,7 +3313,9 @@ private fun androidx.compose.foundation.layout.BoxScope.ExPasteFab(count: Int, m
 
 /** Floating search at the bottom-left: a round button that expands into a field (clear + close); Enter calls [onSearch]. Material = pill, the other looks = square. */
 @Composable
-private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean, open: Boolean, onOpen: () -> Unit, query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, onClose: () -> Unit, all: Boolean, onAll: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean, open: Boolean, onOpen: () -> Unit, query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, onClose: () -> Unit, all: Boolean,
+    deep: Boolean = false, onDeep: () -> Unit = {}, onLongOpen: () -> Unit = onOpen, onAll: () -> Unit) {
     val shape = if (T.material) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp)
     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(open) { if (open) runCatching { fr.requestFocus() } }
@@ -3320,14 +3337,18 @@ private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean
     Row(Modifier.align(Alignment.BottomStart).navigationBarsPadding().imePadding().padding(start = 16.dp, bottom = 16.dp, end = if (open) 88.dp else 0.dp)
         .then(if (open) Modifier.fillMaxWidth() else Modifier)
         .shadow(6.dp, shape).clip(shape).background(if (T.panel.luminance() < .03f) Color(0xFF1E1E1E) else T.panel)
-        .then(if (T.dark) Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape) else Modifier).then(if (!open) Modifier.clickable(onClick = onOpen) else Modifier),
+        .then(if (T.dark) Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape) else Modifier).then(if (!open) Modifier.combinedClickable(onLongClick = onLongOpen, onClick = onOpen) else Modifier),
         verticalAlignment = Alignment.CenterVertically) {
         if (!open) Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { ExIcon("search", T.text, 24.dp) }
         else {
             Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) { ExIcon("back", T.text, 20.dp) }
             // this folder only (the whole phone is the search at the top)
-            PField(query, onQuery, tr("Search this folder", "Bu klasörde ara"), Modifier.weight(1f).focusRequester(fr), onDone = onSearch)
+            PField(query, onQuery, if (deep) tr("Search here and below", "Burada ve altında ara") else tr("Search this folder", "Bu klasörde ara"), Modifier.weight(1f).focusRequester(fr), onDone = onSearch)
             if (query.isNotEmpty()) Box(Modifier.size(44.dp).clickable { onQuery("") }, contentAlignment = Alignment.Center) { ExIcon("close", T.sub, 20.dp) }
+            // the folders under this one too: lit while on
+            Box(Modifier.size(44.dp).clickable(onClick = onDeep), contentAlignment = Alignment.Center) { PIcon("foldersCopy", if (deep) Look.accent else T.sub, 22.dp) }
+            // the whole storage
+            Box(Modifier.size(44.dp).clickable(onClick = onAll), contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Public, "globe", if (all) Look.accent else T.sub, 22.dp) }
         }
     }
 }

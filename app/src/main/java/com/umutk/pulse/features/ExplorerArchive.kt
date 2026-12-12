@@ -1262,7 +1262,11 @@ object FilesPrefs {
     var rowSep by mutableStateOf(false)      // a thin line between list rows
     var folderCards by mutableStateOf(false) // a card behind each folder (Material looks start without it)
     var alt by mutableStateOf(false)         // alternate row colours
-    var startBrowse by mutableStateOf(false) // the standalone app opens on the Browse page, not the Home page
+    var startBrowse by mutableStateOf(true) // the standalone app opens on the Browse page (in the folder last open), not the Home page
+    /** The search looks through the folders under this one too (off: only this folder; a long press on the search does it once). */
+    var searchDeep by mutableStateOf(false)
+    /** The folder that was open last, kept across starts: Files opens there. */
+    var lastDir by mutableStateOf("")
     /** How see-through the glass window is, 10..95 %; -1 = the look's own amount (the default, unchanged). */
     var glassAmt by mutableStateOf(-1)
     /** Deleted files go to the bin first (on by default). Files keeps its own switch: the standalone app never loads Pulse's settings, so it always deleted for good. */
@@ -1317,13 +1321,13 @@ object FilesPrefs {
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
         foldersFirst = p.getBoolean("ex_ff", true); openAsk = p.getBoolean("ex_ask", false); secure = p.getBoolean("ex_secure", false); openRecent = p.getBoolean("ex_openrecent", false); storageInfo = p.getBoolean("ex_sinfo", true)
         cards = p.getBoolean("ex_cards", true); folderCards = p.getBoolean("ex_fcards", false); rowSep = p.getBoolean("ex_rowsep", false); alt = p.getBoolean("ex_alt", false); radius = p.getInt("ex_rad", 1)
-        analysis = p.getBoolean("ex_analysis", false); startBrowse = p.getBoolean("ex_startbrowse", false); glass = p.getBoolean("ex_glass", true); glassAmt = p.getInt("ex_glass_amt", -1)
+        analysis = p.getBoolean("ex_analysis", false); startBrowse = p.getBoolean("ex_startbrowse", true); searchDeep = p.getBoolean("ex_search_deep", false); lastDir = p.getString("ex_last_dir", "") ?: ""; glass = p.getBoolean("ex_glass", true); glassAmt = p.getInt("ex_glass_amt", -1)
         libHidden = p.getStringSet("ex_lib_off", emptySet())?.toSet() ?: emptySet()
         appHidden = p.getStringSet("ex_app_hidden", emptySet())?.toSet() ?: emptySet(); hideSystem = p.getBoolean("ex_hide_system", false); hideNoDot = p.getBoolean("ex_hide_nodot", false)
     }
     fun save(c: android.content.Context) {
         sp(c).edit().putStringSet("ex_lib_off", libHidden).putBoolean("ex_glass", glass).putInt("ex_glass_amt", glassAmt).putStringSet("ex_app_hidden", appHidden).putBoolean("ex_hide_system", hideSystem).putBoolean("ex_hide_nodot", hideNoDot).apply()
-        sp(c).edit().putString("ex_start", start).putBoolean("ex_hidden", hidden).putBoolean("ex_grid", grid).putBoolean("ex_columns", columns).putBoolean("ex_columns_all", columnsAll).putBoolean("ex_selicons", selIcons).putInt("ex_icon", icon)
+        sp(c).edit().putString("ex_start", start).putBoolean("ex_hidden", hidden).putBoolean("ex_search_deep", searchDeep).putBoolean("ex_grid", grid).putBoolean("ex_columns", columns).putBoolean("ex_columns_all", columnsAll).putBoolean("ex_selicons", selIcons).putInt("ex_icon", icon)
             .putBoolean("ex_confirm", confirm).putBoolean("ex_ext", ext).putInt("ex_sort_all", sort).putBoolean("ex_std", stdFolders).putBoolean("ex_bm", bookmarks).putBoolean("ex_barmarks", barMarks).putString("ex_menuacts", menuActs)
             .putBoolean("ex_thumbs", thumbs).putBoolean("ex_prev", previews).putBoolean("ex_bin", binary).putInt("ex_datefmt", dateFmt).putBoolean("ex_fold_size", folderSize).putBoolean("ex_fold_date", folderDate).putBoolean("ex_file_size", fileSize).putBoolean("ex_file_date", fileDate).putBoolean("ex_info_count", infoCount).putBoolean("ex_ff", foldersFirst).putBoolean("ex_rowsep", rowSep).putBoolean("ex_ask", openAsk).putBoolean("ex_secure", secure).putBoolean("ex_openrecent", openRecent).putBoolean("ex_sinfo", storageInfo).putBoolean("ex_cards", cards).putBoolean("ex_fcards", folderCards).putBoolean("ex_alt", alt).putInt("ex_rad", radius).putBoolean("ex_analysis", analysis).putBoolean("ex_startbrowse", startBrowse).apply()
     }
@@ -1499,6 +1503,7 @@ fun FilesSettings() {
             run { var quick by remember { mutableStateOf(ShareMenuPref.people(ctx)) }
                 SwRow(tr("Quick share to people", "Kişilere hızlı paylaşım"), "contacts", quick) { quick = it; ShareMenuPref.setPeople(ctx, it) } }
             SwRow(tr("Open on the Browse page", "Gözat sayfasında aç"), "folder", fp.startBrowse) { fp.startBrowse = it }
+            SwRow(tr("Search subfolders", "Alt klasörlerde ara"), "search", fp.searchDeep) { fp.searchDeep = it; fp.save(ctx) }
             // root: Pulse's picker in place of the phone's own one (every app's "choose a file")
             run { var take by remember { mutableStateOf(PickerTakeover.on(ctx)) }
                 val sc = androidx.compose.runtime.rememberCoroutineScope()

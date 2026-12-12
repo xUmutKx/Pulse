@@ -7,6 +7,7 @@ import android.os.Environment
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +67,7 @@ internal fun ExColumnsPane(
     onSelect: (File) -> Unit = {}, onMore: () -> Unit = {}, onBack: () -> Unit = {}, onSearch: () -> Unit = {},
     sel: Set<String> = emptySet(), onToggle: (File) -> Unit = {},
     sort: Int = 0,
+    moreMenu: @Composable () -> Unit = {}, sortMenuUi: @Composable () -> Unit = {},
 ) {
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 900
     val ctx = LocalContext.current
@@ -87,7 +89,7 @@ internal fun ExColumnsPane(
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onMenu() }, contentAlignment = Alignment.Center) { PIcon(if (T.id in setOf("win95", "xp", "win7")) "openFolder" else "menu", T.text, 22.dp) }
             // back: up one folder, at the top back to the list view
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
-            Row(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(T.panel).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).clip(RoundedCornerShape(if (T.id == "win95") 0.dp else if (T.material) 50.dp else 5.dp)).background(T.panel).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 chain.forEachIndexed { i, f ->
                     val last = i == chain.lastIndex
                     Text(if (i == 0) tr("Internal storage", "Dahili depolama") else f.name, color = if (last) Look.accent else T.sub, fontSize = 13.sp, fontWeight = if (last) FontWeight.SemiBold else FontWeight.Normal,
@@ -98,8 +100,11 @@ internal fun ExColumnsPane(
             // the filter and sort options, at the right as in the list view; lit while a filter is on
             val small = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600
             val ic = if (small) 18.dp else 24.dp; val hit = if (small) 34.dp else 42.dp
-            Box(Modifier.size(hit).clickable { onSearch() }, contentAlignment = Alignment.Center) { PIcon("search", T.text, ic) }
-            Box(Modifier.size(hit).clickable { onFilter() }, contentAlignment = Alignment.Center) { PIcon("filter", if (filter != "all") Look.accent else T.text, ic) }
+            // the search lives in the bottom bar (no second one up here); the filter and sort menu opens under its own button
+            Box {
+                Box(Modifier.size(hit).clickable { onFilter() }, contentAlignment = Alignment.Center) { PIcon("filter", if (filter != "all") Look.accent else T.text, ic) }
+                sortMenuUi()
+            }
             var viewMenu by remember { mutableStateOf(false) }
             Box {
                 Box(Modifier.size(hit).clickable { viewMenu = true }, contentAlignment = Alignment.Center) { ExGlyph(androidx.compose.material.icons.Icons.Outlined.ViewColumn, "columns", T.text, ic) }
@@ -108,7 +113,10 @@ internal fun ExColumnsPane(
                     androidx.compose.material3.DropdownMenuItem(text = { Text(tr("List", "Liste")) }, onClick = { viewMenu = false; onList() })
                 }
             }
-            Box(Modifier.size(hit).clickable { onMore() }, contentAlignment = Alignment.Center) { PIcon("more", T.text, ic) }
+            Box {
+                Box(Modifier.size(hit).clickable { onMore() }, contentAlignment = Alignment.Center) { PIcon("more", T.text, ic) }
+                moreMenu()
+            }
         }
         Row(Modifier.fillMaxSize()) {
             // the usual places (folded away on a phone on its side: the preview needs the room)
@@ -126,7 +134,8 @@ internal fun ExColumnsPane(
                 }
                 places.forEach { (label, ic, f) ->
                     val on = dir.path == f.path || dir.path.startsWith(f.path + "/") && f.path != top.path
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) Look.accent.copy(alpha = .16f) else androidx.compose.ui.graphics.Color.Transparent).clickable { onGo(f.path) }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (T.id == "win95") 0.dp else 5.dp)).background(if (on) T.text.copy(alpha = .08f) else androidx.compose.ui.graphics.Color.Transparent).clickable { onGo(f.path) }
+                        .drawBehind { if (on) { val h = 16.dp.toPx(); drawRoundRect(Look.accent, androidx.compose.ui.geometry.Offset(0f, (size.height - h) / 2), androidx.compose.ui.geometry.Size(3.dp.toPx(), h), androidx.compose.ui.geometry.CornerRadius(1.5f.dp.toPx())) } }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon(ic, if (on) Look.accent else T.sub, 20.dp)
                         Spacer(Modifier.width(10.dp))
                         Text(label, color = if (on) Look.accent else T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -177,8 +186,11 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
             items(l, key = { it.path }) { f ->
                 val on = f.path == mark
                 val picked = f.path in sel
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (picked) Look.accent.copy(alpha = .30f) else if (on) Look.accent.copy(alpha = if (last) .22f else .14f) else androidx.compose.ui.graphics.Color.Transparent)
-                    .combinedClickable(onLongClick = { onLong(f) }) { if (f.isDirectory) onFolder(f) else onFile(f) }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                // a WinUI list row (Windows 11 File Explorer): small corners, a soft grey fill on the open one and the accent pill at its left edge
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (T.id == "win95") 0.dp else 5.dp)).background(if (picked) Look.accent.copy(alpha = .30f) else if (on) T.text.copy(alpha = if (last) .10f else .07f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .combinedClickable(onLongClick = { onLong(f) }) { if (f.isDirectory) onFolder(f) else onFile(f) }
+                    .drawBehind { if (on && !picked) { val h = 16.dp.toPx(); drawRoundRect(Look.accent, androidx.compose.ui.geometry.Offset(0f, (size.height - h) / 2), androidx.compose.ui.geometry.Size(3.dp.toPx(), h), androidx.compose.ui.geometry.CornerRadius(1.5f.dp.toPx())) } }
+                    .padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     // files show their own small picture (photo, video frame, PDF page, APK icon …) like the list does; a type icon when there is none
                     val th = if (!picked && f.isFile) exThumb(f) else null
                     val isz = if (smallScreen) 30.dp else 36.dp

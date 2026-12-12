@@ -163,11 +163,16 @@ internal fun SearchHitRow(f: File, root: File, onOpen: () -> Unit, onFolder: (()
 
 /** The top bar while results are picked: close, how many, select all, delete (to the bin, so it can be restored). */
 @Composable
-internal fun SearchSelectBar(count: Int, total: Int, onClear: () -> Unit, onAll: () -> Unit, onDelete: () -> Unit) {
+internal fun SearchSelectBar(count: Int, total: Int, onClear: () -> Unit, onAll: () -> Unit, onClip: ((Boolean) -> Unit)? = null, onDelete: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).clickable(onClick = onClear), contentAlignment = Alignment.Center) { PIcon("close", T.text, 22.dp) }
         Text("$count", color = T.text, fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
         if (count < total) Box(Modifier.size(44.dp).clickable(onClick = onAll), contentAlignment = Alignment.Center) { PIcon("selectAll", T.text, 22.dp) }
+        // cut or copy straight from the results, then paste in any folder
+        if (onClip != null) {
+            Box(Modifier.size(44.dp).clickable { onClip(true) }, contentAlignment = Alignment.Center) { PIcon("cut", T.text, 22.dp) }
+            Box(Modifier.size(44.dp).clickable { onClip(false) }, contentAlignment = Alignment.Center) { PIcon("copy", T.text, 22.dp) }
+        }
         Box(Modifier.size(44.dp).clickable(onClick = onDelete), contentAlignment = Alignment.Center) { PIcon("delete", androidx.compose.ui.graphics.Color(0xFFE5484D), 22.dp) }
     }
 }
