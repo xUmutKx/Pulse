@@ -2243,11 +2243,11 @@ const MS={
  silverfish:{hp:6,h:.4,r:.5,spd:3.4,dmg:1},ravager:{hp:60,h:2.2,r:1.4,spd:2.4,dmg:10,reach:2.4},
  trike:{hp:30,h:2.2,r:1.4,spd:2,dmg:7,neutral:1,reach:2.4},stego:{hp:34,h:2.6,r:1.5,spd:1.7,dmg:7,neutral:1,reach:2.4},brachio:{hp:60,h:5,r:2,spd:1.4,dmg:9,neutral:1,reach:3},
  ankylo:{hp:36,h:1.6,r:1.3,spd:1.6,dmg:8,neutral:1,reach:2.2},ptero:{hp:12,h:1,r:1.4,spd:5,dmg:3,fly:1,neutral:1},
- drake:{hp:90,h:2,r:2.2,spd:6,dmg:7,fly:1,boss:1},dragon:{hp:240,h:3,r:3.8,spd:9,dmg:10,fly:1,boss:1},crystal:{hp:1,h:1.6,r:.9,spd:0}};
+ drake:{hp:90,h:2,r:2.2,spd:6,dmg:7,fly:1,boss:1},dragon:{hp:240,h:3,r:3.8,spd:9,dmg:10,fly:1,boss:1},crystal:{hp:1,h:1.6,r:.9,spd:0},ghast:{hp:20,h:4,r:2,spd:1.6,dmg:0,rng:"fire",fly:1},piglin:{hp:16,h:2,r:.6,spd:2.6,dmg:4,neutral:1}};
 const MN={stray:["Stray","Buz iskeleti"],bogged:["Bogged","Bataklık iskeleti"],wither_sk:["Wither skeleton","Wither iskeleti"],husk:["Husk","Kuru zombi"],drowned:["Drowned","Boğulmuş"],
  witch:["Witch","Cadı"],pillager:["Pillager","Yağmacı"],vindicator:["Vindicator","İntikamcı"],evoker:["Evoker","Çağırıcı"],enderman:["Enderman","Enderman"],blaze:["Blaze","Alaz"],
  phantom:["Phantom","Hayalet"],silverfish:["Silverfish","Gümüşbalığı"],ravager:["Ravager","Yıkıcı"],trike:["Triceratops","Triseratops"],stego:["Stegosaurus","Stegozor"],
- brachio:["Brachiosaurus","Brakiyozor"],ankylo:["Ankylosaurus","Ankilozor"],ptero:["Pteranodon","Pteranodon"],drake:["Fire Drake","Ateş Ejderi"],dragon:["Ender Dragon","Ender Ejderhası"],crystal:["End crystal","End kristali"]};
+ brachio:["Brachiosaurus","Brakiyozor"],ankylo:["Ankylosaurus","Ankilozor"],ptero:["Pteranodon","Pteranodon"],drake:["Fire Drake","Ateş Ejderi"],dragon:["Ender Dragon","Ender Ejderhası"],crystal:["End crystal","End kristali"],ghast:["Ghast","Hayalet bulut"],piglin:["Piglin","Piglin"]};
 const mname=k=>MN[k]?T(MN[k][0],MN[k][1]):k;
 
 /* ---------- saved state for this world ---------- */
@@ -2348,6 +2348,9 @@ V.mModel=function(kind){const g=new THREE.Group();
    for(const s of[-1,1])g.children.forEach(q=>{});g.traverse(q=>{if(q.material&&q.material.color&&q.material.color.getHex()===0xd84cff&&q.material.emissive)q.material.emissive.setHex(0x8a20b0)})}
   else if(kind==="blaze"){const sp=new THREE.Group();g.add(sp);g.userData.spin=sp;PB(g,.42,.42,.42,0xe8b030,0,1.5,0,0xfff060,.3);for(const s of[-1,1])BX(g,.1,.06,.02,0x3a1a00,s*.1,1.52,.215);
    PB(g,.16,.7,.16,0xc87010,0,1,0);for(let k=0;k<8;k++){const a=k/8*Math.PI*2,r=k%2?.55:.42;const b=PB(sp,.12,.5,.12,0xf0c040,Math.cos(a)*r,k%2?.8:1.25,Math.sin(a)*r,0xffe080,.3)}}
+  else if(kind==="ghast"){PB(g,3.2,3.2,3.2,0xf2f2f2,0,2.2,0,0xffffff,.15);for(const s of[-1,1])BX(g,.5,.9,.04,0x2a2a2a,s*.8,2.3,1.62);BX(g,.9,.18,.04,0x2a2a2a,0,1.5,1.62);
+   for(let a=0;a<9;a++)PB(g,.3,1.1+(a%3)*.3,.3,0xe6e6e6,-1.2+(a%3)*1.2,.6,-1.2+Math.floor(a/3)*1.2)}
+  else if(kind==="piglin"){const hy=hum(g,{pants:0x5a3a22,shirt:0xc8a030,skin:0xe0a090,eye:0x2a1a10,eh:.07,nose:0xc87868,sleeve:0xe0a090,hand:0xe0a090,hat:(gg,y)=>{for(const s of[-1,1]){BX(gg,.14,.22,.06,0xe0a090,s*.3,y-.2,0);BX(gg,.06,.1,.06,0xfff0c0,s*.14,y-.36,.26)}}})}
   else if(kind==="phantom"){PB(g,.5,.2,1.1,0x3f4f7a,0,0,0,0x5a6e9a,.3);PB(g,.42,.18,.32,0x3f4f7a,0,.02,.62);for(const s of[-1,1])BX(g,.1,.05,.02,0x7aff5a,s*.12,.06,.785);
    const W2=[];for(const s of[-1,1]){const w=new THREE.Group();w.position.set(s*.25,.05,0);g.add(w);PB(w,1,.05,.8,0x34446a,s*.5,0,0,0x6a7ea8,.25);W2.push(w)}g.userData.wings=W2;PB(g,.24,.1,.5,0x34446a,0,0,-.75)}
   else if(kind==="silverfish"){for(let i=0;i<4;i++)PB(g,.36-i*.06,.24-i*.03,.22,0x8d8f96,0,.13,.3-i*.22,0x6d6f76,.4);for(const s of[-1,1])BX(g,.05,.05,.02,0x111111,s*.08,.18,.42);(g.userData.legs=[])}
@@ -2378,11 +2381,11 @@ V.mModel=function(kind){const g=new THREE.Group();
 
 /* ---------- where creatures come from ---------- */
 V.modSpawn=function(){const d=this.dim||"o",P=this.pl,a=rand(0,6.28),r=rand(14,22),x=Math.floor(this.cl(P.x+Math.cos(a)*r)),z=Math.floor(this.cl(P.z+Math.sin(a)*r)),y=this.top(x,z);let k=null;
-  if(d==="n")k=pick(["blaze","blaze","wither_sk"]);else if(d==="e")k=Math.random()<.7?"enderman":null;
+  if(d==="n")k=pick(["blaze","blaze","wither_sk","piglin","piglin","ghast"]);else if(d==="e")k=Math.random()<.7?"enderman":null;
   else if(d==="o"){let bi=0;try{bi=this.colH(x+this._ox,z+this._oz)[1]}catch(e){}const q=Math.random(),wet=this.get(x,y,z)===10;
    if(wet)k="drowned";else if(bi===1||bi===6)k=q<.6?"husk":"bogged";else if(bi===2||bi===5)k=q<.6?"stray":"enderman";else if(bi===7||bi===10)k=q<.45?"bogged":q<.7?"witch":"enderman";
    else k=q<.18?"enderman":q<.32?"witch":q<.44?"pillager":q<.52?"vindicator":q<.6?"phantom":q<.63?"evoker":q<.65?"ravager":q<.82?"stray":"husk"}
-  if(!k)return false;if(k==="phantom"||k==="blaze"){this.mspawn(k,x,y+(k==="phantom"?14:3),z);return true}
+  if(!k)return false;if(k==="phantom"||k==="blaze"||k==="ghast"){this.mspawn(k,x,y+(k==="phantom"?14:k==="ghast"?9:3),z);return true}
   if(k==="pillager"&&Math.random()<.5)this.mspawn("vindicator",x+1,this.top(x+1,z)+1,z);this.mspawn(k,x,y+1,z);return true};
 V.modHerd=function(){const P=this.pl,a=rand(0,6.28),r=rand(20,30),x=Math.floor(this.cl(P.x+Math.cos(a)*r)),z=Math.floor(this.cl(P.z+Math.sin(a)*r));
   if(!this.cks.has((x>>4)*65536+(z>>4)))return false;let bi=0;try{bi=this.colH(x,z)[1]}catch(e){}if(![0,3,4,7,8].includes(bi))return false;const y=this.top(x,z);if(this.B[this.get(x,y,z)]?.liquid||y<=this.SEA)return false;
@@ -2427,6 +2430,9 @@ V.flyAI=function(m,P,dt,d,hostile){const p=m.mesh.position,S=MS[m.kind],fy=P.y-1
    if(hostile&&d<28&&!this.creative){const s=d<6?-1:d>11?1:0;p.x+=dx/d*s*S.spd*dt;p.z+=dz/d*s*S.spd*dt;m.mesh.rotation.y=Math.atan2(dx,dz);
     if(m.cd<=0&&d<24){m.cd=2.4;m.burst=3}if(m.burst>0&&(m._bt2=(m._bt2||0)-dt)<=0){m._bt2=.3;m.burst--;this.efire(p.x,p.y+1.5,p.z,P.x,fy+1,P.z,3,11,0xff8a20)}}
    if(Math.random()<dt*4)this.puff(p.x,p.y+.6,p.z,0xffa020);return}
+  if(m.kind==="ghast"){let ty=Math.max(gy+7,fy+5)+Math.sin(m.tt*.8)*.8;p.y+=(ty-p.y)*Math.min(1,dt);
+   if(hostile&&d<48&&!this.creative){const s=d<14?-1:d>26?1:0;p.x+=dx/d*s*S.spd*dt;p.z+=dz/d*s*S.spd*dt;m.mesh.rotation.y=Math.atan2(dx,dz);
+    if(m.cd<=0&&d<42){m.cd=4;beep(260,520,.5,"sawtooth",.05);this.efire(p.x,p.y+2.2,p.z,P.x,fy+1,P.z,7,8,0xffffff,.9)}}return}
   if(!hostile||this.creative){m.ang+=dt*.4;const tx=p.x+Math.sin(m.ang)*3,tz=p.z+Math.cos(m.ang)*3;this.flyTo(m,tx,Math.max(gy+8,p.y),tz,S.spd*.5,dt);return}
   if(m.st==="swoop"){this.flyTo(m,P.x,fy+.6,P.z,S.spd*1.5,dt);if(d<1.6&&Math.abs(fy+.6-p.y)<1.6){this.damage(S.dmg*(m.dk||1));m.st="up";m.tt=0;beep(500,200,.1,"square",.04)}if(m.tt>4){m.st="up";m.tt=0}}
   else if(m.st==="up"){this.flyTo(m,p.x+dx*.1,fy+9,p.z+dz*.1,S.spd,dt);if(m.tt>1.6){m.st="circle";m.tt=0}}
@@ -2492,7 +2498,7 @@ V.puffTick=function(dt){const a=this._pf;if(!a)return;for(let i=a.length-1;i>=0;
 V.modDrop=function(e){if(!e.mod)return false;const k=e.kind,G=(id,n)=>this.give(id,n||1),r=Math.random;
   if(k==="stray"||k==="bogged"){G(1440,randi(1,2))}else if(k==="wither_sk"){G(101,1);G(1440,2)}else if(k==="husk"||k==="drowned"){G(105,1);if(k==="drowned"&&r()<.1)G(1435)}
   else if(k==="witch"){G(1352,randi(1,3));if(r()<.5)G(1404)}else if(k==="pillager"||k==="vindicator"){G(1439)}else if(k==="evoker"){G(1439,2);if(r()<.3)G(1442)}
-  else if(k==="enderman"){if(r()<.6)G(139)}else if(k==="blaze"){G(140)}else if(k==="phantom"||k==="ptero"){G(1440)}else if(k==="ravager"){G(1439,3);G(105,4)}
+  else if(k==="enderman"){if(r()<.6)G(139)}else if(k==="blaze"){G(140)}else if(k==="ghast"){G(1440,3)}else if(k==="piglin"){G(103,randi(1,2));if(r()<.4)G(105,1)}else if(k==="phantom"||k==="ptero"){G(1440)}else if(k==="ravager"){G(1439,3);G(105,4)}
   else if(k==="trike"||k==="stego"||k==="ankylo"||k==="brachio"){G(105,k==="brachio"?6:3);G(407,1)}
   else if(k==="drake"){G(1437,2);G(1439,5);G(104,1);this.bossBar(null);this._mBoss=null;toast("🔥 "+T("Fire Drake defeated","Ateş Ejderi yenildi"))}
   else if(k==="dragon"){G(1437,8);G(1438,1);G(60,1);this.bossBar(null);this._mBoss=null;if(this.dim==="e"){this.mg().dragonDead=1;this.mgSave()}this.stat("boss");
