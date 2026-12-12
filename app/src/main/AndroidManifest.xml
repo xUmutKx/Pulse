@@ -850,6 +850,24 @@
                 <data android:pathPrefix="/store/apps/details" />
             </intent-filter>
         </activity-alias>
+        <!-- Google Play links (market:// and play.google.com pages) for Punk Store without its launcher entry: switched on when the root install method is chosen, which also hands those links to it -->
+        <activity-alias android:name=".PunkLinks" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="market" android:host="details" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="play.google.com" />
+                <data android:pathPrefix="/store/apps/details" />
+            </intent-filter>
+        </activity-alias>
         <activity android:name="com.umutk.pulse.extras.punk.CrashReportActivity" android:process=":punkcrash" android:exported="false" android:excludeFromRecents="true"
             android:taskAffinity="com.umutk.pulse.punkcrash" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" android:authorities="${applicationId}.punkfiles" android:exported="false" android:grantUriPermissions="true">

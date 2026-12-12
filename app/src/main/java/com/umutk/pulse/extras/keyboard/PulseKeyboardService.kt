@@ -1374,8 +1374,44 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
     private var blindIc: android.view.inputmethod.InputConnection? = null
     private var blindOf: android.view.inputmethod.InputConnection? = null
+    /**
+     * A web page's box (a browser, a web view in another app) answers each question about its text across processes, slowly: one key put several such questions
+     * (is it a link, a sum, the context for the next word), so the bar came late there. The text before the cursor is asked once and kept until the keyboard writes,
+     * the cursor moves or a moment passes.
+     */
+    private var webSlow = false
+    private var fastOf: android.view.inputmethod.InputConnection? = null
+    private var fastIc: android.view.inputmethod.InputConnection? = null
+    private var btCache: CharSequence? = null; private var btN = 0; private var btAt = 0L
+    private fun dropBt() { btCache = null }
+    private fun fastWeb(ic: android.view.inputmethod.InputConnection): android.view.inputmethod.InputConnection {
+        if (fastOf === ic) return fastIc!!
+        fastOf = ic; dropBt()
+        fastIc = object : android.view.inputmethod.InputConnectionWrapper(ic, true) {
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
+                val now = SystemClock.uptimeMillis(); val c0 = btCache
+                if (flags == 0 && c0 != null && now - btAt < 600 && (n <= btN || c0.length < btN)) return if (c0.length > n) c0.subSequence(c0.length - n, c0.length) else c0
+                if (flags != 0) return super.getTextBeforeCursor(n, flags)
+                val want = maxOf(n, 200); val r = super.getTextBeforeCursor(want, 0)
+                btCache = r; btN = want; btAt = now
+                return if (r != null && r.length > n) r.subSequence(r.length - n, r.length) else r
+            }
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean { dropBt(); return super.commitText(text, newCursorPosition) }
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean { dropBt(); return super.setComposingText(text, newCursorPosition) }
+            override fun finishComposingText(): Boolean { dropBt(); return super.finishComposingText() }
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean { dropBt(); return super.deleteSurroundingText(beforeLength, afterLength) }
+            override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean { dropBt(); return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
+            override fun sendKeyEvent(event: android.view.KeyEvent?): Boolean { dropBt(); return super.sendKeyEvent(event) }
+            override fun setSelection(start: Int, end: Int): Boolean { dropBt(); return super.setSelection(start, end) }
+            override fun setComposingRegion(start: Int, end: Int): Boolean { dropBt(); return super.setComposingRegion(start, end) }
+            override fun performContextMenuAction(id: Int): Boolean { dropBt(); return super.performContextMenuAction(id) }
+            override fun performEditorAction(editorAction: Int): Boolean { dropBt(); return super.performEditorAction(editorAction) }
+        }
+        return fastIc!!
+    }
     override fun getCurrentInputConnection(): android.view.inputmethod.InputConnection? {
         val ic = super.getCurrentInputConnection() ?: return null
+        if (webSlow && !blindWeb) return fastWeb(ic)
         if (!blindWeb) return ic
         if (blindOf !== ic) {
             blindOf = ic
@@ -1397,6 +1433,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val v = info.inputType and InputType.TYPE_MASK_VARIATION
         val nAuto = (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
         blindWeb = webBox(info)
+        webSlow = info.packageName != packageName && cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)
+        dropBt()
         val nPlain = info.inputType == 0 || (cls != InputType.TYPE_CLASS_TEXT && cls != 0) ||
             v in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
                 InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)
@@ -1653,6 +1691,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var inSelection = false
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
+        dropBt()
         if (inSelection) { selStart = newSelStart; selEnd = newSelEnd; return }
         inSelection = true
         try { runCatching { handleSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd) } } finally { inSelection = false }

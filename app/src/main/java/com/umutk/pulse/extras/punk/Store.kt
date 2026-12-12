@@ -155,7 +155,7 @@ class Store(app: Application) : AndroidViewModel(app) {
     fun changeWifiOnly(v: Boolean) { wifiOnly = v; prefs.edit().putBoolean("wifiOnly", v).apply() }
     fun changeInterval(h: Int) { intervalH = h; prefs.edit().putInt("intervalH", h).apply(); AutoUpdate.apply(getApplication()) }
     fun changeDispenser(u: String) { dispenser = u.trim(); prefs.edit().putString("dispenser", dispenser).apply(); PlayRepo.customDispenser = dispenser; PlayRepo.reset(getApplication()) }
-    fun testRoot() { viewModelScope.launch { rootOk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Installer.hasRoot() } } }
+    fun testRoot() { viewModelScope.launch { rootOk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Installer.hasRoot().also { if (it) Installer.claimPlayLinks(getApplication<Application>()) } } } }
     fun toggleIgnore(a: AppItem) {
         val keys = setOf(a.pkg, ghReal(a.pkg))
         if (keys.any { it in ignored }) ignored.removeAll(keys) else ignored.addAll(keys)
@@ -695,6 +695,8 @@ class Store(app: Application) : AndroidViewModel(app) {
 
     init {
         PlayRepo.customDispenser = dispenser
+        // the root method: Google Play links are handed to Punk Store once (again after an update, which may reset the link choice)
+        if (method == InstallMethod.ROOT && prefs.getInt("playLinksV", 0) != com.umutk.pulse.BuildConfig.VERSION_CODE) viewModelScope.launch(Dispatchers.IO) { if (Installer.hasRoot()) { Installer.claimPlayLinks(app); prefs.edit().putInt("playLinksV", com.umutk.pulse.BuildConfig.VERSION_CODE).apply() } }
         // a signed-in Google account is brought up in the background at start, so the first Play list does not wait for the sign-in
         viewModelScope.launch(Dispatchers.IO) { if (PlayRepo.googleEmail(app) != null) runCatching { PlayRepo.session(app) } }
         Steam.pal = palFor(design); Steam.material = !design.steam; Steam.amoled = amoled

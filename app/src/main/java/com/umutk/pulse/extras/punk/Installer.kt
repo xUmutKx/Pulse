@@ -96,6 +96,17 @@ object Installer {
 
     fun hasRoot(): Boolean = runCatching { su("id").contains("uid=0") }.getOrDefault(false)
 
+    /**
+     * With root, Google Play links open in Punk Store: its link entry is switched on and, through su, Android is told to hand play.google.com pages to it
+     * (Google Play itself claims them as verified links, so no app could take them without root). Each step is tried on its own; an older Android without the command skips it.
+     */
+    fun claimPlayLinks(c: Context) {
+        runCatching { c.packageManager.setComponentEnabledSetting(android.content.ComponentName(c, "com.umutk.pulse.PunkLinks"), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP) }
+        if (android.os.Build.VERSION.SDK_INT < 31) return
+        val me = c.packageName
+        runCatching { su("u=\$(am get-current-user); pm set-app-links-allowed --user \$u --package com.android.vending false; pm set-app-links-user-selection --user \$u --package $me true play.google.com") }
+    }
+
     private fun installRoot(c: Context, apks: List<File>) {
         val total = apks.sumOf { it.length() }
         val out = su("pm install-create -r -d -S $total")
