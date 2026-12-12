@@ -53,47 +53,79 @@ internal object HtmlGames {
         c.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
     }.getOrNull()
 
-    /** Takes a chosen .html or .zip into the app; true when a game was made of it. */
-    fun import(c: Context, uri: Uri): Boolean = runCatching {
+    /** Takes a chosen .html or .zip into the app; true when a game was made of it. A .zip whose folders each hold an index.html is a pack: every folder becomes a game of its own. */
+    fun import(c: Context, uri: Uri): Boolean = importCount(c, uri) > 0
+
+    /** Like [import], and says how many games were made (a pack makes many). */
+    fun importCount(c: Context, uri: Uri): Int = runCatching {
         val fileName = displayName(c, uri).orEmpty()
-        val id = "h" + java.lang.Long.toString(System.currentTimeMillis(), 36)
+        val stamp = java.lang.Long.toString(System.currentTimeMillis(), 36)
+        val id = "h$stamp"
         val d = dir(c, id).apply { mkdirs() }
-        val bytes = c.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return false
-        if (bytes.size > 80_000_000) { d.deleteRecursively(); return false }
-        val zip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
-        if (zip) {
-            var total = 0L
-            ZipInputStream(bytes.inputStream()).use { z ->
-                while (true) {
-                    val e = z.nextEntry ?: break
-                    val out = File(d, e.name)
-                    // a name that leaves the game's own folder is skipped
-                    if (!out.canonicalPath.startsWith(d.canonicalPath + File.separator)) continue
-                    if (e.isDirectory) { out.mkdirs(); continue }
-                    out.parentFile?.mkdirs()
-                    out.outputStream().use { o -> total += z.copyTo(o) }
-                    if (total > 200_000_000L) { d.deleteRecursively(); return false }
+        val input = java.io.BufferedInputStream(c.contentResolver.openInputStream(uri) ?: return 0)
+        input.use { inp ->
+            inp.mark(4)
+            val head = ByteArray(2).also { if (inp.read(it) < 2) { d.deleteRecursively(); return 0 } }
+            inp.reset()
+            val zip = head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
+            if (zip) {
+                var total = 0L
+                ZipInputStream(inp).use { z ->
+                    while (true) {
+                        val e = z.nextEntry ?: break
+                        val out = File(d, e.name)
+                        // a name that leaves the game's own folder is skipped
+                        if (!out.canonicalPath.startsWith(d.canonicalPath + File.separator)) continue
+                        if (e.isDirectory) { out.mkdirs(); continue }
+                        out.parentFile?.mkdirs()
+                        out.outputStream().use { o -> total += z.copyTo(o) }
+                        if (total > 1_500_000_000L) { d.deleteRecursively(); return 0 }
+                    }
                 }
+            } else {
+                val bytes = inp.readBytes()
+                if (bytes.size > 80_000_000) { d.deleteRecursively(); return 0 }
+                File(d, "index.html").writeBytes(bytes)
             }
-            // the page to start: index.html, at the top or inside the single folder the archive was packed in
-            if (!File(d, "index.html").isFile) {
-                val inner = d.walkTopDown().maxDepth(3).firstOrNull { it.isFile && it.name.equals("index.html", true) }
-                if (inner == null) { d.deleteRecursively(); return false }
-                val base = inner.parentFile!!
-                if (base != d) { base.listFiles()?.forEach { it.renameTo(File(d, it.name)) } }
-                if (!File(d, "index.html").isFile) { d.deleteRecursively(); return false }
+        }
+        // a pack: no index.html at the top, two or more folders that each start with one
+        if (!File(d, "index.html").isFile) {
+            val games = d.listFiles()?.filter { it.isDirectory && File(it, "index.html").isFile }.orEmpty().sortedBy { it.name }
+            if (games.size >= 2) {
+                val made = ArrayList<Item>()
+                games.forEachIndexed { i, g ->
+                    val gid = "h$stamp" + "p$i"
+                    val gd = dir(c, gid)
+                    if (!g.renameTo(gd)) { g.copyRecursively(gd, true); g.deleteRecursively() }
+                    made += finish(c, gid, g.name)
+                }
+                d.deleteRecursively()
+                save(c, list(c) + made)
+                return made.size
             }
-        } else File(d, "index.html").writeBytes(bytes)
+            // the page to start: index.html inside the single folder the archive was packed in
+            val inner = d.walkTopDown().maxDepth(3).firstOrNull { it.isFile && it.name.equals("index.html", true) }
+            if (inner == null) { d.deleteRecursively(); return 0 }
+            val base = inner.parentFile!!
+            if (base != d) { base.listFiles()?.forEach { it.renameTo(File(d, it.name)) } }
+            if (!File(d, "index.html").isFile) { d.deleteRecursively(); return 0 }
+        }
+        save(c, list(c) + finish(c, id, fileName))
+        // the game is opened once for a few seconds, plays itself, and a busy frame of it becomes its cover (the drawn one stands until then)
+        runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("shoot", true).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
+        1
+    }.getOrDefault(0)
+
+    /** Names a game from its page (title, then the file or folder name) and draws its box. */
+    private fun finish(c: Context, id: String, fileName: String): Item {
+        val d = dir(c, id)
         val text = runCatching { File(d, "index.html").readText().take(200_000) }.getOrDefault("")
         val title = Regex("<title[^>]*>([^<]{1,80})</title>", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
         val name = (title ?: fileName.substringBeforeLast('.').replace('_', ' ').replace('-', ' ').trim().takeIf { it.isNotEmpty() } ?: "HTML game").take(60)
         val desc = Regex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']{1,300})", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim().orEmpty()
         makeCover(c, id, name, desc)
-        save(c, list(c) + Item(id, name, desc))
-        // the game is opened once for a few seconds, plays itself, and a busy frame of it becomes its cover (the drawn one stands until then)
-        runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("shoot", true).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
-        true
-    }.getOrDefault(false)
+        return Item(id, name, desc)
+    }
 
     fun remove(c: Context, pkg: String) {
         val id = idOf(pkg)

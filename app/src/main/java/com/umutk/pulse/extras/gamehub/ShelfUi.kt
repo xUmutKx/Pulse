@@ -581,9 +581,9 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
     // "Add an HTML game", as in Boxshelf: a .html or a .zip is chosen, copied into Pulse and put on the shelf
     val pickHtml = androidx.activity.compose.rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { uri ->
         if (uri != null) Thread {
-            val ok = HtmlGames.import(ctx, uri)
+            val n = HtmlGames.importCount(ctx, uri); val ok = n > 0
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                android.widget.Toast.makeText(ctx, if (ok) tr("Game added", "Oyun eklendi") else tr("This file is not a web game (an .html, or a .zip with an index.html)", "Bu dosya bir web oyunu değil (.html ya da içinde index.html olan .zip)"), android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(ctx, if (ok) (if (n > 1) tr("$n games added", "$n oyun eklendi") else tr("Game added", "Oyun eklendi")) else tr("This file is not a web game (an .html, or a .zip with an index.html)", "Bu dosya bir web oyunu değil (.html ya da içinde index.html olan .zip)"), android.widget.Toast.LENGTH_LONG).show()
                 if (ok) ShelfSync.bump()
             }
         }.start()
