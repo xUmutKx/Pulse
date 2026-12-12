@@ -299,7 +299,7 @@ open class ToolkitTile : TileService() {
         val res = picture ?: runCatching { packageManager.getServiceInfo(ComponentName(this, javaClass), 0).icon }.getOrDefault(0)
         val d = if (res != 0) androidx.core.content.ContextCompat.getDrawable(this, res)?.mutate() else null
         if (d == null) { then(); return }
-        val size = 128; val frames = 16
+        val size = 128; val frames = 8   // about 0.8 s: the longer run felt slow
         var i = 0
         flashing = true
         val step = object : Runnable {
@@ -312,7 +312,7 @@ open class ToolkitTile : TileService() {
                 // the tool's own drawing (TileArt); the moving icon is the fallback for one without
                 if (TileArt.draw(kind, cv, size, t)) {
                     qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); updateTile() }
-                    if (i < frames) { i++; main.postDelayed(this, 90L) } else { flashing = false; then() }
+                    if (i < frames) { i++; main.postDelayed(this, 100L) } else { flashing = false; then() }
                     return
                 }
                 when (kind) {
@@ -327,7 +327,7 @@ open class ToolkitTile : TileService() {
                 val pad = if (kind == "pulse") size / 24 else size / 8   // the pulsing icon (Motion cues) fills the tile, a smaller move than the others
                 d.setBounds(pad, pad, size - pad, size - pad); d.setTint(android.graphics.Color.WHITE); d.draw(cv)
                 qsTile?.apply { state = Tile.STATE_ACTIVE; icon = Icon.createWithBitmap(bmp); updateTile() }
-                if (i < frames) { i++; main.postDelayed(this, 90L) } else { flashing = false; then() }
+                if (i < frames) { i++; main.postDelayed(this, 100L) } else { flashing = false; then() }
             }
         }
         main.removeCallbacksAndMessages(null); main.post(step)
@@ -644,6 +644,52 @@ class VolumeTile : ToolkitTile() {
         return tr("Media", "Medya") + " ${am.getStreamVolume(AudioManager.STREAM_MUSIC)}/${am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)}"
     }
 }
+/** A switch tile run through root or Shizuku ([on] / [off] shell lines); without either a tap opens the system page [page]. */
+@androidx.annotation.RequiresApi(24)
+abstract class ShellSwitchTile : ToolkitTile() {
+    abstract fun isOn(): Boolean
+    abstract val on: String
+    abstract val off: String
+    abstract val page: String
+    override fun active(): Boolean = runCatching { isOn() }.getOrDefault(false)
+    override fun subtitleFor(values: FloatArray?): String? = if (active()) tr("On", "Açık") else tr("Off", "Kapalı")
+    override fun act(): Boolean {
+        val want = !active()
+        Thread {
+            if (com.umutk.pulse.extras.blackout.Privilege.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) com.umutk.pulse.extras.blackout.Privilege.detect()
+            val ok = com.umutk.pulse.extras.blackout.Privilege.run(if (want) on else off).code == 0
+            main.post { if (ok) { paint(); main.postDelayed({ paint() }, 700L) } else openSystem() }
+        }.start()
+        return true
+    }
+    private fun openSystem() {
+        val i = Intent(page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, page.hashCode(), i, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+        else @Suppress("DEPRECATION") startActivityAndCollapse(i)
+    }
+}
+@androidx.annotation.RequiresApi(24)
+class MobileDataTile : ShellSwitchTile() {
+    override val trName: String get() = "Mobil veri"
+    override fun isOn() = android.provider.Settings.Global.getInt(contentResolver, "mobile_data", 0) == 1
+    override val on = "svc data enable"; override val off = "svc data disable"
+    override val page = android.provider.Settings.ACTION_DATA_ROAMING_SETTINGS
+}
+@androidx.annotation.RequiresApi(24)
+class BluetoothTile : ShellSwitchTile() {
+    override val trName: String get() = "Bluetooth"
+    override fun isOn() = (getSystemService(Context.BLUETOOTH_SERVICE) as android.bluetooth.BluetoothManager).adapter?.isEnabled == true
+    override val on = "svc bluetooth enable || cmd bluetooth_manager enable"; override val off = "svc bluetooth disable || cmd bluetooth_manager disable"
+    override val page = android.provider.Settings.ACTION_BLUETOOTH_SETTINGS
+}
+@androidx.annotation.RequiresApi(24)
+class LocationTile : ShellSwitchTile() {
+    override val trName: String get() = "Konum"
+    override fun isOn() = android.provider.Settings.Secure.getInt(contentResolver, android.provider.Settings.Secure.LOCATION_MODE, 0) != 0
+    override val on = "cmd location set-location-enabled true || settings put secure location_mode 3"
+    override val off = "cmd location set-location-enabled false || settings put secure location_mode 0"
+    override val page = android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS
+}
 /** Timer tile: while a timer runs, its remaining time is the subtitle and the icon turns to an hourglass. The Toolkit timer writes its end time (ms) to prefs "timer", key "end". A tap opens the timer. */
 @androidx.annotation.RequiresApi(24)
 class TimerTile : ToolkitTile() {
@@ -714,8 +760,10 @@ class RotationTile : ToolkitTile() {
         val t = target(); steps = 0
         if (t != TileActions.rotation(this)) TileActions.setRotation(this, t) { paint() } else paint()
     }
+    // 0° reads Off (the tile is grey then too): the screen stands upright, nothing is turned
+    private fun label(r: Int) = if (r == 0) tr("Off", "Kapalı") else TileActions.rotationLabel(r)
     override fun subtitleFor(values: FloatArray?): String? =
-        TileActions.rotationLabel(if (steps > 0) target() else TileActions.rotation(this))
+        label(if (steps > 0) target() else TileActions.rotation(this))
     // off (grey) upright at 0° and on Auto; lit only while the screen is turned to 90°, 180° or 270°
     override fun active(): Boolean = (if (steps > 0) target() else TileActions.rotation(this)) in 1..3
     override val picture: Int? get() = null
@@ -727,8 +775,9 @@ class RotationTile : ToolkitTile() {
         val t = target()
         qsTile?.apply {
             state = if (t in 1..3) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            icon = android.graphics.drawable.Icon.createWithBitmap(turned(maxOf(t, 0) * 90f))
-            subtitleCompat = TileActions.rotationLabel(t)
+            // the tile's own picture stays upright: a turned copy looked broken in the panel
+            icon = android.graphics.drawable.Icon.createWithResource(this@RotationTile, R.drawable.ic_qs_rotate)
+            subtitleCompat = label(t)
             updateTile()
         }
         return true

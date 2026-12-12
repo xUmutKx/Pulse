@@ -357,6 +357,9 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "play" to tr("YTX: drag to the start while a video loads and it starts from the beginning.", "YTX: video yüklenirken başa sararsan baştan başlıyor."),
+    "store" to tr("Punk Store: Windows looks, Steam sales and play time widgets, price history.", "Punk Store: Windows görünümleri, Steam indirim ve oynama süresi widget'ları, fiyat geçmişi."),
+    "apps" to tr("Panels: white accent on AMOLED black; one edge panel instead of two.", "Paneller: AMOLED siyahta beyaz vurgu; iki yerine tek kenar paneli."),
     "heart" to tr("Health: Start measures steps, route and pulse by itself, no sensors to switch on.", "Sağlık: Başlat'a basınca adım, rota ve nabız kendiliğinden ölçülüyor, sensör açmaya gerek yok."),
     "palette" to tr("New Fluent colour icons for Health, Terminal, Bookmarks and Game Hub.", "Sağlık, Terminal, Yer imleri ve Game Hub için yeni renkli Fluent ikonlar."),
     "apps" to tr("Panels: hidden drag-only edge, Samsung-style clipboard, tool items and an icon editor.", "Paneller: gizli sürükle-aç kenar, Samsung tarzı pano, araç öğeleri ve simge düzenleyici."),
