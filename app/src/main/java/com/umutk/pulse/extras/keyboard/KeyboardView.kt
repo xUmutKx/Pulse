@@ -3535,13 +3535,23 @@ private fun SlotPreview(st: KbState, th: KbTheme) {
     // two fingers zoom and move the picture (back to its size when let go of and tapped)
     var scale by remember(path) { mutableFloatStateOf(1f) }
     var pan by remember(path) { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-    androidx.compose.ui.window.Popup(alignment = Alignment.BottomCenter, offset = androidx.compose.ui.unit.IntOffset(0, -150), onDismissRequest = close, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
-        Box(Modifier.padding(8.dp).widthIn(max = 520.dp).clip(RoundedCornerShape(16.dp)).background(th.bg).border(1.dp, th.text.copy(alpha = .18f), RoundedCornerShape(16.dp)).clickable { close() }.padding(10.dp), contentAlignment = Alignment.Center) {
+    // a fifth smaller than the screen's width (at most 416 dp), so what is behind it stays in sight; centred over the slot, but pushed in from the edges so it never leaves the screen
+    val maxW = (minOf(520, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 16) * .8f).dp
+    val place = remember {
+        object : androidx.compose.ui.window.PopupPositionProvider {
+            override fun calculatePosition(anchorBounds: androidx.compose.ui.unit.IntRect, windowSize: androidx.compose.ui.unit.IntSize, layoutDirection: androidx.compose.ui.unit.LayoutDirection, popupContentSize: androidx.compose.ui.unit.IntSize): androidx.compose.ui.unit.IntOffset {
+                val x = (anchorBounds.left + anchorBounds.width / 2 - popupContentSize.width / 2).coerceIn(0, maxOf(0, windowSize.width - popupContentSize.width))
+                return androidx.compose.ui.unit.IntOffset(x, anchorBounds.bottom - popupContentSize.height - 150)
+            }
+        }
+    }
+    androidx.compose.ui.window.Popup(popupPositionProvider = place, onDismissRequest = close, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
+        Box(Modifier.padding(8.dp).widthIn(max = maxW).clip(RoundedCornerShape(16.dp)).background(th.bg).border(1.dp, th.text.copy(alpha = .18f), RoundedCornerShape(16.dp)).clickable { close() }.padding(10.dp), contentAlignment = Alignment.Center) {
             val txt = st.previewText
             if (txt != null) Text(txt, color = th.text, fontSize = 14.sp, maxLines = 14, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()))
             else (big ?: st.shotThumb)?.let { bmp ->
                 val ratio = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(.3f, 3f)
-                Box(Modifier.heightIn(max = 420.dp).fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(10.dp))
+                Box(Modifier.heightIn(max = 336.dp).fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(10.dp))
                     .pointerInput(path) { detectTransformGestures { _, p, z, _ -> scale = (scale * z).coerceIn(1f, 6f); pan = if (scale <= 1f) androidx.compose.ui.geometry.Offset.Zero else pan + p } },
                     contentAlignment = Alignment.Center) {
                     val zoom = Modifier.matchParentSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = pan.x; translationY = pan.y }
