@@ -22,7 +22,7 @@ object AiEngine {
     fun engine(c: Context): InferenceEngine = AiChat.getInferenceEngine(c.applicationContext)
 
     /** The chat model picked in the Models tab, as a model (its files), or null when none is there. */
-    fun chosenModel(c: Context): AiModel? = chosenPath(c)?.first?.let { id -> Store.known(c, "chat").firstOrNull { it.id == id } }
+    fun chosenModel(c: Context): AiModel? = chosenId(c)?.let { id -> Store.known(c, "chat").firstOrNull { it.id == id } }
 
     /** The model picked in the Models tab (or a file picked by hand): its id and path, or null when none is there. */
     fun chosenPath(c: Context): Pair<String, String>? {
@@ -33,34 +33,72 @@ object AiEngine {
         return Store.openPath(c, m) { keep(it) }?.let { m.id to it }
     }
 
+    /** The id of the chosen chat model, without opening its file. */
+    fun chosenId(c: Context): String? {
+        val all = Store.known(c, "chat")
+        val id = Store.active(c, "chat") ?: Device.recommended(c, all.filter { Store.has(c, it) })?.id ?: return null
+        if (id == "custom") return Store.customUri(c, "chat")?.let { "custom" }
+        return (all.firstOrNull { it.id == id && Store.has(c, it) } ?: all.firstOrNull { Store.has(c, it) })?.id
+    }
+
     private fun keep(p: ParcelFileDescriptor) { held?.let { runCatching { it.close() } }; held = p }
 
-    /** Starts a new conversation with [system] as its instructions (the model is loaded again so nothing of the last one stays). */
-    suspend fun start(c: Context, system: String): Boolean = lock.withLock {
+    /** The model a vision question should use: [chosenModel] when it can see, else a vision model already on the phone (null when there is none). */
+    fun visionModel(c: Context): AiModel? {
+        chosenModel(c)?.takeIf { it.projector != null && Store.has(c, it) }?.let { return it }
+        return Store.known(c, "chat").firstOrNull { it.projector != null && Store.has(c, it) && Store.projectorFile(it.projector).isFile }
+    }
+
+    /** The name of the model in use (or about to be used), as the Models page shows it. */
+    fun modelName(c: Context): String? = (loadedId ?: chosenId(c))?.let { id -> Store.known(c, "chat").firstOrNull { it.id == id }?.name }
+
+    /**
+     * Starts a new conversation with [system] as its instructions. The model stays loaded when it is the same one: only the conversation is
+     * forgotten (loading a model takes seconds, forgetting a chat a moment). [use] picks a model other than the chosen one (a vision model
+     * for a picture).
+     */
+    suspend fun start(c: Context, system: String, use: AiModel? = null): Boolean = lock.withLock {
         if (!aiSupported) return false
         val e = engine(c)
         e.state.first { it !is InferenceEngine.State.Uninitialized && it !is InferenceEngine.State.Initializing }
+        val want = use?.id ?: chosenId(c) ?: return false
+        if (want == loadedId && e.state.value is InferenceEngine.State.ModelReady && system.isNotBlank() &&
+            runCatching { e.restartConversation(system) }.isSuccess) return true
         if (e.state.value.isModelLoaded || e.state.value is InferenceEngine.State.Error) runCatching { e.cleanUp() }
-        val (id, path) = chosenPath(c) ?: return false
+        loadedId = null; vision = false
+        val (id, path) = (if (use != null) Store.openPath(c, use) { keep(it) }?.let { use.id to it } else chosenPath(c)) ?: return false
         e.loadModel(path)
         loadedId = id
         // a vision model: its vision part goes in right after the model (only when its file is there)
-        vision = chosenModel(c)?.projector?.let { p -> Store.projectorFile(p).isFile && runCatching { e.loadProjector(Store.projectorFile(p).path) }.getOrDefault(false) } ?: false
+        val model = use ?: chosenModel(c)
+        vision = model?.projector?.let { p -> Store.projectorFile(p).isFile && runCatching { e.loadProjector(Store.projectorFile(p).path) }.getOrDefault(false) } ?: false
         if (system.isNotBlank()) e.setSystemPrompt(system)
         true
     }
 
-    fun ask(c: Context, text: String, max: Int = 2048): Flow<String> = engine(c).sendUserPrompt(text, max)
+    private fun loadedName(c: Context): String = loadedId?.let { id -> Store.known(c, "chat").firstOrNull { it.id == id }?.let { it.name + " " + it.file } } ?: ""
+
+    /** The question as the model gets it: a Qwen 3 that would think gets its "/no_think" switch unless [think]. */
+    private fun question(c: Context, text: String, think: Boolean): String =
+        if (!think && canSkipThinking(loadedName(c))) "$text /no_think" else text
+
+    /**
+     * The answer to [text] as it streams. Without [think] a reasoning model is told not to think (when it can be told). With [raw] the stream
+     * is the model's own, thinking included (the chat shows it folded); without it whatever the model thinks never reaches the caller.
+     */
+    fun ask(c: Context, text: String, max: Int = 2048, think: Boolean = false, raw: Boolean = think): Flow<String> =
+        engine(c).sendUserPrompt(question(c, text, think), max).let { if (raw) it else answerOnly(it) }
 
     /** A question about a picture (JPEG bytes): only for a model that can see (see [vision]). */
-    fun askPicture(c: Context, text: String, picture: ByteArray, max: Int = 2048): Flow<String> = engine(c).sendUserPromptWithImage(text, picture, max)
+    fun askPicture(c: Context, text: String, picture: ByteArray, max: Int = 2048, think: Boolean = false, raw: Boolean = think): Flow<String> =
+        engine(c).sendUserPromptWithImage(question(c, text, think), picture, max).let { if (raw) it else answerOnly(it) }
 
-    /** One answer to one question in a fresh conversation (the text tools). */
+    /** One answer to one question in a fresh conversation (the text tools): the answer only, never the thinking. */
     suspend fun once(c: Context, system: String, text: String, max: Int = 512): String? {
         if (!start(c, system)) return null
         val sb = StringBuilder()
         ask(c, text, max).collect { sb.append(it) }
-        return sb.toString().trim()
+        return stripThinking(sb.toString()).trim()
     }
 
     /** The keyboard's AI fix: spelling, typos, punctuation, capitals and the Turkish letters mended, nothing else changed. */
@@ -78,11 +116,20 @@ object AiMemory {
     fun setOn(c: Context, v: Boolean) { sp(c).edit().putBoolean("on", v).apply() }
 }
 
-/** The instructions a chat starts with: the base one, the person's own, and what Pulse AI remembers. */
-fun systemPrompt(c: Context): String {
+/** The instructions a chat starts with: the base one, the person's own, which model it is, how to lay out an answer, and what Pulse AI remembers. */
+fun systemPrompt(c: Context, model: String? = AiEngine.modelName(c)): String {
     val base = c.getSharedPreferences("ai_chat", Context.MODE_PRIVATE).getString("system", null)
         ?: tr("You are Pulse AI, a helpful assistant running offline on this phone. Answer in the user's language, clearly and briefly.",
             "Sen Pulse AI'sın, bu telefonda çevrimdışı çalışan yardımcı bir asistansın. Kullanıcının dilinde, açık ve kısa yanıt ver.")
+    // "Pulse AI" is the app's name for the assistant, not a model: asked which model it is, it names the real one
+    val who = model?.let {
+        tr("Pulse AI is the name of the app. The language model you run on is $it; when asked which model you are, say that.",
+            "Pulse AI uygulamanın adıdır. Çalıştığın dil modeli $it; hangi model olduğun sorulursa bunu söyle.")
+    }
+    val layout = tr("Format answers in Markdown: code in ``` blocks with the language name, steps as a numbered list, other lists with -, headings with ##.",
+        "Yanıtları Markdown ile biçimlendir: kodu dil adıyla ``` blokları içine yaz, adımları numaralı liste, diğer listeleri - ile, başlıkları ## ile yaz.")
     val mem = if (AiMemory.on(c)) AiMemory.facts(c) else emptyList()
-    return if (mem.isEmpty()) base else base + "\n\n" + tr("What you know about the user:", "Kullanıcı hakkında bildiklerin:") + "\n" + mem.joinToString("\n") { "- $it" }
+    return listOfNotNull(base, who, layout,
+        mem.takeIf { it.isNotEmpty() }?.let { tr("What you know about the user:", "Kullanıcı hakkında bildiklerin:") + "\n" + it.joinToString("\n") { f -> "- $f" } }
+    ).joinToString("\n\n")
 }
