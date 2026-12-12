@@ -868,7 +868,7 @@ class Store(app: Application) : AndroidViewModel(app) {
                             android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES or
                                 android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS
                         ).filter {
-                            it.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED != 0
+                            it.appInfo.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED != 0
                         }
                     }
                     val codes = now.associate { it.packageName to it.longVersionCode }
@@ -886,7 +886,7 @@ class Store(app: Application) : AndroidViewModel(app) {
                             lastUpdate = pi.lastUpdateTime,
                         )
                     }
-                    val off = now.filter { !it.applicationInfo.enabled }.map { it.packageName }
+                    val off = now.filter { !it.appInfo.enabled }.map { it.packageName }
                     if (off.toSet() != disabledPkgs.toSet()) { disabledPkgs.clear(); disabledPkgs.addAll(off) }
                     installedSnapshotAt = System.currentTimeMillis()
                     loadLocal()

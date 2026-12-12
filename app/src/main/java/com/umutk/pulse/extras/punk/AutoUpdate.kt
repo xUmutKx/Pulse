@@ -48,7 +48,7 @@ object AutoUpdate {
         var selfLast: AppItem? = null
         val queryFlags = PackageManager.MATCH_UNINSTALLED_PACKAGES or PackageManager.MATCH_DISABLED_COMPONENTS
         val installedPackages = pm.getInstalledPackages(queryFlags)
-            .filter { it.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED != 0 }
+            .filter { it.appInfo.flags and android.content.pm.ApplicationInfo.FLAG_INSTALLED != 0 }
             .associateBy { it.packageName }
         val installed = installedPackages.mapValues { it.value.longVersionCode }
         val ignored = (prefs(c).getString("ignored", "") ?: "").split(',').toSet()
@@ -65,7 +65,7 @@ object AutoUpdate {
             val rest = installed.keys.filter { pkg ->
                 val info = installedPackages[pkg] ?: return@filter false
                 fd.none { it.pkg == pkg } && pkg !in ignored && pkg != c.packageName &&
-                    (info.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 || !info.applicationInfo.enabled)
+                    (info.appInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 || !info.appInfo.enabled)
             }
             rest.chunked(40).forEach { chunk ->
                 PlayRepo.details(c, chunk).filter { app ->
@@ -105,7 +105,7 @@ object AutoUpdate {
         selfLast?.let { todo.add(it) }
         // disabled apps are left alone unless the setting says otherwise
         if (!Cfg.updateDisabled(c)) {
-            val off = installedPackages.filter { !it.value.applicationInfo.enabled }.keys
+            val off = installedPackages.filter { !it.value.appInfo.enabled }.keys
             todo.removeAll { a -> a.pkg in off || (prefs(c).getString("ghreal_${a.pkg}", null) ?: GitHubRepo.knownReal(a.pkg.removePrefix("gh:"))) in off }
         }
         var done = 0

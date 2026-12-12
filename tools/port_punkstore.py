@@ -98,6 +98,7 @@ PATCHES = [
     ("DownloadService.kt", "if (fgPkg == pkg) 2 else pkg.hashCode()", "if (fgPkg == pkg) PunkInfo.NOTE_DOWNLOADS else pkg.hashCode()"),
     ("DownloadService.kt", ".notify(2, build(", ".notify(PunkInfo.NOTE_DOWNLOADS, build("),
     ("SteamDbWeb.kt", 'assets.open("steamdb.js")', 'assets.open("punk/steamdb.js")'),
+    ("Extras101.kt", "val ai = pi.applicationInfo\n", "val ai = pi.appInfo\n"),
     ("GitHubRepo.kt", '"file:///android_asset/umutk/$f"', '"file:///android_asset/punk/umutk/$f"'),
 ]
 # notification channels: the app's channels are shared by all of Pulse, so the store's get names of their own
@@ -114,6 +115,8 @@ for f in sorted(os.listdir(S_JAVA)):
     t = re.sub(r'\bcom\.punkstore\.(?=[A-Z])', PKG + ".", t)
     t = re.sub(r'\bMainActivity\b', "PunkActivity", t)
     t = t.replace("BuildConfig.VERSION_NAME", "PunkInfo.VERSION")
+    # Pulse compiles against a newer SDK, where PackageInfo.applicationInfo may be null
+    t = re.sub(r'\.applicationInfo\.(?=(flags|enabled)\b)', ".appInfo.", t)
     for i, (pf, old, new) in enumerate(PATCHES):
         if pf == f:
             if old not in t: sys.exit(f"port_punkstore: {f} no longer has: {old}")
@@ -150,6 +153,10 @@ object PunkInfo {{
     const val NOTE_UPDATES = 74202
     const val NOTE_DOWNLOADS = 74203
 }}
+
+/** PackageInfo.applicationInfo, never null (Pulse's SDK marks it nullable; an empty one has no flags and is enabled). */
+val android.content.pm.PackageInfo.appInfo: android.content.pm.ApplicationInfo
+    get() = applicationInfo ?: android.content.pm.ApplicationInfo()
 
 /** The store's own file provider (Pulse's FileProvider entry is another one; two entries of one class cannot share a manifest). */
 class PunkFileProvider : androidx.core.content.FileProvider()

@@ -138,7 +138,7 @@ object Privacy {
         val pi = runCatching { c.packageManager.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS) }.getOrNull() ?: return@withContext null
         val key = pkg + ":" + pi.longVersionCode
         synchronized(cache) { cache[key] }?.let { return@withContext it }
-        val ai = pi.applicationInfo
+        val ai = pi.appInfo
         val files = listOfNotNull(ai.sourceDir) + ai.splitSourceDirs.orEmpty()
         val found = runCatching { scan(files.map(::File)) }.getOrDefault(emptyList())
         val req = pi.requestedPermissions.orEmpty().toList()
