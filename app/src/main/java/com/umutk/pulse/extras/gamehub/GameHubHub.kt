@@ -1118,6 +1118,9 @@ fun GameHubHub(onBack: () -> Unit) {
                     onClick = { filter = 1; go(1) }, icon = { FluentIcon("download", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text(tr("Hidden", "Gizli")) }, selected = page == 1 && filter == 2,
                     onClick = { filter = 2; go(1) }, icon = { FluentIcon("eyeOff", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
+                // the Steam games stay apart from the phone's games, on a page of their own
+                NavigationDrawerItem(label = { Text("Steam") }, selected = page == 3, onClick = { go(3) },
+                    icon = { FluentIcon("extraGameHub", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
                 NavigationDrawerItem(label = { Text(tr("Settings", "Ayarlar")) }, selected = page == 2, onClick = { go(2) },
                     icon = { FluentIcon("settings", pal.text, 22.dp) }, colors = itemColors, modifier = Modifier.padding(horizontal = 12.dp))
             }
@@ -1127,7 +1130,7 @@ fun GameHubHub(onBack: () -> Unit) {
             if (!(page == 1 && theme == "shelf" && boxOn)) Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(44.dp).clickable { scope.launch { drawer.open() } }, contentAlignment = Alignment.Center) { FluentIcon("menu", pal.text, 24.dp) }
                 Text(
-                    when (page) { 0 -> tr("Home", "Ana sayfa"); 2 -> tr("Settings", "Ayarlar"); else -> when (filter) { 1 -> tr("Installed", "Yüklü"); 2 -> tr("Hidden", "Gizli"); else -> tr("Library", "Kütüphane") } },
+                    when (page) { 0 -> tr("Home", "Ana sayfa"); 2 -> tr("Settings", "Ayarlar"); 3 -> "Steam"; else -> when (filter) { 1 -> tr("Installed", "Yüklü"); 2 -> tr("Hidden", "Gizli"); else -> tr("Library", "Kütüphane") } },
                     color = pal.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp),
                 )
                 // (no view button: the CD rack is the library; the other shelves are in Settings > Shelf)
@@ -1267,6 +1270,7 @@ fun GameHubHub(onBack: () -> Unit) {
                         modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(20.dp).border(1.dp, Color.White.copy(alpha = .45f), lineFab),
                     ) { FluentIcon("add", Color.White, 24.dp) }
                 }
+                3 -> SteamShelf(pal)
                 else -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
                     // every setting is a row with its icon, its name and its value; a list of choices opens as a dialog of radio rows (no rows of pills)
                     SectionTitle(pal, tr("Look", "Görünüm"))

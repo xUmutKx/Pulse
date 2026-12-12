@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:background="@drawable/punk_widget_bg_steam">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="7dp" android:paddingBottom="7dp" android:background="@drawable/punk_widget_head_steam">
+        <ImageView android:layout_width="18dp" android:layout_height="18dp" android:scaleType="fitCenter" android:src="@drawable/launch_punk" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="7dp"
+            android:text="OYUNLARIM" android:textColor="#66C0F4" android:textSize="11sp" android:textStyle="bold" android:letterSpacing="0.12" android:singleLine="true" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="+ 214 Steam" android:textColor="#8F98A0" android:textSize="10sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="bottom"
+        android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="6dp" android:visibility="gone">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#FFFFFF" android:textSize="26sp" android:textStyle="bold" android:singleLine="true" />
+        <TextView android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:paddingBottom="5dp" android:text="" android:textColor="#8F98A0" android:textSize="11sp" android:singleLine="true" />
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="4dp" android:paddingBottom="8dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <ImageView android:layout_width="64dp" android:layout_height="24dp" android:scaleType="centerCrop" android:background="@drawable/punk_widget_tile_steam" android:src="@drawable/launch_punk" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="8dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Clash of Clans" android:textColor="#FFFFFF" android:textSize="12sp" android:singleLine="true" android:ellipsize="end" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="bugün" android:textColor="#8F98A0" android:textSize="10sp" android:singleLine="true" android:ellipsize="end" />
+            </LinearLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+                android:text="OYNA" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" android:singleLine="true" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <ImageView android:layout_width="64dp" android:layout_height="24dp" android:scaleType="centerCrop" android:background="@drawable/punk_widget_tile_steam" android:src="@drawable/launch_punk" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="8dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Minecraft" android:textColor="#FFFFFF" android:textSize="12sp" android:singleLine="true" android:ellipsize="end" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="dün" android:textColor="#8F98A0" android:textSize="10sp" android:singleLine="true" android:ellipsize="end" />
+            </LinearLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+                android:text="OYNA" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" android:singleLine="true" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <ImageView android:layout_width="64dp" android:layout_height="24dp" android:scaleType="centerCrop" android:background="@drawable/punk_widget_tile_steam" android:src="@drawable/launch_punk" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="8dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="PUBG MOBILE" android:textColor="#FFFFFF" android:textSize="12sp" android:singleLine="true" android:ellipsize="end" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="3 gün önce" android:textColor="#8F98A0" android:textSize="10sp" android:singleLine="true" android:ellipsize="end" />
+            </LinearLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+                android:text="OYNA" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" android:singleLine="true" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <ImageView android:layout_width="64dp" android:layout_height="24dp" android:scaleType="centerCrop" android:background="@drawable/punk_widget_tile_steam" android:src="@drawable/launch_punk" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical" android:layout_marginStart="8dp">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Asphalt 9" android:textColor="#FFFFFF" android:textSize="12sp" android:singleLine="true" android:ellipsize="end" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="1 hafta önce" android:textColor="#8F98A0" android:textSize="10sp" android:singleLine="true" android:ellipsize="end" />
+            </LinearLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:paddingStart="6dp" android:paddingEnd="6dp" android:paddingTop="2dp" android:paddingBottom="2dp"
+                android:text="OYNA" android:textColor="#FFFFFF" android:textSize="11sp" android:textStyle="bold" android:singleLine="true" />
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

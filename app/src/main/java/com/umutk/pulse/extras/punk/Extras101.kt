@@ -78,6 +78,7 @@ object PriceAlarm {
         }.getOrNull() ?: return@withContext
         val root = runCatching { json.parseToJsonElement(body).jsonObject }.getOrNull() ?: return@withContext
         val e = p.edit()
+        val onSale = ArrayList<SteamWidgets.Sale>()
         ids.forEach { id ->
             val po = runCatching { root[id]?.jsonObject?.get("data")?.jsonObject?.get("price_overview")?.jsonObject }.getOrNull()
             val disc = po?.get("discount_percent")?.jsonPrimitive?.intOrNull ?: 0
@@ -89,8 +90,14 @@ object PriceAlarm {
                 notify(c, id, name, t("%$disc indirim", "$disc% off") + if (price.isNotBlank()) " · $price" else "")
             }
             e.putInt("sale_$id", disc)
+            if (disc > 0 && onSale.size < 6) runCatching {
+                val name = SteamStoreApi.nameAny(id.toLong()) ?: "Steam"
+                onSale += SteamWidgets.Sale(id.toLong(), name, disc, price, po?.get("initial_formatted")?.jsonPrimitive?.contentOrNull.orEmpty(), true)
+            }
         }
         e.apply()
+        // the Steam sales widget: the wishlist games on sale, then Steam's own specials
+        runCatching { SteamWidgets.saveSales(c, onSale, cc) }
     }
 
     private fun notify(c: Context, id: String, name: String, text: String) {

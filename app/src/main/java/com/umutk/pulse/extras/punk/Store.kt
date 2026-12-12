@@ -595,6 +595,7 @@ class Store(app: Application) : AndroidViewModel(app) {
     private fun saveOwned(l: List<SteamLink.Game>) {
         ownedGames = l
         runCatching { ownedFile.writeText(l.joinToString("\n") { "${it.appId}\t${it.minutes}\t${it.name.replace('\t', ' ').replace('\n', ' ')}" }) }
+        runCatching { PunkWidgets.refresh(getApplication()) }
     }
     private fun loadOwned() = runCatching {
         ownedFile.takeIf { it.exists() }?.readLines()?.mapNotNull { ln -> ln.split('\t', limit = 3).takeIf { it.size == 3 }?.let { SteamLink.Game(it[0].toLong(), it[2], it[1].toIntOrNull() ?: 0) } }.orEmpty()
@@ -623,8 +624,8 @@ class Store(app: Application) : AndroidViewModel(app) {
     var compactInstalled by mutableStateOf(prefs.getBoolean("compactInst", true)); private set
     fun changeCompactInstalled(v: Boolean) { compactInstalled = v; prefs.edit().putBoolean("compactInst", v).apply() }
     var bgUpdate by mutableStateOf(prefs.getBoolean("bgUpdate", false)); private set
-    /** Update disabled apps too (off by default: they are shown, with their update, but left alone). */
-    var updateDisabled by mutableStateOf(prefs.getBoolean("updDisabled", false)); private set
+    /** Update disabled apps too (on by default; switched off, they are shown with their update but left alone). */
+    var updateDisabled by mutableStateOf(Cfg.updateDisabled(app)); private set
     fun changeUpdateDisabled(v: Boolean) { updateDisabled = v; prefs.edit().putBoolean("updDisabled", v).apply() }
     /** Installed apps that are switched off in Android's settings. */
     val disabledPkgs = androidx.compose.runtime.mutableStateListOf<String>()

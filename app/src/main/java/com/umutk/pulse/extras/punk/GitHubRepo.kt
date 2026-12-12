@@ -285,7 +285,7 @@ fun UmutKScreen(s: Store, onOpen: (String) -> Unit, onBack: () -> Unit) {
                 }
                 if (cur.shots.isNotEmpty()) item {
                     androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(cur.shots) { f -> AsyncImage("https://raw.githubusercontent.com/xUmutKx/PunkStore/7e6a5dbb70805596343c886b1f8eb183b3c2899c/app/src/main/assets/umutk/$f", null, Modifier.height(380.dp).clip(RoundedCornerShape(6.dp)).background(Steam.box), contentScale = ContentScale.FillHeight) }
+                        items(cur.shots) { f -> AsyncImage("https://raw.githubusercontent.com/xUmutKx/PunkStore/8c7790e5c0a753c08d818c4b8082ffaec582d44e/app/src/main/assets/umutk/$f", null, Modifier.height(380.dp).clip(RoundedCornerShape(6.dp)).background(Steam.box), contentScale = ContentScale.FillHeight) }
                     }
                 }
                 item { SteamSection("README") }

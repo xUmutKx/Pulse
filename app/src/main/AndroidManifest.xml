@@ -872,6 +872,30 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_repos_material_info" />
         </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.SalesWidget" android:process=":punk" android:exported="false" android:label="Punk Store Steam sales · Steam">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_sales_steam_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.SalesMaterialWidget" android:process=":punk" android:exported="false" android:label="Punk Store Steam sales · Material">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_sales_material_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.PlaytimeWidget" android:process=":punk" android:exported="false" android:label="Punk Store Play time · Steam">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_playtime_steam_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.PlaytimeMaterialWidget" android:process=":punk" android:exported="false" android:label="Punk Store Play time · Material">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_playtime_material_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.GamesWidget" android:process=":punk" android:exported="false" android:label="Punk Store My games · Steam">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_games_steam_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.GamesMaterialWidget" android:process=":punk" android:exported="false" android:label="Punk Store My games · Material">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_games_material_info" />
+        </receiver>
         <!-- YTXTube (extras/ytx, GPL-3.0, Koustubh12345/YTXTube): YouTube and YouTube Music client, its own task and its own process (so video, the keyboard and the music player do not share one main thread) -->
         <activity android:name="com.umutk.pulse.extras.ytx.YtxActivity" android:process=":ytx" android:exported="true" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.ytx"
             android:supportsPictureInPicture="true" android:resizeableActivity="true" android:label="YTXTube" android:icon="@drawable/ytx_ic_brand" android:roundIcon="@drawable/ytx_ic_brand"

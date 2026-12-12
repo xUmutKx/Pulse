@@ -74,6 +74,7 @@ object PunkWidgets {
     private fun open(c: Context) = PendingIntent.getActivity(c, 0, Intent(c, PunkActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
 
     fun views(c: Context, kind: String, material: Boolean): RemoteViews {
+        if (kind == "sales" || kind == "playtime" || kind == "games") return SteamWidgets.views(c, kind, material)
         val sp = p(c)
         val bg = if (material) R.drawable.punk_widget_bg_material else R.drawable.punk_widget_bg_steam
         val text = if (material) c.getColor(R.color.punk_wm_text) else Color.WHITE
@@ -152,7 +153,7 @@ object PunkWidgets {
         val m = AppWidgetManager.getInstance(c)
         listOf(UpdatesWidget::class.java to ("updates" to false), UpdatesMaterialWidget::class.java to ("updates" to true),
             DownloadsWidget::class.java to ("downloads" to false), DownloadsMaterialWidget::class.java to ("downloads" to true),
-            ReposWidget::class.java to ("repos" to false), ReposMaterialWidget::class.java to ("repos" to true)).forEach { (cls, k) ->
+            ReposWidget::class.java to ("repos" to false), ReposMaterialWidget::class.java to ("repos" to true)).plus(SteamWidgets.kinds).forEach { (cls, k) ->
             m.getAppWidgetIds(ComponentName(c, cls)).forEach { m.updateAppWidget(it, views(c, k.first, k.second)) }
         }
     }

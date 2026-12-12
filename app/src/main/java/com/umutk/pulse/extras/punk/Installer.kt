@@ -28,8 +28,12 @@ object Cfg {
     }
     fun deleteApk(c: Context) = sp(c).getBoolean("delApk", true)
     fun wifiOnly(c: Context) = sp(c).getBoolean("wifiOnly", false)
-    /** Disabled apps are listed like the others but not updated, unless this is switched on (off by default). */
-    fun updateDisabled(c: Context) = sp(c).getBoolean("updDisabled", false)
+    /** Disabled apps are updated like the others unless this is switched off (on by default; turned on once for those who had it off before). */
+    fun updateDisabled(c: Context): Boolean {
+        val p = sp(c)
+        if (!p.getBoolean("updDisabledOn", false)) p.edit().putBoolean("updDisabled", true).putBoolean("updDisabledOn", true).apply()
+        return p.getBoolean("updDisabled", true)
+    }
     fun wifiOk(c: Context): Boolean {
         val cm = c.getSystemService(Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
         val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false

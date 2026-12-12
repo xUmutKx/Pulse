@@ -270,7 +270,12 @@ private fun DataBackupCard() {
     // shown after the import; the restart happens only when the user has read the list
     restored?.let { r ->
         fun restart() {
-            // the running process keeps old settings in memory: start a fresh one and end this one
+            // the running process keeps old settings in memory: start a fresh one and end this one. The extra apps that run in a process
+            // of their own (Punk Store and the like) are ended too, or they would write their old settings over the restored ones
+            runCatching {
+                (ctx.getSystemService(android.content.Context.ACTIVITY_SERVICE) as android.app.ActivityManager).runningAppProcesses.orEmpty()
+                    .filter { it.uid == android.os.Process.myUid() && it.pid != android.os.Process.myPid() }.forEach { android.os.Process.killProcess(it.pid) }
+            }
             ctx.startActivity(android.content.Intent(ctx, MainActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK))
             android.os.Process.killProcess(android.os.Process.myPid())
         }
