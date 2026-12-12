@@ -12,11 +12,14 @@ import java.io.File
 import java.nio.ByteBuffer
 
 /**
- * Motion photo: the camera keeps encoding the preview into a short ring (the last few seconds), and a picture takes
- * about 1.5 s before and 1 s after the shot as a small video, stored inside the JPEG (Google's Motion Photo format,
- * which Google Photos and most galleries play).
+ * Motion photo: the camera keeps encoding the preview into a ring (the last few seconds), and a picture takes
+ * the seconds before and after the shot (about 2.5 s and 1.5 s by default, like Samsung's own) as a video stored inside the JPEG
+ * (Google's Motion Photo format, which Google Photos, Samsung Gallery and most galleries play).
+ *
+ * The ring always starts on a key frame and the encoder is asked for one every half second: before, the trimming could drop the
+ * only key frame of the start, and the clip then began right at the shot (the "very short" motion photos in Samsung Gallery).
  */
-class MotionRing(val w: Int, val h: Int) {
+class MotionRing(val w: Int, val h: Int, private val keepUs: Long = 6_000_000L) {
     private class Sample(val data: ByteArray, val pts: Long, val key: Boolean)
     private val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
     val surface: Surface
@@ -28,14 +31,18 @@ class MotionRing(val w: Int, val h: Int) {
     init {
         val f = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, w, h).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, 5_000_000); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            setInteger(MediaFormat.KEY_BIT_RATE, (w * h * 4).coerceIn(4_000_000, 10_000_000)); setInteger(MediaFormat.KEY_FRAME_RATE, 30); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
         }
         codec.configure(f, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
         surface = codec.createInputSurface()
         codec.start()
         worker = Thread {
             val info = MediaCodec.BufferInfo()
+            var lastSync = 0L
             while (running) {
+                // a key frame every half second, whatever the encoder's own interval does with an uneven camera frame rate
+                val now = System.currentTimeMillis()
+                if (now - lastSync > 500) { lastSync = now; runCatching { codec.setParameters(android.os.Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) } }
                 val i = runCatching { codec.dequeueOutputBuffer(info, 20_000) }.getOrDefault(MediaCodec.INFO_TRY_AGAIN_LATER)
                 if (i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) { format = codec.outputFormat; continue }
                 if (i < 0) continue
@@ -44,8 +51,13 @@ class MotionRing(val w: Int, val h: Int) {
                     val d = ByteArray(info.size); b.position(info.offset); b.get(d)
                     synchronized(ring) {
                         ring.addLast(Sample(d, info.presentationTimeUs, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0))
-                        // keep about 4 s
-                        while (ring.size > 2 && ring.last().pts - ring.first().pts > 4_000_000) ring.removeFirst()
+                        // keep [keepUs], and always start on a key frame: drop whole groups (a key frame and what follows it) only
+                        while (ring.size > 2 && ring.last().pts - ring.first().pts > keepUs) {
+                            val next = (1 until ring.size).firstOrNull { ring[it].key }
+                            if (next != null) repeat(next) { ring.removeFirst() }
+                            else if (ring.last().pts - ring.first().pts > keepUs * 2) ring.removeFirst()
+                            else break
+                        }
                     }
                 }
                 runCatching { codec.releaseOutputBuffer(i, false) }
@@ -53,14 +65,14 @@ class MotionRing(val w: Int, val h: Int) {
         }.apply { name = "pulse-motion"; start() }
     }
 
-    /** Waits [afterMs], then writes the clip (from a key frame about 1.5 s before the shot) to a file; returns it and the shot's time in it. */
-    suspend fun clip(dir: File, orientation: Int, afterMs: Long = 1000): Pair<File, Long>? {
+    /** Waits [afterMs], then writes the clip (from the key frame about [beforeUs] before the shot) to a file; returns it and the shot's time in it. */
+    suspend fun clip(dir: File, orientation: Int, beforeUs: Long = 2_500_000L, afterMs: Long = 1_500L): Pair<File, Long>? {
         val shot = synchronized(ring) { ring.lastOrNull()?.pts } ?: return null
         delay(afterMs)
         val fmt = format ?: return null
         val list = synchronized(ring) { ring.toList() }
-        val start = list.lastOrNull { it.key && it.pts <= shot - 1_500_000 } ?: list.firstOrNull { it.key } ?: return null
-        val samples = list.filter { it.pts >= start.pts }
+        val start = list.lastOrNull { it.key && it.pts <= shot - beforeUs } ?: list.firstOrNull { it.key } ?: return null
+        val samples = list.filter { it.pts >= start.pts && it.pts <= shot + afterMs * 1000 }
         val f = File(dir, "motion_${System.nanoTime()}.mp4")
         return runCatching {
             val m = MediaMuxer(f.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)

@@ -55,6 +55,7 @@ class CamInfo(val id: String, val chars: CameraCharacteristics) {
     val zoom: Range<Float> = if (Build.VERSION.SDK_INT >= 30) chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) ?: Range(1f, 1f) else Range(1f,
         chars.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 1f)
     val sensorRect: Rect? = chars.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+    val ois = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)?.contains(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
 
     /** High-speed video: the fastest frame rate and its size (Slow motion takes 120, Super slow-mo the fastest). */
     fun highSpeedFor(maxFps: Int): Pair<Size, Int>? {
@@ -97,12 +98,24 @@ class CameraEngine(private val ctx: Context) {
     private var highSpeed = false
     /** The motion-photo ring while it runs. */
     var motion: MotionRing? = null; private set
+    /** The last focus state of the preview (CaptureResult.CONTROL_AF_STATE). */
+    @Volatile var afState = CaptureResult.CONTROL_AF_STATE_INACTIVE; private set
+    /** A tap put focus on a point: the shots keep that focus (one-shot AF) instead of going back to scanning. */
+    @Volatile private var tapFocus = false
+    /** JPEG quality of the pictures (Settings > Picture quality). */
+    @Volatile var jpegQuality = 97
+    /** Encode 1080p video as HEVC too (smaller files), not only 4K. */
+    @Volatile var hevc = false
+    /** The clip length of the motion photo: seconds before and after the shot. */
+    @Volatile var motionBeforeUs = 2_500_000L
+    @Volatile var motionAfterMs = 1_500L
 
     fun cameras(): List<CamInfo> = runCatching { mgr.cameraIdList.map { CamInfo(it, mgr.getCameraCharacteristics(it)) } }.getOrDefault(emptyList())
         .sortedBy { if (it.front) 1 else 0 }
 
     private val meter = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, res: TotalCaptureResult) {
+            res.get(CaptureResult.CONTROL_AF_STATE)?.let { afState = it }
             if (r.get(CaptureRequest.CONTROL_AE_MODE) != CaptureRequest.CONTROL_AE_MODE_OFF) {
                 res.get(CaptureResult.SENSOR_SENSITIVITY)?.let { autoIso = it }
                 res.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { autoExp = it }
@@ -136,7 +149,8 @@ class CameraEngine(private val ctx: Context) {
     /** Opens [c] for pictures: preview on [tex], a JPEG reader of [picture] and, when [wantRaw], a RAW reader. */
     suspend fun openPhoto(c: CamInfo, tex: SurfaceTexture, pv: Size, picture: Size, wantRaw: Boolean, motionOn: Boolean = false) {
         close()
-        motion = if (motionOn) runCatching { MotionRing(pv.width, pv.height) }.getOrNull() else null
+        motion = if (motionOn) runCatching { MotionRing(pv.width, pv.height, keepUs = motionBeforeUs + motionAfterMs * 1000 + 2_000_000L) }.getOrNull() else null
+        tapFocus = false
         info = c
         tex.setDefaultBufferSize(pv.width, pv.height)
         val p = Surface(tex); preview = p
@@ -171,7 +185,7 @@ class CameraEngine(private val ctx: Context) {
             setVideoEncodingBitRate(bitrate)
             setVideoSize(size.width, size.height)
             if (lapse) { setCaptureRate(captureFps!!); setVideoFrameRate(30) } else setVideoFrameRate(fps)
-            setVideoEncoder(if (size.width * size.height > 1920 * 1088 && Build.VERSION.SDK_INT >= 24) MediaRecorder.VideoEncoder.HEVC else MediaRecorder.VideoEncoder.H264)
+            setVideoEncoder(if ((hevc || size.width * size.height > 1920 * 1088) && !fast && Build.VERSION.SDK_INT >= 24) MediaRecorder.VideoEncoder.HEVC else MediaRecorder.VideoEncoder.H264)
             if (sound && !lapse) { setAudioEncoder(MediaRecorder.AudioEncoder.AAC); setAudioEncodingBitRate(192_000); setAudioSamplingRate(48_000) }
             setOrientationHint(if (c.front) (360 - c.orientation) % 360 else c.orientation)
             prepare()
@@ -218,7 +232,14 @@ class CameraEngine(private val ctx: Context) {
         b.set(CaptureRequest.FLASH_MODE, if (m.flash == 3) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
         if (m.focus != null && c.minFocus > 0) {
             b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF); b.set(CaptureRequest.LENS_FOCUS_DISTANCE, m.focus * c.minFocus)
-        } else b.set(CaptureRequest.CONTROL_AF_MODE, if (video) CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO else CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+        } else b.set(CaptureRequest.CONTROL_AF_MODE, when {
+            video -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+            // after a tap the focus stays where it was put: switching back to continuous here made the shot scan again (soft pictures)
+            tapFocus -> CaptureRequest.CONTROL_AF_MODE_AUTO
+            else -> CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+        })
+        // optical stabilisation for pictures (the lens moves against the hand), where the lens has it
+        if (!video && c.ois) b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON)
         b.set(CaptureRequest.CONTROL_AWB_MODE, m.awb)
         if (video) b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, if (m.stabilise) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
         if (Build.VERSION.SDK_INT >= 30) b.set(CaptureRequest.CONTROL_ZOOM_RATIO, m.zoom.coerceIn(c.zoom.lower, c.zoom.upper))
@@ -238,6 +259,8 @@ class CameraEngine(private val ctx: Context) {
     }
 
     fun set(m: Manual) {
+        // a new focus distance, or a new lens, goes back to continuous focus; zoom and exposure keep a tapped focus point
+        if (m.focus != manual.focus || m.zoom != manual.zoom) tapFocus = false
         manual = m
         if (highSpeed) { // a high-speed session takes only a burst; zoom and focus still follow
             val d = device ?: return; val s = session ?: return; val p = preview ?: return; val r = recorder ?: return
@@ -253,6 +276,7 @@ class CameraEngine(private val ctx: Context) {
         val d = device ?: return; val s = session ?: return; val p = preview ?: return; val r = info?.sensorRect ?: return
         if (highSpeed) return
         val cx = (r.left + x * r.width()).toInt(); val cy = (r.top + y * r.height()).toInt(); val half = r.width() / 12
+        tapFocus = manual.focus == null
         val region = arrayOf(android.hardware.camera2.params.MeteringRectangle(maxOf(r.left, cx - half), maxOf(r.top, cy - half), half * 2, half * 2, android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX - 1))
         runCatching {
             val b = d.createCaptureRequest(if (recorder != null) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW).apply {
@@ -269,19 +293,64 @@ class CameraEngine(private val ctx: Context) {
     fun jpegOrientation(deviceDeg: Int): Int { val c = info ?: return 0; return if (c.front) (c.orientation - deviceDeg + 360) % 360 else (c.orientation + deviceDeg) % 360 }
 
     /** One picture. [tune] can change the request (a bracket's exposure, a long exposure); returns the JPEG. */
-    suspend fun shoot(deviceDeg: Int, still: Boolean = true, tune: (CaptureRequest.Builder) -> Unit = {}): ByteArray? {
+    suspend fun shoot(deviceDeg: Int, still: Boolean = true, focusFirst: Boolean = false, tune: (CaptureRequest.Builder) -> Unit = {}): ByteArray? {
         val d = device ?: return null; val s = session ?: return null; val j = jpeg ?: return null
         while (jpegOut.tryReceive().isSuccess) {}
+        if (focusFirst && recorder == null) precapture()
         val b = d.createCaptureRequest(if (recorder != null) CameraDevice.TEMPLATE_VIDEO_SNAPSHOT else CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
             addTarget(j.surface); preview?.let { addTarget(it) }; recorder?.surface?.let { addTarget(it) }
             controls(this, recorder != null)
-            set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation(deviceDeg)); set(CaptureRequest.JPEG_QUALITY, 97.toByte())
+            set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation(deviceDeg)); set(CaptureRequest.JPEG_QUALITY, jpegQuality.coerceIn(50, 100).toByte())
             if (still) { set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY); set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_HIGH_QUALITY) }
             tune(this)
         }
         s.capture(b.build(), null, h)
         val exp = b.build().get(CaptureRequest.SENSOR_EXPOSURE_TIME) ?: 0L
         return withTimeout(8_000L + exp / 1_000_000L * 2) { jpegOut.receive() }
+    }
+
+    /**
+     * Before a picture, like the phone's own camera: when the lens is not sharp yet (still scanning, or never focused), focus once
+     * and wait for it (at most about 0.8 s); with the flash on or automatic, meter for it first. Then the picture is taken in focus,
+     * not in the middle of a focus scan.
+     */
+    private suspend fun precapture() {
+        val d = device ?: return; val s = session ?: return; val p = preview ?: return; val c = info ?: return
+        if (manual.focus != null || c.minFocus <= 0f) return
+        val sharp = afState == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED || afState == CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED
+        val flashMeter = manual.flash == 1 || manual.flash == 2
+        if (sharp && !flashMeter) return
+        runCatching {
+            val b = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                addTarget(p); motion?.surface?.let { addTarget(it) }; controls(this, false)
+                if (!sharp) set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_START)
+                if (flashMeter) set(CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER, CaptureRequest.CONTROL_AE_PRECAPTURE_TRIGGER_START)
+            }
+            s.capture(b.build(), meter, h)
+        }
+        val until = System.currentTimeMillis() + 800
+        while (System.currentTimeMillis() < until) {
+            val st = afState
+            if (st == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED || st == CaptureResult.CONTROL_AF_STATE_NOT_FOCUSED_LOCKED ||
+                (sharp && st == CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED)) break
+            kotlinx.coroutines.delay(30)
+        }
+        if (flashMeter) kotlinx.coroutines.delay(150)
+    }
+
+    /** After a picture that locked focus: back to continuous focus, unless a tap holds a point. */
+    fun releaseFocus() {
+        if (tapFocus) return
+        val d = device ?: return; val s = session ?: return; val p = preview ?: return
+        if (highSpeed || recorder != null) return
+        runCatching {
+            val b = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {
+                addTarget(p); motion?.surface?.let { addTarget(it) }; controls(this, false)
+                set(CaptureRequest.CONTROL_AF_TRIGGER, CaptureRequest.CONTROL_AF_TRIGGER_CANCEL)
+            }
+            s.capture(b.build(), meter, h)
+        }
+        repeat()
     }
 
     /** Sets a fixed exposure on a request (AE off). */

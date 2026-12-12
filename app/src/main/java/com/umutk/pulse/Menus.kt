@@ -134,14 +134,7 @@ fun rememberMenus(go: (String) -> Unit): MenuHost {
             MenuEntry("System font", icon = Icons.Outlined.FormatSize, key = "details") { openTool("fonts") },
         )),
         *(ToolPlace.menuEntries(ctx, { go(it) }, { openTool(it) }).takeIf { it.isNotEmpty() }?.let { listOf(MenuTop("Tools", it)) } ?: emptyList()).toTypedArray(),
-        // the tools placed under Extra apps (Settings > Extra apps: download manager, Office, App lock, ...); the store ends the group, the music player, video, white noise and the standalone apps are listed inside it
-        MenuTop(EXTRA_APPS, listOf(
-            *ToolPlace.extraEntries(ctx, { go(it) }, { openTool(it) }).toTypedArray(),
-            // the standalone apps that are switched on in Settings > Apps open from here too
-            *builtinApps(ctx) { openTool(it) }.toTypedArray(),
-            // every extra app, the ones switched off included, in one list
-            MenuEntry(tr("Extra apps", "Ekstra uygulamalar"), icon = Icons.Outlined.Apps, key = "extraStore") { openTool("extrastore") },
-        )),
+        // no Apps group here any more (Maps, Camera, Extra apps): the owner asked for it to go; Extra apps opens from the left menu
     )
     return MenuHost(tops) {
         if (run) RunTaskDialog { run = false }
