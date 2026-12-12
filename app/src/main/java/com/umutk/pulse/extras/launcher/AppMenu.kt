@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.launcher
 
+import androidx.compose.material.icons.filled.*
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -143,7 +144,7 @@ private fun MenuGlyph(key: String, tint: Color, size: androidx.compose.ui.unit.D
     if (fluent) FluentIcon(key, tint, size) else PIcon(key, tint, size)
 }
 
-private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>, dismiss: () -> Unit) {
+private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>, dismiss: () -> Unit, winLook: Boolean = true) {
     val pkg = app.pkg
     fun open(i: Intent) { runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     when (a.key) {
@@ -153,7 +154,9 @@ private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>,
         "share" -> open(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${app.label}: https://play.google.com/store/apps/details?id=$pkg"), null))
         "uninstall" -> com.umutk.pulse.features.AppUninstall.run(ctx, pkg) { ok -> if (ok) { LauncherPrefs.names = LauncherPrefs.names - pkg; LauncherPrefs.save(ctx) } }
         // the app's information page is Pulse's own (Properties); the phone's page is one tap from there
-        "info" -> { PropState.app = app; PropState.tab = 0 }
+        // the Windows desktops keep their Properties window; the other homes (Supernova, One UI …) open Pulse's own App info page, in Material
+        "info" -> if (winLook) { PropState.app = app; PropState.tab = 0 }
+            else open(Intent(ctx, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "app:$pkg").putExtra("look", "material"))
         "desk" -> {
             val link = "app:$pkg"
             LauncherPrefs.links = if (link in LauncherPrefs.links) LauncherPrefs.links - link else (LauncherPrefs.links + link).distinct()
@@ -226,7 +229,7 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
             "removehome" -> if (w.id in setOf("win11", "win10", "win10black", "win7", "xp", "win95")) tr("Delete", "Sil") else tr(a.en, a.trName)
             else -> tr(a.en, a.trName)
         }
-        fun go(a: MenuAct) = runAct(ctx, a, app, auto, onDismiss)
+        fun go(a: MenuAct) = runAct(ctx, a, app, auto, onDismiss, w.id in setOf("win11", "win10", "win10black", "win7", "xp", "win95"))
         if (sk == null) Text(app.label, color = w.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(vertical = 6.dp))
         // Windows Phone: the size of this app's tile
         if (tiles) listOf("s" to tr("Small tile", "Küçük kutucuk"), "m" to tr("Medium tile", "Orta kutucuk"), "w" to tr("Wide tile", "Geniş kutucuk")).forEach { (k, n) ->
@@ -270,7 +273,9 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
                             .combinedClickable(onLongClick = { android.widget.Toast.makeText(ctx, name, android.widget.Toast.LENGTH_SHORT).show() }, onClick = act), contentAlignment = Alignment.Center) {
                             val tint = if (a?.danger == true) Color(0xFFD13438) else ink
                             if (a == null) PIcon("close", tint, 22.dp)
-                            else if (fluent) FluentIcon(if (a.key == "pin" && pinned) "pin" else a.icon, tint, 22.dp) else PIcon(a.icon, tint, 22.dp)
+                            else if (fluent) FluentIcon(if (a.key == "pin" && pinned) "pin" else a.icon, tint, 22.dp)
+                            else if (com.umutk.pulse.T.material) filledGlyph(a.icon)?.let { androidx.compose.material3.Icon(it, null, tint = tint, modifier = Modifier.size(22.dp)) } ?: PIcon(a.icon, tint, 22.dp)
+                            else PIcon(a.icon, tint, 22.dp)
                         }
                     }
                     repeat(5 - row.size) { Spacer(Modifier.size(44.dp)) }
@@ -378,5 +383,16 @@ object DeskClip {
         val ok = runCatching { if (move) from.renameTo(to) || (from.copyRecursively(to) && from.deleteRecursively()) else from.copyRecursively(to) }.getOrDefault(false)
         if (ok && move) src = null
         android.widget.Toast.makeText(ctx, if (ok) to.name else tr("Could not paste", "Yapıştırılamadı"), android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
+/** The Material look's menu draws filled glyphs (as the phone's own long-press menu), not the outlines of the pages. */
+private fun filledGlyph(k: String): androidx.compose.ui.graphics.vector.ImageVector? = with(androidx.compose.material.icons.Icons.Filled) {
+    when (k) {
+        "open" -> OpenInNew
+        "pin" -> PushPin; "rename", "edit" -> Edit; "share" -> Share; "trash" -> Delete; "info" -> Info; "image" -> Image; "history" -> History
+        "folder" -> Folder; "copy" -> ContentCopy; "cut" -> ContentCut; "paste" -> ContentPaste; "globe" -> Public; "forceStop" -> Block
+        "apkPackage" -> Inventory2; "properties" -> Tune
+        else -> null
     }
 }

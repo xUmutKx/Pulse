@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -311,48 +312,30 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
             } else tr("Could not start it: ", "Başlatılamadı: ") + (err.message ?: err.javaClass.simpleName)
         }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val overview by androidx.compose.runtime.produceState<AppOverview?>(null, pkg) { value = withContext(Dispatchers.IO) { runCatching { loadOverview(ctx, pkg) }.getOrNull() } }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    Box(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
         item {
-            // top left: the way back and the app's icon; a tap on the icon saves it as a picture (Pictures/Pulse)
+            // the top bar: back, and on the right the system's page, the APK and the hidden app's way back
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", com.umutk.pulse.T.text, 22.dp) }
-                Box(Modifier.padding(start = 8.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp)).clickable { scope.launch { note = withContext(Dispatchers.IO) { extractIcon(ctx, pkg) } } }) {
-                    com.umutk.pulse.AppIcon(pkg, 52.dp)
-                }
-                Column(Modifier.weight(1f).padding(start = 12.dp)) { PHead(d?.label ?: pkg, d?.version ?: "") }
+                Text(tr("App info", "Uygulama bilgisi"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                @Composable fun top(icon: String, f: () -> Unit) = Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).clickable(onClick = f), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon(icon, T.text, 22.dp) }
+                if (d != null && d.hidden) top("visibility") { val ok = com.umutk.pulse.extras.gamehub.setGameHidden(ctx, pkg, false, quiet = true); note = if (ok) tr("Shown again", "Yeniden gösterildi") else tr("Root or Shizuku is needed", "Root ya da Shizuku gerekli") }
+                top("apkPackage") { scope.launch { note = tr("Extracting…", "Çıkarılıyor…"); note = withContext(Dispatchers.IO) { extractApp(ctx, pkg) } } }
+                top("settings") { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             }
-            Text(pkg, color = T.sub, fontSize = 12.sp)
-            Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                @Composable fun act(icon: String, desc: String, danger: Boolean = false, tint: androidx.compose.ui.graphics.Color? = null, onClick: () -> Unit) {
-                    Box(Modifier.size(50.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(14.dp)).background((if (danger) androidx.compose.ui.graphics.Color(0xFFE5484D) else T.text).copy(alpha = .12f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-                        // the look's own coloured icons for the usual actions; the two without a coloured picture are Fluent glyphs in a colour of their own
-                        // with line icons chosen for menus and buttons every action is a plain line glyph in the text colour
-                        if (tint != null && com.umutk.pulse.IconStyle.of(com.umutk.pulse.IconCat.MENU) != "line") com.umutk.pulse.extras.gamehub.FluentIcon(icon, tint, 24.dp) else com.umutk.pulse.PIcon(icon, if (danger) androidx.compose.ui.graphics.Color(0xFFE5484D) else T.text, 24.dp)
-                    }
-                }
-                act("play", tr("Open", "Aç")) {
-                    val launch = ctx.packageManager.getLaunchIntentForPackage(pkg)
-                    if (launch != null) ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                    else note = "${d?.label ?: pkg} has no screen to open"
-                }
-                act("info", tr("App info", "Uygulama bilgisi")) {
-                    ctx.startActivity(
-                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg"))
-                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }
-                act("forceStop", tr("Force stop", "Durmaya zorla"), tint = androidx.compose.ui.graphics.Color(0xFFF5A524)) {
-                    Shell.run("am force-stop $pkg")
-                    note = "${d?.label ?: pkg} was stopped"
-                }
-                act("apkPackage", tr("Extract APK", "APK çıkar"), tint = androidx.compose.ui.graphics.Color(0xFF34D3C0)) { scope.launch { note = tr("Extracting…", "Çıkarılıyor…"); note = withContext(Dispatchers.IO) { extractApp(ctx, pkg) } } }
-                // a hidden app: shown again on the phone (root or Shizuku)
-                if (d != null && d.hidden) act("visibility", tr("Show again", "Yeniden göster")) { val ok = com.umutk.pulse.extras.gamehub.setGameHidden(ctx, pkg, false, quiet = true); note = if (ok) tr("Shown again", "Yeniden gösterildi") else tr("Root or Shizuku is needed", "Root ya da Shizuku gerekli") }
-                if (d != null && !d.isSystem) act("delete", tr("Uninstall", "Kaldır"), danger = true) { confirmUninstall = true }
-            }
-            if (note.isNotEmpty()) Text(note, color = androidx.compose.ui.graphics.Color.White, fontSize = 12.sp)
+            // a tap on the icon saves it as a picture (Pictures/Pulse)
+            AppInfoHeader(pkg, d?.label ?: pkg, d?.version ?: "", overview) { scope.launch { note = withContext(Dispatchers.IO) { extractIcon(ctx, pkg) } } }
+            if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp)
             error?.let { Text(it, color = T.sub, fontSize = 13.sp) }
         }
+        overview?.let { o -> item(key = "overview") {
+            Column { AppInfoGroups(ctx, pkg, o, links.size) { open = open + "perm"; scope.launch { listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) } } }
+        } }
+        if (d != null) item(key = "advTitle") { Text(tr("Advanced", "Gelişmiş"), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 10.dp)) }
 
         if (d != null) {
             // the app's links (the web addresses it opens): folded like the rest, with a button to the system's own page for them
@@ -417,6 +400,15 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                 items(perms, key = { "perm|$it" }) { p -> IconCard("lock", p.substringAfterLast('.'), p) }
             }
         }
+    }
+
+    AppInfoPill(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp), d != null && !d.isSystem,
+        onOpen = {
+            val launch = ctx.packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null) ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else note = tr("${d?.label ?: pkg} has no screen to open", "${d?.label ?: pkg} açılacak ekranı yok")
+        },
+        onUninstall = { confirmUninstall = true },
+        onStop = { scope.launch { withContext(Dispatchers.IO) { Shell.run("am force-stop $pkg") }; note = tr("${d?.label ?: pkg} was stopped", "${d?.label ?: pkg} durduruldu") } })
     }
 
     asGesture?.let { (cls, action) -> GestureTargetDialog(pkg, cls, action, onDone = { note = it; asGesture = null }) { asGesture = null } }
