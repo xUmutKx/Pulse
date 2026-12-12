@@ -316,14 +316,15 @@ private fun FilesPageInner() {
         tabBack()
         // full screen is a Dialog that covers the app, so the settings screen opens inside it (the app's sub screen would sit behind)
         androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalOpenTool provides { id -> if (full && id == "files_settings") settings = true else if (id == "recycle" && (standalone || full)) { settings = false; tab = "bin" } else openTool(id) }) {
-        if (settings && full) {
-            androidx.activity.compose.BackHandler { settings = false }
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
-                FilesSettings()
-            }
-        } else {
         // Material / AMOLED in the dark: the page is pure black (#000000), never a dark grey
         val pageBg = if (wl.material && wl.dark) Color.Black else wl.bg
+        if (settings && full) {
+            androidx.activity.compose.BackHandler { settings = false }
+            // the settings page wears the Files look's own page colour (it had none, so the app's window colour showed under the look's text in the other looks)
+            Column(Modifier.fillMaxSize().background(if (wl.glassA < 1f && glassId) wl.bg.copy(alpha = wl.glassA) else pageBg.copy(alpha = 1f)).verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
+                androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides wl.text) { FilesSettings() }
+            }
+        } else {
         // sideways (a phone on its side) the bar floats: one round button at the bottom right, a small bar when opened, so the list keeps the whole height
         val navFloat = standalone && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE &&
             com.umutk.pulse.files.home.FilesNavPrefs.floating(ctx)
