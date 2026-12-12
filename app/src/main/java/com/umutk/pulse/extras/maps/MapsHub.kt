@@ -382,7 +382,8 @@ fun MapsHub(back: () -> Unit) {
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
             if (navigating) {
                 val r = route; val st = r?.steps?.getOrNull(stepIdx)
-                Row(Modifier.fillMaxWidth().clip(shape).background(Color(0xFF0B5D3B)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                // AMOLED: a black turn card with a thin blue edge (the route's colour) in place of the green one
+                Row(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF0B5D3B)).then(if (amoled) Modifier.border(1.5.dp, Color(0xFF4C8DF6), shape) else Modifier).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon("navigation", Color.White, 34.dp)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         val d = me?.let { st?.let { s -> MapNav.meters(it.latitude, it.longitude, s.lat, s.lon) } }

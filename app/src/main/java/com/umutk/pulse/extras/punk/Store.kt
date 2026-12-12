@@ -86,12 +86,15 @@ class Store(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             installedRefreshJob?.join()
             if (FdroidRepo.cacheAgeMs(getApplication()) > 24 * 3600_000L) refresh()
-            checkUpdates()
+            // the update check runs by itself only when Auto-check is switched on (off by default): otherwise only CHECK NOW does it
+            if (autoCheck) checkUpdates()
             val now = System.currentTimeMillis()
             if (now - lastForegroundRefresh < 15 * 60_000L) return@launch
             lastForegroundRefresh = now
             loadMore()
             if (showSteam) loadSteamStore()
+            // the SteamDB games list comes in by itself when it is older than six hours (its human check, when it asks one, stays a tap)
+            steamDb.let { d -> if (steamDbOn && (d == null || System.currentTimeMillis() - d.at > 6 * 3600_000L)) loadSteamDb() }
         }
     }
     fun googleLogout() { PlayRepo.logout(getApplication()); googleEmail = null; loadPlay() }
@@ -246,8 +249,8 @@ class Store(app: Application) : AndroidViewModel(app) {
     var selfUpdate by mutableStateOf<AppItem?>(null); private set
     var checking by mutableStateOf(false); private set
     var lastCheck by mutableStateOf(prefs.getLong("lastCheck", 0L)); private set
-    var autoCheck by mutableStateOf(prefs.getBoolean("autoCheck", true)); private set
-    fun changeAutoCheck(v: Boolean) { autoCheck = v; prefs.edit().putBoolean("autoCheck", v).apply() }
+    var autoCheck by mutableStateOf(prefs.getBoolean("autoCheck2", false)); private set   // off unless switched on: updates are checked only on a tap
+    fun changeAutoCheck(v: Boolean) { autoCheck = v; prefs.edit().putBoolean("autoCheck2", v).apply() }
 
     /** Katalogları yeniler + Punk Store'un kendi sürümünü denetler + güncelleme varsa bildirim gönderir. */
     fun checkUpdates(force: Boolean = false) {
@@ -443,7 +446,8 @@ class Store(app: Application) : AndroidViewModel(app) {
     }
     /** Looks up every game's real title in Steam's store (then SteamSpy), a few at a time, remembers them and replaces the scraped ones. */
     private fun fixSteamDbNames(d: SteamDbWeb.Data) {
-        val todo = d.games.filter { it.appId !in nameCache }.take(150)
+        // every game, not the first 150: the names are fetched slowly enough for the store's limit, a little more on each pass
+        val todo = d.games.filter { it.appId !in nameCache }
         if (todo.isEmpty()) return
         viewModelScope.launch {
             for (ch in todo.chunked(5)) {

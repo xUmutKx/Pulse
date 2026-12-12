@@ -106,7 +106,7 @@ object PanelsCfg {
     var dim by mutableFloatStateOf(.35f)         // how dark the screen behind gets
     var corner by mutableIntStateOf(24)          // dp
     var border by mutableStateOf(true)
-    var panelWidth by mutableIntStateOf(300)     // dp
+    var panelWidth by mutableIntStateOf(220)     // dp (narrower by default: the owner found 300 far too wide)
     var panelHeight by mutableFloatStateOf(.9f) // part of the screen's height
     var anim by mutableStateOf("slide")          // slide / fade / scale / rotation / book / none
     var animMs by mutableIntStateOf(260)
@@ -166,7 +166,7 @@ object PanelsCfg {
         contactTap = p.getString("contactTap", "call") ?: "call"
         theme = p.getString("theme", "black") ?: "black"; bgColor = p.getInt("bgColor", 0xFF000000.toInt()); bgAlpha = p.getFloat("bgAlpha", 1f)
         textColor = p.getInt("textColor", 0xFFFFFFFF.toInt()); accentColor = p.getInt("accentColor", 0xFF4CC2FF.toInt()); blur = p.getInt("blur", 40)
-        dim = p.getFloat("dim", .35f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth", 300)
+        dim = p.getFloat("dim", .35f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth2", 220)
         panelHeight = p.getFloat("panelHeight", .9f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 4)
         iconSize = p.getInt("iconSize", 48); iconShape = p.getString("iconShape", "squircle") ?: "squircle"; iconPack = p.getString("iconPack", "") ?: ""
         themedIcons = p.getBoolean("themedIcons", false); labels = p.getBoolean("labels", true); labelSize = p.getInt("labelSize", 12)
@@ -215,7 +215,7 @@ object PanelsCfg {
             .putBoolean("lockItems", lockItems).putString("appSort", appSort).putStringSet("hiddenApps", hiddenApps).putBoolean("quickSearch", quickSearch)
             .putString("contactTap", contactTap)
             .putString("theme", theme).putInt("bgColor", bgColor).putFloat("bgAlpha", bgAlpha).putInt("textColor", textColor).putInt("accentColor", accentColor)
-            .putInt("blur", blur).putFloat("dim", dim).putInt("corner", corner).putBoolean("border", border).putInt("panelWidth", panelWidth)
+            .putInt("blur", blur).putFloat("dim", dim).putInt("corner", corner).putBoolean("border", border).putInt("panelWidth2", panelWidth)
             .putFloat("panelHeight", panelHeight).putString("anim", anim).putInt("animMs", animMs).putInt("cols", cols).putInt("iconSize", iconSize)
             .putString("iconShape", iconShape).putString("iconPack", iconPack).putBoolean("themedIcons", themedIcons).putBoolean("labels", labels)
             .putInt("labelSize", labelSize).putInt("labelLines", labelLines).putInt("spacing", spacing)
