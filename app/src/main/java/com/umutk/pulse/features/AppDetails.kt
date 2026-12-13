@@ -410,8 +410,8 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                             scope.launch {
                                 val ok = withContext(Dispatchers.IO) {
                                     val P = com.umutk.pulse.extras.blackout.Privilege
-                                    if (P.mode == P.Mode.None) runCatching { P.detect() }
-                                    if (P.mode == P.Mode.None) false else { P.run("pm ${if (on) "grant" else "revoke"} $pkg $p"); (ctx.packageManager.checkPermission(p, pkg) == android.content.pm.PackageManager.PERMISSION_GRANTED) == on }
+                                    if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+                                    if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) false else { P.run("pm ${if (on) "grant" else "revoke"} $pkg $p"); (ctx.packageManager.checkPermission(p, pkg) == android.content.pm.PackageManager.PERMISSION_GRANTED) == on }
                                 }
                                 if (!ok) note = tr("Not changed: needs root or Shizuku, and only runtime permissions can be switched", "Değişmedi: root ya da Shizuku gerekir ve yalnız çalışma anı izinleri değiştirilebilir")
                                 rev++

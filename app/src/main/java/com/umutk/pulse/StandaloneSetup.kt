@@ -179,8 +179,8 @@ fun StandaloneSetupScreen(id: String, onDone: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         tick++
         val it0 = asked; asked = null
-        // after two refusals Android no longer asks: the app's own settings page opens instead, so a row never seems dead
-        if (it0 != null && res.values.any { !it } && act != null && it0.perms.none { p -> androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(act, p) }) {
+        // only when nothing at all was allowed (an "approximate" location is an answer): after two refusals Android no longer asks, so the settings page opens
+        if (it0 != null && res.isNotEmpty() && res.values.none { it } && act != null && it0.perms.none { p -> androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(act, p) }) {
             runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
     }
