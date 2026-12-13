@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Punk Store's AMOLED launcher icon: a plain white shopping bag on black (no ring around it),
-     a small black piston emblem on the bag. Vector, sharp at every size. Also its logo in its widgets (tools/port_punkstore.py points them here). -->
+<!-- Punk Store's AMOLED launcher icon: a thin white line shopping bag on black (our own drawing, no ring),
+     with a thin-line "P" piston emblem on its front. Vector, sharp at every size. Also its logo in its widgets (tools/port_punkstore.py points them here). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#FF000000" android:pathData="M54,0 C96,0 108,12 108,54 C108,96 96,108 54,108 C12,108 0,96 0,54 C0,12 12,0 54,0 Z" />
-    <!-- the bag: its handle and its filled body -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45.5,47 V42 A8.5,8.5 0 0 1 62.5,42 V47" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M37,46 H71 Q73,46 73.2,48 L75,73 Q75.3,77 71.5,77 H36.5 Q32.7,77 33,73 L34.8,48 Q35,46 37,46 Z" />
-    <!-- the emblem on the bag: a ring with the piston -->
-    <path android:strokeColor="#FF000000" android:strokeWidth="2.4" android:pathData="M45,62 A9,9 0 1,1 63,62 A9,9 0 1,1 45,62 Z" />
-    <path android:strokeColor="#FF000000" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M50,66 L55,61" />
-    <path android:fillColor="#FF000000" android:pathData="M54.2,59 A3.3,3.3 0 1,1 60.8,59 A3.3,3.3 0 1,1 54.2,59 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M55.9,59 A1.6,1.6 0 1,1 59.1,59 A1.6,1.6 0 1,1 55.9,59 Z" />
-    <path android:fillColor="#FF000000" android:pathData="M47.5,66.5 A2.5,2.5 0 1,1 52.5,66.5 A2.5,2.5 0 1,1 47.5,66.5 Z" />
+    <!-- the handle -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45.5,45 V40.5 A8.5,8.5 0 0 1 62.5,40.5 V45" />
+    <!-- the bag, outline only, slightly wider at the bottom -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:pathData="M37.5,45 H70.5 Q72.4,45 72.6,47 L74.6,73.5 Q74.9,77.5 71,77.5 H37 Q33.1,77.5 33.4,73.5 L35.4,47 Q35.6,45 37.5,45 Z" />
+    <!-- the two eyelets the handle goes through -->
+    <path android:fillColor="#FFFFFFFF" android:pathData="M44.2,49.5 A1.3,1.3 0 1,1 46.8,49.5 A1.3,1.3 0 1,1 44.2,49.5 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M61.2,49.5 A1.3,1.3 0 1,1 63.8,49.5 A1.3,1.3 0 1,1 61.2,49.5 Z" />
+    <!-- the emblem: a thin "P" whose bowl is the piston head -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M49.5,71 V55.5 H56.5 A5,5 0 0 1 56.5,65.5 H49.5" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.4" android:strokeLineCap="round" android:pathData="M58.5,69 L62,72.5" />
 </vector>
