@@ -31,6 +31,7 @@
         <!-- Punk Store installs APK files: not in this build -->
         <activity android:name="com.umutk.pulse.extras.punk.PunkActivity" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PunkLinks" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.punk.CrashReportActivity" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
