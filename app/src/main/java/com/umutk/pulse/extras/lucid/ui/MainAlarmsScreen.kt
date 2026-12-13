@@ -1084,6 +1084,13 @@ private fun nextTriggerMillis(ctx: android.content.Context, alarm: AlarmEntity, 
         if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
     }
     val days = alarm.daysOfWeek
+    if (days.isEmpty() && alarm.onDate > 0L) {
+        val day = Calendar.getInstance().apply {
+            timeInMillis = alarm.onDate
+            set(Calendar.HOUR_OF_DAY, alarm.hour.coerceIn(0, 23)); set(Calendar.MINUTE, alarm.minute.coerceIn(0, 59)); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        if (day.after(now)) return com.umutk.pulse.extras.lucid.receiver.AlarmSkip.adjust(ctx, alarm.id, alarm.hour, alarm.minute, days, day.timeInMillis, clearOld = false)
+    }
     if (days.isNotEmpty()) {
         var guard = 0
         while (guard < 8 && !days.contains(target.get(Calendar.DAY_OF_WEEK))) {
@@ -1421,6 +1428,7 @@ private fun GroupEditDialog(
     val isDefault = group == AlarmEntity.DEFAULT_GROUP
 
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
         title = { Text(if (isDefault) "General alarms" else "Edit group") },

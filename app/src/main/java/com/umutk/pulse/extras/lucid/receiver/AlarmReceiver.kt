@@ -241,7 +241,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 val scheduler = AlarmScheduler(context)
                 if (alarm.daysOfWeek.isEmpty()) {
 
-                    alarmDao.update(alarm.copy(isEnabled = false))
+                    alarmDao.update(alarm.copy(isEnabled = false, onDate = 0L))
                     scheduler.cancelAlarm(alarmId)
                 } else {
                     val settings = SettingsDataStore(context)
@@ -346,7 +346,7 @@ class AlarmReceiver : BroadcastReceiver() {
 
                 if (alarm.daysOfWeek.isEmpty()) {
 
-                    alarmDao.update(alarm.copy(isEnabled = false))
+                    alarmDao.update(alarm.copy(isEnabled = false, onDate = 0L))
                 } else {
 
                     val settings = SettingsDataStore(context)

@@ -985,7 +985,7 @@ private fun AddWorldClockDialog(
                 .widthIn(max = 440.dp)
                 .heightIn(min = 380.dp, max = 580.dp),
             shape = RoundedCornerShape(28.dp),
-            tintColor = if (isLight) Color(0xF5FFFFFF) else Color(0xE61E1F27),
+            tintColor = if (isLight) Color(0xF5FFFFFF) else Color.Black,
             borderColor = null
         ) {
             Column(

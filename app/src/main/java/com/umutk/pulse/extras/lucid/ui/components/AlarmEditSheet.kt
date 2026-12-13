@@ -293,7 +293,7 @@ fun AlarmEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.Black else BottomSheetDefaults.ContainerColor,
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         // AMOLED: no white bar at the top of the sheet (the sheet can still be dragged from its top edge)
         dragHandle = if (androidx.compose.foundation.isSystemInDarkTheme()) null else ({
             BottomSheetDefaults.DragHandle(
@@ -367,17 +367,41 @@ fun AlarmEditSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                var showDatePick by remember { mutableStateOf(false) }
+                if (showDatePick) {
+                    // the picker works in UTC midnights; the chosen day is kept as noon of that day in the phone's own zone
+                    val utc = java.util.TimeZone.getTimeZone("UTC")
+                    val startUtc = Calendar.getInstance().let { l -> Calendar.getInstance(utc).apply { clear(); set(l.get(Calendar.YEAR), l.get(Calendar.MONTH), l.get(Calendar.DAY_OF_MONTH)) }.timeInMillis }
+                    val initialUtc = if (pickedDate > 0L) Calendar.getInstance().apply { timeInMillis = pickedDate }.let { l -> Calendar.getInstance(utc).apply { clear(); set(l.get(Calendar.YEAR), l.get(Calendar.MONTH), l.get(Calendar.DAY_OF_MONTH)) }.timeInMillis } else startUtc
+                    val dpState = androidx.compose.material3.rememberDatePickerState(
+                        initialSelectedDateMillis = initialUtc,
+                        selectableDates = object : androidx.compose.material3.SelectableDates {
+                            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= startUtc
+                        }
+                    )
+                    val pickBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+                    androidx.compose.material3.DatePickerDialog(
+                        onDismissRequest = { showDatePick = false },
+                        colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = pickBg),
+                        confirmButton = {
+                            TextButton(onClick = {
+                                dpState.selectedDateMillis?.let { ms ->
+                                    val u = Calendar.getInstance(utc).apply { timeInMillis = ms }
+                                    pickedDate = Calendar.getInstance().apply { clear(); set(u.get(Calendar.YEAR), u.get(Calendar.MONTH), u.get(Calendar.DAY_OF_MONTH), 12, 0, 0) }.timeInMillis
+                                    selectedDays = emptySet()
+                                }
+                                showDatePick = false
+                            }) { Text("OK") }
+                        },
+                        dismissButton = { TextButton(onClick = { showDatePick = false }) { Text("Cancel") } }
+                    ) {
+                        androidx.compose.material3.DatePicker(state = dpState, colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = pickBg))
+                    }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    val ctxDate = androidx.compose.ui.platform.LocalContext.current
                     Text("Date", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                     if (pickedDate > 0L) TextButton(onClick = { pickedDate = 0L }) { Text("Clear") }
-                    TextButton(onClick = {
-                        val c = Calendar.getInstance().apply { if (pickedDate > 0L) timeInMillis = pickedDate }
-                        android.app.DatePickerDialog(ctxDate, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, y, m, d ->
-                            pickedDate = Calendar.getInstance().apply { set(y, m, d, 12, 0, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-                            selectedDays = emptySet()
-                        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).apply { datePicker.minDate = System.currentTimeMillis() - 1000 }.show()
-                    }) {
+                    TextButton(onClick = { showDatePick = true }) {
                         Text(if (pickedDate > 0L) java.text.SimpleDateFormat("EEE, d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(pickedDate)) else "Pick a day")
                     }
                 }
