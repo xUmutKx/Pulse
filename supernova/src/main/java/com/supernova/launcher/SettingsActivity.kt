@@ -645,7 +645,12 @@ class SettingsActivity : AppCompatActivity() {
         // tab bar restores its own selection, and the list has to agree.
         // Only a recreate in place (rotation, theme change) keeps the page; a return to the
         // settings after leaving them always opens the main page.
-        val keptState = savedInstanceState?.takeIf { it.getBoolean(STATE_KEEP) }
+        // Pulse: also a page left a moment ago through Recents, whose process was let go meanwhile: it comes back where it was
+        val keptState = savedInstanceState?.takeIf {
+            it.getBoolean(STATE_KEEP) || it.getLong(STATE_LEFT_AT, 0L).let { at ->
+                at > 0L && android.os.SystemClock.elapsedRealtime() - at in 0..KEEP_PLACE_MS
+            }
+        }
         keptState?.let { state ->
             currentTab = if (state.getString(STATE_TAB) == Tab.STYLE.name) Tab.STYLE else Tab.SETTINGS
             val sectionTitle = state.getInt(STATE_SECTION, 0)
@@ -855,6 +860,7 @@ class SettingsActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_KEEP, isChangingConfigurations && !recreatingInPlace)
+        if (!recreatingInPlace && leftSettings) outState.putLong(STATE_LEFT_AT, leftAt)
         outState.putString(STATE_TAB, currentTab.name)
         currentSection?.let { outState.putInt(STATE_SECTION, it.title) }
         groupsPane?.editing?.let { outState.putString(STATE_GROUP, it) }
@@ -867,16 +873,24 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
-        // Came back after leaving the settings (back or home): start on the main page.
+        // Came back after leaving the settings for a while: start on the main page. A quick switch away and back (through
+        // Recents, or a look at another app) keeps the page and the place on it, as any app does.
         if (leftSettings) {
             leftSettings = false
-            if (currentSection != null) { recreatingInPlace = true; recreate() }
+            val away = android.os.SystemClock.elapsedRealtime() - leftAt
+            if (away > KEEP_PLACE_MS && currentSection != null) { recreatingInPlace = true; recreate() }
         }
     }
 
+    // When the settings last went out of sight.
+    private var leftAt = 0L
+
     override fun onStop() {
         super.onStop()
-        if (!isChangingConfigurations && !isFinishing) leftSettings = true
+        if (!isChangingConfigurations && !isFinishing) {
+            leftSettings = true
+            leftAt = android.os.SystemClock.elapsedRealtime()
+        }
         saveOpenAccordions()
     }
 
@@ -2594,6 +2608,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     companion object {
+        // A switch away and back within this keeps the settings' page and place.
+        private const val KEEP_PLACE_MS = 10 * 60 * 1000L
+        private const val STATE_LEFT_AT = "pulse_left_at"
         private const val DISABLED_ALPHA = 0.38f
         private const val BADGE_REPORT_DELAY_MS = 2000L
 
