@@ -491,7 +491,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             val phone = itemView.resources.configuration.smallestScreenWidthDp < 600
             // sideways the grid spans about twice the height, and the right edge keeps a column for the recently used apps (LauncherActivity)
             val landSide = landscape && phone
-            val recentsW = if (landSide) (LAND_RECENTS_DP * density).toInt() else 0
+            // the recents moved into the dock's row, so no column is kept free at the right edge any more
+            val recentsW = 0
             val landInset = if (landSide) ((dm.widthPixels - recentsW - dm.heightPixels * 2.0f) / 2f).toInt().coerceAtLeast(0) else 0
             val padH = maxOf((state.prefs.desktopPaddingH * density).toInt(), landInset)
             val padV = pagePaddingVPx(state.prefs.desktopPaddingV, density, landscape)
