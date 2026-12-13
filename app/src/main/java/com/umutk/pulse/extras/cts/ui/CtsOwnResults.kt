@@ -409,16 +409,17 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     // the name opens the sources: the results below come from the one picked (Google by default, or all of them woven)
                     var srcMenu by remember { mutableStateOf(false) }
                     Box(Modifier.weight(1f)) {
-                        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // the name is a menu only when another AI is switched on in the settings
+                        val others = CtsOpt.extraAis()
+                        Row(Modifier.clip(RoundedCornerShape(12.dp)).then(if (others.isNotEmpty()) Modifier.clickable { srcMenu = true } else Modifier).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(CtsWebAi.label(CtsOpt.aiSource, ans.via), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Spacer(Modifier.width(4.dp))
-                            CIc("down", sub, 14.dp)
+                            if (others.isNotEmpty()) { Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp) }
                         }
                         androidx.compose.material3.DropdownMenu(srcMenu, { srcMenu = false }, containerColor = Color(0xFF111111),
                             border = androidx.compose.foundation.BorderStroke(1.dp, line), tonalElevation = 0.dp) {
-                            listOf("google" to "Google AI", "pulse" to "Pulse AI").forEach { (id, name) ->
+                            listOf("google" to CtsWebAi.title("google")).forEach { (id, name) ->
                                 androidx.compose.material3.DropdownMenuItem(
-                                    leadingIcon = { if (id == "google") coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/google.com.ico", name, Modifier.size(18.dp).clip(RoundedCornerShape(4.dp))) else CtsSparkle(Modifier.size(18.dp), true) },
+                                    leadingIcon = { CtsSparkle(Modifier.size(18.dp), true) },
                                     trailingIcon = { if (CtsOpt.aiSource == id) CIc("check", ink, 18.dp) },
                                     text = { Text(name, color = ink) },
                                     onClick = {
@@ -429,7 +430,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                             }
                             // the same question (and picture) to another AI, in its app or on its page
                             androidx.compose.material3.HorizontalDivider(color = line)
-                            CtsAiExport.targets.forEach { t ->
+                            CtsOpt.extraAis().forEach { t ->
                                 androidx.compose.material3.DropdownMenuItem(
                                     trailingIcon = { if (CtsOpt.aiSource == t.id) CIc("check", ink, 18.dp) },
                                     text = { Text(t.name, color = ink) },
@@ -612,7 +613,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
     var sources by remember(url) { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     var done by remember(url) { mutableStateOf(false) }
     LaunchedEffect(w, url) {
-        // Pulse's own AI chosen, or Google refused this phone for a while: nothing is asked of Google, the own answer comes at once
+        // another AI is the chosen one: it answers instead (Google's page is not read)
         if (!CtsOpt.googleAi()) { failed = true; done = true; return@LaunchedEffect }
         val wv = w ?: return@LaunchedEffect
         runCatching { wv.onResume() }
@@ -634,7 +635,7 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
             }
             // the question's own words and the page's chrome are dropped; the rest is the answer as it grows
             // the links of the page (the sources' cards) come apart from the text: they are shown as chips, never as lines
-            // "unusual traffic" (Google's robot check): Google is left alone for 20 minutes and Pulse's own AI answers
+            // "unusual traffic" (Google's robot check): this answer stops; the retry asks Google again
             if (CTS_BLOCK.containsMatchIn(got0) || wv.url?.contains("/sorry/") == true) {
                 CtsOpt.googleBlockedUntil = System.currentTimeMillis() + 20 * 60_000L
                 if (text.isEmpty()) failed = true
@@ -921,44 +922,6 @@ internal fun CtsHistoryPage(onPick: (String) -> Unit, onClose: () -> Unit) {
 }
 
 
-/**
- * Pulse's own answer when no answer text could be read from the hidden page: the phone's own AI model (when one is set in Pulse AI)
- * answers from the question and what the search found. Google's page itself is never shown. Empty while it works, null when no model is set.
- */
-@Composable
-internal fun rememberOwnAnswer(enabled: Boolean, q: String, found: String): String? {
-    val c = androidx.compose.ui.platform.LocalContext.current
-    var out by remember(enabled, q) { mutableStateOf<String?>("") }
-    LaunchedEffect(enabled, q) {
-        if (!enabled) return@LaunchedEffect
-        if (com.umutk.pulse.extras.ai.AiEngine.chosenId(c) == null) { out = null; return@LaunchedEffect }
-        val tr = CtsOwnData.isTurkish(q)
-        // the local model is small: a plain, firm instruction keeps it on the question; the layout marks are drawn by Pulse's view
-        val sys = if (tr) "Sen dikkatli bir asistansın. Türkçe yaz. Önce bir cümlelik doğru cevap, sonra gerekirse ## başlık, **kalın** önemli terimler ve kısa maddeler. Soru veya problemse adım adım çöz ve sonucu **kalın** yaz. Bilmediğin şeyi uydurma, emin değilsen söyle. Soruyu tekrar etme, sonda öneri veya özet ekleme."
-            else "You are a careful assistant. First a one-sentence correct answer, then if useful ## headings, key terms in **bold** and short bullets. For a question or problem solve it step by step and put the result in **bold**. Never invent facts; say when unsure. Do not repeat the question, no suggestions or recap at the end."
-        // what the web found comes first and the question last (a small model keeps to the last thing it read), and it is told to keep to the found text
-        val prompt = if (found.isBlank()) q.take(1500)
-            else if (tr) "Web'den bulunanlar:\n" + found.take(2500) + "\n\nYalnızca yukarıdaki bilgilere dayanarak cevapla; orada yoksa bilmediğini söyle.\nSoru: " + q.take(1500)
-            else "Found on the web:\n" + found.take(2500) + "\n\nAnswer only from the text above; if it is not there, say you do not know.\nQuestion: " + q.take(1500)
-        val ok = withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.umutk.pulse.extras.ai.AiEngine.start(c, sys) }.getOrDefault(false) }
-        if (!ok) { out = null; return@LaunchedEffect }
-        val sb = StringBuilder()
-        // a small model that starts going round in circles (the same words again and again) is stopped there, and the loop is cut off
-        runCatching {
-            kotlinx.coroutines.withTimeoutOrNull(90_000) {
-                com.umutk.pulse.extras.ai.AiEngine.ask(c, prompt, 700).collect {
-                    sb.append(it)
-                    val loop = ctsLoopStart(sb)
-                    if (loop >= 0) { sb.setLength(loop); out = sb.toString().trimEnd(); throw kotlinx.coroutines.CancellationException("loop") }
-                    out = sb.toString()
-                }
-            }
-        }
-        if (sb.isBlank()) out = null
-    }
-    return out
-}
-
 /** Where a model's answer started repeating itself (the last 40 characters already written twice before), or -1. */
 internal fun ctsLoopStart(sb: CharSequence): Int {
     if (sb.length < 160) return -1
@@ -970,10 +933,9 @@ internal fun ctsLoopStart(sb: CharSequence): Int {
     return if (second in 0 until sb.length - 40) second else -1
 }
 
-/** The AI box's body: the read answer, else Pulse's own (the phone's model), else a quiet "no answer" with a retry. */
+/** The AI box's body: the read answer, else a quiet "no answer" with a retry (no other AI answers in its place). */
 @Composable
 internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, thumb: androidx.compose.ui.graphics.ImageBitmap? = null, onRetry: () -> Unit) {
-    val own = rememberOwnAnswer(ans.failed, q, found)
     when {
         !ans.failed -> {
             CtsAnswerText(ans.text, tall, thumb)
@@ -981,7 +943,6 @@ internal fun CtsAiBody(ans: CtsAnswer, q: String, found: String, tall: Boolean, 
             if (ans.text.isNotEmpty() && !ans.done) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(bottom = 10.dp).height(2.dp), color = Color.White, trackColor = Color(0xFF262626))
             CtsSources(ans.sources)
         }
-        own != null -> CtsAnswerText(own, tall, thumb)
         else -> Row(Modifier.fillMaxWidth().clickable { onRetry() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("No answer", "Cevap yok"), color = Color(0xFF9AA0A6), fontSize = 14.sp, modifier = Modifier.weight(1f))
             CIc("redo", Color(0xFF9AA0A6), 18.dp)

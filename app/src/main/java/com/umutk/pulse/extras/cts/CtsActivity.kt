@@ -218,14 +218,20 @@ private fun CtsHome(close: () -> Unit) {
             SetSection(tr("AI answer", "Yapay zekâ cevabı"), ic("chat")) {
                 LaunchedEffect(Unit) { com.umutk.pulse.extras.cts.ui.CtsOpt.load(ctx) }
                 val o = com.umutk.pulse.extras.cts.ui.CtsOpt
-                SetRow(ic("sparkle"), tr("Answer from", "Cevap kaynağı"), if (o.aiSource == "pulse") "Pulse AI" else "Google AI", { dlg = "aisrc" })
                 SetRow(ic("account"), if (o.googleSignedIn) tr("Signed in to Google", "Google'a giriş yapıldı") else tr("Sign in to Google", "Google'a giriş yap"),
                     if (o.googleSignedIn) tr("Sign out", "Çıkış yap") else null, {
                         if (o.googleSignedIn) { CtsCookies.signOut(); o.googleSignedIn = false; o.save(ctx) } else dlg = "glogin"
                     })
-                // the other AIs the answer can be sent to: signed in once on their page in Pulse's browser
+                // ChatGPT and DeepSeek answer only when switched on here (off by default); Google's AI answer is the one used otherwise
                 com.umutk.pulse.extras.cts.ui.CtsAiExport.targets.forEach { t ->
-                    SetRow(ic("account"), tr("Sign in to ", "Giriş yap: ") + t.name, null, { com.umutk.pulse.extras.cts.ui.ctsOpenInBrowser(ctx, com.umutk.pulse.extras.cts.ui.CtsAiExport.loginUrl(t)) })
+                    val on = o.aiOn(t.id)
+                    fun flip(v: Boolean) {
+                        if (t.id == "chatgpt") o.chatgptOn = v else o.deepseekOn = v
+                        if (!v && o.aiSource == t.id) o.aiSource = "google"
+                        o.save(ctx)
+                    }
+                    SetRow(ic("chat"), t.name, null, { flip(!on) }) { PSwitch(on, { flip(it) }) }
+                    if (on) SetRow(ic("account"), tr("Sign in to ", "Giriş yap: ") + t.name, null, { com.umutk.pulse.extras.cts.ui.ctsOpenInBrowser(ctx, com.umutk.pulse.extras.cts.ui.CtsAiExport.loginUrl(t)) })
                 }
                 SetRow(ic("account"), tr("YTXTube account", "YTXTube hesabı"), null, { o.ytxLogin = !o.ytxLogin; o.save(ctx) }) {
                     PSwitch(o.ytxLogin, { o.ytxLogin = it; o.save(ctx) })
@@ -294,9 +300,6 @@ private fun CtsHome(close: () -> Unit) {
     }
     if (dlg == "lang") SetLookDialog(tr("Translate to", "Çevrilecek dil"), CtsTranslate.LANGS.map { it.first }, CtsTranslate.target(ctx), { id -> CtsTranslate.LANGS.first { it.first == id }.second },
         { id -> CtsTranslate.setTarget(ctx, id) }) { dlg = "" }
-    if (dlg == "aisrc") SetLookDialog(tr("Answer from", "Cevap kaynağı"), listOf("google", "pulse"), com.umutk.pulse.extras.cts.ui.CtsOpt.aiSource,
-        { id -> if (id == "pulse") "Pulse AI" else "Google AI" },
-        { id -> val o = com.umutk.pulse.extras.cts.ui.CtsOpt; o.aiSource = id; o.save(ctx) }) { dlg = "" }
     if (dlg == "glogin") GoogleLoginDialog { ok ->
         val o = com.umutk.pulse.extras.cts.ui.CtsOpt
         if (ok) { o.googleSignedIn = true; o.save(ctx) }

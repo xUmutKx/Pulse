@@ -16,10 +16,9 @@ internal object CtsAiExport {
     val targets = listOf(
         Target("chatgpt", "ChatGPT", "com.openai.chatgpt", "https://chatgpt.com/?q=", true),
         Target("deepseek", "DeepSeek", "com.deepseek.chat", "https://chat.deepseek.com/", false),
-        Target("gemini", "Gemini", "com.google.android.apps.bard", "https://gemini.google.com/app", false),
     )
     /** Sign-in pages, opened from the settings. */
-    fun loginUrl(t: Target) = when (t.id) { "chatgpt" -> "https://chatgpt.com/auth/login"; "deepseek" -> "https://chat.deepseek.com/sign_in"; else -> "https://accounts.google.com/ServiceLogin?continue=https://gemini.google.com/app" }
+    fun loginUrl(t: Target) = when (t.id) { "deepseek" -> "https://chat.deepseek.com/sign_in"; else -> "https://chatgpt.com/auth/login" }
 
     fun send(c: Context, t: Target, text: String, pic: Bitmap? = null) {
         val pm = c.packageManager
