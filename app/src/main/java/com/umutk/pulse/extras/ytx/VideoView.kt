@@ -109,6 +109,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import com.umutk.pulse.extras.ui.drawComet
 import com.umutk.pulse.extras.ui.drawCat
@@ -771,7 +772,9 @@ fun VideoContent(
                             Spacer(Modifier.width(6.dp))
                         }
                         val hlFull = rememberHighlight(state)
-                        if (state.askSegment == null && hlFull != null && SponsorBlock.enabled && state.positionMs < hlFull - 3000) {
+                        // read as a yes/no that changes once, not as the place itself (that composed the whole control row four times a second)
+                        val beforeHlFull by remember(hlFull) { derivedStateOf { hlFull != null && state.positionMs < hlFull - 3000 } }
+                        if (state.askSegment == null && hlFull != null && SponsorBlock.enabled && beforeHlFull) {
                             HighlightPill(hlFull, true) { touched(); state.seekTo(hlFull) }
                             Spacer(Modifier.width(6.dp))
                         }
@@ -992,8 +995,9 @@ fun AudioOnlyStage(
                 Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                     val ask = state.askSegment
                     val hl = rememberHighlight(state)
+                    val beforeHl by remember(hl) { derivedStateOf { hl != null && state.positionMs < hl - 3000 } }
                     if (ask != null) SkipSegmentPill(ask, enabled = interactive) { state.skipSegment(ask) }
-                    else if (hl != null && SponsorBlock.enabled && state.positionMs < hl - 3000) HighlightPill(hl, interactive) { state.seekTo(hl) }
+                    else if (hl != null && SponsorBlock.enabled && beforeHl) HighlightPill(hl, interactive) { state.seekTo(hl) }
                     else SkippedNote(state, Modifier)
                 }
                 Text(

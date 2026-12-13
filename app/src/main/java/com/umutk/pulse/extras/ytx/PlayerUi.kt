@@ -1026,7 +1026,8 @@ fun MiniPlayer(
             }
         }
 
-        val progress = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+        // the place is read while drawing only: the mini player around it is no longer composed again four times a second
+        val progress = { if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f }
         Box(
             Modifier
                 .align(Alignment.BottomStart)
@@ -1036,9 +1037,8 @@ fun MiniPlayer(
         ) {
             Box(
                 Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(progress)
-                    .background(Color(0xFFFF0000)),
+                    .fillMaxSize()
+                    .progressBar(progress) { w, h -> drawRect(Color(0xFFFF0000), size = androidx.compose.ui.geometry.Size(w, h)) },
             )
         }
     }
@@ -1138,7 +1138,8 @@ private fun RowScope.MiniDetails(state: PlayerState, interactive: Boolean) {
         }
 
 
-        val progress = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+        // the place is read while drawing only: the mini player around it is no longer composed again four times a second
+        val progress = { if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f }
         Box(
             Modifier
                 .align(Alignment.BottomStart)
@@ -1148,13 +1149,8 @@ private fun RowScope.MiniDetails(state: PlayerState, interactive: Boolean) {
         ) {
             Box(
                 Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(progress)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(Color(0xFFFF2D55), Color(0xFFFF0000)),
-                        ),
-                    ),
+                    .fillMaxSize()
+                    .progressBar(progress) { w, h -> drawRect(Brush.horizontalGradient(listOf(Color(0xFFFF2D55), Color(0xFFFF0000)), endX = w.coerceAtLeast(1f)), size = androidx.compose.ui.geometry.Size(w, h)) },
             )
         }
     }
@@ -1999,13 +1995,13 @@ private fun androidx.compose.foundation.layout.BoxScope.BitChordMiniDetails(
         }
     }
 
-    val progress = if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+    val progress = { if (state.durationMs > 0) (state.positionMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f }
     Box(
         Modifier
             .align(Alignment.BottomStart)
-            .fillMaxWidth(progress)
+            .fillMaxWidth()
             .height(2.dp)
-            .background(c.primary),
+            .progressBar(progress) { w, h -> drawRect(c.primary, size = androidx.compose.ui.geometry.Size(w, h)) },
     )
 }
 
@@ -2092,3 +2088,7 @@ private fun VideoDetailsBlock(
         )
     }
 }
+
+/** A bar filled to [fraction] of the width, drawn from the fraction read at draw time (a playing video moves it without composing anything again). */
+private fun Modifier.progressBar(fraction: () -> Float, paint: androidx.compose.ui.graphics.drawscope.DrawScope.(Float, Float) -> Unit) =
+    this.drawBehind { val w = size.width * fraction().coerceIn(0f, 1f); if (w > 0f) paint(w, size.height) }
