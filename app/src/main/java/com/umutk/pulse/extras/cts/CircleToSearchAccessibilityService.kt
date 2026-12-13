@@ -203,8 +203,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         updateBottomEdgeOverlays()
         updateStatusBarOverlay()
         updateNotchOverlay()
-        // the text model is loaded now, so the first capture's words appear at once
-        InstantOcrScanner.warmUp()
+        // (the text model is no longer loaded here: it held its memory all day in the background; it loads at each capture, beside the screenshot, and goes again after)
         // Pulse picked as the assistant: the navigation bar's hold is made Pulse's (root / Shizuku), keyboard or not
         keepHomeBarHold()
         // Pulse: the screenshot toolbar (long capture, edit, share, delete) after every screenshot
@@ -1224,6 +1223,9 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     private fun performCapture(searchModeOverride: Boolean? = null) {
         android.util.Log.d("CircleToSearch", "performCapture called. hasWindowManager=${windowManager != null}")
         
+        // the text model loads while the screenshot is taken and the overlay starts, so the words are not late
+        ocrIdle.removeCallbacks(ocrRelease)
+        InstantOcrScanner.warmUp()
         // Clear repository at the source to prevent any "ghost" flash of old data
         BitmapRepository.clear()
         // the addresses of the screen behind, read whole (the picture only has what the app fitted on screen)
@@ -2166,11 +2168,16 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
      * overlay used stays resident unless we release it. React to system pressure:
      * drop the retained capture and the instant-OCR state.
      */
+    private val ocrIdle = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ocrRelease = Runnable { if (!sessionActive) InstantOcrScanner.release() }
+    private val OCR_IDLE_MS = 2 * 60_000L
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= TRIM_MEMORY_BACKGROUND) {
             BitmapRepository.clear()
             InstantOcrStore.clear()
+            if (!sessionActive) InstantOcrScanner.release()
         }
     }
 
@@ -2566,6 +2573,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         sessionActive = false
         // The overlay is going away: stop an in-flight capture-time OCR scan.
         instantScanJob?.cancel()
+        // two minutes with no new search: the text model's memory is given back
+        ocrIdle.removeCallbacks(ocrRelease); ocrIdle.postDelayed(ocrRelease, OCR_IDLE_MS)
         val own = lastForegroundComponent
         val pkg = own?.packageName ?: lastForegroundPackage
         if (returnToAppSuppressed) {
@@ -2675,6 +2684,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         instance = null
         runCatching { application.unregisterActivityLifecycleCallbacks(ownActivityTracker) }
         triggerHandler.removeCallbacksAndMessages(null)
+        ocrIdle.removeCallbacksAndMessages(null)
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
         overlayPrefs.unregisterOnSharedPreferenceChangeListener(overlayPrefsListener)
         

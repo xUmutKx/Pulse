@@ -15,7 +15,14 @@ import kotlin.coroutines.resume
  */
 @Keep
 class MlKitOcr : OcrEngine {
-    private val rec by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    // made on first use and closed again by [release], so an idle Circle to Search does not keep the model in memory
+    @Volatile private var client: com.google.mlkit.vision.text.TextRecognizer? = null
+    private val rec: com.google.mlkit.vision.text.TextRecognizer
+        @Synchronized get() = client ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { client = it }
+
+    private val busy = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Not while a read is running (a closed recognizer fails it). */
+    @Synchronized override fun release() { if (busy.get() > 0) return; client?.let { runCatching { it.close() } }; client = null }
 
     private object Native {
         private const val BASE = "https://github.com/xUmutKx/Pulse/releases/download/ocr-lib-17/"
@@ -89,7 +96,9 @@ class MlKitOcr : OcrEngine {
 
     private suspend fun readNow(bmp: Bitmap): String? = suspendCancellableCoroutine { k ->
         runCatching {
+            busy.incrementAndGet()
             rec.process(InputImage.fromBitmap(bmp, 0))
+                .addOnCompleteListener { busy.decrementAndGet() }
                 .addOnSuccessListener { if (k.isActive) k.resume(it.text.takeIf { t -> t.isNotBlank() }) }
                 .addOnFailureListener { if (k.isActive) k.resume(null) }
         }.onFailure { if (k.isActive) k.resume(null) }
@@ -115,7 +124,9 @@ class MlKitOcr : OcrEngine {
 
     private suspend fun wordsNow(bmp: Bitmap): List<OcrWordBox>? = suspendCancellableCoroutine { k ->
         runCatching {
+            busy.incrementAndGet()
             rec.process(InputImage.fromBitmap(bmp, 0))
+                .addOnCompleteListener { busy.decrementAndGet() }
                 .addOnSuccessListener { res ->
                     val out = ArrayList<OcrWordBox>()
                     var line = 0

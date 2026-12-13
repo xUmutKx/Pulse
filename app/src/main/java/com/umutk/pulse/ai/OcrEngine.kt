@@ -8,4 +8,6 @@ interface OcrEngine {
     suspend fun read(c: Context, bmp: Bitmap): String?
     suspend fun words(c: Context, bmp: Bitmap): List<OcrWordBox>?
     fun warmUp()
+    /** Frees the loaded text model (it holds tens of MB of native memory); the next read loads it again. */
+    fun release() {}
 }

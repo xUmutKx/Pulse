@@ -30,6 +30,9 @@ internal object InstantOcrScanner {
     /** Loads the text model before the first capture (TextGrab's warm-up), so the first scan does not pay for it. */
     fun warmUp() { runCatching { Ocr.warmUp() } }
 
+    /** Lets the text model go (tens of MB held by the always-on service); the next capture loads it again. */
+    fun release() { runCatching { Ocr.release() } }
+
     suspend fun scan(
         context: Context,
         bmp: Bitmap,
