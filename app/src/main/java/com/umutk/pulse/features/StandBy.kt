@@ -178,6 +178,9 @@ object StandByPrefs {
     fun chargeAnimOn(c: Context) = p(c).getBoolean("chargeAnimOn", false)
     fun setChargeAnimOn(c: Context, v: Boolean) = p(c).edit().putBoolean("chargeAnimOn", v).apply()
     fun setChargeAnim(c: Context, v: Int) = p(c).edit().putInt("chargeAnim", v).apply()
+    /** The charging animation as a band at the top of the screen instead of over the whole screen. */
+    fun chargeTop(c: Context) = p(c).getBoolean("chargeTop", false)
+    fun setChargeTop(c: Context, v: Boolean) = p(c).edit().putBoolean("chargeTop", v).apply()
     /** The charge animation also plays when the screen is on while the charger is plugged in (off by default: it only greets a phone whose screen is off). */
     fun chargeScreenOn(c: Context) = p(c).getBoolean("chargeOn", false)
     fun setChargeScreenOn(c: Context, v: Boolean) = p(c).edit().putBoolean("chargeOn", v).apply()
@@ -754,6 +757,7 @@ fun StandBySettings(adv: Boolean, onAdv: (Boolean) -> Unit) {
     var idle by remember { mutableStateOf(StandByPrefs.idleSec(ctx)) }
     var chg by remember { mutableIntStateOf(StandByPrefs.chargeAnim(ctx)) }
     var chgOn by remember { mutableStateOf(StandByPrefs.chargeAnimOn(ctx)) }
+    var chgTop by remember { mutableStateOf(StandByPrefs.chargeTop(ctx)) }
     var chargeOn by remember { mutableStateOf(StandByPrefs.chargeScreenOn(ctx)) }
     var side by remember { mutableStateOf(StandByPrefs.sideways(ctx)) }
     var black by remember { mutableStateOf(StandByPrefs.widgetBlack(ctx)) }
@@ -930,7 +934,8 @@ fun StandBySettings(adv: Boolean, onAdv: (Boolean) -> Unit) {
         }
     }
     sw(tr("Charging animation on", "Şarj animasyonu açık"), chgOn) { chgOn = it; StandByPrefs.setChargeAnimOn(ctx, it); if (it) ChargeAnim.show(ctx, chg) else ChargeAnim.hide() }
-    Row(Modifier.padding(bottom = 4.dp)) { PChip(false, tr("Play full screen", "Tam ekran oynat")) { ChargeAnim.show(ctx, chg) } }
+    sw(tr("At the very top of the screen", "Ekranın en üstünde göster"), chgTop) { chgTop = it; StandByPrefs.setChargeTop(ctx, it); ChargeAnim.show(ctx, chg) }
+    Row(Modifier.padding(bottom = 4.dp)) { PChip(false, if (chgTop) tr("Play it", "Oynat") else tr("Play full screen", "Tam ekran oynat")) { ChargeAnim.show(ctx, chg) } }
 }
 
 /** The looks of the charging animation: the id and the name. */

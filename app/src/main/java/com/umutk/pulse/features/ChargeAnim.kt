@@ -52,6 +52,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.umutk.pulse.tr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -73,6 +74,9 @@ object ChargeAnim {
     private val closer = Runnable { hide() }
     /** The last look ChargeBody draws. */
     const val LAST = 30
+    /** One turn of the look (it plays once), then it stands still for [HOLD] and fades out. */
+    const val PLAY = 2400
+    const val HOLD = 350L
 
     /** [picked] -1: the user's setting (needs the switch to be on); a number: a preview of that look. */
     fun show(ctx: Context, picked: Int = -1): Boolean {
@@ -93,21 +97,24 @@ object ChargeAnim {
         val base: Context = acc ?: app
         val wm = base.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val type = if (acc != null) WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY else WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        // at the top: a band over the top of the screen (the bars included) that leaves the rest of the screen to be used
+        val top = StandByPrefs.chargeTop(app)
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, type,
+            WindowManager.LayoutParams.MATCH_PARENT, if (top) WindowManager.LayoutParams.WRAP_CONTENT else WindowManager.LayoutParams.MATCH_PARENT, type,
             // it takes touches, so a double tap can close it
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                (if (top) WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL else 0),
             PixelFormat.TRANSLUCENT,
-        )
+        ).apply { gravity = android.view.Gravity.TOP }
         val o = StandByOwner().also { it.start() }
         val v = ComposeView(base).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
-            setContent { ChargeUi(app, style) }
+            setContent { ChargeUi(app, style, top) }
         }
         view = v; owner = o; host = base
         if (runCatching { wm.addView(v, lp) }.isFailure) { view = null; o.stop(); owner = null; host = null; return false }
-        main.removeCallbacks(closer); main.postDelayed(closer, 4200L)
+        main.removeCallbacks(closer); main.postDelayed(closer, PLAY + HOLD + 400L + 250L)
         return true
     }
 
@@ -120,15 +127,31 @@ object ChargeAnim {
 }
 
 @Composable
-private fun ChargeUi(ctx: Context, style: Int) {
+private fun ChargeUi(ctx: Context, style: Int, top: Boolean = false) {
     val (level, _) = batteryInfo(ctx)
     val appear = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { appear.animateTo(1f, tween(350)); delay(3100); appear.animateTo(0f, tween(500)) }
+    // the look plays one turn, stops on its last picture, then fades (it used to repeat, so it played about twice)
+    val turn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        kotlinx.coroutines.coroutineScope {
+            launch { appear.animateTo(1f, tween(300)) }
+            turn.animateTo(1f, tween(ChargeAnim.PLAY, easing = LinearEasing))
+        }
+        delay(ChargeAnim.HOLD); appear.animateTo(0f, tween(400))
+    }
     val fill = remember { Animatable(0f) }
     LaunchedEffect(Unit) { fill.animateTo(level / 100f, tween(1400, easing = FastOutSlowInEasing)) }
-    val t by rememberInfiniteTransition(label = "charge").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = LinearEasing)), label = "t")
+    val t = turn.value
     val col = chargeColor(style)
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }.background(Color.Black.copy(alpha = .94f)).pointerInput(Unit) { detectTapGestures(onDoubleTap = { ChargeAnim.hide() }) }, contentAlignment = Alignment.Center) {
+    val close = Modifier.pointerInput(Unit) { detectTapGestures(onDoubleTap = { ChargeAnim.hide() }) }
+    if (top) {
+        Box(Modifier.fillMaxWidth().height(200.dp).graphicsLayer { alpha = appear.value }
+            .background(Color.Black, androidx.compose.foundation.shape.RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)).then(close), contentAlignment = Alignment.Center) {
+            ChargeBody(style, t, fill.value, col, .6f)
+        }
+        return
+    }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = appear.value }.background(Color.Black.copy(alpha = .94f)).then(close), contentAlignment = Alignment.Center) {
         ChargeBody(style, t, fill.value, col, 1f)
     }
 }
