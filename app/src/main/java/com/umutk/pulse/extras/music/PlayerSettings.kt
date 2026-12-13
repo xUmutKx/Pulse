@@ -123,6 +123,10 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
         SwitchRow(tr("Skip silence", "Sessizliği atla"), skipSil) { skipSil = it; MusicSettings.setSkipSilence(c, it); push() }
         var onl by remember { mutableStateOf(MusicSettings.onlineSearch(c)) }
         SwitchRow(tr("YouTube Music and Spotify in the search (after the songs on the phone)", "Aramada YouTube Music ve Spotify (telefondaki şarkılardan sonra)"), onl) { onl = it; MusicSettings.setOnlineSearch(c, it) }
+        var simN by remember { mutableStateOf(MusicSettings.similarNext(c)) }
+        SwitchRow(tr("After an online song: songs of the same kind", "Çevrimiçi şarkıdan sonra: aynı tarzda şarkılar"), simN) { simN = it; MusicSettings.setSimilarNext(c, it) }
+        var simS by remember { mutableStateOf(MusicSettings.similarShuffle(c)) }
+        if (simN) SwitchRow(tr("Shuffle the songs of the same kind", "Aynı tarzdaki şarkıları karıştır"), simS) { simS = it; MusicSettings.setSimilarShuffle(c, it) }
         var aiLy by remember { mutableStateOf(MusicSettings.aiLyrics(c)) }
         SwitchRow(tr("AI lyrics for songs without lyrics (Pulse AI, on the phone)", "Sözü olmayan şarkılara yapay zekâ ile söz (Pulse AI, telefonda)"), aiLy) { aiLy = it; MusicSettings.setAiLyrics(c, it) }
         SliderRow("${tr("Speed", "Hız")}  ${"%.2f".format(speed)}x", speed, .5f..2f) { speed = (Math.round(it * 20) / 20f); MusicSettings.setSpeed(c, speed); push() }

@@ -409,9 +409,18 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 // the rest of the suggested songs, at the end
                 if (shown.isNotEmpty()) item(key = "restHead") { head(if (busy) tr("Loading…", "Yükleniyor…") else title) }
             }
+            // the results of a search: shuffle (left) and play all (right) across from each other; a single song tapped goes on with songs of its own kind (a setting)
+            val searching = query.isNotBlank() && !album && !played
+            if (searching && shown.size > 1) item(key = "searchPlay") {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).clickable { OnlineMusic.start(ctx, shown.shuffled(), 0) }, contentAlignment = Alignment.Center) { PIcon("shuffle", T.text, 22.dp) }
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Look.accent).clickable { OnlineMusic.start(ctx, shown, 0) }, contentAlignment = Alignment.Center) { PIcon("play", androidx.compose.ui.graphics.Color.White, 24.dp) }
+                }
+            }
             items(shown.size) { i ->
                 val h = shown[i]
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, shown, i) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, shown, i, similar = searching) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     coil.compose.AsyncImage(h.thumb, null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(T.panel), contentScale = ContentScale.Crop)
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(h.title, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

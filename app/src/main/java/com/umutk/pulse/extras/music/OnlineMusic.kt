@@ -163,7 +163,8 @@ object OnlineMusic {
                 artistKey(hit.artist).takeIf { it.isNotEmpty() }?.let { counts.merge(it, 1, Int::plus) }
             }
         }
-        append(all.map(::hitOf))
+        // the songs of the same kind in a shuffled order (a setting), the radio's own order otherwise
+        append(all.map(::hitOf).let { if (MusicSettings.similarShuffle(ctx)) it.shuffled() else it })
         // A radio may return entries whose audio URLs have expired. Keep the queue moving with a fresh search in that case.
         if (added.size < 4) {
             val title = queue.getOrNull(state.index)?.title.orEmpty()
@@ -240,7 +241,7 @@ object OnlineMusic {
      * Plays [list] from [index] in the music player itself (its engine, its queue, its notification, whichever look is on): nothing else opens.
      * The tapped song starts first; the next ones are found in the background and join the queue as they are ready.
      */
-    suspend fun playHere(ctx: Context, list: List<Hit>, index: Int, max: Int = 15): Boolean {
+    suspend fun playHere(ctx: Context, list: List<Hit>, index: Int, max: Int = 15, similar: Boolean = false): Boolean {
         val h = list.getOrNull(index) ?: return false
         ytInit(ctx)
         radioJob?.cancel()
@@ -261,7 +262,8 @@ object OnlineMusic {
         // the radio runs from the first song on (it fills the queue behind the rest of the list and goes on for as long as online songs play)
         startRadio(ctx, engine, seedId)
         // the rest of the list is found at the same time (a few at once), then joins the queue in its order
-        val rest = list.drop(index + 1).take(max)
+        // a song tapped among search results goes on with songs of its own kind (the radio above), not with the other results of the search (a setting)
+        val rest = if (similar && MusicSettings.similarNext(ctx)) emptyList() else list.drop(index + 1).take(max)
         val found = kotlinx.coroutines.coroutineScope {
             rest.map { n -> async(Dispatchers.IO) { idOf(ctx, n)?.let { id -> streamUrl(id)?.let { u -> Triple(n, u, id) } } } }.map { it.await() }
         }
@@ -272,10 +274,10 @@ object OnlineMusic {
     /** The scope the online songs are started in: it outlives the page that was tapped (a search that closes as the song starts no longer cancels it). */
     private val playScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     /** Starts [list] from [index] in the music player (YTXTube's player when it cannot be opened here), whatever happens to the page that asked. */
-    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 15) {
+    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 15, similar: Boolean = false) {
         val app = ctx.applicationContext
         playScope.launch {
-            val ok = runCatching { playHere(app, list, index, max) }.getOrDefault(false)
+            val ok = runCatching { playHere(app, list, index, max, similar) }.getOrDefault(false)
             loading.value = null
             if (!ok) list.getOrNull(index)?.let { runCatching { play(app, it) } }
         }

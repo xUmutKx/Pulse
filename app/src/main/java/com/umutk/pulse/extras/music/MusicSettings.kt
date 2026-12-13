@@ -44,6 +44,12 @@ object MusicSettings {
     /** The AI button of the lyrics: timed lyrics made on the phone by Pulse AI for a song that has none. */
     fun aiLyrics(c: Context) = sp(c).getBoolean("aiLyrics", true)
     /** YouTube Music and Spotify songs in the search, after the ones on the phone (off by default). */
+    /** After a tapped online song: songs of the same kind (YouTube Music's radio of it, the same genre and mood) instead of the rest of the list it was tapped in. On by default. */
+    fun similarNext(c: Context) = sp(c).getBoolean("similarNext", true)
+    fun setSimilarNext(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarNext", on).apply()
+    /** Those similar songs come in a shuffled order (off: the order YouTube Music put them in). */
+    fun similarShuffle(c: Context) = sp(c).getBoolean("similarShuffle", false)
+    fun setSimilarShuffle(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarShuffle", on).apply()
     fun onlineSearch(c: Context) = sp(c).getBoolean("onlineSearch", false)
     fun setOnlineSearch(c: Context, on: Boolean) = sp(c).edit().putBoolean("onlineSearch", on).apply()
     fun setAiLyrics(c: Context, on: Boolean) = sp(c).edit().putBoolean("aiLyrics", on).apply()
