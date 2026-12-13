@@ -86,14 +86,15 @@ object ExtraToolLook {
  * The own look store of one newer standalone tool (Voice, Notes, Weather): Material until the user picks another.
  * [apply] puts it on the shared Look before the first frame; AppLookGuard.leave restores Pulse's look.
  */
-class ToolLook(private val file: String, private val default: String = "material") {
+class ToolLook(private val file: String, private val default: String = "amoled") {
     fun get(c: Context): String = c.getSharedPreferences(file, Context.MODE_PRIVATE).getString("look", default)?.takeIf { it in ExtraToolLook.ids } ?: default
     fun set(c: Context, id: String) { c.getSharedPreferences(file, Context.MODE_PRIVATE).edit().putString("look", id).apply(); apply(c) }
     fun apply(c: Context) {
         // AMOLED is not one of Themes: Material underneath, dark, with the black windows (LookHost draws the black page)
         val id = get(c)
         Look.theme = Themes.firstOrNull { it.id == id } ?: Themes.first { it.id == "material" }
-        Look.mode = if (id == "amoled") "dark" else "system"; Look.windowTheme = if (id == "amoled") "amoled" else "win"; Look.dynamic = id != "amoled"; Look.accentIdx = -1
+        Look.mode = if (id == "amoled") "dark" else "system"; Look.windowTheme = if (id == "amoled") "amoled" else "win"; // the accent follows Pulse's own setting: white unless the system palette was switched on there, so it no longer jumps back to orange
+        Look.dynamic = id != "amoled" && com.umutk.pulse.ownPrefs(c, "pulse_settings").getBoolean("dynamic", false); Look.accentIdx = -1
     }
 }
 val VoiceLook = ToolLook("voice_look")
@@ -104,7 +105,7 @@ val WeatherLook = ToolLook("weather_look")
 val AiLook = ToolLook("ai_look")
 val PaintLook = ToolLook("paint_look")
 // the calculator opens in the Windows 11 look until another is picked
-val CalculatorLook = ToolLook("calculator_look", "win11")
+val CalculatorLook = ToolLook("calculator_look", "amoled")
 // LocalSend opens in Material until another look is picked (AMOLED is in the look list)
 val LocalSendLook = ToolLook("localsend_look")
 // the keyboard's settings open in Material until another look is picked (the keyboard's own theme is chosen inside)
@@ -253,7 +254,11 @@ open class ExtraToolActivity : ComponentActivity() {
                 val shown = if (frame != null && frame.removeSuffix("black") in ExtraToolLook.ids) frame.removeSuffix("black") else look
                 LookHost(lookId = shown) { th ->
                     CrashReportPrompt()
-                    CompositionLocalProvider(LocalOpenTool provides { id -> if (id.isNotEmpty()) route = id else back() }) {
+                    // outside the Windows looks every extra app draws the plain line icons: the Windows 11 pack and the Fluent pictures stay in Pulse's own Windows looks
+                    val winLook = shown in setOf("win11", "win10", "win7", "xp", "win95")
+                    val iconOverride = if (winLook) com.umutk.pulse.LocalIconStyleOverride.current else "line"
+                    CompositionLocalProvider(LocalOpenTool provides { id -> if (id.isNotEmpty()) route = id else back() },
+                        com.umutk.pulse.LocalIconStyleOverride provides iconOverride, com.umutk.pulse.LocalFluentIcons provides (if (winLook) com.umutk.pulse.LocalFluentIcons.current else false)) {
                         if (frame != null) com.umutk.pulse.extras.launcher.FramedWindow(frame, intent.getStringExtra("title") ?: route.substringAfter(':').replaceFirstChar { it.uppercase() }, { finish() }, if (route != start) back else null) {
                             Box(Modifier.fillMaxSize().background(th.bg)) { SubScreen(route, back) }
                         }

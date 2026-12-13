@@ -67,7 +67,7 @@ object Cfg {
         Look.windowTheme = p.getString("windowTheme", "win") ?: "win"
         Look.blurDp = p.getFloat("blurDp2", 8f); Look.blurTint = p.getFloat("blurTint2", .1f)
         Look.seeThrough = p.getBoolean("seeThrough", false)
-        Look.dynamic = p.getBoolean("dynamic", true); Look.corner = p.getString("corner", "medium") ?: "medium"
+        Look.dynamic = p.getBoolean("dynamic", false); Look.corner = p.getString("corner", "medium") ?: "medium"
         interval = p.getLong("interval", 1000L); Sampler.interval = interval
         confirmKill = p.getBoolean("confirm", true)
     }
@@ -95,7 +95,7 @@ object Cfg {
         val p = sp(c)
         return Look.theme.id != (Themes.firstOrNull { it.id == p.getString("theme", "amoled") } ?: Themes[0]).id ||
             Look.mode != (p.getString("mode", "system") ?: "system") || Look.windowTheme != (p.getString("windowTheme", "win") ?: "win") ||
-            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", true)
+            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", false)
     }
 }
 
