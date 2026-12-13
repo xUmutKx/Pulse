@@ -65,8 +65,20 @@ class MusicPlayerEngine private constructor(context: Context) {
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
     // Binding to the service starts it, so the notification and background playback run without the UI open.
-    private val binding = MediaController.Builder(app, SessionToken(app, ComponentName(app, MusicPlaybackService::class.java)))
-        .buildAsync()
+    private var binding: com.google.common.util.concurrent.ListenableFuture<MediaController>? = null
+    /** The playback service is made (again) for the notification and background play; called at start and whenever play is asked for. */
+    private fun bind() {
+        if (binding == null) binding = MediaController.Builder(app, SessionToken(app, ComponentName(app, MusicPlaybackService::class.java))).buildAsync()
+    }
+    /**
+     * The idle playback service ended (MusicPlaybackService.idleStop): the link to it goes too, or Android never closes a bound service and it stayed
+     * "running" all day with nothing playing. The next play binds it again.
+     */
+    fun unbind() {
+        if (player.playWhenReady) return
+        binding?.let { MediaController.releaseFuture(it) }
+        binding = null
+    }
 
     // ---- sound settings: pre-amp, ReplayGain, fade between tracks, sleep timer ----
     private var rgTrackDb: Float? = null
@@ -275,10 +287,15 @@ class MusicPlayerEngine private constructor(context: Context) {
                 AudioGain.fade = 1f
                 // the track ended and the player paused itself at its end: the sleep timer is done
                 if (player.pauseAtEndOfMediaItems && _sleep.value < 0) { player.pauseAtEndOfMediaItems = false; _sleep.value = 0 }
+                // nothing plays: the five-times-a-second check stops (it ran all day in the background); a play starts it again (startTicker)
+                tickOn = false
+                return
             }
             main2.postDelayed(this, 200L)
         }
     }
+    private var tickOn = false
+    private fun startTicker() { if (!tickOn) { tickOn = true; main2.post(ticker) } }
     private val main2 = android.os.Handler(android.os.Looper.getMainLooper())
 
     init {
@@ -292,10 +309,13 @@ class MusicPlayerEngine private constructor(context: Context) {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { modes.edit().putBoolean("shuffle", shuffleModeEnabled).apply(); if (shuffleModeEnabled) applySmartShuffle() }
             override fun onRepeatModeChanged(repeatMode: Int) { modes.edit().putInt("repeat", repeatMode).apply() }
         })
-        main2.post(ticker)
+        bind()
+        startTicker()
         player.addListener(object : Player.Listener {
+            override fun onIsPlayingChanged(isPlaying: Boolean) { if (isPlaying) startTicker() }
             override fun onTracksChanged(tracks: Tracks) = readReplayGain(tracks)
             override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (playWhenReady) bind()
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) { player.pauseAtEndOfMediaItems = false; _sleep.value = 0L }
             }
         })
@@ -486,7 +506,7 @@ class MusicPlayerEngine private constructor(context: Context) {
 
     fun release() {
         equalizer.save(app)
-        MediaController.releaseFuture(binding)
+        binding?.let { MediaController.releaseFuture(it) }; binding = null
         player.release()
         xp?.release()
         equalizer.release()

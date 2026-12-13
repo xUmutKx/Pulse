@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -292,6 +293,14 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
                 val lockLyrics = LiveLyrics.lockScreen(ctx) && engine.state.value.isPlaying && lockedNow()
                 // the word strip moves with each word: about eight times a second while it is up
                 val chip = LiveLyrics.wordChip(ctx) && engine.state.value.isPlaying && WordChipLyrics.showing
+                // nothing played for a while: no line, window or note is up, so the loop sleeps until a song plays (it woke every 2 s all day for nothing)
+                // (only with the screen on: the tick just above has then taken down whatever the last song left)
+                val nowT = android.os.SystemClock.elapsedRealtime()
+                if (engine.state.value.isPlaying) loopPlayedAt = nowT
+                if (!engine.state.value.isPlaying && pm.isInteractive && nowT - loopPlayedAt > 20_000L) {
+                    kotlinx.coroutines.withTimeoutOrNull(60_000L) { engine.state.first { it.isPlaying } }
+                    continue
+                }
                 // screen off: nobody sees the line, so nothing is redrawn (battery); it catches up at once when the screen comes on
                 delay(if (!pm.isInteractive) (if (engine.state.value.isPlaying) 3_000L else 30_000L) else if (chip) 120L else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
             }
@@ -299,6 +308,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
     }
 
     private var lastPlayedAt = 0L
+    private var loopPlayedAt = 0L
     // the line shown and since when: a line that stays longer than STILL_MS takes the note away
     private var stillKey: String? = null
     private var stillSince = 0L
