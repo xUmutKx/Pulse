@@ -2730,22 +2730,35 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** The answer of the sum before the cursor, offered in the middle slot (written as it stands when tapped). */
     private var ratesAsked = 0L
     /** "35$", "20 eur", "£8": the amount in lira (and "500 tl" in dollars), offered in the middle of the bar; a tap writes it after the amount. The rates are the calculator's (kept on the phone, refreshed every few hours). */
-    private fun currencyAnswer(before: String): String? {
-        val m = Regex("""(?:^|[\s(])([0-9]+(?:[.,][0-9]{1,2})?)\s?(\$|€|£|usd|eur|gbp|dolar|euro|tl|₺|try)$""", RegexOption.IGNORE_CASE).find(before)
-        val (num, sym) = if (m != null) m.groupValues[1] to m.groupValues[2] else {
+    private fun currencyAnswer(before: String): String? = currencyAnswers(before)?.firstOrNull()
+
+    /** The amount written the usual way ("15dolar" and "15 dolar" become "15$"), and how many letters before the cursor it replaces. */
+    private var fxSrc: Pair<Int, String>? = null
+
+    /** Every conversion of the amount before the cursor: the main one (lira, or dollars for lira) first, then the other two currencies. */
+    private fun currencyAnswers(before: String): List<String>? {
+        fxSrc = null
+        val m = Regex("""(?:^|[\s(])(([0-9]+(?:[.,][0-9]{1,2})?)\s?(\$|€|£|usd|eur|gbp|dolar|euro|tl|₺|try))$""", RegexOption.IGNORE_CASE).find(before)
+        val (num, sym) = if (m != null) m.groupValues[2] to m.groupValues[3] else {
             val m2 = Regex("""(?:^|[\s(])(\$|€|£)\s?([0-9]+(?:[.,][0-9]{1,2})?)$""").find(before) ?: return null
             m2.groupValues[2] to m2.groupValues[1]
         }
         val v = num.replace(',', '.').toDoubleOrNull() ?: return null
         val from = when (sym.lowercase()) { "$", "usd", "dolar" -> "USD"; "€", "eur", "euro" -> "EUR"; "£", "gbp" -> "GBP"; else -> "TRY" }
-        val to = if (from == "TRY") "USD" else "TRY"
+        if (m != null) fxSrc = m.groupValues[1].length to num + when (from) { "USD" -> "$"; "EUR" -> "€"; "GBP" -> "£"; else -> " TL" }
         if (com.umutk.pulse.extras.calculator.Rates.updated == 0L) com.umutk.pulse.extras.calculator.Rates.load(this)
         if (System.currentTimeMillis() - com.umutk.pulse.extras.calculator.Rates.updated > 6 * 3600_000L && System.currentTimeMillis() - ratesAsked > 600_000L) { ratesAsked = System.currentTimeMillis(); scope.launch { if (com.umutk.pulse.extras.calculator.Rates.refresh(this@PulseKeyboardService)) updateSuggestions() } }
-        val r = com.umutk.pulse.extras.calculator.Rates.rates; val a = r[from] ?: return null; val b = r[to] ?: return null
-        val out = v / a * b
-        val txt = java.math.BigDecimal(out).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-        return " ≈ $txt " + if (to == "TRY") "TL" else to
+        val r = com.umutk.pulse.extras.calculator.Rates.rates; val a = r[from] ?: return null
+        val order = (if (from == "TRY") listOf("USD", "EUR", "GBP") else listOf("TRY", "USD", "EUR", "GBP")).filter { it != from }.take(3)
+        return order.mapNotNull { to ->
+            val b = r[to] ?: return@mapNotNull null
+            val txt = java.math.BigDecimal(v / a * b).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+            " ≈ $txt " + when (to) { "TRY" -> "TL"; "USD" -> "$"; "EUR" -> "€"; else -> "£" }
+        }.ifEmpty { null }
     }
+
+    /** The conversions shown at the left and right of the bar beside the middle one (a tap writes that one). */
+    private var fxSides: Array<String?> = arrayOf(null, null, null)
 
     private var calcText: String? = null
 
@@ -2767,6 +2780,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun slot(i: Int) {
         st.banAsk = -1
+        val fx = fxSides.getOrNull(i)
+        if (fx != null && st.slots.getOrNull(i) == fx.trim()) {
+            finishWord("", false)
+            val c = currentInputConnection
+            val src = fxSrc
+            // "15dolar" and "15 dolar" are written again as "15$", then the conversion
+            if (c != null && src != null && c.getTextBeforeCursor(src.first, 0)?.length == src.first) { c.deleteSurroundingText(src.first, 0); c.commitText(src.second + fx, 1) } else c?.commitText(fx, 1)
+            calcText = null; fxSides = arrayOf(null, null, null); fxSrc = null; afterText(); return
+        }
         calcText?.let { a -> if (i == 1 && st.slots.getOrNull(1) == a.trim()) { finishWord("", false); currentInputConnection?.commitText(a, 1); calcText = null; afterText(); return } }
         // a terminal: the word in the slot takes the place of the letters typed so far (the terminal gets them as ordinary keys) and a space follows
         if (st.terminal && st.plain && KeyboardPrefs.suggestions) {
@@ -4172,9 +4194,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (!KeyboardPrefs.suggestions || (st.plain && !st.terminal) || urlNow()) { st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }
         // a sum before the cursor ("12*5", "2⁶+1"): its answer is offered in the middle of the bar at once, no "=" needed; a tap writes it the way the sum is written
         calcText = null
+        fxSides = arrayOf(null, null, null)
         if (!st.plain) runCatching {
             val bt = currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty()
-            val ans = KbCalc.answerFor(bt) ?: currencyAnswer(bt)
+            val fx = if (KbCalc.answerFor(bt) == null) currencyAnswers(bt) else null
+            if (fx != null) {
+                // an amount of money: the main conversion in the middle, the other currencies at the left and the right, so no side is empty
+                val l0 = fx.getOrNull(1); val r0 = fx.getOrNull(2)
+                fxSides = arrayOf(l0, fx[0], r0)
+                val side = commonNext(st.lang, st.shift > 0)
+                slotWords = arrayOf(if (l0 == null) side.getOrElse(0) { "" } else "", "", if (r0 == null) side.getOrElse(1) { "" } else "")
+                st.slots = listOf(l0?.trim() ?: slotWords[0], fx[0].trim(), r0?.trim() ?: slotWords[2]); target = null; return
+            }
+            val ans = KbCalc.answerFor(bt)
             if (ans != null) {
                 // the answer takes the middle; the left and the right keep the usual words (the recent ones, then the common ones), so the bar is never half empty
                 calcText = ans
