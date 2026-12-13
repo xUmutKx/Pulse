@@ -50,6 +50,12 @@ class PunkActivity : ComponentActivity() {
         }
         val ok = u.scheme == "market" || (u.host ?: "").endsWith("play.google.com")
         val pkg = runCatching { u.getQueryParameter("id") }.getOrNull()?.trim()
+        // an app that asks for its own Play page (its update or "get it from Google Play" prompt) goes to the Play Store: opening it here looped back
+        if (ok && pkg != null && com.umutk.pulse.features.PlayForward.selfLink(this, pkg)) {
+            com.umutk.pulse.features.PlayForward.toPlay(this, u, pkg)
+            if (!AppState.foreground) finish()
+            return
+        }
         if (ok && !pkg.isNullOrBlank() && pkg.matches(Regex("[A-Za-z0-9_.]+"))) store.linkPkg = pkg
     }
 
