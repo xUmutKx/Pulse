@@ -607,7 +607,7 @@ fun SettingsPage() {
                     Text(tr("Other colors", "Diğer renkler"), color = T.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
                     PIcon("chevron", T.sub, 20.dp, Modifier.graphicsLayer { rotationZ = if (ThemeFold.open) 180f else 0f })
                 }
-                if (ThemeFold.open) Themes.filter { it.id in folded + listOf("oneui", "coloros") }.chunked(2).forEach { ThemeRow(it) }
+                if (ThemeFold.open) Themes.filter { it.id in folded + listOf("oneui") }.chunked(2).forEach { ThemeRow(it) }
                 // the picture's position, only where the look really draws a picture: Windows 11 (the app background) and authentic Windows 7 / XP
                 val bd = com.umutk.pulse.features.Backdrop
                 var editWall by remember { mutableStateOf(false) }

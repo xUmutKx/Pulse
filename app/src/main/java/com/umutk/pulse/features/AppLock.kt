@@ -99,7 +99,7 @@ object AppLock {
     private const val ITER = 100_000   // shortcut: fixed cost, verification runs on the main thread (~0.1-0.3 s)
 
     /** Looks the overlay can use: the Material default and the Windows looks, by PTheme id. */
-    val looks = listOf("material", "coloros", "amoled", "win7", "xp", "win95", "win10", "win11", "oneui")
+    val looks = listOf("material", "amoled", "win7", "xp", "win95", "win10", "win11", "oneui")
 
     var locked by mutableStateOf<Set<String>>(emptySet())
     var graceMin by mutableIntStateOf(-1)         // -1 = until closed (default), 0 = ask every time, >0 = minutes after leaving

@@ -449,7 +449,8 @@ enum class IconCat(val id: String, val en: String, val trName: String) {
 object IconStyle {
     val map = androidx.compose.runtime.mutableStateMapOf<String, String>()
     fun load(sp: android.content.SharedPreferences) { IconCat.entries.forEach { c -> sp.getString("icon_${c.id}", null)?.let { map[c.id] = it } } }
-    fun of(c: IconCat): String = map[c.id] ?: if (c == IconCat.SIDEBAR || c == IconCat.MENU) "line" else if (Look.winIconLine) "line" else if (c == IconCat.APPS || c == IconCat.TOOLS || Look.winIconColor) "colour" else "original"
+    // every icon starts as the plain line glyph: the Windows 11 pack and the Fluent colour pictures are opt-in, so they never show up in an app by themselves
+    fun of(c: IconCat): String = map[c.id] ?: "line"
     fun choices(c: IconCat): List<Triple<String, String, String>> = when (c) {
         IconCat.APPS, IconCat.TOOLS -> listOf(Triple("colour", "Fluent colour", "Renkli Fluent"), Triple("line", "Line", "Çizgi"))
         IconCat.SCREENS -> listOf(Triple("original", "Fluent", "Fluent"), Triple("line", "Line", "Çizgi"))

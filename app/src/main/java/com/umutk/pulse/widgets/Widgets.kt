@@ -70,7 +70,7 @@ object WidgetStyles {
         WidgetStyle.values().firstOrNull { it.name == prefs(c).getString("default", null) } ?: appLook(c)
 
     /** Pulse's saved theme as a widget look; themes without a widget look (glass, iOS, ColorOS, ...) use Material. */
-    private fun appLook(c: Context): WidgetStyle = when (com.umutk.pulse.ownPrefs(c, "pulse_settings").getString("theme", "win11")) {
+    private fun appLook(c: Context): WidgetStyle = when (com.umutk.pulse.ownPrefs(c, "pulse_settings").getString("theme", "amoled")) {
         "win11" -> WidgetStyle.WIN11; "win10" -> WidgetStyle.WIN10; "win7" -> WidgetStyle.WIN7
         "xp" -> WidgetStyle.XP; "win95" -> WidgetStyle.WIN95; "amoled" -> WidgetStyle.AMOLED
         else -> WidgetStyle.MATERIAL

@@ -19,7 +19,7 @@ import java.time.format.DateTimeFormatter
 object CalPrefs {
     private var sp: android.content.SharedPreferences? = null
     var look by mutableStateOf("material")      // a Pulse look id, see [looks]
-    val looks = listOf("material", "oneui", "coloros", "win11", "win10", "win7", "xp", "win95")
+    val looks = listOf("material", "oneui", "win11", "win10", "win7", "xp", "win95")
     var dark by mutableStateOf("system")        // system / light / dark
     var dynamic by mutableStateOf(true)         // Material You colours
     var accent by mutableStateOf(0xFF2E6FD8.toInt())

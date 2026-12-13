@@ -57,7 +57,7 @@ object Cfg {
 
     fun load(c: Context) {
         val p = sp(c)
-        Look.theme = Themes.firstOrNull { it.id == p.getString("theme", "win11") } ?: Themes[0]
+        Look.theme = Themes.firstOrNull { it.id == p.getString("theme", "amoled") } ?: Themes[0]
         Look.accentIdx = p.getInt("accent2", -1)
         Look.mode = p.getString("mode", "system") ?: "system"
         Look.effect = p.getString("effect", "mica") ?: "mica"
@@ -93,7 +93,7 @@ object Cfg {
     /** True when the shared Look is not Pulse's own saved look (an extra app in the same process wrote its look after Pulse came back). */
     fun differs(c: Context): Boolean {
         val p = sp(c)
-        return Look.theme.id != (Themes.firstOrNull { it.id == p.getString("theme", "win11") } ?: Themes[0]).id ||
+        return Look.theme.id != (Themes.firstOrNull { it.id == p.getString("theme", "amoled") } ?: Themes[0]).id ||
             Look.mode != (p.getString("mode", "system") ?: "system") || Look.windowTheme != (p.getString("windowTheme", "win") ?: "win") ||
             Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", true)
     }
