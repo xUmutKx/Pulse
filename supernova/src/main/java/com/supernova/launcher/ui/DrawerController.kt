@@ -874,7 +874,7 @@ class DrawerController(
         val prefs = viewModel.state.value.prefs
         // Pulse: about half a folder more room at the sides, and with the search field at the bottom the first row starts lower
         // (with nothing above it, the tiles sat right under the top edge)
-        val sidePad = context.dp(prefs.drawerPaddingH + 24)
+        val sidePad = sidePaddingPx()
         val (topPad0, bottomPad) = placeTabsInPadding(context.dp(prefs.drawerPaddingV))
         val topPad = topPad0 + if (rowBelowList) context.dp(64) else 0
         val sheet = binding.drawerSheet
@@ -2918,7 +2918,8 @@ class DrawerController(
     }
 
     // Pulse: a turned phone keeps only a little of the side padding, so the grid uses the width instead of leaving wide empty edges
-    private fun sidePaddingPx(): Int = viewModel.state.value.prefs.drawerPaddingH.let { if (isLandscape()) context.dp(it / 3 + 8) else context.dp(it + 24) }
+    // and upright the side room is a third of what it was (36 + 24 dp took almost half an app's width): 36 is 20 dp now
+    private fun sidePaddingPx(): Int = viewModel.state.value.prefs.drawerPaddingH.let { context.dp(it / 3 + 8) }
 
     // Columns for the current window. A count the user set is a PORTRAIT
     // count: honouring it literally in landscape stretches four columns over

@@ -106,7 +106,8 @@ object LabelStyler {
     // the value the dock actually renders with.
     fun singleLineFor(context: LabelContext, prefs: LauncherPrefs): Boolean =
         LabelConfig.decode(prefs.labelConfig).of(context).singleLine
-            ?: (context == LabelContext.DOCK || prefs.labelSingleLine)
+            // Pulse: the drawer's names are one line by default too (7 letters fit, AppDrawerAdapter)
+            ?: (context == LabelContext.DOCK || context == LabelContext.DRAWER || prefs.labelSingleLine)
 
     // Whether a surface's grid rows keep room for every label line it allows
     // (#347): rows of short names otherwise sit closer together than rows

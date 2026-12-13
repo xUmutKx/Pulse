@@ -5864,8 +5864,10 @@ class LauncherActivity :
     override fun currentCellSizePx(): Pair<Int, Int> {
         val prefs = viewModel.state.value.prefs
         // Mirrors WorkspacePagerAdapter: pages carry the desktopPadding prefs.
-        val width = (binding.workspacePager.width.takeIf { it > 0 }
-            ?: resources.displayMetrics.widthPixels) - dp(prefs.desktopPaddingH) * 2
+        val pageW = binding.workspacePager.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val width = pageW - 2 * com.supernova.launcher.ui.DesktopEdge.marginPx(
+            prefs.desktopPaddingH, prefs.gridCols, desktopIconBoxPx(prefs), pageW, resources.displayMetrics.density
+        )
         val height = (binding.workspacePager.height.takeIf { it > 0 }
             ?: resources.displayMetrics.heightPixels) - dp(prefs.desktopPaddingV) * 2
         return max(1, width / max(1, prefs.gridCols)) to max(1, height / max(1, prefs.gridRows))
