@@ -264,10 +264,10 @@ fun WordSelectionOverlay(
         onSelectRegionHandled()
     }
 
-    // the panel waits a moment after the finger lifts (the pick can still be widened or moved by its handles), then slides up
+    // the panel slides up the moment the finger lifts (a short beat lets a handle grabbed right after still move the pick)
     LaunchedEffect(autoSearch, selStart, selEnd, dragging) {
         if (autoSearch == 0 || dragging || selStart == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(1800)
+        kotlinx.coroutines.delay(120)
         val q = textNow.value
         if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
     }
@@ -367,11 +367,12 @@ fun WordSelectionOverlay(
                 }
                 if (anchored) { dragging = false; autoSearch++; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
                 else if (!moved) {
-                    if (downWord == null) { selStart = null; selEnd = null }
+                    // a quick tap opens nothing: with long-press picking it only clears the pick; text is picked by holding and dragging
+                    if (downWord == null || longPressDrag) { selStart = null; selEnd = null }
                     else if (s0 == downWord && e0 == downWord) {
                         // a second tap on the picked word takes its whole line
-                        val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute(); autoSearch++
-                    } else { selStart = downWord; selEnd = downWord; recompute(); autoSearch++ }
+                        val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute()
+                    } else { selStart = downWord; selEnd = downWord; recompute() }
                 }
             }
         }

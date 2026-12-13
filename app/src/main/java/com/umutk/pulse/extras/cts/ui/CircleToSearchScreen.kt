@@ -1292,13 +1292,8 @@ fun CircleToSearchScreen(
     // A degenerate stroke (long-press drift, flat line) mapped into image space: handed to
     // the word overlay to select the words under it instead of cropping a useless image.
     var pendingWordSelectRegion by remember { mutableStateOf<android.graphics.Rect?>(null) }
-    // things on the capture that one tap picks (pictures, icons, cards), in the capture's pixels; marked over the screen like the phone's own search
-    var objectBoxes by remember { mutableStateOf<List<android.graphics.Rect>>(emptyList()) }
-    LaunchedEffect(screenshot, instantWords) {
-        val shot = screenshot ?: run { objectBoxes = emptyList(); return@LaunchedEffect }
-        val text = instantWords?.sourceWords?.map { w -> android.graphics.Rect(w.bounds.left.toInt(), w.bounds.top.toInt(), w.bounds.right.toInt(), w.bounds.bottom.toInt()) }.orEmpty()
-        objectBoxes = withContext(Dispatchers.Default) { com.umutk.pulse.extras.cts.utils.ObjectRegions.detect(shot, text) }
-    }
+    // a quick tap picks nothing now, so the things a tap used to pick are no longer looked for or marked (that pass cost time on every capture)
+    val objectBoxes = emptyList<android.graphics.Rect>()
 
     // Live "already extracted this capture" marker so the SmartScan pass below runs
     // once per canvas image, not on every recomposition.
@@ -3113,9 +3108,9 @@ fun CircleToSearchScreen(
                                 onDragEnd = { endCircleDrag() },
                             )
                         }
-                        // a tap on a picture, icon or card picks it at once (words keep their own tap)
+                        // a quick tap opens nothing (a pick is made by circling, by holding on words, or by the double tap)
                         // a double tap picks the whole picture or screen (zoom stays on two fingers), ready to send
-                        .pointerInput(uploadedImage) { detectTapGestures(onDoubleTap = { photoZ = 1f; photoOff = Offset.Zero; selectWhole() }) { selectObjectAt(it) } }
+                        .pointerInput(uploadedImage) { detectTapGestures(onDoubleTap = { photoZ = 1f; photoOff = Offset.Zero; selectWhole() }) }
                 ) {
                     // the things a tap can pick: the same soft highlight as the recognised text, faded in (a hard underline flashed before it)
                     if (screenshot != null && selectionRect == null && !wordSelected && !isEntityExtractMode && objectBoxes.isNotEmpty()) {
