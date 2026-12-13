@@ -130,6 +130,8 @@ object MusicNav {
     var yearRecap by androidx.compose.runtime.mutableStateOf(false)
     /** The search text, kept while the search page is left for an artist or album page. */
     var searchQuery by androidx.compose.runtime.mutableStateOf("")
+    /** When the now playing page was last pulled down to go back to a list: the search drawn under the pull (and the one it hands over to) keeps the keyboard down. */
+    @Volatile var pulledBackAt = 0L
     /** True while the artist or album page was opened from the search: Back returns to the search. */
     var fromSearch = false
     /** The library asks the music screen to show the search page again. */

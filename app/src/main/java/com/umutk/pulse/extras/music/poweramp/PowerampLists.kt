@@ -659,7 +659,7 @@ private fun CatRow(icon: ImageVector, color: Color, label: String, style: Powera
  * The lyrics chip switches the results to an online lyrics search of the same text (the lyrics search screen's rule).
  */
 @Composable
-fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, modifier: Modifier = Modifier, onPlayList: (List<Track>, Int) -> Unit = { _, _ -> }) {
+fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, modifier: Modifier = Modifier, onPlayList: (List<Track>, Int) -> Unit = { _, _ -> }, autoKeyboard: Boolean = true) {
     // the text lives in MusicNav: an artist or album page opened from here returns to the same search
     // coming back to the search selects the last text, so typing replaces it at once
     var field by remember { val q = com.umutk.pulse.extras.music.MusicNav.searchQuery; mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(q, androidx.compose.ui.text.TextRange(0, q.length))) }
@@ -717,7 +717,12 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
     // the search always opens with the keyboard up; an earlier text comes back selected, ready to be typed over
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { delay(120); runCatching { focus.requestFocus(); keyboard?.show() } }
+    // the search drawn under the now playing page while it is pulled down, and the one that takes over after the pull, keep the keyboard down:
+    // each of them asked for it, so a pull down made the keyboard come up, go down and come up again
+    LaunchedEffect(Unit) {
+        if (!autoKeyboard || android.os.SystemClock.uptimeMillis() - com.umutk.pulse.extras.music.MusicNav.pulledBackAt < 2_000L) return@LaunchedEffect
+        delay(120); runCatching { focus.requestFocus(); keyboard?.show() }
+    }
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(

@@ -26,9 +26,23 @@ object OnlineMusic {
         if (OnlineArt.app == null) OnlineArt.app = ctx.applicationContext
         runCatching { com.umutk.pulse.extras.ytx.YTXTubeApplication.init(ctx) } }
 
+    /** The versions nobody searched for: sped up, slowed, reverb, nightcore, 8D, karaoke, hour-long loops (each is kept when the search itself asks for it). */
+    private val altVersion = Regex("sped\\s*up|speed\\s*up|spedup|slowed|reverb|nightcore|\\b8d\\b|bass\\s*boosted|karaoke|\\b1\\s*hour|\\b10\\s*hours?|\\bloop\\b|tiktok version|hızlandırılmış|yavaşlatılmış", RegexOption.IGNORE_CASE)
+
+    /** A song as it is meant to be heard: six minutes or shorter (a full album, a mix or an hour-long loop is longer), and not an altered version the search did not ask for. */
+    fun songLike(title: String, durationSec: Long, query: String): Boolean {
+        if (durationSec > 360L || (durationSec in 1L..29L)) return false
+        val m = altVersion.findAll(title).map { it.value.lowercase().replace(Regex("\\s+"), "") }.toList()
+        return m.isEmpty() || m.all { query.lowercase().replace(Regex("\\s+"), "").contains(it) }
+    }
+
     suspend fun youtube(ctx: Context, q: String): List<Hit> {
         ytInit(ctx)
-        return runCatching { com.umutk.pulse.extras.ytx.YouTube.searchMusic(q) }.getOrDefault(emptyList()).take(10)
+        // the songs of six minutes or less only (the music player's rule): the first good results were followed by long videos, sped up and slowed copies
+        val all = runCatching { com.umutk.pulse.extras.ytx.YouTube.searchMusic(q) }.getOrDefault(emptyList())
+        val good = all.filter { songLike(it.title, it.durationSec, q) }
+        // a song whose length YouTube did not give comes after the ones with a known length
+        return (good.filter { it.durationSec > 0 } + good.filter { it.durationSec == 0L }).take(12)
             .map { Hit(it.title, it.channel.replace(" - Topic", "", true).trim(), it.thumbnail, "yt", it.id) }
     }
 

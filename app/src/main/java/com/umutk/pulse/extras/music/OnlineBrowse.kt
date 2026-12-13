@@ -284,7 +284,8 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
         val homeNow = tab == 0 && query.isBlank() && !played && artist == null && !album
         if (!homeNow && !album) Text(if (busy) tr("Loading…", "Yükleniyor…") else title, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         // filtered as you type, at once; the online search then brings the rest
-        val shown = remember(list, query) { val q = query.trim(); if (q.isEmpty()) list else list.filter { it.title.contains(q, true) || it.artist.contains(q, true) }.ifEmpty { list } }
+        // the results of this very search stay whole; an older list (the home, a mix) is only filtered, never shown whole under a search it has nothing to do with
+        val shown = remember(list, query, title) { val q = query.trim(); if (q.isEmpty() || title == "“$q”" || title == "“$query”") list else list.filter { it.title.contains(q, true) || it.artist.contains(q, true) } }
         // a new page (a list opened, back to the home, history) comes in with a short fade and rise instead of jumping in
         val pageIn = remember { androidx.compose.animation.core.Animatable(1f) }
         LaunchedEffect(album, played, artist, ytSec) { pageIn.snapTo(0f); pageIn.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }

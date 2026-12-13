@@ -169,7 +169,7 @@ fun PowerampApp(
     val tabBody: @Composable (PowerampTab) -> Unit = { t ->
         when (t) {
             PowerampTab.LIBRARY -> if (com.umutk.pulse.extras.music.MusicSettings.spotiLibrary(ctx) && com.umutk.pulse.extras.music.MusicNav.artist == null && com.umutk.pulse.extras.music.MusicNav.album == null && com.umutk.pulse.extras.music.MusicNav.genre == null) com.umutk.pulse.extras.music.SpotiMusicHome(library, onPlayTracks = { l, i -> engine.playQueue(l, i); tab = null }, current = track) else LibraryScreen(library, track, style, onPlay = { engine.playQueue(library, it); tab = null }, queue = st.queue, onPlayTracks = { l, i -> engine.playQueue(l, i); tab = null })
-            PowerampTab.SEARCH -> SearchGated(library, track, style, onPlay = { engine.playQueue(library, it); tab = null }, onPlayList = { l, i -> engine.playQueue(l, i); tab = null })
+            PowerampTab.SEARCH -> SearchGated(library, track, style, under = tab == null, onPlay = { engine.playQueue(library, it); tab = null }, onPlayList = { l, i -> engine.playQueue(l, i); tab = null })
             PowerampTab.EFFECTS -> EffectsScreen(engine.equalizer, style, engine = engine, ui = eqUi)
             PowerampTab.QUEUE -> QueueScreen(
                 tracks = st.queue,
@@ -303,7 +303,7 @@ fun PowerampApp(
                             onLyrics = { lyricsOpen = true },
                             onLyricsDismiss = { lyricsOpen = false },
                             onPageOffset = { pullShown = it; pullOffset = it },
-                            onPullDown = { tab = lastTab ?: PowerampTab.LIBRARY },
+                            onPullDown = { com.umutk.pulse.extras.music.MusicNav.pulledBackAt = android.os.SystemClock.uptimeMillis(); tab = lastTab ?: PowerampTab.LIBRARY },
                             // no suggestions under the player: the now playing page is one screen and does not scroll
                             lyricsOpen = lyricsOpen,
                             onEditTags = { tagEdit = true },
@@ -355,13 +355,13 @@ fun PowerampApp(
 
 /** Search is an ad-gated feature in the play build: one short ad opens it for 30 minutes. The foss build and Premium open it at once. */
 @Composable
-private fun SearchGated(library: List<Track>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, onPlayList: (List<Track>, Int) -> Unit) {
+private fun SearchGated(library: List<Track>, current: Track?, style: PowerampStyle, under: Boolean = false, onPlay: (Int) -> Unit, onPlayList: (List<Track>, Int) -> Unit) {
     val ctx = LocalContext.current
     val free = !com.umutk.pulse.ads.PulseAds.ENABLED || com.umutk.pulse.ads.Premium.on(ctx)
     var unlocked by remember { mutableStateOf(free || com.umutk.pulse.ads.AdUnlocks.isOpen(ctx, com.umutk.pulse.ads.AdUnlocks.PASS) || com.umutk.pulse.ads.AdUnlocks.isOpen(ctx, "search")) }
     val gate = com.umutk.pulse.ads.rememberAdGate(tr("Search", "Arama"), tr("Watch a short ad to search your music.", "Müziğinde arama yapmak için kısa bir reklam izle."), key = "search", minutes = 30)
     if (unlocked) {
-        SearchScreen(library, current, style, onPlay = onPlay, onPlayList = onPlayList)
+        SearchScreen(library, current, style, onPlay = onPlay, onPlayList = onPlayList, autoKeyboard = !under)
     } else {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             com.umutk.pulse.PButton(tr("Watch an ad to search", "Aramak için reklam izle"), onClick = { gate { unlocked = true } })
