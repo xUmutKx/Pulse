@@ -532,7 +532,8 @@ fun CircleToSearchScreen(
      *  [deleteAfter] is the camera's temp file: released once decoded, since the
      *  bitmap is already in memory and the file would otherwise linger in cache. */
     fun loadPickedImage(uri: android.net.Uri, deleteAfter: java.io.File? = null) {
-        val maxPixels = 12 * 1000 * 1000
+        // a phone photo is opened at about 4 MP: enough for its text, and it opens, reads and searches at once (12 MP stalled and crashed)
+        val maxPixels = CTS_PHOTO_PIXELS
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val picked = ImageUtils.loadImageUri(context, uri, maxPixels)
             deleteAfter?.delete()
@@ -1265,29 +1266,10 @@ fun CircleToSearchScreen(
     LaunchedEffect(capturedScreenshot) {
         if (CtsAsk.whole && capturedScreenshot != null) { CtsAsk.whole = false; kotlinx.coroutines.delay(200); uploadedImage = capturedScreenshot }
     }
-    // a picture that is opened (gallery, camera, shared) is searched whole at once: no circle is waited for
     var wordSelected by remember { mutableStateOf(false) }
     // the question typed on the bottom line: kept here so the sheet opening or the layout changing never wipes it, and the whole-picture search waits while it is written
     var typed by remember { mutableStateOf("") }
-    LaunchedEffect(uploadedImage) {
-        val up = uploadedImage ?: return@LaunchedEffect
-        // the photo stays whole on screen for a moment (its text can be picked and copied first); the search opens after that,
-        // and not at all once words were picked
-        kotlinx.coroutines.delay(3000)
-        // something is being typed on the bottom line: the search waits for its Enter instead of jumping open under the fingers
-        while (typed.isNotEmpty() && uploadedImage === up) kotlinx.coroutines.delay(300)
-        if (wordSelected) return@LaunchedEffect
-        // a newer picture replaces the one on screen and its open result page at once (it was ignored while the old one was selected)
-        if (selectedBitmap === up || uploadedImage !== up) return@LaunchedEffect
-        if (aiImage != null) aiImage = up
-        val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else up.width
-        val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else up.height
-        selectionRect = Rect(0, 0, viewW, viewH)
-        selectedBitmap = up
-        isSearching = true
-        selectionAnim.snapTo(0f)
-        selectionAnim.animateTo(1f, tween(400))
-    }
+    // an opened photo is never searched by itself: a part is picked (circle, a word, a drag over text) or it is tapped twice for the whole picture
 
     // Translator overlay mode: Circle to Search chrome hidden, the frozen screenshot
     // stays visible as the backdrop under the module's scan/result overlays.
@@ -1656,8 +1638,6 @@ fun CircleToSearchScreen(
     // pipeline, no translation) — shown as tappable words over the frozen capture.
     // Keyed on [ocrScanGeneration] too: picking different OCR languages re-runs the
     // recognition over the same capture with the new whitelist.
-    // pictures already turned straight (never turned twice)
-    val straightened = remember { java.util.Collections.newSetFromMap(java.util.WeakHashMap<Bitmap, Boolean>()) }
     LaunchedEffect(screenshot, ocrScanGeneration) {
         instantWords = null
         instantRegions = null
@@ -1672,12 +1652,7 @@ fun CircleToSearchScreen(
             // No capture-time scan runs for this image (gallery pick, assistant
             // capture): scan here, exactly as before.
             val output = InstantOcrScanner.scan(context, bmp) { instantRegions = it }
-            // leaning text (a photo of a page) is turned straight once and read again, so it is picked and copied line by line
-            val lean = output?.skewDeg ?: 0f
-            if (kotlin.math.abs(lean) in 1.5f..30f && bmp !in straightened) {
-                val flat = withContext(Dispatchers.Default) { runCatching { InstantOcrScanner.rotated(bmp, -lean) }.getOrNull() }
-                if (flat != null) { straightened.add(flat); uploadedImage = flat; return@LaunchedEffect }
-            }
+            // the picture stays as it was opened: it is never turned by a guess from its text (that turned photos and their words the wrong way)
             instantWords = output?.words
             instantOcrDone = true
         } else {
