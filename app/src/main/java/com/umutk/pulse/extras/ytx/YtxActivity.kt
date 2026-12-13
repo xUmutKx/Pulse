@@ -1170,7 +1170,8 @@ fun YtxTubeApp() {
             DownloadQualitySheet(
                 video = video,
                 onDownloadStarted = { msg -> downloadNotice = msg },
-                positionMs = if (player.current?.id == video.id) player.positionMs else 0L,
+                // the place when the sheet opened (read without following it, so the whole screen isn't composed again as the video plays)
+                positionMs = remember(video.id) { androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { if (player.current?.id == video.id) player.positionMs else 0L } },
                 onDismiss = { player.downloadFor = null },
             )
         }
