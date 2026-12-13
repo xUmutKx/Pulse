@@ -122,6 +122,7 @@ fun MapsHub(back: () -> Unit) {
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
     var follow by remember { mutableStateOf(false) }
+    var locOn by remember { mutableStateOf(0) } // bumped when location is switched on here, so the listeners start again
     var hasLoc by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
     val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> hasLoc = r.values.any { it }; if (hasLoc) follow = true }
 
@@ -184,17 +185,19 @@ fun MapsHub(back: () -> Unit) {
             m.uiSettings.setAttributionTintColor(android.graphics.Color.GRAY)
             val last = sp.getString("cam", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
             // the person's own place right away (the phone's last fix), close enough to read the streets; the live fix then takes over
-            val here = if (startAt == "me" && hasLoc) lastFix(ctx) else null
+            // opened again within half an hour: the map carries on where it was left, without jumping back to the person
+            val recent = last != null && last.size >= 4 && System.currentTimeMillis() - last[3].toLong() < 30 * 60_000L
+            val here = if (startAt == "me" && hasLoc && !recent) lastFix(ctx) else null
             if (here != null) me = me ?: here
             // opens on the person: with no saved fix yet, the first fix that comes in centres the map
-            if (startAt == "me" && hasLoc) follow = true
+            if (startAt == "me" && hasLoc && !recent) follow = true
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
-                .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size == 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
+                .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size >= 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
                 .zoom(if (here != null) 16.5 else last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 50.0 else 0.0).build()))
             m.addOnCameraMoveStartedListener { reason -> if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) follow = false }
             m.addOnCameraIdleListener {
                 val c = m.cameraPosition; bearing = c.bearing.toFloat()
-                c.target?.let { t -> sp.edit().putString("cam", "${t.latitude},${t.longitude},${c.zoom}").apply() }
+                c.target?.let { t -> sp.edit().putString("cam", "${t.latitude},${t.longitude},${c.zoom},${System.currentTimeMillis()}").apply() }
                 idleTick++
             }
             m.addOnMapClickListener { p ->
@@ -286,7 +289,7 @@ fun MapsHub(back: () -> Unit) {
 
     // location updates
     @SuppressLint("MissingPermission")
-    DisposableEffect(hasLoc) {
+    DisposableEffect(hasLoc, locOn) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
             override fun onLocationChanged(loc: Location) { if (me == null || loc.provider == LocationManager.GPS_PROVIDER || me?.provider != LocationManager.GPS_PROVIDER) me = loc }
@@ -465,7 +468,19 @@ fun MapsHub(back: () -> Unit) {
             }
             Fab("myLocation", null, follow) {
                 if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
-                else follow = true
+                else {
+                    follow = true
+                    // location switched off on the phone: with root it is turned on here, otherwise the phone's location page opens
+                    val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                    if (android.os.Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled) scope.launch {
+                        val on = com.umutk.pulse.Shell.root == true && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                            com.umutk.pulse.Shell.run("cmd location set-location-enabled true || settings put secure location_mode 3")
+                            kotlinx.coroutines.delay(600); lm.isLocationEnabled
+                        }
+                        if (on) locOn++
+                        else runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }
             }
         }
 
