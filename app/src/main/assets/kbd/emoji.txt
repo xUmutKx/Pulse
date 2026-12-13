@@ -1145,6 +1145,76 @@
 5	🃏	iskambil kartı;joker;kart;card;game;wildcard
 5	🀄	Ejderha;Kızıl Ejder;kızıl ejder mahjong taşı;mahjong;taş;dragon;game;red
 5	🎴	çiçek;çiçekli kart;çiçekli oyun kağıtları;hanafuda;kağıt oyunu;kart;oyun;card;cards;flower;game;Japanese;playing
+5	🂠	iskambil kartı;kart arkası;kart;card;back;playing card
+5	🂡	iskambil kartı;kart;maça;as;maça as;card;playing card;spades;ace;ace of spades
+5	🂢	iskambil kartı;kart;maça;iki;maça iki;card;playing card;spades;two;two of spades
+5	🂣	iskambil kartı;kart;maça;üç;maça üç;card;playing card;spades;three;three of spades
+5	🂤	iskambil kartı;kart;maça;dört;maça dört;card;playing card;spades;four;four of spades
+5	🂥	iskambil kartı;kart;maça;beş;maça beş;card;playing card;spades;five;five of spades
+5	🂦	iskambil kartı;kart;maça;altı;maça altı;card;playing card;spades;six;six of spades
+5	🂧	iskambil kartı;kart;maça;yedi;maça yedi;card;playing card;spades;seven;seven of spades
+5	🂨	iskambil kartı;kart;maça;sekiz;maça sekiz;card;playing card;spades;eight;eight of spades
+5	🂩	iskambil kartı;kart;maça;dokuz;maça dokuz;card;playing card;spades;nine;nine of spades
+5	🂪	iskambil kartı;kart;maça;on;maça on;card;playing card;spades;ten;ten of spades
+5	🂫	iskambil kartı;kart;maça;vale;bacak;maça vale;card;playing card;spades;jack;jack of spades
+5	🂬	iskambil kartı;kart;maça;şövalye;maça şövalye;card;playing card;spades;knight;knight of spades
+5	🂭	iskambil kartı;kart;maça;kız;kraliçe;maça kız;card;playing card;spades;queen;queen of spades
+5	🂮	iskambil kartı;kart;maça;papaz;kral;maça papaz;card;playing card;spades;king;king of spades
+5	🂱	iskambil kartı;kart;kupa;as;kupa as;card;playing card;hearts;ace;ace of hearts
+5	🂲	iskambil kartı;kart;kupa;iki;kupa iki;card;playing card;hearts;two;two of hearts
+5	🂳	iskambil kartı;kart;kupa;üç;kupa üç;card;playing card;hearts;three;three of hearts
+5	🂴	iskambil kartı;kart;kupa;dört;kupa dört;card;playing card;hearts;four;four of hearts
+5	🂵	iskambil kartı;kart;kupa;beş;kupa beş;card;playing card;hearts;five;five of hearts
+5	🂶	iskambil kartı;kart;kupa;altı;kupa altı;card;playing card;hearts;six;six of hearts
+5	🂷	iskambil kartı;kart;kupa;yedi;kupa yedi;card;playing card;hearts;seven;seven of hearts
+5	🂸	iskambil kartı;kart;kupa;sekiz;kupa sekiz;card;playing card;hearts;eight;eight of hearts
+5	🂹	iskambil kartı;kart;kupa;dokuz;kupa dokuz;card;playing card;hearts;nine;nine of hearts
+5	🂺	iskambil kartı;kart;kupa;on;kupa on;card;playing card;hearts;ten;ten of hearts
+5	🂻	iskambil kartı;kart;kupa;vale;bacak;kupa vale;card;playing card;hearts;jack;jack of hearts
+5	🂼	iskambil kartı;kart;kupa;şövalye;kupa şövalye;card;playing card;hearts;knight;knight of hearts
+5	🂽	iskambil kartı;kart;kupa;kız;kraliçe;kupa kız;card;playing card;hearts;queen;queen of hearts
+5	🂾	iskambil kartı;kart;kupa;papaz;kral;kupa papaz;card;playing card;hearts;king;king of hearts
+5	🂿	iskambil kartı;joker;kırmızı joker;kart;card;joker;red joker;playing card
+5	🃁	iskambil kartı;kart;karo;as;karo as;card;playing card;diamonds;ace;ace of diamonds
+5	🃂	iskambil kartı;kart;karo;iki;karo iki;card;playing card;diamonds;two;two of diamonds
+5	🃃	iskambil kartı;kart;karo;üç;karo üç;card;playing card;diamonds;three;three of diamonds
+5	🃄	iskambil kartı;kart;karo;dört;karo dört;card;playing card;diamonds;four;four of diamonds
+5	🃅	iskambil kartı;kart;karo;beş;karo beş;card;playing card;diamonds;five;five of diamonds
+5	🃆	iskambil kartı;kart;karo;altı;karo altı;card;playing card;diamonds;six;six of diamonds
+5	🃇	iskambil kartı;kart;karo;yedi;karo yedi;card;playing card;diamonds;seven;seven of diamonds
+5	🃈	iskambil kartı;kart;karo;sekiz;karo sekiz;card;playing card;diamonds;eight;eight of diamonds
+5	🃉	iskambil kartı;kart;karo;dokuz;karo dokuz;card;playing card;diamonds;nine;nine of diamonds
+5	🃊	iskambil kartı;kart;karo;on;karo on;card;playing card;diamonds;ten;ten of diamonds
+5	🃋	iskambil kartı;kart;karo;vale;bacak;karo vale;card;playing card;diamonds;jack;jack of diamonds
+5	🃌	iskambil kartı;kart;karo;şövalye;karo şövalye;card;playing card;diamonds;knight;knight of diamonds
+5	🃍	iskambil kartı;kart;karo;kız;kraliçe;karo kız;card;playing card;diamonds;queen;queen of diamonds
+5	🃎	iskambil kartı;kart;karo;papaz;kral;karo papaz;card;playing card;diamonds;king;king of diamonds
+5	🃑	iskambil kartı;kart;sinek;as;sinek as;card;playing card;clubs;ace;ace of clubs
+5	🃒	iskambil kartı;kart;sinek;iki;sinek iki;card;playing card;clubs;two;two of clubs
+5	🃓	iskambil kartı;kart;sinek;üç;sinek üç;card;playing card;clubs;three;three of clubs
+5	🃔	iskambil kartı;kart;sinek;dört;sinek dört;card;playing card;clubs;four;four of clubs
+5	🃕	iskambil kartı;kart;sinek;beş;sinek beş;card;playing card;clubs;five;five of clubs
+5	🃖	iskambil kartı;kart;sinek;altı;sinek altı;card;playing card;clubs;six;six of clubs
+5	🃗	iskambil kartı;kart;sinek;yedi;sinek yedi;card;playing card;clubs;seven;seven of clubs
+5	🃘	iskambil kartı;kart;sinek;sekiz;sinek sekiz;card;playing card;clubs;eight;eight of clubs
+5	🃙	iskambil kartı;kart;sinek;dokuz;sinek dokuz;card;playing card;clubs;nine;nine of clubs
+5	🃚	iskambil kartı;kart;sinek;on;sinek on;card;playing card;clubs;ten;ten of clubs
+5	🃛	iskambil kartı;kart;sinek;vale;bacak;sinek vale;card;playing card;clubs;jack;jack of clubs
+5	🃜	iskambil kartı;kart;sinek;şövalye;sinek şövalye;card;playing card;clubs;knight;knight of clubs
+5	🃝	iskambil kartı;kart;sinek;kız;kraliçe;sinek kız;card;playing card;clubs;queen;queen of clubs
+5	🃞	iskambil kartı;kart;sinek;papaz;kral;sinek papaz;card;playing card;clubs;king;king of clubs
+5	🃟	iskambil kartı;joker;beyaz joker;kart;card;joker;white joker;playing card
+5	♔	satranç;beyaz şah;şah;taş;chess;white king;king;piece
+5	♕	satranç;beyaz vezir;vezir;taş;chess;white queen;queen;piece
+5	♖	satranç;beyaz kale;kale;taş;chess;white rook;rook;piece
+5	♗	satranç;beyaz fil;fil;taş;chess;white bishop;bishop;piece
+5	♘	satranç;beyaz at;at;taş;chess;white knight;knight;piece
+5	♙	satranç;beyaz piyon;piyon;taş;chess;white pawn;pawn;piece
+5	♚	satranç;siyah şah;şah;taş;chess;black king;king;piece
+5	♛	satranç;siyah vezir;vezir;taş;chess;black queen;queen;piece
+5	♜	satranç;siyah kale;kale;taş;chess;black rook;rook;piece
+5	♝	satranç;siyah fil;fil;taş;chess;black bishop;bishop;piece
+5	♞	satranç;siyah at;at;taş;chess;black knight;knight;piece
 5	🎭	eğlence;performans;performans sanatı;sahne sanatları;sanat;tiyatro;actor;actress;art;arts;entertainment;mask;performing;theater;theatre;thespian
 5	🖼️	çerçeve;müze;resim;resimli çerçeve;sanat;yağlı boya;art;frame;framed;museum;painting;picture
 5	🎨	boya;boya paleti;palet;ressam;sanat;sanatçı;sanatçı paleti;art;artist;artsy;arty;colorful;creative;entertainment;museum;painter;painting;palette
