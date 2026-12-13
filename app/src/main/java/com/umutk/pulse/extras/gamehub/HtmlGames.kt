@@ -42,12 +42,30 @@ internal object HtmlGames {
         // the games added before the drawn boxes get theirs once
         .onEach { if (!File(dir(c, it.id), COVER_MARK).isFile) runCatching { makeCover(c, it.id, it.name, it.desc) } } +
         // the Arcade pack's games: their own cover where they came with one, a drawn box otherwise
-        ArcadePack.games(c).also { ArcadePack.drawCovers(c, it) }
+        ArcadePack.games(c).also { ArcadePack.drawCovers(c, it) } +
+        runCatching { Online.items(c) }.getOrDefault(emptyList())
 
     fun get(c: Context, pkg: String): Item? = list(c).firstOrNull { it.id == idOf(pkg) }
 
+    /** Web games that live on their own site and are played there (never copied into the app: their licences allow playing them, not handing them out).
+     *  Shown with the web games under "html:on…", with a drawn box. */
+    internal object Online {
+        class Game(val id: String, val name: String, val desc: String, val url: String, val needsGpu: Boolean = false)
+        val ALL = listOf(
+            Game("onvoidstruck", "Voidstruck", "A whole galaxy to fly, land on and walk. Space exploration.", "https://voidstruck.com/play/", needsGpu = true),
+        )
+        fun owns(id: String) = id.startsWith("on") && ALL.any { it.id == id }
+        fun of(id: String) = ALL.firstOrNull { it.id == id }
+        private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("onHidden", emptySet()) ?: emptySet()
+        fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("onHidden", hidden(c) + id).apply() }
+        fun items(c: Context): List<Item> = ALL.filter { it.id !in hidden(c) }.map { g ->
+            if (!File(dir(c, g.id), COVER_MARK).isFile) runCatching { dir(c, g.id).mkdirs(); makeCover(c, g.id, g.name, g.desc) }
+            Item(g.id, g.name, g.desc)
+        }
+    }
+
     private fun save(c: Context, l: List<Item>) {
-        val a = JSONArray(); l.filter { !ArcadePack.owns(it.id) }.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("desc", it.desc)) }
+        val a = JSONArray(); l.filter { !ArcadePack.owns(it.id) && !Online.owns(it.id) }.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("desc", it.desc)) }
         prefs(c).edit().putString("htmlGames", a.toString()).apply()
     }
 
@@ -132,6 +150,7 @@ internal object HtmlGames {
     fun remove(c: Context, pkg: String) {
         val id = idOf(pkg)
         if (ArcadePack.owns(id)) { ArcadePack.hide(c, id); return }
+        if (Online.owns(id)) { Online.hide(c, id); return }
         dir(c, id).deleteRecursively()
         save(c, list(c).filter { it.id != id })
     }
@@ -150,6 +169,10 @@ internal object HtmlGames {
 
     fun open(c: Context, pkg: String) {
         val id = idOf(pkg)
+        Online.of(id)?.let { g ->
+            runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("url", g.url).putExtra("gpu", g.needsGpu).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
+            return
+        }
         if (!File(dir(c, id), "index.html").isFile) return
         runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
     }
@@ -178,6 +201,35 @@ class HtmlGameActivity : Activity() {
         w.isLongClickable = false
         w.setOnLongClickListener { true }
         val shoot = intent.getBooleanExtra("shoot", false)
+        val online = HtmlGames.Online.of(id)
+        if (online != null) {
+            // a game played on its own site: the page is loaded from there, nothing is served from the phone
+            val gpu = intent.getBooleanExtra("gpu", false)
+            w.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    // a game that needs WebGPU opens in the browser when this phone's WebView has none
+                    if (gpu) view.evaluateJavascript("(function(){return !!navigator.gpu})()") { has ->
+                        if (has != "true" && !isFinishing) {
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(online.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            finish()
+                        }
+                    }
+                    if (runner != null || isFinishing) return
+                    runner = ShotRunner(this@HtmlGameActivity, view, HtmlGames.PREFIX + id, false, { cb -> cb(true) }, { }).also { it.start() }
+                }
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val h = request.url.host ?: return true
+                    val home = Uri.parse(online.url).host ?: return true
+                    if (h == home || h.endsWith(".$home")) return false
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    return true
+                }
+            }
+            setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            immersive()
+            w.loadUrl(online.url)
+            return
+        }
         w.webViewClient = object : WebViewClient() {
             // frames of the game are taken for its cover: right after it is added it plays itself for a few seconds, later while it is played
             override fun onPageFinished(view: WebView, url: String?) {
