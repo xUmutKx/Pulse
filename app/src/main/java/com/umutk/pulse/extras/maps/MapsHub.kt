@@ -113,10 +113,11 @@ fun MapsHub(back: () -> Unit) {
     // settings
     var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "dark" else "liberty") }
     var threeD by remember { mutableStateOf(sp.getBoolean("3d", true)) }
+    var cityLayer by remember { mutableStateOf(sp.getBoolean("city", false)) }
     var amoled by remember { mutableStateOf(sp.getBoolean("amoled", T.id == "amoled")) }
     var night by remember { mutableStateOf(sp.getBoolean("night", false)) }
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("amoled", amoled).putBoolean("night", night).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -225,13 +226,15 @@ fun MapsHub(back: () -> Unit) {
     }
 
     // style: reloaded when the source or a look switch changes, then Pulse's layers go on top
-    LaunchedEffect(map, sourceId, threeD, amoled, night) {
+    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer) {
         val m = map ?: return@LaunchedEffect
         val src = MapSources.byId(ctx, sourceId)
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, amoled))) { s ->
             MapSources.decorate(s, threeD, amoled, night)
             MapProps.install(s, night || amoled)
+            MapLife.install(s)
             MapLayers.install(s, ctx, night || amoled || sourceId == "dark")
+            MapLayers.city(s, cityLayer, night || amoled || sourceId == "dark")
             s.addSource(GeoJsonSource("pulse-route", EMPTY))
             s.addSource(GeoJsonSource("pulse-me", EMPTY))
             s.addSource(GeoJsonSource("pulse-pin", EMPTY))
@@ -259,8 +262,15 @@ fun MapsHub(back: () -> Unit) {
     LaunchedEffect(style, idleTick, threeD) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         delay(250)
-        if (!threeD || m.cameraPosition.zoom < 15.5) { MapProps.clear(s); return@LaunchedEffect }
+        if (!threeD || m.cameraPosition.zoom < 15.5) { MapProps.clear(s); MapLife.clear(s); return@LaunchedEffect }
         runCatching { MapProps.update(s, m.projection.visibleRegion.latLngBounds, night || amoled) }
+        runCatching { MapLife.seed(m.projection.visibleRegion.latLngBounds, night || amoled) }
+        // fish and birds move about ten times a second while the map stands (a new camera position starts this again)
+        var last = System.nanoTime()
+        while (true) {
+            delay(100)
+            val now = System.nanoTime(); runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }; last = now
+        }
     }
     // the first time Maps opens without the location permission, it asks (so it can open where the person is)
     LaunchedEffect(Unit) {
@@ -532,6 +542,7 @@ fun MapsHub(back: () -> Unit) {
                 Switch(tr("3D buildings", "3D binalar"), threeD) { threeD = it; save() }
                 Switch(tr("AMOLED black", "AMOLED siyah"), amoled) { amoled = it; save() }
                 Switch(tr("City lights", "Şehir ışıkları"), night) { night = it; save() }
+                Switch(tr("City layer (borders and names)", "Şehir katmanı (sınırlar ve adlar)"), cityLayer) { cityLayer = it; save() }
                 Text(tr("Opens at", "Açılışta"), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PChip(startAt == "me", tr("My location", "Konumum")) { startAt = "me"; save(); if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }

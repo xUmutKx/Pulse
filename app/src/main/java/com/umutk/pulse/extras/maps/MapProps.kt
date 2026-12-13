@@ -23,7 +23,12 @@ import kotlin.math.sqrt
  * town streets (a soft light under it at night), trees along small streets and in parks and woods. They are small
  * extruded shapes, so they stand up in 3D like the buildings.
  */
+/** A water area on screen with its bounding box (a quick test first, the polygon only when inside the box). */
+internal class Wet(val poly: JSONArray, val w: Double, val e: Double, val s: Double, val n: Double)
+
 object MapProps {
+    /** The water areas the last rebuild found on screen (the fish swim in them). */
+    @Volatile internal var lastWater: List<Wet> = emptyList()
     private const val SRC = "pulse-props"
     private const val LIGHT_SRC = "pulse-lamps"
     private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
@@ -74,7 +79,6 @@ object MapProps {
     private fun build(roads: List<String>, green: List<String>, area: LatLngBounds, night: Boolean, water: List<String> = emptyList()): Pair<String, String> {
         val out = JSONArray(); val lights = JSONArray()
         // the water areas on screen with their bounding boxes (a quick test first, the polygon only when inside the box)
-        class Wet(val poly: JSONArray, val w: Double, val e: Double, val s: Double, val n: Double)
         val wet = ArrayList<Wet>()
         for (j in water) {
             val g = runCatching { JSONObject(j).optJSONObject("geometry") }.getOrNull() ?: continue
@@ -91,6 +95,7 @@ object MapProps {
                 wet += Wet(poly, w, e, so, n)
             }
         }
+        lastWater = wet
         fun inWater(lon: Double, lat: Double) = wet.any { lon >= it.w && lon <= it.e && lat >= it.s && lat <= it.n && inPoly(lon, lat, it.poly) }
         val lat0 = area.center.latitude
         val mx = cos(Math.toRadians(lat0)) * 111320.0; val my = 110540.0
@@ -209,7 +214,7 @@ object MapProps {
     }
 
     /** Even-odd test against the outer ring and its holes. */
-    private fun inPoly(x: Double, y: Double, poly: JSONArray): Boolean {
+    internal fun inPoly(x: Double, y: Double, poly: JSONArray): Boolean {
         var inside = false
         for (r in 0 until poly.length()) {
             val ring = poly.getJSONArray(r); var j = ring.length() - 1

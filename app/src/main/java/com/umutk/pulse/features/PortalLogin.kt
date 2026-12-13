@@ -208,7 +208,7 @@ fun PortalLoginCard() {
     PCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             com.umutk.pulse.PIcon("wifi", Look.accent, 20.dp)
-            Text(tr("Wi-Fi sign-in (KYK, GSBWIFI…)", "Wi-Fi girişi (KYK, GSBWIFI…)"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Text(tr("Wi-Fi sign-in page (any network: dorm, hotel, café…)", "Wi-Fi giriş sayfası (her ağ: yurt, otel, kafe…)"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
             com.umutk.pulse.PIcon(if (open) "chevronUp" else "chevronDown", T.sub, 20.dp, Modifier.clickable { open = !open }.padding(4.dp))
         }
         if (open) {

@@ -93,6 +93,37 @@ object MapLayers {
             PropertyFactory.circleColor("#F2B705"), PropertyFactory.circleRadius(7f),
             PropertyFactory.circleStrokeColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f)))
     }
+    /**
+     * The city layer: the borders of provinces, districts and neighbourhoods as dashed lines and the names of cities,
+     * towns, districts and neighbourhoods in large letters (from the map's own tiles), shown with its switch.
+     */
+    fun city(s: Style, on: Boolean, dark: Boolean) {
+        val src = s.sources.firstOrNull { it is VectorSource }?.id ?: return
+        runCatching {
+            if (s.getLayer("pulse-city") == null) s.addLayer(org.maplibre.android.style.layers.LineLayer("pulse-city", src).withSourceLayer("boundary").withProperties(
+                PropertyFactory.lineColor(if (dark) "#8E7CFF" else "#6A4FD8"),
+                PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(6, 0.8f), Expression.stop(14, 2.2f))),
+                PropertyFactory.lineDasharray(arrayOf(3f, 2f)),
+                PropertyFactory.lineOpacity(0.85f),
+            ).also { it.setFilter(Expression.all(Expression.gte(Expression.toNumber(Expression.get("admin_level")), Expression.literal(4)),
+                Expression.lte(Expression.toNumber(Expression.get("admin_level")), Expression.literal(10)), Expression.neq(Expression.get("maritime"), Expression.literal(1)))) })
+            if (s.getLayer("pulse-city-names") == null) s.addLayer(SymbolLayer("pulse-city-names", src).withSourceLayer("place").withProperties(
+                PropertyFactory.textField(Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))),
+                PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+                PropertyFactory.textSize(Expression.match(Expression.get("class"), Expression.literal(13f),
+                    Expression.stop("city", 20f), Expression.stop("town", 17f), Expression.stop("suburb", 15f))),
+                PropertyFactory.textTransform("uppercase"),
+                PropertyFactory.textLetterSpacing(0.08f),
+                PropertyFactory.textColor(if (dark) "#C9C0FF" else "#4A33B0"),
+                PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"),
+                PropertyFactory.textHaloWidth(1.6f),
+            ).also { it.setFilter(Expression.match(Expression.get("class"), Expression.literal(false),
+                Expression.stop("city", true), Expression.stop("town", true), Expression.stop("suburb", true), Expression.stop("quarter", true), Expression.stop("neighbourhood", true))) })
+        }
+        val v = PropertyFactory.visibility(if (on) "visible" else "none")
+        s.getLayer("pulse-city")?.setProperties(v); s.getLayer("pulse-city-names")?.setProperties(v)
+    }
+
     fun refreshSaved(s: Style?, c: Context) { (s?.getSource("pulse-saved") as? GeoJsonSource)?.setGeoJson(MapBookmarks.geoJson(c)) }
 
     /** The named place under a tap (any place layer of the style or Pulse's), or null. */
