@@ -8,8 +8,21 @@
   <a href="https://github.com/xUmutKx/Pulse/commits/main"><img src="https://img.shields.io/github/last-commit/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ffb020&label=updated" alt="Last commit"></a>
   <a href="https://github.com/xUmutKx/Pulse/stargazers"><img src="https://img.shields.io/github/stars/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=34d399&logo=github&logoColor=white" alt="Stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff7a2f&label=licence" alt="Licence"></a>
-  <img src="https://img.shields.io/github/repo-size/xUmutKx/Pulse?style=for-the-badge&labelColor=000000&color=ff4d5e&label=size" alt="Repository size">
+  <a href="https://github.com/xUmutKx/Pulse/releases/latest"><img src="https://img.shields.io/badge/full%20APK-55%20MB-ff4d5e?style=for-the-badge&labelColor=000000&logo=android&logoColor=white" alt="Full APK size"></a>
 </p>
+
+<h1 align="center">Pulse</h1>
+<p align="center"><b>One app, every Windows, a whole phone toolkit.</b><br>
+Windows 95 to 11, Material and AMOLED looks for Android, with its own launcher, keyboard, store, maps, files, music and system tools built in.</p>
+
+> **What's new in 2.5.7**
+> - **SetEdit** grew up: Samsung-style groups, clear root / Shizuku / ADB access, display changes that undo themselves after 15 s, and its own launcher icon.
+> - **Charging animation** plays once and can sit at the very top of the screen.
+> - **Maps**: fish in the water and birds in the sky in 3D, plus a city layer with borders and names.
+> - **Files** indexes the phone once and then reads only what changed.
+> - **Keyboard**: money amounts fill the whole suggestion bar ("15dolar" becomes "15$ ≈ … TL").
+> - **Wi-Fi sign-in** works on every network, and Play links no longer loop back into Pulse.
+
 
 <p align="center"><a href="docs/media/Pulse-long.mp4"><img src="docs/media/cover-wide.jpg" width="900" alt="Pulse: Windows 95 to 11, Material and AMOLED looks for Android"></a></p>
 
