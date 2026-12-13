@@ -356,6 +356,8 @@ object Sampler {
             gpu = g, ramCachedMb = cached, swapTotalMb = swapT, swapUsedMb = swapU, rxTotal = rx, txTotal = tx, procs = pc.first, threads = pc.second,
         )
         com.umutk.pulse.widgets.WidgetData.save(ctx, snap.value)
+        // the 30-day battery and performance record (off by default; one line every 5 minutes)
+        runCatching { com.umutk.pulse.features.PerfLog.add(ctx, snap.value) }
         push("cpu", total.toFloat()); push("ram", if (totalMb == 0) 0f else 100f * usedMb / totalMb); push("gpu", g.coerceAtLeast(0).toFloat())
         push("temp", snap.value.cpuTemp); push("bat", bpct.toFloat()); push("ma", kotlin.math.abs(bma).toFloat()); push("down", down.toFloat()); push("up", up.toFloat())
         cores.forEachIndexed { i, cr -> push("c$i", cr.usage.toFloat()) }
