@@ -177,6 +177,7 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanYtxLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenYtxLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberYtxLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.SetEditLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.MsgComposeLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassMsgComposeLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleMsgComposeLauncher" tools:node="remove" />

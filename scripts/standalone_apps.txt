@@ -4,6 +4,7 @@ calendar|CalendarLauncher|Pulse Calendar|Pulse-Calendar|app/src/main/java/com/um
 contacts|ContactsLauncher|Pulse Contacts|Pulse-Contacts|app/src/main/java/com/umutk/pulse/Contacts*.kt,app/src/main/java/com/umutk/pulse/Ct*.kt
 photos|PhotosLauncher|Pulse Photos|Pulse-Photos|app/src/main/java/com/umutk/pulse/Photos*.kt,app/src/main/java/com/umutk/pulse/ImageViewer.kt
 ytx|YtxLauncher|YTXTube|Pulse-YTXTube|app/src/main/java/com/umutk/pulse/extras/ytx
+setedit|SetEditLauncher|Pulse SetEdit|Pulse-SetEdit|app/src/main/java/com/umutk/pulse/extras/setedit
 island|IslandLauncher|Pulse Island|Pulse-Island|app/src/main/java/com/umutk/pulse/extras/island
 camera|CameraLauncher|Pulse Camera|Pulse-Camera|app/src/main/java/com/umutk/pulse/extras/camera
 maps|MapsLauncher|Pulse Maps|Pulse-Maps|app/src/main/java/com/umutk/pulse/extras/maps

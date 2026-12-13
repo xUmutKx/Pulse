@@ -195,14 +195,8 @@ private val tools = listOf(
     Tool("Screen test", "Ekran testi", "fullscreen", wide = true, flow = true) { ScreenTestTool() },
     Tool("Finder", "Bulucu", "search") { FinderTool() },
     Tool("Screen rotation", "Ekran yönü", "rotate") { RotationTool() },
-    Tool("Touch display", "Dokunma gösterimi", "touch", wide = true, flow = true) {
-        ToolGroup(Part(tr("Show touches", "Dokunma noktaları")) { FlagTool("show_touches", tr("Show a dot under every finger", "Her parmağın altında nokta göster")) },
-            Part(tr("Pointer location", "Dokunma çizgileri")) { FlagTool("pointer_location", tr("Show touch lines and coordinates", "Dokunma çizgilerini ve koordinatları göster")) },
-            Part(tr("Motion cues", "Hareket noktaları")) { MotionCueTool() })
-    },
-    Tool("Show touches", "Dokunma noktaları", "touch", inGroup = true) { FlagTool("show_touches", tr("Show a dot under every finger", "Her parmağın altında nokta göster")) },
-    Tool("Pointer location", "Dokunma çizgileri", "pointer", inGroup = true) { FlagTool("pointer_location", tr("Show touch lines and coordinates", "Dokunma çizgilerini ve koordinatları göster")) },
-    Tool("Motion cues", "Hareket noktaları", "motion", inGroup = true) { MotionCueTool() },
+    // show touches and pointer location moved to SetEdit (Troubleshooting); their quick panel tiles stay
+    Tool("Motion cues", "Hareket noktaları", "motion") { MotionCueTool() },
     Tool("Power menu", "Güç menüsü", "power") { PowerMenuTool() },
     Tool("Dink", "Dink", "dink") { Dink() },
     Tool("Screen cover", "Ekran kapağı", "lock", flow = true) { CoverTool() },

@@ -78,7 +78,7 @@ object SysSet {
     private val SCALES = listOf("0" to "Off", "0.25" to "0.25×", "0.5" to "0.5×", "0.75" to "0.75×", "1.0" to "1×", "1.5" to "1.5×", "2.0" to "2×", "5.0" to "5×")
     private val TIMEOUTS = listOf("15000" to "15 s", "30000" to "30 s", "60000" to "1 min", "120000" to "2 min", "300000" to "5 min", "600000" to "10 min", "1800000" to "30 min")
 
-    const val G_DISPLAY = "display"; const val G_ANIM = "anim"; const val G_DEV = "dev"; const val G_BAR = "bar"; const val G_SOUND = "sound"; const val G_LOCK = "lock"; const val G_NET = "net"; const val G_NOTIF = "notif"
+    const val G_DISPLAY = "display"; const val G_ANIM = "anim"; const val G_DEV = "dev"; const val G_BAR = "bar"; const val G_SOUND = "sound"; const val G_LOCK = "lock"; const val G_NET = "net"; const val G_NOTIF = "notif"; const val G_TROUBLE = "trouble"; const val G_A11Y = "a11y"
 
     val CATALOG: List<Key> = listOf(
         // display
@@ -99,8 +99,11 @@ object SysSet {
         Key("global", "development_settings_enabled", "Developer options", "Geliştirici seçenekleri", "Shows the Developer options page in Settings.", "Ayarlar'da Geliştirici seçenekleri sayfasını gösterir.", Kind.Toggle, G_DEV),
         Key("global", "adb_enabled", "USB debugging", "USB hata ayıklama", "A computer can run commands over USB.", "Bilgisayar USB üzerinden komut çalıştırabilir.", Kind.Toggle, G_DEV),
         Key("global", "stay_on_while_plugged_in", "Stay awake while charging", "Şarjdayken uyanık kal", "The screen does not turn off while charging.", "Şarj olurken ekran kapanmaz.", Kind.Toggle, G_DEV, off = "0", on = "7"),
-        Key("system", "show_touches", "Show touches", "Dokunmaları göster", "A dot under every touch.", "Her dokunmanın altında bir nokta.", Kind.Toggle, G_DEV),
-        Key("system", "pointer_location", "Pointer location", "İşaretçi konumu", "Touch coordinates and paths on top of the screen.", "Dokunma koordinatları ve izleri ekranın üstünde.", Kind.Toggle, G_DEV),
+        Key("system", "show_touches", "Show touches", "Dokunmaları göster", "A dot under every touch.", "Her dokunmanın altında bir nokta.", Kind.Toggle, G_TROUBLE),
+        Key("system", "pointer_location", "Pointer location", "İşaretçi konumu", "Touch coordinates and paths on top of the screen.", "Dokunma koordinatları ve izleri ekranın üstünde.", Kind.Toggle, G_TROUBLE),
+        Key("secure", "anr_show_background", "Background ANRs", "Arka plan ANR'leri", "A dialog when an app in the background stops answering.", "Arka plandaki uygulama yanıt vermeyince pencere gösterir.", Kind.Toggle, G_TROUBLE),
+        Key("secure", "show_first_crash_dialog_dev_option", "Always show crash dialog", "Çökme penceresini hep göster", "Every crash shows its dialog, not only the first.", "Her çökmede pencere çıkar, yalnız ilkinde değil.", Kind.Toggle, G_TROUBLE),
+        Key("global", "debug_view_attributes", "View attribute inspection", "Görünüm özelliği denetimi", "Layout tools can read every view's attributes.", "Düzen araçları her görünümün özelliklerini okuyabilir.", Kind.Toggle, G_TROUBLE),
         Key("global", "always_finish_activities", "Don't keep activities", "Etkinlikleri tutma", "Every screen is closed as soon as you leave it.", "Her ekran çıkıldığı anda kapanır.", Kind.Toggle, G_DEV),
         Key("global", "force_resizable_activities", "Resizable apps", "Yeniden boyutlanan uygulamalar", "Every app may go into split screen and windows.", "Her uygulama bölünmüş ekrana ve pencereye girebilir.", Kind.Toggle, G_DEV),
         Key("global", "enable_freeform_support", "Free windows", "Serbest pencereler", "Apps can open as floating windows (after a restart).", "Uygulamalar yüzen pencere olarak açılabilir (yeniden başlatınca).", Kind.Toggle, G_DEV),
@@ -128,7 +131,10 @@ object SysSet {
         Key("secure", "lockscreen.power_button_instantly_locks", "Power button locks at once", "Güç düğmesi hemen kilitler", "The phone locks as soon as power is pressed.", "Güce basınca telefon hemen kilitlenir.", Kind.Toggle, G_LOCK),
         Key("system", "screen_brightness_mode", "Adaptive brightness", "Uyarlanır parlaklık", "Brightness follows the light around.", "Parlaklık ortam ışığını izler.", Kind.Toggle, G_DISPLAY),
         Key("secure", "night_display_activated", "Night light", "Gece ışığı", "Warmer colours for the evening.", "Akşam için daha sıcak renkler.", Kind.Toggle, G_DISPLAY),
-        Key("secure", "font_weight_adjustment", "Bold text", "Kalın yazı", "Every text a step heavier (Android 12+).", "Tüm yazılar bir kademe kalın (Android 12+).", Kind.Toggle, G_DISPLAY, off = "0", on = "300"),
+        Key("secure", "font_weight_adjustment", "Bold text", "Kalın yazı", "Every text a step heavier (Android 12+).", "Tüm yazılar bir kademe kalın (Android 12+).", Kind.Toggle, G_A11Y, off = "0", on = "300"),
+        Key("secure", "high_text_contrast_enabled", "High contrast text", "Yüksek karşıtlıklı yazı", "Text gets a dark or light outline.", "Yazılar koyu ya da açık kenarlık alır.", Kind.Toggle, G_A11Y),
+        Key("secure", "accessibility_display_inversion_enabled", "Colour inversion", "Renkleri ters çevir", "Every colour on the screen is inverted.", "Ekrandaki tüm renkler ters çevrilir.", Kind.Toggle, G_A11Y),
+        Key("secure", "reduce_bright_colors_activated", "Extra dim", "Ekstra karartma", "The screen goes dimmer than the lowest brightness (Android 12+).", "Ekran en düşük parlaklıktan da kararır (Android 12+).", Kind.Toggle, G_A11Y),
         Key("global", "low_power", "Battery saver", "Pil tasarrufu", "The system's battery saver.", "Sistemin pil tasarrufu.", Kind.Toggle, G_DISPLAY),
         // notifications
         Key("global", "heads_up_notifications_enabled", "Pop-up notifications", "Açılır bildirimler", "New notifications float over the screen.", "Yeni bildirimler ekranın üstünde belirir.", Kind.Toggle, G_NOTIF),
@@ -156,6 +162,24 @@ object SysSet {
         "wifi" to "Wi-Fi", "mobile" to tr("Mobile signal", "Mobil sinyal"), "airplane" to tr("Airplane", "Uçak modu"), "ethernet" to "Ethernet",
         "battery" to tr("Battery", "Pil"), "clock" to tr("Clock", "Saat"), "data_saver" to tr("Data saver", "Veri tasarrufu"), "managed_profile" to tr("Work profile", "İş profili"),
     )
+
+    // ---- who may write what ----
+    private val PUBLIC_SYSTEM = setOf("font_scale", "screen_off_timeout", "accelerometer_rotation", "user_rotation", "screen_brightness", "screen_brightness_mode",
+        "haptic_feedback_enabled", "sound_effects_enabled", "dtmf_tone", "vibrate_when_ringing")
+    fun canSystem(c: Context) = runCatching { Settings.System.canWrite(c) }.getOrDefault(false)
+    fun canSecure(c: Context) = c.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == android.content.pm.PackageManager.PERMISSION_GRANTED
+    fun privileged() = Privilege.mode != Privilege.Mode.None
+    /** True when this key can really be written now (else the row is shown off, with what it needs). */
+    fun canWrite(c: Context, h: String, k: String) = canSecure(c) || privileged() || (h == "system" && k in PUBLIC_SYSTEM && canSystem(c))
+    /** With root or Shizuku, Pulse gives itself the secure settings permission, so later writes need neither. */
+    fun grantSecure(c: Context): Boolean {
+        if (!privileged()) runCatching { Privilege.detect() }
+        if (privileged()) Privilege.run("pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS")
+        return canSecure(c)
+    }
+    fun adbGrant(c: Context) = "adb shell pm grant ${c.packageName} android.permission.WRITE_SECURE_SETTINGS"
+    /** Display keys that can leave the phone hard to use: their change goes back by itself after 15 s unless kept. */
+    val CRITICAL = setOf("font_scale", "peak_refresh_rate", "min_refresh_rate", "font_weight_adjustment", "accessibility_display_inversion_enabled", "wm/density")
 
     // ---- the old values, kept the first time Pulse changes a key ----
     private const val NONE = "\u0000none"
@@ -267,11 +291,12 @@ object SysSet {
 }
 
 private val GROUPS = listOf(
-    SysSet.G_DISPLAY to ("Display" to "Ekran"), SysSet.G_ANIM to ("Animation speed" to "Animasyon hızı"), SysSet.G_DEV to ("Developer options" to "Geliştirici seçenekleri"),
-    SysSet.G_BAR to ("Status bar" to "Durum çubuğu"), SysSet.G_SOUND to ("Sound and touch" to "Ses ve dokunma"),
-    SysSet.G_LOCK to ("Lock screen and waking" to "Kilit ekranı ve uyanma"), SysSet.G_NOTIF to ("Notifications" to "Bildirimler"), SysSet.G_NET to ("Network" to "Ağ"),
+    SysSet.G_NET to ("Connections" to "Bağlantılar"), SysSet.G_NOTIF to ("Notifications" to "Bildirimler"), SysSet.G_SOUND to ("Sounds and vibration" to "Sesler ve titreşim"),
+    SysSet.G_DISPLAY to ("Display" to "Ekran"), SysSet.G_LOCK to ("Lock screen" to "Kilit ekranı"), SysSet.G_BAR to ("Status bar" to "Durum çubuğu"),
+    SysSet.G_A11Y to ("Accessibility" to "Erişilebilirlik"), SysSet.G_ANIM to ("Animation speed" to "Animasyon hızı"),
+    SysSet.G_DEV to ("Developer options" to "Geliştirici seçenekleri"), SysSet.G_TROUBLE to ("Troubleshooting" to "Sorun giderme"),
 )
-private fun groupIcon(g: String) = when (g) { SysSet.G_DISPLAY -> "phone"; SysSet.G_ANIM -> "speed"; SysSet.G_DEV -> "bug"; SysSet.G_BAR -> "notifications"; SysSet.G_LOCK -> "lock"; SysSet.G_NOTIF -> "bell"; SysSet.G_NET -> "wifi"; else -> "volume" }
+private fun groupIcon(g: String) = when (g) { SysSet.G_DISPLAY -> "phone"; SysSet.G_ANIM -> "speed"; SysSet.G_DEV -> "bug"; SysSet.G_BAR -> "notifications"; SysSet.G_LOCK -> "lock"; SysSet.G_NOTIF -> "bell"; SysSet.G_NET -> "wifi"; SysSet.G_TROUBLE -> "touch"; SysSet.G_A11Y -> "scale"; else -> "volume" }
 
 /** The page: the tweaks in collapsible sections, then every key of the three hives with plain names, a search over all of it, and Undo all. */
 @Composable
@@ -291,8 +316,18 @@ fun SysSetPage(onBack: () -> Unit) {
     var rows by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     val open = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(hive, rev, tab) { if (tab == 1) rows = withContext(Dispatchers.IO) { SysSet.readHive(ctx, hive) } }
-    fun done(ok: Boolean) { note = if (ok) "" else tr("Not allowed: needs root, Shizuku or the secure settings permission", "İzin yok: root, Shizuku ya da güvenli ayar izni gerekir"); rev++ }
-    fun set(k: SysSet.Key, v: String?) { scope.launch { done(withContext(Dispatchers.IO) { SysSet.write(ctx, k.hive, k.key, v) }) } }
+    fun done(ok: Boolean) { note = if (ok) "" else tr("Not changed: the phone did not allow it. Give the access below.", "Değişmedi: telefon izin vermedi. Aşağıdaki izni verin."); rev++ }
+    var pending by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
+    LaunchedEffect(Unit) { withContext(Dispatchers.IO) { if (!SysSet.privileged()) runCatching { Privilege.detect() } }; rev++ }
+    fun set(k: SysSet.Key, v: String?) {
+        if (!SysSet.canWrite(ctx, k.hive, k.key)) { note = tr("${k.name}: needs root, Shizuku or the ADB permission below.", "${k.name}: root, Shizuku ya da aşağıdaki ADB izni gerekir."); return }
+        val old = SysSet.read(ctx, k.hive, k.key)
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { SysSet.write(ctx, k.hive, k.key, v) }
+            done(ok)
+            if (ok && k.key in SysSet.CRITICAL) pending = Triple(k.hive, k.key, old)
+        }
+    }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -317,6 +352,7 @@ fun SysSetPage(onBack: () -> Unit) {
 
         val catState = androidx.compose.foundation.lazy.rememberLazyListState()
         if (tab == 0) LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollBar(catState, T.accent), state = catState) {
+            item(key = "access") { AccessCard(rev) { rev++ } }
             GROUPS.forEach { (g, names) ->
                 val keys = SysSet.CATALOG.filter { it.group == g && hit(it.name, it.key, it.desc) }
                 val extraDensity = g == SysSet.G_DISPLAY && hit(tr("Display size", "Ekran boyutu"), "density", "dpi")
@@ -338,11 +374,12 @@ fun SysSetPage(onBack: () -> Unit) {
                 }
                 items(keys, key = { "k_" + it.hive + it.key }) { k ->
                     val v = remember(rev, k.key) { SysSet.read(ctx, k.hive, k.key) }
-                    when (k.kind) {
-                        SysSet.Kind.Toggle -> SetLine(null, k.name, k.desc, null, { set(k, if (v == k.on) k.off else k.on) }) { PSwitch(v == k.on, { set(k, if (it) k.on else k.off) }) }
+                    val can = remember(rev, k.key) { SysSet.canWrite(ctx, k.hive, k.key) }
+                    Box(Modifier.graphicsLayer { alpha = if (can) 1f else .45f }) { when (k.kind) {
+                        SysSet.Kind.Toggle -> SetLine(null, k.name, k.desc, null, { set(k, if (v == k.on) k.off else k.on) }) { PSwitch(v == k.on, { set(k, if (it) k.on else k.off) }, enabled = can) }
                         SysSet.Kind.Choice -> SetLine(null, k.name, k.desc, k.choices.firstOrNull { c -> v?.toFloatOrNull()?.let { it == c.first.toFloatOrNull() } ?: (v == c.first) }?.second ?: (v ?: "—"), { choose = k })
                         else -> SetLine(null, k.name, k.desc, v ?: "—", { edit = Triple(k.hive, k.key, v.orEmpty()) })
-                    }
+                    } }
                 }
                 if (extraBar) {
                     item(key = "battery") {
@@ -392,8 +429,28 @@ fun SysSetPage(onBack: () -> Unit) {
         val now = SysSet.densityNow(ctx)
         val opts = listOf(null) + listOf(-80, -60, -40, -20, 20, 40, 60).map { (now + it).coerceAtLeast(200) }.distinct()
         ChoiceDialog(tr("Display size", "Ekran boyutu"), opts.map { it?.let { d -> "$d dpi" } ?: tr("Phone's own", "Telefonun kendi") }, -1, { i ->
-            scope.launch { done(withContext(Dispatchers.IO) { SysSet.setDensity(ctx, opts[i]) }) }
+            val was = SysSet.densityNow(ctx)
+            scope.launch { val ok = withContext(Dispatchers.IO) { SysSet.setDensity(ctx, opts[i]) }; done(ok); if (ok) pending = Triple("wm", "density", was.toString()) }
         }) { askDensity = false }
+    }
+    pending?.let { (h, k, old) ->
+        var left by remember(pending) { mutableIntStateOf(15) }
+        fun revert() {
+            pending = null
+            scope.launch { done(withContext(Dispatchers.IO) { if (h == "wm") SysSet.setDensity(ctx, old?.toIntOrNull()) else SysSet.write(ctx, h, k, old) }) }
+        }
+        LaunchedEffect(pending) { while (left > 0) { kotlinx.coroutines.delay(1000); left-- }; revert() }
+        Dialog(onDismissRequest = {}) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(T.radius)).background(T.panel).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr("Keep this change?", "Bu değişiklik kalsın mı?"), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                Text(tr("It goes back by itself in $left s.", "$left sn sonra kendiliğinden geri alınır."), color = T.sub, fontSize = 14.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PButton(tr("Undo", "Geri al"), compact = true) { revert() }
+                    Spacer(Modifier.weight(1f))
+                    PButton(tr("Keep", "Koru"), compact = true) { pending = null }
+                }
+            }
+        }
     }
     edit?.let { (h, k0, v0) ->
         var k by remember(edit) { mutableStateOf(k0) }
@@ -409,6 +466,39 @@ fun SysSetPage(onBack: () -> Unit) {
                     Spacer(Modifier.weight(1f))
                     PButton(tr("Save", "Kaydet"), compact = true) { val key = k.trim(); if (key.isNotEmpty()) scope.launch { done(withContext(Dispatchers.IO) { SysSet.write(ctx, h, key, v) }) }; edit = null }
                 }
+            }
+        }
+    }
+}
+
+/** What Pulse may change now, and the one step that gives the rest: Write settings, root or Shizuku, or one ADB command. */
+@Composable
+private fun AccessCard(rev: Int, changed: () -> Unit) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val sys = remember(rev) { SysSet.canSystem(ctx) }
+    val sec = remember(rev) { SysSet.canSecure(ctx) || SysSet.privileged() }
+    if (sys && sec) return
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(T.radius)).background(T.accent.copy(alpha = .1f)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(tr("Some settings are off until you give access", "Bazı ayarlar izin verilene kadar kapalı"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (!sys) {
+            Text(tr("Basic ones (font size, timeout, rotation, sounds) need Modify system settings.", "Temel olanlar (yazı boyutu, zaman aşımı, döndürme, sesler) için Sistem ayarlarını değiştirme izni gerekir."), color = T.sub, fontSize = 13.sp)
+            PButton(tr("Allow", "İzin ver"), compact = true) {
+                runCatching { ctx.startActivity(android.content.Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:" + ctx.packageName)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }
+        if (!sec) {
+            Text(tr("The rest (dimmed below) need root, Shizuku, or this command once from a computer:", "Geri kalanlar (aşağıda soluk) için root, Shizuku ya da bilgisayardan bir kez bu komut gerekir:"), color = T.sub, fontSize = 13.sp)
+            val cmd = SysSet.adbGrant(ctx)
+            Text(cmd, color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(T.panel).clickable {
+                ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("adb", cmd))
+            }.padding(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                PButton(tr("Use root or Shizuku", "Root ya da Shizuku kullan"), compact = true) {
+                    if (Privilege.shizukuRunning()) Privilege.requestShizuku()
+                    scope.launch { withContext(Dispatchers.IO) { SysSet.grantSecure(ctx) }; changed() }
+                }
+                PButton(tr("Check again", "Yeniden bak"), compact = true) { changed() }
             }
         }
     }

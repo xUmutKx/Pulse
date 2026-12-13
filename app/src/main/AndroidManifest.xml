@@ -1690,6 +1690,13 @@
         </receiver>
         <!-- the quick reply of an island notification (extras/island/IslandReplyActivity.kt) -->
         <activity android:name="com.umutk.pulse.extras.island.IslandReplyActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize|stateVisible" />
+        <!-- SetEdit (the system settings editor) as an app of its own in the launcher -->
+        <activity-alias android:name=".SetEditLauncher" android:enabled="true" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_setedit" android:roundIcon="@drawable/launch_setedit" android:label="SetEdit">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias android:name=".IslandLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_island" android:roundIcon="@drawable/launch_island" android:label="Island">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -388,6 +388,7 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("GameHubLauncher") -> "gamehub"
             n.endsWith("HealthLauncher") -> "health"
             n.endsWith("IslandLauncher") -> "island"
+            n.endsWith("SetEditLauncher") -> "setedit"
             n.endsWith("KeyboardLauncher") || n.endsWith("KeyboardSettingsActivity") -> "keyboard"
             n.endsWith("PhotoCraftLauncher") -> "studio:photo"
             n.endsWith("FilmCraftLauncher") -> "studio:film"
