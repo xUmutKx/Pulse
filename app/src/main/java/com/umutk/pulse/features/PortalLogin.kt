@@ -54,10 +54,12 @@ object PortalLogin {
     @Volatile private var running = false
     private var lastRun = 0L
     private var watching = false
+    /** Networks tried once already: a portal that refused the saved account is not tried (and announced) again every 30 s. */
+    private val tried = java.util.Collections.synchronizedSet(HashSet<Network>())
 
     /**
      * Signs in by itself the moment a Wi-Fi with a sign-in page is joined (it does not wait for Android's "Sign in to network" notification).
-     * Only with an account saved; at most once every 30 s. Safe to call more than once.
+     * Only with an account saved; once per network, at most once every 30 s. Safe to call more than once.
      */
     fun watch(ctx: Context) {
         val c = ctx.applicationContext
@@ -67,16 +69,17 @@ object PortalLogin {
         val main = Handler(Looper.getMainLooper())
         runCatching {
             cm.registerNetworkCallback(req, object : ConnectivityManager.NetworkCallback() {
+                override fun onLost(network: Network) { tried -= network }
                 override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
                     if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) return
                     if (user(c).isEmpty() || pass(c).isEmpty() || running) return
                     val now = System.currentTimeMillis()
-                    if (now - lastRun < 30_000L) return
-                    lastRun = now; running = true
+                    if (now - lastRun < 30_000L || network in tried) return
+                    lastRun = now; running = true; tried += network
                     main.post {
                         run(c, network, null) { ok ->
                             running = false
-                            Toast.makeText(c, if (ok) tr("Wi-Fi: signed in", "Wi-Fi: giriş yapıldı") else tr("Wi-Fi sign-in did not open the internet", "Wi-Fi girişi interneti açmadı"), Toast.LENGTH_SHORT).show()
+                            if (ok) Toast.makeText(c, tr("Wi-Fi: signed in", "Wi-Fi: giriş yapıldı"), Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -232,8 +235,9 @@ fun PortalLoginCard() {
     }
 }
 
-/** Android's "Sign in to network" notification can open Pulse: it signs in with the saved account and tells the system the portal is done.
- *  With no account saved yet, a small window asks for it right here (user name / TC and password), then signs in. */
+/** Android's "Sign in to network" can open Pulse: with a saved account it signs in unseen and tells the system the portal is done.
+ *  Nothing pops up: with no account saved the request goes on to the phone's own sign-in app, and a failed sign-in only shows a short note
+ *  (it used to open a Pulse window or the browser by itself every time a portal Wi-Fi was joined). */
 class PortalActivity : ComponentActivity() {
     private var net: Network? = null
     private var portal: android.net.CaptivePortal? = null
@@ -246,44 +250,24 @@ class PortalActivity : ComponentActivity() {
         portal = if (android.os.Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL, android.net.CaptivePortal::class.java)
             else @Suppress("DEPRECATION") intent.getParcelableExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL)
         page = intent.getStringExtra(ConnectivityManager.EXTRA_CAPTIVE_PORTAL_URL)
-        if (PortalLogin.user(this).isEmpty() || PortalLogin.pass(this).isEmpty()) {
-            setContent { com.umutk.pulse.LookHost { PortalAsk() } }
-            return
-        }
+        if (PortalLogin.user(this).isEmpty() || PortalLogin.pass(this).isEmpty()) { handOn(); finish(); return }
         signIn()
     }
 
-    private fun signIn() {
-        Toast.makeText(this, tr("Signing in to Wi-Fi…", "Wi-Fi'ye giriş yapılıyor…"), Toast.LENGTH_SHORT).show()
-        PortalLogin.run(this, net, page) { ok ->
-            if (ok) runCatching { portal?.reportCaptivePortalDismissed() }
-            Toast.makeText(this, if (ok) tr("Connected", "Bağlandı") else tr("Sign-in did not open the internet", "Giriş interneti açmadı"), Toast.LENGTH_SHORT).show()
-            if (!ok) page?.let { p -> runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(p))) } }
-            finish()
-        }
+    /** The same request to the phone's own sign-in app (Android's CaptivePortalLogin), never back to Pulse. */
+    private fun handOn() {
+        val i = android.content.Intent(intent).setComponent(null).setPackage(null)
+        val other = runCatching {
+            @Suppress("DEPRECATION") packageManager.queryIntentActivities(i, 0)
+        }.getOrNull().orEmpty().firstOrNull { it.activityInfo.packageName != packageName } ?: return
+        runCatching { startActivity(i.setClassName(other.activityInfo.packageName, other.activityInfo.name)) }
     }
 
-    @Composable
-    private fun PortalAsk() {
-        var user by remember { mutableStateOf("") }
-        var pass by remember { mutableStateOf("") }
-        androidx.compose.ui.window.Dialog(onDismissRequest = { finish() }) {
-            PCard {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    com.umutk.pulse.PIcon("wifi", Look.accent, 20.dp)
-                    Text(tr("Wi-Fi sign-in", "Wi-Fi girişi"), color = T.text, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 8.dp))
-                }
-                PField(user, { user = it }, tr("User name / ID", "Kullanıcı adı / TC"), Modifier.fillMaxWidth(), icon = "person")
-                PField(pass, { pass = it }, tr("Password", "Şifre"), Modifier.fillMaxWidth(), icon = "lock")
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PButton(tr("Sign in", "Giriş yap"), Modifier.weight(1f)) {
-                        if (user.isBlank() || pass.isBlank()) return@PButton
-                        // kept for the next time: the same Wi-Fi signs in by itself from now on (Network page > Wi-Fi sign-in)
-                        PortalLogin.save(this@PortalActivity, user.trim(), pass, PortalLogin.url(this@PortalActivity), PortalLogin.logout(this@PortalActivity))
-                        signIn()
-                    }
-                }
-            }
+    private fun signIn() {
+        PortalLogin.run(this, net, page) { ok ->
+            if (ok) runCatching { portal?.reportCaptivePortalDismissed() }
+            Toast.makeText(this, if (ok) tr("Wi-Fi: signed in", "Wi-Fi: giriş yapıldı") else tr("Wi-Fi sign-in did not open the internet", "Wi-Fi girişi interneti açmadı"), Toast.LENGTH_SHORT).show()
+            finish()
         }
     }
 }
