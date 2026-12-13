@@ -85,6 +85,11 @@ object StoreInstaller {
         return "https://cdn.jsdelivr.net/gh/${m.groupValues[1]}/${m.groupValues[2]}@${m.groupValues[3]}/${m.groupValues[4]}"
     }
 
+    private fun githubRawOf(url: String): String? {
+        val m = Regex("^https://raw\\.githubusercontent\\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$").find(url) ?: return null
+        return "https://github.com/${m.groupValues[1]}/${m.groupValues[2]}/raw/${m.groupValues[3]}/${m.groupValues[4]}"
+    }
+
     private fun baseDir(c: Context, loc: Int) = if (loc == 1) c.filesDir else (c.getExternalFilesDir(null)?.parentFile ?: c.filesDir)
     fun dataDir(c: Context, id: String): File =
         if (id in SmallPack.MEMBERS) File(baseDir(c, location(c)), "extras/${SmallPack.ID}/$id") else File(baseDir(c, location(c)), "extras/$id")
@@ -285,14 +290,16 @@ object StoreInstaller {
         val first = resolveUrl(c, m.url)
         require(first.startsWith("https://")) { "https only" }
         // the pack is in this app's own repository; when the chosen source (GitHub or jsDelivr) does not answer, the other one is tried before it fails
+        // (jsDelivr answers 403 for a repository as large as this one, and raw.githubusercontent.com can answer 403/429 for a while: github.com/<repo>/raw/… is the third way in)
         val other = if (first == m.url) jsDelivrOf(m.url) else m.url
-        try { Downloads.fetchFile(c, first, out, m.boyut) { p -> progress.update { it + (m.id to p) } } }
-        catch (e: CancellationException) { throw e }
-        catch (e: Exception) {
-            if (other == null || other == first) throw e
-            out.delete()
-            Downloads.fetchFile(c, other, out, m.boyut) { p -> progress.update { it + (m.id to p) } }
+        val urls = listOfNotNull(first, other, githubRawOf(m.url)).distinct()
+        var last: Exception? = null
+        for (u in urls) {
+            try { Downloads.fetchFile(c, u, out, m.boyut) { p -> progress.update { it + (m.id to p) } }; last = null; break }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { last = e; out.delete() }
         }
+        last?.let { throw it }
         if (out.length() > m.boyut + EXTRA_LIMIT) throw IOException(tr("File is bigger than listed", "Dosya listedekinden büyük"))
     }
 

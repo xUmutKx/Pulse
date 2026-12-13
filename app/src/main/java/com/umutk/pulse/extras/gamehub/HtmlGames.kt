@@ -309,10 +309,13 @@ internal object ArcadePack {
         val v = com.umutk.pulse.extras.store.StoreInstaller.installedVersion(c, m) ?: return false
         return com.umutk.pulse.extras.store.compareVersions(m.surum, v) <= 0
     }
-    /** Downloads the pack once per run when it is not there (or is older). */
+    @Volatile private var askedAt = 0L
+    /** Downloads the pack when it is not there (or is older); a download that failed (a 403 from one of the hosts) is tried again a minute later, so the Arcade shelf never stays empty for the whole run. */
     fun ensure(c: Context) {
-        if (asked || current(c)) return
-        asked = true
+        if (current(c)) return
+        val now = System.currentTimeMillis()
+        if (asked && now - askedAt < 60_000L) return
+        asked = true; askedAt = now
         val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return
         if (com.umutk.pulse.extras.store.StoreInstaller.state(c, m) != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) runCatching { com.umutk.pulse.extras.store.StoreInstaller.download(c.applicationContext, m) }
     }
