@@ -112,7 +112,7 @@ object PanelsCfg {
     var panelHeight by mutableFloatStateOf(.9f) // part of the screen's height
     var anim by mutableStateOf("slide")          // slide / fade / scale / rotation / book / none
     var animMs by mutableIntStateOf(260)
-    var cols by mutableIntStateOf(4)
+    var cols by mutableIntStateOf(5)
     var iconSize by mutableIntStateOf(48)        // dp
     var iconShape by mutableStateOf("squircle")  // original / circle / squircle / rounded / square / teardrop
     var iconPack by mutableStateOf("")           // an installed icon pack's package, "" none
@@ -169,7 +169,7 @@ object PanelsCfg {
         theme = p.getString("theme", "black") ?: "black"; bgColor = p.getInt("bgColor", 0xFF000000.toInt()); bgAlpha = p.getFloat("bgAlpha", 1f)
         textColor = p.getInt("textColor", 0xFFFFFFFF.toInt()); accentColor = p.getInt("accentColor", 0xFF4CC2FF.toInt()); blur = p.getInt("blur", 40)
         dim = p.getFloat("dim2", 0f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth2", 220); panelY = p.getFloat("panelY", 0f); panelYLand = p.getFloat("panelYLand", 0f)
-        panelHeight = p.getFloat("panelHeight", .9f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 4)
+        panelHeight = p.getFloat("panelHeight", .9f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 5)
         iconSize = p.getInt("iconSize", 48); iconShape = p.getString("iconShape", "squircle") ?: "squircle"; iconPack = p.getString("iconPack", "") ?: ""
         themedIcons = p.getBoolean("themedIcons", false); labels = p.getBoolean("labels", true); labelSize = p.getInt("labelSize", 12)
         labelLines = p.getInt("labelLines", 1); spacing = p.getInt("spacing", 10)

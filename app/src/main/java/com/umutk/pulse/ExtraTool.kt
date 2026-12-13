@@ -333,6 +333,8 @@ open class ExtraToolActivity : ComponentActivity() {
             "studio" -> "launch_studio" to "Studio"
             "camera" -> "launch_camera" to tr("Camera", "Kamera")
             "maps" -> "launch_maps" to tr("Maps", "Haritalar")
+            // SetEdit's own white gear on black in recents (it showed a dark Fluent picture)
+            "setedit" -> "launch_setedit" to "SetEdit"
             else -> return
         }
         val id = resources.getIdentifier(res, "drawable", packageName)

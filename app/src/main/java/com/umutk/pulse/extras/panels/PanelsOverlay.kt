@@ -160,7 +160,14 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
     val wPx = with(androidx.compose.ui.platform.LocalDensity.current) { PanelsCfg.panelWidth.coerceAtLeast(80).dp.toPx() }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PanelsCfg.dim.coerceIn(0f, .9f) * pv))
         // dragged back toward its edge (on the bars, outside it, or anywhere when it has one page), the panel follows and closes when let go past a third
-        .then(if (side == "bottom") Modifier else Modifier.pointerInput(side) {
+        .then(if (side == "bottom") Modifier.pointerInput(side) {
+            // the bottom panel closes when pulled down past a third of its height
+            val hPx = size.height * .45f
+            androidx.compose.foundation.gestures.detectVerticalDragGestures(
+                onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
+                onDragCancel = { dragScope.launch { show.animateTo(1f) } },
+            ) { ch, d -> ch.consume(); dragScope.launch { show.snapTo((show.value - d / hPx).coerceIn(0f, 1f)) } }
+        } else Modifier.pointerInput(side) {
             val out = if (side == "left") -1f else 1f
             detectHorizontalDragGestures(
                 onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
@@ -322,7 +329,8 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
                 val label = remember(it) { itemLabel(c, it) }
                 Cell(label, st, { tap(it) }, { if (it.kind != "folder") menu = it }) { ItemPic(c, it, st) }
             }
-            item { Cell(tr("Add", "Ekle"), st, { close(); PanelsNav.edit = p.id; PanelsActions.openSettings(c) }) { GlyphTile("add", st) } }
+            // the Add tile only shows on an empty panel; items are added in the panel settings
+            if (p.items.isEmpty()) item { Cell(tr("Add", "Ekle"), st, { close(); PanelsNav.edit = p.id; PanelsActions.openSettings(c) }) { GlyphTile("add", st) } }
         }
         folder?.let { f ->
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(st.bg.copy(alpha = 1f)).clickable(remember { MutableInteractionSource() }, null) { folder = null }.padding(10.dp)) {
