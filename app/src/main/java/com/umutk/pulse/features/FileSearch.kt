@@ -97,7 +97,7 @@ object FileSearch {
         if (ws.isEmpty() || q.trim().length < 2) { send(Progress(emptyList(), true)); return@channelFlow }
         fun ok(name: String) = foldName(name).let { n -> ws.all { n.contains(it) } }
         val prefix = root.path.trimEnd('/') + "/"
-        if (FileIndex.covers(root, hidden)) {
+        if (FileIndex.covers(root, hidden) || FileIndex.ready(ctx, root)) {
             send(Progress(ranked(FileIndex.search(q, hidden, 20_000).filter { it.path.startsWith(prefix) && ok(it.name) }.take(limit), ws), true))
             return@channelFlow
         }

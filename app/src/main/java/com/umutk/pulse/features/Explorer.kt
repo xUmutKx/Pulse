@@ -712,7 +712,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         if (com.umutk.pulse.files.home.FilesHomeNav.openSearchAll) {
             searchAll = true; com.umutk.pulse.files.home.FilesHomeNav.openSearchAll = false
             // the names of the whole phone are read now, so the first search answers at once
-            withContext(Dispatchers.IO) { if (FileIndex.isStale()) FileIndex.build(top) }
+            withContext(Dispatchers.IO) { FileIndex.ready(ctx, top) }
         }
     }
     var finding by remember { mutableStateOf(false) }
