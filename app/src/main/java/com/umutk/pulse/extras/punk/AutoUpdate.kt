@@ -108,12 +108,23 @@ object AutoUpdate {
             val off = installedPackages.filter { !it.value.appInfo.enabled }.keys
             todo.removeAll { a -> a.pkg in off || (prefs(c).getString("ghreal_${a.pkg}", null) ?: GitHubRepo.knownReal(a.pkg.removePrefix("gh:"))) in off }
         }
+        // root modules (Magisk, KernelSU, Zygisk, LSPosed and their zips) are never touched by the background updates: a wrong module can stop the phone from booting
+        todo.removeAll { a -> isRootModule(a) }
         var done = 0
         todo.take(15).forEach { a -> if (runCatching { update(c, a) }.isSuccess) done++ }
         if (done > 0) DownloadService.done(c, "autoupdate", "Punk Store", null, t("$done uygulama arka planda güncellendi", "$done apps updated in the background"))
     }
 
+    private val MODULE_WORDS = Regex("magisk|kernelsu|ksu|apatch|zygisk|lsposed|riru|xposed|module", RegexOption.IGNORE_CASE)
+    fun isRootModule(a: AppItem): Boolean {
+        val url = a.apkUrl.substringBefore('?').lowercase()
+        if (url.isNotEmpty() && !url.endsWith(".apk") && !url.endsWith(".apks") && !url.endsWith(".xapk") && a.source != "PLAY") return true
+        val repo = a.extra["repo"].orEmpty()
+        return MODULE_WORDS.containsMatchIn(repo) || (a.source != "PLAY" && MODULE_WORDS.containsMatchIn(a.name))
+    }
+
     private suspend fun update(c: Context, a: AppItem) {
+        check(!isRootModule(a)) { "root module" }
         val dir = File(c.cacheDir, "auto/${a.pkg}").apply { deleteRecursively(); mkdirs() }
         // the same small files as the download queue: Play's compressed copies, the phone's own processor only
         val files: List<DlFile> = if (a.source == "PLAY") {

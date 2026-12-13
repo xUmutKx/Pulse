@@ -361,7 +361,7 @@ fun SteamUpdates(s: Store, onOpen: (String) -> Unit, onNav: (String) -> Unit = {
         if (upd.isNotEmpty()) {
             item { Box(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(Steam.corner.dp)).background(Brush.horizontalGradient(listOf(Steam.greenA, Steam.greenB))).clickable { upd.forEach { s.getOrUpdate(it, ctx) } }.padding(14.dp), contentAlignment = Alignment.Center) { Text(t("Tümünü güncelle (${upd.size})", "Update all (${upd.size})"), color = W, fontWeight = FontWeight.Bold, fontSize = 16.sp) } }
             items(upd, key = { it.pkg }) { a ->
-                Column { AppRow(s, a, onOpen, onIgnore = { s.toggleIgnore(a) }); WhatsNew(s, a) }
+                AppRow(s, a, onOpen, onIgnore = { s.toggleIgnore(a) })
             }
         }
         if (ign.isNotEmpty()) { item { H(t("Yoksayılan güncellemeler", "Ignored updates")) }; items(ign, key = { "i" + it.pkg }) { a -> AppRow(s, a, onOpen, onIgnore = { s.toggleIgnore(a) }, ignored = true) } }
