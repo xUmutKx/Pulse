@@ -784,10 +784,13 @@ private fun ExtraAppsCard() {
         Triple("MapsLauncher", R.drawable.launch_maps, tr("Maps", "Haritalar")),
         Triple("CtsLauncher", R.drawable.launch_cts, "Circle to Search"),
         Triple("PunkLauncher", R.drawable.launch_punk, "Punk Store"),
+        // SetEdit's own launcher entry: on by default, switched off here like any other app (it is only in the full Pulse)
+        Triple("SetEditLauncher", R.drawable.launch_setedit, "SetEdit"),
     // ArtCraft and Punk Store install APK files: they are not in the Play build (their launcher entries are removed from the manifest there); Punk Store needs Android 8
     ).filter {
         (it.first != "ArtCraftLauncher" || (BuildConfig.APK_INSTALL && !BuildConfig.SAFE)) &&
             (it.first != "PunkLauncher" || (BuildConfig.APK_INSTALL && !BuildConfig.SAFE && android.os.Build.VERSION.SDK_INT >= 26)) &&
+            (it.first != "SetEditLauncher" || BuildConfig.APP_CORE) &&
             !Standalone.core
     }
     // the apps in catalogs: a heading before each group
@@ -795,10 +798,10 @@ private fun ExtraAppsCard() {
         (tr("Files and documents", "Dosyalar ve belgeler")) to listOf("FilesLauncher", "PhotosLauncher", "NotesLauncher", "BookmarksLauncher", "EbookLauncher", "VoiceLauncher"),
         (tr("Media", "Medya")) to listOf("MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "ScreenRecLauncher", "PaintLauncher", "ArtCraftLauncher", "YtxLauncher", "CameraLauncher"),
         (tr("Tools and life", "Araçlar ve günlük")) to listOf("GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "MapsLauncher", "TerminalLauncher", "PunkLauncher"),
-        (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
+        (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "SetEditLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
     )
     val routeOf = mapOf("MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "BookmarksLauncher" to "bookmarks", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
-        "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "PanelsLauncher" to "panels", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health", "CameraLauncher" to "camera", "MapsLauncher" to "maps")
+        "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "PanelsLauncher" to "panels", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health", "CameraLauncher" to "camera", "MapsLauncher" to "maps", "SetEditLauncher" to "setedit")
     val ownActivity = mapOf("FilesLauncher" to "FilesActivity", "CalendarLauncher" to "CalendarActivity", "ContactsLauncher" to "ContactsActivity", "ArtCraftLauncher" to "ArtCraftActivity", "PunkLauncher" to "extras.punk.PunkActivity", "YtxLauncher" to "extras.ytx.YtxActivity", "CtsLauncher" to "extras.cts.CtsActivity")
     /** Asks the launcher to put this app on the home screen; the shortcut opens the app directly, whether or not its app-drawer icon is switched on. */
     fun pinToHome(alias: String, label: String, icon: Int) {
@@ -822,7 +825,7 @@ private fun ExtraAppsCard() {
     val fluent = mapOf("YtxLauncher" to "extraYtx", "PunkLauncher" to "extraStore", "FilesLauncher" to "extraFiles", "PhotosLauncher" to "extraPhotos", "CalendarLauncher" to "extraCalendar", "ContactsLauncher" to "extraContacts",
         "PaintLauncher" to "extraPaint", "ClockLauncher" to "extraClock", "CalculatorLauncher" to "extraCalculator", "ArtCraftLauncher" to "extraArtCraft", "MusicLauncher" to "extraMusic", "VideoLauncher" to "extraVideo", "WhiteNoiseLauncher" to "extraWhiteNoise",
         "VoiceLauncher" to "extraVoice", "NotesLauncher" to "extraNotes", "EbookLauncher" to "book", "WeatherLauncher" to "extraWeather", "MessagesLauncher" to "extraMessages",
-        "ScreenRecLauncher" to "extraScreenRec", "NotifHistLauncher" to "extraNotifHist", "LocalSendLauncher" to "extraLocalSend", "KeyboardLauncher" to "extraKeyboard", "PaletteLauncher" to "extraPalette", "BlackOutLauncher" to "extraBlackOut", "PanelsLauncher" to "extraPanels", "IslandLauncher" to "extraIsland", "ExtraStoreLauncher" to "extraStore", "HealthLauncher" to "tool_health", "GameHubLauncher" to "extraGameHub", "CtsLauncher" to "extraCts", "CameraLauncher" to "camera", "MapsLauncher" to "location", "TerminalLauncher" to "run", "BookmarksLauncher" to "bookmark")
+        "ScreenRecLauncher" to "extraScreenRec", "NotifHistLauncher" to "extraNotifHist", "LocalSendLauncher" to "extraLocalSend", "KeyboardLauncher" to "extraKeyboard", "PaletteLauncher" to "extraPalette", "BlackOutLauncher" to "extraBlackOut", "PanelsLauncher" to "extraPanels", "IslandLauncher" to "extraIsland", "ExtraStoreLauncher" to "extraStore", "HealthLauncher" to "tool_health", "GameHubLauncher" to "extraGameHub", "CtsLauncher" to "extraCts", "CameraLauncher" to "camera", "MapsLauncher" to "location", "TerminalLauncher" to "run", "BookmarksLauncher" to "bookmark", "SetEditLauncher" to "tune")
     fun cn(a: String) = android.content.ComponentName(ctx, "com.umutk.pulse." + a)
     // the alias is disabled in the manifest, so "on" is only the enabled state: the default one does not put an icon on the home screen
     fun shown(a: String) = com.umutk.pulse.extras.store.LauncherGlass.shown(ctx, a)
@@ -859,7 +862,7 @@ private fun ExtraAppsCard() {
             val on = state[alias] == true
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clickable { if (alias == "ExtraStoreLauncher") openTool("extrastore") else AppPlace.byAlias(alias)?.run(ctx, openTool) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(40.dp).clickable { if (alias == "ExtraStoreLauncher") openTool("extrastore") else if (alias == "SetEditLauncher") openTool("setedit") else AppPlace.byAlias(alias)?.run(ctx, openTool) }, contentAlignment = Alignment.Center) {
                         val colorIcon = if (T.id == "win11" && IconStyle.of(IconCat.APPS) != "line") fluentColorRes(ctx, FC_APP[alias] ?: "") else 0
                         if (T.id == "win11" && colorIcon == 0) FluentGlyph(fluent[alias] ?: "info", FluentFilled.color(fluent[alias] ?: "info"), 28.dp)
                         else if (colorIcon != 0) Image(painterResource(colorIcon), null, Modifier.size(34.dp))
@@ -1053,7 +1056,7 @@ private val FC_APP = mapOf("CalculatorLauncher" to "calculator", "ClockLauncher"
     "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "GameHubLauncher" to "x_gamehub", "IslandLauncher" to "island", "ArtCraftLauncher" to "artcraft", "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "EbookLauncher" to "notes",
     "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "ExtraStoreLauncher" to "store", "HealthLauncher" to "x_health", "YtxLauncher" to "ytx", "CtsLauncher" to "cts",
     // the apps that had no colour picture here (Terminal and Bookmarks showed the "i" circle, Camera and Maps a plain glyph)
-    "TerminalLauncher" to "x_terminal", "BookmarksLauncher" to "x_bookmarks", "CameraLauncher" to "x_camera", "MapsLauncher" to "x_maps", "PunkLauncher" to "store")
+    "TerminalLauncher" to "x_terminal", "BookmarksLauncher" to "x_bookmarks", "CameraLauncher" to "x_camera", "MapsLauncher" to "x_maps", "PunkLauncher" to "store", "SetEditLauncher" to "settings")
 private val FC_PAGE = mapOf("downloads" to "download", "files" to "files")
 
 

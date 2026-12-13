@@ -63,7 +63,7 @@ object LauncherGlass {
     /** On when switched on, or never touched and on in the manifest (only Pulse's default icon is; every other alias starts off). */
     private fun enabled(c: Context, a: String): Boolean = runCatching {
         val st = c.packageManager.getComponentEnabledSetting(cn(c, a))
-        st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && (a == "IconDefault" || a == COMPOSE))
+        st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && (a == "IconDefault" || a == COMPOSE || a == "SetEditLauncher"))
     }.getOrDefault(false)
 
     private fun set(c: Context, a: String, on: Boolean, swap: Boolean = false) {

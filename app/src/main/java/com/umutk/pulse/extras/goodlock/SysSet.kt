@@ -78,7 +78,7 @@ object SysSet {
     private val SCALES = listOf("0" to "Off", "0.25" to "0.25×", "0.5" to "0.5×", "0.75" to "0.75×", "1.0" to "1×", "1.5" to "1.5×", "2.0" to "2×", "5.0" to "5×")
     private val TIMEOUTS = listOf("15000" to "15 s", "30000" to "30 s", "60000" to "1 min", "120000" to "2 min", "300000" to "5 min", "600000" to "10 min", "1800000" to "30 min")
 
-    const val G_DISPLAY = "display"; const val G_ANIM = "anim"; const val G_DEV = "dev"; const val G_BAR = "bar"; const val G_SOUND = "sound"; const val G_LOCK = "lock"; const val G_NET = "net"; const val G_NOTIF = "notif"; const val G_TROUBLE = "trouble"; const val G_A11Y = "a11y"; const val G_BATTERY = "battery"; const val G_WIFI = "wifi"; const val G_MOBILE = "mobile"
+    const val G_DISPLAY = "display"; const val G_ANIM = "anim"; const val G_DEV = "dev"; const val G_BAR = "bar"; const val G_SOUND = "sound"; const val G_LOCK = "lock"; const val G_NET = "net"; const val G_NOTIF = "notif"; const val G_TROUBLE = "trouble"; const val G_A11Y = "a11y"; const val G_BATTERY = "battery"; const val G_WIFI = "wifi"; const val G_MOBILE = "mobile"; const val G_SIM = "sim"; const val G_GESTURE = "gesture"
 
     val CATALOG: List<Key> = listOf(
         // display
@@ -160,7 +160,12 @@ object SysSet {
         Key("global", "tether_dun_required", "Tethering APN check", "Paylaşım APN denetimi", "0 lets tethering use the normal data APN (some carriers block tethering this way).", "0, paylaşımın normal APN'i kullanmasını sağlar (bazı operatörler böyle engeller).", Kind.Toggle, G_MOBILE),
         Key("global", "preferred_network_mode", "Preferred network", "Tercih edilen ağ", "Which mobile network type the phone looks for first.", "Telefonun önce aradığı mobil ağ türü.", Kind.Choice, G_MOBILE,
             listOf("33" to "5G/4G/3G/2G", "9" to "4G/3G/2G", "11" to tr("4G only", "Yalnız 4G"), "0" to "3G/2G", "1" to tr("2G only", "Yalnız 2G"))),
-        Key("global", "multi_sim_data_call", "Data SIM", "Veri SIM'i", "Which SIM slot carries mobile data (sub id).", "Mobil veriyi hangi SIM'in taşıdığı (abonelik no).", Kind.Text, G_MOBILE),
+        // SIMs (shown as a pick of the phone's SIMs when Pulse can read them, else the subscription number)
+        Key("global", "multi_sim_data_call", "Mobile data SIM", "Mobil veri SIM'i", "Which SIM carries mobile data.", "Mobil veriyi hangi SIM'in taşıdığı.", Kind.Text, G_SIM),
+        Key("global", "multi_sim_voice_call", "Calls SIM", "Arama SIM'i", "Which SIM makes calls (-1 asks every time).", "Aramaların hangi SIM'den yapılacağı (-1 her seferinde sorar).", Kind.Text, G_SIM),
+        Key("global", "multi_sim_sms", "SMS SIM", "SMS SIM'i", "Which SIM sends texts (-1 asks every time).", "SMS'lerin hangi SIM'den gideceği (-1 her seferinde sorar).", Kind.Text, G_SIM),
+        Key("global", "multi_sim_sms_prompt", "Ask SIM for each text", "Her SMS'te SIM sor", "A SIM picker before every text (some phones).", "Her SMS'ten önce SIM seçimi (bazı telefonlar).", Kind.Toggle, G_SIM),
+        Key("global", "multi_sim_voice_prompt", "Ask SIM for each call", "Her aramada SIM sor", "A SIM picker before every call (some phones).", "Her aramadan önce SIM seçimi (bazı telefonlar).", Kind.Toggle, G_SIM),
         Key("global", "zen_mode", "Do not disturb", "Rahatsız etmeyin", "Off, priority only, alarms only or total silence.", "Kapalı, yalnız öncelikli, yalnız alarm ya da tam sessiz.", Kind.Choice, G_NOTIF,
             listOf("0" to tr("Off", "Kapalı"), "1" to tr("Priority only", "Yalnız öncelikli"), "3" to tr("Alarms only", "Yalnız alarm"), "2" to tr("Total silence", "Tam sessiz"))),
         Key("secure", "notification_badging", "App icon badges", "Uygulama simgesi rozetleri", "A dot or number on icons with notifications.", "Bildirimli simgelerde nokta ya da sayı.", Kind.Toggle, G_NOTIF),
@@ -181,6 +186,77 @@ object SysSet {
         Key("global", "wait_for_debugger", "Wait for debugger", "Hata ayıklayıcıyı bekle", "The chosen debug app waits for a debugger to attach.", "Seçilen uygulama hata ayıklayıcıyı bekler.", Kind.Toggle, G_DEV),
         Key("global", "hidden_api_policy", "Hidden API access", "Gizli API erişimi", "1 lets apps use Android's hidden APIs (used by some mods).", "1, uygulamaların gizli API'leri kullanmasına izin verir (bazı modlar kullanır).", Kind.Choice, G_DEV,
             listOf("0" to tr("Default", "Varsayılan"), "1" to tr("Allow", "İzin ver"), "3" to tr("Block", "Engelle"))),
+        // more from AOSP (Settings, SystemUI and the framework read these on most phones)
+        Key("system", "display_color_mode", "Colour mode", "Renk modu", "Natural, boosted, saturated or adaptive colours (some phones).", "Doğal, canlı, doygun ya da uyarlanır renkler (bazı telefonlar).", Kind.Choice, G_DISPLAY,
+            listOf("0" to tr("Natural", "Doğal"), "1" to tr("Boosted", "Canlı"), "2" to tr("Saturated", "Doygun"), "3" to tr("Adaptive", "Uyarlanır"))),
+        Key("secure", "night_display_auto_mode", "Night light schedule", "Gece ışığı zamanı", "Off, at set times, or sunset to sunrise.", "Kapalı, belirli saatlerde ya da gün batımından doğuşa.", Kind.Choice, G_DISPLAY,
+            listOf("0" to tr("None", "Yok"), "1" to tr("Custom times", "Özel saatler"), "2" to tr("Sunset to sunrise", "Gün batımından doğuşa"))),
+        Key("secure", "adaptive_sleep", "Screen attention", "Ekran dikkati", "The screen stays on while you look at it (some phones).", "Ekrana bakarken ekran kapanmaz (bazı telefonlar).", Kind.Toggle, G_DISPLAY),
+        Key("secure", "display_white_balance_enabled", "White balance", "Beyaz dengesi", "Adjusts the white to the light around (some phones).", "Beyazı ortam ışığına göre ayarlar (bazı telefonlar).", Kind.Toggle, G_DISPLAY),
+        Key("secure", "screensaver_enabled", "Screen saver", "Ekran koruyucu", "A clock or photos while charging or docked.", "Şarjda ya da yuvadayken saat veya fotoğraflar.", Kind.Toggle, G_DISPLAY),
+        Key("secure", "screensaver_activate_on_sleep", "Screen saver while charging", "Şarjdayken ekran koruyucu", "Starts the screen saver when the screen would turn off on the charger.", "Şarjdayken ekran kapanacağı zaman ekran koruyucu başlar.", Kind.Toggle, G_DISPLAY),
+        Key("secure", "status_bar_show_vibrate_icon", "Vibrate icon", "Titreşim simgesi", "The vibrate mode icon in the status bar.", "Durum çubuğunda titreşim modu simgesi.", Kind.Toggle, G_BAR),
+        Key("secure", "lock_screen_show_silent_notifications", "Silent notifications on lock screen", "Kilit ekranında sessiz bildirimler", "Silent notifications show on the lock screen too.", "Sessiz bildirimler de kilit ekranında görünür.", Kind.Toggle, G_LOCK),
+        Key("secure", "lockscreen_use_double_line_clock", "Big lock screen clock", "Büyük kilit saati", "The two-line clock when there are no notifications (Android 12+).", "Bildirim yokken iki satırlık saat (Android 12+).", Kind.Toggle, G_LOCK),
+        Key("secure", "lockscreen_show_wallet", "Wallet on lock screen", "Kilit ekranında cüzdan", "The wallet button on the lock screen (Android 13+).", "Kilit ekranında cüzdan düğmesi (Android 13+).", Kind.Toggle, G_LOCK),
+        Key("secure", "lock_screen_show_qr_code_scanner", "QR scanner on lock screen", "Kilit ekranında QR tarayıcı", "The QR scanner button on the lock screen (Android 13+).", "Kilit ekranında QR tarayıcı düğmesi (Android 13+).", Kind.Toggle, G_LOCK),
+        Key("secure", "lockscreen_show_controls", "Device controls on lock screen", "Kilit ekranında cihaz kontrolleri", "Smart home controls without unlocking (Android 12+).", "Kilidi açmadan akıllı ev kontrolleri (Android 12+).", Kind.Toggle, G_LOCK),
+        Key("secure", "doze_tap_gesture", "Tap to check", "Bakmak için dokun", "One tap on the dark screen shows the clock (some phones).", "Karanlık ekrana bir dokunuş saati gösterir (bazı telefonlar).", Kind.Toggle, G_LOCK),
+        Key("secure", "zen_duration", "Do not disturb length", "Rahatsız etmeyin süresi", "How long a quick Do not disturb lasts (-1 asks).", "Hızlı Rahatsız etmeyin ne kadar sürer (-1 sorar).", Kind.Choice, G_NOTIF,
+            listOf("0" to tr("Until turned off", "Kapatılana kadar"), "-1" to tr("Ask every time", "Her seferinde sor"), "60" to "1 h", "120" to "2 h", "240" to "4 h")),
+        Key("secure", "qs_media_resumption", "Media in quick settings", "Hızlı ayarlarda medya", "The last player stays in quick settings after it stops.", "Son çalar durduktan sonra da hızlı ayarlarda kalır.", Kind.Toggle, G_NOTIF),
+        Key("global", "show_notification_channel_warnings", "Channel warnings", "Kanal uyarıları", "A warning when an app posts without a channel.", "Bir uygulama kanalsız bildirim gönderince uyarı.", Kind.Toggle, G_DEV),
+        Key("system", "master_mono", "Mono audio", "Mono ses", "Both ears get the same sound.", "İki kulağa da aynı ses gelir.", Kind.Toggle, G_SOUND),
+        Key("secure", "volume_hush_gesture", "Power and volume up", "Güç ve sesi aç", "What pressing both does: nothing, vibrate or mute.", "İkisine birden basınca: hiçbir şey, titreşim ya da sessiz.", Kind.Choice, G_SOUND,
+            listOf("0" to tr("Nothing", "Hiçbir şey"), "1" to tr("Vibrate", "Titreşim"), "2" to tr("Mute", "Sessiz"))),
+        Key("system", "haptic_feedback_intensity", "Touch vibration strength", "Dokunma titreşimi gücü", "How strong touch vibration is (some phones).", "Dokunma titreşiminin gücü (bazı telefonlar).", Kind.Choice, G_SOUND,
+            listOf("0" to tr("Off", "Kapalı"), "1" to tr("Low", "Düşük"), "2" to tr("Medium", "Orta"), "3" to tr("High", "Yüksek"))),
+        Key("system", "ring_vibration_intensity", "Ring vibration strength", "Zil titreşimi gücü", "How strong the vibration of calls is (some phones).", "Arama titreşiminin gücü (bazı telefonlar).", Kind.Choice, G_SOUND,
+            listOf("0" to tr("Off", "Kapalı"), "1" to tr("Low", "Düşük"), "2" to tr("Medium", "Orta"), "3" to tr("High", "Yüksek"))),
+        Key("system", "notification_vibration_intensity", "Notification vibration strength", "Bildirim titreşimi gücü", "How strong notification vibration is (some phones).", "Bildirim titreşiminin gücü (bazı telefonlar).", Kind.Choice, G_SOUND,
+            listOf("0" to tr("Off", "Kapalı"), "1" to tr("Low", "Düşük"), "2" to tr("Medium", "Orta"), "3" to tr("High", "Yüksek"))),
+        // gestures and buttons
+        Key("secure", "camera_gesture_disabled", "Lift camera gesture off", "Kamera hareketi kapalı", "Turning the wrist no longer opens the camera (some phones).", "Bileği çevirmek kamerayı açmaz (bazı telefonlar).", Kind.Toggle, G_GESTURE),
+        Key("secure", "system_navigation_keys_enabled", "Swipe fingerprint for notifications", "Bildirimler için parmak izi kaydır", "A swipe on the fingerprint sensor opens notifications (some phones).", "Parmak izi okuyucuda kaydırma bildirimleri açar (bazı telefonlar).", Kind.Toggle, G_GESTURE),
+        Key("secure", "one_handed_mode_enabled", "One-handed mode", "Tek el modu", "Swipe down on the bottom edge to bring the screen down (Android 12+).", "Alt kenarda aşağı kaydırınca ekran iner (Android 12+).", Kind.Toggle, G_GESTURE),
+        Key("secure", "swipe_bottom_to_notification_enabled", "Swipe down for notifications", "Bildirimler için aşağı kaydır", "The bottom-edge swipe opens notifications instead (Android 12+).", "Alt kenar kaydırması yerine bildirimleri açar (Android 12+).", Kind.Toggle, G_GESTURE),
+        Key("secure", "assist_long_press_home_enabled", "Hold home for assistant", "Asistan için ana tuşu basılı tut", "Holding home or the gesture bar starts the assistant.", "Ana tuşu ya da hareket çubuğunu basılı tutmak asistanı açar.", Kind.Toggle, G_GESTURE),
+        Key("secure", "search_press_hold_nav_handle_enabled", "Hold the bar for Circle to Search", "Daire çiz ve ara için çubuğu tut", "Holding the gesture bar starts the search (Android 14+).", "Hareket çubuğunu tutmak aramayı açar (Android 14+).", Kind.Toggle, G_GESTURE),
+        Key("global", "power_button_long_press", "Hold power", "Gücü basılı tut", "What holding the power key does (Android 12+).", "Güç tuşunu basılı tutmanın yaptığı (Android 12+).", Kind.Choice, G_GESTURE,
+            listOf("1" to tr("Power menu", "Güç menüsü"), "5" to tr("Assistant", "Asistan"), "0" to tr("Nothing", "Hiçbir şey"))),
+        Key("secure", "emergency_gesture_enabled", "Emergency SOS", "Acil SOS", "Pressing power five times calls for help (Android 12+).", "Güce beş kez basmak yardım çağırır (Android 12+).", Kind.Toggle, G_GESTURE),
+        Key("secure", "silence_gesture", "Reach to silence", "Uzanınca sustur", "Reaching for the phone quiets a call or alarm (Pixel).", "Telefona uzanınca arama ya da alarm susar (Pixel).", Kind.Toggle, G_GESTURE),
+        // battery
+        Key("secure", "adaptive_charging_enabled", "Adaptive charging", "Uyarlanır şarj", "Charges slowly to 100% just before you get up (Pixel).", "Kalkmadan hemen önce %100'e yavaş şarj eder (Pixel).", Kind.Toggle, G_BATTERY),
+        Key("global", "app_auto_restriction_enabled", "Auto restrict apps", "Uygulamaları kendiliğinden kısıtla", "Apps that drain the battery are limited by themselves.", "Pili hızlı tüketen uygulamalar kendiliğinden kısıtlanır.", Kind.Toggle, G_BATTERY),
+        Key("global", "settings_enable_monitor_phantom_procs", "Phantom process killer", "Hayalet işlem öldürücü", "Android 12+ kills child processes of apps (Termux and the like); off keeps them.", "Android 12+ uygulamaların alt işlemlerini öldürür (Termux gibi); kapalı tutar.", Kind.Toggle, G_DEV, off = "false", on = "true"),
+        Key("global", "cached_apps_freezer", "Freeze cached apps", "Önbellekteki uygulamaları dondur", "Apps in the background are frozen until used (after a restart).", "Arka plandaki uygulamalar kullanılana kadar dondurulur (yeniden başlatınca).", Kind.Choice, G_DEV,
+            listOf("device_default" to tr("Default", "Varsayılan"), "enabled" to tr("On", "Açık"), "disabled" to tr("Off", "Kapalı"))),
+        // developer
+        Key("global", "disable_window_blurs", "Window blurs off", "Pencere bulanıklığı kapalı", "No blurred backgrounds behind windows (Android 12+).", "Pencerelerin arkasında bulanık arka plan olmaz (Android 12+).", Kind.Toggle, G_DEV),
+        Key("global", "force_allow_on_external", "Apps on external storage", "Harici depolamada uygulamalar", "Any app may be moved to an SD card.", "Her uygulama SD karta taşınabilir.", Kind.Toggle, G_DEV),
+        Key("global", "enable_non_resizable_multi_window", "Split screen for every app", "Her uygulamaya bölünmüş ekran", "Apps that refuse split screen are put in it anyway (Android 12+).", "Bölünmüş ekranı reddedenler de girer (Android 12+).", Kind.Toggle, G_DEV),
+        Key("global", "force_desktop_mode_on_external_displays", "Desktop mode on screens", "Ekranlarda masaüstü modu", "A desktop on a connected screen (after a restart).", "Bağlı ekranda masaüstü (yeniden başlatınca).", Kind.Toggle, G_DEV),
+        Key("global", "debug.force_rtl", "Right-to-left layout", "Sağdan sola düzen", "Every screen is laid out right to left.", "Her ekran sağdan sola dizilir.", Kind.Toggle, G_TROUBLE),
+        Key("global", "tether_offload_disabled", "Tethering offload off", "Paylaşım hızlandırma kapalı", "Hotspot traffic goes through the processor, not the modem's shortcut.", "Erişim noktası trafiği modemin kısa yolu yerine işlemciden geçer.", Kind.Toggle, G_DEV),
+        // Wi-Fi and connections
+        Key("global", "wifi_wakeup_enabled", "Turn Wi-Fi on by itself", "Wi-Fi'yi kendiliğinden aç", "Wi-Fi comes back near saved networks, like home.", "Ev gibi kayıtlı ağların yakınında Wi-Fi açılır.", Kind.Toggle, G_WIFI),
+        Key("global", "wifi_connected_mac_randomization_enabled", "Random MAC address", "Rastgele MAC adresi", "Each network sees a made-up address.", "Her ağ uydurma bir adres görür.", Kind.Toggle, G_WIFI),
+        Key("global", "captive_portal_use_https", "Sign-in check over HTTPS", "Giriş denetimi HTTPS ile", "The sign-in page check uses a secure address.", "Giriş sayfası denetimi güvenli adres kullanır.", Kind.Toggle, G_WIFI),
+        Key("global", "captive_portal_http_url", "Sign-in check address", "Giriş denetimi adresi", "The page Android loads to find sign-in pages (empty: Google's).", "Android'in giriş sayfasını bulmak için açtığı sayfa (boş: Google'ınki).", Kind.Text, G_WIFI),
+        Key("global", "network_avoid_bad_wifi", "Avoid poor Wi-Fi", "Zayıf Wi-Fi'den kaçın", "Uses mobile data when Wi-Fi has no internet (1 on).", "Wi-Fi'de internet yoksa mobil veriyi kullanır (1 açık).", Kind.Toggle, G_WIFI),
+        Key("global", "airplane_mode_radios", "Airplane mode turns off", "Uçak modu kapatır", "Which radios airplane mode turns off (cell, bluetooth, wifi, nfc).", "Uçak modunun kapattığı radyolar (cell, bluetooth, wifi, nfc).", Kind.Text, G_NET),
+        Key("global", "airplane_mode_toggleable_radios", "Allowed in airplane mode", "Uçak modunda açılabilir", "Radios you may turn back on in airplane mode.", "Uçak modunda yeniden açılabilen radyolar.", Kind.Text, G_NET),
+        Key("global", "wfc_ims_enabled", "Wi-Fi calling", "Wi-Fi araması", "Calls go over Wi-Fi when the carrier allows it.", "Operatör izin verirse aramalar Wi-Fi'den gider.", Kind.Toggle, G_MOBILE),
+        Key("global", "volte_vt_enabled", "Video calling (VoLTE)", "Görüntülü arama (VoLTE)", "Video calls over 4G when the carrier allows it.", "Operatör izin verirse 4G üzerinden görüntülü arama.", Kind.Toggle, G_MOBILE),
+        // accessibility
+        Key("secure", "accessibility_display_magnification_enabled", "Triple tap to zoom", "Yakınlaştırmak için üç dokun", "Three taps zoom the screen in.", "Üç dokunuş ekranı yakınlaştırır.", Kind.Toggle, G_A11Y),
+        Key("secure", "accessibility_autoclick_enabled", "Auto click", "Otomatik tıklama", "With a mouse, a click when the pointer stops.", "Fareyle imleç durunca tıklar.", Kind.Toggle, G_A11Y),
+        Key("secure", "accessibility_shortcut_on_lock_screen", "Shortcut on lock screen", "Kilit ekranında kısayol", "Both volume keys start the accessibility shortcut when locked.", "Kilitliyken iki ses tuşu erişilebilirlik kısayolunu açar.", Kind.Toggle, G_A11Y),
+        Key("secure", "accessibility_display_daltonizer", "Colour correction mode", "Renk düzeltme türü", "Which colour blindness the correction is for.", "Düzeltmenin hangi renk körlüğü için olduğu.", Kind.Choice, G_A11Y,
+            listOf("11" to tr("Red-green (deuteranomaly)", "Kırmızı-yeşil (döteranomali)"), "12" to tr("Red-green (protanomaly)", "Kırmızı-yeşil (protanomali)"), "13" to tr("Blue-yellow", "Mavi-sarı"), "0" to tr("Greyscale", "Gri tonlama"))),
+        Key("secure", "accessibility_interactive_ui_timeout_ms", "Time to take action", "İşlem yapma süresi", "How long messages that ask you to act stay up.", "Bir şey yapmanızı isteyen mesajların ne kadar kalacağı.", Kind.Choice, G_A11Y,
+            listOf("0" to tr("Default", "Varsayılan"), "10000" to "10 s", "30000" to "30 s", "60000" to "1 min", "120000" to "2 min")),
         Key("global", "activity_starts_logging_enabled", "Log app starts", "Uygulama açılışlarını kaydet", "The system logs which app started which screen.", "Sistem hangi uygulamanın hangi ekranı açtığını kaydeder.", Kind.Toggle, G_TROUBLE),
     )
 
@@ -320,18 +396,27 @@ object SysSet {
     fun describe(h: String, k: String): String? = CATALOG.firstOrNull { it.key == k && it.hive == h }?.desc
 }
 
+/** Pages inside Connections: Wi-Fi, the mobile network and the SIMs, as on Samsung. */
+private val SUBS = mapOf(SysSet.G_NET to listOf(SysSet.G_WIFI, SysSet.G_MOBILE, SysSet.G_SIM))
+private fun parentOf(g: String?) = SUBS.entries.firstOrNull { g in it.value }?.key
+private val SUB_NAMES = listOf(SysSet.G_WIFI to ("Wi-Fi" to "Wi-Fi"), SysSet.G_MOBILE to ("Mobile networks" to "Mobil ağlar"), SysSet.G_SIM to ("SIM manager" to "SIM yöneticisi"))
+/** The top-level pages, Samsung's order. */
 private val GROUPS = listOf(
-    SysSet.G_WIFI to ("Wi-Fi" to "Wi-Fi"), SysSet.G_MOBILE to ("Mobile network and SIMs" to "Mobil ağ ve SIM'ler"), SysSet.G_NET to ("Connections" to "Bağlantılar"), SysSet.G_NOTIF to ("Notifications" to "Bildirimler"), SysSet.G_SOUND to ("Sounds and vibration" to "Sesler ve titreşim"),
+    SysSet.G_NET to ("Connections" to "Bağlantılar"), SysSet.G_NOTIF to ("Notifications" to "Bildirimler"), SysSet.G_SOUND to ("Sounds and vibration" to "Sesler ve titreşim"),
     SysSet.G_DISPLAY to ("Display" to "Ekran"), SysSet.G_LOCK to ("Lock screen" to "Kilit ekranı"), SysSet.G_BAR to ("Status bar" to "Durum çubuğu"), SysSet.G_BATTERY to ("Battery" to "Pil"),
-    SysSet.G_A11Y to ("Accessibility" to "Erişilebilirlik"), SysSet.G_ANIM to ("Animation speed" to "Animasyon hızı"),
+    SysSet.G_GESTURE to ("Gestures and buttons" to "Hareketler ve tuşlar"), SysSet.G_A11Y to ("Accessibility" to "Erişilebilirlik"), SysSet.G_ANIM to ("Animation speed" to "Animasyon hızı"),
     SysSet.G_DEV to ("Developer options" to "Geliştirici seçenekleri"), SysSet.G_TROUBLE to ("Troubleshooting" to "Sorun giderme"),
 )
-private fun groupIcon(g: String) = when (g) { SysSet.G_DISPLAY -> "phone"; SysSet.G_ANIM -> "speed"; SysSet.G_DEV -> "bug"; SysSet.G_BAR -> "notifications"; SysSet.G_LOCK -> "lock"; SysSet.G_NOTIF -> "bell"; SysSet.G_NET -> "wifi"; SysSet.G_TROUBLE -> "touch"; SysSet.G_A11Y -> "scale"; SysSet.G_BATTERY -> "battery"; SysSet.G_WIFI -> "wifi"; SysSet.G_MOBILE -> "globe"; else -> "volume" }
+/** Every page, the ones inside Connections too (search and titles). */
+private val ALL_GROUPS = GROUPS + SUB_NAMES
+private fun groupIcon(g: String) = when (g) { SysSet.G_SIM -> "call"; SysSet.G_GESTURE -> "motion"; SysSet.G_DISPLAY -> "phone"; SysSet.G_ANIM -> "speed"; SysSet.G_DEV -> "terminal"; SysSet.G_BAR -> "fullscreen"; SysSet.G_LOCK -> "lock"; SysSet.G_NOTIF -> "bell"; SysSet.G_NET -> "wifi"; SysSet.G_TROUBLE -> "touch"; SysSet.G_A11Y -> "scale"; SysSet.G_BATTERY -> "battery"; SysSet.G_WIFI -> "wifi"; SysSet.G_MOBILE -> "globe"; else -> "volume" }
 
 private fun groupDesc(g: String) = when (g) {
-    SysSet.G_NET -> tr("Private DNS, Bluetooth scanning and wireless debugging.", "Özel DNS, Bluetooth taraması ve kablosuz hata ayıklama.")
+    SysSet.G_NET -> tr("Wi-Fi, mobile networks, SIMs, private DNS and airplane mode.", "Wi-Fi, mobil ağlar, SIM'ler, özel DNS ve uçak modu.")
+    SysSet.G_SIM -> tr("Which SIM is used for data, calls and texts.", "Veri, arama ve SMS için hangi SIM'in kullanılacağı.")
+    SysSet.G_GESTURE -> tr("Power key, one-handed mode, fingerprint swipe and assistant.", "Güç tuşu, tek el modu, parmak izi kaydırma ve asistan.")
     SysSet.G_WIFI -> tr("Scanning, sign-in page check, open network alerts.", "Tarama, giriş sayfası denetimi, açık ağ bildirimleri.")
-    SysSet.G_MOBILE -> tr("Network type, data SIM, roaming and tethering.", "Ağ türü, veri SIM'i, dolaşım ve paylaşım.")
+    SysSet.G_MOBILE -> tr("Network type, roaming, Wi-Fi calling and tethering.", "Ağ türü, dolaşım, Wi-Fi araması ve paylaşım.")
     SysSet.G_NOTIF -> tr("Heads-up pop-ups, badges, Do not disturb.", "Açılır bildirimler, rozetler, Rahatsız etmeyin.")
     SysSet.G_SOUND -> tr("Touch sounds, vibration, charging and lock sounds.", "Dokunma sesleri, titreşim, şarj ve kilit sesleri.")
     SysSet.G_DISPLAY -> tr("Size, font, refresh rate and screen timeout.", "Boyut, yazı tipi, yenileme hızı ve ekran zaman aşımı.")
@@ -350,9 +435,12 @@ private fun groupDesc(g: String) = when (g) {
 fun SysSetPage(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableIntStateOf(0) }
-    var page by remember { mutableStateOf<String?>(null) }
-    BackHandler { if (page != null && tab == 0) page = null else onBack() }
+    // kept through a restart of the screen (from the recent apps), so it opens where it was left
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
+    var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    // back goes one page up: a page inside Connections back to Connections, a page to the list, the list out
+    fun up() { if (page != null && tab == 0) page = parentOf(page) else onBack() }
+    BackHandler { up() }
     var q by remember { mutableStateOf("") }
     var rev by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf("") }
@@ -361,6 +449,9 @@ fun SysSetPage(onBack: () -> Unit) {
     var askDensity by remember { mutableStateOf(false) }
     var askBattery by remember { mutableStateOf(false) }
     var hive by remember { mutableStateOf("global") }
+    // the phone's SIMs (slot, name, subscription number), read when the SIM page or a search needs them
+    var sims by remember { mutableStateOf(emptyList<Sim>()) }
+    LaunchedEffect(page, rev) { if (page == SysSet.G_SIM || page == SysSet.G_NET) sims = withContext(Dispatchers.IO) { readSims(ctx) } }
     var rows by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
     LaunchedEffect(hive, rev, tab) { if (tab == 1) rows = withContext(Dispatchers.IO) { SysSet.readHive(ctx, hive) } }
     fun done(ok: Boolean) { note = if (ok) "" else tr("Not changed: the phone did not allow it. Give the access below.", "Değişmedi: telefon izin vermedi. Aşağıdaki izni verin."); rev++ }
@@ -378,8 +469,8 @@ fun SysSetPage(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { if (page != null && tab == 0) page = null else onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
-            Text(GROUPS.firstOrNull { it.first == page && tab == 0 }?.second?.let { tr(it.first, it.second) } ?: tr("System settings", "Sistem ayarları"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clickable { up() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Text(ALL_GROUPS.firstOrNull { it.first == page && tab == 0 }?.second?.let { tr(it.first, it.second) } ?: tr("System settings", "Sistem ayarları"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             val n = remember(rev) { SysSet.changedCount(ctx) }
             if (n > 0) Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { scope.launch { val k = withContext(Dispatchers.IO) { SysSet.undoAll(ctx) }; note = tr("$k restored", "$k geri alındı"); rev++ } }.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -397,25 +488,15 @@ fun SysSetPage(onBack: () -> Unit) {
         val needle = q.trim()
         fun hit(vararg s: String?) = needle.isEmpty() || s.any { it != null && it.contains(needle, true) }
 
-        val catState = androidx.compose.foundation.lazy.rememberLazyListState()
+        // one list per page (a page opens at its top, and the list of pages keeps its own place)
+        val catState = androidx.compose.runtime.key(page) { androidx.compose.foundation.lazy.rememberLazyListState() }
         if (tab == 0) LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollBar(catState, T.accent), state = catState) {
             if (page == null) item(key = "access") { AccessCard(rev) { rev++ } }
-            if (page == null && needle.isEmpty()) {
-                items(GROUPS, key = { "cat_" + it.first }) { (g, names) ->
-                    val n = SysSet.CATALOG.count { it.group == g } + (if (g == SysSet.G_DISPLAY) 1 else 0) + (if (g == SysSet.G_BAR) SysSet.ICONS.size else 0)
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { page = g }.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(T.accent.copy(alpha = .14f)), contentAlignment = Alignment.Center) { PIcon(groupIcon(g), T.accent, 20.dp) }
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(tr(names.first, names.second), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                            Text(groupDesc(g), color = T.sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        }
-                        Text("$n", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
-                        PIcon("chevron", T.sub, 18.dp)
-                    }
-                }
-            }
-            GROUPS.filter { needle.isNotEmpty() || it.first == page }.forEach { (g, names) ->
+            // the pages as rows (each opens on its own, nothing folds open in place): the top level, or the pages inside this one (Connections)
+            val rowsHere = if (needle.isNotEmpty()) emptyList() else if (page == null) GROUPS else SUB_NAMES.filter { it.first in SUBS[page].orEmpty() }
+            items(rowsHere, key = { "cat_" + it.first }) { (g, names) -> PageRow(g, tr(names.first, names.second), pageCount(g)) { page = g } }
+            if (page == SysSet.G_SIM && needle.isEmpty()) item(key = "sims") { SimCards(sims) }
+            ALL_GROUPS.filter { needle.isNotEmpty() || it.first == page }.forEach { (g, names) ->
                 val keys = SysSet.CATALOG.filter { it.group == g && hit(it.name, it.key, it.desc) }
                 val extraDensity = g == SysSet.G_DISPLAY && hit(tr("Display size", "Ekran boyutu"), "density", "dpi")
                 val extraBar = g == SysSet.G_BAR && hit(tr("Battery icon", "Pil simgesi"), tr("Status bar icons", "Durum çubuğu simgeleri"), "icon_blacklist")
@@ -431,7 +512,7 @@ fun SysSetPage(onBack: () -> Unit) {
                     val now = remember(rev) { SysSet.densityNow(ctx) }
                     SetLine("scale", tr("Display size", "Ekran boyutu"), tr("How big everything is drawn (dpi).", "Her şeyin ne büyüklükte çizildiği (dpi)."), "$now dpi", { askDensity = true })
                 }
-                items(keys, key = { "k_" + it.hive + it.key }) { k ->
+                items(keys.map { simPick(it, sims) }, key = { "k_" + it.hive + it.key }) { k ->
                     val v = remember(rev, k.key) { SysSet.read(ctx, k.hive, k.key) }
                     val can = remember(rev, k.key) { SysSet.canWrite(ctx, k.hive, k.key) }
                     Box(Modifier.graphicsLayer { alpha = if (can) 1f else .45f }) { when (k.kind) {
@@ -647,4 +728,81 @@ private fun LockWidgetRows() {
     if (picking) com.umutk.pulse.extras.launcher.WidgetPickDialog(onPick = { picking = false; add(it) }, onDismiss = { picking = false })
     if (askAnim) ChoiceDialog(tr("Opening", "Açılış"), anims.map { it.second }, anims.indexOfFirst { it.first == com.umutk.pulse.features.LockWidgets.anim(ctx) }, { com.umutk.pulse.features.LockWidgets.setAnim(ctx, anims[it].first); rev++ }, { askAnim = false })
     if (askTop) ChoiceDialog(tr("Place", "Yer"), tops.map { it.second }, tops.indexOfFirst { it.first == com.umutk.pulse.features.LockWidgets.top(ctx) }, { com.umutk.pulse.features.LockWidgets.setTop(ctx, tops[it].first); rev++ }, { askTop = false })
+}
+
+
+/** A page of SetEdit as a row: its icon, name, what is in it and how many settings; a tap opens it as a page of its own. */
+@Composable
+private fun PageRow(g: String, name: String, n: Int, open: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { open() }.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(T.accent.copy(alpha = .14f)), contentAlignment = Alignment.Center) { PIcon(groupIcon(g), T.accent, 20.dp) }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(groupDesc(g), color = T.sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Text("$n", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
+        PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = -90f })
+    }
+}
+
+/** How many settings a page holds, the pages inside it included. */
+private fun pageCount(g: String): Int = SysSet.CATALOG.count { it.group == g } + (if (g == SysSet.G_DISPLAY) 1 else 0) + (if (g == SysSet.G_BAR) SysSet.ICONS.size else 0) +
+    (if (g == SysSet.G_LOCK) 1 else 0) + SUBS[g].orEmpty().sumOf { pageCount(it) }
+
+/** One SIM of the phone: its subscription number (what the data, call and SMS keys hold), slot and names. */
+internal class Sim(val id: String, val slot: Int, val name: String, val carrier: String, val number: String)
+
+/** The SIMs: from the phone's own list when Pulse may read it, else from the SIM table with root or Shizuku. Empty when neither works. */
+internal fun readSims(c: Context): List<Sim> {
+    val own = runCatching {
+        val sm = c.getSystemService(android.telephony.SubscriptionManager::class.java)
+        @Suppress("MissingPermission") sm?.activeSubscriptionInfoList.orEmpty().map {
+            @Suppress("DEPRECATION") Sim(it.subscriptionId.toString(), it.simSlotIndex, it.displayName?.toString().orEmpty(), it.carrierName?.toString().orEmpty(), runCatching { it.number }.getOrNull().orEmpty())
+        }
+    }.getOrDefault(emptyList())
+    if (own.isNotEmpty()) return own
+    if (Privilege.mode == Privilege.Mode.None) runCatching { Privilege.detect() }
+    if (Privilege.mode == Privilege.Mode.None) return emptyList()
+    // content query prints one "Row: n _id=1, sim_id=0, display_name=..., carrier_name=..., number=..." line per SIM ever seen; sim_id -1 is not in the phone now
+    val out = runCatching { Privilege.run("content query --uri content://telephony/siminfo --projection _id:sim_id:display_name:carrier_name:number").text }.getOrDefault("")
+    return out.lines().filter { it.startsWith("Row:") }.mapNotNull { line ->
+        fun f(k: String) = Regex("(?:^|, |\\d )$k=([^,]*)").find(line)?.groupValues?.get(1)?.trim()?.takeIf { it != "NULL" }.orEmpty()
+        val slot = f("sim_id").toIntOrNull() ?: -1
+        if (slot < 0) null else Sim(f("_id"), slot, f("display_name"), f("carrier_name"), f("number"))
+    }.sortedBy { it.slot }
+}
+
+/** The data, call and SMS SIM keys as a pick of the phone's SIMs (a typed number when the SIMs cannot be read). */
+private fun simPick(k: SysSet.Key, sims: List<Sim>): SysSet.Key {
+    if (k.group != SysSet.G_SIM || k.kind != SysSet.Kind.Text || sims.isEmpty()) return k
+    val choices = sims.map { it.id to "SIM ${it.slot + 1}: " + it.name.ifEmpty { it.carrier }.ifEmpty { "#" + it.id } } +
+        (if (k.key == "multi_sim_data_call") emptyList() else listOf("-1" to tr("Ask every time", "Her seferinde sor")))
+    return SysSet.Key(k.hive, k.key, k.en, k.trn, k.descEn, k.descTr, SysSet.Kind.Choice, k.group, choices)
+}
+
+/** The SIMs in the phone, one card each, and the phone's own SIM screen for what a key cannot change (turning a SIM off, its name). */
+@Composable
+private fun SimCards(sims: List<Sim>) {
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (sims.isEmpty()) Text(tr("Pulse cannot read the SIMs: with root or Shizuku they are listed here. The keys below still work with their numbers.",
+            "Pulse SIM'leri okuyamıyor: root ya da Shizuku ile burada listelenir. Aşağıdaki anahtarlar numaralarıyla yine çalışır."), color = T.sub, fontSize = 13.sp)
+        sims.forEach { s ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(T.panel).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp)).background(T.accent.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                    Text("${s.slot + 1}", color = T.accent, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(s.name.ifEmpty { s.carrier }.ifEmpty { "SIM ${s.slot + 1}" }, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(listOf(s.carrier, s.number).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { tr("Subscription", "Abonelik") + " #" + s.id }, color = T.sub, fontSize = 12.sp)
+                }
+            }
+        }
+        SetLine("settings", tr("Phone's SIM settings", "Telefonun SIM ayarları"), tr("Turn a SIM off, rename it, eSIMs.", "SIM'i kapatma, adını değiştirme, eSIM'ler."), null, {
+            val tries = listOf("android.settings.MANAGE_ALL_SIM_PROFILES_SETTINGS", Settings.ACTION_NETWORK_OPERATOR_SETTINGS, Settings.ACTION_WIRELESS_SETTINGS)
+            tries.firstOrNull { a -> runCatching { ctx.startActivity(android.content.Intent(a).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+        })
+    }
 }
