@@ -357,13 +357,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "apps" to tr("Panels: hold the edge handle and drag it to move it where you like; the screen no longer darkens when a panel opens; separate height for landscape.", "Paneller: kenar tutamacını basılı tutup sürükleyerek istediğin yere taşı; panel açılınca ekran artık kararmıyor; yatay için ayrı yükseklik."),
-    "settings" to tr("App info: Supernova opens Pulse's own, redesigned app info page.", "Uygulama bilgisi: Supernova artık Pulse'un yenilenen uygulama bilgisi sayfasını açıyor."),
-    "edit" to tr("Keyboard: suggestions are instant in browsers again, Tidy text fixes caps and spaces, clipboard shows texts in two columns.", "Klavye: tarayıcıda öneriler yine anında geliyor, Metni düzelt büyük harf ve boşlukları düzeltiyor, panoda metinler iki sütun."),
-    "globe" to tr("Maps: public transport, every place with its name, saved places, walk the streets with a stick, AMOLED look.", "Haritalar: toplu taşıma, tüm mekanlar isimleriyle, kaydedilen yerler, joystick ile sokakta yürüme, AMOLED görünüm."),
-    "music" to tr("Music: search results stay put, a tapped song shows it is opening, mixes of similar artists.", "Müzik: arama sonuçları sabit kalıyor, basılan şarkı açılırken gösteriliyor, benzer sanatçı karışıkları."),
-    "folder" to tr("Files: smoother big folders; Supernova: tap to fill drawer folders, Pulse widgets in the widget sheet.", "Dosyalar: büyük klasörler daha akıcı; Supernova: çekmece klasörüne dokunarak uygulama seç, widget listesinde Pulse widget'ları."),
-    "rotate" to tr("Circle to Search keeps the rotation; island lyrics with outline; Bookmarks as its own app; Punk Store opens Play links.", "Circle to Search dönüşü koruyor; adada çerçeveli şarkı sözü; Yer imleri ayrı uygulama; Punk Store Play linklerini açıyor."),
+    "bolt" to tr("Charging animation: plays once and fades; it can also show as a band at the very top of the screen.", "Şarj animasyonu: bir kez oynayıp kayboluyor; istersen ekranın en üstünde şerit olarak çıkıyor."),
+    "globe" to tr("Maps: fish in the water and birds in the sky in 3D, and a city layer with borders and district names.", "Haritalar: 3D'de suda balıklar, havada kuşlar; sınırlar ve ilçe adlarıyla şehir katmanı."),
+    "folder" to tr("Files: the phone is indexed once; searches read only the folders that changed.", "Dosyalar: telefon bir kez indeksleniyor; aramalar sadece değişen klasörleri okuyor."),
+    "wifi" to tr("Wi-Fi sign-in: its own name in Android's sign-in chooser, for any network with a sign-in page.", "Wi-Fi girişi: Android'in giriş seçicisinde kendi adıyla; giriş sayfası olan her ağ için."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
