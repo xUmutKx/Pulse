@@ -279,7 +279,7 @@ internal object CoverItems {
         // the signs and maybe an instrument sticker, kept clear of the middle band where the tag goes
         repeat(2 + r.nextInt(3)) { val x = s * (.12f + r.nextFloat() * .76f); val y = if (r.nextBoolean()) s * (.1f + r.nextFloat() * .15f) else s * (.75f + r.nextFloat() * .15f); spray(c, x, y, s * (.05f + r.nextFloat() * .05f), pal[2 + r.nextInt(3)], r) }
         if (r.nextBoolean()) instrument(c, s * (.2f + r.nextFloat() * .6f), s * .82f, s * .1f, pal, r, g)
-        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()).take(16)
+        val name = t.displayName().take(16)
         val faces = listOf(Typeface.create("sans-serif-black", Typeface.BOLD), Typeface.create("casual", Typeface.BOLD), Typeface.create("sans-serif-condensed", Typeface.BOLD), Typeface.create("cursive", Typeface.BOLD))
         val cols = intArrayOf(shade(pal[2], 1.3f), pal[3], pal[4]).let { if (r.nextBoolean()) it else intArrayOf(shade(pal[3], 1.3f), pal[2], pal[4]) }
         val text = if (r.nextInt(3) == 0) name else name.uppercase(); val face = faces[r.nextInt(faces.size)]; val cy = s * (.45f + r.nextFloat() * .1f)
