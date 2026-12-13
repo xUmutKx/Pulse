@@ -1140,7 +1140,7 @@ class LauncherViewModel(
         val sort = current.prefs.drawerSort
         val byUsage = sort == com.supernova.launcher.ui.DrawerSort.MOST_USED ||
             sort == com.supernova.launcher.ui.DrawerSort.RECENTLY_USED
-        // Pulse: the games Game Hub holds live there, not in the drawer (PulseBridge.games is empty without Game Hub's entry)
+        // Pulse: the games Game Hub holds live there, not in the drawer, also the ones shown again on the phone
         val games = com.supernova.launcher.PulseBridge.games
         val inputs = listOf(
             current.apps, hidden, current.model.appOverrides, sort, current.prefs.drawerCustomOrder, current.prefs.drawerShortcuts,

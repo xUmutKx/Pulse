@@ -59,10 +59,9 @@ object SupernovaBridge {
         return true
     }
 
-    /** The games Game Hub shows, which the drawer leaves out: only while Game Hub has its own launcher entry (else they would be nowhere). */
+    /** The games Game Hub shows, which the drawer leaves out, also when one was shown again on the phone (they are in Game Hub, which Pulse opens). */
     fun games(c: Context): Set<String> = runCatching {
         if (!c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getBoolean("drawerHide", true)) return emptySet()
-        if (gameHubEntry(c) == null) return emptySet()
         com.umutk.pulse.extras.gamehub.gameHubPackages(c)
     }.getOrDefault(emptySet())
 

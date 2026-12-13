@@ -287,7 +287,9 @@ fun gameHubPackages(c: Context): Set<String> = runCatching {
     val pm = c.packageManager
     val sys = pm.getInstalledApplications(0).filter { ai -> ai.packageName != c.packageName && ai.packageName !in NEVER_HIDE &&
         (ai.packageName in ALWAYS_GAMES || (Build.VERSION.SDK_INT >= 26 && ai.category == ApplicationInfo.CATEGORY_GAME)) }.map { it.packageName }
-    (sys + customSet(c)).filter { it !in NEVER_HIDE }.toSet()
+    // the games hidden by Game Hub and the ones shown again by hand (unhidden from Select games) stay out of the drawer too: a game shown again is visible to the phone, not to our drawer
+    val shownAgain = prefs(c).getStringSet("userShown", emptySet()).orEmpty()
+    (sys + customSet(c) + hiddenSet(c) + shownAgain).filter { it !in NEVER_HIDE }.toSet()
 }.getOrDefault(emptySet())
 
 /** The cover a person picked for a game (at most 3 MB). */
