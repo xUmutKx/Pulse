@@ -78,7 +78,7 @@ object SysSet {
     private val SCALES = listOf("0" to "Off", "0.25" to "0.25×", "0.5" to "0.5×", "0.75" to "0.75×", "1.0" to "1×", "1.5" to "1.5×", "2.0" to "2×", "5.0" to "5×")
     private val TIMEOUTS = listOf("15000" to "15 s", "30000" to "30 s", "60000" to "1 min", "120000" to "2 min", "300000" to "5 min", "600000" to "10 min", "1800000" to "30 min")
 
-    const val G_DISPLAY = "display"; const val G_ANIM = "anim"; const val G_DEV = "dev"; const val G_BAR = "bar"; const val G_SOUND = "sound"; const val G_LOCK = "lock"; const val G_NET = "net"; const val G_NOTIF = "notif"; const val G_TROUBLE = "trouble"; const val G_A11Y = "a11y"
+    const val G_DISPLAY = "display"; const val G_ANIM = "anim"; const val G_DEV = "dev"; const val G_BAR = "bar"; const val G_SOUND = "sound"; const val G_LOCK = "lock"; const val G_NET = "net"; const val G_NOTIF = "notif"; const val G_TROUBLE = "trouble"; const val G_A11Y = "a11y"; const val G_BATTERY = "battery"; const val G_WIFI = "wifi"; const val G_MOBILE = "mobile"
 
     val CATALOG: List<Key> = listOf(
         // display
@@ -107,8 +107,8 @@ object SysSet {
         Key("global", "always_finish_activities", "Don't keep activities", "Etkinlikleri tutma", "Every screen is closed as soon as you leave it.", "Her ekran çıkıldığı anda kapanır.", Kind.Toggle, G_DEV),
         Key("global", "force_resizable_activities", "Resizable apps", "Yeniden boyutlanan uygulamalar", "Every app may go into split screen and windows.", "Her uygulama bölünmüş ekrana ve pencereye girebilir.", Kind.Toggle, G_DEV),
         Key("global", "enable_freeform_support", "Free windows", "Serbest pencereler", "Apps can open as floating windows (after a restart).", "Uygulamalar yüzen pencere olarak açılabilir (yeniden başlatınca).", Kind.Toggle, G_DEV),
-        Key("global", "mobile_data_always_on", "Mobile data always on", "Mobil veri hep açık", "Mobile data stays on beside Wi-Fi (faster switch, more battery).", "Mobil veri Wi-Fi yanında açık kalır (hızlı geçiş, daha çok pil).", Kind.Toggle, G_DEV),
-        Key("global", "wifi_scan_throttle_enabled", "Wi-Fi scan limit", "Wi-Fi tarama sınırı", "Apps may scan for Wi-Fi only a few times.", "Uygulamalar Wi-Fi'yi az sayıda tarayabilir.", Kind.Toggle, G_DEV),
+        Key("global", "mobile_data_always_on", "Mobile data always on", "Mobil veri hep açık", "Mobile data stays on beside Wi-Fi (faster switch, more battery).", "Mobil veri Wi-Fi yanında açık kalır (hızlı geçiş, daha çok pil).", Kind.Toggle, G_MOBILE),
+        Key("global", "wifi_scan_throttle_enabled", "Wi-Fi scan limit", "Wi-Fi tarama sınırı", "Apps may scan for Wi-Fi only a few times.", "Uygulamalar Wi-Fi'yi az sayıda tarayabilir.", Kind.Toggle, G_WIFI),
         // status bar
         Key("secure", "clock_seconds", "Seconds in the clock", "Saatte saniye", "The status bar clock shows seconds (some phones).", "Durum çubuğu saati saniyeyi gösterir (bazı telefonlar).", Kind.Toggle, G_BAR),
         Key("system", "status_bar_show_battery_percent", "Battery percentage", "Pil yüzdesi", "The battery level as a number beside its icon.", "Pil seviyesi simgesinin yanında sayı olarak.", Kind.Toggle, G_BAR),
@@ -135,7 +135,7 @@ object SysSet {
         Key("secure", "high_text_contrast_enabled", "High contrast text", "Yüksek karşıtlıklı yazı", "Text gets a dark or light outline.", "Yazılar koyu ya da açık kenarlık alır.", Kind.Toggle, G_A11Y),
         Key("secure", "accessibility_display_inversion_enabled", "Colour inversion", "Renkleri ters çevir", "Every colour on the screen is inverted.", "Ekrandaki tüm renkler ters çevrilir.", Kind.Toggle, G_A11Y),
         Key("secure", "reduce_bright_colors_activated", "Extra dim", "Ekstra karartma", "The screen goes dimmer than the lowest brightness (Android 12+).", "Ekran en düşük parlaklıktan da kararır (Android 12+).", Kind.Toggle, G_A11Y),
-        Key("global", "low_power", "Battery saver", "Pil tasarrufu", "The system's battery saver.", "Sistemin pil tasarrufu.", Kind.Toggle, G_DISPLAY),
+        Key("global", "low_power", "Battery saver", "Pil tasarrufu", "The system's battery saver.", "Sistemin pil tasarrufu.", Kind.Toggle, G_BATTERY),
         // notifications
         Key("global", "heads_up_notifications_enabled", "Pop-up notifications", "Açılır bildirimler", "New notifications float over the screen.", "Yeni bildirimler ekranın üstünde belirir.", Kind.Toggle, G_NOTIF),
         Key("global", "notification_bubbles", "Bubbles", "Baloncuklar", "Chats can float as bubbles.", "Sohbetler baloncuk olarak yüzebilir.", Kind.Toggle, G_NOTIF),
@@ -147,11 +147,41 @@ object SysSet {
         Key("global", "private_dns_mode", "Private DNS", "Özel DNS", "Encrypted DNS: off, automatic, or the host below.", "Şifreli DNS: kapalı, otomatik ya da aşağıdaki sunucu.", Kind.Choice, G_NET,
             listOf("off" to tr("Off", "Kapalı"), "opportunistic" to tr("Automatic", "Otomatik"), "hostname" to tr("Host", "Sunucu"))),
         Key("global", "private_dns_specifier", "Private DNS host", "Özel DNS sunucusu", "For example dns.adguard.com or one.one.one.one.", "Örneğin dns.adguard.com ya da one.one.one.one.", Kind.Text, G_NET),
-        Key("global", "captive_portal_mode", "Captive portal check", "Giriş sayfası denetimi", "Android tests each Wi-Fi for a sign-in page (0 off).", "Android her Wi-Fi'de giriş sayfası arar (0 kapalı).", Kind.Toggle, G_NET),
-        Key("global", "data_roaming", "Data roaming", "Veri dolaşımı", "Mobile data abroad.", "Yurt dışında mobil veri.", Kind.Toggle, G_NET),
+        Key("global", "captive_portal_mode", "Captive portal check", "Giriş sayfası denetimi", "Android tests each Wi-Fi for a sign-in page (0 off).", "Android her Wi-Fi'de giriş sayfası arar (0 kapalı).", Kind.Toggle, G_WIFI),
+        Key("global", "data_roaming", "Data roaming", "Veri dolaşımı", "Mobile data abroad.", "Yurt dışında mobil veri.", Kind.Toggle, G_MOBILE),
         Key("global", "adb_wifi_enabled", "Wireless debugging", "Kablosuz hata ayıklama", "ADB over Wi-Fi (Android 11+).", "Wi-Fi üzerinden ADB (Android 11+).", Kind.Toggle, G_NET),
         Key("global", "ble_scan_always_enabled", "Bluetooth scanning", "Bluetooth taraması", "Apps may find nearby devices with Bluetooth off.", "Bluetooth kapalıyken de yakın cihazlar bulunur.", Kind.Toggle, G_NET),
-        Key("global", "wifi_scan_always_enabled", "Wi-Fi scanning", "Wi-Fi taraması", "Location may use Wi-Fi with Wi-Fi off.", "Wi-Fi kapalıyken de konum Wi-Fi kullanır.", Kind.Toggle, G_NET),
+        Key("global", "wifi_scan_always_enabled", "Wi-Fi scanning", "Wi-Fi taraması", "Location may use Wi-Fi with Wi-Fi off.", "Wi-Fi kapalıyken de konum Wi-Fi kullanır.", Kind.Toggle, G_WIFI),
+        // added from AOSP and One UI
+        Key("global", "wifi_networks_available_notification_on", "Open network alert", "Açık ağ bildirimi", "Tells you when a public Wi-Fi is near.", "Yakında herkese açık Wi-Fi varsa bildirir.", Kind.Toggle, G_WIFI),
+        Key("global", "network_recommendations_enabled", "Network suggestions", "Ağ önerileri", "Android may connect to good public networks by itself.", "Android iyi açık ağlara kendisi bağlanabilir.", Kind.Toggle, G_WIFI),
+        Key("global", "wifi_sleep_policy", "Wi-Fi while asleep", "Uykuda Wi-Fi", "Keep Wi-Fi on when the screen is off.", "Ekran kapalıyken Wi-Fi açık kalsın.", Kind.Choice, G_WIFI,
+            listOf("2" to tr("Always", "Her zaman"), "1" to tr("Only while charging", "Yalnız şarjda"), "0" to tr("Never", "Hiçbir zaman"))),
+        Key("global", "tether_dun_required", "Tethering APN check", "Paylaşım APN denetimi", "0 lets tethering use the normal data APN (some carriers block tethering this way).", "0, paylaşımın normal APN'i kullanmasını sağlar (bazı operatörler böyle engeller).", Kind.Toggle, G_MOBILE),
+        Key("global", "preferred_network_mode", "Preferred network", "Tercih edilen ağ", "Which mobile network type the phone looks for first.", "Telefonun önce aradığı mobil ağ türü.", Kind.Choice, G_MOBILE,
+            listOf("33" to "5G/4G/3G/2G", "9" to "4G/3G/2G", "11" to tr("4G only", "Yalnız 4G"), "0" to "3G/2G", "1" to tr("2G only", "Yalnız 2G"))),
+        Key("global", "multi_sim_data_call", "Data SIM", "Veri SIM'i", "Which SIM slot carries mobile data (sub id).", "Mobil veriyi hangi SIM'in taşıdığı (abonelik no).", Kind.Text, G_MOBILE),
+        Key("global", "zen_mode", "Do not disturb", "Rahatsız etmeyin", "Off, priority only, alarms only or total silence.", "Kapalı, yalnız öncelikli, yalnız alarm ya da tam sessiz.", Kind.Choice, G_NOTIF,
+            listOf("0" to tr("Off", "Kapalı"), "1" to tr("Priority only", "Yalnız öncelikli"), "3" to tr("Alarms only", "Yalnız alarm"), "2" to tr("Total silence", "Tam sessiz"))),
+        Key("secure", "notification_badging", "App icon badges", "Uygulama simgesi rozetleri", "A dot or number on icons with notifications.", "Bildirimli simgelerde nokta ya da sayı.", Kind.Toggle, G_NOTIF),
+        Key("system", "vibrate_when_ringing", "Vibrate while ringing", "Çalarken titret", "Calls ring and vibrate together.", "Aramalar hem çalar hem titrer.", Kind.Toggle, G_SOUND),
+        Key("system", "lockscreen_sounds_enabled", "Lock sounds", "Kilit sesleri", "A sound when the screen locks and unlocks.", "Ekran kilitlenip açılınca ses.", Kind.Toggle, G_SOUND),
+        Key("global", "adaptive_battery_management_enabled", "Adaptive battery", "Uyarlanabilir pil", "Limits apps you rarely use.", "Az kullandığınız uygulamaları kısıtlar.", Kind.Toggle, G_BATTERY),
+        Key("global", "app_standby_enabled", "App standby", "Uygulama bekletme", "Idle apps are put to sleep.", "Boşta kalan uygulamalar uyutulur.", Kind.Toggle, G_BATTERY),
+        Key("global", "low_power_trigger_level", "Battery saver at", "Pil tasarrufu şu seviyede", "Turns the saver on by itself at this level (0 never).", "Tasarrufu bu seviyede kendisi açar (0 hiç).", Kind.Choice, G_BATTERY,
+            listOf("0" to tr("Never", "Hiç"), "5" to "5%", "10" to "10%", "15" to "15%", "20" to "20%", "30" to "30%")),
+        Key("global", "low_power_sticky", "Saver stays on after charging", "Şarjdan sonra tasarruf açık kalsın", "Battery saver does not turn off when you plug in.", "Şarja takınca pil tasarrufu kapanmaz.", Kind.Toggle, G_BATTERY),
+        Key("secure", "accessibility_display_daltonizer_enabled", "Colour correction", "Renk düzeltme", "Adjusts colours for colour blindness.", "Renkleri renk körlüğüne göre ayarlar.", Kind.Toggle, G_A11Y),
+        Key("secure", "accessibility_captioning_enabled", "Captions", "Altyazılar", "Apps show captions when they can.", "Uygulamalar yapabildiğinde altyazı gösterir.", Kind.Toggle, G_A11Y),
+        Key("secure", "accessibility_large_pointer_icon", "Large mouse pointer", "Büyük fare imleci", "A bigger pointer with a mouse.", "Fareyle daha büyük imleç.", Kind.Toggle, G_A11Y),
+        Key("secure", "long_press_timeout", "Touch and hold delay", "Basılı tutma gecikmesi", "How long a press must last to count as a hold.", "Basmanın basılı tutma sayılması için süre.", Kind.Choice, G_A11Y,
+            listOf("400" to tr("Short", "Kısa"), "1000" to tr("Medium", "Orta"), "1500" to tr("Long", "Uzun"))),
+        Key("global", "verifier_verify_adb_installs", "Check apps from USB", "USB'den gelen uygulamaları denetle", "Play Protect scans apps installed over ADB.", "Play Protect ADB ile kurulan uygulamaları tarar.", Kind.Toggle, G_DEV),
+        Key("global", "package_verifier_user_consent", "Play Protect scanning", "Play Protect taraması", "Apps are sent to Google to be checked (-1 off).", "Uygulamalar denetim için Google'a gönderilir (-1 kapalı).", Kind.Toggle, G_DEV, off = "-1", on = "1"),
+        Key("global", "wait_for_debugger", "Wait for debugger", "Hata ayıklayıcıyı bekle", "The chosen debug app waits for a debugger to attach.", "Seçilen uygulama hata ayıklayıcıyı bekler.", Kind.Toggle, G_DEV),
+        Key("global", "hidden_api_policy", "Hidden API access", "Gizli API erişimi", "1 lets apps use Android's hidden APIs (used by some mods).", "1, uygulamaların gizli API'leri kullanmasına izin verir (bazı modlar kullanır).", Kind.Choice, G_DEV,
+            listOf("0" to tr("Default", "Varsayılan"), "1" to tr("Allow", "İzin ver"), "3" to tr("Block", "Engelle"))),
+        Key("global", "activity_starts_logging_enabled", "Log app starts", "Uygulama açılışlarını kaydet", "The system logs which app started which screen.", "Sistem hangi uygulamanın hangi ekranı açtığını kaydeder.", Kind.Toggle, G_TROUBLE),
     )
 
     /** The status bar icons that can be hidden (the "icon_blacklist" key of AOSP; Pixel, LineageOS and most phones read it, Samsung in part). */
@@ -291,20 +321,38 @@ object SysSet {
 }
 
 private val GROUPS = listOf(
-    SysSet.G_NET to ("Connections" to "Bağlantılar"), SysSet.G_NOTIF to ("Notifications" to "Bildirimler"), SysSet.G_SOUND to ("Sounds and vibration" to "Sesler ve titreşim"),
-    SysSet.G_DISPLAY to ("Display" to "Ekran"), SysSet.G_LOCK to ("Lock screen" to "Kilit ekranı"), SysSet.G_BAR to ("Status bar" to "Durum çubuğu"),
+    SysSet.G_WIFI to ("Wi-Fi" to "Wi-Fi"), SysSet.G_MOBILE to ("Mobile network and SIMs" to "Mobil ağ ve SIM'ler"), SysSet.G_NET to ("Connections" to "Bağlantılar"), SysSet.G_NOTIF to ("Notifications" to "Bildirimler"), SysSet.G_SOUND to ("Sounds and vibration" to "Sesler ve titreşim"),
+    SysSet.G_DISPLAY to ("Display" to "Ekran"), SysSet.G_LOCK to ("Lock screen" to "Kilit ekranı"), SysSet.G_BAR to ("Status bar" to "Durum çubuğu"), SysSet.G_BATTERY to ("Battery" to "Pil"),
     SysSet.G_A11Y to ("Accessibility" to "Erişilebilirlik"), SysSet.G_ANIM to ("Animation speed" to "Animasyon hızı"),
     SysSet.G_DEV to ("Developer options" to "Geliştirici seçenekleri"), SysSet.G_TROUBLE to ("Troubleshooting" to "Sorun giderme"),
 )
-private fun groupIcon(g: String) = when (g) { SysSet.G_DISPLAY -> "phone"; SysSet.G_ANIM -> "speed"; SysSet.G_DEV -> "bug"; SysSet.G_BAR -> "notifications"; SysSet.G_LOCK -> "lock"; SysSet.G_NOTIF -> "bell"; SysSet.G_NET -> "wifi"; SysSet.G_TROUBLE -> "touch"; SysSet.G_A11Y -> "scale"; else -> "volume" }
+private fun groupIcon(g: String) = when (g) { SysSet.G_DISPLAY -> "phone"; SysSet.G_ANIM -> "speed"; SysSet.G_DEV -> "bug"; SysSet.G_BAR -> "notifications"; SysSet.G_LOCK -> "lock"; SysSet.G_NOTIF -> "bell"; SysSet.G_NET -> "wifi"; SysSet.G_TROUBLE -> "touch"; SysSet.G_A11Y -> "scale"; SysSet.G_BATTERY -> "battery"; SysSet.G_WIFI -> "wifi"; SysSet.G_MOBILE -> "globe"; else -> "volume" }
 
-/** The page: the tweaks in collapsible sections, then every key of the three hives with plain names, a search over all of it, and Undo all. */
+private fun groupDesc(g: String) = when (g) {
+    SysSet.G_NET -> tr("Private DNS, Bluetooth scanning and wireless debugging.", "Özel DNS, Bluetooth taraması ve kablosuz hata ayıklama.")
+    SysSet.G_WIFI -> tr("Scanning, sign-in page check, open network alerts.", "Tarama, giriş sayfası denetimi, açık ağ bildirimleri.")
+    SysSet.G_MOBILE -> tr("Network type, data SIM, roaming and tethering.", "Ağ türü, veri SIM'i, dolaşım ve paylaşım.")
+    SysSet.G_NOTIF -> tr("Heads-up pop-ups, badges, Do not disturb.", "Açılır bildirimler, rozetler, Rahatsız etmeyin.")
+    SysSet.G_SOUND -> tr("Touch sounds, vibration, charging and lock sounds.", "Dokunma sesleri, titreşim, şarj ve kilit sesleri.")
+    SysSet.G_DISPLAY -> tr("Size, font, refresh rate and screen timeout.", "Boyut, yazı tipi, yenileme hızı ve ekran zaman aşımı.")
+    SysSet.G_LOCK -> tr("What shows on the lock screen and its widgets.", "Kilit ekranında ne görüneceği ve widget'lar.")
+    SysSet.G_BAR -> tr("Battery icon, clock seconds and which icons show.", "Pil simgesi, saniyeli saat ve hangi simgelerin görüneceği.")
+    SysSet.G_BATTERY -> tr("Power saving, adaptive battery and app standby.", "Güç tasarrufu, uyarlanabilir pil ve uygulama bekletme.")
+    SysSet.G_A11Y -> tr("Bold text, contrast, colours and bigger pointer.", "Kalın yazı, kontrast, renkler ve büyük imleç.")
+    SysSet.G_ANIM -> tr("How fast windows and transitions move.", "Pencere ve geçişlerin ne hızlı oynadığı.")
+    SysSet.G_DEV -> tr("USB debugging, app checks and other developer switches.", "USB hata ayıklama, uygulama denetimi ve diğer geliştirici ayarları.")
+    SysSet.G_TROUBLE -> tr("Show touches, pointer location and crash dialogs.", "Dokunmaları göster, işaretçi konumu ve çökme pencereleri.")
+    else -> ""
+}
+
+/** The page: the tweaks grouped into category pages, then every key of the three hives with plain names, a search over all of it, and Undo all. */
 @Composable
 fun SysSetPage(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    BackHandler { onBack() }
     var tab by remember { mutableIntStateOf(0) }
+    var page by remember { mutableStateOf<String?>(null) }
+    BackHandler { if (page != null && tab == 0) page = null else onBack() }
     var q by remember { mutableStateOf("") }
     var rev by remember { mutableIntStateOf(0) }
     var note by remember { mutableStateOf("") }
@@ -314,7 +362,6 @@ fun SysSetPage(onBack: () -> Unit) {
     var askBattery by remember { mutableStateOf(false) }
     var hive by remember { mutableStateOf("global") }
     var rows by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
-    val open = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
     LaunchedEffect(hive, rev, tab) { if (tab == 1) rows = withContext(Dispatchers.IO) { SysSet.readHive(ctx, hive) } }
     fun done(ok: Boolean) { note = if (ok) "" else tr("Not changed: the phone did not allow it. Give the access below.", "Değişmedi: telefon izin vermedi. Aşağıdaki izni verin."); rev++ }
     var pending by remember { mutableStateOf<Triple<String, String, String?>?>(null) }
@@ -331,8 +378,8 @@ fun SysSetPage(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
-            Text(tr("System settings", "Sistem ayarları"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Box(Modifier.size(40.dp).clickable { if (page != null && tab == 0) page = null else onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Text(GROUPS.firstOrNull { it.first == page && tab == 0 }?.second?.let { tr(it.first, it.second) } ?: tr("System settings", "Sistem ayarları"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             val n = remember(rev) { SysSet.changedCount(ctx) }
             if (n > 0) Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { scope.launch { val k = withContext(Dispatchers.IO) { SysSet.undoAll(ctx) }; note = tr("$k restored", "$k geri alındı"); rev++ } }.padding(horizontal = 10.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -352,21 +399,33 @@ fun SysSetPage(onBack: () -> Unit) {
 
         val catState = androidx.compose.foundation.lazy.rememberLazyListState()
         if (tab == 0) LazyColumn(Modifier.weight(1f).fillMaxWidth().scrollBar(catState, T.accent), state = catState) {
-            item(key = "access") { AccessCard(rev) { rev++ } }
-            GROUPS.forEach { (g, names) ->
+            if (page == null) item(key = "access") { AccessCard(rev) { rev++ } }
+            if (page == null && needle.isEmpty()) {
+                items(GROUPS, key = { "cat_" + it.first }) { (g, names) ->
+                    val n = SysSet.CATALOG.count { it.group == g } + (if (g == SysSet.G_DISPLAY) 1 else 0) + (if (g == SysSet.G_BAR) SysSet.ICONS.size else 0)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { page = g }.padding(vertical = 12.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(T.accent.copy(alpha = .14f)), contentAlignment = Alignment.Center) { PIcon(groupIcon(g), T.accent, 20.dp) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(tr(names.first, names.second), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(groupDesc(g), color = T.sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("$n", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 6.dp))
+                        PIcon("chevron", T.sub, 18.dp)
+                    }
+                }
+            }
+            GROUPS.filter { needle.isNotEmpty() || it.first == page }.forEach { (g, names) ->
                 val keys = SysSet.CATALOG.filter { it.group == g && hit(it.name, it.key, it.desc) }
                 val extraDensity = g == SysSet.G_DISPLAY && hit(tr("Display size", "Ekran boyutu"), "density", "dpi")
                 val extraBar = g == SysSet.G_BAR && hit(tr("Battery icon", "Pil simgesi"), tr("Status bar icons", "Durum çubuğu simgeleri"), "icon_blacklist")
                 if (keys.isEmpty() && !extraDensity && !extraBar) return@forEach
-                val isOpen = open[g] ?: (needle.isNotEmpty() || g == SysSet.G_DISPLAY)
-                item(key = "h_$g") {
-                    Row(Modifier.fillMaxWidth().clickable { open[g] = !isOpen }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PIcon(groupIcon(g), T.accent, 20.dp); Spacer(Modifier.width(10.dp))
-                        Text(tr(names.first, names.second), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = if (isOpen) 90f else 0f })
+                if (needle.isNotEmpty()) item(key = "h_$g") {
+                    Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon(groupIcon(g), T.accent, 18.dp); Spacer(Modifier.width(8.dp))
+                        Text(tr(names.first, names.second), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     }
-                }
-                if (!isOpen) return@forEach
+                } else item(key = "d_$g") { Text(groupDesc(g), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 8.dp)) }
                 if (g == SysSet.G_LOCK && hit(tr("Lock screen widgets", "Kilit ekranı widget'ları"), "widget")) item(key = "lockwidgets") { LockWidgetRows() }
                 if (extraDensity) item(key = "density") {
                     val now = remember(rev) { SysSet.densityNow(ctx) }
