@@ -238,6 +238,7 @@ import com.umutk.pulse.extras.cts.ocr.selectableUnderline
 import com.umutk.pulse.extras.cts.ocr.selectableHighlight
 import android.net.Uri
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -1594,6 +1595,11 @@ fun CircleToSearchScreen(
     LaunchedEffect(screenshot) {
         android.util.Log.d("CircleToSearch", "Auto-scan Effect: screenshot=${screenshot != null}")
         if (screenshot != null) {
+            // an opened photo: its words are read first, the code search waits for them (both at once made the photo slow to answer)
+            if (openedFromHome || uploadedImage != null) kotlinx.coroutines.withTimeoutOrNull(5000) {
+                delay(60)
+                androidx.compose.runtime.snapshotFlow { instantOcrDone }.first { it }
+            }
             val found = withContext(Dispatchers.Default) {
                 android.util.Log.d("CircleToSearch", "Auto-scan starting...")
                 // a whole screen of text gives false 1D barcodes ("00854283" from lines of text): there only 2D codes and long product codes count;
