@@ -480,7 +480,16 @@ class AlarmReceiver : BroadcastReceiver() {
             )
             .build()
 
-        notificationManager.notify(UPCOMING_NOTIFICATION_BASE_ID + alarmId, notification)
+        // Android 16 Live Update: the time left to the alarm ticks down in the status-bar chip (it goes away when the alarm rings or is dismissed)
+        val ringAt = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, displayHour); set(Calendar.MINUTE, displayMinute); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
+        }.timeInMillis
+        val live = runCatching {
+            com.umutk.pulse.extras.lucid.service.NowBarNotification(context).promote(notification, formattedTime, ringAt, countDown = true)
+        }.getOrDefault(notification)
+
+        notificationManager.notify(UPCOMING_NOTIFICATION_BASE_ID + alarmId, live)
     }
 
     companion object {
