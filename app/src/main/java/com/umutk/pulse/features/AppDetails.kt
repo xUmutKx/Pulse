@@ -397,7 +397,28 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
             section("Permissions (${perms.size})", "lock", isOpen("perm")) { toggle("perm") }
             if (isOpen("perm")) {
                 if (perms.isEmpty()) item { Text("None requested", color = T.sub, fontSize = 12.sp) }
-                items(perms, key = { "perm|$it" }) { p -> IconCard("lock", p.substringAfterLast('.'), p) }
+                items(perms, key = { "perm|$it" }) { p ->
+                    // each permission is a switch: on when granted; a change goes through root or Shizuku (pm grant / revoke), never the system's App info page
+                    var rev by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+                    val granted = remember(rev) { ctx.packageManager.checkPermission(p, pkg) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(p.substringAfterLast('.').lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }, color = T.text, fontSize = 14.sp)
+                            Text(p, color = T.sub, fontSize = 11.sp, maxLines = 1)
+                        }
+                        com.umutk.pulse.PSwitch(granted, { on ->
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    val P = com.umutk.pulse.extras.blackout.Privilege
+                                    if (P.mode == P.Mode.None) runCatching { P.detect() }
+                                    if (P.mode == P.Mode.None) false else { P.run("pm ${if (on) "grant" else "revoke"} $pkg $p"); (ctx.packageManager.checkPermission(p, pkg) == android.content.pm.PackageManager.PERMISSION_GRANTED) == on }
+                                }
+                                if (!ok) note = tr("Not changed: needs root or Shizuku, and only runtime permissions can be switched", "Değişmedi: root ya da Shizuku gerekir ve yalnız çalışma anı izinleri değiştirilebilir")
+                                rev++
+                            }
+                        })
+                    }
+                }
             }
         }
     }

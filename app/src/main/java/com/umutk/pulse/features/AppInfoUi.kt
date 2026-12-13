@@ -134,7 +134,7 @@ internal fun AppInfoHeader(pkg: String, label: String, version: String, o: AppOv
 internal fun InfoGroup(title: String, content: @Composable () -> Unit) {
     Text(title, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 10.dp, bottom = 2.dp))
     // a light accent tint, half see-through, in place of the flat grey card
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Look.accent.copy(alpha = .10f)).border(1.dp, Look.accent.copy(alpha = .18f), RoundedCornerShape(24.dp))
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(T.text.copy(alpha = .05f)).border(1.dp, T.text.copy(alpha = .08f), RoundedCornerShape(24.dp))
         .padding(horizontal = 12.dp, vertical = 6.dp)) { content() }
 }
 
@@ -143,7 +143,7 @@ internal fun InfoGroup(title: String, content: @Composable () -> Unit) {
 internal fun InfoRow(icon: String, title: String, value: String, onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp, horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        PIcon(icon, Look.accent, 22.dp)
+        PIcon(icon, T.text, 22.dp)
         Column(Modifier.weight(1f).padding(start = 14.dp)) {
             Text(title, color = T.text, fontSize = 16.sp)
             if (value.isNotEmpty()) Text(value, color = T.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -156,7 +156,7 @@ internal fun InfoRow(icon: String, title: String, value: String, onClick: (() ->
 @Composable
 internal fun WeekBars(values: List<Long>, label: (Long) -> String) {
     val max = (values.maxOrNull() ?: 0L).coerceAtLeast(1L)
-    val acc = Look.accent; val track = T.text.copy(alpha = .08f)
+    val acc = T.text.copy(alpha = .75f); val track = T.text.copy(alpha = .08f)
     Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
         Canvas(Modifier.fillMaxWidth().height(70.dp)) {
             val n = values.size.coerceAtLeast(1); val gap = size.width * .04f; val w = (size.width - gap * (n - 1)) / n
@@ -193,6 +193,9 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
     InfoGroup(tr("Usage", "Kullanım")) {
         if (!o.usageAccess) InfoRow("chart", tr("Usage access", "Kullanım erişimi"), tr("Needed for data, screen time and storage", "Veri, ekran süresi ve depolama için gerekli")) { open(Settings.ACTION_USAGE_ACCESS_SETTINGS, data = false) }
         else {
+            InfoRow("storage", tr("Storage", "Depolama"), bytes(o.appBytes + o.dataBytes) + " · " + tr("app ", "uygulama ") + bytes(o.appBytes) + " · " + tr("data ", "veri ") + bytes(o.dataBytes) + " · " + tr("cache ", "önbellek ") + bytes(o.cacheBytes)) {
+                open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+            }
             InfoRow("signal", tr("Mobile data", "Mobil veri"), bytes(o.mobile) + tr(" in 30 days", " (30 gün)")) { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
             InfoRow("wifi", "Wi-Fi", bytes(o.wifi) + tr(" in 30 days", " (30 gün)"))
             WeekBars(o.days) { bytes(it) }
@@ -201,9 +204,6 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
             WeekBars(o.screenDays) { dur(it) }
             InfoRow("batteryFull", tr("Battery", "Pil"), tr("Usage and background limits", "Kullanım ve arka plan sınırları")) {
                 open("android.settings.APP_BATTERY_SETTINGS")
-            }
-            InfoRow("storage", tr("Storage", "Depolama"), bytes(o.appBytes + o.dataBytes) + " · " + tr("app ", "uygulama ") + bytes(o.appBytes) + " · " + tr("data ", "veri ") + bytes(o.dataBytes) + " · " + tr("cache ", "önbellek ") + bytes(o.cacheBytes)) {
-                open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
             }
         }
     }
@@ -220,13 +220,13 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
 @Composable
 internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -> Unit, onUninstall: () -> Unit, onStop: () -> Unit) {
     // the accent, half see-through over the panel colour: it stands over the rows without a grey slab
-    val bg = Look.accent.copy(alpha = .22f).compositeOver(T.panel)
+    val bg = T.text.copy(alpha = .08f).compositeOver(T.panel)
     Row(modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(if (T.material || T.id in setOf("oneui", "coloros", "amoled")) 32.dp else T.radius)).background(bg)
-        .border(1.dp, Look.accent.copy(alpha = .35f), RoundedCornerShape(if (T.material || T.id in setOf("oneui", "coloros", "amoled")) 32.dp else T.radius))
+        .border(1.dp, T.text.copy(alpha = .12f), RoundedCornerShape(if (T.material || T.id in setOf("oneui", "coloros", "amoled")) 32.dp else T.radius))
         .padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         @Composable fun b(icon: String, text: String, tint: Color, f: () -> Unit) {
             Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(onClick = f).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                PIcon(icon, Look.accent, 24.dp); Spacer(Modifier.height(4.dp)); Text(text, color = T.text, fontSize = 13.sp, maxLines = 1)
+                PIcon(icon, T.text, 24.dp); Spacer(Modifier.height(4.dp)); Text(text, color = T.text, fontSize = 13.sp, maxLines = 1)
             }
         }
         b("open", tr("Open", "Aç"), T.text, onOpen)

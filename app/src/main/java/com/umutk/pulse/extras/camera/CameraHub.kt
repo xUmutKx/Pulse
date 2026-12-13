@@ -110,8 +110,14 @@ import kotlin.math.roundToInt
 private val Yellow = Color(0xFFFFC62E)
 
 /** Pulse Camera: laid out like Samsung's camera (mode strip, round shutter, a quick-settings bar), with Photon-style multi-frame processing. */
+/** The camera always draws plain white line icons: the Windows 11 colour pictures of the app's look do not leak into it. */
 @Composable
 fun CameraHub(back: () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides "line", com.umutk.pulse.LocalFluentIcons provides false) { CameraHubBody(back) }
+}
+
+@Composable
+private fun CameraHubBody(back: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("camera", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
@@ -824,9 +830,9 @@ private fun Sheet(close: () -> Unit, content: @Composable () -> Unit) {
     // it rises from the bottom and the scrim fades in (it used to appear at once)
     val k = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { k.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .86f, stiffness = 420f)) }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = k.value.coerceIn(0f, 1f) }.background(Color(0x99000000)).clickable { close() }) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = k.value.coerceIn(0f, 1f) }.background(Color(0x33000000)).clickable { close() }) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { translationY = (1f - k.value) * 420.dp.toPx() }
-            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Color(0xFF000000))
+            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Color(0x99000000))
             .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(18.dp)) { content() }
     }
