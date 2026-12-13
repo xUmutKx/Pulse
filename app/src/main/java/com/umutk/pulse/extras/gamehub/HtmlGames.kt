@@ -239,6 +239,7 @@ class HtmlGameActivity : Activity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val u = request.url
                 val host = u.host ?: return null
+                if (host == "thearcadeshelf.com" || host == "www.thearcadeshelf.com") return arcadeShelf(u.toString(), base)
                 if (!host.endsWith(suffix)) return null
                 if (host != id + suffix) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 val rel = (u.path ?: "/").trimStart('/').ifEmpty { "index.html" }
@@ -252,6 +253,39 @@ class HtmlGameActivity : Activity() {
         setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         immersive()
         w.loadUrl("https://$id$suffix/index.html")
+    }
+
+    /**
+     * The Arcade pack's pages were saved from thearcadeshelf.com with that address put before every picture made in the page ("https://thearcadeshelf.com/<game>/" + a
+     * data: picture): the site answers those with 403 and the game showed empty boxes. The picture is in the address itself, so it is given straight back; a real file of the
+     * site is read from the game's own folder, else fetched once and kept there, so it never goes to the site again.
+     */
+    private fun arcadeShelf(url: String, base: File): WebResourceResponse? {
+        val empty = WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+        val at = url.indexOf("data:")
+        if (at > 0) return runCatching {
+            val d = url.substring(at + 5)
+            val comma = d.indexOf(','); if (comma < 0) return empty
+            val head = d.substring(0, comma); val body = d.substring(comma + 1)
+            val mime = head.substringBefore(';').ifEmpty { "text/plain" }
+            val bytes = if (head.endsWith(";base64")) android.util.Base64.decode(Uri.decode(body), android.util.Base64.DEFAULT) else Uri.decode(body).toByteArray()
+            WebResourceResponse(mime, null, java.io.ByteArrayInputStream(bytes))
+        }.getOrDefault(empty)
+        val path = Uri.parse(url).path?.trimStart('/') ?: return empty
+        // "<game>/<file>": the game's own folder holds the file under <file> (the first part is the site's folder for the game)
+        val rel = path.substringAfter('/', path)
+        val local = File(base, "site/$rel").takeIf { it.canonicalPath.startsWith(base.canonicalPath + File.separator) } ?: return empty
+        if (!local.isFile) runCatching {
+            val c = java.net.URL("https://thearcadeshelf.com/$path").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 8000; c.readTimeout = 15000
+            c.setRequestProperty("Referer", "https://thearcadeshelf.com/${path.substringBefore('/')}/")
+            c.setRequestProperty("User-Agent", android.webkit.WebSettings.getDefaultUserAgent(this))
+            if (c.responseCode in 200..299) { local.parentFile?.mkdirs(); val tmp = File(local.path + ".part"); c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }; tmp.renameTo(local) }
+            c.disconnect()
+        }
+        if (!local.isFile) return empty
+        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(local.extension.lowercase()) ?: "application/octet-stream"
+        return WebResourceResponse(mime, null, local.inputStream())
     }
 
     private fun immersive() {
