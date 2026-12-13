@@ -629,7 +629,13 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
             // many games it never finished: the screen stayed on "Loading".
             var lastHandOver = android.os.SystemClock.elapsedRealtime()
             var changed = false
-            val todo = list.filter { !CdArt.cache.containsKey(it.pkg) || it.pkg in CdArt.fallback }
+            // the covers around the case the rack opens on are read first (they are the ones on the screen), and they are handed over as soon as the first two groups are in:
+            // the covers used to come only at the very end of the search, so a long shelf showed blotches for a long time
+            val n0 = list.size
+            val startAt = (lastGame(ctx, web)?.let { p -> list.indexOfFirst { it.pkg == p } }?.takeIf { it >= 0 } ?: prefs(ctx).getInt(if (web) "cdrackAtWeb" else "cdrackAt", 0)).let { if (n0 > 0) ((it % n0) + n0) % n0 else 0 }
+            fun ring(i: Int) = minOf(((i - startAt) % n0 + n0) % n0, ((startAt - i) % n0 + n0) % n0)
+            val todo = list.withIndex().filter { (_, g) -> !CdArt.cache.containsKey(g.pkg) || g.pkg in CdArt.fallback }.sortedBy { ring(it.index) }.map { it.value }
+            var groups = 0
             looked.intValue = list.size - todo.size
             val gate = kotlinx.coroutines.sync.Semaphore(6)
             todo.chunked(12).forEach { chunk ->
@@ -652,7 +658,8 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                 }
                 looked.intValue = (looked.intValue + chunk.size).coerceAtMost(list.size)
                 changed = true
-                if (android.os.SystemClock.elapsedRealtime() - lastHandOver > 45_000L) { loadedState.value = shown(); lastHandOver = android.os.SystemClock.elapsedRealtime(); changed = false }
+                groups++
+                if (groups == 2 || android.os.SystemClock.elapsedRealtime() - lastHandOver > 8_000L) { loadedState.value = shown(); lastHandOver = android.os.SystemClock.elapsedRealtime(); changed = false }
             }
             looked.intValue = list.size
             // the disc's own picture for each game that has one (read once a session)
