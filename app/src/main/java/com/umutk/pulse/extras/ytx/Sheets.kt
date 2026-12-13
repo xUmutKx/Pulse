@@ -464,6 +464,8 @@ fun SubtitlesSheet(
 
 /** The video plays as a song in Pulse's music player (main process, handed over in a broadcast) and the music player opens on it. */
 fun openInMusicPlayer(context: android.content.Context, video: VideoItem) {
+    // the song goes into the history here too (it plays in the music player, so YTXTube's player never wrote it down)
+    runCatching { RecentMusic.record(video); WatchedLog.record(video) }
     runCatching {
         context.sendBroadcast(Intent(com.umutk.pulse.extras.music.OpenAsMusicReceiver.ACTION).setPackage(context.packageName)
             .setClassName(context.packageName, "com.umutk.pulse.extras.music.OpenAsMusicReceiver").putExtra("id", video.id).putExtra("title", video.title)

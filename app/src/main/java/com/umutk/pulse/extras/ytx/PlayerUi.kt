@@ -684,7 +684,7 @@ private fun PlayerActions(state: PlayerState) {
             }
             ActionPill(
                 icon = Icons.Rounded.MusicNote,
-                label = com.umutk.pulse.tr("Music player", "Müzik çalar"),
+                label = null,
                 active = false,
                 flourish = Flourish.Pop,
                 shape = RoundedCornerShape(18.dp),
@@ -733,7 +733,8 @@ private fun AccountActions(state: PlayerState) {
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         ActionPill(
             icon = if (like == LikeStatus.Like) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
-            label = likes.takeIf { it > 0 }?.let { formatCount(it) },
+            // icons only (no counts): the row reads at a glance and does not jump when the number comes
+            label = null,
             active = like == LikeStatus.Like,
             flourish = Flourish.Pop,
             labelRollsUp = rising,
@@ -744,7 +745,7 @@ private fun AccountActions(state: PlayerState) {
         }
         ActionPill(
             icon = if (like == LikeStatus.Dislike) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
-            label = state.displayDislikes.takeIf { it >= 0 }?.let { formatCount(it) },
+            label = null,
             active = like == LikeStatus.Dislike,
             flourish = Flourish.Droop,
             shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 18.dp, bottomEnd = 18.dp),
