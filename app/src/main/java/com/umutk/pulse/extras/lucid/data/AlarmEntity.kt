@@ -130,7 +130,10 @@ data class AlarmEntity(
     val trashedGroup: String = "",
 
     /** The one ring that was switched off on purpose ("Turn back on for Monday"): its moment, 0 when none. Kept with the alarm, so it lives and dies with the alarm's own data. */
-    val skipRingAt: Long = 0L
+    val skipRingAt: Long = 0L,
+
+    /** A one-time alarm set for a chosen day (any moment of that day), 0 for the next time the clock shows it. Ignored when the alarm repeats. */
+    val onDate: Long = 0L
 ) {
     val daysOfWeek: Set<Int>
         get() = if (repeatDays.isBlank()) {

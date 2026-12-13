@@ -887,6 +887,7 @@ fun MainAlarmsScreen(
     if (showFilterDialog) {
         var draftStatus by remember { mutableStateOf(filterStatus) }
         AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showFilterDialog = false },
             title = { Text("Filter alarms") },
             text = {
@@ -965,6 +966,7 @@ private fun SortModeDialog(
     onSelect: (AlarmSortMode) -> Unit
 ) {
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         title = { Text("Sort alarms by") },
         text = {
@@ -1268,6 +1270,7 @@ private fun DayFilterDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         title = { Text("Filter by days") },
         text = {
@@ -1494,6 +1497,7 @@ private fun SelectionActionBar(
     ) {
         if (askDelete) {
             AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
                 onDismissRequest = { askDelete = false },
                 title = { Text("Delete the selected alarms?") },
                 text = { Text("They go to the recycle bin.") },
@@ -1574,8 +1578,8 @@ private fun SelectionActionBar(
                         )
                         SelectionAction(Icons.Outlined.CreateNewFolder, "Group", onMoveToGroup)
                         SelectionAction(Icons.Outlined.ContentCopy, "Copy", onCopy)
-                        SelectionAction(Icons.Outlined.PowerSettingsNew, "Toggle", onToggle)
                         SelectionAction(Icons.Outlined.DeleteOutline, "Delete") { askDelete = true }
+                        SelectionAction(Icons.Outlined.PowerSettingsNew, "Toggle", onToggle)
                     }
                 }
             }
@@ -1627,6 +1631,7 @@ private fun GroupAssignmentDialog(
     var newGroup by remember { mutableStateOf("") }
 
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         title = { Text("Move / Add to group") },
         text = {

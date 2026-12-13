@@ -123,6 +123,7 @@ fun AlarmEditSheet(
     var label by remember { mutableStateOf(initialAlarm?.label ?: "") }
     var groupName by remember { mutableStateOf(initialAlarm?.groupName ?: AlarmEntity.DEFAULT_GROUP) }
     var selectedDays by remember { mutableStateOf(initialAlarm?.daysOfWeek ?: emptySet()) }
+    var pickedDate by remember { mutableStateOf(initialAlarm?.onDate?.takeIf { it > 0L && (initialAlarm.daysOfWeek.isEmpty()) } ?: 0L) }
     var soundUri by remember { mutableStateOf(initialAlarm?.soundUri ?: "") }
     var soundTitle by remember { mutableStateOf(initialAlarm?.soundTitle ?: "Default Ringtone") }
     val defaultSoundTitle by settingsDataStore.defaultAlarmRingtoneTitleFlow.collectAsState(
@@ -366,6 +367,21 @@ fun AlarmEditSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    val ctxDate = androidx.compose.ui.platform.LocalContext.current
+                    Text("Date", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (pickedDate > 0L) TextButton(onClick = { pickedDate = 0L }) { Text("Clear") }
+                    TextButton(onClick = {
+                        val c = Calendar.getInstance().apply { if (pickedDate > 0L) timeInMillis = pickedDate }
+                        android.app.DatePickerDialog(ctxDate, android.R.style.Theme_DeviceDefault_Dialog_Alert, { _, y, m, d ->
+                            pickedDate = Calendar.getInstance().apply { set(y, m, d, 12, 0, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+                            selectedDays = emptySet()
+                        }, c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)).apply { datePicker.minDate = System.currentTimeMillis() - 1000 }.show()
+                    }) {
+                        Text(if (pickedDate > 0L) java.text.SimpleDateFormat("EEE, d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(pickedDate)) else "Pick a day")
+                    }
+                }
+
                 Column {
                     Text("Repeat", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -393,6 +409,7 @@ fun AlarmEditSheet(
                                         } else {
                                             selectedDays + day.calendarConstant
                                         }
+                                        if (selectedDays.isNotEmpty()) pickedDate = 0L
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -795,6 +812,7 @@ fun AlarmEditSheet(
                             label = label,
                             isEnabled = true,
                             repeatDays = repeatDays,
+                            onDate = if (selectedDays.isEmpty()) pickedDate else 0L,
                             groupName = resolvedGroup,
                             soundUri = soundUri,
                             soundTitle = soundTitle,
@@ -876,6 +894,7 @@ fun AlarmEditSheet(
 
     if (showNewGroupDialog) {
         AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showNewGroupDialog = false },
             title = { Text("New group") },
             text = {

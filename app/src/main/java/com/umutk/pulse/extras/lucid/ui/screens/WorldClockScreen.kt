@@ -678,6 +678,7 @@ private fun WorldClockSortDialog(
     onSelect: (WorldClockSortMode) -> Unit
 ) {
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         title = { Text("Sort cities by") },
         text = {

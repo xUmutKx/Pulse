@@ -57,7 +57,7 @@ fun AlarmRow(
     modifier: Modifier = Modifier
 ) {
     val formattedTime = formatHourMinute(alarm.hour, alarm.minute, is24Hour, removeLeadingZero)
-    val repeatSummary = repeatSummary(alarm.daysOfWeek)
+    val repeatSummary = if (alarm.onDate > 0L && alarm.daysOfWeek.isEmpty()) java.text.SimpleDateFormat("EEE, d MMM", java.util.Locale.getDefault()).format(java.util.Date(alarm.onDate)) else repeatSummary(alarm.daysOfWeek)
 
     val selectedNow = selectionMode && isSelected
     val isLight = MaterialTheme.colorScheme.background.luminance() > 0.5f

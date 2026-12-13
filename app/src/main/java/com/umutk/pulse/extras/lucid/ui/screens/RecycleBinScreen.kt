@@ -415,6 +415,7 @@ fun RecycleBinScreen(
 
         if (showDeleteAllDialog) {
             AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
                 onDismissRequest = { showDeleteAllDialog = false },
                 title = { Text("Empty recycle bin?") },
                 text = { Text("Permanently delete all ${trashedItems.size} trashed item${if (trashedItems.size == 1) "" else "s"}? This cannot be undone.") },

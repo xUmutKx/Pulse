@@ -175,3 +175,10 @@ private fun lightScheme(accentColor: Color): ColorScheme {
         onErrorContainer = Color(0xFF8C1D18)
     )
 }
+
+/** Popups (dialogs and sheets) go pure black on the dark looks, so they match an AMOLED screen; the light look keeps its own colour. */
+@androidx.compose.runtime.Composable
+fun popupBg(): Color {
+    val cs = androidx.compose.material3.MaterialTheme.colorScheme
+    return if (cs.background.luminance() < 0.5f) Color.Black else cs.surfaceContainerHigh
+}

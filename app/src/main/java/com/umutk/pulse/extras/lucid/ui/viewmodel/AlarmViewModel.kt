@@ -110,7 +110,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
     fun toggleAlarm(alarm: AlarmEntity, isEnabled: Boolean, skipNext: Boolean = false) {
         // the pill "Turn back on for Friday" switches the alarm on without the ring that was turned off; the switch itself turns it on for the very next one.
         // The skipped ring is written with the alarm itself, in the same update as its on/off state
-        val skipAt = if (isEnabled && skipNext) scheduler.calculateTriggerTimeMillis(alarm.hour, alarm.minute, alarm.daysOfWeek) else 0L
+        val skipAt = if (isEnabled && skipNext) scheduler.calculateTriggerTimeMillis(alarm.hour, alarm.minute, alarm.daysOfWeek, alarm.onDate) else 0L
         if (!isEnabled && alarm.daysOfWeek.isNotEmpty()) {
             _recentlyDisabledRepeating.update { it + alarm.id }
         } else if (isEnabled) {
@@ -299,6 +299,7 @@ class AlarmViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun relativeTimeText(alarm: AlarmEntity): String {
         val triggerAt = com.umutk.pulse.extras.lucid.receiver.AlarmSkip.adjust(appContext, alarm.id, alarm.hour, alarm.minute, alarm.daysOfWeek, scheduler.calculateTriggerTimeMillis(
+            onDate = alarm.onDate,
             hour24 = alarm.hour,
             minute = alarm.minute,
             daysOfWeek = alarm.daysOfWeek
