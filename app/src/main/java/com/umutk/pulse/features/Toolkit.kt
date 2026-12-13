@@ -138,6 +138,8 @@ object ToolkitOpen { var tool by mutableStateOf("") }
 object ToolkitAction { var label by mutableStateOf(""); var run: (() -> Unit)? = null }
 
 private val tools = listOf(
+    // first in the list: a canteen, school or KYK menu read into Pulse's own menu, a picture for each dish, notices twice a day
+    Tool("Meal menu", "Yemek menüsü", "meal", wide = true) { MealMenuTool() },
     // tools that do one job in several ways sit in one window (each keeps its own hidden tile for search and the Quick Settings tiles)
     Tool("Compass and level", "Pusula ve terazi", "compass", wide = true, flow = true) {
         ToolGroup(Part(tr("Compass", "Pusula")) { Compass() }, Part(tr("Magnetometer", "Manyetometre")) { MagnetometerTool() },
@@ -203,8 +205,6 @@ private val tools = listOf(
     Tool("Floating timer", "Yüzen sayaç", "pin", inGroup = true) { FloatingTimerTool() },
     // the old Edge panel tool is gone: Panels (Extra apps) is the one edge panel now
     Tool("Big text", "Büyük yazı", "document") { BigTextTool() },
-    // a canteen, school or hospital menu page read into Pulse's own menu, a picture for each dish, notices twice a day
-    Tool("Meal menu", "Yemek menüsü", "meal", wide = true) { MealMenuTool() },
     // the merged tiles: the phone's state in one window, the chance games in another
     Tool("System overview", "Sistem özeti", "memory", wide = true, flow = true) {
         ToolGroup(Part(tr("Battery", "Pil")) { BatteryTool() }, Part(tr("Memory", "Bellek")) { MemoryTool() }, Part(tr("Temperature", "Sıcaklık")) { TemperatureTool() })
