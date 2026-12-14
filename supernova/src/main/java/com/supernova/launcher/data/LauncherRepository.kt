@@ -548,6 +548,57 @@ class LauncherRepository(private val context: Context) {
         return saved
     }
 
+    // Pulse: the selected items moved together (edit mode's selection).
+    // False when they don't all fit where they go; nothing is saved then.
+    suspend fun moveGroup(ids: Set<String>, dx: Int, dy: Int, page: Int?, cols: Int, rows: Int): Boolean {
+        var saved = false
+        mutateFitted(cols, rows) { current ->
+            val next = WorkspaceGeometry.shiftedGroup(current, ids, dx, dy, page, cols, rows)
+                ?: return@mutateFitted current
+            saved = true
+            next
+        }
+        return saved
+    }
+
+    // Pulse: the selected items a size bigger or smaller together. An icon
+    // turns large or normal; a widget gains or loses a cell to the right and
+    // below. Each one that has no room keeps its size. The count changed.
+    suspend fun resizeGroup(ids: Set<String>, grow: Boolean, cols: Int, rows: Int): Int {
+        var changed = 0
+        mutateFitted(cols, rows) { start ->
+            var current = start
+            for (id in ids) {
+                val item = current.items.firstOrNull { it.id == id && it.container == ContainerType.WORKSPACE } ?: continue
+                if (item.itemType != ItemType.WIDGET) {
+                    LargeIcons.withIconSize(current, id, grow, cols, rows)?.let {
+                        if (it != current) changed++
+                        current = it
+                    }
+                    continue
+                }
+                val r = WorkspaceGeometry.itemRect(item, cols, rows)
+                val step = if (grow) 1f else -1f
+                val width = (r.right - r.left + step).coerceIn(MIN_WIDGET_SPAN, cols.toFloat())
+                val height = (r.bottom - r.top + step).coerceIn(MIN_WIDGET_SPAN, rows.toFloat())
+                val left = r.left.coerceIn(0f, cols - width)
+                val top = r.top.coerceIn(0f, rows - height)
+                val area = WorkspaceGeometry.CellRect(left, top, left + width, top + height)
+                if (area == r) continue
+                val underneath = WorkspaceGeometry.idsOverlapping(current, item.page, r, cols, rows)
+                if (!WorkspaceGeometry.isAreaFree(
+                        current, item.page, area, cols, rows, underneath + item.id,
+                        ignoreItems = WorkspaceGeometry.allowPlacementOverlap
+                    )
+                ) continue
+                changed++
+                current = current.copy(items = current.items.map { if (it.id == id) WorkspaceGeometry.widgetOn(it, area) else it })
+            }
+            current
+        }
+        return changed
+    }
+
     suspend fun setWidgetPadding(itemId: String, paddingDp: Int?) {
         mutate { current ->
             current.copy(

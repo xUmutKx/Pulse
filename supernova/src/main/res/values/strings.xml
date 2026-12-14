@@ -1202,4 +1202,19 @@
     <string name="extra_actions_off">Off</string>
     <string name="extra_action_name">Name</string>
     <string name="extra_action_target">Link, intent: address or package/activity</string>
+    <string name="hsel_items">Select</string>
+    <string name="hsel_all">All</string>
+    <string name="hsel_done">Done</string>
+    <string name="hsel_page_prev">◀ Page</string>
+    <string name="hsel_page_next">Page ▶</string>
+    <string name="hsel_left">←</string>
+    <string name="hsel_up">↑</string>
+    <string name="hsel_down">↓</string>
+    <string name="hsel_right">→</string>
+    <string name="hsel_smaller">Smaller</string>
+    <string name="hsel_bigger">Bigger</string>
+    <string name="hsel_count">%1$d selected · drag one to move them all</string>
+    <string name="hsel_hint">Tap icons, widgets or dock apps to select them</string>
+    <string name="hsel_no_room">No room there</string>
+    <string name="hsel_no_size">No room to change the size</string>
 </resources>

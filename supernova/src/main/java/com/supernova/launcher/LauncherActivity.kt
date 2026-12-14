@@ -299,6 +299,8 @@ class LauncherActivity :
     private val launchStartMs = SystemClock.elapsedRealtime()
 
     private lateinit var editMode: com.supernova.launcher.ui.HomeEditController
+    // Pulse: edit mode's Select (several items moved or resized together)
+    private lateinit var selection: com.supernova.launcher.ui.HomeSelection
 
     // A screen reader's way to move a dock or desktop icon, in place of the
     // drag it can't perform.
@@ -694,6 +696,7 @@ class LauncherActivity :
         // close the drawer. A launcher always consumes back itself.
         onBackPressedDispatcher.addCallback(this) {
             when {
+                ::selection.isInitialized && selection.isOpen -> selection.close()
                 // A long-press menu first: it is not focusable, so back
                 // reaches here, and closing the drawer under it left the
                 // menu floating over the home screen.
@@ -1226,6 +1229,8 @@ class LauncherActivity :
             pageDrag.onTouch(ev)
             return true
         }
+        // Select owns every touch while it is open: its layer over the home takes them
+        if (::selection.isInitialized && selection.isOpen) return super.dispatchTouchEvent(ev)
         if (::drag.isInitialized && drag.routeGesture(ev, window = null)) return true
         // An active drawer pull owns the stream until the finger lifts; it
         // runs before the visibility gate below, which the pull itself trips.
@@ -5710,9 +5715,19 @@ class LauncherActivity :
                 }
             }
         )
+        selection = com.supernova.launcher.ui.HomeSelection(
+            this, binding, viewModel,
+            object : com.supernova.launcher.ui.HomeSelection.Host {
+                override fun currentPage(): Int = workspaceAdapter.realPage(binding.workspacePager.currentItem)
+                override fun pageCount(): Int = workspaceAdapter.realPageCount
+                override fun showPage(page: Int) =
+                    binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(page), true)
+            }
+        )
         editMode = com.supernova.launcher.ui.HomeEditController(
             this, binding, viewModel,
             object : com.supernova.launcher.ui.HomeEditController.Host {
+                override fun openSelection() = selection.open()
                 // Read off the pager: the model's page trails a swipe by an
                 // emission, and the add-page slot is never in it.
                 override fun currentPage(): Int =

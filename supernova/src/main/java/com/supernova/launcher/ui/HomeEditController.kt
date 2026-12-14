@@ -36,6 +36,8 @@ class HomeEditController(
         fun setDefaultPage(page: Int)
         fun openWallpapers()
         fun openSettings()
+        // Pulse: Select, for moving or resizing several items together
+        fun openSelection()
         fun pickWidget(info: AppWidgetProviderInfo)
         // A widget long-pressed in the sheet; true picks it up for a drag.
         fun dragWidget(info: AppWidgetProviderInfo, preview: View): Boolean
@@ -202,6 +204,10 @@ class HomeEditController(
             inflated.editChipSettings.setOnClickListener {
                 exit()
                 host.openSettings()
+            }
+            inflated.editChipSelect.setOnClickListener {
+                exit()
+                host.openSelection()
             }
         }
         applyOverlayInsets(ov)

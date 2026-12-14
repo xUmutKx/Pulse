@@ -285,6 +285,43 @@ object WorkspaceGeometry {
 
     data class ResizeRoom(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
+    // Pulse: several items moved together, by whole cells and/or onto another
+    // page. All of them land, each keeping its place in the group, or none
+    // does (null): off the grid, or over an item left out of the group.
+    fun shiftedGroup(
+        model: LauncherModel,
+        ids: Set<String>,
+        dx: Int,
+        dy: Int,
+        page: Int?,
+        cols: Int,
+        rows: Int
+    ): LauncherModel? {
+        val shown = fitted(model, cols, rows)
+        val group = shown.items.filter { it.id in ids && it.container == ContainerType.WORKSPACE }
+        if (group.isEmpty()) return null
+        val moved = HashMap<String, LauncherItem>()
+        for (item in group) {
+            val r = itemRect(item, cols, rows)
+            val area = CellRect(r.left + dx, r.top + dy, r.right + dx, r.bottom + dy)
+            val toPage = page ?: item.page
+            if (!isAreaFree(shown, toPage, area, cols, rows, ids, ignoreItems = allowPlacementOverlap)) return null
+            val next = when {
+                item.itemType == ItemType.WIDGET -> widgetOn(item, area)
+                item.workspaceX == null || item.workspaceY == null ->
+                    item.copy(cellX = item.cellX + dx, cellY = item.cellY + dy)
+                else -> item.copy(
+                    cellX = item.cellX + dx,
+                    cellY = item.cellY + dy,
+                    workspaceX = (item.workspaceX + dx / cols.toFloat()).coerceIn(0f, 1f),
+                    workspaceY = (item.workspaceY + dy / rows.toFloat()).coerceIn(0f, 1f)
+                )
+            }
+            moved[item.id] = next.copy(page = toPage)
+        }
+        return shown.copy(items = shown.items.map { moved[it.id] ?: it })
+    }
+
     // A widget on `rect` (in cells): whole cells where every edge is on one,
     // half cells (halfCells) where any edge falls between two.
     fun widgetOn(item: LauncherItem, rect: CellRect): LauncherItem {

@@ -994,6 +994,18 @@ class LauncherViewModel(
         }
     }
 
+    // Pulse: edit mode's selection, moved or resized together. done(false)
+    // when nothing could change (no room, or off the grid).
+    fun moveGroup(ids: Set<String>, dx: Int, dy: Int, page: Int?, done: (Boolean) -> Unit) {
+        val prefs = state.value.prefs
+        viewModelScope.launch { done(repository.moveGroup(ids, dx, dy, page, prefs.gridCols, prefs.gridRows)) }
+    }
+
+    fun resizeGroup(ids: Set<String>, grow: Boolean, done: (Boolean) -> Unit) {
+        val prefs = state.value.prefs
+        viewModelScope.launch { done(repository.resizeGroup(ids, grow, prefs.gridCols, prefs.gridRows) > 0) }
+    }
+
     fun setDesktopPadding(horizontal: Int, vertical: Int) = persist { preferences.setDesktopPadding(horizontal, vertical) }
 
     fun setSearchBarWidget(id: Int, provider: String) = persist { preferences.setSearchBarWidget(id, provider) }

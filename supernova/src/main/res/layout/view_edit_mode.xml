@@ -55,7 +55,7 @@
 
         <LinearLayout
             android:id="@+id/editChipWallpapers"
-            android:layout_width="150dp"
+            android:layout_width="112dp"
             android:layout_height="wrap_content"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:gravity="center_horizontal"
@@ -82,7 +82,7 @@
 
         <LinearLayout
             android:id="@+id/editChipSettings"
-            android:layout_width="150dp"
+            android:layout_width="112dp"
             android:layout_height="wrap_content"
             android:layout_marginStart="@dimen/space_lg"
             android:background="?attr/selectableItemBackgroundBorderless"
@@ -104,6 +104,34 @@
                 android:shadowColor="#80000000"
                 android:shadowRadius="6"
                 android:text="@string/home_action_settings"
+                android:textColor="@android:color/white"
+                android:textSize="@dimen/text_body" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/editChipSelect"
+            android:layout_width="112dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="@dimen/space_lg"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:padding="@dimen/space_sm">
+
+            <ImageView
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_menu_select_apps"
+                app:tint="@android:color/white" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="@dimen/space_sm"
+                android:shadowColor="#80000000"
+                android:shadowRadius="6"
+                android:text="@string/hsel_items"
                 android:textColor="@android:color/white"
                 android:textSize="@dimen/text_body" />
         </LinearLayout>
