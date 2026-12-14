@@ -196,7 +196,7 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         val start = if (PanelsCfg.rememberLast) PanelsCfg.lastPanel.coerceIn(0, panels.lastIndex) else 0
         val pager = rememberPagerState(start) { panels.size }
         LaunchedEffect(pager.currentPage) { if (PanelsCfg.rememberLast) PanelsCfg.saveLast(c, pager.currentPage) }
-        val w = if (side == "bottom") (conf.screenWidthDp * .94f).dp else PanelsCfg.panelWidth.dp.coerceAtMost((conf.screenWidthDp - 24).dp)
+        val w = if (side == "bottom") (conf.screenWidthDp * .94f).dp else androidx.compose.animation.core.animateDpAsState(PanelsCfg.widthOf(panels.getOrNull(pager.currentPage)).dp, label = "pw").value.coerceAtMost((conf.screenWidthDp - 24).dp)
         // a narrow panel shows fewer columns, down to one icon across (each cell needs the icon and a little room)
         val fit = (((w - 20.dp) / (PanelsCfg.iconSize.dp + 18.dp)).toInt()).coerceAtLeast(1)
         val land = conf.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE

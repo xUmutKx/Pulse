@@ -357,6 +357,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "apps" to tr("Side panels: set each panel's width on its own; widgets 109 dp and clipboard 140 dp by default.", "Kenar paneli: her panelin genişliği ayrı ayarlanır; varsayılan widget 109 dp, pano 140 dp."),
     "location" to tr("Maps: 3D buildings now on satellite and street views too, cuter and more varied; search shows your recent and starred places with open/closed hours.", "Haritalar: 3B binalar artık uydu ve yol görünümünde de, daha tatlı ve çeşitli; arama son ve yıldızlı yerleri açık/kapalı saatleriyle gösterir."),
     "music" to tr("Music: sharing lyrics sends the song's Spotify or YouTube Music link (or its file), and every colour circle fits.", "Müzik: söz paylaşımı şarkının Spotify ya da YouTube Music linkini (yoksa dosyasını) gönderir, renk daireleri tam sığar."),
     "edit" to tr("Keyboard: paste works straight in the terminal — your copied text shows as a chip you can tap.", "Klavye: terminalde yapıştırma doğrudan çalışır — kopyaladığın metin dokunabileceğin bir çip olarak çıkar."),

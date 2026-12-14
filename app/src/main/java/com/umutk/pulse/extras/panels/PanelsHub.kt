@@ -443,7 +443,7 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
         NumRow(tr("Darken the screen behind", "Arkadaki ekranı karart"), PanelsCfg.dim, 0f..0.8f, { "${(it * 100).toInt()}%" }) { PanelsCfg.dim = it }
         if (PanelsCfg.theme !in setOf("win11", "material")) NumRow(tr("Corners", "Köşeler"), PanelsCfg.corner.toFloat(), 0f..40f, { "${it.toInt()} dp" }) { PanelsCfg.corner = it.toInt() }
         Switch("scale", tr("Thin border", "İnce kenarlık"), PanelsCfg.border) { PanelsCfg.border = it }
-        NumRow(tr("Width", "Genişlik"), PanelsCfg.panelWidth.toFloat(), 80f..420f, { "${it.toInt()} dp" }) { PanelsCfg.panelWidth = it.toInt() }
+        NumRow(tr("Width", "Genişlik"), PanelsCfg.panelWidth.toFloat(), PanelsCfg.MIN_W.toFloat()..420f, { "${it.toInt()} dp" }) { PanelsCfg.panelWidth = it.toInt() }
         NumRow(tr("Position (upright)", "Konum (dikey)"), PanelsCfg.panelY * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelY = it / 100f }
         NumRow(tr("Position (landscape)", "Konum (yatay)"), PanelsCfg.panelYLand * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelYLand = it / 100f }
         NumRow(tr("Height", "Yükseklik"), PanelsCfg.panelHeight, 0.3f..0.95f, { "${(it * 100).toInt()}%" }) { PanelsCfg.panelHeight = it }
@@ -716,6 +716,8 @@ private fun PanelEditor(id: String, onGone: () -> Unit) {
     PickRow("apps", tr("Kind", "Tür"), TYPES.map { it to typeName(it) }, p.type) { t -> set { it.copy(type = t) } }
     if (p.type != "music" && p.type != "widgets")
         NumRow(tr("Columns", "Sütunlar"), p.cols.toFloat(), 0f..7f, { if (it < 1f) tr("Like the others (${PanelsCfg.cols})", "Diğerleri gibi (${PanelsCfg.cols})") else "${it.toInt()}" }) { v -> PanelsCfg.panels = PanelsCfg.panels.map { if (it.id == id) it.copy(cols = v.toInt()) else it } }
+    if (p.type != "music")
+        NumRow(tr("Width", "Genişlik"), p.width.toFloat(), 0f..420f, { if (it < PanelsCfg.MIN_W) tr("Default (${PanelsCfg.widthOf(p.copy(width = 0))} dp)", "Varsayılan (${PanelsCfg.widthOf(p.copy(width = 0))} dp)") else "${it.toInt()} dp" }) { v -> val n = if (v < PanelsCfg.MIN_W) 0 else v.toInt(); PanelsCfg.panels = PanelsCfg.panels.map { if (it.id == id) it.copy(width = n) else it } }
     when (p.type) {
         "items", "tools", "contacts" -> ItemsEditor(p, ::set)
         "widgets" -> WidgetsEditor(p, ::set)
