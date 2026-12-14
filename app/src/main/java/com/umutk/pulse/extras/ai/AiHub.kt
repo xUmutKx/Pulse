@@ -43,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.platform.LocalContext
@@ -461,7 +462,18 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
                 }
             }
         }
-        picture?.let { (n, _) -> Row(Modifier.padding(horizontal = 16.dp).clickable { picture = null }, verticalAlignment = Alignment.CenterVertically) { PIcon("document", AiSub, 16.dp); Text(n, color = AiSub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp)) } }
+        // the attached picture as a preview: a tap opens it big (cut the background, keep one part, save or share), the cross takes it away
+        var picOpen by remember { mutableStateOf(false) }
+        picture?.let { pic ->
+            val thumb = remember(pic) { runCatching { android.graphics.BitmapFactory.decodeByteArray(pic.second, 0, pic.second.size)?.asImageBitmap() }.getOrNull() }
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (thumb != null) Image(thumb, null, Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).clickable { picOpen = true }, contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                else PIcon("image", AiSub, 20.dp)
+                Text(pic.first, color = AiSub, fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f).padding(start = 8.dp))
+                Box(Modifier.size(36.dp).clickable { picture = null }, contentAlignment = Alignment.Center) { PIcon("close", AiSub, 16.dp) }
+            }
+            if (picOpen) AiPicEditor(pic, { picture = it }) { picOpen = false }
+        }
         attached?.let { (n, _) -> Row(Modifier.padding(horizontal = 16.dp).clickable { attached = null }, verticalAlignment = Alignment.CenterVertically) { PIcon("document", AiSub, 16.dp); Text(n, color = AiSub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp)) } }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(AiInk.copy(alpha = .08f)).clickable { pickFile.launch(arrayOf("text/*", "application/json", "application/xml", "*/*")) }, contentAlignment = Alignment.Center) { PIcon("add", AiInk, 22.dp) }
