@@ -90,10 +90,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
-/** What the bottom search line hands to the AI page of the picture, and whether the next picture is searched whole. */
 /** The most pixels a photo is opened with: enough to read its text, small enough to open, read and search at once. */
 internal const val CTS_PHOTO_PIXELS = 4_000_000
 
+/** What the bottom search line hands to the AI page of the picture, and whether the next picture is searched whole. */
 internal object CtsAsk {
     var pending by androidx.compose.runtime.mutableStateOf("")
     @Volatile var whole = false
