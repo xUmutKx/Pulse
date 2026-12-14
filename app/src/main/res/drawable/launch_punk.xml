@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Punk Store's AMOLED launcher icon: our own mark on black: an open ring with a bold P whose bowl is a piston head. Vector, sharp at every size. Also its logo in its widgets (tools/port_punkstore.py points them here). -->
+<!-- Punk Store's AMOLED launcher icon: our own mark on black: a store bag whose front is a steam engine (drive wheel, piston rod, cylinder) with puffs of steam. Vector, sharp at every size. Also its logo in its widgets (tools/port_punkstore.py points them here). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#FF000000" android:pathData="M54,0 C96,0 108,12 108,54 C108,96 96,108 54,108 C12,108 0,96 0,54 C0,12 12,0 54,0 Z" />
-    <!-- our own mark: an open ring with a bold "P" inside whose bowl is a piston head (a pin in it) and whose stem runs out through the ring's gap -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="4.5" android:strokeLineCap="round" android:pathData="M37.6,79.6 A29,29 0 1,1 79.6,70.4" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45,40 V84 M45,40 H57 A11,11 0 0 1 57,62 H45" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M53,51 A4,4 0 1,1 61,51 A4,4 0 1,1 53,51 Z" />
+    <!-- our own mark: a store bag whose front is a steam engine's drive wheel and piston rod, with puffs of steam rising from it -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M43,42 V38 A9,9 0 0 1 61,38 V42" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:strokeLineJoin="round" android:pathData="M33,42 H71 L74,80 Q74.3,84 70.3,84 H33.7 Q29.7,84 30,80 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:pathData="M52,66 A9,9 0 1,1 70,66 A9,9 0 1,1 52,66 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M58,66 A3,3 0 1,1 64,66 A3,3 0 1,1 58,66 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M63.6,59.6 A2.6,2.6 0 1,1 68.8,59.6 A2.6,2.6 0 1,1 63.6,59.6 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:pathData="M66.2,59.6 L38,63" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M35,57 H41 V69 H35 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:pathData="M72,34 A4,4 0 0 1 79,30 A4.5,4.5 0 0 1 86,32 A3.6,3.6 0 0 1 86,39" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:pathData="M78,22 A3,3 0 0 1 84,20 A3,3 0 0 1 88,24" />
 </vector>
