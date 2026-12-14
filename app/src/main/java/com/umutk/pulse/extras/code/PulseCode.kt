@@ -112,16 +112,25 @@ object PulseCode {
     @Synchronized fun init(ctx: Context) {
         if (ready) return
         val app = ctx.applicationContext
-        FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
-        GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
-        fun model(file: String, name: String) = app.assets.open("textmate/$file").use { ThemeModel(IThemeSource.fromInputStream(it, file, null), name) }
-        darkModel = model("darcula.json", "darcula"); lightModel = model("quietlight.json", "quietlight")
         ready = true
+        // an app on its own other than Pulse Code (Files, Pulse AI, ...) is built without the grammars and themes: the editor then opens without colours instead of crashing (#138)
+        tm = runCatching {
+            FileProviderRegistry.getInstance().addFileProvider(AssetsFileResolver(app.assets))
+            GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
+            fun model(file: String, name: String) = app.assets.open("textmate/$file").use { ThemeModel(IThemeSource.fromInputStream(it, file, null), name) }
+            darkModel = model("darcula.json", "darcula"); lightModel = model("quietlight.json", "quietlight")
+        }.isSuccess
     }
 
-    fun scheme(dark: Boolean): TextMateColorScheme = TextMateColorScheme.create(if (dark) darkModel!! else lightModel!!)
+    @Volatile private var tm = false
 
-    fun language(scope: String?): TextMateLanguage? = scope?.let { runCatching { TextMateLanguage.create(it, true) }.getOrNull() }
+    fun scheme(dark: Boolean): io.github.rosemoe.sora.widget.schemes.EditorColorScheme {
+        val m = if (dark) darkModel else lightModel
+        if (tm && m != null) runCatching { return TextMateColorScheme.create(m) }
+        return if (dark) io.github.rosemoe.sora.widget.schemes.SchemeDarcula() else io.github.rosemoe.sora.widget.schemes.EditorColorScheme()
+    }
+
+    fun language(scope: String?): TextMateLanguage? = if (!tm) null else scope?.let { runCatching { TextMateLanguage.create(it, true) }.getOrNull() }
 
     // ---- folding (a viewer's: lines are folded away into one marker line, and put back before anything is edited) ------------------------------------------
 
