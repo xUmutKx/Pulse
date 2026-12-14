@@ -1150,9 +1150,17 @@ class PlayerState(private val scope: CoroutineScope) {
      * shows the music player, not YTXTube. The place and the item stay, so play starts it again here.
      */
     fun handOffToMusic() {
+        // a video still loading would start by itself when its stream came (the song then played in both players): the load is dropped too
+        loadJob?.cancel()
+        loading = false
         val player = controller ?: return
         player.playWhenReady = false
         player.stop()
+        // and once more a moment later, in case a stream recovery or a late callback started it again
+        val id = current?.id
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            runCatching { controller?.takeIf { it.isPlaying && current?.id == id }?.let { it.playWhenReady = false; it.stop() } }
+        }, 1500)
     }
 
     fun close() {
