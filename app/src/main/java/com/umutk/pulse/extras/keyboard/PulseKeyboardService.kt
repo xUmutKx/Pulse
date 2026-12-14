@@ -4379,6 +4379,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         slotWords = arrayOf(out.getOrElse(0) { "" }, out.getOrElse(1) { "" }, out.getOrElse(2) { "" })
         st.slots = slotWords.toList()
         target = null
+        // a freshly copied text is offered as a paste chip on the right even in a terminal: a tap commits it as plain text
+        // (Termux and the like take committed text; the quick-paste slot was otherwise hidden by the command suggestions)
+        val qc = quickClip
+        if (qc != null && !st.incognito && (quickPinned || quickDeadline <= 0L || SystemClock.uptimeMillis() < quickDeadline)) {
+            val label = "\u0001" + qc.replace('\n', ' ').take(14) + if (qc.length > 14) "…" else ""
+            slotWords = arrayOf(slotWords.getOrElse(0) { "" }, slotWords.getOrElse(1) { "" }, "")
+            st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, label)
+        }
     }
 
     // ---- a file named by the letters being typed (five or more): offered at the right of the bar ----
