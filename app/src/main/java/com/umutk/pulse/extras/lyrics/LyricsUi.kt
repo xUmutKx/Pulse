@@ -78,6 +78,8 @@ fun LyricsView(result: LyricsResult, positionMs: Long, onSeek: ((Long) -> Unit)?
     // the setting's size for lines with their times (4 below what it was), 4 below that for lines without times (8 below what it was); always bold
     val base = com.umutk.pulse.extras.music.MusicSettings.lyricsFont(androidx.compose.ui.platform.LocalContext.current).coerceIn(12, 30) + (if (result.synced) 0 else -4)
     val wordMode = com.umutk.pulse.extras.lyrics.LiveLyrics.wordSync(androidx.compose.ui.platform.LocalContext.current)
+    val wordAuto = com.umutk.pulse.extras.lyrics.LiveLyrics.wordAuto(androidx.compose.ui.platform.LocalContext.current)
+    @Suppress("NAME_SHADOWING") val result = remember(result, wordMode, wordAuto) { if (wordMode && wordAuto) com.umutk.pulse.extras.lyrics.LiveLyrics.withWords(result) else result }
     val cur = if (result.synced && positionMs >= 0) result.lines.indexOfLast { it.timeMs <= positionMs } else -1
     // the lines follow the song until the person scrolls them; they stay where they were left, and following starts again
     // once the person scrolls the line being sung back into view

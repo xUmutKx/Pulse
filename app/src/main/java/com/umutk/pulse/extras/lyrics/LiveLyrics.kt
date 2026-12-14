@@ -76,6 +76,24 @@ object LiveLyrics {
     fun spreadPlain(c: Context) = prefs(c).getBoolean("spread_plain", false)
     /** Lyrics that carry the time of each word (or syllable) show word by word, the word being sung lit. On by default; lines without word times show whole as before. */
     fun wordSync(c: Context) = prefs(c).getBoolean("word_sync", true)
+    /** Lines with a time but no word times get estimated ones (the line's span shared by word length), so every song fills word by word. */
+    fun wordAuto(c: Context) = prefs(c).getBoolean("word_auto", true)
+
+    /** [r] with estimated word times on its synced lines that have none: each line's time up to the next line (at most 1.2 s per word, 85 % of the gap) shared by the words' lengths. */
+    fun withWords(r: LyricsResult): LyricsResult {
+        if (!r.synced || r.lines.isEmpty() || r.lines.all { it.words.isNotEmpty() || it.text.isBlank() }) return r
+        val out = r.lines.mapIndexed { i, l ->
+            if (l.words.isNotEmpty() || l.text.isBlank() || l.timeMs < 0) return@mapIndexed l
+            val parts = Regex("""\S+\s*""").findAll(l.text).map { it.value }.toList()
+            if (parts.size < 2) return@mapIndexed l
+            val next = r.lines.drop(i + 1).firstOrNull { it.timeMs > l.timeMs }?.timeMs ?: (l.timeMs + parts.size * 450L)
+            val span = minOf((next - l.timeMs) * 85 / 100, parts.size * 1200L).coerceAtLeast(parts.size * 120L)
+            val total = parts.sumOf { it.trim().length + 2 }.toFloat()
+            var acc = 0f
+            LyricLine(l.timeMs, l.text, parts.map { w -> LyricWord(l.timeMs + (span * acc / total).toLong(), w).also { acc += w.trim().length + 2 } })
+        }
+        return LyricsResult(out, true, r.source)
+    }
     /** The fewest lines a song needs before its lyrics show (1 to 3; the default is 3). */
     fun minLines(c: Context): Int = prefs(c).getInt("min_lines", 3).coerceIn(1, 3)
     fun setMinLines(c: Context, n: Int) { prefs(c).edit().putInt("min_lines", n.coerceIn(1, 3)).apply() }
@@ -161,6 +179,7 @@ object LiveLyrics {
             else null
         }
             ?.takeIf { res -> res.lines.count { it.text.isNotBlank() } >= LiveLyrics.minLines(ctx) }
+            ?.let { if (LiveLyrics.wordSync(ctx) && LiveLyrics.wordAuto(ctx)) LiveLyrics.withWords(it) else it }
         slot = t.path to timed; slotAt = android.os.SystemClock.uptimeMillis(); slotRev = Lyrics.rev
         return timed
     }
@@ -621,6 +640,7 @@ private fun LiveLyricsPage(header: Boolean = true, onBack: () -> Unit) {
             SwitchRow(tr("Time plain lyrics by the song's length (experimental)", "Zamansız sözleri şarkı süresine göre zamanla (deneysel)"), spread) { spread = it; LiveLyrics.set(c, "spread_plain", it) }
             SwitchRow(tr("Take the first lyrics found", "Bulunan ilk sözleri otomatik seç"), autoPick) { autoPick = it; Lyrics.setAutoPick(c, it) }
             SwitchRow(tr("Word by word lyrics", "Kelime kelime sözler"), wordSync) { wordSync = it; LiveLyrics.set(c, "word_sync", it) }
+            if (wordSync) { var wa by remember { mutableStateOf(LiveLyrics.wordAuto(c)) }; SwitchRow(tr("Word by word for every song (estimated)", "Her şarkıda kelime kelime (tahmini)"), wa) { wa = it; LiveLyrics.set(c, "word_auto", it); Lyrics.changed() } }
             SwitchRow(tr("Extra source: NetEase (word times, more songs)", "Ek kaynak: NetEase (kelime zamanları, daha çok şarkı)"), netease) { netease = it; Lyrics.setNetease(c, it) }
             SwitchRow(tr("Show floating", "Yüzen pencerede göster"), floating) {
                 floating = it; LiveLyrics.set(c, "floating", it)
