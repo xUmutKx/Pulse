@@ -45,8 +45,8 @@ object MusicSettings {
     fun aiLyrics(c: Context) = sp(c).getBoolean("aiLyrics", true)
     /** YouTube Music and Spotify songs in the search, after the ones on the phone (off by default). */
     /** After a tapped online song: songs of the same kind (YouTube Music's radio of it, the same genre and mood) instead of the rest of the list it was tapped in. On by default. */
-    fun similarNext(c: Context) = sp(c).getBoolean("similarNext", true)
-    fun setSimilarNext(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarNext", on).apply()
+    fun similarNext(c: Context) = sp(c).getBoolean("similarNext2", false)
+    fun setSimilarNext(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarNext2", on).apply()
     /** Those similar songs come in a shuffled order (off: the order YouTube Music put them in). */
     fun similarShuffle(c: Context) = sp(c).getBoolean("similarShuffle", false)
     fun setSimilarShuffle(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarShuffle", on).apply()
@@ -155,8 +155,8 @@ object MusicSettings {
     fun setSpotiTone(c: Context, v: String) = sp(c).edit().putString("spotiTone", v).apply()
     /** Bumped when the canvas is turned on or off, so every player follows at once. */
     val canvasVer = androidx.compose.runtime.mutableIntStateOf(0)
-    fun videoCanvas(c: Context) = canvasVer.intValue.let { sp(c).getBoolean("videoCanvas", true) }
-    fun setVideoCanvas(c: Context, v: Boolean) { sp(c).edit().putBoolean("videoCanvas", v).apply(); canvasVer.intValue++ }
+    fun videoCanvas(c: Context) = canvasVer.intValue.let { sp(c).getBoolean("videoCanvas2", true) }
+    fun setVideoCanvas(c: Context, v: Boolean) { sp(c).edit().putBoolean("videoCanvas2", v).apply(); canvasVer.intValue++ }
     fun setLyricsFull(c: Context, on: Boolean) = sp(c).edit().putBoolean("lyricsFull", on).apply()
     fun lyricsFont(c: Context) = sp(c).getInt("lyricsFont", 18)
     fun setLyricsFont(c: Context, v: Int) = sp(c).edit().putInt("lyricsFont", v.coerceIn(12, 30)).apply()

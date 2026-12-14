@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Album
@@ -158,17 +160,22 @@ internal fun TrackSheet(
                 val online = com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)
                 val tiles = buildList<Tile> {
                     add(Tile(Icons.Rounded.Info, tr("Info", "Bilgi")) { close(); onInfo() })
-                    add(Tile(Icons.Rounded.Movie, "Canvas", onLong = {
-                        val on = !com.umutk.pulse.extras.music.MusicSettings.videoCanvas(ctx)
-                        com.umutk.pulse.extras.music.MusicSettings.setVideoCanvas(ctx, on)
-                        if (!on) com.umutk.pulse.extras.music.VideoView.front = false
-                        Toast.makeText(ctx, if (on) tr("Canvas on", "Canvas açık") else tr("Canvas off everywhere", "Canvas her yerde kapalı"), Toast.LENGTH_SHORT).show()
-                        close()
-                    }) { pane = "canvas" })
+                    add(Tile(Icons.Rounded.Movie, "Canvas") { pane = "canvas" })
                     if (online) {
-                        add(Tile(Icons.Rounded.Movie, tr("Video", "Video")) { com.umutk.pulse.extras.music.VideoView.off = false; com.umutk.pulse.extras.music.VideoView.front = true; close() })
                         add(Tile(Icons.Rounded.Image, tr("Cover", "Kapak")) { com.umutk.pulse.extras.music.VideoView.off = !com.umutk.pulse.extras.music.VideoView.off; close() })
                     }
+                    // songs of the same kind after this one (YouTube Music's radio of it), and the song sent on
+                    add(Tile(Icons.Rounded.Shuffle, tr("Similar", "Benzerleri")) {
+                        close(); com.umutk.pulse.extras.music.OnlineMusic.startSimilar(ctx, track.path, track.title ?: track.path.substringAfterLast('/').substringBeforeLast('.'), track.artist.orEmpty())
+                        Toast.makeText(ctx, tr("Similar songs come next", "Sıradakiler benzer şarkılar"), Toast.LENGTH_SHORT).show()
+                    })
+                    add(Tile(Icons.Rounded.Share, tr("Share", "Paylaş")) {
+                        close()
+                        val id = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(track.path)?.second
+                        val send = if (id != null) android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "${track.title.orEmpty()} – ${track.artist.orEmpty()}\nhttps://music.youtube.com/watch?v=$id")
+                            else runCatching { android.content.Intent(android.content.Intent.ACTION_SEND).setType("audio/*").putExtra(android.content.Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", java.io.File(track.path))).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }.getOrNull()
+                        send?.let { runCatching { ctx.startActivity(android.content.Intent.createChooser(it, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    })
                     add(Tile(Icons.Rounded.Mic, tr("Artist", "Sanatçı")) { val v = groupKey(track, 1); if (v.isNullOrBlank()) pane = "artist" else { close(); com.umutk.pulse.extras.music.MusicNav.artist = v } })
                     add(Tile(Icons.Rounded.Album, tr("Album", "Albüm")) { val v = groupKey(track, 0); if (v.isNullOrBlank()) pane = "album" else { close(); com.umutk.pulse.extras.music.MusicNav.album = v } })
                     if (!online) add(Tile(Icons.Rounded.Folder, tr("Folder", "Klasör")) { pane = "folder" })

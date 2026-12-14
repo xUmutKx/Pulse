@@ -260,6 +260,8 @@ object OnlineMusic {
         }
         loading.value = null
         // the radio runs from the first song on (it fills the queue behind the rest of the list and goes on for as long as online songs play)
+        // a song tapped in a search plays on its own (as YouTube Music's search); the menu's Similar starts its songs of the same kind
+        if (similar && !MusicSettings.similarNext(ctx)) return true
         startRadio(ctx, engine, seedId)
         // the rest of the list is found at the same time (a few at once), then joins the queue in its order
         // a song tapped among search results goes on with songs of its own kind (the radio above), not with the other results of the search (a setting)
@@ -269,6 +271,20 @@ object OnlineMusic {
         }
         for (f in found) { val (n, u, id) = f ?: continue; withContext(Dispatchers.Main) { engine.addToQueue(track(n, u, id)) } }
         return true
+    }
+
+    /** Songs of the same kind after [title] by [artist] (the song playing now, online or on the phone): YouTube Music's radio of it fills the queue and goes on. */
+    fun startSimilar(ctx: Context, path: String, title: String, artist: String) {
+        val app = ctx.applicationContext
+        playScope.launch {
+            runCatching {
+                ytInit(app)
+                val id = byUrl[path]?.second ?: withContext(Dispatchers.IO) { youtube(app, "$artist $title").firstOrNull()?.ytId } ?: return@runCatching
+                val engine = MusicPlayerEngine.get(app)
+                withContext(Dispatchers.IO) { addRadio(app, engine, id, artist) }
+                startRadio(app, engine, id)
+            }
+        }
     }
 
     /** The scope the online songs are started in: it outlives the page that was tapped (a search that closes as the song starts no longer cancels it). */
