@@ -98,12 +98,13 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
     var frac by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var long by androidx.compose.runtime.remember { mutableStateOf(false) }
     // the minimap: each line as a thin bar (its indent and length), the part in view as a lighter box, as VS Code draws it
-    var shape by androidx.compose.runtime.remember { mutableStateOf(IntArray(0)) }
+    // per line: runs of (start, length, colour) — the code itself in its syntax colours, drawn small
+    var shape by androidx.compose.runtime.remember { mutableStateOf(emptyArray<IntArray>()) }
     var view by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     val reshape = androidx.compose.runtime.remember { java.util.concurrent.atomic.AtomicBoolean(false) }
     fun measure(ed: CodeEditor) {
         val lines = ed.text.toString().split('\n').take(20000)
-        shape = IntArray(lines.size) { i -> val l = lines[i]; val ind = l.length - l.trimStart().length; (ind.coerceAtMost(255) shl 16) or l.trim().length.coerceAtMost(65535) }
+        shape = Array(lines.size) { i -> miniRuns(lines[i].replace("\t", "    ").take(120)) }
     }
     fun scrollTo(f: Float) {
         val ed = h.ed ?: return
@@ -124,6 +125,8 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
             ed.setBlockLineEnabled(true)
             ed.setScalable(true)
             ed.setTabWidth(4)
+            // the minimap is the scroll bar: the editor's own grey bar beside it is hidden
+            ed.isVerticalScrollBarEnabled = !minimap
             ed.setText(text)
             ed.subscribeEvent(ContentChangeEvent::class.java) { e, _ ->
                 if (!h.suppress && e.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) { h.dirty = true; onTextNow?.invoke(ed.text.toString()) }
@@ -158,6 +161,7 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
         fun ground() { val cs = ed.colorScheme; if (cs.getColor(EditorColorScheme.WHOLE_BACKGROUND) != bg || cs.getColor(EditorColorScheme.LINE_NUMBER_BACKGROUND) != bg) {
             cs.setColor(EditorColorScheme.WHOLE_BACKGROUND, bg); cs.setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, bg); ed.invalidate() } }
         ground(); ed.post { ground() }; ed.postDelayed({ ground() }, 400L); ed.postDelayed({ ground() }, 1500L)
+        if (ed.isVerticalScrollBarEnabled == minimap) ed.isVerticalScrollBarEnabled = !minimap
         if (ed.isEditable != editable) ed.setEditable(editable)
         if (ed.isWordwrap != wrap) ed.setWordwrap(wrap)
         if (h.sizeSet != textSp) { h.sizeSet = textSp; ed.setTextSize(textSp) }
@@ -187,7 +191,6 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
     }
     }
     if (minimap) {
-        val ink = T.sub
         val acc = Look.accent
         androidx.compose.foundation.Canvas(Modifier.width(54.dp).fillMaxHeight().background(androidx.compose.ui.graphics.Color.White.copy(alpha = .03f))
             .pointerInput(Unit) {
@@ -206,11 +209,17 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
                 val lh = minOf(2.dp.toPx() * 1.5f, size.height / n)
                 val cw = size.width / 90f
                 val total = lh * n
+                val pal = if (dark) MINI_DARK else MINI_LIGHT
                 for (i in 0 until n) {
-                    val v = shape[i]; val len = v and 0xFFFF; if (len == 0) continue
-                    val ind = v ushr 16
+                    val r = shape[i]; if (r.isEmpty()) continue
                     val y = i * lh
-                    drawRect(ink.copy(alpha = .55f), androidx.compose.ui.geometry.Offset(4f + ind * cw, y), androidx.compose.ui.geometry.Size((len * cw).coerceAtMost(size.width - 6f - ind * cw).coerceAtLeast(1f), (lh * .7f).coerceAtLeast(1f)))
+                    var k = 0
+                    while (k + 2 < r.size) {
+                        val x0 = 4f + r[k] * cw
+                        if (x0 < size.width - 2f) drawRect(pal[r[k + 2]].copy(alpha = .9f), androidx.compose.ui.geometry.Offset(x0, y),
+                            androidx.compose.ui.geometry.Size((r[k + 1] * cw).coerceAtMost(size.width - 2f - x0).coerceAtLeast(1f), (lh * .75f).coerceAtLeast(1f)))
+                        k += 3
+                    }
                 }
                 val vh = (view.coerceIn(0f, 1f) * total).coerceAtLeast(12.dp.toPx())
                 val top = frac * (total - vh).coerceAtLeast(0f)
@@ -504,4 +513,27 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
             }
         }
     }
+}
+
+
+// the minimap's colours: plain, keyword, string, number, comment, call
+private val MINI_DARK = listOf(0xFFB8C0CC, 0xFFFF7B72, 0xFFA5D6A7, 0xFF79C0FF, 0xFF6E7681, 0xFFFFD580).map { androidx.compose.ui.graphics.Color(it) }
+private val MINI_LIGHT = listOf(0xFF57606A, 0xFFCF222E, 0xFF116329, 0xFF0550AE, 0xFFA0A7B0, 0xFF8250DF).map { androidx.compose.ui.graphics.Color(it) }
+private val MINI_KW = Regex("\\b(function|var|let|const|return|if|else|for|while|do|switch|case|break|continue|new|class|extends|import|export|from|this|true|false|null|undefined|typeof|try|catch|finally|throw|async|await|fun|val|private|public|static|void|int|def|package|object|when|in|of|override|internal|is|as)\\b")
+private val MINI_TOK = Regex("(//.*|/\\*.*?\\*/|<!--.*?-->)|(\"(?:\\\\.|[^\"])*\"|'(?:\\\\.|[^'])*'|`[^`]*`)|(\\b\\d+(?:\\.\\d+)?\\b)|(\\b[A-Za-z_]\\w*(?=\\())")
+
+/** One line of the minimap: runs of (start, length, colour index) for each word, spaces left out, coloured roughly as the code is. */
+private fun miniRuns(line: String): IntArray {
+    if (line.isBlank()) return IntArray(0)
+    val col = IntArray(line.length)
+    MINI_KW.findAll(line).forEach { m -> for (k in m.range) col[k] = 1 }
+    MINI_TOK.findAll(line).forEach { m -> val c = when { m.groups[1] != null -> 4; m.groups[2] != null -> 2; m.groups[3] != null -> 3; else -> 5 }; for (k in m.range) col[k] = c }
+    val out = ArrayList<Int>()
+    var x = 0
+    while (x < line.length) {
+        if (line[x] == ' ') { x++; continue }
+        var e = x; while (e < line.length && line[e] != ' ' && col[e] == col[x]) e++
+        out.add(x); out.add(e - x); out.add(col[x]); x = e
+    }
+    return out.toIntArray()
 }
