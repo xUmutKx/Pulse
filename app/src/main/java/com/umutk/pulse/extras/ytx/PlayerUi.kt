@@ -690,7 +690,7 @@ private fun PlayerActions(state: PlayerState) {
                 shape = RoundedCornerShape(18.dp),
                 description = "Open in the music player",
             ) {
-                if (state.isPlaying) state.togglePlay()
+                state.handOffToMusic()
                 openInMusicPlayer(context, item)
             }
             ActionPill(

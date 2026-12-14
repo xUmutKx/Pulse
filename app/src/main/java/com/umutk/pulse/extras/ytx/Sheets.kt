@@ -76,7 +76,7 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
         add(SheetAction("add", com.umutk.pulse.tr("Queue", "Kuyruğa ekle")) { player.addToQueue(video); onDismiss() })
         add(SheetAction("music", com.umutk.pulse.tr("Music player", "Müzik çalar")) {
             // the video stops here, so the song isn't heard twice (once in each player)
-            if (player.isPlaying) player.togglePlay()
+            player.handOffToMusic()
             openInMusicPlayer(context, video)
             player.actionMessage = "Playing in the music player"
             onDismiss()

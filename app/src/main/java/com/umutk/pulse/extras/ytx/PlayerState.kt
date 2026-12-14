@@ -1145,6 +1145,16 @@ class PlayerState(private val scope: CoroutineScope) {
         }
     }
 
+    /**
+     * The song went to the music player: the video stops for good (not only paused), so its media notification goes and the phone's live media card
+     * shows the music player, not YTXTube. The place and the item stay, so play starts it again here.
+     */
+    fun handOffToMusic() {
+        val player = controller ?: return
+        player.playWhenReady = false
+        player.stop()
+    }
+
     fun close() {
         loadJob?.cancel()
         controller?.run { stop(); clearMediaItems() }

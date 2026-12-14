@@ -41,8 +41,8 @@ object OnlineMusic {
         // the songs of six minutes or less only (the music player's rule): the first good results were followed by long videos, sped up and slowed copies
         val all = runCatching { com.umutk.pulse.extras.ytx.YouTube.searchMusic(q) }.getOrDefault(emptyList())
         val good = all.filter { songLike(it.title, it.durationSec, q) }
-        // a song whose length YouTube did not give comes after the ones with a known length
-        return (good.filter { it.durationSec > 0 } + good.filter { it.durationSec == 0L }).take(12)
+        // YouTube's own order stays (its first results are the right ones); only the long ones and the altered copies leave
+        return good.take(15)
             .map { Hit(it.title, it.channel.replace(" - Topic", "", true).trim(), it.thumbnail, "yt", it.id) }
     }
 
