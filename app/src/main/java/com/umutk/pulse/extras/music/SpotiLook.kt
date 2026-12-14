@@ -42,11 +42,13 @@ class SpotiShelfData(val title: String, val items: List<SpotiItem>)
 
 val SpotiGreen = Color(0xFF1DB954)
 
-/** The page behind (Music settings > Look): "gray" is Spotify's own dark grey, "black" pure black, "blended" the blurred cover of what plays, darkened. The tiles stay Spotify grey. */
+/** The page behind (Music settings > Look): "gray" is Spotify's own dark grey, "black" pure black, "blended" the blurred cover of what plays, darkened. The tiles are Spotify grey, or see-through glass on the blended page. */
 @Composable
 private fun spotiTone(): String = com.umutk.pulse.extras.music.MusicSettings.spotiTone(androidx.compose.ui.platform.LocalContext.current)
 
-private val SpotiTile = Color(0xFF2A2A2A)
+private val SpotiTileSolid = Color(0xFF2A2A2A)
+/** The tiles and chips: Spotify grey, or with the blended page behind, see-through glass over the blurred cover (they blend with it like the page). */
+private val SpotiTile: Color @Composable get() = if (spotiTone() == "blended") Color.White.copy(alpha = .11f) else SpotiTileSolid
 
 /** The page behind a Spotify-look home; [art] or [url] is the cover that is blurred for the blended tone. */
 @Composable
