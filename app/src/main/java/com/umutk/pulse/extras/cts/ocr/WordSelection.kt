@@ -124,17 +124,20 @@ internal object CtsSpeech {
     private var pending: String? = null
     fun say(context: Context, text: String) {
         if (text.isBlank()) return
+        app = context.applicationContext
         val t = tts
         if (t != null && ready) { speak(t, text); return }
         pending = text
-        if (t == null) tts = android.speech.tts.TextToSpeech(context.applicationContext) { status ->
+        if (t == null) tts = com.umutk.pulse.Voice.make(context.applicationContext) { status ->
             ready = status == android.speech.tts.TextToSpeech.SUCCESS
             val p = pending; pending = null
             if (ready && p != null) tts?.let { speak(it, p) }
         }
     }
+    private var app: Context? = null
     private fun speak(t: android.speech.tts.TextToSpeech, text: String) {
-        t.language = if (com.umutk.pulse.extras.cts.data.looksTurkish(text)) java.util.Locale("tr", "TR") else java.util.Locale.US
+        val loc = if (com.umutk.pulse.extras.cts.data.looksTurkish(text)) java.util.Locale("tr", "TR") else java.util.Locale.US
+        app?.let { com.umutk.pulse.Voice.prepare(it, t, loc) } ?: run { t.language = loc }
         t.speak(text.take(3900), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "cts")
     }
     fun stop() { runCatching { tts?.stop() } }

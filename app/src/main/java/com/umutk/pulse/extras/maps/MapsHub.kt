@@ -152,7 +152,7 @@ fun MapsHub(back: () -> Unit) {
 
     val tts = remember { arrayOfNulls<TextToSpeech>(1) }
     DisposableEffect(Unit) {
-        tts[0] = TextToSpeech(ctx) { ok -> if (ok == TextToSpeech.SUCCESS) tts[0]?.language = if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault() }
+        tts[0] = com.umutk.pulse.Voice.make(ctx) { ok -> if (ok == TextToSpeech.SUCCESS) tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()) } }
         onDispose { tts[0]?.shutdown() }
     }
     fun say(s: String) { tts[0]?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "pulse-nav") }

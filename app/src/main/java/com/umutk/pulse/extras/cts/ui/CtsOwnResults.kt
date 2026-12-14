@@ -564,10 +564,11 @@ internal object CtsSpeak {
     fun say(c: android.content.Context, text: String, turkish: Boolean) {
         if (text.isBlank()) return
         stop()
-        tts = android.speech.tts.TextToSpeech(c.applicationContext) { ok ->
-            val t = tts ?: return@TextToSpeech
-            if (ok != android.speech.tts.TextToSpeech.SUCCESS) return@TextToSpeech
-            t.language = if (turkish) java.util.Locale("tr", "TR") else java.util.Locale.US
+        val app = c.applicationContext
+        tts = com.umutk.pulse.Voice.make(app) { ok ->
+            val t = tts ?: return@make
+            if (ok != android.speech.tts.TextToSpeech.SUCCESS) return@make
+            com.umutk.pulse.Voice.prepare(app, t, if (turkish) java.util.Locale("tr", "TR") else java.util.Locale.US)
             t.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                 override fun onStart(id: String?) { speaking = true }
                 override fun onDone(id: String?) { speaking = false }
