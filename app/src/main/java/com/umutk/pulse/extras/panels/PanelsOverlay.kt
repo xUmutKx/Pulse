@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -698,7 +699,7 @@ private fun LiveSensorTile(level: Boolean, s: androidx.compose.ui.unit.Dp, bg: a
             val flat = kotlin.math.abs(tx) < .03f && kotlin.math.abs(ty) < .03f
             drawCircle(if (flat) androidx.compose.ui.graphics.Color(0xFF4CD964) else ink, r * .2f, androidx.compose.ui.geometry.Offset(cx + tx * r * .6f, cy + ty * r * .6f))
         } else {
-            androidx.compose.ui.graphics.drawscope.rotate(-az, androidx.compose.ui.geometry.Offset(cx, cy)) {
+            rotate(-az, androidx.compose.ui.geometry.Offset(cx, cy)) {
                 val n = androidx.compose.ui.graphics.Path().apply { moveTo(cx, cy - r * .7f); lineTo(cx + r * .14f, cy); lineTo(cx - r * .14f, cy); close() }
                 val so = androidx.compose.ui.graphics.Path().apply { moveTo(cx, cy + r * .7f); lineTo(cx + r * .14f, cy); lineTo(cx - r * .14f, cy); close() }
                 drawPath(n, androidx.compose.ui.graphics.Color(0xFFE5484D)); drawPath(so, ink.copy(alpha = .8f))

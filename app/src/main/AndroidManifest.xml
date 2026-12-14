@@ -856,6 +856,55 @@
             </intent-filter>
         </activity-alias>
         <!-- Google Play links (market:// and play.google.com pages) for Punk Store without its launcher entry: switched on when the root install method is chosen, which also hands those links to it -->
+        <!-- Punk Store's glass home-screen icons (LauncherGlass) -->
+        <activity-alias android:name=".GlassPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass" android:roundIcon="@drawable/launch_punk_glass" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_navy" android:roundIcon="@drawable/launch_punk_glass_navy" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_sky" android:roundIcon="@drawable/launch_punk_glass_sky" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurplePunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_purple" android:roundIcon="@drawable/launch_punk_glass_purple" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_pink" android:roundIcon="@drawable/launch_punk_glass_pink" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_cyan" android:roundIcon="@drawable/launch_punk_glass_cyan" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_green" android:roundIcon="@drawable/launch_punk_glass_green" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_amber" android:roundIcon="@drawable/launch_punk_glass_amber" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias android:name=".PunkLinks" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:label="Punk Store">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

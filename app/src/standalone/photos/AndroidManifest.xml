@@ -158,6 +158,14 @@
         <activity-alias android:name="com.umutk.pulse.GlassGreenArtCraftLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberArtCraftLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyPunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyPunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurplePunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkPunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanPunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenPunkLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberPunkLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.PunkLinks" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.YtxLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassYtxLauncher" tools:node="remove" />

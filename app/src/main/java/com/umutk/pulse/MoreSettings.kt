@@ -867,8 +867,22 @@ private fun ExtraAppsCard() {
                         val colorIcon = if (T.id == "win11" && IconStyle.of(IconCat.APPS) != "line") fluentColorRes(ctx, FC_APP[alias] ?: "") else 0
                         if (T.id == "win11" && colorIcon == 0) FluentGlyph(fluent[alias] ?: "info", FluentFilled.color(fluent[alias] ?: "info"), 28.dp)
                         else if (colorIcon != 0) Image(painterResource(colorIcon), null, Modifier.size(34.dp))
-                        else Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black)) {
-                            Image(painterResource(icon), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
+                        else {
+                            // the picture its home-screen icon has: the glass colour picked for it, else its black AMOLED line icon
+                            val hl = remember(alias, on) { com.umutk.pulse.extras.store.LauncherGlass.run { if (supported(alias)) lookOf(ctx, alias) else LINE } }
+                            val glass = remember(alias, hl) {
+                                if (hl == com.umutk.pulse.extras.store.LauncherGlass.LINE) null
+                                else com.umutk.pulse.extras.store.LauncherGlass.variantIcon(ctx, alias, hl)?.let { d ->
+                                    val b = android.graphics.Bitmap.createBitmap(144, 144, android.graphics.Bitmap.Config.ARGB_8888)
+                                    d.setBounds(0, 0, 144, 144); d.draw(android.graphics.Canvas(b)); b.asImageBitmap()
+                                }
+                            }
+                            if (glass != null) Image(glass, null, Modifier.size(36.dp))
+                            // Punk Store's picture is a whole black squircle already: drawn as it is (scaled up it was cut and ran into the next rows)
+                            else if (alias == "PunkLauncher") Image(painterResource(icon), null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+                            else Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black)) {
+                                Image(painterResource(icon), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
+                            }
                         }
                     }
                     Text(label, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
