@@ -91,9 +91,8 @@ internal fun ExColumnsPane(
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 900
     val ctx = LocalContext.current
     var pickedS by remember(dir.path) { mutableStateOf(ExColState.picked[dir.path]?.let { File(it) }?.takeIf { it.exists() }) }
-    var picked: File?
-        get() = pickedS
-        set(v) { pickedS = v; if (v == null) ExColState.picked.remove(dir.path) else ExColState.picked[dir.path] = v.path }
+    val picked: File? = pickedS
+    val pick: (File?) -> Unit = { v -> pickedS = v; if (v == null) ExColState.picked.remove(dir.path) else ExColState.picked[dir.path] = v.path }
     // the folders from the top to here, one column each
     val chain = remember(dir.path, top.path) {
         val out = ArrayList<File>()
@@ -182,7 +181,7 @@ internal fun ExColumnsPane(
                                 Text(if (i == 0) tr("Internal storage", "Dahili depolama") else folder.name, color = T.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.sideways())
                             }
                             else ExColumn(folder, showHidden, filter, sort = sort, mark = next?.path ?: picked?.path, last = i == chain.lastIndex,
-                                onFolder = { if (sel.isNotEmpty()) onToggle(it) else onGo(it.path) }, onFile = { if (sel.isNotEmpty()) onToggle(it) else picked = it }, onLong = onSelect, sel = sel,
+                                onFolder = { if (sel.isNotEmpty()) onToggle(it) else onGo(it.path) }, onFile = { if (sel.isNotEmpty()) onToggle(it) else pick(it) }, onLong = onSelect, sel = sel,
                                 onFold = if (i < chain.lastIndex - 1) ({ unfold = false; ExColState.open -= folder.path }) else null)
                         }
                     }

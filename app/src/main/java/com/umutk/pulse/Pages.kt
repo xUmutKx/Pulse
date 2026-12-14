@@ -504,19 +504,7 @@ fun SettingsPage() {
                                 Cfg.setEffect(ctx, id)
                                 if (onLauncher) Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, if (Opt.frosted) "phone" else "off") }.start()
                             } }
-                            // the Pulse Launcher's Windows 11 desktop, blurred as the launcher shows it, behind Pulse
-                            MaterialPreview("launcher", tr("Launcher", "Başlatıcı"), onLauncher && !darkGlass, wall) {
-                                if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
-                                com.umutk.pulse.features.Backdrop.setLauncherDark(ctx, false)
-                                Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "launcher") }.start()
-                            }
-                            // the same glass, darker: like the launcher's Task Manager (near-black over the blurred desktop)
-                            MaterialPreview("launcherDark", tr("Launcher dark", "Başlatıcı koyu"), darkGlass, wall) {
-                                if (Look.effect == "none") Cfg.setEffect(ctx, "frosted")
-                                com.umutk.pulse.features.Backdrop.setLauncherDark(ctx, true)
-                                if (Look.mode == "light") Cfg.setMode(ctx, "dark")
-                                Thread { com.umutk.pulse.features.Backdrop.set(ctx.applicationContext, "launcher") }.start()
-                            }
+                            // the launcher tiles are gone: their preview was broken; "Launcher blur" below sets the same glass
                         }
                         if (Look.effect == "blur") {
                             Text(tr("Blur amount", "Bulanıklık"), color = T.sub, fontSize = 12.sp)

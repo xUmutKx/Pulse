@@ -29,7 +29,7 @@ object PhoneWall {
     }.getOrDefault(false)
 
     // the 4K file once its pack is in counts too: the phone takes the big picture as soon as it is downloaded
-    private fun key(c: Context, lookId: String): String = "$lookId|${wallpaperRes(lookId)}|${LauncherPrefs.wallFile}|${LauncherPrefs.wallFileLand}|" +
+    private fun key(c: Context, lookId: String): String = "w2|$lookId|${wallpaperRes(lookId)}|${LauncherPrefs.wallFile}|${LauncherPrefs.wallFileLand}|" +
         (wallpaperRes(lookId)?.let { com.umutk.pulse.extras.store.HdWalls.file(c, it) != null } ?: false)
 
     /** The launcher is on screen: its picture becomes the phone's when Pulse is the home app (off the main thread). */
@@ -47,9 +47,20 @@ object PhoneWall {
                     backup(app).outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
                 // the phone's wallpaper is made for the phone held upright: the upright picture, else the turned-phone one
-                val own = LauncherPrefs.wallFile.ifEmpty { LauncherPrefs.wallFileLand }.takeIf { it.isNotEmpty() }?.let { File(it) }?.takeIf { it.isFile }
-                val full = (if (own != null) BitmapFactory.decodeFile(own.path) else wallpaperRes(lookId)?.let { r -> com.umutk.pulse.extras.store.HdWalls.file(app, r)?.let { BitmapFactory.decodeFile(it.path) } ?: BitmapFactory.decodeResource(app.resources, r) }) ?: return@runCatching
-                wm.setBitmap(upright(app, full), null, true, WallpaperManager.FLAG_SYSTEM)
+                // the wide picture goes in whole, with the upright middle as the part to show: the phone held upright shows that part, and turned on its side it shows the
+                // same picture wide (an upright cut was stretched over the turned screen, which looked like another, broken wallpaper)
+                fun dec(f: File?) = f?.takeIf { it.isFile }?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() }
+                fun decRes(r: Int) = com.umutk.pulse.extras.store.HdWalls.file(app, r)?.let { dec(it) } ?: runCatching { BitmapFactory.decodeResource(app.resources, r) }.getOrNull()
+                val ownWide = LauncherPrefs.wallFileLand.takeIf { it.isNotEmpty() }?.let { File(it) }
+                val ownUp = LauncherPrefs.wallFile.takeIf { it.isNotEmpty() }?.let { File(it) }
+                val wide = dec(ownWide) ?: (if (ownUp == null) wallpaperRes(lookId, true)?.let { decRes(it) } else dec(ownUp))
+                val full = wide?.takeIf { it.width > it.height } ?: dec(ownUp) ?: wallpaperRes(lookId)?.let { decRes(it) } ?: return@runCatching
+                if (full.width > full.height) {
+                    val dm = app.resources.displayMetrics
+                    val aspect = minOf(dm.widthPixels, dm.heightPixels).toFloat() / maxOf(dm.widthPixels, dm.heightPixels)
+                    val w = (full.height * aspect).toInt().coerceIn(1, full.width)
+                    wm.setBitmap(full, android.graphics.Rect((full.width - w) / 2, 0, (full.width - w) / 2 + w, full.height), true, WallpaperManager.FLAG_SYSTEM)
+                } else wm.setBitmap(upright(app, full), null, true, WallpaperManager.FLAG_SYSTEM)
                 prefs(app).edit().putString("key", k).apply()
             }
         }.start()
