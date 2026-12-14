@@ -321,29 +321,47 @@ private fun AppBatterySheet(pkg: String, close: () -> Unit) {
         }.getOrDefault(false)
         return if (restricted) 2 else 1
     }
-    var mode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(read()) }
+    var mode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(-1) }
     var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var noPower by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    // read off the main thread, so the sheet opens on the first tap
+    androidx.compose.runtime.LaunchedEffect(pkg) { mode = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { read() } }
     val names = listOf(
         tr("Unrestricted", "Kısıtlanmamış") to tr("Runs in the background without limits.", "Arka planda sınırsız çalışır."),
         tr("Optimised", "Optimize edilmiş") to tr("Android limits it when it is not used (default).", "Kullanılmadığında Android sınırlar (varsayılan)."),
         tr("Restricted", "Kısıtlanmış") to tr("Does not run in the background at all.", "Arka planda hiç çalışmaz."),
     )
-    fun set(m: Int) = scope.launch {
-        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
-            if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) return@withContext false
-            P.run(when (m) {
-                0 -> "cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
-                1 -> "cmd deviceidle whitelist -$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
-                else -> "cmd deviceidle whitelist -$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND ignore"
-            })
-            true
+    fun openSystem() {
+        val uri = android.net.Uri.parse("package:$pkg")
+        val tries = listOf(Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", uri), Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, uri))
+        tries.firstOrNull { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+        close()
+    }
+    // root / Shizuku is looked for once per sheet: a denied su prompt does not come back on every tap
+    fun set(m: Int) {
+        if (busy || m == mode) return
+        if (noPower) { openSystem(); return }
+        busy = true
+        scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+                if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) return@withContext false
+                P.run(when (m) {
+                    0 -> "cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
+                    1 -> "cmd deviceidle whitelist -$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
+                    else -> "cmd deviceidle whitelist -$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND ignore"
+                })
+                true
+            }
+            busy = false
+            if (ok) { mode = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { read() }; close() }
+            else { noPower = true; note = tr("Needs root or Shizuku.", "Root ya da Shizuku gerekir.") }
         }
-        if (ok) { mode = read(); note = "" } else note = tr("Needs root or Shizuku.", "Root ya da Shizuku gerekir.")
     }
     InfoSheet(tr("Battery", "Pil"), close) {
         names.forEachIndexed { i, (n, d) ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { set(i) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy) { set(i) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 com.umutk.pulse.PRadio(mode == i) { set(i) }
                 Column(Modifier.weight(1f).padding(start = 8.dp)) {
                     Text(n, color = T.text, fontSize = 15.sp)
@@ -351,7 +369,10 @@ private fun AppBatterySheet(pkg: String, close: () -> Unit) {
                 }
             }
         }
-        if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+        if (note.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(note, color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
+            com.umutk.pulse.PButton(tr("System page", "Sistem sayfası"), compact = true) { openSystem() }
+        }
     }
 }
 
