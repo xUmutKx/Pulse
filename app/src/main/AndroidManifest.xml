@@ -1187,6 +1187,12 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <receiver android:name="com.umutk.pulse.extras.bookmarks.BookmarkReminderReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.umutk.pulse.bookmarks.REMIND" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <activity android:name="com.umutk.pulse.extras.notes.NotesEntryActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" />
         <receiver android:name="com.umutk.pulse.widgets.NextAlarmWidget" android:label="Pulse · Next alarm" android:exported="false">
             <intent-filter>

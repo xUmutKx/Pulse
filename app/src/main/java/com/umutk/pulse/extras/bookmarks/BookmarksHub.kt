@@ -132,6 +132,8 @@ fun BookmarksHub(onBack: () -> Unit) {
 
     var tab by remember { mutableStateOf(p(ctx).getString("tab", "inbox") ?: "inbox") }
     var sort by remember { mutableStateOf(p(ctx).getString("sort", "new") ?: "new") }
+    var view by remember { mutableStateOf(p(ctx).getString("view", "cards") ?: "cards") }
+    var acting by remember { mutableStateOf<Bookmark?>(null) }
     var query by remember { mutableStateOf("") }
     var topic by remember { mutableStateOf<String?>(null) }
     var tag by remember { mutableStateOf<String?>(null) }
@@ -248,6 +250,17 @@ fun BookmarksHub(onBack: () -> Unit) {
                                 val n = Bookmarks.dedupe(ctx)
                                 Toast.makeText(ctx, tr("$n removed", "$n kaldırıldı"), Toast.LENGTH_SHORT).show()
                             }, iconKey = "copy")
+                            ThemedMenuItem(tr("Add links from the clipboard", "Panodaki bağlantıları ekle"), {
+                                menu = false
+                                val clip = runCatching { (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.let { c -> (0 until c.itemCount).joinToString("\n") { c.getItemAt(it).coerceToText(ctx).toString() } } }.getOrNull().orEmpty()
+                                val items = Bookmarks.linksIn(clip).map { Bookmarks.of(it, "") }
+                                val n = if (items.isEmpty()) 0 else Bookmarks.addAll(ctx, items)
+                                Toast.makeText(ctx, if (items.isEmpty()) tr("No links on the clipboard", "Panoda bağlantı yok") else tr("$n new, ${items.size - n} already saved", "$n yeni, ${items.size - n} zaten vardı"), Toast.LENGTH_SHORT).show()
+                                if (n > 0 && BookmarkFetch.auto(ctx)) fetch(max = 40)
+                            }, iconKey = "paste")
+                            listOf("cards" to tr("Cards", "Kartlar"), "compact" to tr("Compact list", "Sık liste"), "grid" to tr("Grid", "Izgara")).forEach { (k, n) ->
+                                ThemedMenuItem(n, { view = k; p(ctx).edit().putString("view", k).apply(); menu = false }, iconKey = "view", checked = view == k)
+                            }
                             listOf("new" to tr("Newest first", "Önce yeni"), "old" to tr("Oldest first", "Önce eski"), "title" to tr("By title", "Başlığa göre"), "site" to tr("By site", "Siteye göre")).forEach { (k, n) ->
                                 ThemedMenuItem(n, { sort = k; p(ctx).edit().putString("sort", k).apply(); menu = false }, checked = sort == k)
                             }
@@ -288,19 +301,34 @@ fun BookmarksHub(onBack: () -> Unit) {
             shown.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text(if (words.isNotEmpty()) tr("Nothing matches", "Eşleşen yok") else tr("Nothing here", "Burada bir şey yok"), color = t.sub, fontSize = 15.sp)
             }
-            else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(horizontal = pageGutter, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(shown, key = { it.id }) { b ->
-                    LinkCard(b, b.id in sel, acc,
+            view == "grid" -> androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(160.dp), Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = pageGutter, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(shown.size, key = { shown[it].id }) { i ->
+                    val b = shown[i]
+                    LinkTile(b, b.id in sel, acc,
                         onClick = { if (sel.isNotEmpty()) sel = if (b.id in sel) sel - b.id else sel + b.id else openLink(ctx, b) },
                         onHold = { sel = if (b.id in sel) sel - b.id else sel + b.id },
+                        onMore = { acting = b })
+                }
+            }
+            else -> LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(horizontal = pageGutter, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(if (view == "compact") 2.dp else 10.dp)) {
+                items(shown, key = { it.id }) { b ->
+                    val click: () -> Unit = { if (sel.isNotEmpty()) sel = if (b.id in sel) sel - b.id else sel + b.id else openLink(ctx, b) }
+                    val hold: () -> Unit = { sel = if (b.id in sel) sel - b.id else sel + b.id }
+                    if (view == "compact") LinkRow(b, b.id in sel, acc, onClick = click, onHold = hold, onMore = { acting = b })
+                    else LinkCard(b, b.id in sel, acc,
+                        onClick = click,
+                        onHold = hold,
                         onTag = { tag = it },
-                        onEdit = { editing = b })
+                        onEdit = { editing = b },
+                        onMore = { acting = b })
                 }
             }
         }
     }
 
     editing?.let { b -> EditDialog(b, { editing = null }) }
+    acting?.let { b -> LinkActionsDialog(b) { acting = null } }
     if (adding) AddDialog({ adding = false }) { url, note ->
         val items = Bookmarks.linksIn(url).ifEmpty { listOf(url.trim()).filter { it.contains('.') } }.map { Bookmarks.of(if (it.contains("://")) it else "https://$it", note) }
         val n = Bookmarks.addAll(ctx, items)
@@ -323,7 +351,7 @@ fun BookmarksHub(onBack: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinkCard(b: Bookmark, chosen: Boolean, acc: Color, onClick: () -> Unit, onHold: () -> Unit, onTag: (String) -> Unit, onEdit: () -> Unit) {
+private fun LinkCard(b: Bookmark, chosen: Boolean, acc: Color, onClick: () -> Unit, onHold: () -> Unit, onTag: (String) -> Unit, onEdit: () -> Unit, onMore: () -> Unit) {
     val ctx = LocalContext.current
     val t = T
     val shape = RoundedCornerShape(if (t.material) 18.dp else t.radius)
@@ -350,6 +378,8 @@ private fun LinkCard(b: Bookmark, chosen: Boolean, acc: Color, onClick: () -> Un
             val body = b.note.ifBlank { b.desc }
             if (body.isNotBlank()) Text(body, color = t.sub, fontSize = 14.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (b.note.isNotBlank() && b.desc.isNotBlank()) Text(b.desc, color = t.sub.copy(alpha = .8f), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (b.summary.isNotBlank()) Text(b.summary, color = t.text.copy(alpha = .85f), fontSize = 13.sp, maxLines = 4, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(acc.copy(alpha = .08f)).clickable(onClick = onMore).padding(10.dp))
             if (b.tags.isNotEmpty() || b.source.isNotBlank()) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     items(b.tags) { tg ->
@@ -365,7 +395,52 @@ private fun LinkCard(b: Bookmark, chosen: Boolean, acc: Color, onClick: () -> Un
                 Act("check", b.state == "done", acc) { Bookmarks.edit(ctx, b.id) { it.copy(state = if (it.state == "done") "inbox" else "done") } }
                 Act("share", false, acc) { share(ctx, b.url) }
                 Act("edit", false, acc, onEdit)
+                Act(if (b.remind > System.currentTimeMillis()) "bell" else "more", b.remind > System.currentTimeMillis(), acc, onMore)
             }
+        }
+    }
+}
+
+/** The compact list: the site's letter, the title and the site on one line each, no picture. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LinkRow(b: Bookmark, chosen: Boolean, acc: Color, onClick: () -> Unit, onHold: () -> Unit, onMore: () -> Unit) {
+    val t = T
+    val ctx = LocalContext.current
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (chosen) acc.copy(alpha = .16f) else Color.Transparent)
+        .combinedClickable(onClick = onClick, onLongClick = onHold).padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        val h = b.host
+        Box(Modifier.size(32.dp).background(hostColor(h), CircleShape), contentAlignment = Alignment.Center) {
+            Text((h.firstOrNull() ?: '?').uppercase(), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            Text(b.shownTitle, color = t.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(listOf(h, ago(b.added)).filter { it.isNotEmpty() }.joinToString(" · "), color = t.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        Act("heart", b.fav, acc) { Bookmarks.edit(ctx, b.id) { it.copy(fav = !it.fav) } }
+        Act(if (b.remind > System.currentTimeMillis()) "bell" else "more", b.remind > System.currentTimeMillis(), acc, onMore)
+    }
+}
+
+/** The grid: the picture (or the site's letter) with the title under it. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun LinkTile(b: Bookmark, chosen: Boolean, acc: Color, onClick: () -> Unit, onHold: () -> Unit, onMore: () -> Unit) {
+    val t = T
+    val shape = RoundedCornerShape(if (t.material) 16.dp else t.radius)
+    Column(Modifier.fillMaxWidth().then(if (chosen) Modifier.border(2.dp, acc, shape) else Modifier).clip(shape).background(t.text.copy(alpha = .05f))
+        .combinedClickable(onClick = onClick, onLongClick = onHold)) {
+        var failed by remember(b.image) { mutableStateOf(false) }
+        Box(Modifier.fillMaxWidth().height(110.dp).background(hostColor(b.host).copy(alpha = .85f)), contentAlignment = Alignment.Center) {
+            Text((b.host.firstOrNull() ?: '?').uppercase(), color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Bold)
+            if (b.image.isNotBlank() && !failed) AsyncImage(model = b.image, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize(), onError = { failed = true })
+        }
+        Row(Modifier.padding(start = 10.dp, top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(b.shownTitle, color = t.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(b.host, color = t.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Act(if (b.remind > System.currentTimeMillis()) "bell" else "more", b.remind > System.currentTimeMillis(), acc, onMore)
         }
     }
 }
