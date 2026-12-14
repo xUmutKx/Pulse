@@ -306,7 +306,8 @@ class PanelsService : AccessibilityService() {
     private fun showOverlay(kind: String, side: String) {
         if (overlay != null) { if (overlayKind == kind) return; closeOverlay(false) }
         val (sw, sh) = screenSize()
-        val lp = baseLp(sw, sh, focus = true).apply {
+        // the whole screen, bars included: nothing under the open panel can be tapped (a size from the metrics could leave a strip uncovered)
+        val lp = baseLp(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, focus = true).apply {
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             val st = panelStyle(this@PanelsService)
@@ -467,7 +468,8 @@ class PanelsService : AccessibilityService() {
                     if (following) {
                         val inward = when (h.side) { "left" -> dx; "bottom" -> -dy; else -> -dx }
                         val span = dp(if (h.side == "bottom") 360 else PanelsCfg.panelWidth.coerceAtLeast(80)).toFloat()
-                        PanelsDrag.progress = ((inward - min * .5f) / span).coerceIn(0f, 1f)
+                        // the panel's inner edge stays under the finger (the panel slides its own width plus its 30 dp gap)
+                        PanelsDrag.progress = ((inward + dp(30)) / (span + dp(30))).coerceIn(0f, 1f)
                         lastIn = inward; peakIn = maxOf(peakIn, inward)
                     }
                 }

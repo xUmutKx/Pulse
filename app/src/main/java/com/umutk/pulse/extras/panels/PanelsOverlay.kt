@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
@@ -159,7 +160,22 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
     val pv = show.value
     val dragScope = rememberCoroutineScope()
     val wPx = with(androidx.compose.ui.platform.LocalDensity.current) { PanelsCfg.panelWidth.coerceAtLeast(80).dp.toPx() }
+    // the pages of the panel scroll sideways: what they leave unused toward the edge (the first page pushed further right, the last further left) moves the panel
+    // itself, so it can be pushed back shut from anywhere on it, without letting go
+    val outSign = if (side == "left") -1f else 1f
+    val pushBack = remember(side) { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (side == "bottom" || available.x * outSign <= 0f && show.value >= 1f) return androidx.compose.ui.geometry.Offset.Zero
+            dragScope.launch { show.snapTo((show.value - available.x * outSign / wPx).coerceIn(0f, 1f)) }
+            return androidx.compose.ui.geometry.Offset(available.x, 0f)
+        }
+        override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            if (show.value < 1f) { if (show.value < .7f || available.x * outSign > 1200f) close() else show.animateTo(1f); return available }
+            return androidx.compose.ui.unit.Velocity.Zero
+        }
+    } }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PanelsCfg.dim.coerceIn(0f, .9f) * pv))
+        .then(if (side == "bottom") Modifier else Modifier.nestedScroll(pushBack))
         // dragged back toward its edge (on the bars, outside it, or anywhere when it has one page), the panel follows and closes when let go past a third
         .then(if (side == "bottom") Modifier.pointerInput(side) {
             // the bottom panel closes when pulled down past a third of its height
