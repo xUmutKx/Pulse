@@ -225,6 +225,15 @@ private const val KEY_STATUS_BAR_DEDICATED_MIGRATED = "status_bar_dedicated_migr
         get() = prefs.getLong("pulse_hold_ms", 1000L).coerceIn(200L, 3000L)
         set(v) { prefs.edit().putLong("pulse_hold_ms", v.coerceIn(200L, 3000L)).apply() }
 
+    /**
+     * How the captured screen is turned before it is shown (0 = Auto, the built-in heuristic).
+     * A half-turn cannot be told apart from the pixels, so on the odd phone that hands the
+     * screenshot back upside down this lets the user set it by hand. 0 Auto, 1 none, 2 = 90°, 3 = 180°, 4 = 270°.
+     */
+    var captureRotation: Int
+        get() = prefs.getInt("pulse_cap_rot", 0).coerceIn(0, 4)
+        set(v) { prefs.edit().putInt("pulse_cap_rot", v.coerceIn(0, 4)).apply() }
+
     private fun readBottomEdgeConfig(): BottomEdgeConfig {
         val json = prefs.getString(KEY_BOTTOM_EDGE, null)
             ?: return defaultBottomEdgeConfig(appContext)

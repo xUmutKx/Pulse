@@ -32,6 +32,14 @@ object ImageUtils {
      * held upside down): that capture is turned half a circle, so it reads the right way up.
      */
     fun uprightShot(context: Context, b: Bitmap): Bitmap {
+        // Manual override (CTS settings > Capture): a half-turn is invisible to any pixel test, so some
+        // phones hand the screenshot back the wrong way up and only the user can say so. 0 = Auto below.
+        val manual = runCatching { com.umutk.pulse.extras.cts.data.OverlayConfigurationManager(context).captureRotation }.getOrDefault(0)
+        if (manual != 0) {
+            val deg = when (manual) { 2 -> 90f; 3 -> 180f; 4 -> 270f; else -> 0f }
+            if (deg == 0f) return b
+            return runCatching { Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(deg) }, true) }.getOrDefault(b)
+        }
         val rot = runCatching {
             (context.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation
         }.getOrDefault(0)
