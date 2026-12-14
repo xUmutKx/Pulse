@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -111,6 +113,13 @@ internal fun loadOverview(ctx: Context, pkg: String): AppOverview {
         apk, ai.dataDir.orEmpty(), notif, named.map { it.substringAfterLast('.') }, ai.enabled, access, mobile, wifi, days.toList(), screen, screenDays.toList(), appB, dataB, cacheB, lastUsed)
 }
 
+/** A permission by a plain name: INTERNET is "Internet", ACCESS_FINE_LOCATION "Fine location" (no app_access_ or android.permission. in front). */
+internal fun permName(p: String): String {
+    var n = p.substringAfterLast('.').lowercase()
+    for (pre in listOf("app_access_", "access_", "use_", "request_", "bind_")) if (n.startsWith(pre) && n.length > pre.length + 2) { n = n.removePrefix(pre); break }
+    return n.replace('_', ' ').trim().replaceFirstChar { it.uppercase() }
+}
+
 internal fun bytes(n: Long): String = when {
     n >= 1L shl 30 -> "%.2f GB".format(n / (1L shl 30).toDouble())
     n >= 1L shl 20 -> "%.1f MB".format(n / (1L shl 20).toDouble())
@@ -180,7 +189,7 @@ internal fun WeekBars(values: List<Long>, label: (Long) -> String) {
 
 /** The groups of the overview: privacy, defaults, usage, about. */
 @Composable
-internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int, onPermissions: () -> Unit) {
+internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int, onLinks: () -> Unit = {}, onPermissions: () -> Unit) {
     fun open(action: String, data: Boolean = true) = runCatching {
         ctx.startActivity((if (data) Intent(action, Uri.parse("package:$pkg")) else Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess || runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
@@ -188,14 +197,27 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
     var sheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     if (sheet == "storage") AppStorageSheet(pkg, o) { sheet = "" }
     if (sheet == "battery") AppBatterySheet(pkg) { sheet = "" }
+    if (sheet == "usage") AppUsageSheet(pkg, o) { sheet = "" }
     InfoGroup(tr("Privacy", "Gizlilik")) {
-        InfoRow("notifications", tr("Notifications", "Bildirimler"), when (o.notifications) { true -> tr("Allowed", "İzin verildi"); false -> tr("Off", "Kapalı"); null -> "" }) { open(Settings.ACTION_APP_NOTIFICATION_SETTINGS, data = false) }
-        InfoRow("lock", tr("Permissions", "İzinler"), o.granted.joinToString(", ") { it.lowercase().replace('_', ' ').replaceFirstChar { c -> c.uppercase() } }.ifEmpty { tr("None allowed", "İzin yok") }, onPermissions)
+        // notifications switch here with root or Shizuku; Pulse never jumps into the phone's own Settings pages from App info
+        var notif by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(o.notifications) }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val notifSwitch: (@Composable () -> Unit)? = if (notif == null) null else { {
+            com.umutk.pulse.PSwitch(notif == true, { on -> scope.launch {
+                val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val P = com.umutk.pulse.extras.blackout.Privilege
+                    if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+                    if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) false
+                    else { P.run("pm ${if (on) "grant" else "revoke"} $pkg android.permission.POST_NOTIFICATIONS"); P.run("cmd appops set $pkg POST_NOTIFICATION ${if (on) "allow" else "ignore"}"); true }
+                }
+                if (ok) notif = on else android.widget.Toast.makeText(ctx, tr("Needs root or Shizuku", "Root ya da Shizuku gerekir"), android.widget.Toast.LENGTH_SHORT).show()
+            } })
+        } }
+        InfoRow("notifications", tr("Notifications", "Bildirimler"), when (notif) { true -> tr("Allowed", "İzin verildi"); false -> tr("Off", "Kapalı"); null -> "" }, trailing = notifSwitch)
+        InfoRow("lock", tr("Permissions", "İzinler"), o.granted.joinToString(", ") { permName(it) }.ifEmpty { tr("None allowed", "İzin yok") }, onPermissions)
     }
     InfoGroup(tr("Defaults", "Varsayılanlar")) {
-        InfoRow("link", tr("Open by default", "Varsayılan olarak aç"), if (links > 0) tr("$links links", "$links bağlantı") else tr("No links", "Bağlantı yok")) {
-            if (android.os.Build.VERSION.SDK_INT >= 31) open(Settings.ACTION_APP_OPEN_BY_DEFAULT_SETTINGS) else open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-        }
+        InfoRow("link", tr("Open by default", "Varsayılan olarak aç"), if (links > 0) tr("$links links", "$links bağlantı") else tr("No links", "Bağlantı yok"), onClick = onLinks)
     }
     InfoGroup(tr("Usage", "Kullanım")) {
         if (!o.usageAccess) InfoRow("chart", tr("Usage access", "Kullanım erişimi"), tr("Needed for data, screen time and storage", "Veri, ekran süresi ve depolama için gerekli")) { open(Settings.ACTION_USAGE_ACCESS_SETTINGS, data = false) }
@@ -207,7 +229,7 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
             InfoRow("wifi", "Wi-Fi", bytes(o.wifi) + tr(" in 30 days", " (30 gün)"))
             WeekBars(o.days) { bytes(it) }
             InfoRow("clock", tr("Screen time", "Ekran süresi"), dur(o.screenMs) + tr(" this week", " (bu hafta)") +
-                (if (o.lastUsed > 0) " · " + tr("last used ", "son kullanım ") + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(o.lastUsed)) else ""))
+                (if (o.lastUsed > 0) " · " + tr("last used ", "son kullanım ") + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(o.lastUsed)) else "")) { sheet = "usage" }
             WeekBars(o.screenDays) { dur(it) }
             InfoRow("batteryFull", tr("Battery", "Pil"), tr("Usage and background limits", "Kullanım ve arka plan sınırları")) {
                 sheet = "battery"
@@ -225,22 +247,21 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
 
 /** The floating bar at the bottom: open, uninstall, force stop (as the system's app info). */
 @Composable
-internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -> Unit, onUninstall: () -> Unit, onStop: () -> Unit) {
-    // a thin bar, pure black on the dark looks (no thick blurred slab, no colour): a hairline edge keeps it apart from the rows under it
-    val dark = T.bg.red + T.bg.green + T.bg.blue < 0.6f
-    val bg = if (dark) Color.Black else T.panel
-    val shape = RoundedCornerShape(26.dp)
-    Row(modifier.fillMaxWidth().padding(horizontal = 32.dp).clip(shape).background(bg)
-        .border(0.5.dp, T.text.copy(alpha = .16f), shape)
-        .padding(horizontal = 6.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-        @Composable fun b(icon: String, text: String, tint: Color, f: () -> Unit) {
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(onClick = f).padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                PIcon(icon, T.text, 20.dp); Spacer(Modifier.height(2.dp)); Text(text, color = T.text, fontSize = 11.sp, maxLines = 1)
+internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -> Unit, onUninstall: () -> Unit, onStop: () -> Unit, enabled: Boolean? = null, onDisable: (() -> Unit)? = null) {
+    // a small see-through bar (the rows show through it), thin icons, a hairline edge
+    val shape = RoundedCornerShape(20.dp)
+    Row(modifier.padding(horizontal = 48.dp).clip(shape).background(T.panel.copy(alpha = .62f))
+        .border(0.5.dp, T.text.copy(alpha = .14f), shape)
+        .padding(horizontal = 4.dp, vertical = 1.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+        @Composable fun b(icon: String, text: String, f: () -> Unit) {
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(onClick = f).padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                PIcon(icon, T.text.copy(alpha = .9f), 16.dp); Spacer(Modifier.height(1.dp)); Text(text, color = T.text.copy(alpha = .85f), fontSize = 9.sp, maxLines = 1)
             }
         }
-        b("open", tr("Open", "Aç"), T.text, onOpen)
-        if (canUninstall) b("delete", tr("Uninstall", "Kaldır"), T.text, onUninstall)
-        b("forceStop", tr("Force stop", "Durdur"), T.text, onStop)
+        b("open", tr("Open", "Aç"), onOpen)
+        if (onDisable != null && enabled != null) b("block", if (enabled) tr("Disable", "Devre dışı") else tr("Enable", "Etkinleştir"), onDisable)
+        if (canUninstall) b("delete", tr("Uninstall", "Kaldır"), onUninstall)
+        b("forceStop", tr("Force stop", "Durdur"), onStop)
     }
 }
 
@@ -331,6 +352,54 @@ private fun AppBatterySheet(pkg: String, close: () -> Unit) {
             }
         }
         if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+    }
+}
+
+/** Screen time in detail: each day, how often it was opened, the longest stretch, time running in the background, data and a short reading of it. */
+@Composable
+private fun AppUsageSheet(pkg: String, o: AppOverview, close: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val u by androidx.compose.runtime.produceState<LongArray?>(null, pkg) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching {
+            val usm = ctx.getSystemService(android.app.usage.UsageStatsManager::class.java); val now = System.currentTimeMillis(); val from = now - 7 * DAY
+            val ev = usm.queryEvents(from, now); val e = android.app.usage.UsageEvents.Event()
+            var opens = 0L; var longest = 0L; var start = 0L; var nights = 0L
+            while (ev.hasNextEvent()) { ev.getNextEvent(e); if (e.packageName != pkg) continue
+                when (e.eventType) {
+                    android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED -> if (start == 0L) { opens++; start = e.timeStamp; if (java.util.Calendar.getInstance().apply { timeInMillis = e.timeStamp }.get(java.util.Calendar.HOUR_OF_DAY) < 5) nights++ }
+                    android.app.usage.UsageEvents.Event.ACTIVITY_PAUSED, android.app.usage.UsageEvents.Event.ACTIVITY_STOPPED -> if (start > 0) { longest = maxOf(longest, e.timeStamp - start); start = 0L }
+                } }
+            val bg = if (android.os.Build.VERSION.SDK_INT >= 29) usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_DAILY, from, now).filter { it.packageName == pkg }.sumOf { it.totalTimeForegroundServiceUsed } else 0L
+            longArrayOf(opens, longest, bg, nights)
+        }.getOrNull() }
+    }
+    InfoSheet(tr("Usage this week", "Bu haftaki kullanım"), close) {
+        val names = (6 downTo 0).map { java.text.SimpleDateFormat("EEE", java.util.Locale.getDefault()).format(Date(System.currentTimeMillis() - it * DAY)) }
+        Column(Modifier.heightIn(max = 460.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+            o.screenDays.forEachIndexed { i, ms -> Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Text(names[i], color = T.sub, fontSize = 12.sp, modifier = Modifier.width(44.dp)); Text(dur(ms), color = T.text, fontSize = 12.sp, modifier = Modifier.weight(1f)); Text(bytes(o.days.getOrElse(i) { 0L }), color = T.sub, fontSize = 12.sp)
+            } }
+            val a = u
+            if (a == null) Text("…", color = T.sub) else {
+                val avg = if (a[0] > 0) o.screenMs / a[0] else 0L
+                @Composable fun line(k: String, v: String) = Row(Modifier.fillMaxWidth().padding(top = 6.dp)) { Text(k, color = T.sub, fontSize = 13.sp, modifier = Modifier.weight(1f)); Text(v, color = T.text, fontSize = 13.sp) }
+                line(tr("Opened", "Açılma"), "${a[0]}")
+                line(tr("Average visit", "Ortalama süre"), if (avg < 60_000) tr("${avg / 1000} s", "${avg / 1000} sn") else dur(avg))
+                line(tr("Longest visit", "En uzun süre"), dur(a[1]))
+                line(tr("Running in the background", "Arka planda çalışma"), dur(a[2]))
+                line(tr("Opened at night (0–5)", "Gece açılma (0–5)"), "${a[3]}")
+                line(tr("Per day", "Günlük"), dur(o.screenMs / 7))
+                // a short reading: what stands out this week
+                val notes = buildList {
+                    if (a[2] > o.screenMs * 2 && a[2] > 3_600_000) add(tr("Runs in the background far longer than it is used: a battery cost.", "Kullanıldığından çok daha uzun arka planda çalışıyor: pil harcar."))
+                    if (a[0] > 0 && avg < 20_000 && a[0] > 40) add(tr("Opened often for a few seconds: a checking habit.", "Sık ve birkaç saniyeliğine açılıyor: kontrol alışkanlığı."))
+                    if (a[3] > 3) add(tr("Used late at night on several days.", "Birkaç gün gece geç saatte kullanılmış."))
+                    if (o.mobile > 1L shl 30) add(tr("Over 1 GB of mobile data in 30 days.", "30 günde 1 GB'tan fazla mobil veri."))
+                    if (o.cacheBytes > 500L shl 20) add(tr("Cache over 500 MB: clearing it frees room.", "Önbellek 500 MB'ı aşmış: temizlemek yer açar."))
+                }
+                if (notes.isNotEmpty()) Column(Modifier.padding(top = 10.dp)) { notes.forEach { Text("• $it", color = T.text, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp)) } }
+            }
+        }
     }
 }
 

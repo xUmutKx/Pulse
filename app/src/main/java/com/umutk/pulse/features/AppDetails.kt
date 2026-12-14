@@ -314,6 +314,8 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
     }
     val overview by androidx.compose.runtime.produceState<AppOverview?>(null, pkg) { value = withContext(Dispatchers.IO) { runCatching { loadOverview(ctx, pkg) }.getOrNull() } }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var appOn by remember(pkg) { mutableStateOf<Boolean?>(null) }
+    LaunchedEffect(overview) { overview?.let { appOn = it.enabled } }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
@@ -325,7 +327,6 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                 @Composable fun top(icon: String, f: () -> Unit) = Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).clickable(onClick = f), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon(icon, T.text, 22.dp) }
                 if (d != null && d.hidden) top("visibility") { val ok = com.umutk.pulse.extras.gamehub.setGameHidden(ctx, pkg, false, quiet = true); note = if (ok) tr("Shown again", "Yeniden gösterildi") else tr("Root or Shizuku is needed", "Root ya da Shizuku gerekli") }
                 top("apkPackage") { scope.launch { note = tr("Extracting…", "Çıkarılıyor…"); note = withContext(Dispatchers.IO) { extractApp(ctx, pkg) } } }
-                top("settings") { runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             }
             // a tap on the icon saves it as a picture (Pictures/Pulse)
             AppInfoHeader(pkg, d?.label ?: pkg, d?.version ?: "", overview) { scope.launch { note = withContext(Dispatchers.IO) { extractIcon(ctx, pkg) } } }
@@ -333,7 +334,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
             error?.let { Text(it, color = T.sub, fontSize = 13.sp) }
         }
         overview?.let { o -> item(key = "overview") {
-            Column { AppInfoGroups(ctx, pkg, o, links.size) { open = open + "perm"; scope.launch { listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) } } }
+            Column { AppInfoGroups(ctx, pkg, o, links.size, onLinks = { open = open + "links" }) { open = open + "perm"; scope.launch { listState.animateScrollToItem(listState.layoutInfo.totalItemsCount - 1) } } }
         } }
         if (d != null) item(key = "advTitle") { Text(tr("Advanced", "Gelişmiş"), color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 10.dp)) }
 
@@ -403,7 +404,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                     val granted = remember(rev) { ctx.packageManager.checkPermission(p, pkg) == android.content.pm.PackageManager.PERMISSION_GRANTED }
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(p.substringAfterLast('.').lowercase().replace('_', ' ').replaceFirstChar { it.uppercase() }, color = T.text, fontSize = 14.sp)
+                            Text(permName(p), color = T.text, fontSize = 14.sp)
                             Text(p, color = T.sub, fontSize = 11.sp, maxLines = 1)
                         }
                         com.umutk.pulse.PSwitch(granted, { on ->
@@ -429,7 +430,16 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
             if (launch != null) ctx.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else note = tr("${d?.label ?: pkg} has no screen to open", "${d?.label ?: pkg} açılacak ekranı yok")
         },
         onUninstall = { confirmUninstall = true },
-        onStop = { scope.launch { withContext(Dispatchers.IO) { Shell.run("am force-stop $pkg") }; note = tr("${d?.label ?: pkg} was stopped", "${d?.label ?: pkg} durduruldu") } })
+        onStop = { scope.launch { withContext(Dispatchers.IO) { Shell.run("am force-stop $pkg") }; note = tr("${d?.label ?: pkg} was stopped", "${d?.label ?: pkg} durduruldu") } },
+        enabled = appOn, onDisable = { scope.launch {
+            val on = appOn != true
+            val ok = withContext(Dispatchers.IO) {
+                val P = com.umutk.pulse.extras.blackout.Privilege
+                if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+                if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) false else { P.run(if (on) "pm enable $pkg" else "pm disable-user --user 0 $pkg"); runCatching { ctx.packageManager.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS).enabled == on }.getOrDefault(false) }
+            }
+            if (ok) { appOn = on; note = if (on) tr("Enabled", "Etkinleştirildi") else tr("Disabled", "Devre dışı bırakıldı") } else note = tr("Needs root or Shizuku", "Root ya da Shizuku gerekir")
+        } })
     }
 
     asGesture?.let { (cls, action) -> GestureTargetDialog(pkg, cls, action, onDone = { note = it; asGesture = null }) { asGesture = null } }
