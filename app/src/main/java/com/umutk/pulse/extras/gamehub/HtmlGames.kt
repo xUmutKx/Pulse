@@ -215,6 +215,11 @@ class HtmlGameActivity : Activity() {
                         }
                     }
                     view.evaluateJavascript(TouchPad.JS, null)
+                    // straight into the game: the title page's own "Continue" (else "New journey" / "Play") is pressed once it shows (for up to 20 s)
+                    view.evaluateJavascript("""(function(){if(window.__pulseSkip)return;window.__pulseSkip=1;var n=0,t=setInterval(function(){if(++n>80){clearInterval(t);return}
+                        var bs=[].slice.call(document.querySelectorAll('button,a,[role=button],div')).filter(function(b){return b.offsetParent&&b.children.length==0});
+                        var pick=function(re){return bs.find(function(b){return re.test((b.textContent||'').trim())})};
+                        var b=pick(/^(Continue|Resume)\b/i)||pick(/^(New journey|Play|Start)\b/i);if(b){clearInterval(t);b.click()}},250)})()""", null)
                     if (runner != null || isFinishing) return
                     // the cover is a frame of the game itself: never the title page or a menu (a visible "New journey" / pause button means not in the game)
                     val inGame: ((Boolean) -> Unit) -> Unit = { cb -> view.evaluateJavascript("(function(){return ![...document.querySelectorAll('button,a,div')].some(function(b){return b.offsetParent&&b.children.length==0&&/^(New journey|Continue|Resume)\\b/i.test((b.textContent||'').trim())})})()") { r -> cb(r == "true") } }

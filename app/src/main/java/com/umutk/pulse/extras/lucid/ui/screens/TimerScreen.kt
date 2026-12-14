@@ -190,6 +190,14 @@ fun TimerScreen(
                                 val total =
                                     selectedHours * 3600 + selectedMinutes * 60 + selectedSeconds
                                 if (total > 0) TimerService.start(context, total)
+                                // Android 16: the timer shows as a chip at the top left only while live notifications are allowed for the app; the first start opens that switch once
+                                if (total > 0 && android.os.Build.VERSION.SDK_INT >= 36 && !com.umutk.pulse.extras.lucid.service.NowBarNotification(context).canPromote()) {
+                                    val sp = context.getSharedPreferences("lucid_live", android.content.Context.MODE_PRIVATE)
+                                    if (!sp.getBoolean("asked", false)) {
+                                        sp.edit().putBoolean("asked", true).apply()
+                                        runCatching { context.startActivity(android.content.Intent("android.settings.APP_NOTIFICATION_PROMOTION_SETTINGS").putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                                    }
+                                }
                                 return@RoundActionButton
                             }
                             if (isRunning) TimerService.pause(context) else TimerService.resume(context)
