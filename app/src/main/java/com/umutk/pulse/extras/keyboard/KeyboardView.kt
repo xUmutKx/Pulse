@@ -933,7 +933,22 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                 }
                             } }
                             // a file: a small black tile with the colour and glyph of its kind (the same as in Files); the letters of its kind when the kind has none
-                            if (st.shotThumb == null && !st.shotVideo && st.shotFile.isNotEmpty()) {
+                            // several files copied at once (archives, documents): their tiles side by side, a little overlapped, with the count
+                            if (st.shotThumb == null && !st.shotVideo && st.shotExts.size > 1) Box {
+                                Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), verticalAlignment = Alignment.CenterVertically) {
+                                    st.shotExts.take(4).forEach { ext ->
+                                        val b = com.umutk.pulse.features.exBadgeOf(ext)
+                                        val tn = b?.first ?: th.sub
+                                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black).border(1.dp, tn.copy(alpha = .6f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                                            if (b != null) Icon(b.second, null, tint = tn, modifier = Modifier.size(18.dp))
+                                            else Text(ext.take(3), color = tn, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
+                                        }
+                                    }
+                                }
+                                Text("${st.shotExts.size}", color = th.onAccent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    modifier = Modifier.align(Alignment.BottomEnd).offset(4.dp, 2.dp).background(th.accent, CircleShape).padding(horizontal = 5.dp, vertical = 1.dp))
+                            }
+                            else if (st.shotThumb == null && !st.shotVideo && st.shotFile.isNotEmpty()) {
                                 val badge = com.umutk.pulse.features.exBadgeOf(st.shotFile)
                                 val tint = badge?.first ?: th.sub
                                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black).border(1.dp, tint.copy(alpha = .6f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {

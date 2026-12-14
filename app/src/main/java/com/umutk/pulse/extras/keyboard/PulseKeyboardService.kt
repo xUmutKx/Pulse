@@ -279,7 +279,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (f != null) withContext(Dispatchers.Main) {
                     quickClip = null; shotItem = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); shotVideo = f; shotVideoMime = mime
                     shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-                    st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = f.path; st.shotFile = ""; st.shotFileName = ""
+                    st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = f.path; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""
                     shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
                     updateSuggestions()
                 }
@@ -295,7 +295,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     val newest = l.firstOrNull { it.src == uri.toString() && it.image != null }
                     val pic = thumb ?: newest?.image?.let { p -> withContext(Dispatchers.IO) { slotPicture(java.io.File(p), -1L) } }
                     if (newest != null) {
-                        quickClip = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; shotItem = newest
+                        quickClip = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); shotItem = newest
                         st.shotVideoPath = ""; st.shotFileName = ""
                         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false; st.shotThumb = pic
                         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
@@ -318,7 +318,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (f != null) withContext(Dispatchers.Main) {
                     quickClip = null; shotItem = null; shotVideo = f; shotVideoMime = mime
                     shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-                    st.shotThumb = null; st.shotVideo = false; st.shotFile = f.extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = f.name
+                    st.shotThumb = null; st.shotVideo = false; st.shotFile = f.extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = f.name; st.shotExts = emptyList()
                     shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
                     updateSuggestions()
                 }
@@ -334,7 +334,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (t0 != null && t0.trim().let { it.isEmpty() || it == "?" || it.all { ch -> ch == '\uFFFC' || ch == '?' } }) return
             val t = t0?.let { KbLinks.clean(it) }?.also { c -> if (c != t0) { lastClipSig = "clean|" + c.take(200); runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("link", c)) } } } ?: t0
             if (!t.isNullOrEmpty()) { st.clipItems.firstOrNull { it.image == null && ClipStore.sameText(it.text, t) }.let { had -> st.clipItems = listOf(ClipItem(had?.id ?: -System.nanoTime(), t, null, System.currentTimeMillis(), had?.pinned == true, had?.src)) + st.clipItems.filter { it !== had } }
-                shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
+                shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
                 if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20)
@@ -378,6 +378,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
                 st.shotThumb = thumb; st.shotVideo = false; st.shotVideoPath = ""
                 st.shotFile = if (thumb == null) first.first.extension.uppercase().take(4).ifEmpty { "FILE" } else ""; st.shotFileName = if (thumb == null) first.first.name else ""
+                st.shotExts = if (thumb == null && files.size > 1) files.map { it.first.extension.uppercase().take(4).ifEmpty { "FILE" } } else emptyList()
                 shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
                 updateSuggestions()
             }
@@ -715,7 +716,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if ((shotItem != null || shotVideo != null) && !shotPinned) {
             val left = shotLeftMs()
             if (left > 500L) shotExpiry.postDelayed(shotExpire, left)
-            else { shotItem = null; shotVideo = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; updateSuggestions() }
+            else { shotItem = null; shotVideo = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null; updateSuggestions() }
         }
     }
     /** a video just downloaded, waiting in the same slot (its picture with a play mark): it is not kept in the clipboard, it is pasted from where it is */
@@ -773,7 +774,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         shotGroup = emptyList()
                         st.shotCount = 0
                         st.shotVideo = false
-                        st.shotFile = ""
+                        st.shotFile = ""; st.shotExts = emptyList()
                     }
                     shotPinned = false
                     st.quickPinned = false
@@ -873,7 +874,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.shotCount = shotGroup.size
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic", "heif" -> "image/heic"; else -> "image/jpeg" }
         // the newest copy wins the slot: a screenshot takes it from a copied text
-        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
         // only a screenshot is kept in the clipboard history too; a camera photo or a downloaded picture is offered in the bar for a moment and nothing more
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
         // every screenshot of a burst goes into the clipboard (only the newest did, and the others reached the bar alone), each once the phone has finished writing it
@@ -998,7 +999,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val file = files.first()
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; else -> "image/jpeg" }
         // the newest copy wins the slot, as for any screenshot; a burst waits as one stack
-        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""
         shotGroup = files.take(12); st.shotCount = shotGroup.size
         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
         scope.launch(Dispatchers.IO) {
@@ -1049,7 +1050,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }.getOrNull() }
         quickClip = null; shotItem = null; shotVideo = java.io.File(path); shotVideoMime = mime
         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-        st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = path; st.shotFile = ""
+        st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = path; st.shotFile = ""; st.shotExts = emptyList()
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
     }
@@ -2855,7 +2856,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // (a picture pasted from here stays in the clipboard list: it is kept there for its days like any other copy)
             // what was pasted is not offered again: the stack is emptied also when the chip was held (pinned), or the next picture would carry it along
             shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
-            if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null
+            if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null
                 // the slot empties in this same frame (the bar is worked out a moment later)
                 slotWords = arrayOf(slotWords.getOrElse(0) { "" }, slotWords.getOrElse(1) { "" }, ""); st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "") }
             updateSuggestions(); return
@@ -4034,7 +4035,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** With nothing being typed, the right slot of the bar holds the text copied last (two taps paste it, then it goes). */
     private fun showClipSlot() {
         // a screenshot that was just taken takes the right slot for two minutes
-        if ((shotItem != null || shotVideo != null) && !shotPinned && shotLeftMs() <= 0L) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null }
+        if ((shotItem != null || shotVideo != null) && !shotPinned && shotLeftMs() <= 0L) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null }
         // it stays at the right while a word is typed too (no space needed): until it is pasted once or its time runs out
         if ((shotItem != null || shotVideo != null) && !emailField && !st.plain) {
             slotWords = arrayOf(slotWords[0], slotWords[1], "")

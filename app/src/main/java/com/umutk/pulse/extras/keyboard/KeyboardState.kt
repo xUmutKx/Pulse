@@ -116,6 +116,8 @@ class KbState {
     var shotCount by mutableStateOf(0)
     /** A file just downloaded (not a picture or video) waiting in the right slot: its extension, shown on a small page. */
     var shotFile by mutableStateOf("")
+    /** The kinds (extensions) of every file of a copied group, shown side by side in the right slot. */
+    var shotExts by mutableStateOf<List<String>>(emptyList())
     /** The name of the file waiting in the bar, written beside its tile (as much of it as fits). */
     var shotFileName by mutableStateOf("")
     /** The picture of the file offered by the letters being typed (a photo, or the first page / cover / frame of the file), when there is one. */
