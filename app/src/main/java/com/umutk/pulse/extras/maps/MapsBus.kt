@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -123,4 +122,3 @@ fun BusTracker(onClose: () -> Unit) {
         dismissButton = { androidx.compose.material3.TextButton({ draft = MapsBus.DEFAULT }) { Text(tr("Tekirdağ", "Tekirdağ"), color = T.sub) } })
 }
 
-private fun Modifier.clickable(onClick: () -> Unit): Modifier = this.then(androidx.compose.foundation.clickable(onClick = onClick))
