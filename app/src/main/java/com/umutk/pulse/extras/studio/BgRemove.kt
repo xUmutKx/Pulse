@@ -61,27 +61,32 @@ object BgRemove {
                 } }
                 check(tmp.length() > n.minBytes && tmp.renameTo(File(dir(c), n.file)))
             }
-            if (!libOk(c)) {
-                val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") } ?: error("abi")
-                libDir(c).mkdirs()
-                val ac = URL(ORT_AAR).openConnection().apply { connectTimeout = 20000; readTimeout = 30000 }
-                val at = ac.contentLengthLong.coerceAtLeast(1L)
-                var got = 0L
-                val counting = object : java.io.FilterInputStream(ac.getInputStream()) {
-                    override fun read(b: ByteArray, off: Int, len: Int): Int { val n = super.read(b, off, len); if (n > 0) { got += n; onProgress(.2f + .8f * (got.toFloat() / at).coerceIn(0f, 1f)) }; return n }
-                }
-                java.util.zip.ZipInputStream(counting.buffered()).use { z ->
-                    while (true) {
-                        val e = z.nextEntry ?: break
-                        if (e.name.startsWith("jni/$abi/") && e.name.endsWith(".so")) File(libDir(c), e.name.substringAfterLast('/')).outputStream().use { z.copyTo(it) }
-                    }
-                }
-                check(libOk(c)) { "runtime" }
-            }
+            if (!libOk(c)) fetchRuntime(c) { onProgress(.2f + .8f * it) }
             onProgress(1f); session = null
             true
         }.getOrElse { File(dir(c), "model.part").delete(); false }
     }
+
+    /** ONNX Runtime's native part (shared with the handwriting reader and the magic eraser), downloaded once. Call off the main thread. */
+    internal fun fetchRuntime(c: Context, onProgress: (Float) -> Unit) {
+        val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") } ?: error("abi")
+        libDir(c).mkdirs()
+        val ac = URL(ORT_AAR).openConnection().apply { connectTimeout = 20000; readTimeout = 30000 }
+        val at = ac.contentLengthLong.coerceAtLeast(1L)
+        var got = 0L
+        val counting = object : java.io.FilterInputStream(ac.getInputStream()) {
+            override fun read(b: ByteArray, off: Int, len: Int): Int { val n = super.read(b, off, len); if (n > 0) { got += n; onProgress((got.toFloat() / at).coerceIn(0f, 1f)) }; return n }
+        }
+        java.util.zip.ZipInputStream(counting.buffered()).use { z ->
+            while (true) {
+                val e = z.nextEntry ?: break
+                if (e.name.startsWith("jni/$abi/") && e.name.endsWith(".so")) File(libDir(c), e.name.substringAfterLast('/')).outputStream().use { z.copyTo(it) }
+            }
+        }
+        check(libOk(c)) { "runtime" }
+    }
+    internal fun runtimeOk(c: Context) = libOk(c)
+    internal fun loadRuntime(c: Context) = loadLibs(c)
 
     @Volatile private var session: OrtSession? = null
     @Volatile private var sessionNet: Net? = null

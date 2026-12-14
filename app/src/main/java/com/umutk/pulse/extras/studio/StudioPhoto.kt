@@ -462,6 +462,7 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
     var newDlg by remember { mutableStateOf(false) }
     var adjDlg by remember { mutableStateOf<PhotoAdjust.A?>(null) }
     var bgDlg by remember { mutableStateOf(false) }
+    var magicDlg by remember { mutableStateOf(false) }
     var bgNew by remember { mutableStateOf(false) }
     var propDlg by remember { mutableStateOf(false) }
     var layerMenu by remember { mutableIntStateOf(-1) }
@@ -505,8 +506,22 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             android.widget.Toast.makeText(c, msg, android.widget.Toast.LENGTH_SHORT).show()
         }
     }
+    /** the magic eraser: what was painted is filled in from around it (MI-GAN on the phone) */
+    fun magicErase() {
+        val stroke = pts.map { android.graphics.PointF(it.x, it.y) }; pts.clear()
+        if (!MagicErase.installed(c)) { magicDlg = true; return }
+        busy = true
+        scope.launch {
+            val src = d.target()
+            val out = withContext(Dispatchers.Default) { runCatching { MagicErase.erase(c, src, stroke, brush) }.getOrNull() }
+            if (out != null) { d.push(tr("Magic eraser", "Sihirli silgi")); d.setTarget(out) }
+            else android.widget.Toast.makeText(c, tr("Could not run", "Çalıştırılamadı"), android.widget.Toast.LENGTH_SHORT).show()
+            busy = false
+        }
+    }
     fun commitStroke() {
         if (pts.isEmpty()) return
+        if ((tool == "eraser" || penErase) && eraserKind == "magic") { magicErase(); return }
         val t = d.target()
         val erase = tool == "eraser" || penErase
         val kind = if (erase) eraserKind else brushKind
@@ -1104,6 +1119,27 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
             }
         }
     }
+    if (magicDlg) {
+        var prog by remember { mutableStateOf<Float?>(null) }
+        var failed by remember { mutableStateOf(false) }
+        CrDialog(pal, tr("Magic eraser", "Sihirli silgi"), { if (prog == null) magicDlg = false }) {
+            Text(tr("Paint over what should go; it is filled in from around it, on the phone. The model is downloaded once (about 40 MB).",
+                "Gitmesini istediğin yeri boya; çevresinden doldurulur, telefonda. Model bir kez indirilir (yaklaşık 40 MB)."), color = pal.dim, fontSize = 12.sp)
+            prog?.let { androidx.compose.material3.LinearProgressIndicator(progress = { it }, color = pal.accent, trackColor = pal.field, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
+            if (failed) Text(tr("Download failed", "İndirme başarısız"), color = Color(0xFFE57373), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                if (prog == null) CrText(pal, tr("Cancel", "Vazgeç"), icon = "x") { magicDlg = false }
+                if (prog == null) CrText(pal, tr("Download", "İndir"), primary = true, icon = "arrow-down") {
+                    prog = 0f; failed = false
+                    scope.launch {
+                        val ok = MagicErase.download(c) { v -> prog = v }
+                        prog = null
+                        if (ok) magicDlg = false else failed = true
+                    }
+                }
+            }
+        }
+    }
     if (bgDlg) {
         var prog by remember { mutableStateOf<Float?>(null) }
         var failed by remember { mutableStateOf(false) }
@@ -1345,4 +1381,4 @@ internal val BRUSH_KINDS = listOf(
     Triple("crayon", "waves", "Crayon" to "Pastel"), Triple("calligraphy", "pen-line", "Calligraphy" to "Hat"),
 )
 internal val BRUSH_SIZES = mapOf("pencil" to 2f, "pen" to 4f, "marker" to 18f, "highlighter" to 26f, "airbrush" to 40f, "crayon" to 14f, "calligraphy" to 16f)
-internal val ERASER_KINDS = listOf(Triple("hard", "eraser", "Hard" to "Sert"), Triple("soft", "circle-dot", "Soft" to "Yumuşak"), Triple("block", "square", "Block" to "Blok"))
+internal val ERASER_KINDS = listOf(Triple("hard", "eraser", "Hard" to "Sert"), Triple("soft", "circle-dot", "Soft" to "Yumuşak"), Triple("block", "square", "Block" to "Blok"), Triple("magic", "wand", "Magic" to "Sihirli"))
