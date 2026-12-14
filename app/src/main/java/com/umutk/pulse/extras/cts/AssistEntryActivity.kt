@@ -116,7 +116,7 @@ class AssistEntryActivity : Activity() {
         // Assistant session unavailable: still launch without accessibility when
         // the system handed us its own screenshot.
         if (shot != null) {
-            BitmapRepository.setScreenshot(com.umutk.pulse.extras.cts.utils.ImageUtils.manualTurn(this, shot))
+            BitmapRepository.setScreenshot(shot)
             try {
                 // The active window right now is the app the overlay will cover —
                 // snapshot it so close can bring that exact app back.
