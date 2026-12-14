@@ -70,7 +70,7 @@ object MapSources {
      * After a style loads: 3D buildings (height from OpenStreetMap, gold-lit at night), the AMOLED black background,
      * and the landmark glow layers of [Landmarks].
      */
-    fun decorate(style: Style, threeD: Boolean, amoled: Boolean, night: Boolean) {
+    fun decorate(style: Style, threeD: Boolean, amoled: Boolean, night: Boolean, facades: Boolean = false) {
         if (amoled) style.layers.forEach { l ->
             val id = l.id.lowercase()
             when {
@@ -98,8 +98,13 @@ object MapSources {
         else Expression.interpolate(Expression.linear(), h,
             Expression.stop(0, Expression.color(0xFFD9D4CC.toInt())), Expression.stop(60, Expression.color(0xFFC2B8A8.toInt())),
             Expression.stop(200, Expression.color(0xFF9FB4C8.toInt())))
+        val dark = night || amoled
+        // old city-game walls: brick and plaster houses, concrete offices, glass towers (lit windows at night); light, a few small pictures repeated
+        if (facades) FACADES.forEach { n -> if (style.getImage(n + (if (dark) "_n" else "")) == null) style.addImage(n + (if (dark) "_n" else ""), facade(n, dark)) }
+        val sfx = if (dark) "_n" else ""
+        val pattern = Expression.step(h, Expression.literal("pf_brick$sfx"), Expression.stop(10, "pf_plaster$sfx"), Expression.stop(22, "pf_office$sfx"), Expression.stop(55, "pf_glass$sfx"))
         val layer = FillExtrusionLayer("pulse-3d", src).withSourceLayer("building").withProperties(
-            PropertyFactory.fillExtrusionColor(colour),
+            if (facades) PropertyFactory.fillExtrusionPattern(pattern) else PropertyFactory.fillExtrusionColor(colour),
             PropertyFactory.fillExtrusionHeight(h),
             PropertyFactory.fillExtrusionBase(base),
             PropertyFactory.fillExtrusionOpacity(0.92f),
@@ -108,5 +113,78 @@ object MapSources {
         // under the labels, so names stay readable over the buildings
         val firstLabel = style.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
         if (firstLabel != null) style.addLayerBelow(layer, firstLabel) else style.addLayer(layer)
+    }
+
+    private val FACADES = listOf("pf_brick", "pf_plaster", "pf_office", "pf_glass")
+
+    /** One wall picture (64 px, repeated over the building): a wall colour and a grid of windows; glass towers get mullions and a sky glint. */
+    private fun facade(kind: String, dark: Boolean): android.graphics.Bitmap {
+        val n = 64; val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        val rnd = java.util.Random(kind.hashCode().toLong())
+        fun lit() = if (rnd.nextFloat() < .45f) 0xFFFFD27A.toInt() else 0xFF1C2230.toInt()
+        when (kind) {
+            "pf_brick" -> {
+                c.drawColor(if (dark) 0xFF3A2420.toInt() else 0xFFB4664E.toInt())
+                p.color = if (dark) 0xFF2A1A17.toInt() else 0xFF9A543F.toInt(); p.strokeWidth = 1f
+                for (y in 0 until n step 6) { c.drawLine(0f, y.toFloat(), n.toFloat(), y.toFloat(), p); for (x in (if (y / 6 % 2 == 0) 0 else 6) until n step 12) c.drawLine(x.toFloat(), y.toFloat(), x.toFloat(), y + 6f, p) }
+                for (y in listOf(10, 42)) for (x in listOf(10, 40)) { p.color = if (dark) lit() else 0xFF5C7C99.toInt(); c.drawRect(x.toFloat(), y.toFloat(), x + 14f, y + 14f, p)
+                    p.color = if (dark) 0xFF201410.toInt() else 0xFFEDE3D6.toInt(); c.drawRect(x - 1f, y + 14f, x + 15f, y + 16f, p) }
+            }
+            "pf_plaster" -> {
+                c.drawColor(if (dark) 0xFF2B2A30.toInt() else 0xFFE6DCC8.toInt())
+                for (y in listOf(8, 40)) for (x in listOf(6, 26, 46)) { p.color = if (dark) lit() else 0xFF6F8FAD.toInt(); c.drawRect(x.toFloat(), y.toFloat(), x + 12f, y + 18f, p)
+                    p.color = if (dark) 0xFF1A1A1E.toInt() else 0xFFFFFFFF.toInt(); c.drawRect(x + 5.5f, y.toFloat(), x + 6.5f, y + 18f, p) }
+            }
+            "pf_office" -> {
+                c.drawColor(if (dark) 0xFF26282E.toInt() else 0xFFBFC2C6.toInt())
+                for (y in 0 until n step 16) { p.color = if (dark) 0xFF33363D.toInt() else 0xFFA9ADB3.toInt(); c.drawRect(0f, y.toFloat(), n.toFloat(), y + 4f, p)
+                    for (x in 0 until n step 16) { p.color = if (dark) lit() else 0xFF7F98B0.toInt(); c.drawRect(x + 2f, y + 6f, x + 14f, y + 14f, p) } }
+            }
+            else -> {
+                val top = if (dark) 0xFF0E1A2C.toInt() else 0xFF8DB6DA.toInt(); val bot = if (dark) 0xFF1B2D48.toInt() else 0xFF4F7FAE.toInt()
+                p.shader = android.graphics.LinearGradient(0f, 0f, 0f, n.toFloat(), top, bot, android.graphics.Shader.TileMode.CLAMP); c.drawRect(0f, 0f, n.toFloat(), n.toFloat(), p); p.shader = null
+                // the glass light: a soft diagonal glint
+                p.color = if (dark) 0x22FFD27A else 0x40FFFFFF; val path = android.graphics.Path().apply { moveTo(10f, 0f); lineTo(30f, 0f); lineTo(4f, n.toFloat()); lineTo(-16f, n.toFloat()); close() }; c.drawPath(path, p)
+                p.color = if (dark) 0xFF0A121E.toInt() else 0xFF3E5F80.toInt(); p.strokeWidth = 2f
+                for (x in 0..n step 16) c.drawLine(x.toFloat(), 0f, x.toFloat(), n.toFloat(), p)
+                for (y in 0..n step 8) c.drawLine(0f, y.toFloat(), n.toFloat(), y.toFloat(), p)
+                if (dark) for (y in 0 until n step 8) for (x in 0 until n step 16) if (rnd.nextFloat() < .35f) { p.color = 0x99FFD27A.toInt(); c.drawRect(x + 2f, y + 2f, x + 14f, y + 6f, p) }
+            }
+        }
+        return b
+    }
+
+    fun tomtomKey(c: Context): String = sp(c).getString("tomtom_key", "") ?: ""
+    fun setTomtomKey(c: Context, k: String) { sp(c).edit().putString("tomtom_key", k.trim()).apply() }
+
+    /** Live traffic over the roads (TomTom's flow tiles, with the person's own key; no key: nothing is drawn). */
+    fun traffic(style: Style, on: Boolean, key: String) {
+        style.getLayer("pulse-traffic")?.let { style.removeLayer(it) }; style.getSource("pulse-traffic")?.let { style.removeSource(it) }
+        if (!on || key.isBlank()) return
+        val ts = org.maplibre.android.style.sources.TileSet("2.2.0", "https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=256&key=$key")
+        style.addSource(org.maplibre.android.style.sources.RasterSource("pulse-traffic", ts, 256))
+        val l = org.maplibre.android.style.layers.RasterLayer("pulse-traffic", "pulse-traffic").withProperties(PropertyFactory.rasterOpacity(.85f))
+        val firstLabel = style.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
+        if (firstLabel != null) style.addLayerBelow(l, firstLabel) else style.addLayer(l)
+    }
+
+    /** Rain and snow over the map from RainViewer's live radar (free, no key): the newest picture, refreshed when the map is styled again. */
+    suspend fun weather(style: Style, on: Boolean) {
+        style.getLayer("pulse-weather")?.let { style.removeLayer(it) }; style.getSource("pulse-weather")?.let { style.removeSource(it) }
+        if (!on) return
+        val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val c = java.net.URL("https://api.rainviewer.com/public/weather-maps.json").openConnection() as java.net.HttpURLConnection
+                c.connectTimeout = 10000; c.readTimeout = 15000
+                val o = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
+                val past = o.getJSONObject("radar").getJSONArray("past")
+                o.getString("host") + past.getJSONObject(past.length() - 1).getString("path") + "/256/{z}/{x}/{y}/4/1_1.png"
+            }.getOrNull()
+        } ?: return
+        if (style.getSource("pulse-weather") != null) return
+        val ts = org.maplibre.android.style.sources.TileSet("2.2.0", url).apply { maxZoom = 10f }
+        style.addSource(org.maplibre.android.style.sources.RasterSource("pulse-weather", ts, 256))
+        style.addLayer(org.maplibre.android.style.layers.RasterLayer("pulse-weather", "pulse-weather").withProperties(PropertyFactory.rasterOpacity(.6f)))
     }
 }

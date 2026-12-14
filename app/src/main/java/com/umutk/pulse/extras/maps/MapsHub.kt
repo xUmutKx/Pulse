@@ -116,8 +116,11 @@ fun MapsHub(back: () -> Unit) {
     var cityLayer by remember { mutableStateOf(sp.getBoolean("city", false)) }
     var amoled by remember { mutableStateOf(sp.getBoolean("amoled", T.id == "amoled")) }
     var night by remember { mutableStateOf(sp.getBoolean("night", false)) }
+    var facades by remember { mutableStateOf(sp.getBoolean("facades", true)) }   // the 3D buildings painted with windows and walls, as in old city games
+    var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
+    var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -231,11 +234,13 @@ fun MapsHub(back: () -> Unit) {
     }
 
     // style: reloaded when the source or a look switch changes, then Pulse's layers go on top
-    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer) {
+    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer, facades, traffic, weather) {
         val m = map ?: return@LaunchedEffect
         val src = MapSources.byId(ctx, sourceId)
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, amoled))) { s ->
-            MapSources.decorate(s, threeD, amoled, night)
+            MapSources.decorate(s, threeD, amoled, night, facades)
+            MapSources.traffic(s, traffic, MapSources.tomtomKey(ctx))
+            MapSources.weather(s, weather)
             MapProps.install(s, night || amoled)
             MapLife.install(s)
             MapLayers.install(s, ctx, night || amoled || sourceId == "dark")
@@ -609,6 +614,14 @@ fun MapsHub(back: () -> Unit) {
                 Switch(tr("3D buildings", "3D binalar"), threeD) { threeD = it; save() }
                 Switch(tr("AMOLED black", "AMOLED siyah"), amoled) { amoled = it; save() }
                 Switch(tr("City lights", "Şehir ışıkları"), night) { night = it; save() }
+                Switch(tr("Building textures", "Bina dokuları"), facades) { facades = it; save() }
+                Switch(tr("Traffic", "Trafik"), traffic) { traffic = it; save() }
+                if (traffic) {
+                    // live traffic needs the person's own TomTom key (free tier); nothing is built in
+                    var tk by remember { mutableStateOf(MapSources.tomtomKey(ctx)) }
+                    PField(tk, { tk = it; MapSources.setTomtomKey(ctx, it) }, tr("TomTom key", "TomTom anahtarı"), Modifier.fillMaxWidth(), icon = "link")
+                }
+                Switch(tr("Weather (clouds and rain)", "Hava (bulut ve yağmur)"), weather) { weather = it; save() }
                 Switch(tr("City layer (borders and names)", "Şehir katmanı (sınırlar ve adlar)"), cityLayer) { cityLayer = it; save() }
                 Text(tr("Opens at", "Açılışta"), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
