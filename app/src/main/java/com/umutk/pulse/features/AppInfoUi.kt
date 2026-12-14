@@ -40,6 +40,9 @@ import com.umutk.pulse.T
 import com.umutk.pulse.tr
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** What the app-info page shows above the lists: usage, storage, where it came from. Read on IO. */
 internal class AppOverview(
@@ -181,6 +184,10 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
     fun open(action: String, data: Boolean = true) = runCatching {
         ctx.startActivity((if (data) Intent(action, Uri.parse("package:$pkg")) else Intent(action).putExtra(Settings.EXTRA_APP_PACKAGE, pkg)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }.isSuccess || runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    // storage and battery open Pulse's own sheets (clear cache and data, background use), not the phone's Settings page
+    var sheet by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    if (sheet == "storage") AppStorageSheet(pkg, o) { sheet = "" }
+    if (sheet == "battery") AppBatterySheet(pkg) { sheet = "" }
     InfoGroup(tr("Privacy", "Gizlilik")) {
         InfoRow("notifications", tr("Notifications", "Bildirimler"), when (o.notifications) { true -> tr("Allowed", "İzin verildi"); false -> tr("Off", "Kapalı"); null -> "" }) { open(Settings.ACTION_APP_NOTIFICATION_SETTINGS, data = false) }
         InfoRow("lock", tr("Permissions", "İzinler"), o.granted.joinToString(", ") { it.lowercase().replace('_', ' ').replaceFirstChar { c -> c.uppercase() } }.ifEmpty { tr("None allowed", "İzin yok") }, onPermissions)
@@ -194,16 +201,16 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
         if (!o.usageAccess) InfoRow("chart", tr("Usage access", "Kullanım erişimi"), tr("Needed for data, screen time and storage", "Veri, ekran süresi ve depolama için gerekli")) { open(Settings.ACTION_USAGE_ACCESS_SETTINGS, data = false) }
         else {
             InfoRow("storage", tr("Storage", "Depolama"), bytes(o.appBytes + o.dataBytes) + " · " + tr("app ", "uygulama ") + bytes(o.appBytes) + " · " + tr("data ", "veri ") + bytes(o.dataBytes) + " · " + tr("cache ", "önbellek ") + bytes(o.cacheBytes)) {
-                open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                sheet = "storage"
             }
-            InfoRow("signal", tr("Mobile data", "Mobil veri"), bytes(o.mobile) + tr(" in 30 days", " (30 gün)")) { open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS) }
+            InfoRow("signal", tr("Mobile data", "Mobil veri"), bytes(o.mobile) + tr(" in 30 days", " (30 gün)"))
             InfoRow("wifi", "Wi-Fi", bytes(o.wifi) + tr(" in 30 days", " (30 gün)"))
             WeekBars(o.days) { bytes(it) }
             InfoRow("clock", tr("Screen time", "Ekran süresi"), dur(o.screenMs) + tr(" this week", " (bu hafta)") +
                 (if (o.lastUsed > 0) " · " + tr("last used ", "son kullanım ") + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(o.lastUsed)) else ""))
             WeekBars(o.screenDays) { dur(it) }
             InfoRow("batteryFull", tr("Battery", "Pil"), tr("Usage and background limits", "Kullanım ve arka plan sınırları")) {
-                open("android.settings.APP_BATTERY_SETTINGS")
+                sheet = "battery"
             }
         }
     }
@@ -219,14 +226,16 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
 /** The floating bar at the bottom: open, uninstall, force stop (as the system's app info). */
 @Composable
 internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -> Unit, onUninstall: () -> Unit, onStop: () -> Unit) {
-    // the accent, half see-through over the panel colour: it stands over the rows without a grey slab
-    val bg = T.text.copy(alpha = .08f).compositeOver(T.panel)
-    Row(modifier.fillMaxWidth().padding(horizontal = 20.dp).clip(RoundedCornerShape(if (T.material || T.id in setOf("oneui", "coloros", "amoled")) 32.dp else T.radius)).background(bg)
-        .border(1.dp, T.text.copy(alpha = .12f), RoundedCornerShape(if (T.material || T.id in setOf("oneui", "coloros", "amoled")) 32.dp else T.radius))
-        .padding(horizontal = 8.dp, vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+    // a thin bar, pure black on the dark looks (no thick blurred slab, no colour): a hairline edge keeps it apart from the rows under it
+    val dark = T.bg.red + T.bg.green + T.bg.blue < 0.6f
+    val bg = if (dark) Color.Black else T.panel
+    val shape = RoundedCornerShape(26.dp)
+    Row(modifier.fillMaxWidth().padding(horizontal = 32.dp).clip(shape).background(bg)
+        .border(0.5.dp, T.text.copy(alpha = .16f), shape)
+        .padding(horizontal = 6.dp, vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         @Composable fun b(icon: String, text: String, tint: Color, f: () -> Unit) {
-            Column(Modifier.weight(1f).clip(RoundedCornerShape(20.dp)).clickable(onClick = f).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                PIcon(icon, T.text, 24.dp); Spacer(Modifier.height(4.dp)); Text(text, color = T.text, fontSize = 13.sp, maxLines = 1)
+            Column(Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable(onClick = f).padding(vertical = 5.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                PIcon(icon, T.text, 20.dp); Spacer(Modifier.height(2.dp)); Text(text, color = T.text, fontSize = 11.sp, maxLines = 1)
             }
         }
         b("open", tr("Open", "Aç"), T.text, onOpen)
@@ -236,3 +245,103 @@ internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -
 }
 
 private fun Color.compositeOver(bg: Color): Color { val a = alpha; return Color(red * a + bg.red * (1 - a), green * a + bg.green * (1 - a), blue * a + bg.blue * (1 - a), 1f) }
+
+
+/** Storage of one app in Pulse's own sheet: the sizes, and clearing the cache or all data (root or Shizuku), not the phone's Settings page. */
+@Composable
+private fun AppStorageSheet(pkg: String, o: AppOverview, close: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var askData by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val P = com.umutk.pulse.extras.blackout.Privilege
+    fun shell(cmd: String, done: String) = scope.launch {
+        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (P.mode == P.Mode.None) runCatching { P.detect() }
+            if (P.mode == P.Mode.None) false else { P.run(cmd); true }
+        }
+        note = if (ok) done else tr("Needs root or Shizuku.", "Root ya da Shizuku gerekir.")
+    }
+    InfoSheet(tr("Storage", "Depolama"), close) {
+        InfoRow("apkPackage", tr("App", "Uygulama"), bytes(o.appBytes))
+        InfoRow("folder", tr("User data", "Kullanıcı verisi"), bytes(o.dataBytes))
+        InfoRow("clean", tr("Cache", "Önbellek"), bytes(o.cacheBytes))
+        InfoRow("storage", tr("Total", "Toplam"), bytes(o.appBytes + o.dataBytes))
+        if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            com.umutk.pulse.PButton(tr("Clear cache", "Önbelleği temizle"), compact = true) {
+                shell("pm clear --cache-only $pkg 2>/dev/null || rm -rf /data/data/$pkg/cache/* /data/data/$pkg/code_cache/* /sdcard/Android/data/$pkg/cache/*", tr("Cache cleared", "Önbellek temizlendi"))
+            }
+            if (pkg != ctx.packageName) com.umutk.pulse.PButton(tr("Clear data", "Verileri sil"), danger = true, compact = true) { askData = true }
+        }
+    }
+    if (askData) com.umutk.pulse.WinAlert(
+        onDismissRequest = { askData = false },
+        title = { Text(tr("Delete all data of this app?", "Bu uygulamanın tüm verileri silinsin mi?"), color = T.text) },
+        text = { Text(tr("Its files, settings, accounts and sign-ins are deleted. This cannot be undone.", "Dosyaları, ayarları, hesapları ve oturumları silinir. Geri alınamaz."), color = T.sub) },
+        confirmButton = { com.umutk.pulse.PButton(tr("Delete", "Sil"), danger = true) { askData = false; shell("pm clear $pkg", tr("Data deleted", "Veriler silindi")) } },
+        dismissButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { askData = false } },
+    )
+}
+
+/** Background use of one app in Pulse's own sheet: unrestricted, optimised or restricted, as the phone's battery page offers (root or Shizuku). */
+@Composable
+private fun AppBatterySheet(pkg: String, close: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val P = com.umutk.pulse.extras.blackout.Privilege
+    fun read(): Int {
+        val pmgr = ctx.getSystemService(android.os.PowerManager::class.java)
+        if (runCatching { pmgr?.isIgnoringBatteryOptimizations(pkg) == true }.getOrDefault(false)) return 0
+        val restricted = runCatching {
+            val ops = ctx.getSystemService(android.app.AppOpsManager::class.java)
+            val uid = ctx.packageManager.getApplicationInfo(pkg, 0).uid
+            @Suppress("DEPRECATION") ops.checkOpNoThrow("android:run_any_in_background", uid, pkg) == android.app.AppOpsManager.MODE_IGNORED
+        }.getOrDefault(false)
+        return if (restricted) 2 else 1
+    }
+    var mode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(read()) }
+    var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    val names = listOf(
+        tr("Unrestricted", "Kısıtlanmamış") to tr("Runs in the background without limits.", "Arka planda sınırsız çalışır."),
+        tr("Optimised", "Optimize edilmiş") to tr("Android limits it when it is not used (default).", "Kullanılmadığında Android sınırlar (varsayılan)."),
+        tr("Restricted", "Kısıtlanmış") to tr("Does not run in the background at all.", "Arka planda hiç çalışmaz."),
+    )
+    fun set(m: Int) = scope.launch {
+        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (P.mode == P.Mode.None) runCatching { P.detect() }
+            if (P.mode == P.Mode.None) return@withContext false
+            P.run(when (m) {
+                0 -> "cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
+                1 -> "cmd deviceidle whitelist -$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
+                else -> "cmd deviceidle whitelist -$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND ignore"
+            })
+            true
+        }
+        if (ok) { mode = read(); note = "" } else note = tr("Needs root or Shizuku.", "Root ya da Shizuku gerekir.")
+    }
+    InfoSheet(tr("Battery", "Pil"), close) {
+        names.forEachIndexed { i, (n, d) ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { set(i) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.umutk.pulse.PRadio(mode == i) { set(i) }
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(n, color = T.text, fontSize = 15.sp)
+                    Text(d, color = T.sub, fontSize = 12.sp)
+                }
+            }
+        }
+        if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+    }
+}
+
+/** A plain sheet in the look's panel colour with a title and a Close button. */
+@Composable
+private fun InfoSheet(title: String, close: () -> Unit, content: @Composable () -> Unit) {
+    androidx.compose.ui.window.Dialog(onDismissRequest = close) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(T.radius)).background(T.panel).padding(16.dp)) {
+            Text(title, color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
+            content()
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp)) { Spacer(Modifier.weight(1f)); com.umutk.pulse.PButton(tr("Close", "Kapat"), compact = true) { close() } }
+        }
+    }
+}
