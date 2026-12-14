@@ -18,6 +18,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 /** A picture for the vision model: its bytes as a JPEG no larger than 768 pixels (the model shrinks it anyway, so this is quicker). */
 internal fun pictureFrom(c: Context, u: Uri): Pair<String, ByteArray>? = runCatching {
