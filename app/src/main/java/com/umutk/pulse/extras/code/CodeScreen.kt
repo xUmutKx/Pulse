@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -442,13 +444,31 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
         Dialog(onDismissRequest = { runHtml = null }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
             // Back goes through the page's own history first, then back to the editor (never further)
             var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
+            // live: the page reloads as the code is typed (a developer preview); dev: the console opens below with the page's logs and errors
+            var live by remember { mutableStateOf(false) }
+            var dev by remember { mutableStateOf(false) }
+            val console = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+            var lastLoaded by remember { mutableStateOf(html) }
             androidx.activity.compose.BackHandler { val w = web; if (w != null && w.canGoBack()) w.goBack() else runHtml = null }
+            // while live is on, the editor's current text is reloaded whenever it changes (kept light: checked a few times a second)
+            LaunchedEffect(live) {
+                while (live) {
+                    kotlinx.coroutines.delay(600)
+                    val cur = h.ed?.text?.toString() ?: text
+                    if (cur != lastLoaded) { lastLoaded = cur; console.clear(); runCatching { web?.loadDataWithBaseURL("https://localhost/", cur, "text/html", "utf-8", null) } }
+                }
+            }
             Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     TopIcon("back") { runHtml = null }
                     Text(src.name, color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    // reload once from the editor
+                    TopIcon("up") { val cur = h.ed?.text?.toString() ?: text; lastLoaded = cur; console.clear(); runCatching { web?.loadDataWithBaseURL("https://localhost/", cur, "text/html", "utf-8", null) } }
+                    // live preview on/off, developer console on/off
+                    TopIcon("play", accent = live) { live = !live }
+                    TopIcon("toolbox", accent = dev) { dev = !dev; if (!dev) console.clear() }
                 }
-                AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+                AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { c ->
                     android.webkit.WebView(c).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
@@ -457,13 +477,30 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                         settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         settings.mediaPlaybackRequiresUserGesture = false
-                        webChromeClient = android.webkit.WebChromeClient()
+                        // the page's console.log / warnings / errors go to the developer console below; remote debugging (chrome://inspect) is on
+                        runCatching { android.webkit.WebView.setWebContentsDebuggingEnabled(true) }
+                        webChromeClient = object : android.webkit.WebChromeClient() {
+                            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                val tag = when (m.messageLevel()) { android.webkit.ConsoleMessage.MessageLevel.ERROR -> "✕"; android.webkit.ConsoleMessage.MessageLevel.WARNING -> "!"; else -> "›" }
+                                console.add("$tag ${m.message()}" + (m.lineNumber().let { if (it > 0) "  (:$it)" else "" }))
+                                if (console.size > 200) console.removeAt(0)
+                                return true
+                            }
+                        }
                         webViewClient = android.webkit.WebViewClient()
                         loadDataWithBaseURL("https://localhost/", html, "text/html", "utf-8", null)
                         // the back key reaches the dialog even while the page has the focus
                         setOnKeyListener { _, code, ev -> if (code == android.view.KeyEvent.KEYCODE_BACK && ev.action == android.view.KeyEvent.ACTION_UP) { if (canGoBack()) goBack() else runHtml = null; true } else false }
                     }.also { web = it }
                 }, onRelease = { it.destroy() })
+                // the developer console: the page's logs and errors, newest at the foot
+                if (dev) Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).background(androidx.compose.ui.graphics.Color(0xFF101014)).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    if (console.isEmpty()) Text(tr("Console — no output", "Konsol — çıktı yok"), color = androidx.compose.ui.graphics.Color(0xFF6B6B74), fontSize = 12.sp)
+                    console.forEach { line ->
+                        Text(line, color = if (line.startsWith("✕")) androidx.compose.ui.graphics.Color(0xFFFF6B6B) else if (line.startsWith("!")) androidx.compose.ui.graphics.Color(0xFFF2C94C) else androidx.compose.ui.graphics.Color(0xFFCDD3DC),
+                            fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.padding(vertical = 1.dp))
+                    }
+                }
             }
         }
     }
