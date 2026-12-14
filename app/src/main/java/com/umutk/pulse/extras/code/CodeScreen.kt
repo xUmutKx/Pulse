@@ -47,6 +47,7 @@ import com.umutk.pulse.Look
 import com.umutk.pulse.PButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WrapText
+import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.UnfoldLess
 import androidx.compose.material.icons.outlined.UnfoldMore
@@ -85,7 +86,7 @@ class CodeHandle {
 
 /** The editor view itself: Sora Editor with the TextMate grammar of [lang], in the colours of the look. */
 @Composable
-fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boolean, wrap: Boolean, textSp: Float, modifier: Modifier = Modifier, bgOverride: androidx.compose.ui.graphics.Color? = null, onText: ((String) -> Unit)? = null) {
+fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boolean, wrap: Boolean, textSp: Float, modifier: Modifier = Modifier, bgOverride: androidx.compose.ui.graphics.Color? = null, onText: ((String) -> Unit)? = null, minimap: Boolean = false) {
     val ground = bgOverride ?: T.bg
     val dark = ground.luminance() < .5f
     val bg = ground.toArgb()
@@ -94,7 +95,24 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
     // where the view is (0 top … 1 bottom), for the thumb on the right edge
     var frac by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var long by androidx.compose.runtime.remember { mutableStateOf(false) }
-    Box(modifier) {
+    // the minimap: each line as a thin bar (its indent and length), the part in view as a lighter box, as VS Code draws it
+    var shape by androidx.compose.runtime.remember { mutableStateOf(IntArray(0)) }
+    var view by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val reshape = androidx.compose.runtime.remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    fun measure(ed: CodeEditor) {
+        val lines = ed.text.toString().split('\n').take(20000)
+        shape = IntArray(lines.size) { i -> val l = lines[i]; val ind = l.length - l.trimStart().length; (ind.coerceAtMost(255) shl 16) or l.trim().length.coerceAtMost(65535) }
+    }
+    fun scrollTo(f: Float) {
+        val ed = h.ed ?: return
+        val y = (f.coerceIn(0f, 1f) * ed.scrollMaxY).toInt()
+        ed.scroller.forceFinished(true)
+        ed.scroller.startScroll(ed.offsetX, ed.offsetY, 0, y - ed.offsetY, 0)
+        ed.invalidate()
+        frac = f.coerceIn(0f, 1f)
+    }
+    Row(modifier) {
+    Box(Modifier.weight(1f).fillMaxHeight()) {
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         PulseCode.init(c)
         CodeEditor(c).also { ed ->
@@ -108,6 +126,7 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
             ed.subscribeEvent(ContentChangeEvent::class.java) { e, _ ->
                 if (!h.suppress && e.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) { h.dirty = true; onTextNow?.invoke(ed.text.toString()) }
                 h.sync()
+                if (reshape.compareAndSet(false, true)) ed.postDelayed({ reshape.set(false); measure(ed) }, 400)
             }
             // a tap on a fold marker (in the viewer) opens it again
             ed.subscribeEvent(SelectionChangeEvent::class.java) { e, _ ->
@@ -118,8 +137,10 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
             }
             ed.subscribeEvent(io.github.rosemoe.sora.event.ScrollEvent::class.java) { _, _ ->
                 val max = ed.scrollMaxY; long = max > ed.height; frac = if (max > 0) ed.offsetY.toFloat() / max else 0f
+                view = if (max + ed.height > 0) ed.height.toFloat() / (max + ed.height) else 1f
             }
             h.sync()
+            ed.post { measure(ed) }
         }
     }, update = { ed ->
         val key = (lang?.scope ?: "") + "|" + dark + "|" + bg
@@ -138,27 +159,62 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
         if (ed.isEditable != editable) ed.setEditable(editable)
         if (ed.isWordwrap != wrap) ed.setWordwrap(wrap)
         if (h.sizeSet != textSp) { h.sizeSet = textSp; ed.setTextSize(textSp) }
-        ed.post { long = ed.scrollMaxY > ed.height }
+        ed.post { long = ed.scrollMaxY > ed.height; view = if (ed.scrollMaxY + ed.height > 0) ed.height.toFloat() / (ed.scrollMaxY + ed.height) else 1f }
+        // the grammar and the line heights settle a moment later (an html file was measured as short and got no thumb): measured again
+        ed.postDelayed({ long = ed.scrollMaxY > ed.height }, 600L)
     }, onRelease = { it.release() })
-    // the scroll thumb: held and dragged, the file goes along with it (a long file is crossed in one move)
-    if (long) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // the scroll thumb: held and dragged, the file goes along with it (a long file is crossed in one move). The drag is read on a strip that stays still down the
+    // right edge: read on the thumb itself, the thumb moved away under the finger and the drag stalled
+    if (long && !minimap) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.align(Alignment.TopEnd).fillMaxHeight().width(28.dp)) {
         val trackPx = with(androidx.compose.ui.platform.LocalDensity.current) { (maxHeight - 56.dp).toPx() }
+        val halfPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
         var dragging by androidx.compose.runtime.remember { mutableStateOf(false) }
-        Box(Modifier.align(Alignment.TopEnd).padding(top = with(androidx.compose.ui.platform.LocalDensity.current) { (frac * trackPx).toDp() })
-            .size(width = 28.dp, height = 56.dp)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, dy ->
-                    ch.consume()
-                    val ed = h.ed ?: return@detectVerticalDragGestures
-                    val f = (frac + dy / trackPx).coerceIn(0f, 1f); frac = f
-                    val y = (f * ed.scrollMaxY).toInt()
-                    ed.scroller.forceFinished(true)
-                    ed.scroller.startScroll(ed.offsetX, ed.offsetY, 0, y - ed.offsetY, 0)
-                    ed.invalidate()
-                }
-            }, contentAlignment = Alignment.CenterEnd) {
+        var grab by androidx.compose.runtime.remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize().pointerInput(trackPx) {
+            detectVerticalDragGestures(onDragStart = { o -> grab = kotlin.math.abs(o.y - (frac * trackPx + halfPx)) < halfPx * 1.6f; dragging = grab },
+                onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, dy ->
+                if (!grab) return@detectVerticalDragGestures
+                ch.consume()
+                scrollTo(frac + dy / trackPx)
+            }
+        })
+        Box(Modifier.padding(top = with(androidx.compose.ui.platform.LocalDensity.current) { (frac * trackPx).toDp() }).size(width = 28.dp, height = 56.dp), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.padding(end = 3.dp).size(width = if (dragging) 8.dp else 5.dp, height = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
                 .background(if (dragging) Look.accent else T.sub.copy(alpha = .55f)))
+        }
+    }
+    }
+    if (minimap) {
+        val ink = T.sub
+        val acc = Look.accent
+        androidx.compose.foundation.Canvas(Modifier.width(54.dp).fillMaxHeight().background(androidx.compose.ui.graphics.Color.White.copy(alpha = .03f))
+            .pointerInput(Unit) {
+                // a tap or a drag puts the middle of the view at that place of the file
+                fun go(y: Float) { val v = view.coerceIn(.01f, 1f); scrollTo(if (v >= 1f) 0f else ((y / size.height) - v / 2f) / (1f - v)) }
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        e.changes.firstOrNull { it.pressed }?.let { go(it.position.y); it.consume() }
+                    }
+                }
+            }) {
+            val n = shape.size
+            if (n > 0) {
+                // two pixels a line, as VS Code; a file longer than the strip is squeezed to fit
+                val lh = minOf(2.dp.toPx() * 1.5f, size.height / n)
+                val cw = size.width / 90f
+                val total = lh * n
+                for (i in 0 until n) {
+                    val v = shape[i]; val len = v and 0xFFFF; if (len == 0) continue
+                    val ind = v ushr 16
+                    val y = i * lh
+                    drawRect(ink.copy(alpha = .55f), androidx.compose.ui.geometry.Offset(4f + ind * cw, y), androidx.compose.ui.geometry.Size((len * cw).coerceAtMost(size.width - 6f - ind * cw).coerceAtLeast(1f), (lh * .7f).coerceAtLeast(1f)))
+                }
+                val vh = (view.coerceIn(0f, 1f) * total).coerceAtLeast(12.dp.toPx())
+                val top = frac * (total - vh).coerceAtLeast(0f)
+                drawRect(acc.copy(alpha = .16f), androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, vh))
+                drawRect(acc.copy(alpha = .5f), androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(2.dp.toPx(), vh))
+            }
         }
     }
     }
@@ -244,6 +300,8 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
     var editing by remember(src) { mutableStateOf(startEditing) }
     var wrap by remember { mutableStateOf(prefs.getBoolean("wrap", false)) }
     var size by remember { mutableStateOf(prefs.getFloat("size", 13f)) }
+    // the minimap at the right edge (VS Code): on by default
+    var mini by remember { mutableStateOf(prefs.getBoolean("minimap", true)) }
     // the tools are always in view (no ⋮ to open them); the ground is AMOLED black by default, the look's colour on request
     val tools = true
     var runHtml by remember { mutableStateOf<String?>(null) }
@@ -342,6 +400,7 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
             if (tools) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ToolIcon(androidx.compose.material.icons.Icons.Outlined.AutoAwesome, ai) { ai = !ai; if (ai && !editing) { h.ed?.let { ed -> h.quiet { PulseCode.unfoldAll(ed, h.folds) } }; editing = true } }
                 ToolIcon(Icons.Outlined.WrapText, wrap) { wrap = !wrap; prefs.edit().putBoolean("wrap", wrap).apply() }
+                ToolIcon(Icons.Outlined.ViewSidebar, mini) { mini = !mini; prefs.edit().putBoolean("minimap", mini).apply() }
                 if (!editing) {
                     ToolIcon(Icons.Outlined.ExpandLess) { h.ed?.let { ed -> h.quiet { if (!PulseCode.foldAtCursor(ed, h.folds)) note = tr("No block here", "Burada blok yok") } } }
                     ToolIcon(Icons.Outlined.UnfoldLess) { h.ed?.let { ed -> h.quiet { PulseCode.foldAll(ed, h.folds) } } }
@@ -367,7 +426,7 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val t = text
                 if (t == null) Text(tr("Reading…", "Okunuyor…"), color = T.sub, modifier = Modifier.align(Alignment.Center))
-                else CodePane(h, t, lang, editing, wrap, size, Modifier.fillMaxSize(), bgOverride = ground)
+                else CodePane(h, t, lang, editing, wrap, size, Modifier.fillMaxSize(), bgOverride = ground, minimap = mini)
             }
             if (ai) CodeAiBar(h, lang?.label, src.name) { ai = false }
             if (editing) SymbolBar(h)
@@ -381,6 +440,9 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
     // the page run: shown as a browser shows it, with its scripts (it may load what it links to from the internet)
     runHtml?.let { html ->
         Dialog(onDismissRequest = { runHtml = null }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            // Back goes through the page's own history first, then back to the editor (never further)
+            var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
+            androidx.activity.compose.BackHandler { val w = web; if (w != null && w.canGoBack()) w.goBack() else runHtml = null }
             Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     TopIcon("back") { runHtml = null }
@@ -398,8 +460,10 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                         webChromeClient = android.webkit.WebChromeClient()
                         webViewClient = android.webkit.WebViewClient()
                         loadDataWithBaseURL("https://localhost/", html, "text/html", "utf-8", null)
-                    }
-                })
+                        // the back key reaches the dialog even while the page has the focus
+                        setOnKeyListener { _, code, ev -> if (code == android.view.KeyEvent.KEYCODE_BACK && ev.action == android.view.KeyEvent.ACTION_UP) { if (canGoBack()) goBack() else runHtml = null; true } else false }
+                    }.also { web = it }
+                }, onRelease = { it.destroy() })
             }
         }
     }
