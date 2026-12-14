@@ -2773,7 +2773,9 @@ internal fun exThumb(f: File): ImageBitmap? {
     // a row reused for another file must not keep the old file's picture: every new path starts from its own cache entry (or a fresh load)
     // in a dark look a document page (PDF, Word, Excel, PowerPoint, Open Document) is shown dark: black paper, white text (a plain colour inversion; the page itself is not touched)
     // a PDF keeps its own page (the small picture was too small to tell its photos from its text, and the photos turned black)
-    val dark = com.umutk.pulse.LocalWindowLook.current.dark && f.extension.lowercase().let { it in EX_PAPER_EXT && it != "pdf" }
+    // in AMOLED every page is dark, a PDF's too (white previews stood out on the black)
+    val lk = com.umutk.pulse.LocalWindowLook.current
+    val dark = lk.dark && f.extension.lowercase().let { it in EX_PAPER_EXT && (it != "pdf" || lk.id == "amoled" || T.id == "amoled") }
     // a row scrolled back into view shows its picture in the same frame when it is in memory (the dark copy too): it no longer flashed empty,
     // then as the type icon, then as the picture, which made the list look broken while scrolling in AMOLED
     val first = remember(f.path, dark) { Thumbs.cached(f)?.let { if (dark) invertedCached(f.path, it) else it } }
@@ -3812,7 +3814,11 @@ private fun ExPeek(f: File, top: File) {
             }.getOrNull()
         }
     }
-    val big = big0 ?: small
+    val lk = com.umutk.pulse.LocalWindowLook.current
+    val darkPage = lk.dark && f.extension.lowercase().let { it in EX_PAPER_EXT && (it != "pdf" || lk.id == "amoled" || T.id == "amoled") }
+    val big1 = big0 ?: small
+    // a document page shown dark in a dark look, like the small picture of the row
+    val big = if (darkPage && big1 != null) remember(big1) { invertedPage(f.path, big1) } else big1
     val kids = remember(f.path) { if (f.isDirectory) (f.listFiles()?.sortedWith(compareBy<File>({ !it.isDirectory }, { it.name.lowercase() })) ?: emptyList()) else emptyList() }
     // placed in the middle of the window, whatever row it grows out of (it was centred on the small picture at the left edge, half off the screen), and never larger than the screen
     val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .8f).dp

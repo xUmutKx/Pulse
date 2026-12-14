@@ -83,12 +83,45 @@ private val PV_AUDIO = setOf("mp3", "m4a", "flac", "ogg", "opus", "wav", "aac")
 private val PV_ZIPDOC = setOf("docx", "xlsx", "pptx", "odt", "ods", "odp")
 
 /** Whether a preview can be made for [f]: pictures, video frames, the first page of a PDF, the cover of a song, an APK's icon, the thumbnail inside an Office / Open Document file. */
-fun canPreview(f: File): Boolean = f.extension.lowercase().let { it in PV_IMAGE || it in PV_VIDEO || it in PV_AUDIO || it in PV_ZIPDOC || it == "pdf" || it == "apk" }
+fun canPreview(f: File): Boolean = f.extension.lowercase().let { it in PV_IMAGE || it in PV_VIDEO || it in PV_AUDIO || it in PV_ZIPDOC || it == "pdf" || it == "apk" || (it in PV_CODE && f.length() in 1..(8L shl 20)) }
+
+private val PV_CODE = setOf("js", "mjs", "ts", "json", "kt", "kts", "java", "py", "sh", "css", "html", "htm", "xml", "c", "cpp", "h", "cs", "go", "rs", "lua", "php", "rb", "swift", "dart", "yml", "yaml", "toml", "gradle", "sql")
+private val CODE_KW = Regex("\\b(function|var|let|const|return|if|else|for|while|do|switch|case|break|continue|new|class|extends|import|export|from|this|true|false|null|undefined|typeof|try|catch|finally|throw|async|await|fun|val|private|public|static|void|int|def|package|object|when|in|of)\\b")
+private val CODE_TOK = Regex("(//.*|/\\*.*?\\*/|#.*)|(\"(?:\\\\.|[^\"])*\"|'(?:\\\\.|[^'])*'|`[^`]*`)|(\\b\\d+(?:\\.\\d+)?\\b)|(\\b[A-Za-z_]\\w*(?=\\())")
+
+/** The first lines of a code file drawn small in its syntax colours on black (strings green, keywords pink, numbers blue, comments grey, calls yellow). */
+private fun codePreview(f: File): Bitmap? {
+    val lines = f.bufferedReader().use { r -> generateSequence { r.readLine() }.take(26).map { it.replace("\t", "  ").take(60) }.toList() }
+    if (lines.isEmpty()) return null
+    val w = 320; val h = 320
+    val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.eraseColor(0xFF0D1117.toInt())
+    val cv = android.graphics.Canvas(b)
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.MONOSPACE; textSize = 11.5f }
+    val plain = 0xFFE6EDF3.toInt(); val kw = 0xFFFF7B72.toInt(); val str = 0xFFA5D6A7.toInt(); val num = 0xFF79C0FF.toInt(); val com = 0xFF8B949E.toInt(); val call = 0xFFFFD580.toInt()
+    val cw = p.measureText("m")
+    lines.forEachIndexed { i, line ->
+        val y = 14f + i * 12.5f
+        if (y > h) return@forEachIndexed
+        val col = IntArray(line.length) { plain }
+        CODE_KW.findAll(line).forEach { m -> for (k in m.range) col[k] = kw }
+        CODE_TOK.findAll(line).forEach { m ->
+            val c = when { m.groups[1] != null -> com; m.groups[2] != null -> str; m.groups[3] != null -> num; else -> call }
+            for (k in m.range) col[k] = c
+        }
+        var x = 0
+        while (x < line.length) {
+            var e = x; while (e < line.length && col[e] == col[x]) e++
+            p.color = col[x]; cv.drawText(line, x, e, 8f + x * cw, y, p); x = e
+        }
+    }
+    return b
+}
 
 /** A preview for the kinds that are not plain pictures; null for a picture (the caller decodes it) or when nothing could be made. */
 private fun previewOf(ctx: Context, f: File): Bitmap? {
     val e = f.extension.lowercase()
     return when {
+        e in PV_CODE -> runCatching { codePreview(f) }.getOrNull()
         e == "pdf" -> runCatching {
             android.os.ParcelFileDescriptor.open(f, android.os.ParcelFileDescriptor.MODE_READ_ONLY).use { fd ->
                 android.graphics.pdf.PdfRenderer(fd).use { r ->
