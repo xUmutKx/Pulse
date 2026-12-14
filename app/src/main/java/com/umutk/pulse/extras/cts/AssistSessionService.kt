@@ -141,7 +141,7 @@ class AssistSessionService : VoiceInteractionSessionService() {
                     "AssistSessionService",
                     "Using system-provided screenshot ${systemScreenshot.width}x${systemScreenshot.height}"
                 )
-                BitmapRepository.setScreenshot(systemScreenshot)
+                BitmapRepository.setScreenshot(com.umutk.pulse.extras.cts.utils.ImageUtils.manualTurn(context, systemScreenshot))
                 captureLaunched = true
                 launchOverlayDirectly()
                 return
@@ -184,7 +184,7 @@ class AssistSessionService : VoiceInteractionSessionService() {
             captureLaunched = true
 
             // 1. Save screenshot to repository
-            BitmapRepository.setScreenshot(screenshot)
+            BitmapRepository.setScreenshot(com.umutk.pulse.extras.cts.utils.ImageUtils.manualTurn(context, screenshot))
 
             // 2. Launch the search overlay
             launchOverlayDirectly()
