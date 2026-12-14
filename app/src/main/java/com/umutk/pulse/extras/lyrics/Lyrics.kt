@@ -41,7 +41,27 @@ object Lyrics {
     private fun core(t: String) = t.substringAfter(" - ").lowercase().replace(Regex("""\(.*?\)|\[.*?]|official|video|audio|lyrics?|hd|4k"""), " ").replace(Regex("[^\\p{L}\\p{N}]+"), "")
     private fun memoKeys(title: String, durationMs: Long, localPath: String?) = listOfNotNull(localPath?.let { "p|$it" }, core(title).takeIf { it.length >= 2 }?.let { "c|$it|${(durationMs + 1500) / 3000}" })
     /** Forgets the found lyrics of a song (the person picked or deleted lyrics). */
-    fun forget(title: String, durationMs: Long, localPath: String?) = memoKeys(title, durationMs, localPath).forEach { memo.remove(it) }
+    fun forget(title: String, durationMs: Long, localPath: String?) { memoKeys(title, durationMs, localPath).forEach { memo.remove(it) }; changed() }
+    /** Goes up whenever lyrics were picked, edited or deleted: every screen that keeps found lyrics looks again (the player, the notification, the lock screen, the island). */
+    @Volatile var rev = 0; private set
+    fun changed() { rev++; memo.evictAll() }
+
+    /** The file on the phone of a song another screen only knows by name (the island, the lock screen): the same file the player reads, so every screen shows the
+     *  same lyrics (its own, a saved pick or an edit) and not a fresh, different find from the net. Null when the song is not on the phone. */
+    fun pathOf(ctx: Context, title: String, artist: String, durationMs: Long): String? = runCatching {
+        val t = title.trim(); if (t.isEmpty()) return null
+        val cr = ctx.contentResolver
+        val cols = arrayOf(android.provider.MediaStore.Audio.Media.DATA, android.provider.MediaStore.Audio.Media.ARTIST, android.provider.MediaStore.Audio.Media.DURATION)
+        var best: String? = null; var bestScore = Long.MAX_VALUE
+        cr.query(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, cols, "${android.provider.MediaStore.Audio.Media.TITLE} = ? COLLATE NOCASE", arrayOf(t), null)?.use { c ->
+            while (c.moveToNext()) {
+                val d = c.getLong(2); val a = c.getString(1).orEmpty()
+                val score = (if (durationMs > 0) kotlin.math.abs(d - durationMs) else 0L) + (if (artist.isNotBlank() && alike(a, artist) < .5f) 60_000L else 0L)
+                if (score < bestScore) { bestScore = score; best = c.getString(0) }
+            }
+        }
+        best?.takeIf { bestScore < 8_000L && java.io.File(it).isFile }
+    }.getOrNull()
 
     suspend fun forTrack(ctx: Context, title: String, artist: String, album: String?, durationMs: Long, localPath: String?): LyricsResult? {
         val keys = memoKeys(title, durationMs, localPath)
@@ -219,6 +239,7 @@ object Lyrics {
         val res = toResult(r, "lrclib") ?: return@withContext null
         // the person's own choice: it takes the place of what the song had (an older .lrc is written over, and the app keeps it too, so it is what shows)
         localPath?.takeIf { !it.contains("://") }?.let { saveEdited(it, res, ctx) }
+        changed()
         res
     }
 
@@ -311,6 +332,7 @@ object Lyrics {
     /** Lyrics the person edited or made: they replace what the song had (its tag for an MP3, else a .lrc beside it). True when they are kept. */
     fun saveEdited(path: String?, r: LyricsResult, ctx: Context? = null): Boolean {
         if (path == null || path.contains("://")) return false
+        changed()
         // the edit is first kept by the app itself, where it is read before anything else: the song then shows it even when its file cannot be written
         // (no access to the folder, a tag this writer leaves alone, lyrics inside a FLAC or M4A that would otherwise still win)
         ctx?.let { c -> runCatching { editFile(c, path).apply { parentFile?.mkdirs() }.writeText(lrcText(r)) } }
@@ -541,6 +563,7 @@ object Lyrics {
         }
         // not marked as a miss any more: the next search gives the next likeliest find (the refused one is left out), or nothing
         missPrefs(app).edit().remove(sha(key)).apply()
+        changed(); LiveLyrics.dropped()
         // the copy held in memory goes too, and the line over the player, the notification and the lock screen let go of the old lyrics at once
         memo.evictAll()
         android.os.Handler(android.os.Looper.getMainLooper()).post { LiveLyrics.dropped() }

@@ -740,7 +740,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                     val chipL = SearchGlass.copy(alpha = 1f).luminance()
                     if (kotlin.math.abs(fg.luminance() - chipL) < .35f || fg.alpha < .5f) (if (chipL > .5f) Color.Black else Color.White) else fg
                 }, fontSize = 17.sp),
-                cursorBrush = SolidColor(style.accent),
+                cursorBrush = SolidColor(Color.White),
                 modifier = Modifier.weight(1f).focusRequester(focus),
             )
             if (query.isNotEmpty()) {
@@ -759,11 +759,11 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
             listOf(Icons.Rounded.Menu to tr("All", "Tümü"), Icons.Rounded.MusicNote to tr("Songs", "Şarkılar"), Icons.Rounded.Album to tr("Albums", "Albümler"), Icons.Rounded.Person to tr("Artists", "Sanatçılar"), Icons.Rounded.Mic to tr("Lyrics", "Sözler")).forEachIndexed { i, (ic, name) ->
                 val on = kind == i
                 Box(
-                    Modifier.weight(1f).height(44.dp).clip(CircleShape).background(if (on) style.accent else SearchGlass)
+                    Modifier.weight(1f).height(44.dp).clip(CircleShape).background(if (on) Color.White else SearchGlass)
                         .semantics { contentDescription = name; role = Role.Tab; selected = on }
                         .clickable { kind = i },
                     contentAlignment = Alignment.Center,
-                ) { Icon(ic, null, tint = if (on) style.onAccent else style.textDim, modifier = Modifier.size(24.dp)) }
+                ) { Icon(ic, null, tint = if (on) Color.Black else style.textDim, modifier = Modifier.size(24.dp)) }
             }
         }
         Spacer(Modifier.height(8.dp))

@@ -119,7 +119,7 @@ class IslandService : Service() {
         lyrKey = key; lyrRes = null
         val ctx = applicationContext
         Thread {
-            val r = runCatching { kotlinx.coroutines.runBlocking { com.umutk.pulse.extras.lyrics.Lyrics.forTrack(ctx, title, artist, album, dur, null) } }.getOrNull()
+            val r = runCatching { kotlinx.coroutines.runBlocking { com.umutk.pulse.extras.lyrics.Lyrics.forTrack(ctx, title, artist, album, dur, com.umutk.pulse.extras.lyrics.Lyrics.pathOf(ctx, title, artist, dur)) } }.getOrNull()
             if (lyrKey == key) lyrRes = r?.takeIf { it.synced && it.lines.size >= 3 }
         }.start()
     }

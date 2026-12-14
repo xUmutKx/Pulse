@@ -1,5 +1,7 @@
 package com.umutk.pulse.extras.music.poweramp
 
+import androidx.compose.ui.draw.clipToBounds
+
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import com.umutk.pulse.extras.music.shownArtist
@@ -579,14 +581,15 @@ fun NowPlayingScreen(
 
 /** The side of the player's cover square for a window of this size (PowerampApp draws the blended cover at the same place). */
 internal fun playerCoverSide(w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
-    if (w > h * 1.05f) minOf(h - 42.dp, w * .44f) else minOf(w - 26.dp, h * .5f)
+    if (w > h * 1.05f) minOf(h - 42.dp - 64.dp, w * .40f) else minOf(w - 26.dp, h * .5f)
 
 /** The player page's frame: cover at the left and the rest at the right on a wide window, else the cover on top, centred. */
 @Composable
 private fun PlayerFrame(wide: Boolean, side: androidx.compose.ui.unit.Dp, cover: @Composable () -> Unit, rest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.padding(start = 8.dp).width(side)) { cover() }
-        Spacer(Modifier.width(26.dp))
+    // on its side the page keeps the bottom bar's height free (the transport and the wave ran under it) and the cover stays in its own square (it reached under the title)
+    if (wide) Row(Modifier.fillMaxSize().padding(start = 13.dp, end = 13.dp, top = 13.dp, bottom = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(start = 8.dp).width(side).clipToBounds()) { cover() }
+        Spacer(Modifier.width(34.dp))
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.Center) { rest() }
     } else Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 13.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { Box(Modifier.width(side)) { cover() } }

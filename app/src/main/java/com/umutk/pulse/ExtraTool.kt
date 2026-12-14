@@ -228,7 +228,7 @@ open class ExtraToolActivity : ComponentActivity() {
         // a file handed to Code by "Open with": the editor opens it
         if (routeOf(intent) == "code") intent.data?.let { com.umutk.pulse.extras.code.CodeIntake.uri = it }
         // a picture or clip sent to the Studio from another process (Photos, the video player): opened here
-        if (savedInstanceState == null) intent.getStringExtra("studio_uri")?.let { runCatching { com.umutk.pulse.extras.studio.studioOpen(this, android.net.Uri.parse(it)) } }
+        if (savedInstanceState == null) intent.getStringExtra("studio_uri")?.let { runCatching { com.umutk.pulse.extras.studio.studioOpen(this, android.net.Uri.parse(it)); com.umutk.pulse.extras.studio.StudioFile.direct = true } }
         val start = routeOf(intent)
         taskLook(start)
         val store = storeOf(start)

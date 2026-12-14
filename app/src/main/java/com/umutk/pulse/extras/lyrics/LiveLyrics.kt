@@ -141,15 +141,17 @@ object LiveLyrics {
     // one track at a time: the lyrics of the last track asked for
     private var slot: Pair<String, LyricsResult?>? = null
     private var slotAt = 0L
+    private var slotRev = -1
 
     /** Synced lyrics of [t]: the embedded tag or a sidecar .lrc / .txt first, then the saved and online ones. Null when none. */
     suspend fun resultFor(ctx: Context, t: Track): LyricsResult? {
         // a song that has lyrics keeps them; one that had none (the network was not up yet, the search came back empty) is looked up again after a minute
-        slot?.takeIf { it.first == t.path && (it.second != null || android.os.SystemClock.uptimeMillis() - slotAt < 60_000L) }?.let { return it.second }
+        slot?.takeIf { it.first == t.path && slotRev == Lyrics.rev && (it.second != null || android.os.SystemClock.uptimeMillis() - slotAt < 60_000L) }?.let { return it.second }
         val (artist, title) = guessArtistTitle(t)
         val r = withContext(Dispatchers.IO) {
-            Lyrics.localRecord(t.path, title, artist)?.let { Lyrics.toResult(it, "local") }
-                ?: Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path)
+            // the same lookup as the player's (an edit or a picked find first, then the song's own), so the notification and the lock screen never show other lyrics
+            Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path)
+                ?: Lyrics.localRecord(t.path, title, artist)?.let { Lyrics.toResult(it, "local") }
         }
         // plain lyrics: the lines are spread over the sounding part of the song (the silences are left out)
         // a track with fewer than three lines (an instrumental, or an .lrc with a stub) shows no lyrics in the notification, the lock screen or the widget
@@ -159,7 +161,7 @@ object LiveLyrics {
             else null
         }
             ?.takeIf { res -> res.lines.count { it.text.isNotBlank() } >= LiveLyrics.minLines(ctx) }
-        slot = t.path to timed; slotAt = android.os.SystemClock.uptimeMillis()
+        slot = t.path to timed; slotAt = android.os.SystemClock.uptimeMillis(); slotRev = Lyrics.rev
         return timed
     }
 
