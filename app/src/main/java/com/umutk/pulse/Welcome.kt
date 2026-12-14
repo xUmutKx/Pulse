@@ -357,10 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "apps" to tr("Supernova: select several icons and widgets in edit mode and move or resize them together.", "Supernova: düzenleme modunda birden çok ikon ve widget seç, birlikte taşı ya da boyutlandır."),
-    "volume" to tr("Music: online artist pages with albums and singles; all lyrics settings on one page.", "Müzik: albüm ve single'larıyla çevrimiçi sanatçı sayfaları; tüm söz ayarları tek sayfada."),
-    "search" to tr("Circle to Search: after Copy the results sheet waits at the bottom.", "Ekranda Ara: Kopyala'dan sonra sonuç paneli altta bekliyor."),
-    "settings" to tr("App manager: Default apps page, Pulse's own Storage and Battery sheets.", "Uygulama yöneticisi: Varsayılan uygulamalar sayfası, Pulse'un kendi Depolama ve Pil sayfaları."),
+    "location" to tr("Maps: walk – bus – walk transit, building textures, rain radar, traffic, my reviews with photos.", "Haritalar: yürü – otobüs – yürü toplu taşıma, bina dokuları, yağmur radarı, trafik, fotoğraflı yorumlarım."),
+    "document" to tr("PowerPoint: every format opens; videos, sounds and links in slides work; dark slides fixed.", "PowerPoint: tüm biçimler açılıyor; slayttaki video, ses ve bağlantılar çalışıyor; koyu slaytlar düzeldi."),
+    "image" to tr("Pulse AI: picture preview, cut the background or keep one part, save or share.", "Pulse AI: resim önizleme, arka planı sil ya da bir parçayı al, kaydet veya paylaş."),
+    "apps" to tr("Punk Store: new icon in AMOLED black and glass colours. VoxelCraft: spawn eggs and the old textures.", "Punk Store: AMOLED siyah ve cam renklerde yeni ikon. VoxelCraft: yumurtalar ve eski dokular."),
+    "settings" to tr("App info stays in Pulse with plain permission names; Windows 11 menus without grey.", "Uygulama bilgisi Pulse içinde, izin adları sade; Windows 11 menüleri gri değil."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
