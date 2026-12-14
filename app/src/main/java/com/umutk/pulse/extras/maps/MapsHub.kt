@@ -83,6 +83,7 @@ import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.MapLibreMap
 import org.maplibre.android.maps.MapView
 import org.maplibre.android.maps.Style
+import androidx.compose.ui.graphics.asImageBitmap
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.CircleLayer
 import org.maplibre.android.style.layers.LineLayer
@@ -567,6 +568,34 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                     }
+                    // my own review of the place: stars, a few words and photos
+                    var rv by remember(p) { mutableStateOf(MapReviews.of(ctx, p)) }
+                    var rvOpen by remember(p) { mutableStateOf(false) }
+                    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
+                        if (u != null) MapReviews.keepPhoto(ctx, u)?.let { path -> val o = rv; MapReviews.put(ctx, p, o?.stars ?: 0, o?.text ?: "", (o?.photos ?: emptyList()) + path); rv = MapReviews.of(ctx, p) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        (1..5).forEach { k ->
+                            Box(Modifier.size(30.dp).clickable { val o = rv; MapReviews.put(ctx, p, if (o?.stars == k) 0 else k, o?.text ?: "", o?.photos ?: emptyList()); rv = MapReviews.of(ctx, p) }, contentAlignment = Alignment.Center) {
+                                PIcon("star", if ((rv?.stars ?: 0) >= k) Color(0xFFF2B705) else ink.copy(alpha = .5f), 20.dp)
+                            }
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.size(36.dp).clickable { rvOpen = !rvOpen }, contentAlignment = Alignment.Center) { PIcon("edit", if (rv?.text?.isNotBlank() == true) T.accent else ink, 18.dp) }
+                        Box(Modifier.size(36.dp).clickable { pickPhoto.launch("image/*") }, contentAlignment = Alignment.Center) { PIcon("camera", ink, 18.dp) }
+                    }
+                    if (rvOpen) {
+                        var txt by remember(p) { mutableStateOf(rv?.text ?: "") }
+                        PField(txt, { txt = it; val o = rv; MapReviews.put(ctx, p, o?.stars ?: 0, it, o?.photos ?: emptyList()); rv = MapReviews.of(ctx, p) }, tr("My review", "Yorumum"), Modifier.fillMaxWidth(), icon = "edit")
+                    } else rv?.text?.takeIf { it.isNotBlank() }?.let { Text(it, color = ink, fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis) }
+                    rv?.photos?.takeIf { it.isNotEmpty() }?.let { ph ->
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(ph.size) { i ->
+                                val bmp = remember(ph[i]) { runCatching { android.graphics.BitmapFactory.decodeFile(ph[i], android.graphics.BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap() }.getOrNull() }
+                                if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("car" to tr("Car", "Araba"), "transit" to tr("Transit", "Toplu taşıma"), "bike" to tr("Bike", "Bisiklet"), "foot" to tr("Walk", "Yürüyüş")).forEach { (id, n) ->
                             PChip(profile == id, n) { profile = id; sp.edit().putString("profile", id).apply(); if (route != null) routeTo(p) }
@@ -645,7 +674,7 @@ fun MapsHub(back: () -> Unit) {
                 // the kept places: a tap goes there, the bin lets one go
                 val kept = remember(panel) { mutableStateListOf<Place>().also { it.addAll(MapBookmarks.all(ctx)) } }
                 Text(tr("Saved places", "Kaydedilen yerler"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
-                if (kept.isEmpty()) Text(tr("Tap the star on a place to keep it here.", "Bir yerin yıldızına dokun, burada dursun."), color = T.sub, fontSize = 13.sp)
+                if (kept.isEmpty()) Text(tr("None yet", "Henüz yok"), color = T.sub, fontSize = 13.sp)
                 kept.forEach { b ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                         panel = null; place = b; route = null; follow = false
@@ -657,6 +686,24 @@ fun MapsHub(back: () -> Unit) {
                             if (b.detail.isNotBlank()) Text(b.detail, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Box(Modifier.size(36.dp).clickable { MapBookmarks.remove(ctx, b); kept.remove(b); MapLayers.refreshSaved(style, ctx) }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
+                    }
+                }
+
+                // my reviews: the places I gave stars, words or photos
+                val revs = remember(panel) { MapReviews.all(ctx) }
+                if (revs.isNotEmpty()) {
+                    Text(tr("My reviews", "Yorumlarım"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
+                    revs.forEach { rv ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                            panel = null; place = rv.place; route = null; follow = false
+                            map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(rv.place.lat, rv.place.lon)).zoom(16.5).tilt(if (threeD) 50.0 else 0.0).build()), 900)
+                        }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PIcon("edit", T.accent, 18.dp)
+                            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                                Text(rv.place.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text("★".repeat(rv.stars) + (if (rv.photos.isNotEmpty()) "  · ${rv.photos.size} 📷" else "") + (if (rv.text.isNotBlank()) "  · " + rv.text else ""), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                     }
                 }
 

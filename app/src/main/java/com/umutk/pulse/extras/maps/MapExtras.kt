@@ -67,6 +67,36 @@ object MapBookmarks {
     }
 }
 
+/** The person's own notes on places: stars, a short review and photos (copies kept in the app's files). On the phone only. */
+object MapReviews {
+    class Review(val place: Place, val stars: Int, val text: String, val photos: List<String>, val at: Long)
+    private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
+    private fun key(p: Place) = "%.4f,%.4f".format(java.util.Locale.US, p.lat, p.lon)
+    fun all(c: Context): List<Review> = runCatching {
+        val o = JSONObject(sp(c).getString("reviews", "{}") ?: "{}")
+        o.keys().asSequence().map { k -> o.getJSONObject(k).let { r ->
+            val ph = r.optJSONArray("ph") ?: JSONArray()
+            Review(Place(r.optString("n"), r.optString("d"), r.getDouble("lat"), r.getDouble("lon")), r.optInt("s"), r.optString("t"), (0 until ph.length()).map { ph.getString(it) }, r.optLong("at"))
+        } }.sortedByDescending { it.at }.toList()
+    }.getOrDefault(emptyList())
+    fun of(c: Context, p: Place): Review? = all(c).firstOrNull { MapNav.meters(it.place.lat, it.place.lon, p.lat, p.lon) < 15 }
+    fun put(c: Context, p: Place, stars: Int, text: String, photos: List<String>) {
+        val o = runCatching { JSONObject(sp(c).getString("reviews", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        of(c, p)?.let { o.remove(key(it.place)) }
+        if (stars == 0 && text.isBlank() && photos.isEmpty()) o.remove(key(p))
+        else o.put(key(p), JSONObject().put("n", p.name).put("d", p.detail).put("lat", p.lat).put("lon", p.lon).put("s", stars).put("t", text)
+            .put("ph", JSONArray().apply { photos.forEach { put(it) } }).put("at", System.currentTimeMillis()))
+        sp(c).edit().putString("reviews", o.toString()).apply()
+    }
+    /** A picked picture copied next to the reviews; its path. */
+    fun keepPhoto(c: Context, uri: android.net.Uri): String? = runCatching {
+        val d = java.io.File(c.filesDir, "map_photos").apply { mkdirs() }
+        val f = java.io.File(d, "p" + System.currentTimeMillis() + ".jpg")
+        c.contentResolver.openInputStream(uri)!!.use { i -> f.outputStream().use { i.copyTo(it) } }
+        f.absolutePath
+    }.getOrNull()
+}
+
 /** Extra layers on top of the style: every place of the map's own tiles with its name, and the kept places. */
 object MapLayers {
     const val POI = "pulse-poi-all"
