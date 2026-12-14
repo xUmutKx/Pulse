@@ -101,13 +101,17 @@ enum class OfKind(val app: String, val accent: Color, val dark: Color, val lette
 class OfDoc(
     val file: java.io.File,
     val name: String,
-    val canEdit: Boolean,
+    /** the format can be written back */
+    val allowEdit: Boolean,
     /** write the new file with [writer] (given a temp file), then it replaces the original; [done] gets a short message */
     val save: (writer: (java.io.File) -> Unit, done: (String) -> Unit) -> Unit,
     /** the same, into a new "(copy)" file in the Office folder */
     val saveCopy: (writer: (java.io.File) -> Unit, done: (String) -> Unit) -> Unit,
     val close: () -> Unit,
 ) {
+    /** editing is off when a document opens (it is only read); the pencil button turns it on */
+    var editOn by mutableStateOf(false)
+    val canEdit: Boolean get() = allowEdit && editOn
     /** set true once the screen has unsaved changes: closing then asks first (the activity handles it) */
     var dirty by mutableStateOf(false)
     /** the screen's current content as plain text ("TXT olarak kaydet"); null when the kind has no text form */

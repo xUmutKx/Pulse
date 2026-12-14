@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
@@ -132,6 +133,15 @@ class OfficeViewActivity : ComponentActivity() {
         val k = kind
         if (k == null) { err = "Unsupported file type: $name"; kind = OfKind.WORD }
         setContent { LookHost(transparent = true) { Screen() } }
+        // Recents shows Office's own icon on black (it showed Pulse's, on a light card)
+        runCatching {
+            val px = (48 * resources.displayMetrics.density).toInt()
+            val ic = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.launch_office)!!
+            val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+            ic.setBounds(0, 0, px, px); ic.draw(android.graphics.Canvas(bmp))
+            @Suppress("DEPRECATION")
+            setTaskDescription(android.app.ActivityManager.TaskDescription(name.ifBlank { "Office" }, bmp, android.graphics.Color.BLACK))
+        }
         if (k != null) Thread { load(uri, k) }.start()
     }
 
@@ -158,6 +168,8 @@ class OfficeViewActivity : ComponentActivity() {
             val canEdit = total > 0 // every supported format opens editable; originals that cannot be rewritten go through Save as
             val d = OfDoc(tmp, name, canEdit,
                 { w, done -> if (convExt != null) pendingSave = w to done else persist(false, w, done) }, { w, done -> if (saveAsDest != null) persist(true, w, done) else copyAsk = w to done }, { requestClose() })
+            // a document just made from "New" opens ready to write in; every other one opens read-only until the pencil is pressed
+            if (srcFile?.let { System.currentTimeMillis() - it.lastModified() < 15_000L && it.length() < 64 * 1024 } == true) d.editOn = true
             runOnUiThread {
                 doc = d
                 // every document opened here is listed under Recent, whether it came from Pulse's file manager or from another app
@@ -348,6 +360,17 @@ class OfficeViewActivity : ComponentActivity() {
                     d != null -> CompositionLocalProvider(LocalOfFile provides remember(d, k) { fileOps(d, k) }) { when (k) {
                         OfKind.WORD -> OfWordScreen(d, t); OfKind.EXCEL -> OfExcelScreen(d, t); OfKind.PPT -> OfPptScreen(d, t); OfKind.PDF -> OfPdfScreen(d, t)
                     } }
+                }
+                // read / edit: a round pencil button at the bottom right, filled with the look's accent while editing is on
+                if (d != null && e == null && d.allowEdit && !inPip) {
+                    val on = d.editOn
+                    // the Windows 95 / 2003 windows get a square button, the newer looks a round one
+                    val sh: androidx.compose.ui.graphics.Shape = if (t.base == "95" || t.base == "2003") androidx.compose.foundation.shape.RoundedCornerShape(2.dp) else androidx.compose.foundation.shape.CircleShape
+                    Box(Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars).padding(end = 18.dp, bottom = 74.dp).size(48.dp)
+                        .shadow(if (t.base == "365" || t.base == "2017") 0.dp else 4.dp, sh)
+                        .clip(sh).background(if (on) t.pal.accent else t.pal.canvas)
+                        .border(1.dp, t.pal.accent.copy(alpha = .7f), sh)
+                        .clickable { d.editOn = !on }, contentAlignment = Alignment.Center) { PIcon("edit", if (on) Color.White else t.pal.accent, 22.dp) }
                 }
             }
         }
