@@ -241,7 +241,7 @@ fun MapsHub(back: () -> Unit) {
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, amoled))) { s ->
             MapSources.decorate(s, threeD, amoled, night, facades)
             MapSources.traffic(s, traffic, MapSources.tomtomKey(ctx))
-            MapSources.weather(s, weather)
+            scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night || amoled)
             MapLife.install(s)
             MapLayers.install(s, ctx, night || amoled || sourceId == "dark")
