@@ -19,30 +19,47 @@ import kotlin.math.min
  * (the runtime is shared with Circle to Search's handwriting reader).
  */
 object BgRemove {
-    private const val MODEL = "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx"
+    /**
+     * Two subject finders, both from the rembg project's releases (the same files FFmpegGUI offers):
+     * "fast" U²-NetP (4.6 MB, a 320 px copy, rough edges) and "sharp" IS-Net general use (DIS, Apache 2.0, 178 MB, a 1024 px copy,
+     * clean edges and the right subject far more often, about 600 MB of free memory). Sharp is the default on phones with 6 GB or more.
+     */
+    class Net(val id: String, val url: String, val file: String, val side: Int, val mean: FloatArray, val std: FloatArray, val minBytes: Long)
+    private val FAST = Net("fast", "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx", "u2netp.onnx", 320,
+        floatArrayOf(.485f, .456f, .406f), floatArrayOf(.229f, .224f, .225f), 1_000_000)
+    private val SHARP = Net("sharp", "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx", "isnet-general-use.onnx", 1024,
+        floatArrayOf(.5f, .5f, .5f), floatArrayOf(1f, 1f, 1f), 150_000_000)
+    private fun prefs(c: Context) = c.getSharedPreferences("bgremove", Context.MODE_PRIVATE)
+    private fun bigPhone(c: Context) = runCatching { android.app.ActivityManager.MemoryInfo().also { c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.totalMem > 5_500_000_000L }.getOrDefault(false)
+    fun choice(c: Context): String = prefs(c).getString("net", null) ?: if (bigPhone(c)) "sharp" else "fast"
+    fun setChoice(c: Context, id: String) { prefs(c).edit().putString("net", id).apply(); session = null }
+    private fun net(c: Context) = if (choice(c) == "sharp") SHARP else FAST
+    private fun has(c: Context, n: Net) = File(dir(c), n.file).length() > n.minBytes
+    /** Size of the chosen finder's download, for the dialog. */
+    fun sizeText(c: Context) = if (net(c) === SHARP) "180 MB" else "30 MB"
     private const val ORT_AAR = "https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.19.2/onnxruntime-android-1.19.2.aar"
-    private const val S = 320
     private fun dir(c: Context) = File(c.filesDir, "bgremove")
-    private fun model(c: Context) = File(dir(c), "u2netp.onnx")
+    private fun model(c: Context) = File(dir(c), net(c).file)
     // the same folder as the handwriting reader's runtime: a library is loaded once per process from one place
     private fun libDir(c: Context) = File(c.filesDir, "hwocr/lib")
 
     private fun libOk(c: Context) = File(libDir(c), "libonnxruntime.so").length() > 1_000_000 && File(libDir(c), "libonnxruntime4j_jni.so").length() > 10_000
-    fun installed(c: Context) = model(c).length() > 1_000_000 && libOk(c)
-    fun delete(c: Context) { dir(c).deleteRecursively(); session = null }
+    fun installed(c: Context) = has(c, net(c)) && libOk(c)
+    fun delete(c: Context) { dir(c).deleteRecursively(); session = null; sessionNet = null }
 
     suspend fun download(c: Context, onProgress: (Float) -> Unit): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             dir(c).mkdirs()
-            if (model(c).length() < 1_000_000) {
+            val n = net(c)
+            if (!has(c, n)) {
                 val tmp = File(dir(c), "model.part")
-                val conn = URL(MODEL).openConnection().apply { connectTimeout = 20000; readTimeout = 30000 }
+                val conn = URL(n.url).openConnection().apply { connectTimeout = 20000; readTimeout = 30000 }
                 val total = conn.contentLengthLong.coerceAtLeast(1L)
                 conn.getInputStream().use { i -> tmp.outputStream().use { o ->
                     val buf = ByteArray(64 * 1024); var done = 0L
                     while (true) { val n = i.read(buf); if (n < 0) break; o.write(buf, 0, n); done += n; onProgress(.2f * (done.toFloat() / total).coerceIn(0f, 1f)) }
                 } }
-                check(tmp.length() > 1_000_000 && tmp.renameTo(model(c)))
+                check(tmp.length() > n.minBytes && tmp.renameTo(File(dir(c), n.file)))
             }
             if (!libOk(c)) {
                 val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in setOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86") } ?: error("abi")
@@ -67,6 +84,7 @@ object BgRemove {
     }
 
     @Volatile private var session: OrtSession? = null
+    @Volatile private var sessionNet: Net? = null
     @Volatile private var libsReady = false
     private fun loadLibs(c: Context) {
         if (libsReady) return
@@ -88,17 +106,27 @@ object BgRemove {
         else cls.getDeclaredMethod("makePathElements", List::class.java, File::class.java, List::class.java).apply { isAccessible = true }.invoke(null, all, null, ArrayList<java.io.IOException>())
         cls.getDeclaredField("nativeLibraryPathElements").apply { isAccessible = true }.set(pl, elements)
     }
-    private fun open(c: Context): OrtSession? = session ?: runCatching {
-        loadLibs(c)
-        OrtEnvironment.getEnvironment().createSession(model(c).absolutePath, OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) })
-    }.getOrNull()?.also { session = it }
+    /** Sharp when it is on the phone and there is room for it; else fast when that one is there. */
+    private fun pick(c: Context): Net? {
+        val room = runCatching { android.app.ActivityManager.MemoryInfo().also { c.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(it) }.availMem > 700_000_000L }.getOrDefault(true)
+        return when { net(c) === SHARP && has(c, SHARP) && room -> SHARP; has(c, FAST) -> FAST; has(c, SHARP) -> SHARP; else -> null }
+    }
+    private fun open(c: Context): Pair<OrtSession, Net>? {
+        val n = pick(c) ?: return null
+        session?.let { s -> if (sessionNet === n) return s to n; runCatching { s.close() }; session = null }
+        return runCatching {
+            loadLibs(c)
+            OrtEnvironment.getEnvironment().createSession(File(dir(c), n.file).absolutePath, OrtSession.SessionOptions().apply { setIntraOpNumThreads(4) })
+        }.getOrNull()?.let { session = it; sessionNet = n; it to n }
+    }
 
     /** The subject's mask of [src] (0..1 per pixel, at the picture's own size), or null when the model cannot run. */
     fun mask(c: Context, src: Bitmap): FloatArray? {
-        val s = open(c) ?: return null
+        val (s, n) = open(c) ?: return null
+        val S = n.side
         val small = Bitmap.createScaledBitmap(src.copy(Bitmap.Config.ARGB_8888, false), S, S, true)
         val px = IntArray(S * S); small.getPixels(px, 0, S, 0, 0, S, S)
-        val mean = floatArrayOf(.485f, .456f, .406f); val std = floatArrayOf(.229f, .224f, .225f)
+        val mean = n.mean; val std = n.std
         var mx = 1f; for (p in px) mx = max(mx, max((p shr 16) and 0xff, max((p shr 8) and 0xff, p and 0xff)).toFloat())
         val buf = FloatBuffer.allocate(3 * S * S)
         for (ch in 0..2) for (i in 0 until S * S) { val v = ((px[i] shr (16 - 8 * ch)) and 0xff) / mx; buf.put((v - mean[ch]) / std[ch]) }
@@ -112,7 +140,7 @@ object BgRemove {
         }
         var lo = Float.MAX_VALUE; var hi = -Float.MAX_VALUE; for (v in out) { lo = min(lo, v); hi = max(hi, v) }
         val k = if (hi - lo > 1e-6f) 1f / (hi - lo) else 1f
-        // the 320 × 320 mask stretched back over the picture (bilinear)
+        // the model's square mask stretched back over the picture (bilinear)
         val w = src.width; val h = src.height; val m = FloatArray(w * h)
         for (y in 0 until h) { val fy = (y + .5f) * S / h - .5f; val y0 = fy.toInt().coerceIn(0, S - 1); val y1 = (y0 + 1).coerceAtMost(S - 1); val ty = (fy - y0).coerceIn(0f, 1f)
             for (x in 0 until w) { val fx = (x + .5f) * S / w - .5f; val x0 = fx.toInt().coerceIn(0, S - 1); val x1 = (x0 + 1).coerceAtMost(S - 1); val tx = (fx - x0).coerceIn(0f, 1f)

@@ -1108,12 +1108,18 @@ internal fun PhotoCraft(u: Uri?, blank: IntArray?, onHome: () -> Unit, onOpen: (
         var prog by remember { mutableStateOf<Float?>(null) }
         var failed by remember { mutableStateOf(false) }
         CrDialog(pal, tr("Remove background", "Arka planı kaldır"), { if (prog == null) bgDlg = false }) {
-            Text(tr("The subject finder works on the phone. It is downloaded once (about 30 MB).", "Konu bulucu telefonda çalışır. Bir kez indirilir (yaklaşık 30 MB)."), color = pal.dim, fontSize = 12.sp)
+            var net by remember { mutableStateOf(BgRemove.choice(c)) }
+            Text(tr("The subject finder works on the phone. It is downloaded once (about ${BgRemove.sizeText(c)}).", "Konu bulucu telefonda çalışır. Bir kez indirilir (yaklaşık ${BgRemove.sizeText(c)})."), color = pal.dim, fontSize = 12.sp)
+            // Sharp (IS-Net) finds the right subject with clean edges; Fast (U²-NetP) is small and quick but rough
+            if (prog == null) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                CrText(pal, tr("Sharp", "Net"), on = net == "sharp") { net = "sharp"; BgRemove.setChoice(c, "sharp"); if (BgRemove.installed(c)) { bgDlg = false; removeBg(bgNew) } }
+                CrText(pal, tr("Fast", "Hızlı"), on = net == "fast") { net = "fast"; BgRemove.setChoice(c, "fast"); if (BgRemove.installed(c)) { bgDlg = false; removeBg(bgNew) } }
+            }
             prog?.let { androidx.compose.material3.LinearProgressIndicator(progress = { it }, color = pal.accent, trackColor = pal.field, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
             if (failed) Text(tr("Download failed", "İndirme başarısız"), color = Color(0xFFE57373), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
                 if (prog == null) CrText(pal, tr("Cancel", "Vazgeç"), icon = "x") { bgDlg = false }
-                if (prog == null) CrText(pal, tr("Quick", "Hızlı"), icon = "wand") { bgDlg = false; quickBg(bgNew) }
+                if (prog == null) CrText(pal, tr("Simple", "Basit"), icon = "wand") { bgDlg = false; quickBg(bgNew) }
                 if (prog == null) CrText(pal, tr("Download", "İndir"), primary = true, icon = "arrow-down") {
                     prog = 0f; failed = false
                     scope.launch {
