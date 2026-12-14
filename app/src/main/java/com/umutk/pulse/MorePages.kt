@@ -277,6 +277,7 @@ fun NetworkPage() {
         PButton(tr("Network lab", "Ağ laboratuvarı"), Modifier.fillMaxWidth()) { openTool("netlab") }
         }
         com.umutk.pulse.features.PortalLoginCard()
+        com.umutk.pulse.features.HotspotPortalCard()
         NetworksSection()
     }) { Hw.network(it) }
 }

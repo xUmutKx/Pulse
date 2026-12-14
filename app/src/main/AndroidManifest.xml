@@ -1296,6 +1296,10 @@
         <service android:name="com.umutk.pulse.features.CoverService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="screen cover overlay (black screen over other apps)" />
         </service>
+        <!-- hotspot sign-in page (features/HotspotPortal): answers guests' DNS and web requests until they press Connect -->
+        <service android:name="com.umutk.pulse.features.HotspotPortalService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="sign-in page for guests on the user's own Wi-Fi hotspot" />
+        </service>
         <!-- a link shared to Pulse: a small window over the sharing app (sheet or Windows dialog box) instead of opening Pulse -->
         <activity android:name="com.umutk.pulse.features.ShareDownloadActivity" android:exported="true" android:theme="@style/Theme.Pulse.Office" android:excludeFromRecents="true" android:taskAffinity="" android:label="Pulse download">
             <intent-filter>

@@ -151,3 +151,7 @@ SOFTWARE.
 `app/src/main/res/font/term_mono.ttf` and `term_mono_bold.ttf` are DejaVu Sans Mono (Book and Bold), cut to Latin, punctuation, arrows and box drawing. DejaVu fonts are free
 (Bitstream Vera Fonts licence and the DejaVu changes in the public domain, https://dejavu-fonts.github.io/License.html). Used so the Terminal and the neofetch cards are monospace
 on every phone, also where the phone's own "monospace" is a proportional font.
+
+## Captivehotspot (the sign-in page on the phone's own hotspot)
+
+- **Captivehotspot** by Onlineraider (GPL-3.0, github.com/Onlineraider/Captivehotspot): the layout of the hotspot sign-in page follows it (own iptables chains that send guests' DNS and port 80 to a small local server and drop the rest until a guest is let in, the hotspot interface picked as a private one without a default route, names read from `dumpsys tethering` and the dnsmasq leases). No file of it is copied; `features/HotspotPortal.kt` is Pulse's own code. The makers of network cards come from the IEEE's public MA-L list, fetched once.
