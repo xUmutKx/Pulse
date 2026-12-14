@@ -71,7 +71,10 @@ class PanelsService : AccessibilityService() {
         /** Apps closed from the recent list: left out until they are opened again. */
         val dismissed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         /** A small picture of each app, taken while it was in front. */
-        val thumbs = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+        val thumbs: MutableMap<String, Bitmap> = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, Bitmap>(32, 0.75f, false) {
+            // only the last ones are kept: the oldest picture goes first
+            override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 24
+        })
         fun live() = instance
     }
 
@@ -172,6 +175,12 @@ class PanelsService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean { teardown(); return super.onUnbind(intent) }
     override fun onDestroy() { teardown(); super.onDestroy() }
 
+    /** When the phone runs short of memory, the pictures of the recent apps go (they come back as each app is opened again). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if ((level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) && overlay == null) thumbs.clear()
+    }
+
     private fun teardown() {
         if (instance == null) return
         runCatching { unregisterReceiver(screen) }
@@ -179,6 +188,7 @@ class PanelsService : AccessibilityService() {
         closeOverlay(false)
         handleViews.values.forEach { v -> runCatching { wm.removeView(v) } }; handleViews.clear()
         navView?.let { v -> runCatching { wm.removeView(v) } }; navView = null
+        thumbs.clear()
         instance = null
     }
 
@@ -364,13 +374,12 @@ class PanelsService : AccessibilityService() {
                         if (hw != null) {
                             val w = 360; val h = (hw.height * w / hw.width.toFloat()).toInt().coerceAtLeast(1)
                             val sw = hw.copy(Bitmap.Config.ARGB_8888, false)
-                            thumbs[p] = Bitmap.createScaledBitmap(sw, w, h, true)
-                            if (sw != thumbs[p]) sw.recycle()
+                            val small = Bitmap.createScaledBitmap(sw, w, h, true)
+                            thumbs.remove(p); thumbs[p] = small
+                            if (sw != small) sw.recycle()
                             hw.recycle()
                         }
                         r.hardwareBuffer.close()
-                        // only the last ones are kept
-                        if (thumbs.size > 24) thumbs.keys.firstOrNull { it != p }?.let { thumbs.remove(it) }
                     }
                     then?.invoke()
                 }
