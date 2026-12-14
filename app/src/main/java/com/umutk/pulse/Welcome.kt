@@ -357,11 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "location" to tr("Maps: walk – bus – walk transit, building textures, rain radar, traffic, my reviews with photos.", "Haritalar: yürü – otobüs – yürü toplu taşıma, bina dokuları, yağmur radarı, trafik, fotoğraflı yorumlarım."),
-    "document" to tr("PowerPoint: every format opens; videos, sounds and links in slides work; dark slides fixed.", "PowerPoint: tüm biçimler açılıyor; slayttaki video, ses ve bağlantılar çalışıyor; koyu slaytlar düzeldi."),
-    "image" to tr("Pulse AI: picture preview, cut the background or keep one part, save or share.", "Pulse AI: resim önizleme, arka planı sil ya da bir parçayı al, kaydet veya paylaş."),
-    "apps" to tr("Punk Store: new icon in AMOLED black and glass colours. VoxelCraft: spawn eggs and the old textures.", "Punk Store: AMOLED siyah ve cam renklerde yeni ikon. VoxelCraft: yumurtalar ve eski dokular."),
-    "settings" to tr("App info stays in Pulse with plain permission names; Windows 11 menus without grey.", "Uygulama bilgisi Pulse içinde, izin adları sade; Windows 11 menüleri gri değil."),
+    "folder" to tr("Files: columns keep your place after Back, sort each column, share folders as zip, time left on extract.", "Dosyalar: sütunlar geri yapınca yerinde kalır, her sütun ayrı sıralanır, klasörü zip olarak paylaş, çıkarmada kalan süre."),
+    "music" to tr("Music: the same lyrics everywhere, lock screen lyrics at once, word by word for every song.", "Müzik: her yerde aynı sözler, kilit ekranında anında sözler, her şarkıda kelime kelime."),
+    "play" to tr("YTX: like/dislike counts, icon buttons; Play as music stops the video and the PiP.", "YTX: beğeni sayıları, ikon tuşlar; Müzik olarak çal videoyu ve PiP'i durdurur."),
+    "document" to tr("Office: opens read-only with a pencil to edit; PDF pen-only mode and pen eraser.", "Office: salt okunur açılır, düzenlemek için kalem; PDF'de sadece kalem modu ve kalemle silgi."),
+    "settings" to tr("BlackOut without flashes or lag, deep sleep for any app, 5G tile, open as window, less GPS in the background.", "BlackOut titremesiz ve kasmasız, her uygulamaya derin uyku, 5G kutucuğu, pencere olarak aç, arka planda daha az GPS."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
