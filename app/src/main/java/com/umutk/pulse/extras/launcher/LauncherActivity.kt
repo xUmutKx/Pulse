@@ -100,7 +100,9 @@ class LauncherActivity : ComponentActivity() {
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         setContent {
             // the Material and AMOLED looks are Supernova's home: Pulse's window stays black behind it
-            if (SupernovaHome.on(LauncherPrefs.look)) { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)); return@setContent }
+            // Supernova picked while this screen shows (from the launcher's own settings): it opens now, not only on the next return home
+            if (SupernovaHome.on(LauncherPrefs.look)) { androidx.compose.runtime.LaunchedEffect(LauncherPrefs.look) { SupernovaHome.open(this@LauncherActivity) }
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)); return@setContent }
             val look = LauncherLooks.byId(LauncherPrefs.look)
             val apps by produceState(emptyList<LaunchApp>(), LauncherPrefs.iconPack, LauncherPrefs.look, LauncherPrefs.names) { value = withContext(Dispatchers.IO) { loadApps(this@LauncherActivity) } }
             LaunchedEffect(look.id, LauncherPrefs.sounds) { LauncherSounds.prepare(this@LauncherActivity, look.id) }

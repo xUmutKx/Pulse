@@ -189,8 +189,10 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                     runCatching {
                         val out = java.io.File(ctx.filesDir, "launcher_custom_wall_" + System.currentTimeMillis() + ".img")
                         ctx.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
-                        ctx.filesDir.listFiles { f -> f.name.startsWith("launcher_custom_wall_") && f != out }?.forEach { it.delete() }
-                        android.os.Handler(android.os.Looper.getMainLooper()).post { LauncherPrefs.wallFile = out.path; save() }
+                        // only the picture this look had is replaced: the other looks keep theirs (each look remembers its own)
+                        val prev = LauncherPrefs.wallFile
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { LauncherPrefs.wallFile = out.path; save(); PhoneWall.sync(ctx, LauncherPrefs.look)
+                            if (prev.contains("launcher_custom_wall_") && prev != out.path) runCatching { java.io.File(prev).delete() } }
                     }
                 }.start()
             }

@@ -54,7 +54,9 @@ object PhoneWall {
                 val ownWide = LauncherPrefs.wallFileLand.takeIf { it.isNotEmpty() }?.let { File(it) }
                 val ownUp = LauncherPrefs.wallFile.takeIf { it.isNotEmpty() }?.let { File(it) }
                 val wide = dec(ownWide) ?: (if (ownUp == null) wallpaperRes(lookId, true)?.let { decRes(it) } else dec(ownUp))
-                val full = wide?.takeIf { it.width > it.height } ?: dec(ownUp) ?: wallpaperRes(lookId)?.let { decRes(it) } ?: return@runCatching
+                // Supernova with no picture of its own: the phone's own wallpaper (saved before Pulse changed it) comes back, not the last Windows picture
+                val full = wide?.takeIf { it.width > it.height } ?: dec(ownUp) ?: wallpaperRes(lookId)?.let { decRes(it) }
+                    ?: (if (SupernovaHome.on(lookId)) dec(backup(app)) else null) ?: return@runCatching
                 if (full.width > full.height) {
                     val dm = app.resources.displayMetrics
                     val aspect = minOf(dm.widthPixels, dm.heightPixels).toFloat() / maxOf(dm.widthPixels, dm.heightPixels)
@@ -106,22 +108,14 @@ fun switchLauncherLook(ctx: Context, id: String) {
     val old = LauncherPrefs.look
     if (id == old) return
     val app = ctx.applicationContext
-    val carry = SupernovaHome.on(id) && !SupernovaHome.on(old)
-    val keepFile = LauncherPrefs.wallFile.takeIf { it.isNotEmpty() && File(it).isFile }
-    if (!carry || keepFile == null) { LauncherPrefs.wallFile = ""; LauncherPrefs.wallFileLand = "" }
+    // each look keeps its own picture: the one chosen for the look being left is remembered, the one of the new look comes back
+    // (Supernova used to take the Windows picture along, then lose its own)
+    fun group(l: String) = if (SupernovaHome.on(l)) "supernova" else l
+    val mem = app.getSharedPreferences("launcher_look_walls", Context.MODE_PRIVATE)
+    mem.edit().putString("up_" + group(old), LauncherPrefs.wallFile).putString("land_" + group(old), LauncherPrefs.wallFileLand).apply()
+    fun ok(p: String?) = p?.takeIf { it.isNotEmpty() && File(it).isFile }.orEmpty()
+    LauncherPrefs.wallFile = ok(mem.getString("up_" + group(id), ""))
+    LauncherPrefs.wallFileLand = ok(mem.getString("land_" + group(id), ""))
     LauncherPrefs.look = id; LauncherPrefs.save(app)
-    if (!carry || keepFile != null) { PhoneWall.sync(app, id); return }
-    // the old look's stock picture is written out as the launcher's own picture (decoding is slow: off the main thread)
-    Thread {
-        runCatching {
-            val res = wallpaperRes(old) ?: return@runCatching
-            val bmp = com.umutk.pulse.extras.store.HdWalls.file(app, res)?.let { BitmapFactory.decodeFile(it.path) } ?: BitmapFactory.decodeResource(app.resources, res) ?: return@runCatching
-            val out = File(app.filesDir, "launcher_custom_wall_" + System.currentTimeMillis() + ".img")
-            out.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 95, it) }
-            app.filesDir.listFiles { f -> f.name.startsWith("launcher_custom_wall_") && f != out }?.forEach { it.delete() }
-            android.os.Handler(android.os.Looper.getMainLooper()).post {
-                if (LauncherPrefs.look == id) { LauncherPrefs.wallFile = out.path; LauncherPrefs.save(app); PhoneWall.sync(app, id) }
-            }
-        }
-    }.start()
+    PhoneWall.sync(app, id)
 }

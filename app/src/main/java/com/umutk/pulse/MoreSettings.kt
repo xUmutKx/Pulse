@@ -439,6 +439,8 @@ fun BackdropSettings() {
         if (editing) com.umutk.pulse.features.BackdropEditor { editing = false }
         // the bundled pictures: the wide ones (1-16) and the phone ones (17-34); small previews, decoded off the main thread
         Text(tr("Wallpapers", "Duvar kağıtları"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        // the 4K versions of these pictures: their download (with its progress) right here
+        com.umutk.pulse.extras.store.HdWallpaperRow("win11")
         (1..17).chunked(4).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 // the 17th wide picture (the blue bloom) is pack35, after the phone ones
