@@ -84,7 +84,8 @@ object SysForceDark {
         lastKeep = now
         try {
             if (wanted(sp) && supported && Privilege.mode != Privilege.Mode.None && read() != "true") {
-                apply(c, true, deep = true)
+                // only the activity manager is poked here: poking every service on an app switch made all open apps redraw (a black flash) and lagged
+                apply(c, true, deep = false)
                 sp.edit().putInt("fdsys_resets", sp.getInt("fdsys_resets", 0) + 1).apply()
             }
             if (wantedInvert(sp) && hasInvert && !readInvert(c)) applyInvert(c, true)
