@@ -219,6 +219,8 @@ fun WordSelectionOverlay(
     onSelectionBounds: (android.graphics.Rect?) -> Unit = {},
     // false while the results sheet is over the picture: the Copy / Select all bar goes away (the pick itself stays)
     showMenu: Boolean = true,
+    // Copy pressed: the results sheet drops to the bottom and waits there
+    onCopied: () -> Unit = {},
 ) {
     // the whole pick goes to the search on one line (a line break cut it to its first line, a few words), up to the length a search takes
     val onWebSearch: ((String) -> Unit)? = onWebSearch?.let { f -> { q: String -> f(q.replace(Regex("\\s+"), " ").trim().take(2000)) } }
@@ -279,7 +281,7 @@ fun WordSelectionOverlay(
         if (has && !dragging && showMenu) {
             if (mode == null) mode = view.startActionMode(SelectionCallback(context, { textNow.value }, { rectNow.value },
                 { if (words.isNotEmpty()) { selStart = 0; selEnd = words.size - 1; recompute() } },
-                { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }, { autoSearch = 0 }), ActionMode.TYPE_FLOATING)
+                { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }, { autoSearch = 0; onCopied() }), ActionMode.TYPE_FLOATING)
             else mode?.invalidate()
         } else { mode?.finish(); mode = null }
     }

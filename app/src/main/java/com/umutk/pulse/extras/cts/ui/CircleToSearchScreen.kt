@@ -1122,6 +1122,8 @@ fun CircleToSearchScreen(
     var webSheetTop by remember { mutableStateOf<Float?>(null) }
     // the picked text's Copy / Select all bar stays up while the results sheet opens; it goes once the sheet itself is touched (a tap or a drag)
     var webTouched by remember { mutableStateOf(false) }
+    // the text was copied: the sheet waits low at the bottom until it is pulled up
+    var webSheetLow by remember { mutableStateOf(false) }
     // every text search made in CTS is kept in its history (on by default)
     LaunchedEffect(webSearchQuery) { webSearchQuery?.let { CtsHistory.add(context, it) } }
     // a new picture (uploaded or taken) ends the text search of the old one: its sheet and its picked words do not come back
@@ -3165,6 +3167,7 @@ fun CircleToSearchScreen(
                                 // Pulse: no engine dock in between: the text opens at once in one source (Google for Turkish, DuckDuckGo otherwise,
                                 // both with their AI answer on top); the other sources stay as tabs of the same sheet
                                 onSelectionBounds = { webSelBounds = it },
+                                onCopied = { if (aiImage == null) { webSheetTop = null; webSheetLow = true } },
                                 onWebSearch = { query ->
                                     // a picture's AI page is open: the picked text is asked there, in its own line, not in a second search sheet above it
                                     if (aiImage != null) {
@@ -3179,6 +3182,7 @@ fun CircleToSearchScreen(
                                     webOthersOff = !uiPreferences.getOthersOn()
                                     webSheetTop = null
                                     webTouched = false
+                                    webSheetLow = false
                                     webSearchQuery = query
                                     // the merged tab opens first with its own pages; a single source's tab loads when it is picked
                                     val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
@@ -4435,7 +4439,7 @@ fun CircleToSearchScreen(
                 val maxTop = fullH * .72f
                 // just under the picked words, else near the top
                 val autoTop = webSelBounds?.let { (it.bottom + with(density) { 14.dp.toPx() }).coerceIn(minTop, maxTop) } ?: (fullH * .08f)
-                val sheetTop = (webSheetTop ?: autoTop).coerceIn(0f, fullH * .9f)
+                val sheetTop = (webSheetTop ?: if (webSheetLow) fullH * .8f else autoTop).coerceIn(0f, fullH * .9f)
                 // the sheet rises slowly when it opens (about 3.5 times slower than before)
                 var sheetOpened by remember { mutableStateOf(false) }
                 // one frame drawn closed first, so the rise is always seen; a soft ease-out with no snap at the end
@@ -4478,7 +4482,7 @@ fun CircleToSearchScreen(
                     var dragStartAt by remember { mutableStateOf(0L) }
                     var dragFrom by remember { mutableStateOf(0f) }
                     // the gesture reads the latest start position: captured once, a later selection moved it and the drag jumped or did not move
-                    val autoTopNow by rememberUpdatedState(autoTop)
+                    val autoTopNow by rememberUpdatedState(if (webSheetLow) fullH * .8f else autoTop)
                     val dragMod = Modifier.pointerInput(fullH) {
                         detectVerticalDragGestures(
                             onDragStart = { dragStartAt = System.currentTimeMillis(); dragFrom = webSheetTop ?: autoTopNow },

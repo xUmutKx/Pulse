@@ -357,11 +357,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "palette" to tr("Looks: a new install starts on AMOLED with plain line icons; no Windows icons leaking into the extra apps.", "Görünüm: yeni kurulum AMOLED ve sade çizgi ikonlarla başlıyor; ek uygulamalara Windows ikonları sızmıyor."),
-    "stopwatch" to tr("Clock: pick a day for an alarm, pure black popups, live countdowns for snooze.", "Saat: alarm için gün seçme, tam siyah pencereler, ertelemede canlı geri sayım."),
-    "globe" to tr("Maps: place card with hours, phone, website and the stops nearby; it carries on where you left it.", "Haritalar: saatler, telefon, web sitesi ve yakındaki duraklarla yer kartı; kaldığın yerden devam ediyor."),
-    "apps" to tr("Side panel: no Add tile, 5 icons a row, pull the bottom panel down to close it.", "Kenar paneli: Ekle kutusu yok, satırda 5 ikon, alt paneli aşağı çekip kapat."),
-    "settings" to tr("SetEdit: every section is its own page; Battery, Wi-Fi and Mobile network pages.", "SetEdit: her bölüm ayrı sayfa; Pil, Wi-Fi ve Mobil ağ sayfaları."),
+    "apps" to tr("Supernova: select several icons and widgets in edit mode and move or resize them together.", "Supernova: düzenleme modunda birden çok ikon ve widget seç, birlikte taşı ya da boyutlandır."),
+    "volume" to tr("Music: online artist pages with albums and singles; all lyrics settings on one page.", "Müzik: albüm ve single'larıyla çevrimiçi sanatçı sayfaları; tüm söz ayarları tek sayfada."),
+    "search" to tr("Circle to Search: after Copy the results sheet waits at the bottom.", "Ekranda Ara: Kopyala'dan sonra sonuç paneli altta bekliyor."),
+    "settings" to tr("App manager: Default apps page, Pulse's own Storage and Battery sheets.", "Uygulama yöneticisi: Varsayılan uygulamalar sayfası, Pulse'un kendi Depolama ve Pil sayfaları."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
