@@ -681,6 +681,9 @@ fun MapsHub(back: () -> Unit) {
                 .background(if (amoled) Color.Black else T.panel).clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding()
                 .verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(tr("Map", "Harita"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                // a single, unobtrusive ad in the settings panel (never over the map); gone in the FOSS build and for Premium
+                if (com.umutk.pulse.ads.PulseAds.ENABLED && !com.umutk.pulse.ads.PulseAds.off(ctx))
+                    com.umutk.pulse.ads.PulseAds.NativeCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (amoled) Color(0xFF111114) else T.bg), bg = Color.Transparent, text = T.text, sub = T.sub, accent = T.accent)
                 MapSources.list(ctx).forEach { s ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (s.id == sourceId) T.accent.copy(alpha = .16f) else Color.Transparent)
                         .clickable { sourceId = s.id; save() }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
