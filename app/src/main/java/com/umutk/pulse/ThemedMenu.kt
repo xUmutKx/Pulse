@@ -82,7 +82,7 @@ fun ThemedMenu(expanded: Boolean, onDismiss: () -> Unit, content: @Composable Co
     val s = menuStyle(LocalWindowLook.current)
     // over the app's picture (Windows 11) the menu draws the same blurred picture behind its rows, the way the side panel does: one tone, nothing of the page showing through
     val glass = paneGlassOn() && LocalWindowLook.current.id !in setOf("win95", "xp", "win7")
-    val pane = Modifier.paneGlass(s.shape)
+    val pane = Modifier.paneGlass(s.shape, bare = LocalWindowLook.current.id == "win11")
     CompositionLocalProvider(LocalMenuStyle provides s) {
         DropdownMenu(
             expanded, onDismiss,

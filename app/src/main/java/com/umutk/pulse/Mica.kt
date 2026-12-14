@@ -198,7 +198,7 @@ fun paneGlassOn(): Boolean = T.id == "win11" && Backdrop.mode != "off" && Backdr
  * Without a picture it adds nothing; callers keep their own solid fill then.
  */
 @Composable
-fun Modifier.paneGlass(shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape): Modifier {
+fun Modifier.paneGlass(shape: androidx.compose.ui.graphics.Shape = androidx.compose.ui.graphics.RectangleShape, bare: Boolean = false): Modifier {
     if (!paneGlassOn()) return this
     val t = T
     val img = Backdrop.blurred ?: Backdrop.image ?: return this
@@ -220,6 +220,7 @@ fun Modifier.paneGlass(shape: androidx.compose.ui.graphics.Shape = androidx.comp
             val w = r[2].toInt().coerceIn(1, img.width); val h = r[3].toInt().coerceIn(1, img.height)
             drawImage(img, srcOffset = IntOffset(r[0].toInt().coerceIn(0, img.width - w), r[1].toInt().coerceIn(0, img.height - h)), srcSize = IntSize(w, h),
                 dstOffset = IntOffset((a[0] - at.x).toInt(), (a[1] - at.y).toInt()), dstSize = IntSize(aw.toInt(), ah.toInt()))
-            drawRect(veil); drawRect(over); drawRect(fill)
+            // [bare] (the pop-up menus): only the blurred picture and the look's own effect, no grey veil or fill over it
+            if (bare) drawRect(over) else { drawRect(veil); drawRect(over); drawRect(fill) }
         }
 }
