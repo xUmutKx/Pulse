@@ -59,6 +59,8 @@ object StatusLyrics {
             gravity = Gravity.TOP or Gravity.START
             // right of the clock, over the notification icons
             x = (d.widthPixels * .17f).toInt(); y = (sbH * .1f).toInt()
+            // clear of the camera hole
+            CutoutFit.fit(wm, d.widthPixels, sbH, x, width, (d.widthPixels * .18f).toInt(), (6 * d.density).toInt()).let { (fx, fw) -> x = fx; width = fw }
             if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         val t = TextView(base).apply {

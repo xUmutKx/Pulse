@@ -127,8 +127,6 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
         SwitchRow(tr("After an online song: songs of the same kind", "Çevrimiçi şarkıdan sonra: aynı tarzda şarkılar"), simN) { simN = it; MusicSettings.setSimilarNext(c, it) }
         var simS by remember { mutableStateOf(MusicSettings.similarShuffle(c)) }
         if (simN) SwitchRow(tr("Shuffle the songs of the same kind", "Aynı tarzdaki şarkıları karıştır"), simS) { simS = it; MusicSettings.setSimilarShuffle(c, it) }
-        var aiLy by remember { mutableStateOf(MusicSettings.aiLyrics(c)) }
-        SwitchRow(tr("AI lyrics for songs without lyrics (Pulse AI, on the phone)", "Sözü olmayan şarkılara yapay zekâ ile söz (Pulse AI, telefonda)"), aiLy) { aiLy = it; MusicSettings.setAiLyrics(c, it) }
         SliderRow("${tr("Speed", "Hız")}  ${"%.2f".format(speed)}x", speed, .5f..2f) { speed = (Math.round(it * 20) / 20f); MusicSettings.setSpeed(c, speed); push() }
         SwitchRow(tr("Pitch follows speed", "Ton hızı izler"), pitch) { pitch = it; MusicSettings.setPitchFollows(c, it); push() }
         if (engine.equalizer.bassSupported) SliderRow(tr("Bass boost", "Bas güçlendirme"), bass.toFloat(), 0f..1000f) { bass = it.toInt(); engine.equalizer.setBassBoost(bass); engine.equalizer.save(c) }
@@ -343,7 +341,6 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
             if (smart) SliderRow(tr("Less random  ·  More random", "Daha az rastgele  ·  Daha rastgele") + "  ${rand.toInt()}%", rand / 100f, 0f..1f) { rand = it * 100f; MusicSettings.setShuffleRandomness(c, rand.toInt()) }
         }
         if (cat == "library") SwitchRow(tr("Count plays", "Çalmaları say"), stats) { stats = it; MusicSettings.setCountStats(c, it) }
-        if (cat == "look") { var lf by remember { mutableStateOf(MusicSettings.lyricsFull(c)) }; SwitchRow(tr("Full screen lyrics", "Tam ekran sözler"), lf) { lf = it; MusicSettings.setLyricsFull(c, it) } }
         if (cat == "look") { var sp by remember { mutableStateOf(MusicSettings.spotiLibrary(c)) }; SwitchRow(tr("Spotify look for the library", "Kütüphane için Spotify görünümü"), sp) { sp = it; MusicSettings.setSpotiLibrary(c, it) } }
         if (cat == "look") { var so by remember { mutableStateOf(MusicSettings.spotiOnline(c)) }; SwitchRow(tr("Spotify look for YouTube Music", "YouTube Music için Spotify görünümü"), so) { so = it; MusicSettings.setSpotiOnline(c, it) } }
         if (cat == "look") { var tone by remember { mutableStateOf(MusicSettings.spotiTone(c)) }
@@ -354,10 +351,6 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
         }
         if (cat == "look") { var vc by remember { mutableStateOf(MusicSettings.videoCanvas(c)) }; SwitchRow(tr("Video canvas", "Video tuvali"), vc) { vc = it; MusicSettings.setVideoCanvas(c, it) } }
         if (cat == "look") ArtCanvasSettings(c)
-        if (cat == "look") SliderRow("${tr("Lyrics size in the player", "Oynatıcıdaki söz boyutu")}  $lyricsFont", lyricsFont.toFloat(), 12f..30f) { lyricsFont = it.toInt(); MusicSettings.setLyricsFont(c, lyricsFont) }
-        if (cat == "look") { var lk by remember { mutableStateOf(com.umutk.pulse.extras.lyrics.LiveLyrics.lockFont(c)) }
-            SwitchRow(tr("Own size for the lock screen lyrics", "Kilit ekranı sözleri için ayrı boyut"), lk > 0) { lk = if (it) lyricsFont.coerceIn(12, 44) else 0; com.umutk.pulse.extras.lyrics.LiveLyrics.setLockFont(c, lk) }
-            if (lk > 0) SliderRow("${tr("Lock screen lyrics size", "Kilit ekranı söz boyutu")}  $lk", lk.toFloat(), 12f..44f) { lk = it.toInt(); com.umutk.pulse.extras.lyrics.LiveLyrics.setLockFont(c, lk) } }
         if (cat == "audio") Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("timer", T.sub, 22.dp)
             listOf(0 to tr("Off", "Kapalı"), 15 to "15", 30 to "30", 60 to "60", -1 to tr("Track end", "Parça sonu")).forEach { (m, l) ->
@@ -387,7 +380,8 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
         }
         com.umutk.pulse.extras.music.notif.NotificationSettingsSection()
     }
-    if (cat == "misc" && !searching) com.umutk.pulse.extras.lyrics.LiveLyricsSettingsSection()
+    // every lyrics setting on one page of its own
+    if (cat == "lyrics" && !searching) com.umutk.pulse.extras.lyrics.LyricsSettingsPage()
     if (cat == "misc") FlatSection(tr("Widgets", "Widget'lar")) {
         var bgMode by remember { mutableStateOf(com.umutk.pulse.extras.music.widgets.WidgetOpts.bg(c)) }
         var artPct by remember { mutableFloatStateOf(com.umutk.pulse.extras.music.widgets.WidgetOpts.artPct(c).toFloat()) }
@@ -450,11 +444,12 @@ private class SetCat(val key: String, val icon: String, val en: String, val trNa
 
 /** The round background colour of each category's icon, as Poweramp's settings list colours its groups. */
 private fun catColor(key: String) = when (key) {
-    "bitchord" -> 0xFFB0306A; "look" -> 0xFF7E57C2; "notif" -> 0xFFD81B60; "audio" -> 0xFF1E88E5; "background" -> 0xFF26A69A; "art" -> 0xFFEF6C00; "library" -> 0xFF43A047; "bt" -> 0xFF3949AB; else -> 0xFF6D4C41
+    "bitchord" -> 0xFFB0306A; "look" -> 0xFF7E57C2; "lyrics" -> 0xFF00897B; "notif" -> 0xFFD81B60; "audio" -> 0xFF1E88E5; "background" -> 0xFF26A69A; "art" -> 0xFFEF6C00; "library" -> 0xFF43A047; "bt" -> 0xFF3949AB; else -> 0xFF6D4C41
 }.let { androidx.compose.ui.graphics.Color(it) }
 
 private fun settingCats(which: SettingsFor) = listOfNotNull(
-    SetCat("look", "palette", "Look and Feel", "Görünüm", "Player interface, lyrics, notifications", "Oynatıcı arayüzü, sözler, bildirimler"),
+    SetCat("look", "palette", "Look and Feel", "Görünüm", "Player interface, covers, Spotify look", "Oynatıcı arayüzü, kapaklar, Spotify görünümü"),
+    SetCat("lyrics", "chat", "Lyrics", "Sözler", "Player, lock screen, status bar, sources", "Oynatıcı, kilit ekranı, durum çubuğu, kaynaklar"),
     SetCat("notif", "bell", "Notification", "Bildirim", "Buttons shown, cover, a sample notification", "Görünen tuşlar, kapak, örnek bildirim"),
     SetCat("bitchord", "music", "BitChord", "BitChord", "Automix, DJ cuts, Spotify, real canvas", "Automix, DJ kesmeleri, Spotify, gerçek canvas"),
     SetCat("audio", "volume", "Audio", "Ses", "Crossfade, replay gain, speed, sleep timer", "Geçiş, ReplayGain, hız, uyku zamanlayıcı"),
@@ -462,7 +457,7 @@ private fun settingCats(which: SettingsFor) = listOfNotNull(
     SetCat("art", "image", "Album Art", "Albüm kapağı", "Download, cache cleanup, Poweramp backup", "İndirme, önbellek temizliği, Poweramp yedeği"),
     SetCat("library", "folder", "Library", "Kütüphane", "Rescan, music folders, queue, statistics", "Yeniden tara, müzik klasörleri, kuyruk, istatistik"),
     SetCat("bt", "sensors", "Headset/Bluetooth", "Kulaklık/Bluetooth", "Resume, pause, buttons and audio focus", "Devam, duraklat, tuşlar ve ses odağı"),
-    SetCat("misc", "settings", "Misc", "Çeşitli", "Screen, live lyrics, other tweaks", "Ekran, canlı sözler, diğer ayarlar"),
+    SetCat("misc", "settings", "Misc", "Çeşitli", "Screen, widgets, other tweaks", "Ekran, widget'lar, diğer ayarlar"),
 )
 
 @Composable

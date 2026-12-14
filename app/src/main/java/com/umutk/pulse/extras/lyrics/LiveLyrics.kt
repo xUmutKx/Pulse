@@ -518,9 +518,13 @@ fun LiveLyricsSettingsSection() {
     }
 }
 
-/** Every live lyrics option, on one page: the preview, where the lyrics show, the look and the lyric files. */
+/** Every lyrics setting on one page, as the music settings' own Lyrics category (no back row of its own: the category has one). */
 @Composable
-private fun LiveLyricsPage(onBack: () -> Unit) {
+fun LyricsSettingsPage() = LiveLyricsPage(header = false) {}
+
+/** Every lyrics option, on one page: the preview, the lyrics in the player, where else they show, the look and the lyric files. */
+@Composable
+private fun LiveLyricsPage(header: Boolean = true, onBack: () -> Unit) {
     val c = LocalContext.current
     var player by remember { mutableStateOf(LiveLyrics.player(c)) }
     var floating by remember { mutableStateOf(LiveLyrics.floating(c)) }
@@ -549,12 +553,22 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
     com.umutk.pulse.LaunchedVisible(wordPass) { while (true) { wst = LyricsAuto.wordStatus(c); kotlinx.coroutines.delay(2000) } }
     com.umutk.pulse.LaunchedVisible(autoAll) { while (true) { st = LyricsAuto.status(c); kotlinx.coroutines.delay(2000) } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (header) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", T.text, 22.dp) }
-            Text(tr("Live lyrics", "Canlı sözler"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Lyrics", "Sözler"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         // the preview: the lines on pure black, as the lock screen shows them
         LockScreenMock(emph, top)
+        // the lyrics in the music player (these used to be spread over Look and Feel and Audio)
+        SettingsSection(tr("In the player", "Oynatıcıda"), startOpen = true) {
+            var full by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.lyricsFull(c)) }
+            var size by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.lyricsFont(c)) }
+            var ai by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.aiLyrics(c)) }
+            SwitchRow(tr("Full screen lyrics", "Tam ekran sözler"), full) { full = it; com.umutk.pulse.extras.music.MusicSettings.setLyricsFull(c, it) }
+            Text(tr("Lyrics size in the player", "Oynatıcıdaki söz boyutu") + "  $size", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            com.umutk.pulse.PSlider((size - 12) / 18f, { size = (12 + it * 18).toInt().coerceIn(12, 30); com.umutk.pulse.extras.music.MusicSettings.setLyricsFont(c, size) }, 0f..1f, onDone = {})
+            SwitchRow(tr("AI lyrics for songs without lyrics (Pulse AI, on the phone)", "Sözü olmayan şarkılara yapay zekâ ile söz (Pulse AI, telefonda)"), ai) { ai = it; com.umutk.pulse.extras.music.MusicSettings.setAiLyrics(c, it) }
+        }
         SettingsSection(tr("Where", "Nerede"), startOpen = true) {
             SwitchRow(tr("Show in player", "Oynatıcıda göster"), player) { player = it; LiveLyrics.set(c, "player", it) }
             SwitchRow(tr("Show in notification (experimental)", "Bildirimde göster (deneysel)"), notif) { notif = it; LiveLyrics.set(c, "notification", it) }
