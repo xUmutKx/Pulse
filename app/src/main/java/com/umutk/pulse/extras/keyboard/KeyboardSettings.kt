@@ -618,6 +618,11 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             // (the Samsung look has its own switch, off until it is asked for)
             if (KeyboardPrefs.theme == "samsung") Switch(tr("Extra key row (Samsung look)", "Ek tuş satırı (Samsung görünümü)"), tr("Esc, Tab, Ctrl, Alt, Win, arrows", "Esc, Tab, Ctrl, Alt, Win, oklar"), KeyboardPrefs.samProRow) { KeyboardPrefs.samProRow = it; save() }
             Switch(tr("Extra key row", "Ek tuş satırı"), tr("Esc, Tab, Ctrl, Alt, Win, arrows, F-keys", "Esc, Tab, Ctrl, Alt, Win, oklar, F tuşları"), KeyboardPrefs.proRow) { KeyboardPrefs.proRow = it; save() }
+            // Termux's two rows in one press: ESC / - HOME ↑ END PGUP over TAB CTRL ALT ← ↓ → PGDN, above the keys as Termux has them
+            PButton(tr("Termux keys (two rows)", "Termux tuşları (iki satır)"), compact = true, modifier = Modifier.padding(vertical = 4.dp)) {
+                KeyboardPrefs.proRow = true; KeyboardPrefs.proRow2 = true; KeyboardPrefs.proBottom = false; KeyboardPrefs.proIcons = false
+                KeyboardPrefs.proKeys = ExtraKeys.TERMUX_1; KeyboardPrefs.proKeys2 = ExtraKeys.TERMUX_2; save()
+            }
             if (KeyboardPrefs.proRow) {
                 Switch(tr("Under the space row", "Boşluk satırının altında"), "", KeyboardPrefs.proBottom) { KeyboardPrefs.proBottom = it; save() }
                 Switch(tr("Icons on the keys", "Tuşlarda ikon"), "", KeyboardPrefs.proIcons) { KeyboardPrefs.proIcons = it; save() }

@@ -3886,6 +3886,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun extraKey(id: String) {
         val d = ExtraKeys.byId(id) ?: return
         if (id == "copy") { edit(id); return }
+        // a character key of the Termux rows (/ - | ~ _ \\): typed as a key of the board is, so a waiting Ctrl or Alt goes with it
+        if (d.text.isNotEmpty()) { type(d.text); return }
         finishWord("", false); lastGlide = null; lastWasSpace = false
         when (id) {
             // Ctrl + Shift + Esc on the key bar: the Task Manager (the keyboard used to close at that chord)

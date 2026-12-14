@@ -1,7 +1,7 @@
 package com.umutk.pulse.extras.keyboard
 
 /** A key of the extra row (Esc, Tab, Ctrl, Alt, Win, arrows, F-keys, ...): [code] is its Android key code, [mod] marks the modifier keys that wait for the next key. */
-class ExtraKeyDef(val id: String, val label: String, val code: Int = 0, val mod: Boolean = false, val repeat: Boolean = false)
+class ExtraKeyDef(val id: String, val label: String, val code: Int = 0, val mod: Boolean = false, val repeat: Boolean = false, val text: String = "")
 
 object ExtraKeys {
     val all = listOf(
@@ -10,6 +10,8 @@ object ExtraKeys {
         ExtraKeyDef("left", "←", 21, repeat = true), ExtraKeyDef("down", "↓", 20, repeat = true), ExtraKeyDef("up", "↑", 19, repeat = true), ExtraKeyDef("right", "→", 22, repeat = true),
         ExtraKeyDef("home", "Home", 122), ExtraKeyDef("end", "End", 123), ExtraKeyDef("pgup", "PgUp", 92, repeat = true), ExtraKeyDef("pgdn", "PgDn", 93, repeat = true),
         ExtraKeyDef("del", "Del", 112, repeat = true), ExtraKeyDef("ins", "Ins", 124),
+        // the characters Termux keeps on its extra rows: typed as they are (with Ctrl waiting, as Ctrl + that character)
+        ExtraKeyDef("slash", "/", text = "/"), ExtraKeyDef("dash", "-", text = "-"), ExtraKeyDef("pipe", "|", text = "|"), ExtraKeyDef("tilde", "~", text = "~"), ExtraKeyDef("under", "_", text = "_"), ExtraKeyDef("bslash", "\\", text = "\\"),
         ExtraKeyDef("email", "@mail"), ExtraKeyDef("fn", "Fn"), ExtraKeyDef("selectAll", "Sel"), ExtraKeyDef("copy", "Copy"), ExtraKeyDef("cut", "Cut"), ExtraKeyDef("paste", "Paste"), ExtraKeyDef("undo", "Undo"), ExtraKeyDef("redo", "Redo"),
         // the Game layout's keys: real key codes (KeyEvent.KEYCODE_*), not typed letters, so a game reads them as the keyboard keys they are
         ExtraKeyDef("gW", "W", 51), ExtraKeyDef("gA", "A", 29), ExtraKeyDef("gS", "S", 47), ExtraKeyDef("gD", "D", 32),
@@ -20,6 +22,9 @@ object ExtraKeys {
     fun byId(id: String) = all.firstOrNull { it.id == id }
     const val OLD_DEFAULT = "esc,tab,ctrl,alt,win,left,down,up,right"
     const val DEFAULT = "esc,tab,ctrl,alt,win,shiftm,left,down,up,right"
+    /** Termux's own two rows: ESC / - HOME ↑ END PGUP over TAB CTRL ALT ← ↓ → PGDN. */
+    const val TERMUX_1 = "esc,slash,dash,home,up,end,pgup"
+    const val TERMUX_2 = "tab,ctrl,alt,left,down,right,pgdn"
 
     /** The tools the bar above the keys can hold: id and name. */
     val toolbar = listOf(

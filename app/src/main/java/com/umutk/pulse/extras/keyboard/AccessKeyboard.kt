@@ -840,6 +840,8 @@ private class OverlayActions(private val svc: AccessKeyboardService, private val
         return true
     }
     override fun extraKey(id: String) {
+        // a character key of the Termux rows (/ - | ~ _ \\): typed as a key of the board is
+        ExtraKeys.byId(id)?.text?.takeIf { it.isNotEmpty() }?.let { type(it); return }
         if (id in setOf("ctrl", "alt", "win", "shiftm")) {
             modifier(id, (modifier(id) + 1) % 3)
             return
