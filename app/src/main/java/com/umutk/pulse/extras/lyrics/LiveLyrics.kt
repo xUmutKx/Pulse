@@ -285,9 +285,16 @@ fun LiveLyricsLine(track: Track?, positionMs: Int, modifier: Modifier = Modifier
 class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayerEngine, private val changed: () -> Unit) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    // the screen coming on (or the lock screen showing) wakes the loop at once: the lock screen line used to wait up to three seconds of the screen-off pause
+    private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    private val screenRx = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: android.content.Intent?) { wake.trySend(Unit) }
+    }
+
     fun start() {
         // the full-screen lyrics view of the older builds is gone: its notification must not be left behind
         runCatching { nm.cancel(4107) }
+        runCatching { ctx.registerReceiver(screenRx, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_SCREEN_ON); addAction(android.content.Intent.ACTION_USER_PRESENT) }) }
         scope.launch {
             while (isActive) {
                 runCatching { tick() }
@@ -304,7 +311,9 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
                     continue
                 }
                 // screen off: nobody sees the line, so nothing is redrawn (battery); it catches up at once when the screen comes on
-                delay(if (!pm.isInteractive) (if (engine.state.value.isPlaying) 3_000L else 30_000L) else if (chip) 120L else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
+                val pause = if (!pm.isInteractive) (if (engine.state.value.isPlaying) 3_000L else 30_000L) else if (chip) 120L else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L
+                while (wake.tryReceive().isSuccess) { }
+                kotlinx.coroutines.withTimeoutOrNull(pause) { wake.receive() }
             }
         }
     }
@@ -498,6 +507,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
 
     fun stop() {
         clearNote()
+        runCatching { ctx.unregisterReceiver(screenRx) }
         scope.cancel()
         LockLyricsOverlay.hide(ctx); StatusLyrics.hide(ctx)
         MiniLyrics.stop(ctx)
