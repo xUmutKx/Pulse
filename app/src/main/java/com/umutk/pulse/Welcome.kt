@@ -357,11 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "home" to tr("Maps: map type previews, varied buildings and roofs, public transport without Google, no traffic crash.", "Haritalar: tür önizlemeleri, çeşitli binalar ve çatılar, Google'sız toplu taşıma, trafik çökmesi yok."),
-    "dice" to tr("Edge panel: follows your finger, pull back to close; dice, coin and counter play right in the panel.", "Kenar panel: parmağını takip eder, geri çekince kapanır; zar, yazı tura ve sayaç doğrudan panelde."),
-    "apps" to tr("Launcher: look changes apply at once, each look keeps its wallpaper, 4K Windows 11 wallpapers.", "Launcher: görünüm değişimi anında uygulanır, her görünüm kendi duvar kağıdını korur, 4K Windows 11 duvar kağıtları."),
-    "document" to tr("Office: edit and dark page buttons in the title bar for PDF, PPTX and HTML.", "Office: PDF, PPTX ve HTML için başlıkta düzenleme ve koyu sayfa tuşları."),
-    "camera" to tr("Camera: tidy More modes, pin modes to the main strip; App info battery sheet fixed.", "Kamera: düzenli Diğer modlar, modları ana şeride ekle; Uygulama bilgisi pil penceresi düzeldi."),
+    "location" to tr("Maps: 3D buildings now on satellite and street views too, cuter and more varied; search shows your recent and starred places with open/closed hours.", "Haritalar: 3B binalar artık uydu ve yol görünümünde de, daha tatlı ve çeşitli; arama son ve yıldızlı yerleri açık/kapalı saatleriyle gösterir."),
+    "edit" to tr("Keyboard: paste works straight in the terminal — your copied text shows as a chip you can tap.", "Klavye: terminalde yapıştırma doğrudan çalışır — kopyaladığın metin dokunabileceğin bir çip olarak çıkar."),
+    "play" to tr("VoxelCraft: no more mobs or villagers spawning on you or on stairs, furniture turns its front to the open side, and many new biomes.", "VoxelCraft: artık üstüne ya da merdivene yaratık/köylü doğmaz, mobilyalar ön yüzünü boşluğa çevirir ve bir sürü yeni biyom."),
+    "toolbox" to tr("Code editor: live HTML preview as you type and a built-in developer console.", "Kod düzenleyici: yazarken canlı HTML önizlemesi ve dahili geliştirici konsolu."),
+    "star" to tr("Play version: gentle ads in the new apps, watch an ad to unlock, or go Premium to remove them all.", "Play sürümü: yeni uygulamalarda nazik reklamlar, kilidi açmak için reklam izle ya da Premium ile hepsini kaldır."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
