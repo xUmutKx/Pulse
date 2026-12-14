@@ -213,7 +213,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** Clipboard listeners are occasionally skipped by other apps; check the current clip when suggestions refresh. */
     private fun refreshClipboardIfChanged() {
         if (st.incognito || st.plain) return
-        val clip = runCatching { clipboard?.primaryClip }.getOrNull()?.takeIf { it.itemCount > 0 } ?: return
+        // the copied text waits in the bar only while it is still what the clipboard holds: cleared (or emptied by another app), it goes from the bar too
+        val clip = runCatching { clipboard?.primaryClip }.getOrNull()?.takeIf { it.itemCount > 0 }
+            ?: run { if (quickClip != null && !quickPinned && runCatching { clipboard?.hasPrimaryClip() }.getOrNull() == false) { quickClip = null; quickDeadline = 0L }; return }
         if (clipSignature(clip) != lastClipSig) takeClip(false)
     }
 
