@@ -131,6 +131,41 @@ object DeepSleep {
         sp.edit().putString("log", l.joinToString("\n")).apply()
     }
 
+    /** Never offered, even in "all apps": the phone would break without them. */
+    private val NEVER = setOf("android", "com.android.systemui", "com.android.phone", "com.android.settings", "com.google.android.gms", "com.google.android.gsf",
+        "com.android.vending", "com.android.providers.telephony", "com.android.server.telecom", "com.samsung.android.incallui", "com.android.bluetooth",
+        "com.android.nfc", "com.android.networkstack", "com.google.android.networkstack", "com.android.shell", "com.sec.android.app.launcher",
+        "com.google.android.apps.nexuslauncher", "com.android.launcher3", "com.samsung.android.honeyboard", "com.google.android.inputmethod.latin",
+        "com.android.inputmethod.latin", "com.android.permissioncontroller", "com.google.android.permissioncontroller", "com.android.packageinstaller",
+        "com.google.android.packageinstaller", "com.android.externalstorage", "com.android.providers.media", "com.google.android.providers.media.module",
+        "com.android.providers.downloads", "com.android.providers.contacts", "com.android.providers.settings", "com.samsung.android.messaging",
+        "com.google.android.apps.messaging", "com.android.mms", "com.samsung.android.dialer", "com.google.android.dialer", "com.android.dialer",
+        "com.samsung.android.biometrics.app.setting", "com.android.se", "com.android.location.fused", "com.samsung.android.providers.context")
+
+    /** Every app of the phone (with a name), the safe list first; the phone's vital parts and Pulse are left out. */
+    fun all(c: Context): List<String> {
+        val pm = c.packageManager
+        @Suppress("DEPRECATION") val apps = pm.getInstalledApplications(0)
+        return apps.map { it.packageName }.filter { it !in NEVER && it != c.packageName }
+    }
+
+    fun label(c: Context, pkg: String): String = SAFE[pkg] ?: runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg)
+
+    /** The list as text: each app, its package and whether it sleeps; written to Download/Pulse and returned for sharing. */
+    fun export(c: Context, pkgs: List<String>): Pair<java.io.File?, String> {
+        val text = buildString {
+            appendLine("# Pulse deep sleep · " + java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(java.util.Date()))
+            appendLine("state\tname\tpackage")
+            pkgs.forEach { p -> appendLine((if (isAsleep(c, p)) "sleep" else "awake") + "\t" + label(c, p) + "\t" + p) }
+            val l = log(c); if (l.isNotEmpty()) { appendLine(); appendLine("# changes"); l.forEach { appendLine(it) } }
+        }
+        val f = runCatching {
+            val dir = java.io.File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Pulse").apply { mkdirs() }
+            java.io.File(dir, "deep_sleep_apps.tsv").apply { writeText(text) }
+        }.getOrNull()
+        return f to text
+    }
+
     /** The apps of [SAFE] that are on this phone. */
     fun installed(c: Context): List<String> = SAFE.keys.filter { runCatching { c.packageManager.getApplicationInfo(it, 0); true }.getOrDefault(false) }
 
@@ -168,11 +203,16 @@ fun DeepSleepScreen(onBack: () -> Unit) {
     var note by remember { mutableStateOf("") }
     var log by remember { mutableStateOf(DeepSleep.log(ctx)) }
     var showLog by remember { mutableStateOf(false) }
+    // "all": every app of the phone to choose by hand (the safe list stays first and marked); off: only the safe list
+    var everyApp by remember { mutableStateOf(false) }
+    var names by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+    var q by remember { mutableStateOf("") }
     fun reload() = scope.launch {
-        val (a, s) = withContext(Dispatchers.IO) { DeepSleep.installed(ctx).let { l -> l to l.filter { DeepSleep.isAsleep(ctx, it) }.toSet() } }
-        apps = a.sortedWith(compareBy({ it !in s }, { DeepSleep.SAFE[it] })); asleep = s; log = DeepSleep.log(ctx)
+        val (a, s) = withContext(Dispatchers.IO) { (if (everyApp) DeepSleep.all(ctx) else DeepSleep.installed(ctx)).let { l -> l to l.filter { DeepSleep.isAsleep(ctx, it) }.toSet() } }
+        names = withContext(Dispatchers.IO) { a.associateWith { DeepSleep.label(ctx, it) } }
+        apps = a.sortedWith(compareBy({ it !in s }, { it !in DeepSleep.SAFE }, { names[it]?.lowercase() })); asleep = s; log = DeepSleep.log(ctx)
     }
-    LaunchedEffect(Unit) { reload() }
+    LaunchedEffect(everyApp) { reload() }
     fun apply(pkgs: Collection<String>, sleep: Boolean) {
         if (pkgs.isEmpty() || busy) return
         busy = true
@@ -188,9 +228,20 @@ fun DeepSleepScreen(onBack: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.clickable { onBack() }.padding(10.dp)) { PIcon("back", T.text, 22.dp) }
                 Box(Modifier.weight(1f)) { PHead(tr("Deep sleep", "Derin uyku"), tr("${asleep.size} of ${apps.size} sleeping", "${apps.size} uygulamadan ${asleep.size} tanesi uyuyor")) }
+                Box(Modifier.clickable { everyApp = !everyApp }.padding(10.dp)) { PIcon("apps", if (everyApp) Look.accent else T.text, 22.dp) }
+                // export: the list with each app's state, saved to Download/Pulse and offered to share
+                Box(Modifier.clickable {
+                    scope.launch {
+                        val (f, text) = withContext(Dispatchers.IO) { DeepSleep.export(ctx, apps) }
+                        note = f?.let { tr("Saved: Download/Pulse/${it.name}", "Kaydedildi: Download/Pulse/${it.name}") } ?: ""
+                        runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(android.content.Intent.EXTRA_SUBJECT, "Pulse deep sleep").putExtra(android.content.Intent.EXTRA_TEXT, text), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                }.padding(10.dp)) { PIcon("share", T.text, 22.dp) }
                 Box(Modifier.clickable { showLog = !showLog }.padding(10.dp)) { PIcon("history", if (showLog) Look.accent else T.text, 22.dp) }
             }
         }
+        if (everyApp) item { com.umutk.pulse.PField(q, { q = it }, tr("Search", "Ara"), Modifier.fillMaxWidth()) }
         if (note.isNotEmpty()) item { Text(note, color = Look.accent, fontSize = 12.sp) }
         // what was changed, newest first
         if (showLog) item {
@@ -206,7 +257,7 @@ fun DeepSleepScreen(onBack: () -> Unit) {
                 PButton(tr("Wake all", "Hepsini uyandır"), Modifier.weight(1f)) { apply(asleep, false) }
             }
         }
-        items(apps, key = { it }) { pkg ->
+        items(apps.filter { q.isBlank() || it.contains(q, true) || names[it].orEmpty().contains(q, true) }, key = { it }) { pkg ->
             val on = pkg in picked
             val zz = pkg in asleep
             Row(Modifier.fillMaxWidth().clickable { picked = if (on) picked - pkg else picked + pkg }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -214,9 +265,11 @@ fun DeepSleepScreen(onBack: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 AppIcon(pkg, 32.dp)
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text(DeepSleep.SAFE[pkg] ?: pkg, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(names[pkg] ?: DeepSleep.SAFE[pkg] ?: pkg, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(pkg, color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                // the apps of the safe list carry a small shield in "all apps"
+                if (everyApp && pkg in DeepSleep.SAFE) PIcon("shieldOk", T.sub, 16.dp)
                 if (zz) PIcon("sleep", Look.accent, 20.dp)
             }
         }
