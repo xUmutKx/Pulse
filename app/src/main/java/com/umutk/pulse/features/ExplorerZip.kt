@@ -407,7 +407,7 @@ fun FileJobLines() {
     val jobs = remember(tick) { FileJobs.running() }
     jobs.forEach { j ->
         val progress = if (j.total > 0) j.done.get().toFloat() / j.total else 0f
-        JobLine(j.title, if (j.finalizing && progress >= 1f) .99f else progress) { j.cancelled = true }
+        JobLine(j.title + j.left().let { if (it.isEmpty()) "" else "  ·  $it" }, if (j.finalizing && progress >= 1f) .99f else progress) { j.cancelled = true }
     }
 }
 

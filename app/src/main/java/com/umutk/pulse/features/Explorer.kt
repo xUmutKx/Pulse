@@ -2541,6 +2541,8 @@ private val EX_FILTER_ICONS = mapOf("all" to Icons.Outlined.FilterList, "images"
 private val EX_FILTERS = listOf("all" to "All", "images" to "Images", "videos" to "Videos", "audio" to "Audio", "docs" to "Documents", "archives" to "Archives", "apks" to "APKs", "folders" to "Folders only")
 
 internal fun exFilterOk(f: File, type: String, isDir: Boolean = f.isDirectory): Boolean {
+    // the later volumes of a split archive (name.zip.002, .003 …) stay out of the list: the first one (.001) stands for the whole archive
+    if (!isDir) { val n = f.name; if (n.length > 4 && n[n.length - 4] == '.' && n.takeLast(3).all { it.isDigit() } && n.takeLast(3) != "001" && File(f.parentFile, n.dropLast(3) + "001").exists()) return false }
     if (type == "all") return true
     if (type == "folders") return isDir
     if (isDir) return true // folders stay so the list can still be walked
