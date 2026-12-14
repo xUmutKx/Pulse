@@ -335,6 +335,26 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 }
             }
             Text(tr("The chosen language shows its keys; both languages correct and suggest together. A language without a word list downloads one.", "Seçili dilin tuşları görünür; iki dil birlikte düzeltir ve öneri verir. Sözlüğü olmayan dil kendi sözlüğünü indirir."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            // the spell dictionaries, downloaded like Termux's hunspell packages: a word they hold is never "corrected"
+            Text(tr("Spell dictionaries", "Yazım sözlükleri"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+            Text(tr("Hunspell word lists (Turkish: Harun Reşit Zafer, MIT; English: SCOWL). Words they hold, with their endings, are known and left as typed.", "Hunspell kelime listeleri (Türkçe: Harun Reşit Zafer, MIT; İngilizce: SCOWL). İçlerindeki kelimeler, ekleriyle birlikte, bilinir ve yazıldığı gibi kalır."), color = T.sub, fontSize = 12.sp)
+            KeyboardLayouts.all.forEach { l ->
+                var busy by remember(l.code) { mutableStateOf(false) }
+                val have = remember(rev, busy) { KeyboardDictionary.hasSpell(ctx, l.code) }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(l.name + "  " + when { busy -> tr("downloading …", "indiriliyor …"); have -> KeyboardDictionary.spellCount(l.code).takeIf { it > 0 }?.let { tr("$it words", "$it kelime") } ?: tr("downloaded", "indirildi"); else -> tr("not downloaded", "indirilmedi") },
+                        color = T.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    if (!busy) PButton(if (have) tr("Update", "Güncelle") else tr("Download", "İndir"), compact = true) {
+                        busy = true
+                        scope.launch {
+                            val n = withContext(Dispatchers.IO) { KeyboardDictionary.downloadSpell(ctx, l.code) }
+                            busy = false; rev++
+                            android.widget.Toast.makeText(ctx, if (n > 0) tr("$n words ready", "$n kelime hazır") else tr("Could not download; check the connection", "İndirilemedi; bağlantıyı kontrol edin"), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    if (have && !busy) PButton(tr("Remove", "Kaldır"), compact = true) { KeyboardDictionary.removeSpell(ctx, l.code); rev++ }
+                }
+            }
             LayoutsBlock(save)
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.numberRow) { KeyboardPrefs.numberRow = it; save() }
             Switch(tr("Key bar", "Tuş çubuğu"), tr("Fn (F1 to F12), Shift, arrows, Home, End, Page up and down, Esc, Tab, select all, copy, paste", "Fn (F1-F12), Shift, oklar, Home, End, Page up ve down, Esc, Tab, tümünü seç, kopyala, yapıştır"), KeyboardPrefs.arrows) { KeyboardPrefs.arrows = it; save() }

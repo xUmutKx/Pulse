@@ -111,6 +111,7 @@ object KeyboardDictionary {
         if (lang == "en") runCatching { c.assets.open("kbd/proper_en.txt").bufferedReader().useLines { ls -> ls.forEach { if (it.isNotBlank()) properNamesEn += it.trim().lowercase(Locale.ENGLISH) } } }
         if (lang == "tr") runCatching { c.assets.open("kbd/proper_tr.txt").bufferedReader().useLines { ls -> ls.forEach { if (it.isNotBlank()) it.trim().lowercase(Locale("tr", "TR")).let { n -> if (n !in commonNames) properNouns += n } } } }
         loadAbbr(c)
+        loadSpell(c, lang)
         if (!userLoaded) loadUser(c)
         // a capital learned earlier for an ordinary word (Güzel) is dropped: the word is written as typed
         commonNames.forEach { forms.remove(it) }
@@ -144,6 +145,83 @@ object KeyboardDictionary {
             }
         }
     }
+
+    // ---- the spell dictionary: downloaded in the settings (as Termux's hunspell / aspell packages are), a word it holds is a real word and is never "corrected" ----
+    // Turkish: the Hunspell dictionary of Harun Reşit Zafer (MIT, through wooorm/dictionaries), its stems, with the keyboard's own endings on them;
+    // English: SCOWL's Hunspell list (en_US, free to use and share), its stems, with the plain English endings.
+    // kept as one sorted text and the starts of its words (a few MB, not a set of 370 000 strings)
+    private class Sorted(val all: String, val at: IntArray) {
+        val size get() = at.size
+        fun contains(w: String): Boolean {
+            var lo = 0; var hi = at.size - 1
+            while (lo <= hi) {
+                val mid = (lo + hi) ushr 1
+                val st = at[mid]; val en = (if (mid + 1 < at.size) at[mid + 1] else all.length) - 1
+                var i = 0; var cmp = 0
+                while (cmp == 0) {
+                    val a = if (st + i < en) all[st + i] else null; val b = if (i < w.length) w[i] else null
+                    cmp = when { a == null && b == null -> return true; a == null -> -1; b == null -> 1; else -> a.compareTo(b) }
+                    i++
+                }
+                if (cmp < 0) lo = mid + 1 else hi = mid - 1
+            }
+            return false
+        }
+    }
+    private val spell = ConcurrentHashMap<String, Sorted>()
+    private fun spellFile(c: Context, lang: String) = File(c.filesDir, "kbd/spell_$lang.txt")
+    /** Whether the spell dictionary of [code] was downloaded, and how many words it holds (0 when it is not read yet). */
+    fun hasSpell(c: Context, code: String) = spellFile(c, d(code)).exists()
+    fun spellCount(code: String) = spell[d(code)]?.size ?: 0
+    fun spellKnown(lang: String, l: String) = spell[lang]?.contains(l) == true
+    private fun loadSpell(c: Context, lang: String) {
+        if (spell.containsKey(lang)) return
+        val f = spellFile(c, lang); if (!f.exists()) return
+        runCatching {
+            val words = f.readLines().filter { it.isNotEmpty() }
+            val sb = StringBuilder(); val at = IntArray(words.size)
+            words.forEachIndexed { i, w -> at[i] = sb.length; sb.append(w).append('\n') }
+            spell[lang] = Sorted(sb.toString(), at)
+        }
+    }
+    /** English endings on a stem of the spell dictionary (books, boxes, tried, making, quickly, bigger, the dog's ...). */
+    private fun enKnown(l: String): Boolean {
+        val s = spell["en"] ?: return false
+        fun has(w: String) = w.length >= 2 && s.contains(w)
+        if (l.endsWith("'s")) return has(l.dropLast(2))
+        if (l.endsWith("ies") && has(l.dropLast(3) + "y")) return true
+        if (l.endsWith("es") && has(l.dropLast(2))) return true
+        if (l.endsWith("s") && has(l.dropLast(1))) return true
+        if (l.endsWith("ied") && has(l.dropLast(3) + "y")) return true
+        if (l.endsWith("ed") && (has(l.dropLast(2)) || has(l.dropLast(1)) || (l.length > 4 && l[l.length - 3] == l[l.length - 4] && has(l.dropLast(3))))) return true
+        if (l.endsWith("ing") && (has(l.dropLast(3)) || has(l.dropLast(3) + "e") || (l.length > 5 && l[l.length - 4] == l[l.length - 5] && has(l.dropLast(4))))) return true
+        if (l.endsWith("ily") && has(l.dropLast(3) + "y")) return true
+        if (l.endsWith("ly") && has(l.dropLast(2))) return true
+        if (l.endsWith("er") && (has(l.dropLast(2)) || has(l.dropLast(1)))) return true
+        if (l.endsWith("est") && (has(l.dropLast(3)) || has(l.dropLast(2)))) return true
+        return false
+    }
+    /** Downloads the spell dictionary of [code] and reads it. Call from a background thread; the number of words, 0 when it did not work. */
+    fun downloadSpell(c: Context, code: String): Int = runCatching {
+        val lang = d(code)
+        val conn = (java.net.URL("https://raw.githubusercontent.com/wooorm/dictionaries/main/dictionaries/$lang/index.dic").openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 90000 }
+        val loc = if (lang == "tr") Locale("tr", "TR") else Locale.ROOT
+        val set = java.util.TreeSet<String>()
+        conn.inputStream.bufferedReader().useLines { lines ->
+            lines.forEachIndexed { i, ln ->
+                if (i == 0 && ln.trim().all { it.isDigit() }) return@forEachIndexed
+                // a Hunspell line: the word, then /its affix flags (and a tab with notes)
+                val w = ln.substringBefore('\t').substringBefore('/').trim().lowercase(loc)
+                if (w.length in 2..30 && w.all { it.isLetter() || it == '\'' || it == '-' }) set += w
+            }
+        }
+        if (set.size < 1000) return@runCatching 0
+        File(c.filesDir, "kbd").mkdirs()
+        spellFile(c, lang).writeText(set.joinToString("\n") + "\n")
+        spell.remove(lang); loadSpell(c, lang)
+        set.size
+    }.getOrDefault(0)
+    fun removeSpell(c: Context, code: String) { val lang = d(code); spellFile(c, lang).delete(); spell.remove(lang) }
 
     /** Whether a word list exists for [code]: inside the app or downloaded. */
     fun hasList(c: Context, code: String): Boolean = File(c.filesDir, "kbd/${d(code)}.txt").exists() || runCatching { c.assets.open("kbd/${d(code)}.txt").close(); true }.getOrDefault(false)
@@ -684,7 +762,7 @@ object KeyboardDictionary {
         val l = w.lowercase(Locale.ROOT)
         // a word the person blocked is a slip of theirs, never a word: it is corrected like any other typo
         if (l in banned) return false
-        return lexes[lang]?.index?.containsKey(l) == true || learned(l) || (lang == "tr" && trKnown(l)) || l in abbrWords
+        return lexes[lang]?.index?.containsKey(l) == true || learned(l) || spellKnown(lang, l) || (lang == "tr" && trKnown(l)) || (lang == "en" && enKnown(l)) || l in abbrWords
     }
 
     /** A word the keyboard learned from the person that no word list of the language holds (and no ending explains): it may be a slip that was kept, so the bar marks it. */
@@ -930,7 +1008,7 @@ object KeyboardDictionary {
         return tail.none { if (back) frontVowel(it) else backVowel(it) }
     }
 
-    private fun trBaseWord(lx: Lex, w: String): Boolean = lx.index.containsKey(w) || learned(w)
+    private fun trBaseWord(lx: Lex, w: String): Boolean = lx.index.containsKey(w) || learned(w) || spellKnown("tr", w)
 
     /** A base word and a chain of endings: the word is a real (inflected) Turkish word. */
     fun trKnown(w: String): Boolean {
