@@ -170,6 +170,9 @@ private fun CameraHubBody(back: () -> Unit) {
     var stabilise by remember { mutableStateOf(prefs.getBoolean("stab", true)) }
     // Samsung Camera's other settings
     var keepMode by remember { mutableStateOf(prefs.getBoolean("keepmode", false)) }
+    // modes from More the person pinned to the main strip (Samsung's "edit modes")
+    var pinned by remember { mutableStateOf(prefs.getString("pinned_modes", "").orEmpty().split(',').mapNotNull { n -> CamMode.entries.firstOrNull { it.name == n } }) }
+    fun togglePin(m: CamMode) { pinned = if (m in pinned) pinned - m else pinned + m; prefs.edit().putString("pinned_modes", pinned.joinToString(",") { it.name }).apply() }
     var volKey by remember { mutableIntStateOf(prefs.getInt("volkey", 0)) }        // 0 take picture / record, 1 zoom, 2 volume
     var mirror by remember { mutableStateOf(prefs.getBoolean("mirror", true)) }     // save selfies as previewed
     var geotag by remember { mutableStateOf(prefs.getBoolean("geotag", false)) }
@@ -475,7 +478,7 @@ private fun CameraHubBody(back: () -> Unit) {
     }
 
     // the modes of the strip, in order; a swipe on the preview or on the strip moves one step (Samsung's camera does the same)
-    fun stripModes(): List<CamMode> = listOf(CamMode.NIGHT, CamMode.PRO, CamMode.PHOTO, CamMode.VIDEO) + (if (mode.more) listOf(mode) else emptyList())
+    fun stripModes(): List<CamMode> = listOf(CamMode.NIGHT, CamMode.PRO, CamMode.PHOTO, CamMode.VIDEO) + pinned + (if (mode.more && mode !in pinned) listOf(mode) else emptyList())
     fun stepMode(dir: Int) {
         if (running || capture != null || busy != null) return
         val order = stripModes(); val i = order.indexOf(mode).coerceAtLeast(0) + dir
@@ -706,9 +709,17 @@ private fun CameraHubBody(back: () -> Unit) {
                 CamMode.entries.filter { it.more }.chunked(4).forEach { row ->
                     Row(Modifier.fillMaxWidth()) {
                         row.forEach { m ->
-                            Column(Modifier.weight(1f).clickable { mode = m; doubleFirst = null; sheet = null }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(if (mode == m) Yellow.copy(alpha = .16f) else Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) { PIcon(m.icon, if (mode == m) Yellow else Color.White, 24.dp) }
-                                Text(m.label.uppercase(), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp), maxLines = 2)
+                            Column(Modifier.weight(1f).clickable { mode = m; doubleFirst = null; sheet = null }.padding(horizontal = 2.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(60.dp)) {
+                                    Box(Modifier.size(56.dp).align(Alignment.Center).clip(RoundedCornerShape(18.dp)).background(if (mode == m) Yellow.copy(alpha = .16f) else Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) { PIcon(m.icon, if (mode == m) Yellow else Color.White, 24.dp) }
+                                    // add to / remove from the main strip
+                                    Box(Modifier.size(22.dp).align(Alignment.TopEnd).clip(CircleShape).background(if (m in pinned) Yellow else Color(0xFF3A3A3C)).clickable { togglePin(m) }, contentAlignment = Alignment.Center) {
+                                        PIcon(if (m in pinned) "check" else "add", if (m in pinned) Color.Black else Color.White, 14.dp)
+                                    }
+                                }
+                                // two fixed lines, centred: long names wrap inside their own cell instead of running into the next one
+                                Text(m.label, color = Color.White, fontSize = 11.sp, lineHeight = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp).height(28.dp), maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                         }
                         repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
