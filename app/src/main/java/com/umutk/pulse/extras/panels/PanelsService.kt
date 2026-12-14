@@ -240,7 +240,7 @@ class PanelsService : AccessibilityService() {
         main.post {
             val blocked = front != null && front in PanelsCfg.blacklist
             val hide = (PanelsCfg.hideLandscape && landscape()) || (PanelsCfg.hideKeyboard && keyboard) || (PanelsCfg.hideLock && locked) || blocked || overlay != null
-            handleViews.values.forEach { setShown(it, !hide) }
+            handleViews.values.forEach { v -> if ((v as? HandleView)?.following == true) return@forEach; setShown(v, !hide) }
             navView?.let { setShown(it, !(locked || (!PanelsCfg.navLandscape && landscape()) || overlay != null || blocked)) }
         }
     }
@@ -404,7 +404,7 @@ class PanelsService : AccessibilityService() {
         private var moved = false; private var done = false
         private var lastTap = 0L
         // the panel follows the finger after it opened from this swipe: how far in, and whether the last move went in
-        private var following = false; private var lastIn = 0f; private var peakIn = 0f
+        var following = false; private var lastIn = 0f; private var peakIn = 0f
         private val holdRun = Runnable { if (!moved && !done) { done = true; fire(this, h.hold, h.side) } }
         // long press with no hold action: the handle comes loose and follows the finger along its edge
         private var dragging = false
@@ -479,6 +479,8 @@ class PanelsService : AccessibilityService() {
                         following = false
                         val inward = if (e.actionMasked == MotionEvent.ACTION_UP) when (h.side) { "left" -> e.rawX - x0; "bottom" -> y0 - e.rawY; else -> x0 - e.rawX } else lastIn
                         PanelsDrag.release(!(peakIn - inward > dp(36) || inward < min * .5f))
+                        // the handle stayed under the finger while the panel was pulled (hiding it cancelled the touch and the panel could not be pushed back); now it hides as usual
+                        refreshVisibility()
                     }
                     if (e.actionMasked == MotionEvent.ACTION_UP && !moved && !done) {
                         val now = android.os.SystemClock.uptimeMillis()
