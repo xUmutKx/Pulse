@@ -144,6 +144,7 @@ fun MapsHub(back: () -> Unit) {
     var spoken by remember { mutableIntStateOf(0) }          // 0: nothing said for this step, 1: said at 300 m, 2: said at 80 m
     var lastReroute by remember { mutableStateOf(0L) }
     var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
+    var showBus by remember { mutableStateOf(false) }         // the operator's live-bus page, over the map
     var egg by remember { mutableStateOf<Landmark?>(null) }
     var bearing by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableIntStateOf(0) }       // the route point the person has reached
@@ -423,6 +424,7 @@ fun MapsHub(back: () -> Unit) {
 
     BackHandler {
         when {
+            showBus -> showBus = false
             panel != null -> panel = null
             egg != null -> egg = null
             navigating -> { navigating = false; tts[0]?.stop() }
@@ -495,6 +497,8 @@ fun MapsHub(back: () -> Unit) {
                 Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (on) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { click() }, contentAlignment = Alignment.Center) {
                     if (key != null) PIcon(key, if (on) T.accent else ink, 22.dp) else Text(label ?: "", color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
+            // live buses from the operator's own public page (no key, no app signature)
+            Box(Modifier.size(46.dp).clip(shape).background(glass).clickable { showBus = true }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
             Fab("layers", null) { panel = "layers"; reloadSaved() }
             Fab(null, "3D", threeD) {
                 threeD = !threeD; save()
@@ -749,6 +753,9 @@ fun MapsHub(back: () -> Unit) {
                 }
             }
         }
+
+        // live buses: the operator's own public page over the whole map
+        if (showBus) BusTracker { showBus = false }
     }
 }
 
