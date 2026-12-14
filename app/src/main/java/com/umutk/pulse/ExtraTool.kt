@@ -230,6 +230,7 @@ open class ExtraToolActivity : ComponentActivity() {
         // a picture or clip sent to the Studio from another process (Photos, the video player): opened here
         if (savedInstanceState == null) intent.getStringExtra("studio_uri")?.let { runCatching { com.umutk.pulse.extras.studio.studioOpen(this, android.net.Uri.parse(it)); com.umutk.pulse.extras.studio.StudioFile.direct = true } }
         val start = routeOf(intent)
+        taskRoute = start
         taskLook(start)
         val store = storeOf(start)
         toolLook = store
@@ -290,6 +291,11 @@ open class ExtraToolActivity : ComponentActivity() {
             }
         }
     }
+
+    // the route this window shows: its name and icon are given to the recent apps again each time it comes to the front (some phones kept "Pulse"
+    // when the card was made before the description was set, or after the window was brought back from the background)
+    private var taskRoute = ""
+    override fun onPostResume() { super.onPostResume(); if (taskRoute.isNotEmpty()) taskLook(taskRoute) }
 
     /** The picture of an app that opens with [com.umutk.pulse.extras.ui.OpeningCover] (0: it opens straight away). */
     // Game Hub opens straight away (its opening is kept for starting a game, and only when that game is slow to draw)
