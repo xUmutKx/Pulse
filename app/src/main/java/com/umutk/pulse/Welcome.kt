@@ -357,11 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "folder" to tr("Files: columns keep your place after Back, sort each column, share folders as zip, time left on extract.", "Dosyalar: sütunlar geri yapınca yerinde kalır, her sütun ayrı sıralanır, klasörü zip olarak paylaş, çıkarmada kalan süre."),
-    "music" to tr("Music: the same lyrics everywhere, lock screen lyrics at once, word by word for every song.", "Müzik: her yerde aynı sözler, kilit ekranında anında sözler, her şarkıda kelime kelime."),
-    "play" to tr("YTX: like/dislike counts, icon buttons; Play as music stops the video and the PiP.", "YTX: beğeni sayıları, ikon tuşlar; Müzik olarak çal videoyu ve PiP'i durdurur."),
-    "document" to tr("Office: opens read-only with a pencil to edit; PDF pen-only mode and pen eraser.", "Office: salt okunur açılır, düzenlemek için kalem; PDF'de sadece kalem modu ve kalemle silgi."),
-    "settings" to tr("BlackOut without flashes or lag, deep sleep for any app, 5G tile, open as window, less GPS in the background.", "BlackOut titremesiz ve kasmasız, her uygulamaya derin uyku, 5G kutucuğu, pencere olarak aç, arka planda daha az GPS."),
+    "home" to tr("Maps: map type previews, varied buildings and roofs, public transport without Google, no traffic crash.", "Haritalar: tür önizlemeleri, çeşitli binalar ve çatılar, Google'sız toplu taşıma, trafik çökmesi yok."),
+    "dice" to tr("Edge panel: follows your finger, pull back to close; dice, coin and counter play right in the panel.", "Kenar panel: parmağını takip eder, geri çekince kapanır; zar, yazı tura ve sayaç doğrudan panelde."),
+    "apps" to tr("Launcher: look changes apply at once, each look keeps its wallpaper, 4K Windows 11 wallpapers.", "Launcher: görünüm değişimi anında uygulanır, her görünüm kendi duvar kağıdını korur, 4K Windows 11 duvar kağıtları."),
+    "document" to tr("Office: edit and dark page buttons in the title bar for PDF, PPTX and HTML.", "Office: PDF, PPTX ve HTML için başlıkta düzenleme ve koyu sayfa tuşları."),
+    "camera" to tr("Camera: tidy More modes, pin modes to the main strip; App info battery sheet fixed.", "Kamera: düzenli Diğer modlar, modları ana şeride ekle; Uygulama bilgisi pil penceresi düzeldi."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
