@@ -1039,7 +1039,7 @@ Voxel={
     if(Math.hypot(X-this.pl.x,Z-this.pl.z)<24&&Math.random()<.4)this.sfx(this.matOf(t),.5,.05);break}}},
  spill(k){const S=this.stores&&this.stores[k];if(!S)return;for(const id in S)if(S[id]>0)this.give(+id,S[id]);delete this.stores[k]},
  /* ---------- dimensions: Nether, End and Aether, each its own saved world; portals carry you and your things ---------- */
- travel(to){const T=(e,t)=>typeof tr==="function"?tr(e,t):e;if(this._trv)return;this._trv=true;
+ travel(to){const T=(e,t)=>typeof tr==="function"?tr(e,t):e;if(this._trv)return;if(to==="o"&&(this.dim||"o")==="o")return;this._trv=true;
   this._carry={inv:this.inv,hot:this.hot,cr:this.creative,pl:Object.assign({},this.pl)};
   const from=this.dim||"o",target=from===to?"o":to;if(from==="o")this.portal={x:Math.floor(this.pl.x),y:Math.floor(this.pl.y-1.62),z:Math.floor(this.pl.z)};
   cv3d.style.transition="filter .6s";cv3d.style.filter="brightness(0) saturate(3)";beep(90,40,1.2,"sawtooth",.08);
@@ -1084,13 +1084,13 @@ Voxel={
   // the way home: a lit portal on a netherrack shelf
   const px=randi(10,S-14),pz=randi(10,S-14);let py=10;for(let y=SH-10;y>12;y--)if(this.get(px,y,pz)===52&&!this.get(px,y+1,pz)){py=y+1;break}
   for(let i=-2;i<=5;i++)for(let j=-2;j<=3;j++){this.set(px+i,py-1,pz+j,52);for(let yy=py;yy<py+6;yy++)this.set(px+i,yy,pz+j,0)}
-  this.portalAt(px,py,pz,56,2,3,false);this.portal={x:px+1,y:py,z:pz+1};this.hm=new Int16Array(S*S)},
+  this.portalAt(px,py,pz,1383,2,3,false);this.portal={x:px+1,y:py,z:pz+1};this.hm=new Int16Array(S*S)},
  /* the End: a pale island of end stone over the void, obsidian pillars with glowing tops, the dragon egg, and the portal home */
  genEnd(){const S=this.S,N=this.genBase(),c=S/2;
   for(let x=0;x<S;x++)for(let z=0;z<S;z++){const d=Math.hypot(x-c,z-c)/(S*.42)+N(x*.08,z*.08)*.15;if(d>1)continue;const top=24+Math.round(N(x*.05,z*.05)*2),bot=Math.round(24-(1-d)*14);for(let y=bot;y<=top;y++)this.set(x,y,z,57)}
   for(let k=0;k<8;k++){const a=k/8*Math.PI*2,r=S*.27,x=Math.round(c+Math.cos(a)*r),z=Math.round(c+Math.sin(a)*r),h=randi(8,16),w=randi(1,2);for(let y=24;y<24+h;y++)for(let i=-w;i<=w;i++)for(let j=-w;j<=w;j++)if(i*i+j*j<=w*w+1)this.set(x+i,y,z+j,25);this.set(x,24+h,z,43)}
   for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++)this.set(c+i,25,c+j,13);this.set(c,26,c,13);this.set(c,27,c,13);this.set(c,28,c,60);
-  this.portalAt(c+8,25,c,59,2,3,true);for(let i=0;i<4;i++)this.set(c+8,25,c+i,58);this.portal={x:c+6,y:this.top(c+6,c+1)+1,z:c+1};this.hm=new Int16Array(S*S)},
+  this.portalAt(c+8,25,c,1383,2,3,true);for(let i=0;i<4;i++)this.set(c+8,25,c+i,58);this.portal={x:c+6,y:this.top(c+6,c+1)+1,z:c+1};this.hm=new Int16Array(S*S)},
  /* the Aether: floating islands of aether grass and holystone with skyroot and golden oak, aerclouds, quicksoil and its own ores */
  genAether(){const S=this.S,N=this.genBase();
   const isl=[];for(let i=0;i<9;i++)isl.push({x:randi(10,S-11),z:randi(10,S-11),y:randi(18,34),r:randi(6,12)});isl[0]={x:S/2,z:S/2,y:26,r:13};
@@ -1098,7 +1098,7 @@ Voxel={
     const dep=Math.round((1-d)*I.r*.9)+1,top=I.y+Math.round(N(x*.1+5,z*.1)*1.5);for(let y=top-dep;y<=top;y++)this.set(x,y,z,y===top?(d>.85&&Math.random()<.5?71:61):y>top-3?62:(Math.random()<.04?72:Math.random()<.02?73:Math.random()<.006?74:63))
     if(d<.8&&Math.random()<.03&&!this.get(x,top+1,z)){const th=randi(4,6),gold=Math.random()<.2;for(let j=1;j<=th;j++)this.set(x,top+j,z,65);for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)for(let c2=th-1;c2<=th+1;c2++)if(Math.abs(a)+Math.abs(b)+(c2>th?1:0)<=3&&!this.get(x+a,top+c2,z+b))this.set(x+a,top+c2,z+b,gold?76:66)}}}
   for(let i=0;i<16;i++){const x=randi(4,S-10),z=randi(4,S-10),y=randi(12,40),t=Math.random()<.2?70:Math.random()<.25?69:68;for(let a=0;a<randi(4,8);a++)for(let b=0;b<randi(3,6);b++)if(!this.get(x+a,y,z+b))this.set(x+a,y,z+b,t)}
-  const c=S/2;let ty=26;for(let y=40;y>10;y--)if(this.get(c+3,y,c)){ty=y+1;break}this.portalAt(c+3,ty,c,75,2,3,true);this.portal={x:c+1,y:this.top(c+1,c+1)+1,z:c+1};this.hm=new Int16Array(S*S)},
+  const c=S/2;let ty=26;for(let y=40;y>10;y--)if(this.get(c+3,y,c)){ty=y+1;break}this.portalAt(c+3,ty,c,1383,2,3,true);this.portal={x:c+1,y:this.top(c+1,c+1)+1,z:c+1};this.hm=new Int16Array(S*S)},
  /* the Twilight Forest: always dusk, rolling hills of twilight grass under a roof of canopy trees, fireflies and glowing mushrooms, a hedge maze of mazestone and a ruined tower */
  genTwilight(){const S=this.S,N=this.genBase(),c=S/2;
   const H=(x,z)=>18+Math.round(N(x*.035,z*.035)*4+N(x*.11+40,z*.11)*1.5);
@@ -1129,7 +1129,7 @@ Voxel={
    else if(r<.06)this.set(x,h+1,z,31);else if(r<.068)this.set(x,h+1,z,248);else if(r<.075)this.set(x,h+1,z,247);else if(r<.082)this.set(x,h+1,z,r<.078?39:40);else if(r<.09)this.set(x,h+1,z,r<.086?29:28)}
   // the way home: a mossy portal near the middle
   const ph=H(c+3,c);for(let x=c-4;x<=c+6;x++)for(let z=c-4;z<=c+6;z++){const h=H(x,z);for(let y=h+1;y<=ph+6;y++)if(this.get(x,y,z)!==10)this.set(x,y,z,0);for(let y=h;y<ph;y++)this.set(x,y+1,z,2);if(this.get(x,ph,z)!==10)this.set(x,ph,z,227)}
-  this.portalAt(c+3,ph,c,249,2,3,true);this.portal={x:c+1,y:this.top(c+1,c+1)+1,z:c+1};this.hm=new Int16Array(S*S)},
+  this.portalAt(c+3,ph,c,1383,2,3,true);this.portal={x:c+1,y:this.top(c+1,c+1)+1,z:c+1};this.hm=new Int16Array(S*S)},
  /* water you look at, for drinking and filling bottles */
  waterAhead(){const d=new THREE.Vector3(0,0,-1).applyEuler(new THREE.Euler(this.pl.pitch,this.pl.yaw,0,"YXZ"));for(let t=.3;t<4.5;t+=.2){const x=this.pl.x+d.x*t,y=this.pl.y+d.y*t,z=this.pl.z+d.z*t,b=this.get(x,y,z);if(b===10)return true;if(b&&!this.B[b]?.cross)return false}return false},
  consume(h){const U=this.USE[h],P=this.pl,T=(e,t)=>typeof tr==="function"?tr(e,t):e;if(!U)return false;
@@ -2110,6 +2110,8 @@ Voxel={
   else if(this.dim==='a'){this._skyC.set(0x9fd4ff);this.scene.fog.color.set(0xbfe2ff);this.scene.fog.near=30;this.scene.fog.far=90;this.sun.intensity=.7;this.amb.intensity=.55;this.stars.material.opacity=0;this.clouds.visible=true}
   else if(this.dim==='t'){this._skyC.set(0x2f4660);this.scene.fog.color.set(0x24382f);this.scene.fog.near=12;this.scene.fog.far=52;this.sun.intensity=.25;this.amb.intensity=.55;this.stars.material.opacity=.7;this.sunMesh.visible=this.moonMesh.visible=false;this.clouds.visible=false}
   else{this.sunMesh.visible=this.moonMesh.visible=true;this.clouds.visible=true}
+  /* isometric: the camera is far above, so the other worlds' fog (Nether, End, Aether, Twilight) starts past that distance too; zoomed out the whole screen was fog */
+  if(this.dim&&this.dim!=='o'&&this.viewMode()===3&&this._isoDist){this.scene.fog.near=Math.max(this.scene.fog.near,20)+this._isoDist;this.scene.fog.far=Math.max(this.scene.fog.far,70)+this._isoDist*1.2;this.clouds.visible=false}
   if(this.fx&&this.renderer.shadowMap.enabled){this._shT=(this._shT||0)+1;this.renderer.shadowMap.needsUpdate=this._shT%2===0}
   if(sy>-.05&&sy<.18){const k=1-Math.abs(sy-.06)/.12;this._skyC.lerp(new THREE.Color(0xff9a5a),clamp(k,0,1)*.35)}
   this.clouds.position.x=(this.clouds.position.x+dt*.6)%100;
@@ -2306,7 +2308,9 @@ Object.assign(V.B,{
  1369:{n:"Orange tulip",t:[453],h:0,cross:1},1370:{n:"White tulip",t:[454],h:0,cross:1},1371:{n:"Pink tulip",t:[455],h:0,cross:1},1372:{n:"Cornflower",t:[456],h:0,cross:1},
  1373:{n:"Allium",t:[457],h:0,cross:1},1374:{n:"Lily of the valley",t:[458],h:0,cross:1},1375:{n:"Sunflower",t:[459],h:0,cross:1},1376:{n:"Peony",t:[460],h:0,cross:1},
  1377:{n:"Dry tall grass",t:[461],h:0,cross:1,drop:0},1378:{n:"Fern",t:[463],h:0,cross:1,drop:0},1379:{n:"Flowering bush",t:[462],h:.2,cut:1},
- 1380:{n:"Dungeon floor",t:[476],h:2,tier:1},1381:{n:"Dungeon wall",t:[477],h:2.5,tier:1},1382:{n:"Dungeon gate",t:[89],h:-1,cross:1,portal:"d",light:1}
+ 1380:{n:"Dungeon floor",t:[476],h:2,tier:1},1381:{n:"Dungeon wall",t:[477],h:2.5,tier:1},1382:{n:"Dungeon gate",t:[89],h:-1,cross:1,portal:"d",light:1},
+ /* the way home from every other world: its own portal, so it is never taken for a second portal of that world */
+ 1383:{n:"Overworld portal",t:[109],h:-1,cross:1,portal:"o",light:1}
 });
 const HIDE={1308:1,1309:1,1310:1,1356:1,1358:1,1361:1};
 /* ---------- items ---------- */
@@ -2322,7 +2326,7 @@ Object.assign(V.TRN,{1300:"Andezit kasa",1301:"Mil",1302:"Dişli",1303:"Su çark
  1334:"Sertus kuvars cevheri",1335:"Gök taşı",1340:"Pişmiş tuğla",1341:"Eritme fırını denetleyici",1343:"Kobalt cevheri",1344:"Ardit cevheri",1345:"Kobalt blok",1346:"Ardit blok",1347:"Manyullin blok",
  1348:"Üretim istasyonu",1350:"Kamp ateşi",1351:"Büyü masası",1352:"Kızıltaş tozu",1353:"Kızıltaş cevheri",1355:"Kızıltaş lambası",1356:"Kızıltaş lambası",1357:"Piston",1358:"Piston başı",1360:"Şalter",
  1361:"Şalter",1362:"Kızıltaş meşalesi",1363:"Kızıltaş blok",1364:"Basınç plakası",1365:"Lavanta",1366:"Ortanca",1367:"Gelincikler",1368:"Kırmızı lale",1369:"Turuncu lale",1370:"Beyaz lale",1371:"Pembe lale",
- 1372:"Peygamber çiçeği",1373:"Süs soğanı",1374:"İnci çiçeği",1375:"Ayçiçeği",1376:"Şakayık",1377:"Kuru uzun ot",1378:"Eğrelti otu",1379:"Çiçekli çalı",1380:"Zindan zemini",1381:"Zindan duvarı",1382:"Zindan kapısı",
+ 1372:"Peygamber çiçeği",1373:"Süs soğanı",1374:"İnci çiçeği",1375:"Ayçiçeği",1376:"Şakayık",1377:"Kuru uzun ot",1378:"Eğrelti otu",1379:"Çiçekli çalı",1380:"Zindan zemini",1381:"Zindan duvarı",1382:"Zindan kapısı",1383:"Dünya geçidi",
  1400:"Taumometre",1401:"Ateş asası",1402:"Buz asası",1403:"Ender gözü",1404:"Vis parçası",1405:"Taumonomikon",1406:"Kobalt külçe",1407:"Ardit külçe",1408:"Manyullin külçe",1409:"Taumiyum külçe",1410:"Demir çekiç",
  1411:"Kobalt çekiç",1412:"Manyullin çekiç",1413:"Oduncu baltası",1414:"Kazıcı",1415:"Geniş kılıç",1416:"Satır",1417:"1k depolama hücresi",1418:"4k depolama hücresi",1419:"16k depolama hücresi",1420:"Sertus kuvars",
  1421:"Fluix kristali",1422:"Demir tozu",1423:"Altın tozu",1427:"Demir levha",1428:"Andezit alaşımı",1430:"Olta",1431:"Çiğ somon",1432:"Balon balığı",1433:"Tropik balık",1434:"Pişmiş somon",1435:"Deniz incisi",
