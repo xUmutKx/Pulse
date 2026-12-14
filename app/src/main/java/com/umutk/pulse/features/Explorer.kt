@@ -1036,8 +1036,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 // Delete one place further left than before (asked by the owner), before Share
                 if (!FilesPrefs.selIcons) DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
                 // always in its place (dimmed when only folders are picked), so Rename and Properties never slide along the row
-                if (FilesPrefs.selIcons) Box(Modifier.alpha(if (picked.any { it.isFile }) 1f else .3f)) { DenseSelSquare(T.text, { if (picked.any { it.isFile }) shareSheet = picked }) { ExIcon("share", T.text, 24.dp) } }
-                else if (picked.any { it.isFile }) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
+                if (FilesPrefs.selIcons) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
+                else if (picked.isNotEmpty()) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
                 // every other action is an icon of its own (the setting in the top ⋮ menu puts them back in a menu of words). The row has the same places for one file and for several:
                 // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the third from the right, so the buttons never move under a finger
                 if (FilesPrefs.selIcons) {
@@ -1080,7 +1080,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             q("copy") { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }
                             q("rename") { val one = picked.singleOrNull(); if (one != null) { name = one.name; dialog = "rename" to one } else { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }
                             q("delete") { askDelete(picked) }
-                            q("share", picked.any { it.isFile }) { shareSheet = picked }
+                            q("share", picked.isNotEmpty()) { shareSheet = picked }
                         }
                         Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(com.umutk.pulse.LocalMenuStyle.current.sub.copy(alpha = .3f)))
                         val archives = archivesIn(picked)
@@ -1192,8 +1192,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             if (!full) Box(Modifier.size(36.dp).clickable(onClick = onToggleFull), contentAlignment = Alignment.Center) { Icon(Icons.Outlined.OpenInFull, null, Modifier.size(20.dp), T.sub) }
             }
         }
-        // clipboard cue: stays while navigating between folders
-        clip?.let { c ->
+        // clipboard cue: no longer drawn (paste is on the action bar; the pill took a row of its own)
+        if (false) clip?.let { c ->
             Row(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(20.dp)).background(Look.accent.copy(alpha = .16f)).padding(start = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(if (c.move) Icons.Outlined.ContentCut else Icons.Outlined.ContentCopy, null, Modifier.size(16.dp), Look.accent)
                 val n = c.files.size
@@ -1243,6 +1243,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         LaunchedEffect(here) {
             val want = ExScroll.memo[here] ?: 0
             if (want > 0) { kotlinx.coroutines.withTimeoutOrNull(1500) { snapshotFlow { exScroll.maxValue }.first { it >= want } }; exScroll.scrollTo(want.coerceAtMost(exScroll.maxValue)) } else exScroll.scrollTo(0)
+            // kept as it moves, so a file opened and closed (or a turn of the phone) comes back to the same row, not the top
+            snapshotFlow { exScroll.value }.collect { v -> if (v > 0 || exScroll.maxValue > 0) ExScroll.memo[here] = v }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // a wide screen (a tablet turned sideways): columns, as in a file manager of a computer, instead of one list with an empty right side (the list view is one tap away)
@@ -1381,7 +1383,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
         // the path bar stays at the top while the list scrolls under it (it used to scroll away with the files); its own place in the list is read before the shift
         var pathTop by remember { mutableStateOf(0f) }
-        PCard(Modifier.onPlaced { pathTop = it.positionInParent().y }.zIndex(1f).graphicsLayer { translationY = (exScroll.value - pathTop).coerceAtLeast(0f) }.sizeDrag(ctx) { sizing = it }.sizeOverlay(sizing, T.panel, Look.accent)) {
+        ExPathCard(Modifier.onPlaced { pathTop = it.positionInParent().y }.zIndex(1f).graphicsLayer { translationY = (exScroll.value - pathTop).coerceAtLeast(0f) }.sizeDrag(ctx) { sizing = it }.sizeOverlay(sizing, T.panel, Look.accent)) {
             if (arcFile != null && arcSel.isNotEmpty()) arcBar() else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (dir != top || arcFile != null) Box(Modifier.clickable { if (arcFile != null) { if (arcCwd.isEmpty()) arcFile = null else arcCwd = arcCwd.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } } else go((dir.parentFile ?: top).path) }) { PIcon("chevron", T.text, 22.dp, Modifier.rotate(180f)) }
                 val cur = buildList<Triple<String, String, () -> Unit>> {
@@ -1756,7 +1758,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     val bgc = if (FilesPrefs.alt && shownNow.indexOf(f) % 2 == 1) T.text.copy(alpha = .05f).compositeOver(base) else base
                     Box(Modifier.fillMaxWidth().padding(vertical = 1.dp).clip(RoundedCornerShape(listOf(8, 14, 22)[FilesPrefs.radius.coerceIn(0, 2)].dp)).background(bgc).padding(horizontal = 10.dp, vertical = 2.dp)) { Box(Modifier.alpha(cutA)) { rowBody(); if (copied) Icon(Icons.Outlined.ContentCopy, null, Modifier.align(Alignment.TopEnd).padding(end = 40.dp).size(12.dp), Look.accent) } }
                 } else Box(Modifier.fillMaxWidth().padding(vertical = 1.dp)) { Box(Modifier.alpha(cutA)) { rowBody(); if (copied) Icon(Icons.Outlined.ContentCopy, null, Modifier.align(Alignment.TopEnd).padding(end = 40.dp).size(12.dp), Look.accent) } }
-            } else if (f.isDirectory && (FilesPrefs.folderCards || !T.material)) PCard(Modifier.fillMaxWidth()) { Box(Modifier.alpha(cutA)) { rowBody(); if (copied) Icon(Icons.Outlined.ContentCopy, null, Modifier.align(Alignment.TopEnd).padding(end = 40.dp).size(12.dp), Look.accent) } } else Box(Modifier.fillMaxWidth().padding(vertical = 1.dp)) { Box(Modifier.alpha(cutA)) { rowBody(); if (copied) Icon(Icons.Outlined.ContentCopy, null, Modifier.align(Alignment.TopEnd).padding(end = 40.dp).size(12.dp), Look.accent) } }
+            } else if (f.isDirectory && (FilesPrefs.folderCards || !T.material)) ExPathCard(Modifier.fillMaxWidth()) { Box(Modifier.alpha(cutA)) { rowBody(); if (copied) Icon(Icons.Outlined.ContentCopy, null, Modifier.align(Alignment.TopEnd).padding(end = 40.dp).size(12.dp), Look.accent) } } else Box(Modifier.fillMaxWidth().padding(vertical = 1.dp)) { Box(Modifier.alpha(cutA)) { rowBody(); if (copied) Icon(Icons.Outlined.ContentCopy, null, Modifier.align(Alignment.TopEnd).padding(end = 40.dp).size(12.dp), Look.accent) } }
         }
         arcFile?.let { af ->
             val all = arcAll
@@ -2768,7 +2770,8 @@ internal fun exThumb(f: File): ImageBitmap? {
     val ctx = LocalContext.current
     // a row reused for another file must not keep the old file's picture: every new path starts from its own cache entry (or a fresh load)
     // in a dark look a document page (PDF, Word, Excel, PowerPoint, Open Document) is shown dark: black paper, white text (a plain colour inversion; the page itself is not touched)
-    val dark = com.umutk.pulse.LocalWindowLook.current.dark && f.extension.lowercase() in EX_PAPER_EXT
+    // a PDF keeps its own page (the small picture was too small to tell its photos from its text, and the photos turned black)
+    val dark = com.umutk.pulse.LocalWindowLook.current.dark && f.extension.lowercase().let { it in EX_PAPER_EXT && it != "pdf" }
     // a row scrolled back into view shows its picture in the same frame when it is in memory (the dark copy too): it no longer flashed empty,
     // then as the type icon, then as the picture, which made the list look broken while scrolling in AMOLED
     val first = remember(f.path, dark) { Thumbs.cached(f)?.let { if (dark) invertedCached(f.path, it) else it } }
@@ -3885,3 +3888,11 @@ internal fun exAppInside(f: File): String? = runCatching {
         }
     }
 }.getOrNull()
+
+
+/** The path bar's card: in Windows 11 a soft blue (the accent) as File Explorer's address bar, not a grey box; elsewhere the look's card. */
+@Composable
+private fun ExPathCard(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    if (T.id == "win11") Column(modifier.clip(RoundedCornerShape(8.dp)).background(Look.accent.copy(alpha = .16f)).border(1.dp, Look.accent.copy(alpha = .28f), RoundedCornerShape(8.dp)), content = content)
+    else PCard(modifier, content)
+}
