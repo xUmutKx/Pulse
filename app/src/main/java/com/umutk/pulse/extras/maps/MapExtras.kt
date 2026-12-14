@@ -67,6 +67,23 @@ object MapBookmarks {
     }
 }
 
+/** The last places the person opened from search: shown under the search box when it is empty, newest first, on the phone only. */
+object MapRecents {
+    private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
+    fun all(c: Context): List<Place> = runCatching {
+        val a = JSONArray(sp(c).getString("recents", "[]"))
+        (0 until a.length()).map { i -> a.getJSONObject(i).let { Place(it.optString("n"), it.optString("d"), it.getDouble("lat"), it.getDouble("lon")) } }
+    }.getOrDefault(emptyList())
+    /** Puts [p] at the top, drops a duplicate of the same spot, keeps the last 12. */
+    fun add(c: Context, p: Place) {
+        if (p.name.isBlank()) return
+        val l = all(c).filterNot { MapNav.meters(it.lat, it.lon, p.lat, p.lon) < 15 }
+        val a = JSONArray(); (listOf(p) + l).take(12).forEach { a.put(JSONObject().put("n", it.name).put("d", it.detail).put("lat", it.lat).put("lon", it.lon)) }
+        sp(c).edit().putString("recents", a.toString()).apply()
+    }
+    fun clear(c: Context) = sp(c).edit().remove("recents").apply()
+}
+
 /** The person's own notes on places: stars, a short review and photos (copies kept in the app's files). On the phone only. */
 object MapReviews {
     class Review(val place: Place, val stars: Int, val text: String, val photos: List<String>, val at: Long)

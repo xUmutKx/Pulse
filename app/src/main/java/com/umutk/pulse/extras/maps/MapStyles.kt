@@ -67,6 +67,20 @@ object MapSources {
     private fun vectorSourceId(style: Style): String? = style.sources.firstOrNull { it is VectorSource }?.id
 
     /**
+     * A raster base (satellite, OpenStreetMap) has no vector source, so no buildings. This adds OpenFreeMap's own vector tiles
+     * on top of it (free, no key, same OpenMapTiles "building"/"poi" data as the vector styles) so 3D buildings can stand over
+     * the photo too. Added once; its id is returned either way.
+     */
+    private const val OMT_OVERLAY = "pulse-omt"
+    private fun ensureVectorSource(style: Style): String {
+        vectorSourceId(style)?.let { return it }
+        if (style.getSource(OMT_OVERLAY) == null) runCatching {
+            style.addSource(VectorSource(OMT_OVERLAY, "https://tiles.openfreemap.org/planet"))
+        }
+        return OMT_OVERLAY
+    }
+
+    /**
      * After a style loads: 3D buildings (height from OpenStreetMap, gold-lit at night), the AMOLED black background,
      * and the landmark glow layers of [Landmarks].
      */
@@ -84,10 +98,12 @@ object MapSources {
                 l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#17171B"))
             }
         }
-        val src = vectorSourceId(style) ?: return
         // the style's own 3D layer is replaced by Pulse's, so the colour follows the night and AMOLED switches
         style.layers.filter { it is FillExtrusionLayer }.forEach { style.removeLayer(it) }
         if (!threeD) return
+        // a raster base (satellite / OpenStreetMap) has no buildings of its own: borrow OpenFreeMap's vector buildings over the photo
+        val overRaster = vectorSourceId(style) == null
+        val src = ensureVectorSource(style)
         val h = Expression.coalesce(Expression.toNumber(Expression.get("render_height")), Expression.literal(5))
         val base = Expression.coalesce(Expression.toNumber(Expression.get("render_min_height")), Expression.literal(0))
         val colour = if (night || amoled)
@@ -105,15 +121,18 @@ object MapSources {
         // each building takes one of three walls of its height band (by its id), so a street is not one picture repeated
         val pick = Expression.mod(Expression.coalesce(Expression.toNumber(Expression.id()), Expression.product(h, Expression.literal(7))), Expression.literal(3))
         fun band(a: String, b: String, c: String) = Expression.match(pick, Expression.literal("$a$sfx"), Expression.stop(1, "$b$sfx"), Expression.stop(2, "$c$sfx"))
-        val pattern = Expression.step(h, band("pf_brick", "pf_plaster", "pf_stucco"),
-            Expression.stop(10, band("pf_plaster", "pf_concrete", "pf_stone")),
-            Expression.stop(22, band("pf_office", "pf_concrete", "pf_modern")),
+        // low buildings are the cute ones: little pastel houses and corner shops; the taller it gets the more office/glass
+        val pattern = Expression.step(h, band("pf_house", "pf_shop", "pf_stucco"),
+            Expression.stop(8, band("pf_brick", "pf_plaster", "pf_stone")),
+            Expression.stop(14, band("pf_plaster", "pf_concrete", "pf_office")),
+            Expression.stop(26, band("pf_office", "pf_concrete", "pf_modern")),
             Expression.stop(55, band("pf_glass", "pf_modern", "pf_glass")))
         val layer = FillExtrusionLayer("pulse-3d", src).withSourceLayer("building").withProperties(
             if (facades) PropertyFactory.fillExtrusionPattern(pattern) else PropertyFactory.fillExtrusionColor(colour),
             PropertyFactory.fillExtrusionHeight(h),
             PropertyFactory.fillExtrusionBase(base),
-            PropertyFactory.fillExtrusionOpacity(0.92f),
+            // a touch see-through over a satellite photo so its roofs still read; solid over the drawn styles
+            PropertyFactory.fillExtrusionOpacity(if (overRaster) 0.80f else 0.92f),
             PropertyFactory.fillExtrusionVerticalGradient(true),
         )
         // under the labels, so names stay readable over the buildings
@@ -121,9 +140,14 @@ object MapSources {
         if (firstLabel != null) style.addLayerBelow(layer, firstLabel) else style.addLayer(layer)
         // a pattern covers the top too (windows on the roof): a thin roof slab of its own colour sits on every textured building
         if (facades) {
-            val roof = Expression.match(pick, Expression.color(if (dark) 0xFF24252B.toInt() else 0xFF8E8F94.toInt()),
-                Expression.stop(1, Expression.color(if (dark) 0xFF3A2520.toInt() else 0xFFA45A3F.toInt())),
-                Expression.stop(2, Expression.color(if (dark) 0xFF1E2A26.toInt() else 0xFF6E7F79.toInt())))
+            // low buildings get cute terracotta / tiled roofs, taller ones get flat grey slabs
+            fun roofBand(a: Int, b: Int, c2: Int) = Expression.match(pick, Expression.color(a), Expression.stop(1, Expression.color(b)), Expression.stop(2, Expression.color(c2)))
+            val roof = Expression.step(h,
+                if (dark) roofBand(0xFF3A211C.toInt(), 0xFF342018.toInt(), 0xFF2A2420.toInt())
+                else roofBand(0xFFC0583C.toInt(), 0xFFB5664A.toInt(), 0xFFCC7A54.toInt()),
+                Expression.stop(14, if (dark) roofBand(0xFF24252B.toInt(), 0xFF2A2420.toInt(), 0xFF1E2A26.toInt())
+                    else roofBand(0xFF9A9B9F.toInt(), 0xFFA45A3F.toInt(), 0xFF8E8F94.toInt())),
+                Expression.stop(55, Expression.color(if (dark) 0xFF1C1D22.toInt() else 0xFF86888E.toInt())))
             val top = FillExtrusionLayer("pulse-3d-roof", src).withSourceLayer("building").withProperties(
                 PropertyFactory.fillExtrusionColor(roof),
                 PropertyFactory.fillExtrusionBase(h),
@@ -133,7 +157,7 @@ object MapSources {
         }
     }
 
-    private val FACADES = listOf("pf_brick", "pf_plaster", "pf_stucco", "pf_concrete", "pf_stone", "pf_office", "pf_modern", "pf_glass")
+    private val FACADES = listOf("pf_house", "pf_shop", "pf_brick", "pf_plaster", "pf_stucco", "pf_concrete", "pf_stone", "pf_office", "pf_modern", "pf_glass")
 
     /** One wall picture (64 px, repeated over the building): a wall colour and a grid of windows; glass towers get mullions and a sky glint. */
     private fun facade(kind: String, dark: Boolean): android.graphics.Bitmap {
@@ -187,6 +211,31 @@ object MapSources {
                 c.drawColor(if (dark) 0xFF26282E.toInt() else 0xFFBFC2C6.toInt())
                 for (y in 0 until n step 16) { p.color = if (dark) 0xFF33363D.toInt() else 0xFFA9ADB3.toInt(); c.drawRect(0f, y.toFloat(), n.toFloat(), y + 4f, p)
                     for (x in 0 until n step 16) { p.color = if (dark) lit() else 0xFF7F98B0.toInt(); c.drawRect(x + 2f, y + 6f, x + 14f, y + 14f, p) } }
+            }
+            "pf_house" -> {
+                // a little candy house: a soft pastel wall, a door, two shuttered windows
+                val walls = intArrayOf(0xFFF3C9D6.toInt(), 0xFFCDE4C8.toInt(), 0xFFF6E0B0.toInt(), 0xFFC9DCF0.toInt(), 0xFFE6D4F0.toInt())
+                c.drawColor(if (dark) 0xFF2A2630.toInt() else walls[rnd.nextInt(walls.size)])
+                // windows
+                for (x in listOf(10, 40)) { p.color = if (dark) lit() else 0xFFFFFFFF.toInt(); c.drawRect(x.toFloat(), 14f, x + 14f, 34f, p)
+                    p.color = if (dark) 0xFF4A4A52.toInt() else 0xFF8AA8C6.toInt(); p.strokeWidth = 2f
+                    c.drawLine(x + 7f, 14f, x + 7f, 34f, p); c.drawLine(x.toFloat(), 24f, x + 14f, 24f, p) }
+                // door
+                p.color = if (dark) 0xFF1C1A20.toInt() else 0xFF8A5A3C.toInt(); c.drawRect(26f, 40f, 38f, 64f, p)
+                p.color = if (dark) 0xFF3A3038.toInt() else 0xFFF2C94C.toInt(); c.drawCircle(35f, 52f, 1.6f, p)
+                // a hint of eaves along the top
+                p.color = if (dark) 0xFF201C26.toInt() else 0xFF9A6B4A.toInt(); c.drawRect(0f, 0f, n.toFloat(), 4f, p)
+            }
+            "pf_shop" -> {
+                // a corner shop: a striped awning over a big window at street level, a plain floor above
+                c.drawColor(if (dark) 0xFF262229.toInt() else 0xFFE9E2D4.toInt())
+                // upper floor windows
+                for (x in listOf(8, 40)) { p.color = if (dark) lit() else 0xFF7F98B0.toInt(); c.drawRect(x.toFloat(), 8f, x + 16f, 24f, p) }
+                // shop glass
+                p.color = if (dark) 0xFF121821.toInt() else 0xFFBFD6EA.toInt(); c.drawRect(4f, 40f, 60f, 60f, p)
+                // awning stripes
+                for (x in 0 until n step 10) { p.color = if ((x / 10) % 2 == 0) 0xFFD6453B.toInt() else 0xFFF4F1EA.toInt(); c.drawRect(x.toFloat(), 32f, x + 10f, 40f, p) }
+                p.color = if (dark) 0xFF0D1016.toInt() else 0xFF9A3A32.toInt(); c.drawRect(0f, 39f, n.toFloat(), 41f, p)
             }
             else -> {
                 val top = if (dark) 0xFF0E1A2C.toInt() else 0xFF8DB6DA.toInt(); val bot = if (dark) 0xFF1B2D48.toInt() else 0xFF4F7FAE.toInt()

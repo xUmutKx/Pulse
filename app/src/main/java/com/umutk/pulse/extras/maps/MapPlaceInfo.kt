@@ -69,4 +69,49 @@ object MapPlaceInfo {
             ).also { cache[key] = it }
         }.getOrNull()
     }
+
+    /**
+     * A quick read of an OpenStreetMap `opening_hours` string for right now: true (open), false (closed) or null (can't tell).
+     * Handles the everyday cases — 24/7, day ranges/lists (Mo-Fr, Mo,We,Fr), several time ranges, a day marked off, and ranges
+     * that run past midnight. Anything fancier (public holidays, weeks of the month) falls through to null, so no wrong badge is shown.
+     */
+    fun openNow(raw: String): Boolean? {
+        val h = raw.trim().lowercase(); if (h.isEmpty()) return null
+        if (h.replace(" ", "") == "24/7") return true
+        if (Regex("ph|week|:\\s*\"|easter|sunrise|sunset").containsMatchIn(h)) return null
+        val cal = java.util.Calendar.getInstance()
+        val dow = (cal.get(java.util.Calendar.DAY_OF_WEEK) + 5) % 7 // Mo=0 … Su=6
+        val mins = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE)
+        val days = listOf("mo", "tu", "we", "th", "fr", "sa", "su")
+        fun dayMatches(dp: String): Boolean {
+            val d = dp.trim()
+            if (d.isEmpty() || d == "mo-su" || d == "daily") return true
+            for (tok in d.split(",")) {
+                val t = tok.trim(); if (t.isEmpty()) continue
+                if (t.contains("-")) {
+                    val a = days.indexOf(t.substringBefore("-").take(2)); val b = days.indexOf(t.substringAfter("-").take(2))
+                    if (a >= 0 && b >= 0) { if (a <= b) { if (dow in a..b) return true } else if (dow >= a || dow <= b) return true }
+                } else if (days.indexOf(t.take(2)) == dow) return true
+            }
+            return false
+        }
+        var sawToday = false
+        for (ruleRaw in h.split(";")) {
+            val rule = ruleRaw.trim(); if (rule.isEmpty()) continue
+            val m = Regex("\\d{1,2}:\\d{2}").find(rule)
+            val dayPart = if (m != null) rule.substring(0, m.range.first).trim() else rule.replace("off", "").replace("closed", "").trim()
+            val timePart = if (m != null) rule.substring(m.range.first) else ""
+            if (!dayMatches(dayPart)) continue
+            sawToday = true
+            if (m == null && (rule.contains("off") || rule.contains("closed"))) return false
+            for (r in Regex("(\\d{1,2}):(\\d{2})\\s*-\\s*(\\d{1,2}):(\\d{2})").findAll(timePart)) {
+                val (sh, sm, eh, em) = r.destructured
+                val s = sh.toInt() * 60 + sm.toInt(); var e = eh.toInt() * 60 + em.toInt()
+                if (e <= s) e += 24 * 60 // runs past midnight
+                val nowAdj = if (mins < s) mins + 24 * 60 else mins
+                if (mins in s..e || (e > 24 * 60 && nowAdj in s..e)) return true
+            }
+        }
+        return if (sawToday) false else null
+    }
 }

@@ -18,6 +18,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -133,6 +134,7 @@ fun MapsHub(back: () -> Unit) {
 
     // search, place, route, navigation
     var query by remember { mutableStateOf("") }
+    var searchFocused by remember { mutableStateOf(false) }
     val results = remember { mutableStateListOf<Place>() }
     var place by remember { mutableStateOf<Place?>(null) }
     var profile by remember { mutableStateOf(sp.getString("profile", "car") ?: "car") }
@@ -455,7 +457,7 @@ fun MapsHub(back: () -> Unit) {
                     }
                 }
             } else {
-                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
                     PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = {
                         val q = query.trim(); if (q.isEmpty()) return@PField
                         busy = true
@@ -469,19 +471,43 @@ fun MapsHub(back: () -> Unit) {
                     // ⋮: saved places, my places and offline areas (the layers panel), no back arrow (the back gesture leaves)
                     Box(Modifier.size(40.dp).clickable { panel = "layers"; reloadSaved() }, contentAlignment = Alignment.Center) { PIcon("more", ink, 20.dp) }
                 }
-                if (results.isNotEmpty()) Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    results.forEach { p ->
-                        Row(Modifier.fillMaxWidth().clickable {
-                            place = p; route = null; results.clear(); follow = false
-                            map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(16.0).tilt(if (threeD) 50.0 else 0.0).build()), 900)
-                        }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PIcon("location", T.accent, 20.dp)
-                            Column(Modifier.padding(start = 10.dp)) {
-                                Text(p.name, color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                // one row for a found place, a recent place or a starred place — tapping it opens the place
+                @Composable fun PlaceRow(p: Place, iconKey: String, tint: Color) =
+                    Row(Modifier.fillMaxWidth().clickable {
+                        place = p; route = null; results.clear(); follow = false; searchFocused = false; query = ""
+                        MapRecents.add(ctx, p)
+                        map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(16.0).tilt(if (threeD) 50.0 else 0.0).build()), 900)
+                    }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon(iconKey, tint, 20.dp)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(p.name, color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
+                if (results.isNotEmpty()) Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
+                    results.forEach { p -> PlaceRow(p, "location", T.accent) }
+                }
+                // nothing typed and the box is focused: show recent places and starred places to tap straight away
+                else if (searchFocused && query.isBlank()) {
+                    var placesTick by remember { mutableStateOf(0) }
+                    val recents = remember(searchFocused, placesTick) { MapRecents.all(ctx) }
+                    val stars = remember(searchFocused, placesTick) { MapBookmarks.all(ctx) }
+                    if (recents.isNotEmpty() || stars.isNotEmpty())
+                        Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                            if (stars.isNotEmpty()) {
+                                Text(tr("Starred", "Yıldızlı"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
+                                stars.take(6).forEach { p -> PlaceRow(p, "star", Color(0xFFF2B705)) }
+                            }
+                            if (recents.isNotEmpty()) {
+                                Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(tr("Recent", "Son bakılanlar"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.weight(1f))
+                                    Box(Modifier.clip(shape).clickable { MapRecents.clear(ctx); placesTick++ }.padding(horizontal = 8.dp, vertical = 2.dp)) {
+                                        Text(tr("Clear", "Temizle"), color = T.accent, fontSize = 12.sp)
+                                    }
+                                }
+                                recents.forEach { p -> PlaceRow(p, "navigation", ink.copy(alpha = .7f)) }
+                            }
+                        }
                 }
             }
             if (saveMsg.isNotBlank()) {
@@ -557,7 +583,16 @@ fun MapsHub(back: () -> Unit) {
                     info?.let { inf ->
                         val small = ink.copy(alpha = .75f)
                         if (inf.kind.isNotBlank()) Text(inf.kind.replaceFirstChar { it.uppercase() }, color = small, fontSize = 12.sp)
-                        if (inf.hours.isNotBlank()) Text(tr("Hours: ", "Saatler: ") + inf.hours, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (inf.hours.isNotBlank()) {
+                            val open = remember(inf) { MapPlaceInfo.openNow(inf.hours) }
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (open != null) Text(
+                                    if (open) tr("Open now", "Şu an açık") else tr("Closed", "Kapalı"),
+                                    color = Color.White, fontSize = 12.sp,
+                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(if (open) Color(0xFF1E8E52) else Color(0xFFB23A3A)).padding(horizontal = 8.dp, vertical = 2.dp))
+                                Text(inf.hours, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
                         if (inf.phone.isNotBlank() || inf.web.startsWith("http")) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (inf.phone.isNotBlank()) PChip(false, inf.phone) {
                                 runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + inf.phone.substringBefore(';').trim())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
