@@ -13,6 +13,9 @@ object BookmarkFetch {
     /** New links get their title and picture fetched as they are saved. */
     fun auto(c: Context) = p(c).getBoolean("autoFetch", true)
     fun setAuto(c: Context, on: Boolean) = p(c).edit().putBoolean("autoFetch", on).apply()
+    /** New links get a Pulse AI summary by themselves (on by default; nothing happens with no model set). */
+    fun autoAi(c: Context) = p(c).getBoolean("autoAi", true)
+    fun setAutoAi(c: Context, on: Boolean) = p(c).edit().putBoolean("autoAi", on).apply()
 
     class Meta(val title: String, val desc: String, val image: String)
 
@@ -82,6 +85,14 @@ object BookmarkFetch {
                 progress(i + 1, todo.size)
             }
             flush()
+            // new links are read by Pulse AI at once (the page's own text, read in the background): a short summary with no tap, when a model is set
+            if (autoAi(c)) todo.take(6).forEach { b ->
+                val cur = Bookmarks.load(c).firstOrNull { it.id == b.id } ?: return@forEach
+                if (cur.summary.isNotBlank()) return@forEach
+                val text = runCatching { BookmarkSummary.pageText(cur.url) }.getOrNull() ?: cur.desc.takeIf { it.length > 40 } ?: return@forEach
+                val sum = runCatching { kotlinx.coroutines.runBlocking { BookmarkSummary.ai(c.applicationContext, cur.shownTitle, text) } }.getOrNull()?.trim()
+                if (!sum.isNullOrBlank()) Bookmarks.edit(c, cur.id) { it.copy(summary = sum) }
+            }
         } finally { running.set(false) }
     }
 }
