@@ -257,8 +257,8 @@ private fun AppStorageSheet(pkg: String, o: AppOverview, close: () -> Unit) {
     val P = com.umutk.pulse.extras.blackout.Privilege
     fun shell(cmd: String, done: String) = scope.launch {
         val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (P.mode == P.Mode.None) runCatching { P.detect() }
-            if (P.mode == P.Mode.None) false else { P.run(cmd); true }
+            if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+            if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) false else { P.run(cmd); true }
         }
         note = if (ok) done else tr("Needs root or Shizuku.", "Root ya da Shizuku gerekir.")
     }
@@ -309,8 +309,8 @@ private fun AppBatterySheet(pkg: String, close: () -> Unit) {
     )
     fun set(m: Int) = scope.launch {
         val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            if (P.mode == P.Mode.None) runCatching { P.detect() }
-            if (P.mode == P.Mode.None) return@withContext false
+            if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+            if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) return@withContext false
             P.run(when (m) {
                 0 -> "cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
                 1 -> "cmd deviceidle whitelist -$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
