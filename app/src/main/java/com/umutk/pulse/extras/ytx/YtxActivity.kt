@@ -217,6 +217,21 @@ class YtxActivity : ComponentActivity() {
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    // closed for good (not a rotation) with nothing playing in the background: the cache of videos and thumbnails is cleaned on the spot
+    override fun onDestroy() {
+        val wipe = isFinishing && playerHolder?.isPlaying != true
+        super.onDestroy()
+        if (wipe) {
+            val app = applicationContext
+            Thread {
+                runCatching { MediaCache.wipe(app) }
+                runCatching { coil.Coil.imageLoader(app).diskCache?.clear() }
+                runCatching { java.io.File(app.cacheDir, "updates").deleteRecursively() }
+            }.start()
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         shortsPlayerHolder?.pause()

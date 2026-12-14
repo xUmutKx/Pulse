@@ -473,5 +473,15 @@ fun openInMusicPlayer(context: android.content.Context, video: VideoItem) {
             .setClassName(context.packageName, "com.umutk.pulse.extras.music.OpenAsMusicReceiver").putExtra("id", video.id).putExtra("title", video.title)
             .putExtra("channel", video.channel).putExtra("thumb", video.thumbnail))
     }
+    // the video window must not stay: auto picture-in-picture is turned off before leaving, and an open window is closed
+    runCatching {
+        var c: android.content.Context? = context
+        while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+        (c as? android.app.Activity)?.let { a ->
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S)
+                a.setPictureInPictureParams(android.app.PictureInPictureParams.Builder().setAutoEnterEnabled(false).build())
+            if (a.isInPictureInPictureMode) a.moveTaskToBack(true)
+        }
+    }
     runCatching { context.startActivity(Intent(context, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "music").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

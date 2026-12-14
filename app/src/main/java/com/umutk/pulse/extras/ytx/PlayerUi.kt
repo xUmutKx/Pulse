@@ -218,6 +218,8 @@ fun PlayerScreen(
     val cinemaThreshold = with(LocalDensity.current) { 110.dp.toPx() }
     // predictive: the page darkens while it is pulled down, then the cinema view fades in (and the page fades back in when it closes)
     var pullDim by remember { mutableStateOf(0f) }
+    // a small pull no longer opens the cinema view: it needs a real pull, and the page follows the finger on the way
+    val cinemaPull = with(LocalDensity.current) { 150.dp.toPx() }
     val viewFade = remember { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(item.id) { state.cinemaMode = false }
     LaunchedEffect(state.cinemaMode) {
@@ -265,12 +267,12 @@ fun PlayerScreen(
                 if (lower()) androidx.compose.ui.geometry.Offset.Zero else morph.nestedScroll.onPreScroll(available, source)
             override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
                 if (!lower()) return morph.nestedScroll.onPostScroll(consumed, available, source)
-                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f) { cinemaAcc += available.y; pullDim = (cinemaAcc / 220f).coerceIn(0f, 1f) * .7f; return androidx.compose.ui.geometry.Offset(0f, available.y) }
+                if (source == androidx.compose.ui.input.nestedscroll.NestedScrollSource.UserInput && available.y > 0f) { cinemaAcc += available.y; pullDim = (cinemaAcc / (cinemaPull * 1.6f)).coerceIn(0f, 1f) * .7f; return androidx.compose.ui.geometry.Offset(0f, available.y) }
                 return androidx.compose.ui.geometry.Offset.Zero
             }
             override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
                 if (!lower()) return morph.nestedScroll.onPreFling(available)
-                if (cinemaAcc > 140f) { state.cinemaMode = true; cinemaAcc = 0f; return available }
+                if (cinemaAcc > cinemaPull) { state.cinemaMode = true; cinemaAcc = 0f; return available }
                 cinemaAcc = 0f; pullDim = 0f
                 return androidx.compose.ui.unit.Velocity.Zero
             }
@@ -314,6 +316,7 @@ fun PlayerScreen(
                 )
                 shape = RoundRectClip(frame, lerpF(g.miniRadius, 0f, p.coerceIn(0f, 1f)))
                 clip = true
+                translationY = if (state.cinemaMode) 0f else (cinemaAcc * .45f).coerceAtMost(cinemaPull * .7f)
             }
             .drawBehind {
                 val p = morph.progress.value
@@ -657,11 +660,7 @@ private fun PlayerActions(state: PlayerState) {
         if (item != null) {
             ActionPill(
                 icon = Icons.Rounded.Download,
-                label = when {
-                    item.localUri != null -> I18n.t("downloaded", "Downloaded")
-                    state.isMusicMode -> "Download audio"
-                    else -> I18n.t("download", "Download")
-                },
+                label = null,
                 active = item.localUri != null,
                 flourish = Flourish.Pop,
                 shape = RoundedCornerShape(18.dp),
@@ -695,7 +694,7 @@ private fun PlayerActions(state: PlayerState) {
             }
             ActionPill(
                 icon = Icons.Rounded.Share,
-                label = I18n.t("share", "Share"),
+                label = null,
                 active = false,
                 flourish = Flourish.Pop,
                 shape = RoundedCornerShape(18.dp),
@@ -733,8 +732,7 @@ private fun AccountActions(state: PlayerState) {
     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
         ActionPill(
             icon = if (like == LikeStatus.Like) Icons.Rounded.ThumbUp else Icons.Outlined.ThumbUp,
-            // icons only (no counts): the row reads at a glance and does not jump when the number comes
-            label = null,
+            label = likes.takeIf { it >= 0 }?.let { formatCount(it) },
             active = like == LikeStatus.Like,
             flourish = Flourish.Pop,
             labelRollsUp = rising,
@@ -745,7 +743,7 @@ private fun AccountActions(state: PlayerState) {
         }
         ActionPill(
             icon = if (like == LikeStatus.Dislike) Icons.Rounded.ThumbDown else Icons.Outlined.ThumbDown,
-            label = null,
+            label = state.displayDislikes.takeIf { it >= 0 }?.let { formatCount(it) },
             active = like == LikeStatus.Dislike,
             flourish = Flourish.Droop,
             shape = RoundedCornerShape(topStart = 6.dp, bottomStart = 6.dp, topEnd = 18.dp, bottomEnd = 18.dp),
@@ -756,7 +754,7 @@ private fun AccountActions(state: PlayerState) {
     }
     ActionPill(
         icon = if (state.inWatchLater) Icons.Rounded.WatchLater else Icons.Outlined.WatchLater,
-        label = if (state.inWatchLater) I18n.t("saved", "Saved") else I18n.t("save", "Save"),
+        label = null,
         active = state.inWatchLater,
         flourish = Flourish.Drop,
         shape = RoundedCornerShape(18.dp),
@@ -2029,9 +2027,9 @@ private fun VideoDetailsBlock(
         )
         Spacer(Modifier.height(6.dp))
         val stats = listOfNotNull(
-            item.views.takeIf { it >= 0 }?.let { "${formatCount(it)} views" },
-            item.uploaded?.ifBlank { null },
-            details?.likes?.takeIf { it > 0 }?.let { "${formatCount(it)} likes" },
+            // a card from a list may come without views or date: the loaded page's own values fill them
+            (item.views.takeIf { it >= 0 } ?: details?.item?.views?.takeIf { it >= 0 })?.let { "${formatCount(it)} views" },
+            item.uploaded?.ifBlank { null } ?: details?.item?.uploaded?.ifBlank { null },
         ).joinToString(" · ")
         val hasDescription = !details?.description.isNullOrBlank()
         Row(
