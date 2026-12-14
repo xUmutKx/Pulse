@@ -57,9 +57,9 @@ object ModuleCore {
         Reporter.install(pkg, keys, ticked("fd_apps"), ticked("smart_apps"), ticked("pgmod_apps") || (sp.getStringSet("pgview_" + pkg, emptySet()) ?: emptySet()).isNotEmpty(), sp.getBoolean("hook_test", false))
         // the per-app colour switch (BlackOut > the app > Colours) turns every change off for this app: the grey, web, dark-page and recolour hooks below were still installed when it said "off"
         if (!RecolorRules.enabled(sp, pkg)) return
-        if (sp.getBoolean("web_black", true)) WebBlack.install(limit)
+        if (sp.getBoolean("web_black", false)) WebBlack.install(limit)
         // dark web pages in this app (Dark Reader style): black from the first frame, light pages turned dark; off in BlackOut or per app
-        if (sp.getBoolean(WebDark.KEY, true) && pkg !in (sp.getStringSet(WebDark.OFF, emptySet()) ?: emptySet()) && !pkg.contains("inputmethod", true) && !pkg.contains("keyboard", true))
+        if (sp.getBoolean(WebDark.KEY, false) && pkg !in (sp.getStringSet(WebDark.OFF, emptySet()) ?: emptySet()) && !pkg.contains("inputmethod", true) && !pkg.contains("keyboard", true))
             WebDark.install(sp.getBoolean(WebDark.FILTER, false))
         if (ticked("fd_apps")) ForceDarkHooks.install()
         if (ticked("smart_apps")) PageHooks.install(PageDark.Cfg(0x000000, 0xEBEBEB, true), smart = true)
@@ -72,7 +72,7 @@ object ModuleCore {
         // "every app automatically": whites turn black where the app has no rules of its own. Only the cheap colour lookups are hooked for it (never the drawing hooks below),
         // and never inside a keyboard: hooking every draw call of every app made the phone stutter
         val isKeyboard = pkg.contains("inputmethod", true) || pkg.contains("keyboard", true) || pkg.contains("latin", true)
-        val auto = if (own.isEmpty() && RecolorRules.enabled(sp, pkg) && !isKeyboard && sp.getBoolean("lsp_auto", true) && pkg !in (sp.getStringSet("lsp_auto_off", emptySet()) ?: emptySet())) Recolor.auto() else emptyList()
+        val auto = if (own.isEmpty() && RecolorRules.enabled(sp, pkg) && !isKeyboard && sp.getBoolean("lsp_auto", false) && pkg !in (sp.getStringSet("lsp_auto_off", emptySet()) ?: emptySet())) Recolor.auto() else emptyList()
         (own + auto).takeIf { it.isNotEmpty() }?.let { rules ->
             Recolor.install(rules, drawing = own.isNotEmpty())
             // a light color turned fully dark by the user's own rule: apps that paint their page as a picture (Samsung Notes, readers) are not reached by flat-fill rules, so big light pictures, fills and dark text follow the same target color
