@@ -312,7 +312,20 @@ fun WidgetPickDialog(onPick: (AppWidgetProviderInfo) -> Unit, onDismiss: () -> U
                 fun wide(i: AppWidgetProviderInfo) = cells(i.minWidth) >= 3 || i.minWidth >= 2.2f * i.minHeight
                 if (flat == null && tab == 1 && app == null) LazyVerticalGrid(GridCells.Fixed(3), Modifier.fillMaxWidth().heightIn(max = 440.dp), verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     gridItems(apps, key = { it.first }) { (pkg, list) ->
-                        val icon = remember(pkg) { runCatching { pm.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap() }.getOrNull() }
+                        val amo = w.id == "amoled" || com.umutk.pulse.T.id == "amoled"
+                        // AMOLED: every app's picture as a white glyph on a black squircle (the first apps kept their colour pictures)
+                        val icon = remember(pkg, amo) { runCatching {
+                            val d = pm.getApplicationIcon(pkg)
+                            if (!amo) d.toBitmap(96, 96).asImageBitmap() else {
+                                val g = com.umutk.pulse.extras.palette.core.icon.GlyphExtractor.extract(d, 96).mask
+                                val b = android.graphics.Bitmap.createBitmap(96, 96, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
+                                c.drawRoundRect(0f, 0f, 96f, 96f, 30f, 30f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.BLACK })
+                                val k = 54f / maxOf(g.width, g.height); val gw = (g.width * k).toInt().coerceAtLeast(1); val gh = (g.height * k).toInt().coerceAtLeast(1)
+                                val sc = android.graphics.Bitmap.createScaledBitmap(g, gw, gh, true)
+                                c.drawBitmap(sc.extractAlpha(), (96 - gw) / 2f, (96 - gh) / 2f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+                                b.asImageBitmap()
+                            }
+                        }.getOrNull() }
                         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(w.panel).clickable { app = pkg }.padding(vertical = 10.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             if (icon != null) Image(icon, null, Modifier.size(36.dp)) else PIcon("apps", w.text, 32.dp)
                             Spacer(Modifier.height(6.dp))
