@@ -6,6 +6,7 @@ import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -73,6 +74,8 @@ object OfPen {
     /** the pen writes without choosing the pen tool first */
     var direct by mutableStateOf(true)
     var barOn by mutableStateOf(true)
+    /** pen mode: only the pen writes; a finger on the page always scrolls and pinches, even with the pen tool on (a hand resting on the screen leaves no lines) */
+    var penOnly by mutableStateOf(false)
     /** tucked into the edge: only a thin tab shows */
     var barTucked by mutableStateOf(false)
     var barRight by mutableStateOf(true)
@@ -83,19 +86,19 @@ object OfPen {
     fun load(c: android.content.Context) {
         if (loaded) return; loaded = true
         val sp = c.getSharedPreferences(SP, 0)
-        direct = sp.getBoolean("direct", true); barOn = sp.getBoolean("bar", true); barTucked = sp.getBoolean("tucked", false)
+        direct = sp.getBoolean("direct", true); penOnly = sp.getBoolean("pen_only", false); barOn = sp.getBoolean("bar", true); barTucked = sp.getBoolean("tucked", false)
         barRight = sp.getBoolean("right", true); barY = sp.getFloat("y", .6f)
         sp.getString("items", null)?.let { s -> barItems = s.split(',').filter { it.isNotBlank() } }
     }
 
     fun save(c: android.content.Context) {
-        c.getSharedPreferences(SP, 0).edit().putBoolean("direct", direct).putBoolean("bar", barOn).putBoolean("tucked", barTucked)
+        c.getSharedPreferences(SP, 0).edit().putBoolean("direct", direct).putBoolean("pen_only", penOnly).putBoolean("bar", barOn).putBoolean("tucked", barTucked)
             .putBoolean("right", barRight).putFloat("y", barY).putString("items", barItems.joinToString(",")).apply()
     }
 }
 
 /** One quick action for the round menu and the floating button: a stable id (kept in the settings), a Fluent icon and whether it is on now. */
-class PenAct(val id: String, val label: String, val icon: String, val on: Boolean = false, val enabled: Boolean = true, val click: () -> Unit)
+class PenAct(val id: String, val label: String, val icon: String, val on: Boolean = false, val enabled: Boolean = true, val long: (() -> Unit)? = null, val click: () -> Unit)
 
 /** True when the point (fractions of the page) touches the mark: within a finger of a line, or inside a text box. */
 internal fun annHit(a: PAnn, p: Offset, w: Float, h: Float, paint: android.graphics.Paint, reach: Float): Boolean {
@@ -157,12 +160,13 @@ internal fun Modifier.ofStylus(key: Any?, tool: () -> Int, onLive: (List<Offset>
 
 private fun penShape(theme: OfTheme, r: androidx.compose.ui.unit.Dp): Shape = if (theme.classic) RectangleShape else RoundedCornerShape(r)
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun PenCell(theme: OfTheme, a: PenAct, size: androidx.compose.ui.unit.Dp, round: Boolean, onDone: () -> Unit) {
     val pal = theme.pal
     val bg = if (a.on) pal.accent.copy(alpha = .22f) else Color.Transparent
     Box(Modifier.size(size).clip(if (round && !theme.classic) CircleShape else penShape(theme, 10.dp)).background(bg)
-        .clickable(enabled = a.enabled) { a.click(); onDone() }.alpha(if (a.enabled) 1f else .4f), contentAlignment = Alignment.Center) {
+        .combinedClickable(enabled = a.enabled, onLongClick = a.long?.let { l -> { l(); onDone() } }) { a.click(); onDone() }.alpha(if (a.enabled) 1f else .4f), contentAlignment = Alignment.Center) {
         PIcon(a.icon, if (a.on) pal.accent else pal.ink, (size.value * .46f).dp)
     }
 }
@@ -281,6 +285,10 @@ fun PenCustomize(theme: OfTheme, all: List<PenAct>, onClose: () -> Unit) {
                 Row(Modifier.fillMaxWidth().clickable { OfPen.direct = !OfPen.direct; OfPen.save(ctx) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("The pen writes without the pen tool", "Kalem, kalem aracı seçmeden yazsın"), Modifier.weight(1f), fontSize = 14.sp)
                     PSwitch(OfPen.direct, { OfPen.direct = it; OfPen.save(ctx) })
+                }
+                Row(Modifier.fillMaxWidth().clickable { OfPen.penOnly = !OfPen.penOnly; OfPen.save(ctx) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Pen mode: fingers never draw", "Kalem modu: parmak çizmez"), Modifier.weight(1f), fontSize = 14.sp)
+                    PSwitch(OfPen.penOnly, { OfPen.penOnly = it; OfPen.save(ctx) })
                 }
                 all.forEach { a ->
                     val on = a.id in chosen
