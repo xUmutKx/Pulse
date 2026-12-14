@@ -288,6 +288,8 @@ private fun ItemPic(c: Context, it: PItem, st: PStyle) {
         "setting" -> GlyphTile("setting", st)
         "web" -> GlyphTile("web", st)
         // a Toolkit tool: its own icon from the look's set on a round tile
+        // the compass and the level work right on the panel (a live needle, a live bubble); a tap still opens the full tool
+        "tool" if it.a == "compass" || it.a == "compassandlevel" || it.a == "level" -> LiveSensorTile(it.a == "level", s, st.tile, st.text)
         "tool" -> Box(Modifier.size(s).clip(CircleShape).background(st.tile), contentAlignment = Alignment.Center) {
             com.umutk.pulse.PIcon(com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.icon ?: "toolbox", st.text, s * .5f)
         }
@@ -664,3 +666,45 @@ internal object PanelsDrag {
     fun start() { progress = 0f; open = true; following = true }
     fun release(stay: Boolean) { open = stay; following = false }
 }
+
+/** A round tile that is the tool itself: a compass needle that points north, or a level's bubble, from the phone's sensors while the panel is open. */
+@androidx.compose.runtime.Composable
+private fun LiveSensorTile(level: Boolean, s: androidx.compose.ui.unit.Dp, bg: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var az by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var tx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var ty by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    androidx.compose.runtime.DisposableEffect(level) {
+        val sm = c.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager
+        val rot = FloatArray(9); val ori = FloatArray(3)
+        val l = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                if (e.sensor.type == android.hardware.Sensor.TYPE_ROTATION_VECTOR) {
+                    android.hardware.SensorManager.getRotationMatrixFromVector(rot, e.values); android.hardware.SensorManager.getOrientation(rot, ori)
+                    val d = Math.toDegrees(ori[0].toDouble()).toFloat(); var diff = d - az; while (diff > 180) diff -= 360; while (diff < -180) diff += 360; az += diff * .25f
+                } else { tx += ((-e.values[0] / 9.81f).coerceIn(-1f, 1f) - tx) * .3f; ty += ((e.values[1] / 9.81f).coerceIn(-1f, 1f) - ty) * .3f }
+            }
+            override fun onAccuracyChanged(sn: android.hardware.Sensor?, a: Int) {}
+        }
+        val sensor = sm.getDefaultSensor(if (level) android.hardware.Sensor.TYPE_ACCELEROMETER else android.hardware.Sensor.TYPE_ROTATION_VECTOR)
+        if (sensor != null) sm.registerListener(l, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
+        onDispose { sm.unregisterListener(l) }
+    }
+    androidx.compose.foundation.Canvas(Modifier.size(s).clip(CircleShape).background(bg)) {
+        val r = size.minDimension / 2f; val cx = size.width / 2f; val cy = size.height / 2f
+        drawCircle(ink.copy(alpha = .35f), r * .82f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+        if (level) {
+            drawLine(ink.copy(alpha = .35f), androidx.compose.ui.geometry.Offset(cx - r * .3f, cy), androidx.compose.ui.geometry.Offset(cx + r * .3f, cy), 1.5f)
+            drawLine(ink.copy(alpha = .35f), androidx.compose.ui.geometry.Offset(cx, cy - r * .3f), androidx.compose.ui.geometry.Offset(cx, cy + r * .3f), 1.5f)
+            val flat = kotlin.math.abs(tx) < .03f && kotlin.math.abs(ty) < .03f
+            drawCircle(if (flat) androidx.compose.ui.graphics.Color(0xFF4CD964) else ink, r * .2f, androidx.compose.ui.geometry.Offset(cx + tx * r * .6f, cy + ty * r * .6f))
+        } else {
+            androidx.compose.ui.graphics.drawscope.rotate(-az, androidx.compose.ui.geometry.Offset(cx, cy)) {
+                val n = androidx.compose.ui.graphics.Path().apply { moveTo(cx, cy - r * .7f); lineTo(cx + r * .14f, cy); lineTo(cx - r * .14f, cy); close() }
+                val so = androidx.compose.ui.graphics.Path().apply { moveTo(cx, cy + r * .7f); lineTo(cx + r * .14f, cy); lineTo(cx - r * .14f, cy); close() }
+                drawPath(n, androidx.compose.ui.graphics.Color(0xFFE5484D)); drawPath(so, ink.copy(alpha = .8f))
+            }
+        }
+    }
+}
+
