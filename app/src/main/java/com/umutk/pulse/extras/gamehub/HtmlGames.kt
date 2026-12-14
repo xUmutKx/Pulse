@@ -214,8 +214,18 @@ class HtmlGameActivity : Activity() {
                             finish()
                         }
                     }
+                    view.evaluateJavascript(TouchPad.JS, null)
                     if (runner != null || isFinishing) return
-                    runner = ShotRunner(this@HtmlGameActivity, view, HtmlGames.PREFIX + id, false, { cb -> cb(true) }, { }).also { it.start() }
+                    // the cover is a frame of the game itself: never the title page or a menu (a visible "New journey" / pause button means not in the game)
+                    val inGame: ((Boolean) -> Unit) -> Unit = { cb -> view.evaluateJavascript("(function(){return ![...document.querySelectorAll('button,a,div')].some(function(b){return b.offsetParent&&b.children.length==0&&/^(New journey|Continue|Resume)\\b/i.test((b.textContent||'').trim())})})()") { r -> cb(r == "true") } }
+                    runner = ShotRunner(this@HtmlGameActivity, view, HtmlGames.PREFIX + id, false, inGame, { }).also { it.start() }
+                }
+                // the page is kept on the phone after the first visit (and fetched while online), so the game opens with no connection too
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    if (request.method != "GET") return null
+                    val u = request.url; val home = Uri.parse(online.url).host ?: return null
+                    if (u.host != home) return null
+                    return OfflineCopy.serve(this@HtmlGameActivity, base, u.toString())
                 }
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val h = request.url.host ?: return true
@@ -354,3 +364,51 @@ internal object ArcadePack {
         if (com.umutk.pulse.extras.store.StoreInstaller.state(c, m) != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) runCatching { com.umutk.pulse.extras.store.StoreInstaller.download(c.applicationContext, m) }
     }
 }
+
+/** A web game's files kept on the phone: fetched fresh when online (and saved), read from the saved copy when not. */
+internal object OfflineCopy {
+    fun serve(c: Context, base: File, url: String): WebResourceResponse? {
+        val key = java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+        val dir = File(base, "offline").apply { mkdirs() }
+        val f = File(dir, key); val m = File(dir, "$key.type")
+        runCatching {
+            val con = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            con.connectTimeout = 4000; con.readTimeout = 15000
+            con.setRequestProperty("User-Agent", android.webkit.WebSettings.getDefaultUserAgent(c))
+            if (con.responseCode in 200..299) {
+                val tmp = File(dir, "$key.part"); con.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                tmp.renameTo(f); m.writeText(con.contentType ?: "")
+            }
+            con.disconnect()
+        }
+        if (!f.isFile) return null
+        val ct = runCatching { m.readText() }.getOrDefault("").ifEmpty { if (url.endsWith("/") || url.endsWith(".html")) "text/html" else "application/octet-stream" }
+        val mime = ct.substringBefore(';').trim(); val cs = Regex("charset=([^;]+)").find(ct)?.groupValues?.get(1) ?: if (mime.startsWith("text/") || mime.contains("javascript")) "utf-8" else null
+        return WebResourceResponse(mime, cs, f.inputStream())
+    }
+}
+
+/** On-screen controls for a keyboard-and-mouse web game on a phone: a stick for WASD on the left, a stick that aims on the right, and its keys as buttons. */
+internal object TouchPad {
+    val JS = """(function(){if(window.__pp||!('ontouchstart' in window))return;window.__pp=1;
+var K=function(t,c){document.dispatchEvent(new KeyboardEvent(t,{code:c,key:c.replace('Key',''),bubbles:true}))};
+var M=function(t,x,y){var o={clientX:x,clientY:y,button:0,bubbles:true};(document.elementFromPoint(innerWidth/2,innerHeight/2)||document.body).dispatchEvent(new MouseEvent(t,o))};
+var st=document.createElement('style');st.textContent='.pp{position:fixed;z-index:2147483647;touch-action:none;user-select:none;-webkit-user-select:none}.ppS{width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.22);bottom:26px}.ppK{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);color:#fff;font:600 13px sans-serif;display:flex;align-items:center;justify-content:center}.ppN{position:absolute;left:40px;top:40px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.35)}';document.head.appendChild(st);
+function stick(left,move){var d=document.createElement('div');d.className='pp ppS';d.style[left?'left':'right']='26px';var n=document.createElement('div');n.className='ppN';d.appendChild(n);document.body.appendChild(d);var id=null,held={};
+function set(c,on){if(!!held[c]==on)return;held[c]=on;K(on?'keydown':'keyup',c)}
+function up(){id=null;n.style.transform='';if(move){['KeyW','KeyS','KeyA','KeyD'].forEach(function(c){set(c,false)})}}
+function mv(t){var r=d.getBoundingClientRect(),x=t.clientX-r.left-64,y=t.clientY-r.top-64,l=Math.hypot(x,y),k=l>44?44/l:1;x*=k;y*=k;n.style.transform='translate('+x+'px,'+y+'px)';
+if(move){set('KeyW',y<-14);set('KeyS',y>14);set('KeyA',x<-14);set('KeyD',x>14)}else{M('mousemove',innerWidth/2+x/44*innerWidth*.45,innerHeight/2+y/44*innerHeight*.45)}}
+d.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();var t=e.changedTouches[0];id=t.identifier;mv(t)},{passive:false});
+d.addEventListener('touchmove',function(e){e.preventDefault();e.stopPropagation();for(var t of e.changedTouches)if(t.identifier==id)mv(t)},{passive:false});
+d.addEventListener('touchend',function(e){e.preventDefault();up()},{passive:false});d.addEventListener('touchcancel',up)}
+stick(true,true);stick(false,false);
+var keys=[['Fire','fire',170,60],['Shift','ShiftLeft',170,124],['F','KeyF',230,40],['E','KeyE',230,100],['J','KeyJ',230,160],['C','KeyC',290,70],['T','KeyT',290,130]];
+keys.forEach(function(k){var b=document.createElement('div');b.className='pp ppK';b.textContent=k[0];b.style.right=k[2]+'px';b.style.bottom=k[3]+'px';document.body.appendChild(b);
+b.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();b.style.background='rgba(255,255,255,.3)';if(k[1]=='fire')M('mousedown',innerWidth/2,innerHeight/2);else K('keydown',k[1])},{passive:false});
+b.addEventListener('touchend',function(e){e.preventDefault();b.style.background='';if(k[1]=='fire')M('mouseup',innerWidth/2,innerHeight/2);else K('keyup',k[1])},{passive:false})});
+[['M','KeyM'],['N','KeyN'],['Q','KeyQ'],['L','KeyL'],['Esc','Escape']].forEach(function(k,i){var b=document.createElement('div');b.className='pp ppK';b.style.width=b.style.height='38px';b.style.fontSize='11px';b.textContent=k[0];b.style.top='12px';b.style.right=(12+i*46)+'px';document.body.appendChild(b);
+b.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();K('keydown',k[1]);setTimeout(function(){K('keyup',k[1])},80)},{passive:false})});
+})()"""
+}
+
