@@ -54,7 +54,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /** Extensions the Pulse file manager hands to the Office viewer. */
-val OF_EXTS = setOf("docx", "xlsx", "pptx", "pdf", "csv", "rtf", "doc", "xls", "ppt", "xlt", "pps", "pot")
+val OF_EXTS = setOf("docx", "xlsx", "pptx", "pdf", "csv", "rtf", "doc", "xls", "ppt", "xlt", "pps", "pot", "pptm", "ppsx", "ppsm", "potx", "potm")
 
 /** Opens [f] in the Office viewer (editable where the app allows it). */
 fun ofOpen(ctx: Context, f: File, lookDefault: String? = null) = ofOpenUri(ctx, Uri.fromFile(f), lookDefault)
@@ -97,7 +97,7 @@ class OfficeViewActivity : ComponentActivity() {
     private var pendingSave by mutableStateOf<Pair<(File) -> Unit, (String) -> Unit>?>(null)
     /** "TXT olarak kaydet" asks for a .txt target; the text is the screen's current content */
     private var txtAsk by mutableStateOf(false)
-    private val convExt get() = name.substringAfterLast('.', "").lowercase().let { if (it in setOf("doc", "rtf", "odt", "dotx")) "docx" else if (it in setOf("xls", "xlt")) "xlsx" else if (it in setOf("ppt", "pps", "pot")) "pptx" else null }
+    private val convExt get() = name.substringAfterLast('.', "").lowercase().let { if (it in setOf("doc", "rtf", "odt", "dotx")) "docx" else if (it in setOf("xls", "xlt")) "xlsx" else if (it in setOf("ppt", "pps", "pot", "pptm", "ppsx", "ppsm", "potx", "potm")) "pptx" else null }
     private var name = ""
     private var srcFile: File? = null
     private var srcUri: Uri? = null

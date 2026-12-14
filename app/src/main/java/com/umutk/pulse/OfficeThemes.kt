@@ -317,7 +317,7 @@ fun ofKindOf(name: String, mime: String? = null): OfKind? {
     return when {
         e in setOf("docx", "doc", "rtf", "txt", "odt", "dotx") -> OfKind.WORD
         e in setOf("xlsx", "xls", "xlt", "csv", "tsv", "xlsm") -> OfKind.EXCEL
-        e in setOf("pptx", "ppt", "ppsx", "pps", "pot") -> OfKind.PPT
+        e in setOf("pptx", "ppt", "ppsx", "pps", "pot", "pptm", "ppsm", "potx", "potm") -> OfKind.PPT
         e == "pdf" -> OfKind.PDF
         mime == null -> null
         mime.contains("wordprocessingml") || mime == "application/msword" || mime == "application/rtf" -> OfKind.WORD

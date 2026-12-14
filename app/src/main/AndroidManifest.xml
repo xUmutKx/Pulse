@@ -777,6 +777,16 @@
                 <data android:scheme="file" android:mimeType="application/vnd.ms-excel" />
                 <data android:scheme="content" android:mimeType="application/vnd.ms-powerpoint" />
                 <data android:scheme="file" android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:scheme="content" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.slideshow" />
+                <data android:scheme="file" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.slideshow" />
+                <data android:scheme="content" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.template" />
+                <data android:scheme="file" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.template" />
+                <data android:scheme="content" android:mimeType="application/vnd.ms-powerpoint.presentation.macroEnabled.12" />
+                <data android:scheme="file" android:mimeType="application/vnd.ms-powerpoint.presentation.macroEnabled.12" />
+                <data android:scheme="content" android:mimeType="application/vnd.ms-powerpoint.slideshow.macroEnabled.12" />
+                <data android:scheme="file" android:mimeType="application/vnd.ms-powerpoint.slideshow.macroEnabled.12" />
+                <data android:scheme="content" android:mimeType="application/vnd.ms-powerpoint.template.macroEnabled.12" />
+                <data android:scheme="file" android:mimeType="application/vnd.ms-powerpoint.template.macroEnabled.12" />
                 <data android:scheme="content" android:mimeType="text/plain" />
                 <data android:scheme="file" android:mimeType="text/plain" />
             </intent-filter>
@@ -793,6 +803,13 @@
                 <data android:pathPattern=".*\\.doc" />
                 <data android:pathPattern=".*\\.xls" />
                 <data android:pathPattern=".*\\.ppt" />
+                <data android:pathPattern=".*\\.pptm" />
+                <data android:pathPattern=".*\\.ppsx" />
+                <data android:pathPattern=".*\\.ppsm" />
+                <data android:pathPattern=".*\\.pps" />
+                <data android:pathPattern=".*\\.potx" />
+                <data android:pathPattern=".*\\.potm" />
+                <data android:pathPattern=".*\\.pot" />
                 <data android:pathPattern=".*\\.txt" />
             </intent-filter>
             <intent-filter>
@@ -808,6 +825,13 @@
                 <data android:pathPattern=".*\\.doc" />
                 <data android:pathPattern=".*\\.xls" />
                 <data android:pathPattern=".*\\.ppt" />
+                <data android:pathPattern=".*\\.pptm" />
+                <data android:pathPattern=".*\\.ppsx" />
+                <data android:pathPattern=".*\\.ppsm" />
+                <data android:pathPattern=".*\\.pps" />
+                <data android:pathPattern=".*\\.potx" />
+                <data android:pathPattern=".*\\.potm" />
+                <data android:pathPattern=".*\\.pot" />
                 <data android:pathPattern=".*\\.txt" />
             </intent-filter>
         </activity>
