@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -234,6 +235,8 @@ private fun PptEditor(m: PptModel, doc: OfDoc, theme: OfTheme) {
         OAct(tr("From start", "Baştan"), "Slide Show", Icons.Outlined.Slideshow, cap = tr("Start", "Başlat")) { cur = 0; sel = null; show = true },
         OAct(tr("From current", "Bu slayttan"), "Slide Show", Icons.Outlined.PlayArrow, png = "run", cap = tr("Start", "Başlat")) { sel = null; show = true },
         OAct(tr("Notes", "Notlar"), "View", Icons.Outlined.Notes, on = notesOn, cap = tr("Show", "Göster")) { notesOn = !notesOn },
+        // dark (AMOLED) slides on or off right here, for this and every deck
+        OAct(tr("Dark slides", "Koyu slaytlar"), "View", Icons.Outlined.DarkMode, on = OfficePrefs.darkPages, cap = tr("Show", "Göster")) { OfficePrefs.setDarkPages(ctx, !OfficePrefs.darkPages) },
     )
     val pal = theme.pal
     SideEffect { if (!inPip) OfficePipShape.ratio = (m.cx / m.cy).toFloat() }
@@ -359,11 +362,16 @@ fun PptSlideView(m: PptModel, r: PRender, width: Dp, sel: Element?, edit: Boolea
     onSize: (PShape, Float, Float) -> Unit = { _, _, _ -> }, onLong: (PShape) -> Unit = { }, onTap: (PShape?) -> Unit) {
     val d = LocalDensity.current
     val k = with(d) { width.toPx() } / m.cx
-    Box(Modifier.size(width, with(d) { (m.cy * k).toDp() }).clipToBounds().background(if (OfficePrefs.darkPages && r.bg == -1) OfficePrefs.pageBgC else Color(r.bg))
+    val dark = OfficePrefs.darkPages && r.bg == -1
+    Box(Modifier.size(width, with(d) { (m.cy * k).toDp() }).clipToBounds().background(if (dark) OfficePrefs.pageBgC else Color(r.bg))
         .then(if (edit) Modifier.pointerInput(r) { detectTapGestures { onTap(null) } } else Modifier)) {
-        r.shapes.forEach { PptShapeView(m, it, k, edit && it.el === sel, edit, onTap, { dx, dy -> onMove(it, dx, dy) }, { dw, dh -> onSize(it, dw, dh) }, { onLong(it) }) }
+        // a white slide made dark: every dark text on it turns light (only pure black did, so dark grey text vanished and the slides looked all black)
+        androidx.compose.runtime.CompositionLocalProvider(LocalPptDark provides dark) { r.shapes.forEach { PptShapeView(m, it, k, edit && it.el === sel, edit, onTap, { dx, dy -> onMove(it, dx, dy) }, { dw, dh -> onSize(it, dw, dh) }, { onLong(it) }) } }
     }
 }
+
+private val LocalPptDark = androidx.compose.runtime.compositionLocalOf { false }
+private fun pptLum(c: Int) = (.299f * ((c shr 16) and 255) + .587f * ((c shr 8) and 255) + .114f * (c and 255)) / 255f
 
 @Composable
 private fun PptShapeView(m: PptModel, s: PShape, k: Float, selected: Boolean, edit: Boolean, onTap: (PShape?) -> Unit, onMove: (Float, Float) -> Unit, onSize: (Float, Float) -> Unit, onLong: () -> Unit) {
@@ -423,13 +431,14 @@ private fun PptShapeView(m: PptModel, s: PShape, k: Float, selected: Boolean, ed
 @Composable
 private fun PptParas(paras: List<PPara>, k: Float, anchor: Int, modifier: Modifier) {
     val d = LocalDensity.current
+    val dark = LocalPptDark.current
     Column(modifier, verticalArrangement = when (anchor) { 1 -> Arrangement.Center; 2 -> Arrangement.Bottom; else -> Arrangement.Top }) {
         paras.forEach { p ->
             val base = p.runs.firstOrNull()?.sizePt ?: 18f
             val str = buildAnnotatedString {
                 if (p.bullet) append("•  ")
                 p.runs.forEach { r ->
-                    withStyle(SpanStyle(color = if (OfficePrefs.darkPages && r.color == 0xFF000000.toInt()) OfficePrefs.pageFgC else Color(r.color), fontSize = with(d) { (r.sizePt * 12700f * k).toSp() },
+                    withStyle(SpanStyle(color = if (dark && pptLum(r.color) < .45f) OfficePrefs.pageFgC else Color(r.color), fontSize = with(d) { (r.sizePt * 12700f * k).toSp() },
                         background = r.hl?.let { Color(it) } ?: Color.Unspecified, fontWeight = if (r.bold) FontWeight.Bold else null, fontStyle = if (r.italic) FontStyle.Italic else null,
                         textDecoration = if (r.under) TextDecoration.Underline else null)) { append(r.text) }
                 }
