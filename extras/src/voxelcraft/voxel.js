@@ -33,6 +33,8 @@ var VxKV={db:null,m:new Map(),done:new Set(),q:new Map(),
  /* a deleted world: its chunks go from memory and the database */
  del(pre){for(const k of[...this.m.keys()])if(k.startsWith(pre))this.m.delete(k);for(const k of[...this.q.keys()])if(k.startsWith(pre))this.q.delete(k);for(const d of[...this.done])if((d+"|").startsWith(pre)||d.startsWith(pre))this.done.delete(d);
   const db=this.db;if(db)try{db.transaction("c","readwrite").objectStore("c").delete(IDBKeyRange.bound(pre,pre+"￿"))}catch(e){}}};
+/* the Dungeons gear drawn as 16×16 pixel pictures in the classic item style (thin blades, dark outline, two or three shades) */
+var VX_PIX={1450:[["................",".............o..","............owo.","...........owwo.","..........owso..",".........owso...","........owso....","...o...owso.....","..ogo.owso......","...ogowso.......","...oGwso........","...ohgo.........","..ohoogo........",".oho..o.........","oGo.............",".o.............."],{"w":"#eef2f6","s":"#9aa3ad","g":"#e8c35a","G":"#a8802a","h":"#5a3a1e","o":"#1b1b20"}],1451:[["................","......oooooo....","....oocccccHo...","...occCCCChHHo..","..ocCCooohHoo...","...ooo..ohHo....",".......ohHo.....","......ohHo......","......ohHo......",".....ohHo.......",".....ohHo.......","....ohHo........","...ohHo.........","...ohHo.........","..ohHo..........","...oo..........."],{"h":"#4a3423","H":"#2e2016","c":"#9ffff2","C":"#3fc9b8","o":"#101418"}],1452:[[".............oo.","............oPpo","...........oPPpo",".......ooooPPPpo","......oPPPPPpPpo",".......oPqqPPPpo","........oPPPpPpo",".......ohooPPPpo",".......oho.oPPpo","......oho...oPpo",".....oho.....oo.","....oho.........","....oho.........","...oho..........","..oho...........","...o............"],{"h":"#6a4a2a","p":"#e0c2ff","P":"#9a5ae6","q":"#5d2f99","o":"#160f20"}],1453:[["................","................",".....ooooooo....","....obBbBbBbo...","...obbBbBbBbo...","..obbbbbbbbbo...","..obbbbblbbbo...","..obbbblllbbo...","..obbbbblbbbo...","..obbbblbbbbo...","...obbbbbbbbo...","...oyyyyyyyyo...","....oyyyyyyo....","....oBBBBBBo....",".....oooooo.....","................"],{"b":"#59c8ff","B":"#2a7ab8","y":"#f2c84a","l":"#fffbe0","o":"#0d1822"}],1454:[["................","................","......ooo....o..",".....oiiio..oio.","....oIoooiooio..","...oIsoo.oihHo..","....oossoohio...","......oossHoio..",".......ohHssoio.","......ohHooosio.",".....ohHo...oIo.","....ohHo.....o..","...ohHo.........","..ohHo..........","...oo...........","................"],{"h":"#7a5432","H":"#523621","i":"#c8f4ff","I":"#6fc2e0","s":"#dcdcdc","o":"#10161c"}],1455:[["................","......oooo......",".....okkkko.....",".....oCccCo.....",".....oCccCo.....","....oCcvvcCo....","....oCccccCo....","...oCccccccCo...","...oCccccccCo...","..oCccccccccCo..","..oCccccccccCo..",".oCccccccccccCo.",".oCccccccccccCo.",".ococococococoCo","..o.o.o.o.o.o.o.","................"],{"c":"#6b3fb5","C":"#3d2170","k":"#2a1450","v":"#c69bff","o":"#0e0718"}],1456:[["................","................","......oooo......",".....owwwwo.....","....ooweewoo....","...oGoWWWWoGo...","...oggwwwwggo...","....oowggwoo....",".....owwwwo.....",".....oWWWWo.....",".....owwwwo.....",".....oweewo.....",".....owwwwo.....",".....owwwwo.....","......oooo......","................"],{"w":"#c9a06a","W":"#8a6438","e":"#1e1208","g":"#5cff7a","G":"#2fa84a","o":"#140e08"}],1457:[["................","................",".....oooooo.....","....oppppppo....","...oppppppppo...","..opppwPPPpppoo.","..oppwPqqPPpporo","..oppPqqqqPppro.","..oppPqqqqPppo..",".orppPPqqPPppo..","oropppPPPPpppo..",".o.oppppppppo...","....oppppppo....",".....oooooo.....","................","................"],{"p":"#8a3fd6","P":"#b56cff","q":"#2a0a4a","r":"#ffd2ff","w":"#f4e6ff","o":"#12061e"}],1458:[["................","................",".....ooooo......","....oYYYYYo.....","....oyyyyyo.....","..oooyyyyyo.....",".owwoyyyyyo.....",".ooooyyyyyo.....","owwwoyyyyyooo...",".ooooyyyyyYyyo..",".owwoyyyyyyYyo..","..oooyyyyyyyYo..","....oyyyyyyyyo..","....obbbbbbbbo..",".....oooooooo...","................"],{"y":"#ffd23a","Y":"#c99412","b":"#6a4a2a","w":"#fff6c8","o":"#1e1606"}]};
 Voxel={
  a:false,S:96,RS:64,VR:4,SH:48,CH:16,SEA:14,DAYLEN:600,
  buttons:{a:"mine",b:"place",c:"jump",jump:"cycle"},
@@ -497,6 +499,7 @@ Voxel={
    else if(id===647){P("#fafafa",[5,4,6,8]);P("#e53935",[5,5,6,2]);P("#e53935",[5,9,6,2]);P("#43a047",[3,7,2,2]);P("#43a047",[11,7,2,2])}
    else{P("#b5651d",[3,3,10,10]);P("#fafafa",[5,5,2,2]);P("#fafafa",[9,5,2,2]);P("#fafafa",[5,10,6,1])}}
   /* the classic textures: the mithril and nebular armour are drawn in the same old pixel style as iron and diamond (the item sheet's pictures were a modern purple) */
+  else if(VX_PIX[id]){const R=VX_PIX[id][0],L=VX_PIX[id][1];for(let j=0;j<16;j++)for(let i=0;i<16;i++){const ch=R[j][i];if(ch!=="."){x.fillStyle=L[ch];x.fillRect(i*2,j*2,2,2)}}}
   else if(this.itemsImg&&this.ITEMT[id]!=null&&!(id>=450&&id<=457&&this.texMode()==="classic")){const k=this.ITEMT[id];x.drawImage(this.itemsImg,k%9*16,(k/9|0)*16,16,16,0,0,32,32)}
   else{const P=(col,pts)=>{x.fillStyle=col;for(const p of pts)x.fillRect(p[0]*2,p[1]*2,(p[2]||1)*2,(p[3]||1)*2)};
    const mat={0:"#a8824a",1:"#8f8f8f",2:"#e8e8e8",3:"#5fe8e0"};
@@ -2322,6 +2325,7 @@ Object.assign(V.TRN,{1300:"Andezit kasa",1301:"Mil",1302:"Dişli",1303:"Su çark
  1437:"Ejderha pulu",1438:"Ejderha kılıcı",1439:"Zümrüt",1440:"Kemik",1441:"Yıldırım çubuğu",1442:"Yenilenme tılsımı",1443:"Ölüm mantarı"});
 Object.assign(V.USE,{1431:{f:2,ps:.2,pt:3},1432:{f:1,ps:1,pt:8},1433:{f:1},1434:{f:7}});
 Object.assign(V.FOOD,{1431:8,1432:4,1433:4,1434:28});
+
 /* ---------- recipes (21 crafting table, 22 furnace, 1327 arcane workbench, 1341 smeltery) ---------- */
 V.RECIPES.push(
  {o:1428,n:2,i:{12:2,102:1},at:21},{o:1300,n:2,i:{6:4,1428:1},at:21},{o:1301,n:4,i:{1428:1},at:21},{o:1302,n:2,i:{1301:1,6:1},at:21},{o:1303,i:{1302:1,6:4},at:21},{o:1304,i:{1302:1,6:2},at:21},
@@ -2640,14 +2644,14 @@ V.waveStart=function(){const W=this._wave,n=++W.n,c=this.S/2;W.st="fight";W.list
    if(n%10!==0)toast("🔥 "+T("A fire drake attacks!","Bir ateş ejderi saldırıyor!"))}
   beep(180,90,.5,"square",.08);toast("⚔️ "+T("Wave","Dalga")+" "+n)};
 V.waveClear=function(){const W=this._wave,n=W.n,G=this.mg(),P=this.pl;W.st="rest";W.t=9;if(n>(G.dBest||0)){G.dBest=n;this.mgSave()}
-  P.hp=20;P.food=20;this.give(1439,1+Math.floor(n/2));if(n%3===0)this.give(pick([1441,1442,1443,1401,1402]),1);if(n%5===0){this.give(1437,2);this.give(104,1)}
+  P.hp=20;P.food=20;this.give(1439,1+Math.floor(n/2));if(n%3===0)this.give(pick([1441,1442,1443,1401,1402]),1);/* Dungeons gear: a new piece every second wave until all are won */if(n%2===0){const L=DGW.concat(DGA).filter(id=>!this.has(id));if(L.length){const g=pick(L);this.give(g,1);toast("✨ "+this.nameOf(g))}}if(n%5===0){this.give(1437,2);this.give(104,1)}
   try{rewardCoins(5+n*2)}catch(x){}beep(660,990,.3,"triangle",.06);toast("🏆 "+T("Wave "+n+" cleared","Dalga "+n+" temizlendi"));this.drawHud()};
 V.waveFail=function(){const W=this._wave;for(const m of this.mobs.slice())if(m.arena&&m.kind!=="crystal"){this.scene.remove(m.mesh);this.mobs.splice(this.mobs.indexOf(m),1)}
   this.bossBar(null);this._mBoss=null;toast("☠ "+T("You fell on wave "+W.n+". Best: "+(this.mg().dBest||0),"Dalga "+W.n+"'de düştün. En iyi: "+(this.mg().dBest||0)));this._wave={n:0,st:"rest",t:8,list:[]}};
 /* side buttons for the artifacts in the isometric view (a tap there walks, so these act instead) */
 V.dungeonBtns=function(on){if(!this.hud)return;let el=this.hud.querySelector("#vxArt");if(!on){if(el)el.remove();return}
   if(!el){el=document.createElement("div");el.id="vxArt";el.style.cssText="position:absolute;left:8px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:8px;pointer-events:auto;z-index:6";this.hud.appendChild(el)}
-  const L=[[1441,"⚡"],[1442,"💚"],[1443,"🍄"],[1401,"🔥"],[1402,"❄️"]];el.innerHTML=L.map(([id,ic])=>'<button data-a="'+id+'" style="width:46px;height:46px;border-radius:10px;border:2px solid #000;background:rgba(40,30,20,.75);color:#fff;font-size:22px;opacity:'+(this.has(id)?1:.35)+'">'+ic+'</button>').join("");
+  const L=[[1441,"⚡"],[1442,"💚"],[1443,"🍄"],[1401,"🔥"],[1402,"❄️"],[1454,"🏹"],[1455,"🟣"],[1456,"💖"],[1457,"🔮"],[1458,"👢"]].filter(q=>q[0]<1450||this.has(q[0]));el.innerHTML=L.map(([id,ic])=>'<button data-a="'+id+'" style="width:46px;height:46px;border-radius:10px;border:2px solid #000;background:rgba(40,30,20,.75);color:#fff;font-size:22px;opacity:'+(this.has(id)?1:.35)+'">'+ic+'</button>').join("");
   el.onpointerdown=e=>{e.stopPropagation();const b=e.target.closest("[data-a]");if(b){this.modItem(+b.dataset.a,null);this.dungeonBtns(true)}}};
 
 /* ---------- held items and blocks that do something when used ---------- */
@@ -2686,6 +2690,33 @@ V.modItem=function(h,hit){const P=this.pl,G=this.mg();
   if(h===1442){if((this._art2||0)>NOW()){toast("💚 "+Math.ceil((this._art2-NOW())/1000)+"s");return true}this._art2=NOW()+16000;this.eff=this.eff||{};this.eff.rg=8;P.hp=Math.min(20,P.hp+4);for(let k=0;k<10;k++)this.puff(P.x+rand(-1,1),P.y-1,P.z+rand(-1,1),0x50ff70);beep(500,900,.3,"sine",.05);this.drawHud();return true}
   if(h===1443){if((this._art3||0)>NOW()){toast("🍄 "+Math.ceil((this._art3-NOW())/1000)+"s");return true}this._art3=NOW()+20000;this._strT=NOW()+10000;this.eff=this.eff||{};this.eff.sp=10;toast("🍄 "+T("Strength and speed for 10 s","10 sn güç ve hız"));beep(300,700,.3,"square",.05);return true}
   return false};
+/* ---------- Dungeons gear in the game itself: four weapons, a frost crossbow and four artifacts (won in the arena's waves or crafted with emeralds) ---------- */
+Object.assign(V.I,{1450:"Corsair cutlass",1451:"Soul scythe",1452:"Echo axe",1453:"Storm gauntlets",1454:"Frost crossbow",1455:"Shadow cloak",1456:"Healing totem",1457:"Gravity orb",1458:"Swift boots"});
+Object.assign(V.TRN,{1450:"Korsan palası",1451:"Ruh tırpanı",1452:"Yankı baltası",1453:"Fırtına eldivenleri",1454:"Buz arbaleti",1455:"Gölge pelerini",1456:"Şifa totemi",1457:"Çekim küresi",1458:"Hızlı çizmeler"});
+Object.assign(TOOLD,{1450:7,1451:8,1452:12,1453:4});
+const DGW=[1450,1451,1452,1453,1454],DGA=[1455,1456,1457,1458];
+V.RECIPES.push({o:1450,i:{1439:3,102:2,103:1},at:21},{o:1451,i:{1439:5,102:3,101:2},at:21},{o:1452,i:{1439:6,102:3,1352:2},at:21},{o:1453,i:{1439:5,102:4,103:2},at:21},{o:1454,i:{1439:4,100:3,67:2},at:21},
+ {o:1455,i:{1439:6,1437:1},at:21},{o:1456,i:{1439:4,107:2},at:21},{o:1457,i:{1439:6,104:1},at:21},{o:1458,i:{1439:4,103:3},at:21});
+/* the weapons' own blows: the scythe sweeps wide, every third swing of the axe spins all round, every fifth punch of the gauntlets jumps as lightning */
+W("attack",function(o,a){const r=o.apply(this,a),h=this.held(),e=a[0],P=this.pl;if(!P||!e||!e.mesh)return r;const me=new THREE.Vector3(P.x,P.y-1.2,P.z),fx=-Math.sin(P.yaw),fz=-Math.cos(P.yaw),base=TOOLD[h]||1;
+  const near=(R,front)=>this.mobs.filter(m=>m!==e&&!m.friend&&!m.villager&&m.mesh.position.distanceTo(me)<R&&(!front||((m.mesh.position.x-P.x)*fx+(m.mesh.position.z-P.z)*fz)>-.3));
+  if(h===1451){for(const m of near(3,1))this.mHurt(m,base*.6);this.puff(e.mesh.position.x,e.mesh.position.y+1,e.mesh.position.z,0x7af5e4,6)}
+  else if(h===1452){this._axN=(this._axN||0)+1;if(this._axN%3===0){for(const m of near(3.4,0).concat([e])){if(!this.mobs.includes(m))continue;const q=m.mesh.position,dx=q.x-P.x,dz=q.z-P.z,d=Math.hypot(dx,dz)||1;this.mHurt(m,base*.8);m.kx=dx/d*11;m.kz=dz/d*11;m.vy=6}
+    for(let k=0;k<12;k++){const an=k/12*6.28;this.puff(P.x+Math.cos(an)*2,P.y-1.2,P.z+Math.sin(an)*2,0xb07cff,1)}this._shake=Math.max(this._shake||0,.5);beep(120,60,.3,"sawtooth",.08)}}
+  else if(h===1453){this._gtN=(this._gtN||0)+1;if(this._gtN%5===0){const q0=e.mesh.position;const L=this.mobs.filter(m=>m!==e&&!m.friend&&!m.villager&&m.mesh.position.distanceTo(q0)<7).sort((a2,b2)=>a2.mesh.position.distanceTo(q0)-b2.mesh.position.distanceTo(q0)).slice(0,2);
+    for(const m of L){const q=m.mesh.position;this.zap(q.x,q.y,q.z);this.mHurt(m,6)}beep(70,40,.3,"sawtooth",.1)}}
+  return r});
+W("swordDmg",function(o,a){let d=o.apply(this,a);if((this._cloakX||0)>NOW()){this._cloakX=0;d*=3;toast("🗡 ×3")}return d});
+/* gear used from the hand (or from the side buttons in the arena), each with its own wait */
+W("modItem",function(o,a){const h=a[0],P=this.pl;if(!DGW.includes(h)&&!DGA.includes(h))return o.apply(this,a);if(!P)return true;
+  const cd=(k,ms,ic)=>{if((this["_dg"+k]||0)>NOW()){toast(ic+" "+Math.ceil((this["_dg"+k]-NOW())/1000)+"s");return false}this["_dg"+k]=NOW()+ms;return true};
+  if(h===1454){if(!cd("xb",1100,"🏹"))return true;for(const sp of[-.2,0,.2]){this.mpShoot("frost");const f=this._mp[this._mp.length-1];if(f)f.v.applyAxisAngle(new THREE.Vector3(0,1,0),sp)}return true}
+  if(h===1455){if(!cd("ck",18000,"🟣"))return true;for(const m of this.mobs)if(!m.friend&&m.mesh.position.distanceTo(new THREE.Vector3(P.x,P.y-1.6,P.z))<18){m.angry=0;m.flee=4}this._cloakX=NOW()+4000;for(let k=0;k<14;k++)this.puff(P.x+rand(-1,1),P.y-1.2+rand(0,1.5),P.z+rand(-1,1),0x4a2470);toast("🟣 "+T("Unseen for 4 s: your next blow deals 3x","4 sn görünmezsin: sonraki vuruş 3 kat"));return true}
+  if(h===1456){if(!cd("tt",22000,"💚"))return true;this.eff=this.eff||{};this.eff.rg=Math.max(this.eff.rg||0,10);P.hp=Math.min(20,P.hp+6);for(let k=0;k<16;k++){const an=k/16*6.28;this.puff(P.x+Math.cos(an)*1.6,P.y-1.5,P.z+Math.sin(an)*1.6,0x5cff7a)}beep(500,900,.3,"sine",.05);this.drawHud();return true}
+  if(h===1457){if(!cd("ob",15000,"🔮"))return true;const cx=P.x-Math.sin(P.yaw)*4,cz=P.z-Math.cos(P.yaw)*4;let n=0;for(const m of this.mobs){if(m.friend||m.boss)continue;const q=m.mesh.position,dx=cx-q.x,dz=cz-q.z,d=Math.hypot(dx,dz);if(d<11&&d>.5){m.kx=dx/d*Math.min(12,d*2.2);m.kz=dz/d*Math.min(12,d*2.2);m.slow=Math.max(m.slow||0,2);n++}}
+   for(let k=0;k<16;k++)this.puff(cx+rand(-1.5,1.5),this.top(Math.floor(cx),Math.floor(cz))+1.5,cz+rand(-1.5,1.5),0xc45cff);toast("🔮 "+n);beep(90,300,.4,"sine",.08);return true}
+  if(h===1458){if(!cd("bt",12000,"👢"))return true;this.eff=this.eff||{};this.eff.sp=Math.max(this.eff.sp||0,4);toast("👢 "+T("Swift for 4 s","4 sn hızlı"));return true}
+  return true});
 V.zap=function(x,y,z){const pts=[];let px=x,pz=z;for(let yy=y+14;yy>y;yy-=2){pts.push(new THREE.Vector3(px,yy,pz));px+=rand(-.6,.6);pz+=rand(-.6,.6)}pts.push(new THREE.Vector3(x,y+.5,z));
   const l=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:0xe8f0ff,fog:false}));this.scene.add(l);setTimeout(()=>{this.scene.remove(l);l.geometry.dispose()},180);this.puff(x,y+.5,z,0xe8f0ff,6)};
 V.useEnergy=function(x,y,z){const net=this._enet&&this._enet.get(KEY(x,y,z));if(!net||net.gen>0)return;for(const b of net.bats){const s=this.mst(b[0],b[1],b[2]);s.ch=Math.max(0,(s.ch||0)-25)}};
