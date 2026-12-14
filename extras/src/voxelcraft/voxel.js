@@ -275,6 +275,7 @@ Voxel={
     else if(!this.get(x,y-1,z)){if(Math.random()<.5)this.set(x,y,z,99);if(Math.random()<.18){const L=randi(1,4);for(let k=1;k<=L&&!this.get(x,y-k,z);k++)this.set(x,y-k,z,152)}}}}
   for(let lx=0;lx<16;lx++)for(let lz=0;lz<16;lz++){const x=x0+lx,z=z0+lz;if(this.colH(x,z)[1]!==2)continue;const y=this.top(x,z),b=this.get(x,y,z);if(b===5||b===171||b===79)this.set(x,y,z,173)}
   this.modDeco&&this.modDeco(x0,z0);
+  this.modBiomeDeco&&this.modBiomeDeco(x0,z0);
   }finally{Math.random=R0;this._gm=false;this._gf=null}
   {const a=this.pend&&this.pend.get(K);if(a){this.pend.delete(K);const c=this.cks.get(K);for(let i=0;i<a.length;i+=2)c[a[i]]=a[i+1];this.dirty.add(cx+","+cz)}}},
  /* the buildings of a 64x64 region, once all its chunks have grown: few to a region and far apart, some regions only wild land */
@@ -433,9 +434,11 @@ Voxel={
     continue}
    const o=B.liquid?(t===37?out.l:out.w):B.light?out.l:out.s;
    const aboveLiq=B.liquid?!!this.B[gt(x,y+1,z)]?.liquid:false;
+   /* furniture with a front (wardrobe, cupboard, furnace, stove…): its face turns to the open side so its back sits against a wall, not the room */
+   let frontF=4;if(B.front){for(const[ff,dx,dz]of[[4,0,1],[5,0,-1],[2,1,0],[3,-1,0]])if(!OP[gt(x+dx,y,z+dz)]){frontF=ff;break}}
    for(let f=0;f<6;f++){const d=DIRS[f],nt=gt(x+d[0],y+d[1],z+d[2]);
     if(OP[nt])continue;if(nt===t&&(B.liquid||t===19||t===27||t===5&&false))continue;if(B.liquid&&nt&&!this.B[nt].cross&&!this.B[nt].liquid)continue;if(B.liquid&&nt&&this.B[nt].cross&&nt!==7&&wet(x+d[0],y+d[1],z+d[2]))continue;
-    let tile=f===0?B.t[0]:f===1?(B.t[2]!=null?B.t[2]:B.t[0]):(B.t[1]!=null?B.t[1]:B.t[0]);if(B.front&&f===4)tile=B.front;
+    let tile=f===0?B.t[0]:f===1?(B.t[2]!=null?B.t[2]:B.t[0]):(B.t[1]!=null?B.t[1]:B.t[0]);if(B.front&&f===frontF)tile=B.front;
     // the face's four corners and their corner shading, from tables made once (no arrays made per face: the meshing's time went to them)
     const F=FT[f],fs=FS[f]*(B.light?1.3:RT&&!B.liquid?sky(x+d[0],y+d[1],z+d[2]):1);
     for(let k=0;k<4;k++){const c=F.c[k];VB[k*3]=x+c[0];VB[k*3+1]=y+c[1];VB[k*3+2]=z+c[2];
@@ -1373,7 +1376,10 @@ Voxel={
     if(a.work&&!night){const dx=a.work.x+.5-mp.x,dz=a.work.z+.5-mp.z,d=Math.hypot(dx,dz);if(d>1.4){a.dir=Math.atan2(dx,dz);a.mesh.rotation.x=0}else{a.dir=null;a.t=Math.max(a.t,.5);a.mesh.rotation.x=Math.max(0,Math.sin(T*(4+(a.job||0)%3)+(a.job||0)))*.18;if(Math.random()<dt*.05)a.work={x:a.home.x+randi(-9,9),z:a.home.z+randi(-9,9)}}}
     else{a.mesh.rotation.x=0;if(Math.hypot(mp.x-a.home.x,mp.z-a.home.z)>9)a.dir=Math.atan2(a.home.x-mp.x,a.home.z-mp.z)}}}},
  spawnVillagers(){if(this.village)this.spawnVillagersAt(this.village)},
- spawnVillagersAt(V){const n=randi(8,11);for(let i=0;i<n;i++){const baby=i>=n-3,x=V.x+randi(-12,12),z=V.z+randi(-12,12),y=this.top(x,z);const g=this.makeVillager(),job=baby?null:i%this.JOBS.length;if(!baby)this.dressVillager(g,this.JOBS[job].k);if(baby)g.scale.setScalar(.55);g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
+ spawnVillagersAt(V){const n=randi(8,11);for(let i=0;i<n;i++){const baby=i>=n-3;
+  /* pick a clear patch of full ground away from the player: a villager on a stair or roof slab, or on top of the player, looked wrong */
+  let x,z,y,tr=0;do{x=V.x+randi(-12,12);z=V.z+randi(-12,12);y=this.top(x,z);tr++}while(tr<10&&(!this.opaque(this.get(x,y,z))||this.get(x,y+1,z)||(this.pl&&Math.hypot(x+.5-this.pl.x,z+.5-this.pl.z)<4)));
+  const g=this.makeVillager(),job=baby?null:i%this.JOBS.length;if(!baby)this.dressVillager(g,this.JOBS[job].k);if(baby)g.scale.setScalar(.55);g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
   /* every grown villager has a job and a work spot in the village it walks to by day and works at */
   this.animals.push({mesh:g,kind:"villager",villager:true,job,work:baby?null:{x:V.x+randi(-9,9),z:V.z+randi(-9,9)},baby,hp:999,h:baby?1.05:1.9,r:baby?.35:.6,dir:rand(0,6.28),t:0,vy:0,flee:0,home:{x:V.x,z:V.z},tradeT:0})}
   /* every village keeps two nutcracker guards and a scarecrow; in winter (and often) a snow golem too */
@@ -1747,6 +1753,8 @@ Voxel={
   const bi=this.dim==='o'&&this.colH&&this.N?this.colH(x+this._ox,z+this._oz)[1]:0,q=Math.random();
   const kind=this.dim!=='o'?(this.dim==='e'&&q<.35?"boxer":this.dim==='n'&&q<.22?"floater":this.dim==='n'&&q<.42?"hogman":q<.5?"golem":q<.7?"crawler":"wraith"):bi===1&&q<.5?"mummy":q<.13?"golem":q<.3?"crawler":q<.44?"spider":q<.53?"skeleton":q<.58?"slime":q<.7?"boomer":q<.78?"bear":"wraith",g=new THREE.Group();
   if(this.dim==='o'&&this.get(x,y+1,z)===10&&Math.random()<.5){const sk="shark",gs=new THREE.Group();gs.add(this.extraMob(sk));let wy=y+1;while(this.get(x,wy+1,z)===10)wy++;gs.position.set(x+.5,Math.max(y+1,wy-1),z+.5);this.scene.add(gs);const S=this.MOBX[sk];this.mobs.push({mesh:gs,kind:sk,hp:S.hp,h:S.h,r:S.r,spd:S.spd,dmg:S.dmg,legs:gs.children[0].userData.legs,cd:1,vy:0,hit:0});return}
+  /* no foe stands on a stair, slab, fence or leaf (it would clip into them), none spawns with no room over its head, and never on top of the player */
+  if(!this.opaque(this.get(x,y,z))||this.get(x,y+1,z)||this.get(x,y+2,z)||(this.pl&&Math.hypot(x+.5-this.pl.x,z+.5-this.pl.z)<6))return;
   const X=this.MOBX[kind];g.add(X?this.extraMob(kind):this.mobModel(kind));
   g.position.set(x+.5,y+1,z+.5);this.scene.add(g);
   this.mobs.push(X?{mesh:g,kind,hp:X.hp,h:X.h,r:X.r,spd:X.spd,dmg:X.dmg,reach:X.reach,legs:g.children[0].userData.legs,cd:1,vy:0,hit:0}:{mesh:g,kind,hp:kind==="golem"?24:kind==="crawler"?10:12,h:kind==="golem"?2.6:kind==="crawler"?.8:2.4,r:kind==="golem"?1:.8,spd:kind==="golem"?1.3:kind==="crawler"?3.2:2.2,cd:1,vy:0,hit:0})},
