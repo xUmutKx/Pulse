@@ -4333,13 +4333,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private val termWord = StringBuilder()
     private val termSeen = LinkedHashMap<String, Int>()
     private var termLineStart = true
+    private var termFirst = ""   // the command at the start of the line being typed, so the bar can offer its flags/subcommands
 
     /** What a key did in a terminal: letters and path signs build the word, a space or Enter ends it, delete takes one back. */
     private fun termKey(ch: Char) {
         if (!st.terminal || !st.plain) return
         when {
             ch == '\b' -> if (termWord.isNotEmpty()) termWord.setLength(termWord.length - 1)
-            ch == ' ' || ch == '\n' -> { val had = termWord.isNotEmpty(); termNote(termWord.toString()); termWord.setLength(0); termLineStart = ch == '\n' || (termLineStart && !had) }
+            ch == ' ' || ch == '\n' -> {
+                val w = termWord.toString(); val had = termWord.isNotEmpty(); termNote(w)
+                // the first word on the line is the command; remember it so the bar can offer its flags next
+                if (ch == '\n') termFirst = "" else if (had && termLineStart && termFirst.isEmpty()) termFirst = w
+                termWord.setLength(0); termLineStart = ch == '\n' || (termLineStart && !had)
+            }
             ch.isLetterOrDigit() || ch in "-_./~" -> if (termWord.length < 40) termWord.append(ch)
             else -> { termNote(termWord.toString()); termWord.setLength(0) }
         }
@@ -4360,9 +4366,16 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun termSuggestions() {
         val t = termWord.toString()
         val hist = termSeen.byValueDesc().map { it.key }
-        val pool = (hist + TERM_CMDS).distinct()
-        val out = if (t.isEmpty()) (if (termLineStart) (hist.filter { it in TERM_CMDS } + listOf("ls", "cd", "git", "pkg")).distinct().take(3) else hist.take(3))
-            else pool.filter { it.startsWith(t) && it != t }.take(3)
+        // the flags / subcommands of the command already on this line (ls -> -la, git -> status, pkg -> install …)
+        val args = if (!termLineStart) (TERM_ARGS[termFirst] ?: TERM_ARGS[termFirst.substringAfterLast('/')]).orEmpty() else emptyList()
+        val out = if (t.isEmpty()) (
+                if (termLineStart) (hist.filter { it in TERM_CMDS } + listOf("ls", "cd", "git", "pkg")).distinct().take(3)
+                else (args + hist).distinct().take(3)   // right after the command: show its common flags first
+            ) else {
+                val pool = (args + hist + TERM_CMDS).distinct()
+                // a bare "l" after "ls " still finds "-la": flags match with or without their leading dash
+                pool.filter { it != t && (it.startsWith(t) || (it.startsWith("-") && it.removePrefix("-").startsWith(t))) }.take(3)
+            }
         slotWords = arrayOf(out.getOrElse(0) { "" }, out.getOrElse(1) { "" }, out.getOrElse(2) { "" })
         st.slots = slotWords.toList()
         target = null
@@ -4746,7 +4759,50 @@ private val TR_ENDINGS = setOf("ı", "i", "u", "ü", "a", "e", "na", "ne", "nı"
 private val TERM_CMDS = listOf("ls", "cd", "cp", "mv", "rm", "mkdir", "rmdir", "cat", "less", "head", "tail", "nano", "vim", "pwd", "echo", "touch", "chmod", "chown", "ln", "du", "df", "find", "grep",
     "sed", "awk", "sort", "uniq", "wc", "tar", "zip", "unzip", "gzip", "curl", "wget", "ssh", "scp", "rsync", "ping", "ps", "top", "htop", "kill", "killall", "clear", "exit", "history", "which", "man", "env",
     "export", "source", "git", "git status", "pkg", "apt", "pip", "python", "python3", "node", "npm", "cargo", "rustup", "rustc", "gradle", "gradlew", "adb", "rish", "termux-setup-storage", "termux-open",
-    "termux-clipboard-get", "termux-clipboard-set", "sudo", "su", "tmux", "make", "cmake", "java", "ffmpeg", "yt-dlp", "storage", "sdcard", "Download")
+    "termux-clipboard-get", "termux-clipboard-set", "sudo", "su", "tmux", "make", "cmake", "java", "ffmpeg", "yt-dlp", "storage", "sdcard", "Download", "docker", "nmap")
+
+/** The flags and subcommands offered once the command on the line is known, newest first. */
+private val TERM_ARGS: Map<String, List<String>> = mapOf(
+    "ls" to listOf("-la", "-l", "-a", "-lh", "-R", "-lt"),
+    "cd" to listOf("..", "~", "-", "../.."),
+    "rm" to listOf("-rf", "-r", "-f", "-i"),
+    "cp" to listOf("-r", "-rf", "-v"),
+    "mv" to listOf("-v", "-i"),
+    "mkdir" to listOf("-p"),
+    "chmod" to listOf("+x", "755", "644", "-R"),
+    "grep" to listOf("-r", "-i", "-n", "-rn", "-v", "-E"),
+    "find" to listOf("-name", "-type", "-iname", "-maxdepth"),
+    "tar" to listOf("-xzf", "-czf", "-xf", "-tzf"),
+    "curl" to listOf("-O", "-L", "-s", "-o", "-I"),
+    "wget" to listOf("-O", "-c", "-q"),
+    "ssh" to listOf("-p", "-i", "-v"),
+    "ps" to listOf("aux", "-ef"),
+    "kill" to listOf("-9"),
+    "du" to listOf("-sh", "-h"),
+    "df" to listOf("-h"),
+    "git" to listOf("status", "add", "commit", "push", "pull", "log", "diff", "checkout", "branch", "clone", "stash", "merge", "rebase", "fetch", "reset", "restore", "add .", "commit -m", "push origin", "log --oneline"),
+    "pkg" to listOf("install", "search", "upgrade", "update", "uninstall", "list-installed", "reinstall"),
+    "apt" to listOf("install", "update", "upgrade", "search", "remove", "show", "list"),
+    "pip" to listOf("install", "uninstall", "list", "freeze", "show", "install -r"),
+    "pip3" to listOf("install", "uninstall", "list", "freeze", "install -r"),
+    "python" to listOf("-m", "--version", "-c"),
+    "python3" to listOf("-m", "--version", "-c"),
+    "npm" to listOf("install", "run", "start", "run build", "init", "update", "test", "install -g"),
+    "node" to listOf("--version", "-e"),
+    "cargo" to listOf("build", "run", "test", "build --release", "add", "new", "check", "clippy"),
+    "rustup" to listOf("update", "default", "target", "component"),
+    "gradle" to listOf("build", "assembleRelease", "test", "clean", "tasks"),
+    "gradlew" to listOf("build", "assembleRelease", "clean", "test"),
+    "adb" to listOf("devices", "shell", "install", "logcat", "pull", "push", "shell pm", "reboot", "uninstall"),
+    "docker" to listOf("ps", "images", "run", "build", "exec", "logs", "compose up", "pull"),
+    "make" to listOf("clean", "install", "-j4"),
+    "ffmpeg" to listOf("-i"),
+    "yt-dlp" to listOf("-F", "-f", "-x", "--audio-format", "-o"),
+    "su" to listOf("-c"),
+    "sudo" to listOf("apt", "pkg"),
+    "systemctl" to listOf("status", "start", "stop", "restart", "enable"),
+    "nmap" to listOf("-sV", "-p", "-A", "-sn"),
+)
 
 /**
  * Sorts by a score read once for each item. sortedByDescending asks for the score at every comparison, and a score that is read from the learning tables (which another thread
