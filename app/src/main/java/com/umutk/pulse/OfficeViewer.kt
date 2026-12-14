@@ -342,6 +342,17 @@ class OfficeViewActivity : ComponentActivity() {
         }.start()
     }
 
+    /** In the title bar: the pencil (read / edit, filled while editing) and the moon (black pages: the page, slide or PDF turns AMOLED black). */
+    @Composable
+    private fun OfTitleButtons(d: OfDoc, k: OfKind, ink: Color) {
+        val c = LocalContext.current
+        val dark = if (k == OfKind.PDF) OfficePrefs.darkPdf else OfficePrefs.darkPages
+        Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (dark) ink.copy(alpha = .22f) else Color.Transparent)
+            .clickable { if (k == OfKind.PDF) OfficePrefs.setDarkPdf(c, !dark) else OfficePrefs.setDarkPages(c, !dark) }, contentAlignment = Alignment.Center) { PIcon("sleep", ink, 20.dp) }
+        if (d.allowEdit) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (d.editOn) ink.copy(alpha = .22f) else Color.Transparent)
+            .clickable { d.editOn = !d.editOn }, contentAlignment = Alignment.Center) { PIcon("edit", ink, 20.dp) }
+    }
+
     @Composable
     private fun Screen() {
         LaunchedEffect(Unit) { delay(800); splashDone = true }
@@ -357,20 +368,9 @@ class OfficeViewActivity : ComponentActivity() {
             else Box(Modifier.fillMaxSize().background(t.pal.canvas)) {
                 when {
                     e != null -> OfChromeBasic(t, name, emptyList(), "", { finish() }) { OfErrorCard(t, e) }
-                    d != null -> CompositionLocalProvider(LocalOfFile provides remember(d, k) { fileOps(d, k) }) { when (k) {
+                    d != null -> CompositionLocalProvider(LocalOfFile provides remember(d, k) { fileOps(d, k) }, LocalOfTitleTail provides { ink -> OfTitleButtons(d, k, ink) }) { when (k) {
                         OfKind.WORD -> OfWordScreen(d, t); OfKind.EXCEL -> OfExcelScreen(d, t); OfKind.PPT -> OfPptScreen(d, t); OfKind.PDF -> OfPdfScreen(d, t)
                     } }
-                }
-                // read / edit: a round pencil button at the bottom right, filled with the look's accent while editing is on
-                if (d != null && e == null && d.allowEdit && !inPip) {
-                    val on = d.editOn
-                    // the Windows 95 / 2003 windows get a square button, the newer looks a round one
-                    val sh: androidx.compose.ui.graphics.Shape = if (t.base == "95" || t.base == "2003") androidx.compose.foundation.shape.RoundedCornerShape(2.dp) else androidx.compose.foundation.shape.CircleShape
-                    Box(Modifier.align(Alignment.BottomEnd).windowInsetsPadding(WindowInsets.navigationBars).padding(end = 18.dp, bottom = 74.dp).size(48.dp)
-                        .shadow(if (t.base == "365" || t.base == "2017") 0.dp else 4.dp, sh)
-                        .clip(sh).background(if (on) t.pal.accent else t.pal.canvas)
-                        .border(1.dp, t.pal.accent.copy(alpha = .7f), sh)
-                        .clickable { d.editOn = !on }, contentAlignment = Alignment.Center) { PIcon("edit", if (on) Color.White else t.pal.accent, 22.dp) }
                 }
             }
         }
