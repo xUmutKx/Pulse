@@ -163,7 +163,7 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         .then(if (side == "bottom") Modifier.pointerInput(side) {
             // the bottom panel closes when pulled down past a third of its height
             val hPx = size.height * .45f
-            androidx.compose.foundation.gestures.detectVerticalDragGestures(
+            detectVerticalDragGestures(
                 onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
                 onDragCancel = { dragScope.launch { show.animateTo(1f) } },
             ) { ch, d -> ch.consume(); dragScope.launch { show.snapTo((show.value - d / hPx).coerceIn(0f, 1f)) } }
