@@ -510,6 +510,32 @@ fun MapsHub(back: () -> Unit) {
                         Box(Modifier.size(36.dp).clickable { kept = MapBookmarks.toggle(ctx, p); MapLayers.refreshSaved(style, ctx); saveMsg = if (kept) tr("Saved", "Kaydedildi") else tr("Removed from saved", "Kaydedilenlerden çıkarıldı") }, contentAlignment = Alignment.Center) { PIcon("star", if (kept) Color(0xFFF2B705) else ink, 20.dp) }
                         Box(Modifier.size(36.dp).clickable { place = null; route = null }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
                     }
+                    // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
+                    var info by remember(p) { mutableStateOf<PlaceInfo?>(null) }
+                    LaunchedEffect(p) { info = MapPlaceInfo.load(p) }
+                    info?.let { inf ->
+                        val small = ink.copy(alpha = .75f)
+                        if (inf.kind.isNotBlank()) Text(inf.kind.replaceFirstChar { it.uppercase() }, color = small, fontSize = 12.sp)
+                        if (inf.hours.isNotBlank()) Text(tr("Hours: ", "Saatler: ") + inf.hours, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (inf.phone.isNotBlank() || inf.web.startsWith("http")) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            if (inf.phone.isNotBlank()) PChip(false, inf.phone) {
+                                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + inf.phone.substringBefore(';').trim())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                            if (inf.web.startsWith("http")) PChip(false, tr("Website", "Web sitesi")) {
+                                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(inf.web)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            }
+                        }
+                        if (inf.stops.isNotEmpty()) {
+                            Text(tr("Stops nearby", "Yakındaki duraklar"), color = small, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                            inf.stops.take(3).forEach { st ->
+                                Row(Modifier.fillMaxWidth().clickable { place = Place(st.name, st.lines, st.lat, st.lon); route = null }, verticalAlignment = Alignment.CenterVertically) {
+                                    Text((when (st.kind) { "tram" -> "🚋 "; "train" -> "🚆 "; else -> "🚌 " }) + st.name + if (st.lines.isNotBlank()) "  ·  " + st.lines else "",
+                                        color = ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(MapNav.distText(st.meters), color = small, fontSize = 12.sp)
+                                }
+                            }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("car" to tr("Car", "Araba"), "transit" to tr("Transit", "Toplu taşıma"), "bike" to tr("Bike", "Bisiklet"), "foot" to tr("Walk", "Yürüyüş")).forEach { (id, n) ->
                             PChip(profile == id, n) { profile = id; sp.edit().putString("profile", id).apply(); if (route != null) routeTo(p) }
