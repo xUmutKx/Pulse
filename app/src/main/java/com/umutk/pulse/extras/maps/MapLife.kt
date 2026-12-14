@@ -21,7 +21,7 @@ import kotlin.random.Random
 object MapLife {
     private const val SRC = "pulse-life"
     private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
-    private const val MAX_FISH = 36
+    private const val MAX_FISH = 28
     private const val MAX_BIRDS = 18
 
     private class Fish(var lon: Double, var lat: Double, var dir: Double, val speed: Double, val size: Double, val c: String, val wet: Wet)
@@ -64,6 +64,12 @@ object MapLife {
                 val wt = water[rnd.nextInt(water.size)]
                 val lon = wt.w + rnd.nextDouble() * (wt.e - wt.w); val lat = wt.s + rnd.nextDouble() * (wt.n - wt.s)
                 if (!inside(lon, lat) || !MapProps.inPoly(lon, lat, wt.poly)) continue
+                // a small pond holds only a few fish (about one per 60 m²), and no fish starts on top of another
+                val mx0 = cos(Math.toRadians(lat)) * 111320.0
+                val areaM2 = (wt.e - wt.w) * mx0 * (wt.n - wt.s) * 110540.0 * 0.6
+                val cap = (areaM2 / 60.0).toInt().coerceIn(0, 12)
+                if (nf.count { it.wet === wt } >= cap) continue
+                if (nf.any { kotlin.math.hypot((it.lon - lon) * mx0, (it.lat - lat) * 110540.0) < 2.4 }) continue
                 val c = listOf("#FF8A3D", "#C9D3DC", "#5FA8D3", "#FFC94A")[rnd.nextInt(4)]
                 nf += Fish(lon, lat, rnd.nextDouble() * 2 * PI, 1.2 + rnd.nextDouble() * 1.6, 1.4 + rnd.nextDouble() * 1.4, c, wt)
             }
@@ -101,6 +107,11 @@ object MapLife {
         for (f in fish) {
             // swim on, wander a little, and turn back at the shore
             f.dir += (sin(t * 0.7 + f.size * 3) * 0.6) * dt
+            // keep apart: a fish close to another turns away from it (they swam through each other in small ponds)
+            for (o in fish) if (o !== f && o.wet === f.wet) {
+                val ddx = (f.lon - o.lon) * mx; val ddy = (f.lat - o.lat) * my; val dd = kotlin.math.hypot(ddx, ddy)
+                if (dd < (f.size + o.size) * 0.9 && dd > 1e-6) { val away = kotlin.math.atan2(ddy, ddx); var diff = away - f.dir; while (diff > PI) diff -= 2 * PI; while (diff < -PI) diff += 2 * PI; f.dir += diff * kotlin.math.min(1.0, dt * 4) }
+            }
             val nx = f.lon + cos(f.dir) * f.speed * dt / mx; val ny = f.lat + sin(f.dir) * f.speed * dt / my
             if (nx in f.wet.w..f.wet.e && ny in f.wet.s..f.wet.n && MapProps.inPoly(nx, ny, f.wet.poly)) { f.lon = nx; f.lat = ny } else f.dir += PI * (0.6 + 0.4 * sin(t + f.size))
             val L = f.size; val wag = sin(t * 9 + f.size * 7) * 0.25

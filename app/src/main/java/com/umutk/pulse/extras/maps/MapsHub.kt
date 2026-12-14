@@ -182,6 +182,8 @@ fun MapsHub(back: () -> Unit) {
         view.getMapAsync { m ->
             m.uiSettings.setLogoEnabled(false)
             m.uiSettings.setCompassEnabled(false)
+            // two fingers dragged up or down tilt the view (and turn it); a steeper look than the default is allowed
+            m.uiSettings.isTiltGesturesEnabled = true; m.uiSettings.isRotateGesturesEnabled = true; runCatching { m.setMaxPitchPreference(75.0) }
             m.uiSettings.setAttributionTintColor(android.graphics.Color.GRAY)
             val last = sp.getString("cam", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
             // the person's own place right away (the phone's last fix), close enough to read the streets; the live fix then takes over
@@ -268,12 +270,18 @@ fun MapsHub(back: () -> Unit) {
         if (!threeD || m.cameraPosition.zoom < 15.5) { MapProps.clear(s); MapLife.clear(s); return@LaunchedEffect }
         runCatching { MapProps.update(s, m.projection.visibleRegion.latLngBounds, night || amoled) }
         runCatching { MapLife.seed(m.projection.visibleRegion.latLngBounds, night || amoled) }
-        // fish and birds move about ten times a second while the map stands (a new camera position starts this again)
+        // fish and birds move about 25 times a second while the map stands (ten looked jerky) (a new camera position starts this again)
         var last = System.nanoTime()
         while (true) {
-            delay(100)
+            delay(40)
             val now = System.nanoTime(); runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }; last = now
         }
+    }
+    // Maps opens with the phone's location on: switched on at once with root or Shizuku (it stayed off before and the dot never came)
+    LaunchedEffect(hasLoc) {
+        if (!hasLoc || android.os.Build.VERSION.SDK_INT < 28) return@LaunchedEffect
+        val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (!lm.isLocationEnabled && locationOnWithPrivilege(ctx)) locOn++
     }
     // the first time Maps opens without the location permission, it asks (so it can open where the person is)
     LaunchedEffect(Unit) {
@@ -415,7 +423,6 @@ fun MapsHub(back: () -> Unit) {
                 }
             } else {
                 Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", ink, 20.dp) }
                     PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = {
                         val q = query.trim(); if (q.isEmpty()) return@PField
                         busy = true
@@ -426,6 +433,8 @@ fun MapsHub(back: () -> Unit) {
                             if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")
                         }
                     })
+                    // ⋮: saved places, my places and offline areas (the layers panel), no back arrow (the back gesture leaves)
+                    Box(Modifier.size(40.dp).clickable { panel = "layers"; reloadSaved() }, contentAlignment = Alignment.Center) { PIcon("more", ink, 20.dp) }
                 }
                 if (results.isNotEmpty()) Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     results.forEach { p ->
@@ -473,10 +482,7 @@ fun MapsHub(back: () -> Unit) {
                     // location switched off on the phone: with root it is turned on here, otherwise the phone's location page opens
                     val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
                     if (android.os.Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled) scope.launch {
-                        val on = com.umutk.pulse.Shell.root == true && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                            com.umutk.pulse.Shell.run("cmd location set-location-enabled true || settings put secure location_mode 3")
-                            kotlinx.coroutines.delay(600); lm.isLocationEnabled
-                        }
+                        val on = locationOnWithPrivilege(ctx)
                         if (on) locOn++
                         else runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
@@ -657,3 +663,18 @@ private fun lastFix(c: Context): Location? = runCatching {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
 }.getOrNull()
+
+/** Switches the phone's location on with root or Shizuku; true when it is on afterwards. */
+internal suspend fun locationOnWithPrivilege(ctx: Context): Boolean = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    if (android.os.Build.VERSION.SDK_INT < 28) return@withContext false
+    if (lm.isLocationEnabled) return@withContext true
+    val P = com.umutk.pulse.extras.blackout.Privilege
+    if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+    if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) return@withContext false
+    runCatching { P.run("cmd location set-location-enabled true") }
+    kotlinx.coroutines.delay(400)
+    if (!lm.isLocationEnabled) runCatching { P.run("settings put secure location_mode 3") }
+    kotlinx.coroutines.delay(500)
+    lm.isLocationEnabled
+}
