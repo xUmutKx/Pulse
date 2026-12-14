@@ -496,7 +496,7 @@ private fun DesktopIconsBody(look: LauncherLook, state: LauncherState, items: Li
  * Starts an app, in a window when asked: a window in the middle of the screen, four fifths wide and seven tenths high.
  * That needs the system's freeform windows (developer option or desktop mode); without them the bounds are ignored and the app opens full screen.
  */
-private fun startApp(ctx: Context, intent: Intent, windowed: Boolean) {
+internal fun startApp(ctx: Context, intent: Intent, windowed: Boolean) {
     // the app comes up from slightly smaller and the home screen fades back, like a phone launcher
     if (!windowed) {
         val anim = runCatching { android.app.ActivityOptions.makeCustomAnimation(ctx, com.umutk.pulse.R.anim.launcher_open, com.umutk.pulse.R.anim.launcher_hold).toBundle() }.getOrNull()

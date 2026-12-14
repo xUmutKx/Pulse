@@ -110,6 +110,7 @@ fun ExtraActsDialog() {
 /** Every action of the menu, in the default order. The order and the switches are the user's (Settings > Context menu, and the menu's own "Customize"). */
 val MENU_ACTS = listOf(
     MenuAct("open", "Open", "Aç", "open", quick = true),
+    MenuAct("window", "Open as window", "Pencere olarak aç", "open"),
     MenuAct("pin", "Pin to dock", "Dock'a sabitle", "pin", quick = true),
     MenuAct("rename", "Rename", "Yeniden adlandır", "rename", quick = true),
     MenuAct("share", "Share", "Paylaş", "share", quick = true),
@@ -149,6 +150,8 @@ private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>,
     fun open(i: Intent) { runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     when (a.key) {
         "open" -> ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { open(it) }
+        // a window in the middle of the screen (the phone's freeform windows; Pulse turns them on in Settings > Windows when it has the power)
+        "window" -> ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { startApp(ctx, it, true); LauncherPrefs.touch(ctx, pkg) }
         "pin" -> togglePin(ctx, pkg, auto)
         "rename", "props" -> { PropState.app = app; PropState.tab = 0 }
         "share" -> open(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${app.label}: https://play.google.com/store/apps/details?id=$pkg"), null))
@@ -210,6 +213,7 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
             "uninstall" -> real && !app.system
             "info", "store", "stop", "extract", "copypkg", "share" -> real
             "open" -> real
+            "window" -> real && android.os.Build.VERSION.SDK_INT >= 24
             "desk" -> real
             "iconreset" -> AppIcons.has(ctx, app.pkg)
             "cut", "copy" -> app.pkg.startsWith("file:")
