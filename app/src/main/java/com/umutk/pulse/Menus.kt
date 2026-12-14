@@ -165,7 +165,7 @@ object ToolPlace {
         Tool("clock", "Clock", "Saat", "clock", true, "timer", Icons.Outlined.AccessTime, "extra"),
         Tool("goodlock", "Good Lock", "Good Lock", "goodlock", true, "gridView", Icons.Outlined.Widgets, "extra"),
         // SetEdit-like system settings, an app of its own in Pulse (on by default)
-        Tool("setedit", "SetEdit", "SetEdit", "setedit", true, "tune", Icons.Outlined.Tune, "hidden"),
+        Tool("setedit", "SetEdit", "SetEdit", "setedit", true, "tune", Icons.Outlined.Tune, "extra"),
         // photo, video and sound editor in ArtCraft's look
         Tool("studio", "Studio", "Stüdyo", "studio", true, "video", Icons.Outlined.MovieFilter, "hidden"),
         Tool("buds", "Device manager", "Cihaz yöneticisi", "buds", true, "volume", Icons.Outlined.Headphones, "extra"),

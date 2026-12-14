@@ -24,8 +24,7 @@ private val Subs = listOf(
     Sub("overview", "Overview"), Sub("system", "System"), Sub("cpu", "CPU"), Sub("memory", "Memory"), Sub("storage", "Storage"),
     Sub("battery", "Battery"), Sub("network", "Network"), Sub("thermal", "Thermal"), Sub("display", "Display"), Sub("camera", "Camera"),
     Sub("sensors", "Sensors"), Sub("media", "Media & DRM"), Sub("features", "Features"), Sub("props", "Properties"), Sub("bench", "Benchmark"), Sub("security", "Security"),
-    // the SetEdit-like system settings editor, reachable here (it had no place of its own in the menus)
-    Sub("setedit", "SetEdit"),
+    // SetEdit is an extra app of its own (Extra apps), not a tab here
 )
 
 private val OverviewTileSubs = setOf("cpu", "memory", "thermal", "battery", "network", "storage")
