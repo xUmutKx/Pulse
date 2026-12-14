@@ -102,7 +102,13 @@ object MapSources {
         // old city-game walls: brick and plaster houses, concrete offices, glass towers (lit windows at night); light, a few small pictures repeated
         if (facades) FACADES.forEach { n -> if (style.getImage(n + (if (dark) "_n" else "")) == null) style.addImage(n + (if (dark) "_n" else ""), facade(n, dark)) }
         val sfx = if (dark) "_n" else ""
-        val pattern = Expression.step(h, Expression.literal("pf_brick$sfx"), Expression.stop(10, "pf_plaster$sfx"), Expression.stop(22, "pf_office$sfx"), Expression.stop(55, "pf_glass$sfx"))
+        // each building takes one of three walls of its height band (by its id), so a street is not one picture repeated
+        val pick = Expression.mod(Expression.coalesce(Expression.toNumber(Expression.id()), Expression.product(h, Expression.literal(7))), Expression.literal(3))
+        fun band(a: String, b: String, c: String) = Expression.match(pick, Expression.literal("$a$sfx"), Expression.stop(1, "$b$sfx"), Expression.stop(2, "$c$sfx"))
+        val pattern = Expression.step(h, band("pf_brick", "pf_plaster", "pf_stucco"),
+            Expression.stop(10, band("pf_plaster", "pf_concrete", "pf_stone")),
+            Expression.stop(22, band("pf_office", "pf_concrete", "pf_modern")),
+            Expression.stop(55, band("pf_glass", "pf_modern", "pf_glass")))
         val layer = FillExtrusionLayer("pulse-3d", src).withSourceLayer("building").withProperties(
             if (facades) PropertyFactory.fillExtrusionPattern(pattern) else PropertyFactory.fillExtrusionColor(colour),
             PropertyFactory.fillExtrusionHeight(h),
@@ -113,16 +119,28 @@ object MapSources {
         // under the labels, so names stay readable over the buildings
         val firstLabel = style.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
         if (firstLabel != null) style.addLayerBelow(layer, firstLabel) else style.addLayer(layer)
+        // a pattern covers the top too (windows on the roof): a thin roof slab of its own colour sits on every textured building
+        if (facades) {
+            val roof = Expression.match(pick, Expression.color(if (dark) 0xFF24252B.toInt() else 0xFF8E8F94.toInt()),
+                Expression.stop(1, Expression.color(if (dark) 0xFF3A2520.toInt() else 0xFFA45A3F.toInt())),
+                Expression.stop(2, Expression.color(if (dark) 0xFF1E2A26.toInt() else 0xFF6E7F79.toInt())))
+            val top = FillExtrusionLayer("pulse-3d-roof", src).withSourceLayer("building").withProperties(
+                PropertyFactory.fillExtrusionColor(roof),
+                PropertyFactory.fillExtrusionBase(h),
+                PropertyFactory.fillExtrusionHeight(Expression.sum(h, Expression.literal(0.4))),
+                PropertyFactory.fillExtrusionOpacity(0.95f))
+            if (firstLabel != null) style.addLayerBelow(top, firstLabel) else style.addLayer(top)
+        }
     }
 
-    private val FACADES = listOf("pf_brick", "pf_plaster", "pf_office", "pf_glass")
+    private val FACADES = listOf("pf_brick", "pf_plaster", "pf_stucco", "pf_concrete", "pf_stone", "pf_office", "pf_modern", "pf_glass")
 
     /** One wall picture (64 px, repeated over the building): a wall colour and a grid of windows; glass towers get mullions and a sky glint. */
     private fun facade(kind: String, dark: Boolean): android.graphics.Bitmap {
         val n = 64; val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         val rnd = java.util.Random(kind.hashCode().toLong())
-        fun lit() = if (rnd.nextFloat() < .45f) 0xFFFFD27A.toInt() else 0xFF1C2230.toInt()
+        fun lit() = rnd.nextFloat().let { if (it < .14f) 0xFFFFD27A.toInt() else if (it < .2f) 0xFFBFD8FF.toInt() else 0xFF1C2230.toInt() }
         when (kind) {
             "pf_brick" -> {
                 c.drawColor(if (dark) 0xFF3A2420.toInt() else 0xFFB4664E.toInt())
@@ -135,6 +153,35 @@ object MapSources {
                 c.drawColor(if (dark) 0xFF2B2A30.toInt() else 0xFFE6DCC8.toInt())
                 for (y in listOf(8, 40)) for (x in listOf(6, 26, 46)) { p.color = if (dark) lit() else 0xFF6F8FAD.toInt(); c.drawRect(x.toFloat(), y.toFloat(), x + 12f, y + 18f, p)
                     p.color = if (dark) 0xFF1A1A1E.toInt() else 0xFFFFFFFF.toInt(); c.drawRect(x + 5.5f, y.toFloat(), x + 6.5f, y + 18f, p) }
+            }
+            "pf_stucco" -> {
+                // pastel houses: each a soft colour, tall shuttered windows
+                c.drawColor(if (dark) 0xFF2E2826.toInt() else 0xFFE8C9A0.toInt())
+                for (y in listOf(10, 42)) for (x in listOf(8, 38)) { p.color = if (dark) lit() else 0xFF56708A.toInt(); c.drawRect(x.toFloat(), y.toFloat(), x + 16f, y + 16f, p)
+                    p.color = if (dark) 0xFF3B4A3A.toInt() else 0xFF5E8A5A.toInt(); c.drawRect(x - 4f, y.toFloat(), x.toFloat(), y + 16f, p); c.drawRect(x + 16f, y.toFloat(), x + 20f, y + 16f, p) }
+            }
+            "pf_concrete" -> {
+                // panel blocks: grey slabs with joints, small square windows and balconies
+                c.drawColor(if (dark) 0xFF25272A.toInt() else 0xFFB9B6AE.toInt())
+                p.color = if (dark) 0xFF1B1C1F.toInt() else 0xFF9F9C95.toInt()
+                for (y in 0 until n step 16) c.drawRect(0f, y + 15f, n.toFloat(), y + 16f, p)
+                for (x in 0 until n step 32) c.drawRect(x + 31f, 0f, x + 32f, n.toFloat(), p)
+                for (y in 0 until n step 16) for (x in 0 until n step 16) { p.color = if (dark) lit() else 0xFF4D5E6E.toInt(); c.drawRect(x + 4f, y + 3f, x + 11f, y + 10f, p)
+                    if ((x / 16 + y / 16) % 2 == 0) { p.color = if (dark) 0xFF34373B.toInt() else 0xFFD7D3CA.toInt(); c.drawRect(x + 2f, y + 11f, x + 13f, y + 13f, p) } }
+            }
+            "pf_stone" -> {
+                // old stone: beige blocks, arched windows
+                c.drawColor(if (dark) 0xFF2F2B25.toInt() else 0xFFD6C6A4.toInt())
+                p.color = if (dark) 0xFF262219.toInt() else 0xFFC0AE8A.toInt()
+                for (y in 0 until n step 8) { c.drawLine(0f, y.toFloat(), n.toFloat(), y.toFloat(), p); for (x in (if (y / 8 % 2 == 0) 0 else 8) until n step 16) c.drawLine(x.toFloat(), y.toFloat(), x.toFloat(), y + 8f, p) }
+                for (y in listOf(12, 44)) for (x in listOf(10, 40)) { p.color = if (dark) lit() else 0xFF4F5F70.toInt()
+                    c.drawRect(x.toFloat(), y + 5f, x + 12f, y + 16f, p); c.drawOval(x.toFloat(), y.toFloat(), x + 12f, y + 10f, p) }
+            }
+            "pf_modern" -> {
+                // dark cladding with long ribbon windows
+                c.drawColor(if (dark) 0xFF1A1C20.toInt() else 0xFF5A5F66.toInt())
+                for (y in 0 until n step 16) { p.color = if (dark) 0xFF101216.toInt() else 0xFF8FB1CF.toInt(); c.drawRect(0f, y + 5f, n.toFloat(), y + 12f, p)
+                    if (dark) for (x in 0 until n step 8) if (rnd.nextFloat() < .16f) { p.color = 0xFFF5E2B0.toInt(); c.drawRect(x + 1f, y + 6f, x + 7f, y + 11f, p) } }
             }
             "pf_office" -> {
                 c.drawColor(if (dark) 0xFF26282E.toInt() else 0xFFBFC2C6.toInt())
@@ -149,7 +196,7 @@ object MapSources {
                 p.color = if (dark) 0xFF0A121E.toInt() else 0xFF3E5F80.toInt(); p.strokeWidth = 2f
                 for (x in 0..n step 16) c.drawLine(x.toFloat(), 0f, x.toFloat(), n.toFloat(), p)
                 for (y in 0..n step 8) c.drawLine(0f, y.toFloat(), n.toFloat(), y.toFloat(), p)
-                if (dark) for (y in 0 until n step 8) for (x in 0 until n step 16) if (rnd.nextFloat() < .35f) { p.color = 0x99FFD27A.toInt(); c.drawRect(x + 2f, y + 2f, x + 14f, y + 6f, p) }
+                if (dark) for (y in 0 until n step 8) for (x in 0 until n step 16) if (rnd.nextFloat() < .12f) { p.color = 0x99FFD27A.toInt(); c.drawRect(x + 2f, y + 2f, x + 14f, y + 6f, p) }
             }
         }
         return b
@@ -159,7 +206,8 @@ object MapSources {
     fun setTomtomKey(c: Context, k: String) { sp(c).edit().putString("tomtom_key", k.trim()).apply() }
 
     /** Live traffic over the roads (TomTom's flow tiles, with the person's own key; no key: nothing is drawn). */
-    fun traffic(style: Style, on: Boolean, key: String) {
+    fun traffic(style: Style, on: Boolean, key: String) { runCatching { trafficIn(style, on, key) } }
+    private fun trafficIn(style: Style, on: Boolean, key: String) {
         style.getLayer("pulse-traffic")?.let { style.removeLayer(it) }; style.getSource("pulse-traffic")?.let { style.removeSource(it) }
         if (!on || key.isBlank()) return
         val ts = org.maplibre.android.style.sources.TileSet("2.2.0", "https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=256&key=$key")
@@ -171,7 +219,7 @@ object MapSources {
 
     /** Rain and snow over the map from RainViewer's live radar (free, no key): the newest picture, refreshed when the map is styled again. */
     suspend fun weather(style: Style, on: Boolean) {
-        style.getLayer("pulse-weather")?.let { style.removeLayer(it) }; style.getSource("pulse-weather")?.let { style.removeSource(it) }
+        runCatching { style.getLayer("pulse-weather")?.let { style.removeLayer(it) }; style.getSource("pulse-weather")?.let { style.removeSource(it) } }
         if (!on) return
         val url = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
@@ -182,9 +230,13 @@ object MapSources {
                 o.getString("host") + past.getJSONObject(past.length() - 1).getString("path") + "/256/{z}/{x}/{y}/4/1_1.png"
             }.getOrNull()
         } ?: return
-        if (style.getSource("pulse-weather") != null) return
-        val ts = org.maplibre.android.style.sources.TileSet("2.2.0", url).apply { maxZoom = 10f }
-        style.addSource(org.maplibre.android.style.sources.RasterSource("pulse-weather", ts, 256))
-        style.addLayer(org.maplibre.android.style.layers.RasterLayer("pulse-weather", "pulse-weather").withProperties(PropertyFactory.rasterOpacity(.6f)))
+        // the map may have been styled again while the radar list loaded (a switch was turned): that old style throws when touched, so it is left alone
+        runCatching {
+            if (!style.isFullyLoaded || style.getSource("pulse-weather") != null) return
+            // RainViewer draws "Zoom Level Not Supported" above zoom 7: the map enlarges the zoom-7 picture instead of asking for more
+            val ts = org.maplibre.android.style.sources.TileSet("2.2.0", url).apply { maxZoom = 7f }
+            style.addSource(org.maplibre.android.style.sources.RasterSource("pulse-weather", ts, 256))
+            style.addLayer(org.maplibre.android.style.layers.RasterLayer("pulse-weather", "pulse-weather").withProperties(PropertyFactory.rasterOpacity(.6f)))
+        }
     }
 }

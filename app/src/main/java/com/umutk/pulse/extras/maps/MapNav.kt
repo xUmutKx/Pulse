@@ -132,8 +132,8 @@ object MapNav {
     /** The bus lines that stop within [r] m of a point (OpenStreetMap route relations), with their stops. */
     suspend fun linesNear(lat: Double, lon: Double, r: Int = 600): List<Line> = withContext(Dispatchers.IO) {
         runCatching {
-            val q = "[out:json][timeout:25];node(around:$r,$lat,$lon)[~\"^(highway|public_transport)$\"~\"^(bus_stop|platform|stop_position)$\"]->.a;" +
-                "rel(bn.a)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi)$\"]->.r;.r out body;node(r.r);out body;"
+            val q = "[out:json][timeout:25];node(around:$r,$lat,$lon)[~\"^(highway|public_transport|railway|amenity)$\"~\"^(bus_stop|platform|stop_position|station|halt|ferry_terminal)$\"]->.a;" +
+                "rel(bn.a)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]->.r;.r out body;node(r.r);out body;"
             linesOf(JSONObject(overpass(q)).getJSONArray("elements"))
         }.getOrDefault(emptyList())
     }
@@ -166,52 +166,67 @@ object MapNav {
      * direction give the shortest walk at both ends wins. The walks come from Valhalla on foot, the ride follows the road between the two stops.
      */
     private suspend fun transit(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route? = withContext(Dispatchers.IO) {
+        transitChoices = emptyList()
         runCatching {
             if (dist(fromLat, fromLon, toLat, toLon) < 700) return@runCatching null // a short way is walked
             val q = "[out:json][timeout:25];" +
-                "node(around:700,$fromLat,$fromLon)[~\"^(highway|public_transport)$\"~\"^(bus_stop|platform|stop_position)$\"]->.a;" +
-                "node(around:700,$toLat,$toLon)[~\"^(highway|public_transport)$\"~\"^(bus_stop|platform|stop_position)$\"]->.b;" +
-                "rel(bn.a)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi)$\"]->.ra;rel(bn.b)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi)$\"]->.rb;" +
+                "node(around:700,$fromLat,$fromLon)[~\"^(highway|public_transport|railway|amenity)$\"~\"^(bus_stop|platform|stop_position|station|halt|ferry_terminal)$\"]->.a;" +
+                "node(around:700,$toLat,$toLon)[~\"^(highway|public_transport|railway|amenity)$\"~\"^(bus_stop|platform|stop_position|station|halt|ferry_terminal)$\"]->.b;" +
+                "rel(bn.a)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]->.ra;rel(bn.b)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]->.rb;" +
                 "rel.ra.rb->.r;.r out body;node(r.r);out body;"
             val lines = linesOf(JSONObject(overpass(q)).getJSONArray("elements"))
-            // the best line: its nearest stop to the start comes before its nearest stop to the end; the walking metres count most
-            var best: Triple<Line, Int, Int>? = null; var bestCost = Double.MAX_VALUE
+            // the lines whose nearest stop to the start comes before their nearest stop to the end; the walking metres count most
+            class Cand(val l: Line, val ia: Int, val ib: Int, val cost: Double)
+            val cands = ArrayList<Cand>()
             for (l in lines) {
                 val ia = l.stops.indices.minByOrNull { dist(fromLat, fromLon, l.stops[it].lat, l.stops[it].lon) } ?: continue
                 val ib = l.stops.indices.filter { it > ia }.minByOrNull { dist(toLat, toLon, l.stops[it].lat, l.stops[it].lon) } ?: continue
                 val wa = dist(fromLat, fromLon, l.stops[ia].lat, l.stops[ia].lon); val wb = dist(toLat, toLon, l.stops[ib].lat, l.stops[ib].lon)
                 if (wa > 900 || wb > 900) continue
-                val cost = (wa + wb) * 3 + (ib - ia) * 120
-                if (cost < bestCost) { bestCost = cost; best = Triple(l, ia, ib) }
+                // rail and ferries are quicker per stop than a bus
+                val perStop = if (l.kind in setOf("subway", "light_rail", "train", "monorail", "ferry", "funicular")) 70 else 120
+                cands += Cand(l, ia, ib, (wa + wb) * 3 + (ib - ia) * perStop)
             }
-            val (l, ia, ib) = best ?: return@runCatching null
+            // up to three choices, one per line number (the two directions and variants of one line count once)
+            val picked = cands.sortedBy { it.cost }.distinctBy { it.l.ref.ifBlank { it.l.name } }.take(3)
+            val routes = picked.mapNotNull { c -> runCatching { ride(c.l, c.ia, c.ib, fromLat, fromLon, toLat, toLon, heading) }.getOrNull() }
+            transitChoices = routes
+            routes.firstOrNull()
+        }.getOrNull()
+    }
+
+    /** The other transit choices of the last transit route (the first is the route itself); each a different line. */
+    @Volatile var transitChoices: List<Route> = emptyList()
+
+    private suspend fun ride(l: Line, ia: Int, ib: Int, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route {
             val a = l.stops[ia]; val b = l.stops[ib]
             val w1 = valhalla(fromLat, fromLon, a.lat, a.lon, "foot", heading)
-            val ride = valhalla(a.lat, a.lon, b.lat, b.lon, "car", null)
+            val rail = l.kind in setOf("subway", "light_rail", "train", "monorail", "ferry", "funicular")
+            // a train or a ferry does not follow the roads: its ride is the line between its stops
+            val ride = if (rail) null else valhalla(a.lat, a.lon, b.lat, b.lon, "car", null)
             val w2 = valhalla(b.lat, b.lon, toLat, toLon, "foot", null)
             val rideC = ride?.coords ?: l.stops.subList(ia, ib + 1).map { doubleArrayOf(it.lon, it.lat) }
             val name = l.ref.ifBlank { l.name }
             val stopsN = ib - ia
-            // the bus is slower than a car: stops and traffic (about 1.6x the driving time, at least a minute a stop)
-            val rideS = maxOf((ride?.seconds ?: 0.0) * 1.6, stopsN * 60.0)
+            val rideM = ride?.meters ?: l.stops.subList(ia, ib + 1).zipWithNext { p, q -> dist(p.lat, p.lon, q.lat, q.lon) }.sum()
+            // the bus is slower than a car: stops and traffic (about 1.6x the driving time, at least a minute a stop); a train about 40 km/h with its stops
+            val rideS = if (rail) maxOf(rideM / 11.0, stopsN * 90.0) else maxOf((ride?.seconds ?: 0.0) * 1.6, stopsN * 60.0)
             val legs = listOf(
                 Leg("walk", w1?.coords ?: listOf(doubleArrayOf(fromLon, fromLat), doubleArrayOf(a.lon, a.lat)), to = a.name, seconds = w1?.seconds ?: 0.0),
                 Leg(l.kind.ifBlank { "bus" }, rideC, name, a.name, b.name, rideS),
                 Leg("walk", w2?.coords ?: listOf(doubleArrayOf(b.lon, b.lat), doubleArrayOf(toLon, toLat)), from = b.name, seconds = w2?.seconds ?: 0.0))
             val coords = ArrayList<DoubleArray>(); legs.forEach { coords += it.coords }
             val steps = ArrayList<RouteStep>()
-            steps += RouteStep(tr("Walk to the stop ", "Durağa yürü: ") + a.name.ifBlank { tr("bus stop", "otobüs durağı") }, fromLat, fromLon, "depart", "", 0)
+            steps += RouteStep(tr("Walk to the stop ", "Durağa yürü: ") + a.name.ifBlank { tr("the stop", "durak") }, fromLat, fromLon, "depart", "", 0)
             val i1 = legs[0].coords.size
             steps += RouteStep(tr("Take line $name to ", "$name hattına bin, in: ") + b.name.ifBlank { tr("the stop", "durak") } + tr(" ($stopsN stops)", " ($stopsN durak)"), a.lat, a.lon, "turn", "", i1.coerceAtMost(coords.size - 1))
             val i2 = i1 + legs[1].coords.size
             steps += RouteStep(tr("Get off and walk", "İn ve yürü"), b.lat, b.lon, "turn", "", i2.coerceAtMost(coords.size - 1))
             steps += RouteStep(tr("You have arrived", "Vardınız"), toLat, toLon, "arrive", "", coords.size - 1)
-            val meters = (w1?.meters ?: 0.0) + (ride?.meters ?: 0.0) + (w2?.meters ?: 0.0)
-            Route(coords, meters, legs.sumOf { it.seconds } + 300, steps, "transit", legs)
-        }.getOrNull()
+            val meters = (w1?.meters ?: 0.0) + rideM + (w2?.meters ?: 0.0)
+            return Route(coords, meters, legs.sumOf { it.seconds } + 300, steps, "transit", legs)
     }
 
-    /** Valhalla's line: Google's encoded polyline with six decimals. */
     private fun polyline6(e: String): List<DoubleArray> {
         val out = ArrayList<DoubleArray>(); var i = 0; var lat = 0L; var lon = 0L
         while (i < e.length) {

@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -180,6 +181,7 @@ fun MapsHub(back: () -> Unit) {
         onDispose {
             owner.lifecycle.removeObserver(obs)
             view.onPause(); view.onStop(); view.onDestroy()
+            locationOffIfMapsTurnedItOn()
         }
     }
     LaunchedEffect(view) {
@@ -605,6 +607,15 @@ fun MapsHub(back: () -> Unit) {
                         }
                     }
                     if (r != null) Text("${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    // transit: the other lines that go there, each with its time; a tap shows that one
+                    val choices = if (r?.profile == "transit") MapNav.transitChoices else emptyList()
+                    if (choices.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        choices.forEach { c ->
+                            val ride = c.legs.firstOrNull { it.mode != "walk" }
+                            val kind = when (ride?.mode) { "subway", "light_rail", "monorail" -> tr("Metro", "Metro"); "train" -> tr("Train", "Tren"); "ferry" -> tr("Ferry", "Vapur"); "tram" -> tr("Tram", "Tramvay"); else -> tr("Bus", "Otobüs") }
+                            PChip(c === r, "$kind ${ride?.line.orEmpty()} · ${MapNav.timeText(c.seconds)}") { route = c }
+                        }
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { routeTo(p) }
                         if (r != null) PButton(tr("Start", "Başlat"), Modifier.weight(1f)) {
@@ -634,8 +645,9 @@ fun MapsHub(back: () -> Unit) {
                 MapSources.list(ctx).forEach { s ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (s.id == sourceId) T.accent.copy(alpha = .16f) else Color.Transparent)
                         .clickable { sourceId = s.id; save() }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PIcon(if (s.satellite) "globe" else "layers", if (s.id == sourceId) T.accent else T.sub, 20.dp)
-                        Text(tr(s.en, s.trName), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                        MapPreview(s, amoled, Modifier.size(width = 72.dp, height = 46.dp).clip(RoundedCornerShape(8.dp))
+                            .border(if (s.id == sourceId) 2.dp else 1.dp, if (s.id == sourceId) T.accent else T.sub.copy(alpha = .35f), RoundedCornerShape(8.dp)))
+                        Text(tr(s.en, s.trName), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
                         if (s.id == sourceId) PIcon("check", T.accent, 18.dp)
                     }
                 }
@@ -759,5 +771,38 @@ internal suspend fun locationOnWithPrivilege(ctx: Context): Boolean = kotlinx.co
     kotlinx.coroutines.delay(400)
     if (!lm.isLocationEnabled) runCatching { P.run("settings put secure location_mode 3") }
     kotlinx.coroutines.delay(500)
-    lm.isLocationEnabled
+    lm.isLocationEnabled.also { if (it) mapsTurnedLocationOn = true }
+}
+
+/** Maps switched the phone's location on itself: it is switched off again when Maps closes (the person had it off). */
+@Volatile internal var mapsTurnedLocationOn = false
+internal fun locationOffIfMapsTurnedItOn() {
+    if (!mapsTurnedLocationOn) return
+    mapsTurnedLocationOn = false
+    Thread { runCatching { com.umutk.pulse.extras.blackout.Privilege.run("cmd location set-location-enabled false") } }.start()
+}
+
+
+/** A small picture of a map type: a real tile of a city for the tile sources (satellite, OpenStreetMap), a drawn street block in the style's colours for the vector ones. */
+@androidx.compose.runtime.Composable
+private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
+    val tile = s.tiles?.replace("{z}", "14")?.replace("{x}", "9504")?.replace("{y}", "6126")   // Istanbul, the historic peninsula
+    if (tile != null) { coil.compose.AsyncImage(tile, null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop); return }
+    // land, minor roads, main road, water, park, buildings
+    val pal = when (s.id) {
+        "dark" -> listOf(0xFF1E1E22, 0xFF34343A, 0xFF5A5A62, 0xFF0E1A26, 0xFF17251B, 0xFF2A2A30)
+        "bright" -> listOf(0xFFF8F4EA, 0xFFFFFFFF, 0xFFFFC94D, 0xFF8CC4F0, 0xFFBFE3A5, 0xFFE2D8C8)
+        "positron" -> listOf(0xFFF2F2F0, 0xFFFFFFFF, 0xFFDADADA, 0xFFD4E2EC, 0xFFE4EDE0, 0xFFE6E6E4)
+        else -> listOf(0xFFF1EBDD, 0xFFFFFFFF, 0xFFF7C873, 0xFF9DC6EA, 0xFFC8E3B0, 0xFFD9CFC0)
+    }.map { Color(if (amoled && s.id != "positron" && s.id != "bright") (if (it == 0xFFF1EBDD || it == 0xFF1E1E22) 0xFF000000 else it) else it) }
+    androidx.compose.foundation.Canvas(modifier) {
+        val w = size.width; val h = size.height
+        drawRect(pal[0])
+        drawRect(pal[3], androidx.compose.ui.geometry.Offset(w * .62f, 0f), androidx.compose.ui.geometry.Size(w * .38f, h))
+        drawRect(pal[4], androidx.compose.ui.geometry.Offset(w * .06f, h * .58f), androidx.compose.ui.geometry.Size(w * .22f, h * .34f))
+        for (i in 0..2) for (j in 0..1) drawRect(pal[5], androidx.compose.ui.geometry.Offset(w * (.08f + i * .17f), h * (.1f + j * .22f)), androidx.compose.ui.geometry.Size(w * .12f, h * .14f))
+        drawLine(pal[1], androidx.compose.ui.geometry.Offset(0f, h * .5f), androidx.compose.ui.geometry.Offset(w * .62f, h * .5f), h * .06f)
+        drawLine(pal[1], androidx.compose.ui.geometry.Offset(w * .33f, 0f), androidx.compose.ui.geometry.Offset(w * .33f, h), h * .06f)
+        drawLine(pal[2], androidx.compose.ui.geometry.Offset(0f, h * .92f), androidx.compose.ui.geometry.Offset(w * .7f, h * .1f), h * .1f)
+    }
 }
