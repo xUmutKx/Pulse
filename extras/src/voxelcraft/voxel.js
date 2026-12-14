@@ -2423,6 +2423,27 @@ V.genDungeon=function(){const S=this.S,N=this.genBase(),c=S/2,Y=16;
   for(let i=-2;i<=2;i++)for(let y=Y+1;y<=Y+5;y++){const e=Math.abs(i)===2||y===Y+5;this.set(c+i,y,c-8,e?1381:1382)}
   this.portal={x:c,y:Y+1,z:c+2};this.hm=new Int16Array(S*S)};
 
+/* ---------- arena areas inside the Dungeons ring: a lava pit, a frozen field, a graveyard and a sunken fighting pit, one in each quarter ---------- */
+{const g0=V.genDungeon;V.genDungeon=function(){g0.call(this);try{this.dgZones()}catch(e){console.warn("dg zones",e)}}}
+V.dgZones=function(){const c=this.S/2,Y=16,at=q=>{const an=(22.5+90*q)*Math.PI/180;return[Math.round(c+Math.cos(an)*30),Math.round(c+Math.sin(an)*30)]},clr=(x,z,h)=>{for(let y=Y+1;y<=Y+(h||6);y++)this.set(x,y,z,0)};
+  {const[x0,z0]=at(0);for(let i=-4;i<=4;i++)for(let j=-4;j<=4;j++){const x=x0+i,z=z0+j,e=Math.max(Math.abs(i),Math.abs(j));clr(x,z);if(e<=2){this.set(x,Y,z,37);this.set(x,Y-1,z,25)}else if(e===3){this.set(x,Y,z,54);this.set(x,Y+1,z,54)}else this.set(x,Y,z,25)}
+   for(const[i,j]of[[-4,-4],[4,-4],[-4,4],[4,4]]){this.set(x0+i,Y+1,z0+j,54);this.set(x0+i,Y+2,z0+j,43)}}
+  {const[x0,z0]=at(1);for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){if(i*i+j*j>30)continue;const x=x0+i,z=z0+j;clr(x,z);this.set(x,Y,z,Math.random()<.7?27:85)}
+   for(let k=0;k<5;k++){const x=x0+randi(-4,4),z=z0+randi(-4,4),h=randi(2,4);for(let y=Y+1;y<=Y+h;y++)this.set(x,y,z,85)}}
+  {const[x0,z0]=at(2);for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){const x=x0+i,z=z0+j;clr(x,z);this.set(x,Y,z,Math.random()<.5?14:2)}
+   for(let i=-4;i<=4;i+=2)for(let j=-4;j<=4;j+=3){if(Math.random()<.25)continue;const x=x0+i,z=z0+j;this.set(x,Y+1,z,32);if(Math.random()<.6)this.set(x,Y+2,z,32)}
+   for(let i=-5;i<=5;i++){this.set(x0+i,Y+1,z0-6,i%2?36:32);this.set(x0+i,Y+1,z0+6,i%2?36:32)}this.set(x0,Y+1,z0,36);this.set(x0,Y+2,z0,1215)}
+  {const[x0,z0]=at(3);for(let i=-5;i<=5;i++)for(let j=-5;j<=5;j++){const x=x0+i,z=z0+j,e=Math.max(Math.abs(i),Math.abs(j));clr(x,z);
+    if(e<=3){this.set(x,Y,z,0);this.set(x,Y-1,z,0);this.set(x,Y-2,z,9)}else if(e===4){this.set(x,Y,z,0);this.set(x,Y-1,z,36)}else this.set(x,Y,z,36)}
+   for(const[i,j]of[[-5,-5],[5,-5],[-5,5],[5,5]]){for(let y=Y+1;y<=Y+3;y++)this.set(x0+i,y,z0+j,1381);this.set(x0+i,Y+4,z0+j,1215)}}};
+/* an arena saved before these areas existed is made again (once) the next time the Dungeons open; it holds no builds of the player's */
+V.dgFresh=function(){const G=this.mg();if(G.dgV===2)return;const b=this.wid?"voxel5w"+this.wid:"voxel4",k=b+"_d";try{localStorage.removeItem(k)}catch(e){}try{VxKV.del(k+"|")}catch(e){}G.dgV=2;this.mgSave()};
+W("travel",function(o,a){try{if(a[0]==="d"&&this.dim!=="d")this.dgFresh()}catch(e){}return o.apply(this,a)});
+/* blows show what they did: a number rises from the creature (gold for the heavy third blow), and a heavy blow in the arena shakes the view a little */
+V.dmgPop=function(p,n,big){if(!this.scene||!(n>0))return;const cv=document.createElement("canvas");cv.width=64;cv.height=32;const x=cv.getContext("2d");x.font="bold 24px monospace";x.textAlign="center";x.textBaseline="middle";x.lineWidth=4;x.strokeStyle="#000";const t=String(Math.round(n*10)/10);x.strokeText(t,32,16);x.fillStyle=big?"#ffd23a":"#ffffff";x.fillText(t,32,16);
+  const tx=new THREE.CanvasTexture(cv);tx.magFilter=THREE.NearestFilter;const m=new THREE.SpriteMaterial({map:tx,transparent:true,depthTest:false,fog:false}),sp=new THREE.Sprite(m);sp.scale.set(big?1.1:.8,big?.55:.4,1);sp.position.set(p.x+rand(-.3,.3),p.y+2,p.z+rand(-.3,.3));sp.renderOrder=998;this.scene.add(sp);
+  const t0=performance.now(),step=()=>{const k=(performance.now()-t0)/700;if(k>=1||!this.scene){if(this.scene)this.scene.remove(sp);m.dispose();tx.dispose();return}sp.position.y+=.02;m.opacity=1-k*k;requestAnimationFrame(step)};requestAnimationFrame(step)};
+W("hurtEnt",function(o,a){const e=a[0],n=a[2],had=e&&e.hp,p=e&&e.mesh&&e.mesh.position.clone();const r=o.apply(this,a);try{if(p&&!e.villager&&had!=null&&e.hp<had){const big=this._cb===2||n>=12;this.dmgPop(p,had-Math.max(0,e.hp),big);if(this.dim==="d"&&big)this._shake=Math.max(this._shake||0,.25)}}catch(x){}return r});
 /* ---------- the End: crystals on the pillars and the dragon ---------- */
 V.endFight=function(){if(this.mobs.some(m=>m.kind==="dragon"))return;const S=this.S,c=S/2;let n=0;
   for(let x=2;x<S-2;x++)for(let z=2;z<S-2;z++){const d=Math.hypot(x-c,z-c);if(d<16||d>36)continue;const y=this.top(x,z);if(this.get(x,y,z)===43&&n<10){this.mspawn("crystal",x,y+1,z);n++}}
