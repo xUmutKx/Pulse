@@ -454,7 +454,7 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
             LaunchedEffect(live) {
                 while (live) {
                     kotlinx.coroutines.delay(600)
-                    val cur = h.ed?.text?.toString() ?: text
+                    val cur = h.ed?.text?.toString() ?: text.orEmpty()
                     if (cur != lastLoaded) { lastLoaded = cur; console.clear(); runCatching { web?.loadDataWithBaseURL("https://localhost/", cur, "text/html", "utf-8", null) } }
                 }
             }
@@ -463,7 +463,7 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                     TopIcon("back") { runHtml = null }
                     Text(src.name, color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     // reload once from the editor
-                    TopIcon("up") { val cur = h.ed?.text?.toString() ?: text; lastLoaded = cur; console.clear(); runCatching { web?.loadDataWithBaseURL("https://localhost/", cur, "text/html", "utf-8", null) } }
+                    TopIcon("up") { val cur = h.ed?.text?.toString() ?: text.orEmpty(); lastLoaded = cur; console.clear(); runCatching { web?.loadDataWithBaseURL("https://localhost/", cur, "text/html", "utf-8", null) } }
                     // live preview on/off, developer console on/off
                     TopIcon("play", accent = live) { live = !live }
                     TopIcon("toolbox", accent = dev) { dev = !dev; if (!dev) console.clear() }
