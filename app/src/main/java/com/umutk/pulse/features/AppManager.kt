@@ -321,6 +321,7 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
     fun reset() { show = AmShow.ALL; source = AmSource.ANY; sort = AmSort.NAME; asc = true; showSystem = true; showDisabled = true; hidePulse = false }
     var filterOpen by remember { mutableStateOf(false) }
     var debloat by remember { mutableStateOf(false) }
+    var defaults by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // a long press picks apps; once something is picked a tap picks too
     var picked by remember { mutableStateOf(setOf<String>()) }
@@ -353,6 +354,11 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
     // the debloater opens over this list (its own screen, with Back)
     if (debloat) {
         DebloatScreen { debloat = false }
+        return
+    }
+    // the default apps (roles and "always open with") open over this list too
+    if (defaults) {
+        DefaultAppsScreen { defaults = false }
         return
     }
 
@@ -414,6 +420,12 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
+                // default apps: every role and "always open with" choice, changed here
+                Row(Modifier.padding(end = 6.dp).border(1.dp, T.line, RoundedCornerShape(50)).clickable { defaults = true }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AmIc("apps", T.text, 16.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(tr("Defaults", "Varsayılanlar"), color = T.text, fontSize = 13.sp, maxLines = 1, softWrap = false)
+                }
                 // the one button on the right opens the debloater (Recommended and Advanced system apps)
                 Row(Modifier.border(1.dp, T.line, RoundedCornerShape(50)).clickable { debloat = true }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     AmIc("delete", T.text, 16.dp)
