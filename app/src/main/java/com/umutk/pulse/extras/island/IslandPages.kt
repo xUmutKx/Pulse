@@ -444,7 +444,7 @@ internal fun LightPage() {
         }
         BoStatus(access, tr("Notification access is on", "Bildirim erişimi açık"), tr("Needs notification access", "Bildirim erişimi gerekir"), Modifier.padding(top = 4.dp))
         IsPick("light", tr("Style", "Biçim"), listOf("ring" to tr("Ring", "Halka"), "dot" to tr("Dot", "Nokta"), "glow" to tr("Glow", "Parıltı")), IslandPrefs.ledStyle) { IslandPrefs.ledStyle = it; save(); IslandService.relayoutLight() }
-        IsPick("speed", tr("Motion", "Hareket"), listOf("pulse" to tr("Pulse", "Nabız"), "swirl" to tr("Swirl", "Dönüş"), "still" to tr("Still", "Sabit")), IslandPrefs.ledAnim) { IslandPrefs.ledAnim = it; save() }
+        IsPick("speed", tr("Motion", "Hareket"), listOf("pulse" to tr("Pulse", "Nabız"), "swirl" to tr("Swirl", "Dönüş"), "still" to tr("Still", "Sabit")), IslandPrefs.ledAnim) { IslandPrefs.ledAnim = it; save(); IslandService.relayoutLight() }
         IsColor("palette", tr("Colour", "Renk"), if (IslandPrefs.ledAuto) 0 else IslandPrefs.ledColor, tr("Of the app", "Uygulamanın")) { c ->
             IslandPrefs.ledAuto = c == 0; if (c != 0) IslandPrefs.ledColor = c; save()
         }
