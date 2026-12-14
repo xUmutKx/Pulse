@@ -358,6 +358,7 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW = listOf(
     "location" to tr("Maps: 3D buildings now on satellite and street views too, cuter and more varied; search shows your recent and starred places with open/closed hours.", "Haritalar: 3B binalar artık uydu ve yol görünümünde de, daha tatlı ve çeşitli; arama son ve yıldızlı yerleri açık/kapalı saatleriyle gösterir."),
+    "music" to tr("Music: sharing lyrics sends the song's Spotify or YouTube Music link (or its file), and every colour circle fits.", "Müzik: söz paylaşımı şarkının Spotify ya da YouTube Music linkini (yoksa dosyasını) gönderir, renk daireleri tam sığar."),
     "edit" to tr("Keyboard: paste works straight in the terminal — your copied text shows as a chip you can tap.", "Klavye: terminalde yapıştırma doğrudan çalışır — kopyaladığın metin dokunabileceğin bir çip olarak çıkar."),
     "play" to tr("VoxelCraft: no more mobs or villagers spawning on you or on stairs, furniture turns its front to the open side, and many new biomes.", "VoxelCraft: artık üstüne ya da merdivene yaratık/köylü doğmaz, mobilyalar ön yüzünü boşluğa çevirir ve bir sürü yeni biyom."),
     "toolbox" to tr("Code editor: live HTML preview as you type and a built-in developer console.", "Kod düzenleyici: yazarken canlı HTML önizlemesi ve dahili geliştirici konsolu."),
