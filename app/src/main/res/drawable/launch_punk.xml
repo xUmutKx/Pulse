@@ -1,19 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Punk Store's AMOLED launcher icon: a thin white line shopping bag on black (our own drawing, no ring),
-     with a thin-line steam locomotive on its front. Vector, sharp at every size. Also its logo in its widgets (tools/port_punkstore.py points them here). -->
+<!-- Punk Store's AMOLED launcher icon: a large steam-engine mark of our own on black (drive wheel, piston rod, cylinder), no bag. Vector, sharp at every size. Also its logo in its widgets (tools/port_punkstore.py points them here). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
     <path android:fillColor="#FF000000" android:pathData="M54,0 C96,0 108,12 108,54 C108,96 96,108 54,108 C12,108 0,96 0,54 C0,12 12,0 54,0 Z" />
-    <!-- the handle -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M45.5,45 V40.5 A8.5,8.5 0 0 1 62.5,40.5 V45" />
-    <!-- the bag, outline only, slightly wider at the bottom -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2.6" android:strokeLineJoin="round" android:pathData="M37.5,45 H70.5 Q72.4,45 72.6,47 L74.6,73.5 Q74.9,77.5 71,77.5 H37 Q33.1,77.5 33.4,73.5 L35.4,47 Q35.6,45 37.5,45 Z" />
-    <!-- the two eyelets the handle goes through -->
-    <path android:fillColor="#FFFFFFFF" android:pathData="M44.2,49.5 A1.3,1.3 0 1,1 46.8,49.5 A1.3,1.3 0 1,1 44.2,49.5 Z" />
-    <path android:fillColor="#FFFFFFFF" android:pathData="M61.2,49.5 A1.3,1.3 0 1,1 63.8,49.5 A1.3,1.3 0 1,1 61.2,49.5 Z" />
-    <!-- the emblem: a small steam locomotive in thin lines (boiler, cab, chimney with a puff, two wheels) -->
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M42,68 V60 H56 V68 Z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineJoin="round" android:pathData="M56,68 V55 H65 V68 Z M58.5,58 H62.5 V61.5 H58.5 Z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M45.5,60 V55.5 M43.5,55.5 H47.5 M40,68 H67" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:pathData="M47.6,51.4 A1.9,1.9 0 1,1 51.4,51.4 A1.9,1.9 0 1,1 47.6,51.4 Z M51.8,48.6 A1.4,1.4 0 1,1 54.6,48.6 A1.4,1.4 0 1,1 51.8,48.6 Z" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:pathData="M45,71.2 A2.6,2.6 0 1,1 50.2,71.2 A2.6,2.6 0 1,1 45,71.2 Z M57.3,71.2 A2.6,2.6 0 1,1 62.5,71.2 A2.6,2.6 0 1,1 57.3,71.2 Z" />
+    <!-- our own steam-engine mark, large and alone: a drive wheel with spokes, its crank pin, the piston rod and the cylinder it runs in -->
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:pathData="M48,54 A16,16 0 1,1 80,54 A16,16 0 1,1 48,54 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:strokeLineCap="round" android:pathData="M64,40 V68 M50,54 H78 M54.1,44.1 L73.9,63.9 M73.9,44.1 L54.1,63.9" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M60,54 A4,4 0 1,1 68,54 A4,4 0 1,1 60,54 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M68.5,45 A3.5,3.5 0 1,1 75.5,45 A3.5,3.5 0 1,1 68.5,45 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineCap="round" android:pathData="M72,45 L34,51" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3" android:strokeLineJoin="round" android:pathData="M22,44 H38 V60 H22 Z" />
 </vector>
