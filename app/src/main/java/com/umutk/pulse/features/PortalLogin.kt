@@ -94,21 +94,27 @@ object PortalLogin {
         return cm.allNetworks.firstOrNull { cm.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true }
     }
 
-    /** Where the portal sends a plain request (its sign-in page), or null when the internet is already open. Off the main thread. */
-    fun probe(net: Network?): String? = runCatching {
+    /** Sent back by [probe] when the check itself failed (slow portal, no answer): NOT the same as an open internet. */
+    const val PROBE_FAILED = "\u0000failed"
+
+    /**
+     * Where the portal sends a plain request (its sign-in page), null only when the internet answered (204), or [PROBE_FAILED].
+     * A slow portal used to time out after 2.5 s and the failure read as "the internet is open", so Sign in did nothing (fixed: 6 s and a failure is a failure).
+     */
+    fun probe(net: Network?): String? = try {
         val u = URL("http://connectivitycheck.gstatic.com/generate_204")
         val conn = (net?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
-        conn.instanceFollowRedirects = false; conn.connectTimeout = 2500; conn.readTimeout = 2500; conn.useCaches = false
+        conn.instanceFollowRedirects = false; conn.connectTimeout = 6000; conn.readTimeout = 6000; conn.useCaches = false
         val code = conn.responseCode
         val loc = conn.getHeaderField("Location")
         conn.disconnect()
         if (code == 204) null else loc ?: "http://connectivitycheck.gstatic.com/generate_204"
-    }.getOrNull()
+    } catch (e: Exception) { PROBE_FAILED }
 
     private fun hit(net: Network?, address: String) = runCatching {
         val u = URL(address)
         val conn = (net?.openConnection(u) ?: u.openConnection()) as HttpURLConnection
-        conn.connectTimeout = 2500; conn.readTimeout = 2500; conn.responseCode; conn.disconnect()
+        conn.connectTimeout = 6000; conn.readTimeout = 6000; conn.responseCode; conn.disconnect()
     }
 
     private fun js(s: String) = "'" + s.replace("\\", "\\\\").replace("'", "\\'") + "'"
@@ -149,9 +155,10 @@ object PortalLogin {
         val main = Handler(Looper.getMainLooper())
         Thread {
             if (net != null) cm.bindProcessToNetwork(net)
-            logout(c).takeIf { it.isNotBlank() }?.let { hit(net, it); Thread.sleep(350) }
+            logout(c).takeIf { it.isNotBlank() }?.let { hit(net, it); Thread.sleep(1200) }
             // the address the system's "Sign in to network" gave comes first when none is saved
-            val page = url(c).ifBlank { page0?.takeIf { it.startsWith("http") } ?: probe(net) ?: "" }
+            // a check that failed (slow portal) still opens the check address: the WebView follows the portal's own redirect to its page
+            val page = url(c).ifBlank { page0?.takeIf { it.startsWith("http") } ?: probe(net)?.let { if (it == PROBE_FAILED) "http://connectivitycheck.gstatic.com/generate_204" else it } ?: "" }
             if (page.isEmpty()) { cm.bindProcessToNetwork(null); main.post { done(true) }; return@Thread }
             main.post {
                 val web = WebView(c)
@@ -159,20 +166,28 @@ object PortalLogin {
                 web.settings.domStorageEnabled = true
                 var tries = 0
                 var finished = false
+                var looking = false
                 fun finish() {
                     if (finished) return; finished = true
                     // the internet is checked every 0.6 s and the sign-in ends the moment it answers (it used to wait 3.5 s first)
                     Thread {
                         var open = false
-                        val until = System.currentTimeMillis() + 8000
-                        while (!open && System.currentTimeMillis() < until) { Thread.sleep(600); open = probe(net) == null }
+                        val t0 = System.currentTimeMillis()
+                        var again = 0
+                        while (!open && System.currentTimeMillis() - t0 < 15_000) {
+                            Thread.sleep(700); open = probe(net) == null
+                            // still closed after a few seconds: the button is pressed again (a page whose script was not ready swallowed the first press)
+                            if (!open && again < 2 && System.currentTimeMillis() - t0 > 3500L * (again + 1)) { again++; main.post { runCatching { web.evaluateJavascript(fillScript(user, pass), null) } } }
+                        }
                         cm.bindProcessToNetwork(null)
                         main.post { web.destroy(); done(open) }
                     }.start()
                 }
                 web.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView, url: String) {
-                        if (finished) return
+                        // one search loop only: every redirect of the portal ends in onPageFinished, and two loops pressed the button twice
+                        if (finished || looking) return
+                        looking = true
                         // the form is filled as soon as it is there: looked for every 0.25 s (a page that draws it late), reloaded only after 3 s without it
                         fun attempt() {
                             if (finished) return
@@ -180,19 +195,18 @@ object PortalLogin {
                                 tries++
                                 when {
                                     r?.contains("none") != true -> finish()
-                                    tries % 12 == 0 && tries < 36 -> view.reload()
+                                    tries % 12 == 0 && tries < 36 -> { view.reload(); main.postDelayed({ attempt() }, 1200) }
                                     tries < 36 -> main.postDelayed({ attempt() }, 250)
                                     else -> finish()
                                 }
                             }
                         }
-                        attempt()
+                        // a short wait first: pages that build their form with a script ignore a press made before it is ready
+                        main.postDelayed({ attempt() }, 700)
                     }
                 }
-                web.settings.loadsImagesAutomatically = false
-                web.settings.blockNetworkImage = true
                 web.loadUrl(page)
-                main.postDelayed({ finish() }, 15_000)
+                main.postDelayed({ finish() }, 20_000)
             }
         }.start()
     }
