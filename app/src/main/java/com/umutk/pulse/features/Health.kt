@@ -226,8 +226,9 @@ private fun HealthMain(onBack: () -> Unit, openGym: (Int) -> Unit) {
         onDispose { sm.unregisterListener(l) }
     }
     // GPS and network providers only (platform API, no Play services); updates run while the page is open
-    DisposableEffect(locOn, fineOk) {
-        if (!locOn || !fineOk) return@DisposableEffect onDispose { }
+    val front = com.umutk.pulse.rememberInFront()
+    DisposableEffect(locOn, fineOk, front) {
+        if (!locOn || !fineOk || !front) return@DisposableEffect onDispose { }
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         var prev: Location? = null // distance counts only fixes seen in this session
         val l = LocationListener { n ->

@@ -652,14 +652,15 @@ object WeatherStore {
  *  Network alone often has nothing (Wi-Fi scanning off, no Play Services, a cold start) and used to leave Weather saying it could not find a place;
  *  GPS is slower to answer but works on far more phones. Needs ACCESS_COARSE_LOCATION, or ACCESS_FINE_LOCATION for the GPS provider too. */
 @SuppressLint("MissingPermission")
-suspend fun deviceLocation(c: Context): Location? {
+/** [allowGps] false (a widget, a job in the background): only the network fix and the last known places, so the GPS never wakes for it. */
+suspend fun deviceLocation(c: Context, allowGps: Boolean = true): Location? {
     val coarse = ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
     val fine = ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
     if (!coarse && !fine) return null
     val lm = c.getSystemService(LocationManager::class.java)
     val providers = listOfNotNull(
         LocationManager.NETWORK_PROVIDER.takeIf { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) },
-        LocationManager.GPS_PROVIDER.takeIf { fine && runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) },
+        LocationManager.GPS_PROVIDER.takeIf { allowGps && fine && runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) },
     )
     val fresh = if (android.os.Build.VERSION.SDK_INT < 30) null else providers.firstNotNullOfOrNull { provider ->
         withTimeoutOrNull(15_000) {

@@ -323,7 +323,10 @@ fun MapsHub(back: () -> Unit) {
 
     // location updates
     @SuppressLint("MissingPermission")
-    DisposableEffect(hasLoc, locOn) {
+    // the GPS runs while Maps is in front, or while a route is being followed
+    val front = com.umutk.pulse.rememberInFront()
+    val live = front || route != null
+    DisposableEffect(hasLoc, locOn, live) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
             override fun onLocationChanged(loc: Location) { if (me == null || loc.provider == LocationManager.GPS_PROVIDER || me?.provider != LocationManager.GPS_PROVIDER) me = loc }
@@ -331,7 +334,7 @@ fun MapsHub(back: () -> Unit) {
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
         }
-        if (hasLoc) runCatching {
+        if (hasLoc && live) runCatching {
             listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { lm.isProviderEnabled(it) }.forEach { p ->
                 lm.getLastKnownLocation(p)?.let { if (me == null) me = it }
                 lm.requestLocationUpdates(p, 1000L, 2f, l, Looper.getMainLooper())
