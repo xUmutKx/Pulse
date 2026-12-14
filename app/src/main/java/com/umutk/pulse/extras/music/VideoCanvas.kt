@@ -49,19 +49,15 @@ object VideoCanvas {
     fun setRemoved(c: android.content.Context, path: String, off: Boolean) {
         sp(c).edit().apply { if (off) putBoolean(path, true) else remove(path) }.apply(); version.intValue++
     }
-    /** The picture height to take for the connection: wifi 1080, a fast mobile line 720, a slow or metered one 360. */
+    /**
+     * The picture height to take: the canvas is only a darkened, silent backdrop behind the song, so it is fetched small (360 on Wi-Fi, 240 on mobile data);
+     * it used to take up to 1080 and pulled a full video stream behind every song.
+     */
     fun maxHeight(c: android.content.Context): Int = runCatching {
         val cm = c.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@runCatching 360
-        val down = caps.linkDownstreamBandwidthKbps
-        when {
-            caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) ->
-                if (down in 1..9_999) 480 else 1080
-            down >= 30_000 -> 720
-            down >= 8_000 -> 480
-            else -> 360
-        }
-    }.getOrDefault(480)
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return@runCatching 240
+        if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) || caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) 360 else 240
+    }.getOrDefault(240)
 
     /**
      * A video that is one still picture most of the time (an album cover with the song over it): five frames across it are compared, and when
@@ -112,6 +108,8 @@ object VideoView {
 @Composable
 fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, front: Boolean, modifier: Modifier = Modifier, onClose: () -> Unit = {}) {
     val id = path?.let { OnlineMusic.ofUrl(it)?.second } ?: return
+    // nothing is fetched or decoded while the player is not on screen (the app in the background): the video only loaded and played for no one
+    if (!com.umutk.pulse.rememberInFront()) return
     val ctx = LocalContext.current
     val url by produceState<String?>(null, id) { value = null; value = withContext(Dispatchers.IO) { VideoCanvas.videoUrl(id, VideoCanvas.maxHeight(ctx)) } }
     val u = url ?: return
