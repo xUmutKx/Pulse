@@ -357,10 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "bolt" to tr("Charging animation: plays once and fades; it can also show as a band at the very top of the screen.", "Şarj animasyonu: bir kez oynayıp kayboluyor; istersen ekranın en üstünde şerit olarak çıkıyor."),
-    "globe" to tr("Maps: fish in the water and birds in the sky in 3D, and a city layer with borders and district names.", "Haritalar: 3D'de suda balıklar, havada kuşlar; sınırlar ve ilçe adlarıyla şehir katmanı."),
-    "folder" to tr("Files: the phone is indexed once; searches read only the folders that changed.", "Dosyalar: telefon bir kez indeksleniyor; aramalar sadece değişen klasörleri okuyor."),
-    "wifi" to tr("Wi-Fi sign-in: its own name in Android's sign-in chooser, for any network with a sign-in page.", "Wi-Fi girişi: Android'in giriş seçicisinde kendi adıyla; giriş sayfası olan her ağ için."),
+    "palette" to tr("Looks: a new install starts on AMOLED with plain line icons; no Windows icons leaking into the extra apps.", "Görünüm: yeni kurulum AMOLED ve sade çizgi ikonlarla başlıyor; ek uygulamalara Windows ikonları sızmıyor."),
+    "stopwatch" to tr("Clock: pick a day for an alarm, pure black popups, live countdowns for snooze.", "Saat: alarm için gün seçme, tam siyah pencereler, ertelemede canlı geri sayım."),
+    "globe" to tr("Maps: place card with hours, phone, website and the stops nearby; it carries on where you left it.", "Haritalar: saatler, telefon, web sitesi ve yakındaki duraklarla yer kartı; kaldığın yerden devam ediyor."),
+    "apps" to tr("Side panel: no Add tile, 5 icons a row, pull the bottom panel down to close it.", "Kenar paneli: Ekle kutusu yok, satırda 5 ikon, alt paneli aşağı çekip kapat."),
+    "settings" to tr("SetEdit: every section is its own page; Battery, Wi-Fi and Mobile network pages.", "SetEdit: her bölüm ayrı sayfa; Pil, Wi-Fi ve Mobil ağ sayfaları."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
