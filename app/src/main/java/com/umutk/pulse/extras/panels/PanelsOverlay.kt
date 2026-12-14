@@ -306,7 +306,8 @@ private fun ItemPic(c: Context, it: PItem, st: PStyle) {
         "web" -> GlyphTile("web", st)
         // a Toolkit tool: its own icon from the look's set on a round tile
         // the compass and the level work right on the panel (a live needle, a live bubble); a tap still opens the full tool
-        "tool" -> if (it.a == "compass" || it.a == "compassandlevel" || it.a == "level") LiveSensorTile(it.a == "level", s, st.tile, st.text) else Box(Modifier.size(s).clip(CircleShape).background(st.tile), contentAlignment = Alignment.Center) {
+        "tool" -> if (it.a == "compass" || it.a == "compassandlevel" || it.a == "level") LiveSensorTile(it.a == "level", s, st.tile, st.text)
+            else if (PanelPlay.hasTile(it.a)) PanelPlay.Tile(c, it, s, st.tile, st.text, st.accent) else Box(Modifier.size(s).clip(CircleShape).background(st.tile), contentAlignment = Alignment.Center) {
             com.umutk.pulse.PIcon(com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.icon ?: "toolbox", st.text, s * .5f)
         }
         "folder" -> Box(Modifier.size(s).clip(RoundedCornerShape(s * .28f)).background(st.tile).padding(s * .12f)) {
@@ -340,7 +341,7 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
     var folder by remember { mutableStateOf<PItem?>(null) }
     var menu by remember { mutableStateOf<PItem?>(null) }
     val cols = (if (p.cols > 0) p.cols else PanelsCfg.cols).coerceIn(1, 8)
-    fun tap(it: PItem) { if (it.kind == "folder") folder = it else { PanelsActions.open(c, it); if (PanelsCfg.autoClose) close() } }
+    fun tap(it: PItem) { if (it.kind == "folder") folder = it else if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (PanelsCfg.autoClose) close() } }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(GridCells.Fixed(fitCols(cols)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp, Alignment.CenterVertically)) {
             items(p.items) { it ->
@@ -515,7 +516,7 @@ private fun ToolsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
         items(items) { it ->
             val label = remember(it) { itemLabel(c, it) }
             val toggle = it.kind == "action" && PanelsActions.action(it.a)?.toggle == true
-            Cell(label, st, { PanelsActions.open(c, it); if (!toggle && PanelsCfg.autoClose) close() }) { ItemPic(c, it, st) }
+            Cell(label, st, { if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (!toggle && PanelsCfg.autoClose) close() } }) { ItemPic(c, it, st) }
         }
     }
 }

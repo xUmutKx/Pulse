@@ -739,6 +739,7 @@ private fun ItemsEditor(p: Panel, set: ((Panel) -> Panel) -> Unit) {
     var adding by remember { mutableStateOf<String?>(null) }
     var pairFirst by remember { mutableStateOf<String?>(null) }
     var folderName by remember { mutableStateOf<String?>(null) }
+    var toolKey by remember { mutableStateOf<String?>(null) }
     fun add(vararg it: PItem) = set { q -> q.copy(items = q.items + it) }
     val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val uri = r.data?.data ?: return@rememberLauncherForActivityResult
@@ -790,7 +791,14 @@ private fun ItemsEditor(p: Panel, set: ((Panel) -> Panel) -> Unit) {
             else AppPickDialog(tr("Apps in the folder", "Klasördeki uygulamalar"), true, { l -> if (l.isNotEmpty()) add(PItem("folder", label = folderName!!, kids = l.map { PItem("app", it) })) }) { folderName = null; adding = null }
         "contact" -> LaunchedEffect(Unit) { adding = null; runCatching { pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) } }
         "action" -> SetPickDialog(tr("Action", "Eylem"), PanelsActions.ACTIONS.filter { it.id != "none" }.map { it.id to it.label }, "", { add(PItem("action", it)) }, { adding = null })
-        "tool" -> SetPickDialog(tr("Toolkit tool", "Toolkit aracı"), com.umutk.pulse.features.ToolkitCatalog.list().sortedBy { tr(it.label, it.trLabel).lowercase() }.map { it.key to tr(it.label, it.trLabel) }, "", { add(PItem("tool", it)) }, { adding = null })
+        "tool" -> toolKey.let { tk ->
+            val pre = tk?.let { PanelPlay.presets(it) }.orEmpty()
+            if (tk == null || pre.isEmpty()) SetPickDialog(tr("Toolkit tool", "Toolkit aracı"), com.umutk.pulse.features.ToolkitCatalog.list().sortedBy { tr(it.label, it.trLabel).lowercase() }.map { it.key to tr(it.label, it.trLabel) }, "",
+                { k -> if (PanelPlay.presets(k).isEmpty()) add(PItem("tool", k)) else toolKey = k }, { if (toolKey == null) adding = null },
+                lead = { k -> PanelPlay.Preview(ctx, k, 40.dp, T.text.copy(alpha = .08f), T.text, Look.accent) })
+            else SetPickDialog(tr("Preset", "Hazır ayar"), pre, "", { b -> add(PItem("tool", tk, b)) }, { toolKey = null; adding = null },
+                lead = { b -> PanelPlay.Tile(ctx, PItem("tool", tk, b), 40.dp, T.text.copy(alpha = .08f), T.text, Look.accent) })
+        }
         "setting" -> SetPickDialog(tr("Settings page", "Ayarlar sayfası"), PanelsActions.SETTINGS.map { it.first to tr(it.second, it.third) }, "", { add(PItem("setting", it)) }, { adding = null })
         "web" -> TextDialog(tr("Web link", "Web bağlantısı"), tr("Address", "Adres"), tr("Name (optional)", "Ad (isteğe bağlı)"), { a, b ->
             add(PItem("web", if (a.startsWith("http://") || a.startsWith("https://")) a else "https://$a", label = b))
