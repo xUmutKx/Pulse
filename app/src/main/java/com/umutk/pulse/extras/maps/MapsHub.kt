@@ -249,6 +249,15 @@ fun MapsHub(back: () -> Unit) {
                 PropertyFactory.lineWidth(10f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
             s.addLayer(LineLayer("pulse-route-line", "pulse-route").withProperties(PropertyFactory.lineColor(accent),
                 PropertyFactory.lineWidth(6f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+            // transit: the walks as a dotted line, the stops where the bus is taken and left with the line's number above them
+            s.addSource(GeoJsonSource("pulse-walk", EMPTY)); s.addSource(GeoJsonSource("pulse-stops", EMPTY))
+            s.addLayer(LineLayer("pulse-walk-line", "pulse-walk").withProperties(PropertyFactory.lineColor(accent), PropertyFactory.lineWidth(5f),
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineDasharray(arrayOf(0.1f, 1.8f))))
+            s.addLayer(CircleLayer("pulse-stops-dot", "pulse-stops").withProperties(PropertyFactory.circleColor("#FFFFFF"), PropertyFactory.circleRadius(7f),
+                PropertyFactory.circleStrokeColor("#0B3D91"), PropertyFactory.circleStrokeWidth(3f)))
+            s.addLayer(org.maplibre.android.style.layers.SymbolLayer("pulse-stops-label", "pulse-stops").withProperties(
+                PropertyFactory.textField(Expression.get("t")), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(13f), PropertyFactory.textColor("#FFFFFF"),
+                PropertyFactory.textHaloColor("#0B3D91"), PropertyFactory.textHaloWidth(2.5f), PropertyFactory.textOffset(arrayOf(0f, -1.6f)), PropertyFactory.textAllowOverlap(true)))
             // the landmarks glow softly from street level, so they can be found
             s.addLayer(CircleLayer("pulse-eggs-glow", "pulse-eggs").withProperties(
                 PropertyFactory.circleColor(Expression.get("c")), PropertyFactory.circleOpacity(0.35f),
@@ -291,7 +300,18 @@ fun MapsHub(back: () -> Unit) {
         }
     }
     // Pulse's layers follow the state
-    LaunchedEffect(style, route) { (style?.getSource("pulse-route") as? GeoJsonSource)?.setGeoJson(route?.let { MapNav.lineJson(it.coords) } ?: EMPTY) }
+    LaunchedEffect(style, route) {
+        val r = route; val st = style
+        val rides = r?.legs?.filter { it.mode != "walk" }.orEmpty(); val walks = r?.legs?.filter { it.mode == "walk" }.orEmpty()
+        (st?.getSource("pulse-route") as? GeoJsonSource)?.setGeoJson(when { r == null -> EMPTY; rides.isNotEmpty() -> MapNav.multiLineJson(rides.map { it.coords }); else -> MapNav.lineJson(r.coords) })
+        (st?.getSource("pulse-walk") as? GeoJsonSource)?.setGeoJson(if (walks.isEmpty()) EMPTY else MapNav.multiLineJson(walks.map { it.coords }))
+        (st?.getSource("pulse-stops") as? GeoJsonSource)?.setGeoJson(if (rides.isEmpty()) EMPTY else org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().apply {
+            rides.forEach { l ->
+                l.coords.firstOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", tr("Bus ", "Otobüs ") + l.line))) }
+                l.coords.lastOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", l.to))) }
+            }
+        }).toString())
+    }
     LaunchedEffect(style, place) { (style?.getSource("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
     LaunchedEffect(style, me) { (style?.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(me?.let { MapNav.pointJson(it.latitude, it.longitude).toString() } ?: EMPTY) }
 
