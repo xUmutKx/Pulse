@@ -68,11 +68,24 @@ object MapNav {
 
     /** [profile]: car, bike or foot. [heading]: the way the person is moving (degrees), so the route starts on their side of the road. */
     suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float? = null): Route? =
-        (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading) else null)
+        (if (profile == "transit") tekirdag(fromLat, fromLon, toLat, toLon) else null)
+            ?: (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading) else null)
             ?: valhalla(fromLat, fromLon, toLat, toLon, profile, heading)
             // transit: where the server has no timetables it is the walk to and between the stops
             ?: (if (profile == "transit") valhalla(fromLat, fromLon, toLat, toLon, "foot", heading) else null)
             ?: osrm(fromLat, fromLon, toLat, toLon, if (profile == "transit") "foot" else profile, heading)
+
+    /** Tekirdağ: the operator's own lines, stops and timetables (Tekulas); its choices are the transit choices. */
+    private suspend fun tekirdag(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Route? {
+        if (!Tekulas.inArea(fromLat, fromLon) || !Tekulas.inArea(toLat, toLon)) return null
+        val rs = runCatching { Tekulas.plan(fromLat, fromLon, toLat, toLon) }.getOrDefault(emptyList())
+        if (rs.isEmpty()) return null
+        transitChoices = rs
+        return rs.first()
+    }
+
+    /** A walk between two points (Valhalla on foot). */
+    suspend fun walk(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Route? = valhalla(fromLat, fromLon, toLat, toLon, "foot", null)
 
     private suspend fun valhalla(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float?): Route? = withContext(Dispatchers.IO) {
         runCatching {

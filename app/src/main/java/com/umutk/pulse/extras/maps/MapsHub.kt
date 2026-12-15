@@ -112,6 +112,7 @@ fun MapsHub(back: () -> Unit) {
     val sp = remember { ctx.getSharedPreferences("maps", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
     val dens = LocalDensity.current.density
+    remember { Tekulas.init(ctx); 0 }
 
     // settings
     var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "dark" else "liberty") }
@@ -269,6 +270,7 @@ fun MapsHub(back: () -> Unit) {
             s.addLayer(org.maplibre.android.style.layers.SymbolLayer("pulse-stops-label", "pulse-stops").withProperties(
                 PropertyFactory.textField(Expression.get("t")), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(13f), PropertyFactory.textColor("#FFFFFF"),
                 PropertyFactory.textHaloColor("#0B3D91"), PropertyFactory.textHaloWidth(2.5f), PropertyFactory.textOffset(arrayOf(0f, -1.6f)), PropertyFactory.textAllowOverlap(true)))
+            TransitMap.install(s)
             // the landmarks glow softly from street level, so they can be found
             s.addLayer(CircleLayer("pulse-eggs-glow", "pulse-eggs").withProperties(
                 PropertyFactory.circleColor(Expression.get("c")), PropertyFactory.circleOpacity(0.35f),
@@ -318,7 +320,7 @@ fun MapsHub(back: () -> Unit) {
         (st?.getSource("pulse-walk") as? GeoJsonSource)?.setGeoJson(if (walks.isEmpty()) EMPTY else MapNav.multiLineJson(walks.map { it.coords }))
         (st?.getSource("pulse-stops") as? GeoJsonSource)?.setGeoJson(if (rides.isEmpty()) EMPTY else org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().apply {
             rides.forEach { l ->
-                l.coords.firstOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", tr("Bus ", "Otobüs ") + l.line))) }
+                l.coords.firstOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", (when (l.mode) { "minibus" -> tr("Minibus ", "Minibüs "); "share_taxi" -> "Dolmuş "; "tram" -> tr("Tram ", "Tramvay "); "train" -> tr("Train ", "Tren "); "ferry" -> tr("Ferry ", "Vapur "); "subway", "light_rail", "monorail" -> "Metro "; else -> tr("Bus ", "Otobüs ") }) + l.line))) }
                 l.coords.lastOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", l.to))) }
             }
         }).toString())
@@ -523,8 +525,8 @@ fun MapsHub(back: () -> Unit) {
                 Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (on) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { click() }, contentAlignment = Alignment.Center) {
                     if (key != null) PIcon(key, if (on) T.accent else ink, 22.dp) else Text(label ?: "", color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
-            // live buses from the operator's own public page (no key, no app signature)
-            Box(Modifier.size(46.dp).clip(shape).background(glass).clickable { showBus = true }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
+            // transit lines and live buses, on the map itself
+            Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { showBus = !showBus }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
             Fab("layers", null) { panel = "layers"; reloadSaved() }
             Fab(null, "3D", threeD) {
                 threeD = !threeD; save()
@@ -612,6 +614,25 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                     }
+                    // pictures taken at the place (Wikimedia Commons, by location)
+                    var pics by remember(p) { mutableStateOf<List<MapPhotos.Photo>>(emptyList()) }
+                    LaunchedEffect(p) { pics = MapPhotos.near(p.lat, p.lon) }
+                    if (pics.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        items(pics.size) { i ->
+                            NetPhoto(pics[i].thumb, Modifier.size(width = 118.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)).clickable {
+                                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(pics[i].page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            })
+                        }
+                    }
+                    // the Tekirdağ lines that stop here; a tap draws that line with its buses
+                    var here by remember(p) { mutableStateOf<List<Pair<Tekulas.TLine, Double>>>(emptyList()) }
+                    LaunchedEffect(p) { if (Tekulas.inArea(p.lat, p.lon)) here = Tekulas.linesAt(p.lat, p.lon) }
+                    if (here.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BusGlyph(size = 18.dp)
+                        here.distinctBy { it.first.short + it.first.kind }.take(14).forEach { (l, _) ->
+                            LineBadge(l.short, l.kind, Modifier.clickable { Tekulas.pending = l; showBus = false; scope.launch { delay(50); showBus = true } })
+                        }
+                    }
                     // my own review of the place: stars, a few words and photos
                     var rv by remember(p) { mutableStateOf(MapReviews.of(ctx, p)) }
                     var rvOpen by remember(p) { mutableStateOf(false) }
@@ -651,8 +672,21 @@ fun MapsHub(back: () -> Unit) {
                     if (choices.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         choices.forEach { c ->
                             val ride = c.legs.firstOrNull { it.mode != "walk" }
-                            val kind = when (ride?.mode) { "subway", "light_rail", "monorail" -> tr("Metro", "Metro"); "train" -> tr("Train", "Tren"); "ferry" -> tr("Ferry", "Vapur"); "tram" -> tr("Tram", "Tramvay"); else -> tr("Bus", "Otobüs") }
+                            val kind = when (ride?.mode) { "subway", "light_rail", "monorail" -> tr("Metro", "Metro"); "train" -> tr("Train", "Tren"); "ferry" -> tr("Ferry", "Vapur"); "tram" -> tr("Tram", "Tramvay"); "minibus" -> tr("Minibus", "Minibüs"); "share_taxi" -> "Dolmuş"; else -> tr("Bus", "Otobüs") }
                             PChip(c === r, "$kind ${ride?.line.orEmpty()} · ${MapNav.timeText(c.seconds)}") { route = c }
+                        }
+                    }
+                    // transit: the plan, step by step with its times (walk, take this line at this time, get off, walk)
+                    if (r?.profile == "transit" && r.legs.any { it.mode != "walk" }) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        r.steps.forEach { st ->
+                            val leg = r.legs.firstOrNull { lg -> lg.mode != "walk" && listOf("Bus ", "Otobüs ", "Minibus ", "Minibüs ").any { k -> st.text.contains(k + lg.line + " ") } }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (leg != null) LineBadge(leg.line, leg.mode) else Box(Modifier.size(width = 34.dp, height = 20.dp), contentAlignment = Alignment.Center) {
+                                    PIcon(if (st.type == "arrive") "location" else "run", ink.copy(alpha = .7f), 16.dp)
+                                }
+                                Spacer(Modifier.size(8.dp))
+                                Text(st.text, color = ink, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -792,8 +826,8 @@ fun MapsHub(back: () -> Unit) {
             }
         }
 
-        // live buses: the operator's own public page over the whole map
-        if (showBus) BusTracker { showBus = false }
+        // transit: the lines (bus / minibus / dolmuş) and their buses drawn on this map, no web page
+        if (showBus) TransitSheet(map, style, amoled, Modifier.align(Alignment.BottomCenter)) { showBus = false }
     }
 }
 

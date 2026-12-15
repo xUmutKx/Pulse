@@ -40,11 +40,7 @@ import com.umutk.pulse.PIcon
 import com.umutk.pulse.T
 import com.umutk.pulse.tr
 
-/**
- * Live buses without a key or the app's native signature: Pulse opens the transit operator's OWN public
- * "where is my bus" web map inside the app, so their own page does the line pick and draws the live vehicles.
- * The address is a setting (so any city's operator works); it starts on Tekirdağ's public tracker.
- */
+/** The old transit web page address (kept for settings that still hold one); the lines are now drawn natively (MapTransit). */
 object MapsBus {
     // Tekirdağ (Tekulaş / Akıllı Biletim) public live-bus and line page — no login needed to watch the map
     const val DEFAULT = "https://www.akillibiletim.com/tBKY_SRG-01.aspx"
@@ -73,52 +69,3 @@ fun BusGlyph(color: Color = Color(0xFF2E7DF6), size: Dp = 22.dp) {
         drawCircle(Color.White, w * .045f, Offset(w * .7f, h * .82f))
     }
 }
-
-/** The operator's public live-bus map, shown inside Pulse. Top bar: back, title, and a gear to change the city address. */
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-fun BusTracker(onClose: () -> Unit) {
-    val ctx = LocalContext.current
-    val amoled = T.id == "amoled"
-    val bar = if (amoled) Color.Black else T.panel
-    var editing by remember { mutableStateOf(false) }
-    var draft by remember { mutableStateOf(MapsBus.url(ctx)) }
-    var loaded by remember { mutableStateOf(MapsBus.url(ctx)) }
-    var loading by remember { mutableStateOf(true) }
-    Column(Modifier.fillMaxSize().background(if (amoled) Color.Black else T.bg)) {
-        Row(Modifier.fillMaxWidth().background(bar).statusBarsPadding().padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
-            BusGlyph(size = 22.dp)
-            Spacer(Modifier.size(8.dp))
-            Text(tr("Live buses", "Canlı otobüsler"), color = T.text, fontSize = 17.sp, modifier = Modifier.weight(1f))
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { editing = true }, contentAlignment = Alignment.Center) { PIcon("settings", T.sub, 20.dp) }
-        }
-        Box(Modifier.fillMaxWidth().weight(1f)) {
-            AndroidView(factory = { c ->
-                WebView(c).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = true
-                    settings.setSupportZoom(true)
-                    settings.builtInZoomControls = true
-                    settings.displayZoomControls = false
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageFinished(v: WebView?, u: String?) { loading = false }
-                    }
-                    loadUrl(loaded)
-                }
-            }, update = { if (it.url != loaded) { loading = true; it.loadUrl(loaded) } }, modifier = Modifier.fillMaxSize())
-            if (loading) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = T.accent) }
-        }
-    }
-    if (editing) com.umutk.pulse.WinAlert(onDismissRequest = { editing = false },
-        title = { Text(tr("Transit page", "Toplu taşıma sayfası"), color = T.text) },
-        text = { Column {
-            Text(tr("Your city's operator live-bus web page.", "Şehrinin operatörünün canlı otobüs web sayfası."), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))
-            PField(draft, { draft = it }, "https://…", Modifier.fillMaxWidth())
-        } },
-        confirmButton = { androidx.compose.material3.TextButton({ MapsBus.setUrl(ctx, draft); loaded = MapsBus.url(ctx); loading = true; editing = false }) { Text(tr("Open", "Aç"), color = T.accent) } },
-        dismissButton = { androidx.compose.material3.TextButton({ draft = MapsBus.DEFAULT }) { Text(tr("Tekirdağ", "Tekirdağ"), color = T.sub) } })
-}
-
