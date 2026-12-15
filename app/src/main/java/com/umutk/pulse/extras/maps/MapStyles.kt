@@ -118,15 +118,15 @@ object MapSources {
         // old city-game walls: brick and plaster houses, concrete offices, glass towers (lit windows at night); light, a few small pictures repeated
         if (facades) FACADES.forEach { n -> if (style.getImage(n + (if (dark) "_n" else "")) == null) style.addImage(n + (if (dark) "_n" else ""), facade(n, dark)) }
         val sfx = if (dark) "_n" else ""
-        // each building takes one of three walls of its height band (by its id), so a street is not one picture repeated
-        val pick = Expression.mod(Expression.coalesce(Expression.toNumber(Expression.id()), Expression.product(h, Expression.literal(7))), Expression.literal(3))
-        fun band(a: String, b: String, c: String) = Expression.match(pick, Expression.literal("$a$sfx"), Expression.stop(1, "$b$sfx"), Expression.stop(2, "$c$sfx"))
-        // low buildings are the cute ones: little pastel houses and corner shops; the taller it gets the more office/glass
-        val pattern = Expression.step(h, band("pf_house", "pf_shop", "pf_stucco"),
-            Expression.stop(8, band("pf_brick", "pf_plaster", "pf_stone")),
-            Expression.stop(14, band("pf_plaster", "pf_concrete", "pf_office")),
-            Expression.stop(26, band("pf_office", "pf_concrete", "pf_modern")),
-            Expression.stop(55, band("pf_glass", "pf_modern", "pf_glass")))
+        // each building takes one of five walls of its height band (by its id): twenty different buildings in all, so a street is not one picture repeated
+        val pick = Expression.mod(Expression.coalesce(Expression.toNumber(Expression.id()), Expression.product(h, Expression.literal(7))), Expression.literal(5))
+        fun band(vararg k: String) = Expression.match(pick, Expression.literal("${k[0]}$sfx"), *((1 until k.size).map { Expression.stop(it, "${k[it]}$sfx") }.toTypedArray()))
+        // low buildings are the cute ones: little pastel houses, wooden cottages and corner shops; the taller it gets the more office/glass
+        val pattern = Expression.step(h, band("pf_house", "pf_shop", "pf_stucco", "pf_wood", "pf_yellow"),
+            Expression.stop(8, band("pf_brick", "pf_plaster", "pf_stone", "pf_tile", "pf_mint")),
+            Expression.stop(14, band("pf_school", "pf_concrete", "pf_apartment", "pf_panel", "pf_warehouse")),
+            Expression.stop(26, band("pf_office", "pf_apartment", "pf_modern", "pf_hotel", "pf_concrete")),
+            Expression.stop(55, band("pf_glass", "pf_glass2", "pf_modern", "pf_hotel", "pf_glass")))
         val layer = FillExtrusionLayer("pulse-3d", src).withSourceLayer("building").withProperties(
             if (facades) PropertyFactory.fillExtrusionPattern(pattern) else PropertyFactory.fillExtrusionColor(colour),
             PropertyFactory.fillExtrusionHeight(h),
@@ -160,7 +160,8 @@ object MapSources {
         }
     }
 
-    private val FACADES = listOf("pf_house", "pf_shop", "pf_brick", "pf_plaster", "pf_stucco", "pf_concrete", "pf_stone", "pf_office", "pf_modern", "pf_glass")
+    private val FACADES = listOf("pf_house", "pf_shop", "pf_brick", "pf_plaster", "pf_stucco", "pf_concrete", "pf_stone", "pf_office", "pf_modern", "pf_glass",
+        "pf_wood", "pf_yellow", "pf_tile", "pf_mint", "pf_school", "pf_apartment", "pf_panel", "pf_warehouse", "pf_hotel", "pf_glass2")
 
     /** One wall picture (64 px, repeated over the building): a wall colour and a grid of windows; glass towers get mullions and a sky glint. */
     private fun facade(kind: String, dark: Boolean): android.graphics.Bitmap {
@@ -209,6 +210,71 @@ object MapSources {
                 c.drawColor(if (dark) 0xFF1A1C20.toInt() else 0xFF5A5F66.toInt())
                 for (y in 0 until n step 16) { p.color = if (dark) 0xFF101216.toInt() else 0xFF8FB1CF.toInt(); c.drawRect(0f, y + 5f, n.toFloat(), y + 12f, p)
                     if (dark) for (x in 0 until n step 8) if (rnd.nextFloat() < .16f) { p.color = 0xFFF5E2B0.toInt(); c.drawRect(x + 1f, y + 6f, x + 7f, y + 11f, p) } }
+            }
+            "pf_wood" -> {
+                // a timber cottage: horizontal boards, a window with a sill and a plank door
+                c.drawColor(if (dark) 0xFF2B221C.toInt() else 0xFFB98A5E.toInt())
+                p.color = if (dark) 0xFF1E1713.toInt() else 0xFF9C6F46.toInt(); for (y in 0 until n step 5) c.drawRect(0f, y + 4f, n.toFloat(), y + 5f, p)
+                for (x in listOf(8, 40)) { p.color = if (dark) lit() else 0xFFD9E8F2.toInt(); c.drawRect(x.toFloat(), 12f, x + 14f, 30f, p); p.color = if (dark) 0xFF120E0B.toInt() else 0xFF5B3E25.toInt(); c.drawRect(x - 2f, 30f, x + 16f, 33f, p) }
+                p.color = if (dark) 0xFF17110D.toInt() else 0xFF6E4A2B.toInt(); c.drawRect(26f, 42f, 38f, 64f, p)
+            }
+            "pf_yellow" -> {
+                // a sunny plaster house with orange shutters
+                c.drawColor(if (dark) 0xFF332E22.toInt() else 0xFFF1D27A.toInt())
+                for (y in listOf(8, 38)) for (x in listOf(6, 26, 46)) { p.color = if (dark) lit() else 0xFF54718C.toInt(); c.drawRect(x.toFloat(), y.toFloat(), x + 12f, y + 18f, p)
+                    p.color = if (dark) 0xFF4A3322.toInt() else 0xFFD9822B.toInt(); c.drawRect(x - 3f, y.toFloat(), x.toFloat(), y + 18f, p); c.drawRect(x + 12f, y.toFloat(), x + 15f, y + 18f, p) }
+            }
+            "pf_tile" -> {
+                // terracotta tile walls with small arched windows
+                c.drawColor(if (dark) 0xFF35231E.toInt() else 0xFFCF7A55.toInt())
+                p.color = if (dark) 0xFF26170F.toInt() else 0xFFB4623F.toInt(); for (y in 0 until n step 4) c.drawRect(0f, y + 3f, n.toFloat(), y + 4f, p)
+                for (y in listOf(10, 40)) for (x in listOf(10, 40)) { p.color = if (dark) lit() else 0xFFF1E6D2.toInt(); c.drawRect(x.toFloat(), y + 4f, x + 12f, y + 16f, p); c.drawOval(x.toFloat(), y.toFloat(), x + 12f, y + 8f, p) }
+            }
+            "pf_mint" -> {
+                // a mint-green block with white window frames
+                c.drawColor(if (dark) 0xFF1F2B27.toInt() else 0xFFBFE3D2.toInt())
+                for (y in listOf(6, 38)) for (x in listOf(5, 25, 45)) { p.color = if (dark) 0xFF33403B.toInt() else 0xFFFFFFFF.toInt(); c.drawRect(x - 1f, y - 1f, x + 15f, y + 21f, p)
+                    p.color = if (dark) lit() else 0xFF5F7F96.toInt(); c.drawRect(x.toFloat(), y.toFloat(), x + 14f, y + 20f, p) }
+            }
+            "pf_school" -> {
+                // red brick with a white band and tall white-framed windows
+                c.drawColor(if (dark) 0xFF3A2724.toInt() else 0xFFC0705A.toInt())
+                p.color = if (dark) 0xFF4A4340.toInt() else 0xFFF1ECE2.toInt(); c.drawRect(0f, 28f, n.toFloat(), 33f, p)
+                for (y in listOf(6, 38)) for (x in listOf(6, 22, 38, 54)) { p.color = if (dark) lit() else 0xFF6C88A3.toInt(); c.drawRect(x.toFloat(), y.toFloat(), x + 6f, y + 18f, p) }
+            }
+            "pf_apartment" -> {
+                // a block of flats: wide balconies with railings on every floor
+                c.drawColor(if (dark) 0xFF2A2B30.toInt() else 0xFFD8D2C4.toInt())
+                for (y in 0 until n step 16) { p.color = if (dark) 0xFF1B1C20.toInt() else 0xFF9A958A.toInt(); c.drawRect(0f, y + 12f, n.toFloat(), y + 15f, p)
+                    for (x in listOf(4, 36)) { p.color = if (dark) lit() else 0xFF5A7088.toInt(); c.drawRect(x.toFloat(), y + 2f, x + 24f, y + 11f, p) } }
+            }
+            "pf_panel" -> {
+                // prefab panels: pale walls with coloured stripes between the window columns
+                c.drawColor(if (dark) 0xFF272A2B.toInt() else 0xFFE4E1D6.toInt())
+                for (x in listOf(0, 32)) { p.color = if (dark) 0xFF2F4A3A.toInt() else 0xFF6FA384.toInt(); c.drawRect(x + 14f, 0f, x + 18f, n.toFloat(), p) }
+                for (y in 0 until n step 16) for (x in listOf(2, 20, 34, 52)) { p.color = if (dark) lit() else 0xFF53697E.toInt(); c.drawRect(x.toFloat(), y + 3f, x + 10f, y + 12f, p) }
+            }
+            "pf_warehouse" -> {
+                // corrugated sheet walls with a high band of small windows and a big door
+                c.drawColor(if (dark) 0xFF24282B.toInt() else 0xFF9FA8AE.toInt())
+                p.color = if (dark) 0xFF1A1D1F.toInt() else 0xFF88929A.toInt(); for (x in 0 until n step 4) c.drawRect(x.toFloat(), 0f, x + 1f, n.toFloat(), p)
+                p.color = if (dark) lit() else 0xFFCFE0EA.toInt(); for (x in 4 until n step 14) c.drawRect(x.toFloat(), 6f, x + 9f, 12f, p)
+                p.color = if (dark) 0xFF14171A.toInt() else 0xFF5C6A74.toInt(); c.drawRect(14f, 30f, 50f, 64f, p)
+            }
+            "pf_hotel" -> {
+                // a hotel: warm stone with rows of lit, curtained windows and a cornice per floor
+                c.drawColor(if (dark) 0xFF2C2824.toInt() else 0xFFE3D3B8.toInt())
+                for (y in 0 until n step 12) { p.color = if (dark) 0xFF1C1915.toInt() else 0xFFC9B795.toInt(); c.drawRect(0f, y.toFloat(), n.toFloat(), y + 2f, p)
+                    for (x in 2 until n step 11) { p.color = if (dark) lit() else 0xFF7E93A8.toInt(); c.drawRect(x.toFloat(), y + 4f, x + 7f, y + 10f, p) } }
+            }
+            "pf_glass2" -> {
+                // a green-teal glass tower with narrow mullions
+                val top = if (dark) 0xFF0E2422.toInt() else 0xFF8FCFC4.toInt(); val bot = if (dark) 0xFF18403A.toInt() else 0xFF4F9C92.toInt()
+                p.shader = android.graphics.LinearGradient(0f, 0f, 0f, n.toFloat(), top, bot, android.graphics.Shader.TileMode.CLAMP); c.drawRect(0f, 0f, n.toFloat(), n.toFloat(), p); p.shader = null
+                p.color = if (dark) 0xFF081513.toInt() else 0xFF2E6B63.toInt(); p.strokeWidth = 1.5f
+                for (x in 0..n step 8) c.drawLine(x.toFloat(), 0f, x.toFloat(), n.toFloat(), p)
+                for (y in 0..n step 12) c.drawLine(0f, y.toFloat(), n.toFloat(), y.toFloat(), p)
+                if (dark) for (y in 0 until n step 12) for (x in 0 until n step 8) if (rnd.nextFloat() < .14f) { p.color = 0x99FFD27A.toInt(); c.drawRect(x + 1f, y + 2f, x + 7f, y + 10f, p) }
             }
             "pf_office" -> {
                 c.drawColor(if (dark) 0xFF26282E.toInt() else 0xFFBFC2C6.toInt())
