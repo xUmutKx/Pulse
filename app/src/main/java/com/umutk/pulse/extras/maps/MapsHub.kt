@@ -249,6 +249,7 @@ fun MapsHub(back: () -> Unit) {
             MapSources.traffic(s, traffic, MapSources.tomtomKey(ctx))
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night || amoled)
+            MapRoofs.install(s)
             MapLife.install(s)
             MapLayers.install(s, ctx, night || amoled || sourceId == "dark")
             MapLayers.city(s, cityLayer, night || amoled || sourceId == "dark")
@@ -289,8 +290,9 @@ fun MapsHub(back: () -> Unit) {
     LaunchedEffect(style, idleTick, threeD) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         delay(250)
-        if (!threeD || m.cameraPosition.zoom < 15.5) { MapProps.clear(s); MapLife.clear(s); return@LaunchedEffect }
+        if (!threeD || m.cameraPosition.zoom < 15.5) { MapProps.clear(s); MapRoofs.clear(s); MapLife.clear(s); return@LaunchedEffect }
         runCatching { MapProps.update(s, m.projection.visibleRegion.latLngBounds, night || amoled) }
+        runCatching { MapRoofs.update(s, m.projection.visibleRegion.latLngBounds, night || amoled) }
         runCatching { MapLife.seed(m.projection.visibleRegion.latLngBounds, night || amoled) }
         // fish and birds move about 25 times a second while the map stands (ten looked jerky) (a new camera position starts this again)
         var last = System.nanoTime()
@@ -829,7 +831,7 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // transit: the lines (bus / minibus / dolmuş) and their buses drawn on this map, no web page
-        if (showBus) TransitSheet(map, style, amoled, Modifier.align(Alignment.BottomCenter)) { showBus = false }
+        if (showBus) TransitSheet(map, style, amoled, me?.let { it.latitude to it.longitude }, Modifier.align(Alignment.BottomCenter)) { showBus = false }
     }
 }
 

@@ -394,6 +394,7 @@ fun LineBadge(short: String, kind: String, modifier: Modifier = Modifier) {
 object TransitMap {
     private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
     fun install(s: Style) {
+        s.addSource(GeoJsonSource("pulse-tbus", EMPTY))
         s.addSource(GeoJsonSource("pulse-tline", EMPTY)); s.addSource(GeoJsonSource("pulse-tstops", EMPTY)); s.addSource(GeoJsonSource("pulse-tveh", EMPTY))
         val col = Expression.toColor(Expression.get("c"))
         s.addLayer(LineLayer("pulse-tline-casing", "pulse-tline").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(9f),
@@ -406,6 +407,9 @@ object TransitMap {
             PropertyFactory.textFont(arrayOf("Noto Sans Regular")), PropertyFactory.textSize(11f), PropertyFactory.textColor("#1B1B1F"),
             PropertyFactory.textHaloColor("#FFFFFF"), PropertyFactory.textHaloWidth(1.6f), PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
             PropertyFactory.textOptional(true)).apply { minZoom = 14.5f })
+        // the buses themselves: a little 3D box (12 m long, a body with a lighter roof) turned the way the bus heads, seen when the map is close
+        s.addLayer(org.maplibre.android.style.layers.FillExtrusionLayer("pulse-tbus-body", "pulse-tbus").withProperties(
+            PropertyFactory.fillExtrusionColor(col), PropertyFactory.fillExtrusionHeight(3.2f), PropertyFactory.fillExtrusionBase(0.5f), PropertyFactory.fillExtrusionOpacity(0.95f)).apply { minZoom = 15.2f })
         val bmp = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(bmp).apply {
             val pa = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
@@ -450,6 +454,15 @@ object TransitMap {
     fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>) {
         val c = hex(color); val now = System.currentTimeMillis()
         // a bus not heard from for a quarter of an hour is drawn faint; its arrow shows where it is heading
+        (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(fc(v.map { b ->
+            val p = snap(b.lat, b.lon, paths); val a = Math.toRadians(b.heading.toDouble())
+            val kx = cos(Math.toRadians(p[0])) * 111320.0; val ky = 110540.0
+            // the body: 6 m each way along the heading, 1.3 m each way across
+            val fx = Math.sin(a); val fy = Math.cos(a); val rx = fy; val ry = -fx
+            fun pt(f: Double, r: Double) = JSONArray().put(p[1] + (fx * f + rx * r) / kx).put(p[0] + (fy * f + ry * r) / ky)
+            JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", c)).put("geometry", JSONObject().put("type", "Polygon")
+                .put("coordinates", JSONArray().put(JSONArray().put(pt(6.0, -1.3)).put(pt(6.0, 1.3)).put(pt(-6.0, 1.3)).put(pt(-6.0, -1.3)).put(pt(6.0, -1.3)))))
+        }))
         (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map {
             val p = snap(it.lat, it.lon, paths)
             MapNav.pointJson(p[0], p[1], JSONObject().put("c", c).put("t", label).put("h", it.heading.toDouble()).put("o", if (it.at > 0 && now - it.at > 15 * 60_000L) 0.4 else 1.0))
@@ -457,7 +470,7 @@ object TransitMap {
     }
 
     fun clear(s: Style?) {
-        listOf("pulse-tline", "pulse-tstops", "pulse-tveh").forEach { (s?.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) }
+        listOf("pulse-tline", "pulse-tstops", "pulse-tveh", "pulse-tbus").forEach { (s?.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) }
     }
 }
 
@@ -466,7 +479,7 @@ object TransitMap {
  * with its stops and its buses moving live (refreshed every 30 s), with its next departures and its other direction.
  */
 @Composable
-fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Modifier = Modifier, onClose: () -> Unit) {
+fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
     remember { Tekulas.init(ctx); 0 }
     val bg = if (amoled) Color.Black else T.panel
@@ -496,11 +509,13 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Mo
     val near = remember(routes, center) {
         if (center == null) emptyMap() else routes.mapValues { (_, r) -> (r.go.stops + r.back.stops).minOfOrNull { Tekulas.m(center.latitude, center.longitude, it.lat, it.lon) } ?: 1e9 }
     }
-    fun fit(pts: List<DoubleArray>) {
-        if (pts.size < 2) return
-        val b = LatLngBounds.Builder(); pts.forEach { b.include(LatLng(it[1], it[0])) }
-        runCatching { map?.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), 90, 160, 90, 420), 900) }
+    // the camera stays where the person is (or where the map is looking): a line shows only its part within about 1.2 km, never the whole route
+    fun home(zoom: Double = 15.0) {
+        val m = map ?: return
+        val c = me?.let { LatLng(it.first, it.second) } ?: m.cameraPosition.target ?: return
+        runCatching { m.animateCamera(CameraUpdateFactory.newLatLngZoom(c, maxOf(zoom, m.cameraPosition.zoom.coerceAtMost(16.5))), 700) }
     }
+    fun fit(@Suppress("UNUSED_PARAMETER") pts: List<DoubleArray>) = home()
 
     // a Tekulaş line: drawn, then its buses every 30 s
     var info by remember { mutableStateOf<Tekulas.TRoute?>(null) }
@@ -543,6 +558,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Mo
                 o != null -> { LineBadge(o.ref.ifBlank { "•" }, o.kind); Spacer(Modifier.size(8.dp)); Text(o.name.ifBlank { o.ref }, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                 else -> Text(tr("Transit", "Toplu taşıma"), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { home() }, contentAlignment = Alignment.Center) { PIcon("location", T.accent, 20.dp) }
             if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable {
                 runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.tekulas.com.tr/ulasim/${t.id}/")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }, contentAlignment = Alignment.Center) { PIcon("globe", T.sub, 18.dp) }
