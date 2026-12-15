@@ -409,7 +409,7 @@ object TransitMap {
             PropertyFactory.textOptional(true)).apply { minZoom = 14.5f })
         // the buses themselves: a little 3D box (12 m long, a body with a lighter roof) turned the way the bus heads, seen when the map is close
         s.addLayer(org.maplibre.android.style.layers.FillExtrusionLayer("pulse-tbus-body", "pulse-tbus").withProperties(
-            PropertyFactory.fillExtrusionColor(col), PropertyFactory.fillExtrusionHeight(3.2f), PropertyFactory.fillExtrusionBase(0.5f), PropertyFactory.fillExtrusionOpacity(0.95f)).apply { minZoom = 15.2f })
+            PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))), PropertyFactory.fillExtrusionHeight(Expression.toNumber(Expression.get("h"))), PropertyFactory.fillExtrusionBase(Expression.toNumber(Expression.get("b"))), PropertyFactory.fillExtrusionOpacity(1f)).apply { minZoom = 15.2f })
         val bmp = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(bmp).apply {
             val pa = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
@@ -454,14 +454,23 @@ object TransitMap {
     fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>) {
         val c = hex(color); val now = System.currentTimeMillis()
         // a bus not heard from for a quarter of an hour is drawn faint; its arrow shows where it is heading
-        (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(fc(v.map { b ->
+        // a Tekirdağ city bus: wheels, a turquoise lower body, a black band of windows with a chamfered front, a white roof
+        (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(fc(v.flatMap { b ->
             val p = snap(b.lat, b.lon, paths); val a = Math.toRadians(b.heading.toDouble())
             val kx = cos(Math.toRadians(p[0])) * 111320.0; val ky = 110540.0
-            // the body: 6 m each way along the heading, 1.3 m each way across
             val fx = Math.sin(a); val fy = Math.cos(a); val rx = fy; val ry = -fx
             fun pt(f: Double, r: Double) = JSONArray().put(p[1] + (fx * f + rx * r) / kx).put(p[0] + (fy * f + ry * r) / ky)
-            JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", c)).put("geometry", JSONObject().put("type", "Polygon")
-                .put("coordinates", JSONArray().put(JSONArray().put(pt(6.0, -1.3)).put(pt(6.0, 1.3)).put(pt(-6.0, 1.3)).put(pt(-6.0, -1.3)).put(pt(6.0, -1.3)))))
+            fun box(poly: List<Pair<Double, Double>>, base: Double, top: Double, col: String) = JSONObject().put("type", "Feature")
+                .put("properties", JSONObject().put("b", base).put("h", top).put("c", col))
+                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().apply { (poly + poly.first()).forEach { put(pt(it.first, it.second)) } })))
+            // the body outline, the front (+f) cut at its corners like a real bus nose; [i] insets it
+            fun body(i: Double, cut: Double) = listOf(6.0 - i - cut to -1.3 + i, 6.0 - i to -1.3 + i + cut, 6.0 - i to 1.3 - i - cut, 6.0 - i - cut to 1.3 - i, -6.0 + i to 1.3 - i, -6.0 + i to -1.3 + i)
+            val out = ArrayList<JSONObject>()
+            for (wf in listOf(3.9, -3.6)) for (wr in listOf(-1.25, 1.25)) out += box(listOf(wf - .55 to wr - .25, wf + .55 to wr - .25, wf + .55 to wr + .25, wf - .55 to wr + .25), 0.0, 0.95, "#15181B")
+            out += box(body(0.0, 0.7), 0.5, 1.45, "#19B4D6")           // the turquoise lower body
+            out += box(body(0.05, 0.9), 1.45, 2.75, "#0F1418")          // the black band: windows and windscreen
+            out += box(body(0.25, 0.9), 2.75, 3.15, "#E9EEF1")          // the pale roof with its air units
+            out
         }))
         (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map {
             val p = snap(it.lat, it.lon, paths)
