@@ -485,6 +485,8 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     Box(Modifier.size(40.dp).clickable { picked = emptySet() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 20.dp) }
                     Text("${picked.size}", color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
                     Box(Modifier.size(40.dp).clickable { picked = if (picked.size == shown.size) emptySet() else shown.indices.toSet() }, contentAlignment = Alignment.Center) { PIcon("check", T.text, 20.dp) }
+                    // play the picked songs as one queue (and keep going with more of their kind)
+                    Box(Modifier.size(40.dp).clickable { val sel = picked.sorted().mapNotNull { shown.getOrNull(it) }; if (sel.isNotEmpty()) OnlineMusic.start(ctx, sel, 0, max = 30, similar = true); picked = emptySet() }, contentAlignment = Alignment.Center) { PIcon("play", T.text, 22.dp) }
                     Box(Modifier.size(40.dp).clickable { pickFor = picked.sorted().mapNotNull { shown.getOrNull(it) } }, contentAlignment = Alignment.Center) { PIcon("add", T.text, 22.dp) }
                     Box(Modifier.size(40.dp).clickable { downloadHits(ctx, picked.sorted().mapNotNull { shown.getOrNull(it) }); picked = emptySet() }, contentAlignment = Alignment.Center) { PIcon("download", T.text, 22.dp) }
                 }

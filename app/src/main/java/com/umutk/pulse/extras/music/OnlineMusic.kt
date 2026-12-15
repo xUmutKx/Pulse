@@ -241,7 +241,7 @@ object OnlineMusic {
      * Plays [list] from [index] in the music player itself (its engine, its queue, its notification, whichever look is on): nothing else opens.
      * The tapped song starts first; the next ones are found in the background and join the queue as they are ready.
      */
-    suspend fun playHere(ctx: Context, list: List<Hit>, index: Int, max: Int = 15, similar: Boolean = false): Boolean {
+    suspend fun playHere(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false): Boolean {
         val h = list.getOrNull(index) ?: return false
         ytInit(ctx)
         radioJob?.cancel()
@@ -290,7 +290,7 @@ object OnlineMusic {
     /** The scope the online songs are started in: it outlives the page that was tapped (a search that closes as the song starts no longer cancels it). */
     private val playScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     /** Starts [list] from [index] in the music player (YTXTube's player when it cannot be opened here), whatever happens to the page that asked. */
-    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 15, similar: Boolean = false) {
+    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false) {
         val app = ctx.applicationContext
         playScope.launch {
             val ok = runCatching { playHere(app, list, index, max, similar) }.getOrDefault(false)
