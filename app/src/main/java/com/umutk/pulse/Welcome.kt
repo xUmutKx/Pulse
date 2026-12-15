@@ -357,15 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "folder" to tr("Files: Install button always visible in multi install with a Hide button, coloured code previews, dark previews in AMOLED.", "Dosyalar: çoklu kurulumda Kur tuşu hep görünür ve Gizle tuşu, renkli kod önizlemeleri, AMOLED'de koyu önizlemeler."),
-    "settings" to tr("Code editor: a colourful minimap of the real code replaces the scroll bar.", "Kod düzenleyici: kaydırma çubuğunun yerinde kodun renkli küçük görüntüsü."),
-    "apps" to tr("Side panels: each panel's own width (widgets 109 dp, clipboard 140 dp), and no more stuck blurred screen after unlocking.", "Kenar paneli: her panelin genişliği ayrı (widget 109 dp, pano 140 dp), kilit açılışında takılı kalan bulanık ekran düzeldi."),
-    "location" to tr("Maps: 3D buildings now on satellite and street views too, cuter and more varied; search shows your recent and starred places with open/closed hours.", "Haritalar: 3B binalar artık uydu ve yol görünümünde de, daha tatlı ve çeşitli; arama son ve yıldızlı yerleri açık/kapalı saatleriyle gösterir."),
+    "location" to tr("Maps: roofs come in six tones now — slate, tile, blue-grey, sand, teal and charcoal — so a neighbourhood looks varied instead of one brown blanket.", "Haritalar: çatılar artık altı tonda — arduvaz, kiremit, mavi-gri, kum, çamurcun ve kömür — mahalle tek kahverengi yerine çeşitli görünüyor."),
+    "toolbox" to tr("Code editor: the home page drops its back arrow (swipe back still leaves) and the language menu is AMOLED black.", "Kod düzenleyici: ana sayfadaki geri oku kalktı (geri hareketi yine çıkarır), dil menüsü AMOLED siyah."),
+    "settings" to tr("Code editor: a colourful minimap of the real code replaces the scroll bar, and live HTML preview with a developer console.", "Kod düzenleyici: kaydırma çubuğu yerine kodun renkli küçük görüntüsü, canlı HTML önizleme ve geliştirici konsolu."),
+    "folder" to tr("Files: coloured code previews, dark previews in AMOLED, and the Install button stays visible in multi install.", "Dosyalar: renkli kod önizlemeleri, AMOLED'de koyu önizlemeler, çoklu kurulumda Kur tuşu hep görünür."),
     "music" to tr("Music: sharing lyrics sends the song's Spotify or YouTube Music link (or its file), and every colour circle fits.", "Müzik: söz paylaşımı şarkının Spotify ya da YouTube Music linkini (yoksa dosyasını) gönderir, renk daireleri tam sığar."),
-    "edit" to tr("Keyboard: paste works straight in the terminal — your copied text shows as a chip you can tap.", "Klavye: terminalde yapıştırma doğrudan çalışır — kopyaladığın metin dokunabileceğin bir çip olarak çıkar."),
-    "play" to tr("VoxelCraft: no more mobs or villagers spawning on you or on stairs, furniture turns its front to the open side, and many new biomes.", "VoxelCraft: artık üstüne ya da merdivene yaratık/köylü doğmaz, mobilyalar ön yüzünü boşluğa çevirir ve bir sürü yeni biyom."),
-    "toolbox" to tr("Code editor: live HTML preview as you type and a built-in developer console.", "Kod düzenleyici: yazarken canlı HTML önizlemesi ve dahili geliştirici konsolu."),
-    "star" to tr("Play version: gentle ads in the new apps, watch an ad to unlock, or go Premium to remove them all.", "Play sürümü: yeni uygulamalarda nazik reklamlar, kilidi açmak için reklam izle ya da Premium ile hepsini kaldır."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
