@@ -46,7 +46,8 @@ class UninstallActivity : ComponentActivity() {
             .filter { runCatching { packageManager.getPackageInfo(it, 0) }.isSuccess }
         if (pkgs.isEmpty()) { finish(); return }
         setContent {
-            LookHost {
+            // this dialog is the system's own: always the plain AMOLED black one, never a Windows-look window
+            LookHost(lookId = "amoled") {
                 var busy by remember { mutableStateOf(false) }
                 WinAlert(onDismissRequest = { if (!busy) finish() },
                     title = { Text(if (pkgs.size == 1) tr("Uninstall", "Kaldır") else tr("Uninstall ${pkgs.size} apps", "${pkgs.size} uygulamayı kaldır")) },

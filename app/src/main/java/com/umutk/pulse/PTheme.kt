@@ -165,7 +165,7 @@ object Look {
     var blurDp by mutableStateOf(8f)        // "Blur" material: blur radius 0..40
     var blurTint by mutableStateOf(.1f)      // "Blur" material: darkness 0..1
     var accentIdx by mutableStateOf(-1)      // -1: the theme's own accent
-    var windowTheme by mutableStateOf("win") // win (default: each look draws its own dialogs) / material / amoled: pop-up windows, dialogs, menus
+    var windowTheme by mutableStateOf("amoled") // win (default: each look draws its own dialogs) / material / amoled: pop-up windows, dialogs, menus
     var dynamic by mutableStateOf(true)      // Material You: the wallpaper colours on Android 12+
     var seeThrough by mutableStateOf(false)  // Material / AMOLED: the wallpaper shows through the app's background (see-through, like Win11's glass but sharp)
     var corner by mutableStateOf("medium")   // Material corners: small / medium / large

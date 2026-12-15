@@ -64,7 +64,7 @@ object Cfg {
         Look.winIconLine = p.getBoolean("winIconLine", false)
         Look.winIconColor = p.getBoolean("winIconColor", false)
         IconStyle.load(p)
-        Look.windowTheme = p.getString("windowTheme", "win") ?: "win"
+        Look.windowTheme = p.getString("windowTheme", "amoled") ?: "amoled"
         Look.blurDp = p.getFloat("blurDp2", 8f); Look.blurTint = p.getFloat("blurTint2", .1f)
         Look.seeThrough = p.getBoolean("seeThrough", false)
         Look.dynamic = p.getBoolean("dynamic", false); Look.corner = p.getString("corner", "medium") ?: "medium"

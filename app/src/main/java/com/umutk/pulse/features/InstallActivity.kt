@@ -44,7 +44,7 @@ class InstallActivity : ComponentActivity() {
         val uri = intent.data
         if (uri == null) { finish(); return }
         setContent {
-            LookHost(transparent = true) {
+            LookHost(transparent = true, lookId = "amoled") {
                 Box(Modifier.fillMaxSize()) {
                     val f = file
                     if (f != null) InstallWindow(f, intent.getStringExtra("look")) { finish() } else ApkCopying(copied) { finish() }
