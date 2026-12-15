@@ -332,7 +332,7 @@ object Tekulas {
         timed.map { tm -> build(tm.p, tm.board, tm.known, t0, tm.arrive, fromLat, fromLon, toLat, toLon) }
     }
 
-    private fun kindName(k: String) = if (k == "bus") tr("Bus", "Otobüs") else tr("Minibus", "Minibüs")
+    private fun kindName(k: String) = if (k == "bus") tr("Bus", "Otobüs") else tr("Minibus / dolmuş", "Minibüs / dolmuş")
 
     private suspend fun build(p: Plan, board: List<Double>, known: List<Boolean>, t0: Double, arrive: Double,
                               fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Route {
@@ -379,7 +379,7 @@ object Tekulas {
 }
 
 /** The colour of each kind of line on the map and in the lists. */
-fun transitColor(kind: String): Color = when (kind) { "minibus" -> Color(0xFFF59E0B); "share_taxi", "dolmus" -> Color(0xFF16A34A); else -> Color(0xFF2E7DF6) }
+fun transitColor(kind: String): Color = when (kind) { "minibus", "share_taxi", "dolmus" -> Color(0xFFF59E0B); else -> Color(0xFF2E7DF6) }
 private fun hex(c: Color) = String.format("#%06X", 0xFFFFFF and android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()))
 
 /** The line's number on its own colour. */
@@ -406,12 +406,21 @@ object TransitMap {
             PropertyFactory.textFont(arrayOf("Noto Sans Regular")), PropertyFactory.textSize(11f), PropertyFactory.textColor("#1B1B1F"),
             PropertyFactory.textHaloColor("#FFFFFF"), PropertyFactory.textHaloWidth(1.6f), PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
             PropertyFactory.textOptional(true)).apply { minZoom = 14.5f })
+        val bmp = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).apply {
+            val pa = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+            drawPath(android.graphics.Path().apply { moveTo(40f, 2f); lineTo(54f, 22f); lineTo(26f, 22f); close() }, pa)
+        }
+        s.addImage("pulse-tarrow", bmp)
         s.addLayer(CircleLayer("pulse-tveh-dot", "pulse-tveh").withProperties(PropertyFactory.circleColor(col), PropertyFactory.circleRadius(12f),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f),
             PropertyFactory.circleOpacity(Expression.toNumber(Expression.get("o"))), PropertyFactory.circleStrokeOpacity(Expression.toNumber(Expression.get("o")))))
         s.addLayer(SymbolLayer("pulse-tveh-t", "pulse-tveh").withProperties(PropertyFactory.textField(Expression.get("t")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(10f), PropertyFactory.textColor("#FFFFFF"),
             PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true)))
+        s.addLayerBelow(SymbolLayer("pulse-tveh-arrow", "pulse-tveh").withProperties(PropertyFactory.iconImage("pulse-tarrow"), PropertyFactory.iconRotate(Expression.toNumber(Expression.get("h"))),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconOpacity(Expression.toNumber(Expression.get("o")))), "pulse-tveh-t")
     }
 
     private fun fc(features: List<JSONObject>) = JSONObject().put("type", "FeatureCollection").put("features", JSONArray().apply { features.forEach { put(it) } }).toString()
@@ -424,11 +433,26 @@ object TransitMap {
         (s?.getSource("pulse-tstops") as? GeoJsonSource)?.setGeoJson(fc(stops.map { MapNav.pointJson(it.second, it.third, JSONObject().put("n", it.first).put("c", c)) }))
     }
 
-    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String) {
+    /** The point of the nearest path within 70 m (a GPS fix sits beside the road: the bus is drawn on it), else the fix itself. */
+    private fun snap(lat: Double, lon: Double, paths: List<List<DoubleArray>>): DoubleArray {
+        var best = doubleArrayOf(lat, lon); var bd = 70.0
+        val k = cos(Math.toRadians(lat)) * 111320.0; val mm = 110540.0
+        for (path in paths) for (i in 0 until path.size - 1) {
+            val ax = (path[i][0] - lon) * k; val ay = (path[i][1] - lat) * mm; val bx = (path[i + 1][0] - lon) * k; val by = (path[i + 1][1] - lat) * mm
+            val dx = bx - ax; val dy = by - ay; val len = dx * dx + dy * dy
+            val t = if (len == 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
+            val px = ax + t * dx; val py = ay + t * dy; val d = sqrt(px * px + py * py)
+            if (d < bd) { bd = d; best = doubleArrayOf(lat + py / mm, lon + px / k) }
+        }
+        return best
+    }
+
+    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>) {
         val c = hex(color); val now = System.currentTimeMillis()
-        // a bus not heard from for a quarter of an hour is drawn faint
+        // a bus not heard from for a quarter of an hour is drawn faint; its arrow shows where it is heading
         (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map {
-            MapNav.pointJson(it.lat, it.lon, JSONObject().put("c", c).put("t", label).put("o", if (it.at > 0 && now - it.at > 15 * 60_000L) 0.4 else 1.0))
+            val p = snap(it.lat, it.lon, paths)
+            MapNav.pointJson(p[0], p[1], JSONObject().put("c", c).put("t", label).put("h", it.heading.toDouble()).put("o", if (it.at > 0 && now - it.at > 15 * 60_000L) 0.4 else 1.0))
         }))
     }
 
@@ -448,7 +472,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Mo
     val bg = if (amoled) Color.Black else T.panel
     val center = remember { map?.cameraPosition?.target }
     val inTekirdag = center == null || Tekulas.inArea(center.latitude, center.longitude)
-    var tab by remember { mutableStateOf(if (inTekirdag) "bus" else "dolmus") }
+    var tab by remember { mutableStateOf(if (inTekirdag) "bus" else "osm") }
     var q by remember { mutableStateOf("") }
     var lines by remember { mutableStateOf<List<Tekulas.TLine>>(emptyList()) }
     var routes by remember { mutableStateOf<Map<Int, Tekulas.TRoute>>(emptyMap()) }
@@ -464,7 +488,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Mo
         if (lines.isNotEmpty()) { val all = Tekulas.allRoutes { d, n -> prog = d to n }; prog = null; routes = all.associateBy { it.line.id } }
     }
     LaunchedEffect(tab) {
-        if ((tab == "dolmus" || !inTekirdag) && osm == null && center != null)
+        if ((tab == "minibus" || !inTekirdag) && osm == null && center != null)
             osm = MapNav.linesNear(center.latitude, center.longitude, 3000)
     }
     DisposableEffect(style) { onDispose { TransitMap.clear(style) } }
@@ -482,25 +506,27 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Mo
     var info by remember { mutableStateOf<Tekulas.TRoute?>(null) }
     var det by remember { mutableStateOf<Tekulas.TDetail?>(null) }
     var buses by remember { mutableStateOf<List<Tekulas.Vehicle>>(emptyList()) }
-    var tick by remember { mutableIntStateOf(30) }
+    var tick by remember { mutableIntStateOf(20) }
+    var fitted by remember { mutableIntStateOf(-1) }   // the line the camera was fitted to: a direction change or a refresh does not zoom again
     LaunchedEffect(selT, dirN, style) {
         val l = selT ?: return@LaunchedEffect
         val r = Tekulas.route(l); info = r
         val d = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
-        if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); fit(d.path) }
+        if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != l.id) { fitted = l.id; fit(d.path) } }
         det = Tekulas.detail(l)
         while (true) {
             buses = Tekulas.live(det?.code.orEmpty())
-            TransitMap.vehicles(style, buses, transitColor(l.kind), l.short)
-            tick = 30
+            TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path))
+            tick = 20
             while (tick > 0) { delay(1000); tick-- }
         }
     }
     // an OpenStreetMap line (a dolmuş, or any line outside Tekirdağ): its stops joined up
     LaunchedEffect(selO, style) {
+        if (selO != null) selT = null
         val o = selO ?: return@LaunchedEffect
         val pts = o.stops.map { doubleArrayOf(it.lon, it.lat) }
-        TransitMap.line(style, pts, o.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(o.kind)); TransitMap.vehicles(style, emptyList(), Color.White, ""); fit(pts)
+        TransitMap.line(style, pts, o.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(o.kind)); TransitMap.vehicles(style, emptyList(), Color.White, "", emptyList()); fit(pts)
     }
 
     Column(modifier.fillMaxWidth().heightIn(max = if (selT == null && selO == null) 430.dp else 300.dp)
@@ -553,9 +579,8 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Mo
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (inTekirdag) {
                 PChip(tab == "bus", tr("Bus", "Otobüs") + " " + lines.count { it.kind == "bus" }) { tab = "bus" }
-                PChip(tab == "minibus", tr("Minibus", "Minibüs") + " " + lines.count { it.kind == "minibus" }) { tab = "minibus" }
+                PChip(tab == "minibus", tr("Minibus / dolmuş", "Minibüs / dolmuş") + " " + lines.count { it.kind == "minibus" }) { tab = "minibus" }
             }
-            PChip(tab == "dolmus", tr("Dolmuş", "Dolmuş")) { tab = "dolmus" }
             if (!inTekirdag) PChip(tab == "osm", tr("Lines", "Hatlar")) { tab = "osm" }
         }
         PField(q, { q = it }, tr("Line or stop", "Hat veya durak"), Modifier.fillMaxWidth())
@@ -567,7 +592,15 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Mo
                     routes[l.id]?.let { r -> (r.go.stops + r.back.stops).any { it.name.lowercase(Locale("tr", "TR")).contains(ql) } } == true
             }.sortedBy { near[it.id] ?: 1e9 }
             if (loaded && lines.isEmpty()) Text(tr("The lines could not be fetched.", "Hatlar alınamadı."), color = T.sub, fontSize = 13.sp)
+            val extra = if (tab == "minibus") osm.orEmpty().filter { it.kind == "share_taxi" || it.kind == "minibus" }
+                .filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) }.distinctBy { it.ref + "|" + it.name } else emptyList()
             LazyColumn(Modifier.fillMaxWidth().heightIn(max = 300.dp)) {
+                items(extra) { l ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(l.ref.ifBlank { "•" }, "minibus"); Spacer(Modifier.size(10.dp))
+                        Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    }
+                }
                 items(shown, key = { it.id }) { l ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 0; selT = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         LineBadge(l.short, l.kind); Spacer(Modifier.size(10.dp))
@@ -578,7 +611,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, modifier: Mo
             }
         } else {
             val list = osm
-            val shown = list.orEmpty().filter { if (tab == "dolmus") it.kind == "share_taxi" || it.kind == "minibus" else true }
+            val shown = list.orEmpty().filter { true }
                 .filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) }
                 .distinctBy { it.ref + "|" + it.name }
             when {

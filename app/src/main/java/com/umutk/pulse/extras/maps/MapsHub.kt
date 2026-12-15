@@ -325,6 +325,8 @@ fun MapsHub(back: () -> Unit) {
             }
         }).toString())
     }
+    // the place card and the route sheet give way to the transit sheet (they sat on top of each other)
+    LaunchedEffect(showBus) { if (showBus) { place = null; route = null } }
     LaunchedEffect(style, place) { (style?.getSource("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
     LaunchedEffect(style, me) { (style?.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(me?.let { MapNav.pointJson(it.latitude, it.longitude).toString() } ?: EMPTY) }
 

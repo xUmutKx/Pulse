@@ -357,11 +357,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "music" to tr("Music: online Play all and the radio queue up to 30 songs now, and picking a few results shows a Play button that plays them as one mix.", "Müzik: online Hepsini çal ve radyo artık 30 şarkıya kadar kuyruk yapıyor, birkaç sonucu seçince onları tek karışım olarak çalan bir Çal tuşu çıkıyor."),
-    "edit" to tr("Keyboard: words with two or three slips get corrected now — the reach was too short to find them before.", "Klavye: iki üç harfi birden şaşan kelimeler artık düzeliyor — önceden onları bulacak kadar menzil yoktu."),
-    "location" to tr("Maps: roofs come in six tones now — slate, tile, blue-grey, sand, teal and charcoal — so a neighbourhood looks varied instead of one brown blanket.", "Haritalar: çatılar artık altı tonda — arduvaz, kiremit, mavi-gri, kum, çamurcun ve kömür — mahalle tek kahverengi yerine çeşitli görünüyor."),
-    "toolbox" to tr("Code editor: the home page drops its back arrow (swipe back still leaves) and the language menu is AMOLED black.", "Kod düzenleyici: ana sayfadaki geri oku kalktı (geri hareketi yine çıkarır), dil menüsü AMOLED siyah."),
-    "settings" to tr("Code editor: a colourful minimap of the real code replaces the scroll bar, and live HTML preview with a developer console.", "Kod düzenleyici: kaydırma çubuğu yerine kodun renkli küçük görüntüsü, canlı HTML önizleme ve geliştirici konsolu."),
+    "location" to tr("Maps: Tekirdağ buses are on the map itself now — every line with its stops, timetable and live buses (with a heading arrow), no web page. Minibus and dolmuş are one group.", "Haritalar: Tekirdağ otobüsleri artık haritanın üstünde — her hat durakları, saatleri ve canlı araçlarıyla (yön okuyla), web sayfası yok. Minibüs ve dolmuş tek grup."),
+    "run" to tr("Maps: pick Transit for a trip and it plans it — walk, catch this line at this time, change once, walk — using the operator's timetables.", "Haritalar: yola Toplu taşıma deyince planlıyor — yürü, şu hatta şu saatte bin, gerekirse bir kez aktarma yap, yürü — işletmenin saat tarifeleriyle."),
+    "photos" to tr("Maps: places show photos taken nearby, and the Tekirdağ lines that stop there.", "Haritalar: mekanlarda yakında çekilmiş fotoğraflar ve orada duran Tekirdağ hatları görünüyor."),
+    "edit" to tr("Circle to Search: a tap on text picks that word at once, a second tap its line.", "Çevir ve Ara: yazıya dokununca o kelime hemen seçiliyor, ikinci dokunuş satırı seçiyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
