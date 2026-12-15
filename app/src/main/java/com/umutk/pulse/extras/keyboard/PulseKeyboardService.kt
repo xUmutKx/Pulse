@@ -582,8 +582,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     companion object {
         // the several-slips step (multiFix): its reach, the list score its word needs, its lead over the next word, and the list score below which a fix gives way to it
-        private const val MULTI_REACH = 1.5f
-        private const val MULTI_REACH_LONG = 1.8f
+        // reach far enough for two or three slips (a plain substitution costs ~1): the common-word floor (MULTI_MIN_SCORE)
+        // and the clear-winner margin (MULTI_MARGIN) keep it from mending into the wrong word
+        private const val MULTI_REACH = 2.2f
+        private const val MULTI_REACH_LONG = 2.9f
         private const val MULTI_MIN_SCORE = 11f
         private const val MULTI_MARGIN = 2f
         private const val MULTI_OVER = 4f
