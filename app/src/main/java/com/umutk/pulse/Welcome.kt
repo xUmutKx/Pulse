@@ -357,10 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "location" to tr("Maps: Tekirdağ buses are on the map itself now — every line with its stops, timetable and live buses (with a heading arrow), no web page. Minibus and dolmuş are one group.", "Haritalar: Tekirdağ otobüsleri artık haritanın üstünde — her hat durakları, saatleri ve canlı araçlarıyla (yön okuyla), web sayfası yok. Minibüs ve dolmuş tek grup."),
-    "run" to tr("Maps: pick Transit for a trip and it plans it — walk, catch this line at this time, change once, walk — using the operator's timetables.", "Haritalar: yola Toplu taşıma deyince planlıyor — yürü, şu hatta şu saatte bin, gerekirse bir kez aktarma yap, yürü — işletmenin saat tarifeleriyle."),
-    "photos" to tr("Maps: places show photos taken nearby, and the Tekirdağ lines that stop there.", "Haritalar: mekanlarda yakında çekilmiş fotoğraflar ve orada duran Tekirdağ hatları görünüyor."),
-    "edit" to tr("Circle to Search: a tap on text picks that word at once, a second tap its line.", "Çevir ve Ara: yazıya dokununca o kelime hemen seçiliyor, ikinci dokunuş satırı seçiyor."),
+    "location" to tr("Maps: buses are small 3D city buses now (turquoise body, black windows, white roof) on the road, with an arrow ahead of them, a pause button for live tracking and a button back to your place. A line no longer zooms out to the whole route.", "Haritalar: otobüsler artık yolda küçük 3D şehir otobüsü (turkuaz gövde, siyah cam, beyaz tavan), önlerinde ok var; canlı takibi durdurma tuşu ve konumuna dönme tuşu eklendi. Hat artık tüm rotaya uzaklaşmıyor."),
+    "home" to tr("Maps: twenty kinds of building walls, ten roof tones, a different window light at night for each kind, and pitched roofs with chimneys on some small houses.", "Haritalar: yirmi çeşit bina duvarı, on çatı tonu, gece her türde farklı pencere ışığı ve bazı küçük evlerde baca ve eğimli çatılar."),
+    "info" to tr("Maps: a place that closed or is wrong can be reported from its card (an OpenStreetMap note), so the fix reaches every map.", "Haritalar: kapanmış veya yanlış bir yer kartından bildirilebiliyor (OpenStreetMap notu), düzeltme tüm haritalara ulaşıyor."),
+    "keyboard" to tr("Keyboard: 7, 8 and 9 on the number pad's edit preset are arrow icons, and the settings search also finds a setting by its description (for example dead zone).", "Klavye: sayı panelinin düzenleme ön ayarında 7, 8 ve 9 ok ikonu oldu; ayar araması artık açıklamayla da buluyor (örneğin ölü bölge)."),
+    "video" to tr("Game Hub: the shelf bakes the games around the one you are on first, so the loop never shows empty sides.", "Game Hub: raf bulunduğun oyunun iki yanını önce hazırlıyor, döngüde boş taraf kalmıyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
