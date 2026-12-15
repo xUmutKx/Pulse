@@ -464,12 +464,14 @@ object TransitMap {
                 .put("properties", JSONObject().put("b", base).put("h", top).put("c", col))
                 .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().apply { (poly + poly.first()).forEach { put(pt(it.first, it.second)) } })))
             // the body outline, the front (+f) cut at its corners like a real bus nose; [i] insets it
-            fun body(i: Double, cut: Double) = listOf(6.0 - i - cut to -1.3 + i, 6.0 - i to -1.3 + i + cut, 6.0 - i to 1.3 - i - cut, 6.0 - i - cut to 1.3 - i, -6.0 + i to 1.3 - i, -6.0 + i to -1.3 + i)
+            fun body(i: Double, cut: Double) = listOf(4.5 - i - cut to -1.05 + i, 4.5 - i to -1.05 + i + cut, 4.5 - i to 1.05 - i - cut, 4.5 - i - cut to 1.05 - i, -4.5 + i to 1.05 - i, -4.5 + i to -1.05 + i)
             val out = ArrayList<JSONObject>()
-            for (wf in listOf(3.9, -3.6)) for (wr in listOf(-1.25, 1.25)) out += box(listOf(wf - .55 to wr - .25, wf + .55 to wr - .25, wf + .55 to wr + .25, wf - .55 to wr + .25), 0.0, 0.95, "#15181B")
-            out += box(body(0.0, 0.7), 0.5, 1.45, "#19B4D6")           // the turquoise lower body
-            out += box(body(0.05, 0.9), 1.45, 2.75, "#0F1418")          // the black band: windows and windscreen
-            out += box(body(0.25, 0.9), 2.75, 3.15, "#E9EEF1")          // the pale roof with its air units
+            for (wf in listOf(2.9, -2.7)) for (wr in listOf(-0.95, 0.95)) out += box(listOf(wf - .5 to wr - .2, wf + .5 to wr - .2, wf + .5 to wr + .2, wf - .5 to wr + .2), 0.0, 0.8, "#15181B")
+            out += box(body(0.0, 0.6), 0.4, 1.3, "#19B4D6")           // the turquoise lower body
+            out += box(body(0.05, 0.8), 1.3, 2.4, "#0F1418")          // the black band: windows and windscreen
+            out += box(body(0.2, 0.8), 2.4, 2.75, "#E9EEF1")          // the pale roof with its air units
+            // the heading arrow lying on the road just ahead of the bus, so where it goes shows at a glance
+            out += box(listOf(8.6 to 0.0, 6.0 to 1.1, 6.0 to 0.35, 5.2 to 0.35, 5.2 to -0.35, 6.0 to -0.35, 6.0 to -1.1), 0.0, 0.25, "#FFFFFF")
             out
         }))
         (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map {
@@ -531,13 +533,15 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     var det by remember { mutableStateOf<Tekulas.TDetail?>(null) }
     var buses by remember { mutableStateOf<List<Tekulas.Vehicle>>(emptyList()) }
     var tick by remember { mutableIntStateOf(20) }
+    var tracking by remember { mutableStateOf(true) }   // live tracking on or off (off: the buses are not fetched and are taken off the map)
     var fitted by remember { mutableIntStateOf(-1) }   // the line the camera was fitted to: a direction change or a refresh does not zoom again
-    LaunchedEffect(selT, dirN, style) {
+    LaunchedEffect(selT, dirN, style, tracking) {
         val l = selT ?: return@LaunchedEffect
         val r = Tekulas.route(l); info = r
         val d = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
         if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != l.id) { fitted = l.id; fit(d.path) } }
         det = Tekulas.detail(l)
+        if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.short, emptyList()); return@LaunchedEffect }
         while (true) {
             buses = Tekulas.live(det?.code.orEmpty())
             TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path))
@@ -568,6 +572,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 else -> Text(tr("Transit", "Toplu taşıma"), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { home() }, contentAlignment = Alignment.Center) { PIcon("location", T.accent, 20.dp) }
+            if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { tracking = !tracking }, contentAlignment = Alignment.Center) { PIcon(if (tracking) "pause" else "play", if (tracking) T.text else T.sub, 20.dp) }
             if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable {
                 runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.tekulas.com.tr/ulasim/${t.id}/")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }, contentAlignment = Alignment.Center) { PIcon("globe", T.sub, 18.dp) }
