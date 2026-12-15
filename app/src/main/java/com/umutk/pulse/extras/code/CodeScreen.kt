@@ -387,8 +387,8 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                 // the language: one icon that opens the list (the row of language names is gone)
                 Box {
                     TopIcon("details") { langMenu = true }
-                    androidx.compose.material3.DropdownMenu(langMenu, { langMenu = false }) {
-                        PulseCode.common.forEach { l -> androidx.compose.material3.DropdownMenuItem(text = { Text(l.label, color = if (lang?.scope == l.scope) Look.accent else T.text) }, onClick = { langMenu = false; lang = l; onLang?.invoke(l) }) }
+                    androidx.compose.material3.DropdownMenu(langMenu, { langMenu = false }, modifier = Modifier.background(androidx.compose.ui.graphics.Color.Black)) {
+                        PulseCode.common.forEach { l -> androidx.compose.material3.DropdownMenuItem(text = { Text(l.label, color = if (lang?.scope == l.scope) Look.accent else androidx.compose.ui.graphics.Color.White) }, onClick = { langMenu = false; lang = l; onLang?.invoke(l) }) }
                     }
                 }
                 TopIcon("search", accent = find) { startFind() }
