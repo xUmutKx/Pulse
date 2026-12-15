@@ -18,12 +18,22 @@ import kotlin.math.sqrt
 class Place(val name: String, val detail: String, val lat: Double, val lon: Double)
 
 /** One turn of a route: what to do, where, and the road it leads onto. */
-class RouteStep(val text: String, val lat: Double, val lon: Double, val type: String, val modifier: String, val idx: Int = 0, val voice: String = text)
+class RouteStep(val text: String, val lat: Double, val lon: Double, val type: String, val modifier: String, val idx: Int = 0, val voice: String = text, val leg: Int = -1)
 
-class Route(val coords: List<DoubleArray>, val meters: Double, val seconds: Double, val steps: List<RouteStep>, val profile: String, val legs: List<Leg> = emptyList())
+/**
+ * A route. [jams]: the stretches of the line with traffic (first point, last point, level 1 slow, 2 heavy, 3 standing);
+ * [toll]: what the toll roads on it cost, or that there are some ("" for none); [usual]: the time it takes with no traffic (0: unknown);
+ * [via]: where the route came from (Google, Mapbox, TomTom...).
+ */
+class Route(val coords: List<DoubleArray>, val meters: Double, val seconds: Double, val steps: List<RouteStep>, val profile: String, val legs: List<Leg> = emptyList(),
+            val jams: List<IntArray> = emptyList(), val toll: String = "", val usual: Double = 0.0, val via: String = "")
 
-/** One part of a transit trip: a walk (drawn dotted) or a ride on a bus line from one stop to another. */
-class Leg(val mode: String, val coords: List<DoubleArray>, val line: String = "", val from: String = "", val to: String = "", val seconds: Double = 0.0)
+/**
+ * One part of a transit trip: a walk (drawn dotted) or a ride on a line from one stop to another. [color]: the line's own colour ("#RRGGBB", "" for
+ * the kind's colour); [dep]/[arr]: the times it leaves and arrives as shown ("" when unknown); [headsign]: where it goes; [stops]: stops ridden.
+ */
+class Leg(val mode: String, val coords: List<DoubleArray>, val line: String = "", val from: String = "", val to: String = "", val seconds: Double = 0.0,
+          val color: String = "", val dep: String = "", val arr: String = "", val headsign: String = "", val stops: Int = 0)
 
 /**
  * Search (OpenStreetMap's Nominatim) and routing: Valhalla on valhalla1.openstreetmap.de first (it picks the right side of the road
@@ -67,8 +77,15 @@ object MapNav {
     }
 
     /** [profile]: car, bike or foot. [heading]: the way the person is moving (degrees), so the route starts on their side of the road. */
-    suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float? = null): Route? =
-        (if (profile == "transit") tekirdag(fromLat, fromLon, toLat, toLon) else null)
+    /**
+     * [at]: when to leave (transit; now when null). [avoidTolls]: a car route off the toll roads. With the person's keys the car route
+     * comes with live traffic and tolls (Google, Mapbox or TomTom) and transit with real times (Google); the free services follow.
+     */
+    suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float? = null,
+                      at: java.util.Calendar? = null, avoidTolls: Boolean = false): Route? =
+        (if (profile == "car") MapProviders.drive(fromLat, fromLon, toLat, toLon, avoidTolls) else null)
+            ?: (if (profile == "transit") google(fromLat, fromLon, toLat, toLon, at) else null)
+            ?: (if (profile == "transit") tekirdag(fromLat, fromLon, toLat, toLon, at) else null)
             ?: (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading) else null)
             ?: valhalla(fromLat, fromLon, toLat, toLon, profile, heading)
             // transit: where the server has no timetables it is the walk to and between the stops
@@ -76,9 +93,16 @@ object MapNav {
             ?: osrm(fromLat, fromLon, toLat, toLon, if (profile == "transit") "foot" else profile, heading)
 
     /** Tekirdağ: the operator's own lines, stops and timetables (Tekulas); its choices are the transit choices. */
-    private suspend fun tekirdag(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Route? {
+    private suspend fun google(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
+        val rs = MapProviders.transit(fromLat, fromLon, toLat, toLon, at)
+        if (rs.isEmpty()) return null
+        transitChoices = rs
+        return rs.first()
+    }
+
+    private suspend fun tekirdag(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
         if (!Tekulas.inArea(fromLat, fromLon) || !Tekulas.inArea(toLat, toLon)) return null
-        val rs = runCatching { Tekulas.plan(fromLat, fromLon, toLat, toLon) }.getOrDefault(emptyList())
+        val rs = runCatching { Tekulas.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
         if (rs.isEmpty()) return null
         transitChoices = rs
         return rs.first()
