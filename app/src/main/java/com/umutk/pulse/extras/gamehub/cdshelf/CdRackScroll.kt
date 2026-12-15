@@ -253,7 +253,10 @@ fun CdRackScroll(
         val box = rack.spriteBox()
         rack.sprites.fill(null)
         rack.box = box
-        for (index in items.indices) {
+        // the cases around the one on view are baked first (going round the loop both ways), so the sides of the current game are never empty
+        val n0 = items.size; val at0 = wrapCase(Math.round(state.position), n0)
+        val order = items.indices.sortedBy { i -> minOf(wrapCase(i - at0, n0), wrapCase(at0 - i, n0)) }
+        for (index in order) {
             withContext(Dispatchers.Default) { rack.scene.setArt(items[index].image) }
             rack.scene.setCover(items[index].cover)
             rack.scene.setManual(null)
