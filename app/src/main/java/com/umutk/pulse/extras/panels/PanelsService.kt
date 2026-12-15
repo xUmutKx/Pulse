@@ -99,7 +99,9 @@ class PanelsService : AccessibilityService() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             locked = (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
-            if (i.action == Intent.ACTION_SCREEN_OFF) { locked = true; closeOverlay(false) }
+            // the panel never outlives the screen going off or the phone being unlocked: a blurred window left behind took every touch
+            if (i.action == Intent.ACTION_SCREEN_OFF) { locked = true; removeOverlay() }
+            if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) removeOverlay()
             refreshVisibility()
         }
     }
@@ -320,6 +322,15 @@ class PanelsService : AccessibilityService() {
         val v = ComposeView(this).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
             isFocusable = true; isFocusableInTouchMode = true
+            // a touch outside the window closes it at once
+            // a touch on the panel while it still waits for the handle's finger (that touch was lost, e.g. on unlock) frees it at once: it closes
+            setOnTouchListener { _, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_OUTSIDE -> closeOverlay(false)
+                    MotionEvent.ACTION_DOWN -> if (PanelsDrag.following) { PanelsDrag.release(false); closeOverlay(false); return@setOnTouchListener true }
+                }
+                false
+            }
             setOnKeyListener { _, code, ev -> if (code == KeyEvent.KEYCODE_BACK) { if (ev.action == KeyEvent.ACTION_UP) closeOverlay(true); true } else false }
             setContent {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides o) {
@@ -340,10 +351,16 @@ class PanelsService : AccessibilityService() {
     internal val closing = androidx.compose.runtime.mutableStateOf(false)
     fun closeOverlay(animate: Boolean) {
         if (overlay == null) return
-        if (animate && PanelsCfg.anim != "none") closing.value = true else removeOverlay()
+        if (animate && PanelsCfg.anim != "none") {
+            closing.value = true
+            // if the closing animation never ends (no frames while the screen is off or the window is stuck), take it away anyway
+            val v = overlay
+            main.postDelayed({ if (overlay === v) removeOverlay() }, 700)
+        } else removeOverlay()
     }
 
     private fun removeOverlay() {
+        if (PanelsDrag.following) PanelsDrag.release(false)
         val v = overlay ?: return
         runCatching { wm.removeView(v) }
         overlayOwner?.stop(); overlayOwner = null; overlay = null; overlayKind = ""; closing.value = false

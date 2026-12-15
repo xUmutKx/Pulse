@@ -22,7 +22,6 @@ package com.umutk.pulse.extras.cts.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -235,39 +234,6 @@ fun SettingsScreen(
                 icon = androidx.compose.material.icons.Icons.Default.History,
                 checked = histOn,
             ) { histOn = it; com.umutk.pulse.extras.cts.ui.CtsHistory.setOn(context, it) }
-
-            // Capture rotation: a half-turn can't be told from the pixels, so phones that hand the shot
-            // back upside down get a manual turn here (Auto = the built-in guess).
-            var capRot by remember { mutableStateOf(overlayCfg.captureRotation) }
-            Text(
-                com.umutk.pulse.tr("Capture turn", "Görüntü yönü"),
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 6.dp),
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val opts = listOf(
-                    0 to com.umutk.pulse.tr("Auto", "Oto"),
-                    1 to "0°", 2 to "90°", 3 to "180°", 4 to "270°",
-                )
-                opts.forEach { (v, label) ->
-                    val sel = capRot == v
-                    Surface(
-                        color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.4f),
-                        shape = RoundedCornerShape(50),
-                        modifier = Modifier.clickable { capRot = v; overlayCfg.captureRotation = v },
-                    ) {
-                        Text(
-                            label,
-                            style = MaterialTheme.typography.labelLarge,
-                            color = if (sel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondaryContainer,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                }
-            }
 
             Spacer(modifier = Modifier.height(24.dp))
 

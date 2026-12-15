@@ -18,8 +18,8 @@ android {
         applicationId = "com.umutk.pulse"
         minSdk = (project.findProperty("pulseMinSdk") as String?)?.toIntOrNull() ?: 21 // -PpulseMinSdk=31 builds the Android 12+ flavour of the same code
         targetSdk = 34
-        versionCode = standaloneVersionCode ?: 961
-        versionName = standaloneVersionName ?: "2.6.3"
+        versionCode = standaloneVersionCode ?: 963
+        versionName = standaloneVersionName ?: "2.6.5"
         // the Spotify app of Pulse (developer.spotify.com, redirect pulse-spotify://callback): its Client ID is public (PKCE sign-in has no secret); given with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID variable of the build, so the person only presses Log in
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"" + (((project.findProperty("spotifyClientId") as String?) ?: System.getenv("SPOTIFY_CLIENT_ID"))?.trim()?.filter { it.isLetterOrDigit() }.orEmpty().ifEmpty { "YOUR_SPOTIFY_CLIENT_ID" }) + "\"")
         // the processors in the APK: 64-bit only by default (a 32-bit phone gets its own APK, -PpulseAbi=armeabi-v7a, built as the "32bit" variant of the workflow;
@@ -73,7 +73,7 @@ android {
         defaultConfig.applicationIdSuffix = ".$pulseApp"
         // what an app does not use stays out of its APK: the assets and the native libraries of the other apps (the packs a look or an app needs are downloaded when it is used)
         val assetOwners = mapOf("boxshelf" to listOf<String>(), "cases" to listOf("gamehub"), "mega" to listOf("gamehub"), "megacovers" to listOf("gamehub"), "kb" to listOf("keyboard"), "kbd" to listOf("keyboard"),
-            "artcraft" to listOf<String>(), "textmate" to listOf("code"), "wmskins" to listOf("music"), "skins" to listOf("music"), "photoai" to listOf("photos"),
+            "artcraft" to listOf<String>(), "textmate" to listOf("code", "files"), "wmskins" to listOf("music"), "skins" to listOf("music"), "photoai" to listOf("photos"),
             "debloat" to listOf("core", "launcher"), "guide" to listOf("core", "launcher"))
         // (tom_roush: PDFBox's fonts and character maps, 4.6 MB, only for the apps that read PDFs)
         val skipAssets = assetOwners.filter { pulseApp !in it.value }.keys + (if (pulseApp in setOf("ebook", "office", "files", "core", "launcher")) emptySet() else setOf("tom_roush"))
@@ -81,7 +81,7 @@ android {
             .plus(if (pulseApp == "blackout") emptySet() else setOf("xposed_init"))
         if (skipAssets.isNotEmpty()) android.androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~" + cjkMaps.joinToString("") { ":!$it" } + skipAssets.joinToString("") { ":!$it" }
         // the code editor's regular expressions (joni's character tables, 3 MB of Java resources) only in Pulse Code
-        if (pulseApp != "code") packaging.resources.excludes += "tables/**"
+        if (pulseApp !in setOf("code", "files")) packaging.resources.excludes += "tables/**"
         val libOwners = mapOf("libpulse_shelf.so" to listOf("gamehub"), "libtensorflowlite_jni.so" to listOf("photos"), "libpulse_lm.so" to listOf("keyboard"), "libpulse_search.so" to listOf("files", "launcher"), "libpulse_ytfeed.so" to listOf("ytx"), "libmaplibre.so" to listOf("maps"))
         libOwners.filter { pulseApp !in it.value }.keys.forEach { packaging.jniLibs.excludes += "**/$it" }
         // lite for every app; Pulse AI is built from the full flavour (it needs the AI engines)

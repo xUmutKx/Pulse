@@ -121,6 +121,7 @@ fun PlayerLyrics(
         }
         var picked by remember(title, artist) { mutableStateOf(emptySet<Int>()) }
         var style by remember { mutableIntStateOf(0) }
+        var sharing by remember { mutableStateOf(false) }
         var pull by remember { mutableFloatStateOf(0f) }
         val only = remember { LyricsShare.consecutive(ctx) }
         // a pull down that the lines did not take (they are at their top) closes the lyrics
@@ -168,7 +169,10 @@ fun PlayerLyrics(
                     playing = playing, onTogglePlay = onTogglePlay,
                     onAi = if (aiOk) ({ if (com.umutk.pulse.extras.ai.Transcriber.ready(ctx)) aiRun = true else com.umutk.pulse.launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "ai") }) else null)
                 res != null && mode == 1 -> LyricsSelect(res, picked, ::toggle, { mode = 2 }, Modifier.fillMaxSize().padding(top = 36.dp))
-                res != null && mode == 2 -> LyricsSharePage(title, artist, art, picked.sorted().map { res.lines[it].text }, style, { style = it }, { bmp -> shareGate { LyricsShare.share(ctx, bmp) } }, Modifier.fillMaxSize().padding(top = 40.dp))
+                // Share: the song's link goes with the card (or its file when no link is found), then the share page closes as the back button would
+                res != null && mode == 2 -> LyricsSharePage(title, artist, art, picked.sorted().map { res.lines[it].text }, style, { style = it }, { bmp ->
+                    shareGate { sharing = true; scope.launch { runCatching { LyricsShare.shareSong(ctx, bmp, title, artist, localPath) }; sharing = false; mode = 0 } }
+                }, Modifier.fillMaxSize().padding(top = 40.dp), busy = sharing)
                 res != null && full -> Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .12f))) {

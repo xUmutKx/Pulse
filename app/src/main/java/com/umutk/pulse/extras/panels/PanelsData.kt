@@ -30,14 +30,14 @@ data class PItem(val kind: String, val a: String = "", val b: String = "", val l
 /** One panel. type: items (the person's own icons), apps (every app), contacts (favourite contacts), recents (recent apps), tools (quick switches),
  *  music (what is playing), widgets (home-screen widgets). [rows] / [cols] 0 = the defaults of the look settings. */
 data class Panel(val id: String, val name: String, val type: String, val items: List<PItem> = emptyList(), val widgets: List<Int> = emptyList(),
-                 val cols: Int = 0, val on: Boolean = true) {
-    fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("type", type).put("cols", cols).put("on", on)
+                 val cols: Int = 0, val on: Boolean = true, val width: Int = 0) {
+    fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("type", type).put("cols", cols).put("on", on).put("width", width)
         .put("items", JSONArray().apply { items.forEach { put(it.json()) } })
         .put("widgets", JSONArray().apply { widgets.forEach { put(it) } })
     companion object {
         fun of(o: JSONObject): Panel = Panel(o.optString("id", System.nanoTime().toString(36)), o.optString("name"), o.optString("type", "items"),
             o.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { runCatching { PItem.of(a.getJSONObject(it)) }.getOrNull() } }.orEmpty(),
-            o.optJSONArray("widgets")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(), o.optInt("cols", 0), o.optBoolean("on", true))
+            o.optJSONArray("widgets")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(), o.optInt("cols", 0), o.optBoolean("on", true), o.optInt("width", 0))
     }
 }
 
@@ -108,6 +108,15 @@ object PanelsCfg {
     var border by mutableStateOf(true)
     var panelY by mutableFloatStateOf(0f)         // where the panel stands, 0 top … 1 bottom (upright)
     var panelYLand by mutableFloatStateOf(0f)     // the same in landscape, set apart
+    const val MIN_W = 96                         // dp: the old 80 was too narrow to use
+    /** The width of one panel: its own, else the default of its kind (widgets 109, clipboard 140), else the shared width. */
+    fun widthOf(p: Panel?): Int = when {
+        p == null -> panelWidth
+        p.width > 0 -> p.width
+        p.type == "widgets" -> 109
+        p.type == "clipboard" -> 140
+        else -> panelWidth
+    }
     var panelWidth by mutableIntStateOf(220)     // dp (narrower by default: the owner found 300 far too wide)
     var panelHeight by mutableFloatStateOf(.9f) // part of the screen's height
     var anim by mutableStateOf("slide")          // slide / fade / scale / rotation / book / none
@@ -168,7 +177,7 @@ object PanelsCfg {
         contactTap = p.getString("contactTap", "call") ?: "call"
         theme = p.getString("theme", "black") ?: "black"; bgColor = p.getInt("bgColor", 0xFF000000.toInt()); bgAlpha = p.getFloat("bgAlpha", 1f)
         textColor = p.getInt("textColor", 0xFFFFFFFF.toInt()); accentColor = p.getInt("accentColor", 0xFF4CC2FF.toInt()); blur = p.getInt("blur", 40)
-        dim = p.getFloat("dim2", 0f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth2", 220); panelY = p.getFloat("panelY", 0f); panelYLand = p.getFloat("panelYLand", 0f)
+        dim = p.getFloat("dim2", 0f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth2", 220).coerceAtLeast(MIN_W); panelY = p.getFloat("panelY", 0f); panelYLand = p.getFloat("panelYLand", 0f)
         panelHeight = p.getFloat("panelHeight", .9f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 5)
         iconSize = p.getInt("iconSize", 48); iconShape = p.getString("iconShape", "squircle") ?: "squircle"; iconPack = p.getString("iconPack", "") ?: ""
         themedIcons = p.getBoolean("themedIcons", false); labels = p.getBoolean("labels", true); labelSize = p.getInt("labelSize", 12)
