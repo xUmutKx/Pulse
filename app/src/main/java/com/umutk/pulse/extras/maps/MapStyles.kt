@@ -142,14 +142,14 @@ object MapSources {
         if (facades) {
             // a neighbourhood is not one colour: six roof tones per building (by its id), mixing warm tiles with
             // slate, blue-grey and tan so a street reads as varied architecture, not a brown blanket
-            val pickRoof = Expression.mod(Expression.coalesce(Expression.toNumber(Expression.id()), Expression.product(h, Expression.literal(13))), Expression.literal(6))
+            val pickRoof = Expression.mod(Expression.coalesce(Expression.toNumber(Expression.id()), Expression.product(h, Expression.literal(13))), Expression.literal(10))
             fun roof6(vararg cols: Int) = Expression.match(pickRoof, Expression.color(cols[0]),
                 *((1 until cols.size).map { Expression.stop(it, Expression.color(cols[it])) }.toTypedArray()))
             val roof = Expression.step(h,
-                if (dark) roof6(0xFF2A2C33.toInt(), 0xFF3A211C.toInt(), 0xFF24303A.toInt(), 0xFF33281C.toInt(), 0xFF1E2A28.toInt(), 0xFF262A2E.toInt())
-                else roof6(0xFFC0583C.toInt(), 0xFF8E9298.toInt(), 0xFF7E93A6.toInt(), 0xFFC9A96E.toInt(), 0xFF7E8E78.toInt(), 0xFFB5664A.toInt()),
-                Expression.stop(14, if (dark) roof6(0xFF24252B.toInt(), 0xFF2A2C30.toInt(), 0xFF1E2A2A.toInt(), 0xFF2E2A22.toInt(), 0xFF22282E.toInt(), 0xFF262626.toInt())
-                    else roof6(0xFF9A9B9F.toInt(), 0xFF8E8F94.toInt(), 0xFF8794A0.toInt(), 0xFFA88E6E.toInt(), 0xFF849088.toInt(), 0xFFA45A3F.toInt())),
+                if (dark) roof6(0xFF2A2C33.toInt(), 0xFF3A211C.toInt(), 0xFF24303A.toInt(), 0xFF33281C.toInt(), 0xFF1E2A28.toInt(), 0xFF262A2E.toInt(), 0xFF3A1F2A.toInt(), 0xFF1F2F22.toInt(), 0xFF2D2A3A.toInt(), 0xFF3A2F1A.toInt())
+                else roof6(0xFFC0583C.toInt(), 0xFF8E9298.toInt(), 0xFF7E93A6.toInt(), 0xFFC9A96E.toInt(), 0xFF7E8E78.toInt(), 0xFFB5664A.toInt(), 0xFF9B4A5C.toInt(), 0xFF4F7A5A.toInt(), 0xFF5F6FA8.toInt(), 0xFFD9A441.toInt()),
+                Expression.stop(14, if (dark) roof6(0xFF24252B.toInt(), 0xFF2A2C30.toInt(), 0xFF1E2A2A.toInt(), 0xFF2E2A22.toInt(), 0xFF22282E.toInt(), 0xFF262626.toInt(), 0xFF2A2430.toInt(), 0xFF22302A.toInt(), 0xFF262A38.toInt(), 0xFF30291F.toInt())
+                    else roof6(0xFF9A9B9F.toInt(), 0xFF8E8F94.toInt(), 0xFF8794A0.toInt(), 0xFFA88E6E.toInt(), 0xFF849088.toInt(), 0xFFA45A3F.toInt(), 0xFF8A6F7C.toInt(), 0xFF6F8F78.toInt(), 0xFF7480A8.toInt(), 0xFFB89A58.toInt())),
                 Expression.stop(55, Expression.color(if (dark) 0xFF1C1D22.toInt() else 0xFF86888E.toInt())))
             val top = FillExtrusionLayer("pulse-3d-roof", src).withSourceLayer("building").withProperties(
                 PropertyFactory.fillExtrusionColor(roof),
@@ -168,7 +168,10 @@ object MapSources {
         val n = 64; val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
         val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         val rnd = java.util.Random(kind.hashCode().toLong())
-        fun lit() = rnd.nextFloat().let { if (it < .14f) 0xFFFFD27A.toInt() else if (it < .2f) 0xFFBFD8FF.toInt() else 0xFF1C2230.toInt() }
+        // each kind of building glows in its own light at night: warm gold, white, pink, green, orange, blue, lemon...
+        val lamps = intArrayOf(0xFFFFD27A.toInt(), 0xFFFFF1C9.toInt(), 0xFFFFB7C8.toInt(), 0xFFB8F0C8.toInt(), 0xFFFFA45C.toInt(), 0xFF9EC8FF.toInt(), 0xFFF6F08A.toInt(), 0xFFFFC9A0.toInt())
+        val lamp = lamps[(kind.hashCode() and 0x7fffffff) % lamps.size]
+        fun lit() = rnd.nextFloat().let { if (it < .26f) lamp else if (it < .34f) 0xFFBFD8FF.toInt() else 0xFF1C2230.toInt() }
         when (kind) {
             "pf_brick" -> {
                 c.drawColor(if (dark) 0xFF3A2420.toInt() else 0xFFB4664E.toInt())
