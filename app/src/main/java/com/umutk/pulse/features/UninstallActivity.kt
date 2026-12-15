@@ -46,8 +46,10 @@ class UninstallActivity : ComponentActivity() {
             .filter { runCatching { packageManager.getPackageInfo(it, 0) }.isSuccess }
         if (pkgs.isEmpty()) { finish(); return }
         setContent {
-            // this dialog is the system's own: always the plain AMOLED black one, never a Windows-look window
-            LookHost(lookId = "amoled") {
+            // the dialog follows the launcher it was asked from: a Windows launcher (W11, 10, 7 ...) shows a Windows window, any other (Supernova ...) plain AMOLED black
+            val lookId = remember { runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(this@UninstallActivity); com.umutk.pulse.extras.launcher.LauncherPrefs.look }.getOrDefault("")
+                .let { if (it in com.umutk.pulse.extras.launcher.WINDOWS_LOOKS) it.removeSuffix("black") else "amoled" } }
+            LookHost(lookId = lookId) {
                 var busy by remember { mutableStateOf(false) }
                 WinAlert(onDismissRequest = { if (!busy) finish() },
                     title = { Text(if (pkgs.size == 1) tr("Uninstall", "Kaldır") else tr("Uninstall ${pkgs.size} apps", "${pkgs.size} uygulamayı kaldır")) },
