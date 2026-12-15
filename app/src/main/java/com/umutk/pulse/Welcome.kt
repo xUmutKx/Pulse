@@ -357,11 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "music" to tr("Music: online Play all and the radio queue up to 30 songs now, and picking a few results shows a Play button that plays them as one mix.", "Müzik: online Hepsini çal ve radyo artık 30 şarkıya kadar kuyruk yapıyor, birkaç sonucu seçince onları tek karışım olarak çalan bir Çal tuşu çıkıyor."),
+    "edit" to tr("Keyboard: words with two or three slips get corrected now — the reach was too short to find them before.", "Klavye: iki üç harfi birden şaşan kelimeler artık düzeliyor — önceden onları bulacak kadar menzil yoktu."),
     "location" to tr("Maps: roofs come in six tones now — slate, tile, blue-grey, sand, teal and charcoal — so a neighbourhood looks varied instead of one brown blanket.", "Haritalar: çatılar artık altı tonda — arduvaz, kiremit, mavi-gri, kum, çamurcun ve kömür — mahalle tek kahverengi yerine çeşitli görünüyor."),
     "toolbox" to tr("Code editor: the home page drops its back arrow (swipe back still leaves) and the language menu is AMOLED black.", "Kod düzenleyici: ana sayfadaki geri oku kalktı (geri hareketi yine çıkarır), dil menüsü AMOLED siyah."),
     "settings" to tr("Code editor: a colourful minimap of the real code replaces the scroll bar, and live HTML preview with a developer console.", "Kod düzenleyici: kaydırma çubuğu yerine kodun renkli küçük görüntüsü, canlı HTML önizleme ve geliştirici konsolu."),
-    "folder" to tr("Files: coloured code previews, dark previews in AMOLED, and the Install button stays visible in multi install.", "Dosyalar: renkli kod önizlemeleri, AMOLED'de koyu önizlemeler, çoklu kurulumda Kur tuşu hep görünür."),
-    "music" to tr("Music: sharing lyrics sends the song's Spotify or YouTube Music link (or its file), and every colour circle fits.", "Müzik: söz paylaşımı şarkının Spotify ya da YouTube Music linkini (yoksa dosyasını) gönderir, renk daireleri tam sığar."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
