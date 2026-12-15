@@ -56,6 +56,11 @@ import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** What the columns keep while Files is open (a file opened and closed, a turn of the phone): the file picked in each folder, where each column was scrolled, and each column's own order.
  *  Cleared when Files is closed for good. */
@@ -64,6 +69,7 @@ internal object ExColState {
     val scroll = HashMap<String, Pair<Int, Int>>()
     val sorts = HashMap<String, Int>()
     val open = HashSet<String>()
+    val filters = HashMap<String, String>()
     fun clear() { picked.clear(); scroll.clear(); open.clear() }
 }
 
@@ -85,13 +91,13 @@ internal fun ExColumnsPane(
     filter: String = "all", onFilter: () -> Unit = {},
     onSelect: (File) -> Unit = {}, onMore: () -> Unit = {}, onBack: () -> Unit = {}, onSearch: () -> Unit = {},
     sel: Set<String> = emptySet(), onToggle: (File) -> Unit = {},
-    sort: Int = 0,
+    sort: Int = 0, refresh: Int = 0, selBar: (@Composable () -> Unit)? = null, setSel: (Set<String>) -> Unit = {},
     moreMenu: @Composable () -> Unit = {}, sortMenuUi: @Composable () -> Unit = {},
 ) {
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 900
     val ctx = LocalContext.current
     var pickedS by remember(dir.path) { mutableStateOf(ExColState.picked[dir.path]?.let { File(it) }?.takeIf { it.exists() }) }
-    val picked: File? = pickedS
+    val picked: File? = pickedS?.takeIf { it.exists() }
     val pick: (File?) -> Unit = { v -> pickedS = v; if (v == null) ExColState.picked.remove(dir.path) else ExColState.picked[dir.path] = v.path }
     // the folders from the top to here, one column each
     val chain = remember(dir.path, top.path) {
@@ -118,9 +124,11 @@ internal fun ExColumnsPane(
                     if (!last) Text("  ›  ", color = T.sub, fontSize = 13.sp)
                 }
             }
+            // the picked files' buttons stand in this same row, beside the path (no separate row above)
+            if (sel.isNotEmpty() && selBar != null) Box(Modifier.weight(1.6f).padding(horizontal = 6.dp)) { selBar() }
             // the filter and sort options, at the right as in the list view; lit while a filter is on
             val small = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600
-            val ic = if (small) 18.dp else 24.dp; val hit = if (small) 34.dp else 42.dp
+            val ic = if (small) 16.dp else 20.dp; val hit = if (small) 30.dp else 34.dp
             // the search lives in the bottom bar (no second one up here); the filter and sort menu opens under its own button
             Box {
                 Box(Modifier.size(hit).clickable { onFilter() }, contentAlignment = Alignment.Center) { PIcon("filter", if (filter != "all") Look.accent else T.text, ic) }
@@ -180,7 +188,7 @@ internal fun ExColumnsPane(
                                 Spacer(Modifier.height(10.dp))
                                 Text(if (i == 0) tr("Internal storage", "Dahili depolama") else folder.name, color = T.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.sideways())
                             }
-                            else ExColumn(folder, showHidden, filter, sort = sort, mark = next?.path ?: picked?.path, last = i == chain.lastIndex,
+                            else ExColumn(folder, showHidden, filter, sort = sort, refresh = refresh, setSel = setSel, mark = next?.path ?: picked?.path, last = i == chain.lastIndex,
                                 onFolder = { if (sel.isNotEmpty()) onToggle(it) else onGo(it.path) }, onFile = { if (sel.isNotEmpty()) onToggle(it) else pick(it) }, onLong = onSelect, sel = sel,
                                 onFold = if (i < chain.lastIndex - 1) ({ unfold = false; ExColState.open -= folder.path }) else null)
                         }
@@ -199,12 +207,14 @@ internal fun ExColumnsPane(
 /** One column: the contents of [folder], folders first, then files; the row of [mark] is marked. */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: Int = 0, mark: String?, last: Boolean, onFolder: (File) -> Unit, onFile: (File) -> Unit, onLong: (File) -> Unit = {}, sel: Set<String> = emptySet(), onFold: (() -> Unit)? = null) {
+private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: Int = 0, refresh: Int = 0, setSel: (Set<String>) -> Unit = {}, mark: String?, last: Boolean, onFolder: (File) -> Unit, onFile: (File) -> Unit, onLong: (File) -> Unit = {}, sel: Set<String> = emptySet(), onFold: (() -> Unit)? = null) {
     // each column has its own order (name, size, type; a second tap turns it round); with none picked it follows the page's
     var own by remember(folder.path) { mutableStateOf(ExColState.sorts[folder.path]) }
-    val list by produceState<List<File>?>(null, folder.path, showHidden, filter, sort, own) {
+    var ownF by remember(folder.path) { mutableStateOf(ExColState.filters[folder.path]) }
+    val fNow = ownF ?: filter
+    val list by produceState<List<File>?>(null, folder.path, showHidden, fNow, sort, own, refresh) {
         value = withContext(Dispatchers.IO) {
-            runCatching { folder.listFiles()?.filter { (showHidden || !it.name.startsWith(".")) && exFilterOk(it, filter) }?.let { l ->
+            runCatching { folder.listFiles()?.filter { (showHidden || !it.name.startsWith(".")) && exFilterOk(it, fNow) }?.let { l ->
                 when (val o = own) {
                     null -> exSort(l, sort)
                     in 6..7 -> { val by = compareBy<File> { !it.isDirectory }.thenBy { it.extension.lowercase() }.thenBy { it.name.lowercase() }; if (o == 7) l.sortedWith(compareBy<File> { !it.isDirectory }.then(compareByDescending<File> { it.extension.lowercase() }).thenBy { it.name.lowercase() }) else l.sortedWith(by) }
@@ -216,20 +226,33 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
     val saved = remember(folder.path) { ExColState.scroll[folder.path] }
     val ls = androidx.compose.foundation.lazy.rememberLazyListState(saved?.first ?: 0, saved?.second ?: 0)
     LaunchedEffect(ls, folder.path) { androidx.compose.runtime.snapshotFlow { ls.firstVisibleItemIndex to ls.firstVisibleItemScrollOffset }.collect { if (list != null) ExColState.scroll[folder.path] = it } }
+    val selRef = androidx.compose.runtime.rememberUpdatedState(sel); val setSelRef = androidx.compose.runtime.rememberUpdatedState(setSel); val listRef = androidx.compose.runtime.rememberUpdatedState(list)
     val smallScreen = androidx.compose.ui.platform.LocalConfiguration.current.smallestScreenWidthDp < 600
     // as wide as its longest name (a fixed width left most of a column empty)
     val colW = ((list?.maxOfOrNull { it.name.length } ?: 14) * (if (smallScreen) 7.2f else 8f) + (if (smallScreen) 58f else 76f)).coerceIn(140f, 300f).dp
     Column(Modifier.width(colW).fillMaxHeight()) {
         // the column's own header: its order by name, size or type, and (further up the way) a fold
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            listOf(Triple(0, tr("Name", "Ad"), 0), Triple(1, tr("Size", "Boyut"), 2), Triple(2, tr("Type", "Tür"), 6)).forEach { (_, label, base) ->
-                val on = own != null && own!! / 2 == base / 2
-                Row(Modifier.clip(RoundedCornerShape(if (T.id == "win95") 0.dp else 4.dp)).clickable {
-                    own = if (on) (if (own!! % 2 == 0) own!! + 1 else null) else base
-                    own.let { if (it == null) ExColState.sorts.remove(folder.path) else ExColState.sorts[folder.path] = it }
-                }.padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(label, color = if (on) Look.accent else T.sub, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
-                    if (on) PIcon("chevron", Look.accent, 14.dp, Modifier.graphicsLayer { rotationZ = if (own!! % 2 == 0) 180f else 0f })
+            // the column's own order and type filter behind one icon (lit while this column differs from the page)
+            var fm by remember { mutableStateOf(false) }
+            Box {
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(if (T.id == "win95") 0.dp else 6.dp)).clickable { fm = true }, contentAlignment = Alignment.Center) { PIcon("filter", if (own != null || ownF != null) Look.accent else T.sub, 18.dp) }
+                androidx.compose.material3.DropdownMenu(fm, { fm = false }) {
+                    listOf(tr("Name", "Ad") to 0, tr("Size", "Boyut") to 2, tr("Date", "Tarih") to 4, tr("Type", "Tür") to 6).forEach { (label, base) ->
+                        val on = own != null && own!! / 2 == base / 2
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(label + (if (!on) "" else if (own!! % 2 == 0) "  ↑" else "  ↓"), color = if (on) Look.accent else T.text) }, onClick = {
+                            own = if (on) (if (own!! % 2 == 0) own!! + 1 else null) else base
+                            own.let { if (it == null) ExColState.sorts.remove(folder.path) else ExColState.sorts[folder.path] = it }
+                        })
+                    }
+                    listOf("all" to tr("All", "Hepsi"), "folders" to tr("Folders", "Klasörler"), "images" to tr("Images", "Resimler"), "videos" to tr("Videos", "Videolar"), "audio" to tr("Audio", "Ses"), "docs" to tr("Documents", "Belgeler"), "archives" to tr("Archives", "Arşivler"), "apks" to "APK").forEach { (id, label) ->
+                        val on = fNow == id
+                        androidx.compose.material3.DropdownMenuItem(text = { Text(label, color = if (on) Look.accent else T.text) }, onClick = {
+                            fm = false
+                            ownF = if (id == filter) null else id
+                            ownF.let { if (it == null) ExColState.filters.remove(folder.path) else ExColState.filters[folder.path] = it }
+                        })
+                    }
                 }
             }
             Spacer(Modifier.weight(1f))
@@ -238,7 +261,39 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
         val l = list
         if (l == null) Box(Modifier.fillMaxSize())
         else if (l.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(tr("Empty", "Boş"), color = T.sub, fontSize = 13.sp) }
-        else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 6.dp), state = ls, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+        else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 6.dp).pointerInput(folder.path) {
+            // hold on a row and drag: every row the finger passes is picked (the list scrolls at its edges)
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                var cancelled = false
+                withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+                    while (true) {
+                        val ev = awaitPointerEvent(PointerEventPass.Initial)
+                        val c = ev.changes.firstOrNull { it.id == down.id }
+                        if (c == null || !c.pressed || (c.position - down.position).getDistance() > viewConfiguration.touchSlop) { cancelled = true; break }
+                    }
+                }
+                if (cancelled) return@awaitEachGesture
+                fun idxAt(y: Float): Int = ls.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.index ?: -1
+                val anchor = idxAt(down.position.y)
+                if (anchor < 0) return@awaitEachGesture
+                val base = selRef.value
+                val items = listRef.value ?: return@awaitEachGesture
+                setSelRef.value(base + items[anchor].path)
+                down.consume()
+                while (true) {
+                    val ev = awaitPointerEvent(PointerEventPass.Initial)
+                    val c = ev.changes.firstOrNull { it.id == down.id } ?: break
+                    c.consume()
+                    if (!c.pressed) break
+                    val y = c.position.y
+                    val i = idxAt(y)
+                    if (i >= 0) setSelRef.value(base + items.subList(minOf(i, anchor), maxOf(i, anchor) + 1).map { it.path })
+                    val edge = 44.dp.toPx()
+                    if (y < edge) ls.dispatchRawDelta(-16f) else if (y > size.height - edge) ls.dispatchRawDelta(16f)
+                }
+            }
+        }, state = ls, verticalArrangement = Arrangement.spacedBy(1.dp)) {
             items(l, key = { it.path }) { f ->
                 val on = f.path == mark
                 val picked = f.path in sel

@@ -357,12 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "location" to tr("Maps: buses are small 3D city buses now (turquoise body, black windows, white roof) on the road, with an arrow ahead of them, a pause button for live tracking and a button back to your place. A line no longer zooms out to the whole route.", "Haritalar: otobüsler artık yolda küçük 3D şehir otobüsü (turkuaz gövde, siyah cam, beyaz tavan), önlerinde ok var; canlı takibi durdurma tuşu ve konumuna dönme tuşu eklendi. Hat artık tüm rotaya uzaklaşmıyor."),
-    "home" to tr("Maps: twenty kinds of building walls, ten roof tones, a different window light at night for each kind, and pitched roofs with chimneys on some small houses.", "Haritalar: yirmi çeşit bina duvarı, on çatı tonu, gece her türde farklı pencere ışığı ve bazı küçük evlerde baca ve eğimli çatılar."),
-    "delete" to tr("Uninstall and install pop-ups are plain AMOLED black whatever look the launcher uses.", "Kaldırma ve kurma pencereleri, başlatıcıda hangi görünüm olursa olsun, düz AMOLED siyah."),
-    "info" to tr("Maps: a place that closed or is wrong can be reported from its card (an OpenStreetMap note), so the fix reaches every map.", "Haritalar: kapanmış veya yanlış bir yer kartından bildirilebiliyor (OpenStreetMap notu), düzeltme tüm haritalara ulaşıyor."),
-    "keyboard" to tr("Keyboard: 7, 8 and 9 on the number pad's edit preset are arrow icons, and the settings search also finds a setting by its description (for example dead zone).", "Klavye: sayı panelinin düzenleme ön ayarında 7, 8 ve 9 ok ikonu oldu; ayar araması artık açıklamayla da buluyor (örneğin ölü bölge)."),
-    "video" to tr("Game Hub: the shelf bakes the games around the one you are on first, so the loop never shows empty sides.", "Game Hub: raf bulunduğun oyunun iki yanını önce hazırlıyor, döngüde boş taraf kalmıyor."),
+    "folder" to tr("Files columns: every column has its own filter button (order by name, size, date or type, and a type filter), replacing the Name / Size / Type labels.", "Dosyalar sütunları: her sütunun kendi filtre tuşu var (ad, boyut, tarih veya türe göre sıralama ve tür filtresi); Ad / Boyut / Tür yazıları kalktı."),
+    "selectAll" to tr("Files columns: hold on a row and drag to pick every row the finger passes; the list scrolls at its edges.", "Dosyalar sütunları: bir satıra basılı tutup sürükleyince parmağın geçtiği tüm satırlar seçiliyor; kenarda liste kayıyor."),
+    "copy" to tr("Files columns: the buttons of the picked files (cut, copy, delete …) are smaller, at the right and in the same row as the path bar.", "Dosyalar sütunları: seçili dosyaların tuşları (kes, kopyala, sil …) küçüldü, sağda ve yol çubuğuyla aynı satırda."),
+    "delete" to tr("Files columns: a deleted file leaves the column at once (it stayed as 0 B before).", "Dosyalar sütunları: silinen dosya sütundan hemen kayboluyor (önceden 0 B kalıyordu)."),
+    "info" to tr("Uninstall and install pop-ups follow the launcher: a Windows look for a Windows launcher, plain AMOLED black for Supernova and the rest.", "Kaldırma ve kurma pencereleri başlatıcıyı izliyor: Windows başlatıcıda Windows görünümü, Supernova ve diğerlerinde düz AMOLED siyah."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {

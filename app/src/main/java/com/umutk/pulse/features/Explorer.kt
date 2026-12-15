@@ -1018,7 +1018,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             // the buttons spread over the whole width of the card (no empty strip on the right); more of them than fit: the row scrolls
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
             val barW = maxWidth
-            Row(Modifier.then(if (FilesPrefs.selIcons) Modifier.horizontalScroll(rememberScrollState()).widthIn(min = barW) else Modifier.fillMaxWidth()), horizontalArrangement = if (FilesPrefs.selIcons) Arrangement.SpaceBetween else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.then(if (FilesPrefs.selIcons) Modifier.horizontalScroll(rememberScrollState()).widthIn(min = barW) else Modifier.fillMaxWidth()), horizontalArrangement = if (FilesPrefs.selIcons) Arrangement.spacedBy(4.dp, Alignment.End) else Arrangement.Start, verticalAlignment = Alignment.CenterVertically) {
                 DenseSelSquare(T.sub, { sel = emptySet() }) { ExIcon("close", T.sub, 24.dp) }
                 Text("${sel.size}", (if (FilesPrefs.selIcons) Modifier.padding(start = 4.dp, end = 8.dp) else Modifier.weight(1f).padding(start = 4.dp)), color = T.text, fontSize = 11.sp, maxLines = 1)
                 DenseSelSquare(T.text, { sel = shown.map { it.path }.toSet() }) { ExIcon("selectAll", T.text, 24.dp) }
@@ -1181,7 +1181,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 if (!colHead) ovfMenu()
                 if (!colHead) sortUi()
             }
-        } else Row(Modifier.then(if (colHead && sel.isEmpty()) Modifier.height(0.dp).clipToBounds() else Modifier), verticalAlignment = Alignment.CenterVertically) {
+        } else Row(Modifier.then(if (colHead) Modifier.height(0.dp).clipToBounds() else Modifier), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clickable { drawer = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Menu, "menu", T.text, 24.dp) }
             // files picked: their buttons take the rest of this row (the path bar under it stays as it is)
             if (sel.isNotEmpty() && arcFile == null) Box(Modifier.weight(1f).padding(start = 4.dp)) { selBar() } else {
@@ -1254,7 +1254,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         // a selection stays in the columns (a hold there used to drop back to the list)
         val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
         if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true }, sort = sort,
-            sel = sel, onToggle = { f -> sel = if (f.path in sel) sel - f.path else sel + f.path },
+            sel = sel, refresh = refresh, selBar = selBar, setSel = { sel = it }, onToggle = { f -> sel = if (f.path in sel) sel - f.path else sel + f.path },
             onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, moreMenu = ovfMenu, sortMenuUi = sortUi, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
         else Column(Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f + 0.5f * folderIn.value; translationX = (1f - folderIn.value) * 16.dp.toPx(); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }.onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // the bookmarked folders as a row of chips above the list: off by default (it took room at the top; they are in the menu), a setting turns it on
@@ -2009,7 +2009,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
         // the buttons of the picked files stand in the top row, to the right of the menu button (the path bar stays where it is, under them)
-        if (sel.isNotEmpty() && arcFile == null && standalone) Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 56.dp, end = 4.dp).height(44.dp).background(T.bg), verticalAlignment = Alignment.CenterVertically) { selBar() }
+        if (sel.isNotEmpty() && arcFile == null && standalone && !(exColumnsFit() && FilesPrefs.columns && !recentView && resultsFor == null && !searchOpen && query.isBlank())) Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 56.dp, end = 4.dp).height(44.dp).background(T.bg), verticalAlignment = Alignment.CenterVertically) { selBar() }
     }
 
     if (about) WinAlert(onDismissRequest = { about = false }, title = { Text("Pulse Files") },
@@ -2430,7 +2430,7 @@ private fun SelSquare(tint: Color, onClick: () -> Unit, content: @Composable () 
 @Composable
 private fun DenseSelSquare(tint: Color, onClick: () -> Unit, big: Boolean = false, onLong: (() -> Unit)? = null, content: @Composable () -> Unit) {
     // every button of the selection bar is the same size: 80% of the first cut / copy / paste size
-    Box(Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)).background(T.panel).combinedClickable(onLongClick = onLong, onClick = onClick), contentAlignment = Alignment.Center) { content() }
+    Box(Modifier.size(36.dp).clip(RoundedCornerShape(8.dp)).background(T.panel).combinedClickable(onLongClick = onLong, onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }
 
 /** Header glyph: Fluent on Windows 11 (the app's own icon set), the Material vector everywhere else. */
