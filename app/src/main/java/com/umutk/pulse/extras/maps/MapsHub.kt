@@ -1008,11 +1008,15 @@ internal fun locationOffIfMapsTurnedItOn() {
 /** A small picture of a map type: a real tile of a city for the tile sources (satellite, OpenStreetMap), a drawn street block in the style's colours for the vector ones. */
 @androidx.compose.runtime.Composable
 private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
-    val tile = s.tiles?.replace("{z}", "14")?.replace("{x}", "9504")?.replace("{y}", "6126")   // Istanbul, the historic peninsula
+    // a keyed satellite source shows the free photo of the same place; the other keyed maps are drawn (no key is spent on a preview)
+    val src = if (s.needs != null && s.satellite) MapSources.all.first { it.id == "esri" } else s
+    val tile = src.tiles?.takeIf { src.needs == null }?.replace("{z}", "14")?.replace("{x}", "9504")?.replace("{y}", "6126")   // Istanbul, the historic peninsula
     if (tile != null) { coil.compose.AsyncImage(tile, null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop); return }
     // land, minor roads, main road, water, park, buildings
     val pal = when (s.id) {
-        "dark" -> listOf(0xFF1E1E22, 0xFF34343A, 0xFF5A5A62, 0xFF0E1A26, 0xFF17251B, 0xFF2A2A30)
+        "dark", "mb_dark" -> listOf(0xFF1E1E22, 0xFF34343A, 0xFF5A5A62, 0xFF0E1A26, 0xFF17251B, 0xFF2A2A30)
+        "g_road" -> listOf(0xFFF5F5F5, 0xFFFFFFFF, 0xFFFDE293, 0xFFAADAFF, 0xFFC0ECAE, 0xFFE8E8E8)
+        "yandex" -> listOf(0xFFF4F0E8, 0xFFFFFFFF, 0xFFFFD27F, 0xFF9AD3F0, 0xFFCDE8B5, 0xFFE3DDD2)
         "bright" -> listOf(0xFFF8F4EA, 0xFFFFFFFF, 0xFFFFC94D, 0xFF8CC4F0, 0xFFBFE3A5, 0xFFE2D8C8)
         "positron" -> listOf(0xFFF2F2F0, 0xFFFFFFFF, 0xFFDADADA, 0xFFD4E2EC, 0xFFE4EDE0, 0xFFE6E6E4)
         else -> listOf(0xFFF1EBDD, 0xFFFFFFFF, 0xFFF7C873, 0xFF9DC6EA, 0xFFC8E3B0, 0xFFD9CFC0)
@@ -1022,9 +1026,21 @@ private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
         drawRect(pal[0])
         drawRect(pal[3], androidx.compose.ui.geometry.Offset(w * .62f, 0f), androidx.compose.ui.geometry.Size(w * .38f, h))
         drawRect(pal[4], androidx.compose.ui.geometry.Offset(w * .06f, h * .58f), androidx.compose.ui.geometry.Size(w * .22f, h * .34f))
-        for (i in 0..2) for (j in 0..1) drawRect(pal[5], androidx.compose.ui.geometry.Offset(w * (.08f + i * .17f), h * (.1f + j * .22f)), androidx.compose.ui.geometry.Size(w * .12f, h * .14f))
         drawLine(pal[1], androidx.compose.ui.geometry.Offset(0f, h * .5f), androidx.compose.ui.geometry.Offset(w * .62f, h * .5f), h * .06f)
         drawLine(pal[1], androidx.compose.ui.geometry.Offset(w * .33f, 0f), androidx.compose.ui.geometry.Offset(w * .33f, h), h * .06f)
         drawLine(pal[2], androidx.compose.ui.geometry.Offset(0f, h * .92f), androidx.compose.ui.geometry.Offset(w * .7f, h * .1f), h * .1f)
+        // the buildings stand up in 3D: a lit roof, a front wall and a shaded side wall, of different heights
+        val wall = pal[5]
+        fun shade(c: Color, k: Float) = Color(c.red * k, c.green * k, c.blue * k, 1f)
+        for (i in 0..2) for (j in 0..1) {
+            val x = w * (.08f + i * .17f); val y = h * (.12f + j * .24f); val bw = w * .11f; val bh = h * .12f
+            val up = h * (.08f + .07f * ((i * 2 + j * 3) % 3))
+            val dx = up * .55f
+            val side = androidx.compose.ui.graphics.Path().apply { moveTo(x + bw, y + bh); lineTo(x + bw + dx, y + bh - up); lineTo(x + bw + dx, y - up); lineTo(x + bw, y); close() }
+            drawPath(side, shade(wall, .68f))
+            drawRect(shade(wall, .84f), androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(bw, bh))
+            val roof = androidx.compose.ui.graphics.Path().apply { moveTo(x, y); lineTo(x + dx, y - up); lineTo(x + bw + dx, y - up); lineTo(x + bw, y); close() }
+            drawPath(roof, Color(minOf(1f, wall.red + .06f), minOf(1f, wall.green + .06f), minOf(1f, wall.blue + .06f), 1f))
+        }
     }
 }
