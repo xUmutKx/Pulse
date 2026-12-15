@@ -334,7 +334,7 @@ fun WordSelectionOverlay(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss()
             } else {
                 val tt0 = t()
-                val hitSlop = 8.dp.toPx() / tt0.scale
+                val hitSlop = 12.dp.toPx() / tt0.scale
                 val downWord = index.wordAt(tt0.unmapX(down.position.x), tt0.unmapY(down.position.y), hitSlop).takeIf { it >= 0 }
                 var moved = false; var anchored = false
                 val lpMs = android.view.ViewConfiguration.getLongPressTimeout().toLong()
@@ -349,7 +349,8 @@ fun WordSelectionOverlay(
                         continue
                     }
                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!ch.pressed) break
+                    // a tap on a word is the word's: the screen's own tap (double tap picks everything) does not see it
+                    if (!ch.pressed) { if (!moved && downWord != null) ch.consume(); break }
                     if (!moved && (ch.position - down.position).getDistance() > slop) {
                         moved = true
                         // a drag that starts on text selects that text at once (any direction, word by word, line by line), as Lens does;
@@ -372,8 +373,8 @@ fun WordSelectionOverlay(
                 }
                 if (anchored) { dragging = false; autoSearch++; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
                 else if (!moved) {
-                    // a quick tap opens nothing: with long-press picking it only clears the pick; text is picked by holding and dragging
-                    if (downWord == null || longPressDrag) { selStart = null; selEnd = null }
+                    // a tap on text picks that word at once (no drag needed), a second tap its whole line; a tap off the text clears the pick
+                    if (downWord == null) { selStart = null; selEnd = null }
                     else if (s0 == downWord && e0 == downWord) {
                         // a second tap on the picked word takes its whole line
                         val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute()
