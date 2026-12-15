@@ -140,13 +140,16 @@ object MapSources {
         if (firstLabel != null) style.addLayerBelow(layer, firstLabel) else style.addLayer(layer)
         // a pattern covers the top too (windows on the roof): a thin roof slab of its own colour sits on every textured building
         if (facades) {
-            // low buildings get cute terracotta / tiled roofs, taller ones get flat grey slabs
-            fun roofBand(a: Int, b: Int, c2: Int) = Expression.match(pick, Expression.color(a), Expression.stop(1, Expression.color(b)), Expression.stop(2, Expression.color(c2)))
+            // a neighbourhood is not one colour: six roof tones per building (by its id), mixing warm tiles with
+            // slate, blue-grey and tan so a street reads as varied architecture, not a brown blanket
+            val pickRoof = Expression.mod(Expression.coalesce(Expression.toNumber(Expression.id()), Expression.product(h, Expression.literal(13))), Expression.literal(6))
+            fun roof6(vararg cols: Int) = Expression.match(pickRoof, Expression.color(cols[0]),
+                *((1 until cols.size).map { Expression.stop(it, Expression.color(cols[it])) }.toTypedArray()))
             val roof = Expression.step(h,
-                if (dark) roofBand(0xFF3A211C.toInt(), 0xFF342018.toInt(), 0xFF2A2420.toInt())
-                else roofBand(0xFFC0583C.toInt(), 0xFFB5664A.toInt(), 0xFFCC7A54.toInt()),
-                Expression.stop(14, if (dark) roofBand(0xFF24252B.toInt(), 0xFF2A2420.toInt(), 0xFF1E2A26.toInt())
-                    else roofBand(0xFF9A9B9F.toInt(), 0xFFA45A3F.toInt(), 0xFF8E8F94.toInt())),
+                if (dark) roof6(0xFF2A2C33.toInt(), 0xFF3A211C.toInt(), 0xFF24303A.toInt(), 0xFF33281C.toInt(), 0xFF1E2A28.toInt(), 0xFF262A2E.toInt())
+                else roof6(0xFFC0583C.toInt(), 0xFF8E9298.toInt(), 0xFF7E93A6.toInt(), 0xFFC9A96E.toInt(), 0xFF7E8E78.toInt(), 0xFFB5664A.toInt()),
+                Expression.stop(14, if (dark) roof6(0xFF24252B.toInt(), 0xFF2A2C30.toInt(), 0xFF1E2A2A.toInt(), 0xFF2E2A22.toInt(), 0xFF22282E.toInt(), 0xFF262626.toInt())
+                    else roof6(0xFF9A9B9F.toInt(), 0xFF8E8F94.toInt(), 0xFF8794A0.toInt(), 0xFFA88E6E.toInt(), 0xFF849088.toInt(), 0xFFA45A3F.toInt())),
                 Expression.stop(55, Expression.color(if (dark) 0xFF1C1D22.toInt() else 0xFF86888E.toInt())))
             val top = FillExtrusionLayer("pulse-3d-roof", src).withSourceLayer("building").withProperties(
                 PropertyFactory.fillExtrusionColor(roof),
