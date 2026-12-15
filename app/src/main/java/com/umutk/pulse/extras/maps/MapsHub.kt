@@ -578,6 +578,10 @@ fun MapsHub(back: () -> Unit) {
                             Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
+                        // gone, moved or wrong? an OpenStreetMap note at this spot: the map's data is OpenStreetMap's, so the fix is made there and every map gets it
+                        Box(Modifier.size(36.dp).clickable {
+                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}&layers=N")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }, contentAlignment = Alignment.Center) { PIcon("info", ink, 20.dp) }
                         // keep the place (a gold dot on the map, listed under Map > Saved places)
                         var kept by remember(p) { mutableStateOf(MapBookmarks.has(ctx, p)) }
                         Box(Modifier.size(36.dp).clickable { kept = MapBookmarks.toggle(ctx, p); MapLayers.refreshSaved(style, ctx); saveMsg = if (kept) tr("Saved", "Kaydedildi") else tr("Removed from saved", "Kaydedilenlerden çıkarıldı") }, contentAlignment = Alignment.Center) { PIcon("star", if (kept) Color(0xFFF2B705) else ink, 20.dp) }
