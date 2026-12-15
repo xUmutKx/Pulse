@@ -119,7 +119,9 @@ object MapLayers {
     const val POI = "pulse-poi-all"
     fun install(s: Style, c: Context, dark: Boolean) {
         val src = s.sources.firstOrNull { it is VectorSource }?.id
-        // the styles show only the most known places (by rank); this shows all of them close up, the map's own collision keeps them from piling up
+        // the styles show only the most known places (by rank); this shows all of them close up, the map's own collision keeps them from piling up.
+        // It starts a little closer than before (crowded streets drew thousands of labels twice), the better-known places win
+        // the room first, and the style's own place labels step aside where this one takes over.
         if (src != null && s.getLayer(POI) == null) runCatching {
             s.addLayer(SymbolLayer(POI, src).withSourceLayer("poi").withProperties(
                 PropertyFactory.textField(Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))),
@@ -133,7 +135,9 @@ object MapLayers {
                 PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
                 PropertyFactory.textAnchor("top"),
                 PropertyFactory.textOptional(true),
-            ).also { it.minZoom = 15f })
+                PropertyFactory.symbolSortKey(Expression.coalesce(Expression.toNumber(Expression.get("rank")), Expression.literal(99))),
+            ).also { it.minZoom = 16.5f })
+            s.layers.forEach { l -> if (l is SymbolLayer && l.id != POI && runCatching { l.sourceLayer }.getOrNull() == "poi") l.maxZoom = 16.5f }
         }
         if (s.getSource("pulse-saved") == null) s.addSource(GeoJsonSource("pulse-saved", MapBookmarks.geoJson(c)))
         if (s.getLayer("pulse-saved") == null) s.addLayer(CircleLayer("pulse-saved", "pulse-saved").withProperties(

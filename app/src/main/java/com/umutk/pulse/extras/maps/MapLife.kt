@@ -44,13 +44,13 @@ object MapLife {
         }
     }
 
-    fun clear(s: Style) {
-        fish.clear(); birds.clear(); area = null
+    @Synchronized fun clear(s: Style) {
+        fish = ArrayList(); birds = ArrayList(); area = null
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(EMPTY)
     }
 
     /** New fish and birds for what is on screen (after the lamps and trees were rebuilt, so the water is known). */
-    fun seed(on: LatLngBounds, night: Boolean) {
+    @Synchronized fun seed(on: LatLngBounds, night: Boolean) {
         area = on
         val rnd = Random(System.nanoTime())
         val w = on.longitudeWest; val e = on.longitudeEast; val so = on.latitudeSouth; val n = on.latitudeNorth
@@ -89,10 +89,15 @@ object MapLife {
         birds = nb
     }
 
-    /** Move everything [dt] seconds on and draw it. */
-    fun tick(s: Style, dt: Double) {
-        val on = area ?: return
-        if (fish.isEmpty() && birds.isEmpty()) return
+    /** Move everything [dt] seconds on and draw it (the shapes are worked out off the main thread; only the hand-over is on it). */
+    suspend fun tick(s: Style, dt: Double) {
+        val json = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { frame(dt) } ?: return
+        (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json)
+    }
+
+    @Synchronized private fun frame(dt: Double): String? {
+        val on = area ?: return null
+        if (fish.isEmpty() && birds.isEmpty()) return null
         t += dt
         val lat0 = on.center.latitude
         val mx = cos(Math.toRadians(lat0)) * 111320.0; val my = 110540.0
@@ -131,7 +136,7 @@ object MapLife {
             poly(listOf(0.1 to 0.0, -b.size * 0.35 to span, -b.size * 0.15 to 0.0), lon, lat, head, alt + 0.05, alt + 0.15, b.c)
             poly(listOf(0.1 to 0.0, -b.size * 0.15 to 0.0, -b.size * 0.35 to -span), lon, lat, head, alt + 0.05, alt + 0.15, b.c)
         }
-        (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", out).toString())
+        return JSONObject().put("type", "FeatureCollection").put("features", out).toString()
     }
 
 

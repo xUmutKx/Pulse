@@ -16,7 +16,8 @@ import java.io.File
  * [offline]: whether the source's rules allow an area to be saved on the phone (OpenStreetMap's and Esri's tile servers do not).
  */
 class MapSource(val id: String, val en: String, val trName: String, val vectorUrl: String? = null, val tiles: String? = null,
-                val attribution: String = "", val maxZoom: Int = 19, val offline: Boolean = true, val satellite: Boolean = false)
+                val attribution: String = "", val maxZoom: Int = 19, val offline: Boolean = true, val satellite: Boolean = false,
+                val needs: String? = null, val overlays: List<String> = emptyList())
 
 object MapSources {
     val all = listOf(
@@ -30,6 +31,23 @@ object MapSources {
             attribution = "Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)", maxZoom = 15, satellite = true),
         MapSource("esri", "Satellite (Esri)", "Uydu (Esri)", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             attribution = "Esri, Maxar, Earthstar Geographics", offline = false, satellite = true),
+        // the photo with the road names and borders over it (Esri's own reference layers, free like its photo)
+        MapSource("hybrid", "Hybrid (satellite and roads)", "Hibrit (uydu ve yollar)", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+            attribution = "Esri, Maxar, Earthstar Geographics", offline = false, satellite = true, overlays = listOf(
+                "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+                "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}")),
+        // with the person's own keys only (Settings > Map > Keys); none of them can be saved for offline use under their terms
+        MapSource("g_road", "Google Maps", "Google Haritalar", tiles = "{google:roadmap}", attribution = "Google", maxZoom = 22, offline = false, needs = "google"),
+        MapSource("g_hybrid", "Google hybrid", "Google hibrit", tiles = "{google:hybrid}", attribution = "Google", maxZoom = 22, offline = false, satellite = true, needs = "google"),
+        MapSource("g_sat", "Google satellite", "Google uydu", tiles = "{google:satellite}", attribution = "Google", maxZoom = 22, offline = false, satellite = true, needs = "google"),
+        MapSource("mb_streets", "Mapbox Streets", "Mapbox Sokak", tiles = "https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token={key}",
+            attribution = "© Mapbox © OpenStreetMap", maxZoom = 22, offline = false, needs = "mapbox"),
+        MapSource("mb_dark", "Mapbox Dark", "Mapbox Karanlık", tiles = "https://api.mapbox.com/styles/v1/mapbox/navigation-night-v1/tiles/256/{z}/{x}/{y}@2x?access_token={key}",
+            attribution = "© Mapbox © OpenStreetMap", maxZoom = 22, offline = false, needs = "mapbox"),
+        MapSource("mb_sat", "Mapbox satellite", "Mapbox uydu", tiles = "https://api.mapbox.com/styles/v1/mapbox/satellite-streets-v12/tiles/256/{z}/{x}/{y}@2x?access_token={key}",
+            attribution = "© Mapbox © OpenStreetMap © Maxar", maxZoom = 22, offline = false, satellite = true, needs = "mapbox"),
+        MapSource("yandex", "Yandex Maps", "Yandex Haritalar", tiles = "https://tiles.api-maps.yandex.ru/v1/tiles/?x={x}&y={y}&z={z}&lang=tr_TR&l=map&scale=2&projection=web_mercator&apikey={key}",
+            attribution = "© Yandex", maxZoom = 21, offline = false, needs = "yandex"),
     )
 
     private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
@@ -39,7 +57,43 @@ object MapSources {
     fun custom(c: Context): MapSource? = customUrl(c).takeIf { it.startsWith("https://") && it.contains("{z}") }?.let {
         MapSource("custom", "My source", "Kendi kaynağım", tiles = it, attribution = "", offline = false)
     }
-    fun list(c: Context): List<MapSource> = all + listOfNotNull(custom(c))
+    fun list(c: Context): List<MapSource> = all.filter { it.needs == null || MapKeys.get(c, it.needs).isNotBlank() } + listOfNotNull(custom(c))
+
+    // Google's map tiles come with a session made with the person's key (kept until it runs out, about two weeks)
+    private val gSessions = HashMap<String, Pair<String, Long>>()
+    private suspend fun googleSession(c: Context, kind: String): String? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val key = MapKeys.get(c, "google"); if (key.isBlank()) return@withContext null
+        gSessions[kind + key]?.takeIf { it.second > System.currentTimeMillis() }?.let { return@withContext it.first }
+        runCatching {
+            val body = JSONObject().put("language", if (com.umutk.pulse.tr("en", "tr") == "tr") "tr-TR" else "en-US").put("region", "TR")
+                .put("scale", "scaleFactor2x").put("highDpi", true)
+            when (kind) {
+                "satellite" -> body.put("mapType", "satellite")
+                "hybrid" -> body.put("mapType", "satellite").put("layerTypes", JSONArray().put("layerRoadmap"))
+                "traffic" -> body.put("mapType", "roadmap").put("layerTypes", JSONArray().put("layerTraffic")).put("overlay", true)
+                else -> body.put("mapType", "roadmap")
+            }
+            val con = java.net.URL("https://tile.googleapis.com/v1/createSession?key=" + java.net.URLEncoder.encode(key, "UTF-8")).openConnection() as java.net.HttpURLConnection
+            con.requestMethod = "POST"; con.doOutput = true; con.setRequestProperty("Content-Type", "application/json")
+            con.connectTimeout = 12000; con.readTimeout = 15000
+            con.outputStream.use { it.write(body.toString().toByteArray()) }
+            val o = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
+            val session = o.getString("session")
+            val until = (o.optString("expiry").toLongOrNull()?.times(1000) ?: (System.currentTimeMillis() + 86_400_000L)) - 3_600_000L
+            val url = "https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=$session&key=$key"
+            gSessions[kind + key] = url to until
+            url
+        }.getOrNull()
+    }
+    private val resolved = HashMap<String, String>()
+    /** Gets a keyed source ready before its style is loaded (Google's session); false when it cannot be used now. */
+    suspend fun prepare(c: Context, s: MapSource): Boolean {
+        val t = s.tiles ?: return true
+        val g = Regex("^\\{google:(\\w+)\\}$").find(t)?.groupValues?.get(1)
+        val url = if (g != null) googleSession(c, g) ?: return false else if (s.needs != null) t.replace("{key}", java.net.URLEncoder.encode(MapKeys.get(c, s.needs), "UTF-8")) else t
+        resolved[s.id] = url
+        return true
+    }
     fun byId(c: Context, id: String): MapSource = list(c).firstOrNull { it.id == id } ?: all.first()
 
     /**
@@ -50,15 +104,19 @@ object MapSources {
         if (s.vectorUrl != null) return s.vectorUrl
         val dir = File(c.filesDir, "maps/styles").apply { mkdirs() }
         val f = File(dir, "${s.id}${if (amoled) "_k" else ""}.json")
-        val json = JSONObject()
-            .put("version", 8)
-            .put("glyphs", "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf")
-            .put("sources", JSONObject().put("r", JSONObject().put("type", "raster").put("tiles", JSONArray().put(s.tiles))
-                .put("tileSize", 256).put("maxzoom", s.maxZoom).put("attribution", s.attribution)))
-            .put("layers", JSONArray()
-                .put(JSONObject().put("id", "bg").put("type", "background").put("paint", JSONObject().put("background-color", if (amoled) "#000000" else "#e8e8e8")))
-                .put(JSONObject().put("id", "r").put("type", "raster").put("source", "r")
-                    .put("paint", JSONObject().put("raster-brightness-max", if (amoled && !s.satellite) 0.55 else 1.0)))).toString()
+        val tiles = resolved[s.id] ?: s.tiles
+        val sources = JSONObject().put("r", JSONObject().put("type", "raster").put("tiles", JSONArray().put(tiles))
+            .put("tileSize", 256).put("maxzoom", s.maxZoom).put("attribution", s.attribution))
+        val layers = JSONArray()
+            .put(JSONObject().put("id", "bg").put("type", "background").put("paint", JSONObject().put("background-color", if (amoled) "#000000" else "#e8e8e8")))
+            .put(JSONObject().put("id", "r").put("type", "raster").put("source", "r")
+                .put("paint", JSONObject().put("raster-brightness-max", if (amoled && !s.satellite) 0.55 else 1.0)))
+        s.overlays.forEachIndexed { i, u ->
+            sources.put("o$i", JSONObject().put("type", "raster").put("tiles", JSONArray().put(u)).put("tileSize", 256).put("maxzoom", s.maxZoom))
+            layers.put(JSONObject().put("id", "o$i").put("type", "raster").put("source", "o$i"))
+        }
+        val json = JSONObject().put("version", 8).put("glyphs", "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf")
+            .put("sources", sources).put("layers", layers).toString()
         if (!f.exists() || f.readText() != json) f.writeText(json)
         return "file://" + f.absolutePath
     }
@@ -327,15 +385,45 @@ object MapSources {
     fun setTomtomKey(c: Context, k: String) { sp(c).edit().putString("tomtom_key", k.trim()).apply() }
 
     /** Live traffic over the roads (TomTom's flow tiles, with the person's own key; no key: nothing is drawn). */
-    fun traffic(style: Style, on: Boolean, key: String) { runCatching { trafficIn(style, on, key) } }
-    private fun trafficIn(style: Style, on: Boolean, key: String) {
+    /**
+     * Live traffic over the map from the person's own service: Google's traffic layer (as in Google Maps), else Mapbox's traffic lines
+     * (green, orange, red and dark red by how busy each road is, drawn along the roads), else TomTom's flow. Nothing with no key.
+     */
+    suspend fun traffic(c: Context, style: Style, on: Boolean, dark: Boolean) {
+        val gUrl = if (on && MapKeys.get(c, "google").isNotBlank()) googleSession(c, "traffic") else null
+        runCatching { trafficIn(c, style, on, dark, gUrl) }
+    }
+    private fun trafficIn(c: Context, style: Style, on: Boolean, dark: Boolean, gUrl: String?) {
+        if (!style.isFullyLoaded) return
         style.getLayer("pulse-traffic")?.let { style.removeLayer(it) }; style.getSource("pulse-traffic")?.let { style.removeSource(it) }
-        if (!on || key.isBlank()) return
-        val ts = org.maplibre.android.style.sources.TileSet("2.2.0", "https://api.tomtom.com/traffic/map/4/tile/flow/relative0/{z}/{x}/{y}.png?tileSize=256&key=$key")
-        style.addSource(org.maplibre.android.style.sources.RasterSource("pulse-traffic", ts, 256))
-        val l = org.maplibre.android.style.layers.RasterLayer("pulse-traffic", "pulse-traffic").withProperties(PropertyFactory.rasterOpacity(.85f))
+        if (!on) return
         val firstLabel = style.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
-        if (firstLabel != null) style.addLayerBelow(l, firstLabel) else style.addLayer(l)
+        fun add(l: org.maplibre.android.style.layers.Layer) { if (firstLabel != null) style.addLayerBelow(l, firstLabel) else style.addLayer(l) }
+        val mapbox = MapKeys.get(c, "mapbox"); val tomtom = tomtomKey(c)
+        when {
+            gUrl != null -> {
+                style.addSource(org.maplibre.android.style.sources.RasterSource("pulse-traffic", org.maplibre.android.style.sources.TileSet("2.2.0", gUrl), 256))
+                add(org.maplibre.android.style.layers.RasterLayer("pulse-traffic", "pulse-traffic"))
+            }
+            mapbox.isNotBlank() -> {
+                val ts = org.maplibre.android.style.sources.TileSet("2.1.0", "https://api.mapbox.com/v4/mapbox.mapbox-traffic-v1/{z}/{x}/{y}.vector.pbf?access_token=" + java.net.URLEncoder.encode(mapbox, "UTF-8"))
+                style.addSource(VectorSource("pulse-traffic", ts))
+                add(org.maplibre.android.style.layers.LineLayer("pulse-traffic", "pulse-traffic").withSourceLayer("traffic").withProperties(
+                    PropertyFactory.lineColor(Expression.match(Expression.get("congestion"), Expression.color(android.graphics.Color.parseColor("#2EB872")),
+                        Expression.stop("moderate", Expression.color(android.graphics.Color.parseColor("#F5A623"))),
+                        Expression.stop("heavy", Expression.color(android.graphics.Color.parseColor("#E5484D"))),
+                        Expression.stop("severe", Expression.color(android.graphics.Color.parseColor("#8B1A1A"))))),
+                    PropertyFactory.lineWidth(Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), Expression.stop(8, 1f), Expression.stop(13, 2.5f), Expression.stop(18, 7f))),
+                    PropertyFactory.lineOffset(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 0f), Expression.stop(18, 4f))),
+                    PropertyFactory.lineCap(org.maplibre.android.style.layers.Property.LINE_CAP_ROUND),
+                    PropertyFactory.lineOpacity(if (dark) .95f else .85f)))
+            }
+            tomtom.isNotBlank() -> {
+                val ts = org.maplibre.android.style.sources.TileSet("2.2.0", "https://api.tomtom.com/traffic/map/4/tile/flow/${if (dark) "relative0-dark" else "relative0"}/{z}/{x}/{y}.png?tileSize=256&key=$tomtom")
+                style.addSource(org.maplibre.android.style.sources.RasterSource("pulse-traffic", ts, 256))
+                add(org.maplibre.android.style.layers.RasterLayer("pulse-traffic", "pulse-traffic").withProperties(PropertyFactory.rasterOpacity(.9f)))
+            }
+        }
     }
 
     /** Rain and snow over the map from RainViewer's live radar (free, no key): the newest picture, refreshed when the map is styled again. */
