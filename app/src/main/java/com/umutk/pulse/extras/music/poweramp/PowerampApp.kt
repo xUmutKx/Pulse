@@ -269,7 +269,7 @@ fun PowerampApp(
                             hasPrev = prevIdx >= 0,
                             hasNext = nextIdx >= 0,
                             playing = st.isPlaying,
-                            positionMs = pos,
+                            positionMs = { pos },
                             durationMs = dur,
                             style = style,
                             onSeek = { engine.seekTo(it); pos = it },

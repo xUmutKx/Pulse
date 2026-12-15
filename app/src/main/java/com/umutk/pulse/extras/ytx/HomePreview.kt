@@ -69,10 +69,10 @@ internal object HomePreviewTiming {
     const val MAX_PREVIEW_MS = 60_000L
 }
 
-/** The switch in Settings (on by default, only on Wi-Fi or another unmetered network), and what the rest of the app says about now. */
+/** The switch in Settings (off by default: two or three players on Home made the feed stutter; only on Wi-Fi or another unmetered network), and what the rest of the app says about now. */
 object HomePreview {
     private const val PREFS = "ytx_home_preview"
-    var enabled by mutableStateOf(true)
+    var enabled by mutableStateOf(false)
         private set
     /** The main player is open or playing, or Home is not the tab on screen: no preview. */
     var blocked by mutableStateOf(false)
@@ -83,8 +83,8 @@ object HomePreview {
     var showing by mutableStateOf(false)
         internal set
 
-    fun init(c: Context) { enabled = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", true) }
-    fun setEnabled(c: Context, on: Boolean) { enabled = on; c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on", on).apply() }
+    fun init(c: Context) { enabled = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on_v2", false) }
+    fun setEnabled(c: Context, on: Boolean) { enabled = on; c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("on_v2", on).apply() }
 
     private var player: ExoPlayer? = null
     private val stoppedAt = HashMap<String, Long>()

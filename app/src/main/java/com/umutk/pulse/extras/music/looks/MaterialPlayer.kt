@@ -260,7 +260,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
     }
     var repeat by remember { mutableIntStateOf(engine.player.repeatMode) }
     LaunchedEffect(st.isPlaying, st.current) {
-        while (true) { if (!dragging) pos = engine.positionMs; dur = engine.durationMs; if (!st.isPlaying) break; delay(100) }
+        while (true) { if (!dragging) pos = engine.positionMs; dur = engine.durationMs; if (!st.isPlaying) break; delay(400) }
     }
 
     // sleep timer: minutes left, 0 = off
