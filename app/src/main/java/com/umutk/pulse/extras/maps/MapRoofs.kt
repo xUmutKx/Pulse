@@ -25,7 +25,7 @@ import kotlin.math.sin
 object MapRoofs {
     private const val SRC = "pulse-roofs"
     private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
-    private const val MAX = 700
+    private const val MAX = 400
 
     fun install(s: Style) {
         if (s.getSource(SRC) == null) s.addSource(GeoJsonSource(SRC, EMPTY))
@@ -43,8 +43,8 @@ object MapRoofs {
 
     suspend fun update(s: Style, area: LatLngBounds, night: Boolean) {
         val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
-        val raw = runCatching { vs.querySourceFeatures(arrayOf("building"), null).map { it.toJson() } }.getOrDefault(emptyList())
-        val json = withContext(Dispatchers.Default) { build(raw, area, night) }
+        val feats = runCatching { vs.querySourceFeatures(arrayOf("building"), null) }.getOrDefault(emptyList())
+        val json = withContext(Dispatchers.Default) { build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night) }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json)
     }
 

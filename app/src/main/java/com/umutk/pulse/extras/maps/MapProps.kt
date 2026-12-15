@@ -32,8 +32,8 @@ object MapProps {
     private const val SRC = "pulse-props"
     private const val LIGHT_SRC = "pulse-lamps"
     private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
-    private const val MAX_LAMPS = 1400
-    private const val MAX_TREES = 2200
+    private const val MAX_LAMPS = 450
+    private const val MAX_TREES = 700   // fewer than before: thousands of little 3D shapes made crowded streets stutter while panning
     private val lampRoads = setOf("primary", "secondary", "tertiary", "minor")
     private val treeRoads = setOf("tertiary", "minor")
 
@@ -64,14 +64,19 @@ object MapProps {
     /** Rebuild the lamps and trees for what is on screen (call on the main thread, when the camera stops). */
     suspend fun update(s: Style, area: LatLngBounds, night: Boolean) {
         val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
-        val roads = runCatching { vs.querySourceFeatures(arrayOf("transportation"), null).map { it.toJson() } }.getOrDefault(emptyList())
-        val green = runCatching {
-            vs.querySourceFeatures(arrayOf("park"), null).map { it.toJson() } +
-                vs.querySourceFeatures(arrayOf("landcover"), null).map { it.toJson() }.filter { it.contains("\"wood\"") || it.contains("\"forest\"") }
-        }.getOrDefault(emptyList())
+        // the features are read on the main thread (MapLibre wants that), turned into text and built on a worker, so the map keeps moving
+        val roadsF = runCatching { vs.querySourceFeatures(arrayOf("transportation"), null) }.getOrDefault(emptyList())
+        val parkF = runCatching { vs.querySourceFeatures(arrayOf("park"), null) }.getOrDefault(emptyList())
+        val coverF = runCatching { vs.querySourceFeatures(arrayOf("landcover"), null) }.getOrDefault(emptyList())
         // the sea, lakes and rivers: no tree or lamp stands in them (parks and woods that run into the water planted trees on it)
-        val water = runCatching { vs.querySourceFeatures(arrayOf("water"), null).map { it.toJson() } }.getOrDefault(emptyList())
-        val (props, lights) = withContext(Dispatchers.Default) { build(roads, green, area, night, water) }
+        val waterF = runCatching { vs.querySourceFeatures(arrayOf("water"), null) }.getOrDefault(emptyList())
+        val (props, lights) = withContext(Dispatchers.Default) {
+            val roads = roadsF.mapNotNull { runCatching { it.toJson() }.getOrNull() }
+            val green = parkF.mapNotNull { runCatching { it.toJson() }.getOrNull() } +
+                coverF.mapNotNull { runCatching { it.toJson() }.getOrNull() }.filter { it.contains("\"wood\"") || it.contains("\"forest\"") }
+            val water = waterF.mapNotNull { runCatching { it.toJson() }.getOrNull() }
+            build(roads, green, area, night, water)
+        }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(props)
         (s.getSource(LIGHT_SRC) as? GeoJsonSource)?.setGeoJson(lights)
     }

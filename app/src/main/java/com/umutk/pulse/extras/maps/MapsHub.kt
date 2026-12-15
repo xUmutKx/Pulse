@@ -123,8 +123,9 @@ fun MapsHub(back: () -> Unit) {
     var facades by remember { mutableStateOf(sp.getBoolean("facades", true)) }   // the 3D buildings painted with windows and walls, as in old city games
     var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
     var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
+    var life by remember { mutableStateOf(sp.getBoolean("life", false)) }   // fish and birds close up (off by default: they kept the map redrawing)
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("life", life).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -152,6 +153,9 @@ fun MapsHub(back: () -> Unit) {
     var bearing by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableIntStateOf(0) }       // the route point the person has reached
     var idleTick by remember { mutableIntStateOf(0) }       // the camera stopped: lamps and trees are rebuilt
+    val moving = remember { booleanArrayOf(false) }          // the camera is moving: nothing extra is redrawn meanwhile
+    val built = remember { doubleArrayOf(0.0, 0.0, -1.0) }    // where the lamps, trees and roofs were last built (lat, lon, zoom)
+    val builtOn = remember { arrayOfNulls<Style>(1) }         // ...and on which style (a new style starts empty)
 
     // offline
     val saved = remember { mutableStateListOf<SavedArea>() }
@@ -191,6 +195,13 @@ fun MapsHub(back: () -> Unit) {
     LaunchedEffect(view) {
         view.getMapAsync { m ->
             m.uiSettings.setLogoEnabled(false)
+            // tiles seen once stay on the phone (a bigger cache than the default 50 MB), and the next zoom levels load ahead,
+            // so moving back over a street does not load it again like a web page
+            runCatching { m.prefetchesTiles = true; m.setPrefetchZoomDelta(4) }
+            runCatching {
+                org.maplibre.android.offline.OfflineManager.getInstance(ctx).setMaximumAmbientCacheSize(512L * 1024 * 1024,
+                    object : org.maplibre.android.offline.OfflineManager.FileSourceCallback { override fun onSuccess() {}; override fun onError(message: String) {} })
+            }
             m.uiSettings.setCompassEnabled(false)
             // two fingers dragged up or down tilt the view (and turn it); a steeper look than the default is allowed
             m.uiSettings.isTiltGesturesEnabled = true; m.uiSettings.isRotateGesturesEnabled = true; runCatching { m.setMaxPitchPreference(75.0) }
@@ -206,8 +217,9 @@ fun MapsHub(back: () -> Unit) {
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
                 .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size >= 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
                 .zoom(if (here != null) 16.5 else last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 50.0 else 0.0).build()))
-            m.addOnCameraMoveStartedListener { reason -> if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) follow = false }
+            m.addOnCameraMoveStartedListener { reason -> moving[0] = true; if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) follow = false }
             m.addOnCameraIdleListener {
+                moving[0] = false
                 val c = m.cameraPosition; bearing = c.bearing.toFloat()
                 c.target?.let { t -> sp.edit().putString("cam", "${t.latitude},${t.longitude},${c.zoom},${System.currentTimeMillis()}").apply() }
                 idleTick++
@@ -286,19 +298,32 @@ fun MapsHub(back: () -> Unit) {
             style = s
         }
     }
-    // street lamps and trees, close up in 3D
-    LaunchedEffect(style, idleTick, threeD) {
+    // street lamps, trees and roofs, close up in 3D; built again only when the view really moved, never while it moves
+    LaunchedEffect(style, idleTick, threeD, life) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         delay(250)
-        if (!threeD || m.cameraPosition.zoom < 15.5) { MapProps.clear(s); MapRoofs.clear(s); MapLife.clear(s); return@LaunchedEffect }
-        runCatching { MapProps.update(s, m.projection.visibleRegion.latLngBounds, night || amoled) }
-        runCatching { MapRoofs.update(s, m.projection.visibleRegion.latLngBounds, night || amoled) }
-        runCatching { MapLife.seed(m.projection.visibleRegion.latLngBounds, night || amoled) }
-        // fish and birds move about 25 times a second while the map stands (ten looked jerky) (a new camera position starts this again)
+        if (moving[0]) return@LaunchedEffect
+        val cam = m.cameraPosition
+        if (!threeD || cam.zoom < 15.5) { MapProps.clear(s); MapRoofs.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
+        val bounds = m.projection.visibleRegion.latLngBounds
+        val t = cam.target
+        // a small nudge (less than a fifth of the screen, or a little zoom) keeps what is already there
+        val far = t == null || built[2] < 0 || builtOn[0] !== s || kotlin.math.abs(cam.zoom - built[2]) > 0.6 ||
+            kotlin.math.abs(t.latitude - built[0]) > bounds.latitudeSpan * 0.2 || kotlin.math.abs(t.longitude - built[1]) > bounds.longitudeSpan * 0.2
+        if (far) {
+            runCatching { MapProps.update(s, bounds, night || amoled) }
+            runCatching { MapRoofs.update(s, bounds, night || amoled) }
+            if (t != null) { built[0] = t.latitude; built[1] = t.longitude; built[2] = cam.zoom; builtOn[0] = s }
+        }
+        if (!life) { MapLife.clear(s); return@LaunchedEffect }
+        runCatching { MapLife.seed(bounds, night || amoled) }
+        // fish and birds move about 12 times a second, and stand still while the map is being moved
         var last = System.nanoTime()
         while (true) {
-            delay(40)
-            val now = System.nanoTime(); runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }; last = now
+            delay(80)
+            val now = System.nanoTime()
+            if (!moving[0]) runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }
+            last = now
         }
     }
     // Maps opens with the phone's location on: switched on at once with root or Shizuku (it stayed off before and the dot never came)
@@ -743,6 +768,7 @@ fun MapsHub(back: () -> Unit) {
                 Switch(tr("AMOLED black", "AMOLED siyah"), amoled) { amoled = it; save() }
                 Switch(tr("City lights", "Şehir ışıkları"), night) { night = it; save() }
                 Switch(tr("Building textures", "Bina dokuları"), facades) { facades = it; save() }
+                Switch(tr("Fish and birds", "Balıklar ve kuşlar"), life) { life = it; save() }
                 Switch(tr("Traffic", "Trafik"), traffic) { traffic = it; save() }
                 if (traffic) {
                     // live traffic needs the person's own TomTom key (free tier); nothing is built in
