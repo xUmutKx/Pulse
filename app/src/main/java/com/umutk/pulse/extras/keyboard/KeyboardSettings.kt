@@ -807,7 +807,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Quick period", "Hızlı nokta"), tr("Double tap on space puts in a period", "Boşluğa çift dokunuş nokta koyar"), KeyboardPrefs.quickPeriod) { KeyboardPrefs.quickPeriod = it; save() }
             Switch(tr("Auto capitalise", "Otomatik büyük harf"), tr("Capital letter at the start of a sentence", "Cümle başında büyük harf"), KeyboardPrefs.autoCap) { KeyboardPrefs.autoCap = it; save() }
             Switch(tr("Auto space", "Otomatik boşluk"), tr("A space after , ; : ! ?", "Virgül, noktalı virgül, iki nokta, ünlem ve sorudan sonra boşluk"), KeyboardPrefs.autoSpace) { KeyboardPrefs.autoSpace = it; save() }
-            Switch(tr("Cursor control", "İmleç denetimi"), tr("Hold space and slide to move the cursor", "Boşluğa basılı tutup kaydırınca imleç gider"), KeyboardPrefs.cursorControl) { KeyboardPrefs.cursorControl = it; save() }
+            Switch(tr("Cursor control", "İmleç denetimi"), tr("Hold space and slide to move the cursor (sensitivity, dead zone)", "Boşluğa basılı tutup kaydırınca imleç gider (hassasiyet, ölü bölge)"), KeyboardPrefs.cursorControl) { KeyboardPrefs.cursorControl = it; save() }
             if (KeyboardPrefs.cursorControl) {
                 Text("${tr("Cursor sensitivity", "İmleç hassasiyeti")}: ${KeyboardPrefs.cursorSens}%", color = T.sub, fontSize = 12.sp)
                 PSlider((KeyboardPrefs.cursorSens - 50) / 150f, { KeyboardPrefs.cursorSens = 50 + (it * 150).roundToInt() }, 0f..1f, onDone = { save() })
@@ -1492,7 +1492,7 @@ private fun Title(text: String) {
 private fun Switch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val q = KbFind.q.trim()
     // while searching, a switch only reports itself when its own title matches (the section shows the matches); nothing is drawn here
-    LocalKbSearchHits.current?.let { hits -> if (q.isNotEmpty() && title.contains(q, true) && hits.none { it.title == title }) hits += KbSearchHit(title, sub, on, onChange); return }
+    LocalKbSearchHits.current?.let { hits -> if (q.isNotEmpty() && (title.contains(q, true) || sub.contains(q, true)) && hits.none { it.title == title }) hits += KbSearchHit(title, sub, on, onChange); return }
     if (q.isNotEmpty() && !title.contains(q, true)) return
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {
