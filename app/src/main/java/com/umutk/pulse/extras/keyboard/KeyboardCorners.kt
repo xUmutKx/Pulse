@@ -45,7 +45,7 @@ object KeyCorners {
         'n' to KeyCorner(ne = ":", sw = ";"),
         'm' to KeyCorner(ne = "\"", sw = "'"),
     )
-    private val names = mapOf("esc" to "Esc", "tab" to "Tab", "selectAll" to "All", "cut" to "Cut", "copy" to "Copy", "paste" to "Paste", "undo" to "Undo", "home" to "Home", "end" to "End")
+    private val names = mapOf("esc" to "Esc", "tab" to "Tab", "selectAll" to "All", "cut" to "Cut", "copy" to "Copy", "paste" to "Paste", "undo" to "Undo", "home" to "Home", "end" to "End", "left" to "←", "right" to "→", "up" to "↑", "down" to "↓")
 
     fun of(label: String): KeyCorner? {
         if (label.length != 1) return null
@@ -85,7 +85,7 @@ object KeyCorners {
             "edit" -> mapOf(
                 '1' to KeyCorner(n = "@selectAll"), '2' to KeyCorner(n = "@copy"), '3' to KeyCorner(n = "@cut"),
                 '4' to KeyCorner(n = "@paste"), '5' to KeyCorner(n = "@undo"), '6' to KeyCorner(n = "@tab"),
-                '7' to KeyCorner(n = "@home"), '8' to KeyCorner(n = "@end"), '9' to KeyCorner(n = "@esc"),
+                '7' to KeyCorner(n = "@left"), '8' to KeyCorner(n = "@down"), '9' to KeyCorner(n = "@right"),
             )
             "symbols" -> mapOf(
                 '1' to KeyCorner(ne = "@", se = "!"), '2' to KeyCorner(ne = "#", se = "\""), '3' to KeyCorner(ne = "\$", se = "%"),

@@ -2017,14 +2017,14 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     // corner swipes: the small labels on the corners say what a swipe toward them gives
                     if (((isLetter && KeyboardPrefs.corners) || (!isLetter && cornerKey)) && KeyboardPrefs.cornerHints && st.page == 0 && !small) KeyCorners.of(k.label)?.let { cc ->
                         val ink = th.text.copy(alpha = .6f)
-                        if (cc.nw.isNotEmpty()) Text(KeyCorners.glyph(cc.nw) ?: KeyCorners.show(cc.nw), color = ink, fontSize = if (KeyCorners.glyph(cc.nw) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.nw) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(top = 2.dp, start = 4.dp))
-                        if (cc.ne.isNotEmpty()) Text(KeyCorners.glyph(cc.ne) ?: KeyCorners.show(cc.ne), color = ink, fontSize = if (KeyCorners.glyph(cc.ne) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.ne) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp))
-                        if (cc.sw.isNotEmpty()) Text(KeyCorners.glyph(cc.sw) ?: KeyCorners.show(cc.sw), color = ink, fontSize = if (KeyCorners.glyph(cc.sw) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.sw) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 1.dp, start = 4.dp))
-                        if (cc.se.isNotEmpty()) Text(KeyCorners.glyph(cc.se) ?: KeyCorners.show(cc.se), color = ink, fontSize = if (KeyCorners.glyph(cc.se) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.se) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 1.dp, end = 4.dp))
-                        if (cc.s.isNotEmpty()) Text(KeyCorners.glyph(cc.s) ?: KeyCorners.show(cc.s), color = ink, fontSize = if (KeyCorners.glyph(cc.s) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.s) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp))
-                        if (cc.n.isNotEmpty()) Text(KeyCorners.glyph(cc.n) ?: KeyCorners.show(cc.n), color = ink, fontSize = if (KeyCorners.glyph(cc.n) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.n) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
-                        if (cc.w.isNotEmpty()) Text(KeyCorners.glyph(cc.w) ?: KeyCorners.show(cc.w), color = ink, fontSize = if (KeyCorners.glyph(cc.w) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.w) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
-                        if (cc.e.isNotEmpty()) Text(KeyCorners.glyph(cc.e) ?: KeyCorners.show(cc.e), color = ink, fontSize = if (KeyCorners.glyph(cc.e) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.e) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
+                        if (cc.nw.isNotEmpty()) CornerLabel(cc.nw, ink, Modifier.align(Alignment.TopStart).padding(top = 2.dp, start = 4.dp))
+                        if (cc.ne.isNotEmpty()) CornerLabel(cc.ne, ink, Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp))
+                        if (cc.sw.isNotEmpty()) CornerLabel(cc.sw, ink, Modifier.align(Alignment.BottomStart).padding(bottom = 1.dp, start = 4.dp))
+                        if (cc.se.isNotEmpty()) CornerLabel(cc.se, ink, Modifier.align(Alignment.BottomEnd).padding(bottom = 1.dp, end = 4.dp))
+                        if (cc.s.isNotEmpty()) CornerLabel(cc.s, ink, Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp))
+                        if (cc.n.isNotEmpty()) CornerLabel(cc.n, ink, Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+                        if (cc.w.isNotEmpty()) CornerLabel(cc.w, ink, Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
+                        if (cc.e.isNotEmpty()) CornerLabel(cc.e, ink, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
                     }
                     if (!KeyboardPrefs.corners && !special && k.alts.isNotEmpty() && KeyboardPrefs.longPressSymbols && !small && k.alts.first().length == 1 && k.alts.first()[0].isDigit()) {
                         Text(k.alts.first(), color = th.text.copy(alpha = .75f), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp))
@@ -3666,3 +3666,13 @@ private fun SlotVideo(path: String, modifier: Modifier, full: Boolean = false) {
 
 /** A suggestion too long for its slot even in small letters: cut, with a hyphen where it was cut. */
 private fun slotFit(s: String): String = if (s.length <= 17) s else s.take(16).trimEnd() + "-"
+
+
+/** A corner's label: the arrow functions are drawn as arrow icons, the others as their glyph or short name. */
+@Composable
+private fun CornerLabel(raw: String, ink: Color, modifier: Modifier) {
+    val arrow = when (raw) { "@left" -> Icons.Rounded.ArrowBack; "@right" -> Icons.Rounded.ArrowForward; "@up" -> Icons.Rounded.ArrowUpward; "@down" -> Icons.Rounded.ArrowDownward; else -> null }
+    if (arrow != null) { Icon(arrow, null, tint = ink, modifier = modifier.size(12.dp)); return }
+    val g = KeyCorners.glyph(raw)
+    Text(g ?: KeyCorners.show(raw), color = ink, fontSize = if (g != null) 11.sp else 9.sp, fontFamily = if (g != null) kbIconFont else null, maxLines = 1, modifier = modifier)
+}
