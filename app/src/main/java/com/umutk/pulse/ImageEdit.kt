@@ -213,15 +213,74 @@ private fun DrawScope.imgStrokeLine(pts: List<Offset>, color: Color, wPx: Float,
     drawPath(path, color, style = Stroke(wPx, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
+/**
+ * Where the picture's content changes sharply across its whole width or height (the edge of a bar, a card, a photo inside a page), as
+ * fractions 0..1, and a suggested crop: flat borders trimmed and, for a whole-screen screenshot, the status and navigation bars left out.
+ * Worked out on a small copy, so it takes a few milliseconds.
+ */
+internal class ImgEdges(val rows: FloatArray, val cols: FloatArray, val suggest: Rect?)
+
+/** [topBar] and [bottomBar] are the system bars as fractions of the screen's height; they count only when the picture has the screen's shape. */
+internal fun imgEdges(b: Bitmap, screenAspect: Float = 0f, topBar: Float = 0f, bottomBar: Float = 0f): ImgEdges = runCatching {
+    val sw = min(360, b.width).coerceAtLeast(8)
+    val sh = (b.height.toLong() * sw / b.width).toInt().coerceIn(8, 4000)
+    val small = Bitmap.createScaledBitmap(b, sw, sh, true)
+    val px = IntArray(sw * sh)
+    small.getPixels(px, 0, sw, 0, 0, sw, sh)
+    if (small !== b) small.recycle()
+    val lum = IntArray(px.size) { val c = px[it]; ((c shr 16 and 255) * 299 + (c shr 8 and 255) * 587 + (c and 255) * 114) / 1000 }
+    fun rowFlat(y: Int): Boolean { var lo = 255; var hi = 0; val o = y * sw; for (x in 0 until sw) { val v = lum[o + x]; if (v < lo) lo = v; if (v > hi) hi = v }; return hi - lo <= 10 }
+    fun colFlat(x: Int): Boolean { var lo = 255; var hi = 0; for (y in 0 until sh) { val v = lum[y * sw + x]; if (v < lo) lo = v; if (v > hi) hi = v }; return hi - lo <= 10 }
+    // a line: most of the row (column) differs from the one before it
+    val rowScore = FloatArray(sh)
+    for (y in 1 until sh) { var n = 0; val a = y * sw; val p = a - sw; for (x in 0 until sw) if (abs(lum[a + x] - lum[p + x]) > 22) n++; rowScore[y] = n.toFloat() / sw }
+    val colScore = FloatArray(sw)
+    for (x in 1 until sw) { var n = 0; for (y in 0 until sh) if (abs(lum[y * sw + x] - lum[y * sw + x - 1]) > 22) n++; colScore[x] = n.toFloat() / sh }
+    fun peaks(sc: FloatArray, len: Int): FloatArray {
+        val out = ArrayList<Float>()
+        for (i in 1 until len) {
+            val v = sc[i]
+            if (v < .55f) continue
+            if ((i > 1 && sc[i - 1] > v) || (i + 1 < len && sc[i + 1] >= v)) continue
+            out.add(i.toFloat() / len)
+        }
+        return out.toFloatArray()
+    }
+    var t = 0; while (t < sh / 3 && rowFlat(t)) t++
+    var bt = sh - 1; while (bt > sh * 2 / 3 && rowFlat(bt)) bt--
+    var l = 0; while (l < sw / 3 && colFlat(l)) l++
+    var r = sw - 1; while (r > sw * 2 / 3 && colFlat(r)) r--
+    var top = t.toFloat() / sh; var bottom = (bt + 1).toFloat() / sh
+    val left = l.toFloat() / sw; val right = (r + 1).toFloat() / sw
+    val shape = b.width.toFloat() / b.height
+    if (screenAspect > 0f && abs(shape - screenAspect) / screenAspect < .02f) {
+        top = max(top, topBar.coerceIn(0f, .2f)); bottom = min(bottom, 1f - bottomBar.coerceIn(0f, .2f))
+    }
+    val sug = Rect(left, top, right, bottom)
+    val same = sug.left < .004f && sug.top < .004f && sug.right > .996f && sug.bottom > .996f
+    ImgEdges(peaks(rowScore, sh), peaks(colScore, sw), if (same || sug.width < .2f || sug.height < .2f) null else sug)
+}.getOrDefault(ImgEdges(FloatArray(0), FloatArray(0), null))
+
+/** [v] moved to the nearest of [lines] (and the suggestion's edges) when one is within [reach]. */
+private fun imgSnap(v: Float, lines: FloatArray, extra: List<Float>, reach: Float): Float {
+    var best = v; var d = reach
+    for (x in lines) { val e = abs(x - v); if (e < d) { d = e; best = x } }
+    for (x in extra) { val e = abs(x - v); if (e < d) { d = e; best = x } }
+    return best
+}
+
+/** What the editor does for a screenshot: the system bars to leave out of the suggested crop, and sharing (with the original deleted after). */
+internal class ShotOpts(val screenAspect: Float, val topBar: Float, val bottomBar: Float, val onShare: (Bitmap, Boolean) -> Unit)
+
 /** The editor: a full-screen overlay. [onSaved] gets the written file and whether it replaced the original. */
 @Composable
-internal fun ImageEditor(src: ImgSrc, onClose: () -> Unit, onSaved: (File, Boolean) -> Unit) {
+internal fun ImageEditor(src: ImgSrc, onClose: () -> Unit, startTab: Int = 0, shot: ShotOpts? = null, onSaved: (File, Boolean) -> Unit) {
     val ctx = LocalContext.current
     val loaded by produceState<Pair<Boolean, Bitmap?>>(false to null, src) { value = true to withContext(Dispatchers.IO) { imgDecode(ctx, src, 2560) } }
     BackHandler(true) { onClose() }
     Column(Modifier.fillMaxSize().background(T.bg).pointerInput(Unit) {}.statusBarsPadding().navigationBarsPadding().imePadding()) {
         val b = loaded.second
-        if (b != null) ImgEditBody(src, b, onClose, onSaved)
+        if (b != null) ImgEditBody(src, b, onClose, startTab, shot, onSaved)
         else {
             Row(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 ImgIcBtn(onClose) { ImgIc("close", Icons.Outlined.Close, T.text) }
@@ -240,11 +299,11 @@ private val ImgPenColors = listOf(0xFFFFFFFFL, 0xFF000000L, 0xFFE53935L, 0xFFFB8
 private val ImgPenSizes = listOf(.006f, .012f, .024f)
 
 @Composable
-private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit, onSaved: (File, Boolean) -> Unit) {
+private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit, startTab: Int, shot: ShotOpts?, onSaved: (File, Boolean) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val st = remember(b0) { ImgEditState(b0) }
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by remember { mutableIntStateOf(startTab) }
     var ratio by remember { mutableIntStateOf(0) }
     var crop by remember { mutableStateOf(Rect(0f, 0f, 1f, 1f)) }
     var color by remember { mutableIntStateOf(ImgPenColors[2]) }
@@ -256,7 +315,20 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
     var busy by remember { mutableStateOf(false) }
     val acc = Look.accent.copy(alpha = 1f)
 
-    LaunchedEffect(st.bmp) { crop = if (ratio > 0) imgRatioRect(ImgRatios[ratio], st.bmp.width, st.bmp.height) else Rect(0f, 0f, 1f, 1f) }
+    var edges by remember { mutableStateOf(ImgEdges(FloatArray(0), FloatArray(0), null)) }
+    var firstSuggest by remember { mutableStateOf(shot != null && startTab == 0) }
+    LaunchedEffect(st.bmp) {
+        crop = if (ratio > 0) imgRatioRect(ImgRatios[ratio], st.bmp.width, st.bmp.height) else Rect(0f, 0f, 1f, 1f)
+        val b = st.bmp
+        val orig = b === st.original
+        val e = withContext(Dispatchers.Default) {
+            if (orig && shot != null) imgEdges(b, shot.screenAspect, shot.topBar, shot.bottomBar) else imgEdges(b)
+        }
+        if (b !== st.bmp) return@LaunchedEffect
+        edges = e
+        // a screenshot opened for cropping starts on the suggestion; ✓ takes it, a drag changes it
+        if (firstSuggest) { firstSuggest = false; e.suggest?.let { if (ratio == 0) crop = it } }
+    }
     val img = remember(st.bmp) { st.bmp.asImageBitmap() }
     val cf = remember(st.br, st.ct, st.sat, st.fx) { ColorFilter.colorMatrix(CMatrix(imgMatrix(st.br, st.ct, st.sat, st.fx).array)) }
 
@@ -275,13 +347,38 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
     }
 
     val craftCtx = androidx.compose.ui.platform.LocalContext.current
-    ImgEditTop(onClose, st.history.isNotEmpty(), { st.undo() }, { st.reset() }, { saveAsk = true }, onCraft = {
+    fun shareNow(delete: Boolean) {
+        val sh = shot ?: return
+        if (busy) return
+        busy = true
+        scope.launch {
+            // an uncommitted crop box counts too: what is shared is what is seen
+            val full = crop.left <= .001f && crop.top <= .001f && crop.right >= .999f && crop.bottom >= .999f
+            val out = withContext(Dispatchers.Default) {
+                val r = imgRender(st) ?: return@withContext null
+                if (tab != 0 || full) r else runCatching {
+                    val x = (crop.left * r.width).roundToInt().coerceIn(0, r.width - 1); val y = (crop.top * r.height).roundToInt().coerceIn(0, r.height - 1)
+                    Bitmap.createBitmap(r, x, y, (crop.width * r.width).roundToInt().coerceIn(1, r.width - x), (crop.height * r.height).roundToInt().coerceIn(1, r.height - y))
+                }.getOrDefault(r)
+            }
+            busy = false
+            if (out == null) Toast.makeText(ctx, tr("Could not share", "Paylaşılamadı"), Toast.LENGTH_SHORT).show() else sh.onShare(out, delete)
+        }
+    }
+    ImgEditTop(onClose, st.history.isNotEmpty(), { st.undo() }, { st.reset() }, {
+        // a screenshot is saved in place at once (as Samsung's toolbar does); an uncommitted crop is applied first
+        if (shot != null) {
+            val full = crop.left <= .001f && crop.top <= .001f && crop.right >= .999f && crop.bottom >= .999f
+            if (tab == 0 && !full) st.crop(crop)
+            doSave(src.file != null)
+        } else saveAsk = true
+    }, onCraft = if (shot != null) null else ({
         runCatching {
             val u = if (src.file != null) android.net.Uri.fromFile(src.file) else src.uri
             com.umutk.pulse.extras.studio.studioLaunch(craftCtx, u)
         }
         onClose()
-    })
+    }), onShare = if (shot == null) null else ({ del -> shareNow(del) }))
 
     Box(Modifier.weight(1f).fillMaxWidth().padding(8.dp)) {
         Canvas(Modifier.fillMaxSize().pointerInput(tab, st.bmp) {
@@ -306,6 +403,13 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
                             val fx = when (dragMode) { 2 -> Offset(crop.right, crop.bottom); 3 -> Offset(crop.left, crop.bottom); 4 -> Offset(crop.right, crop.top); else -> Offset(crop.left, crop.top) }
                             var np = Offset((mv.x + dn.x).coerceIn(0f, 1f), (mv.y + dn.y).coerceIn(0f, 1f))
                             if (ratio > 0) np = imgLock(fx.x, fx.y, np.x, np.y, ImgRatios[ratio] * st.bmp.height / st.bmp.width)
+                            else {
+                                // corners stick to the picture's own edges (bars, cards) and to the suggestion
+                                val sg = edges.suggest
+                                val ex = listOf(0f, 1f) + (if (sg != null) listOf(sg.left, sg.right) else emptyList())
+                                val ey = listOf(0f, 1f) + (if (sg != null) listOf(sg.top, sg.bottom) else emptyList())
+                                np = Offset(imgSnap(np.x, edges.cols, ex, 14.dp.toPx() / fit.width), imgSnap(np.y, edges.rows, ey, 14.dp.toPx() / fit.height))
+                            }
                             if (abs(np.x - fx.x) >= .04f && abs(np.y - fx.y) >= .04f) crop = Rect(min(fx.x, np.x), min(fx.y, np.y), max(fx.x, np.x), max(fx.y, np.y))
                         }
                     })
@@ -345,6 +449,7 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
         when (tab) {
             0 -> {
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    edges.suggest?.let { sg -> PChip(ratio == 0 && crop == sg, tr("Auto", "Otomatik")) { ratio = 0; crop = sg } }
                     ImgRatioNames.forEachIndexed { i, n ->
                         PChip(ratio == i, n) { ratio = i; crop = if (i == 0) crop else imgRatioRect(ImgRatios[i], st.bmp.width, st.bmp.height) }
                     }

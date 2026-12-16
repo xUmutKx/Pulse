@@ -844,6 +844,7 @@
         <receiver android:name="com.umutk.pulse.features.InstallReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.extras.cts.CtsGateReceiver" android:exported="false" />
         <receiver android:name=".UpdateDownloadReceiver" android:exported="false" />
+        <receiver android:name=".StopwatchNoteReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.features.TimerReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.extras.localsend.LocalSendActionReceiver" android:exported="false" />
         <!-- Punk Store (extras/punk, GPL-3.0, github.com/xUmutKx/PunkStore, ported by tools/port_punkstore.py): F-Droid, Google Play and Steam in one store.

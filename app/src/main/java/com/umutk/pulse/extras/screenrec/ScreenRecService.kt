@@ -251,7 +251,9 @@ class ScreenRecService : Service() {
             .addAction(R.drawable.ic_qs_pulse, tr("Stop", "Durdur"), stop)
         if (paused) b.setUsesChronometer(false).setContentText(formatElapsed(elapsedMs()))
         else b.setUsesChronometer(true).setWhen(System.currentTimeMillis() - elapsedMs())
-        return b.build()
+        // Android 16: a "REC" chip beside the clock that counts by itself
+        return com.umutk.pulse.LiveNote.promote(this, b.build(), if (paused) formatElapsed(elapsedMs()) else "REC",
+            if (paused) null else System.currentTimeMillis() - elapsedMs(), countDown = false)
     }
 
     companion object {

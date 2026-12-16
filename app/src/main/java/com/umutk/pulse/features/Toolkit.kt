@@ -1008,6 +1008,7 @@ internal fun StopwatchTool() {
             }
             PButton(tr("Reset", "Sıfırla"), Modifier.weight(1f)) { Stopwatch.reset(ctx); running = false; elapsed = 0L }
         }
+        com.umutk.pulse.LiveNoteRow()
     }
 }
 
@@ -1031,8 +1032,43 @@ object TimerClock {
         val end = System.currentTimeMillis() + (remaining(c).takeIf { it > 0L } ?: length(c))
         p(c).edit().putLong("end", end).remove("left").apply()
         schedule(c, end)
+        live(c)
     }
-    fun pause(c: Context) { val left = remaining(c); cancel(c); p(c).edit().remove("end").putLong("left", left).apply() }
+    fun pause(c: Context) { val left = remaining(c); cancel(c); p(c).edit().remove("end").putLong("left", left).apply(); live(c) }
+
+    const val ACT_TOGGLE = "com.umutk.pulse.timer.TOGGLE"
+    const val ACT_RESET = "com.umutk.pulse.timer.RESET"
+
+    /**
+     * The running (or paused) timer as a live notification: on Android 16 the chip beside the clock counts down by itself, with a
+     * progress bar, pause / resume and reset. The "time's up" notification takes its place at the end.
+     */
+    fun live(c: Context) {
+        val app = c.applicationContext
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        val run = running(app)
+        val left = remaining(app)
+        if (!run && (left <= 0L || left >= length(app))) { runCatching { nm.cancel(NOTE_ID) }; return }
+        com.umutk.pulse.LiveNote.channel(app, "timer_live", tr("Running timer", "Çalışan zamanlayıcı"))
+        fun act(a: String, rq: Int) = PendingIntent.getBroadcast(app, rq, Intent(app, TimerReceiver::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(app, 7102, Intent(app, MainActivity::class.java).putExtra("start", "toolkit:timer")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val end = System.currentTimeMillis() + left
+        val b = androidx.core.app.NotificationCompat.Builder(app, "timer_live").setSmallIcon(R.drawable.ic_qs_timer)
+            .setContentTitle(tr("Timer", "Zamanlayıcı")).setContentIntent(open)
+            .setOngoing(run).setOnlyAlertOnce(true).setSilent(true)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_STOPWATCH)
+            .addAction(0, if (run) tr("Pause", "Duraklat") else tr("Resume", "Devam"), act(ACT_TOGGLE, 7104))
+            .addAction(0, tr("Reset", "Sıfırla"), act(ACT_RESET, 7105))
+        if (run) b.setUsesChronometer(true).setChronometerCountDown(true).setWhen(end).setShowWhen(true)
+        else b.setContentText(tr("Paused", "Duraklatıldı") + " · " + timerText(left))
+        val total = (length(app) / 1000).toInt().coerceAtLeast(1)
+        val done = total - (left / 1000).toInt()
+        val n = com.umutk.pulse.LiveNote.promote(app, b.build(), timerText(left), if (run) end else null, countDown = true, total = total, done = done, accent = runCatching { Look.accent.toArgb() }.getOrDefault(0))
+        runCatching { nm.notify(NOTE_ID, n) }
+    }
+
     fun reset(c: Context) { cancel(c); p(c).edit().remove("end").remove("left").apply() }
     /** The clock face picked on the timer screen: digits, ring, bold or tomato. */
     fun skin(c: Context) = p(c).getString("skin", "digits") ?: "digits"
@@ -1086,7 +1122,14 @@ object TimerClock {
 
 /** Wakes Pulse when a timer ends while the app is closed. Needs a <receiver> entry in the manifest. */
 class TimerReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent?) { Opt.load(c); TimerClock.check(c); PomodoroClock.check(c) }
+    override fun onReceive(c: Context, i: Intent?) {
+        Opt.load(c)
+        when (i?.action) {
+            TimerClock.ACT_TOGGLE -> { if (TimerClock.running(c)) TimerClock.pause(c) else TimerClock.start(c); return }
+            TimerClock.ACT_RESET -> { TimerClock.reset(c); return }
+        }
+        TimerClock.check(c); PomodoroClock.check(c)
+    }
 }
 
 internal fun timerText(ms: Long): String {

@@ -397,7 +397,7 @@ internal fun ImgInfoSheet(rows: List<Pair<String, String>>, onClose: () -> Unit,
 
 /** Top row of the editor: close, undo, reset on the left, save on the right. */
 @Composable
-internal fun ImgEditTop(onClose: () -> Unit, canUndo: Boolean, onUndo: () -> Unit, onReset: () -> Unit, onSave: () -> Unit, onCraft: (() -> Unit)? = null) {
+internal fun ImgEditTop(onClose: () -> Unit, canUndo: Boolean, onUndo: () -> Unit, onReset: () -> Unit, onSave: () -> Unit, onCraft: (() -> Unit)? = null, onShare: ((Boolean) -> Unit)? = null) {
     val t = T
     val k = imgKind()
     val saveShape = if (k == ImgKind.CLASSIC) RoundedCornerShape(3.dp) else if (k == ImgKind.W11) RoundedCornerShape(if (t.id == "win11") 6.dp else 0.dp) else CircleShape
@@ -411,6 +411,19 @@ internal fun ImgEditTop(onClose: () -> Unit, canUndo: Boolean, onUndo: () -> Uni
         if (onCraft != null) Row(Modifier.padding(end = 8.dp).clip(saveShape).border(1.dp, t.sub.copy(alpha = .5f), saveShape).clickable(onClick = onCraft).padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             ImgIc("paint_brush", Icons.Outlined.Brush, t.text, 18.dp)
             Text("PhotoCraft", color = t.text, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+        }
+        // a screenshot: share, and share with the original deleted after (the red dot)
+        if (onShare != null) {
+            ImgIcBtn({ onShare(false) }) { ImgIc("share", Icons.Outlined.Share, t.text) }
+            ImgIcBtn({ onShare(true) }) {
+                Box(Modifier.size(26.dp)) {
+                    Box(Modifier.align(Alignment.Center)) { ImgIc("share", Icons.Outlined.Share, t.text) }
+                    Box(Modifier.align(Alignment.BottomEnd).size(11.dp).clip(CircleShape).background(Color(0xFFE53935)), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(6.dp).height(1.5.dp).background(Color.White))
+                    }
+                }
+            }
+            Spacer(Modifier.width(6.dp))
         }
         Box(Modifier.clip(saveShape).background(acc).clickable(onClick = onSave).padding(horizontal = 22.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
             Icon(Icons.Outlined.Check, null, Modifier.size(22.dp), onAccent(acc))
