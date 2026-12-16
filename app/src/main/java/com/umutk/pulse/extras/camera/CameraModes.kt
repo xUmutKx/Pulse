@@ -4,7 +4,7 @@ import android.graphics.ColorMatrix
 import com.umutk.pulse.tr
 
 /**
- * The camera's modes. [video]: records a video; [more]: listed under More (like Samsung's More modes); [icon]: its Pulse icon.
+ * The camera's modes. [video]: records a video; [more]: one of Samsung's "More" modes (all of them now sit on the strip); [icon]: its Pulse icon.
  */
 enum class CamMode(val en: String, val trName: String, val video: Boolean, val more: Boolean, val icon: String) {
     PHOTO("Photo", "Fotoğraf", false, false, "camera"),
@@ -21,12 +21,19 @@ enum class CamMode(val en: String, val trName: String, val video: Boolean, val m
     SUPERSLOW("Super slow-mo", "Süper ağır çekim", true, true, "snail"),
     HYPERLAPSE("Hyperlapse", "Hyperlapse", true, true, "hyperlapse"),
     ASTRO("Astro", "Astro", false, true, "star"),
+    STARTRAILS("Star trails", "Yıldız izi", false, true, "history"),
     TRAILS("Light trails", "Işık izi", false, true, "bolt"),
     DOUBLE("Dual exposure", "Çift pozlama", false, true, "copy"),
     SINGLETAKE("Single take", "Tek çekim", true, true, "record"),
     DIRECTOR("Director's view", "Yönetmen görünümü", true, true, "video");
 
     val label get() = tr(en, trName)
+
+    companion object {
+        /** The strip, all modes at once: the everyday ones in the middle, Photo at the centre (Samsung's order). */
+        val strip = listOf(SINGLETAKE, DIRECTOR, FOOD, PANORAMA, DOUBLE, TRAILS, STARTRAILS, ASTRO, NIGHT, PRO, PHOTO, VIDEO, RAW, PROVIDEO,
+            HDRX, UNLIMITED, SLOWMO, SUPERSLOW, HYPERLAPSE)
+    }
 }
 
 /** Colour filters: shown live on the preview and baked into the saved picture. */

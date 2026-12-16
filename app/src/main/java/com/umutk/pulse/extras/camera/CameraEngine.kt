@@ -24,6 +24,8 @@ import android.util.Range
 import android.util.Size
 import android.view.Surface
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.android.asCoroutineDispatcher
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
@@ -81,23 +83,26 @@ class CameraEngine(private val ctx: Context) {
     private val mgr = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
     private val thread = HandlerThread("pulse-cam").apply { start() }
     private val h = Handler(thread.looper)
-    private var device: CameraDevice? = null
-    private var session: CameraCaptureSession? = null
-    private var preview: Surface? = null
-    private var jpeg: ImageReader? = null
-    private var rawReader: ImageReader? = null
+    /** Opening, closing and re-requesting run on the camera's own thread: closing a camera can block for half a second, and on the
+     *  main thread that froze the screen when switching lenses or cameras. */
+    private val camThread = h.asCoroutineDispatcher()
+    @Volatile private var device: CameraDevice? = null
+    @Volatile private var session: CameraCaptureSession? = null
+    @Volatile private var preview: Surface? = null
+    @Volatile private var jpeg: ImageReader? = null
+    @Volatile private var rawReader: ImageReader? = null
     private val jpegOut = Channel<ByteArray>(Channel.UNLIMITED)
     private val rawOut = Channel<Image>(Channel.UNLIMITED)
-    var info: CamInfo? = null; private set
-    var manual = Manual(); private set
+    @Volatile var info: CamInfo? = null; private set
+    @Volatile var manual = Manual(); private set
     /** The automatic exposure the camera chose last (shown in Pro, and the start of Night and HDR's own exposures). */
     @Volatile var autoIso = 100; private set
     @Volatile var autoExp = 10_000_000L; private set
-    private var recorder: MediaRecorder? = null
+    @Volatile private var recorder: MediaRecorder? = null
     private var videoOut: CameraStore.VideoOut? = null
-    private var highSpeed = false
+    @Volatile private var highSpeed = false
     /** The motion-photo ring while it runs. */
-    var motion: MotionRing? = null; private set
+    @Volatile var motion: MotionRing? = null; private set
     /** The last focus state of the preview (CaptureResult.CONTROL_AF_STATE). */
     @Volatile var afState = CaptureResult.CONTROL_AF_STATE_INACTIVE; private set
     /** A tap put focus on a point: the shots keep that focus (one-shot AF) instead of going back to scanning. */
@@ -147,7 +152,7 @@ class CameraEngine(private val ctx: Context) {
             ?: c.previewSizes.filter { it.width <= 1920 }.maxByOrNull { it.width * it.height } ?: Size(1280, 960)
 
     /** Opens [c] for pictures: preview on [tex], a JPEG reader of [picture] and, when [wantRaw], a RAW reader. */
-    suspend fun openPhoto(c: CamInfo, tex: SurfaceTexture, pv: Size, picture: Size, wantRaw: Boolean, motionOn: Boolean = false) {
+    suspend fun openPhoto(c: CamInfo, tex: SurfaceTexture, pv: Size, picture: Size, wantRaw: Boolean, motionOn: Boolean = false) = withContext(camThread) {
         close()
         motion = if (motionOn) runCatching { MotionRing(pv.width, pv.height, keepUs = motionBeforeUs + motionAfterMs * 1000 + 2_000_000L) }.getOrNull() else null
         tapFocus = false
@@ -172,7 +177,7 @@ class CameraEngine(private val ctx: Context) {
     /** Opens [c] for video, recording into [out] at [size]. [fps] above 60 uses the high-speed session (slow motion);
      *  [captureFps] below [fps] makes a time-lapse (Hyperlapse), above it a slow-motion file that plays at 30. */
     @Suppress("DEPRECATION")
-    suspend fun startVideo(c: CamInfo, tex: SurfaceTexture, size: Size, fps: Int, out: CameraStore.VideoOut, sound: Boolean, captureFps: Double?, bitrate: Int, snapshot: Size?) {
+    suspend fun startVideo(c: CamInfo, tex: SurfaceTexture, size: Size, fps: Int, out: CameraStore.VideoOut, sound: Boolean, captureFps: Double?, bitrate: Int, snapshot: Size?) = withContext(camThread) {
         close()
         info = c
         val fast = fps > 60
@@ -258,10 +263,18 @@ class CameraEngine(private val ctx: Context) {
         }
     }
 
+    @Volatile private var setPending = false
+    /** New settings: the request is rebuilt on the camera thread, at most once per pass (a pinch or a zoom ramp sends many). */
     fun set(m: Manual) {
         // a new focus distance, or a new lens, goes back to continuous focus; zoom and exposure keep a tapped focus point
         if (m.focus != manual.focus || m.zoom != manual.zoom) tapFocus = false
         manual = m
+        if (setPending) return
+        setPending = true
+        h.post { setPending = false; applyManual() }
+    }
+
+    private fun applyManual() {
         if (highSpeed) { // a high-speed session takes only a burst; zoom and focus still follow
             val d = device ?: return; val s = session ?: return; val p = preview ?: return; val r = recorder ?: return
             if (Build.VERSION.SDK_INT >= 23) runCatching {
@@ -270,6 +283,9 @@ class CameraEngine(private val ctx: Context) {
             }
         } else repeat()
     }
+
+    /** Closes the camera on its own thread (leaving the screen, or before another camera opens). */
+    suspend fun closeAsync() = withContext(camThread) { close() }
 
     /** Focus and exposure on a point of the preview ([x], [y] 0..1 across the sensor's picture); a later setting change goes back to continuous focus. */
     fun focusAt(x: Float, y: Float) {
@@ -366,14 +382,20 @@ class CameraEngine(private val ctx: Context) {
      * Expert RAW: [n] RAW frames averaged into one 16-bit DNG (less noise, full dynamic range), written to [out].
      * With n = 1 it is a plain RAW picture.
      */
-    suspend fun rawStack(n: Int, deviceDeg: Int, out: () -> OutputStream?): Boolean {
+    suspend fun rawStack(n: Int, deviceDeg: Int, jpegTo: ((ByteArray) -> Unit)? = null, out: () -> OutputStream?): Boolean {
         val d = device ?: return false; val s = session ?: return false; val rr = rawReader ?: return false; val c = info ?: return false
         while (true) { val r = rawOut.tryReceive().getOrNull() ?: break; r.close() }
+        while (jpegOut.tryReceive().isSuccess) {}
         var sum: IntArray? = null; var w = 0; var hh = 0; var first: CaptureResult? = null
-        repeat(n) {
+        var frame: ShortArray? = null; var ref: IntArray? = null; var sw = 0; var sh = 0
+        var lx = 0; var ly = 0
+        repeat(n) { k ->
             val done = CompletableDeferred<TotalCaptureResult>()
+            // the first frame also gives the JPEG beside the DNG (Expert RAW saves both)
+            val withJpeg = k == 0 && jpegTo != null && jpeg != null
             val b = d.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
-                addTarget(rr.surface); preview?.let { addTarget(it) }; controls(this, false)
+                addTarget(rr.surface); preview?.let { addTarget(it) }; if (withJpeg) addTarget(jpeg!!.surface); controls(this, false)
+                set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation(deviceDeg)); set(CaptureRequest.JPEG_QUALITY, jpegQuality.coerceIn(50, 100).toByte())
                 set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_OFF)
                 set(CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE, CaptureRequest.STATISTICS_LENS_SHADING_MAP_MODE_ON)
             }
@@ -382,13 +404,33 @@ class CameraEngine(private val ctx: Context) {
             }, h)
             val img = withTimeout(10_000) { rawOut.receive() }
             val res = withTimeout(10_000) { done.await() }
+            if (withJpeg) runCatching { withTimeout(4_000) { jpegOut.receive() } }.getOrNull()?.let { jpegTo!!(it) }
             if (first == null) first = res
             img.use { im ->
                 w = im.width; hh = im.height
                 val p = im.planes[0]; val buf = p.buffer.order(ByteOrder.LITTLE_ENDIAN); val rs = p.rowStride
-                val acc = sum ?: IntArray(w * hh).also { sum = it }
-                for (y in 0 until hh) { val o = y * rs; for (x in 0 until w) acc[y * w + x] += buf.getShort(o + x * 2).toInt() and 0xFFFF }
+                val f = frame ?: ShortArray(w * hh).also { frame = it }
+                for (y in 0 until hh) { val o = y * rs; for (x in 0 until w) f[y * w + x] = buf.getShort(o + x * 2) }
             }
+            val f = frame!!
+            // hand-held: each frame is moved onto the first by whole Bayer quads (even pixels), found on a small grey copy
+            val q = 8; sw = w / q; sh = hh / q
+            val small = IntArray(sw * sh) { i -> val x = (i % sw) * q; val y = (i / sw) * q
+                (f[y * w + x].toInt() and 0xFFFF) + (f[y * w + x + 1].toInt() and 0xFFFF) + (f[(y + 1) * w + x].toInt() and 0xFFFF) + (f[(y + 1) * w + x + 1].toInt() and 0xFFFF) }
+            var dx = 0; var dy = 0
+            val rf = ref
+            if (rf == null) ref = small else {
+                var best = Long.MAX_VALUE; val r = 6
+                for (oy in -r..r) for (ox in -r..r) {
+                    var acc = 0L; var y = r; while (y < sh - r) { var x = r; while (x < sw - r) { acc += kotlin.math.abs(rf[y * sw + x] - small[(y + oy) * sw + x + ox]); x += 2 }; y += 2 }
+                    if (acc < best) { best = acc; lx = ox; ly = oy }
+                }
+                dx = lx * q; dy = ly * q
+            }
+            val acc = sum ?: IntArray(w * hh).also { sum = it }
+            for (y in 0 until hh) { val yy = (y + dy).coerceIn(0, hh - 1).let { if ((it - y) % 2 != 0) y else it }
+                for (x in 0 until w) { val xx = (x + dx).coerceIn(0, w - 1).let { if ((it - x) % 2 != 0) x else it }
+                    acc[y * w + x] += f[yy * w + xx].toInt() and 0xFFFF } }
         }
         val acc = sum ?: return false; val res = first ?: return false
         val bb = ByteBuffer.allocateDirect(w * hh * 2).order(ByteOrder.LITTLE_ENDIAN)
@@ -415,5 +457,5 @@ class CameraEngine(private val ctx: Context) {
         if (recorder != null) stopVideo()
     }
 
-    fun release() { close(); thread.quitSafely() }
+    fun release() { h.post { close(); thread.quitSafely() } }
 }
