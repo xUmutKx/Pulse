@@ -244,6 +244,11 @@ fun PowerampApp(
         if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxWidth().graphicsLayer { translationY = pullOffset + 8.dp.toPx(); alpha = (pullOffset / 60f).coerceIn(0f, 1f) }, contentAlignment = Alignment.TopCenter) {
             Box(Modifier.size(width = 44.dp, height = 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .65f)))
         }
+        // a bright canvas (a white wall, a light sky) left the title, the round buttons, the chips and the tabs at the bottom grey on grey:
+        // a soft dark shade at the top and a deeper one over the lower half keeps them readable on any canvas, the canvas itself stays clear in the middle
+        if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullOffset }.background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = .38f), .16f to Color.Transparent, .38f to Color.Transparent,
+                .62f to Color.Black.copy(alpha = .42f), 1f to Color.Black.copy(alpha = .72f))))
         // the video whole, in the middle (a tap anywhere puts it back behind the page)
         if (tab == null && onlineNow && videoFront.front)
             com.umutk.pulse.extras.music.VideoCanvasLayer(st.current?.path, st.isPlaying, { engine.positionMs }, front = true,
