@@ -246,6 +246,8 @@
         <!-- Pulse Files: its own launcher entry and task (Edge panel, recents), opens the Files page -->
         <!-- Pulse Files as another app's file picker (choose a file to upload or attach) -->
         <!-- Android's "Sign in to network": signs in to a Wi-Fi portal with the account saved on the Network page -->
+        <!-- the edge panel's Toolkit tools: a small window over the app in front, in a task of its own (Pulse does not come forward) -->
+        <activity android:name=".features.ToolPopActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.toolpop" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
         <activity android:name=".features.PortalActivity" android:label="@string/portal_name" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="false">
             <intent-filter>
                 <action android:name="android.net.conn.CAPTIVE_PORTAL" />
