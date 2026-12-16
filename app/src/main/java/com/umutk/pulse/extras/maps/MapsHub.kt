@@ -589,6 +589,16 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                 }
+                // the starred bus and metrobüs lines, right under the search box: one tap opens the line with its buses live
+                if (results.isEmpty() && !searchFocused) {
+                    val tf = remember(showBus) { TransitFavs.all(ctx) }
+                    if (tf.isNotEmpty()) Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tf.forEach { f ->
+                            Box(Modifier.clip(shape).background(glass).clickable { TransitFavs.pending = f; showBus = false; scope.launch { delay(50); showBus = true } }
+                                .padding(horizontal = 6.dp, vertical = 5.dp)) { LineBadge(f.short, f.kind) }
+                        }
+                    }
+                }
             }
             if (saveMsg.isNotBlank()) {
                 LaunchedEffect(saveMsg) { delay(2500); saveMsg = "" }
@@ -772,6 +782,25 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                     }
+                    // stars, photos and reviews from Google Places (with the person's key), asked apart from the map style in use
+                    var det by remember(p) { mutableStateOf<MapProviders.Details?>(null) }
+                    LaunchedEffect(p) { det = MapProviders.details(p) }
+                    det?.let { d ->
+                        if (d.rating > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("★ " + "%.1f".format(d.rating), color = Color(0xFFF2B705), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                            Text("  (${d.count})" + (d.openNow?.let { if (it) "  ·  " + tr("Open now", "Şu an açık") else "  ·  " + tr("Closed now", "Şu an kapalı") } ?: "") + "  ·  ${d.via}",
+                                color = small, fontSize = 12.sp)
+                        }
+                        if (d.photos.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            items(d.photos.size) { i -> NetPhoto(d.photos[i], Modifier.size(width = 118.dp, height = 84.dp).clip(RoundedCornerShape(10.dp))) }
+                        }
+                        d.reviews.take(3).forEach { (who, stars, text) ->
+                            Column {
+                                Text((if (who.isNotBlank()) "$who  " else "") + "★".repeat(stars.coerceIn(0, 5)), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                Text(text, color = small, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
                     // pictures taken at the place (Wikimedia Commons, by location)
                     var pics by remember(p) { mutableStateOf<List<MapPhotos.Photo>>(emptyList()) }
                     LaunchedEffect(p) { pics = MapPhotos.near(p.lat, p.lon) }
@@ -849,13 +878,34 @@ fun MapsHub(back: () -> Unit) {
                 // a single, unobtrusive ad in the settings panel (never over the map); gone in the FOSS build and for Premium
                 if (com.umutk.pulse.ads.PulseAds.ENABLED && !com.umutk.pulse.ads.PulseAds.off(ctx))
                     com.umutk.pulse.ads.PulseAds.NativeCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (amoled) Color(0xFF111114) else T.bg), bg = Color.Transparent, text = T.text, sub = T.sub, accent = T.accent)
-                MapSources.list(ctx).forEach { s ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (s.id == sourceId) T.accent.copy(alpha = .16f) else Color.Transparent)
-                        .clickable { sourceId = s.id; save() }.padding(horizontal = 10.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        MapPreview(s, amoled, Modifier.size(width = 72.dp, height = 46.dp).clip(RoundedCornerShape(8.dp))
-                            .border(if (s.id == sourceId) 2.dp else 1.dp, if (s.id == sourceId) T.accent else T.sub.copy(alpha = .35f), RoundedCornerShape(8.dp)))
-                        Text(tr(s.en, s.trName), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                        if (s.id == sourceId) PIcon("check", T.accent, 18.dp)
+                // the maps in groups that fold: Dark first, then Google, then the rest; the group of the map in use is open
+                val srcs = MapSources.list(ctx)
+                val groups = listOf(
+                    tr("Maps", "Haritalar") to listOf("dark", "liberty", "bright", "positron", "osm"),
+                    "Google" to listOf("g_road", "g_hybrid", "g_sat"),
+                    tr("Satellite", "Uydu") to listOf("hybrid", "esri", "s2"),
+                    "Mapbox" to listOf("mb_dark", "mb_streets", "mb_sat"),
+                    "Yandex" to listOf("yandex"),
+                ).let { g -> g + (tr("Other", "Diğer") to srcs.map { it.id }.filter { id -> g.none { id in it.second } }) }
+                    .map { (n, ids) -> n to ids.mapNotNull { id -> srcs.firstOrNull { it.id == id } } }.filter { it.second.isNotEmpty() }
+                val openGroups = remember { mutableStateListOf<String>().apply { groups.firstOrNull { g -> g.second.any { it.id == sourceId } }?.let { add(it.first) } } }
+                groups.forEach { (name, list) ->
+                    val open = name in openGroups
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { if (open) openGroups.remove(name) else openGroups.add(name) }
+                        .padding(horizontal = 6.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        if (!open && list.any { it.id == sourceId }) PIcon("check", T.accent, 16.dp)
+                        Text(" ${list.size}", color = T.sub, fontSize = 13.sp)
+                        PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = if (open) 180f else 0f })
+                    }
+                    if (open) list.forEach { s ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (s.id == sourceId) T.accent.copy(alpha = .16f) else Color.Transparent)
+                            .clickable { sourceId = s.id; save() }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            MapPreview(s, amoled, Modifier.size(width = 64.dp, height = 40.dp).clip(RoundedCornerShape(8.dp))
+                                .border(if (s.id == sourceId) 2.dp else 1.dp, if (s.id == sourceId) T.accent else T.sub.copy(alpha = .35f), RoundedCornerShape(8.dp)))
+                            Text(tr(s.en, s.trName), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                            if (s.id == sourceId) PIcon("check", T.accent, 18.dp)
+                        }
                     }
                 }
                 Spacer(Modifier.size(4.dp))

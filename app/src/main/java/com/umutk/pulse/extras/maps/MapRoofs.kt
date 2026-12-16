@@ -39,7 +39,8 @@ object MapRoofs {
     fun clear(s: Style) { (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(EMPTY) }
 
     private val tiles = intArrayOf(0xFFB5543A.toInt(), 0xFF7A4B3A.toInt(), 0xFF8A8F96.toInt(), 0xFF5E6E7E.toInt(), 0xFFA9774B.toInt(), 0xFF6E7F5E.toInt(), 0xFF9B4A52.toInt(), 0xFF4D4F57.toInt())
-    private val tilesNight = intArrayOf(0xFF3A211A.toInt(), 0xFF2A1A14.toInt(), 0xFF2A2C30.toInt(), 0xFF1F2830.toInt(), 0xFF32261A.toInt(), 0xFF1F2A1E.toInt(), 0xFF361C20.toInt(), 0xFF1A1B1F.toInt())
+    // the same tiles under the moon: dimmed, but a red tile roof still reads as red on the dark map
+    private val tilesNight = intArrayOf(0xFF6E3324.toInt(), 0xFF5A3526.toInt(), 0xFF4A4E55.toInt(), 0xFF3A4654.toInt(), 0xFF5E4430.toInt(), 0xFF3E4E36.toInt(), 0xFF5A2C32.toInt(), 0xFF35373E.toInt())
 
     /** A place of worship on the map: where it is and what it is ("mosque" or "church"). */
     private class Holy(val lon: Double, val lat: Double, val kind: String) { var used = false }
@@ -72,12 +73,25 @@ object MapRoofs {
 
     private fun build(raw: List<String>, area: LatLngBounds, night: Boolean, holy: List<Holy> = emptyList()): String {
         val out = JSONArray(); val seen = HashSet<String>()
-        for (txt in raw) {
-            if (out.length() >= MAX * 3) break
-            val f = runCatching { JSONObject(txt) }.getOrNull() ?: continue
+        // nearest the middle of the view first, and the mosques and churches before all: the roof budget was used up by the first
+        // buildings the tiles happened to list, so most of the street (and the mosque's dome) had no roof at all
+        val cLat = (area.latitudeSouth + area.latitudeNorth) / 2; val cLon = (area.longitudeWest + area.longitudeEast) / 2
+        val kc = cos(Math.toRadians(cLat)) * 111320.0
+        fun firstPt(o: JSONObject): DoubleArray? {
+            val g = o.optJSONObject("geometry") ?: return null
+            val r = when (g.optString("type")) { "Polygon" -> g.optJSONArray("coordinates")?.optJSONArray(0); "MultiPolygon" -> g.optJSONArray("coordinates")?.optJSONArray(0)?.optJSONArray(0); else -> null } ?: return null
+            val p0 = r.optJSONArray(0) ?: return null; return doubleArrayOf(p0.optDouble(0), p0.optDouble(1))
+        }
+        val parsed = raw.mapNotNull { t -> runCatching { JSONObject(t) }.getOrNull()?.let { o -> firstPt(o)?.let { p0 ->
+            val near = holy.any { hp -> abs(hp.lat - p0[1]) * 110540 < 80 && abs(hp.lon - p0[0]) * kc < 80 }
+            Triple(o, (if (near) -1e7 else 0.0) + hypot((p0[0] - cLon) * kc, (p0[1] - cLat) * 110540.0), Unit)
+        } } }.sortedBy { it.second }
+        var done = 0
+        for ((f, _, _) in parsed) {
+            if (done >= MAX || out.length() >= MAX * 10) break
             val pr = f.optJSONObject("properties") ?: continue
             val h = pr.optDouble("render_height", 6.0).let { if (it.isNaN()) 6.0 else it }
-            if (h > 40.0 || pr.optDouble("render_min_height", 0.0) > 0.5) continue
+            if (h > 60.0 || pr.optDouble("render_min_height", 0.0) > 0.5) continue
             val g = f.optJSONObject("geometry") ?: continue
             val ring = when (g.optString("type")) {
                 "Polygon" -> g.optJSONArray("coordinates")?.optJSONArray(0)
@@ -97,9 +111,10 @@ object MapRoofs {
                 val x = (hp.lon - lon0) * kx; val y = (hp.lat - lat0) * ky
                 inside(x, y, pts) || run { val cx = pts.sumOf { it[0] } / pts.size; val cy = pts.sumOf { it[1] } / pts.size; hypot(x - cx, y - cy) < 14.0 }
             } }
+            done++
             if (sacred != null) { sacred.used = true; holyBuilding(out, sacred.kind, pts, lon0, lat0, kx, ky, h, night, hash); continue }
             // a third keep their flat roof (offices, shops and flat-roof blocks)
-            if (hash % 3 == 0) continue
+            if (hash % 5 == 0) continue
             // taller blocks (old apartment buildings up to about ten floors): a cornice or a mansard roof, as in Beyoğlu and Galata
             val mid = h > 11.0
             // the longest edge sets the ridge direction
@@ -140,7 +155,7 @@ object MapRoofs {
                 }
                 6, 7 -> {
                     // mansard: a steep lower roof, a flat top, and dormer windows along both long sides
-                    val slate = if (dark) "#23272D" else listOf("#4B5563", "#5B6470", "#3F4A55")[(hash / 5) % 3]
+                    val slate = if (dark) "#3A424C" else listOf("#4B5563", "#5B6470", "#3F4A55")[(hash / 5) % 3]
                     quad(u0 + 0.2, u1 - 0.2, v0 + 0.2, v1 - 0.2, h, h + 1.4, slate)
                     quad(u0 + 0.7, u1 - 0.7, v0 + 0.7, v1 - 0.7, h + 1.4, h + 2.6, slate)
                     quad(u0 + 1.4, u1 - 1.4, v0 + 1.4, v1 - 1.4, h + 2.6, h + 2.9, slate)
@@ -216,11 +231,11 @@ object MapRoofs {
             out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", top).put("c", col))
                 .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().put(at(uA, vA)).put(at(uB, vA)).put(at(uB, vB)).put(at(uA, vB)).put(at(uA, vA))))))
         }
-        val stone = if (night) "#5C574F" else "#E6DFD1"
+        val stone = if (night) "#7A746A" else "#E6DFD1"
         if (kind == "mosque") {
             val h = h0.coerceIn(6.0, 22.0)
-            val lead = if (night) "#3B434C" else "#8E979F"
-            val gold = if (night) "#8C7330" else "#D4AF37"
+            val lead = if (night) "#5E6873" else "#8E979F"
+            val gold = if (night) "#C9A23C" else "#D4AF37"
             val R = (minOf(len, wid) * 0.42).coerceIn(2.5, 18.0)
             // the drum, then the dome as stacked rings that narrow like a half sphere, and the crescent finial on top
             c(uc, vc, R * 1.02, h, h + R * 0.22, stone)
@@ -254,7 +269,7 @@ object MapRoofs {
             }
         } else {
             val h = h0.coerceIn(6.0, 25.0)
-            val roofC = if (night) "#2E2A2A" else "#7A3E34"
+            val roofC = if (night) "#5A2F28" else "#7A3E34"
             // the nave's steep roof along the long side
             for (k in 0 until 4) { val f2 = 1.0 - k / 4.0; quad(u0, u1, vc - wid / 2 * f2, vc + wid / 2 * f2, h + k * 1.4, h + (k + 1) * 1.4, roofC) }
             // the bell tower at the front end, and its spire
