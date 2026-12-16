@@ -2590,3 +2590,16 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Yeni simge launch_punk: AMOLED siyah zemin, beyaz çizgili alışveriş çantası, içinde Steam tarzı amblem
 - Ayarlar > Ekstra uygulamalar, ⋮ menü ve Mağaza sayfasından açılır; play/mini sürümlerinde ve Android 8 altında yok
 - Güncellemek için: python3 -I tools/port_punkstore.py <PunkStore klonu> (tools/foss/punkstore.json)
+
+## 2026-12-17 Dosyalar / txt / terminal / klavye istekleri (derlenmedi)
+- 🟢 Klavye: terminalde (Termux) de Ctrl+A tüm metni seçer, hemen ardından üst çubukta Kopyala / Kes / ✕ çıkar
+- 🟢 Klavye ayarları: boşluk tuşu ölü bölgesi her zaman görünür (İmleç kontrolü altında saklıydı), yeni "Tuş kaydırma ölü bölge" ayarı (8–60 dp)
+- 🔴 Terminal: Termux gibi mini terminal; `pkg install python/git/nano…` Termux deposundan indirip linker64 ile çalıştırsın (taslak kod hazır, bağlanmadı); Dosyalar'da "Burada terminal aç"
+- 🔴 Terminal: ekrandaki CTRL+A çıktının tamamını seçsin, kopyala çubuğu çıksın
+- 🔴 Txt: kaydırma çubuğu; çok büyük dosyalar açılamıyor ve kasıyor (parça parça okuma); kaydedince "Kaydedildi"
+- 🔴 Dosyalar: yeni dosya oluşturunca listede vurgulansın, dikkat çeksin
+- 🔴 Dosyalar: listede ve klasör içinde parmakla atınca momentumla kaymıyor
+- 🔴 Dosyalar: silme çalışmıyor; çöp kutusu onay penceresi iki kez çıkıyor, gereksiz, kaldırılsın
+- 🔴 Dosyalar sütun görünümü: her dosyada ⋮ menüsü; kopyalayınca ✕ düğmeli yapıştır çubuğu
+- 🔴 Dosyalar: klasörü anında kopyalama hata veriyor
+- 🔴 Kilitli klasör: taşınan dosya bulunamıyor; bir başlığa 5 kez dokununca açılsın; kilitliler galeri gibi yerlerde görünmesin; basılı tutunca "Kilitlemeye ekle"; basit şifre
