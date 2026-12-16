@@ -10,3 +10,8 @@
 - yapılacak: Yer ayrıntısı: anahtarsız fotoğraf, yorum, saatler (Kite'ın yöntemi), bizde yoksa buradan.
 - yapılacak: Navigasyonu daha akıcı yap (kare kare kayma, imleç ekranın altında, hıza göre yakınlaştırma).
 - Krediler: egdmte/marmaroty (AGPL-3), MatteoFX1/kite-maps (GPL-3).
+
+## Punk Store, kamera, launcher
+- yapılacak: Helper for Morphe'yi Punk Store'a göm (50 MB ayrı uygulama olmadan APKMirror'dan doğrudan indirme). Plan: rushiranpise/helper-for-morphe (GPL-3.0) adımları: paket adıyla arama, uygulama sayfası, en yeni kararlı sürüm, telefona uygun varyant (APK, ABI, nodpi), indirme düğmesi, `#download-link` mağazanın kendi indirme kuyruğuna (tarayıcı user agent, referer, çerez). Aynısı ayrı PunkStore uygulamasına da.
+- yapılacak: Kamera gece fotoğrafı modunda yıldız haritası: telefonun baktığı yöndeki yıldızlar, takımyıldızlar, gezegenler (pusula, eğim, konum, saat).
+- yapılacak: Ubuntu ve Debian launcher görünümlerine resmi duvar kâğıdı (erişilebilir ve lisansı doğrulanmış kaynak bulununca; bkz. extras/linux/CREDITS.md).

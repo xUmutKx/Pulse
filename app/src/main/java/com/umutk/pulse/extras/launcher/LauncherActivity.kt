@@ -120,13 +120,13 @@ class LauncherActivity : ComponentActivity() {
             }
             BackHandler(enabled = LauncherSession.startOpen) { LauncherSession.startOpen = false }
             val edge = with(LocalDensity.current) { sideInsetPx.toDp() }
-            LookHost(lookId = if (look.id == "terminal") "amoled" else look.id) { th ->
+            LookHost(lookId = if (look.id == "terminal" || look.id in LINUX_LOOKS) "amoled" else look.id) { th ->
                 WindowsCursor(th.id in com.umutk.pulse.loginLooks) {
                 key(look.id) { CompositionLocalProvider(LocalLauncherEdge provides edge) { LauncherRoot(look, apps) } }
                 }
                 // the looks that boot start like what they imitate (once per launcher process): a Windows desktop with its boot screen and sign-in screen, the Terminal like a Linux
                 // machine, Windows Phone with its own start
-                val ownBoot = look.id == "terminal" || look.id.startsWith("winphone")
+                val ownBoot = look.id == "terminal" || look.id in LINUX_LOOKS || look.id.startsWith("winphone")
                 // the boot and sign-in screens do not show at every start: now and then (about one start in three), unless the setting says every time
                 // (Restart and Sign out of the power menu ask for the boot or the sign-in screen at once; the request is read once)
                 val force = remember { LauncherSession.forceBoot.also { LauncherSession.forceBoot = 0 } }
@@ -140,7 +140,7 @@ class LauncherActivity : ComponentActivity() {
                     when (stage) {
                         -1 -> if (egg == 2) BsodScreen(th.id) { stage = if (LauncherPrefs.bootScreen) 0 else afterBoot() }
                             else BiosScreen { stage = if (LauncherPrefs.bootScreen) 0 else afterBoot() }
-                        0 -> if (win) com.umutk.pulse.Splash(th) { stage = afterBoot() } else if (look.id == "terminal") TerminalBoot { stage = 2 } else WinPhoneBoot { stage = 2 }
+                        0 -> if (win) com.umutk.pulse.Splash(th) { stage = afterBoot() } else if (look.id == "terminal" || look.id in LINUX_LOOKS) TerminalBoot { stage = 2 } else WinPhoneBoot { stage = 2 }
                         1 -> com.umutk.pulse.LoginScreen(th) { stage = 2 }
                         else -> LaunchedEffect(Unit) { LauncherSession.booted = true; LauncherSounds.startup(this@LauncherActivity, th.id) }
                     }

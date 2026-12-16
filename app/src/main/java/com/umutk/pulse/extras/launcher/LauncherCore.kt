@@ -212,6 +212,8 @@ object LauncherLooks {
         MaterialLauncherLook("oneui", "One UI", "One UI", black = false),
         MaterialLauncherLook("coloros", "ColorOS", "ColorOS", black = false),
         TerminalLauncherLook(),
+        // the Linux desktops: Kali (Xfce), Debian and Ubuntu (GNOME), Linux Mint (Cinnamon)
+        LinuxLauncherLook("kali"), LinuxLauncherLook("debian"), LinuxLauncherLook("ubuntu"), LinuxLauncherLook("linuxmint"),
         defaultLook, MaterialLauncherLook("amoled", "AMOLED", "AMOLED", black = true),
     )
     fun byId(id: String): LauncherLook = all.firstOrNull { it.id == (if (id == "winphone_amoled") "winphone" else id) } ?: all.first()
