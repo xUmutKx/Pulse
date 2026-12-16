@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
 
-/** The "lite" build: there is no chat engine inside, so the engine says "unsupported" and never answers. The full build has the real one (llama.cpp). */
+/** No llama.cpp engine any more (Pulse AI chats through LiteRT-LM): this one says "unsupported" and never answers. */
 object AiChat {
     fun getInferenceEngine(context: Context): InferenceEngine = NoEngine
 }

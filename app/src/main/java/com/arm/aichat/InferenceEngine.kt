@@ -1,4 +1,4 @@
-// The "lite" build has no Pulse AI engine: this is the same interface as the full build's (localai module), with an engine that never loads a model.
+// llama.cpp was taken out of Pulse (chat runs on LiteRT-LM): this interface stays so the old code path compiles, with an engine that never loads a model.
 package com.arm.aichat
 
 import com.arm.aichat.InferenceEngine.State

@@ -28,7 +28,7 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          mkdir -p localai/vendor/llama.cpp aistt/vendor/whisper.cpp
+          mkdir -p aistt/vendor/whisper.cpp
           gradle :app:compileFossLiteReleaseKotlin -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx6g --no-daemon --continue 2>&1 | tee build.log
       - name: Errors
         if: always()

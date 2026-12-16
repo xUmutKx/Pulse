@@ -26,9 +26,9 @@ Pulse's own character-level GRU models (capitals and punctuation included), trai
 `eng-simple_wikipedia_2021_300K`, `eng_news_2020_300K`, `eng_newscrawl-public_2018_300K`, `eng-com_web-public_2018_300K`, licensed CC BY 4.0 (https://wortschatz.uni-leipzig.de/en/download). D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual
 Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012. Everyday sentences from Tatoeba (tatoeba.org), CC BY 2.0 FR. Only the trained weights ship; no corpus text is included.
 
-## Pulse AI (localai/, aistt/)
+## Pulse AI (aistt/)
 
-local chat and speech to text: llama.cpp and whisper.cpp (MIT, ggml authors), fetched at build time; llama.cpp's Android example JNI (MIT) is in localai. See localai/NOTICE.md.
+speech to text: whisper.cpp (MIT, ggml authors), fetched at build time. Local chat runs on LiteRT-LM (see below).
 
 ## Sonic look of the music player
 
