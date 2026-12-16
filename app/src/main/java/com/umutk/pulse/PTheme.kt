@@ -112,7 +112,7 @@ val Themes = listOf(
         tabs = true, classicGraph = true, bevel = true, glassA = .85f, tabSel = c(0xFFC0C0C0),
         title = Brush.horizontalGradient(listOf(c(0xFF000080), c(0xFF1084D0))), titleName = "Windows Task Manager"),
     // neutral greys (the Material baseline's lilac tint is gone) and one accent, orange, when Material You is off
-    PTheme("material", "Material You", false, c(0xFFF7F7F7), c(0xFFFFFFFF), c(0xFF111111), c(0xFF5F5F5F), c(0xFFFB8C00), c(0xFFE0E0E0), 20.dp, material = true, glassA = .9f),
+    PTheme("material", "Material You", false, c(0xFFF7F7F7), c(0xFFFFFFFF), c(0xFF111111), c(0xFF5F5F5F), c(0xFF111111), c(0xFFE0E0E0), 20.dp, material = true, glassA = .9f),
     // One UI (Samsung): soft, very round, big headers. ColorOS (OPPO): clean, green accent, pill shapes. Both have a dark mode (see effective).
     // the values of the One UI design library: primary text #010101, secondary #8C8C8C, dividers #E6E6E6, cards white on a light grey page
     PTheme("oneui", "One UI", false, c(0xFFF7F7F7), c(0xFFFFFFFF), c(0xFF010101), c(0xFF8C8C8C), c(0xFF3E91FF), c(0xFFE6E6E6), 28.dp, material = true, glassA = .9f),
@@ -180,7 +180,7 @@ object Look {
 }
 
 /** Material's own accent when Material You is off and no swatch is picked: one orange, used everywhere. */
-val MaterialDefaultAccent = Color(0xFFFB8C00)
+val MaterialDefaultAccent = Color.White
 
 /**
  * The whole Material 3 colour scheme of a look. With Material You on and no swatch picked, the wallpaper's scheme as Android makes it

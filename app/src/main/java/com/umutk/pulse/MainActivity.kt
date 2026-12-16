@@ -67,7 +67,7 @@ object Cfg {
         Look.windowTheme = p.getString("windowTheme", "win") ?: "win"
         Look.blurDp = p.getFloat("blurDp2", 8f); Look.blurTint = p.getFloat("blurTint2", .1f)
         Look.seeThrough = p.getBoolean("seeThrough", false)
-        Look.dynamic = p.getBoolean("dynamic", true); Look.corner = p.getString("corner", "medium") ?: "medium"
+        Look.dynamic = p.getBoolean("dynamic", false); Look.corner = p.getString("corner", "medium") ?: "medium"
         interval = p.getLong("interval", 1000L); Sampler.interval = interval
         confirmKill = p.getBoolean("confirm", true)
     }
@@ -95,7 +95,7 @@ object Cfg {
         val p = sp(c)
         return Look.theme.id != (Themes.firstOrNull { it.id == p.getString("theme", "amoled") } ?: Themes[0]).id ||
             Look.mode != (p.getString("mode", "system") ?: "system") || Look.windowTheme != (p.getString("windowTheme", "win") ?: "win") ||
-            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", true)
+            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", false)
     }
 }
 
@@ -298,12 +298,12 @@ fun effective(t: PTheme): PTheme {
     val amoled = t.id == "amoled"
     val dynamic = materialYou(t, dark)
     // AMOLED has one fixed accent, white. Material: a picked swatch wins (the colours stay the person's to set), then the wallpaper's
-    // colour (Material You, on by default), then one orange; never two accents at once.
+    // colour (Material You, when turned on), then one accent: white on black, black on light; never two accents at once.
     val accent = when {
         amoled -> Color.White
         Look.accentIdx >= 0 -> MaterialAccents.getOrNull(Look.accentIdx) ?: MaterialDefaultAccent
         dynamic != null -> dynamic.primary
-        t.id == "material" -> MaterialDefaultAccent
+        t.id == "material" -> if (dark) MaterialDefaultAccent else Color(0xFF111111)
         else -> t.accent
     }
     val r = Look.cornerDp
@@ -319,8 +319,8 @@ private fun materialTheme(t: PTheme, dark: Boolean, dynamic: androidx.compose.ma
         dynamic != null -> PTheme(t.id, t.name, dark, if (dark) Color(0xFF050505) else dynamic.background, if (dark) Color(0xFF111111) else dynamic.surfaceContainer,
             dynamic.onBackground, dynamic.onSurfaceVariant, accent, dynamic.outlineVariant, r, material = true, glassA = t.glassA)
         amoled -> PTheme(t.id, t.name, true, t.bg, t.panel, t.text, t.sub, accent, t.line, r, material = true, glassA = t.glassA)
-        // Material You off: AMOLED black with the one accent (light only when Light is chosen); neutral greys, no lilac
-        Look.mode != "light" -> PTheme(t.id, t.name, true, Color(0xFF000000), Color(0xFF111111), Color(0xFFF2F2F2), Color(0xFF9E9E9E), accent, Color(0xFF262626), r, material = true, glassA = t.glassA)
+        // Material You off: AMOLED black with the one accent like the other looks, light when the phone (or the Light choice) is light; neutral greys, no lilac
+        dark -> PTheme(t.id, t.name, true, Color(0xFF000000), Color(0xFF111111), Color(0xFFF2F2F2), Color(0xFF9E9E9E), accent, Color(0xFF262626), r, material = true, glassA = t.glassA)
         else -> PTheme(t.id, t.name, false, t.bg, t.panel, t.text, t.sub, accent, t.line, r, material = true, glassA = t.glassA)
     }
 }

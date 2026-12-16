@@ -472,6 +472,7 @@ private fun CameraHubBody(back: () -> Unit) {
                         val shutterTxt = if (sec >= 1) "${"%.1f".format(sec).removeSuffix(".0")} s" else "1/${(1 / sec).roundToInt()}"
                         var stack: Astro.Stack? = null; var trails: Astro.Trails? = null; var video: FrameVideo? = null; var n = 0
                         val started = System.currentTimeMillis()
+                        val vStep = (12_000_000_000.0 / plan.expNs).roundToInt().coerceAtLeast(1)
                         while (running && n < plan.frames) {
                             val left = if (trailsMode) ((starMin * 60_000L - (System.currentTimeMillis() - started)) / 1000).coerceAtLeast(0)
                                 else ((plan.frames - n) * plan.expNs / 1_000_000_000L)
@@ -483,9 +484,10 @@ private fun CameraHubBody(back: () -> Unit) {
                                     val t = trails ?: Astro.Trails(b.width, b.height).also { trails = it }
                                     t.add(b)
                                     // the time-lapse: each frame is the trails so far
-                                    if (video == null) CameraStore.video(ctx, "STARTRAILS")?.let { o -> video = runCatching { FrameVideo(o, if (b.width > b.height) 1920 else 1080, if (b.width > b.height) 1080 else 1920) }.getOrNull() }
+                                    if (video == null) CameraStore.video(ctx, "STARTRAILS")?.let { o -> video = runCatching { FrameVideo(o, if (b.width > b.height) 1920 else 1080, if (b.width > b.height) 1080 else 1920, fps = 25) }.getOrNull() }
                                     val f = t.result(maxOf(1, maxOf(b.width, b.height) / 1920))
-                                    runCatching { video?.add(f) }
+                                    // one video frame for each 12 s of sky (shorter exposures skip frames), so 1 hour always plays in about 12 s
+                                    if (n % vStep == 0) runCatching { video?.add(f) }
                                     live = Bitmap.createScaledBitmap(f, 720, (720f * f.height / f.width).toInt().coerceAtLeast(1), true); f.recycle()
                                 } else {
                                     val s = stack ?: Astro.Stack(b.width, b.height).also { stack = it }
@@ -953,8 +955,8 @@ private fun ModeOptions(mode: CamMode, night: Int, setNight: (Int) -> Unit, raw:
             CamMode.NIGHT -> listOf(4, 8, 16).forEach { n -> Chip(tr("$n frames", "$n kare"), night == n) { setNight(n) } }
             CamMode.RAW -> listOf(1, 4, 8).forEach { n -> Chip(tr("$n frames", "$n kare"), raw == n) { setRaw(n) } }
             CamMode.ASTRO -> listOf(0, 1, 2, 4, 8).forEach { n -> Chip(if (n == 0) tr("Auto", "Otomatik") else tr("$n min", "$n dk"), astro == n) { setAstro(n) } }
-            // the time, and how long its time-lapse plays (one 12 s frame each, 30 a second)
-            CamMode.STARTRAILS -> listOf(15, 30, 60, 120).forEach { n -> Chip((if (n < 60) tr("$n min", "$n dk") else tr("${n / 60} h", "${n / 60} sa")) + " · ${n * 5 / 30} s", star == n) { setStar(n) } }
+            // the time, and how long its time-lapse video plays (one 12 s frame each, 25 a second: 1 hour plays in 12 s)
+            CamMode.STARTRAILS -> listOf(15, 30, 60, 120).forEach { n -> Chip((if (n < 60) tr("$n min", "$n dk") else tr("${n / 60} h", "${n / 60} sa")) + " · ${n / 5} s", star == n) { setStar(n) } }
             CamMode.TRAILS -> listOf(10, 30, 60, 120).forEach { n -> Chip(if (n < 60) tr("$n s", "$n sn") else tr("${n / 60} min", "${n / 60} dk"), trails == n) { setTrails(n) } }
             CamMode.HYPERLAPSE -> listOf(5, 10, 15, 30, 60).forEach { n -> Chip("${n}×", hyper == n) { setHyper(n) } }
             CamMode.SLOWMO, CamMode.SUPERSLOW -> Chip(cam?.highSpeedFor(if (mode == CamMode.SLOWMO) 120 else 960)?.second?.let { "$it fps" } ?: tr("Not supported", "Desteklenmiyor"), true) {}

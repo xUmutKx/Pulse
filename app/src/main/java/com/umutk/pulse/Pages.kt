@@ -610,7 +610,7 @@ fun SettingsPage() {
                     // one accent row for every look; the first circle is automatic (the wallpaper's colour with Material You, else the look's own),
                     // and a picked swatch wins over it, Material You on or off
                     val lockedByYou = false
-                    val autoAcc = if (T.id == "material") materialYou(T, T.dark)?.primary ?: MaterialDefaultAccent else Themes.firstOrNull { it.id == T.id }?.accent ?: T.accent
+                    val autoAcc = if (T.id == "material") materialYou(T, T.dark)?.primary ?: (if (T.dark) MaterialDefaultAccent else Color(0xFF111111)) else Themes.firstOrNull { it.id == T.id }?.accent ?: T.accent
                     Row(Modifier.alpha(if (lockedByYou) .38f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.size(34.dp).background(autoAcc, androidx.compose.foundation.shape.CircleShape).then(if (Look.accentIdx == -1) Modifier.border(3.dp, T.text, androidx.compose.foundation.shape.CircleShape) else Modifier).clickable(enabled = !lockedByYou) { Cfg.setAccent(ctx, -1) })
                         accentsFor(T.material).forEachIndexed { i, c ->
