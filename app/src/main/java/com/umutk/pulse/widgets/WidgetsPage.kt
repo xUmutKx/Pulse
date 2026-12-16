@@ -188,6 +188,8 @@ fun WidgetsPage() {
     val designs = DESIGNS.sortedBy { if (it.first == current) 0 else 1 }.filter { d -> only.let { it == null || it == d.first } }
     fun hit(name: String) = query.isBlank() || name.contains(query, ignoreCase = true)
     val oldShown = WIDGET_ENTRIES.filter { hit(it.label) && simple(it.provider) in providers }
+    // Punk Store's widgets, as the system knows them (only those this build has)
+    val punkProviders = remember { runCatching { AppWidgetManager.getInstance(ctx).installedProviders.filter { it.provider.packageName == ctx.packageName && it.provider.className.contains(".extras.punk.") } }.getOrDefault(emptyList()) }
     // every installed Winamp skin, read off the main thread; each one is a card under Music
     val winampSkins by produceState<List<InstalledSkin>>(emptyList(), ctx) {
         value = withContext(drawer) { runCatching { installedSkins(ctx) }.getOrDefault(emptyList()) }
@@ -310,6 +312,21 @@ fun WidgetsPage() {
             }
         }
         if (music.isNotEmpty()) items(music.chunked(cols), key = { it.first().first }) { pair -> PairRow(pair, cols) { it.second() } }
+        // Punk Store's own widgets (updates, downloads, my apps, Steam sales, play time, my games) on this page too, under their own header;
+        // a build without Punk Store (mini, Play) has none of them, so nothing shows there
+        val punk = punkProviders.filter { hit("Punk Store Store Mağaza " + it.loadLabel(ctx.packageManager)) }
+        if (punk.isNotEmpty()) {
+            item(key = "h_punk") {
+                Column(Modifier.padding(top = 18.dp, bottom = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PIcon("store", com.umutk.pulse.Look.accent, 26.dp)
+                        Text("Punk Store", color = com.umutk.pulse.Look.accent, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+                    }
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(2.dp).background(com.umutk.pulse.Look.accent.copy(alpha = .35f)))
+                }
+            }
+            items(punk.map { i -> i.provider.className to @Composable { PunkCard(ctx, i) } }.chunked(cols), key = { "p_" + it.first().first }) { pair -> PairRow(pair, cols) { it.second() } }
+        }
         item { Spacer(Modifier.size(24.dp)) }
     }
 }
@@ -407,6 +424,17 @@ private fun WinampHeader(count: Int, open: Boolean, title: String = tr("Skins", 
         Text("$count", color = T.sub, fontSize = 14.sp)
         Spacer(Modifier.size(8.dp))
         PIcon("chevron", T.sub, 20.dp, Modifier.graphicsLayer { rotationZ = rot })
+    }
+}
+
+/** One of Punk Store's widgets: its own preview layout drawn as it is, the name without the "Punk Store" prefix, Add pins it. */
+@Composable
+private fun PunkCard(ctx: Context, info: android.appwidget.AppWidgetProviderInfo) {
+    val label = remember(info) { info.loadLabel(ctx.packageManager).removePrefix("Punk Store ").trim() }
+    val layout = if (android.os.Build.VERSION.SDK_INT >= 31 && info.previewLayout != 0) info.previewLayout else info.initialLayout
+    val aspect = (info.minWidth.toFloat() / info.minHeight.coerceAtLeast(1)).coerceIn(.5f, 4f)
+    WidgetCard(label, { addToHome(ctx, info.provider.className) }, aspect = aspect) {
+        androidx.compose.ui.viewinterop.AndroidView({ c -> runCatching { android.view.LayoutInflater.from(c).inflate(layout, null) }.getOrElse { android.view.View(c) } }, Modifier.fillMaxSize())
     }
 }
 
