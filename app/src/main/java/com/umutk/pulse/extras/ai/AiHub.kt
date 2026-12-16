@@ -372,12 +372,25 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
     var input by remember { mutableStateOf("") }
     var attached by remember { mutableStateOf<Pair<String, String>?>(null) }
     var picture by remember { mutableStateOf<Pair<String, ByteArray>?>(null) }
+    // a video (its frames) or a sound (WAV) for a model that sees and hears (Gemma 4 on LiteRT-LM)
+    var media by remember { mutableStateOf<AiMedia?>(null) }
+    // the summary of what this chat said before it was compacted (a long chat keeps going in a fresh context)
+    var summary by remember(chat.id) { mutableStateOf("") }
+    // how much text went into the model since it started (llama.cpp has no token count to read)
+    var sinceStart by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var started by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     val list = rememberLazyListState()
     val pickFile = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u: Uri? ->
-        if (u != null) { if ((c.contentResolver.getType(u) ?: "").startsWith("image/")) picture = pictureFrom(c, u) else attached = readAttachment(c, u) }
+        if (u != null) {
+            val type = c.contentResolver.getType(u) ?: ""
+            when {
+                type.startsWith("image/") -> picture = pictureFrom(c, u)
+                type.startsWith("video/") || type.startsWith("audio/") -> { media = mediaFrom(c, u, type); if (media == null) attached = readAttachment(c, u) }
+                else -> attached = readAttachment(c, u)
+            }
+        }
     }
     // a screenshot the floating bubble took comes in attached, ready to ask about
     LaunchedEffect(AiLive.pendingShot) { AiLive.pendingShot?.let { picture = it; attached = null; AiLive.pendingShot = null } }
@@ -392,29 +405,53 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
     fun send() {
         val q = input.trim(); if (q.isEmpty() || busy) return
         val pic = picture; picture = null
+        val med = media; media = null
         val full = AiSaves.withSaves(c, attached?.let { (name, text) -> "$q\n\n[${tr("File", "Dosya")}: $name]\n$text" } ?: q)
         if (chat.title.isEmpty()) chat.title = q.take(40)
-        msgs += Msg(true, if (pic != null) "$q\n[${pic.first}]" else if (attached != null) "$q\n[${attached!!.first}]" else q); input = ""; attached = null
+        msgs += Msg(true, if (pic != null) "$q\n[${pic.first}]" else if (med != null) "$q\n[${med.name}]" else if (attached != null) "$q\n[${attached!!.first}]" else q); input = ""; attached = null
         val a = Msg(false, ""); msgs += a; busy = true; onBusy(true)
         val think = AiThinkPref.on(c)
         job = scope.launch {
             try {
-                // a picture needs a model that can see: the chosen one when it can, else a vision model already on the phone
-                val eye = if (pic != null && !(started && AiEngine.vision)) AiEngine.visionModel(c) else null
-                if (pic != null && !(started && AiEngine.vision) && eye == null) {
+                // a long chat is compacted before it overflows: what was said is summed up, and the chat goes on in a fresh context with that summary
+                if (started && AiEngine.fullness(sinceStart + full.length) > .7f) {
+                    a.text = tr("Compacting the chat…", "Sohbet özetleniyor…")
+                    val talk = msgs.dropLast(2).joinToString("\n") { (if (it.user) "User: " else "Assistant: ") + (if (it.user) it.text else stripThinking(it.text)).take(2000) }
+                    val sum = withContext(Dispatchers.Default) { runCatching { AiEngine.once(c,
+                        "You compress conversations. Write a dense summary of the conversation below for yourself to continue it: the user's goals, facts, decisions, names, numbers, " +
+                            "and any code in full (in ``` blocks) that is still being worked on. Keep the user's language. No preamble.",
+                        (if (summary.isNotBlank()) "Earlier summary:\n$summary\n\n" else "") + talk.takeLast(24000), 1500) }.getOrNull() }
+                    if (!sum.isNullOrBlank()) summary = sum
+                    started = false; a.text = ""
+                }
+                // a picture (or a video's frames) needs a model that can see: the chosen one when it can, else a vision model already on the phone
+                val wantsEye = pic != null || (med != null && med.frames.isNotEmpty())
+                val eye = if (wantsEye && !(started && AiEngine.vision)) AiEngine.visionModel(c) else null
+                if (wantsEye && !(started && AiEngine.vision) && eye == null) {
                     a.text = tr("No model on the phone can see pictures. Download a vision model in Models.", "Telefonda resim görebilen model yok. Modeller'den görsel bir model indir."); return@launch
                 }
                 if (!started || eye != null) {
                     a.text = tr("Loading the model…", "Model yükleniyor…")
                     // a chat kept from an earlier start: its last turns go into the instructions, so the model knows where it was
-                    val earlier = msgs.dropLast(2).takeLast(8).joinToString("\n") { (if (it.user) "User: " else "Assistant: ") + (if (it.user) it.text else stripThinking(it.text)).take(400) }
-                    val sys = systemPrompt(c, eye?.name ?: AiEngine.modelName(c)) + if (earlier.isNotBlank()) "\n\n" + tr("Earlier in this chat:", "Bu sohbette daha önce:") + "\n" + earlier else ""
+                    val earlier = msgs.dropLast(2).takeLast(if (summary.isNotBlank()) 4 else 8).joinToString("\n") { (if (it.user) "User: " else "Assistant: ") + (if (it.user) it.text else stripThinking(it.text)).take(if (summary.isNotBlank()) 1500 else 400) }
+                    val sys = systemPrompt(c, eye?.name ?: AiEngine.modelName(c)) +
+                        (if (summary.isNotBlank()) "\n\n" + tr("Summary of this chat so far:", "Bu sohbetin şimdiye kadarki özeti:") + "\n" + summary else "") +
+                        (if (earlier.isNotBlank()) "\n\n" + tr("Earlier in this chat:", "Bu sohbette daha önce:") + "\n" + earlier else "")
                     started = withContext(Dispatchers.Default) { runCatching { AiEngine.start(c, sys, eye) }.getOrDefault(false) }
+                    sinceStart = sys.length
                     a.text = ""
                 }
-                if (!started) { a.text = tr("The model could not be opened. Pick another one in Models.", "Model açılamadı. Modeller'den başka birini seç."); return@launch }
+                if (!started) { a.text = tr("The model could not be opened. Pick another one in Models.", "Model açılamadı. Modeller'den başka birini seç.") + (AiEngine.lastError?.let { "\n\n$it" } ?: ""); return@launch }
+                if (med != null && med.clip != null && !AiEngine.hears) { a.text = tr("This model cannot hear audio. Gemma 4 can.", "Bu model ses duyamıyor. Gemma 4 duyabilir."); return@launch }
                 if (pic != null && !AiEngine.vision) { a.text = tr("This model cannot see pictures. Pick a vision model in Models.", "Bu model resim göremiyor. Modeller'den görsel bir model seç."); return@launch }
-                val answer = if (pic != null) AiEngine.askPicture(c, full, pic.second, think = think, raw = true) else AiEngine.ask(c, full, think = think, raw = true)
+                sinceStart += full.length
+                // room for a whole file of code in one answer (LiteRT-LM models take half of their context)
+                val room = AiEngine.answerRoom()
+                val answer = when {
+                    med != null -> AiEngine.askMedia(c, full, med.frames, listOfNotNull(med.clip), room)
+                    pic != null -> AiEngine.askPicture(c, full, pic.second, room, think = think, raw = true)
+                    else -> AiEngine.ask(c, full, room, think = think, raw = true)
+                }
                 val t0 = System.currentTimeMillis()
                 val raw = StringBuilder()
                 try {
@@ -431,7 +468,7 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
                     }
                 } catch (_: LoopStop) {}
             } catch (e: Exception) { if (a.text.isEmpty() && e !is kotlinx.coroutines.CancellationException) a.text = tr("Error: ", "Hata: ") + (e.message ?: e.javaClass.simpleName) }
-            finally { busy = false; AiLive.lastAnswer = stripThinking(a.text); onBusy(false); onSaved() }
+            finally { sinceStart += a.text.length; busy = false; AiLive.lastAnswer = stripThinking(a.text); onBusy(false); onSaved() }
         }
     }
     Column(Modifier.fillMaxSize()) {
@@ -474,6 +511,7 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
             }
             if (picOpen) AiPicEditor(pic, { picture = it }) { picOpen = false }
         }
+        media?.let { m -> Row(Modifier.padding(horizontal = 16.dp).clickable { media = null }, verticalAlignment = Alignment.CenterVertically) { PIcon(if (m.clip != null) "music" else "video", AiSub, 16.dp); Text(m.name, color = AiSub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp)) } }
         attached?.let { (n, _) -> Row(Modifier.padding(horizontal = 16.dp).clickable { attached = null }, verticalAlignment = Alignment.CenterVertically) { PIcon("document", AiSub, 16.dp); Text(n, color = AiSub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp)) } }
         Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.Bottom) {
             Box(Modifier.size(44.dp).clip(CircleShape).background(AiInk.copy(alpha = .08f)).clickable { pickFile.launch(arrayOf("text/*", "application/json", "application/xml", "*/*")) }, contentAlignment = Alignment.Center) { PIcon("add", AiInk, 22.dp) }
@@ -489,6 +527,32 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
 }
 
 private class LoopStop : Exception()
+
+/** A video's frames (JPEG) or a sound (WAV, 16 kHz mono) to ask about. */
+private class AiMedia(val name: String, val frames: List<ByteArray>, val clip: ByteArray?)
+
+/** A video becomes up to 8 frames spread over it; a sound becomes 16 kHz mono WAV (the first 30 s). Null when it cannot be read. */
+private fun mediaFrom(c: Context, u: Uri, type: String): AiMedia? = runCatching {
+    val name = runCatching { c.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull() ?: "media"
+    if (type.startsWith("video/")) {
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(c, u)
+            val ms = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            val n = 8
+            val frames = (0 until n).mapNotNull { i ->
+                val at = if (ms > 0) ms * (2 * i + 1) / (2 * n) * 1000 else 0L
+                r.getFrameAtTime(at, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)?.let { b ->
+                    val k = (768f / maxOf(b.width, b.height)).coerceAtMost(1f)
+                    val s = if (k < 1f) android.graphics.Bitmap.createScaledBitmap(b, (b.width * k).toInt(), (b.height * k).toInt(), true) else b
+                    java.io.ByteArrayOutputStream().also { s.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }.toByteArray()
+                }
+            }
+            if (frames.isEmpty()) null else AiMedia(name, frames, null)
+        } finally { runCatching { r.release() } }
+    } else if (type.contains("wav") || name.endsWith(".wav", true)) c.contentResolver.openInputStream(u)?.use { it.readBytes() }?.let { AiMedia(name, emptyList(), it) }
+    else null
+}.getOrNull()
 
 /** A reasoning model's thinking: one quiet line ("Thinking…" while it thinks, "Thought for 12 s" after), opened with a tap. */
 @Composable

@@ -125,7 +125,7 @@ android {
     // (the "armv8.2_1" build of Pulse AI's maths is left out: every phone that can run it also runs the fuller "armv8.2_2" one, which is the one chosen;
     // older processors still have the "armv8.0" build)
     // the ML Kit text library's native part (10 MB) is not in the APK: Pulse downloads it from its own release (ocr-lib-17) on first use, see MlKitOcr
-    packaging { jniLibs { useLegacyPackaging = true; excludes += listOf("**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
+    packaging { jniLibs { useLegacyPackaging = true; pickFirsts += "**/liblitertlm_jni.so"; excludes += listOf("**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
     // ML Kit Translate's native part (6.8 MB packed) is left out of the free builds and downloaded on first use from Pulse's release (CtsLocalTr.Native);
     // the Google Play build keeps it inside (Play does not allow downloaded code)
     androidComponents { onVariants { v -> if (v.productFlavors.any { it.second == "foss" }) v.packaging.jniLibs.excludes.add("**/libtranslate_jni.so") } }
@@ -160,6 +160,7 @@ dependencies {
         // (its native part, libtorrent4j-android-arm64, is not built in: the engine fetches it on first use, see TorrentEngine.ensureLib)
     }
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2") // (its native part is left out of the APK and downloaded with the model) the handwriting line reader of Circle to Search (PaddleOCR PP-OCRv5, extras/cts/utils/HandwritingOcr.kt)
+    "fullImplementation"("com.google.ai.edge.litertlm:litertlm-android:0.20.1") // Pulse AI: LiteRT-LM, the engine of Google AI Edge Gallery (Gemma 4 E2B/E4B .litertlm, GPU/CPU/NPU), Apache 2.0; full builds only
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.0") // Maps (extras/maps): vector 3D map and saved areas, BSD-2; the OpenGL build (the default one needs Vulkan), about 4 MB in the APK
     implementation("com.google.zxing:core:3.5.3") // reads the QR code of an authenticator from a picture

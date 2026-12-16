@@ -155,3 +155,7 @@ on every phone, also where the phone's own "monospace" is a proportional font.
 ## Captivehotspot (the sign-in page on the phone's own hotspot)
 
 - **Captivehotspot** by Onlineraider (GPL-3.0, github.com/Onlineraider/Captivehotspot): the layout of the hotspot sign-in page follows it (own iptables chains that send guests' DNS and port 80 to a small local server and drop the rest until a guest is let in, the hotspot interface picked as a private one without a default route, names read from `dumpsys tethering` and the dnsmasq leases). No file of it is copied; `features/HotspotPortal.kt` is Pulse's own code. The makers of network cards come from the IEEE's public MA-L list, fetched once.
+
+## Google AI Edge Gallery / LiteRT-LM
+- Pulse AI's LiteRT-LM runner (`app/src/full/java/com/umutk/pulse/extras/ai/Lrt.kt`) follows Google AI Edge Gallery's `LlmChatModelHelper` and `ImageUtils.encodeTga`; the model list (Gemma 4 E2B/E4B, Gemma 3n, Gemma 3 1B) comes from its `model_allowlist`. https://github.com/google-ai-edge/gallery — Copyright 2025 Google LLC, Apache License 2.0.
+- LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`), Google, Apache License 2.0.
