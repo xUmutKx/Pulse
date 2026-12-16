@@ -231,10 +231,10 @@ class CameraEngine(private val ctx: Context) {
             b.set(CaptureRequest.SENSOR_SENSITIVITY, (m.iso ?: autoIso).coerceIn(c.iso.lower, c.iso.upper))
             b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, (m.exposureNs ?: autoExp).coerceIn(c.exposure.lower, if (video) minOf(c.exposure.upper, 33_000_000L) else c.exposure.upper))
         } else {
-            b.set(CaptureRequest.CONTROL_AE_MODE, when (m.flash) { 1 -> CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH; 2 -> CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH; else -> CaptureRequest.CONTROL_AE_MODE_ON })
+            b.set(CaptureRequest.CONTROL_AE_MODE, when (if (c.flash) m.flash else 0) { 1 -> CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH; 2 -> CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH; else -> CaptureRequest.CONTROL_AE_MODE_ON })
             b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, m.ev)
         }
-        b.set(CaptureRequest.FLASH_MODE, if (m.flash == 3) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
+        b.set(CaptureRequest.FLASH_MODE, if (m.flash == 3 && c.flash) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
         if (m.focus != null && c.minFocus > 0) {
             b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF); b.set(CaptureRequest.LENS_FOCUS_DISTANCE, m.focus * c.minFocus)
         } else b.set(CaptureRequest.CONTROL_AF_MODE, when {
@@ -334,7 +334,7 @@ class CameraEngine(private val ctx: Context) {
         val d = device ?: return; val s = session ?: return; val p = preview ?: return; val c = info ?: return
         if (manual.focus != null || c.minFocus <= 0f) return
         val sharp = afState == CaptureResult.CONTROL_AF_STATE_FOCUSED_LOCKED || afState == CaptureResult.CONTROL_AF_STATE_PASSIVE_FOCUSED
-        val flashMeter = manual.flash == 1 || manual.flash == 2
+        val flashMeter = c.flash && (manual.flash == 1 || manual.flash == 2)
         if (sharp && !flashMeter) return
         runCatching {
             val b = d.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW).apply {

@@ -11,6 +11,7 @@ enum class CamMode(val en: String, val trName: String, val video: Boolean, val m
     VIDEO("Video", "Video", true, false, "video"),
     PRO("Pro", "Pro", false, false, "tune"),
     NIGHT("Night", "Gece", false, false, "sleep"),
+    PORTRAIT("Portrait", "Portre", false, false, "person"),
     HDRX("HDR", "HDR", false, true, "light"),
     UNLIMITED("Unlimited", "Sınırsız", false, true, "layers"),
     RAW("Expert RAW", "Expert RAW", false, true, "document"),
@@ -31,7 +32,7 @@ enum class CamMode(val en: String, val trName: String, val video: Boolean, val m
 
     companion object {
         /** The strip, all modes at once: the everyday ones in the middle, Photo at the centre (Samsung's order). */
-        val strip = listOf(SINGLETAKE, DIRECTOR, FOOD, PANORAMA, DOUBLE, TRAILS, STARTRAILS, ASTRO, NIGHT, PRO, PHOTO, VIDEO, RAW, PROVIDEO,
+        val strip = listOf(SINGLETAKE, DIRECTOR, FOOD, PANORAMA, DOUBLE, TRAILS, STARTRAILS, ASTRO, NIGHT, PRO, PORTRAIT, PHOTO, VIDEO, RAW, PROVIDEO,
             HDRX, UNLIMITED, SLOWMO, SUPERSLOW, HYPERLAPSE)
     }
 }

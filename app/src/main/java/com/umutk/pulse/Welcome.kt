@@ -357,11 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "speed" to tr("Maps is smoother in crowded streets: lamps, trees and roofs are built in the background, fish and birds are off by default, a bigger tile cache.", "Haritalar kalabalık sokaklarda daha akıcı: lambalar, ağaçlar ve çatılar arka planda kuruluyor, balık ve kuşlar varsayılan kapalı, karo önbelleği büyüdü."),
-    "key" to tr("Maps: your own keys for Google, Mapbox, Yandex, Apple and TomTom give places, car routes with live traffic and tolls, transit times and more map styles.", "Haritalar: Google, Mapbox, Yandex, Apple ve TomTom için kendi anahtarların; yerler, canlı trafik ve geçiş ücretli araç rotaları, toplu taşıma saatleri ve daha fazla harita stili."),
-    "navigation" to tr("Maps transit: plain-words destinations, a leave-time picker, next-day departures and buses refreshed as fast as the operator updates.", "Haritalar toplu taşıma: sade yazılı varış yerleri, çıkış saati seçici, ertesi gün seferleri ve operatör kadar hızlı yenilenen otobüsler."),
-    "location" to tr("Maps 3D: mosques with domes and minarets, churches with bell towers, Ottoman houses with bay windows; layer previews in 3D.", "Haritalar 3D: kubbe ve minareli camiler, çan kuleli kiliseler, cumbalı Osmanlı evleri; katman önizlemeleri 3D."),
-    "music" to tr("Less lag: YTX Home previews are off by default and the music player redraws only the time and the lyrics.", "Daha az takılma: YTX Ana sayfa önizlemeleri varsayılan kapalı, müzik çalar yalnızca süreyi ve sözleri yeniden çiziyor."),
+    "star" to tr("Camera Astro takes one picture: it measures the sky, keeps stars as points, focuses at infinity and merges the frames aligned on the stars, the land sharp and the sky lifted.", "Kamera Astro tek fotoğraf çekiyor: gökyüzünü ölçüyor, yıldızları nokta tutuyor, odağı sonsuza alıyor, kareleri yıldızlara hizalayıp birleştiriyor; zemin net, gökyüzü aydınlık."),
+    "history" to tr("New Star trails mode: 1 hour of 12 s frames on the widest lens, saved as a trails picture and a time-lapse.", "Yeni Yıldız izi modu: en geniş lensle 1 saat boyunca 12 sn'lik kareler; iz fotoğrafı ve timelapse olarak kaydediliyor."),
+    "camera" to tr("Camera: every mode on the strip (no More page), no freeze when switching lenses, Expert RAW with Pro controls and a JPEG beside the DNG.", "Kamera: tüm modlar çubukta (Diğer sayfası yok), lens geçişinde donma yok, Pro ayarlı Expert RAW ve DNG yanında JPEG."),
+    "person" to tr("New Portrait mode: background blur, Studio, Color point and Low-key mono; selfie flash lights the screen for the front camera.", "Yeni Portre modu: arka plan bulanıklığı, Stüdyo, Renk noktası ve Karanlık mono; ön kamerada ekran flaşı."),
+    "palette" to tr("Material You is on by default with your wallpaper's colours; off, Material is AMOLED black with one orange accent, no lilac.", "Material You varsayılan açık, duvar kâğıdının renkleriyle; kapalıyken Material AMOLED siyah ve tek turuncu vurgu, lila yok."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {

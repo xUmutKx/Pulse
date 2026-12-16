@@ -194,6 +194,9 @@ private fun CameraHubBody(back: () -> Unit) {
 
     // mode options
     var nightFrames by remember { mutableIntStateOf(8) }
+    var portraitFx by remember { mutableIntStateOf(prefs.getInt("portrait_fx", Portrait.BLUR)) }
+    var portraitLevel by remember { mutableIntStateOf(prefs.getInt("portrait_level", 4)) }
+    var screenLight by remember { mutableStateOf(false) }
     var rawFrames by remember { mutableIntStateOf(4) }
     var astroMin by remember { mutableIntStateOf(prefs.getInt("astro_min", 0)) }      // 0: the darkness decides
     var starMin by remember { mutableIntStateOf(prefs.getInt("star_min", 60)) }
@@ -316,6 +319,18 @@ private fun CameraHubBody(back: () -> Unit) {
         return u
     }
     fun click() { if (shutterSound) runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }; scope.launch { flashScreen = true; delay(90); flashScreen = false } }
+    // the selfie flash (no flash on the front): the whole screen lit warm white at full brightness while the picture is taken
+    suspend fun frontLight(c: CamInfo): Boolean {
+        if (!c.front || flash == 0 || (flash == 1 && engine.autoIso < 640)) return false
+        screenLight = true
+        act?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = 1f } }
+        delay(550)  // the screen lit and the camera's exposure settled on it
+        return true
+    }
+    fun frontLightOff() {
+        screenLight = false
+        act?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }
+    }
     fun exposureFor(c: CamInfo, factor: Double, maxNs: Long): Pair<Int, Long> {
         val total = engine.autoIso.toDouble() * engine.autoExp * factor
         val e = minOf(maxNs, c.exposure.upper, (engine.autoExp * factor).toLong()).coerceAtLeast(c.exposure.lower)
@@ -336,7 +351,8 @@ private fun CameraHubBody(back: () -> Unit) {
                 when (mode) {
                     CamMode.PHOTO, CamMode.PRO, CamMode.FOOD -> {
                         click()
-                        val j = engine.shoot(deviceDeg, focusFirst = true) ?: return@launch
+                        val lit = frontLight(c)
+                        val j = (try { engine.shoot(deviceDeg, focusFirst = true) } finally { if (lit) frontLightOff() }) ?: return@launch
                         engine.releaseFocus()
                         if (capture == "image") { busy = tr("Saving", "Kaydediliyor"); withContext(Dispatchers.IO) { handBackPicture(act, j, captureOut) }; return@launch }
                         val ring = engine.motion
@@ -362,8 +378,23 @@ private fun CameraHubBody(back: () -> Unit) {
                             finishPicture(Merge.decode(j, 60_000_000), if (mode == CamMode.FOOD) "FOOD" else "", if (mode == CamMode.FOOD) CamFilters.food else null)
                         }
                     }
+                    CamMode.PORTRAIT -> {
+                        click()
+                        val lit = frontLight(c)
+                        val j = (try { engine.shoot(deviceDeg, focusFirst = true) } finally { if (lit) frontLightOff() }) ?: return@launch
+                        engine.releaseFocus()
+                        busy = tr("Portrait", "Portre")
+                        val fx = portraitFx; val lv = portraitLevel
+                        val faces = withContext(Dispatchers.Default) {
+                            val src = Merge.decode(j, 13_000_000)
+                            val r = Portrait.apply(src, fx, lv); src.recycle()
+                            finishPicture(r.bitmap, "PORTRAIT"); r.faces
+                        }
+                        if (faces == 0) note = tr("No face found: the middle was kept sharp", "Yüz bulunamadı: orta kısım net tutuldu")
+                    }
                     CamMode.NIGHT, CamMode.UNLIMITED -> {
                         click(); running = mode == CamMode.UNLIMITED
+                        val lit = mode == CamMode.NIGHT && frontLight(c)
                         val (iso, e) = exposureFor(c, if (mode == CamMode.NIGHT) 1.6 else 1.0, 125_000_000L)
                         var stack: Merge.Stack? = null; var n = 0
                         val total = if (mode == CamMode.NIGHT) nightFrames else 128
@@ -373,6 +404,7 @@ private fun CameraHubBody(back: () -> Unit) {
                             withContext(Dispatchers.Default) { val b = Merge.decode(j, 8_000_000); (stack ?: Merge.Stack(b.width, b.height, net = if (aiAlign && aiHave) FlowNet.get(ctx) else null).also { stack = it }).add(b); b.recycle() }
                             n++
                         }
+                        if (lit) frontLightOff()
                         running = false; busy = tr("Processing", "İşleniyor")
                         stack?.let { s -> withContext(Dispatchers.Default) { finishPicture(s.result(if (mode == CamMode.NIGHT) 1.08f else 1f), mode.name) } }
                     }
@@ -602,7 +634,7 @@ private fun CameraHubBody(back: () -> Unit) {
             // top: the quick-settings icons (flash, timer, shape, size, motion photo, settings), like Samsung's
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.size(44.dp).clickable { sheet = "settings" }, contentAlignment = Alignment.Center) { PIcon("settings", Color.White, 22.dp) }
-                if (cam?.flash == true) Box(Modifier.size(44.dp).clickable { flash = (flash + 1) % 4; saveSettings() }, contentAlignment = Alignment.Center) {
+                if (cam?.flash == true || cam?.front == true) Box(Modifier.size(44.dp).clickable { flash = if (cam?.front == true) (flash.coerceAtMost(2) + 1) % 3 else (flash + 1) % 4; saveSettings() }, contentAlignment = Alignment.Center) {
                     PIcon("flash", if (flash == 0) Color.White.copy(alpha = .6f) else Yellow, 22.dp)
                     if (flash == 1) Text("A", color = Yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))
                 }
@@ -711,7 +743,8 @@ private fun CameraHubBody(back: () -> Unit) {
             // mode options
             ModeOptions(mode, nightFrames, { nightFrames = it }, rawFrames, { rawFrames = it }, astroMin, { astroMin = it; prefs.edit().putInt("astro_min", it).apply() },
                 starMin, { starMin = it; prefs.edit().putInt("star_min", it).apply() }, trailsSec, { trailsSec = it },
-                hyperSpeed, { hyperSpeed = it }, doubleMix, { doubleMix = it }, cam)
+                hyperSpeed, { hyperSpeed = it }, doubleMix, { doubleMix = it }, cam,
+                portraitFx, { portraitFx = it; prefs.edit().putInt("portrait_fx", it).apply() }, portraitLevel, { portraitLevel = it; prefs.edit().putInt("portrait_level", it).apply() })
 
             // zoom stops (0.6×, 1×, 3×, 10× on a Galaxy, by what the camera offers)
             cam?.let { c ->
@@ -768,6 +801,8 @@ private fun CameraHubBody(back: () -> Unit) {
                 }
             }
         }
+        // the selfie flash: the whole screen warm white
+        if (screenLight) Box(Modifier.fillMaxSize().background(Color(0xFFFFF3E0)))
 
         // More modes, the camera settings and the filters
         when (sheet) {
@@ -902,12 +937,19 @@ private fun Chip(label: String, on: Boolean, click: () -> Unit) =
 /** The small options of a mode (frame count, duration, speed, blend). */
 @Composable
 private fun ModeOptions(mode: CamMode, night: Int, setNight: (Int) -> Unit, raw: Int, setRaw: (Int) -> Unit, astro: Int, setAstro: (Int) -> Unit,
-                        star: Int, setStar: (Int) -> Unit, trails: Int, setTrails: (Int) -> Unit, hyper: Int, setHyper: (Int) -> Unit, mix: Float, setMix: (Float) -> Unit, cam: CamInfo?) {
-    val has = mode in setOf(CamMode.NIGHT, CamMode.RAW, CamMode.ASTRO, CamMode.STARTRAILS, CamMode.TRAILS, CamMode.HYPERLAPSE, CamMode.SLOWMO, CamMode.SUPERSLOW, CamMode.DOUBLE)
+                        star: Int, setStar: (Int) -> Unit, trails: Int, setTrails: (Int) -> Unit, hyper: Int, setHyper: (Int) -> Unit, mix: Float, setMix: (Float) -> Unit, cam: CamInfo?,
+                        pfx: Int, setPfx: (Int) -> Unit, plv: Int, setPlv: (Int) -> Unit) {
+    val has = mode in setOf(CamMode.PORTRAIT, CamMode.NIGHT, CamMode.RAW, CamMode.ASTRO, CamMode.STARTRAILS, CamMode.TRAILS, CamMode.HYPERLAPSE, CamMode.SLOWMO, CamMode.SUPERSLOW, CamMode.DOUBLE)
     if (!has) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         when (mode) {
+            // Samsung's portrait effects: blur, studio (a dark blurred background), colour point (a grey background), low-key mono
+            CamMode.PORTRAIT -> {
+                listOf(Portrait.BLUR to tr("Blur", "Bulanık"), Portrait.STUDIO to tr("Studio", "Stüdyo"), Portrait.COLOR to tr("Color point", "Renk noktası"),
+                    Portrait.LOWKEY to tr("Low-key mono", "Karanlık mono")).forEach { (id, t) -> Chip(t, pfx == id) { setPfx(id) } }
+                if (pfx == Portrait.BLUR || pfx == Portrait.STUDIO) Box(Modifier.width(120.dp)) { PSlider(plv.toFloat(), { setPlv(it.roundToInt()) }, 1f..7f) {} }
+            }
             CamMode.NIGHT -> listOf(4, 8, 16).forEach { n -> Chip(tr("$n frames", "$n kare"), night == n) { setNight(n) } }
             CamMode.RAW -> listOf(1, 4, 8).forEach { n -> Chip(tr("$n frames", "$n kare"), raw == n) { setRaw(n) } }
             CamMode.ASTRO -> listOf(0, 1, 2, 4, 8).forEach { n -> Chip(if (n == 0) tr("Auto", "Otomatik") else tr("$n min", "$n dk"), astro == n) { setAstro(n) } }
