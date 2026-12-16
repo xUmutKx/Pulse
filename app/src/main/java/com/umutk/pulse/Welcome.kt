@@ -357,11 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "folder" to tr("Files columns: every column has its own filter button (order by name, size, date or type, and a type filter), replacing the Name / Size / Type labels.", "Dosyalar sütunları: her sütunun kendi filtre tuşu var (ad, boyut, tarih veya türe göre sıralama ve tür filtresi); Ad / Boyut / Tür yazıları kalktı."),
-    "selectAll" to tr("Files columns: hold on a row and drag to pick every row the finger passes; the list scrolls at its edges.", "Dosyalar sütunları: bir satıra basılı tutup sürükleyince parmağın geçtiği tüm satırlar seçiliyor; kenarda liste kayıyor."),
-    "copy" to tr("Files columns: the buttons of the picked files (cut, copy, delete …) are smaller, at the right and in the same row as the path bar.", "Dosyalar sütunları: seçili dosyaların tuşları (kes, kopyala, sil …) küçüldü, sağda ve yol çubuğuyla aynı satırda."),
-    "delete" to tr("Files columns: a deleted file leaves the column at once (it stayed as 0 B before).", "Dosyalar sütunları: silinen dosya sütundan hemen kayboluyor (önceden 0 B kalıyordu)."),
-    "info" to tr("Uninstall and install pop-ups follow the launcher: a Windows look for a Windows launcher, plain AMOLED black for Supernova and the rest.", "Kaldırma ve kurma pencereleri başlatıcıyı izliyor: Windows başlatıcıda Windows görünümü, Supernova ve diğerlerinde düz AMOLED siyah."),
+    "speed" to tr("Maps is smoother in crowded streets: lamps, trees and roofs are built in the background, fish and birds are off by default, a bigger tile cache.", "Haritalar kalabalık sokaklarda daha akıcı: lambalar, ağaçlar ve çatılar arka planda kuruluyor, balık ve kuşlar varsayılan kapalı, karo önbelleği büyüdü."),
+    "key" to tr("Maps: your own keys for Google, Mapbox, Yandex, Apple and TomTom give places, car routes with live traffic and tolls, transit times and more map styles.", "Haritalar: Google, Mapbox, Yandex, Apple ve TomTom için kendi anahtarların; yerler, canlı trafik ve geçiş ücretli araç rotaları, toplu taşıma saatleri ve daha fazla harita stili."),
+    "navigation" to tr("Maps transit: plain-words destinations, a leave-time picker, next-day departures and buses refreshed as fast as the operator updates.", "Haritalar toplu taşıma: sade yazılı varış yerleri, çıkış saati seçici, ertesi gün seferleri ve operatör kadar hızlı yenilenen otobüsler."),
+    "location" to tr("Maps 3D: mosques with domes and minarets, churches with bell towers, Ottoman houses with bay windows; layer previews in 3D.", "Haritalar 3D: kubbe ve minareli camiler, çan kuleli kiliseler, cumbalı Osmanlı evleri; katman önizlemeleri 3D."),
+    "music" to tr("Less lag: YTX Home previews are off by default and the music player redraws only the time and the lyrics.", "Daha az takılma: YTX Ana sayfa önizlemeleri varsayılan kapalı, müzik çalar yalnızca süreyi ve sözleri yeniden çiziyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
