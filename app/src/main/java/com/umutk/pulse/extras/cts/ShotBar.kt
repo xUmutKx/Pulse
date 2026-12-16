@@ -61,6 +61,10 @@ object ShotBar {
     const val EFFECT = "shot_effect"
     fun effect(c: Context) = c.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean(EFFECT, true)
 
+    /** Share sends a copy and deletes the screenshot (off by default). */
+    const val SHARE_DEL = "shot_share_delete"
+    fun shareDeletes(c: Context) = c.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean(SHARE_DEL, false)
+
     /** The preview's share of the screen's width. */
     private const val PREVIEW = 0.24f
 
@@ -71,7 +75,7 @@ object ShotBar {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 if (busy || !enabled(s)) return
                 // the file is finished a moment after it is listed
-                main.removeCallbacks(lookRun); main.postDelayed(lookRun, 450L)
+                main.removeCallbacks(lookRun); main.postDelayed(lookRun, 280L)
             }
         }
         runCatching { s.contentResolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, o); observer = o }
@@ -225,8 +229,12 @@ object ShotBar {
             }, LinearLayout.LayoutParams(dp(s, 44), dp(s, 44)))
         }
         if (Build.VERSION.SDK_INT >= 30) button(R.drawable.ic_shot_scroll, "scroll capture") { longShot(id, path) }
-        button(R.drawable.ic_shot_edit, "edit") { open(s, uri, Intent.ACTION_EDIT); dismiss() }
-        button(R.drawable.ic_shot_share, "share") { share(s, uri); dismiss() }
+        button(R.drawable.ic_shot_crop, "crop") { edit(s, uri, path, 0); dismiss() }
+        button(R.drawable.ic_shot_edit, "draw") { edit(s, uri, path, 3); dismiss() }
+        button(if (shareDeletes(s)) R.drawable.ic_shot_share_delete else R.drawable.ic_shot_share, "share") {
+            dismiss()
+            if (shareDeletes(s)) Thread { shareAndDelete(s, uri, path) }.start() else share(s, uri)
+        }
         button(R.drawable.ic_shot_delete, "delete") { dismiss(); Thread { delete(s, uri, path) }.start() }
         button(R.drawable.ic_shot_close, "close") { dismiss() }
         col.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
@@ -260,6 +268,31 @@ object ShotBar {
         val chooser = if (action == Intent.ACTION_EDIT) Intent.createChooser(i, null) else i
         runCatching { c.startActivity(chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure {
             if (action == Intent.ACTION_EDIT) open(c, uri, Intent.ACTION_VIEW)
+        }
+    }
+
+    /** Pulse's own editor on the screenshot: crop (with the suggested crop) or the pen. */
+    private fun edit(c: Context, uri: Uri, path: String?, tab: Int) {
+        val i = Intent(c, com.umutk.pulse.ImageViewActivity::class.java).setData(uri).putExtra(com.umutk.pulse.SHOT_TAB, tab)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        if (path != null) i.putExtra("path", path)
+        runCatching { c.startActivity(i) }.onFailure { open(c, uri, Intent.ACTION_EDIT) }
+    }
+
+    /** A copy goes to the share sheet and the screenshot is deleted at once (the copy stays a day in the cache). */
+    private fun shareAndDelete(c: Context, uri: Uri, path: String?) {
+        val copy = runCatching {
+            val dir = File(c.cacheDir, "shots").apply { mkdirs(); listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() } }
+            val f = File(dir, (path?.let { File(it).name } ?: "Screenshot_${System.currentTimeMillis()}.png"))
+            c.contentResolver.openInputStream(uri)?.use { inp -> f.outputStream().use { inp.copyTo(it) } } ?: return@runCatching null
+            f
+        }.getOrNull()
+        val su = copy?.let { runCatching { androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".files", it) }.getOrNull() }
+        main.post {
+            if (su == null) { share(c, uri); return@post }
+            val i = Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, su).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            runCatching { c.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            Thread { delete(c, uri, path) }.start()
         }
     }
 

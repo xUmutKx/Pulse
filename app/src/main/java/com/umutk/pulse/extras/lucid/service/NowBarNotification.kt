@@ -107,21 +107,8 @@ class NowBarNotification(private val context: Context) {
      * a plain one, so on 16 it is rebuilt without colour, with a ticking chronometer and, for the timer, a progress bar.
      * [whenMs] is the wall-clock end (timer) or start (stopwatch); null while paused, then the chip shows [chipText].
      */
-    fun promote(n: Notification, chipText: String, whenMs: Long?, countDown: Boolean, total: Int = 0, done: Int = 0, accent: Int = 0): Notification {
-        if (android.os.Build.VERSION.SDK_INT < 36) return n
-        return runCatching {
-            val b = Notification.Builder.recoverBuilder(context, n)
-            b.setColorized(false).setOngoing(true).setShortCriticalText(chipText)
-            b.extras.putBoolean("android.requestPromotedOngoing", true)
-            if (whenMs != null) b.setWhen(whenMs).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(countDown)
-            else b.setUsesChronometer(false).setShowWhen(false)
-            if (total > 0) {
-                val seg = Notification.ProgressStyle.Segment(total).apply { if (accent != 0) setColor(accent) }
-                b.setStyle(Notification.ProgressStyle().setProgressSegments(listOf(seg)).setProgress(done.coerceIn(0, total)).setStyledByProgress(false))
-            } else b.setStyle(Notification.BigTextStyle().bigText(n.extras.getCharSequence(Notification.EXTRA_TEXT)))
-            b.build()
-        }.getOrDefault(n)
-    }
+    fun promote(n: Notification, chipText: String, whenMs: Long?, countDown: Boolean, total: Int = 0, done: Int = 0, accent: Int = 0): Notification =
+        com.umutk.pulse.LiveNote.promote(context, n, chipText, whenMs, countDown, total, done, accent)
 
     /** Whether the system shows this app's live notifications as chips (Android 16; the user can switch it off per app). */
     fun canPromote(): Boolean = android.os.Build.VERSION.SDK_INT < 36 ||
