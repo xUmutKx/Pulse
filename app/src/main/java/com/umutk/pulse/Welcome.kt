@@ -357,6 +357,9 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
+    "apps" to tr("Launcher: four Linux looks, Kali Linux, Debian, Ubuntu and Linux Mint, each with its panel, start menu, tray, clock and real wallpaper.", "Launcher: dört Linux görünümü; Kali Linux, Debian, Ubuntu ve Linux Mint, her biri kendi paneli, başlat menüsü, tepsisi, saati ve gerçek duvar kâğıdıyla."),
+    "star" to tr("Pulse AI: LiteRT-LM, the engine of Google AI Edge Gallery, with Gemma 4 E2B and E4B, GPU first.", "Pulse AI: Google AI Edge Gallery'nin motoru LiteRT-LM; Gemma 4 E2B ve E4B, önce GPU."),
+    "calendar" to tr("Calendar: Turkey's special days, kandils and arefe included.", "Takvim: kandiller ve arefe dahil Türkiye'nin özel günleri."),
     "star" to tr("Camera Astro takes one picture: it measures the sky, keeps stars as points, focuses at infinity and merges the frames aligned on the stars, the land sharp and the sky lifted.", "Kamera Astro tek fotoğraf çekiyor: gökyüzünü ölçüyor, yıldızları nokta tutuyor, odağı sonsuza alıyor, kareleri yıldızlara hizalayıp birleştiriyor; zemin net, gökyüzü aydınlık."),
     "history" to tr("New Star trails mode: 1 hour of 12 s frames on the widest lens, saved as a trails picture and a time-lapse video where the hour plays in about 12 s.", "Yeni Yıldız izi modu: en geniş lensle 1 saat boyunca 12 sn'lik kareler; iz fotoğrafı ve 1 saatin yaklaşık 12 saniyede oynadığı timelapse video."),
     "camera" to tr("Camera: every mode on the strip (no More page), no freeze when switching lenses, Expert RAW with Pro controls and a JPEG beside the DNG.", "Kamera: tüm modlar çubukta (Diğer sayfası yok), lens geçişinde donma yok, Pro ayarlı Expert RAW ve DNG yanında JPEG."),
