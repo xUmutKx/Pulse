@@ -1242,6 +1242,8 @@ fun CircleToSearchScreen(
 
     // Drawing State
     val currentPathPoints = remember { mutableStateListOf<Offset>() }
+    // Pulse: a drag draws a rectangle instead of a free circle (kept between searches)
+    var rectDraw by remember { mutableStateOf(context.getSharedPreferences("cts_opt", android.content.Context.MODE_PRIVATE).getBoolean("rect_draw", false)) }
     // Glow is motion-bound: it stays lit while the finger moves, then on pause
     // drains away starting from the TAIL (oldest glow) toward the fingertip —
     // each tail segment starts dying first, every newer segment 60ms later, so
@@ -1420,7 +1422,12 @@ fun CircleToSearchScreen(
             // Thin dense pointer samples (~2.5px): Catmull-Rom smoothing in the
             // canvas fills the gaps, so this only cuts jitter without hurting shapes.
             val last = currentPathPoints.lastOrNull()
-            if (last == null || (change.position - last).getDistance() > 2.5f) {
+            if (rectDraw && currentPathPoints.isNotEmpty()) {
+                // rectangle mode: the frame from where the finger went down to where it is now
+                val s0 = currentPathPoints.first(); val p = change.position
+                currentPathPoints.clear()
+                currentPathPoints.addAll(listOf(s0, Offset(p.x, s0.y), p, Offset(s0.x, p.y), s0))
+            } else if (last == null || (change.position - last).getDistance() > 2.5f) {
                 currentPathPoints.add(change.position)
             }
         }
@@ -1442,7 +1449,7 @@ fun CircleToSearchScreen(
     }
 
     /** One tap on a thing of the capture selects it (its box, a little wider) and searches it. */
-    fun selectObjectAt(o: Offset): Boolean {
+    fun selectObjectAt(o: Offset, strict: Boolean = false): Boolean {
         val bmp = screenshot ?: return false
         val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else bmp.width
         val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height
@@ -1454,8 +1461,11 @@ fun CircleToSearchScreen(
         val near = with(density) { 20.dp.toPx() } / t.scale
         if (instantWords?.sourceWords.orEmpty().any { w -> ix >= w.bounds.left - near && ix <= w.bounds.right + near && iy >= w.bounds.top - near && iy <= w.bounds.bottom + near }) return false
         // the rectangle the tap is in (card, picture, button) first, then a thing that stands out, then a square around the finger
-        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.rectAt(bmp, ix.toInt(), iy.toInt())
+        val found = com.umutk.pulse.extras.cts.utils.ObjectRegions.rectAt(bmp, ix.toInt(), iy.toInt())
             ?: com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
+        // a single tap only picks a thing that is really there (a picture, a card, a box); the square around the finger is for the other callers
+        if (found == null && strict) return false
+        val box = found
             ?: android.graphics.Rect((ix.toInt() - half).coerceAtLeast(0), (iy.toInt() - half).coerceAtLeast(0),
                 (ix.toInt() + half).coerceAtMost(bmp.width), (iy.toInt() + half).coerceAtMost(bmp.height))
         if (box.width() < 4 || box.height() < 4) return false
@@ -1537,13 +1547,31 @@ fun CircleToSearchScreen(
                 )
 
                 // Pulse: an area with text in it is a text search (its words are picked and searched, the copy menu stays), not a picture search
+                // the words whose middle is inside what was drawn (the circle itself, not only its box)
+                val drawn = currentPathPoints.toList()
+                fun insideDrawn(x: Float, y: Float): Boolean {
+                    if (drawn.size < 3) return true
+                    var inside = false; var j = drawn.size - 1
+                    for (i in drawn.indices) {
+                        val a = drawn[i]; val b = drawn[j]
+                        if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / ((b.y - a.y).takeIf { it != 0f } ?: 1e-3f) + a.x) inside = !inside
+                        j = i
+                    }
+                    return inside
+                }
+                var textShare = 0f
                 val wordsIn = if (bmp != null && rect.width() > 10 && rect.height() > 10) instantWords?.let { iw ->
                     val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
                     val l = t.unmapX(rect.left.toFloat()); val r = t.unmapX(rect.right.toFloat())
                     val tp = t.unmapY(rect.top.toFloat()); val bt = t.unmapY(rect.bottom.toFloat())
-                    iw.sourceWords.filter { w -> w.bounds.cx in l..r && w.bounds.cy in tp..bt }
+                    val inW = iw.sourceWords.filter { w -> w.bounds.cx in l..r && w.bounds.cy in tp..bt && insideDrawn(t.mapX(w.bounds.cx), t.mapY(w.bounds.cy)) }
+                    // how much of the drawn area is text: a picture with a caption stays a picture search
+                    val area = ((r - l) * (bt - tp)).coerceAtLeast(1f)
+                    textShare = inW.sumOf { w -> ((w.bounds.right - w.bounds.left) * (w.bounds.bottom - w.bounds.top)).toDouble() }.toFloat() / area
+                    inW
                 }.orEmpty() else emptyList()
-                if (wordsIn.sumOf { it.text.count { ch -> ch.isLetterOrDigit() } } >= 2) {
+                // text only when the drawing is mostly over text; any picture (or a frame drawn in rectangle mode over a picture) is searched as a picture
+                if (wordsIn.sumOf { it.text.count { ch -> ch.isLetterOrDigit() } } >= 2 && textShare >= (if (rectDraw) .45f else .3f)) {
                     currentPathPoints.clear()
                     pendingWordSelectRegion = android.graphics.Rect(
                         wordsIn.minOf { it.bounds.left }.toInt(), wordsIn.minOf { it.bounds.top }.toInt(),
@@ -3118,7 +3146,10 @@ fun CircleToSearchScreen(
                         }
                         // a quick tap opens nothing (a pick is made by circling, by holding on words, or by the double tap)
                         // a double tap picks the whole picture or screen (zoom stays on two fingers), ready to send
-                        .pointerInput(uploadedImage) { detectTapGestures(onDoubleTap = { photoZ = 1f; photoOff = Offset.Zero; selectWhole() }) }
+                        // one tap on a picture, card or box picks that thing and searches it (a tap on empty space or text does nothing here)
+                        .pointerInput(uploadedImage) { detectTapGestures(
+                            onTap = { if (selectionRect == null && !wordSelected && !isSearching) selectObjectAt(it, strict = true) },
+                            onDoubleTap = { photoZ = 1f; photoOff = Offset.Zero; selectWhole() }) }
                 ) {
                     // the things a tap can pick: the same soft highlight as the recognised text, faded in (a hard underline flashed before it)
                     if (screenshot != null && selectionRect == null && !wordSelected && !isEntityExtractMode && objectBoxes.isNotEmpty()) {
@@ -3250,6 +3281,43 @@ fun CircleToSearchScreen(
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cts_cd_close), tint = Color.White)
                     }
                     Spacer(modifier = Modifier.weight(1f))
+
+                    // Pulse: the tools over the capture: rectangle drawing, scrolling the page behind, copying every word, and a picture link to copy
+                    if (selectionRect == null && !isSearching) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        @Composable fun tool(key: String, on: Boolean = false, act: () -> Unit) = Box(
+                            Modifier.size(36.dp).clip(CircleShape).background(if (on) Color.White.copy(alpha = .28f) else Color.Black.copy(alpha = .35f))
+                                .clickable { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); act() },
+                            contentAlignment = Alignment.Center,
+                        ) { CIc(key, Color.White, 19.dp) }
+                        tool("rect", rectDraw) {
+                            rectDraw = !rectDraw
+                            context.getSharedPreferences("cts_opt", android.content.Context.MODE_PRIVATE).edit().putBoolean("rect_draw", rectDraw).apply()
+                        }
+                        val svc = com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService.instance
+                        if (uploadedImage == null && svc != null && !ctsLand) {
+                            val h = context.resources.displayMetrics.heightPixels.toFloat()
+                            tool("scrollUp") { onClose(); svc.scrollBehindAndReopen(h * .6f) }
+                            tool("scrollDown") { onClose(); svc.scrollBehindAndReopen(-h * .6f) }
+                        }
+                        val words = instantWords?.sourceWords.orEmpty()
+                        if (words.isNotEmpty()) tool("copyAll") {
+                            val text = words.groupBy { it.lineIndex }.toSortedMap().values.joinToString("\n") { line -> line.sortedBy { it.bounds.cx }.joinToString(" ") { it.text } }
+                            (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                .setPrimaryClip(android.content.ClipData.newPlainText("text", text))
+                            android.widget.Toast.makeText(context, com.umutk.pulse.tr("Text copied", "Metin kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        var linkBusy by remember { mutableStateOf(false) }
+                        screenshot?.let { shot -> tool(if (linkBusy) "redo" else "upload") {
+                            if (!linkBusy) { linkBusy = true; scope.launch {
+                                val link = withContext(Dispatchers.IO) { com.umutk.pulse.extras.cts.utils.ShotLink.upload(selectedBitmap ?: shot) }
+                                linkBusy = false
+                                if (link != null) (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                    .setPrimaryClip(android.content.ClipData.newPlainText("link", link))
+                                android.widget.Toast.makeText(context, if (link != null) com.umutk.pulse.tr("Link copied", "Bağlantı kopyalandı") + "\n" + link
+                                    else com.umutk.pulse.tr("Upload failed", "Yüklenemedi"), android.widget.Toast.LENGTH_SHORT).show()
+                            } }
+                        } }
+                    }
 
                     // the page out to the browser is in the ⋮ menu: only the three dots stay up here
 
