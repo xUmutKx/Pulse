@@ -91,8 +91,8 @@ object AiEngine {
         e.loadModel(path)
         loadedId = id
         // a vision model: its vision part goes in right after the model (only when its file is there)
-        val model = use ?: chosenModel(c)
-        vision = model?.projector?.let { p -> Store.projectorFile(p).isFile && runCatching { e.loadProjector(Store.projectorFile(p).path) }.getOrDefault(false) } ?: false
+        val llamaModel = use ?: chosenModel(c)
+        vision = llamaModel?.projector?.let { p -> Store.projectorFile(p).isFile && runCatching { e.loadProjector(Store.projectorFile(p).path) }.getOrDefault(false) } ?: false
         if (system.isNotBlank()) e.setSystemPrompt(system)
         true
     }
