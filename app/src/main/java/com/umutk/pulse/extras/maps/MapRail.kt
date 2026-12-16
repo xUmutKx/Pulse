@@ -401,7 +401,7 @@ object IstRail {
         val direct = walkS(Tekulas.m(fLat, fLon, tLat, tLon))
         repeat(3) {
             // Dijkstra over "on board at this stop"; walks count a little more than rides, each change costs 3 minutes more
-            val dist = DoubleArray(n) { Double.MAX_VALUE }; val prev = IntArray(n) { -1 }; val how = ByteArray(n)   // 1 ride, 2 change, 3 start
+            val dist = DoubleArray(n) { Double.MAX_VALUE }; val prev = IntArray(n) { -1 }; val how = IntArray(n)   // 1 ride, 2 change, 3 start
             val pq = PriorityQueue<Pair<Double, Int>>(compareBy { it.first })
             for ((v, d) in starts) {
                 val p = pats[pOf[v]]; if (p.line.id in banned) continue
