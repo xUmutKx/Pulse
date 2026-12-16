@@ -13,6 +13,11 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.automirrored.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -81,6 +86,8 @@ internal fun ctsIconVector(k: String): ImageVector = when (k) {
     "share" -> Icons.Outlined.Share; "keyboard" -> Icons.Outlined.Keyboard; "phone" -> Icons.Outlined.PhoneAndroid; "translate" -> Icons.Outlined.Translate
     "grid" -> Icons.Outlined.GridView; "single" -> Icons.Outlined.ViewAgenda
     "account" -> Icons.Outlined.AccountCircle; "sparkle" -> Icons.Outlined.AutoAwesome
+    "rect" -> Icons.Outlined.CropSquare; "scrollUp" -> Icons.Outlined.KeyboardDoubleArrowUp; "scrollDown" -> Icons.Outlined.KeyboardDoubleArrowDown
+    "copyAll" -> Icons.AutoMirrored.Outlined.TextSnippet; "upload" -> Icons.Outlined.CloudUpload
     else -> Icons.Outlined.Info
 }
 
