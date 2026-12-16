@@ -111,7 +111,8 @@ val Themes = listOf(
     PTheme("win95", "Windows 95", false, c(0xFFC0C0C0), c(0xFFFFFFFF), c(0xFF000000), c(0xFF404040), c(0xFF000080), c(0xFF808080), 0.dp,
         tabs = true, classicGraph = true, bevel = true, glassA = .85f, tabSel = c(0xFFC0C0C0),
         title = Brush.horizontalGradient(listOf(c(0xFF000080), c(0xFF1084D0))), titleName = "Windows Task Manager"),
-    PTheme("material", "Material You", false, c(0xFFFEF7FF), c(0xFFF3EDF7), c(0xFF1D1B20), c(0xFF49454F), c(0xFFFFFFFF), c(0xFFCAC4D0), 20.dp, material = true, glassA = .9f),
+    // neutral greys (the Material baseline's lilac tint is gone) and one accent, orange, when Material You is off
+    PTheme("material", "Material You", false, c(0xFFF7F7F7), c(0xFFFFFFFF), c(0xFF111111), c(0xFF5F5F5F), c(0xFFFB8C00), c(0xFFE0E0E0), 20.dp, material = true, glassA = .9f),
     // One UI (Samsung): soft, very round, big headers. ColorOS (OPPO): clean, green accent, pill shapes. Both have a dark mode (see effective).
     // the values of the One UI design library: primary text #010101, secondary #8C8C8C, dividers #E6E6E6, cards white on a light grey page
     PTheme("oneui", "One UI", false, c(0xFFF7F7F7), c(0xFFFFFFFF), c(0xFF010101), c(0xFF8C8C8C), c(0xFF3E91FF), c(0xFFE6E6E6), 28.dp, material = true, glassA = .9f),
@@ -166,15 +167,47 @@ object Look {
     var blurTint by mutableStateOf(.1f)      // "Blur" material: darkness 0..1
     var accentIdx by mutableStateOf(-1)      // -1: the theme's own accent
     var windowTheme by mutableStateOf("win") // win (default: each look draws its own dialogs) / material / amoled: pop-up windows, dialogs, menus
-    var dynamic by mutableStateOf(true)      // Material You: the wallpaper colours on Android 12+
+    var dynamic by mutableStateOf(true)      // Material You: the wallpaper colours on Android 12+ (on by default)
     var seeThrough by mutableStateOf(false)  // Material / AMOLED: the wallpaper shows through the app's background (see-through, like Win11's glass but sharp)
     var corner by mutableStateOf("medium")   // Material corners: small / medium / large
     val cornerDp get() = when (corner) { "small" -> 8.dp; "large" -> 28.dp; else -> 20.dp }
     @Volatile var resolved: PTheme? = null   // the Material look as resolved for this composition (see effective in MainActivity)
     val current get() = resolved ?: theme
-    val accent get() = if (current.id == "amoled" || (current.id == "material" && accentIdx == -1)) Color.White else if (current.id == "oneui" || current.id == "coloros") current.accent else (if (current.material || !current.tabs || current.id == "win10" || current.id == "win11") accentsFor(current.material).getOrNull(accentIdx) ?: current.accent else current.accent)
+    // Material: the resolved look's accent (the wallpaper's with Material You, the picked swatch, or the default orange)
+    val accent get() = if (current.id == "amoled") Color.White else if (current.id == "material" || current.id == "oneui" || current.id == "coloros") current.accent else (if (current.material || !current.tabs || current.id == "win10" || current.id == "win11") accentsFor(current.material).getOrNull(accentIdx) ?: current.accent else current.accent)
         // Windows 11: the accent is drawn half see-through
         .let { if (current.id == "win11" && it != Color.White) it.copy(alpha = .5f) else it }
+}
+
+/** Material's own accent when Material You is off and no swatch is picked: one orange, used everywhere. */
+val MaterialDefaultAccent = Color(0xFFFB8C00)
+
+/**
+ * The whole Material 3 colour scheme of a look. With Material You on and no swatch picked, the wallpaper's scheme as Android makes it
+ * ([dyn], every role from the wallpaper, see developer.android.com "Dynamic color"), on the look's own background. Otherwise every role
+ * (secondary, tertiary, the containers, the surface containers) is made from the one [acc] and the look's greys: a scheme with only
+ * primary set fills the rest with the Material baseline's purple and lilac, which showed up beside the accent.
+ */
+fun lookScheme(th: PTheme, acc: Color, dyn: androidx.compose.material3.ColorScheme? = null): androidx.compose.material3.ColorScheme {
+    if (dyn != null) return dyn.copy(background = th.bg, surface = th.panel, onBackground = th.text, onSurface = th.text, onSurfaceVariant = th.sub,
+        outline = th.line, surfaceContainerHigh = th.panel)
+    fun mix(a: Color, b: Color, k: Float) = androidx.compose.ui.graphics.lerp(a, b, k)
+    val on = onAccent(acc)
+    val container = mix(th.panel, acc, if (th.dark) .28f else .18f)
+    val lift = if (th.dark) Color.White else Color.Black
+    val base = if (th.dark) androidx.compose.material3.darkColorScheme() else androidx.compose.material3.lightColorScheme()
+    return base.copy(
+        primary = acc, onPrimary = on, primaryContainer = container, onPrimaryContainer = th.text, inversePrimary = acc,
+        secondary = acc, onSecondary = on, secondaryContainer = container, onSecondaryContainer = th.text,
+        tertiary = acc, onTertiary = on, tertiaryContainer = container, onTertiaryContainer = th.text,
+        background = th.bg, onBackground = th.text, surface = th.panel, onSurface = th.text,
+        surfaceVariant = th.panel, onSurfaceVariant = th.sub, surfaceTint = acc,
+        inverseSurface = th.text, inverseOnSurface = th.bg,
+        outline = th.line, outlineVariant = th.line,
+        surfaceBright = mix(th.panel, lift, .08f), surfaceDim = th.bg,
+        surfaceContainerLowest = th.bg, surfaceContainerLow = mix(th.bg, th.panel, .5f), surfaceContainer = th.panel,
+        surfaceContainerHigh = mix(th.panel, lift, .04f), surfaceContainerHighest = mix(th.panel, lift, .08f),
+    )
 }
 
 /** Text colour on an accent: black on light accents, white on dark ones. */
@@ -252,8 +285,7 @@ fun WinAlert(onDismissRequest: () -> Unit, title: (@Composable () -> Unit)? = nu
     if (w.id in winButtonLooks) { WinDialog(w, onDismissRequest, title, text, confirmButton, dismissButton, containerColor, noDim, warn, iconKey); return }
     // Material and AMOLED windows use their own accent (black or white); the Windows looks keep the app's accent
     val primary = when { w.tabs -> w.text; w.material -> w.accent; else -> Look.accent }
-    val cs = if (w.dark) darkColorScheme(primary = primary, background = w.bg, surface = w.panel, surfaceContainerHigh = w.panel, onSurface = w.text, onSurfaceVariant = w.sub, outline = w.line)
-        else lightColorScheme(primary = primary, background = w.bg, surface = w.panel, surfaceContainerHigh = w.panel, onSurface = w.text, onSurfaceVariant = w.sub, outline = w.line)
+    val cs = lookScheme(w, primary)
     MaterialTheme(colorScheme = cs) {
         // the Windows looks get a flat window: no tonal lift, the look's own corners, and a thin edge like a real dialog
         val flat = !w.material

@@ -94,7 +94,7 @@ class ToolLook(private val file: String, private val default: String = "amoled")
         val id = get(c)
         Look.theme = Themes.firstOrNull { it.id == id } ?: Themes.first { it.id == "material" }
         Look.mode = if (id == "amoled") "dark" else "system"; Look.windowTheme = if (id == "amoled") "amoled" else "win"; // the accent follows Pulse's own setting: white unless the system palette was switched on there, so it no longer jumps back to orange
-        Look.dynamic = id != "amoled" && com.umutk.pulse.ownPrefs(c, "pulse_settings").getBoolean("dynamic", false); Look.accentIdx = -1
+        Look.dynamic = id != "amoled" && com.umutk.pulse.ownPrefs(c, "pulse_settings").getBoolean("dynamic", true); Look.accentIdx = -1
     }
 }
 val VoiceLook = ToolLook("voice_look")

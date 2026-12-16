@@ -607,10 +607,12 @@ fun SettingsPage() {
                 }
                 if (T.material || !T.tabs || T.id == "win10" || T.id == "win11") {
                     com.umutk.pulse.extras.ui.FlatSection(tr("Accent colour", "Vurgu rengi")) {
-                    // one accent row for every look; with Material You on, the wallpaper picks the colour and the row is greyed out
-                    val lockedByYou = T.material && Look.dynamic && android.os.Build.VERSION.SDK_INT >= 31
+                    // one accent row for every look; the first circle is automatic (the wallpaper's colour with Material You, else the look's own),
+                    // and a picked swatch wins over it, Material You on or off
+                    val lockedByYou = false
+                    val autoAcc = if (T.id == "material") materialYou(T, T.dark)?.primary ?: MaterialDefaultAccent else Themes.firstOrNull { it.id == T.id }?.accent ?: T.accent
                     Row(Modifier.alpha(if (lockedByYou) .38f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(34.dp).background(T.accent, androidx.compose.foundation.shape.CircleShape).then(if (Look.accentIdx == -1) Modifier.border(3.dp, T.text, androidx.compose.foundation.shape.CircleShape) else Modifier).clickable(enabled = !lockedByYou) { Cfg.setAccent(ctx, -1) })
+                        Box(Modifier.size(34.dp).background(autoAcc, androidx.compose.foundation.shape.CircleShape).then(if (Look.accentIdx == -1) Modifier.border(3.dp, T.text, androidx.compose.foundation.shape.CircleShape) else Modifier).clickable(enabled = !lockedByYou) { Cfg.setAccent(ctx, -1) })
                         accentsFor(T.material).forEachIndexed { i, c ->
                             Box(Modifier.size(34.dp).background(c, androidx.compose.foundation.shape.CircleShape).then(if (Look.accentIdx == i) Modifier.border(3.dp, T.text, androidx.compose.foundation.shape.CircleShape) else Modifier).clickable(enabled = !lockedByYou) { Cfg.setAccent(ctx, i) })
                         }
