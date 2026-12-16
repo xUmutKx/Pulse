@@ -63,6 +63,42 @@ object MapProviders {
     /** The last service that answered, for the small "via" line ("" for OpenStreetMap). */
     @Volatile var lastVia = ""
 
+    // ---------------- place details ----------------
+
+    /** What people say about a place: its stars, how many rated it, open now or not, photos and a few reviews (author, stars, text). */
+    class Details(val rating: Double, val count: Int, val openNow: Boolean?, val photos: List<String>, val reviews: List<Triple<String, Int, String>>, val via: String)
+    private val detailMem = java.util.concurrent.ConcurrentHashMap<String, Details>()
+
+    /**
+     * The place's stars, photos and reviews from Google Places with the person's own key, whatever map is on screen (the map style
+     * only draws the map; this is asked separately). Null with no key or nothing found; the free photos (Wikimedia) still show.
+     */
+    suspend fun details(p: Place): Details? = withContext(Dispatchers.IO) {
+        if (!MapKeys.has("google") || p.name.isBlank()) return@withContext null
+        val k = "%.5f,%.5f,%s".format(Locale.US, p.lat, p.lon, p.name)
+        detailMem[k]?.let { return@withContext it }
+        runCatching {
+            val body = JSONObject().put("textQuery", p.name).put("languageCode", lang()).put("maxResultCount", 1)
+                .put("locationBias", JSONObject().put("circle", JSONObject().put("center", JSONObject().put("latitude", p.lat).put("longitude", p.lon)).put("radius", 120.0)))
+            val key = MapKeys.of("google")
+            val o = JSONObject(http("https://places.googleapis.com/v1/places:searchText", body.toString(), mapOf("X-Goog-Api-Key" to key,
+                "X-Goog-FieldMask" to "places.location,places.rating,places.userRatingCount,places.currentOpeningHours.openNow,places.photos.name,places.reviews.rating,places.reviews.text.text,places.reviews.authorAttribution.displayName")))
+            val g = o.optJSONArray("places")?.optJSONObject(0) ?: return@runCatching null
+            // the answer must be the place on the map, not a namesake across town
+            val loc = g.optJSONObject("location")
+            if (loc != null && MapNav.meters(p.lat, p.lon, loc.optDouble("latitude"), loc.optDouble("longitude")) > 250) return@runCatching null
+            val ph = g.optJSONArray("photos")
+            val photos = (0 until minOf(8, ph?.length() ?: 0)).mapNotNull { i -> ph!!.optJSONObject(i)?.optString("name")?.takeIf { it.isNotBlank() } }
+                .map { "https://places.googleapis.com/v1/$it/media?maxWidthPx=480&key=${enc(key)}" }
+            val rv = g.optJSONArray("reviews")
+            val reviews = (0 until minOf(5, rv?.length() ?: 0)).mapNotNull { i -> rv!!.optJSONObject(i)?.let { r ->
+                val t = r.optJSONObject("text")?.optString("text").orEmpty(); if (t.isBlank()) null
+                else Triple(r.optJSONObject("authorAttribution")?.optString("displayName").orEmpty(), r.optInt("rating"), t) } }
+            Details(g.optDouble("rating", 0.0).let { if (it.isNaN()) 0.0 else it }, g.optInt("userRatingCount"),
+                g.optJSONObject("currentOpeningHours")?.let { if (it.has("openNow")) it.optBoolean("openNow") else null }, photos, reviews, "Google")
+        }.getOrNull()?.also { detailMem[k] = it }
+    }
+
     // ---------------- search ----------------
 
     /** Places for [q] near the person: Google, then Mapbox, Yandex, Apple (whichever has a key), then Photon and Nominatim (free). */

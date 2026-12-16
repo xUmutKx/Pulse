@@ -123,21 +123,20 @@ object MapLayers {
         // It starts a little closer than before (crowded streets drew thousands of labels twice), the better-known places win
         // the room first, and the style's own place labels step aside where this one takes over.
         if (src != null && s.getLayer(POI) == null) runCatching {
-            s.addLayer(SymbolLayer(POI, src).withSourceLayer("poi").withProperties(
-                PropertyFactory.textField(Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))),
-                PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
-                PropertyFactory.textSize(11f),
-                PropertyFactory.textColor(if (dark) "#D8DEE6" else "#3A4048"),
-                PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"),
-                PropertyFactory.textHaloWidth(1.4f),
-                PropertyFactory.iconImage(Expression.get("class")),
-                PropertyFactory.iconSize(0.9f),
-                PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
-                PropertyFactory.textAnchor("top"),
-                PropertyFactory.textOptional(true),
-                PropertyFactory.symbolSortKey(Expression.coalesce(Expression.toNumber(Expression.get("rank")), Expression.literal(99))),
-            ).also { it.minZoom = 16.5f })
-            s.layers.forEach { l -> if (l is SymbolLayer && l.id != POI && runCatching { l.sourceLayer }.getOrNull() == "poi") l.maxZoom = 16.5f }
+            // close up in a dense city (Istanbul) every shop has a name: between 16.5 and 17.5 only the better-known places
+            // (low rank) get a label, from 17.5 on all of them, each with room around it so the names stop stacking
+            s.addLayer(SymbolLayer(POI + "-top", src).withSourceLayer("poi").withProperties(*poiProps(dark))
+                .also { it.minZoom = 16.5f; it.maxZoom = 17.5f; it.setFilter(Expression.lte(Expression.coalesce(Expression.toNumber(Expression.get("rank")), Expression.literal(99)), Expression.literal(14))) })
+            s.addLayer(SymbolLayer(POI, src).withSourceLayer("poi").withProperties(*poiProps(dark)).also { it.minZoom = 17.5f })
+            s.layers.forEach { l ->
+                if (l !is SymbolLayer || l.id.startsWith(POI)) return@forEach
+                when (runCatching { l.sourceLayer }.getOrNull()) {
+                    "poi" -> { l.maxZoom = 16.5f; l.setProperties(PropertyFactory.textPadding(6f), PropertyFactory.iconPadding(4f)) }
+                    "housenumber" -> l.minZoom = maxOf(l.minZoom, 18f)
+                    "transportation_name" -> l.setProperties(PropertyFactory.textPadding(8f))
+                    "place" -> l.setProperties(PropertyFactory.textPadding(10f))
+                }
+            }
         }
         if (s.getSource("pulse-saved") == null) s.addSource(GeoJsonSource("pulse-saved", MapBookmarks.geoJson(c)))
         if (s.getLayer("pulse-saved") == null) s.addLayer(CircleLayer("pulse-saved", "pulse-saved").withProperties(
@@ -148,6 +147,24 @@ object MapLayers {
      * The city layer: the borders of provinces, districts and neighbourhoods as dashed lines and the names of cities,
      * towns, districts and neighbourhoods in large letters (from the map's own tiles), shown with its switch.
      */
+    private fun poiProps(dark: Boolean) = arrayOf<org.maplibre.android.style.layers.PropertyValue<*>>(
+        PropertyFactory.textField(Expression.coalesce(Expression.get("name:latin"), Expression.get("name"))),
+        PropertyFactory.textFont(arrayOf("Noto Sans Regular")),
+        PropertyFactory.textSize(11f),
+        PropertyFactory.textMaxWidth(7f),
+        PropertyFactory.textPadding(6f),
+        PropertyFactory.iconPadding(4f),
+        PropertyFactory.textColor(if (dark) "#D8DEE6" else "#3A4048"),
+        PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"),
+        PropertyFactory.textHaloWidth(1.4f),
+        PropertyFactory.iconImage(Expression.get("class")),
+        PropertyFactory.iconSize(0.9f),
+        PropertyFactory.textOffset(arrayOf(0f, 1.1f)),
+        PropertyFactory.textAnchor("top"),
+        PropertyFactory.textOptional(true),
+        PropertyFactory.symbolSortKey(Expression.coalesce(Expression.toNumber(Expression.get("rank")), Expression.literal(99))),
+    )
+
     fun city(s: Style, on: Boolean, dark: Boolean) {
         val src = s.sources.firstOrNull { it is VectorSource }?.id ?: return
         runCatching {

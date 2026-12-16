@@ -540,11 +540,16 @@ object TransitMap {
 @Composable
 fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    remember { Tekulas.init(ctx); 0 }
+    remember { Tekulas.init(ctx); Iett.init(ctx); 0 }
     val bg = if (amoled) Color.Black else T.panel
     val center = remember { map?.cameraPosition?.target }
     val inTekirdag = center == null || Tekulas.inArea(center.latitude, center.longitude)
-    var tab by remember { mutableStateOf(if (inTekirdag) "bus" else "osm") }
+    val inIstanbul = center != null && Iett.inArea(center.latitude, center.longitude)
+    // every city can be picked by hand (Tekirdağ, Istanbul, the lines on OpenStreetMap); the one the map is over opens first
+    var tab by remember { mutableStateOf(if (inIstanbul) "ist" else if (inTekirdag) "bus" else "osm") }
+    var favs by remember { mutableStateOf(TransitFavs.all(ctx)) }
+    var iLines by remember { mutableStateOf<List<Iett.ILine>?>(null) }
+    var selI by remember { mutableStateOf<Iett.ILine?>(null) }
     var q by remember { mutableStateOf("") }
     var lines by remember { mutableStateOf<List<Tekulas.TLine>>(emptyList()) }
     var routes by remember { mutableStateOf<Map<Int, Tekulas.TRoute>>(emptyMap()) }
@@ -556,11 +561,15 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     var dirN by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         Tekulas.pending?.let { selT = it; Tekulas.pending = null }
+        // a favourite tapped under the search box
+        TransitFavs.pending?.let { f -> TransitFavs.pending = null
+            if (f.src == "i") { tab = "ist"; selI = Iett.ILine(f.key, f.name) } else { tab = f.kind.takeIf { it == "minibus" } ?: "bus"; selT = Tekulas.TLine(f.key.toIntOrNull() ?: 0, f.name) } }
         lines = Tekulas.lines(); loaded = true
         if (lines.isNotEmpty()) { val all = Tekulas.allRoutes { d, n -> prog = d to n }; prog = null; routes = all.associateBy { it.line.id } }
     }
     LaunchedEffect(tab) {
-        if ((tab == "minibus" || !inTekirdag) && osm == null && center != null)
+        if (tab == "ist" && iLines == null) iLines = Iett.lines()
+        if ((tab == "minibus" || tab == "osm") && osm == null && center != null)
             osm = MapNav.linesNear(center.latitude, center.longitude, 3000)
     }
     DisposableEffect(style) { onDispose { TransitMap.clear(style) } }
@@ -586,30 +595,44 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     var fitted by remember { mutableIntStateOf(-1) }   // the line the camera was fitted to: a direction change or a refresh does not zoom again
     LaunchedEffect(selT, dirN, style, tracking) {
         val l = selT ?: return@LaunchedEffect
+        selI = null
         val r = Tekulas.route(l); info = r
         val d = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
         if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != l.id) { fitted = l.id; fit(d.path) } }
         det = Tekulas.detail(l)
         if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.short, emptyList()); return@LaunchedEffect }
-        // as fast as the operator updates: the time between two new positions is learnt from the buses' own timestamps, and the next
-        // fetch is made just after the next update is due (between 3 and 30 s; every 5 s until the rhythm is known). Each newer
-        // position arrives right away instead of after a fixed half minute.
-        var newest = 0L; var seenAt = 0L; val gaps = ArrayList<Long>()
+        // a steady rhythm: the buses are asked for every 5 s, always (the wait used to stretch from 3 s to 20 s as it tried to learn
+        // the operator's pace); a bus that moved shows at the next ask
         while (true) {
             val seen = refreshN
             buses = Tekulas.live(det?.code.orEmpty())
             TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path))
-            val n = buses.maxOfOrNull { it.at } ?: 0L; val now = System.currentTimeMillis()
-            if (n > newest) { if (newest > 0) gaps += (n - newest).coerceIn(2_000L, 120_000L); newest = n; seenAt = now; if (gaps.size > 6) gaps.removeAt(0) }
-            val gap = gaps.sorted().getOrNull(gaps.size / 2)
-            val wait = if (gap == null) 5_000L else (seenAt + gap + 700 - now).let { if (it < 1_500) 3_000L else it }.coerceIn(3_000L, 30_000L)
-            val until = now + wait
+            val until = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
+        }
+    }
+    // an Istanbul (İETT) line: its stops both ways, the planned departures and its buses live. İETT updates a bus about every
+    // half minute and allows a limited number of asks an hour, so the buses are asked for every 15 s (the refresh button asks at once)
+    var iNext by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(selI, dirN, style, tracking) {
+        val l = selI ?: return@LaunchedEffect
+        selT = null; selO = null
+        val r = Iett.route(l); info = r
+        val d = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
+        if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != -2) { fitted = -2; fit(d.path) } }
+        iNext = Iett.nextTimes(l, dirN)
+        if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.code, emptyList()); return@LaunchedEffect }
+        while (true) {
+            val seen = refreshN
+            buses = Iett.live(l)
+            TransitMap.vehicles(style, buses, transitColor(l.kind), l.code, listOfNotNull(r?.go?.path, r?.back?.path))
+            val until = System.currentTimeMillis() + 15_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
         }
     }
     // an OpenStreetMap line (a dolmuş, or any line outside Tekirdağ): its stops joined up
     LaunchedEffect(selO, style) {
-        if (selO != null) selT = null
+        if (selO != null) { selT = null; selI = null }
         val o = selO ?: return@LaunchedEffect
         val pts = o.stops.map { doubleArrayOf(it.lon, it.lat) }
         TransitMap.line(style, pts, o.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(o.kind)); TransitMap.vehicles(style, emptyList(), Color.White, "", emptyList()); fit(pts)
@@ -625,26 +648,54 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         Box(Modifier.fillMaxWidth().height(16.dp).clickable { tall = !tall }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(T.sub.copy(alpha = .45f)))
         }
-        val t = selT; val o = selO
+        val t = selT; val o = selO; val il = selI
+        // the open line as a favourite (Tekulaş or İETT)
+        val fav = when { t != null -> TransitFavs.Fav("t", t.id.toString(), t.short, t.name, t.kind); il != null -> TransitFavs.Fav("i", il.code, il.code, il.name, il.kind); else -> null }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (t != null || o != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { selT = null; selO = null; dirN = 0; buses = emptyList(); TransitMap.clear(style) }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 20.dp) }
+            if (t != null || o != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { selT = null; selO = null; selI = null; dirN = 0; buses = emptyList(); TransitMap.clear(style) }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 20.dp) }
             else BusGlyph(size = 24.dp)
             Spacer(Modifier.size(8.dp))
             when {
                 t != null -> { LineBadge(t.short, t.kind); Spacer(Modifier.size(8.dp)); Text(t.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                 o != null -> { LineBadge(o.ref.ifBlank { "•" }, o.kind); Spacer(Modifier.size(8.dp)); Text(o.name.ifBlank { o.ref }, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
+                il != null -> { LineBadge(il.code, il.kind); Spacer(Modifier.size(8.dp)); Text(il.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                 else -> Text(tr("Transit", "Toplu taşıma"), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
+            if (fav != null) { val on = favs.any { it.src == fav.src && it.key == fav.key }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { TransitFavs.toggle(ctx, fav); favs = TransitFavs.all(ctx) }, contentAlignment = Alignment.Center) {
+                    PIcon("star", if (on) Color(0xFFF5B301) else T.sub, 20.dp) } }
             // a line is open: refresh its buses now (in place of the location button); the list: back to where the person is
-            if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (!tracking) tracking = true; refreshN++ }, contentAlignment = Alignment.Center) { PIcon("refresh", T.accent, 20.dp) }
+            if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (!tracking) tracking = true; refreshN++ }, contentAlignment = Alignment.Center) { PIcon("refresh", T.accent, 20.dp) }
             else Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { home() }, contentAlignment = Alignment.Center) { PIcon("location", T.accent, 20.dp) }
-            if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { tracking = !tracking }, contentAlignment = Alignment.Center) { PIcon(if (tracking) "pause" else "play", if (tracking) T.text else T.sub, 20.dp) }
+            if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { tracking = !tracking }, contentAlignment = Alignment.Center) { PIcon(if (tracking) "pause" else "play", if (tracking) T.text else T.sub, 20.dp) }
             if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable {
                 runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.tekulas.com.tr/ulasim/${t.id}/")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }, contentAlignment = Alignment.Center) { PIcon("globe", T.sub, 18.dp) }
             Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { TransitMap.clear(style); onClose() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 18.dp) }
         }
 
+        if (il != null) {
+            val r = info; val d = r?.dir(dirN)
+            if (r != null && r.back.stops.size >= 2 && r.go.stops.size >= 2) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 1 - dirN }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("sort", T.accent, 18.dp); Spacer(Modifier.size(8.dp))
+                Text(d?.label.orEmpty(), color = T.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PIcon("stopwatch", T.sub, 16.dp); Spacer(Modifier.size(6.dp))
+                Text(when { iNext == null -> "…"; iNext!!.isEmpty() -> tr("No timetable for this line", "Bu hattın sefer saatleri yok"); else -> iNext!!.joinToString("  ·  ") },
+                    color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(if (buses.isNotEmpty()) Color(0xFF1E8E52) else T.sub))
+                Spacer(Modifier.size(6.dp))
+                Text(if (buses.isEmpty()) tr("No bus on the line now", "Şu an hatta araç yok") else tr("${buses.size} live", "${buses.size} araç canlı") + "  ·  ${tick} s",
+                    color = T.sub, fontSize = 12.sp)
+            }
+            if (d != null) Text(d.stops.joinToString("  ›  ") { it.name }, color = T.sub, fontSize = 11.sp, maxLines = if (tall) 40 else 3, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+            else if (info == null) Text("…", color = T.sub, fontSize = 12.sp)
+            return@Column
+        }
         if (t != null) {
             val r = info; val d = r?.dir(dirN)
             if (r != null && r.back.stops.size >= 2 && r.go.stops.size >= 2) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 1 - dirN }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -674,20 +725,46 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         }
 
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (inTekirdag) {
-                PChip(tab == "bus", tr("Bus", "Otobüs") + " " + lines.count { it.kind == "bus" }) { tab = "bus" }
-                PChip(tab == "minibus", tr("Minibus / dolmuş", "Minibüs / dolmuş") + " " + lines.count { it.kind == "minibus" }) { tab = "minibus" }
-            }
-            if (!inTekirdag) PChip(tab == "osm", tr("Lines", "Hatlar")) { tab = "osm" }
+            // the city the map is over comes first; the others can always be picked
+            val ist = @Composable { PChip(tab == "ist", tr("Istanbul İETT", "İstanbul İETT") + (iLines?.size?.let { " $it" } ?: "")) { tab = "ist" } }
+            if (inIstanbul) ist()
+            PChip(tab == "bus", tr("Tekirdağ bus", "Tekirdağ otobüs") + " " + lines.count { it.kind == "bus" }) { tab = "bus" }
+            PChip(tab == "minibus", tr("Minibus / dolmuş", "Minibüs / dolmuş") + " " + lines.count { it.kind == "minibus" }) { tab = "minibus" }
+            if (!inIstanbul) ist()
+            PChip(tab == "osm", tr("Lines nearby", "Yakındaki hatlar")) { tab = "osm" }
+        }
+        // starred lines first, one tap away
+        if (favs.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("star", Color(0xFFF5B301), 16.dp)
+            favs.forEach { f -> LineBadge(f.short, f.kind, Modifier.clickable {
+                dirN = 0; if (f.src == "i") { tab = "ist"; selI = Iett.ILine(f.key, f.name) } else selT = lines.firstOrNull { it.id.toString() == f.key } ?: Tekulas.TLine(f.key.toIntOrNull() ?: 0, f.name)
+            }) }
         }
         PField(q, { q = it }, tr("Line or stop", "Hat veya durak"), Modifier.fillMaxWidth())
         prog?.let { (d, n) -> Text(tr("Getting the lines $d/$n", "Hatlar alınıyor $d/$n"), color = T.sub, fontSize = 12.sp) }
         val ql = q.trim().lowercase(Locale("tr", "TR"))
-        if (tab == "bus" || tab == "minibus") {
+        if (tab == "ist") {
+            val all = iLines
+            val shown = all.orEmpty().filter { ql.isEmpty() || (it.code + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) }
+                .sortedBy { l -> if (favs.any { it.src == "i" && it.key == l.code }) 0 else 1 }
+            when {
+                all == null -> Text("…", color = T.sub, fontSize = 13.sp)
+                all.isEmpty() -> Text(tr("İETT's lines could not be fetched.", "İETT hatları alınamadı."), color = T.sub, fontSize = 13.sp)
+            }
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                items(shown, key = { it.code }) { l ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 0; selI = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(l.code, l.kind); Spacer(Modifier.size(10.dp))
+                        Text(l.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (favs.any { it.src == "i" && it.key == l.code }) PIcon("star", Color(0xFFF5B301), 14.dp)
+                    }
+                }
+            }
+        } else if (tab == "bus" || tab == "minibus") {
             val shown = lines.filter { it.kind == tab }.filter { l ->
                 ql.isEmpty() || l.name.lowercase(Locale("tr", "TR")).contains(ql) ||
                     routes[l.id]?.let { r -> (r.go.stops + r.back.stops).any { it.name.lowercase(Locale("tr", "TR")).contains(ql) } } == true
-            }.sortedBy { near[it.id] ?: 1e9 }
+            }.sortedWith(compareBy({ l -> if (favs.any { it.src == "t" && it.key == l.id.toString() }) 0 else 1 }, { near[it.id] ?: 1e9 }))
             if (loaded && lines.isEmpty()) Text(tr("The lines could not be fetched.", "Hatlar alınamadı."), color = T.sub, fontSize = 13.sp)
             val extra = if (tab == "minibus") osm.orEmpty().filter { it.kind == "share_taxi" || it.kind == "minibus" }
                 .filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) }.distinctBy { it.ref + "|" + it.name } else emptyList()
