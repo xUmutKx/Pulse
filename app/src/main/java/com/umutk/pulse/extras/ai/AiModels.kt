@@ -22,15 +22,43 @@ class AiModel(
     val path: String? = null,
     /** A vision model: the file that lets it see pictures (llama.cpp's mmproj), downloaded with the model. */
     val projector: Projector? = null,
-)
+    /** A LiteRT-LM model (Gemma 4, Gemma 3n): it sees pictures / hears audio by itself, without a projector file. */
+    val seesItself: Boolean = false, val hears: Boolean = false,
+    /** The context it can hold (LiteRT-LM models), in tokens. */
+    val context: Int = 0,
+) {
+    /** Runs on LiteRT-LM (the engine of Google AI Edge Gallery), not on llama.cpp. */
+    val litert: Boolean get() = file.endsWith(".litertlm", true)
+    /** Can be asked about a picture. */
+    val sees: Boolean get() = projector != null || seesItself
+}
 
 /** The vision part of a vision model: its file, where it comes from and its size. */
 class Projector(val file: String, val url: String, val bytes: Long)
 
 private fun hf(repo: String, file: String) = "https://huggingface.co/$repo/resolve/main/$file"
+/** A file at a fixed commit of its repo (the way Google AI Edge Gallery pins its models). */
+private fun hfAt(repo: String, commit: String, file: String) = "https://huggingface.co/$repo/resolve/$commit/$file?download=true"
+
+/**
+ * The LiteRT-LM models of Google AI Edge Gallery's list (model_allowlist 1.0.24): ready for Android, quantized by Google, GPU by default.
+ * Gemma 4 E2B / E4B see pictures and video frames, hear audio and hold 32K tokens.
+ */
+val LITERT_MODELS = listOf(
+    AiModel("gemma4-e2b-lrt", "chat", "Gemma 4 E2B", "gemma-4-E2B-it.litertlm", hfAt("litert-community/gemma-4-E2B-it-litert-lm", "6e5c4f1e395deb959c494953478fa5cec4b8008f", "gemma-4-E2B-it.litertlm"), 2_588_147_712, "Gemma 4 (Apache 2.0)",
+        note = "Sees, hears, 32K context · LiteRT-LM", seesItself = true, hears = true, context = 32000),
+    AiModel("gemma4-e4b-lrt", "chat", "Gemma 4 E4B", "gemma-4-E4B-it.litertlm", hfAt("litert-community/gemma-4-E4B-it-litert-lm", "28299f30ee4d43294517a4ac93abd6163412f07f", "gemma-4-E4B-it.litertlm"), 3_659_530_240, "Gemma 4 (Apache 2.0)",
+        note = "Best answers, 12 GB phones · LiteRT-LM", seesItself = true, hears = true, context = 32000),
+    AiModel("gemma3n-e2b-lrt", "chat", "Gemma 3n E2B", "gemma-3n-E2B-it-int4.litertlm", hfAt("google/gemma-3n-E2B-it-litert-lm", "ba9ca88da013b537b6ed38108be609b8db1c3a16", "gemma-3n-E2B-it-int4.litertlm"), 3_655_827_456, "Gemma terms (Hugging Face sign-in)",
+        note = "Sees, hears · LiteRT-LM", seesItself = true, hears = true, context = 4096),
+    AiModel("gemma3n-e4b-lrt", "chat", "Gemma 3n E4B", "gemma-3n-E4B-it-int4.litertlm", hfAt("google/gemma-3n-E4B-it-litert-lm", "297ed75955702dec3503e00c2c2ecbbf475300bc", "gemma-3n-E4B-it-int4.litertlm"), 4_919_541_760, "Gemma terms (Hugging Face sign-in)",
+        note = "Sees, hears · LiteRT-LM", seesItself = true, hears = true, context = 4096),
+    AiModel("gemma3-1b-lrt", "chat", "Gemma 3 1B (LiteRT)", "gemma3-1b-it-int4.litertlm", hfAt("litert-community/Gemma3-1B-IT", "42d538a932e8d5b12e6b3b455f5572560bd60b2c", "gemma3-1b-it-int4.litertlm"), 584_417_280, "Gemma terms",
+        note = "Small, quick on the GPU · LiteRT-LM", context = 1024),
+)
 
 /** The catalog: small to large. Uncensored ones are "abliterated" builds (the refusal direction removed from the weights). */
-val CHAT_MODELS = listOf(
+val CHAT_MODELS = LITERT_MODELS + listOf(
     AiModel("qwen25-05b", "chat", "Qwen 2.5 0.5B", "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf", hf("bartowski/Qwen2.5-0.5B-Instruct-GGUF", "Qwen2.5-0.5B-Instruct-Q4_K_M.gguf"), 397_808_192, "Apache 2.0",
         note = "Very small, quick on any phone"),
     AiModel("gemma3-1b", "chat", "Gemma 3 1B", "google_gemma-3-1b-it-Q4_K_M.gguf", hf("bartowski/google_gemma-3-1b-it-GGUF", "google_gemma-3-1b-it-Q4_K_M.gguf"), 806_058_496, "Gemma terms"),
@@ -101,7 +129,7 @@ object Device {
         return when { need <= ram * .28 -> 2; need <= ram * .45 -> 1; else -> 0 }
     }
     /** The best model this phone runs well. */
-    fun recommended(c: Context, list: List<AiModel>): AiModel? = list.filter { !it.uncensored && fit(c, it) == 2 }.maxByOrNull { it.bytes } ?: list.minByOrNull { it.bytes }
+    fun recommended(c: Context, list: List<AiModel>): AiModel? = list.filter { !it.uncensored && fit(c, it) == 2 && (!it.litert || Lrt.available) }.maxByOrNull { it.bytes } ?: list.minByOrNull { it.bytes }
 }
 
 /** Where the models live: Download/PulseAI (shared, they survive a reinstall and other apps can use them). */
@@ -200,8 +228,18 @@ object Store {
         AiModel(o.getString("id"), o.getString("kind"), o.getString("name"), o.getString("file"), o.getString("url"), o.getLong("bytes"), o.getString("license"), o.optBoolean("unc"), path = o.optString("path").ifEmpty { null })
     }.getOrNull() }
     /** Every model of a kind this phone knows: the catalog and the remembered ones. */
-    fun known(c: Context, kind: String): List<AiModel> = (if (kind == "chat") CHAT_MODELS else SPEECH_MODELS) + extras(c).filter { it.kind == kind }
+    fun known(c: Context, kind: String): List<AiModel> = ((if (kind == "chat") CHAT_MODELS else SPEECH_MODELS) + extras(c).filter { it.kind == kind })
+        .filter { !it.litert || Lrt.available } // the lite build has no LiteRT-LM
 
+    /** What the LiteRT-LM models run on: "auto" (GPU, then CPU), "gpu", "cpu" or "npu" (falls back to GPU, then CPU). The GPU is the default. */
+    fun accel(c: Context): String = sp(c).getString("accel", "auto") ?: "auto"
+    fun setAccel(c: Context, v: String) { sp(c).edit().putString("accel", v).apply() }
+    /** The tokens a LiteRT-LM chat holds: as much as the model takes and the phone's memory allows (long code and long chats fit). */
+    fun contextFor(c: Context, m: AiModel): Int {
+        val ram = Device.ramBytes(c) / 1_000_000_000.0
+        val cap = when { ram >= 11 -> 16384; ram >= 7 -> 8192; ram >= 5 -> 4096; else -> 2048 }
+        return if (m.context > 0) minOf(m.context, cap) else cap
+    }
     fun active(c: Context, kind: String): String? = sp(c).getString("active_$kind", null)
     fun setActive(c: Context, kind: String, id: String) { sp(c).edit().putString("active_$kind", id).apply() }
     fun customUri(c: Context, kind: String): Uri? = sp(c).getString("custom_$kind", null)?.let(Uri::parse)
@@ -247,7 +285,7 @@ fun phoneModels(c: Context): List<AiModel> {
     val dirs = if (chosen != null) listOf(chosen) else listOf(File(root, "Download"), Store.dir, root)
     val seen = HashSet<String>()
     fun skip(f: File) = f.name.startsWith(".") || (f.parentFile?.name == "Android" && (f.name == "data" || f.name == "obb"))
-    return dirs.flatMap { d -> d.walkTopDown().maxDepth(8).onEnter { !skip(it) }.filter { it.isFile && (it.name.endsWith(".gguf", true) || (it.name.startsWith("ggml-") && it.name.endsWith(".bin"))) }.toList() }
+    return dirs.flatMap { d -> d.walkTopDown().maxDepth(8).onEnter { !skip(it) }.filter { it.isFile && (it.name.endsWith(".gguf", true) || it.name.endsWith(".litertlm", true) || (it.name.startsWith("ggml-") && it.name.endsWith(".bin"))) }.toList() }
         .filter { seen.add(it.canonicalPath) && CHAT_MODELS.none { m -> m.file == it.name } && SPEECH_MODELS.none { m -> m.file == it.name } }
         .map { f -> AiModel("file:" + f.path, if (f.name.endsWith(".bin")) "speech" else "chat", f.nameWithoutExtension, f.name, "", f.length(), "?", path = f.path) }
 }

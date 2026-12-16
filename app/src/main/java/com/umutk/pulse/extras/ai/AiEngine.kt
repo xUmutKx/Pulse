@@ -17,6 +17,12 @@ object AiEngine {
     var loadedId: String? = null; private set
     /** The loaded model can see pictures (its vision part is in). */
     var vision = false; private set
+    /** The loaded model runs on LiteRT-LM (Gemma 4 and the other Gallery models), not on llama.cpp. */
+    var onLrt = false; private set
+    /** Why the last model did not open (shown in the chat). */
+    var lastError: String? = null; private set
+    /** What the model runs on, for the chat's header: "GPU", "CPU", "NPU" (LiteRT-LM) or "" (llama.cpp, the CPU). */
+    val runsOn: String get() = if (onLrt) Lrt.backend else ""
     private val lock = Mutex()
 
     fun engine(c: Context): InferenceEngine = AiChat.getInferenceEngine(c.applicationContext)
@@ -45,7 +51,8 @@ object AiEngine {
 
     /** The model a vision question should use: [chosenModel] when it can see, else a vision model already on the phone (null when there is none). */
     fun visionModel(c: Context): AiModel? {
-        chosenModel(c)?.takeIf { it.projector != null && Store.has(c, it) }?.let { return it }
+        chosenModel(c)?.takeIf { it.sees && Store.has(c, it) }?.let { return it }
+        Store.known(c, "chat").firstOrNull { it.seesItself && Store.has(c, it) }?.let { return it }
         return Store.known(c, "chat").firstOrNull { it.projector != null && Store.has(c, it) && Store.projectorFile(it.projector).isFile }
     }
 
@@ -59,9 +66,23 @@ object AiEngine {
      */
     suspend fun start(c: Context, system: String, use: AiModel? = null): Boolean = lock.withLock {
         if (!aiSupported) return false
+        lastError = null
+        val want = use?.id ?: chosenId(c) ?: return false
+        val model = use ?: Store.known(c, "chat").firstOrNull { it.id == want }
+        // a LiteRT-LM model: llama.cpp lets go of its model first (two big models at once do not fit), then LiteRT-LM opens it on the GPU (else the CPU)
+        if (model != null && model.litert) {
+            if (!Lrt.available) { lastError = tr("LiteRT-LM is not in this build", "LiteRT-LM bu sürümde yok"); return false }
+            if (!onLrt) runCatching { val e0 = engine(c); if (e0.state.value.isModelLoaded) e0.cleanUp() }
+            val path = Store.openPath(c, model) { keep(it) } ?: return false
+            val err = Lrt.load(c, path, Store.accel(c), model.sees, model.hears, Store.contextFor(c, model))
+            if (err != null) { lastError = err; onLrt = false; loadedId = null; return false }
+            if (!Lrt.newChat(system)) { lastError = "LiteRT-LM"; return false }
+            onLrt = true; loadedId = model.id; vision = model.sees
+            return true
+        }
+        if (onLrt) { Lrt.close(); onLrt = false; loadedId = null }
         val e = engine(c)
         e.state.first { it !is InferenceEngine.State.Uninitialized && it !is InferenceEngine.State.Initializing }
-        val want = use?.id ?: chosenId(c) ?: return false
         if (want == loadedId && e.state.value is InferenceEngine.State.ModelReady && system.isNotBlank() &&
             runCatching { e.restartConversation(system) }.isSuccess) return true
         if (e.state.value.isModelLoaded || e.state.value is InferenceEngine.State.Error) runCatching { e.cleanUp() }
@@ -87,11 +108,24 @@ object AiEngine {
      * is the model's own, thinking included (the chat shows it folded); without it whatever the model thinks never reaches the caller.
      */
     fun ask(c: Context, text: String, max: Int = 2048, think: Boolean = false, raw: Boolean = think): Flow<String> =
-        engine(c).sendUserPrompt(question(c, text, think), max).let { if (raw) it else answerOnly(it) }
+        (if (onLrt) Lrt.ask(text, max = max) else engine(c).sendUserPrompt(question(c, text, think), max)).let { if (raw) it else answerOnly(it) }
+
+    /** A question with pictures (JPEG/PNG bytes: a photo or a video's frames) and audio clips (WAV): LiteRT-LM models only. */
+    fun askMedia(c: Context, text: String, pictures: List<ByteArray>, clips: List<ByteArray>, max: Int = 4096): Flow<String> =
+        if (onLrt) answerOnly(Lrt.ask(text, pictures.filter { Lrt.vision }, clips.filter { Lrt.audio }, max)) else ask(c, text, max)
+
+    /** The loaded model hears audio clips. */
+    val hears: Boolean get() = onLrt && Lrt.audio
+
+    /** How full the conversation is, 0..1 (LiteRT-LM counts its tokens; for llama.cpp [chars] of text are guessed at about 3.5 a token in 4096). */
+    fun fullness(chars: Int): Float = if (onLrt) Lrt.tokens().toFloat() / Lrt.maxTokens.coerceAtLeast(1) else chars / 3.5f / 4096f
+
+    /** The longest answer worth asking for: long enough for a whole file of code. */
+    fun answerRoom(): Int = if (onLrt) (Lrt.maxTokens / 2).coerceIn(1024, 8192) else 2048
 
     /** A question about a picture (JPEG bytes): only for a model that can see (see [vision]). */
     fun askPicture(c: Context, text: String, picture: ByteArray, max: Int = 2048, think: Boolean = false, raw: Boolean = think): Flow<String> =
-        engine(c).sendUserPromptWithImage(question(c, text, think), picture, max).let { if (raw) it else answerOnly(it) }
+        (if (onLrt) Lrt.ask(text, listOf(picture), max = max) else engine(c).sendUserPromptWithImage(question(c, text, think), picture, max)).let { if (raw) it else answerOnly(it) }
 
     /** One answer to one question in a fresh conversation (the text tools): the answer only, never the thinking. */
     suspend fun once(c: Context, system: String, text: String, max: Int = 512): String? {
