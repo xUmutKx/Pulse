@@ -152,7 +152,7 @@ object FileJobs {
     fun deleteTracked(ctx: Context, files: List<File>) {
         // no walk before deleting (counting a big folder took as long as deleting it): progress counts the selected items
         val total = files.size.toLong()
-        if (total <= 3 && files.none { it.isDirectory }) { files.forEach { it.delete() }; return }
+        if (total <= 3 && files.none { it.isDirectory }) { files.forEach { deleteHard(it) }; scanGone(ctx, files); return }
         val job = begin(ctx, tr("Deleting", "Siliniyor"), total)
         // shared storage answers each delete slowly (FUSE): many deletes side by side, and a folder goes to the native rm, which is far faster than walking it here
         val pool = java.util.concurrent.Executors.newFixedThreadPool(12)
@@ -160,16 +160,34 @@ object FileJobs {
             files.map { f ->
                 pool.submit {
                     if (job.cancelled) return@submit
-                    if (!f.isDirectory) f.delete()
-                    else {
-                        runCatching { ProcessBuilder("rm", "-rf", f.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }
-                        if (f.exists()) f.deleteRecursively()
-                    }
+                    deleteHard(f)
                     job.done.incrementAndGet()
                 }
             }.forEach { runCatching { it.get() } }
         } finally { pool.shutdown() }
+        scanGone(ctx, files)
         end(ctx, job, if (job.cancelled) tr("Delete cancelled", "Silme iptal edildi") else tr("Deleted $total items", "$total öğe silindi"))
+    }
+
+    /**
+     * Deletes [f] for good. Shared storage (FUSE) can refuse the last step for a moment (the empty folder, or a file the media index still holds),
+     * which left an empty 0 B entry behind in the list: what is still there is tried again a few times.
+     */
+    fun deleteHard(f: File) {
+        repeat(6) { n ->
+            if (!f.exists()) return
+            if (f.isDirectory) {
+                runCatching { ProcessBuilder("rm", "-rf", f.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }
+                if (f.exists()) f.deleteRecursively()
+            } else f.delete()
+            if (f.exists() && n < 5) Thread.sleep(120L * (n + 1))
+        }
+    }
+
+    /** Tells the media index the files are gone, so Recent and the Files home drop them at once (they kept a row for a deleted file). */
+    fun scanGone(ctx: Context, files: List<File>) {
+        val paths = files.filter { !it.exists() }.map { it.path }
+        if (paths.isNotEmpty()) runCatching { android.media.MediaScannerConnection.scanFile(ctx.applicationContext, paths.toTypedArray(), null, null) }
     }
 }
 

@@ -3547,7 +3547,7 @@ private fun emojiTh(th: KbTheme): KbTheme {
 /** The preview of the copied item held in the bar's right slot: the whole text (scrolls), the picture large, a video with a small playing animation. */
 @Composable
 private fun SlotPreview(st: KbState, th: KbTheme) {
-    val close = { st.previewText = null; st.previewShot = false }
+    val close = { st.previewText = null; st.previewShot = false; st.previewList = emptyList() }
     // the picture in its real size (the bar keeps a small one), up to 1600 px; HEIC and the other formats the phone reads come through the decoder too
     val path = st.previewPath
     val big by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path, st.previewShot) {
@@ -3581,7 +3581,26 @@ private fun SlotPreview(st: KbState, th: KbTheme) {
     androidx.compose.ui.window.Popup(popupPositionProvider = place, onDismissRequest = close, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
         Box(Modifier.padding(8.dp).widthIn(max = maxW).clip(RoundedCornerShape(16.dp)).background(th.bg).border(1.dp, th.text.copy(alpha = .18f), RoundedCornerShape(16.dp)).clickable { close() }.padding(10.dp), contentAlignment = Alignment.Center) {
             val txt = st.previewText
-            if (txt != null) Text(txt, color = th.text, fontSize = 14.sp, maxLines = 14, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()))
+            val many = st.previewList
+            // a stack of files: what is in it, one row each (its kind, its name, its size); a tap on the bar sends them all
+            if (txt == null && many.size > 1) Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                Text(com.umutk.pulse.tr("${many.size} files", "${many.size} dosya"), color = th.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
+                many.forEach { p ->
+                    val f = java.io.File(p)
+                    val ext = f.extension.uppercase().take(4).ifEmpty { "FILE" }
+                    val b = com.umutk.pulse.features.exBadgeOf(ext)
+                    val tn = b?.first ?: th.sub
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black).border(1.dp, tn.copy(alpha = .6f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                            if (b != null) Icon(b.second, null, tint = tn, modifier = Modifier.size(16.dp))
+                            else Text(ext.take(3), color = tn, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Text(f.name, color = th.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                        Text(kbSize(f.length()), color = th.sub, fontSize = 12.sp, maxLines = 1)
+                    }
+                }
+            }
+            else if (txt != null) Text(txt, color = th.text, fontSize = 14.sp, maxLines = 14, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()))
             else (big ?: st.shotThumb)?.let { bmp ->
                 val ratio = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(.3f, 3f)
                 Box(Modifier.heightIn(max = 336.dp).fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(10.dp))
@@ -3597,6 +3616,8 @@ private fun SlotPreview(st: KbState, th: KbTheme) {
     }
 }
 
+
+private fun kbSize(b: Long): String = when { b >= 1L shl 30 -> "%.1f GB".format(b / 1073741824.0); b >= 1L shl 20 -> "%.1f MB".format(b / 1048576.0); b >= 1024 -> "${b / 1024} KB"; else -> "$b B" }
 
 /** The apps of the phone in the keyboard (from WM Keyboard's idea, MIT): a tap opens one; the letters typed before the cursor filter the list. */
 @Composable

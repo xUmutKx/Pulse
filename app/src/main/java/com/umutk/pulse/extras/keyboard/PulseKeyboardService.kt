@@ -1062,29 +1062,34 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private val filesTaken = LinkedHashSet<Long>()
 
     /** Any other file just downloaded (a PDF, an archive, a document, an APK) waits in the right slot too, for a chat that takes files. */
+    /** When the files waiting in the bar's slot came in as new files (not a copy): newer files that come within a short while join them as one stack. */
+    private var fileStackAt = 0L
+    private var fileStackPaths: Set<String> = emptySet()
+
     private suspend fun checkFile(maxAge: Int = 60) {
         if (st.incognito || android.os.Build.VERSION.SDK_INT < 29) return
-        val hit = withContext(Dispatchers.IO) {
+        val partialName: (String) -> Boolean = { name -> name.startsWith(".") || name.startsWith("temp_") || listOf(".part", ".crdownload", ".tmp", ".pending").any { name.endsWith(it, true) } }
+        // every new file of the last moments, not only the newest: several files made together (three zips, the parts of a split file) wait as one stack
+        val hits: List<Triple<Long, String, String>> = withContext(Dispatchers.IO) {
             // the whole file list first (a file made in any folder), the Downloads list when the phone does not show that one
             listOf(android.provider.MediaStore.Files.getContentUri("external"), android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI).firstNotNullOfOrNull { D -> runCatching {
                 val cols = arrayOf(android.provider.MediaStore.Downloads._ID, android.provider.MediaStore.Downloads.DISPLAY_NAME, android.provider.MediaStore.Downloads.DATE_MODIFIED, android.provider.MediaStore.Downloads.MIME_TYPE, android.provider.MediaStore.Downloads.DATA, android.provider.MediaStore.Downloads.SIZE, android.provider.MediaStore.Downloads.DATE_ADDED)
                 val q = android.os.Bundle().apply {
                     putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(android.provider.MediaStore.Downloads.DATE_ADDED))
                     putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
-                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 6)
+                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 16)
                 }
-                var out: Triple<Long, String, String>? = null
+                val out = ArrayList<Triple<Long, String, String>>()
                 contentResolver.query(D, cols, q, null)?.use { c ->
-                    while (c.moveToNext() && out == null) {
+                    while (c.moveToNext() && out.size < 12) {
                         val id = c.getLong(0); val name = c.getString(1).orEmpty(); val mime = c.getString(3) ?: "application/octet-stream"; val path = c.getString(4).orEmpty()
                         // a download keeps the server's date as its "modified" time: the time it reached the phone counts
                         val age = System.currentTimeMillis() / 1000 - maxOf(c.getLong(2), c.getLong(6))
                         // pictures and videos have their own lookups; half-written downloads and Pulse's own temporary files are left alone
-                        val partial = name.startsWith(".") || name.startsWith("temp_") || listOf(".part", ".crdownload", ".tmp", ".pending").any { name.endsWith(it, true) }
-                        if (id !in filesTaken && age in 0..maxAge && !partial && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile) out = Triple(id, path, mime)
+                        if (id !in filesTaken && age in 0..maxAge && !partialName(name) && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile) out += Triple(id, path, mime)
                     }
                 }
-                out
+                out.takeIf { it.isNotEmpty() }
             }.getOrNull() } ?: runCatching {
                 // the file list leaves out other apps' files that are not media (an APK, a zip, a PDF a browser saved): the Download folder itself is looked at
                 if (!android.os.Environment.isExternalStorageManager()) return@runCatching null
@@ -1092,22 +1097,57 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val now = System.currentTimeMillis()
                 (listOf(dl) + (dl.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") } ?: emptyList())).asSequence()
                     .flatMap { (it.listFiles() ?: emptyArray()).asSequence() }
-                    .filter { f -> f.isFile && f.length() > 0 && !f.name.startsWith(".") && !f.name.startsWith("temp_") && listOf(".part", ".crdownload", ".tmp", ".pending").none { f.name.endsWith(it, true) } && (now - f.lastModified()) in 0..maxAge * 1000L }
+                    .filter { f -> f.isFile && f.length() > 0 && !partialName(f.name) && (now - f.lastModified()) in 0..maxAge * 1000L }
                     .map { f -> f to (android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: if (f.extension.equals("apk", true)) "application/vnd.android.package-archive" else "application/octet-stream") }
                     .filter { (_, m) -> !m.startsWith("image/") && !m.startsWith("video/") }
-                    .maxByOrNull { it.first.lastModified() }
-                    ?.let { (f, m) -> Triple(-(f.path.hashCode().toLong() xor f.lastModified()), f.path, m) }
-                    ?.takeIf { it.first !in filesTaken }
+                    .sortedByDescending { it.first.lastModified() }.take(12)
+                    .map { (f, m) -> Triple(-(f.path.hashCode().toLong() xor f.lastModified()), f.path, m) }
+                    .filter { it.first !in filesTaken }.toList()
             }.getOrNull()
-        } ?: return
-        val (id, path, mime) = hit
-        filesTaken += id
-        while (filesTaken.size > 20) filesTaken.remove(filesTaken.first())
-        quickClip = null; shotItem = null; shotVideo = java.io.File(path); shotVideoMime = mime
-        shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-        st.shotThumb = null; st.shotVideo = false; st.shotFile = java.io.File(path).extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = java.io.File(path).name
+        }.orEmpty()
+        if (hits.isEmpty()) return
+        hits.forEach { filesTaken += it.first }
+        while (filesTaken.size > 40) filesTaken.remove(filesTaken.first())
+        val now = SystemClock.uptimeMillis()
+        // files still waiting in the slot from the last look (not pasted, not a picture) are kept: the new ones join them, so a set that lands over a few seconds is one stack
+        val waiting = if (fileStackAt > 0 && now - fileStackAt < 20_000 && shotItem == null && st.shotThumb == null && !st.shotVideo && shotVideo != null)
+            (if (shotGroup.size > 1) shotGroup else listOfNotNull(shotVideo)).filter { it.path in fileStackPaths && it.isFile && it.length() > 0 } else emptyList()
+        val fresh = hits.map { java.io.File(it.second) }
+        val all = (fresh + waiting).distinctBy { it.path }.sortedBy { it.name.lowercase() }.take(12)
+        val newest = hits.first()
+        val first = all.first()
+        fileStackAt = now; fileStackPaths = all.map { it.path }.toSet()
+        quickClip = null; shotItem = null; shotVideo = first; shotVideoMime = if (all.size == 1) newest.third else (android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(first.extension.lowercase()) ?: "application/octet-stream")
+        shotGroup = if (all.size > 1) all else emptyList(); st.shotCount = shotGroup.size; st.shotThumbs = emptyList()
+        shotAt = now; shotPinned = false; st.quickPinned = false
+        st.shotThumb = null; st.shotVideo = false; st.shotVideoPath = ""
+        st.shotFile = first.extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = first.name
+        st.shotExts = if (all.size > 1) all.map { it.extension.uppercase().take(4).ifEmpty { "FILE" } } else emptyList()
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
+    }
+
+    /** Several files at once into the field: the ones it takes go in one after the other; when it takes no files, all of them go on the clipboard together and are pasted with one paste. */
+    private fun pasteFiles(files: List<java.io.File>) {
+        val info = currentInputEditorInfo
+        val types = if (info != null) androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info) else emptyArray()
+        fun mimeOf(f: java.io.File) = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: java.net.URLConnection.guessContentTypeFromName(f.name) ?: "application/octet-stream"
+        val takesAll = types.any { it == "*/*" } || files.all { f -> val k = mimeOf(f).substringBefore('/'); types.any { it.startsWith("$k/") } }
+        if (takesAll) {
+            scope.launch { for (f in files) { pasteVideo(f, mimeOf(f)); delay(450) } }
+            return
+        }
+        finishWord("", false)
+        val ok = runCatching {
+            val uris = files.map { androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", it) }
+            val clip = android.content.ClipData(files.first().name, files.map { mimeOf(it) }.distinct().toTypedArray(), android.content.ClipData.Item(uris.first()))
+            uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
+            lastClipSig = "paste|" + files.first().name
+            clipboard?.setPrimaryClip(clip)
+            currentInputConnection?.performContextMenuAction(android.R.id.paste) == true
+        }.getOrDefault(false)
+        if (ok) st.panel = "keys"
+        else android.widget.Toast.makeText(this, com.umutk.pulse.tr("This field takes no files", "Bu alan dosya kabul etmiyor"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** Pastes the video or picture [f] into the field when the field takes that kind (a chat that sends them), straight from where it is, through Pulse's file provider. */
@@ -2677,7 +2717,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val w = slotWords.getOrNull(i).orEmpty()
         // the copied item in the right slot: held, a preview opens above the bar (the text in full, the picture bigger, the video playing)
         val sl = st.slots.getOrNull(i).orEmpty()
-        if (sl.startsWith("\u0002")) { st.previewPath = shotItem?.image ?: shotVideo?.path ?: ""; st.previewShot = true; return }
+        if (sl.startsWith("\u0002")) { st.previewList = if (shotGroup.size > 1) shotGroup.map { it.path } else emptyList(); st.previewPath = shotItem?.image ?: shotVideo?.path ?: ""; st.previewShot = true; return }
         if (sl.startsWith("\u0001") && !sl.startsWith("\u0001🔑")) { quickClip?.let { st.previewText = it; return } }
         if (KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(w)) {
             val query = word.toString().ifBlank { prevWord.orEmpty() }
@@ -2832,7 +2872,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (word.isNotEmpty()) finishWord("", false)
             val v = shotVideo
             val grp = shotGroup
-            if (v != null && grp.size > 1) {
+            if (v != null && grp.size > 1 && st.shotThumb == null && !st.shotVideo) {
+                // a stack of files (zips, the parts of a split file, documents): all of them with one tap
+                pasteFiles(grp.toList())
+                fileStackAt = 0L
+            } else if (v != null && grp.size > 1) {
                 // a stack: every picture goes into the field, one after the other
                 val items = grp.toList()
                 scope.launch {

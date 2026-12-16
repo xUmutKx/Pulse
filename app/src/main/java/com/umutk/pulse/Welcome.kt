@@ -362,6 +362,9 @@ private val WHATS_NEW = listOf(
     "camera" to tr("Camera: every mode on the strip (no More page), no freeze when switching lenses, Expert RAW with Pro controls and a JPEG beside the DNG.", "Kamera: tüm modlar çubukta (Diğer sayfası yok), lens geçişinde donma yok, Pro ayarlı Expert RAW ve DNG yanında JPEG."),
     "person" to tr("New Portrait mode: background blur, Studio, Color point and Low-key mono; selfie flash lights the screen for the front camera.", "Yeni Portre modu: arka plan bulanıklığı, Stüdyo, Renk noktası ve Karanlık mono; ön kamerada ekran flaşı."),
     "palette" to tr("Material You is on by default with your wallpaper's colours; off, Material is AMOLED black with one orange accent, no lilac.", "Material You varsayılan açık, duvar kâğıdının renkleriyle; kapalıyken Material AMOLED siyah ve tek turuncu vurgu, lila yok."),
+    "cut" to tr("Files: Split into parts lists every part at once (Recent and the Files home too), offers 2 to 5 parts or a size with a tap, and opens no keyboard; a deleted file no longer leaves a 0 B row.", "Dosyalar: Parçalara böl tüm parçaları hemen gösteriyor (Son ve Dosyalar ana sayfası da), 2-5 parça ya da boyut tek dokunuşla, klavye açılmıyor; silinen dosya 0 B satır bırakmıyor."),
+    "filter" to tr("A filter button in the file picker and in Recent: by kind (APK too) or by one extension of the list.", "Dosya seçicide ve Son'da filtre tuşu: türe göre (APK dahil) ya da listedeki bir uzantıya göre."),
+    "keyboard" to tr("Keyboard quick paste: files that arrive together wait as one stack; hold to see what is in it, one tap sends them all.", "Klavye hızlı yapıştır: birlikte gelen dosyalar tek yığın olarak bekliyor; basılı tutunca içindekiler görünüyor, tek dokunuş hepsini gönderiyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {

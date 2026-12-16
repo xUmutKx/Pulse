@@ -66,16 +66,26 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
     LaunchedEffect(Unit) { more() }
     // when a file picker waits for one kind of file, the others are shown dim and cannot be chosen
     val pickMime = com.umutk.pulse.features.LocalPickMime.current
+    // the filter by kind, as in the folder list
+    var filt by remember { mutableStateOf("all") }
+    var filterMenu by remember { mutableStateOf(false) }
+    val kindOk: (File) -> Boolean = { f -> filt == "all" || com.umutk.pulse.features.exFilterOk(f, filt, false) }
 
     Column(Modifier.fillMaxSize().background(T.panel)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 24.dp) }
-            Text(tr("Recent", "Son"), Modifier.padding(start = 4.dp), color = T.text, fontSize = 18.sp)
+            Text(tr("Recent", "Son"), Modifier.padding(start = 4.dp).weight(1f), color = T.text, fontSize = 18.sp)
+            Box {
+                Box(Modifier.size(40.dp).clickable { filterMenu = true }, contentAlignment = Alignment.Center) { PIcon("filter", if (filt != "all") com.umutk.pulse.Look.accent else T.text, 22.dp) }
+                com.umutk.pulse.ThemedMenu(filterMenu, { filterMenu = false }) {
+                    RECENT_KINDS.forEach { (id, label, ic) -> com.umutk.pulse.ThemedMenuItem(label, { filt = id; filterMenu = false }, iconKey = ic, checked = filt == id) }
+                }
+            }
         }
         LazyColumn(Modifier.fillMaxSize()) {
             item { Head(tr("Recently opened", "Son açılanlar")) }
             if (recent.isEmpty()) item { Empty(tr("Nothing yet", "Henüz yok")) }
-            items(if (pickMime == null) recent else recent.filter { com.umutk.pulse.features.pickMatches(pickMime, it) }) { f -> Entry(f, f.parentFile?.name.orEmpty(), exDate(f.lastModified(), FilesPrefs.dateFmt), { onOpen(f) }, { onLong(f) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, f)) }
+            items((if (pickMime == null) recent else recent.filter { com.umutk.pulse.features.pickMatches(pickMime, it) }).filter(kindOk)) { f -> Entry(f, f.parentFile?.name.orEmpty(), exDate(f.lastModified(), FilesPrefs.dateFmt), { onOpen(f) }, { onLong(f) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, f)) }
 
             item { Head(tr("New files", "Yeni gelenler")) }
             val list = arrivals
@@ -84,7 +94,7 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
                 list.isEmpty() && !RecentStore.canListAll(ctx) -> item { Empty(tr("No access", "Erişim yok")) }
                 list.isEmpty() -> item { Empty(tr("Nothing yet", "Henüz yok")) }
                 else -> {
-                    items(if (pickMime == null) list else list.filter { com.umutk.pulse.features.pickMatches(pickMime, File(it.path)) }, key = { it.path }) { a -> Entry(File(a.path), File(a.path).parentFile?.name.orEmpty(), exDate(a.addedMs, FilesPrefs.dateFmt), { onOpen(File(a.path)) }, { onLong(File(a.path)) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, File(a.path))) }
+                    items((if (pickMime == null) list else list.filter { com.umutk.pulse.features.pickMatches(pickMime, File(it.path)) }).filter { kindOk(File(it.path)) }, key = { it.path }) { a -> Entry(File(a.path), File(a.path).parentFile?.name.orEmpty(), exDate(a.addedMs, FilesPrefs.dateFmt), { onOpen(File(a.path)) }, { onLong(File(a.path)) }, dimmed = !com.umutk.pulse.features.pickMatches(pickMime, File(a.path))) }
                     // the end of what is loaded: reaching it reads the next page
                     if (!ended) item { LaunchedEffect(list.size) { more() }; Box(Modifier.fillMaxWidth().height(40.dp)) }
                 }
@@ -92,6 +102,10 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
         }
     }
 }
+
+private val RECENT_KINDS get() = listOf(
+    Triple("all", tr("All", "Hepsi"), "filter"), Triple("images", tr("Pictures", "Resimler"), "image"), Triple("videos", tr("Videos", "Videolar"), "video"),
+    Triple("audio", tr("Audio", "Ses"), "music"), Triple("docs", tr("Documents", "Belgeler"), "document"), Triple("archives", tr("Archives", "Arşivler"), "zip"), Triple("apks", "APK", "apps"))
 
 @Composable
 private fun Head(t: String) = Text(t, Modifier.padding(start = 16.dp, top = 14.dp, bottom = 4.dp), color = T.sub, fontSize = 12.sp)

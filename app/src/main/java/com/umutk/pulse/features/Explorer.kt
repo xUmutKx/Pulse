@@ -615,11 +615,23 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     // the share sheet of the selection: the files themselves, their paths or their names
     var shareSheet by remember { mutableStateOf<List<File>?>(null) }
     // the bin (when on) keeps the files and Undo brings them back
+    // what is being deleted leaves the list at once, and stays out while the disk still shows it (a deleted file stood there as an empty 0 B row)
+    var goneNow by remember { mutableStateOf(emptySet<String>()) }
     val deleteNow: (List<File>) -> Unit = { files ->
         sel = emptySet()
+        goneNow = goneNow + files.map { it.path }
+        found = found?.filter { it.path !in goneNow }
         scope.launch {
-            val u = withContext(Dispatchers.IO) { if (FilesPrefs.recycle) exTrash(top, files) else { FileJobs.deleteTracked(ctx, files); null } }
+            val u = withContext(Dispatchers.IO) {
+                val r = if (FilesPrefs.recycle) exTrash(top, files) else { FileJobs.deleteTracked(ctx, files); null }
+                FileJobs.scanGone(ctx, files)
+                r
+            }
             pushUndo(u)
+            // gone from the disk: no longer held back (a new file of the same name shows); one the disk still shows a moment later is held back a while longer
+            val paths = files.map { it.path }.toSet()
+            goneNow = goneNow - files.filter { !it.exists() }.map { it.path }.toSet()
+            if (goneNow.any { it in paths }) launch { delay(3_000); goneNow = goneNow - files.filter { !it.exists() }.map { it.path }.toSet(); delay(20_000); goneNow = goneNow - paths }
             note = if (u == null && FilesPrefs.recycle) "Could not delete" else ""
             refresh++
         }
@@ -739,7 +751,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         delay(350); resultsFor = query.trim()
     }
     val filtNow = filtDir[here] ?: filtAll
-    val shownState by produceState<List<File>?>(null, listing, query, filtNow, recentView, recents, arcFile, pickMime) {
+    val shownState by produceState<List<File>?>(null, listing, query, filtNow, recentView, recents, arcFile, pickMime, goneNow) {
         val l = listing
         // an app asking for one kind of file (an APK installer: APKs only) sees only those files; folders stay so it can go into them
         val kindOk: (File, Boolean) -> Boolean = { f, isDir -> pickMime == null || isDir || pickMatches(pickMime, f) }
@@ -751,7 +763,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 else -> {
                     val q = query.trim()
                     val out = ArrayList<File>(l.files.size)
-                    for (i in l.files.indices) { val f = l.files[i]; if ((q.isEmpty() || f.name.contains(q, ignoreCase = true)) && exFilterOk(f, filtNow, l.dir[i]) && kindOk(f, l.dir[i])) out += f }
+                    val gone = goneNow
+                    for (i in l.files.indices) { val f = l.files[i]; if (gone.isNotEmpty() && f.path in gone) continue
+                        if ((q.isEmpty() || f.name.contains(q, ignoreCase = true)) && exFilterOk(f, filtNow, l.dir[i]) && kindOk(f, l.dir[i])) out += f }
                     out
                 }
             }
@@ -1143,7 +1157,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 row(tr("Home", "Ana klasör"), Icons.Outlined.Home) { go(top.path) }
                 row(tr("Refresh", "Yenile"), Icons.Outlined.Refresh) { AppDataFolders.forget(); refresh++ }
                 row(tr("Properties", "Özellikler"), Icons.Outlined.Info) { propsOf = dir }
-                undoStack.lastOrNull()?.let { u -> row(tr("Undo", "Geri al") + if (undoStack.size > 1) " (${undoStack.size})" else "", Icons.Outlined.Undo) { scope.launch { undoStack = undoStack.dropLast(1); note = withContext(Dispatchers.IO) { exUndo(u) }; refresh++ } } }
+                undoStack.lastOrNull()?.let { u -> row(tr("Undo", "Geri al") + if (undoStack.size > 1) " (${undoStack.size})" else "", Icons.Outlined.Undo) { scope.launch { undoStack = undoStack.dropLast(1); note = withContext(Dispatchers.IO) { exUndo(u) }; goneNow = goneNow - u.moves.map { it.second.path }.toSet(); refresh++ } } }
                 sep()
                 row(tr("Folder sizes", "Klasör boyutları"), Icons.Outlined.Straighten) { onTab("tree") }
                 row(tr("File types", "Dosya türleri"), Icons.Outlined.Category) { onTab("types") }
@@ -1431,6 +1445,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             scope.launch {
                                 undoStack = undoStack.dropLast(1)
                                 note = withContext(Dispatchers.IO) { exUndo(u) }
+                                goneNow = goneNow - u.moves.map { it.second.path }.toSet()
                                 undoAt = System.currentTimeMillis()
                                 refresh++
                             }
@@ -1671,7 +1686,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         // an archive has Split in its own entries already
                         if (f.isFile && !isFirstPart(f) && !isArchiveFile(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, iconKey = "cut")
                         if (isFirstPart(f)) {
-                            ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f) }; refresh++ } }, iconKey = "zip")
+                            ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f, ctx) }; refresh++ } }, iconKey = "zip")
                         }
                     }
                 }
@@ -2130,7 +2145,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
 
     splitAsk?.let { f ->
-        SplitAskDialog(f, { splitAsk = null }) { part -> splitAsk = null; note = tr("Splitting…", "Bölünüyor…"); scope.launch { note = withContext(Dispatchers.IO) { splitFile(f, part) }; refresh++ } }
+        SplitAskDialog(f, { splitAsk = null }) { part -> splitAsk = null; note = tr("Splitting…", "Bölünüyor…"); scope.launch { note = withContext(Dispatchers.IO) { splitFile(f, part, ctx) }; refresh++ } }
     }
     zipAsk?.let { files ->
         ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }
@@ -2541,8 +2556,7 @@ private val EX_FILTER_ICONS = mapOf("all" to Icons.Outlined.FilterList, "images"
 private val EX_FILTERS = listOf("all" to "All", "images" to "Images", "videos" to "Videos", "audio" to "Audio", "docs" to "Documents", "archives" to "Archives", "apks" to "APKs", "folders" to "Folders only")
 
 internal fun exFilterOk(f: File, type: String, isDir: Boolean = f.isDirectory): Boolean {
-    // the later volumes of a split archive (name.zip.002, .003 …) stay out of the list: the first one (.001) stands for the whole archive
-    if (!isDir) { val n = f.name; if (n.length > 4 && n[n.length - 4] == '.' && n.takeLast(3).all { it.isDigit() } && n.takeLast(3) != "001" && File(f.parentFile, n.dropLast(3) + "001").exists()) return false }
+    // every part of a split file (name.001, .002, .003 …) is listed: hiding all but the first made a split look like one file
     if (type == "all") return true
     if (type == "folders") return isDir
     if (isDir) return true // folders stay so the list can still be walked
@@ -2832,10 +2846,7 @@ private fun exTrash(top: File, files: List<File>): ExUndo? {
     if (failed.isNotEmpty()) {
         val pool = java.util.concurrent.Executors.newFixedThreadPool(12)
         try {
-            failed.map { f -> pool.submit {
-                if (f.isDirectory) runCatching { ProcessBuilder("rm", "-rf", f.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }
-                if (f.exists()) f.deleteRecursively()
-            } }.forEach { runCatching { it.get() } }
+            failed.map { f -> pool.submit { FileJobs.deleteHard(f) } }.forEach { runCatching { it.get() } }
         } finally { pool.shutdown() }
     }
     return if (moves.isEmpty()) null else ExUndo(moves)

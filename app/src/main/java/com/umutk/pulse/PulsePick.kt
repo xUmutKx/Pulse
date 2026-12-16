@@ -248,7 +248,11 @@ private val EXT_DOC = setOf("pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", 
 private val EXT_ARC = setOf("zip", "rar", "7z", "tar", "gz", "apk", "xapk", "apks")
 
 /** The type filter of the picker: 0 all, 1 pictures, 2 videos, 3 audio, 4 documents, 5 archives and apps. */
-private fun kindOf(f: File): Int = when (f.extension.lowercase()) { in EXT_IMG -> 1; in EXT_VID -> 2; in EXT_AUD -> 3; in EXT_DOC -> 4; in EXT_ARC -> 5; else -> 0 }
+/** The kinds the picker's filter offers, in the order of [kindOf]'s numbers. */
+private val PICK_KINDS get() = listOf(tr("All", "Hepsi") to "filter", tr("Pictures", "Resimler") to "image", tr("Videos", "Videolar") to "video", tr("Audio", "Ses") to "music",
+    tr("Documents", "Belgeler") to "document", tr("Archives", "Arşivler") to "zip", "APK" to "apps")
+private fun kindOf(f: File): Int = when (f.extension.lowercase()) { in EXT_APK -> 6; in EXT_IMG -> 1; in EXT_VID -> 2; in EXT_AUD -> 3; in EXT_DOC -> 4; in EXT_ARC -> 5; else -> 0 }
+private val EXT_APK = setOf("apk", "xapk", "apks", "apkm")
 private fun sizeText(b: Long) = when { b >= 1L shl 30 -> "%.1f GB".format(b / 1073741824.0); b >= 1L shl 20 -> "%.1f MB".format(b / 1048576.0); b >= 1024 -> "%d KB".format(b / 1024); else -> "$b B" }
 
 /** The newest files of the phone (the media index, by the day each was added), kept to the first few hundred that fit the wanted types. */
@@ -350,6 +354,9 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
     var drawer by remember { mutableStateOf(false) }
     var search by remember { mutableStateOf<String?>(null) }
     var kind by remember { mutableStateOf(0) }
+    // a filter by one extension ("zip", "001", "pdf"): the kinds the open folder really holds, picked from the filter menu
+    var extOnly by remember { mutableStateOf<String?>(null) }
+    var filterMenu by remember { mutableStateOf(false) }
     var clash by remember { mutableStateOf<File?>(null) }
     // picking a file opens on Recent: the newest files of the phone, in one list; a place in the side panel browses the folders
     val canRecent = mode == "open" || mode == "multi"
@@ -413,7 +420,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
             3 -> compareBy<File> { it.extension.lowercase() }.then(Comparator<File> { a, b -> nameOrder.compare(a.name, b.name) })
             else -> compareBy { it.lastModified() }
         }
-        val files = l.filter { it.isFile && (kind == 0 || kindOf(it) == kind) }.let { f -> if (searching) f else f.sortedWith(cmp).let { s -> if (desc) s.reversed() else s } }
+        val files = l.filter { it.isFile && (kind == 0 || kindOf(it) == kind) && (extOnly == null || it.extension.equals(extOnly, true)) }.let { f -> if (searching) f else f.sortedWith(cmp).let { s -> if (desc) s.reversed() else s } }
         dirs + files
     }
     val list = if (listRaw == null || !lyrDone || !wantsAudio || searching) listRaw
@@ -473,6 +480,25 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                         )
                     } else Text(if (recents) tr("Recent", "Son eklenenler") else if (cur == top) topName else cur.name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 6.dp))
                     Box(Modifier.size(40.dp).clickable { search = if (search == null) "" else null }, contentAlignment = Alignment.Center) { PIcon(if (search == null) "search" else "close", T.text, 22.dp) }
+                    // the filter, as in a file manager: by kind, or by one of the extensions in this list; lit (with a dot) while one is on
+                    if (mode != "folder") Box {
+                        Box(Modifier.size(40.dp).clickable { filterMenu = true }, contentAlignment = Alignment.Center) {
+                            PIcon("filter", if (kind != 0 || extOnly != null) T.accent else T.text, 22.dp)
+                            if (kind != 0 || extOnly != null) Box(Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 8.dp).size(6.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.accent))
+                        }
+                        ThemedMenu(filterMenu, { filterMenu = false }) {
+                            PICK_KINDS.forEachIndexed { i, (n, ic) ->
+                                ThemedMenuItem(n, { kind = i; extOnly = null; filterMenu = false }, iconKey = ic, checked = kind == i && extOnly == null)
+                            }
+                            // the extensions of the files listed now, the most common first
+                            val exts = (if (searching) found else raw).orEmpty().asSequence().filter { it.isFile }.map { it.extension.lowercase() }.filter { it.isNotEmpty() }
+                                .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(10)
+                            if (exts.size > 1) {
+                                Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 4.dp).height(1.dp).background(LocalMenuStyle.current.sub.copy(alpha = .3f)))
+                                exts.forEach { (e, n) -> ThemedMenuItem(".$e  ($n)", { extOnly = if (extOnly == e) null else e; kind = 0; filterMenu = false }, iconKey = "document", checked = extOnly == e) }
+                            }
+                        }
+                    }
                     if (search == null) Box {
                         Box(Modifier.size(40.dp).clickable { sortMenu = true }, contentAlignment = Alignment.Center) { PIcon("sort", T.text, 22.dp) }
                         // the same themed menu as the file manager's, each order with its icon; the chosen one is ticked (a second tap turns the direction)
@@ -518,18 +544,6 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                     Text(tr("Keep both", "İkisini de tut"), color = T.accent, fontSize = 14.sp, fontWeight = FontWeight.Medium,
                         modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).clickable { clash = null; save(freeName(f)) }.padding(horizontal = 10.dp, vertical = 8.dp))
                 }
-            }
-            // what to show: the kinds of files in this folder
-            if (mode != "folder") Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(tr("All", "Hepsi") to "apps", tr("Pictures", "Resimler") to "image", tr("Videos", "Videolar") to "video", tr("Audio", "Ses") to "music", tr("Documents", "Belgeler") to "document", tr("Archives", "Arşivler") to "zip")
-                    .forEachIndexed { i, (n, ic) ->
-                        // a chip with its icon (the kind of file at a glance)
-                        val on = kind == i
-                        Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(if (T.bevel) 0.dp else 18.dp)).background(if (on) T.accent.copy(alpha = .2f) else T.text.copy(alpha = .07f)).clickable { kind = i }.padding(horizontal = 12.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PIcon(ic, if (on) T.accent else T.sub, 16.dp)
-                            Text(n, color = if (on) T.accent else T.text, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
-                        }
-                    }
             }
             if (featured.isNotEmpty()) {
                 Text(tr("Latest files", "En yeni dosyalar"), color = T.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 14.dp, top = 7.dp, bottom = 2.dp))

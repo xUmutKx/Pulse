@@ -87,6 +87,8 @@ class KbState {
     var previewShot by mutableStateOf(false)
     /** The file of the held item, read again in full size for the preview (the bar keeps only a small picture). */
     var previewPath by mutableStateOf("")
+    /** Held on a stack of files: every file of the stack, listed in the preview (its name, kind and size). */
+    var previewList by mutableStateOf<List<String>>(emptyList())
     var clips by mutableStateOf(listOf<String>())
     /** The kept clipboard: texts and pictures, pinned first. */
     var clipItems by mutableStateOf(listOf<ClipItem>())
