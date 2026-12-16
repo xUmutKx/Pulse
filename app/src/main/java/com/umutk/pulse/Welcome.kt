@@ -365,6 +365,7 @@ private val WHATS_NEW = listOf(
     "cut" to tr("Files: Split into parts lists every part at once (Recent and the Files home too), offers 2 to 5 parts or a size with a tap, and opens no keyboard; a deleted file no longer leaves a 0 B row.", "Dosyalar: Parçalara böl tüm parçaları hemen gösteriyor (Son ve Dosyalar ana sayfası da), 2-5 parça ya da boyut tek dokunuşla, klavye açılmıyor; silinen dosya 0 B satır bırakmıyor."),
     "filter" to tr("A filter button in the file picker and in Recent: by kind (APK too) or by one extension of the list.", "Dosya seçicide ve Son'da filtre tuşu: türe göre (APK dahil) ya da listedeki bir uzantıya göre."),
     "keyboard" to tr("Keyboard quick paste: files that arrive together wait as one stack; hold to see what is in it, one tap sends them all.", "Klavye hızlı yapıştır: birlikte gelen dosyalar tek yığın olarak bekliyor; basılı tutunca içindekiler görünüyor, tek dokunuş hepsini gönderiyor."),
+    "lock" to tr("App info: App lock, the app's saved passwords, internet access (Wi-Fi only, mobile only or none) and its Play Store page; Battery has Deep sleep; the Battery sheet no longer keeps reopening.", "Uygulama bilgisi: uygulama kilidi, uygulamanın kayıtlı şifreleri, internet erişimi (yalnız Wi-Fi, yalnız mobil ya da yok) ve Play Store sayfası; Pil'de Derin uyku; Pil penceresi artık kendini tekrar açmıyor."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
