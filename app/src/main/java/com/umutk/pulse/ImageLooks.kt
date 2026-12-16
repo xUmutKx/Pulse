@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -363,7 +364,7 @@ private fun ImgColorOs(title: String, pos: String, bars: Boolean, a: ImgActs, it
 
 /** The details of a picture: a Windows dialog in the Windows looks, a rounded bottom card in the others. */
 @Composable
-internal fun ImgInfoSheet(rows: List<Pair<String, String>>, onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun ImgInfoSheet(rows: List<Pair<String, String>>, onClose: () -> Unit, modifier: Modifier = Modifier, onSwipe: (Int) -> Unit = {}) {
     val t = T
     val k = imgKind()
     val body: @Composable ColumnScope.() -> Unit = {
@@ -374,18 +375,24 @@ internal fun ImgInfoSheet(rows: List<Pair<String, String>>, onClose: () -> Unit,
             }
         }
     }
-    if (k == ImgKind.W11 || k == ImgKind.CLASSIC) {
-        WinAlert(onDismissRequest = onClose, title = { Text(tr("Details", "Ayrıntılar")) }, text = { Column(content = body) },
-            confirmButton = { TextButton(onClose) { Text(tr("OK", "Tamam")) } })
-        return
+    // the details never hold the pictures still: a sideways swipe on the sheet turns to the next or the previous picture (the sheet stays open
+    // and shows that picture's details), a swipe down closes it. The Windows looks draw it as a panel, not a dialog, so the pictures stay swipeable there too.
+    val win = k == ImgKind.W11 || k == ImgKind.CLASSIC
+    val shape = when {
+        win -> RoundedCornerShape(topStart = t.radius.coerceAtMost(8.dp), topEnd = t.radius.coerceAtMost(8.dp))
+        k == ImgKind.MATERIAL -> RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+        else -> RoundedCornerShape(28.dp)
     }
-    val shape = if (k == ImgKind.MATERIAL) RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp) else RoundedCornerShape(28.dp)
-    Column(modifier.fillMaxWidth().then(if (k == ImgKind.MATERIAL) Modifier else Modifier.padding(12.dp)).navigationBarsPadding()
-        .clip(shape).background(t.panel).clickable(onClick = {}).pointerInput(Unit) {
-            var dy = 0f
-            detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = { if (dy > 90f) onClose() }, onVerticalDrag = { _, d -> dy += d })
+    Column(modifier.fillMaxWidth().then(if (k == ImgKind.MATERIAL || win) Modifier else Modifier.padding(12.dp)).navigationBarsPadding()
+        .clip(shape).background(t.panel).then(if (win) Modifier.border(1.dp, t.line, shape) else Modifier).clickable(onClick = {}).pointerInput(Unit) {
+            var dx = 0f; var dy = 0f
+            detectDragGestures(onDragStart = { dx = 0f; dy = 0f }, onDragEnd = {
+                if (kotlin.math.abs(dx) > kotlin.math.abs(dy)) { if (dx < -80f) onSwipe(1) else if (dx > 80f) onSwipe(-1) }
+                else if (dy > 90f) onClose()
+            }) { ch, d -> ch.consume(); dx += d.x; dy += d.y }
         }.padding(horizontal = 22.dp, vertical = 14.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (win) Text(tr("Details", "Ayrıntılar"), color = t.text, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
             Box(Modifier.weight(1f)) { if (k == ImgKind.MATERIAL) Box(Modifier.align(Alignment.Center).width(32.dp).height(4.dp).clip(CircleShape).background(t.line)) }
             ImgIcBtn(onClose, 32.dp) { ImgIc("close", Icons.Outlined.Close, t.sub, 18.dp) }
         }

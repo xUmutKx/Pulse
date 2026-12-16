@@ -541,7 +541,10 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
         androidx.compose.animation.AnimatedVisibility(info, Modifier.align(Alignment.BottomCenter),
             enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(320)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
             exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(240)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
-            ImgInfoSheet(lastRows, { info = false })
+            ImgInfoSheet(lastRows, { info = false }, onSwipe = { step ->
+                val to = pager.currentPage + step
+                if (to in items.indices) scope.launch { runCatching { pager.animateScrollToPage(to) } }
+            })
         }
         // the question before a delete: one red "Delete" right above the bin button that was pressed (one more tap deletes; a tap elsewhere cancels)
         if (del && cur != null) {
