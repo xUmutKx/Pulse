@@ -110,3 +110,12 @@ Build 1 (48718635515) failed: Supernova homeClosed (fixed). Build 2 + Kotlin che
 - [x] Hand further in + fail shake
 - [x] Standalone Photos/Contacts/Calendar/YTX: LSPosed alias removed (2.4.4 build failure)
 - [ ] Hand: more animations; Drift3D world; stress toys; mini-game consolidation; terrain research (uploaded index.html, luanti)
+
+## Yapılacak (CTS + Pulse AI, 2026-12-16)
+- Pulse AI LiteRT-LM (branch `ai-litert`): full flavour derlemesi denenmedi (litertlm 0.20.1 AGP 8.5.2 / compileSdk 36 / minSdk 21 ile uyumlu mu bakılacak); geçince main'e alınacak. Gerekirse `tools:overrideLibrary`.
+- Modeller sayfası: hızlandırıcı seçimi (Otomatik GPU→CPU / GPU / CPU / NPU) için ayar satırı (Store.accel/setAccel hazır), modelin hangi donanımda çalıştığını göster (AiEngine.runsOn).
+- Model silerken "X GB boşalacak, silinsin mi?" onay penceresi.
+- Game Hub kapakları (filesDir/gamehub/cover_*) Download/Pulse/Covers'a taşınsın (.nomedia ile), taşırken boyut sorulsun.
+- Gallery'nin medya arama modelleri (EmbeddingGemma-2: akıllı albüm, videoda an bulma) Fotoğraflar aramasına.
+- Gemma 4 sansürsüz (abliterated) sürüm: açık lisanslı bir .litertlm ya da Pulse llama.cpp'nin Gemma 4 desteği varsa GGUF olarak eklenecek.
+- NPU için çipe özel .litertlm modelleri (Gallery'deki NPU sürümleri).
