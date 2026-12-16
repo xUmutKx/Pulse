@@ -293,10 +293,10 @@ fun PowerampApp(
                                 }
                             },
                             onRepeatMode = { engine.player.repeatMode = it },
-                            // the whole library from the first track; shuffled starts it in a random order
+                            // a new order for this queue only, every press (the shuffle setting is not switched); Play all goes in order
                             onPlayAll = { shuffled ->
-                                engine.player.shuffleModeEnabled = shuffled
-                                engine.playQueue(library, 0)
+                                if (shuffled) { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); engine.playQueue(library.shuffled(), 0) }
+                                else { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); engine.playQueue(library, 0) }
                             },
                             onOpenEffects = { tab = PowerampTab.EFFECTS },
                             rating = track?.let { ratings[it.path] } ?: 0,

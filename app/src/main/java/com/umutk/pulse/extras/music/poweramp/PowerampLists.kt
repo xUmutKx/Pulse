@@ -362,7 +362,7 @@ fun LibraryScreen(
                 val items = tracks.withIndex().filter { groupKey(it.value, n.kind) == n.key }
                 val groupSongs = items.map { it.value }
                 SongList(items, current, style, onPlay, onPlayTracks, searchable = true, hidePlay = true,
-                    top = { items.firstOrNull()?.value?.let { BigCover(it, style, artist = if (n.kind == 1) n.key else null, onPlay = { onPlayTracks(groupSongs, 0) }, onShuffle = { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayTracks(groupSongs.shuffled(), 0) }) } })
+                    top = { items.firstOrNull()?.value?.let { BigCover(it, style, artist = if (n.kind == 1) n.key else null, onPlay = { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayTracks(groupSongs, 0) }, onShuffle = { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayTracks(groupSongs.shuffled(), 0) }) } })
             }
             Lib.Songs -> {
                 val stars = remember(tracks) { com.umutk.pulse.extras.music.stats.MusicStats.ratings(ctx) }
@@ -557,7 +557,7 @@ private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style:
             // Play and Shuffle side by side on the left, the number of songs and the view button at the right edge
             headerExtra()
             // (a page with its play and shuffle floating over the cover has no pair here)
-            if (!hidePlay) ListAction(Icons.Rounded.PlayArrow, tr("Play", "Çal"), style) { onPlayTracks(songs, 0) }
+            if (!hidePlay) ListAction(Icons.Rounded.PlayArrow, tr("Play", "Çal"), style) { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayTracks(songs, 0) }
             if (!hidePlay) ListAction(Icons.Rounded.Shuffle, tr("Shuffle", "Karıştır"), style) { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayTracks(songs.shuffled(), 0) }
             Spacer(Modifier.weight(1f))
             Text("${items.size}", color = style.textDim, fontSize = 13.sp)
@@ -816,13 +816,13 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                     listOf(Icons.Rounded.Shuffle to true, Icons.Rounded.PlayArrow to false).forEach { (ic, shuf) ->
                         Box(Modifier.size(width = 64.dp, height = 44.dp).clip(CircleShape).border(1.dp, style.textDim.copy(alpha = .45f), CircleShape)
                             .semantics { contentDescription = if (shuf) tr("Shuffle", "Karıştır") else tr("Play", "Çal"); role = Role.Button }
-                            .clickable { if (shuf) com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(if (shuf) playSet.shuffled() else playSet, 0) }, contentAlignment = Alignment.Center) {
+                            .clickable { if (shuf) com.umutk.pulse.extras.music.PlayModes.shuffleListNext() else com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(if (shuf) playSet.shuffled() else playSet, 0) }, contentAlignment = Alignment.Center) {
                             Icon(ic, null, tint = style.onBackdrop, modifier = Modifier.size(26.dp))
                         }
                     }
                 }
             }
-            if (songHits.isNotEmpty() && (kind == 0 || kind == 1)) item { SearchHeader(tr("Songs", "Şarkılar"), style, { onPlayList(songHits, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(songHits.shuffled(), 0) }) }
+            if (songHits.isNotEmpty() && (kind == 0 || kind == 1)) item { SearchHeader(tr("Songs", "Şarkılar"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(songHits, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(songHits.shuffled(), 0) }) }
             if (kind == 0 || kind == 1) { if (query.isNotBlank()) itemsIndexed(songHits) { pos, t -> TrackRow(t, t == current, style, onClick = { onPlayList(songHits, pos) }) }
             else itemsIndexed(hits) { _, (i, t) -> TrackRow(t, t == current, style, onClick = { onPlay(i) }) } }
             if (online.isNotEmpty() && (kind == 0 || kind == 1)) {
@@ -839,7 +839,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 }
             }
             if (albumGroups.isNotEmpty() && (kind == 0 || kind == 2)) {
-                item { SearchHeader(tr("Albums", "Albümler"), style, { onPlayList(albumGroups.flatMap { it.second }, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(albumGroups.flatMap { it.second }.shuffled(), 0) }) }
+                item { SearchHeader(tr("Albums", "Albümler"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(albumGroups.flatMap { it.second }, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(albumGroups.flatMap { it.second }.shuffled(), 0) }) }
                 itemsIndexed(albumGroups) { _, (name, list) ->
                     val art = rememberTrackArt(list.firstOrNull())
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { openFromSearch(name, null) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
