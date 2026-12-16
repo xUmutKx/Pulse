@@ -286,6 +286,8 @@ fun WinAlert(onDismissRequest: () -> Unit, title: (@Composable () -> Unit)? = nu
     // Material and AMOLED windows use their own accent (black or white); the Windows looks keep the app's accent
     val primary = when { w.tabs -> w.text; w.material -> w.accent; else -> Look.accent }
     val cs = lookScheme(w, primary)
+    // AMOLED (and a black Material window): the pop-up is pure black like the page
+    val blackWin = w.id == "amoled" || (w.material && w.dark && w.bg == Color.Black)
     MaterialTheme(colorScheme = cs) {
         // the Windows looks get a flat window: no tonal lift, the look's own corners, and a thin edge like a real dialog
         val flat = !w.material
@@ -318,9 +320,10 @@ fun WinAlert(onDismissRequest: () -> Unit, title: (@Composable () -> Unit)? = nu
             confirmButton = { androidx.compose.runtime.CompositionLocalProvider(InMatDialogBtn provides w.material) { WinButton(w, primary = true, content = confirmButton) } },
             dismissButton = if (dismissButton == null) null else ({ androidx.compose.runtime.CompositionLocalProvider(InMatDialogBtn provides w.material) { WinButton(w, primary = false, content = dismissButton) } }),
             // the look's glass amount makes the box see-through (mica / acrylic); the accent is only a 1 px edge
-            containerColor = containerColor ?: (if (w.glassA > 0f && !w.material) w.panel.copy(alpha = w.glassA) else w.panel), shape = RoundedCornerShape(if (w.material) 28.dp else w.radius),
+            // AMOLED: the pop-up is pure black like the page, a hairline edge marks it
+            containerColor = containerColor ?: (if (blackWin) Color.Black else if (w.glassA > 0f && !w.material) w.panel.copy(alpha = w.glassA) else w.panel), shape = RoundedCornerShape(if (w.material) 28.dp else w.radius),
             tonalElevation = if (flat) 0.dp else AlertDialogDefaults.TonalElevation,
-            modifier = if (flat) Modifier.border(1.dp, w.line, RoundedCornerShape(w.radius)) else if (w.id == "amoled") Modifier.border(1.dp, w.line, RoundedCornerShape(28.dp)) else Modifier)
+            modifier = if (flat) Modifier.border(1.dp, w.line, RoundedCornerShape(w.radius)) else if (blackWin) Modifier.border(1.dp, w.line, RoundedCornerShape(28.dp)) else Modifier)
     }
 }
 

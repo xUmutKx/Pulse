@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -150,7 +151,8 @@ internal fun InfoGroup(title: String, content: @Composable () -> Unit) {
         .padding(horizontal = 12.dp, vertical = 6.dp)) { content() }
 }
 
-/** A row of a group: an icon, its name and what it is now; a tap opens its page. */
+/** A row of a group: an icon, its name and what it is now; a tap opens its page.
+ *  The tap goes in [onClick] by name: a lambda after the call is [trailing], drawn on every frame (a sheet opened that way reopened itself for ever). */
 @Composable
 internal fun InfoRow(icon: String, title: String, value: String, onClick: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 10.dp, horizontal = 4.dp),
@@ -198,6 +200,8 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
     if (sheet == "storage") AppStorageSheet(pkg, o) { sheet = "" }
     if (sheet == "battery") AppBatterySheet(pkg) { sheet = "" }
     if (sheet == "usage") AppUsageSheet(pkg, o) { sheet = "" }
+    if (sheet == "net") AppNetSheet(pkg) { sheet = "" }
+    val openTool = com.umutk.pulse.LocalOpenTool.current
     InfoGroup(tr("Privacy", "Gizlilik")) {
         // notifications switch here with root or Shizuku; Pulse never jumps into the phone's own Settings pages from App info
         var notif by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(o.notifications) }
@@ -216,24 +220,21 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
         InfoRow("notifications", tr("Notifications", "Bildirimler"), when (notif) { true -> tr("Allowed", "İzin verildi"); false -> tr("Off", "Kapalı"); null -> "" }, trailing = notifSwitch)
         InfoRow("lock", tr("Permissions", "İzinler"), o.granted.joinToString(", ") { permName(it) }.ifEmpty { tr("None allowed", "İzin yok") }, onPermissions)
     }
+    AppGuardGroup(pkg, openTool) { sheet = "net" }
     InfoGroup(tr("Defaults", "Varsayılanlar")) {
         InfoRow("link", tr("Open by default", "Varsayılan olarak aç"), if (links > 0) tr("$links links", "$links bağlantı") else tr("No links", "Bağlantı yok"), onClick = onLinks)
     }
     InfoGroup(tr("Usage", "Kullanım")) {
-        if (!o.usageAccess) InfoRow("chart", tr("Usage access", "Kullanım erişimi"), tr("Needed for data, screen time and storage", "Veri, ekran süresi ve depolama için gerekli")) { open(Settings.ACTION_USAGE_ACCESS_SETTINGS, data = false) }
+        if (!o.usageAccess) InfoRow("chart", tr("Usage access", "Kullanım erişimi"), tr("Needed for data, screen time and storage", "Veri, ekran süresi ve depolama için gerekli"), onClick = { open(Settings.ACTION_USAGE_ACCESS_SETTINGS, data = false) })
         else {
-            InfoRow("storage", tr("Storage", "Depolama"), bytes(o.appBytes + o.dataBytes) + " · " + tr("app ", "uygulama ") + bytes(o.appBytes) + " · " + tr("data ", "veri ") + bytes(o.dataBytes) + " · " + tr("cache ", "önbellek ") + bytes(o.cacheBytes)) {
-                sheet = "storage"
-            }
+            InfoRow("storage", tr("Storage", "Depolama"), bytes(o.appBytes + o.dataBytes) + " · " + tr("app ", "uygulama ") + bytes(o.appBytes) + " · " + tr("data ", "veri ") + bytes(o.dataBytes) + " · " + tr("cache ", "önbellek ") + bytes(o.cacheBytes), onClick = { sheet = "storage" })
             InfoRow("signal", tr("Mobile data", "Mobil veri"), bytes(o.mobile) + tr(" in 30 days", " (30 gün)"))
             InfoRow("wifi", "Wi-Fi", bytes(o.wifi) + tr(" in 30 days", " (30 gün)"))
             WeekBars(o.days) { bytes(it) }
             InfoRow("clock", tr("Screen time", "Ekran süresi"), dur(o.screenMs) + tr(" this week", " (bu hafta)") +
-                (if (o.lastUsed > 0) " · " + tr("last used ", "son kullanım ") + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(o.lastUsed)) else "")) { sheet = "usage" }
+                (if (o.lastUsed > 0) " · " + tr("last used ", "son kullanım ") + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(o.lastUsed)) else ""), onClick = { sheet = "usage" })
             WeekBars(o.screenDays) { dur(it) }
-            InfoRow("batteryFull", tr("Battery", "Pil"), tr("Usage and background limits", "Kullanım ve arka plan sınırları")) {
-                sheet = "battery"
-            }
+            InfoRow("batteryFull", tr("Battery", "Pil"), tr("Usage and background limits", "Kullanım ve arka plan sınırları"), onClick = { sheet = "battery" })
         }
     }
     InfoGroup(tr("About", "Hakkında")) {
@@ -242,6 +243,105 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
         InfoRow("calendar", tr("Installed / updated", "Yüklendi / güncellendi"), df.format(Date(o.firstInstall)) + " · " + df.format(Date(o.lastUpdate)))
         InfoRow("apkPackage", "APK", bytes(o.apkBytes) + " · Android ${o.min}–${o.target} · UID ${o.uid}")
         InfoRow("folder", tr("Data folder", "Veri klasörü"), o.dataDir)
+        // the app's page in the Play Store (the store app, or its web page where the store is missing)
+        InfoRow("store", "Play Store", tr("Open its page", "Sayfasını aç"), onClick = { openPlayStore(ctx, pkg) })
+    }
+}
+
+/** The app's page in the Play Store app; the web page when the store is not on the phone. */
+internal fun openPlayStore(ctx: Context, pkg: String) {
+    val tries = listOf(
+        Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")).setPackage("com.android.vending"),
+        Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$pkg")),
+        Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=$pkg")),
+    )
+    tries.firstOrNull { runCatching { ctx.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess }
+}
+
+/** The logins saved in Pulse's password manager for this app: by its package (app entries) or by its name. */
+internal fun appLogins(ctx: Context, pkg: String): Pair<Int, String> = runCatching {
+    val label = runCatching { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrDefault("")
+    val all = VaultStore.all(ctx).filter { it.type == 1 }
+    val byPkg = all.filter { v -> v.uris.any { VaultStore.packageOf(it) == pkg } }
+    if (byPkg.isNotEmpty()) byPkg.size to pkg
+    else all.count { label.length >= 3 && it.name.contains(label, true) } to label
+}.getOrDefault(0 to pkg)
+
+/** App lock, the passwords saved for the app and its internet access, all set from its own page. */
+@Composable
+private fun AppGuardGroup(pkg: String, openTool: (String) -> Unit, onNet: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AppLock.load(ctx) } }
+    val logins by androidx.compose.runtime.produceState(0 to pkg, pkg) { value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { appLogins(ctx, pkg) } }
+    var net by androidx.compose.runtime.remember(pkg) { androidx.compose.runtime.mutableIntStateOf(NetPolicy.access(ctx, pkg)) }
+    // the sheet changes it: read again whenever the page is drawn after it
+    androidx.compose.runtime.LaunchedEffect(NetSheetTick.n) { net = NetPolicy.access(ctx, pkg) }
+    InfoGroup(tr("Security and network", "Güvenlik ve ağ")) {
+        val locked = pkg in AppLock.locked
+        InfoRow("applock", tr("App lock", "Uygulama kilidi"), when {
+            !AppLock.hasSecret -> tr("Set a PIN or password first", "Önce bir PIN ya da şifre belirle")
+            locked -> tr("Locked", "Kilitli")
+            else -> tr("Not locked", "Kilitli değil")
+        }, onClick = { openTool("applock") }, trailing = {
+            com.umutk.pulse.PSwitch(locked, { on ->
+                if (!AppLock.hasSecret) openTool("applock")
+                else {
+                    AppLock.setLocked(ctx, pkg, on)
+                    // the lock watches through its accessibility service: without it the switch alone locks nothing
+                    if (on && !AppLock.serviceEnabled(ctx)) openTool("applock")
+                }
+            })
+        })
+        InfoRow("key", tr("Passwords", "Şifreler"), when (logins.first) {
+            0 -> tr("None saved", "Kayıtlı yok")
+            1 -> tr("1 saved login", "1 kayıtlı giriş")
+            else -> tr("${logins.first} saved logins", "${logins.first} kayıtlı giriş")
+        }, onClick = { VaultOpen.query = if (logins.first > 0) logins.second else ""; openTool("vault") })
+        InfoRow("globe", tr("Internet", "İnternet"), netName(net).first, onClick = onNet)
+    }
+}
+
+/** Bumped when the internet sheet sets something, so the row under it reads the new choice. */
+internal object NetSheetTick { var n by androidx.compose.runtime.mutableIntStateOf(0) }
+
+private fun netName(m: Int): Pair<String, String> = when (m) {
+    1 -> tr("Wi-Fi only", "Yalnızca Wi-Fi") to tr("Mobile data is cut.", "Mobil veri kesilir.")
+    2 -> tr("Mobile data only", "Yalnızca mobil veri") to tr("Wi-Fi is cut.", "Wi-Fi kesilir.")
+    3 -> tr("No internet", "İnternet yok") to tr("Cut from every network.", "Her ağdan kesilir.")
+    else -> tr("Wi-Fi and mobile data", "Wi-Fi ve mobil veri") to tr("No limit (default).", "Sınır yok (varsayılan).")
+}
+
+/** Internet access of one app: every network, Wi-Fi only, mobile data only or none (root; Shizuku on Android 14+ for none). */
+@Composable
+private fun AppNetSheet(pkg: String, close: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var mode by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(NetPolicy.access(ctx, pkg)) }
+    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    fun set(m: Int) {
+        if (busy || m == mode) return
+        busy = true; note = ""
+        scope.launch {
+            val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { NetPolicy.setAccess(ctx, pkg, m) }
+            busy = false
+            if (ok) { mode = m; NetSheetTick.n++; close() }
+            else note = if (m == 1 || m == 2) tr("Wi-Fi only and mobile data only need root.", "Yalnızca Wi-Fi ve yalnızca mobil veri için root gerekir.")
+                else tr("Needs root, or Shizuku on Android 14 and newer.", "Root ya da Android 14 ve üstünde Shizuku gerekir.")
+        }
+    }
+    InfoSheet(tr("Internet", "İnternet"), close) {
+        listOf(0, 1, 2, 3).forEach { i ->
+            val (n, d) = netName(i)
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy) { set(i) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.umutk.pulse.PRadio(mode == i) { set(i) }
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    Text(n, color = T.text, fontSize = 15.sp)
+                    Text(d, color = T.sub, fontSize = 12.sp)
+                }
+            }
+        }
+        if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
     }
 }
 
@@ -312,6 +412,8 @@ private fun AppBatterySheet(pkg: String, close: () -> Unit) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val P = com.umutk.pulse.extras.blackout.Privilege
     fun read(): Int {
+        // deep sleep (as One UI's "deep sleeping apps"): Pulse's own record and Android's read-back agree
+        if (pkg in DeepSleep.slept(ctx) && DeepSleep.isAsleep(ctx, pkg)) return 3
         val pmgr = ctx.getSystemService(android.os.PowerManager::class.java)
         if (runCatching { pmgr?.isIgnoringBatteryOptimizations(pkg) == true }.getOrDefault(false)) return 0
         val restricted = runCatching {
@@ -331,6 +433,7 @@ private fun AppBatterySheet(pkg: String, close: () -> Unit) {
         tr("Unrestricted", "Kısıtlanmamış") to tr("Runs in the background without limits.", "Arka planda sınırsız çalışır."),
         tr("Optimised", "Optimize edilmiş") to tr("Android limits it when it is not used (default).", "Kullanılmadığında Android sınırlar (varsayılan)."),
         tr("Restricted", "Kısıtlanmış") to tr("Does not run in the background at all.", "Arka planda hiç çalışmaz."),
+        tr("Deep sleep", "Derin uyku") to tr("Never runs in the background and is stopped; it works only while you have it open.", "Arka planda hiç çalışmaz ve durdurulur; yalnızca sen açınca çalışır."),
     )
     fun openSystem() {
         val uri = android.net.Uri.parse("package:$pkg")
@@ -347,6 +450,9 @@ private fun AppBatterySheet(pkg: String, close: () -> Unit) {
             val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
                 if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) return@withContext false
+                // leaving deep sleep wakes it first (background run allowed again, standby bucket back)
+                if (m != 3 && pkg in DeepSleep.slept(ctx)) DeepSleep.set(ctx, pkg, false)
+                if (m == 3) { P.run("cmd deviceidle whitelist -$pkg"); return@withContext DeepSleep.set(ctx, pkg, true) }
                 P.run(when (m) {
                     0 -> "cmd deviceidle whitelist +$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
                     1 -> "cmd deviceidle whitelist -$pkg; cmd appops set $pkg RUN_ANY_IN_BACKGROUND allow"
@@ -427,8 +533,29 @@ private fun AppUsageSheet(pkg: String, o: AppOverview, close: () -> Unit) {
 /** A plain sheet in the look's panel colour with a title and a Close button. */
 @Composable
 private fun InfoSheet(title: String, close: () -> Unit, content: @Composable () -> Unit) {
-    androidx.compose.ui.window.Dialog(onDismissRequest = close) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(T.radius)).background(T.panel).padding(16.dp)) {
+    // drawn in the window look like every other pop-up: Windows 11 see-through (blurred where the phone can), AMOLED pure black with a hairline edge
+    val w = com.umutk.pulse.LocalWindowLook.current
+    val win11 = w.id == "win11" || (T.id == "win11" && !T.material)
+    val amoled = !win11 && (w.id == "amoled" || T.id == "amoled" || (w.dark && w.bg == Color.Black))
+    androidx.compose.ui.window.Dialog(onDismissRequest = close, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = !win11)) {
+        val blur = if (win11 && com.umutk.pulse.Opt.frosted) com.umutk.pulse.rememberWindowBlur(12.dp) else false
+        val view = androidx.compose.ui.platform.LocalView.current
+        // the dialog window itself stays clear: only the panel below is tinted
+        if (win11 || amoled) androidx.compose.runtime.SideEffect { (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { if (!blur) it.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)) } }
+        val shape = RoundedCornerShape(if (win11) 12.dp else if (amoled) 20.dp else T.radius)
+        val glass = if (blur) com.umutk.pulse.Opt.glassAlpha() else minOf(1f, com.umutk.pulse.Opt.glassAlpha() + .08f)
+        val fill = when {
+            win11 -> (if (w.dark || T.dark) Color(0xFF202020) else Color(0xFFF3F3F3)).copy(alpha = glass)
+            amoled -> Color.Black
+            else -> T.panel
+        }
+        val edge = when {
+            win11 -> if (w.dark || T.dark) Color.White.copy(alpha = .14f) else Color.White.copy(alpha = .8f)
+            amoled -> Color(0xFF2A2A2A)
+            else -> Color.Transparent
+        }
+        Column((if (win11) Modifier.widthIn(min = 280.dp, max = minOf(480, androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp - 32).dp) else Modifier.fillMaxWidth())
+            .clip(shape).background(fill).border(1.dp, edge, shape).padding(16.dp)) {
             Text(title, color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 6.dp))
             content()
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) { Spacer(Modifier.weight(1f)); com.umutk.pulse.PButton(tr("Close", "Kapat"), compact = true) { close() } }

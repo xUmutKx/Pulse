@@ -172,6 +172,8 @@ open class MainActivity : ComponentActivity() {
         Thread {
             if (Shell.root != true) Shell.detectRoot()
             SelfGrant.run(app)
+            // the per-app internet cuts (iptables) are gone after a restart of the phone: set again once root is known
+            runCatching { com.umutk.pulse.features.NetPolicy.reapplyOnce(app) }
             // no root: the notification permission is asked once (Android 13+), so the progress notifications can show
             val sp = getSharedPreferences("p", MODE_PRIVATE)
             if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED && !sp.getBoolean("asked_notif", false)) {
@@ -587,7 +589,8 @@ private fun App(page: String, onPage: (String) -> Unit, sub: String, onSub: (Str
     val start = if (Opt.startPage in Pages.map { it.id }) Opt.startPage else "processes"
     // a tool opened from the Extra apps store returns to the store, not to the page behind it
     var subBack by rememberSaveable { mutableStateOf("") }
-    val openSub: (String) -> Unit = { id -> subBack = if (sub == "extrastore" && id.isNotEmpty() && id != "extrastore") "extrastore" else ""; onSub(id) }
+    // App lock and Passwords opened from an app's page return to that page
+    val openSub: (String) -> Unit = { id -> subBack = if (sub == "extrastore" && id.isNotEmpty() && id != "extrastore") "extrastore" else if (sub.startsWith("app:") && id in setOf("applock", "vault")) sub else ""; onSub(id) }
     val closeSub: () -> Unit = { val to = subBack; subBack = ""; onSub(to) }
     val go: (String) -> Unit = { p ->
         // a tool placed on the left menu: a tool screen opens on top of the page, a page-based one opens its page
