@@ -144,6 +144,8 @@ class KbState {
     var forceLayout by mutableStateOf<String?>(null)
     /** The selection mode of the quick delete is on: the bar shows the selected text length. */
     var selecting by mutableStateOf(false)
+    /** Ctrl+A just selected the whole text: the bar offers Copy / Cut at once (any other key puts it away). */
+    var copyAsk by mutableStateOf(false)
     /** The modifier keys of the extra row: 0 off, 1 for the next key, 2 held until pressed again. */
     var ctrl by mutableIntStateOf(0)
     var alt by mutableIntStateOf(0)

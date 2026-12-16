@@ -1618,7 +1618,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     /** The keyboard closed or opened: the keys of the extra row (Ctrl, Alt, Win, Shift, Fn) are let go, so none of them stays on for the next field. */
     private fun releaseMods() {
-        st.ctrl = 0; st.alt = 0; st.win = 0; st.shiftMod = 0; st.fnOpen = false
+        st.ctrl = 0; st.alt = 0; st.win = 0; st.shiftMod = 0; st.fnOpen = false; st.copyAsk = false
         heldMods.clear(); heldPrev.clear(); heldUsed.clear()
     }
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -1930,6 +1930,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             KbUnits.tail(before)?.let { u -> c.commitText("= $u", 1); punctTyped = true; afterText(); return }
         }
         if (s.length == 1 && (st.ctrl > 0 || st.alt > 0 || st.win > 0 || st.shiftMod > 0) && sendChord(s[0])) return
+        st.copyAsk = false
         // a degree sign right behind a number goes against it ("28°", not "28 °"): a space the keyboard or a slip put between them is taken out
         if ((s == "°" || s == "℃" || s == "℉" || s == "′" || s == "″") && !st.plain) {
             // a number still open as a word is closed first (without a space), then every space between it and the sign goes
@@ -3016,6 +3017,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     override fun edit(id: String) {
+        if (id != "selectAll") st.copyAsk = false
         endFlash()
         val c = currentInputConnection ?: return
         if (id == "copy") {
@@ -3860,6 +3862,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         // A terminal interprets these as control characters (Ctrl+C interrupts, Ctrl+D sends EOF, Ctrl+Z suspends); never turn them into editor actions.
         if (st.terminal && st.plain && st.ctrl > 0 && st.alt == 0 && st.win == 0) {
+            // Ctrl+A in a terminal too selects all the text (not the line start of a shell), and the bar offers Copy right after
+            if (ch.lowercaseChar() == 'a') {
+                edit("selectAll"); st.copyAsk = true
+                useModifiers(); if (st.shift == 1) st.shift = 0
+                return true
+            }
             // Ctrl+V: the clipboard is written into the terminal as text (a terminal's own ^V only quotes the next key)
             if (ch.lowercaseChar() == 'v') {
                 val clip = runCatching { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull()
@@ -3883,7 +3891,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 'z' -> if (ch.isUpperCase() || st.shiftMod > 0) "redo" else "undo"
                 else -> null
             }
-            if (act != null) { edit(act); useModifiers(); if (st.shift == 1) st.shift = 0; return true }
+            if (act != null) { edit(act); if (act == "selectAll") st.copyAsk = true; useModifiers(); if (st.shift == 1) st.shift = 0; return true }
         }
         val evs = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(charArrayOf(ch.lowercaseChar())) ?: return false
         val shifted = ch.isUpperCase() || st.shift > 0

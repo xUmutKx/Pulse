@@ -758,6 +758,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
     // "save this login?" on the keys, not in a notification: the bar shows it while the answer is open (ten minutes)
     val ask = LoginSaver.live()
     if (ask != null && st.panel == "keys" && !st.incognito) { LoginAskBar(th, ask); return }
+    // Ctrl+A selected everything: Copy and Cut straight away, the cross puts the bar away
+    if (st.copyAsk && st.panel == "keys") { CopyAskBar(th, st, act); return }
     // the emoji page: the bar above takes the categories, with only a back button at its left
     if (st.panel == "emoji") {
         val eth = emojiTh(th)
@@ -1195,6 +1197,22 @@ private fun LoginAskBar(th: KbTheme, ask: LoginSaver.Pending) {
             Text(if (ask.update) tr("Update", "Güncelle") else tr("Save", "Kaydet"), color = th.onAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         }
         Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { LoginSaver.resolve(ctx, false) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, tint = th.sub, modifier = Modifier.size(20.dp)) }
+    }
+}
+
+/** The bar after Ctrl+A: Copy (filled), Cut, and a cross. */
+@Composable
+private fun CopyAskBar(th: KbTheme, st: KbState, act: KbActions) {
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(12_000); st.copyAsk = false }
+    Row(Modifier.fillMaxWidth().height(kbBarHeight()).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(kbIcon(th, "SelectAll"), null, tint = th.sub, modifier = Modifier.size(18.dp))
+        Text(tr("All selected", "Tümü seçili"), color = th.text, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(th.accent).clickable { st.copyAsk = false; act.edit("copy") }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(kbIcon(th, "ContentCopy"), null, tint = th.onAccent, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+            Text(tr("Copy", "Kopyala"), color = th.onAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { st.copyAsk = false; act.edit("cut") }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "ContentCut"), null, tint = th.text, modifier = Modifier.size(18.dp)) }
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { st.copyAsk = false }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, tint = th.sub, modifier = Modifier.size(20.dp)) }
     }
 }
 
@@ -1880,7 +1898,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 corner != null && !(KeyboardPrefs.circleGestures && maxOut > 30.dp.toPx() && (curRoot - startRoot).getDistance() < 16.dp.toPx()) -> { st.touch = null; if (corner.startsWith("@")) a.extraKey(corner.drop(1)) else a.type(corner) }
                                 key.kind == KeyKind.DELETE -> if (quick) a.quickDeleteEnd(true) else if (delRepeats == 0) a.backspace()
                                 glide && seq.length >= 3 -> a.glide(seq.toString())
-                                glide && key.alts.isNotEmpty() && KeyboardPrefs.flick && up > 24.dp.toPx() -> a.type(key.alts[0])
+                                glide && key.alts.isNotEmpty() && KeyboardPrefs.flick && up > KeyboardPrefs.keyDead.dp.toPx() -> a.type(key.alts[0])
                                 glide -> a.type(key.label)
                                 long && sel >= 0 && key.alts.isNotEmpty() -> a.type(key.alts[sel.coerceIn(0, key.alts.lastIndex)])
                                 assistantHold && !spaceDragged -> a.menu("assistant")
@@ -1891,7 +1909,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                         // a quick flick upwards types the first long-press character
                                         st.touch = if (key.kind == KeyKind.CHAR) curRoot else null
                                         if (KeyboardPrefs.holdShiftSymbols && st.shiftDown && key.alts.isNotEmpty()) { st.shiftUsed = true; st.touch = null; a.type(key.alts[0]) }
-                                        else if (KeyboardPrefs.flick && key.alts.isNotEmpty() && up > 24.dp.toPx() && big) { st.touch = null; a.type(key.alts[0]) } else a.type(hitTo ?: key.label)
+                                        else if (KeyboardPrefs.flick && key.alts.isNotEmpty() && up > KeyboardPrefs.keyDead.dp.toPx() && big) { st.touch = null; a.type(key.alts[0]) } else a.type(hitTo ?: key.label)
                                     }
                                     KeyKind.MULTI -> {
                                         val (ch, again) = MultiTap.press(key.label)
@@ -1919,7 +1937,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 if (KeyboardPrefs.keyPopups) st.preview = KbPreview(rect, if (t != null) KeyCorners.show(t) else key.label)
                             }
                             // a swipe over the letters: the keys it passes spell the word
-                            canGlide && !long && (glide || (curRoot - startRoot).getDistance() > 30.dp.toPx()) -> {
+                            canGlide && !long && (glide || (curRoot - startRoot).getDistance() > (KeyboardPrefs.keyDead + 6).dp.toPx()) -> {
                                 if (!glide) { glide = true; st.preview = null; seq.append(KeyboardLayouts.lower(key.label, st.lang)); st.trail = listOf(startRoot) }
                                 st.letterRects.entries.firstOrNull { it.value.contains(curRoot) }?.key?.let { l -> if (seq.isEmpty() || seq.last().toString() != l) seq.append(l) }
                                 if (st.trail.size < 400) st.trail = st.trail + curRoot

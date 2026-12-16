@@ -811,9 +811,12 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             if (KeyboardPrefs.cursorControl) {
                 Text("${tr("Cursor sensitivity", "İmleç hassasiyeti")}: ${KeyboardPrefs.cursorSens}%", color = T.sub, fontSize = 12.sp)
                 PSlider((KeyboardPrefs.cursorSens - 50) / 150f, { KeyboardPrefs.cursorSens = 50 + (it * 150).roundToInt() }, 0f..1f, onDone = { save() })
-                Text("${tr("Space bar dead zone", "Boşluk tuşu ölü bölge")}: ${KeyboardPrefs.spaceDead} dp", color = T.sub, fontSize = 12.sp)
-                PSlider((KeyboardPrefs.spaceDead - 4) / 56f, { KeyboardPrefs.spaceDead = 4 + (it * 56).roundToInt() }, 0f..1f, onDone = { save() })
             }
+            // the dead zones, always in sight (they were hidden under Cursor control and could not be found)
+            Text("${tr("Space bar dead zone", "Boşluk tuşu ölü bölge")}: ${KeyboardPrefs.spaceDead} dp", color = T.sub, fontSize = 12.sp)
+            PSlider((KeyboardPrefs.spaceDead - 4) / 56f, { KeyboardPrefs.spaceDead = 4 + (it * 56).roundToInt() }, 0f..1f, onDone = { save() })
+            Text("${tr("Key swipe dead zone", "Tuş kaydırma ölü bölge")}: ${KeyboardPrefs.keyDead} dp", color = T.sub, fontSize = 12.sp)
+            PSlider((KeyboardPrefs.keyDead - 8) / 52f, { KeyboardPrefs.keyDead = 8 + (it * 52).roundToInt() }, 0f..1f, onDone = { save() })
             Switch(tr("Quick delete", "Hızlı silme"), tr("Slide from the delete key to select and delete text", "Silme tuşundan kaydırarak seç ve sil"), KeyboardPrefs.quickDelete) { KeyboardPrefs.quickDelete = it; save() }
             Switch(tr("Emoji predictions", "Emoji tahminleri"), tr("Emoji on the suggestion bar", "Öneri çubuğunda emoji"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
             Switch(tr("Detect the language of a sentence", "Cümlenin dilini algıla"), tr("The words of the sentence decide: a single English word does not switch the keyboard", "Cümlenin kelimeleri belirler: tek bir İngilizce kelime klavyeyi değiştirmez"), KeyboardPrefs.autoLang) { KeyboardPrefs.autoLang = it; save() }
