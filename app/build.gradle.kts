@@ -160,7 +160,10 @@ dependencies {
         // (its native part, libtorrent4j-android-arm64, is not built in: the engine fetches it on first use, see TorrentEngine.ensureLib)
     }
     implementation("com.microsoft.onnxruntime:onnxruntime-android:1.19.2") // (its native part is left out of the APK and downloaded with the model) the handwriting line reader of Circle to Search (PaddleOCR PP-OCRv5, extras/cts/utils/HandwritingOcr.kt)
-    "fullImplementation"("com.google.ai.edge.litertlm:litertlm-android:0.20.1") // Pulse AI: LiteRT-LM, the engine of Google AI Edge Gallery (Gemma 4 E2B/E4B .litertlm, GPU/CPU/NPU), Apache 2.0; full builds only
+    "fullImplementation"("com.google.ai.edge.litertlm:litertlm-android:0.20.1") { // Pulse AI: LiteRT-LM, the engine of Google AI Edge Gallery (Gemma 4 E2B/E4B .litertlm, GPU/CPU/NPU), Apache 2.0; full builds only
+        // LiteRT 2.x carries the same org.tensorflow.lite classes as tensorflow-lite below (the gallery's picture search): two copies fail the build, so the one already here is kept
+        exclude(group = "com.google.ai.edge.litert", module = "litert"); exclude(group = "com.google.ai.edge.litert", module = "litert-api")
+    }
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.0") // Maps (extras/maps): vector 3D map and saved areas, BSD-2; the OpenGL build (the default one needs Vulkan), about 4 MB in the APK
     implementation("com.google.zxing:core:3.5.3") // reads the QR code of an authenticator from a picture
