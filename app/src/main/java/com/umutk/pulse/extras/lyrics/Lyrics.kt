@@ -120,11 +120,12 @@ object Lyrics {
             val rec = found ?: return@withContext null.also { if (asked.isSuccess) markMiss(app, key) }
             val r = toResult(rec.first, rec.second) ?: return@withContext null
             // the found lyrics are kept with the song, not in the app's data or cache
-            localPath?.takeIf { !it.contains("://") }?.let { keep(it, r) }
+            val kept = localPath?.takeIf { !it.contains("://") }?.let { keep(it, r) || File(it.substringBeforeLast('.') + ".lrc").exists() } == true
             // and a copy by artist and title in the app, so the song (a content address, a folder that cannot be written) is never searched for again;
             // a YouTube / online stream keeps its lyrics only while the app runs (the memo above): nothing of it stays on the phone after closing
             val stream = localPath == null || localPath.startsWith("http") || localPath.startsWith("yt") || com.umutk.pulse.extras.music.OnlineMusic.ofUrl(localPath) != null
-            if (!stream) runCatching { LyricsStore(app).save(rec.first, null) }
+            // only when the song could not take them: lyrics kept with the song are not copied into the app's data
+            if (!stream && !kept) runCatching { LyricsStore(app).save(rec.first, null) }
             r
         }
 
@@ -164,7 +165,8 @@ object Lyrics {
             if (r.lines.any { it.words.isNotEmpty() } && sameWords(local, r)) { res = r; break }
         }
         if (res == null) { markMiss(app, key); return false }
-        val ok = runCatching { editFile(app, path).apply { parentFile?.mkdirs() }.writeText(lrcText(res)) }.isSuccess
+        // the word times go into the song and its .lrc; the app's data only when the song cannot take them
+        val ok = writeToSong(path, res).also { if (it) runCatching { editFile(app, path).delete() } } || runCatching { editFile(app, path).apply { parentFile?.mkdirs() }.writeText(lrcText(res)) }.isSuccess
         // the song gets its word times now, not only the next time it is played: what was kept in memory for it is dropped
         if (ok) { forget(title, durationMs, path); LiveLyrics.dropped() }
         return ok
@@ -322,7 +324,44 @@ object Lyrics {
      * Keeps the lyrics with the song: inside its tag when the file takes it (MP3), else as a .lrc beside it (also for plain,
      * untimed lyrics: the lines without times). True when they are kept.
      */
-    fun keep(path: String, r: LyricsResult): Boolean = embedMp3(path, r) || saveSidecar(path, r)
+    fun keep(path: String, r: LyricsResult): Boolean {
+        // both: inside the song (MP3 tag) and as a real .lrc file beside it, so other players find them too
+        val inTag = embedMp3(path, r)
+        val lrc = saveSidecar(path, r)
+        return inTag || lrc
+    }
+
+    /**
+     * Writes [r] into the song itself (an MP3's tag) and into its .lrc file beside it (written over). True when the song now shows [r]:
+     * the tag took it, or the .lrc did and no lyrics inside the file (a FLAC's own) would win over it.
+     */
+    fun writeToSong(path: String, r: LyricsResult): Boolean {
+        if (path.contains("://") || !File(path).isFile) return false
+        val text = lrcText(r)
+        val inTag = embedMp3(path, r)
+        val lrc = runCatching {
+            val song = File(path)
+            // a .lrc of the song that is already beside it (another letter case, "Artist - Title") is written over; otherwise one named like the song
+            val f = sidecarFile(path, "lrc")?.takeIf { it.parentFile?.path == song.parent } ?: File(path.substringBeforeLast('.') + ".lrc")
+            f.writeText(text)
+            dirNames.remove(f.parent)
+            true
+        }.getOrDefault(false)
+        return inTag || (lrc && runCatching { readEmbedded(path) }.getOrNull() == null)
+    }
+
+    /** The lyrics edits that were kept in the app's data: each is written into its song and its .lrc, and the app's copy goes. Returns how many moved. */
+    fun moveEditsToSongs(app: Context, tracks: List<com.umutk.pulse.extras.music.Track>): Int {
+        if (!File(app.filesDir, "lyrics_edits").isDirectory) return 0
+        var n = 0
+        tracks.filter { !it.path.contains("://") }.forEach { t ->
+            val f = editFile(app, t.path).takeIf { it.isFile } ?: return@forEach
+            val r = runCatching { fromText(f.readText(), "saved") }.getOrNull() ?: return@forEach
+            if (writeToSong(t.path, r)) { f.delete(); n++ }
+        }
+        if (n > 0) changed()
+        return n
+    }
 
     /** The lyrics are kept with the song already (its tag, a .lrc or .txt beside it, or the lyrics chosen for it): no search and no listening needed. */
     fun hasLocal(ctx: Context, path: String, artist: String, title: String): Boolean = runCatching {
@@ -333,15 +372,11 @@ object Lyrics {
     fun saveEdited(path: String?, r: LyricsResult, ctx: Context? = null): Boolean {
         if (path == null || path.contains("://")) return false
         changed()
-        // the edit is first kept by the app itself, where it is read before anything else: the song then shows it even when its file cannot be written
-        // (no access to the folder, a tag this writer leaves alone, lyrics inside a FLAC or M4A that would otherwise still win)
-        ctx?.let { c -> runCatching { editFile(c, path).apply { parentFile?.mkdirs() }.writeText(lrcText(r)) } }
-        if (embedMp3(path, r)) return true
-        return runCatching {
-            File(path.substringBeforeLast('.') + ".lrc").writeText(lrcText(r))
-            dirNames.remove(File(path).parent)
-            true
-        }.getOrDefault(false)
+        // the edit goes into the song: its tag (MP3) and its .lrc file. Only when the song cannot take it (no access to the folder, lyrics inside a FLAC
+        // that would still win) the app keeps it in its own data, so the edit is not lost; once the song took it, that copy goes
+        val ok = writeToSong(path, r)
+        ctx?.let { c -> runCatching { val f = editFile(c, path); if (ok) f.delete() else { f.parentFile?.mkdirs(); f.writeText(lrcText(r)) } } }
+        return ok
     }
 
     /** Where the person's own edit of a song's lyrics is kept by the app (it is read before the song's tag and the files beside it). */

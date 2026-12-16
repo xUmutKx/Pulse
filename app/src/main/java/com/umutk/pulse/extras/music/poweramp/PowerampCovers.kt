@@ -97,6 +97,8 @@ internal object PowerampCovers {
         }.getOrNull()
         f.writeBytes(small ?: jpg)
         forgetArt(path)
+        // the cover goes into the song itself (MP3s that can be written); the app keeps its copy only for a song that cannot take it
+        runCatching { com.umutk.pulse.extras.music.CoverEmbed.embedSaved(c, path) }
     }
 
     /** Deletes every saved cover (the ones picked and the ones downloaded) and the "found nothing" marks; the embedded pictures stay. Returns how many files went. */

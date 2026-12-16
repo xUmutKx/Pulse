@@ -26,11 +26,30 @@ object CoverEmbed {
     }
 
     private fun put(f: File, jpg: File): Boolean {
+        // a song that has a picture already gets it replaced: the file may then be smaller than before
+        val had = hasPicture(f)
         val before = duration(f); val sizeBefore = f.length()
         if (!Id3Frames.putFrame(f.path, "APIC", Id3Frames.coverBody(jpg.readBytes()))) return false
         val after = duration(f)
-        return hasPicture(f) && f.length() >= sizeBefore && (before < 0 || (after >= 0 && kotlin.math.abs(after - before) <= 1500))
+        return hasPicture(f) && (had || f.length() >= sizeBefore) && (before < 0 || (after >= 0 && kotlin.math.abs(after - before) <= 1500))
     }
+
+    /**
+     * The cover saved for [path] in the app (picked, found online, made) goes into the song itself; once it is in and checked the app's copy goes,
+     * so the cover lives with the song. Only MP3s that can be written: any other song keeps the app's copy. True when the song took it.
+     */
+    fun embedSaved(c: Context, path: String): Boolean {
+        if (path.contains("://") || !path.endsWith(".mp3", true) || !File(path).canWrite()) return false
+        val jpg = PowerampCovers.jpgOf(c, path) ?: return false
+        if (!embed(c, Track(path))) return false
+        jpg.delete()
+        forgetArt(path)
+        runCatching { android.media.MediaScannerConnection.scanFile(c.applicationContext, arrayOf(path), null, null) }
+        return true
+    }
+
+    /** Every MP3 of [tracks] that has a cover saved in the app: the cover goes into the song (see [embedSaved]). Returns how many moved. */
+    fun moveSaved(c: Context, tracks: List<Track>): Int = tracks.count { t -> PowerampCovers.jpgOf(c, t.path) != null && runCatching { embedSaved(c, t.path) }.getOrDefault(false) }
 
     /** Tries the whole thing on a copy of one song; true when the copy came out right. */
     fun rehearse(c: Context, t: Track): Boolean = runCatching {
