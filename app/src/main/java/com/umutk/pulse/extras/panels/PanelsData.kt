@@ -28,16 +28,18 @@ data class PItem(val kind: String, val a: String = "", val b: String = "", val l
 }
 
 /** One panel. type: items (the person's own icons), apps (every app), contacts (favourite contacts), recents (recent apps), tools (quick switches),
- *  music (what is playing), widgets (home-screen widgets). [rows] / [cols] 0 = the defaults of the look settings. */
+ *  music (what is playing), widgets (home-screen widgets). [rows] / [cols] 0 = the defaults of the look settings.
+ *  [style]: how items, tools and contacts are laid out: grid (round icons), cards (an icon and its name on a card) or list (one row each). */
 data class Panel(val id: String, val name: String, val type: String, val items: List<PItem> = emptyList(), val widgets: List<Int> = emptyList(),
-                 val cols: Int = 0, val on: Boolean = true, val width: Int = 0) {
-    fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("type", type).put("cols", cols).put("on", on).put("width", width)
+                 val cols: Int = 0, val on: Boolean = true, val width: Int = 0, val style: String = "grid") {
+    fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("type", type).put("cols", cols).put("on", on).put("width", width).put("style", style)
         .put("items", JSONArray().apply { items.forEach { put(it.json()) } })
         .put("widgets", JSONArray().apply { widgets.forEach { put(it) } })
     companion object {
         fun of(o: JSONObject): Panel = Panel(o.optString("id", System.nanoTime().toString(36)), o.optString("name"), o.optString("type", "items"),
             o.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { runCatching { PItem.of(a.getJSONObject(it)) }.getOrNull() } }.orEmpty(),
-            o.optJSONArray("widgets")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(), o.optInt("cols", 0), o.optBoolean("on", true), o.optInt("width", 0))
+            o.optJSONArray("widgets")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(), o.optInt("cols", 0), o.optBoolean("on", true), o.optInt("width", 0),
+            o.optString("style", "grid").ifEmpty { "grid" })
     }
 }
 

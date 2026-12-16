@@ -218,7 +218,8 @@ object PanelsActions {
             "action" -> run(c, it.a)
             "setting" -> start(c, Intent(it.a))
             "web" -> start(c, Intent(Intent.ACTION_VIEW, Uri.parse(if (it.a.contains("://")) it.a else "https://${it.a}")))
-            "tool" -> com.umutk.pulse.features.ToolkitCatalog.open(c, it.a)
+            // a Toolkit tool never brings Pulse forward: a one-shot one just runs, the others open in a small window over the app in front
+            "tool" -> if (!PanelPlay.direct(c, it.a)) com.umutk.pulse.features.ToolkitCatalog.pop(c, it.a)
         }
     }
 

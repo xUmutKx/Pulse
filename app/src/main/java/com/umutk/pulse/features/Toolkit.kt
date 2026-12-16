@@ -227,6 +227,19 @@ object ToolkitCatalog {
     class Entry(val key: String, val label: String, val trLabel: String, val icon: String)
     fun list(): List<Entry> = allTools.map { Entry(it.label.lowercase().replace(" ", ""), it.label, it.trLabel, it.icon) }.distinctBy { it.key }
     fun find(key: String): Entry? = list().firstOrNull { it.key == key }
+    private fun tool(key: String) = allTools.firstOrNull { it.label.lowercase().replace(" ", "") == key }
+    /** The tool's screen, drawn by the pop-up window over another app (no Pulse window behind it). */
+    internal fun body(key: String): (@Composable () -> Unit)? = tool(key)?.takeIf { it.action == null }?.body
+    internal fun action(key: String): ((Context) -> Unit)? = tool(key)?.action
+    internal fun flow(key: String) = tool(key)?.flow == true
+    /** Opens [key] in a small window over whatever is on screen (the edge panel's tools), not in Pulse. */
+    fun pop(c: Context, key: String) {
+        if (tool(key) == null) { open(c, key); return }
+        runCatching {
+            c.startActivity(android.content.Intent(c, ToolPopActivity::class.java).putExtra("tool", key)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }.onFailure { open(c, key) }
+    }
     fun open(c: Context, key: String) {
         runCatching {
             c.startActivity(android.content.Intent(c, com.umutk.pulse.MainActivity::class.java).putExtra("start", "toolkit:$key")

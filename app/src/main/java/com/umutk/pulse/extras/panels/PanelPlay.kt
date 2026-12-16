@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,13 +43,37 @@ import kotlinx.coroutines.delay
 object PanelPlay {
     private val PLAY = setOf("dice", "coinflip", "counter", "magic8ball", "rockpaperscissors")
     private val LIVE = setOf("battery", "memory")
+    /** Tools that are a switch: they work on the panel (lit while on) and the panel stays open. */
+    private val TOGGLE = mapOf("flashlight" to "torch", "soundmode" to "sound", "screenrotation" to "rotate")
+    /** Tools that do one thing at once: the panel closes and it is done, no window opens. */
+    private val ONESHOT = setOf("screenshot", "powermenu", "floatingkeyboard", "qrreader")
+
+    fun toggle(key: String) = TOGGLE[key]
+    /** Whether a switch tool is on now (the ringer counts as on when it is not on full sound). */
+    fun lit(c: Context, key: String): Boolean = when (key) {
+        "soundmode" -> runCatching { (c.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager).ringerMode != android.media.AudioManager.RINGER_MODE_NORMAL }.getOrDefault(false)
+        else -> TOGGLE[key]?.let { PanelsActions.state(c, it) } == true
+    }
+
+    /** Runs a one-shot tool straight away; false when the tool needs its window. */
+    fun direct(c: Context, key: String): Boolean {
+        when (key) {
+            "screenshot" -> PanelsActions.run(c, "screenshot")
+            "powermenu" -> PanelsActions.run(c, "power")
+            "floatingkeyboard" -> runCatching { com.umutk.pulse.extras.keyboard.KeyboardPrefs.load(c); com.umutk.pulse.extras.keyboard.KbAnywhere.show(c) }
+            "qrreader" -> runCatching { com.umutk.pulse.features.startQrReader(c) }
+            else -> return false
+        }
+        return true
+    }
 
     /** Last results, keyed by the item, and a roll tick that starts the tile's animation. */
     internal val result = mutableStateMapOf<String, String>()
     internal val tick = mutableStateMapOf<String, Int>()
 
-    fun plays(key: String) = key in PLAY
+    fun plays(key: String) = key in PLAY || key in TOGGLE
     fun hasTile(key: String) = key in PLAY || key in LIVE
+    fun oneShot(key: String) = key in ONESHOT
 
     /** The presets a tool offers when it is added (key to label); empty means none. */
     fun presets(key: String): List<Pair<String, String>> = when (key) {
@@ -60,8 +85,15 @@ object PanelPlay {
 
     /** Plays the tool in the panel; false when the tool has to open in Pulse. */
     fun tap(c: Context, it: PItem): Boolean {
-        if (it.kind != "tool" || it.a !in PLAY) return false
+        if (it.kind != "tool") return false
         val k = id(it)
+        TOGGLE[it.a]?.let { a ->
+            PanelsActions.run(c, a); PanelsService.instance?.stateChanged()
+            tick[k] = (tick[k] ?: 0) + 1
+            runCatching { (c.getSystemService(Context.VIBRATOR_SERVICE) as android.os.Vibrator).vibrate(android.os.VibrationEffect.createOneShot(18, 120)) }
+            return true
+        }
+        if (it.a !in PLAY) { tick[k] = (tick[k] ?: 0) + 1; return false }
         result[k] = when (it.a) {
             "dice" -> if (it.b == "d20") "${(1..20).random()}" else List(it.b.toIntOrNull()?.coerceIn(1, 3) ?: 1) { (1..6).random() }.joinToString(",")
             "coinflip" -> (if (kotlin.random.Random.nextBoolean()) "Heads" else "Tails").also {
@@ -88,7 +120,7 @@ object PanelPlay {
         val k = id(it)
         val t = tick[k] ?: 0
         val spin = remember(k) { Animatable(0f) }
-        LaunchedEffect(t) { if (t > 0) { spin.snapTo(0f); spin.animateTo(1f, tween(380)) } }
+        LaunchedEffect(t) { if (t > 0) { spin.snapTo(0f); spin.animateTo(1f, tween(if (it.a == "coinflip") 900 else 720, easing = androidx.compose.animation.core.FastOutSlowInEasing)) } }
         val shown = result[k] ?: when (it.a) {
             "dice" -> if (it.b == "d20") "20" else List(it.b.toIntOrNull()?.coerceIn(1, 3) ?: 1) { 6 - it }.joinToString(",")
             "coinflip" -> c.getSharedPreferences("p", Context.MODE_PRIVATE).getString("coin_last", "Heads") ?: "Heads"
@@ -97,30 +129,62 @@ object PanelPlay {
             "rockpaperscissors" -> "${FunTools.rpsLast(c)}"
             else -> ""
         }
-        val roll = Modifier.graphicsLayer { rotationZ = if (spin.value in .01f..0.99f) spin.value * 360f else 0f; val sc = 1f + kotlin.math.sin(spin.value * Math.PI).toFloat() * .12f; scaleX = sc; scaleY = sc }
+        val v = spin.value
+        val moving = v in .001f..0.999f
+        val arc = kotlin.math.sin(v * Math.PI).toFloat()
+        // a throw: the piece jumps up, tumbles over in 3D and lands with a small bounce
+        val tumble = Modifier.graphicsLayer {
+            cameraDistance = 10f * density
+            if (moving) { rotationX = v * 720f; rotationY = v * 540f; translationY = -arc * s.toPx() * .28f }
+            val sc = 1f + arc * .3f; scaleX = sc; scaleY = sc
+        }
         Box(Modifier.size(s).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
             when (it.a) {
-                "dice" -> if (it.b == "d20") Box(roll.size(s * .66f).clip(RoundedCornerShape(s * .12f)).background(accent.copy(alpha = .25f)), contentAlignment = Alignment.Center) {
-                    Text(shown, color = ink, fontSize = (s.value * .3f).sp, fontWeight = FontWeight.Bold)
+                "dice" -> if (it.b == "d20") Box(tumble.size(s * .66f).clip(RoundedCornerShape(s * .12f)).background(accent.copy(alpha = .25f)), contentAlignment = Alignment.Center) {
+                    Text(if (moving) "${(1..20).random()}" else shown, color = ink, fontSize = (s.value * .3f).sp, fontWeight = FontWeight.Bold)
                 } else {
-                    val faces = shown.split(',').mapNotNull { f -> f.toIntOrNull() }
+                    val faces = shown.split(',').mapNotNull { f -> f.toIntOrNull() }.map { f -> if (moving && v < .8f) (1..6).random() else f }
                     val d = if (faces.size == 1) s * .56f else if (faces.size == 2) s * .36f else s * .27f
-                    Row(roll, horizontalArrangement = Arrangement.spacedBy(s * .03f)) { faces.forEach { f -> DieFace(f, d, ink, accent) } }
+                    Row(tumble, horizontalArrangement = Arrangement.spacedBy(s * .03f)) { faces.forEach { f -> DieFace(f, d, ink, accent) } }
                 }
-                "coinflip" -> Box(Modifier.graphicsLayer { scaleX = kotlin.math.cos(spin.value * Math.PI * 4).toFloat().let { v -> if (spin.value in .01f..0.99f) v else 1f } }
-                    .size(s * .66f).clip(CircleShape).background(Color(0xFFE0B040)), contentAlignment = Alignment.Center) {
-                    Text(if (shown == "Tails") tr("T", "Y") else tr("H", "T"), color = Color(0xFF5A3E00), fontSize = (s.value * .28f).sp, fontWeight = FontWeight.Bold)
+                // the coin spins over five times high in the air; its two sides show as it turns (the darker one is the back)
+                "coinflip" -> {
+                    val turn = if (moving) v * 1800f else 0f
+                    val back = ((turn % 360f) + 360f) % 360f in 90f..270f
+                    val face = if (moving) (if (back) "Tails" else "Heads") else shown
+                    Box(Modifier.graphicsLayer {
+                        cameraDistance = 8f * density; rotationX = turn
+                        translationY = -arc * s.toPx() * .45f
+                        val sc = 1f + arc * .4f; scaleX = sc; scaleY = sc
+                    }.size(s * .66f).clip(CircleShape).background(if (back && moving) Color(0xFFB8862A) else Color(0xFFE0B040)), contentAlignment = Alignment.Center) {
+                        Text(if (face == "Tails") tr("T", "Y") else tr("H", "T"), Modifier.graphicsLayer { if (back && moving) rotationX = 180f },
+                            color = Color(0xFF5A3E00), fontSize = (s.value * .28f).sp, fontWeight = FontWeight.Bold)
+                    }
                 }
-                "counter" -> Text(shown, Modifier.graphicsLayer { val sc = 1f + kotlin.math.sin(spin.value * Math.PI).toFloat() * .2f; scaleX = sc; scaleY = sc },
+                "counter" -> Text(shown, Modifier.graphicsLayer { cameraDistance = 10f * density; if (moving) rotationY = v * 360f; val sc = 1f + arc * .35f; scaleX = sc; scaleY = sc },
                     color = ink, fontSize = (s.value * (if (shown.length > 2) .26f else .36f)).sp, fontWeight = FontWeight.Bold)
-                "magic8ball" -> Box(roll.size(s * .7f).clip(CircleShape).background(Color(0xFF111111)), contentAlignment = Alignment.Center) {
+                // the ball is shaken hard, then the answer turns up on an orange triangle in white letters
+                "magic8ball" -> Box(Modifier.graphicsLayer {
+                    if (moving) { translationX = kotlin.math.sin(v * Math.PI * 12).toFloat() * s.toPx() * .1f * (1f - v); rotationZ = kotlin.math.sin(v * Math.PI * 8).toFloat() * 18f * (1f - v) }
+                    val sc = 1f + arc * .2f; scaleX = sc; scaleY = sc
+                }.size(s * .7f).clip(CircleShape).background(Color(0xFF111111)), contentAlignment = Alignment.Center) {
                     val i = shown.toIntOrNull() ?: -1
-                    Text(if (i < 0) "8" else FunTools.ballText(i).orEmpty(), color = if (i < 0) Color.White else Color(0xFF5B8CFF), fontSize = (s.value * (if (i < 0) .3f else .09f)).sp,
-                        textAlign = TextAlign.Center, lineHeight = (s.value * .1f).sp, maxLines = 4)
+                    val reveal = if (moving) ((v - .55f) / .45f).coerceIn(0f, 1f) else 1f
+                    if (i < 0) Text("8", color = Color.White, fontSize = (s.value * .3f).sp, fontWeight = FontWeight.Bold)
+                    else Box(Modifier.size(s * .58f).graphicsLayer { alpha = reveal; rotationY = (1f - reveal) * 90f; cameraDistance = 8f * density }, contentAlignment = Alignment.Center) {
+                        Canvas(Modifier.size(s * .58f)) {
+                            val p = androidx.compose.ui.graphics.Path().apply { moveTo(size.width / 2f, size.height * .96f); lineTo(size.width * .02f, size.height * .1f); lineTo(size.width * .98f, size.height * .1f); close() }
+                            drawPath(p, Color(0xFFFF8A00))
+                        }
+                        Text(FunTools.ballText(i).orEmpty(), Modifier.padding(bottom = s * .14f).size(s * .4f, s * .24f), color = Color.White, fontSize = (s.value * .075f).sp,
+                            fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, lineHeight = (s.value * .085f).sp, maxLines = 3)
+                    }
                 }
                 "rockpaperscissors" -> {
                     val i = shown.toIntOrNull() ?: -1
-                    Text(when (i) { 0 -> "✊"; 1 -> "✋"; 2 -> "✌"; else -> "✊✋✌" }, roll, fontSize = (s.value * (if (i < 0) .16f else .4f)).sp, color = ink)
+                    val g = if (moving && v < .75f) listOf("✊", "✋", "✌")[((v * 9).toInt()) % 3] else when (i) { 0 -> "✊"; 1 -> "✋"; 2 -> "✌"; else -> "✊✋✌" }
+                    Text(g, Modifier.graphicsLayer { cameraDistance = 10f * density; if (moving) rotationY = v * 720f; translationY = -arc * s.toPx() * .2f; val sc = 1f + arc * .3f; scaleX = sc; scaleY = sc },
+                        fontSize = (s.value * (if (i < 0 && !moving) .16f else .4f)).sp, color = ink)
                 }
                 "battery" -> {
                     val pct by produceState(-1) { while (true) { value = (c.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY); delay(30_000) } }
@@ -135,6 +199,25 @@ object PanelPlay {
                 }
             }
         }
+    }
+
+    /**
+     * Every other tool's tile turns over in 3D when it is tapped (a full flip with a lift), so the tap is seen even when the tool opens its window.
+     * [lit]: a switch tool that is on gets the accent behind it.
+     */
+    @Composable
+    fun Flip(it: PItem, s: Dp, content: @Composable () -> Unit) {
+        val k = id(it)
+        val t = tick[k] ?: 0
+        val a = remember(k) { Animatable(0f) }
+        LaunchedEffect(t) { if (t > 0) { a.snapTo(0f); a.animateTo(1f, tween(620, easing = androidx.compose.animation.core.FastOutSlowInEasing)) } }
+        val v = a.value
+        val arc = kotlin.math.sin(v * Math.PI).toFloat()
+        Box(Modifier.size(s).graphicsLayer {
+            cameraDistance = 9f * density
+            if (v in .001f..0.999f) rotationY = v * 360f
+            val sc = 1f + arc * .25f; scaleX = sc; scaleY = sc
+        }, contentAlignment = Alignment.Center) { content() }
     }
 
     @Composable

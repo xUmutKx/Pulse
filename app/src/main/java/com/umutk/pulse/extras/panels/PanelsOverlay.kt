@@ -249,7 +249,8 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
 }
 
 @Composable
-private fun PanelPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
+private fun PanelPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalPanelView provides (if (p.type == "items" || p.type == "tools" || p.type == "contacts") p.style else "grid")) {
     when (p.type) {
         "apps" -> AllAppsPage(c, st, close)
         "contacts" -> ContactsPage(c, p, st, close)
@@ -274,6 +275,21 @@ internal fun AppIconImg(c: Context, comp: String, size: Dp, modifier: Modifier =
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Cell(label: String, st: PStyle, onClick: () -> Unit, onLong: (() -> Unit)? = null, pic: @Composable () -> Unit) {
+    when (LocalPanelView.current) {
+        // a card: the picture over its name on a rounded tile of its own
+        "cards" -> { Column(Modifier.fillMaxWidth().padding(3.dp).clip(RoundedCornerShape(16.dp)).background(st.tile).combinedClickable(onClick = onClick, onLongClick = onLong)
+            .padding(horizontal = 6.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            pic()
+            Text(label, color = st.text, fontSize = PanelsCfg.labelSize.sp, fontWeight = FontWeight.Medium, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center, lineHeight = (PanelsCfg.labelSize + 2).sp, modifier = Modifier.padding(top = 6.dp))
+        }; return }
+        // a list: one row each, the picture and the name beside it
+        "list" -> { Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp)).background(st.tile.copy(alpha = st.tile.alpha * .6f)).combinedClickable(onClick = onClick, onLongClick = onLong)
+            .padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            pic()
+            Text(label, color = st.text, fontSize = (PanelsCfg.labelSize + 2).sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
+        }; return }
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = (PanelsCfg.spacing / 2).dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         pic()
@@ -306,9 +322,15 @@ private fun ItemPic(c: Context, it: PItem, st: PStyle) {
         "web" -> GlyphTile("web", st)
         // a Toolkit tool: its own icon from the look's set on a round tile
         // the compass and the level work right on the panel (a live needle, a live bubble); a tap still opens the full tool
-        "tool" -> if (it.a == "compass" || it.a == "compassandlevel" || it.a == "level") LiveSensorTile(it.a == "level", s, st.tile, st.text)
-            else if (PanelPlay.hasTile(it.a)) PanelPlay.Tile(c, it, s, st.tile, st.text, st.accent) else Box(Modifier.size(s).clip(CircleShape).background(st.tile), contentAlignment = Alignment.Center) {
-            com.umutk.pulse.PIcon(com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.icon ?: "toolbox", st.text, s * .5f)
+        // a switch tool (flashlight, sound mode, rotation) is lit with the accent while it is on; every tool's tile flips over when tapped
+        "tool" -> if (it.a == "compass" || it.a == "compassandlevel" || it.a == "level") PanelPlay.Flip(it, s) { LiveSensorTile(it.a == "level", s, st.tile, st.text) }
+            else if (PanelPlay.hasTile(it.a)) PanelPlay.Tile(c, it, s, st.tile, st.text, st.accent) else PanelPlay.Flip(it, s) {
+            val tk = PanelsService.instance?.stateTick ?: 0
+            val on = PanelPlay.toggle(it.a) != null && remember(tk, PanelPlay.tick[it.a + "|" + it.b], it.a) { PanelPlay.lit(c, it.a) }
+            val ink = if (on) (if (st.accent.red * .3f + st.accent.green * .59f + st.accent.blue * .11f > .6f) Color.Black else Color.White) else st.text
+            Box(Modifier.size(s).clip(CircleShape).background(if (on) st.accent else st.tile), contentAlignment = Alignment.Center) {
+                com.umutk.pulse.PIcon(com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.icon ?: "toolbox", ink, s * .5f)
+            }
         }
         "folder" -> Box(Modifier.size(s).clip(RoundedCornerShape(s * .28f)).background(st.tile).padding(s * .12f)) {
             val kids = it.kids.take(4)
@@ -341,7 +363,8 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
     var folder by remember { mutableStateOf<PItem?>(null) }
     var menu by remember { mutableStateOf<PItem?>(null) }
     val cols = (if (p.cols > 0) p.cols else PanelsCfg.cols).coerceIn(1, 8)
-    fun tap(it: PItem) { if (it.kind == "folder") folder = it else if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (PanelsCfg.autoClose) close() } }
+    // a tool that is not played on the panel opens its own small window over the app in front, so the panel gets out of its way
+    fun tap(it: PItem) { if (it.kind == "folder") folder = it else if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (PanelsCfg.autoClose || it.kind == "tool") close() } }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(GridCells.Fixed(fitCols(cols)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp, Alignment.CenterVertically)) {
             items(p.items) { it ->
@@ -516,7 +539,7 @@ private fun ToolsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
         items(items) { it ->
             val label = remember(it) { itemLabel(c, it) }
             val toggle = it.kind == "action" && PanelsActions.action(it.a)?.toggle == true
-            Cell(label, st, { if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (!toggle && PanelsCfg.autoClose) close() } }) { ItemPic(c, it, st) }
+            Cell(label, st, { if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (it.kind == "tool" || (!toggle && PanelsCfg.autoClose)) close() } }) { ItemPic(c, it, st) }
         }
     }
 }
@@ -673,7 +696,10 @@ private fun RecentCard(c: Context, p: String, modifier: Modifier, onOpen: () -> 
 internal val LocalPanelFit = androidx.compose.runtime.compositionLocalOf { 8 }
 
 @Composable
-internal fun fitCols(n: Int): Int = n.coerceAtMost(LocalPanelFit.current).coerceAtLeast(1)
+internal fun fitCols(n: Int): Int = when (LocalPanelView.current) { "list" -> 1; "cards" -> ((n + 1) / 2).coerceIn(1, 3); else -> n }.coerceAtMost(LocalPanelFit.current).coerceAtLeast(1)
+
+/** How this panel lays its items out: grid (round icons), cards or list (see [Panel.style]). */
+internal val LocalPanelView = androidx.compose.runtime.compositionLocalOf { "grid" }
 
 /** A panel being pulled out of a handle: it follows the finger ([progress], 0..1) until [release]. */
 internal object PanelsDrag {
