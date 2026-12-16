@@ -1878,12 +1878,14 @@ internal fun Scrubber(
     val mascot = ScrubberStyle.knob in com.umutk.pulse.extras.ui.MASCOTS
     var catFrame by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
     if (catSheet != null || mascot) androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(com.umutk.pulse.extras.ui.CatKnob.FRAME_MS); catFrame++ } }
-    // the rainbow tail of the comet waves on its own
-    val wave by androidx.compose.animation.core.rememberInfiniteTransition(label = "comet").animateFloat(0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wave")
+    // the rainbow tail of the comet waves on its own; the clocks only run when what they move is on the bar (a running clock redraws the bar every frame)
+    val waveOn = ScrubberStyle.knob == "comet" || ScrubberStyle.knob == "custom" || (ScrubberStyle.knob == "cat" && catSheet == null)
+    val waveState: androidx.compose.runtime.State<Float>? = if (waveOn) androidx.compose.animation.core.rememberInfiniteTransition(label = "comet").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(900, easing = androidx.compose.animation.core.LinearEasing)), label = "wave") else null
     // the rainbow and the hue move slowly (one round in six seconds) when the setting is on
-    val hueTurn by androidx.compose.animation.core.rememberInfiniteTransition(label = "hue").animateFloat(0f, 1f,
-        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "hueTurn")
+    val hueOn = ScrubberStyle.animate && ScrubberStyle.fill != "solid"
+    val hueState: androidx.compose.runtime.State<Float>? = if (hueOn) androidx.compose.animation.core.rememberInfiniteTransition(label = "hue").animateFloat(0f, 1f,
+        androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(6000, easing = androidx.compose.animation.core.LinearEasing)), label = "hueTurn") else null
     val insetEnds = !edgeToEdge
     Canvas(
         modifier = modifier
@@ -1941,6 +1943,8 @@ internal fun Scrubber(
                 }
             },
     ) {
+        val wave = waveState?.value ?: 0f
+        val hueTurn = hueState?.value ?: 0f
         val trackH = h.toPx()
         // the bar under the video lies wholly inside the video, raised by the knob's half, so the knob sits on the middle of the bar (it stood above the bar
         // when the video was upright) and neither is cut by the page under the video

@@ -64,6 +64,8 @@ object GlassQuality {
     private val stopScrolling = Runnable { scrolling = false }
 
     fun noteScroll() {
+        // with Liquid Glass off nothing reads it: no state change and no timer on every scroll step
+        if (!effectsSupported) return
         if (!scrolling) scrolling = true
         handler.removeCallbacks(stopScrolling)
         handler.postDelayed(stopScrolling, 220)
@@ -87,6 +89,7 @@ val GlassScrollWatcher = object : androidx.compose.ui.input.nestedscroll.NestedS
 object GlassSettings {
     private const val PREFS = "appearance"
     private const val KEY = "liquid_glass"
+    private const val KEY_RESET = "liquid_glass_off_v2"
 
     private var prefs: SharedPreferences? = null
 
@@ -96,6 +99,8 @@ object GlassSettings {
 
     fun init(context: Context) {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).also { prefs = it }
+        // once: glass goes back off for everyone (it was on in older builds and it costs a lot of frames); turning it on again in Settings stays on
+        if (!p.getBoolean(KEY_RESET, false)) p.edit().putBoolean(KEY, false).putBoolean(KEY_RESET, true).apply()
         enabled = p.getBoolean(KEY, false)
         GlassQuality.setEnabled(enabled)
     }

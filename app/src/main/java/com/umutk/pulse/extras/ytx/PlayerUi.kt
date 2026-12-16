@@ -1239,9 +1239,10 @@ fun BitChordMusicPlayer(
             contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxSize()
-                .blur(72.dp)
+                // a 72 dp blur of a full-screen picture is a heavy pass: only with Liquid Glass on; off, the tinted gradient below carries the colour alone
+                .then(if (GlassQuality.effectsSupported) Modifier.blur(72.dp) else Modifier)
                 .graphicsLayer {
-                    alpha = 0.42f
+                    alpha = if (GlassQuality.effectsSupported) 0.42f else 0.22f
                     scaleX = 1.35f
                     scaleY = 1.35f
                 },

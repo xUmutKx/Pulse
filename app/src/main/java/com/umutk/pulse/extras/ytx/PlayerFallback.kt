@@ -40,9 +40,10 @@ object PlayerFallback {
 
 
     fun substitute(url: String, requestBody: ByteArray?, responseText: String?): String? {
-        if (responseText == null || !isBlocked(responseText)) return responseText
-
+        if (responseText == null) return responseText
         val videoId = videoIdFrom(requestBody) ?: videoIdFromUrl(url) ?: return responseText
+        // a video that did not start the usual way takes the other clients' answer even when YouTube said OK (SourceFallback)
+        if (!isBlocked(responseText) && !SourceFallback.usesOtherClients(videoId)) return responseText
 
         val cached = cache[videoId]
         val answer = if (cached != null && System.currentTimeMillis() - cached.at < CACHE_MS) {

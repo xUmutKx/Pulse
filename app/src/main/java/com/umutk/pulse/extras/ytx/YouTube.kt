@@ -574,6 +574,8 @@ object StreamCache {
 
 
     private val inflight = ConcurrentHashMap<String, FutureTask<StreamInfo>>()
+    private const val LOAD_TIMEOUT_MS = 20_000L
+    private val loader = java.util.concurrent.Executors.newCachedThreadPool { r -> Thread(r, "ytx-extract").apply { isDaemon = true } }
 
     fun getOrLoad(id: String): StreamInfo {
         get(id)?.let { return it }
@@ -599,11 +601,15 @@ object StreamCache {
             }
         }
         val running = inflight.putIfAbsent(id, mine)
-        val task = running ?: mine.also { it.run() }
+        // the extraction runs on its own thread and the caller waits a bounded time: a hung request used to leave the video on the spinner for good;
+        // past the limit the caller gets a timeout (the next source is tried) while the slow one may still finish and fill the cache
+        val task = running ?: mine.also { loader.execute(it) }
         try {
-            return task.get()
+            return task.get(LOAD_TIMEOUT_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
         } catch (e: ExecutionException) {
             throw e.cause ?: e
+        } catch (e: java.util.concurrent.TimeoutException) {
+            throw java.io.InterruptedIOException("loading $id took over ${LOAD_TIMEOUT_MS / 1000} s")
         } finally {
             if (running == null) inflight.remove(id, mine)
         }

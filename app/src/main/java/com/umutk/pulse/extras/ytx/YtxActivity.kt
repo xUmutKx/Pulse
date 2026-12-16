@@ -611,6 +611,19 @@ fun YtxTubeApp() {
         }
     }
 
+    // a phone turned sideways with a video open goes full screen by itself (the page's player squeezed into a landscape screen showed odd bits at the top),
+    // and turned upright again it leaves it, like YouTube; tablets, TVs and the picture-in-picture window keep their own layout
+    val landscapeNow = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    LaunchedEffect(landscapeNow) {
+        if (isTabletOrTv || pip.active || activity.isInPictureInPictureMode) return@LaunchedEffect
+        if (landscapeNow) {
+            if (playerOpen && !player.isMusicMode && !player.fullscreen) player.fullscreen = true
+        } else if (player.fullscreen && !player.portraitFullscreen) {
+            player.fullscreen = false
+            player.expanded = true
+        }
+    }
+
     BackHandler(enabled = showFullscreen) { exitFullscreen() }
     // the expanded player follows the back gesture down towards the mini player (predictive back) and settles there when it is let go
     androidx.activity.compose.PredictiveBackHandler(enabled = !showFullscreen && player.expanded) { events ->
@@ -1113,8 +1126,8 @@ fun YtxTubeApp() {
             }
         }
 
-        // a settings panel over the player: the video behind it is softly blurred (Android 12 and newer), like the launcher's panels
-        val sheetBlur = if (player.sheet == PlayerSheet.Settings || player.sheet == PlayerSheet.Speed || player.sheet == PlayerSheet.Audio) Modifier.blur(10.dp) else Modifier
+        // a settings panel over the player: with Liquid Glass on, the video behind it is softly blurred (Android 12 and newer); off (the default) it is not, blurring a playing video every frame is heavy
+        val sheetBlur = if (GlassQuality.effectsSupported && (player.sheet == PlayerSheet.Settings || player.sheet == PlayerSheet.Speed || player.sheet == PlayerSheet.Audio)) Modifier.blur(10.dp) else Modifier
         if (showFullscreen) {
             Box(Modifier.fillMaxSize().layerBackdrop(playerBackdrop).then(sheetBlur)) {
                 FullscreenPlayer(player, onExit = { exitFullscreen() })

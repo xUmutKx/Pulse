@@ -536,6 +536,28 @@ private class YouTubeMediaSourceFactory(context: Context) : MediaSource.Factory 
             )
         }
         val picked = StreamSelection.pick(info)
+        // the video did not start the usual way: the next source (SourceFallback)
+        val step = SourceFallback.step(mediaItem.mediaId)
+        if (step >= SourceFallback.HLS && !hlsUrl.isNullOrBlank()) {
+            Log.i("YTXTube", "media source ${mediaItem.mediaId}: fallback step $step, HLS")
+            return HlsMediaSource.Factory(dataSourceFactory).createMediaSource(
+                MediaItem.Builder().setUri(hlsUrl).setMediaId(mediaItem.mediaId).setMediaMetadata(mediaItem.mediaMetadata).build(),
+            )
+        }
+        if (step >= SourceFallback.PLAIN) {
+            // read plainly: one stream with picture and sound when there is one, else the picked two, without the generated DASH manifests
+            val plain = ProgressiveMediaSource.Factory(dataSourceFactory)
+            val muxed = picked.muxed ?: info.videoStreams.filter { !it.isVideoOnly && it.isUrl && it.deliveryMethod == org.schabi.newpipe.extractor.stream.DeliveryMethod.PROGRESSIVE_HTTP }.maxByOrNull { it.height }
+            val v = picked.video; val a = picked.audio
+            Log.i("YTXTube", "media source ${mediaItem.mediaId}: fallback step $step, plain ${if (muxed != null) "muxed itag ${muxed.itag}" else "video+audio"}")
+            when {
+                muxed != null -> return plain.createMediaSource(mediaItem.buildUpon().setUri(muxed.content).build())
+                v != null && a != null -> return MergingMediaSource(true, true,
+                    plain.createMediaSource(mediaItem.buildUpon().setUri(v.content).build()),
+                    plain.createMediaSource(mediaItem.buildUpon().setUri(a.content).build()))
+                else -> {}
+            }
+        }
 
         // Nothing separable or muxed was extracted: HLS is still better than a black screen.
         if (picked.video == null && picked.muxed == null && !hlsUrl.isNullOrBlank()) {
@@ -549,7 +571,7 @@ private class YouTubeMediaSourceFactory(context: Context) : MediaSource.Factory 
             )
         }
 
-        if (QualityPreference.height == null && picked.audio != null) {
+        if (QualityPreference.height == null && picked.audio != null && step < SourceFallback.OTHER_CLIENTS) {
             val adaptive = adaptiveVideo(info, mediaItem)
             if (adaptive != null) {
                 Log.i("YTXTube", "media source ${mediaItem.mediaId}: adaptive video up to ${NetworkSpeed.linkHeight()}p + audio itag ${picked.audio.itag}")
