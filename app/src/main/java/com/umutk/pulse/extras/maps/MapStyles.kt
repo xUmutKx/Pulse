@@ -280,7 +280,7 @@ object MapSources {
                 r(0f, 0f, 3f, n.toFloat(), trim); r(32f, 0f, 35f, n.toFloat(), trim)
                 r(0f, 30f, n.toFloat(), 33f, trim)
                 for (y in listOf(6, 38)) for (x in listOf(10, 42)) {
-                    r(x - 2f, y - 3f, x + 14f, y, trim)
+                    r(x - 2f, y - 3f, x + 14f, y.toFloat(), trim)
                     r(x.toFloat(), y.toFloat(), x + 12f, y + 20f, win())
                     r(x + 5.5f, y.toFloat(), x + 6.5f, y + 20f, trim)
                 }

@@ -789,7 +789,7 @@ fun MapsHub(back: () -> Unit) {
                         if (d.rating > 0) Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("★ " + "%.1f".format(d.rating), color = Color(0xFFF2B705), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                             Text("  (${d.count})" + (d.openNow?.let { if (it) "  ·  " + tr("Open now", "Şu an açık") else "  ·  " + tr("Closed now", "Şu an kapalı") } ?: "") + "  ·  ${d.via}",
-                                color = small, fontSize = 12.sp)
+                                color = ink.copy(alpha = .75f), fontSize = 12.sp)
                         }
                         if (d.photos.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             items(d.photos.size) { i -> NetPhoto(d.photos[i], Modifier.size(width = 118.dp, height = 84.dp).clip(RoundedCornerShape(10.dp))) }
@@ -797,7 +797,7 @@ fun MapsHub(back: () -> Unit) {
                         d.reviews.take(3).forEach { (who, stars, text) ->
                             Column {
                                 Text((if (who.isNotBlank()) "$who  " else "") + "★".repeat(stars.coerceIn(0, 5)), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(text, color = small, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+                                Text(text, color = ink.copy(alpha = .75f), fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
