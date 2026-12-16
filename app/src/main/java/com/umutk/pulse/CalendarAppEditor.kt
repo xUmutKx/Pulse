@@ -224,6 +224,7 @@ fun CalSettings(cals: List<CalCal>, onClose: () -> Unit, onChange: () -> Unit) {
                     SetRow(ic("globe", Icons.Outlined.Public), ct("Country"), countryOpts.firstOrNull { it.first == CalPrefs.holCountry }?.second, { dlg = "country" })
                     SetSwitchRow(ic("calendar", Icons.Outlined.Event), ct("Public holidays"), CalPrefs.holPublic) { v -> p { CalPrefs.holPublic = v }; onChange() }
                     SetSwitchRow(ic("heart", Icons.Outlined.Star), ct("Observances"), CalPrefs.holObs) { v -> p { CalPrefs.holObs = v }; onChange() }
+                    if (CalHolidays.country() == "TR") SetSwitchRow(ic("heart", Icons.Outlined.Star), ct("Special days"), CalPrefs.holSpecial) { v -> p { CalPrefs.holSpecial = v }; onChange() }
                 }
             }
             Sec("Data", "download", Icons.Outlined.FileDownload) {

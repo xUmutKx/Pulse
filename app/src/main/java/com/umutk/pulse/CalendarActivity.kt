@@ -141,9 +141,9 @@ fun CalMain() {
     }
     LaunchedEffect(from, to, refresh, CalPrefs.hidden) { evs = withContext(Dispatchers.IO) { CalData.events(ctx, from.startMs(), to.startMs()) } }
     var hol by remember { mutableStateOf(emptyList<CalEv>()) }
-    LaunchedEffect(from, to, refresh, CalPrefs.holShow, CalPrefs.holCountry, CalPrefs.holPublic, CalPrefs.holObs) { hol = withContext(Dispatchers.IO) { CalHolidays.events(ctx, from.startMs(), to.startMs()) } }
+    LaunchedEffect(from, to, refresh, CalPrefs.holShow, CalPrefs.holCountry, CalPrefs.holPublic, CalPrefs.holObs, CalPrefs.holSpecial) { hol = withContext(Dispatchers.IO) { CalHolidays.events(ctx, from.startMs(), to.startMs()) } }
     val shown = remember(evs, hol) { if (hol.isEmpty()) evs else (evs + hol).sortedBy { it.start } }
-    LaunchedEffect(query, refresh, CalPrefs.hidden, CalPrefs.showDeclined, CalPrefs.colorSrc, CalPrefs.holShow, CalPrefs.holCountry, CalPrefs.holPublic, CalPrefs.holObs) {
+    LaunchedEffect(query, refresh, CalPrefs.hidden, CalPrefs.showDeclined, CalPrefs.colorSrc, CalPrefs.holShow, CalPrefs.holCountry, CalPrefs.holPublic, CalPrefs.holObs, CalPrefs.holSpecial) {
         val q = query.trim()
         found = if (q.isEmpty()) emptyList() else withContext(Dispatchers.IO) {
             val a = LocalDate.now().minusYears(1).startMs(); val b = LocalDate.now().plusYears(2).startMs()

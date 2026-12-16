@@ -20,8 +20,11 @@ object CalHolidays {
 
     /** Blocking (network on a cache miss): call off the main thread. */
     fun events(ctx: Context, from: Long, to: Long): List<CalEv> {
-        if (!CalPrefs.holShow || !(CalPrefs.holPublic || CalPrefs.holObs)) return emptyList()
+        if (!CalPrefs.holShow || !(CalPrefs.holPublic || CalPrefs.holObs || CalPrefs.holSpecial)) return emptyList()
         val cc = country(); val out = ArrayList<CalEv>()
+        // Turkey's special days (kandils, Mother's Day, 10 November ...): worked out on the phone, so they show offline too
+        if (CalPrefs.holSpecial && cc == "TR") out.addAll(TrSpecialDays.events(from, to))
+        if (!(CalPrefs.holPublic || CalPrefs.holObs)) return out
         for (y in msToLdt(from).year..msToLdt(to - 1).year) {
             val arr = load(ctx, cc, y) ?: continue
             for (i in 0 until arr.length()) runCatching {
