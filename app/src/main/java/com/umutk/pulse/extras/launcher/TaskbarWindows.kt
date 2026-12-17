@@ -115,6 +115,7 @@ internal fun taskbarIconKey(route: String): String =
         route == "win:regedit" -> "services"; route == "win:devmgmt" -> "performance"; route == "win:eventvwr" -> "details"; route == "win:diskmgmt" -> "disk"; route == "win:security" -> "lock"; route == "win:taskschd" -> "clock"
         route == "game:chess" || route == "game:checkers" || route == "game:connect4" -> "gridView"
         route == "paint" -> "palette"; route == "win:gallery" -> "image"; route.startsWith("win:fun:") -> "chat"
+        route == "linux:kali" -> "lock"; route == "linux:sysmon" -> "performance"; route == "page:terminal" -> "terminal"
         else -> "gridView"
     }
 
