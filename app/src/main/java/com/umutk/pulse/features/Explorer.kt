@@ -688,8 +688,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             // what was hidden in Pulse only (its name unchanged) is left out too, unless the hidden files are shown
             val appHid = FilesPrefs.appHidden
             val fast = if (viaRoot == null) FileSearch.list(dir, showHidden)?.filter { showHidden || it.file.path !in appHid } else null
-            if (fast != null) exSortEntries(fast, sort, dirSizes)
-            else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { showHidden || (!it.name.startsWith(".") && it.path !in appHid) }, sort, dirSizes)
+            if (fast != null) exSortEntries(fast.filter { FilesLock.listed(it.file.path) }, sort, dirSizes)
+            else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { (showHidden || (!it.name.startsWith(".") && it.path !in appHid)) && FilesLock.listed(it.path) }, sort, dirSizes)
         }
     }
     // back from the recent apps or the home screen: the folder is read again (a change inside a sub-folder or a deleted file did not show)
@@ -1482,7 +1482,10 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     val p = pathOf(key)
                     if (key.startsWith("d:") && File(p).isDirectory) ExCopyTree.dir = File(p) else copyPath(p)
                 }
-                ExCrumbs(trail.map { it.second to it.third }, cur.lastIndex, Modifier.weight(1f).padding(horizontal = 4.dp), trail.map { it.first }) { copyAt(it) }
+                ExCrumbs(trail.map { it.second to it.third }, cur.lastIndex, Modifier.weight(1f).padding(horizontal = 4.dp).pointerInput(Unit) {
+                    // five quick taps on the path: the hidden way into the locked folders (their own lock is still asked)
+                    awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (FilesLock.secretTap()) FilesLock.locked.firstOrNull { File(it).isDirectory }?.let { go(it) } }
+                }, trail.map { it.first }) { copyAt(it) }
                 ExAct("copy", T.sub, size = 20.dp) { copyAt(cur.last().first) }
                 if (!standalone) {
                     Box {
@@ -2077,6 +2080,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         if (sel.isNotEmpty() && arcFile == null && standalone && !(exColumnsFit() && FilesPrefs.columns && !recentView && resultsFor == null && !searchOpen && query.isBlank())) Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 56.dp, end = 4.dp).height(44.dp).background(T.bg), verticalAlignment = Alignment.CenterVertically) { selBar() }
     }
 
+    LockPinDialog()
     if (about) WinAlert(onDismissRequest = { about = false }, title = { Text("Pulse Files") },
         text = { Text(tr("Files for Pulse. Browse, search, archives, bookmarks.", "Pulse için dosyalar. Gezin, arayın, arşivler, yer imleri."), color = T.sub, fontSize = 13.sp) },
         confirmButton = { TextButton({ about = false }) { Text(tr("Close", "Kapat")) } })

@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -15,6 +16,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.tr
 import java.io.File
@@ -33,9 +35,40 @@ object FilesLock {
     private var loaded = false
     private fun sp(c: Context) = com.umutk.pulse.filesPrefs(c)
 
+    /** Locked folders are left out of the folder lists too (five quick taps on the path bar open the first one). */
+    var hideLocked by mutableStateOf(false)
+    /** A simple password of the locked folders (its SHA-256; empty: the phone's own lock is asked). */
+    private var pinHash = ""
+    val hasPin get() = pinHash.isNotEmpty()
+    /** A password asked now: the locked folder and what follows the right password. */
+    var pinAsk by mutableStateOf<Pair<String, () -> Unit>?>(null)
+    private fun h(s: String) = java.security.MessageDigest.getInstance("SHA-256").digest(("pulse-lock:" + s).toByteArray()).joinToString("") { "%02x".format(it) }
+    fun setPin(c: Context, pin: String) { pinHash = if (pin.isEmpty()) "" else h(pin); sp(c).edit().putString("ex_locked_pin", pinHash).apply() }
+    fun setHidden(c: Context, on: Boolean) { hideLocked = on; sp(c).edit().putBoolean("ex_locked_hide", on).apply() }
+    /** Checks the typed password; right: the folder opens. */
+    fun tryPin(pin: String): Boolean {
+        val a = pinAsk ?: return false
+        if (h(pin) != pinHash) return false
+        pinAsk = null; open = open + a.first; a.second(); return true
+    }
+    /** Shown in a folder list: a locked folder is hidden while it is closed and the hiding is on. */
+    fun listed(path: String) = !(hideLocked && path in locked && path !in open)
+    private var taps = 0
+    private var tapAt = 0L
+    /** One tap on the path bar; the fifth quick one in a row is true (the hidden way into the locked folders). */
+    fun secretTap(): Boolean {
+        val now = android.os.SystemClock.uptimeMillis()
+        taps = if (now - tapAt < 600) taps + 1 else 1
+        tapAt = now
+        if (taps >= 5) { taps = 0; return true }
+        return false
+    }
+
     fun load(c: Context) {
         if (loaded) return
         loaded = true
+        pinHash = sp(c).getString("ex_locked_pin", "") ?: ""
+        hideLocked = sp(c).getBoolean("ex_locked_hide", false)
         locked = sp(c).getStringSet("ex_locked", emptySet())?.toSet() ?: emptySet()
         madeNm = sp(c).getStringSet("ex_locked_nm", emptySet())?.toSet() ?: emptySet()
     }
@@ -81,6 +114,8 @@ object FilesLock {
     /** Asks for the fingerprint, face or screen lock, then opens [lockedPath]. A phone with no lock at all opens it (nothing to ask). */
     fun ask(c: Context, lockedPath: String, then: () -> Unit) {
         val ok = { open = open + lockedPath; then() }
+        // a simple password set in the settings is asked instead of the phone's lock
+        if (hasPin) { pinAsk = lockedPath to then; return }
         if (android.os.Build.VERSION.SDK_INT < 30 || c.getSystemService(android.hardware.biometrics.BiometricManager::class.java)?.canAuthenticate(AUTH) != android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) { ok(); return }
         val prompt = android.hardware.biometrics.BiometricPrompt.Builder(c).setTitle(File(lockedPath).name).setAllowedAuthenticators(AUTH).build()
         prompt.authenticate(android.os.CancellationSignal(), c.mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
@@ -123,4 +158,19 @@ fun exHide(c: Context, f: File, mode: Int): String {
     }
     rescan(cur.path)
     return if (mode < 0) tr("Shown", "Gösterildi") else tr("Hidden", "Gizlendi")
+}
+
+/** The simple password of the locked folders: asked over the files, with the number keys. */
+@Composable
+fun LockPinDialog() {
+    val a = FilesLock.pinAsk ?: return
+    var pin by androidx.compose.runtime.remember(a) { androidx.compose.runtime.mutableStateOf("") }
+    var wrong by androidx.compose.runtime.remember(a) { androidx.compose.runtime.mutableStateOf(false) }
+    com.umutk.pulse.WinAlert(onDismissRequest = { FilesLock.pinAsk = null }, title = { androidx.compose.material3.Text(File(a.first).name) }, iconKey = "lock", text = {
+        androidx.compose.foundation.layout.Column {
+            com.umutk.pulse.PField(pin, { pin = it.filter { ch -> !ch.isWhitespace() }.take(32); wrong = false }, tr("Password", "Şifre"), icon = "lock", onDone = { if (!FilesLock.tryPin(pin)) { wrong = true; pin = "" } })
+            if (wrong) androidx.compose.material3.Text(tr("Wrong password", "Yanlış şifre"), color = androidx.compose.ui.graphics.Color(0xFFE5484D), fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+        }
+    }, confirmButton = { com.umutk.pulse.PButton(tr("Open", "Aç")) { if (!FilesLock.tryPin(pin)) { wrong = true; pin = "" } } },
+        dismissButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { FilesLock.pinAsk = null } })
 }

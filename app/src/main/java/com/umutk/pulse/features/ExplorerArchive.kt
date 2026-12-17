@@ -1554,6 +1554,21 @@ fun FilesSettings() {
             if (hit(tr("Language", "Dil"), "English", "Türkçe")) FilesPickRow("globe", tr("Language", "Dil"), listOf("English", "Türkçe"), if (com.umutk.pulse.Opt.lang == "tr") 1 else 0, null) { FilesLook.setLang(ctx, if (it == 1) "tr" else "en") }
         }
         Sec(tr("Files", "Dosyalar"), "folder") {
+            // locked folders: hidden from the lists (five quick taps on the path open them), and a simple password instead of the phone's lock
+            FilesLock.load(ctx)
+            SwRow(tr("Hide locked folders", "Kilitli klasörleri gizle"), "lock", FilesLock.hideLocked, tr("5 taps on the path", "Yola 5 dokunuş")) { FilesLock.setHidden(ctx, it) }
+            var pinEdit by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+            if (hit(tr("Locked folder password", "Kilitli klasör şifresi"))) Row(Modifier.fillMaxWidth().clickable { pinEdit = "" }, verticalAlignment = Alignment.CenterVertically) {
+                Ic("lock")
+                Text(tr("Locked folder password", "Kilitli klasör şifresi"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                Text(if (FilesLock.hasPin) "••••" else tr("Phone lock", "Telefon kilidi"), color = T.sub, fontSize = 13.sp)
+            }
+            pinEdit?.let { v ->
+                com.umutk.pulse.WinAlert(onDismissRequest = { pinEdit = null }, title = { Text(tr("Locked folder password", "Kilitli klasör şifresi")) }, iconKey = "lock", text = {
+                    com.umutk.pulse.PField(v, { pinEdit = it.filter { c -> !c.isWhitespace() }.take(32) }, tr("Password", "Şifre"), icon = "lock")
+                }, confirmButton = { com.umutk.pulse.PButton(tr("Save", "Kaydet")) { FilesLock.setPin(ctx, v); pinEdit = null } },
+                    dismissButton = { if (FilesLock.hasPin) com.umutk.pulse.PButton(tr("Phone lock", "Telefon kilidi")) { FilesLock.setPin(ctx, ""); pinEdit = null } else com.umutk.pulse.PButton(tr("Cancel", "İptal")) { pinEdit = null } })
+            }
             Chips(tr("Start folder", "Başlangıç klasörü"), "folder", folders.map { it.second }, folders.indexOfFirst { it.first == fp.start }.coerceAtLeast(0)) { fp.start = folders[it].first }
             Chips(tr("Sort by", "Sıralama"), "sort", listOf(tr("Name", "Ad"), tr("Size", "Boyut"), tr("Date", "Tarih")), fp.sort / 2) { fp.sort = it * 2 + fp.sort % 2 }
             Chips(tr("Order", "Düzen"), "sort", listOf(tr("Ascending", "Artan"), tr("Descending", "Azalan")), fp.sort % 2) { fp.sort = fp.sort / 2 * 2 + it }
