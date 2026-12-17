@@ -16,6 +16,7 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Roofs drawn by Pulse on the small houses of the buildings in view: a pitched roof (a ridge on top of two or three stepped tiers, so the
@@ -51,7 +52,17 @@ object MapRoofs {
         // the mosques and churches among the places (by name: "Camii", "Mescit", "Kilise", "Church"...), to give their buildings domes,
         // minarets and bell towers
         val pois = runCatching { vs.querySourceFeatures(arrayOf("poi"), Expression.eq(Expression.get("class"), Expression.literal("place_of_worship"))) }.getOrDefault(emptyList())
+        // castles, forts and city walls: their buildings get battlements and round towers
+        val forts = runCatching { vs.querySourceFeatures(arrayOf("poi"), Expression.any(
+            Expression.eq(Expression.get("class"), Expression.literal("castle")),
+            Expression.eq(Expression.get("subclass"), Expression.literal("castle")),
+            Expression.eq(Expression.get("subclass"), Expression.literal("fort")),
+            Expression.eq(Expression.get("subclass"), Expression.literal("city_walls")))) }.getOrDefault(emptyList())
         val json = withContext(Dispatchers.Default) {
+            val castles = forts.mapNotNull { f ->
+                val pt = runCatching { f.geometry() as? org.maplibre.geojson.Point }.getOrNull() ?: return@mapNotNull null
+                Holy(pt.longitude(), pt.latitude(), "castle")
+            }
             val holy = pois.mapNotNull { f ->
                 val pt = runCatching { f.geometry() as? org.maplibre.geojson.Point }.getOrNull() ?: return@mapNotNull null
                 val n = (runCatching { f.getStringProperty("name") }.getOrNull() ?: "").lowercase(java.util.Locale("tr", "TR"))
@@ -64,7 +75,7 @@ object MapRoofs {
                 }
                 Holy(pt.longitude(), pt.latitude(), kind)
             }
-            build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night, holy)
+            build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night, holy + castles)
         }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json)
     }
@@ -109,12 +120,15 @@ object MapRoofs {
             // a mosque or a church: its place stands inside the building (or right by it)
             val sacred = holy.firstOrNull { hp -> !hp.used && run {
                 val x = (hp.lon - lon0) * kx; val y = (hp.lat - lat0) * ky
-                inside(x, y, pts) || run { val cx = pts.sumOf { it[0] } / pts.size; val cy = pts.sumOf { it[1] } / pts.size; hypot(x - cx, y - cy) < 14.0 }
+                inside(x, y, pts) || run { val cx = pts.sumOf { it[0] } / pts.size; val cy = pts.sumOf { it[1] } / pts.size; hypot(x - cx, y - cy) < (if (hp.kind == "castle") 140.0 else 14.0) }
             } }
             done++
+            if (sacred != null && sacred.kind == "castle") { castleBuilding(out, pts, lon0, lat0, kx, ky, h, night); continue }
             if (sacred != null) { sacred.used = true; holyBuilding(out, sacred.kind, pts, lon0, lat0, kx, ky, h, night, hash); continue }
-            // a third keep their flat roof (offices, shops and flat-roof blocks)
-            if (hash % 5 == 0) continue
+            // a fifth keep their flat roof (offices, shops and flat-roof blocks): an apartment block's roof gets its stair and lift
+            // house, water tanks and a parapet; a low one stays bare
+            val flat = hash % 5 == 0
+            if (flat && h < 9.0) continue
             // taller blocks (old apartment buildings up to about ten floors): a cornice or a mansard roof, as in Beyoğlu and Galata
             val mid = h > 11.0
             // the longest edge sets the ridge direction
@@ -133,11 +147,12 @@ object MapRoofs {
                     .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().put(at(uA, vA)).put(at(uB, vA)).put(at(uB, vB)).put(at(uA, vB)).put(at(uA, vA))))))
             }
             val dark = night
+            if (flat) { apartmentTop(out, ::quad, u0, u1, v0, v1, h, night, hash, lon0, lat0, ca, sa, kx, ky); continue }
             // 0-1: gable, 2: hip (ends pulled in), 3: gable with a dormer-like step, 4: low parapet, 5: Ottoman house (wide eaves, a bay
             // window over the street), 6: baroque mansard with dormers, 7: rococo mansard with a round corner turret, 8: tiled hip
             val style = if (mid) (if (hash % 3 == 1) 9 else if (hash % 2 == 0) 6 else 7) else hash % 9
             when (style) {
-                4 -> { quad(u0, u1, v0, v1, h, h + 0.5, roof); continue }   // a flat roof with a raised rim
+                4 -> { if (h > 9.0) apartmentTop(out, ::quad, u0, u1, v0, v1, h, night, hash, lon0, lat0, ca, sa, kx, ky) else quad(u0, u1, v0, v1, h, h + 0.5, roof); continue }   // a flat roof with a raised rim
                 9 -> {
                     // a stone cornice that sticks out round the top of an old block, and a low attic above it
                     quad(u0 - 0.45, u1 + 0.45, v0 - 0.45, v1 + 0.45, h - 0.7, h, if (dark) "#4A4640" else "#E9E1D2")
@@ -189,6 +204,121 @@ object MapRoofs {
             }
         }
         return JSONObject().put("type", "FeatureCollection").put("features", out).toString()
+    }
+
+    /**
+     * An apartment block's flat roof, each one a little different: a parapet round the edge, the stair and lift house (one or two,
+     * sometimes with a tiled cap), round or square water tanks, solar heaters on the sunny side, and on some a set-back top floor.
+     */
+    private fun apartmentTop(out: JSONArray, quad: (Double, Double, Double, Double, Double, Double, String) -> Unit,
+                             u0: Double, u1: Double, v0: Double, v1: Double, h: Double, night: Boolean, hash: Int,
+                             lon0: Double, lat0: Double, ca: Double, sa: Double, kx: Double, ky: Double) {
+        val len = u1 - u0; val wid = v1 - v0; val uc = (u0 + u1) / 2; val vc = (v0 + v1) / 2
+        val v = (hash / 11) % 6
+        val deck = if (night) listOf("#3A3A3E", "#403A36", "#34383C")[hash % 3] else listOf("#9C9A96", "#B4A99A", "#8F969C", "#A89F8F", "#7E8A86")[(hash / 3) % 5]
+        val rim = if (night) "#4A4846" else listOf("#E7E1D6", "#D8CDBB", "#CFCAC2", "#E3D3C0")[(hash / 5) % 4]
+        // parapet: four thin walls round the deck
+        val t = 0.3; val ph = h + 0.9
+        quad(u0, u1, v0, v0 + t, h, ph, rim); quad(u0, u1, v1 - t, v1, h, ph, rim)
+        quad(u0, u0 + t, v0, v1, h, ph, rim); quad(u1 - t, u1, v0, v1, h, ph, rim)
+        quad(u0 + t, u1 - t, v0 + t, v1 - t, h, h + 0.15, deck)
+        var top = h
+        // a set-back top floor (penthouse) on some
+        if (v == 3 && len > 10 && wid > 8) {
+            val wall = if (night) "#4C4A48" else listOf("#EFE9DE", "#DCD2C2", "#C9D3D6")[(hash / 7) % 3]
+            quad(u0 + 2.2, u1 - 2.2, v0 + 2.0, v1 - 2.0, h, h + 2.9, wall)
+            quad(u0 + 1.9, u1 - 1.9, v0 + 1.7, v1 - 1.7, h + 2.9, h + 3.15, rim)
+            top = h + 2.9
+        }
+        // stair / lift house: a box near the middle, a second one on long blocks
+        val box = if (night) "#55524E" else listOf("#D9D2C6", "#C7BFB2", "#E6DFD3", "#BFC5C8")[(hash / 13) % 4]
+        val bw = minOf(3.2, len * 0.28); val bd = minOf(2.6, wid * 0.4)
+        val boxes = if (len > 24) listOf(u0 + len * 0.28, u1 - len * 0.28) else listOf(uc + (if (hash % 2 == 0) len * 0.12 else -len * 0.12))
+        for (bu in boxes) {
+            quad(bu - bw / 2, bu + bw / 2, vc - bd / 2, vc + bd / 2, top, top + 2.7, box)
+            if (v == 1) quad(bu - bw / 2 - 0.2, bu + bw / 2 + 0.2, vc - bd / 2 - 0.2, vc + bd / 2 + 0.2, top + 2.7, top + 2.95, if (night) "#5A3026" else "#B5543A")
+        }
+        // water tanks: round white or blue drums, or square steel ones
+        val nTanks = 1 + (hash / 17) % 3
+        for (i in 0 until nTanks) {
+            val tu = u0 + 1.4 + (len - 2.8) * ((i + 1.0) / (nTanks + 1)) ; val tv = if ((hash / 19 + i) % 2 == 0) v0 + 1.3 else v1 - 1.3
+            val col = if (night) "#5C6068" else listOf("#F1F1EE", "#5B8FC9", "#C9CDD2", "#2E2E30")[(hash / 23 + i) % 4]
+            if ((hash / 29) % 2 == 0) circle(out, tu, tv, 0.65, top + 0.15, top + 1.5, col, lon0, lat0, ca, sa, kx, ky)
+            else quad(tu - 0.6, tu + 0.6, tv - 0.6, tv + 0.6, top + 0.15, top + 1.3, col)
+        }
+        // solar water heaters (common on Turkish roofs): a dark panel with a white drum on top
+        if (v == 2 || v == 4) {
+            val n = ((len - 3) / 3.0).toInt().coerceIn(1, 4)
+            for (i in 0 until n) {
+                val su = u0 + 1.5 + (len - 3.0) * (i + 0.5) / n
+                quad(su - 0.8, su + 0.8, v1 - 2.4, v1 - 1.2, top + 0.15, top + 0.9, if (night) "#1E2836" else "#26364D")
+                quad(su - 0.8, su + 0.8, v1 - 1.2, v1 - 0.7, top + 0.9, top + 1.5, if (night) "#6A6A6A" else "#EDEDEA")
+            }
+        }
+        // satellite dishes and aerials as thin posts on some
+        if (v == 5) for (i in 0 until 3) { val au = u0 + 1 + (len - 2) * i / 3.0; quad(au, au + 0.12, v0 + 0.8, v0 + 0.92, top, top + 2.2, if (night) "#777" else "#555") }
+    }
+
+    /**
+     * A castle, fort or city wall: the building's outline becomes a stone curtain wall with battlements (merlons along every edge),
+     * a walk behind them, and a round tower with its own crown of merlons at each corner; a big one gets a square keep in the middle.
+     */
+    private fun castleBuilding(out: JSONArray, pts: List<DoubleArray>, lon0: Double, lat0: Double, kx: Double, ky: Double, h0: Double, night: Boolean) {
+        val stone = if (night) "#4A4740" else "#B8A88A"
+        val dark = if (night) "#3A3832" else "#9C8D72"
+        val h = maxOf(h0, 9.0)
+        fun ll(x: Double, y: Double) = JSONArray().put(lon0 + x / kx).put(lat0 + y / ky)
+        fun box(x0: Double, y0: Double, x1: Double, y1: Double, x2: Double, y2: Double, x3: Double, y3: Double, b: Double, t: Double, c: String) {
+            out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", t).put("c", c))
+                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().put(ll(x0, y0)).put(ll(x1, y1)).put(ll(x2, y2)).put(ll(x3, y3)).put(ll(x0, y0))))))
+        }
+        // the building itself becomes stone up to the wall walk
+        out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", 0.0).put("h", h).put("c", stone))
+            .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().apply { pts.forEach { put(ll(it[0], it[1])) } }))))
+        var cx = 0.0; var cy = 0.0; pts.forEach { cx += it[0]; cy += it[1] }; cx /= pts.size; cy /= pts.size
+        // merlons along each edge, on the outer side
+        for (i in 0 until pts.size - 1) {
+            val ax = pts[i][0]; val ay = pts[i][1]; val bx = pts[i + 1][0]; val by = pts[i + 1][1]
+            val d = hypot(bx - ax, by - ay); if (d < 1.5) continue
+            val ux = (bx - ax) / d; val uy = (by - ay) / d
+            // inward normal (towards the middle)
+            var nx = -uy; var ny = ux; if ((cx - ax) * nx + (cy - ay) * ny < 0) { nx = -nx; ny = -ny }
+            val n = (d / 1.6).toInt().coerceAtMost(60)
+            for (k in 0 until n) {
+                val s0 = k * 1.6 + 0.2; val s1 = s0 + 0.9; if (s1 > d) break
+                val x0 = ax + ux * s0; val y0 = ay + uy * s0; val x1 = ax + ux * s1; val y1 = ay + uy * s1
+                box(x0, y0, x1, y1, x1 + nx * 0.7, y1 + ny * 0.7, x0 + nx * 0.7, y0 + ny * 0.7, h, h + 1.2, stone)
+            }
+        }
+        // round towers at the corners, higher than the wall, each with its own ring of merlons
+        val ca = 1.0; val sa = 0.0
+        var towers = 0
+        for (i in 0 until pts.size - 1) {
+            if (towers >= 12) break
+            val p = pts[i]; val prev = pts[if (i == 0) pts.size - 2 else i - 1]; val next = pts[i + 1]
+            val a1 = atan2(p[1] - prev[1], p[0] - prev[0]); val a2 = atan2(next[1] - p[1], next[0] - p[0])
+            var turn = abs(a2 - a1); if (turn > Math.PI) turn = 2 * Math.PI - turn
+            if (turn < 0.6) continue
+            towers++
+            val r = 2.6
+            circle(out, p[0], p[1], r, 0.0, h + 4.0, dark, lon0, lat0, ca, sa, kx, ky)
+            for (m in 0 until 8) {
+                val a = m * Math.PI / 4
+                val mx = p[0] + cos(a) * (r - 0.35); val my = p[1] + sin(a) * (r - 0.35)
+                box(mx - 0.35, my - 0.35, mx + 0.35, my - 0.35, mx + 0.35, my + 0.35, mx - 0.35, my + 0.35, h + 4.0, h + 5.1, dark)
+            }
+        }
+        // a big enclosure gets a keep in the middle
+        val area = abs(pts.indices.sumOf { val a = pts[it]; val b = pts[(it + 1) % pts.size]; a[0] * b[1] - b[0] * a[1] } / 2)
+        if (area > 900 && inside(cx, cy, pts)) {
+            val k = minOf(7.0, sqrt(area) * 0.18)
+            box(cx - k, cy - k, cx + k, cy - k, cx + k, cy + k, cx - k, cy + k, 0.0, h + 9.0, stone)
+            for (m in 0 until 4) for (j in 0 until 4) {
+                val e = -k + (2 * k) * (j + 0.25) / 4; val w = (2 * k) / 8
+                val (x0, y0) = when (m) { 0 -> e to -k; 1 -> k to e; 2 -> e to k - 0.6; else -> -k + 0.0 to e }
+                box(x0, y0, x0 + w, y0, x0 + w, y0 + 0.6, x0, y0 + 0.6, h + 9.0, h + 10.1, stone)
+            }
+        }
     }
 
     private fun inside(x: Double, y: Double, p: List<DoubleArray>): Boolean {
