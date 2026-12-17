@@ -240,6 +240,19 @@ object YouTube {
             .mapNotNull { it.toVideoItem() }
     }
 
+    /** YouTube's "Did you mean" for a search: the word it offers, and whether the results are already for that word (the search was corrected). */
+    data class SearchHint(val suggestion: String, val corrected: Boolean)
+
+    /** [search] with YouTube's spelling hint beside the results. */
+    suspend fun searchWithHint(query: String): Pair<List<VideoItem>, SearchHint?> = withContext(Dispatchers.IO) {
+        runCatching { Neuro.searched(query) }
+        val handler = service.searchQHFactory.fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "")
+        val info = SearchInfo.getInfo(service, handler)
+        val items = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toVideoItem() }
+        val sug = runCatching { info.searchSuggestion }.getOrNull()?.trim().orEmpty()
+        items to (if (sug.isNotEmpty() && !sug.equals(query.trim(), true)) SearchHint(sug, runCatching { info.isCorrectedSearch }.getOrDefault(false)) else null)
+    }
+
     suspend fun searchPage(query: String, pageUrl: String? = null): FeedPage = withContext(Dispatchers.IO) {
         val handler = service.searchQHFactory.fromQuery(query, listOf(YoutubeSearchQueryHandlerFactory.VIDEOS), "")
         if (pageUrl.isNullOrBlank()) {

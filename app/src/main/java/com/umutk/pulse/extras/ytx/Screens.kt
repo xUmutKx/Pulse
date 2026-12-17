@@ -942,6 +942,9 @@ class SearchState(private val scope: CoroutineScope) {
         private set
     var playlists by mutableStateOf<List<PlaylistRef>>(emptyList())
         private set
+    /** YouTube's "Did you mean" for the last search (null when it offered none). */
+    var hint by mutableStateOf<YouTube.SearchHint?>(null)
+        private set
     fun togglePlaylists() { playlistsMode = !playlistsMode; if (submitted.isNotEmpty()) { query = submitted; submit() } }
     private var job: Job? = null
     private var suggestJob: Job? = null
@@ -993,13 +996,14 @@ class SearchState(private val scope: CoroutineScope) {
         submitted = q
         loading = true
         error = null
+        hint = null
         job?.cancel()
         job = scope.launch {
             if (playlistsMode) runCatching { InnerTube.searchPlaylists(q) }
                 .onSuccess { playlists = it; generation++ }
                 .onFailure { error = YouTube.friendlyError(it) }
-            else runCatching { YouTube.search(q) }
-                .onSuccess { results = it; generation++ }
+            else runCatching { YouTube.searchWithHint(q) }
+                .onSuccess { results = it.first; hint = it.second; generation++ }
                 .onFailure { error = YouTube.friendlyError(it) }
             loading = false
         }
@@ -1304,6 +1308,21 @@ fun SearchScreen(
                 val list = rememberScrollToTop(scrollToTop)
                 LaunchedEffect(state.generation) { list.scrollToItem(0) }
                 LazyColumn(state = list, contentPadding = contentPadding.withTop(top)) {
+                state.hint?.let { h ->
+                    item(key = "didYouMean") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().pressable(enabled = !h.corrected) { state.updateQuery(h.suggestion); submit() }
+                                .padding(horizontal = 20.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (h.corrected) com.umutk.pulse.tr("Showing results for ", "Şunun sonuçları gösteriliyor: ") else com.umutk.pulse.tr("Did you mean ", "Bunu mu demek istediniz: "),
+                                fontSize = 14.sp, color = c.onSurfaceVariant,
+                            )
+                            Text(h.suggestion, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = c.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
                 items(state.results, key = { it.id }) { video ->
                     VideoCard(video, onClick = {
                         val currentQuery = state.submitted.trim().ifEmpty { state.query.trim() }
