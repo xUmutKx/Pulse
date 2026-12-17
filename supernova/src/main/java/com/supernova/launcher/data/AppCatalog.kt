@@ -197,7 +197,8 @@ class AppCatalog(
         cachedOnly: Boolean = false,
         large: Boolean = false
     ): Drawable? {
-        // A shortcut put in the drawer wears its app's icon.
+        // A shortcut put in the drawer wears its app's icon, or the icon the person gave it in Edit (saved under the shortcut's own key)
+        @Suppress("NAME_SHADOWING") val own = own ?: if (DrawerShortcuts.isShortcut(app0)) overrides["${app0.userSerial}/${app0.packageName}/${app0.className}"] else null
         val app = if (DrawerShortcuts.isShortcut(app0)) {
             val main = runCatching { pm.getLaunchIntentForPackage(app0.packageName)?.component?.className }.getOrNull()
                 ?: return null
@@ -353,7 +354,12 @@ class AppCatalog(
 
     // An app's icon as it would look with `override` saved, for Edit's
     // preview: drawn now, never cached.
-    fun previewIcon(app: LaunchableApp, override: AppOverride): Drawable? {
+    fun previewIcon(app0: LaunchableApp, override: AppOverride): Drawable? {
+        // a shortcut in the drawer is drawn from its app
+        val app = if (DrawerShortcuts.isShortcut(app0)) {
+            val main = runCatching { pm.getLaunchIntentForPackage(app0.packageName)?.component?.className }.getOrNull() ?: return null
+            app0.copy(className = main)
+        } else app0
         val user = userForSerial(app.userSerial) ?: return null
         return synchronized(renderLock) { drawEdited(app, user, override) }
     }

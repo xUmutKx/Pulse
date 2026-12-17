@@ -3695,7 +3695,8 @@ class LauncherActivity :
                 startActivity(viewModel.appCatalog().uninstallIntent(app.packageName, app.userSerial))
             }
         }
-        if (!drawerShortcut) menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
+        // a shortcut in the drawer is edited like an app: its name, its own icon and its eight swipes
+        menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
             source?.dismiss()
             // Pulse: the app's eight swipes are edited here, in the pencil sheet (they made the long-press menu too long)
             val swKey = com.supernova.launcher.ui.IconSwipes.drawerKey(app.userSerial, app.packageName, app.className)
