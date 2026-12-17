@@ -1,0 +1,256 @@
+package com.umutk.pulse.features
+
+import android.content.Context
+import java.io.File
+
+/**
+ * Pulse's own pkg / apt: Termux's packages (packages.termux.dev, termux-main) installed into Pulse's terminal without Termux.
+ *
+ * The .deb files are fetched with their dependencies, checked by the SHA-256 the index gives, and unpacked from
+ * data/data/com.termux/files/usr into Pulse's own prefix (files/pkg/usr). Android 10+ does not let an app execve a program it wrote,
+ * so every program is started through the phone's own dynamic linker (/system/bin/linker64 <program>), the way termux-exec's
+ * "system linker exec" does: each command becomes an alias in ~/.pkg_env.sh, which the shell reads (sourcing is reading, not running).
+ * Libraries come from the prefix's lib through LD_LIBRARY_PATH. Programs that hard-code Termux's own paths for their data may not
+ * find it; most command-line tools (htop, jq, nano, tree, python, lua, git's basics …) run.
+ */
+internal object TermPkg {
+    private const val REPO = "https://packages-cf.termux.dev/apt/termux-main/"
+    private const val TERMUX_USR = "data/data/com.termux/files/usr/"
+
+    class Pkg(val name: String, val version: String, val depends: List<List<String>>, val file: String, val size: Long, val sha: String, val desc: String)
+
+    fun arch(): String? {
+        val abis = android.os.Build.SUPPORTED_ABIS.toList()
+        return when {
+            "arm64-v8a" in abis -> "aarch64"
+            "x86_64" in abis -> "x86_64"
+            abis.any { it.startsWith("armeabi") } -> "arm"
+            "x86" in abis -> "i686"
+            else -> null
+        }
+    }
+    private fun linker() = if (android.os.Process.is64Bit()) "/system/bin/linker64" else "/system/bin/linker"
+
+    private fun base(c: Context) = File(c.filesDir, "pkg")
+    fun prefix(c: Context) = File(base(c), "usr")
+    private fun lists(c: Context) = File(base(c), "var/lib").apply { mkdirs() }
+    private fun indexFile(c: Context) = File(lists(c), "Packages")
+
+    /** name → version of what is installed. */
+    fun installed(c: Context): Map<String, String> =
+        File(lists(c), "installed").takeIf { it.isFile }?.readLines()?.mapNotNull { l -> l.split('=', limit = 2).takeIf { it.size == 2 }?.let { it[0] to it[1] } }?.toMap().orEmpty()
+    private fun saveInstalled(c: Context, m: Map<String, String>) =
+        File(lists(c), "installed").writeText(m.entries.sortedBy { it.key }.joinToString("\n") { "${it.key}=${it.value}" })
+
+    private var cache: Map<String, Pkg>? = null
+
+    private fun parse(text: String): Map<String, Pkg> {
+        val out = HashMap<String, Pkg>()
+        text.split("\n\n").forEach { block ->
+            val f = HashMap<String, String>()
+            block.lines().forEach { l -> val i = l.indexOf(": "); if (i > 0 && !l.startsWith(" ")) f[l.substring(0, i)] = l.substring(i + 2) }
+            val n = f["Package"] ?: return@forEach
+            val deps = (f["Depends"] ?: "").split(',').map { it.trim() }.filter { it.isNotEmpty() }
+                .map { alt -> alt.split('|').map { it.trim().substringBefore(' ').substringBefore('(').trim() }.filter { it.isNotEmpty() } }
+            out[n] = Pkg(n, f["Version"] ?: "", deps, f["Filename"] ?: return@forEach, f["Size"]?.toLongOrNull() ?: 0L, f["SHA256"] ?: "", f["Description"] ?: "")
+        }
+        return out
+    }
+
+    /** pkg update: the list of packages, read again from the repository. */
+    fun update(c: Context, out: (String) -> Unit): Boolean {
+        val a = arch() ?: run { out("pkg: no packages for this processor\n"); return false }
+        return try {
+            out("Get: ${REPO}dists/stable/main/binary-$a/Packages\n")
+            val t = fetch("${REPO}dists/stable/main/binary-$a/Packages").toString(Charsets.UTF_8)
+            indexFile(c).writeText(t); cache = parse(t)
+            out("${cache!!.size} packages can be installed.\n"); true
+        } catch (e: Throwable) { out("pkg: the list could not be read (${e.message ?: e.javaClass.simpleName})\n"); false }
+    }
+
+    private fun index(c: Context, out: (String) -> Unit): Map<String, Pkg>? {
+        cache?.let { return it }
+        val f = indexFile(c)
+        // a list older than a week is read again
+        if (!f.isFile || System.currentTimeMillis() - f.lastModified() > 7L * 86_400_000L) { if (!update(c, out)) return if (f.isFile) parse(f.readText()).also { cache = it } else null }
+        return cache ?: parse(f.readText()).also { cache = it }
+    }
+
+    private fun fetch(url: String): ByteArray {
+        val con = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 60000; instanceFollowRedirects = true }
+        try {
+            if (con.responseCode !in 200..299) throw java.io.IOException("HTTP ${con.responseCode}")
+            return con.inputStream.use { it.readBytes() }
+        } finally { con.disconnect() }
+    }
+
+    /** The packages [names] need, dependencies first, without the ones already in. */
+    private fun resolve(idx: Map<String, Pkg>, names: List<String>, have: Set<String>, out: (String) -> Unit): List<Pkg>? {
+        val order = ArrayList<Pkg>(); val seen = HashSet<String>()
+        fun visit(n: String): Boolean {
+            if (n in seen || n in have) return true
+            val p = idx[n] ?: return false
+            seen += n
+            for (alt in p.depends) { val pick = alt.firstOrNull { it in have || it in seen || it in idx } ?: continue; if (!visit(pick)) return false }
+            order += p; return true
+        }
+        for (n in names) if (!visit(n)) { out("E: Unable to locate package $n\n"); return null }
+        return order
+    }
+
+    fun install(c: Context, names: List<String>, out: (String) -> Unit) {
+        val idx = index(c, out) ?: return
+        val have = installed(c).toMutableMap()
+        val todo = resolve(idx, names, have.keys, out) ?: return
+        if (todo.isEmpty()) { out(names.joinToString("") { "$it is already the newest version (${have[it]}).\n" }); return }
+        out("The following NEW packages will be installed:\n  " + todo.joinToString(" ") { it.name } + "\n")
+        out("Need to get ${human(todo.sumOf { it.size })}.\n")
+        for (p in todo) {
+            try {
+                out("Get: ${p.name} ${p.version}\n")
+                val deb = fetch(REPO + p.file)
+                if (p.sha.isNotEmpty() && sha256(deb) != p.sha) { out("E: ${p.name}: the file did not match its checksum, not installed\n"); return }
+                val files = unpack(c, deb)
+                File(lists(c), "${p.name}.list").writeText(files.joinToString("\n"))
+                have[p.name] = p.version; saveInstalled(c, have)
+                out("Setting up ${p.name} (${p.version}) …\n")
+            } catch (e: Throwable) { out("E: ${p.name}: ${e.message ?: e.javaClass.simpleName}\n"); return }
+        }
+        writeEnv(c)
+    }
+
+    fun remove(c: Context, names: List<String>, out: (String) -> Unit) {
+        val have = installed(c).toMutableMap()
+        val pre = prefix(c)
+        for (n in names) {
+            if (n !in have) { out("$n is not installed\n"); continue }
+            File(lists(c), "$n.list").takeIf { it.isFile }?.readLines()?.forEach { rel -> File(pre, rel).let { f -> if (!f.isDirectory) f.delete() } }
+            File(lists(c), "$n.list").delete(); have.remove(n); out("Removing $n …\n")
+        }
+        saveInstalled(c, have); writeEnv(c)
+    }
+
+    fun search(c: Context, q: String, out: (String) -> Unit) {
+        val idx = index(c, out) ?: return
+        val hits = idx.values.filter { q.isEmpty() || it.name.contains(q, true) || it.desc.contains(q, true) }.sortedBy { it.name }.take(80)
+        val have = installed(c)
+        out(hits.joinToString("") { "${it.name}/stable ${it.version}${if (it.name in have) " [installed]" else ""}\n  ${it.desc}\n" }.ifEmpty { "no packages found\n" })
+    }
+
+    fun show(c: Context, n: String, out: (String) -> Unit) {
+        val p = index(c, out)?.get(n) ?: run { out("E: No packages found\n"); return }
+        out("Package: ${p.name}\nVersion: ${p.version}\nDepends: ${p.depends.joinToString(", ") { it.joinToString(" | ") }}\nDownload-Size: ${human(p.size)}\nDescription: ${p.desc}\n")
+    }
+
+    /** Unpacks a .deb's data.tar.xz into the prefix; returns the paths it wrote (relative to the prefix). */
+    private fun unpack(c: Context, deb: ByteArray): List<String> {
+        val pre = prefix(c).apply { mkdirs() }
+        val written = ArrayList<String>()
+        org.apache.commons.compress.archivers.ar.ArArchiveInputStream(deb.inputStream()).use { ar ->
+            while (true) {
+                val e = ar.nextArEntry ?: break
+                if (!e.name.startsWith("data.tar")) continue
+                val raw: java.io.InputStream = when {
+                    e.name.endsWith(".xz") -> org.apache.commons.compress.compressors.xz.XZCompressorInputStream(ar)
+                    e.name.endsWith(".gz") -> java.util.zip.GZIPInputStream(ar)
+                    else -> ar
+                }
+                org.apache.commons.compress.archivers.tar.TarArchiveInputStream(raw).use { tar ->
+                    while (true) {
+                        val t = tar.nextTarEntry ?: break
+                        val rel = t.name.removePrefix("./").let { if (it.startsWith(TERMUX_USR)) it.removePrefix(TERMUX_USR) else return@let null } ?: continue
+                        if (rel.isEmpty()) continue
+                        val dst = File(pre, rel)
+                        if (!dst.canonicalPath.startsWith(pre.canonicalPath)) continue   // a path that leaves the prefix is skipped
+                        when {
+                            t.isDirectory -> dst.mkdirs()
+                            t.isSymbolicLink -> {
+                                dst.parentFile?.mkdirs(); dst.delete()
+                                val target = t.linkName.let { if (it.startsWith("/$TERMUX_USR")) File(pre, it.removePrefix("/$TERMUX_USR")).path else it }
+                                runCatching { android.system.Os.symlink(target, dst.path) }; written += rel
+                            }
+                            else -> {
+                                dst.parentFile?.mkdirs()
+                                dst.outputStream().use { tar.copyTo(it) }
+                                if (t.mode and 0b001_001_001 != 0) dst.setExecutable(true, false)
+                                written += rel
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return written
+    }
+
+    /** ~/.pkg_env.sh: every program of the prefix's bin as an alias that starts it through the system linker. */
+    fun writeEnv(c: Context) {
+        val pre = prefix(c); val bin = File(pre, "bin"); val lib = File(pre, "lib").path
+        val ld = linker()
+        val sb = StringBuilder()
+        sb.append("# written by Pulse's pkg: Termux packages run through $ld\n")
+        sb.append("export PKG_PREFIX='${pre.path}'\n")
+        sb.append("export TERMINFO='${pre.path}/share/terminfo'\n")
+        sb.append("[ -f '${pre.path}/etc/tls/cert.pem' ] && export SSL_CERT_FILE='${pre.path}/etc/tls/cert.pem'\n")
+        sb.append("_pke() { _b=\"\$1\"; shift; LD_LIBRARY_PATH='$lib' $ld \"\$PKG_PREFIX/bin/\$_b\" \"\$@\"; }\n")
+        sb.append("_pki() { _i=\"\$1\"; _b=\"\$2\"; shift 2; LD_LIBRARY_PATH='$lib' $ld \"\$PKG_PREFIX/bin/\$_i\" \"\$PKG_PREFIX/bin/\$_b\" \"\$@\"; }\n")
+        sb.append("_pks() { _b=\"\$1\"; shift; /system/bin/sh \"\$PKG_PREFIX/bin/\$_b\" \"\$@\"; }\n")
+        val names = bin.listFiles()?.filter { it.isFile }?.sortedBy { it.name }.orEmpty()
+        val ok = Regex("^[A-Za-z0-9_.+-]+$")
+        for (f in names) {
+            if (!ok.matches(f.name)) continue
+            val head = runCatching { f.inputStream().use { i -> val b = ByteArray(128); val n = i.read(b); if (n > 0) b.copyOf(n) else ByteArray(0) } }.getOrDefault(ByteArray(0))
+            val line = when {
+                head.size >= 4 && head[0] == 0x7f.toByte() && head[1] == 'E'.code.toByte() -> "_pke ${f.name}"
+                head.size > 2 && head[0] == '#'.code.toByte() && head[1] == '!'.code.toByte() -> {
+                    val shebang = String(head, Charsets.ISO_8859_1).substring(2).substringBefore('\n').trim()
+                    val words = shebang.split(Regex("\\s+"))
+                    // "#!/usr/bin/env python3" and "#!/data/data/com.termux/files/usr/bin/python3" both name the interpreter
+                    val interp = (if (words[0].endsWith("/env")) words.getOrNull(1) else words[0].substringAfterLast('/')).orEmpty()
+                    when {
+                        interp == "sh" || (interp == "bash" && !File(bin, "bash").isFile) -> "_pks ${f.name}"
+                        File(bin, interp).isFile -> "_pki $interp ${f.name}"
+                        else -> "_pks ${f.name}"
+                    }
+                }
+                else -> continue
+            }
+            sb.append("alias ${f.name}='$line'\n")
+        }
+        File(TermSessionHome.home(c), ".pkg_env.sh").writeText(sb.toString())
+    }
+
+    /** The line that makes the shell read the aliases (each new shell, and after an install). */
+    fun sourceLine(c: Context): String = File(TermSessionHome.home(c), ".pkg_env.sh").let { "[ -f '${it.path}' ] && . '${it.path}'" }
+
+    private fun human(n: Long) = if (n > 1_048_576) "%.1f MB".format(n / 1_048_576f) else "${(n / 1024).coerceAtLeast(1)} kB"
+    private fun sha256(b: ByteArray) = java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    /** pkg / apt as Pulse answers them; true when [c] was one. Runs off the main thread, the lines go to [out]. */
+    fun handle(ctx: Context, c: String, out: (String) -> Unit, done: () -> Unit): Boolean {
+        val w = c.trim().split(Regex("\\s+"))
+        if (w.firstOrNull() !in setOf("pkg", "apt", "apt-get")) return false
+        val sub = w.getOrNull(1).orEmpty()
+        val names = w.drop(2).filter { !it.startsWith("-") }
+        Thread {
+            when (sub) {
+                "update" -> update(ctx, out)
+                "upgrade" -> { update(ctx, out); val idx = cache.orEmpty(); val old = installed(ctx).filter { (n, v) -> idx[n]?.version?.let { it != v } == true }.keys.toList()
+                    if (old.isEmpty()) out("All packages are up to date.\n") else { remove(ctx, old) {}; install(ctx, old, out) } }
+                "install", "add", "i" -> if (names.isEmpty()) out("usage: pkg install <package>\n") else install(ctx, names, out)
+                "uninstall", "remove", "rm", "purge" -> remove(ctx, names, out)
+                "search", "s" -> search(ctx, names.joinToString(" "), out)
+                "show" -> names.forEach { show(ctx, it, out) }
+                "list-installed", "list" -> out(installed(ctx).entries.joinToString("") { "${it.key}/${it.value} [installed]\n" }.ifEmpty { "nothing installed yet: pkg install <package>\n" })
+                else -> out("usage: pkg update | upgrade | install <pkg> | remove <pkg> | search <text> | show <pkg> | list-installed\n")
+            }
+            done()
+        }.start()
+        return true
+    }
+}
+
+/** Where the terminal's home is (the same folder the shell starts in). */
+internal object TermSessionHome {
+    fun home(c: Context): File = c.filesDir
+}

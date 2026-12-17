@@ -35,26 +35,6 @@ import kotlinx.coroutines.launch
 /** Commands the terminal answers itself. */
 private val TERM_BUILTIN = setOf("neofetch", "clear", "adb", "shizuku", "launcher", "pkg", "apt", "termux", "termux-setup-storage", "termux-open", "termux-open-url", "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
 
-/** pkg / apt in Pulse's shell: the built-in commands count as installed; Android's own tools are already there; others are not offered (no package store). */
-private fun pkgOut(c: String): String {
-    val t = c.split(Regex("\\s+"))
-    val sub = t.getOrNull(1).orEmpty()
-    val names = t.drop(2).filter { !it.startsWith("-") }
-    val builtIn = mapOf("neofetch" to "neofetch", "adb" to "adb (through Shizuku or root)", "android-tools" to "adb (through Shizuku or root)")
-    return when (sub) {
-        "install", "add" -> if (names.isEmpty()) "usage: pkg install <name>\n" else names.joinToString("") { n ->
-            when {
-                n in builtIn -> "$n: built into Pulse's terminal, ready: ${builtIn[n]}\n"
-                java.io.File("/system/bin/$n").exists() || java.io.File("/system/xbin/$n").exists() -> "$n: already on the phone (/system/bin/$n)\n"
-                else -> "$n: not available. Pulse's terminal is the phone's own shell; busybox is the one package (pkg install busybox), it brings 300+ commands.\n"
-            }
-        }
-        "list", "list-installed" -> "Built in: " + TERM_BUILTIN.sorted().joinToString(" ") + "\nAndroid tools: toybox " + runCatching { java.io.File("/system/bin").list()?.size ?: 0 }.getOrDefault(0) + " commands in /system/bin\n"
-        "update", "upgrade" -> "Nothing to update: the built-in commands come with Pulse.\n"
-        else -> "usage: pkg install <name> | pkg list\n"
-    }
-}
-
 private val TERM_COMMON = listOf("ls", "ls -la", "cd ", "pwd", "cat ", "cp ", "mv ", "rm ", "mkdir ", "echo ", "grep ", "find ", "chmod ", "df -h", "du -sh *", "ps -A", "top -n 1", "ping -c 4 ", "curl -I ",
     "adb devices", "adb shell ", "adb install ", "shizuku", "getprop ", "pm list packages", "dumpsys battery", "dumpsys deviceidle", "dumpsys batterystats", "logcat -d", "settings get ", "am start ", "cmd package ", "wm size", "wm density", "uname -a", "date", "id", "whoami", "neofetch")
 
@@ -123,6 +103,8 @@ internal object TermSession {
             append("\n[shell closed]\n")
         }.start()
         send("cd \"$home\"", echo = false)
+        // the Termux packages installed with Pulse's pkg: their commands (aliases through the system linker)
+        send("[ -f \"$home/.pkg_env.sh\" ] && . \"$home/.pkg_env.sh\"", echo = false)
         // busybox set up for the root / Shizuku shell: its commands are on the PATH again
         if (root || shizuku) send(TermBusybox.pathLine(), echo = false)
     }
@@ -357,7 +339,13 @@ fun TerminalPage(windows: Boolean = false) {
             TermSession.text += "$ $c\n"; TermBusybox.install(ctx, home) { line -> android.os.Handler(android.os.Looper.getMainLooper()).post { TermSession.appendOut(line) } }; return
         }
         if (c == "busybox-setup") { TermSession.text += "$ $c\n"; if (TermSession.asRoot || TermSession.asShizuku) TermBusybox.setupPrivileged(ctx) else TermSession.appendOut("open the root or Shizuku shell first"); return }
-        if (c == "pkg" || c == "apt" || c.startsWith("pkg ") || c.startsWith("apt ")) { TermSession.text += "$ $c\n" + pkgOut(c); return }
+        // pkg / apt: Termux's packages, installed into Pulse's own prefix and run through the system linker (TermPkg)
+        if (c == "pkg" || c == "apt" || c.startsWith("pkg ") || c.startsWith("apt ") || c.startsWith("apt-get ")) {
+            TermSession.text += "$ $c\n"
+            val main = android.os.Handler(android.os.Looper.getMainLooper())
+            TermPkg.handle(ctx, c, { line -> main.post { TermSession.appendOut(line) } }) { main.post { TermSession.send(TermPkg.sourceLine(ctx), echo = false) } }
+            return
+        }
         // the launcher looks the settings no longer list (One UI, ColorOS ...): "launcher look <id>", "launcher look" alone lists them
         if (c == "launcher look" || c.startsWith("launcher look ")) {
             TermSession.text += "$ $c\n" + com.umutk.pulse.extras.launcher.LauncherPrefs.lookCommand(ctx, c.removePrefix("launcher look").trim()) + "\n"; return
