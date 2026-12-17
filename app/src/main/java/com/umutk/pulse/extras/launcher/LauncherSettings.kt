@@ -344,6 +344,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             SwitchLine("rotate", tr("Lock to portrait", "Dikey ekranda kilitle"), LauncherPrefs.lockPortrait) { LauncherPrefs.lockPortrait = it; save() }
             SwitchLine("fullscreen", tr("Hide status bar", "Durum çubuğunu gizle"), LauncherPrefs.fullScreen) { LauncherPrefs.fullScreen = it; save() }
             SwitchLine("pin", tr("Windows Phone: dock on the left edge", "Windows Phone: sol kenarda dock"), LauncherPrefs.wpSideDock) { LauncherPrefs.wpSideDock = it; save() }
+            SwitchLine("blur", tr("Linux: see-through panels and windows", "Linux: şeffaf panel ve pencereler"), LauncherPrefs.linuxGlass) { LauncherPrefs.linuxGlass = it; save() }
             SliderRow("${tr("Columns", "Sütun")}: ${LauncherPrefs.columns}", LauncherPrefs.columns.toFloat(), 2f..12f) {
                 LauncherPrefs.columns = it.roundToInt(); save()
             }

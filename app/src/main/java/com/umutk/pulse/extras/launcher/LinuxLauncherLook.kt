@@ -276,7 +276,8 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     override fun Taskbar(state: LauncherState, modifier: Modifier) {
         val edge = LocalLauncherEdge.current
         val wide = LocalConfiguration.current.screenWidthDp >= 600
-        Row(modifier.background(d.panel).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
+        // solid grey by default; the see-through setting lets the wallpaper show through the panel
+        Row(modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else 1f)).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             when (d) {
                 Distro.KALI -> {
                     // KDE Plasma's panel: the application launcher (the dragon's blue button), the pinned apps as task buttons, the pager, the tray and the clock

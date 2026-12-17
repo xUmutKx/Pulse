@@ -181,6 +181,8 @@ fun DesktopWindowLayer(lookId: String, bottom: Dp) {
 private fun glass(skin: WinSkin, c: androidx.compose.ui.graphics.Color) = when (skin.kind) {
     "11" -> c.copy(alpha = .4f)
     "7" -> c.copy(alpha = .38f)
+    // the Linux windows: solid dark grey unless the person turns on see-through panels and windows
+    "kde", "gnome", "xfce", "mint" -> if (LauncherPrefs.linuxGlass) c.copy(alpha = .72f) else c.copy(alpha = 1f)
     else -> c
 }
 
