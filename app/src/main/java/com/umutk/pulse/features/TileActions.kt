@@ -168,7 +168,8 @@ object TileActions {
     /** Turns the screen to [r] (1..3) and keeps the system's own rotation setting (auto or its locked angle) to give back later. */
     fun turnTo(c: Context, r: Int, onDone: (Boolean) -> Unit = {}): Boolean {
         val sp = c.applicationContext.getSharedPreferences("p", Context.MODE_PRIVATE)
-        if (sp.getInt("rot_turned", -1) !in 1..3) sp.edit().putInt("rot_sys_auto", getSystem(c, "accelerometer_rotation", 1)).putInt("rot_sys_user", getSystem(c, "user_rotation")).apply()
+        // the system's own state is kept whenever Pulse is not holding an angle now (also after it was changed elsewhere)
+        if (turned(c) !in 1..3) sp.edit().putInt("rot_sys_auto", getSystem(c, "accelerometer_rotation", 1)).putInt("rot_sys_user", getSystem(c, "user_rotation")).apply()
         sp.edit().putInt("rot_turned", r).apply()
         return setRotation(c, r, onDone)
     }
