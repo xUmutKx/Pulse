@@ -128,8 +128,9 @@ fun MapsHub(back: () -> Unit) {
     var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
     var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
     var life by remember { mutableStateOf(sp.getBoolean("life", false)) }   // fish and birds close up (off by default: they kept the map redrawing)
+    var rail by remember { mutableStateOf(sp.getBoolean("rail", true)) }   // İstanbul's metro, Marmaray, tram and metrobüs lines on the map
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("life", life).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("life", life).putBoolean("rail", rail).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -245,7 +246,11 @@ fun MapsHub(back: () -> Unit) {
                 } else {
                     results.clear()
                     // a shop, a café, a stop... under the finger: it opens as the chosen place (its route, keeping it)
-                    val hitPlace = if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 16 * dens) else null
+                    // a rail station: it opens as a place with the lines that stop there (three, then how many more)
+                    val st = if (rail && m.cameraPosition.zoom >= 11) runCatching { IstRail.stationAt(m, tap.x, tap.y, 14 * dens) }.getOrNull() else null
+                    val hitPlace = if (st != null) Place(st.name, st.lines.take(3).joinToString(" · ") { IstRail.lineText(it.kind, it.ref) } +
+                        (if (st.lines.size > 3) " +${st.lines.size - 3}" else ""), st.lat, st.lon)
+                        else if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 16 * dens) else null
                     if (hitPlace != null) { place = hitPlace; route = null; follow = false; true } else false
                 }
             }
@@ -261,7 +266,7 @@ fun MapsHub(back: () -> Unit) {
     }
 
     // style: reloaded when the source or a look switch changes, then Pulse's layers go on top
-    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer, facades, traffic, weather, keysApplied) {
+    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer, facades, traffic, weather, rail, keysApplied) {
         val m = map ?: return@LaunchedEffect
         // a keyed source (Google, Mapbox, Yandex) gets ready first; when it cannot be used now the free street map stands in
         val want = MapSources.byId(ctx, sourceId)
@@ -275,6 +280,9 @@ fun MapsHub(back: () -> Unit) {
             MapLife.install(s)
             MapLayers.install(s, ctx, night || amoled || sourceId == "dark")
             MapLayers.city(s, cityLayer, night || amoled || sourceId == "dark")
+            // İstanbul's rail network under the route and the pins (kept a month on the phone)
+            IstRail.init(ctx); IstRail.install(s, night || amoled || sourceId == "dark")
+            if (rail) scope.launch { runCatching { IstRail.load() }; runCatching { IstRail.show(s, true) } } else IstRail.show(s, false)
             s.addSource(GeoJsonSource("pulse-route", EMPTY))
             s.addSource(GeoJsonSource("pulse-me", EMPTY))
             s.addSource(GeoJsonSource("pulse-pin", EMPTY))
@@ -920,6 +928,7 @@ fun MapsHub(back: () -> Unit) {
                     Text(tr("Live traffic needs a Google, Mapbox or TomTom key (Keys below).", "Canlı trafik için Google, Mapbox veya TomTom anahtarı gerekir (aşağıda Anahtarlar)."), color = T.sub, fontSize = 12.sp)
                 Switch(tr("Weather (clouds and rain)", "Hava (bulut ve yağmur)"), weather) { weather = it; save() }
                 Switch(tr("City layer (borders and names)", "Şehir katmanı (sınırlar ve adlar)"), cityLayer) { cityLayer = it; save() }
+                Switch(tr("İstanbul rail lines", "İstanbul raylı sistem"), rail) { rail = it; save() }
                 Text(tr("Opens at", "Açılışta"), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PChip(startAt == "me", tr("My location", "Konumum")) { startAt = "me"; save(); if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }

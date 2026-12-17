@@ -85,6 +85,7 @@ object MapNav {
                       at: java.util.Calendar? = null, avoidTolls: Boolean = false): Route? =
         (if (profile == "car") MapProviders.drive(fromLat, fromLon, toLat, toLon, avoidTolls) else null)
             ?: (if (profile == "transit") google(fromLat, fromLon, toLat, toLon, at) else null)
+            ?: (if (profile == "transit") istanbul(fromLat, fromLon, toLat, toLon, at) else null)
             ?: (if (profile == "transit") tekirdag(fromLat, fromLon, toLat, toLon, at) else null)
             ?: (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading) else null)
             ?: valhalla(fromLat, fromLon, toLat, toLon, profile, heading)
@@ -95,6 +96,16 @@ object MapNav {
     /** Tekirdağ: the operator's own lines, stops and timetables (Tekulas); its choices are the transit choices. */
     private suspend fun google(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
         val rs = MapProviders.transit(fromLat, fromLon, toLat, toLon, at)
+        if (rs.isEmpty()) return null
+        transitChoices = rs
+        return rs.first()
+    }
+
+    /** İstanbul: trips with transfers between metro, Marmaray, tram, funicular and metrobüs (Transitous, then Pulse's own planner). */
+    private suspend fun istanbul(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
+        if (!IstRail.inArea(fromLat, fromLon) || !IstRail.inArea(toLat, toLon)) return null
+        runCatching { IstRail.load() }
+        val rs = runCatching { IstRail.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
         if (rs.isEmpty()) return null
         transitChoices = rs
         return rs.first()
