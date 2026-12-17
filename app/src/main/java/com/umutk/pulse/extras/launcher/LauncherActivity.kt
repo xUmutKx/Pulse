@@ -298,10 +298,12 @@ private const val PAGE_ROWS = 4
 
 /** The looks that are a Windows desktop: their home screen holds the desktop shortcuts. */
 internal val WINDOWS_LOOKS = setOf("win11", "win10", "win10black", "win7", "win95", "xp")
+/** The looks whose apps open as windows on the desktop (the Windows ones and the Linux ones); the "windows" switch turns it off for all. */
+internal val WINDOWED_LOOKS = WINDOWS_LOOKS + setOf("kali", "debian", "ubuntu", "linuxmint")
 
 /** The launcher's settings: a window of the desktop in the Windows looks (with its caption buttons, see-through as the other windows), a screen of their own elsewhere. */
 internal fun openLauncherSettings(ctx: Context, cat: String = "", title: String = com.umutk.pulse.tr("Settings", "Ayarlar")) {
-    if (LauncherPrefs.look in WINDOWS_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(if (cat.isEmpty()) "win:lsettings" else "win:lsettings:$cat", title)
+    if (LauncherPrefs.look in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(if (cat.isEmpty()) "win:lsettings" else "win:lsettings:$cat", title)
     else runCatching { ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java).putExtra("cat", cat).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
@@ -520,12 +522,12 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
     if (id.startsWith("pulse:x:")) {
         val route = id.removePrefix("pulse:x:")
         val title = desktopItems().firstOrNull { it.pkg == id }?.label ?: route
-        if (lookId in WINDOWS_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, title)
+        if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, title)
         // the app opens in the look that is on in the launcher (when it has that look)
         else runCatching { ctx.startActivity(Intent(ctx, ExtraToolActivity::class.java).putExtra("route", route).putExtra("look", lookId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         return
     }
-    if (lookId in WINDOWS_LOOKS) {
+    if (lookId in WINDOWED_LOOKS) {
         val r = when (id) { "pulse:pc" -> "page:device" to tr("This PC", "Bu bilgisayar"); "pulse:recycle" -> "page:recycle" to tr("Recycle Bin", "Geri Dönüşüm Kutusu")
             "pulse:paint" -> "paint" to "Paint"; "pulse:taskmgr" -> "page:taskmgr" to tr("Task Manager", "Görev Yöneticisi"); "pulse:cmd" -> "page:cmd" to tr("Command Prompt", "Komut İstemi"); "pulse:terminal" -> "page:terminal" to "Terminal"
             "pulse:settings" -> "controlpanel" to tr("Control Panel", "Denetim Masası"); "pulse:winsettings" -> (if (lookId == "win7" || lookId == "xp" || lookId == "win95") "controlpanel" to tr("Control Panel", "Denetim Masası") else "winsettings" to tr("Settings", "Ayarlar")); "pulse:perf" -> "page:performance" to tr("Performance", "Performans")
@@ -648,13 +650,13 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         if (isFolder(app)) FolderUi.open = app.pkg.removePrefix(FOLDER_PREFIX)
         else if (app.pkg.startsWith("url:")) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(app.pkg.removePrefix("url:"))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         // on a Windows desktop a file opens in a window of its own (the picture, the text, the PDF); a folder and the other looks go to the system
-        else if (app.pkg.startsWith("file:") && look.id in WINDOWS_LOOKS && LauncherPrefs.windowedApps && java.io.File(app.pkg.removePrefix("file:")).isFile) DesktopWindows.open("view:" + app.pkg.removePrefix("file:"), app.label)
+        else if (app.pkg.startsWith("file:") && look.id in WINDOWED_LOOKS && LauncherPrefs.windowedApps && java.io.File(app.pkg.removePrefix("file:")).isFile) DesktopWindows.open("view:" + app.pkg.removePrefix("file:"), app.label)
         else if (app.pkg.startsWith("file:")) openLink(ctx, app.pkg.removePrefix("file:"), look.id)
         else if (app.pkg.startsWith("pulse:extra:")) {
             // an extra app of Pulse: in a window of the desktop on the Windows looks (when it has a page that can sit in a window), else as the app of its own
             val alias = app.pkg.removePrefix("pulse:extra:")
             val route = EXTRA_ROUTES[alias]
-            if (route != null && look.id in WINDOWS_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, app.label, if (LauncherPrefs.windowLook == "own") com.umutk.pulse.ExtraToolLook.extraToolSavedLook(ctx, route) else null)
+            if (route != null && look.id in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, app.label, if (LauncherPrefs.windowLook == "own") com.umutk.pulse.ExtraToolLook.extraToolSavedLook(ctx, route) else null)
             else com.umutk.pulse.AppPlace.byAlias(alias)?.run?.invoke(ctx) { }
         }
         else if (app.pkg.startsWith("pulse:")) openDesktopItem(ctx, app.pkg, look.id)
@@ -730,7 +732,8 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                 if (LauncherPrefs.topChips) HomeChip("settings") { openLauncherSettings(ctx) }
             }
         }
-        if (desktop) Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+        // the Linux looks open windows too (with their own decorations); a top bar (GNOME) keeps the windows under it
+        if (desktop || (look.id in WINDOWED_LOOKS && LauncherPrefs.windowedApps)) Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = if (!desktop && LauncherPrefs.dockShown && look.taskbarTop) look.taskbarHeight else 0.dp)) {
             DesktopWindowLayer(look.id, if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp)
         }
         // the Office Assistant keeps the old Windows desktops company, at the bottom right above the taskbar
@@ -794,7 +797,7 @@ internal fun openLink(ctx: Context, path: String, lookId: String = "") {
     val f = java.io.File(path)
     if (f.isDirectory) {
         com.umutk.pulse.features.ExNav.lastHere = f.path
-        if (lookId in WINDOWS_LOOKS && LauncherPrefs.windowedApps) {
+        if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) {
             DesktopWindows.open("page:filestabs", tr("File Explorer", "Dosya Gezgini"))
         } else {
             runCatching { ctx.startActivity(Intent().setClassName(ctx, "com.umutk.pulse.FilesActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

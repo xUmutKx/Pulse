@@ -292,6 +292,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                             if (wide) Text(app.label, color = d.text, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
                         }
                     }
+                    LinuxWindowList(d, wide)
                     Spacer(Modifier.weight(1f))
                     var ws by remember { mutableIntStateOf(0) }
                     (0 until 2).forEach { i ->
@@ -318,6 +319,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                             if (wide) Text(app.label, color = d.text, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 5.dp))
                         }
                     }
+                    LinuxWindowList(d, wide)
                     Spacer(Modifier.weight(1f))
                     Tray(d)
                     PanelClock(d.text, false, xfce = wide)
@@ -329,6 +331,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                             .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(tr("Activities", "Etkinlikler"), color = d.text, fontSize = 13.sp)
                         }
+                        Row(Modifier.align(Alignment.CenterEnd)) { LinuxWindowList(d, false) }
                     }
                     PanelClock(d.text, true)
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { Tray(d) }
@@ -342,6 +345,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     }
                     Spacer(Modifier.width(4.dp))
                     state.dock.take(5).forEach { PanelApp(state, it, d, 24.dp) }
+                    LinuxWindowList(d, wide)
                     Spacer(Modifier.weight(1f))
                     Tray(d)
                     PanelClock(d.text, false)
@@ -690,6 +694,30 @@ internal fun LinuxWallDialog(id: String, onDismiss: () -> Unit, onPick: (Int) ->
                         if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                     }
                 }
+            }
+        }
+    }
+}
+
+
+/** The open windows on a Linux panel: a button each (the name when there is room, else its first letter), the front one underlined in the accent; a tap brings it up, minimises it when it is already in front. */
+@Composable
+private fun LinuxWindowList(d: Distro, wide: Boolean) {
+    val list = DesktopWindows.list
+    if (list.isEmpty()) return
+    val topZ = list.filter { !it.min }.maxOfOrNull { it.z }
+    Row(Modifier.fillMaxHeight().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        list.forEach { w ->
+            val front = !w.min && w.z == topZ
+            Box(Modifier.fillMaxHeight().padding(horizontal = 2.dp).clip(RoundedCornerShape(3.dp))
+                .background(if (front) d.accent.copy(alpha = .22f) else Color.Transparent)
+                .clickable { if (front) DesktopWindows.minimize(w) else { w.min = false; DesktopWindows.front(w) } }
+                .padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                if (wide) Text(w.title, color = if (w.min) d.sub else d.text, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.widthIn(max = 140.dp))
+                else Box(Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)).background(d.accent.copy(alpha = if (w.min) .35f else .8f)), contentAlignment = Alignment.Center) {
+                    Text(w.title.take(1).uppercase(), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                if (front) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.7f).height(2.dp).background(d.accent))
             }
         }
     }

@@ -354,7 +354,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                 LauncherPrefs.iconDp = it.roundToInt(); save()
             }
             SwitchLine("notes", tr("Names under the icons", "Simgelerin altında adlar"), LauncherPrefs.labels) { LauncherPrefs.labels = it; save() }
-            SwitchLine("window", tr("Open apps in windows on the Windows desktops (off: each app opens by itself)", "Windows masaüstlerinde uygulamalar pencerede açılır (kapalı: her biri kendi başına açılır)"), LauncherPrefs.windowedApps) { LauncherPrefs.windowedApps = it; save() }
+            SwitchLine("window", tr("Apps in windows on the Windows and Linux desktops", "Windows ve Linux masaüstlerinde uygulamalar pencerede"), LauncherPrefs.windowedApps) { LauncherPrefs.windowedApps = it; save() }
             // the look inside those windows: the desktop's own (default) or the look each app keeps in its own settings
             if (LauncherPrefs.windowedApps) ValueRow("palette", tr("Look of apps in windows", "Penceredeki uygulamaların görünümü"),
                 if (LauncherPrefs.windowLook == "own") tr("Each app's own", "Her uygulamanın kendi") else tr("The desktop's", "Masaüstününki")) {
