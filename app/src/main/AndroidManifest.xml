@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Pulse AI's engines are built for Android 9+, Maps (MapLibre) for 6+; Pulse checks the version before it loads them -->
-    <uses-sdk tools:overrideLibrary="com.arm.aichat, com.umutk.pulse.ai.stt, com.supernova.launcher, org.maplibre.android" />
+    <uses-sdk tools:overrideLibrary="com.arm.aichat, com.umutk.pulse.ai.stt, com.supernova.launcher, org.maplibre.android, com.google.ai.edge.litertlm" />
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
@@ -648,14 +648,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity android:name=".features.UninstallActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
-            <intent-filter>
-                <action android:name="android.intent.action.DELETE" />
-                <action android:name="android.intent.action.UNINSTALL_PACKAGE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="package" />
-            </intent-filter>
-        </activity>
         <!-- the uninstaller, like the installer: an app asked to be removed shows its details; root/Shizuku remove it silently, else the system confirms -->
         <activity android:name=".features.UninstallActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="">
             <intent-filter>
