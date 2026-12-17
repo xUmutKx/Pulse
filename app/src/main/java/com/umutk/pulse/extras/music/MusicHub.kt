@@ -223,7 +223,11 @@ private fun MusicHubBody(onBack: () -> Unit) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
               androidx.compose.runtime.key(rev) {
                 when {
-                    lyrics && look != MusicLook.WINAMP -> LyricsPanel(st.current, rememberPosition(engine, st).value.first, Modifier.fillMaxSize(), onSeek = { engine.seekTo(it) })
+                    lyrics && look != MusicLook.WINAMP -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                        LyricsPanel(st.current, rememberPosition(engine, st).value.first, Modifier.weight(1f).fillMaxWidth(), onSeek = { engine.seekTo(it) })
+                        // Sing: the voice down (or the music down) and the key, under the lyrics
+                        KaraokeBar(T.text, com.umutk.pulse.Look.accent, Modifier.navigationBarsPadding())
+                    }
                     look == MusicLook.MATERIAL -> MaterialPlayer(engine, library, Modifier.fillMaxSize(), artBackground = artBg, onNowPlaying = { nowPlaying = it }, onNoise = { noiseOpen = true }, onRadio = { radioOpen = true }, onRecap = { recapGate { recapOpen = true } }, onSettings = { settingsOpen = true })
                     look == MusicLook.BITCHORD -> com.umutk.pulse.extras.music.looks.BitChordPlayer(engine, library, Modifier.fillMaxSize(), onSettings = { settingsOpen = true })
                     look == MusicLook.SPOTIFY -> com.umutk.pulse.extras.music.looks.SpotiPlayer(engine, library, Modifier.fillMaxSize(), onSettings = { settingsOpen = true }, onRecap = { MusicNav.yearRecap = true })
