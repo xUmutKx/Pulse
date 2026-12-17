@@ -290,7 +290,8 @@ fun CodeEditorDialog(file0: File, startEditing: Boolean = false, onClose: () -> 
     val open = remember(file0) { androidx.compose.runtime.mutableStateListOf(file0) }
     var project by remember { mutableStateOf(CodeProject.get(ctx)?.takeIf { file0.path.startsWith(it.path) }) }
     val src = remember(file) {
-        CodeSource(file.name, { if (file.length() > 6_000_000L) null else PulseCode.readText(file) }, { runCatching { file.writeText(it) }.isSuccess }, file.parent.orEmpty())
+        // big logs and dumps open too (without colours); the saved file is told to the media store, so Files and other apps list it at once
+        CodeSource(file.name, { if (file.length() > 48_000_000L) null else PulseCode.readText(file) }, { body -> runCatching { file.writeText(body) }.isSuccess.also { if (it) runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(file.path), null, null) } } }, file.parent.orEmpty())
     }
     val tabs: @Composable () -> Unit = {
         if (open.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
