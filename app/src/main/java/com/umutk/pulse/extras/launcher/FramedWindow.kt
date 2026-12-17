@@ -37,6 +37,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.bevel
 
+/** GNOME and KDE put the window's title in the middle of its bar; Xfce, Cinnamon and Windows at the left. */
+internal fun linuxTitleAlign(skin: WinSkin) = if (skin.kind == "gnome" || skin.kind == "kde") androidx.compose.ui.text.style.TextAlign.Center else null
+
 /** The frame for a launcher look: Windows 95 / XP / 7 / 10 / 11 as that Windows draws a window, anything else as a Material card. */
 internal fun frameSkin(look: String): WinSkin = when (look) {
     "win7" -> W7_WINDOW
@@ -48,6 +51,19 @@ internal fun frameSkin(look: String): WinSkin = when (look) {
     // dark Mica: near-black grey, so the blurred picture behind never turns the window white
     "win11" -> WinSkin("11", SolidColor(Color(0xFF202020)), Color.White, Color(0xFF202020), 1.dp, 10.dp,
         Color(0xFF1C1C1C), Color(0xFF202020), Color(0xFF2B2B2B), Color.White, Color(0xFFB0B0B0), Color(0xFF3A3A3A), Color.White, Color(0xFF505050))
+    // the Linux looks: each distribution's own window decoration (dark, as their default dark themes)
+    // Ubuntu, GNOME's Yaru: one dark header, the title in the middle, round buttons, the close one in Ubuntu orange
+    "ubuntu" -> WinSkin("gnome", SolidColor(Color(0xFF303030)), Color(0xFFF2F2F2), Color(0xFF303030), 0.dp, 12.dp,
+        Color(0xFF242424), Color(0xFF2C2C2C), Color(0xFF383838), Color(0xFFF2F2F2), Color(0xFFAAAAAA), Color(0xFF4A2A3E), Color.White, Color(0xFFE95420))
+    // Kali, KDE Plasma's Breeze dark: the title in the middle, minimise / maximise as chevrons, close as a cross in a ring
+    "kali" -> WinSkin("kde", SolidColor(Color(0xFF1F2530)), Color(0xFFE6E8EE), Color(0xFF1F2530), 1.dp, 5.dp,
+        Color(0xFF14181F), Color(0xFF1A1F28), Color(0xFF232A36), Color(0xFFE6E8EE), Color(0xFF8A93A6), Color(0xFF243A5E), Color.White, Color(0xFF367BF0))
+    // Debian, Xfce's Greybird dark: a slim bar, the title at the left, small square glyph buttons
+    "debian" -> WinSkin("xfce", SolidColor(Color(0xFF2E3440)), Color(0xFFE8ECF2), Color(0xFF2E3440), 1.dp, 4.dp,
+        Color(0xFF1E232C), Color(0xFF242A34), Color(0xFF2C333F), Color(0xFFE8ECF2), Color(0xFF8E98A8), Color(0xFF2E4A66), Color.White, Color(0xFF4AA3F0))
+    // Linux Mint, Cinnamon's Mint-Y dark: the title at the left, plain glyphs, the close button a mint-green disc
+    "linuxmint" -> WinSkin("mint", SolidColor(Color(0xFF2F2F2F)), Color(0xFFEDEDED), Color(0xFF2F2F2F), 1.dp, 6.dp,
+        Color(0xFF222222), Color(0xFF282828), Color(0xFF333333), Color(0xFFEDEDED), Color(0xFFA8A8A8), Color(0xFF2E4A36), Color.White, Color(0xFF35A854))
     else -> WinSkin("mat", SolidColor(Color(0xFF1E1E22)), Color.White, Color(0xFF2B2B30), 0.dp, 24.dp,
         Color(0xFF121214), Color(0xFF1E1E22), Color(0xFF26262B), Color.White, Color(0xFFAAAAAA), Color(0xFF34343A), Color.White, Color(0xFF3A3A40))
 }
@@ -73,8 +89,8 @@ fun FramedWindow(look: String, title: String, onClose: () -> Unit, onBack: (() -
             Row(Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp") 30.dp else 36.dp).background(skin.title).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // inside a page of the window (a Control Panel item) a back arrow leads to where it came from
                 if (onBack != null) Box(Modifier.size(28.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", skin.titleInk, 16.dp) }
-                Text(title, color = skin.titleInk, fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95") FontWeight.Bold else FontWeight.Normal,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Text(title, color = skin.titleInk, fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), textAlign = linuxTitleAlign(skin))
                 Caption(skin, 0, onClose); Caption(skin, 1) { maxed = !maxed }; Caption(skin, 2, onClose)
             }
             Box(Modifier.weight(1f).fillMaxWidth().background(skin.body)) { content() }

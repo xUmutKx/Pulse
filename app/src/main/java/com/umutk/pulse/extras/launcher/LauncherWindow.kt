@@ -147,6 +147,7 @@ private fun NavRow(skin: WinSkin, label: String, n: Int, on: Boolean, click: () 
 /** Caption button: 0 minimise, 1 maximise, 2 close, drawn as the look draws them. */
 @Composable
 internal fun Caption(skin: WinSkin, i: Int, onClick: () -> Unit) {
+    if (skin.kind in LINUX_KINDS) { LinuxCaption(skin, i, onClick); return }
     if (skin.kind == "10" || skin.kind == "11" || skin.kind == "mat") {
         // flat looks: a plain glyph, the close button turns red under the finger
         Box(Modifier.size(if (skin.kind == "mat") 36.dp else 44.dp, if (skin.kind == "mat") 36.dp else 30.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
@@ -225,4 +226,34 @@ internal fun startPanelWidth(portraitMax: Dp): Dp {
     val c = androidx.compose.ui.platform.LocalConfiguration.current
     val land = c.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     return if (land) minOf(portraitMax, (c.screenWidthDp * .45f).dp) else portraitMax
+}
+
+internal val LINUX_KINDS = setOf("gnome", "kde", "xfce", "mint")
+
+/** The caption buttons of the Linux looks: Yaru's round buttons (close in orange), Breeze's chevrons and ringed cross, Greybird's small glyphs, Mint-Y's green close disc. */
+@Composable
+private fun LinuxCaption(skin: WinSkin, i: Int, onClick: () -> Unit) {
+    val ink = skin.titleInk
+    val disc: Color? = when (skin.kind) {
+        "gnome" -> if (i == 2) Color(0xFFE95420) else Color(0x1FFFFFFF)
+        "mint" -> if (i == 2) Color(0xFF35A854) else null
+        else -> null
+    }
+    val box = if (skin.kind == "xfce") 26.dp else 32.dp
+    Box(Modifier.size(box, if (skin.kind == "xfce") 24.dp else 32.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(if (skin.kind == "gnome" || skin.kind == "mint") 22.dp else 18.dp)) {
+            val s = size.width; val c = Offset(s / 2, s / 2)
+            val mark = if (disc != null && (i == 2 || skin.kind == "gnome")) Color.White else ink
+            if (disc != null) drawCircle(disc, s / 2, c)
+            if (skin.kind == "kde" && i == 2) drawCircle(ink, s * .42f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(s * .07f))
+            val g = s * (if (skin.kind == "xfce") .26f else .2f); val t = s * .085f
+            when (i) {
+                0 -> if (skin.kind == "kde") { drawLine(mark, Offset(c.x - g, c.y - g * .5f), Offset(c.x, c.y + g * .5f), t); drawLine(mark, Offset(c.x, c.y + g * .5f), Offset(c.x + g, c.y - g * .5f), t) }
+                     else drawLine(mark, Offset(c.x - g, c.y + g * .7f), Offset(c.x + g, c.y + g * .7f), t)
+                1 -> if (skin.kind == "kde") { drawLine(mark, Offset(c.x - g, c.y + g * .5f), Offset(c.x, c.y - g * .5f), t); drawLine(mark, Offset(c.x, c.y - g * .5f), Offset(c.x + g, c.y + g * .5f), t) }
+                     else drawRect(mark, Offset(c.x - g, c.y - g), androidx.compose.ui.geometry.Size(g * 2, g * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(t))
+                else -> { drawLine(mark, Offset(c.x - g, c.y - g), Offset(c.x + g, c.y + g), t); drawLine(mark, Offset(c.x + g, c.y - g), Offset(c.x - g, c.y + g), t) }
+            }
+        }
+    }
 }
