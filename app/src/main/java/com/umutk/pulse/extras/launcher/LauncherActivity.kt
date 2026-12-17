@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -735,7 +737,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         // the bottom panel reaches the screen's bottom edge: the strip under the navigation bar is the panel's colour, not the wallpaper
         look.navFill?.takeIf { !look.taskbarTop && LauncherPrefs.dockShown }?.let { fill ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
-                Box(Modifier.fillMaxWidth().windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars).background(fill))
+                Box(Modifier.fillMaxWidth().windowInsetsBottomHeight(WindowInsets.navigationBars).background(fill))
             }
         }
         // settings and (with the dock hidden) the apps list stay reachable from the home screen
