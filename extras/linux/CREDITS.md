@@ -11,7 +11,7 @@ The launcher's Kali, Debian, Ubuntu and Linux Mint looks fetch these pictures fr
 | ubuntu.webp, ubuntu_land.webp | drawn for Pulse (scripts in the commit): Ubuntu's orange-to-aubergine colours with thin network lines, no logo or mascot | — | Pulse | same as Pulse |
 | kali.webp (tall) | the blue neon Kali dragon the owner supplied | owner's picture | Kali Linux (OffSec trademark) | used as the owner's own pick for the Kali look |
 
-## The official sets (pictures 2 to 5 of each look, 2 to 9 for Kali; wide, and tall with the whole picture over its own blur)
+## The official sets (pictures 2 to 5 of each look, 2 to 9 for Kali; wide, and tall: the original cut at its middle around the logo, or, where the logo or text is wider than a phone, the picture smaller with the rest in its own background colour (no blur))
 
 | Files | Source | License |
 |---|---|---|

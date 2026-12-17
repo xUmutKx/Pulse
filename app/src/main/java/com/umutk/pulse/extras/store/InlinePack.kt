@@ -107,7 +107,7 @@ fun PackAsk(id: String, title: String) {
 }
 
 /**
- * The higher-quality versions of the stock wallpapers, one pack per look (Windows 11 in 4K, Windows 10 and 7 in 1920 x 1200+): the same pictures as the ones in the app, from the
+ * The higher-quality versions of the stock wallpapers, one pack per look, all in 4K (3840 on the long side; 1.2.0: Windows 10 and 7 raised to 4K, so every phone fetches them again): the same pictures as the ones in the app, from the
  * same sources, under the same names. A pack, once installed, takes the place of the small picture wherever that one is drawn.
  */
 object HdWalls {
@@ -132,9 +132,9 @@ object HdWalls {
     /** The HD wallpaper packs as the app knows them, so the download button shows even when the list from GitHub could not be read (offline, an old saved list). */
     fun fallback(id: String): ExtraModule? {
         val (en, tr, size, sha) = when (id) {
-            "wallpapers-hd-win11" -> listOf("Windows 11 wallpapers in 4K", "Windows 11 duvar kağıtları 4K", "7237071", "3c3efafcf9336f6e048050c965726760f46e9f3e6f69734a8f5733a798fe6dd4")
-            "wallpapers-hd-win10" -> listOf("Windows 10 wallpapers in full size", "Windows 10 duvar kağıtları tam boyut", "4660019", "e36b679376d646b862b66ac5d58c25b307220ebba70cd0ff13d15bc816631614")
-            "wallpapers-hd-win7" -> listOf("Windows 7 wallpapers in 1920 x 1200", "Windows 7 duvar kağıtları 1920 x 1200", "2996082", "0fdeef97c04323dadbd4c432f7defa11130aea249f12aab0299555e599ee7ee3")
+            "wallpapers-hd-win11" -> listOf("Windows 11 wallpapers in 4K", "Windows 11 duvar kağıtları 4K", "7348397", "2ad743d9737eb4d99ba92e02f347596061b7a75a989140626ddd2d28d35e192d")
+            "wallpapers-hd-win10" -> listOf("Windows 10 wallpapers in 4K", "Windows 10 duvar kağıtları 4K", "8588701", "ff504af45f3499966505d0b53435a64980bb379b0a9538e81769fa855964dba2")
+            "wallpapers-hd-win7" -> listOf("Windows 7 wallpapers in 4K", "Windows 7 duvar kağıtları 4K", "5075756", "a6e072d455f1ffdb76059a2142fee60707d50ae13101d913db3de3bd2cd87fe4")
             // Boxshelf's web shelf (the shelf drawn in a page): Game Hub's native shelf is the default, so the page comes only when it is wanted
             "boxshelf-web" -> return ExtraModule(id, "Boxshelf web shelf", "Boxshelf web rafı", "veri", "oyun", 1531011L, "1.0.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip",
                 "2b57af4455633e35ca3cd797de476ec5a4a4cac479710f9dfa13571514dc49b4", null, null, null, null, "GPL-3.0-only", null, null, "Boxshelf web shelf", "Boxshelf web rafı", 120L, "2026-12-03T00:00:00Z")
@@ -145,15 +145,15 @@ object HdWalls {
                 "fb4a6a1ce982b88cfc63788be2c1ceef59ce563625782fc4207e0fd112612191", null, null, null, null, "LicenseRef-Pulse", null, null, "VoxelCraft", "VoxelCraft", 121L, "2026-12-14T00:00:00Z")
             else -> return null
         }
-        return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.1.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,
+        return ExtraModule(id, en, tr, "veri", "gorsel", size.toLong(), "1.2.0", "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/packs/$id.zip", sha, null, null, null, null,
             "LicenseRef-Microsoft-default-wallpapers", null, null, en, tr, 120L, "2026-11-17T00:00:00Z")
     }
 
     /** The pack of a look and what it is called, or null for a look without one. */
     fun packFor(lookId: String): Pair<String, String>? = when (lookId) {
         "win11" -> "wallpapers-hd-win11" to tr("Windows 11 wallpapers in 4K", "Windows 11 duvar kağıtları 4K")
-        "win10", "win10black" -> "wallpapers-hd-win10" to tr("Windows 10 wallpapers in full size", "Windows 10 duvar kağıtları tam boyut")
-        "win7" -> "wallpapers-hd-win7" to tr("Windows 7 wallpapers in 1920 x 1200", "Windows 7 duvar kağıtları 1920 x 1200")
+        "win10", "win10black" -> "wallpapers-hd-win10" to tr("Windows 10 wallpapers in 4K", "Windows 10 duvar kağıtları 4K")
+        "win7" -> "wallpapers-hd-win7" to tr("Windows 7 wallpapers in 4K", "Windows 7 duvar kağıtları 4K")
         else -> null
     }
 }
