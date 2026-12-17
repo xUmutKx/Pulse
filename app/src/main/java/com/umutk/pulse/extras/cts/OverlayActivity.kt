@@ -258,6 +258,8 @@ class OverlayActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         alive = false
+        // the search is closed: YTXTube may go to picture-in-picture again
+        com.umutk.pulse.extras.ytx.YtxPipGate.release()
         killHandler.removeCallbacks(finishWhenHidden)
         killHandler.removeCallbacks(closeIfLeft)
         if (relaunching) { relaunching = false; return }

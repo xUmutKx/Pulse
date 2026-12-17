@@ -108,6 +108,8 @@ class AssistSessionService : VoiceInteractionSessionService() {
 
         override fun onShow(args: Bundle?, showFlags: Int) {
             super.onShow(args, showFlags)
+        // a playing YTXTube video stays where it is (no picture-in-picture under the search)
+        com.umutk.pulse.extras.ytx.YtxPipGate.hold()
             // a hold on the taskbar of a Windows look of Pulse's launcher: nothing (its Cortana button opens Circle to Search on purpose)
             if (args?.getBoolean(LauncherCtsGate.FORCE) != true && LauncherCtsGate.blocked(context)) { hide(); return }
             android.util.Log.d("AssistSessionService", "onShow called with flags: $showFlags")

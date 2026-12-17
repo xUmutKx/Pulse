@@ -1293,6 +1293,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
     }
 
     fun launchOverlay(searchModeOverride: Boolean? = null) {
+        // a playing YTXTube video stays where it is (no picture-in-picture under the search)
+        com.umutk.pulse.extras.ytx.YtxPipGate.hold()
         android.util.Log.d("CircleToSearchAccess", "AccessibilityService launching OverlayActivity")
         // The active window right now is the app the overlay will cover —
         // snapshot it so close can bring that exact app back.

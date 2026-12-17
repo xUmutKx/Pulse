@@ -130,6 +130,22 @@ import kotlinx.coroutines.launch
 
 private var splashPlayed = false
 
+/**
+ * Circle to Search opened over YTXTube: the video does not jump into picture-in-picture (auto-enter would take it the moment the search
+ * covers the page). [hold] turns auto-enter off on the open YTXTube at once; when YTXTube is in front again it is turned back on ([rev]).
+ */
+object YtxPipGate {
+    @Volatile var heldAt = 0L; private set
+    var rev by androidx.compose.runtime.mutableIntStateOf(0)
+    internal var live: java.lang.ref.WeakReference<YtxActivity>? = null
+    fun held() = android.os.SystemClock.elapsedRealtime() - heldAt < 15_000L
+    fun hold() {
+        heldAt = android.os.SystemClock.elapsedRealtime()
+        live?.get()?.let { a -> a.runOnUiThread { runCatching { a.pipController?.updateAutoPip(false) } } }
+    }
+    fun release() { if (heldAt != 0L) { heldAt = 0L; rev++ } }
+}
+
 class YtxActivity : ComponentActivity() {
     private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     internal var playerHolder: PlayerState? = null
@@ -194,6 +210,7 @@ class YtxActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        YtxPipGate.live = java.lang.ref.WeakReference(this); YtxPipGate.release()
         setHighestRefreshRate()
         // back from the headphones button of the picture-in-picture window: the video comes back and plays (unless audio-only was on before)
         playerHolder?.let { p ->
@@ -248,7 +265,7 @@ class YtxActivity : ComponentActivity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        if (!PipSettings.enabled) return
+        if (!PipSettings.enabled || YtxPipGate.held()) return
         val sp = shortsPlayerHolder
         if (sp != null && sp.isPlaying) {
             // Shorts should not enter PiP or play in background
@@ -517,8 +534,9 @@ fun YtxTubeApp() {
     val isVideoPlaying = player.isPlaying && !player.isMusicMode
     val isShortsPlaying = (tab == Tab.Shorts || shortsEntry != null) && mainActivity?.shortsPlayerHolder?.isPlaying == true
 
-    LaunchedEffect(isVideoPlaying, isShortsPlaying, player.videoAspect) {
-        if (isShortsPlaying) {
+    LaunchedEffect(isVideoPlaying, isShortsPlaying, player.videoAspect, YtxPipGate.rev) {
+        if (YtxPipGate.held()) pip.updateAutoPip(false)
+        else if (isShortsPlaying) {
             pip.updateAutoPip(true, 9f / 16f)
         } else if (isVideoPlaying) {
             pip.updateAutoPip(true, player.videoAspect.takeIf { it > 0 } ?: (16f / 9f))
