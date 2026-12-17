@@ -21,3 +21,24 @@
 - yapılacak: Telefonda dene: araç penceresi her uygulamanın üstünde açılıyor mu, anahtarların açık/kapalı rengi doğru mu.
 - yapılacak: "Renkli yazı" tahmini 8 topunun cevabıydı; başka bir yazıysa onu da turuncu/beyaz yap.
 - yapılacak: Kalan araçların da panelde canlı karosu olsun (su, sayaç ölçerleri, kronometre/zamanlayıcı süresi).
+
+## Eski büyük liste (kullanıcının 17 maddesi, 2026-12-17)
+Bu oturumda yapılanlar "yapıldı (derlenmedi)" diye işaretli; geri kalan her madde yapılacak ya da önceki işte yapıldıysa telefonda doğrulanacak.
+
+1. Launcher: 4 Linux görünümü (Kali, Debian, Ubuntu, Mint) — pencere süslemeleri, pencere listesi, yeni dikey duvar kâğıtları ve önizlemeler yapıldı (derlenmedi). yapılacak: başlat menülerini dağıtımla birebir karşılaştır; önizlemedeki düz renkli ikonlar gerçek ikonlarla değişecek.
+2. YTX: yapılacak/kontrol: cam efektleri varsayılan kapalı; video yüklenmezse başka kaynağa geçiş; tam ekranda üst çubuktaki tuhaf öğeler; tam ekrandan dönünce yenilemeden düzgün tam ekran; kasma (CPU).
+3. Terminal ve klavye: Pulse'un kendi pkg/apt'i (Termux uygulaması yok) yapıldı (derlenmedi). yapılacak/kontrol: Ctrl+A tümünü seç, doğrudan kopyalama, ayarlanabilir dead zone.
+4. Txt: yapılacak/kontrol: kaydırma çubuğu; çok büyük dosyalar; yeni dosya Files'ta görünsün; "kaydedildi" bildirimi.
+5. Files: yapıldı (derlenmedi): APK dokununca doğrudan kurulum, her dosya türü açılır, toplu çıkarma menüsü, kopyala tuşu basılı tutunca menü (kopyala, kes, şuraya kopyala/taşı, çoğalt, yol/ad), arşivde ve listede eski küçük resim hatası, hızlı paralel zip/APK çıkarma, kalan süre sağda. yapılacak/kontrol: momentum kaydırma; silme; çift çöp popup'ı; her dosyada 3 nokta; X'li yapıştır çubuğu; klasör kopyalama.
+6. Kilitli klasör: yapılacak/kontrol: bir alana 5 dokunuşla açılma; basılı tutup "kilitle"; kilitli dosyalar galeride gizli; basit şifre.
+7. Music: karaoke (vokal azalt/artır, ton) yapıldı (derlenmedi). yapılacak/kontrol: play karışık çalmayı sormadan; lyrics paylaşımı o anki satırdan; blur + 5 düz renk; lyrics düzenlemeleri gerçek LRC/etikete; kapaklar dosyaya.
+8. CTS: yapıldı (derlenmedi): foto seçince kapanma, AI düğmesi, korumalı uygulamada siyah ekran (root screencap, yoksa canlı uygulama altta), PiP engeli, basılı tutup açılınca kapanınca arkada kalmama. yapılacak/kontrol: serbest çizimle metin seçimi; dokununca alan seçimi; kare seçim; sayfayı kaydırıp kopyalama (uzun ekran görüntüsü).
+9. Yapay zeka: yapılacak/kontrol: Gemma 4 E2B/E4B (görsel, ses, video, metin), isteğe bağlı sansürsüz model, Edge Gallery modelleri, GPU > CPU, NPU varsa; quantization; bağlam sıkıştırma; uzun kod.
+10. Model dosyaları: yapılacak/kontrol: belirli indirme klasörü; eski modeller oraya otomatik taşınsın; silerken açılacak yer uyarısı.
+11. Maps: yapıldı (derlenmedi): apartman çatıları, kaleler, şehre göre favoriler, Adana ve 9 büyükşehirde OSM'den tüm hatlar (metro önce). yapılacak: yukarıdaki "Haritalar" bölümü (Marmaray, raylı harita, aktarmalı rota, Kite, beyaz harita, mekan fotoğraf/yorum, navigasyon).
+12. Galeri: yapılacak/kontrol: bilgi paneli açıkken fotoğraflar arasında kaydırma.
+13. Takvim: yapılacak/kontrol: Türk özel günleri.
+14. Morphe helper gömülü + Store widget'ı ana ekrana geri: yapılacak (yukarıda plan var).
+15. Kamera: yıldız izi (1 saat → 12 sn video) mevcut; ayarlar vurgusu beyaz yapıldı (derlenmedi). Pulse'ta Material You zaten varsayılan kapalı, mod "sistem". yapılacak/kontrol: kameranın açık modda açık tema göstermesi.
+16. Canvas: yapılacak/kontrol: alttaki yazıların bazı arka planlarda okunmaması.
+17. Kenar paneli: yukarıdaki "Kenar paneli" bölümüne bakın.
