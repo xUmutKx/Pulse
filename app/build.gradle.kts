@@ -42,7 +42,7 @@ android {
         // APK_INSTALL: the app may install APK files itself (REQUEST_INSTALL_PACKAGES). Off in the play build: Play declares that permission separately
         create("foss") { dimension = "store"; buildConfigField("boolean", "APK_INSTALL", "true"); buildConfigField("boolean", "YT_SIGNIN", "true") }
         create("play") { dimension = "store"; targetSdk = 36; buildConfigField("boolean", "APK_INSTALL", "false"); buildConfigField("boolean", "YT_SIGNIN", "false") } // Google Play requires API 36 for new uploads; the foss flavor keeps 34
-        // ai: "full" has Pulse AI inside (LiteRT-LM chat, whisper.cpp speech to text: native code, a longer build); "lite" has neither (the same app, the AI pages say it is not in this build; src/lite has the empty stand-ins)
+        // ai: "full" has Pulse AI inside (LiteRT-LM: chat, pictures and speech in one engine); "lite" has neither (the same app, the AI pages say it is not in this build; src/lite has the empty stand-ins)
         create("full") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "true"); buildConfigField("boolean", "SAFE", "false"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
         create("lite") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "false"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
         // mini: lite without high-risk optional permissions, but root and Shizuku remain available (src/mini/AndroidManifest.xml).
@@ -143,7 +143,6 @@ dependencies {
     }
     // Supernova (the Material / AMOLED home screen): in Pulse itself and the launcher app (not in the other single apps)
     (project.findProperty("pulseApp") as String?)?.trim()?.takeIf { it.isNotEmpty() }.let { app -> if (app == null || app == "launcher") implementation(project(":supernova")) }
-    "fullImplementation"(project(":aistt")) // Pulse AI speech to text: whisper.cpp (arm64)
     // the torrent engine of the download manager (magnet links): libtorrent for 64-bit phones only (about 7 MB), in the free-software full build only (src/fossFull);
     // the lite and the Google Play builds have the empty stand-in (src/lite, src/playFull)
     // (the foss+full configuration is created by the Android plugin after this block, so it is filled in when it appears)

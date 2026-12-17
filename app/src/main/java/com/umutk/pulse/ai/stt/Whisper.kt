@@ -12,7 +12,7 @@ import java.io.Closeable
 class Segment(val startMs: Long, val endMs: Long, val text: String)
 
 /** The "lite" build has no speech engine (whisper.cpp is in the full build only): opening a model fails, the rest is the same. */
-class Whisper private constructor() : Closeable {
+class Whisper private constructor() : Closeable { // (whisper.cpp was taken out: Pulse AI hears through Gemma on LiteRT-LM, see Transcriber)
     companion object {
         fun open(modelPath: String): Whisper = throw UnsupportedOperationException("Pulse AI is not in this build")
         fun abort() {}
@@ -110,7 +110,7 @@ object AudioDecode {
 fun toLrc(segs: List<Segment>, title: String? = null, artist: String? = null): String = buildString {
     title?.let { append("[ti:").append(it).append("]\n") }
     artist?.let { append("[ar:").append(it).append("]\n") }
-    append("[by:Pulse AI (whisper.cpp)]\n")
+    append("[by:Pulse AI (Gemma)]\n")
     for (s in segs) {
         val t = s.startMs; val m = t / 60000; val sec = (t % 60000) / 1000.0
         append("[%02d:%05.2f]".format(java.util.Locale.US, m, sec)).append(s.text).append('\n')

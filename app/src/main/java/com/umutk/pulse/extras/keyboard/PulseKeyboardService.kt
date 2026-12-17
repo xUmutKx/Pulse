@@ -3610,7 +3610,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     @Volatile private var whisperStop = false
 
     /**
-     * Speech typing with the Whisper model of Pulse AI, on the phone (nothing is sent anywhere): it records until the voice key is pressed again (or 30 seconds), then listens to
+     * Speech typing with the Pulse AI model that hears (Gemma on LiteRT-LM), on the phone (nothing is sent anywhere): it records until the voice key is pressed again (or 30 seconds), then listens to
      * the recording and writes the words. Used when the setting is on and a speech model is there.
      */
     private fun whisperDictation() {
@@ -3621,7 +3621,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (rec == null || rec.state != android.media.AudioRecord.STATE_INITIALIZED) { rec?.release(); switchToVoiceKeyboard(); return }
         whisperRec = rec; whisperStop = false
         st.voiceText = ""; st.panel = "voice"; st.listening = true
-        val code = if (lang.code == "tr") "tr" else lang.code.take(2)
         Thread {
             val pcm = java.io.ByteArrayOutputStream()
             val buf = ShortArray(min)
@@ -3637,13 +3636,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val bytes = pcm.toByteArray()
             val samples = FloatArray(bytes.size / 2) { i -> ((bytes[2 * i].toInt() and 0xFF) or (bytes[2 * i + 1].toInt() shl 8)).toShort() / 32768f }
             android.os.Handler(mainLooper).post { st.listening = false; st.voiceText = com.umutk.pulse.tr("Listening to what you said…", "Söylediğin dinleniyor…") }
-            val text = if (samples.size < 8000) "" else runCatching {
-                var pfd: android.os.ParcelFileDescriptor? = null
-                try {
-                    val path = com.umutk.pulse.extras.ai.Transcriber.modelPath(this) { pfd = it } ?: return@runCatching ""
-                    com.umutk.pulse.ai.stt.Whisper.open(path).use { w -> w.transcribe(samples, code, null).joinToString(" ") { it.text.trim() }.trim() }
-                } finally { runCatching { pfd?.close() } }
-            }.getOrDefault("")
+            val text = if (samples.size < 8000) "" else runCatching { kotlinx.coroutines.runBlocking { com.umutk.pulse.extras.ai.Transcriber.text(this@PulseKeyboardService, samples) }.orEmpty() }.getOrDefault("")
             android.os.Handler(mainLooper).post {
                 st.panel = "keys"; st.voiceText = ""
                 if (text.isNotBlank()) { currentInputConnection?.commitText("$text ", 1); afterText() }

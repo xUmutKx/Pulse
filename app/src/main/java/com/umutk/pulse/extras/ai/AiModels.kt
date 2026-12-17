@@ -60,13 +60,8 @@ val LITERT_MODELS = listOf(
 /** The catalog: only LiteRT-LM models (llama.cpp and its GGUF models were taken out: one engine, the faster one). */
 val CHAT_MODELS = LITERT_MODELS
 
-/** Speech to text (whisper.cpp ggml files): for timed lyrics and voice. */
-val SPEECH_MODELS = listOf(
-    AiModel("whisper-base", "speech", "Whisper base", "ggml-base-q5_1.bin", hf("ggerganov/whisper.cpp", "ggml-base-q5_1.bin"), 59_707_625, "MIT", note = "Fast, rough with music"),
-    AiModel("whisper-small", "speech", "Whisper small", "ggml-small-q5_1.bin", hf("ggerganov/whisper.cpp", "ggml-small-q5_1.bin"), 190_085_487, "MIT"),
-    AiModel("whisper-medium", "speech", "Whisper medium", "ggml-medium-q5_0.bin", hf("ggerganov/whisper.cpp", "ggml-medium-q5_0.bin"), 539_212_467, "MIT", note = "Good with singing"),
-    AiModel("whisper-turbo", "speech", "Whisper large v3 turbo", "ggml-large-v3-turbo-q5_0.bin", hf("ggerganov/whisper.cpp", "ggml-large-v3-turbo-q5_0.bin"), 574_041_195, "MIT", note = "Best lyrics, slowest"),
-)
+/** No separate speech models any more: Gemma 4 / Gemma 3n on LiteRT-LM hear audio themselves (whisper.cpp was taken out). */
+val SPEECH_MODELS: List<AiModel> = emptyList()
 
 object Device {
     fun ramBytes(c: Context): Long = ActivityManager.MemoryInfo().also { (c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).getMemoryInfo(it) }.totalMem

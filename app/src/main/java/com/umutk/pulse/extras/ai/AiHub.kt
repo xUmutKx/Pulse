@@ -275,8 +275,6 @@ private fun AiModelsPage() {
         items((CHAT_MODELS.filter { it.projector == null } + extras.filter { it.kind == "chat" && it.path == null && it.projector == null }).distinctBy { it.id }.sortedBy { it.bytes }, key = { "c" + it.id }) { m -> ModelRow(m, tick, m == rec) { tick++ } }
         item { Section(tr("Vision (sees pictures)", "Görsel (resim görür)")) }
         items(CHAT_MODELS.filter { it.projector != null }, key = { "v" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
-        item { Section(tr("Speech to text (lyrics)", "Konuşmadan yazıya (şarkı sözleri)")) }
-        items(SPEECH_MODELS, key = { "s" + it.id }) { m -> ModelRow(m, tick, m.id == "whisper-medium") { tick++ } }
         item {
             TextButton({ pick.launch(arrayOf("*/*")) }) { Text(tr("Use a model file from the phone (.gguf / .bin)", "Telefondaki bir model dosyasını kullan (.gguf / .bin)"), color = AiAccent, fontSize = 13.sp) }
             Text(tr("Each model keeps its own licence (on its row). Abliterated models answer without the usual refusals; you are responsible for how you use them.",
@@ -717,7 +715,7 @@ fun AiLyricsDialog(path: String, title: String, artist: String, onDone: (String?
     var err by remember { mutableStateOf<String?>(null) }
     val startTick = remember { com.umutk.pulse.extras.lyrics.LyricsBatchJob.doneTick }
     LaunchedEffect(path) {
-        if (!Transcriber.ready(c)) { err = tr("No speech model yet: Pulse AI > Models (Whisper medium is good with songs).", "Henüz ses modeli yok: Pulse AI > Modeller (şarkılarda Whisper medium iyidir)."); return@LaunchedEffect }
+        if (!Transcriber.ready(c)) { err = tr("No model that hears yet: Pulse AI > Models (Gemma 4 E2B).", "Henüz ses duyan model yok: Pulse AI > Modeller (Gemma 4 E2B)."); return@LaunchedEffect }
         com.umutk.pulse.extras.lyrics.LyricsBatchJob.startOne(c, path, title, artist)
     }
     val tick = com.umutk.pulse.extras.lyrics.LyricsBatchJob.doneTick

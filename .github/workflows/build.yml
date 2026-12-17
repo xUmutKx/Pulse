@@ -130,15 +130,6 @@ jobs:
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)/sdkmanager
           yes | "$SDKMANAGER" --licenses > /dev/null
           "$SDKMANAGER" "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null
-      # Pulse AI's speech to text: whisper.cpp at the commit its JNI was written against (chat runs on LiteRT-LM, a Maven library)
-      - name: whisper.cpp source
-        if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
-        env:
-          WHISPER_COMMIT: f92e1e4d1056700c39d4e86c1140f0a088fe1ab6
-        run: |
-          mkdir -p localai/vendor && cd localai/vendor
-          git init -q whisper.cpp && git -C whisper.cpp remote add origin https://github.com/ggml-org/whisper.cpp.git
-          git -C whisper.cpp fetch -q --depth 1 origin "$WHISPER_COMMIT" && git -C whisper.cpp checkout -q FETCH_HEAD
       # The keyboard's language model in Rust (native/kbdlm): about four times faster than the Java one. Optional: when this step fails the APK holds no libpulse_lm.so and the keyboard uses its Java code.
       - name: Rust keyboard model
         if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
@@ -191,7 +182,7 @@ jobs:
           mkdir -p out
           case "$VARIANT" in
             full)
-              # Pulse AI inside (LiteRT-LM chat, whisper.cpp speech to text built natively): the longer build
+              # Pulse AI inside (LiteRT-LM: chat, pictures and speech): the longer build
               G assembleFossFullRelease -x lintVitalAnalyzeFossFullRelease -x lintVitalReportFossFullRelease -x lintVitalFossFullRelease
               cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$VER.apk" ;;
             lite)
