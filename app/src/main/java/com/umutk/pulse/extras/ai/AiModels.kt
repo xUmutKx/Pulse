@@ -90,7 +90,11 @@ object Store {
     fun fileOf(m: AiModel): File {
         val main = File(dir, m.file)
         if (main.isFile) return main
-        return runCatching { homes().asSequence().map { File(it, m.file) }.firstOrNull { it.isFile && it.length() >= m.bytes * 98 / 100 } }.getOrNull() ?: main
+        val found = runCatching { homes().asSequence().map { File(it, m.file) }.firstOrNull { it.isFile && it.length() >= m.bytes * 98 / 100 } }.getOrNull() ?: return main
+        // a model left in an older folder (or put in Download by hand) moves into the one model folder, unless it is still being written
+        val busy = com.umutk.pulse.features.Downloads.tasks.value.any { it.file.path == found.path && it.state.value == com.umutk.pulse.features.DlState.RUNNING }
+        if (!busy && runCatching { main.parentFile?.mkdirs(); found.renameTo(main) }.getOrDefault(false)) return main
+        return found
     }
 
     /**
@@ -139,6 +143,9 @@ object Store {
         m.projector?.let { p -> projectorFile(p).let { pf -> if (!pf.isFile || pf.length() < p.bytes * 98 / 100) return false } }
         return com.umutk.pulse.features.Downloads.tasks.value.none { it.file.path == f.path && it.state.value == com.umutk.pulse.features.DlState.RUNNING }
     }
+
+    /** The space the model's files take on the phone (the main file and its vision part). */
+    fun sizeOnPhone(m: AiModel): Long = (fileOf(m).takeIf { it.isFile }?.length() ?: 0L) + (m.projector?.let { p -> projectorFile(p).takeIf { it.isFile }?.length() } ?: 0L)
 
     fun delete(c: Context, m: AiModel) {
         jobs.remove(m.id)?.cancel()

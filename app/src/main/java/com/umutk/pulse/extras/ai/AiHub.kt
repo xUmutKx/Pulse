@@ -294,6 +294,13 @@ private fun ModelRow(m: AiModel, tick: Int, suggested: Boolean, changed: () -> U
     LaunchedVisible(tick, m.id) { while (true) { p = Store.progress(c, m); delay(400) } }
     val fit = remember(m.bytes) { if (m.bytes > 0) Device.fit(c, m) else 1 }
     val active = remember(tick) { Store.active(c, m.kind) == m.id }
+    // a model is gigabytes: the question says how much space comes back
+    var askDelete by remember { mutableStateOf(false) }
+    if (askDelete) WinAlert(onDismissRequest = { askDelete = false },
+        title = { Text(tr("Delete ${m.name}?", "${m.name} silinsin mi?")) },
+        text = { Text(tr("${gb(Store.sizeOnPhone(m))} will be freed.", "${gb(Store.sizeOnPhone(m))} boşalacak.")) },
+        confirmButton = { androidx.compose.material3.TextButton({ askDelete = false; Store.delete(c, m); changed() }) { Text(tr("Delete", "Sil")) } },
+        dismissButton = { androidx.compose.material3.TextButton({ askDelete = false }) { Text(tr("Cancel", "İptal")) } }, warn = true, iconKey = "delete")
     PCard(Modifier.fillMaxWidth().alpha(if (fit == 0) .55f else 1f)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -308,7 +315,7 @@ private fun ModelRow(m: AiModel, tick: Int, suggested: Boolean, changed: () -> U
             when {
                 p >= 1f -> Row {
                     if (!active) PButton(tr("Use", "Kullan"), compact = true) { Store.remember(c, m); Store.setActive(c, m.kind, m.id); changed() }
-                    if (m.path == null) Box(Modifier.size(40.dp).clickable { Store.delete(c, m); changed() }, contentAlignment = Alignment.Center) { PIcon("delete", AiSub, 20.dp) }
+                    if (m.path == null) Box(Modifier.size(40.dp).clickable { askDelete = true }, contentAlignment = Alignment.Center) { PIcon("delete", AiSub, 20.dp) }
                 }
                 p >= 0f -> Text("${(p * 100).toInt()}%", color = AiAccent, fontSize = 14.sp)
                 else -> PButton(tr("Download", "İndir"), compact = true) { if (fit > 0) { Store.remember(c, m); Store.download(c, m); p = 0f; changed() } }
