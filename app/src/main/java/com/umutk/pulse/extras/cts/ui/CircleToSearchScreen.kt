@@ -735,9 +735,9 @@ fun CircleToSearchScreen(
     fun launchSystemCapture() {
         showImageSource = false
         try {
-            cameraPreviewLauncher.launch(null)
+            com.umutk.pulse.extras.cts.OverlayActivity.goingAway(); cameraPreviewLauncher.launch(null)
         } catch (e: SecurityException) {
-            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            com.umutk.pulse.extras.cts.OverlayActivity.goingAway(); cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         } catch (e: ActivityNotFoundException) {
             showImageSource = false
             android.widget.Toast.makeText(
@@ -745,7 +745,7 @@ fun CircleToSearchScreen(
                 context.getString(R.string.cts_picker_no_camera),
                 android.widget.Toast.LENGTH_SHORT,
             ).show()
-            pickImageLauncher.launch(
+            com.umutk.pulse.extras.cts.OverlayActivity.goingAway(); pickImageLauncher.launch(
                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
             )
         } catch (e: Exception) {
@@ -970,7 +970,7 @@ fun CircleToSearchScreen(
             putExtra(android.content.Intent.EXTRA_TEXT, url)
         }
         runCatching {
-            context.startActivity(android.content.Intent.createChooser(intent, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            com.umutk.pulse.extras.cts.OverlayActivity.goingAway(); context.startActivity(android.content.Intent.createChooser(intent, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
@@ -2303,14 +2303,15 @@ fun CircleToSearchScreen(
                             .background(Color.Black, RoundedCornerShape(16.dp))
                             .border(1.5.dp, if (aiOn || imgSrcOpen) Color.White.copy(alpha = .85f) else Color.White.copy(alpha = .12f), RoundedCornerShape(16.dp))
                             .clickable {
-                                if (aiImage != null && !aiOn) { aiTab = true; gridMode = false; imgSrcOpen = false }
+                                if (aiImage == null) (selectedBitmap ?: screenshot)?.let { aiImage = it }
+                                if (aiImage != null && (!aiOn || gridMode)) { aiTab = true; gridMode = false; imgSrcOpen = false }
                                 else imgSrcOpen = !imgSrcOpen
                             }
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            CtsSparkle(Modifier.size(26.dp), lit = aiOn)
+                            CtsSparkle(Modifier.size(26.dp), lit = aiOn && aiImage != null)
                             Spacer(Modifier.width(4.dp))
                             CIc(if (imgSrcOpen) "up" else "down", Color.White.copy(alpha = .7f), 16.dp)
                         }
@@ -2354,7 +2355,7 @@ fun CircleToSearchScreen(
                                 .padding(horizontal = 12.dp, vertical = 7.dp),
                             contentAlignment = Alignment.Center,
                         ) { content() }
-                        if (aiImage != null) chip(aiTab, { aiTab = true; gridMode = false; imgSrcOpen = false }) { CtsSparkle(Modifier.size(22.dp), lit = aiTab) }
+                        if (aiImage != null || selectedBitmap != null || screenshot != null) chip(aiTab && aiImage != null, { if (aiImage == null) (selectedBitmap ?: screenshot)?.let { aiImage = it }; aiTab = true; gridMode = false; imgSrcOpen = false }) { CtsSparkle(Modifier.size(22.dp), lit = aiTab) }
                         searchEngines.forEach { engine ->
                             val on = !aiTab && !gridMode && selectedEngine == engine
                             val dim = if (preloadEnabled[engine] == false) 0.55f else 1f
@@ -4027,7 +4028,7 @@ fun CircleToSearchScreen(
                                                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                                                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                                     }
-                                                    context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.cts_share_chooser_title)).apply {
+                                                    com.umutk.pulse.extras.cts.OverlayActivity.goingAway(); context.startActivity(android.content.Intent.createChooser(shareIntent, context.getString(R.string.cts_share_chooser_title)).apply {
                                                         addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                                                     })
                                                 } catch (e: Exception) {
@@ -4886,7 +4887,7 @@ fun CircleToSearchScreen(
                 onOpenCamera = { launchSystemCapture() },
                 onOpenGallery = {
                     showImageSource = false
-                    pickImageLauncher.launch(
+                    com.umutk.pulse.extras.cts.OverlayActivity.goingAway(); pickImageLauncher.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 },

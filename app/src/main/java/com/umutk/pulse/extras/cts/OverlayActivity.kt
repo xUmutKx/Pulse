@@ -54,6 +54,8 @@ class OverlayActivity : ComponentActivity() {
     /** Swiped away (home, another app) and not covered by something it opened itself (the photo picker, the camera): it closes for good, so its pages stop working unseen. */
     private val closeIfLeft = Runnable {
         if (isFinishing || isChangingConfigurations || shownNow) return@Runnable
+        // the photo picker, the camera or a share sheet it opened itself is on top: it waits for them
+        if (System.currentTimeMillis() - ownAwayAt < 10 * 60_000L) return@Runnable
         val top = runCatching {
             (getSystemService(android.app.ActivityManager::class.java)).appTasks.firstOrNull { it.taskInfo.taskId == taskId }?.taskInfo?.topActivity
         }.getOrNull()
@@ -248,6 +250,7 @@ class OverlayActivity : ComponentActivity() {
         killWhenHidden = false
         killHandler.removeCallbacks(finishWhenHidden)
         killHandler.removeCallbacks(closeIfLeft)
+        ownAwayAt = 0L
         shownNow = true
     }
 
@@ -274,6 +277,9 @@ class OverlayActivity : ComponentActivity() {
     }
 
     companion object {
+        /** When the search opened a screen of its own (photo picker, camera, share) that covers it: leaving to it does not close the search. */
+        @Volatile @JvmStatic var ownAwayAt = 0L
+        @JvmStatic fun goingAway() { ownAwayAt = System.currentTimeMillis() }
         /** The search screen is up (the assistant's root fallback starts it only when nothing else did). */
         @Volatile @JvmStatic var alive = false
         /** Finishing only to start again full screen: the picture and the caches stay. */
