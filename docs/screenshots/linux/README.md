@@ -8,3 +8,5 @@ Drawn after the launcher's code (FramedWindow.kt, LauncherWindow.kt `LinuxCaptio
 - Linux Mint (Cinnamon, Mint-Y dark): the title at the left, plain glyphs, the close button a mint-green disc.
 
 ![](linux_windows.webp)
+
+Icons in these previews: Papirus icon theme (PapirusDevelopmentTeam/papirus-icon-theme, GPL-3.0), not flat colour squares.
