@@ -369,7 +369,7 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
         LazyVerticalGrid(GridCells.Fixed(fitCols(cols)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp, Alignment.CenterVertically)) {
             items(p.items) { it ->
                 val label = remember(it) { itemLabel(c, it) }
-                Cell(label, st, { tap(it) }, { if (it.kind != "folder" && !PanelPlay.reset(c, it)) menu = it }) { ItemPic(c, it, st) }
+                Cell(label, st, { tap(it) }, { if (it.kind != "folder") menu = it }) { ItemPic(c, it, st) }
             }
             // the Add tile only shows on an empty panel; items are added in the panel settings
             if (p.items.isEmpty()) item { Cell(tr("Add", "Ekle"), st, { close(); PanelsNav.edit = p.id; PanelsActions.openSettings(c) }) { GlyphTile("add", st) } }
@@ -404,6 +404,8 @@ private fun ItemMenu(c: Context, m: PItem, st: PStyle, onRemove: (() -> Unit)?, 
                 MenuRow("info", tr("App info", "Uygulama bilgisi"), st, dismiss) { PanelsActions.appInfo(c, m.a.substringBefore('/')); close() }
                 MenuRow("edit", tr("Change icon and name", "İkonu ve adı değiştir"), st, dismiss) { close(); PanelsNav.icon = m.a; PanelsActions.openSettings(c) }
             }
+            // the counter, the water glasses and the stopwatch go back to zero here
+            if (m.kind == "tool" && m.a in setOf("counter", "water", "stopwatch")) MenuRow("rotate", tr("Set back to zero", "Sıfırla"), st, dismiss) { PanelPlay.reset(c, m) }
             if (onRemove != null) MenuRow("trash", tr("Remove from the panel", "Panelden kaldır"), st, dismiss) { onRemove() }
         }
     }
