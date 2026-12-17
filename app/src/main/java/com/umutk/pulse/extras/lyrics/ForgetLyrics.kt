@@ -33,7 +33,8 @@ fun ForgetLyricsDialog(path: String?, title: String, artist: String, onDismiss: 
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Cancel", "Vazgeç")) } },
     ) else com.umutk.pulse.extras.music.BlurAlert(
-        androidx.compose.runtime.remember { com.umutk.pulse.extras.music.blurPanel(null) },
+        // AMOLED: a pure black window (the see-through grey one stood out on black)
+        if (com.umutk.pulse.T.id == "amoled" || com.umutk.pulse.T.dark) androidx.compose.ui.graphics.Color.Black else androidx.compose.runtime.remember { com.umutk.pulse.extras.music.blurPanel(null) },
         onDismissRequest = onDismiss,
         title = { Text(tr("Delete these lyrics?", "Bu sözler silinsin mi?")) },
         text = { Text(tr("The saved lyrics of this song (and the .lrc / .txt next to the file) are removed.", "Bu şarkının kayıtlı sözleri (ve dosyanın yanındaki .lrc / .txt) silinir.")) },

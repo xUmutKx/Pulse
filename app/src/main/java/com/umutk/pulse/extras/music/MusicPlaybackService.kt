@@ -142,6 +142,7 @@ class MusicPlaybackService : MediaSessionService() {
                 com.umutk.pulse.extras.watchdog.ServiceWatchdog.setWanted(this, com.umutk.pulse.extras.watchdog.MusicPlaybackService::class.java, false)
                 p.stop(); p.clearMediaItems()
                 pauseAllPlayersAndStopSelf()
+                idleHandler.post { runCatching { engine.unbind() } }
             }
             NotifBtn.OUTPUT -> NotifOutput.cycle(this)
             NotifBtn.SLEEP -> if (engine.sleepLeftMs.value != 0L) engine.setSleep(0) else engine.setSleep(30)
@@ -203,6 +204,8 @@ class MusicPlaybackService : MediaSessionService() {
             runCatching { engine.saveResume() }
             com.umutk.pulse.extras.watchdog.ServiceWatchdog.setWanted(this, com.umutk.pulse.extras.watchdog.MusicPlaybackService::class.java, false)
             pauseAllPlayersAndStopSelf()
+            // the player's own link keeps a stopped service alive: it lets go, so the service really ends (the next play makes it again)
+            idleHandler.post { runCatching { engine.unbind() } }
         }
     }
     private val idleWatch = object : androidx.media3.common.Player.Listener {

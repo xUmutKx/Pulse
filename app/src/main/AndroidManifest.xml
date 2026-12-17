@@ -113,6 +113,11 @@
         <intent><action android:name="app.morphe.manager.action.DOWNLOAD_ORIGINAL_APK" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="text/*" /></intent>
         <intent><action android:name="android.intent.action.VIEW" /><data android:mimeType="audio/*" /></intent>
+        <!-- speech engines (Speech.kt): the Samsung engine and the others are seen also where the app cannot see every app -->
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <package android:name="com.samsung.SMT" />
     </queries>
     <application
         android:name=".PulseApp"
@@ -124,6 +129,12 @@
         android:roundIcon="@mipmap/ic_pulse_logo"
         android:label="@string/app_name"
         android:theme="@style/Theme.Pulse">
+        <!-- Pulse AI on LiteRT-LM: the GPU (OpenCL) and NPU libraries of the phone, when it has them (as in Google AI Edge Gallery) -->
+        <uses-native-library android:name="libvndksupport.so" android:required="false"/>
+        <uses-native-library android:name="libOpenCL.so" android:required="false"/>
+        <uses-native-library android:name="libOpenCL-pixel.so" android:required="false"/>
+        <uses-native-library android:name="libOpenCL-car.so" android:required="false"/>
+        <uses-native-library android:name="libcdsprpc.so" android:required="false"/>
         <!-- ML Kit text recognition through Play services: its model is fetched with the install, not carried in the APK -->
         <meta-data android:name="com.google.mlkit.vision.DEPENDENCIES" android:value="ocr" />
         <!-- Google Play links: an app on the phone opens on its page in Pulse's app manager, any other goes on to the Play Store -->
@@ -241,7 +252,9 @@
         <!-- Pulse Files: its own launcher entry and task (Edge panel, recents), opens the Files page -->
         <!-- Pulse Files as another app's file picker (choose a file to upload or attach) -->
         <!-- Android's "Sign in to network": signs in to a Wi-Fi portal with the account saved on the Network page -->
-        <activity android:name=".features.PortalActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="false">
+        <!-- the edge panel's Toolkit tools: a small window over the app in front, in a task of its own (Pulse does not come forward) -->
+        <activity android:name=".features.ToolPopActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.toolpop" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
+        <activity android:name=".features.PortalActivity" android:label="@string/portal_name" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="false">
             <intent-filter>
                 <action android:name="android.net.conn.CAPTIVE_PORTAL" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -772,6 +785,16 @@
                 <data android:scheme="file" android:mimeType="application/vnd.ms-excel" />
                 <data android:scheme="content" android:mimeType="application/vnd.ms-powerpoint" />
                 <data android:scheme="file" android:mimeType="application/vnd.ms-powerpoint" />
+                <data android:scheme="content" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.slideshow" />
+                <data android:scheme="file" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.slideshow" />
+                <data android:scheme="content" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.template" />
+                <data android:scheme="file" android:mimeType="application/vnd.openxmlformats-officedocument.presentationml.template" />
+                <data android:scheme="content" android:mimeType="application/vnd.ms-powerpoint.presentation.macroEnabled.12" />
+                <data android:scheme="file" android:mimeType="application/vnd.ms-powerpoint.presentation.macroEnabled.12" />
+                <data android:scheme="content" android:mimeType="application/vnd.ms-powerpoint.slideshow.macroEnabled.12" />
+                <data android:scheme="file" android:mimeType="application/vnd.ms-powerpoint.slideshow.macroEnabled.12" />
+                <data android:scheme="content" android:mimeType="application/vnd.ms-powerpoint.template.macroEnabled.12" />
+                <data android:scheme="file" android:mimeType="application/vnd.ms-powerpoint.template.macroEnabled.12" />
                 <data android:scheme="content" android:mimeType="text/plain" />
                 <data android:scheme="file" android:mimeType="text/plain" />
             </intent-filter>
@@ -788,6 +811,13 @@
                 <data android:pathPattern=".*\\.doc" />
                 <data android:pathPattern=".*\\.xls" />
                 <data android:pathPattern=".*\\.ppt" />
+                <data android:pathPattern=".*\\.pptm" />
+                <data android:pathPattern=".*\\.ppsx" />
+                <data android:pathPattern=".*\\.ppsm" />
+                <data android:pathPattern=".*\\.pps" />
+                <data android:pathPattern=".*\\.potx" />
+                <data android:pathPattern=".*\\.potm" />
+                <data android:pathPattern=".*\\.pot" />
                 <data android:pathPattern=".*\\.txt" />
             </intent-filter>
             <intent-filter>
@@ -803,6 +833,13 @@
                 <data android:pathPattern=".*\\.doc" />
                 <data android:pathPattern=".*\\.xls" />
                 <data android:pathPattern=".*\\.ppt" />
+                <data android:pathPattern=".*\\.pptm" />
+                <data android:pathPattern=".*\\.ppsx" />
+                <data android:pathPattern=".*\\.ppsm" />
+                <data android:pathPattern=".*\\.pps" />
+                <data android:pathPattern=".*\\.potx" />
+                <data android:pathPattern=".*\\.potm" />
+                <data android:pathPattern=".*\\.pot" />
                 <data android:pathPattern=".*\\.txt" />
             </intent-filter>
         </activity>
@@ -815,6 +852,7 @@
         <receiver android:name="com.umutk.pulse.features.InstallReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.extras.cts.CtsGateReceiver" android:exported="false" />
         <receiver android:name=".UpdateDownloadReceiver" android:exported="false" />
+        <receiver android:name=".StopwatchNoteReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.features.TimerReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.extras.localsend.LocalSendActionReceiver" android:exported="false" />
         <!-- Punk Store (extras/punk, GPL-3.0, github.com/xUmutKx/PunkStore, ported by tools/port_punkstore.py): F-Droid, Google Play and Steam in one store.
@@ -834,6 +872,73 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="punkstore" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="market" android:host="details" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="play.google.com" />
+                <data android:pathPrefix="/store/apps/details" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Google Play links (market:// and play.google.com pages) for Punk Store without its launcher entry: switched on when the root install method is chosen, which also hands those links to it -->
+        <!-- Punk Store's glass home-screen icons (LauncherGlass) -->
+        <activity-alias android:name=".GlassPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass" android:roundIcon="@drawable/launch_punk_glass" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_navy" android:roundIcon="@drawable/launch_punk_glass_navy" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_sky" android:roundIcon="@drawable/launch_punk_glass_sky" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurplePunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_purple" android:roundIcon="@drawable/launch_punk_glass_purple" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_pink" android:roundIcon="@drawable/launch_punk_glass_pink" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_cyan" android:roundIcon="@drawable/launch_punk_glass_cyan" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_green" android:roundIcon="@drawable/launch_punk_glass_green" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberPunkLauncher" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:icon="@drawable/launch_punk_glass_amber" android:roundIcon="@drawable/launch_punk_glass_amber" android:label="Punk Store">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".PunkLinks" android:enabled="false" android:targetActivity="com.umutk.pulse.extras.punk.PunkActivity" android:exported="true" android:label="Punk Store">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -1164,6 +1269,12 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
+        <receiver android:name="com.umutk.pulse.extras.bookmarks.BookmarkReminderReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.umutk.pulse.bookmarks.REMIND" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
         <activity android:name="com.umutk.pulse.extras.notes.NotesEntryActivity" android:exported="false" android:theme="@android:style/Theme.NoDisplay" />
         <receiver android:name="com.umutk.pulse.widgets.NextAlarmWidget" android:label="Pulse · Next alarm" android:exported="false">
             <intent-filter>
@@ -1277,6 +1388,10 @@
         <!-- screen cover (features/CoverService): black overlay over the whole screen, shown while the cover tile is on -->
         <service android:name="com.umutk.pulse.features.CoverService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="screen cover overlay (black screen over other apps)" />
+        </service>
+        <!-- hotspot sign-in page (features/HotspotPortal): answers guests' DNS and web requests until they press Connect -->
+        <service android:name="com.umutk.pulse.features.HotspotPortalService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="sign-in page for guests on the user's own Wi-Fi hotspot" />
         </service>
         <!-- a link shared to Pulse: a small window over the sharing app (sheet or Windows dialog box) instead of opening Pulse -->
         <activity android:name="com.umutk.pulse.features.ShareDownloadActivity" android:exported="true" android:theme="@style/Theme.Pulse.Office" android:excludeFromRecents="true" android:taskAffinity="" android:label="Pulse download">
@@ -1419,6 +1534,11 @@
         <service android:name="com.umutk.pulse.extras.buds.BudsService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <!-- internet speed test tile (extras/speedtest): a tap starts it, the ring turns while it measures, the result sits under the name -->
         <service android:name="com.umutk.pulse.extras.speedtest.SpeedTestTile" android:exported="true" android:label="Speed test" android:icon="@drawable/ic_qs_speed"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <!-- 5G on / off (the allowed network types of the data SIM, root or Shizuku) -->
+        <service android:name="com.umutk.pulse.extras.fiveg.FiveGTile" android:exported="true" android:label="5G" android:icon="@drawable/ic_qs_5g"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
@@ -1672,6 +1792,13 @@
         </receiver>
         <!-- the quick reply of an island notification (extras/island/IslandReplyActivity.kt) -->
         <activity android:name="com.umutk.pulse.extras.island.IslandReplyActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize|stateVisible" />
+        <!-- SetEdit (the system settings editor) as an app of its own in the launcher -->
+        <activity-alias android:name=".SetEditLauncher" android:enabled="true" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_setedit" android:roundIcon="@drawable/launch_setedit" android:label="SetEdit">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
         <activity-alias android:name=".IslandLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_island" android:roundIcon="@drawable/launch_island" android:label="Island">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

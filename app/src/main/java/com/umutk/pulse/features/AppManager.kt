@@ -321,6 +321,8 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
     fun reset() { show = AmShow.ALL; source = AmSource.ANY; sort = AmSort.NAME; asc = true; showSystem = true; showDisabled = true; hidePulse = false }
     var filterOpen by remember { mutableStateOf(false) }
     var debloat by remember { mutableStateOf(false) }
+    var sleepPage by remember { mutableStateOf(false) }
+    var defaults by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // a long press picks apps; once something is picked a tap picks too
     var picked by remember { mutableStateOf(setOf<String>()) }
@@ -353,6 +355,15 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
     // the debloater opens over this list (its own screen, with Back)
     if (debloat) {
         DebloatScreen { debloat = false }
+        return
+    }
+    if (sleepPage) {
+        DeepSleepScreen { sleepPage = false }
+        return
+    }
+    // the default apps (roles and "always open with") open over this list too
+    if (defaults) {
+        DefaultAppsScreen { defaults = false }
         return
     }
 
@@ -389,6 +400,8 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
         },
         confirmButton = { PButton(tr("Apply", "Uygula")) { filterOpen = false } },
         dismissButton = { PButton(tr("Reset", "Sıfırla")) { reset() } },
+        // a solid window: the see-through glass let the list behind read through the choices
+        containerColor = if (T.id == "amoled") androidx.compose.ui.graphics.Color.Black else T.panel.copy(alpha = 1f),
     )
 
     Box(Modifier.fillMaxSize()) {
@@ -414,20 +427,20 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
                     }
                 }
                 Spacer(Modifier.weight(1f))
+                // default apps: every role and "always open with" choice, changed here
+                Row(Modifier.padding(end = 6.dp).border(1.dp, T.line, RoundedCornerShape(50)).clickable { defaults = true }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AmIc("apps", T.text, 16.dp)
+                }
+                // deep sleep for the system apps that cannot go (Samsung's and Google's extras)
+                Row(Modifier.padding(end = 6.dp).border(1.dp, T.line, RoundedCornerShape(50)).clickable { sleepPage = true }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    AmIc("sleep", T.text, 16.dp)
+                }
                 // the one button on the right opens the debloater (Recommended and Advanced system apps)
-                Row(Modifier.border(1.dp, T.line, RoundedCornerShape(50)).clickable { debloat = true }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.border(1.dp, T.line, RoundedCornerShape(50)).clickable { debloat = true }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     AmIc("delete", T.text, 16.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Debloat", color = T.text, fontSize = 13.sp, maxLines = 1, softWrap = false)
                 }
             }
-            // the quick filters
-            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                PChip(show == AmShow.RECENT_INSTALL, tr("Recent", "Son eklenen")) { show = if (show == AmShow.RECENT_INSTALL) AmShow.ALL else AmShow.RECENT_INSTALL }
-                PChip(show == AmShow.ALL, tr("All", "Hepsi")) { show = AmShow.ALL }
-                PChip(show == AmShow.USER, tr("User", "Kullanıcı")) { show = AmShow.USER }
-                PChip(show == AmShow.SYSTEM, tr("System", "Sistem")) { show = AmShow.SYSTEM }
-            }
+            // Recent / All / User / System are in the filter ("Show"), not a row of their own
             if (picked.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.size(36.dp).clickable { picked = emptySet() }, contentAlignment = Alignment.Center) { AmIc("close", T.sub, 20.dp) }
                 Text("${picked.size}", color = T.text, fontSize = 14.sp)

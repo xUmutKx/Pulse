@@ -601,6 +601,19 @@ class AppDrawerAdapter(
         return if (keepInsideTile && tileWidthPx > 0 && room > 0) box.coerceAtMost(room) else box
     }
 
+    // Pulse: a one-line drawer name shows at least its first seven letters: where seven don't fit the tile at the label's
+    // size, the label gets just small enough for them (a longer name still fades out at its end)
+    private fun fitSevenLetters(label: android.widget.TextView, root: View) {
+        if (label.maxLines != 1) return
+        val text = label.text?.toString() ?: return
+        if (text.length < SEVEN_LETTERS) return
+        val tile = if (cellWidthPx > 0) cellWidthPx else root.width
+        val room = tile - root.paddingLeft - root.paddingRight - label.paddingLeft - label.paddingRight
+        if (room <= 0) return
+        val needed = label.paint.measureText(text, 0, SEVEN_LETTERS)
+        if (needed > room) label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, label.textSize * room / needed)
+    }
+
     private fun applyTileWidth(root: View) {
         if (cellWidthPx > 0 && root.layoutParams.width != cellWidthPx) {
             root.layoutParams = root.layoutParams.apply { width = cellWidthPx }
@@ -664,6 +677,7 @@ class AppDrawerAdapter(
             applyTileWidth(binding.root)
             binding.appLabel.text = app.label
             labelPrefs?.let { LabelStyler.apply(binding.appLabel, it, onWallpaper = false, context = LabelContext.DRAWER) }
+            fitSevenLetters(binding.appLabel, binding.root)
             binding.appLabel.visibility = if (showLabels && !app.hideLabel) View.VISIBLE else View.GONE
             binding.root.contentDescription = app.label
             binding.appIcon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -707,6 +721,7 @@ class AppDrawerAdapter(
             // Pulse: a folder in the drawer always shows a name under it, like an app (a folder with none gets "Folder")
             binding.appLabel.text = folder.group.name.ifBlank { binding.root.context.getString(R.string.folder) }
             labelPrefs?.let { LabelStyler.apply(binding.appLabel, it, onWallpaper = false, context = LabelContext.DRAWER) }
+            fitSevenLetters(binding.appLabel, binding.root)
             binding.appLabel.visibility = if (showLabels) View.VISIBLE else View.GONE
             // the folder's name never stays hidden from an earlier state of the tile (an app opened and the drawer back: the name was gone
             // and the folder, now shorter, sat lower than the apps of its row)
@@ -837,6 +852,8 @@ class AppDrawerAdapter(
     } ?: 0
 
     companion object {
+        // The letters of a name a one-line drawer label always has room for (fitSevenLetters).
+        private const val SEVEN_LETTERS = 7
         // item_drawer_app's paddingVertical and paddingHorizontal.
         const val TILE_PADDING_V_DP = 12
         const val TILE_PADDING_H_DP = 4

@@ -352,7 +352,7 @@ private fun launchIconOf(id: String): Int? = when (id) {
     "files" -> com.umutk.pulse.R.drawable.launch_files; "calendar" -> com.umutk.pulse.R.drawable.launch_calendar; "contacts" -> com.umutk.pulse.R.drawable.launch_contacts
     "photos" -> com.umutk.pulse.R.drawable.launch_photos; "ytx" -> com.umutk.pulse.R.drawable.launch_ytx; "island" -> com.umutk.pulse.R.drawable.launch_island
     "music" -> com.umutk.pulse.R.drawable.launch_music; "video" -> com.umutk.pulse.R.drawable.launch_video; "whitenoise" -> com.umutk.pulse.R.drawable.launch_noise
-    "voice" -> com.umutk.pulse.R.drawable.launch_voice; "notes" -> com.umutk.pulse.R.drawable.launch_notes; "paint" -> com.umutk.pulse.R.drawable.launch_paint
+    "voice" -> com.umutk.pulse.R.drawable.launch_voice; "notes" -> com.umutk.pulse.R.drawable.launch_notes; "bookmarks" -> com.umutk.pulse.R.drawable.launch_bookmarks; "paint" -> com.umutk.pulse.R.drawable.launch_paint
     "browser" -> com.umutk.pulse.R.drawable.launch_browser; "office" -> com.umutk.pulse.R.drawable.launch_office; "code" -> com.umutk.pulse.R.drawable.launch_code
     "terminal" -> com.umutk.pulse.R.drawable.launch_terminal; "calculator" -> com.umutk.pulse.R.drawable.launch_calc; "clock" -> com.umutk.pulse.R.drawable.launch_clock
     "ebook" -> com.umutk.pulse.R.drawable.launch_books; "tempmail" -> com.umutk.pulse.R.drawable.launch_tempmail; "keyboard" -> com.umutk.pulse.R.drawable.launch_keyboard

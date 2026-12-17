@@ -120,7 +120,11 @@ fun PlayerLyrics(
             }
         }
         var picked by remember(title, artist) { mutableStateOf(emptySet<Int>()) }
-        var style by remember { mutableIntStateOf(0) }
+        // the card opens on the blurred cover each time
+        var style by remember(title, artist) { mutableIntStateOf(ShareLook.BLUR) }
+        // the line the share list opens at: the one that played when Share was pressed
+        var shareFrom by remember(title, artist) { mutableIntStateOf(0) }
+        var sharing by remember { mutableStateOf(false) }
         var pull by remember { mutableFloatStateOf(0f) }
         val only = remember { LyricsShare.consecutive(ctx) }
         // a pull down that the lines did not take (they are at their top) closes the lyrics
@@ -167,8 +171,11 @@ fun PlayerLyrics(
                 res != null && mode == 3 -> LyricsEditor(res, positionMs, { r -> edited = r; scope.launch(Dispatchers.IO) { Lyrics.saveEdited(localPath, r, ctx) }; mode = 0 }, { mode = 0 }, Modifier.fillMaxSize().padding(top = 36.dp),
                     playing = playing, onTogglePlay = onTogglePlay,
                     onAi = if (aiOk) ({ if (com.umutk.pulse.extras.ai.Transcriber.ready(ctx)) aiRun = true else com.umutk.pulse.launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "ai") }) else null)
-                res != null && mode == 1 -> LyricsSelect(res, picked, ::toggle, { mode = 2 }, Modifier.fillMaxSize().padding(top = 36.dp))
-                res != null && mode == 2 -> LyricsSharePage(title, artist, art, picked.sorted().map { res.lines[it].text }, style, { style = it }, { bmp -> shareGate { LyricsShare.share(ctx, bmp) } }, Modifier.fillMaxSize().padding(top = 40.dp))
+                res != null && mode == 1 -> LyricsSelect(res, picked, ::toggle, { mode = 2 }, Modifier.fillMaxSize().padding(top = 36.dp), startAt = shareFrom)
+                // Share: the song's link goes with the card (or its file when no link is found), then the share page closes as the back button would
+                res != null && mode == 2 -> LyricsSharePage(title, artist, art, picked.sorted().map { res.lines[it].text }, style, { style = it }, { bmp ->
+                    shareGate { sharing = true; scope.launch { runCatching { LyricsShare.shareSong(ctx, bmp, title, artist, localPath) }; sharing = false; mode = 0 } }
+                }, Modifier.fillMaxSize().padding(top = 40.dp), busy = sharing)
                 res != null && full -> Column(Modifier.fillMaxSize().padding(top = 8.dp)) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(56.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(Color.White.copy(alpha = .12f))) {
@@ -176,7 +183,7 @@ fun PlayerLyrics(
                             // the share button sits in the cover's top-left corner
                             // the share button, and beside it the AI button: it listens to the song and writes its lyrics with their times
                             Row(Modifier.align(Alignment.TopStart), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .55f), androidx.compose.foundation.shape.RoundedCornerShape(bottomEnd = 10.dp)).clickable { mode = 1; picked = emptySet() }, contentAlignment = Alignment.Center) { PIcon("share", Color.White, 15.dp) }
+                                Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .55f), androidx.compose.foundation.shape.RoundedCornerShape(bottomEnd = 10.dp)).clickable { shareFrom = LyricsShare.currentLine(res, positionMs); picked = setOf(shareFrom).filter { it in res.lines.indices && res.lines[it].text.isNotBlank() }.toSet(); mode = 1 }, contentAlignment = Alignment.Center) { PIcon("share", Color.White, 15.dp) }
                                 if (aiOk) Box(Modifier.size(26.dp).background(Color.Black.copy(alpha = .55f), androidx.compose.foundation.shape.RoundedCornerShape(bottomEnd = 10.dp)).clickable {
                                     if (com.umutk.pulse.extras.ai.Transcriber.ready(ctx)) aiRun = true else com.umutk.pulse.launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "ai")
                                 }, contentAlignment = Alignment.Center) { PIcon("star", Color.White, 15.dp) }

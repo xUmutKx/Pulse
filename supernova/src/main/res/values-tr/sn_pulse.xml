@@ -35,4 +35,15 @@
     <string name="tablet_big_off">Kapalı</string>
     <string name="tablet_big_cols">%1$d sütun</string>
     <string name="tablet_big_size">Büyük mod simge boyutu</string>
+    <string name="hsel_items">Seç</string>
+    <string name="hsel_all">Tümü</string>
+    <string name="hsel_done">Bitti</string>
+    <string name="hsel_page_prev">◀ Sayfa</string>
+    <string name="hsel_page_next">Sayfa ▶</string>
+    <string name="hsel_smaller">Küçült</string>
+    <string name="hsel_bigger">Büyüt</string>
+    <string name="hsel_count">%1$d seçili · birini sürükle, hepsi taşınsın</string>
+    <string name="hsel_hint">Seçmek için ikonlara, widget\'lara ya da dock\'a dokun</string>
+    <string name="hsel_no_room">Orada yer yok</string>
+    <string name="hsel_no_size">Boyut için yer yok</string>
 </resources>

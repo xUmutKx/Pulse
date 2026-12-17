@@ -12,13 +12,18 @@ import java.security.MessageDigest
  * and the copy goes. A copy whose song has no writable file beside it stays in lyrics-saved. Runs once.
  */
 object LyricsMigrate {
-    private const val VERSION = 1
+    private const val VERSION = 2
 
     suspend fun run(app: Context) {
         val prefs = app.getSharedPreferences(LiveLyrics.PREFS, Context.MODE_PRIVATE)
         if (prefs.getInt("moved_v", 0) >= VERSION) return
         if (MusicLibrary.tracks.value.isEmpty()) runCatching { MusicLibrary.refresh(app) }
-        runCatching { moveAll(app, MusicLibrary.tracks.value) }
+        val tracks = MusicLibrary.tracks.value
+        runCatching { moveAll(app, tracks) }
+        // 2: the edits of lyrics (and their word times) kept in the app's data go into the songs and their .lrc files,
+        // and the covers picked or found for MP3s go into the songs themselves; what a song cannot take stays in the app
+        runCatching { Lyrics.moveEditsToSongs(app, tracks) }
+        runCatching { com.umutk.pulse.extras.music.CoverEmbed.moveSaved(app, tracks) }
         prefs.edit().putInt("moved_v", VERSION).apply()
     }
 

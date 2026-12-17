@@ -117,7 +117,8 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
     val pickMime = LocalPickMime.current
     val listState = rememberLazyListState()
     // a long press then a slide over the rows picks every row the finger passes
-    fun rowAt(y: Float): String? = listState.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.key as? String
+    // only a file's row can be picked: the kinds' rows (Videos, Pictures ...) and the headings are not files (a long press on the kinds picked "VIDEO" and the list went into picking mode)
+    fun rowAt(y: Float): String? = (listState.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }?.key as? String)?.takeIf { selected != null && it.startsWith("/") }
     // what a swipe to the left and to the right does to a file (delete, open, pick or nothing)
     val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("pulse_types", 0)
     var swL by remember { mutableStateOf(prefs.getString("swL", "delete") ?: "delete") }

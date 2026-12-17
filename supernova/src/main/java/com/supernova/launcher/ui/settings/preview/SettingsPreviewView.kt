@@ -229,8 +229,10 @@ class SettingsPreviewView @JvmOverloads constructor(
     private fun fitHomeIcons(prefs: LauncherPrefs) {
         homePrefs = prefs
         val box = (dp(ICON_BASE_DP) * prefs.iconScale).toInt()
-        val padH = dp(prefs.desktopPaddingH)
         val density = resources.displayMetrics.density
+        val padH = com.supernova.launcher.ui.DesktopEdge.marginPx(
+            prefs.desktopPaddingH, prefs.gridCols, box, resources.displayMetrics.widthPixels, density
+        )
         val padV = com.supernova.launcher.ui.pagePaddingVPx(prefs.desktopPaddingV, density, false)
         val screen = resources.displayMetrics.widthPixels
         val cell = IconFitRoom.desktopCell(prefs.gridCols, prefs.gridRows, padH, padV)
@@ -1547,7 +1549,7 @@ class SettingsPreviewView @JvmOverloads constructor(
     // bar moves in with the rows: the gap goes outside it, and the rows drop
     // theirs on that side (#353).
     private fun applyDrawerPadding(prefs: LauncherPrefs) {
-        val side = dp(prefs.drawerPaddingH)
+        val side = dp(prefs.drawerPaddingH / 3 + 8) // as the drawer pads its sides (DrawerController.sidePaddingPx)
         val end = dp(prefs.drawerPaddingV)
         val tabs = drawerTabsView
         val top = if (tabs != null && !drawerTabsBelow) 0 else end

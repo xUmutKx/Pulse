@@ -896,7 +896,7 @@ fun AlarmCustomizationScreen(
             onDismissRequest = { showBackgroundSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // dark look: the sheet is pure black, not grey
-            containerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.Black else BottomSheetDefaults.ContainerColor
+            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
         ) {
 
             val consumeVerticalFlingConnection = remember {
@@ -1054,7 +1054,7 @@ fun AlarmCustomizationScreen(
             onDismissRequest = { showClockSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // dark look: the sheet is pure black, not grey
-            containerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.Black else BottomSheetDefaults.ContainerColor
+            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
         ) {
             Column(
                 modifier = Modifier
@@ -1273,7 +1273,7 @@ fun AlarmCustomizationScreen(
             onDismissRequest = { showDismissSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // dark look: the sheet is pure black, not grey
-            containerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.Black else BottomSheetDefaults.ContainerColor
+            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
         ) {
             Column(
                 modifier = Modifier
@@ -1325,7 +1325,7 @@ fun AlarmCustomizationScreen(
             onDismissRequest = { showSnoozeSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             // dark look: the sheet is pure black, not grey
-            containerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.Black else BottomSheetDefaults.ContainerColor
+            containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
         ) {
             Column(
                 modifier = Modifier

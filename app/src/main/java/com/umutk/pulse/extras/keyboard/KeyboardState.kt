@@ -87,6 +87,8 @@ class KbState {
     var previewShot by mutableStateOf(false)
     /** The file of the held item, read again in full size for the preview (the bar keeps only a small picture). */
     var previewPath by mutableStateOf("")
+    /** Held on a stack of files: every file of the stack, listed in the preview (its name, kind and size). */
+    var previewList by mutableStateOf<List<String>>(emptyList())
     var clips by mutableStateOf(listOf<String>())
     /** The kept clipboard: texts and pictures, pinned first. */
     var clipItems by mutableStateOf(listOf<ClipItem>())
@@ -116,6 +118,8 @@ class KbState {
     var shotCount by mutableStateOf(0)
     /** A file just downloaded (not a picture or video) waiting in the right slot: its extension, shown on a small page. */
     var shotFile by mutableStateOf("")
+    /** The kinds (extensions) of every file of a copied group, shown side by side in the right slot. */
+    var shotExts by mutableStateOf<List<String>>(emptyList())
     /** The name of the file waiting in the bar, written beside its tile (as much of it as fits). */
     var shotFileName by mutableStateOf("")
     /** The picture of the file offered by the letters being typed (a photo, or the first page / cover / frame of the file), when there is one. */
@@ -140,6 +144,8 @@ class KbState {
     var forceLayout by mutableStateOf<String?>(null)
     /** The selection mode of the quick delete is on: the bar shows the selected text length. */
     var selecting by mutableStateOf(false)
+    /** Ctrl+A just selected the whole text: the bar offers Copy / Cut at once (any other key puts it away). */
+    var copyAsk by mutableStateOf(false)
     /** The modifier keys of the extra row: 0 off, 1 for the next key, 2 held until pressed again. */
     var ctrl by mutableIntStateOf(0)
     var alt by mutableIntStateOf(0)

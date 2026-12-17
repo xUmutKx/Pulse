@@ -76,10 +76,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var nameField = false
     /** An address bar (Chrome's is one): search words get suggestions and corrections, an address (dots, slashes) is left alone. */
     private var uriField = false
+    private fun withWord(before: String): String {
+        if (word.isEmpty() || before.endsWith(word)) return before
+        var k = minOf(word.length - 1, before.length)
+        while (k > 0 && !before.endsWith(word.substring(0, k))) k--
+        return before.dropLast(k) + word
+    }
     private fun urlNow(): Boolean {
         // (the text before the cursor already holds the open word: adding it again made "GünaydınGünaydın", whose "nG" looked like code, so a capitalised first word of a message got no suggestions at all)
         val before = currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty()
-        val b = if (word.isNotEmpty() && before.endsWith(word)) before else before + word
+        // a web page answers a keystroke late: its text may hold only the start of the open word ("Merhab" for "Merhaba"); that start is laid over the word, not added to it
+        // ("MerhabMerhaba" had "bM" in it, which looked like code, so web boxes now and then lost every suggestion)
+        val b = withWord(before)
         if (!uriField) return linkOrCode(b.takeLastWhile { !it.isWhitespace() })
         return b.any { it == '.' || it == '/' || it == ':' || it == '@' } && !b.contains(' ')
     }
@@ -163,7 +171,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun learnLink(c: android.view.inputmethod.InputConnection) {
         if (st.incognito || passwordField || !KeyboardPrefs.learn) return
         val bt = c.getTextBeforeCursor(120, 0)?.toString().orEmpty()
-        val tok = (if (word.isNotEmpty() && bt.endsWith(word)) bt else bt + word).takeLastWhile { !it.isWhitespace() }.trimEnd('.', ',', ')', '!', '?')
+        val tok = withWord(bt).takeLastWhile { !it.isWhitespace() }.trimEnd('.', ',', ')', '!', '?')
         val host = tok.substringAfter("://").removePrefix("www.").substringBefore('/')
         if (!Regex("^[a-zA-Z0-9-]{2,40}(\\.[a-zA-Z0-9-]{1,40})*\\.[a-zA-Z]{2,12}$").matches(host) || host.contains("..")) return
         val stem = host.substringBefore('.').lowercase()
@@ -205,7 +213,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** Clipboard listeners are occasionally skipped by other apps; check the current clip when suggestions refresh. */
     private fun refreshClipboardIfChanged() {
         if (st.incognito || st.plain) return
-        val clip = runCatching { clipboard?.primaryClip }.getOrNull()?.takeIf { it.itemCount > 0 } ?: return
+        // the copied text waits in the bar only while it is still what the clipboard holds: cleared (or emptied by another app), it goes from the bar too
+        val clip = runCatching { clipboard?.primaryClip }.getOrNull()?.takeIf { it.itemCount > 0 }
+            ?: run { if (quickClip != null && !quickPinned && runCatching { clipboard?.hasPrimaryClip() }.getOrNull() == false) { quickClip = null; quickDeadline = 0L }; return }
         if (clipSignature(clip) != lastClipSig) takeClip(false)
     }
 
@@ -271,7 +281,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (f != null) withContext(Dispatchers.Main) {
                     quickClip = null; shotItem = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); shotVideo = f; shotVideoMime = mime
                     shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-                    st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = f.path; st.shotFile = ""; st.shotFileName = ""
+                    st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = f.path; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""
                     shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
                     updateSuggestions()
                 }
@@ -287,7 +297,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     val newest = l.firstOrNull { it.src == uri.toString() && it.image != null }
                     val pic = thumb ?: newest?.image?.let { p -> withContext(Dispatchers.IO) { slotPicture(java.io.File(p), -1L) } }
                     if (newest != null) {
-                        quickClip = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; shotItem = newest
+                        quickClip = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); shotItem = newest
                         st.shotVideoPath = ""; st.shotFileName = ""
                         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false; st.shotThumb = pic
                         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
@@ -310,7 +320,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (f != null) withContext(Dispatchers.Main) {
                     quickClip = null; shotItem = null; shotVideo = f; shotVideoMime = mime
                     shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-                    st.shotThumb = null; st.shotVideo = false; st.shotFile = f.extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = f.name
+                    st.shotThumb = null; st.shotVideo = false; st.shotFile = f.extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = f.name; st.shotExts = emptyList()
                     shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
                     updateSuggestions()
                 }
@@ -326,7 +336,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (t0 != null && t0.trim().let { it.isEmpty() || it == "?" || it.all { ch -> ch == '\uFFFC' || ch == '?' } }) return
             val t = t0?.let { KbLinks.clean(it) }?.also { c -> if (c != t0) { lastClipSig = "clean|" + c.take(200); runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("link", c)) } } } ?: t0
             if (!t.isNullOrEmpty()) { st.clipItems.firstOrNull { it.image == null && ClipStore.sameText(it.text, t) }.let { had -> st.clipItems = listOf(ClipItem(had?.id ?: -System.nanoTime(), t, null, System.currentTimeMillis(), had?.pinned == true, had?.src)) + st.clipItems.filter { it !== had } }
-                shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
+                shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null; quickClip = t; quickAt = SystemClock.uptimeMillis(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
                 if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20)
@@ -370,6 +380,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
                 st.shotThumb = thumb; st.shotVideo = false; st.shotVideoPath = ""
                 st.shotFile = if (thumb == null) first.first.extension.uppercase().take(4).ifEmpty { "FILE" } else ""; st.shotFileName = if (thumb == null) first.first.name else ""
+                st.shotExts = if (thumb == null && files.size > 1) files.map { it.first.extension.uppercase().take(4).ifEmpty { "FILE" } } else emptyList()
                 shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 60_000L)
                 updateSuggestions()
             }
@@ -571,8 +582,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     companion object {
         // the several-slips step (multiFix): its reach, the list score its word needs, its lead over the next word, and the list score below which a fix gives way to it
-        private const val MULTI_REACH = 1.5f
-        private const val MULTI_REACH_LONG = 1.8f
+        // reach far enough for two or three slips (a plain substitution costs ~1): the common-word floor (MULTI_MIN_SCORE)
+        // and the clear-winner margin (MULTI_MARGIN) keep it from mending into the wrong word
+        private const val MULTI_REACH = 2.2f
+        private const val MULTI_REACH_LONG = 2.9f
         private const val MULTI_MIN_SCORE = 11f
         private const val MULTI_MARGIN = 2f
         private const val MULTI_OVER = 4f
@@ -707,7 +720,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if ((shotItem != null || shotVideo != null) && !shotPinned) {
             val left = shotLeftMs()
             if (left > 500L) shotExpiry.postDelayed(shotExpire, left)
-            else { shotItem = null; shotVideo = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); st.shotVideo = false; st.shotFile = ""; st.shotThumb = null; updateSuggestions() }
+            else { shotItem = null; shotVideo = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null; updateSuggestions() }
         }
     }
     /** a video just downloaded, waiting in the same slot (its picture with a play mark): it is not kept in the clipboard, it is pasted from where it is */
@@ -765,7 +778,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         shotGroup = emptyList()
                         st.shotCount = 0
                         st.shotVideo = false
-                        st.shotFile = ""
+                        st.shotFile = ""; st.shotExts = emptyList()
                     }
                     shotPinned = false
                     st.quickPinned = false
@@ -865,7 +878,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.shotCount = shotGroup.size
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic", "heif" -> "image/heic"; else -> "image/jpeg" }
         // the newest copy wins the slot: a screenshot takes it from a copied text
-        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""; shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
         // only a screenshot is kept in the clipboard history too; a camera photo or a downloaded picture is offered in the bar for a moment and nothing more
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
         // every screenshot of a burst goes into the clipboard (only the newest did, and the others reached the bar alone), each once the phone has finished writing it
@@ -990,7 +1003,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val file = files.first()
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; else -> "image/jpeg" }
         // the newest copy wins the slot, as for any screenshot; a burst waits as one stack
-        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""
         shotGroup = files.take(12); st.shotCount = shotGroup.size
         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
         scope.launch(Dispatchers.IO) {
@@ -1041,7 +1054,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }.getOrNull() }
         quickClip = null; shotItem = null; shotVideo = java.io.File(path); shotVideoMime = mime
         shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-        st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = path; st.shotFile = ""
+        st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = path; st.shotFile = ""; st.shotExts = emptyList()
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
     }
@@ -1049,29 +1062,34 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private val filesTaken = LinkedHashSet<Long>()
 
     /** Any other file just downloaded (a PDF, an archive, a document, an APK) waits in the right slot too, for a chat that takes files. */
+    /** When the files waiting in the bar's slot came in as new files (not a copy): newer files that come within a short while join them as one stack. */
+    private var fileStackAt = 0L
+    private var fileStackPaths: Set<String> = emptySet()
+
     private suspend fun checkFile(maxAge: Int = 60) {
         if (st.incognito || android.os.Build.VERSION.SDK_INT < 29) return
-        val hit = withContext(Dispatchers.IO) {
+        val partialName: (String) -> Boolean = { name -> name.startsWith(".") || name.startsWith("temp_") || listOf(".part", ".crdownload", ".tmp", ".pending").any { name.endsWith(it, true) } }
+        // every new file of the last moments, not only the newest: several files made together (three zips, the parts of a split file) wait as one stack
+        val hits: List<Triple<Long, String, String>> = withContext(Dispatchers.IO) {
             // the whole file list first (a file made in any folder), the Downloads list when the phone does not show that one
             listOf(android.provider.MediaStore.Files.getContentUri("external"), android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI).firstNotNullOfOrNull { D -> runCatching {
                 val cols = arrayOf(android.provider.MediaStore.Downloads._ID, android.provider.MediaStore.Downloads.DISPLAY_NAME, android.provider.MediaStore.Downloads.DATE_MODIFIED, android.provider.MediaStore.Downloads.MIME_TYPE, android.provider.MediaStore.Downloads.DATA, android.provider.MediaStore.Downloads.SIZE, android.provider.MediaStore.Downloads.DATE_ADDED)
                 val q = android.os.Bundle().apply {
                     putStringArray(android.content.ContentResolver.QUERY_ARG_SORT_COLUMNS, arrayOf(android.provider.MediaStore.Downloads.DATE_ADDED))
                     putInt(android.content.ContentResolver.QUERY_ARG_SORT_DIRECTION, android.content.ContentResolver.QUERY_SORT_DIRECTION_DESCENDING)
-                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 6)
+                    putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 16)
                 }
-                var out: Triple<Long, String, String>? = null
+                val out = ArrayList<Triple<Long, String, String>>()
                 contentResolver.query(D, cols, q, null)?.use { c ->
-                    while (c.moveToNext() && out == null) {
+                    while (c.moveToNext() && out.size < 12) {
                         val id = c.getLong(0); val name = c.getString(1).orEmpty(); val mime = c.getString(3) ?: "application/octet-stream"; val path = c.getString(4).orEmpty()
                         // a download keeps the server's date as its "modified" time: the time it reached the phone counts
                         val age = System.currentTimeMillis() / 1000 - maxOf(c.getLong(2), c.getLong(6))
                         // pictures and videos have their own lookups; half-written downloads and Pulse's own temporary files are left alone
-                        val partial = name.startsWith(".") || name.startsWith("temp_") || listOf(".part", ".crdownload", ".tmp", ".pending").any { name.endsWith(it, true) }
-                        if (id !in filesTaken && age in 0..maxAge && !partial && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile) out = Triple(id, path, mime)
+                        if (id !in filesTaken && age in 0..maxAge && !partialName(name) && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile) out += Triple(id, path, mime)
                     }
                 }
-                out
+                out.takeIf { it.isNotEmpty() }
             }.getOrNull() } ?: runCatching {
                 // the file list leaves out other apps' files that are not media (an APK, a zip, a PDF a browser saved): the Download folder itself is looked at
                 if (!android.os.Environment.isExternalStorageManager()) return@runCatching null
@@ -1079,22 +1097,57 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val now = System.currentTimeMillis()
                 (listOf(dl) + (dl.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") } ?: emptyList())).asSequence()
                     .flatMap { (it.listFiles() ?: emptyArray()).asSequence() }
-                    .filter { f -> f.isFile && f.length() > 0 && !f.name.startsWith(".") && !f.name.startsWith("temp_") && listOf(".part", ".crdownload", ".tmp", ".pending").none { f.name.endsWith(it, true) } && (now - f.lastModified()) in 0..maxAge * 1000L }
+                    .filter { f -> f.isFile && f.length() > 0 && !partialName(f.name) && (now - f.lastModified()) in 0..maxAge * 1000L }
                     .map { f -> f to (android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: if (f.extension.equals("apk", true)) "application/vnd.android.package-archive" else "application/octet-stream") }
                     .filter { (_, m) -> !m.startsWith("image/") && !m.startsWith("video/") }
-                    .maxByOrNull { it.first.lastModified() }
-                    ?.let { (f, m) -> Triple(-(f.path.hashCode().toLong() xor f.lastModified()), f.path, m) }
-                    ?.takeIf { it.first !in filesTaken }
+                    .sortedByDescending { it.first.lastModified() }.take(12)
+                    .map { (f, m) -> Triple(-(f.path.hashCode().toLong() xor f.lastModified()), f.path, m) }
+                    .filter { it.first !in filesTaken }.toList()
             }.getOrNull()
-        } ?: return
-        val (id, path, mime) = hit
-        filesTaken += id
-        while (filesTaken.size > 20) filesTaken.remove(filesTaken.first())
-        quickClip = null; shotItem = null; shotVideo = java.io.File(path); shotVideoMime = mime
-        shotAt = SystemClock.uptimeMillis(); shotPinned = false; st.quickPinned = false
-        st.shotThumb = null; st.shotVideo = false; st.shotFile = java.io.File(path).extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = java.io.File(path).name
+        }.orEmpty()
+        if (hits.isEmpty()) return
+        hits.forEach { filesTaken += it.first }
+        while (filesTaken.size > 40) filesTaken.remove(filesTaken.first())
+        val now = SystemClock.uptimeMillis()
+        // files still waiting in the slot from the last look (not pasted, not a picture) are kept: the new ones join them, so a set that lands over a few seconds is one stack
+        val waiting = if (fileStackAt > 0 && now - fileStackAt < 20_000 && shotItem == null && st.shotThumb == null && !st.shotVideo && shotVideo != null)
+            (if (shotGroup.size > 1) shotGroup else listOfNotNull(shotVideo)).filter { it.path in fileStackPaths && it.isFile && it.length() > 0 } else emptyList()
+        val fresh = hits.map { java.io.File(it.second) }
+        val all = (fresh + waiting).distinctBy { it.path }.sortedBy { it.name.lowercase() }.take(12)
+        val newest = hits.first()
+        val first = all.first()
+        fileStackAt = now; fileStackPaths = all.map { it.path }.toSet()
+        quickClip = null; shotItem = null; shotVideo = first; shotVideoMime = if (all.size == 1) newest.third else (android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(first.extension.lowercase()) ?: "application/octet-stream")
+        shotGroup = if (all.size > 1) all else emptyList(); st.shotCount = shotGroup.size; st.shotThumbs = emptyList()
+        shotAt = now; shotPinned = false; st.quickPinned = false
+        st.shotThumb = null; st.shotVideo = false; st.shotVideoPath = ""
+        st.shotFile = first.extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = first.name
+        st.shotExts = if (all.size > 1) all.map { it.extension.uppercase().take(4).ifEmpty { "FILE" } } else emptyList()
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
+    }
+
+    /** Several files at once into the field: the ones it takes go in one after the other; when it takes no files, all of them go on the clipboard together and are pasted with one paste. */
+    private fun pasteFiles(files: List<java.io.File>) {
+        val info = currentInputEditorInfo
+        val types = if (info != null) androidx.core.view.inputmethod.EditorInfoCompat.getContentMimeTypes(info) else emptyArray()
+        fun mimeOf(f: java.io.File) = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: java.net.URLConnection.guessContentTypeFromName(f.name) ?: "application/octet-stream"
+        val takesAll = types.any { it == "*/*" } || files.all { f -> val k = mimeOf(f).substringBefore('/'); types.any { it.startsWith("$k/") } }
+        if (takesAll) {
+            scope.launch { for (f in files) { pasteVideo(f, mimeOf(f)); delay(450) } }
+            return
+        }
+        finishWord("", false)
+        val ok = runCatching {
+            val uris = files.map { androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", it) }
+            val clip = android.content.ClipData(files.first().name, files.map { mimeOf(it) }.distinct().toTypedArray(), android.content.ClipData.Item(uris.first()))
+            uris.drop(1).forEach { clip.addItem(android.content.ClipData.Item(it)) }
+            lastClipSig = "paste|" + files.first().name
+            clipboard?.setPrimaryClip(clip)
+            currentInputConnection?.performContextMenuAction(android.R.id.paste) == true
+        }.getOrDefault(false)
+        if (ok) st.panel = "keys"
+        else android.widget.Toast.makeText(this, com.umutk.pulse.tr("This field takes no files", "Bu alan dosya kabul etmiyor"), android.widget.Toast.LENGTH_SHORT).show()
     }
 
     /** Pastes the video or picture [f] into the field when the field takes that kind (a chat that sends them), straight from where it is, through Pulse's file provider. */
@@ -1366,8 +1419,44 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
     private var blindIc: android.view.inputmethod.InputConnection? = null
     private var blindOf: android.view.inputmethod.InputConnection? = null
+    /**
+     * A web page's box (a browser, a web view in another app) answers each question about its text across processes, slowly: one key put several such questions
+     * (is it a link, a sum, the context for the next word), so the bar came late there. The text before the cursor is asked once and kept until the keyboard writes,
+     * the cursor moves or a moment passes.
+     */
+    private var webSlow = false
+    private var fastOf: android.view.inputmethod.InputConnection? = null
+    private var fastIc: android.view.inputmethod.InputConnection? = null
+    private var btCache: CharSequence? = null; private var btN = 0; private var btAt = 0L
+    private fun dropBt() { btCache = null }
+    private fun fastWeb(ic: android.view.inputmethod.InputConnection): android.view.inputmethod.InputConnection {
+        if (fastOf === ic) return fastIc!!
+        fastOf = ic; dropBt()
+        fastIc = object : android.view.inputmethod.InputConnectionWrapper(ic, true) {
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence? {
+                val now = SystemClock.uptimeMillis(); val c0 = btCache
+                if (flags == 0 && c0 != null && now - btAt < 600 && (n <= btN || c0.length < btN)) return if (c0.length > n) c0.subSequence(c0.length - n, c0.length) else c0
+                if (flags != 0) return super.getTextBeforeCursor(n, flags)
+                val want = maxOf(n, 200); val r = super.getTextBeforeCursor(want, 0)
+                btCache = r; btN = want; btAt = now
+                return if (r != null && r.length > n) r.subSequence(r.length - n, r.length) else r
+            }
+            override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean { dropBt(); return super.commitText(text, newCursorPosition) }
+            override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean { dropBt(); return super.setComposingText(text, newCursorPosition) }
+            override fun finishComposingText(): Boolean { dropBt(); return super.finishComposingText() }
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean { dropBt(); return super.deleteSurroundingText(beforeLength, afterLength) }
+            override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean { dropBt(); return super.deleteSurroundingTextInCodePoints(beforeLength, afterLength) }
+            override fun sendKeyEvent(event: android.view.KeyEvent?): Boolean { dropBt(); return super.sendKeyEvent(event) }
+            override fun setSelection(start: Int, end: Int): Boolean { dropBt(); return super.setSelection(start, end) }
+            override fun setComposingRegion(start: Int, end: Int): Boolean { dropBt(); return super.setComposingRegion(start, end) }
+            override fun performContextMenuAction(id: Int): Boolean { dropBt(); return super.performContextMenuAction(id) }
+            override fun performEditorAction(editorAction: Int): Boolean { dropBt(); return super.performEditorAction(editorAction) }
+        }
+        return fastIc!!
+    }
     override fun getCurrentInputConnection(): android.view.inputmethod.InputConnection? {
         val ic = super.getCurrentInputConnection() ?: return null
+        if (webSlow && !blindWeb) return fastWeb(ic)
         if (!blindWeb) return ic
         if (blindOf !== ic) {
             blindOf = ic
@@ -1389,6 +1478,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val v = info.inputType and InputType.TYPE_MASK_VARIATION
         val nAuto = (info.inputType and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
         blindWeb = webBox(info)
+        webSlow = info.packageName != packageName && cls == InputType.TYPE_CLASS_TEXT && (v == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT || v == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)
+        dropBt()
         val nPlain = info.inputType == 0 || (cls != InputType.TYPE_CLASS_TEXT && cls != 0) ||
             v in setOf(InputType.TYPE_TEXT_VARIATION_PASSWORD, InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
                 InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS, InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS)
@@ -1527,7 +1618,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     /** The keyboard closed or opened: the keys of the extra row (Ctrl, Alt, Win, Shift, Fn) are let go, so none of them stays on for the next field. */
     private fun releaseMods() {
-        st.ctrl = 0; st.alt = 0; st.win = 0; st.shiftMod = 0; st.fnOpen = false
+        st.ctrl = 0; st.alt = 0; st.win = 0; st.shiftMod = 0; st.fnOpen = false; st.copyAsk = false
         heldMods.clear(); heldPrev.clear(); heldUsed.clear()
     }
     override fun onFinishInputView(finishingInput: Boolean) {
@@ -1645,6 +1736,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var inSelection = false
 
     override fun onUpdateSelection(oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int, candidatesStart: Int, candidatesEnd: Int) {
+        dropBt()
         if (inSelection) { selStart = newSelStart; selEnd = newSelEnd; return }
         inSelection = true
         try { runCatching { handleSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd) } } finally { inSelection = false }
@@ -1838,6 +1930,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             KbUnits.tail(before)?.let { u -> c.commitText("= $u", 1); punctTyped = true; afterText(); return }
         }
         if (s.length == 1 && (st.ctrl > 0 || st.alt > 0 || st.win > 0 || st.shiftMod > 0) && sendChord(s[0])) return
+        st.copyAsk = false
         // a degree sign right behind a number goes against it ("28°", not "28 °"): a space the keyboard or a slip put between them is taken out
         if ((s == "°" || s == "℃" || s == "℉" || s == "′" || s == "″") && !st.plain) {
             // a number still open as a word is closed first (without a space), then every space between it and the sign goes
@@ -2625,7 +2718,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val w = slotWords.getOrNull(i).orEmpty()
         // the copied item in the right slot: held, a preview opens above the bar (the text in full, the picture bigger, the video playing)
         val sl = st.slots.getOrNull(i).orEmpty()
-        if (sl.startsWith("\u0002")) { st.previewPath = shotItem?.image ?: shotVideo?.path ?: ""; st.previewShot = true; return }
+        if (sl.startsWith("\u0002")) { st.previewList = if (shotGroup.size > 1) shotGroup.map { it.path } else emptyList(); st.previewPath = shotItem?.image ?: shotVideo?.path ?: ""; st.previewShot = true; return }
         if (sl.startsWith("\u0001") && !sl.startsWith("\u0001🔑")) { quickClip?.let { st.previewText = it; return } }
         if (KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(w)) {
             val query = word.toString().ifBlank { prevWord.orEmpty() }
@@ -2683,22 +2776,35 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** The answer of the sum before the cursor, offered in the middle slot (written as it stands when tapped). */
     private var ratesAsked = 0L
     /** "35$", "20 eur", "£8": the amount in lira (and "500 tl" in dollars), offered in the middle of the bar; a tap writes it after the amount. The rates are the calculator's (kept on the phone, refreshed every few hours). */
-    private fun currencyAnswer(before: String): String? {
-        val m = Regex("""(?:^|[\s(])([0-9]+(?:[.,][0-9]{1,2})?)\s?(\$|€|£|usd|eur|gbp|dolar|euro|tl|₺|try)$""", RegexOption.IGNORE_CASE).find(before)
-        val (num, sym) = if (m != null) m.groupValues[1] to m.groupValues[2] else {
+    private fun currencyAnswer(before: String): String? = currencyAnswers(before)?.firstOrNull()
+
+    /** The amount written the usual way ("15dolar" and "15 dolar" become "15$"), and how many letters before the cursor it replaces. */
+    private var fxSrc: Pair<Int, String>? = null
+
+    /** Every conversion of the amount before the cursor: the main one (lira, or dollars for lira) first, then the other two currencies. */
+    private fun currencyAnswers(before: String): List<String>? {
+        fxSrc = null
+        val m = Regex("""(?:^|[\s(])(([0-9]+(?:[.,][0-9]{1,2})?)\s?(\$|€|£|usd|eur|gbp|dolar|euro|tl|₺|try))$""", RegexOption.IGNORE_CASE).find(before)
+        val (num, sym) = if (m != null) m.groupValues[2] to m.groupValues[3] else {
             val m2 = Regex("""(?:^|[\s(])(\$|€|£)\s?([0-9]+(?:[.,][0-9]{1,2})?)$""").find(before) ?: return null
             m2.groupValues[2] to m2.groupValues[1]
         }
         val v = num.replace(',', '.').toDoubleOrNull() ?: return null
         val from = when (sym.lowercase()) { "$", "usd", "dolar" -> "USD"; "€", "eur", "euro" -> "EUR"; "£", "gbp" -> "GBP"; else -> "TRY" }
-        val to = if (from == "TRY") "USD" else "TRY"
+        if (m != null) fxSrc = m.groupValues[1].length to num + when (from) { "USD" -> "$"; "EUR" -> "€"; "GBP" -> "£"; else -> " TL" }
         if (com.umutk.pulse.extras.calculator.Rates.updated == 0L) com.umutk.pulse.extras.calculator.Rates.load(this)
         if (System.currentTimeMillis() - com.umutk.pulse.extras.calculator.Rates.updated > 6 * 3600_000L && System.currentTimeMillis() - ratesAsked > 600_000L) { ratesAsked = System.currentTimeMillis(); scope.launch { if (com.umutk.pulse.extras.calculator.Rates.refresh(this@PulseKeyboardService)) updateSuggestions() } }
-        val r = com.umutk.pulse.extras.calculator.Rates.rates; val a = r[from] ?: return null; val b = r[to] ?: return null
-        val out = v / a * b
-        val txt = java.math.BigDecimal(out).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
-        return " ≈ $txt " + if (to == "TRY") "TL" else to
+        val r = com.umutk.pulse.extras.calculator.Rates.rates; val a = r[from] ?: return null
+        val order = (if (from == "TRY") listOf("USD", "EUR", "GBP") else listOf("TRY", "USD", "EUR", "GBP")).filter { it != from }.take(3)
+        return order.mapNotNull { to ->
+            val b = r[to] ?: return@mapNotNull null
+            val txt = java.math.BigDecimal(v / a * b).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()
+            " ≈ $txt " + when (to) { "TRY" -> "TL"; "USD" -> "$"; "EUR" -> "€"; else -> "£" }
+        }.ifEmpty { null }
     }
+
+    /** The conversions shown at the left and right of the bar beside the middle one (a tap writes that one). */
+    private var fxSides: Array<String?> = arrayOf(null, null, null)
 
     private var calcText: String? = null
 
@@ -2720,6 +2826,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun slot(i: Int) {
         st.banAsk = -1
+        val fx = fxSides.getOrNull(i)
+        if (fx != null && st.slots.getOrNull(i) == fx.trim()) {
+            finishWord("", false)
+            val c = currentInputConnection
+            val src = fxSrc
+            // "15dolar" and "15 dolar" are written again as "15$", then the conversion
+            if (c != null && src != null && c.getTextBeforeCursor(src.first, 0)?.length == src.first) { c.deleteSurroundingText(src.first, 0); c.commitText(src.second + fx, 1) } else c?.commitText(fx, 1)
+            calcText = null; fxSides = arrayOf(null, null, null); fxSrc = null; afterText(); return
+        }
         calcText?.let { a -> if (i == 1 && st.slots.getOrNull(1) == a.trim()) { finishWord("", false); currentInputConnection?.commitText(a, 1); calcText = null; afterText(); return } }
         // a terminal: the word in the slot takes the place of the letters typed so far (the terminal gets them as ordinary keys) and a space follows
         if (st.terminal && st.plain && KeyboardPrefs.suggestions) {
@@ -2758,7 +2873,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (word.isNotEmpty()) finishWord("", false)
             val v = shotVideo
             val grp = shotGroup
-            if (v != null && grp.size > 1) {
+            if (v != null && grp.size > 1 && st.shotThumb == null && !st.shotVideo) {
+                // a stack of files (zips, the parts of a split file, documents): all of them with one tap
+                pasteFiles(grp.toList())
+                fileStackAt = 0L
+            } else if (v != null && grp.size > 1) {
                 // a stack: every picture goes into the field, one after the other
                 val items = grp.toList()
                 scope.launch {
@@ -2786,7 +2905,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // (a picture pasted from here stays in the clipboard list: it is kept there for its days like any other copy)
             // what was pasted is not offered again: the stack is emptied also when the chip was held (pinned), or the next picture would carry it along
             shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList()
-            if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null
+            if (!shotPinned) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null
                 // the slot empties in this same frame (the bar is worked out a moment later)
                 slotWords = arrayOf(slotWords.getOrElse(0) { "" }, slotWords.getOrElse(1) { "" }, ""); st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "") }
             updateSuggestions(); return
@@ -2898,6 +3017,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     override fun edit(id: String) {
+        if (id != "selectAll") st.copyAsk = false
         endFlash()
         val c = currentInputConnection ?: return
         if (id == "copy") {
@@ -3057,6 +3177,22 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * AI fix: the selected text (or the whole field) goes to Pulse AI on the phone, which mends spelling, punctuation, capitals and the Turkish letters,
      * and the answer replaces it. Nothing leaves the phone; without Pulse AI (or a model in it) a note says so.
      */
+    /** Offline tidy of the field (or the selection): a shouted text in sentence case, one space between words, none before , . ! ? and one after. */
+    private fun tidyText() {
+        val c = currentInputConnection ?: return
+        finishWord("", false)
+        val sel = c.getSelectedText(0)?.toString().orEmpty()
+        val whole = if (sel.isEmpty()) (c.getTextBeforeCursor(8000, 0)?.toString().orEmpty() + c.getTextAfterCursor(8000, 0)?.toString().orEmpty()) else sel
+        if (whole.isBlank()) return
+        val out = KbTidy.tidy(whole, lang.locale)
+        if (out == whole) { android.widget.Toast.makeText(this, com.umutk.pulse.tr("Nothing to tidy", "Düzeltilecek bir şey yok"), android.widget.Toast.LENGTH_SHORT).show(); return }
+        c.beginBatchEdit()
+        if (sel.isEmpty()) c.performContextMenuAction(android.R.id.selectAll)
+        c.commitText(out, 1)
+        c.endBatchEdit()
+        word.clear(); afterText()
+    }
+
     private fun aiFix() {
         val c = currentInputConnection ?: return
         if (st.incognito) return
@@ -3301,6 +3437,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             "keyPreview" -> { KeyboardPrefs.keyPopups = !KeyboardPrefs.keyPopups; runCatching { KeyboardPrefs.save(this) } }
             "autocorrect" -> { KeyboardPrefs.autocorrect = !KeyboardPrefs.autocorrect; KeyboardPrefs.save(this) }
             "aifix" -> { st.panel = "keys"; aiFix() }
+            "tidy" -> { st.panel = "keys"; tidyText() }
             // media controls (WM Keyboard's idea): the music or video playing in any app
             "media" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) } }
             "mediaNext" -> { val am = getSystemService(AUDIO_SERVICE) as android.media.AudioManager; listOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP).forEach { a -> am.dispatchMediaKeyEvent(android.view.KeyEvent(a, android.view.KeyEvent.KEYCODE_MEDIA_NEXT)) } }
@@ -3725,6 +3862,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         // A terminal interprets these as control characters (Ctrl+C interrupts, Ctrl+D sends EOF, Ctrl+Z suspends); never turn them into editor actions.
         if (st.terminal && st.plain && st.ctrl > 0 && st.alt == 0 && st.win == 0) {
+            // Ctrl+A in a terminal too selects all the text (not the line start of a shell), and the bar offers Copy right after
+            if (ch.lowercaseChar() == 'a') {
+                edit("selectAll"); st.copyAsk = true
+                useModifiers(); if (st.shift == 1) st.shift = 0
+                return true
+            }
             // Ctrl+V: the clipboard is written into the terminal as text (a terminal's own ^V only quotes the next key)
             if (ch.lowercaseChar() == 'v') {
                 val clip = runCatching { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull()
@@ -3748,7 +3891,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 'z' -> if (ch.isUpperCase() || st.shiftMod > 0) "redo" else "undo"
                 else -> null
             }
-            if (act != null) { edit(act); useModifiers(); if (st.shift == 1) st.shift = 0; return true }
+            if (act != null) { edit(act); if (act == "selectAll") st.copyAsk = true; useModifiers(); if (st.shift == 1) st.shift = 0; return true }
         }
         val evs = KeyCharacterMap.load(KeyCharacterMap.VIRTUAL_KEYBOARD).getEvents(charArrayOf(ch.lowercaseChar())) ?: return false
         val shifted = ch.isUpperCase() || st.shift > 0
@@ -3800,6 +3943,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun extraKey(id: String) {
         val d = ExtraKeys.byId(id) ?: return
         if (id == "copy") { edit(id); return }
+        // a character key of the Termux rows (/ - | ~ _ \\): typed as a key of the board is, so a waiting Ctrl or Alt goes with it
+        if (d.text.isNotEmpty()) { type(d.text); return }
         finishWord("", false); lastGlide = null; lastWasSpace = false
         when (id) {
             // Ctrl + Shift + Esc on the key bar: the Task Manager (the keyboard used to close at that chord)
@@ -3946,7 +4091,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** With nothing being typed, the right slot of the bar holds the text copied last (two taps paste it, then it goes). */
     private fun showClipSlot() {
         // a screenshot that was just taken takes the right slot for two minutes
-        if ((shotItem != null || shotVideo != null) && !shotPinned && shotLeftMs() <= 0L) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotThumb = null }
+        if ((shotItem != null || shotVideo != null) && !shotPinned && shotLeftMs() <= 0L) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null }
         // it stays at the right while a word is typed too (no space needed): until it is pasted once or its time runs out
         if ((shotItem != null || shotVideo != null) && !emailField && !st.plain) {
             slotWords = arrayOf(slotWords[0], slotWords[1], "")
@@ -4108,9 +4253,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (!KeyboardPrefs.suggestions || (st.plain && !st.terminal) || urlNow()) { st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }
         // a sum before the cursor ("12*5", "2⁶+1"): its answer is offered in the middle of the bar at once, no "=" needed; a tap writes it the way the sum is written
         calcText = null
+        fxSides = arrayOf(null, null, null)
         if (!st.plain) runCatching {
             val bt = currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty()
-            val ans = KbCalc.answerFor(bt) ?: currencyAnswer(bt)
+            val fx = if (KbCalc.answerFor(bt) == null) currencyAnswers(bt) else null
+            if (fx != null) {
+                // an amount of money: the main conversion in the middle, the other currencies at the left and the right, so no side is empty
+                val l0 = fx.getOrNull(1); val r0 = fx.getOrNull(2)
+                fxSides = arrayOf(l0, fx[0], r0)
+                val side = commonNext(st.lang, st.shift > 0)
+                slotWords = arrayOf(if (l0 == null) side.getOrElse(0) { "" } else "", "", if (r0 == null) side.getOrElse(1) { "" } else "")
+                st.slots = listOf(l0?.trim() ?: slotWords[0], fx[0].trim(), r0?.trim() ?: slotWords[2]); target = null; return
+            }
+            val ans = KbCalc.answerFor(bt)
             if (ans != null) {
                 // the answer takes the middle; the left and the right keep the usual words (the recent ones, then the common ones), so the bar is never half empty
                 calcText = ans
@@ -4232,13 +4387,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private val termWord = StringBuilder()
     private val termSeen = LinkedHashMap<String, Int>()
     private var termLineStart = true
+    private var termFirst = ""   // the command at the start of the line being typed, so the bar can offer its flags/subcommands
 
     /** What a key did in a terminal: letters and path signs build the word, a space or Enter ends it, delete takes one back. */
     private fun termKey(ch: Char) {
         if (!st.terminal || !st.plain) return
         when {
             ch == '\b' -> if (termWord.isNotEmpty()) termWord.setLength(termWord.length - 1)
-            ch == ' ' || ch == '\n' -> { val had = termWord.isNotEmpty(); termNote(termWord.toString()); termWord.setLength(0); termLineStart = ch == '\n' || (termLineStart && !had) }
+            ch == ' ' || ch == '\n' -> {
+                val w = termWord.toString(); val had = termWord.isNotEmpty(); termNote(w)
+                // the first word on the line is the command; remember it so the bar can offer its flags next
+                if (ch == '\n') termFirst = "" else if (had && termLineStart && termFirst.isEmpty()) termFirst = w
+                termWord.setLength(0); termLineStart = ch == '\n' || (termLineStart && !had)
+            }
             ch.isLetterOrDigit() || ch in "-_./~" -> if (termWord.length < 40) termWord.append(ch)
             else -> { termNote(termWord.toString()); termWord.setLength(0) }
         }
@@ -4259,12 +4420,27 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun termSuggestions() {
         val t = termWord.toString()
         val hist = termSeen.byValueDesc().map { it.key }
-        val pool = (hist + TERM_CMDS).distinct()
-        val out = if (t.isEmpty()) (if (termLineStart) (hist.filter { it in TERM_CMDS } + listOf("ls", "cd", "git", "pkg")).distinct().take(3) else hist.take(3))
-            else pool.filter { it.startsWith(t) && it != t }.take(3)
+        // the flags / subcommands of the command already on this line (ls -> -la, git -> status, pkg -> install …)
+        val args = if (!termLineStart) (TERM_ARGS[termFirst] ?: TERM_ARGS[termFirst.substringAfterLast('/')]).orEmpty() else emptyList()
+        val out = if (t.isEmpty()) (
+                if (termLineStart) (hist.filter { it in TERM_CMDS } + listOf("ls", "cd", "git", "pkg")).distinct().take(3)
+                else (args + hist).distinct().take(3)   // right after the command: show its common flags first
+            ) else {
+                val pool = (args + hist + TERM_CMDS).distinct()
+                // a bare "l" after "ls " still finds "-la": flags match with or without their leading dash
+                pool.filter { it != t && (it.startsWith(t) || (it.startsWith("-") && it.removePrefix("-").startsWith(t))) }.take(3)
+            }
         slotWords = arrayOf(out.getOrElse(0) { "" }, out.getOrElse(1) { "" }, out.getOrElse(2) { "" })
         st.slots = slotWords.toList()
         target = null
+        // a freshly copied text is offered as a paste chip on the right even in a terminal: a tap commits it as plain text
+        // (Termux and the like take committed text; the quick-paste slot was otherwise hidden by the command suggestions)
+        val qc = quickClip
+        if (qc != null && !st.incognito && (quickPinned || quickDeadline <= 0L || SystemClock.uptimeMillis() < quickDeadline)) {
+            val label = "\u0001" + qc.replace('\n', ' ').take(14) + if (qc.length > 14) "…" else ""
+            slotWords = arrayOf(slotWords.getOrElse(0) { "" }, slotWords.getOrElse(1) { "" }, "")
+            st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, label)
+        }
     }
 
     // ---- a file named by the letters being typed (five or more): offered at the right of the bar ----
@@ -4645,7 +4821,50 @@ private val TR_ENDINGS = setOf("ı", "i", "u", "ü", "a", "e", "na", "ne", "nı"
 private val TERM_CMDS = listOf("ls", "cd", "cp", "mv", "rm", "mkdir", "rmdir", "cat", "less", "head", "tail", "nano", "vim", "pwd", "echo", "touch", "chmod", "chown", "ln", "du", "df", "find", "grep",
     "sed", "awk", "sort", "uniq", "wc", "tar", "zip", "unzip", "gzip", "curl", "wget", "ssh", "scp", "rsync", "ping", "ps", "top", "htop", "kill", "killall", "clear", "exit", "history", "which", "man", "env",
     "export", "source", "git", "git status", "pkg", "apt", "pip", "python", "python3", "node", "npm", "cargo", "rustup", "rustc", "gradle", "gradlew", "adb", "rish", "termux-setup-storage", "termux-open",
-    "termux-clipboard-get", "termux-clipboard-set", "sudo", "su", "tmux", "make", "cmake", "java", "ffmpeg", "yt-dlp", "storage", "sdcard", "Download")
+    "termux-clipboard-get", "termux-clipboard-set", "sudo", "su", "tmux", "make", "cmake", "java", "ffmpeg", "yt-dlp", "storage", "sdcard", "Download", "docker", "nmap")
+
+/** The flags and subcommands offered once the command on the line is known, newest first. */
+private val TERM_ARGS: Map<String, List<String>> = mapOf(
+    "ls" to listOf("-la", "-l", "-a", "-lh", "-R", "-lt"),
+    "cd" to listOf("..", "~", "-", "../.."),
+    "rm" to listOf("-rf", "-r", "-f", "-i"),
+    "cp" to listOf("-r", "-rf", "-v"),
+    "mv" to listOf("-v", "-i"),
+    "mkdir" to listOf("-p"),
+    "chmod" to listOf("+x", "755", "644", "-R"),
+    "grep" to listOf("-r", "-i", "-n", "-rn", "-v", "-E"),
+    "find" to listOf("-name", "-type", "-iname", "-maxdepth"),
+    "tar" to listOf("-xzf", "-czf", "-xf", "-tzf"),
+    "curl" to listOf("-O", "-L", "-s", "-o", "-I"),
+    "wget" to listOf("-O", "-c", "-q"),
+    "ssh" to listOf("-p", "-i", "-v"),
+    "ps" to listOf("aux", "-ef"),
+    "kill" to listOf("-9"),
+    "du" to listOf("-sh", "-h"),
+    "df" to listOf("-h"),
+    "git" to listOf("status", "add", "commit", "push", "pull", "log", "diff", "checkout", "branch", "clone", "stash", "merge", "rebase", "fetch", "reset", "restore", "add .", "commit -m", "push origin", "log --oneline"),
+    "pkg" to listOf("install", "search", "upgrade", "update", "uninstall", "list-installed", "reinstall"),
+    "apt" to listOf("install", "update", "upgrade", "search", "remove", "show", "list"),
+    "pip" to listOf("install", "uninstall", "list", "freeze", "show", "install -r"),
+    "pip3" to listOf("install", "uninstall", "list", "freeze", "install -r"),
+    "python" to listOf("-m", "--version", "-c"),
+    "python3" to listOf("-m", "--version", "-c"),
+    "npm" to listOf("install", "run", "start", "run build", "init", "update", "test", "install -g"),
+    "node" to listOf("--version", "-e"),
+    "cargo" to listOf("build", "run", "test", "build --release", "add", "new", "check", "clippy"),
+    "rustup" to listOf("update", "default", "target", "component"),
+    "gradle" to listOf("build", "assembleRelease", "test", "clean", "tasks"),
+    "gradlew" to listOf("build", "assembleRelease", "clean", "test"),
+    "adb" to listOf("devices", "shell", "install", "logcat", "pull", "push", "shell pm", "reboot", "uninstall"),
+    "docker" to listOf("ps", "images", "run", "build", "exec", "logs", "compose up", "pull"),
+    "make" to listOf("clean", "install", "-j4"),
+    "ffmpeg" to listOf("-i"),
+    "yt-dlp" to listOf("-F", "-f", "-x", "--audio-format", "-o"),
+    "su" to listOf("-c"),
+    "sudo" to listOf("apt", "pkg"),
+    "systemctl" to listOf("status", "start", "stop", "restart", "enable"),
+    "nmap" to listOf("-sV", "-p", "-A", "-sn"),
+)
 
 /**
  * Sorts by a score read once for each item. sortedByDescending asks for the score at every comparison, and a score that is read from the learning tables (which another thread

@@ -255,10 +255,13 @@ new MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var m=ms[i];if(m.
                     val w = param.thisObject as? WebView ?: return
                     synchronized(running) { if (running[w] == true) return; running[w] = true }
                     // a page change wipes the script, so it is offered again every moment while the view is on screen (it does nothing if it is already there)
+                    // the script is offered again only when the page changed (url or a new load): running it every 1.5 s in every WebView kept the app busy
+                    var last = ""
                     val tick = object : Runnable {
                         override fun run() {
                             if (!w.isAttachedToWindow) { synchronized(running) { running.remove(w) }; return }
-                            try { w.evaluateJavascript(js, null) } catch (_: Throwable) { }
+                            val key = try { (w.url ?: "") + "|" + w.progress } catch (_: Throwable) { "" }
+                            if (key != last) { last = key; try { w.evaluateJavascript(js, null) } catch (_: Throwable) { } }
                             w.postDelayed(this, 1500)
                         }
                     }

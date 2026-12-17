@@ -354,13 +354,15 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 Spacer(Modifier.width(8.dp))
                 var srcMenu by remember { mutableStateOf(false) }
                 Box(Modifier.weight(1f)) {
-                    Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // the name is a menu only when another AI is switched on in the settings
+                    val others = CtsOpt.extraAis()
+                    Row(Modifier.clip(RoundedCornerShape(12.dp)).then(if (others.isNotEmpty()) Modifier.clickable { srcMenu = true } else Modifier).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(CtsWebAi.title(CtsOpt.aiSource), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp)
+                        if (others.isNotEmpty()) { Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp) }
                     }
                     androidx.compose.material3.DropdownMenu(srcMenu, { srcMenu = false }, containerColor = Color(0xFF111111),
                         border = androidx.compose.foundation.BorderStroke(1.dp, line), tonalElevation = 0.dp) {
-                        listOf("google" to "Google AI", "pulse" to "Pulse AI").forEach { (id, name) ->
+                        listOf("google" to CtsWebAi.title("google")).forEach { (id, name) ->
                             androidx.compose.material3.DropdownMenuItem(
                                 trailingIcon = { if (CtsOpt.aiSource == id) CIc("check", ink, 18.dp) },
                                 text = { Text(name, color = ink) },
@@ -369,7 +371,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                         }
                         // the same question (and picture) to another AI, in its app or on its page
                         androidx.compose.material3.HorizontalDivider(color = line)
-                        CtsAiExport.targets.forEach { t ->
+                        CtsOpt.extraAis().forEach { t ->
                             androidx.compose.material3.DropdownMenuItem(
                                 trailingIcon = { if (CtsOpt.aiSource == t.id) CIc("check", ink, 18.dp) },
                                 text = { Text(t.name, color = ink) },

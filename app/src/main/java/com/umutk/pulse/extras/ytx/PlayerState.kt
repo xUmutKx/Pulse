@@ -193,8 +193,12 @@ class PlayerState(private val scope: CoroutineScope) {
             snapshotFlow { StreamRecovery.recovering to StreamRecovery.failed }.collect { (_, failed) ->
                 syncFromPlayer()
                 if (failed != null && failed.first == current?.id) {
-                    error = failed.second
-                    isBuffering = false
+                    // the stream was refused again: another source before the error (handled once: the next change of the pair must not count it again)
+                    StreamRecovery.failed = null
+                    if (!trySwitchSource("stream refused after re-extraction")) {
+                        error = failed.second
+                        isBuffering = false
+                    }
                 }
             }
         }
@@ -453,8 +457,22 @@ class PlayerState(private val scope: CoroutineScope) {
             }
         }
         loadJob?.cancel()
+        sourceJob?.cancel(); stallWatch?.cancel()
+        SourceFallback.reset(item.id)
         loadJob = scope.launch {
-            runCatching { YouTube.details(item.id) }
+            // a slow or failed extraction is tried again by itself before an error shows: fresh, then through YouTube's other clients (SourceFallback)
+            var attempt = runCatching { YouTube.details(item.id) }
+            while (attempt.isFailure && current?.id == item.id) {
+                val why = attempt.exceptionOrNull()!!
+                if (why is kotlinx.coroutines.CancellationException || SourceFallback.isPermanent(why)) break
+                val next = SourceFallback.step(item.id) + 1
+                if (next > SourceFallback.OTHER_CLIENTS) break
+                Log.w(TAG, "details for ${item.id} failed (${why.javaClass.simpleName}); fallback step $next")
+                SourceFallback.moveTo(item.id, next)
+                StreamCache.invalidate(item.id)
+                attempt = runCatching { YouTube.details(item.id) }
+            }
+            attempt
                 .onSuccess { loaded ->
                     val d = if (isMusicMode) loaded else loaded.copy(
                         related = freshRecommendations(loaded.item.id, loaded.related, WatchedLog.recentIds()),
@@ -532,10 +550,69 @@ class PlayerState(private val scope: CoroutineScope) {
 
         val early = earlySeek?.takeIf { it.first == item.id }?.second
         earlySeek = null
-        replaceCurrent(player, item, positionMs = early ?: ResumeStore.startPosition(item.id))
+        val startAt = early ?: ResumeStore.startPosition(item.id)
+        replaceCurrent(player, item, positionMs = startAt)
         player.play()
         if (selectedSubtitleLanguage != null) setSubtitleLanguage(selectedSubtitleLanguage)
         refreshTracks()
+        if (item.localUri == null) watchStart(item.id, startAt)
+    }
+
+    private var sourceJob: Job? = null
+    private var stallWatch: Job? = null
+
+    /**
+     * The video must start within a while: if the player still sits on the spinner (not ready, the place not moving) while it is meant to play,
+     * the next source is tried. A pause by the viewer only waits.
+     */
+    private fun watchStart(id: String, startAt: Long) {
+        stallWatch?.cancel()
+        stallWatch = scope.launch {
+            delay(START_TIMEOUT_MS)
+            while (isActive) {
+                val p = controller ?: return@launch
+                if (current?.id != id || p.currentMediaItem?.mediaId != id || error != null) return@launch
+                val st = p.playbackState
+                if (st == Player.STATE_READY || st == Player.STATE_ENDED || p.currentPosition > startAt + 1500) return@launch
+                if (!p.playWhenReady || StreamRecovery.recovering == id || p.playerError != null) { delay(2_000); continue }
+                trySwitchSource("not started in ${START_TIMEOUT_MS / 1000} s")
+                return@launch
+            }
+        }
+    }
+
+    /**
+     * Plays the current video from the next source (SourceFallback): a fresh extraction, YouTube's other clients, a plain stream, HLS.
+     * False when every source was tried (the caller shows the error) or the video is a downloaded file.
+     */
+    private fun trySwitchSource(reason: String): Boolean {
+        val item = current ?: return false
+        if (item.localUri != null) return false
+        val next = SourceFallback.advance(item.id) ?: return false
+        Log.w(TAG, "source fallback for ${item.id}: step $next ($reason)")
+        val p0 = controller
+        val pos = p0?.takeIf { it.currentMediaItem?.mediaId == item.id }?.currentPosition?.takeIf { it > 0 } ?: ResumeStore.startPosition(item.id)
+        error = null
+        isBuffering = true
+        actionMessage = I18n.t("trying_other_source", "Trying another source")
+        stallWatch?.cancel()
+        sourceJob?.cancel()
+        sourceJob = scope.launch {
+            if (next <= SourceFallback.OTHER_CLIENTS) StreamCache.invalidate(item.id)
+            val loaded = runCatching { withContext(Dispatchers.IO) { StreamCache.getOrLoad(item.id) } }
+            if (current?.id != item.id) return@launch
+            loaded.onFailure { t ->
+                if (t is kotlinx.coroutines.CancellationException) return@launch
+                Log.w(TAG, "source fallback step $next for ${item.id} failed", t)
+                if (!trySwitchSource("extraction failed")) { error = YouTube.friendlyError(t); isBuffering = false }
+                return@launch
+            }
+            val p = controller ?: return@launch
+            replaceCurrent(p, item, positionMs = pos)
+            p.play()
+            watchStart(item.id, pos)
+        }
+        return true
     }
 
     
@@ -1002,7 +1079,7 @@ class PlayerState(private val scope: CoroutineScope) {
     }
 
 
-    fun retry() = current?.let { item -> StreamCache.invalidate(item.id); current = null; open(item) }
+    fun retry() = current?.let { item -> StreamCache.invalidate(item.id); SourceFallback.reset(item.id); current = null; open(item) }
 
     fun togglePlay() {
         val player = controller ?: return
@@ -1143,6 +1220,24 @@ class PlayerState(private val scope: CoroutineScope) {
                 .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO, off)
                 .build()
         }
+    }
+
+    /**
+     * The song went to the music player: the video stops for good (not only paused), so its media notification goes and the phone's live media card
+     * shows the music player, not YTXTube. The place and the item stay, so play starts it again here.
+     */
+    fun handOffToMusic() {
+        // a video still loading would start by itself when its stream came (the song then played in both players): the load is dropped too
+        loadJob?.cancel()
+        loading = false
+        val player = controller ?: return
+        player.playWhenReady = false
+        player.stop()
+        // and once more a moment later, in case a stream recovery or a late callback started it again
+        val id = current?.id
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            runCatching { controller?.takeIf { it.isPlaying && current?.id == id }?.let { it.playWhenReady = false; it.stop() } }
+        }, 1500)
     }
 
     fun close() {
@@ -1292,6 +1387,8 @@ class PlayerState(private val scope: CoroutineScope) {
             Log.w(TAG, "playback error ${e.errorCodeName}${status?.let { " (HTTP $it)" } ?: ""} for ${current?.id}", e)
 
             if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && StreamRecovery.recovering == current?.id) return
+            // first another source; the error only when every one failed
+            if (current?.id != null && controller?.currentMediaItem?.mediaId == current?.id && trySwitchSource("player error ${e.errorCodeName}")) return
             error = when (e.errorCode) {
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Lost the connection. Check your network and try again."
@@ -1386,3 +1483,5 @@ fun rememberPlayerState(): PlayerState {
 enum class PlayerSheet { Quality, Comments, Queue, Settings, Speed, Audio, Subtitles }
 
 private const val TAG = "YTXTube"
+/** How long a video may sit on the spinner before the next source is tried. */
+private const val START_TIMEOUT_MS = 12_000L

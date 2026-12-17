@@ -130,30 +130,73 @@ object NetPolicy {
 
     fun scan(c: Context): Int = scanList(c).size
 
-    /** Sets the two cuts of one app. Returns false when the rule could not be set (no root or Shizuku). */
+    // the phone's network names: Wi-Fi is wlan; mobile data is rmnet (Qualcomm, also rmnet_data), ccmni (MediaTek), seth_lte / rmnet_ims (Exynos and older)
+    private val WIFI = listOf("wlan+")
+    private val MOBILE = listOf("rmnet+", "ccmni+", "seth_lte+", "pdp+", "v4-rmnet+")
+
+    private fun script(uid: Int, wifi: Boolean, mobile: Boolean): String = buildString {
+        // the old rules of this app go first (every copy of them), so they never stack up; IPv6 too, or an app on an IPv6 network kept its internet
+        for (t in listOf("iptables", "ip6tables")) for (i in WIFI + MOBILE) append("while $t -D OUTPUT -m owner --uid-owner $uid -o $i -j DROP 2>/dev/null; do :; done; ")
+        for (t in listOf("iptables", "ip6tables")) {
+            if (wifi) WIFI.forEach { append("$t -I OUTPUT -m owner --uid-owner $uid -o $it -j DROP; ") }
+            if (mobile) MOBILE.forEach { append("$t -I OUTPUT -m owner --uid-owner $uid -o $it -j DROP; ") }
+        }
+        append("iptables -S OUTPUT 2>/dev/null | grep -- '--uid-owner $uid '")
+    }
+
+    /** Sets the two cuts of one app with root (iptables). Returns false when the rule could not be set. */
     fun setRule(c: Context, pkg: String, wifi: Boolean, mobile: Boolean): Boolean {
         val uid = runCatching { c.packageManager.getApplicationInfo(pkg, 0).uid }.getOrElse { return false }
-        val script = buildString {
-            // the old rules of this app go first, so they never stack up
-            // (a delete of a rule that is not there is not an error: without "|| true" the last one made lifting every cut look like a failure)
-            append("iptables -D OUTPUT -m owner --uid-owner $uid -o wlan+ -j DROP 2>/dev/null || true; ")
-            append("iptables -D OUTPUT -m owner --uid-owner $uid -o rmnet+ -j DROP 2>/dev/null || true; ")
-            if (wifi) append("iptables -A OUTPUT -m owner --uid-owner $uid -o wlan+ -j DROP; ")
-            if (mobile) append("iptables -A OUTPUT -m owner --uid-owner $uid -o rmnet+ -j DROP; ")
-        }
-        val ok = Privilege.run(script).code == 0
-        if (ok) {
-            val names = prefs(c).getStringSet("pkgs", emptySet()).orEmpty().toMutableSet()
-            if (wifi || mobile) names += pkg else names -= pkg
-            prefs(c).edit().putBoolean("wifi_$pkg", wifi).putBoolean("mobile_$pkg", mobile).putStringSet("pkgs", names).apply()
-        }
+        if (com.umutk.pulse.Shell.root != true && !Privilege.tryRoot()) return false
+        val out = com.umutk.pulse.Shell.runRoot(script(uid, wifi, mobile))
+        // read back: the rules asked for are in the table, and none is left when every cut was lifted
+        val ok = (!wifi || out.contains("-o wlan+")) && (!mobile || out.contains("-o rmnet+")) && (wifi || mobile || !out.contains("-j DROP"))
+        if (ok) save(c, pkg, wifi, mobile)
         return ok
     }
 
+    private fun save(c: Context, pkg: String, wifi: Boolean, mobile: Boolean, off: Boolean = false) {
+        val names = prefs(c).getStringSet("pkgs", emptySet()).orEmpty().toMutableSet()
+        if (wifi || mobile || off) names += pkg else names -= pkg
+        prefs(c).edit().putBoolean("wifi_$pkg", wifi).putBoolean("mobile_$pkg", mobile).putBoolean("off_$pkg", off).putStringSet("pkgs", names).apply()
+    }
+
+    /** One app's internet: 0 every network, 1 Wi-Fi only (mobile data cut), 2 mobile data only (Wi-Fi cut), 3 none. */
+    fun access(c: Context, pkg: String): Int {
+        val w = wifiBlocked(c, pkg); val m = mobileBlocked(c, pkg)
+        return when { (w && m) || prefs(c).getBoolean("off_$pkg", false) -> 3; m -> 1; w -> 2; else -> 0 }
+    }
+
+    /**
+     * Sets [access] for one app. With root every choice works (iptables, IPv4 and IPv6). With Shizuku only "none" and "every network" can be set,
+     * on Android 14 and newer (the phone's own per-app network switch). Returns false when it could not be set.
+     */
+    fun setAccess(c: Context, pkg: String, mode: Int): Boolean {
+        val wifi = mode == 2 || mode == 3; val mobile = mode == 1 || mode == 3
+        val wasOff = prefs(c).getBoolean("off_$pkg", false)
+        if (setRule(c, pkg, wifi, mobile)) {
+            if (wasOff) runCatching { com.umutk.pulse.Shell.run("cmd connectivity set-package-networking-enabled true $pkg") }
+            return true
+        }
+        if ((mode == 0 || mode == 3) && android.os.Build.VERSION.SDK_INT >= 34) {
+            if (Privilege.mode == Privilege.Mode.None) runCatching { Privilege.detect() }
+            if (Privilege.mode == Privilege.Mode.None) return false
+            val out = Privilege.run("cmd connectivity set-package-networking-enabled ${mode == 0} $pkg").text
+            if (out.contains("Exception", true) || out.contains("Unknown", true) || out.contains("not allowed", true)) return false
+            save(c, pkg, false, false, off = mode == 3)
+            return true
+        }
+        return false
+    }
+
+    /** Set once per start of the app: the iptables cuts do not survive a restart of the phone (root only, no su prompt). */
+    @Volatile private var reapplied = false
+    fun reapplyOnce(c: Context) { if (reapplied || com.umutk.pulse.Shell.root != true) return; reapplied = true; reapply(c) }
+
     /** The saved cuts are set again (the rules do not survive a restart). */
     fun reapply(c: Context) {
-        if (Privilege.mode == Privilege.Mode.None) return
-        prefs(c).getStringSet("pkgs", emptySet()).orEmpty().forEach { pkg -> setRule(c, pkg, wifiBlocked(c, pkg), mobileBlocked(c, pkg)) }
+        if (com.umutk.pulse.Shell.root != true) return
+        prefs(c).getStringSet("pkgs", emptySet()).orEmpty().forEach { pkg -> if (wifiBlocked(c, pkg) || mobileBlocked(c, pkg)) setRule(c, pkg, wifiBlocked(c, pkg), mobileBlocked(c, pkg)) }
     }
 }
 

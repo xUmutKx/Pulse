@@ -761,7 +761,7 @@ class SearchResultsAdapter(
     }
 
     // The app grid's sides, and the frequent row's that lines up with it.
-    private fun gridSideDp(): Int = maxOf(GRID_SIDE_DP, prefs?.drawerPaddingH ?: 0)
+    private fun gridSideDp(): Int = maxOf(GRID_SIDE_DP, (prefs?.drawerPaddingH ?: 0) / 3 + 8)
 
     private companion object {
         const val GRID_SIDE_DP = 8

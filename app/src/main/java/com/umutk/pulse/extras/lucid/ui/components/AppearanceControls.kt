@@ -322,7 +322,8 @@ fun CustomColorPickerDialog(
             modifier = Modifier
                 .widthIn(min = 290.dp, max = 330.dp)
                 .padding(horizontal = 20.dp),
-            shape = RoundedCornerShape(24.dp)
+            shape = RoundedCornerShape(24.dp),
+            tintColor = if (!isLight) Color.Black else null
         ) {
             Column(
                 modifier = Modifier

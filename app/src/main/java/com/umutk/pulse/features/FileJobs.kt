@@ -37,6 +37,15 @@ class FileJob(val id: Int, val title: String, val total: Long) {
     @Volatile var finalizing = false
     /** Held while the copy waits between two blocks; the notification button (or the file manager) switches it. */
     @Volatile var paused = false
+    private val started = android.os.SystemClock.elapsedRealtime()
+    /** About how long is left, from the speed so far ("2 min left"); empty at the start or when unknown. */
+    fun left(): String {
+        val d = done.get(); if (total <= 0 || d <= 0 || paused) return ""
+        val ms = android.os.SystemClock.elapsedRealtime() - started; if (ms < 1500) return ""
+        val rest = ((total - d).coerceAtLeast(0) * ms / d) / 1000
+        return if (rest >= 3600) tr("${rest / 3600} h ${rest % 3600 / 60} min left", "${rest / 3600} sa ${rest % 3600 / 60} dk kaldı")
+        else if (rest >= 60) tr("${rest / 60} min ${rest % 60} s left", "${rest / 60} dk ${rest % 60} sn kaldı") else tr("$rest s left", "$rest sn kaldı")
+    }
 }
 
 /**
@@ -143,7 +152,7 @@ object FileJobs {
     fun deleteTracked(ctx: Context, files: List<File>) {
         // no walk before deleting (counting a big folder took as long as deleting it): progress counts the selected items
         val total = files.size.toLong()
-        if (total <= 3 && files.none { it.isDirectory }) { files.forEach { it.delete() }; return }
+        if (total <= 3 && files.none { it.isDirectory }) { files.forEach { deleteHard(it) }; scanGone(ctx, files); return }
         val job = begin(ctx, tr("Deleting", "Siliniyor"), total)
         // shared storage answers each delete slowly (FUSE): many deletes side by side, and a folder goes to the native rm, which is far faster than walking it here
         val pool = java.util.concurrent.Executors.newFixedThreadPool(12)
@@ -151,16 +160,34 @@ object FileJobs {
             files.map { f ->
                 pool.submit {
                     if (job.cancelled) return@submit
-                    if (!f.isDirectory) f.delete()
-                    else {
-                        runCatching { ProcessBuilder("rm", "-rf", f.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }
-                        if (f.exists()) f.deleteRecursively()
-                    }
+                    deleteHard(f)
                     job.done.incrementAndGet()
                 }
             }.forEach { runCatching { it.get() } }
         } finally { pool.shutdown() }
+        scanGone(ctx, files)
         end(ctx, job, if (job.cancelled) tr("Delete cancelled", "Silme iptal edildi") else tr("Deleted $total items", "$total öğe silindi"))
+    }
+
+    /**
+     * Deletes [f] for good. Shared storage (FUSE) can refuse the last step for a moment (the empty folder, or a file the media index still holds),
+     * which left an empty 0 B entry behind in the list: what is still there is tried again a few times.
+     */
+    fun deleteHard(f: File) {
+        repeat(6) { n ->
+            if (!f.exists()) return
+            if (f.isDirectory) {
+                runCatching { ProcessBuilder("rm", "-rf", f.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }
+                if (f.exists()) f.deleteRecursively()
+            } else f.delete()
+            if (f.exists() && n < 5) Thread.sleep(120L * (n + 1))
+        }
+    }
+
+    /** Tells the media index the files are gone, so Recent and the Files home drop them at once (they kept a row for a deleted file). */
+    fun scanGone(ctx: Context, files: List<File>) {
+        val paths = files.filter { !it.exists() }.map { it.path }
+        if (paths.isNotEmpty()) runCatching { android.media.MediaScannerConnection.scanFile(ctx.applicationContext, paths.toTypedArray(), null, null) }
     }
 }
 
@@ -188,6 +215,8 @@ class FileOpService : Service() {
             watching = true
             CoroutineScope(Dispatchers.Main).launch {
                 while (FileJobs.running().isNotEmpty()) { nm.notify(FJ_ID_RUN, note()); delay(600) }
+                // the progress notification goes with the last job (only the short "done" one stays, for a few seconds)
+                runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }; nm.cancel(FJ_ID_RUN)
                 watching = false
                 if (lock?.isHeld == true) lock?.release()
                 stopSelfResult(lastId)
@@ -205,7 +234,7 @@ class FileOpService : Service() {
         val more = FileJobs.running().size - 1
         val cancel = PendingIntent.getService(this, job.id, Intent(this, FileOpService::class.java).setAction(FJ_ACT_CANCEL), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val pause = PendingIntent.getService(this, job.id + 5000, Intent(this, FileOpService::class.java).setAction(FJ_ACT_PAUSE), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return b.setContentTitle(job.title).setContentText((if (job.paused) tr("Paused", "Duraklatıldı") + " · " else "") + "$pct%" + (if (more > 0) " · +$more" else ""))
+        return b.setContentTitle(job.title).setContentText((if (job.paused) tr("Paused", "Duraklatıldı") + " · " else "") + "$pct%" + job.left().let { if (it.isEmpty()) "" else " · $it" } + (if (more > 0) " · +$more" else ""))
             .setProgress(100, pct, false).setOngoing(true).addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true); putCharSequence("android.shortCriticalText", "$pct%") }).addAction(0, if (job.paused) tr("Resume", "Devam") else tr("Pause", "Duraklat"), pause).addAction(0, tr("Cancel", "İptal"), cancel).build()
     }
 }

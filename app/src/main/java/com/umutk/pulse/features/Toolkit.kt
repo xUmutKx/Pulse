@@ -138,6 +138,8 @@ object ToolkitOpen { var tool by mutableStateOf("") }
 object ToolkitAction { var label by mutableStateOf(""); var run: (() -> Unit)? = null }
 
 private val tools = listOf(
+    // first in the list: a canteen, school or KYK menu read into Pulse's own menu, a picture for each dish, notices twice a day
+    Tool("Meal menu", "Yemek menüsü", "meal", wide = true) { MealMenuTool() },
     // tools that do one job in several ways sit in one window (each keeps its own hidden tile for search and the Quick Settings tiles)
     Tool("Compass and level", "Pusula ve terazi", "compass", wide = true, flow = true) {
         ToolGroup(Part(tr("Compass", "Pusula")) { Compass() }, Part(tr("Magnetometer", "Manyetometre")) { MagnetometerTool() },
@@ -195,22 +197,14 @@ private val tools = listOf(
     Tool("Screen test", "Ekran testi", "fullscreen", wide = true, flow = true) { ScreenTestTool() },
     Tool("Finder", "Bulucu", "search") { FinderTool() },
     Tool("Screen rotation", "Ekran yönü", "rotate") { RotationTool() },
-    Tool("Touch display", "Dokunma gösterimi", "touch", wide = true, flow = true) {
-        ToolGroup(Part(tr("Show touches", "Dokunma noktaları")) { FlagTool("show_touches", tr("Show a dot under every finger", "Her parmağın altında nokta göster")) },
-            Part(tr("Pointer location", "Dokunma çizgileri")) { FlagTool("pointer_location", tr("Show touch lines and coordinates", "Dokunma çizgilerini ve koordinatları göster")) },
-            Part(tr("Motion cues", "Hareket noktaları")) { MotionCueTool() })
-    },
-    Tool("Show touches", "Dokunma noktaları", "touch", inGroup = true) { FlagTool("show_touches", tr("Show a dot under every finger", "Her parmağın altında nokta göster")) },
-    Tool("Pointer location", "Dokunma çizgileri", "pointer", inGroup = true) { FlagTool("pointer_location", tr("Show touch lines and coordinates", "Dokunma çizgilerini ve koordinatları göster")) },
-    Tool("Motion cues", "Hareket noktaları", "motion", inGroup = true) { MotionCueTool() },
+    // show touches and pointer location moved to SetEdit (Troubleshooting); their quick panel tiles stay
+    Tool("Motion cues", "Hareket noktaları", "motion") { MotionCueTool() },
     Tool("Power menu", "Güç menüsü", "power") { PowerMenuTool() },
     Tool("Dink", "Dink", "dink") { Dink() },
     Tool("Screen cover", "Ekran kapağı", "lock", flow = true) { CoverTool() },
     Tool("Floating timer", "Yüzen sayaç", "pin", inGroup = true) { FloatingTimerTool() },
     // the old Edge panel tool is gone: Panels (Extra apps) is the one edge panel now
     Tool("Big text", "Büyük yazı", "document") { BigTextTool() },
-    // a canteen, school or hospital menu page read into Pulse's own menu, a picture for each dish, notices twice a day
-    Tool("Meal menu", "Yemek menüsü", "meal", wide = true) { MealMenuTool() },
     // the merged tiles: the phone's state in one window, the chance games in another
     Tool("System overview", "Sistem özeti", "memory", wide = true, flow = true) {
         ToolGroup(Part(tr("Battery", "Pil")) { BatteryTool() }, Part(tr("Memory", "Bellek")) { MemoryTool() }, Part(tr("Temperature", "Sıcaklık")) { TemperatureTool() })
@@ -233,6 +227,19 @@ object ToolkitCatalog {
     class Entry(val key: String, val label: String, val trLabel: String, val icon: String)
     fun list(): List<Entry> = allTools.map { Entry(it.label.lowercase().replace(" ", ""), it.label, it.trLabel, it.icon) }.distinctBy { it.key }
     fun find(key: String): Entry? = list().firstOrNull { it.key == key }
+    private fun tool(key: String) = allTools.firstOrNull { it.label.lowercase().replace(" ", "") == key }
+    /** The tool's screen, drawn by the pop-up window over another app (no Pulse window behind it). */
+    internal fun body(key: String): (@Composable () -> Unit)? = tool(key)?.takeIf { it.action == null }?.body
+    internal fun action(key: String): ((Context) -> Unit)? = tool(key)?.action
+    internal fun flow(key: String) = tool(key)?.flow == true
+    /** Opens [key] in a small window over whatever is on screen (the edge panel's tools), not in Pulse. */
+    fun pop(c: Context, key: String) {
+        if (tool(key) == null) { open(c, key); return }
+        runCatching {
+            c.startActivity(android.content.Intent(c, ToolPopActivity::class.java).putExtra("tool", key)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }.onFailure { open(c, key) }
+    }
     fun open(c: Context, key: String) {
         runCatching {
             c.startActivity(android.content.Intent(c, com.umutk.pulse.MainActivity::class.java).putExtra("start", "toolkit:$key")
@@ -1014,6 +1021,7 @@ internal fun StopwatchTool() {
             }
             PButton(tr("Reset", "Sıfırla"), Modifier.weight(1f)) { Stopwatch.reset(ctx); running = false; elapsed = 0L }
         }
+        com.umutk.pulse.LiveNoteRow()
     }
 }
 
@@ -1037,8 +1045,43 @@ object TimerClock {
         val end = System.currentTimeMillis() + (remaining(c).takeIf { it > 0L } ?: length(c))
         p(c).edit().putLong("end", end).remove("left").apply()
         schedule(c, end)
+        live(c)
     }
-    fun pause(c: Context) { val left = remaining(c); cancel(c); p(c).edit().remove("end").putLong("left", left).apply() }
+    fun pause(c: Context) { val left = remaining(c); cancel(c); p(c).edit().remove("end").putLong("left", left).apply(); live(c) }
+
+    const val ACT_TOGGLE = "com.umutk.pulse.timer.TOGGLE"
+    const val ACT_RESET = "com.umutk.pulse.timer.RESET"
+
+    /**
+     * The running (or paused) timer as a live notification: on Android 16 the chip beside the clock counts down by itself, with a
+     * progress bar, pause / resume and reset. The "time's up" notification takes its place at the end.
+     */
+    fun live(c: Context) {
+        val app = c.applicationContext
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        val run = running(app)
+        val left = remaining(app)
+        if (!run && (left <= 0L || left >= length(app))) { runCatching { nm.cancel(NOTE_ID) }; return }
+        com.umutk.pulse.LiveNote.channel(app, "timer_live", tr("Running timer", "Çalışan zamanlayıcı"))
+        fun act(a: String, rq: Int) = PendingIntent.getBroadcast(app, rq, Intent(app, TimerReceiver::class.java).setAction(a), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val open = PendingIntent.getActivity(app, 7102, Intent(app, MainActivity::class.java).putExtra("start", "toolkit:timer")
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val end = System.currentTimeMillis() + left
+        val b = androidx.core.app.NotificationCompat.Builder(app, "timer_live").setSmallIcon(R.drawable.ic_qs_timer)
+            .setContentTitle(tr("Timer", "Zamanlayıcı")).setContentIntent(open)
+            .setOngoing(run).setOnlyAlertOnce(true).setSilent(true)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+            .setCategory(androidx.core.app.NotificationCompat.CATEGORY_STOPWATCH)
+            .addAction(0, if (run) tr("Pause", "Duraklat") else tr("Resume", "Devam"), act(ACT_TOGGLE, 7104))
+            .addAction(0, tr("Reset", "Sıfırla"), act(ACT_RESET, 7105))
+        if (run) b.setUsesChronometer(true).setChronometerCountDown(true).setWhen(end).setShowWhen(true)
+        else b.setContentText(tr("Paused", "Duraklatıldı") + " · " + timerText(left))
+        val total = (length(app) / 1000).toInt().coerceAtLeast(1)
+        val done = total - (left / 1000).toInt()
+        val n = com.umutk.pulse.LiveNote.promote(app, b.build(), timerText(left), if (run) end else null, countDown = true, total = total, done = done, accent = runCatching { Look.accent.toArgb() }.getOrDefault(0))
+        runCatching { nm.notify(NOTE_ID, n) }
+    }
+
     fun reset(c: Context) { cancel(c); p(c).edit().remove("end").remove("left").apply() }
     /** The clock face picked on the timer screen: digits, ring, bold or tomato. */
     fun skin(c: Context) = p(c).getString("skin", "digits") ?: "digits"
@@ -1092,7 +1135,14 @@ object TimerClock {
 
 /** Wakes Pulse when a timer ends while the app is closed. Needs a <receiver> entry in the manifest. */
 class TimerReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent?) { Opt.load(c); TimerClock.check(c); PomodoroClock.check(c) }
+    override fun onReceive(c: Context, i: Intent?) {
+        Opt.load(c)
+        when (i?.action) {
+            TimerClock.ACT_TOGGLE -> { if (TimerClock.running(c)) TimerClock.pause(c) else TimerClock.start(c); return }
+            TimerClock.ACT_RESET -> { TimerClock.reset(c); return }
+        }
+        TimerClock.check(c); PomodoroClock.check(c)
+    }
 }
 
 internal fun timerText(ms: Long): String {

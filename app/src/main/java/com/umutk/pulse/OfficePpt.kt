@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.ArrowDownward
 import androidx.compose.material.icons.outlined.ArrowUpward
@@ -234,6 +235,8 @@ private fun PptEditor(m: PptModel, doc: OfDoc, theme: OfTheme) {
         OAct(tr("From start", "Baştan"), "Slide Show", Icons.Outlined.Slideshow, cap = tr("Start", "Başlat")) { cur = 0; sel = null; show = true },
         OAct(tr("From current", "Bu slayttan"), "Slide Show", Icons.Outlined.PlayArrow, png = "run", cap = tr("Start", "Başlat")) { sel = null; show = true },
         OAct(tr("Notes", "Notlar"), "View", Icons.Outlined.Notes, on = notesOn, cap = tr("Show", "Göster")) { notesOn = !notesOn },
+        // dark (AMOLED) slides on or off right here, for this and every deck
+        OAct(tr("Dark slides", "Koyu slaytlar"), "View", Icons.Outlined.DarkMode, on = OfficePrefs.darkPages, cap = tr("Show", "Göster")) { OfficePrefs.setDarkPages(ctx, !OfficePrefs.darkPages) },
     )
     val pal = theme.pal
     SideEffect { if (!inPip) OfficePipShape.ratio = (m.cx / m.cy).toFloat() }
@@ -247,11 +250,13 @@ private fun PptEditor(m: PptModel, doc: OfDoc, theme: OfTheme) {
                     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
                         val w = minOf(maxWidth, maxHeight * (m.cx / m.cy))
                         Box(Modifier.shadow(if (theme.classic || theme.base == "365" || theme.base == "2017") 0.dp else 4.dp)) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalPptAct provides { sh -> pptOpen(ctx, m, sh, cur) { cur = it; sel = null } }) {
                             PptSlideView(m, r, w, sel, ed, onMove = { s, dx, dy -> edit { m.setXfrm(cur, s.el, s.x + dx, s.y + dy, s.w, s.h) } },
                                 onSize = { s, dw, dh -> edit { m.setXfrm(cur, s.el, s.x, s.y, s.w + dw, s.h + dh) } },
                                 onLong = { s -> sel = s.el; menu = true }) { s ->
                                 if (ed && s != null && s.el === sel && s.kind == "sp") editText = s.paras.joinToString("\n") { p -> p.runs.joinToString("") { it.text } }
                                 else sel = s?.el
+                            }
                             }
                             if (menu && any && selShape != null) DropdownMenu(true, { menu = false }, offset = DpOffset(w * (selShape.x / m.cx), w * (selShape.y / m.cx))) {
                                 if (hasText) {
@@ -347,7 +352,10 @@ private fun PptShow(m: PptModel, cur: Int, setCur: (Int) -> Unit, exit: () -> Un
             .pointerInput(cur) { detectHorizontalDragGestures(onDragStart = { drag = 0f }, onDragEnd = { if (drag < -80f) go(1) else if (drag > 80f) go(-1) }, onHorizontalDrag = { _, dx -> drag += dx }) },
             contentAlignment = Alignment.Center) {
             BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                PptSlideView(m, r, minOf(maxWidth, maxHeight * (m.cx / m.cy)), null, false) { }
+                val ctx = LocalContext.current
+                androidx.compose.runtime.CompositionLocalProvider(LocalPptAct provides { sh -> pptOpen(ctx, m, sh, cur) { setCur(it) } }) {
+                    PptSlideView(m, r, minOf(maxWidth, maxHeight * (m.cx / m.cy)), null, false) { }
+                }
             }
         }
     }
@@ -359,11 +367,42 @@ fun PptSlideView(m: PptModel, r: PRender, width: Dp, sel: Element?, edit: Boolea
     onSize: (PShape, Float, Float) -> Unit = { _, _, _ -> }, onLong: (PShape) -> Unit = { }, onTap: (PShape?) -> Unit) {
     val d = LocalDensity.current
     val k = with(d) { width.toPx() } / m.cx
-    Box(Modifier.size(width, with(d) { (m.cy * k).toDp() }).clipToBounds().background(if (OfficePrefs.darkPages && r.bg == -1) OfficePrefs.pageBgC else Color(r.bg))
+    val dark = OfficePrefs.darkPages && r.bg == -1
+    Box(Modifier.size(width, with(d) { (m.cy * k).toDp() }).clipToBounds().background(if (dark) OfficePrefs.pageBgC else Color(r.bg))
         .then(if (edit) Modifier.pointerInput(r) { detectTapGestures { onTap(null) } } else Modifier)) {
-        r.shapes.forEach { PptShapeView(m, it, k, edit && it.el === sel, edit, onTap, { dx, dy -> onMove(it, dx, dy) }, { dw, dh -> onSize(it, dw, dh) }, { onLong(it) }) }
+        // a white slide made dark: every dark text on it turns light (only pure black did, so dark grey text vanished and the slides looked all black)
+        androidx.compose.runtime.CompositionLocalProvider(LocalPptDark provides dark) { r.shapes.forEach { PptShapeView(m, it, k, edit && it.el === sel, edit, onTap, { dx, dy -> onMove(it, dx, dy) }, { dw, dh -> onSize(it, dw, dh) }, { onLong(it) }) } }
     }
 }
+
+private val LocalPptDark = androidx.compose.runtime.compositionLocalOf { false }
+/** What a tap on a slide's video or link does (null in the small thumbnails: nothing to press there). */
+private val LocalPptAct = androidx.compose.runtime.compositionLocalOf<((PShape) -> Unit)?> { null }
+
+/** Plays a slide's video or sound (taken out of the file, or its web address) or follows its link (a web page, or another slide of the deck). */
+private fun pptOpen(c: android.content.Context, m: PptModel, s: PShape, cur: Int, jump: (Int) -> Unit) {
+    val nt = android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+    s.link?.takeIf { s.video == null }?.let { l ->
+        when {
+            l.startsWith("#slide:") -> l.removePrefix("#slide:").toIntOrNull()?.let(jump)
+            l == "#next" -> jump((cur + 1).coerceAtMost(m.slides.lastIndex))
+            else -> runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(l)).addFlags(nt)) }
+        }
+        return
+    }
+    val v = s.video ?: return
+    if (v.startsWith("http")) { runCatching { c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(v)).addFlags(nt)) }; return }
+    Thread {
+        val f = m.extract(v, java.io.File(c.cacheDir, "pptmedia").apply { mkdirs() }) ?: return@Thread
+        val ext = f.extension.lowercase()
+        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: if (ext in setOf("mp3", "wav", "m4a", "wma")) "audio/*" else "video/*"
+        runCatching {
+            val u = androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".files", f)
+            c.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(nt or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }
+    }.start()
+}
+private fun pptLum(c: Int) = (.299f * ((c shr 16) and 255) + .587f * ((c shr 8) and 255) + .114f * (c and 255)) / 255f
 
 @Composable
 private fun PptShapeView(m: PptModel, s: PShape, k: Float, selected: Boolean, edit: Boolean, onTap: (PShape?) -> Unit, onMove: (Float, Float) -> Unit, onSize: (Float, Float) -> Unit, onLong: () -> Unit) {
@@ -412,6 +451,14 @@ private fun PptShapeView(m: PptModel, s: PShape, k: Float, selected: Boolean, ed
                 Text(tr("Click to add text", "Metin eklemek için tıklayın"), color = Color(0xFF888888), fontSize = with(d) { (18f * 12700f * k).toSp() }, maxLines = 1)
             }
         }
+        // a video or a link in the slide: a play button in the middle, a link mark at the corner (only where the slide is shown big)
+        val act = LocalPptAct.current
+        if (act != null && s.video != null) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(Color(0xAA000000)).clickable { act(s) }, contentAlignment = Alignment.Center) {
+            com.umutk.pulse.PIcon("play", Color.White, 30.dp)
+        }
+        if (act != null && s.link != null && s.video == null) Box(Modifier.matchParentSize().clickable { act(s) }) {
+            Box(Modifier.align(Alignment.TopEnd).size(22.dp).clip(CircleShape).background(Color(0xCC2B88D8)), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("link", Color.White, 14.dp) }
+        }
         if (selected) Box(Modifier.fillMaxSize().border(2.dp, Color(0xFF2B88D8)))
         if (movable) Box(Modifier.align(Alignment.BottomEnd).offset(7.dp, 7.dp).size(16.dp).background(Color.White, CircleShape).border(2.dp, Color(0xFF2B88D8), CircleShape)
             .pointerInput(s.el) {
@@ -423,13 +470,14 @@ private fun PptShapeView(m: PptModel, s: PShape, k: Float, selected: Boolean, ed
 @Composable
 private fun PptParas(paras: List<PPara>, k: Float, anchor: Int, modifier: Modifier) {
     val d = LocalDensity.current
+    val dark = LocalPptDark.current
     Column(modifier, verticalArrangement = when (anchor) { 1 -> Arrangement.Center; 2 -> Arrangement.Bottom; else -> Arrangement.Top }) {
         paras.forEach { p ->
             val base = p.runs.firstOrNull()?.sizePt ?: 18f
             val str = buildAnnotatedString {
                 if (p.bullet) append("•  ")
                 p.runs.forEach { r ->
-                    withStyle(SpanStyle(color = if (OfficePrefs.darkPages && r.color == 0xFF000000.toInt()) OfficePrefs.pageFgC else Color(r.color), fontSize = with(d) { (r.sizePt * 12700f * k).toSp() },
+                    withStyle(SpanStyle(color = if (dark && pptLum(r.color) < .45f) OfficePrefs.pageFgC else Color(r.color), fontSize = with(d) { (r.sizePt * 12700f * k).toSp() },
                         background = r.hl?.let { Color(it) } ?: Color.Unspecified, fontWeight = if (r.bold) FontWeight.Bold else null, fontStyle = if (r.italic) FontStyle.Italic else null,
                         textDecoration = if (r.under) TextDecoration.Underline else null)) { append(r.text) }
                 }

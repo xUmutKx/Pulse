@@ -51,7 +51,11 @@ import kotlinx.coroutines.launch
  */
 object StandaloneSetup {
     private fun sp(c: Context) = c.getSharedPreferences("p", Context.MODE_PRIVATE)
-    fun done(c: Context) = sp(c).getBoolean("standalone_setup_done", false)
+    /** A file as well as the flag: Photos runs in its own process (":photos"), whose copy of the settings was read before the setup ended and still said not done,
+     *  so the gallery opened the setup again and again and seemed to close after it. A file is read fresh by every process. */
+    private fun mark(c: Context) = java.io.File(c.filesDir, "standalone_setup_done")
+    fun done(c: Context) = sp(c).getBoolean("standalone_setup_done", false) || mark(c).exists()
+    fun markDone(c: Context) { runCatching { mark(c).writeText("1") } }
 
     /**
      * Called first in an entry activity of the standalone app: on the first start the setup screen opens in its place (and this activity ends), and when it is done the
@@ -156,8 +160,12 @@ class StandaloneSetupActivity : ComponentActivity() {
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         val next = if (Build.VERSION.SDK_INT >= 33) intent.getParcelableExtra("next", Intent::class.java) else @Suppress("DEPRECATION") intent.getParcelableExtra<Intent>("next")
         fun go() {
-            getSharedPreferences("p", MODE_PRIVATE).edit().putBoolean("standalone_setup_done", true).putBoolean("welcomed", true).putBoolean("setup_done", true).putString("seen_version", appVersionName(this)).apply()
-            next?.let { runCatching { startActivity(it) } }
+            StandaloneSetup.markDone(this)
+            getSharedPreferences("p", MODE_PRIVATE).edit().putBoolean("standalone_setup_done", true).putBoolean("welcomed", true).putBoolean("setup_done", true).putString("seen_version", appVersionName(this)).commit()
+            // the launcher's own flags would only bring the old task forward (whose first screen is gone) and start nothing; the app's start screen is the fallback
+            val n = next?.apply { flags = flags and (Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK).inv() or Intent.FLAG_ACTIVITY_NEW_TASK }
+            val ok = n != null && runCatching { startActivity(n) }.isSuccess
+            if (!ok) packageManager.getLaunchIntentForPackage(packageName)?.let { runCatching { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
             finish()
         }
         setContent { LookHost(lookId = "material") { th -> Box(Modifier.fillMaxSize().background(th.bg).statusBarsPadding()) { StandaloneSetupScreen(Standalone.id, ::go) } } }
@@ -179,8 +187,8 @@ fun StandaloneSetupScreen(id: String, onDone: () -> Unit) {
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         tick++
         val it0 = asked; asked = null
-        // after two refusals Android no longer asks: the app's own settings page opens instead, so a row never seems dead
-        if (it0 != null && res.values.any { !it } && act != null && it0.perms.none { p -> androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(act, p) }) {
+        // only when nothing at all was allowed (an "approximate" location is an answer): after two refusals Android no longer asks, so the settings page opens
+        if (it0 != null && res.isNotEmpty() && res.values.none { it } && act != null && it0.perms.none { p -> androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(act, p) }) {
             runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + ctx.packageName)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
     }

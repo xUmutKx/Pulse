@@ -52,6 +52,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -75,6 +76,24 @@ object LiveLyrics {
     fun spreadPlain(c: Context) = prefs(c).getBoolean("spread_plain", false)
     /** Lyrics that carry the time of each word (or syllable) show word by word, the word being sung lit. On by default; lines without word times show whole as before. */
     fun wordSync(c: Context) = prefs(c).getBoolean("word_sync", true)
+    /** Lines with a time but no word times get estimated ones (the line's span shared by word length), so every song fills word by word. */
+    fun wordAuto(c: Context) = prefs(c).getBoolean("word_auto", true)
+
+    /** [r] with estimated word times on its synced lines that have none: each line's time up to the next line (at most 1.2 s per word, 85 % of the gap) shared by the words' lengths. */
+    fun withWords(r: LyricsResult): LyricsResult {
+        if (!r.synced || r.lines.isEmpty() || r.lines.all { it.words.isNotEmpty() || it.text.isBlank() }) return r
+        val out = r.lines.mapIndexed { i, l ->
+            if (l.words.isNotEmpty() || l.text.isBlank() || l.timeMs < 0) return@mapIndexed l
+            val parts = Regex("""\S+\s*""").findAll(l.text).map { it.value }.toList()
+            if (parts.size < 2) return@mapIndexed l
+            val next = r.lines.drop(i + 1).firstOrNull { it.timeMs > l.timeMs }?.timeMs ?: (l.timeMs + parts.size * 450L)
+            val span = minOf((next - l.timeMs) * 85 / 100, parts.size * 1200L).coerceAtLeast(parts.size * 120L)
+            val total = parts.sumOf { it.trim().length + 2 }.toFloat()
+            var acc = 0f
+            LyricLine(l.timeMs, l.text, parts.map { w -> LyricWord(l.timeMs + (span * acc / total).toLong(), w).also { acc += w.trim().length + 2 } })
+        }
+        return LyricsResult(out, true, r.source)
+    }
     /** The fewest lines a song needs before its lyrics show (1 to 3; the default is 3). */
     fun minLines(c: Context): Int = prefs(c).getInt("min_lines", 3).coerceIn(1, 3)
     fun setMinLines(c: Context, n: Int) { prefs(c).edit().putInt("min_lines", n.coerceIn(1, 3)).apply() }
@@ -140,15 +159,17 @@ object LiveLyrics {
     // one track at a time: the lyrics of the last track asked for
     private var slot: Pair<String, LyricsResult?>? = null
     private var slotAt = 0L
+    private var slotRev = -1
 
     /** Synced lyrics of [t]: the embedded tag or a sidecar .lrc / .txt first, then the saved and online ones. Null when none. */
     suspend fun resultFor(ctx: Context, t: Track): LyricsResult? {
         // a song that has lyrics keeps them; one that had none (the network was not up yet, the search came back empty) is looked up again after a minute
-        slot?.takeIf { it.first == t.path && (it.second != null || android.os.SystemClock.uptimeMillis() - slotAt < 60_000L) }?.let { return it.second }
+        slot?.takeIf { it.first == t.path && slotRev == Lyrics.rev && (it.second != null || android.os.SystemClock.uptimeMillis() - slotAt < 60_000L) }?.let { return it.second }
         val (artist, title) = guessArtistTitle(t)
         val r = withContext(Dispatchers.IO) {
-            Lyrics.localRecord(t.path, title, artist)?.let { Lyrics.toResult(it, "local") }
-                ?: Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path)
+            // the same lookup as the player's (an edit or a picked find first, then the song's own), so the notification and the lock screen never show other lyrics
+            Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path)
+                ?: Lyrics.localRecord(t.path, title, artist)?.let { Lyrics.toResult(it, "local") }
         }
         // plain lyrics: the lines are spread over the sounding part of the song (the silences are left out)
         // a track with fewer than three lines (an instrumental, or an .lrc with a stub) shows no lyrics in the notification, the lock screen or the widget
@@ -158,7 +179,8 @@ object LiveLyrics {
             else null
         }
             ?.takeIf { res -> res.lines.count { it.text.isNotBlank() } >= LiveLyrics.minLines(ctx) }
-        slot = t.path to timed; slotAt = android.os.SystemClock.uptimeMillis()
+            ?.let { if (LiveLyrics.wordSync(ctx) && LiveLyrics.wordAuto(ctx)) LiveLyrics.withWords(it) else it }
+        slot = t.path to timed; slotAt = android.os.SystemClock.uptimeMillis(); slotRev = Lyrics.rev
         return timed
     }
 
@@ -282,9 +304,16 @@ fun LiveLyricsLine(track: Track?, positionMs: Int, modifier: Modifier = Modifier
 class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayerEngine, private val changed: () -> Unit) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
+    // the screen coming on (or the lock screen showing) wakes the loop at once: the lock screen line used to wait up to three seconds of the screen-off pause
+    private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+    private val screenRx = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context?, i: android.content.Intent?) { wake.trySend(Unit) }
+    }
+
     fun start() {
         // the full-screen lyrics view of the older builds is gone: its notification must not be left behind
         runCatching { nm.cancel(4107) }
+        runCatching { ctx.registerReceiver(screenRx, android.content.IntentFilter().apply { addAction(android.content.Intent.ACTION_SCREEN_ON); addAction(android.content.Intent.ACTION_USER_PRESENT) }) }
         scope.launch {
             while (isActive) {
                 runCatching { tick() }
@@ -292,13 +321,24 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
                 val lockLyrics = LiveLyrics.lockScreen(ctx) && engine.state.value.isPlaying && lockedNow()
                 // the word strip moves with each word: about eight times a second while it is up
                 val chip = LiveLyrics.wordChip(ctx) && engine.state.value.isPlaying && WordChipLyrics.showing
+                // nothing played for a while: no line, window or note is up, so the loop sleeps until a song plays (it woke every 2 s all day for nothing)
+                // (only with the screen on: the tick just above has then taken down whatever the last song left)
+                val nowT = android.os.SystemClock.elapsedRealtime()
+                if (engine.state.value.isPlaying) loopPlayedAt = nowT
+                if (!engine.state.value.isPlaying && pm.isInteractive && nowT - loopPlayedAt > 20_000L) {
+                    kotlinx.coroutines.withTimeoutOrNull(60_000L) { engine.state.first { it.isPlaying } }
+                    continue
+                }
                 // screen off: nobody sees the line, so nothing is redrawn (battery); it catches up at once when the screen comes on
-                delay(if (!pm.isInteractive) (if (engine.state.value.isPlaying) 3_000L else 30_000L) else if (chip) 120L else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L)
+                val pause = if (!pm.isInteractive) (if (engine.state.value.isPlaying) 3_000L else 30_000L) else if (chip) 120L else if (lockLyrics) 200L else if (engine.state.value.isPlaying) 500L else 2_000L
+                while (wake.tryReceive().isSuccess) { }
+                kotlinx.coroutines.withTimeoutOrNull(pause) { wake.receive() }
             }
         }
     }
 
     private var lastPlayedAt = 0L
+    private var loopPlayedAt = 0L
     // the line shown and since when: a line that stays longer than STILL_MS takes the note away
     private var stillKey: String? = null
     private var stillSince = 0L
@@ -486,6 +526,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
 
     fun stop() {
         clearNote()
+        runCatching { ctx.unregisterReceiver(screenRx) }
         scope.cancel()
         LockLyricsOverlay.hide(ctx); StatusLyrics.hide(ctx)
         MiniLyrics.stop(ctx)
@@ -508,9 +549,13 @@ fun LiveLyricsSettingsSection() {
     }
 }
 
-/** Every live lyrics option, on one page: the preview, where the lyrics show, the look and the lyric files. */
+/** Every lyrics setting on one page, as the music settings' own Lyrics category (no back row of its own: the category has one). */
 @Composable
-private fun LiveLyricsPage(onBack: () -> Unit) {
+fun LyricsSettingsPage() = LiveLyricsPage(header = false) {}
+
+/** Every lyrics option, on one page: the preview, the lyrics in the player, where else they show, the look and the lyric files. */
+@Composable
+private fun LiveLyricsPage(header: Boolean = true, onBack: () -> Unit) {
     val c = LocalContext.current
     var player by remember { mutableStateOf(LiveLyrics.player(c)) }
     var floating by remember { mutableStateOf(LiveLyrics.floating(c)) }
@@ -539,12 +584,22 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
     com.umutk.pulse.LaunchedVisible(wordPass) { while (true) { wst = LyricsAuto.wordStatus(c); kotlinx.coroutines.delay(2000) } }
     com.umutk.pulse.LaunchedVisible(autoAll) { while (true) { st = LyricsAuto.status(c); kotlinx.coroutines.delay(2000) } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        if (header) Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", T.text, 22.dp) }
-            Text(tr("Live lyrics", "Canlı sözler"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(tr("Lyrics", "Sözler"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         // the preview: the lines on pure black, as the lock screen shows them
         LockScreenMock(emph, top)
+        // the lyrics in the music player (these used to be spread over Look and Feel and Audio)
+        SettingsSection(tr("In the player", "Oynatıcıda"), startOpen = true) {
+            var full by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.lyricsFull(c)) }
+            var size by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.lyricsFont(c)) }
+            var ai by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.aiLyrics(c)) }
+            SwitchRow(tr("Full screen lyrics", "Tam ekran sözler"), full) { full = it; com.umutk.pulse.extras.music.MusicSettings.setLyricsFull(c, it) }
+            Text(tr("Lyrics size in the player", "Oynatıcıdaki söz boyutu") + "  $size", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+            com.umutk.pulse.PSlider((size - 12) / 18f, { size = (12 + it * 18).toInt().coerceIn(12, 30); com.umutk.pulse.extras.music.MusicSettings.setLyricsFont(c, size) }, 0f..1f, onDone = {})
+            SwitchRow(tr("AI lyrics for songs without lyrics (Pulse AI, on the phone)", "Sözü olmayan şarkılara yapay zekâ ile söz (Pulse AI, telefonda)"), ai) { ai = it; com.umutk.pulse.extras.music.MusicSettings.setAiLyrics(c, it) }
+        }
         SettingsSection(tr("Where", "Nerede"), startOpen = true) {
             SwitchRow(tr("Show in player", "Oynatıcıda göster"), player) { player = it; LiveLyrics.set(c, "player", it) }
             SwitchRow(tr("Show in notification (experimental)", "Bildirimde göster (deneysel)"), notif) { notif = it; LiveLyrics.set(c, "notification", it) }
@@ -585,6 +640,7 @@ private fun LiveLyricsPage(onBack: () -> Unit) {
             SwitchRow(tr("Time plain lyrics by the song's length (experimental)", "Zamansız sözleri şarkı süresine göre zamanla (deneysel)"), spread) { spread = it; LiveLyrics.set(c, "spread_plain", it) }
             SwitchRow(tr("Take the first lyrics found", "Bulunan ilk sözleri otomatik seç"), autoPick) { autoPick = it; Lyrics.setAutoPick(c, it) }
             SwitchRow(tr("Word by word lyrics", "Kelime kelime sözler"), wordSync) { wordSync = it; LiveLyrics.set(c, "word_sync", it) }
+            if (wordSync) { var wa by remember { mutableStateOf(LiveLyrics.wordAuto(c)) }; SwitchRow(tr("Word by word for every song (estimated)", "Her şarkıda kelime kelime (tahmini)"), wa) { wa = it; LiveLyrics.set(c, "word_auto", it); Lyrics.changed() } }
             SwitchRow(tr("Extra source: NetEase (word times, more songs)", "Ek kaynak: NetEase (kelime zamanları, daha çok şarkı)"), netease) { netease = it; Lyrics.setNetease(c, it) }
             SwitchRow(tr("Show floating", "Yüzen pencerede göster"), floating) {
                 floating = it; LiveLyrics.set(c, "floating", it)

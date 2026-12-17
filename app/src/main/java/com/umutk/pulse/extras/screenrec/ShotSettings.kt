@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.screenrec
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -38,6 +39,7 @@ fun ShotSettings() {
     val sp = remember { ctx.getSharedPreferences("app_prefs", android.content.Context.MODE_PRIVATE) }
     var bar by remember { mutableStateOf(ShotBar.enabled(ctx)) }
     var fx by remember { mutableStateOf(ShotBar.effect(ctx)) }
+    var shareDel by remember { mutableStateOf(ShotBar.shareDeletes(ctx)) }
     var take by remember { mutableStateOf(ShotTakeover.on(ctx)) }
     var note by remember { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
@@ -45,6 +47,16 @@ fun ShotSettings() {
     Column(Modifier.fillMaxWidth()) {
         Line("screenshot", tr("Screenshot toolbar", "Ekran görüntüsü çubuğu"), null, bar) { bar = it; sp.edit().putBoolean(ShotBar.PREF, it).apply() }
         Line("flash", tr("Capture effect", "Yakalama efekti"), null, fx) { fx = it; sp.edit().putBoolean(ShotBar.EFFECT, it).apply() }
+        Line("delete", tr("Delete after sharing", "Paylaştıktan sonra sil"), null, shareDel) { shareDel = it; sp.edit().putBoolean(ShotBar.SHARE_DEL, it).apply() }
+        // without root: Samsung's own toolbar is switched off in its screenshot settings, then Pulse's takes its place
+        if (bar && !take && ShotBar.samsungCapture(ctx)) Row(Modifier.fillMaxWidth().clickable { openSamsungShotSettings(ctx) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("settings", T.text, 22.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(tr("Samsung's toolbar after capturing", "Samsung'un yakalama sonrası araç çubuğu"), color = T.text, fontSize = 15.sp)
+                Text(tr("Off, so the two do not stack", "Kapalı olsun, ikisi üst üste binmesin"), color = T.sub, fontSize = 12.sp)
+            }
+        }
         Line("phone", tr("In place of Samsung's toolbar (root)", "Samsung'un çubuğunun yerine (root)"),
             note.ifEmpty { if (take) tr("Turn off before removing Pulse", "Pulse'u kaldırmadan önce kapat") else null }, take) { v ->
             if (working) return@Line
@@ -57,6 +69,15 @@ fun ShotSettings() {
             }
         }
     }
+}
+
+/** Samsung's "Screenshots and screen recordings" page has no public action: the settings search finds it, else the settings open. */
+private fun openSamsungShotSettings(c: android.content.Context) {
+    val tries = listOf(
+        android.content.Intent("android.settings.APP_SEARCH_SETTINGS").putExtra("query", "Screenshot toolbar"),
+        android.content.Intent(android.provider.Settings.ACTION_SETTINGS),
+    )
+    for (i in tries) if (runCatching { c.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return
 }
 
 @Composable

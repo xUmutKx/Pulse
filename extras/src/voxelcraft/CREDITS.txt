@@ -9,6 +9,9 @@ Used, some recoloured or combined, in:
 - items.png icons for items 1406-1416: cobalt, ardite and manyullyn ingots, the hammers,
   lumber axe, excavator, broadsword and cleaver (built from the tool part sprites).
 
+The interface pictures (gui/), the sky pictures (env/) and the creature skins (mobs/) are the
+owner's own texture pack.
+
 Everything else that is new in this version was drawn for VoxelCraft and is not copied:
 the Create, IndustrialCraft 2, Thaumcraft and Applied Energistics 2 inspired blocks and items,
 the redstone parts, the campfire, the enchanting table, the flowers, the dungeon blocks and all

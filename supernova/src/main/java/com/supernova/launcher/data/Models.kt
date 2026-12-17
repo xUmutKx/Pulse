@@ -451,7 +451,7 @@ data class LauncherPrefs(
     val dockAutoClose: Boolean = false,
     val dockRememberPosition: Boolean = false,
     // Extra padding inside the dock bar, in dp per axis.
-    val dockPaddingH: Int = 0,
+    val dockPaddingH: Int = 10,
     val dockPaddingV: Int = 0,
     // Pulse: how far the dock sits above the bottom when the phone is held upright, in percent of the screen height.
     val dockLift: Int = 0,

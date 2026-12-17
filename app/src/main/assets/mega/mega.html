@@ -43555,7 +43555,9 @@ let Voxel=null;
 function voxelNeed(then){
  if(Voxel){then();return}
  const s=document.createElement("script");s.src="voxel/voxel.js?"+Date.now();
- s.onload=()=>{if(Voxel)then();else voxelAsk()};s.onerror=()=>voxelAsk();document.head.appendChild(s);
+ /* after the engine, load the editable biomes file (extra world variety); if it is missing or fails, the game still runs */
+ s.onload=()=>{if(!Voxel){voxelAsk();return}const b=document.createElement("script");b.src="voxel/biomes.js?"+Date.now();b.onload=then;b.onerror=then;document.head.appendChild(b)};
+ s.onerror=()=>voxelAsk();document.head.appendChild(s);
 }
 function voxelAsk(){try{if(window.AndroidBridge&&AndroidBridge.needPack){AndroidBridge.needPack("voxelcraft");return}}catch(e){}try{toast("VoxelCraft is not downloaded")}catch(e){}}
 window.__voxelReady=function(){voxelNeed(()=>launchAAA("voxel"))};

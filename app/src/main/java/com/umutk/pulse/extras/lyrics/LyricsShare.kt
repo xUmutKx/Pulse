@@ -57,6 +57,16 @@ object LyricsShare {
     fun setConsecutive(c: Context, v: Boolean) { prefs(c).edit().putBoolean("share_consecutive", v).apply() }
 
     const val MAX_LINES = 10
+
+    /** The line that plays at [positionMs] (the last one that has started), or the first written line when the lyrics have no times. */
+    fun currentLine(res: LyricsResult, positionMs: Long): Int {
+        val first = res.lines.indexOfFirst { it.text.isNotBlank() }.coerceAtLeast(0)
+        if (!res.synced) return first
+        val i = res.lines.indexOfLast { it.timeMs in 0..positionMs }
+        if (i < 0) return first
+        // an empty line (a pause) gives the next line with words
+        return (i until res.lines.size).firstOrNull { res.lines[it].text.isNotBlank() } ?: i
+    }
     /** The colour of the cover that stands out most; a calm blue-grey when there is no cover. */
     fun baseColor(art: Bitmap?): Int {
         if (art == null) return 0xFF3A6A78.toInt()
@@ -66,14 +76,15 @@ object LyricsShare {
 
     private fun readable(bg: Int) = if (ColorUtils.calculateLuminance(bg) > .5) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
 
-    /** Five colours of the cover, then black and white. */
-    const val STYLES = 7
+    /** Four colours of the cover, then black and white (with the photo and the blend all of them fit in one row, every circle whole). */
+    const val STYLES = 6
+    private const val COVER = 4
 
-    /** The seven card colours: five from the cover (vivid ones first, never two that look alike), black, white. */
+    /** The six card colours: four from the cover (vivid ones first, never two that look alike), black, white. */
     fun palette(art: Bitmap?): List<Int> {
         val out = ArrayList<Int>()
         fun add(c: Int?) {
-            if (c == null || out.size >= 5) return
+            if (c == null || out.size >= COVER) return
             val hsl = FloatArray(3).also { ColorUtils.colorToHSL(c, it) }
             // a near-black or near-white swatch is left to the black and white circles
             if (hsl[2] < .08f || hsl[2] > .94f) return
@@ -90,8 +101,8 @@ object LyricsShare {
         // a cover with few colours (or none): tints of the base colour fill the rest
         val base = baseColor(art)
         var k = 0
-        while (out.size < 5 && k < 12) { add(ColorUtils.blendARGB(base, if (k % 2 == 0) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(), .18f + .12f * (k / 2))); k++ }
-        while (out.size < 5) out.add(base)
+        while (out.size < COVER && k < 12) { add(ColorUtils.blendARGB(base, if (k % 2 == 0) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(), .18f + .12f * (k / 2))); k++ }
+        while (out.size < COVER) out.add(base)
         return out + 0xFF000000.toInt() + 0xFFFFFFFF.toInt()
     }
 
@@ -103,13 +114,28 @@ object LyricsShare {
     }
 
     /** The card alone as a picture with see-through corners and no background: the cover, the song, the chosen lines and a small mark, on [card]. */
-    fun render(title: String, artist: String, art: Bitmap?, lines: List<String>, card: Int, w: Int = 1080, photo: Boolean = false, blend: List<Int>? = null): Bitmap {
+    /** The cover, cropped to [w] x [h] and blurred: drawn down to a few dozen pixels and back up twice, so the colours run into each other. */
+    fun blurred(art: Bitmap, w: Int, h: Int): Bitmap {
+        val scale = maxOf(w.toFloat() / art.width, h.toFloat() / art.height)
+        val sw = (w / scale).toInt().coerceIn(1, art.width); val sh = (h / scale).toInt().coerceIn(1, art.height)
+        val src = android.graphics.Rect((art.width - sw) / 2, (art.height - sh) / 2, (art.width + sw) / 2, (art.height + sh) / 2)
+        val f = Paint(Paint.FILTER_BITMAP_FLAG)
+        val tw = 24; val th = (24f * h / w).toInt().coerceAtLeast(8)
+        val tiny = Bitmap.createBitmap(tw, th, Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(art, src, android.graphics.Rect(0, 0, tw, th), f) }
+        val mid = Bitmap.createBitmap(tw * 3, th * 3, Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(tiny, null, android.graphics.Rect(0, 0, tw * 3, th * 3), f) }
+        val small = Bitmap.createBitmap(tw * 2, th * 2, Bitmap.Config.ARGB_8888).also { Canvas(it).drawBitmap(mid, null, android.graphics.Rect(0, 0, tw * 2, th * 2), f) }
+        tiny.recycle(); mid.recycle()
+        return small
+    }
+
+    fun render(title: String, artist: String, art: Bitmap?, lines: List<String>, card: Int, w: Int = 1080, photo: Boolean = false, blend: List<Int>? = null, blur: Boolean = false): Bitmap {
+        val onBlur = blur && art != null
         val onPhoto = photo && art != null
         // on the cover photo itself: a light cover gets a pale veil and dark writing, a dark cover a dark veil and white writing
         val lightPhoto = onPhoto && ColorUtils.calculateLuminance(Bitmap.createScaledBitmap(art!!, 1, 1, true).getPixel(0, 0)) > .5
         // the blended card: the cover's colours run into each other, darkened a little so white writing always reads
         val mix = blend?.takeIf { it.size >= 2 }?.map { ColorUtils.blendARGB(it, 0xFF000000.toInt(), .28f) }
-        val ink = if (onPhoto) (if (lightPhoto) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()) else if (mix != null) readable(ColorUtils.blendARGB(mix[0], mix[1], .5f)) else readable(card)
+        val ink = if (onBlur) 0xFFFFFFFF.toInt() else if (onPhoto) (if (lightPhoto) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()) else if (mix != null) readable(ColorUtils.blendARGB(mix[0], mix[1], .5f)) else readable(card)
         val pad = 64f
         val text = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = 62f * w / 1080f; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
         val k = w / 1080f
@@ -143,6 +169,17 @@ object LyricsShare {
             c.drawRect(full, Paint().apply { color = if (lightPhoto) 0x99FFFFFF.toInt() else 0x99000000.toInt() })
             c.restore()
         }
+        if (onBlur) {
+            // the cover blurred over the whole card, darkened so the white writing reads; the sharp cover stays as the small picture beside the song
+            val full = RectF(0f, 0f, w.toFloat(), h.toFloat())
+            val clip = android.graphics.Path().apply { addRoundRect(full, 56f * k, 56f * k, android.graphics.Path.Direction.CW) }
+            val soft = blurred(art!!, w, h)
+            c.save(); c.clipPath(clip)
+            c.drawBitmap(soft, null, full, Paint(Paint.FILTER_BITMAP_FLAG))
+            c.drawRect(full, Paint().apply { color = 0x73000000 })
+            c.restore()
+            soft.recycle()
+        }
         var y = pad * k
         val left = pad * k
         if (art != null && !onPhoto) {
@@ -164,24 +201,63 @@ object LyricsShare {
     }
 
     /** Hands the picture to the share sheet. */
-    fun share(ctx: Context, bmp: Bitmap) {
+    fun share(ctx: Context, bmp: Bitmap) = shareWith(ctx, bmp, null, null)
+
+    private fun shareWith(ctx: Context, bmp: Bitmap, text: String?, audio: android.net.Uri?) {
         val f = File(ctx.cacheDir, "lyrics-share/lyrics-${System.currentTimeMillis()}.png").apply { parentFile?.mkdirs() }
         f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         val u = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
-        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val send = if (audio != null) Intent(Intent.ACTION_SEND_MULTIPLE).setType("*/*").putParcelableArrayListExtra(Intent.EXTRA_STREAM, arrayListOf(u, audio))
+            else Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u)
+        if (text != null) send.putExtra(Intent.EXTRA_TEXT, text)
+        send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        ctx.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** The song's own address: Spotify first, YouTube Music when Spotify has none (null when neither finds it). */
+    suspend fun songLink(ctx: Context, title: String, artist: String): String? = kotlinx.coroutines.withTimeoutOrNull(8000) {
+        fun n(s: String) = s.lowercase().replace(Regex("\\(.*?\\)|\\[.*?\\]"), "").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        val t = n(title); val a = n(artist)
+        fun same(tt: String, aa: String) = n(tt).let { it == t || it.startsWith(t) || t.startsWith(it) } && (a.isEmpty() || n(aa).let { it.contains(a) || a.contains(it) })
+        val q = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" ")
+        val sp = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.umutk.pulse.extras.spotify.SpotifyApi(ctx).search(q) }.getOrDefault(emptyList())
+        }.firstOrNull { same(it.title, it.artist) }
+        val spUrl = sp?.url?.takeIf { it.startsWith("https://") } ?: sp?.uri?.substringAfter("spotify:track:", "")?.takeIf { it.isNotBlank() && !it.contains(':') }?.let { "https://open.spotify.com/track/$it" }
+        if (spUrl != null) return@withTimeoutOrNull spUrl
+        val yt = runCatching { com.umutk.pulse.extras.music.OnlineMusic.youtube(ctx, q) }.getOrDefault(emptyList())
+        (yt.firstOrNull { same(it.title, it.artist) } ?: yt.firstOrNull())?.ytId?.let { "https://music.youtube.com/watch?v=$it" }
+    }
+
+    /** The playing song's audio file, as an address another app may read (null for a song that is not on the phone). */
+    private fun audioUri(ctx: Context, path: String?): android.net.Uri? {
+        if (path.isNullOrBlank()) return null
+        if (path.startsWith("content://")) return android.net.Uri.parse(path)
+        val f = File(path.removePrefix("file://")).takeIf { it.isFile } ?: return null
+        return runCatching { FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f) }.getOrNull()
+    }
+
+    /** The card with the song: its Spotify (or YouTube Music) address when one is found, otherwise the song's own file from the phone. */
+    suspend fun shareSong(ctx: Context, bmp: Bitmap, title: String, artist: String, localPath: String?) {
+        val link = runCatching { songLink(ctx, title, artist) }.getOrNull()
+        val text = listOf(title, artist).filter { it.isNotBlank() }.joinToString(" - ").let { if (link != null) "$it\n$link" else it }.ifBlank { null }
+        val audio = if (link == null) audioUri(ctx, localPath) else null
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { shareWith(ctx, bmp, text, audio) }
     }
 }
 
 /** Step one of the share: the lines as a list; tap the ones to share (a picked line turns dark), then Continue. */
 @Composable
-fun LyricsSelect(res: LyricsResult, selected: Set<Int>, onToggle: (Int) -> Unit, onContinue: () -> Unit, modifier: Modifier = Modifier) {
+fun LyricsSelect(res: LyricsResult, selected: Set<Int>, onToggle: (Int) -> Unit, onContinue: () -> Unit, modifier: Modifier = Modifier, startAt: Int = 0) {
+    // the list opens at the line that plays now, not at the top of the song
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = startAt.coerceIn(0, (res.lines.size - 1).coerceAtLeast(0)))
     Box(modifier) {
         Column(Modifier.fillMaxSize()) {
             Text(
                 if (selected.isEmpty()) tr("Select lyrics", "Söz seç") else tr("${selected.size} lines selected", "${selected.size} satır seçildi"),
                 color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 14.dp, bottom = 8.dp),
             )
-            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 14.dp), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 itemsIndexed(res.lines) { i, l ->
                     if (l.text.isNotBlank()) {
                         val on = i in selected
@@ -202,34 +278,39 @@ fun LyricsSelect(res: LyricsResult, selected: Set<Int>, onToggle: (Int) -> Unit,
     }
 }
 
-/** Step two: the card alone, seven colours to pick from (five of the cover, black, white), and Share. */
+/** The card's backgrounds, in the order of the circles: the blurred cover (the first, chosen when the page opens), black, the cover photo, the cover's colours blended. */
+object ShareLook { const val BLUR = 0; const val BLACK = 1; const val PHOTO = 2; const val BLEND = 3 }
+
+/** Step two: the card alone, its background (the blurred cover, black, the cover photo, the blend), and Share. */
 @Composable
-fun LyricsSharePage(title: String, artist: String, art: androidx.compose.ui.graphics.ImageBitmap?, lines: List<String>, style: Int, onStyle: (Int) -> Unit, onShare: (Bitmap) -> Unit, modifier: Modifier = Modifier) {
+fun LyricsSharePage(title: String, artist: String, art: androidx.compose.ui.graphics.ImageBitmap?, lines: List<String>, style: Int, onStyle: (Int) -> Unit, onShare: (Bitmap) -> Unit, modifier: Modifier = Modifier, busy: Boolean = false) {
     // a hardware bitmap cannot be read for its colours (the palette fell back to the blue-green): a software copy can
     val artBmp = remember(art) { art?.asAndroidBitmap()?.let { b -> if (android.os.Build.VERSION.SDK_INT >= 26 && b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b } }
     val colors = remember(artBmp) { LyricsShare.palette(artBmp) }
-    // the last choices: the cover photo itself as the card, and the cover's colours blended into one another
-    val photo = artBmp != null && style == colors.size
-    val blended = style == colors.size + 1
-    val blend = if (blended) colors.take(5) else null
-    val card = colors[style.coerceIn(0, colors.lastIndex)]
-    val bmp = remember(title, artist, artBmp, lines, card, photo, blended) { LyricsShare.render(title, artist, artBmp, lines, card, 720, photo, blend) }
+    // without a cover there is nothing to blur or show: the blur falls back to the cover-less colour, the photo to black
+    val look = if (artBmp == null && style == ShareLook.PHOTO) ShareLook.BLACK else style.coerceIn(0, 3)
+    val blur = look == ShareLook.BLUR
+    val photo = look == ShareLook.PHOTO
+    val blend = if (look == ShareLook.BLEND) colors.take(4) else null
+    val card = when (look) { ShareLook.BLACK -> 0xFF000000.toInt(); ShareLook.BLUR -> LyricsShare.baseColor(artBmp); else -> colors[0] }
+    val bmp = remember(title, artist, artBmp, lines, look) { LyricsShare.render(title, artist, artBmp, lines, card, 720, photo, blend, blur) }
     val img = remember(bmp) { bmp.asImageBitmap() }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 28.dp, vertical = 14.dp), contentAlignment = Alignment.Center) {
             Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            colors.forEachIndexed { s, col ->
-                Box(Modifier.size(36.dp).clip(CircleShape).background(Color(col)).border(if (s == style) 3.dp else 1.dp, if (s == style) Color.White else Color.White.copy(alpha = .4f), CircleShape).clickable { onStyle(s) })
+        val thumb = remember(artBmp) { artBmp?.let { LyricsShare.blurred(it, 96, 96).asImageBitmap() } }
+        @Composable fun circle(s: Int, content: @Composable () -> Unit) = Box(Modifier.size(40.dp).clip(CircleShape).border(if (s == look) 3.dp else 1.dp, if (s == look) Color.White else Color.White.copy(alpha = .4f), CircleShape).clickable { onStyle(s) }) { content() }
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            circle(ShareLook.BLUR) {
+                if (thumb != null) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                else Box(Modifier.fillMaxSize().background(Color(LyricsShare.baseColor(null))))
             }
-            if (art != null) Box(Modifier.size(36.dp).clip(CircleShape).border(if (photo) 3.dp else 1.dp, if (photo) Color.White else Color.White.copy(alpha = .4f), CircleShape).clickable { onStyle(colors.size) }) {
-                Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            }
-            Box(Modifier.size(36.dp).clip(CircleShape).background(androidx.compose.ui.graphics.Brush.linearGradient(colors.take(5).map { Color(it) }))
-                .border(if (blended) 3.dp else 1.dp, if (blended) Color.White else Color.White.copy(alpha = .4f), CircleShape).clickable { onStyle(colors.size + 1) })
+            circle(ShareLook.BLACK) { Box(Modifier.fillMaxSize().background(Color.Black)) }
+            if (art != null) circle(ShareLook.PHOTO) { Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            circle(ShareLook.BLEND) { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(colors.take(4).map { Color(it) }))) }
         }
-        Row(Modifier.padding(vertical = 18.dp).clip(RoundedCornerShape(26.dp)).background(Color.White).clickable { onShare(LyricsShare.render(title, artist, artBmp, lines, card, photo = photo, blend = blend)) }.padding(horizontal = 34.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(vertical = 18.dp).clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = if (busy) .6f else 1f)).clickable(enabled = !busy) { onShare(LyricsShare.render(title, artist, artBmp, lines, card, photo = photo, blend = blend, blur = blur)) }.padding(horizontal = 34.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("share", Color.Black, 20.dp)
             Text(tr("Share", "Paylaş"), color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 10.dp))
         }

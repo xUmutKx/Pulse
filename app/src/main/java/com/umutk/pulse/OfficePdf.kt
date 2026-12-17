@@ -665,7 +665,7 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
     )
     // the quick actions of the S Pen's round menu and of the floating button (stable ids: the button keeps the ones chosen)
     val penActs = listOf(
-        PenAct("pen", tr("Pen", "Kalem"), "edit", on = tool == 1) { tool = if (tool == 1) 0 else 1 },
+        PenAct("pen", tr("Pen", "Kalem"), "edit", on = tool == 1, long = { tool = 6 }) { tool = if (tool == 1) 0 else 1 },
         PenAct("hl", tr("Highlight", "Vurgu"), "paint_brush", on = tool == 2) { tool = if (tool == 2) 0 else 2; if (tool == 2 && ci == 0) ci = 4 },
         PenAct("eraser", tr("Eraser", "Silgi"), "paint_eraser", on = tool == 6) { tool = if (tool == 6) 0 else 6 },
         PenAct("edit", tr("Edit text", "Metni düzenle"), "rename", on = tool == 4) { tool = if (tool == 4) 0 else 4; if (tool == 4) ci = 0 },
@@ -698,19 +698,21 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
             Box(Modifier.fillMaxSize().background(com.umutk.pulse.T.bg)) { PdfToolsPage(onBack = { pdfTools = false }) }
         }
         // the pen's panel while the pen or the highlighter is on: the eight quick colours in two rows and the thickness
-        if (tool == 1 || tool == 2) Row(Modifier.fillMaxWidth().background(theme.pal.ribbonBg).padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                cols.toList().chunked(4).forEachIndexed { r, row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEachIndexed { k, c -> val idx = r * 4 + k
-                            Box(Modifier.size(26.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(c))
-                                .border(if (ci == idx) 3.dp else 1.dp, if (ci == idx) Color(0xFF2B7DE9) else Color.Gray, androidx.compose.foundation.shape.CircleShape).clickable { ci = idx })
-                        }
-                    }
-                }
+        // the pen's panel while the pen or the highlighter is on: one short row (the eight colours, then the thickness as − dot +), it never grows down over the page
+        if (tool == 1 || tool == 2) Row(Modifier.fillMaxWidth().background(theme.pal.ribbonBg).horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            cols.forEachIndexed { idx, c ->
+                Box(Modifier.size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(c))
+                    .border(if (ci == idx) 2.5.dp else 1.dp, if (ci == idx) theme.pal.accent else Color.Gray, androidx.compose.foundation.shape.CircleShape).clickable { ci = idx })
             }
-            androidx.compose.material3.Slider(PdfPen.size, { PdfPen.size = it }, valueRange = .4f..4f, modifier = Modifier.weight(1f).padding(start = 14.dp))
-            Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) { Box(Modifier.size((4f * PdfPen.size).dp.coerceAtLeast(2.dp)).clip(androidx.compose.foundation.shape.CircleShape).background(Color(cols[ci]).copy(alpha = if (tool == 2) .4f else 1f))) }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { PdfPen.size = (PdfPen.size - .3f).coerceAtLeast(.4f) }, contentAlignment = Alignment.Center) { Text("−", color = theme.pal.ink, fontSize = 18.sp) }
+            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { Box(Modifier.size((4f * PdfPen.size).dp.coerceIn(2.dp, 18.dp)).clip(androidx.compose.foundation.shape.CircleShape).background(Color(cols[ci]).copy(alpha = if (tool == 2) .4f else 1f))) }
+            Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { PdfPen.size = (PdfPen.size + .3f).coerceAtMost(4f) }, contentAlignment = Alignment.Center) { Text("+", color = theme.pal.ink, fontSize = 18.sp) }
+            Spacer(Modifier.width(6.dp))
+            // pen mode: only the pen writes, a finger scrolls
+            Box(Modifier.size(30.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(if (OfPen.penOnly) theme.pal.accent.copy(alpha = .22f) else Color.Transparent)
+                .clickable { OfPen.penOnly = !OfPen.penOnly; OfPen.save(ctx) }, contentAlignment = Alignment.Center) { PIcon("touch", if (OfPen.penOnly) theme.pal.accent else theme.pal.ink, 18.dp) }
         }
         if (findOn) Row(Modifier.fillMaxWidth().background(theme.pal.ribbonBg).padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             PField(query, { query = it }, tr("Find", "Bul"), Modifier.weight(1f), onDone = { gotoHit(curHit + 1) })
@@ -870,7 +872,7 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
         if (b != null) Image(b, null, Modifier.fillMaxWidth().background(bg), contentScale = ContentScale.FillWidth)
         else Box(Modifier.fillMaxWidth().aspectRatio(.707f).background(bg), contentAlignment = Alignment.Center) { Text("${i + 1}", color = Color.Gray) }
         if (anns.isNotEmpty() || tool != 0 || cur != null || found.isNotEmpty() || sel != null) Canvas(Modifier.matchParentSize()
-            .pointerInput(tool, anns, words) {
+            .pointerInput(tool, anns, words, OfPen.penOnly) {
                 if (tool == 3) detectTapGestures { o ->
                     val hit = anns.lastOrNull { it.kind >= 2 && annBounds(it, size.width.toFloat(), size.height.toFloat(), paint).contains(o.x, o.y) }
                     onText(o.x / size.width, o.y / size.height, hit) }
@@ -910,7 +912,7 @@ private fun PdfPage(p: OfPdf, i: Int, px: Int, anns: List<PAnn>, tool: Int, colo
                     onDragStart = { o -> val k = wordAt(words, o.x / size.width, o.y / size.height); selStart = k; onSel(if (k >= 0) PSel(i, k, k) else null) },
                     onDrag = { ch, _ -> val k = wordAt(words, ch.position.x / size.width, ch.position.y / size.height); if (k >= 0 && selStart >= 0) onSel(PSel(i, selStart, k)) },
                     onDragEnd = { }, onDragCancel = { })
-                else if (tool != 0) detectDragGestures(
+                else if (tool != 0 && !OfPen.penOnly) detectDragGestures(
                     onDragStart = { o -> cur = PAnn(i, toolNow - 1, listOf(Offset(o.x / size.width, o.y / size.height)), colNow, size = PdfPen.size) },
                     onDragEnd = { cur?.let(onAdd); cur = null }, onDragCancel = { cur = null },
                     onDrag = { ch, _ -> cur?.let { c -> cur = PAnn(c.page, c.kind, c.pts + Offset(ch.position.x / size.width, ch.position.y / size.height), c.color, size = c.size) } })

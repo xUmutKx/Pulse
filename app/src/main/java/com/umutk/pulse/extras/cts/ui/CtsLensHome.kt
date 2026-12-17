@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -89,6 +90,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
 
+/** The most pixels a photo is opened with: enough to read its text, small enough to open, read and search at once. */
+internal const val CTS_PHOTO_PIXELS = 4_000_000
+
 /** What the bottom search line hands to the AI page of the picture, and whether the next picture is searched whole. */
 internal object CtsAsk {
     var pending by androidx.compose.runtime.mutableStateOf("")
@@ -98,41 +102,16 @@ internal object CtsAsk {
 /** Runs Circle to Search over a picture (a camera frame or a photo), as over a screenshot. */
 internal fun ctsSearchPicture(ctx: Context, bmp: Bitmap) {
     BitmapRepository.setScreenshot(bmp)
-    // an opened photo is searched whole at once (sent to the AI page), like a picture picked inside CTS
+    // an opened photo comes in as a picked picture (zoom, its own words); nothing is searched until a part is picked or it is tapped twice
     CtsAsk.whole = true
     // the app the search closes back to is Circle to Search itself
     CircleToSearchAccessibilityService.instance?.seedForegroundPackageFromActiveWindow()
+    // the search keeps the screen turned as it is now, so the picture never turns while it opens
+    val rot = runCatching { (ctx.getSystemService(Context.DISPLAY_SERVICE) as android.hardware.display.DisplayManager).getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation }.getOrDefault(-1)
     runCatching {
-        OverlayActivity.start(ctx, Intent(ctx, OverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION).putExtra("triggered_by", "app"))
+        OverlayActivity.start(ctx, Intent(ctx, OverlayActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+            .putExtra("triggered_by", "app").putExtra("EXTRA_ROTATION", rot))
     }
-}
-
-/**
- * A picture whose text lies sideways (a page photographed turned, a photo taken with the phone held the other way) is turned upright before the search,
- * so the words are picked along their lines. The text is read in three turns (as is, a quarter each way, and upside down) on a small copy, and the turn that gives the most words
- * lying flat wins; the picture stays as it is unless a turn is clearly better.
- */
-private suspend fun uprightByText(ctx: Context, bmp: Bitmap): Bitmap {
-    val k = 1000f / maxOf(bmp.width, bmp.height)
-    val small = if (k < 1f) Bitmap.createScaledBitmap(bmp, (bmp.width * k).toInt().coerceAtLeast(1), (bmp.height * k).toInt().coerceAtLeast(1), true) else bmp
-    fun turn(b: Bitmap, deg: Float): Bitmap = if (deg == 0f) b else Bitmap.createBitmap(b, 0, 0, b.width, b.height, android.graphics.Matrix().apply { postRotate(deg) }, true)
-    suspend fun score(b: Bitmap): Float = runCatching {
-        (com.umutk.pulse.ai.Ocr.words(ctx.applicationContext, b) ?: emptyList()).sumOf { w ->
-            val letters = w.text.count { it.isLetterOrDigit() }
-            // a word lying flat is wider than it is tall (a short one is judged by its letters)
-            if (letters >= 2 && w.box.width() >= w.box.height() * 0.9f) (letters * (w.conf.takeIf { it > 0f } ?: 0.7f)).toDouble() else 0.0
-        }.toFloat()
-    }.getOrDefault(0f)
-    val base = score(small)
-    var best = 0f; var bestScore = base
-    for (d in floatArrayOf(90f, 270f, 180f)) {
-        val r = turn(small, d)
-        val sc = score(r)
-        if (r !== small) r.recycle()
-        if (sc > bestScore * 1.3f && sc > bestScore) { bestScore = sc; best = d }
-    }
-    if (small !== bmp) small.recycle()
-    return if (best == 0f) bmp else turn(bmp, best)
 }
 
 /** The back camera into a TextureView (preview only, Camera2: no extra library). */
@@ -251,12 +230,13 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
     var ownQuery by remember { mutableStateOf<String?>(null) }
     // the searches made in CTS, to look back at
     var historyOpen by remember { mutableStateOf(false) }
-    // the screen turned 180 degrees (the phone held upside down): the camera picture is turned the other half too, so it reads upright
+    // the screen's turn (0, 90, 180, 270): the camera picture comes in the phone's own upright way and is turned back by as much, so it reads upright
     val cfgNow = androidx.compose.ui.platform.LocalConfiguration.current
-    val flipped = remember(cfgNow) {
+    val turn = remember(cfgNow) {
         @Suppress("DEPRECATION")
-        runCatching { (ctx as? android.app.Activity)?.windowManager?.defaultDisplay?.rotation == Surface.ROTATION_180 }.getOrDefault(false)
+        (runCatching { (ctx as? android.app.Activity)?.windowManager?.defaultDisplay?.rotation ?: 0 }.getOrDefault(0)) * -90f
     }
+    val sideways = turn == -90f || turn == -270f
     var camOk by remember { mutableStateOf(granted(ctx, Manifest.permission.CAMERA)) }
     var photosOk by remember { mutableStateOf(granted(ctx, photoPerm)) }
     var asked by remember { mutableStateOf(false) }
@@ -272,14 +252,14 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
         if (busy) return
         busy = true
         scope.launch {
-            val b0 = withContext(Dispatchers.IO) { runCatching { load() }.getOrNull() }
-            val b = if (b0 != null) withContext(Dispatchers.Default) { runCatching { uprightByText(ctx, b0) }.getOrDefault(b0) } else null
+            // the photo is opened as it is stored (its own Exif turn), never guessed round from its text
+            val b = withContext(Dispatchers.IO) { runCatching { load() }.getOrNull() }
             busy = false
             if (b != null) ctsSearchPicture(ctx, b)
         }
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        if (uri != null) search { ImageUtils.loadImageUri(ctx, uri, 6_000_000) }
+        if (uri != null) search { ImageUtils.loadImageUri(ctx, uri, CTS_PHOTO_PIXELS) }
     }
     var rev by remember { mutableIntStateOf(0) }
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { rev++; camOk = granted(ctx, Manifest.permission.CAMERA); photosOk = granted(ctx, photoPerm); onPauseOrDispose { } }
@@ -315,7 +295,14 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
         }
         Column(Modifier.fillMaxWidth().weight(1f)) {
             if (!photosOpen) Box(Modifier.fillMaxWidth().weight(1f).padding(horizontal = 12.dp).clip(shape()).background(Color.Black).clipToBounds(), contentAlignment = Alignment.Center) {
-                if (camOk) CameraPreview(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).aspectRatio(3f / 4f).graphicsLayer { rotationZ = if (flipped) 180f else 0f }) { tvRef = it }
+                if (camOk) {
+                    // held sideways the view is laid out upright (3:4) and turned a quarter, so it fills the width as 4:3
+                    if (sideways) BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        val w = maxWidth
+                        CameraPreview(Modifier.requiredSize(w * 0.75f, w).graphicsLayer { rotationZ = turn }) { tvRef = it }
+                    }
+                    else CameraPreview(Modifier.fillMaxWidth().wrapContentHeight(unbounded = true).aspectRatio(3f / 4f).graphicsLayer { rotationZ = turn }) { tvRef = it }
+                }
                 else Box(Modifier.size(64.dp).clip(CircleShape).background(Color.White.copy(alpha = .12f)).clickable {
                     runCatching { askPerms.launch(arrayOf(Manifest.permission.CAMERA, photoPerm)) }
                 }, contentAlignment = Alignment.Center) { CIc("eyeOff", Color.White, 28.dp) }
@@ -353,8 +340,8 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                             return@clickable
                         }
                         val frame0 = runCatching { tvRef?.bitmap }.getOrNull()
-                        // the texture is read as the camera gives it: turned half a turn when the screen is
-                        val frame = if (frame0 != null && flipped) Bitmap.createBitmap(frame0, 0, 0, frame0.width, frame0.height, android.graphics.Matrix().apply { postRotate(180f) }, true) else frame0
+                        // the texture is read as the camera gives it: turned back as far as the screen is
+                        val frame = if (frame0 != null && turn != 0f) Bitmap.createBitmap(frame0, 0, 0, frame0.width, frame0.height, android.graphics.Matrix().apply { postRotate(turn) }, true) else frame0
                         if (frame != null) search { frame }
                     })
             }
@@ -385,13 +372,13 @@ internal fun CtsLensHome(amoled: Boolean, onSettings: () -> Unit, onClose: () ->
                                 if (shots.size > cols * 2) CIc("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = if (shotsAll) -90f else 90f })
                             }
                         }
-                        items(if (shotsAll) shots else shots.take(cols * 2), key = { "s_$it" }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, 6_000_000) } } }
+                        items(if (shotsAll) shots else shots.take(cols * 2), key = { "s_$it" }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, CTS_PHOTO_PIXELS) } } }
                         item(key = "h_recent", span = { full }) {
                             androidx.compose.material3.Text(com.umutk.pulse.tr("Recents", "Son fotoğraflar"), color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp))
                         }
                     }
-                    items(recentShown, key = { it.toString() }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, 6_000_000) } } }
+                    items(recentShown, key = { it.toString() }) { uri -> PhotoCell(uri, panel) { search { ImageUtils.loadImageUri(ctx, uri, CTS_PHOTO_PIXELS) } } }
                 }
                 else Box(Modifier.fillMaxWidth().height(if (photosOpen) 200.dp else 96.dp), contentAlignment = Alignment.Center) {
                     Box(Modifier.size(64.dp).clip(CircleShape).background(panel).clickable {

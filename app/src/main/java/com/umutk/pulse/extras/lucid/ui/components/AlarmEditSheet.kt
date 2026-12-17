@@ -123,6 +123,7 @@ fun AlarmEditSheet(
     var label by remember { mutableStateOf(initialAlarm?.label ?: "") }
     var groupName by remember { mutableStateOf(initialAlarm?.groupName ?: AlarmEntity.DEFAULT_GROUP) }
     var selectedDays by remember { mutableStateOf(initialAlarm?.daysOfWeek ?: emptySet()) }
+    var pickedDate by remember { mutableStateOf(initialAlarm?.onDate?.takeIf { it > 0L && (initialAlarm.daysOfWeek.isEmpty()) } ?: 0L) }
     var soundUri by remember { mutableStateOf(initialAlarm?.soundUri ?: "") }
     var soundTitle by remember { mutableStateOf(initialAlarm?.soundTitle ?: "Default Ringtone") }
     val defaultSoundTitle by settingsDataStore.defaultAlarmRingtoneTitleFlow.collectAsState(
@@ -292,7 +293,7 @@ fun AlarmEditSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color.Black else BottomSheetDefaults.ContainerColor,
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         // AMOLED: no white bar at the top of the sheet (the sheet can still be dragged from its top edge)
         dragHandle = if (androidx.compose.foundation.isSystemInDarkTheme()) null else ({
             BottomSheetDefaults.DragHandle(
@@ -366,6 +367,45 @@ fun AlarmEditSheet(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                var showDatePick by remember { mutableStateOf(false) }
+                if (showDatePick) {
+                    // the picker works in UTC midnights; the chosen day is kept as noon of that day in the phone's own zone
+                    val utc = java.util.TimeZone.getTimeZone("UTC")
+                    val startUtc = Calendar.getInstance().let { l -> Calendar.getInstance(utc).apply { clear(); set(l.get(Calendar.YEAR), l.get(Calendar.MONTH), l.get(Calendar.DAY_OF_MONTH)) }.timeInMillis }
+                    val initialUtc = if (pickedDate > 0L) Calendar.getInstance().apply { timeInMillis = pickedDate }.let { l -> Calendar.getInstance(utc).apply { clear(); set(l.get(Calendar.YEAR), l.get(Calendar.MONTH), l.get(Calendar.DAY_OF_MONTH)) }.timeInMillis } else startUtc
+                    val dpState = androidx.compose.material3.rememberDatePickerState(
+                        initialSelectedDateMillis = initialUtc,
+                        selectableDates = object : androidx.compose.material3.SelectableDates {
+                            override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= startUtc
+                        }
+                    )
+                    val pickBg = com.umutk.pulse.extras.lucid.ui.theme.popupBg()
+                    androidx.compose.material3.DatePickerDialog(
+                        onDismissRequest = { showDatePick = false },
+                        colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = pickBg),
+                        confirmButton = {
+                            TextButton(onClick = {
+                                dpState.selectedDateMillis?.let { ms ->
+                                    val u = Calendar.getInstance(utc).apply { timeInMillis = ms }
+                                    pickedDate = Calendar.getInstance().apply { clear(); set(u.get(Calendar.YEAR), u.get(Calendar.MONTH), u.get(Calendar.DAY_OF_MONTH), 12, 0, 0) }.timeInMillis
+                                    selectedDays = emptySet()
+                                }
+                                showDatePick = false
+                            }) { Text("OK") }
+                        },
+                        dismissButton = { TextButton(onClick = { showDatePick = false }) { Text("Cancel") } }
+                    ) {
+                        androidx.compose.material3.DatePicker(state = dpState, colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = pickBg))
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Date", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    if (pickedDate > 0L) TextButton(onClick = { pickedDate = 0L }) { Text("Clear") }
+                    TextButton(onClick = { showDatePick = true }) {
+                        Text(if (pickedDate > 0L) java.text.SimpleDateFormat("EEE, d MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date(pickedDate)) else "Pick a day")
+                    }
+                }
+
                 Column {
                     Text("Repeat", style = MaterialTheme.typography.titleMedium)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -393,6 +433,7 @@ fun AlarmEditSheet(
                                         } else {
                                             selectedDays + day.calendarConstant
                                         }
+                                        if (selectedDays.isNotEmpty()) pickedDate = 0L
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -795,6 +836,7 @@ fun AlarmEditSheet(
                             label = label,
                             isEnabled = true,
                             repeatDays = repeatDays,
+                            onDate = if (selectedDays.isEmpty()) pickedDate else 0L,
                             groupName = resolvedGroup,
                             soundUri = soundUri,
                             soundTitle = soundTitle,
@@ -876,6 +918,7 @@ fun AlarmEditSheet(
 
     if (showNewGroupDialog) {
         AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showNewGroupDialog = false },
             title = { Text("New group") },
             text = {

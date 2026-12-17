@@ -3,6 +3,7 @@ package com.umutk.pulse.extras.music
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +36,7 @@ import kotlinx.coroutines.launch
  * YouTube Music and Spotify browsed from inside the music player, as one client (in the way of Spotube): YouTube Music's popular songs and a search,
  * the Spotify playlists and liked songs of the signed-in account. Every song plays through YouTube Music in YTXTube (Spotify only lets its own app play).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -52,10 +54,12 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     var dial by remember { mutableStateOf<List<OnlineMusic.Hit>>(emptyList()) }
     var lists by remember { mutableStateOf<List<OnlineArtists.Album>>(emptyList()) }
     var recent by remember { mutableStateOf<List<OnlineMusic.Hit>>(emptyList()) }
+    var mixSeeds by remember { mutableStateOf<List<OnlineMusic.Hit>>(emptyList()) }
     LaunchedEffect(tab) {
         if (tab != 0) return@LaunchedEffect
         val hist = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { OnlineMusic.history(ctx) }.getOrDefault(emptyList()) }
         recent = hist.take(12)
+        mixSeeds = hist.take(60).filter { it.artist.isNotBlank() && it.ytId != null }.groupBy { it.artist.lowercase() }.entries.sortedByDescending { it.value.size }.take(6).map { it.value.first() }
         val top = hist.map { it.artist }.filter { it.isNotBlank() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(3).map { it.key }
         lists = top.flatMap { a -> runCatching { OnlineArtists.albums(ctx, a).take(4) }.getOrDefault(emptyList()) }.distinctBy { it.url }.take(12)
     }
@@ -63,17 +67,44 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
     // artists that fit the search, and the artist page (their albums, Play artist)
     var artists by remember { mutableStateOf<List<OnlineArtists.Artist>>(emptyList()) }
     var artist by remember { mutableStateOf<OnlineArtists.Artist?>(null) }
-    var albums by remember { mutableStateOf<List<OnlineArtists.Album>>(emptyList()) }
-    LaunchedEffect(artist) { albums = emptyList(); artist?.let { a -> albums = OnlineArtists.albums(ctx, a.name) } }
+    // the artist's page as YouTube Music has it: a shelf of albums, a shelf of singles and EPs (each with its covers); the album search when the page doesn't come
+    var shelves by remember { mutableStateOf<List<OnlineArtists.Shelf>>(emptyList()) }
+    LaunchedEffect(artist) {
+        shelves = emptyList()
+        artist?.let { a -> shelves = OnlineArtists.page(ctx, a).ifEmpty { OnlineArtists.albums(ctx, a.name).takeIf { it.isNotEmpty() }?.let { listOf(OnlineArtists.Shelf(tr("Albums", "Albümler"), it)) }.orEmpty() } }
+    }
+    // the online playlists (songs kept by their id), the songs picked by a long press, and the songs the playlist window is open for
+    var myLists by remember { mutableStateOf(OnlinePlaylists.names(ctx)) }
+    var openList by remember { mutableStateOf<String?>(null) }
+    var picked by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var pickFor by remember { mutableStateOf<List<OnlineMusic.Hit>?>(null) }
+    LaunchedEffect(list) { picked = emptySet() }
+    pickFor?.let { hs -> OnlinePlaylistPicker(hs) { pickFor = null; picked = emptySet(); myLists = OnlinePlaylists.names(ctx) } }
     var played by remember { mutableStateOf(false) }
     // a mix, a suggestion or a playlist opened from the home: a page of its own like an album (cover, name, play), Back returns to the home as it was
     var album by remember { mutableStateOf(false) }
     var albumCover by remember { mutableStateOf<String?>(null) }
-    BackHandler { if (played) played = false else if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else if (artist != null) artist = null else onBack() }
+    // an album opened from an artist's page goes back to that page (its songs), one opened from the home to the home
+    var beforeAlbum by remember { mutableStateOf<Pair<List<OnlineMusic.Hit>, String>?>(null) }
+    fun closeAlbum() {
+        album = false; openList = null; picked = emptySet()
+        val b = beforeAlbum; beforeAlbum = null
+        if (b != null) { list = b.first; title = b.second } else { list = OnlineHomeCache.list; title = OnlineHomeCache.title }
+    }
+    BackHandler { if (picked.isNotEmpty()) picked = emptySet() else if (played) played = false else if (album) closeAlbum() else if (artist != null) artist = null else onBack() }
     var playedKind by remember { mutableIntStateOf(0) }   // 0 all, 1 online, 2 on the phone
     var ytSec by remember { mutableIntStateOf(0) }       // YouTube Music's own tabs: 0 Home, 1 Explore, 2 Library
-    fun show(t: String, load: suspend () -> List<OnlineMusic.Hit>) { played = false; title = t; busy = true; scope.launch { list = runCatching { load() }.getOrDefault(emptyList()); busy = false } }
-    fun openAlbum(t: String, cover: String?, load: suspend () -> List<OnlineMusic.Hit>) { albumCover = cover; album = true; list = emptyList(); show(t, load) }
+    // each load takes a number: only the newest one may fill the list (an older search, or the home refreshing in the background, finishing late
+    // used to swap the results under your finger)
+    val seq = remember { intArrayOf(0) }
+    fun show(t: String, load: suspend () -> List<OnlineMusic.Hit>) {
+        played = false; title = t; busy = true; val my = ++seq[0]
+        scope.launch { val r = runCatching { load() }.getOrDefault(emptyList()); if (my == seq[0]) { list = r; busy = false } }
+    }
+    fun openAlbum(t: String, cover: String?, load: suspend () -> List<OnlineMusic.Hit>) {
+        if (!album) beforeAlbum = if (artist != null || query.isNotBlank()) list to title else null
+        picked = emptySet(); albumCover = cover; album = true; list = emptyList(); show(t, load)
+    }
     LaunchedEffect(tab) {
         // the home of the last visit shows at once (no empty flash, no tiles sliding in); the fresh one replaces it when it comes
         if (tab == 0 && OnlineHomeCache.dial.isNotEmpty()) { list = OnlineHomeCache.list; dial = OnlineHomeCache.dial; title = OnlineHomeCache.title; ytLists = OnlineHomeCache.yt; ytIn = OnlineHomeCache.ytIn }
@@ -86,10 +117,10 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
             // what was played here comes first: the "For you" list (the radio of the latest songs); with nothing played yet, your liked songs or what is popular
             fun home(t: String, load: suspend () -> List<OnlineMusic.Hit>) {
                 val keep = OnlineHomeCache.dial.isNotEmpty()
-                if (keep) scope.launch {
+                if (keep) { val my = seq[0]; scope.launch {
                     val all = runCatching { load() }.getOrDefault(emptyList())
-                    if (all.size > 9) { dial = all.take(9); list = all.drop(9); title = t; OnlineHomeCache.dial = dial; OnlineHomeCache.list = list; OnlineHomeCache.title = t }
-                } else show(t) { val all = load(); dial = all.take(9); all.drop(9).also { OnlineHomeCache.dial = dial; OnlineHomeCache.list = it; OnlineHomeCache.title = t } }
+                    if (all.size > 9 && my == seq[0] && query.isBlank() && !album && !played) { dial = all.take(9); list = all.drop(9); title = t; OnlineHomeCache.dial = dial; OnlineHomeCache.list = list; OnlineHomeCache.title = t }
+                } } else show(t) { val all = load(); dial = all.take(9); all.drop(9).also { OnlineHomeCache.dial = dial; OnlineHomeCache.list = it; OnlineHomeCache.title = t } }
             }
             if (OnlineMusic.history(ctx).isNotEmpty()) home(tr("More for you", "Senin için daha fazlası")) { OnlineMusic.forYou(ctx) }
             else if (ytIn) home(tr("Your liked songs", "Beğendiğin şarkılar")) { OnlineMusic.ytLiked(ctx) } else home(tr("Popular now", "Şu an popüler")) { OnlineMusic.youtube(ctx, "top hits this week") }
@@ -126,7 +157,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
             color = androidx.compose.ui.graphics.Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold,
         ) }
         else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { if (played) played = false else if (album) { album = false; list = OnlineHomeCache.list; title = OnlineHomeCache.title } else onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Box(Modifier.size(40.dp).clickable { if (played) played = false else if (album) closeAlbum() else if (artist != null) artist = null else onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             if (tab == 0) YtMusicMark(Modifier.padding(start = 4.dp).size(22.dp))
             Text(if (tab == 1) "Spotify" else "YouTube Music", color = T.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
         }
@@ -135,6 +166,15 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
         BasicTextField(query, { query = it }, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 16.sp), cursorBrush = SolidColor(Look.accent),
             modifier = sp.fillMaxWidth().focusRequester(searchFocus).clip(RoundedCornerShape(22.dp)).background(T.panel).padding(horizontal = 16.dp, vertical = 12.dp),
             decorationBox = { inner -> if (query.isEmpty()) Text(tr("Search songs", "Şarkı ara"), color = T.sub, fontSize = 16.sp); inner() })
+        // a tapped song shows that it is opening (and is tried again by itself when slow); a song that could not be opened says so for a moment
+        val opening by OnlineMusic.loading.collectAsState()
+        val couldNot by OnlineMusic.failed.collectAsState()
+        LaunchedEffect(couldNot) { if (couldNot != null) { delay(3500); OnlineMusic.failed.value = null } }
+        if (opening != null || couldNot != null) Row(sp.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(T.panel).padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (opening != null) androidx.compose.material3.CircularProgressIndicator(Modifier.size(18.dp), color = Look.accent, strokeWidth = 2.dp)
+            else PIcon("close", T.sub, 18.dp)
+            Text(if (opening != null) tr("Opening ", "Açılıyor: ") + opening else tr("Couldn't open ", "Açılamadı: ") + couldNot, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 10.dp))
+        }
         // YouTube Music's tabs, as in the app: Home, Explore (moods and genres), Library (your lists and liked songs); the line under the chosen one slides
         if (tab == 0 && query.isBlank() && !album && !played && artist == null) {
             val names = listOf(tr("Home", "Ana sayfa"), tr("Explore", "Keşfet"), tr("Library", "Kitaplık"))
@@ -229,24 +269,26 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
         }
         if (tab == 1 && spLists.isEmpty() && list.isEmpty() && !busy) Text(com.umutk.pulse.extras.spotify.SpotifyApi.lastError.ifEmpty { tr("Nothing came back from Spotify. Open the log-in screen (the power icon in Spotify) and use Test the connection.", "Spotify’dan bir şey gelmedi. Giriş ekranını aç (Spotify’daki güç simgesi) ve Bağlantıyı dene’yi kullan.") }, color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
         val ar = artist
-        if (tab == 0 && ar != null) {
+        if (tab == 0 && ar != null && !album) {
             // the artist's page: their picture and name, Play artist (every song of theirs), and their albums
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 coil.compose.AsyncImage(ar.thumb, null, Modifier.size(64.dp).clip(RoundedCornerShape(32.dp)).background(T.panel), contentScale = ContentScale.Crop)
                 Text(ar.name, color = T.text, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp))
+                // every song of the artist listed below: into a playlist, or downloaded
+                Box(Modifier.size(40.dp).clickable(enabled = list.isNotEmpty() && !busy) { pickFor = list }, contentAlignment = Alignment.Center) { PIcon("add", T.text, 22.dp) }
+                Box(Modifier.size(40.dp).clickable(enabled = list.isNotEmpty() && !busy) { downloadHits(ctx, list) }, contentAlignment = Alignment.Center) { PIcon("download", T.text, 22.dp) }
                 Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(Look.accent).clickable {
                     scope.launch { busy = true; title = ar.name; val all = OnlineArtists.artistSongs(ctx, ar.name); list = all; busy = false; if (all.isNotEmpty()) OnlineMusic.start(ctx, all, 0, max = 200) }
                 }, contentAlignment = Alignment.Center) { PIcon("play", androidx.compose.ui.graphics.Color.White, 22.dp) }
             }
-            if (albums.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(albums) { al ->
-                    Column(Modifier.width(110.dp).clickable { show(al.title) { OnlineArtists.albumSongs(ctx, al) } }) {
-                        coil.compose.AsyncImage(al.thumb, al.title, Modifier.size(110.dp).clip(RoundedCornerShape(14.dp)).background(T.panel), contentScale = ContentScale.Crop)
-                        Text(al.title, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
-                    }
-                }
+            // artists like this one, mixed (YouTube Music's radio of this artist, one artist after another)
+            Row(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(18.dp)).background(T.panel).clickable {
+                openAlbum(tr("Like ", "Benzer: ") + ar.name, ar.thumb) { OnlineMusic.similarMix(ctx, ar.name) }
+            }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("shuffle", T.text, 18.dp)
+                Text(tr("Similar artists mix", "Benzer sanatçılar karışık"), color = T.text, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
             }
-        } else if (tab == 0 && artists.isNotEmpty() && query.isNotBlank()) {
+        } else if (tab == 0 && artists.isNotEmpty() && query.isNotBlank() && !album) {
             // the artists that fit the search, as round pictures: a tap opens the artist
             androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 items(artists) { a0 ->
@@ -260,12 +302,28 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
         val homeNow = tab == 0 && query.isBlank() && !played && artist == null && !album
         if (!homeNow && !album) Text(if (busy) tr("Loading…", "Yükleniyor…") else title, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         // filtered as you type, at once; the online search then brings the rest
-        val shown = remember(list, query) { val q = query.trim(); if (q.isEmpty()) list else list.filter { it.title.contains(q, true) || it.artist.contains(q, true) }.ifEmpty { list } }
+        // the results of this very search stay whole; an older list (the home, a mix) is only filtered, never shown whole under a search it has nothing to do with
+        val shown = remember(list, query, title) { val q = query.trim(); if (q.isEmpty() || title == "“$q”" || title == "“$query”") list else list.filter { it.title.contains(q, true) || it.artist.contains(q, true) } }
         // a new page (a list opened, back to the home, history) comes in with a short fade and rise instead of jumping in
         val pageIn = remember { androidx.compose.animation.core.Animatable(1f) }
         LaunchedEffect(album, played, artist, ytSec) { pageIn.snapTo(0f); pageIn.animateTo(1f, androidx.compose.animation.core.tween(260, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
         val pageMod = Modifier.graphicsLayer { alpha = pageIn.value; translationY = (1f - pageIn.value) * 24.dp.toPx() }
         if (played) Box(Modifier.weight(1f).then(pageMod)) { PlayedList(query, playedKind, onlyOnline = tab == 0) { playedKind = it } } else LazyColumn(Modifier.weight(1f).then(pageMod)) {
+            // the artist's albums, then singles and EPs: shelves that scroll with the songs under them
+            if (tab == 0 && artist != null && !album) shelves.forEachIndexed { si, sh -> item(key = "shelf$si") {
+                Column {
+                Text(sh.title, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(sh.albums, key = { it.url }) { al ->
+                        Column(Modifier.width(110.dp).clickable { openAlbum(al.title, al.thumb) { OnlineArtists.albumSongs(ctx, al) } }) {
+                            coil.compose.AsyncImage(al.thumb, al.title, Modifier.size(110.dp).clip(RoundedCornerShape(14.dp)).background(T.panel), contentScale = ContentScale.Crop)
+                            Text(al.title, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                            if (al.sub.isNotBlank()) Text(al.sub, color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+                }
+            } }
             if (album) item(key = "albumHead") {
                 // the opened mix or list: its cover, its name, how many songs, and play / shuffle
                 Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -273,8 +331,13 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     Text(title, color = T.text, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
                     Text(if (busy) tr("Loading…", "Yükleniyor…") else tr("${list.size} songs", "${list.size} şarkı"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // the whole list: into a playlist, shuffled, played, downloaded (a playlist of your own can be deleted instead of added to)
+                        val ol = openList
+                        if (ol != null) Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).clickable { OnlinePlaylists.delete(ctx, ol); myLists = OnlinePlaylists.names(ctx); closeAlbum() }, contentAlignment = Alignment.Center) { PIcon("delete", T.text, 22.dp) }
+                        else Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).clickable { if (list.isNotEmpty()) pickFor = list }, contentAlignment = Alignment.Center) { PIcon("add", T.text, 22.dp) }
                         Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).clickable { if (list.isNotEmpty()) { val sh = list.shuffled(); OnlineMusic.start(ctx, sh, 0) } }, contentAlignment = Alignment.Center) { PIcon("shuffle", T.text, 22.dp) }
                         Box(Modifier.size(56.dp).clip(RoundedCornerShape(28.dp)).background(Look.accent).clickable { if (list.isNotEmpty()) OnlineMusic.start(ctx, list, 0) }, contentAlignment = Alignment.Center) { PIcon("play", androidx.compose.ui.graphics.Color.White, 26.dp) }
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).clickable { if (list.isNotEmpty()) downloadHits(ctx, list) }, contentAlignment = Alignment.Center) { PIcon("download", T.text, 22.dp) }
                     }
                 }
             }
@@ -305,6 +368,15 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     }
                     if (lists.isNotEmpty()) item(key = "slists") {
                         SpotiShelfBlock(SpotiShelfData(tr("Suggestions", "Öneriler"), lists.mapIndexed { i, al -> SpotiItem("l$i", al.title, al.artist, { openAlbum(al.title, al.thumb) { OnlineArtists.albumSongs(ctx, al) } }) { m -> coil.compose.AsyncImage(al.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                    }
+                    if (mixSeeds.isNotEmpty()) item(key = "ssim") {
+                        SpotiShelfBlock(SpotiShelfData(tr("Similar artists mixes", "Benzer sanatçı karışıkları"), mixSeeds.mapIndexed { i, h -> SpotiItem("m$i", tr("Like ", "Benzer: ") + h.artist, tr("Artists like this, mixed", "Benzer sanatçılar karışık"), { openAlbum(tr("Like ", "Benzer: ") + h.artist, h.thumb) { OnlineMusic.similarMix(ctx, h.artist, h.ytId) } }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                    }
+                    if (myLists.isNotEmpty()) item(key = "smine") {
+                        SpotiShelfBlock(SpotiShelfData(tr("Your playlists", "Çalma listelerin"), myLists.mapIndexed { i, n ->
+                            val first = remember(n, myLists) { OnlinePlaylists.load(ctx, n) }
+                            SpotiItem("o$i", n, tr("${first.size} songs", "${first.size} şarkı"), { openAlbum(n, first.firstOrNull()?.thumb) { OnlinePlaylists.load(ctx, n) }; openList = n }) { m -> coil.compose.AsyncImage(first.firstOrNull()?.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) }
+                        }))
                     }
                     if (recent.isNotEmpty()) item(key = "srecent") {
                         SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, recent, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
@@ -347,6 +419,39 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         }
                     }
                 }
+                // a mix of artists like each one you play most (the artists come from YouTube Music's radio, nothing fixed)
+                if (!spoti && mixSeeds.isNotEmpty()) item(key = "sim") {
+                    Column {
+                        head(tr("Similar artists mixes", "Benzer sanatçı karışıkları"))
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(mixSeeds.size) { i ->
+                                val h = mixSeeds[i]
+                                Column(Modifier.width(120.dp).clickable { openAlbum(tr("Like ", "Benzer: ") + h.artist, h.thumb) { OnlineMusic.similarMix(ctx, h.artist, h.ytId) } }) {
+                                    coil.compose.AsyncImage(h.thumb, h.artist, Modifier.size(120.dp).clip(RoundedCornerShape(16.dp)).background(T.panel), contentScale = ContentScale.Crop)
+                                    Text(tr("Like ", "Benzer: ") + h.artist, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                                    Text(tr("Artists like this, mixed", "Benzer sanatçılar karışık"), color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
+                // your own online playlists
+                if (!spoti && myLists.isNotEmpty()) item(key = "mine") {
+                    Column {
+                        head(tr("Your playlists", "Çalma listelerin"))
+                        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(myLists.size) { i ->
+                                val n = myLists[i]
+                                val songs = remember(n, myLists) { OnlinePlaylists.load(ctx, n) }
+                                Column(Modifier.width(120.dp).clickable { openAlbum(n, songs.firstOrNull()?.thumb) { OnlinePlaylists.load(ctx, n) }; openList = n }) {
+                                    coil.compose.AsyncImage(songs.firstOrNull()?.thumb, n, Modifier.size(120.dp).clip(RoundedCornerShape(16.dp)).background(T.panel), contentScale = ContentScale.Crop)
+                                    Text(n, color = T.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                                    Text(tr("${songs.size} songs", "${songs.size} şarkı"), color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                    }
+                }
                 // what was played lately: under the suggestions
                 if (!spoti && recent.isNotEmpty()) item(key = "recent") {
                     Column {
@@ -365,15 +470,48 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 // the rest of the suggested songs, at the end
                 if (shown.isNotEmpty()) item(key = "restHead") { head(if (busy) tr("Loading…", "Yükleniyor…") else title) }
             }
+            // the results of a search: shuffle (left) and play all (right) across from each other; a single song tapped goes on with songs of its own kind (a setting)
+            val searching = query.isNotBlank() && !album && !played
+            if (searching && shown.size > 1) item(key = "searchPlay") {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).background(T.panel).clickable { OnlineMusic.start(ctx, shown.shuffled(), 0) }, contentAlignment = Alignment.Center) { PIcon("shuffle", T.text, 22.dp) }
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Look.accent).clickable { OnlineMusic.start(ctx, shown, 0) }, contentAlignment = Alignment.Center) { PIcon("play", androidx.compose.ui.graphics.Color.White, 24.dp) }
+                }
+            }
+            // songs picked with a long press: how many, into a playlist, downloaded, or let go
+            if (picked.isNotEmpty()) item(key = "pickBar") {
+                Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(16.dp)).background(T.panel).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clickable { picked = emptySet() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 20.dp) }
+                    Text("${picked.size}", color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 4.dp))
+                    Box(Modifier.size(40.dp).clickable { picked = if (picked.size == shown.size) emptySet() else shown.indices.toSet() }, contentAlignment = Alignment.Center) { PIcon("check", T.text, 20.dp) }
+                    // play the picked songs as one queue (and keep going with more of their kind)
+                    Box(Modifier.size(40.dp).clickable { val sel = picked.sorted().mapNotNull { shown.getOrNull(it) }; if (sel.isNotEmpty()) OnlineMusic.start(ctx, sel, 0, max = 30, similar = true); picked = emptySet() }, contentAlignment = Alignment.Center) { PIcon("play", T.text, 22.dp) }
+                    Box(Modifier.size(40.dp).clickable { pickFor = picked.sorted().mapNotNull { shown.getOrNull(it) } }, contentAlignment = Alignment.Center) { PIcon("add", T.text, 22.dp) }
+                    Box(Modifier.size(40.dp).clickable { downloadHits(ctx, picked.sorted().mapNotNull { shown.getOrNull(it) }); picked = emptySet() }, contentAlignment = Alignment.Center) { PIcon("download", T.text, 22.dp) }
+                }
+            }
             items(shown.size) { i ->
                 val h = shown[i]
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, shown, i) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    coil.compose.AsyncImage(h.thumb, null, Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(T.panel), contentScale = ContentScale.Crop)
+                val on = i in picked
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (on) Look.accent.copy(alpha = .18f) else androidx.compose.ui.graphics.Color.Transparent)
+                    .combinedClickable(
+                        onLongClick = { picked = if (on) picked - i else picked + i },
+                    ) { if (picked.isNotEmpty()) picked = if (on) picked - i else picked + i else com.umutk.pulse.extras.music.OnlineMusic.start(ctx, shown, i, similar = searching) }
+                    .padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(48.dp)) {
+                        coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(T.panel), contentScale = ContentScale.Crop)
+                        if (on) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Look.accent.copy(alpha = .7f)), contentAlignment = Alignment.Center) { PIcon("check", androidx.compose.ui.graphics.Color.White, 22.dp) }
+                    }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
                         Text(h.title, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(h.artist, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    PIcon("play", T.sub, 22.dp)
+                    // a song of your own playlist leaves it here; any other song goes into a playlist
+                    val ol = openList
+                    if (ol != null && album) Box(Modifier.size(40.dp).clickable { OnlinePlaylists.remove(ctx, ol, h); list = OnlinePlaylists.load(ctx, ol); myLists = OnlinePlaylists.names(ctx) }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 20.dp) }
+                    else if (h.ytId != null) Box(Modifier.size(40.dp).clickable { pickFor = listOf(h) }, contentAlignment = Alignment.Center) { PIcon("add", T.sub, 22.dp) }
+                    else PIcon("play", T.sub, 22.dp)
                 }
             }
         }

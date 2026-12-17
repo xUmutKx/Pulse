@@ -29,6 +29,7 @@ import com.umutk.pulse.PHead
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.Shell
 import com.umutk.pulse.T
+import kotlinx.coroutines.launch
 
 /** Commands offered while typing, after the favourites and the history (a short list of what is used on a phone shell). */
 /** Commands the terminal answers itself. */
@@ -280,6 +281,12 @@ fun TerminalPage(windows: Boolean = false) {
     val ctx = LocalContext.current
     val home = remember { ctx.filesDir.absolutePath }
     var cmd by remember { mutableStateOf("") }
+    // the command line with its cursor (kept with the text it belongs to: a command put in from elsewhere has the cursor at its end)
+    var cmdV by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue("")) }
+    // Termux's extra keys: Ctrl and Alt wait for the next key
+    var tCtrl by remember { mutableStateOf(false) }
+    var tAlt by remember { mutableStateOf(false) }
+    var outH by remember { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
     LaunchedEffect(Unit) {
         if (!TermSession.alive) TermSession.start(home, false)
@@ -297,6 +304,7 @@ fun TerminalPage(windows: Boolean = false) {
     val favs = remember { mutableStateListOf<String>().also { l -> l.addAll(tp.getString("favs", "").orEmpty().split('\n').filter { it.isNotBlank() }) } }
     LaunchedEffect(Unit) { if (termHistory.isEmpty()) termHistory.addAll(tp.getString("hist", "").orEmpty().split('\n').filter { it.isNotBlank() }.take(50)) }
     fun saveFavs() { tp.edit().putString("favs", favs.joinToString("\n")).apply() }
+    var xkeys by remember { mutableStateOf(tp.getBoolean("xkeys", true)) }
     // the width of the output in characters (in the app's own monospace font at the chosen size): neofetch lays its card out to it, so no line wraps
     var size by remember { mutableStateOf(12) }
     var outW by remember { mutableIntStateOf(0) }
@@ -355,6 +363,66 @@ fun TerminalPage(windows: Boolean = false) {
         cmd = ""
         lines.forEach { runLine(it) }
     }
+    // ---- Termux's extra keys (ESC / - HOME ↑ END PGUP, TAB CTRL ALT ← ↓ → PGDN) on the command line ----
+    val scope = rememberCoroutineScope()
+    fun lineV() = if (cmdV.text == cmd) cmdV else androidx.compose.ui.text.input.TextFieldValue(cmd, androidx.compose.ui.text.TextRange(cmd.length))
+    fun setCmd(t: String, at: Int) { cmd = t; cmdV = androidx.compose.ui.text.input.TextFieldValue(t, androidx.compose.ui.text.TextRange(at.coerceIn(0, t.length))) }
+    fun insert(t: String) { val r = lineV().selection; setCmd(cmd.substring(0, r.min) + t + cmd.substring(r.max), r.min + t.length) }
+    fun wordLeft(i: Int): Int { var j = i.coerceIn(0, cmd.length); while (j > 0 && cmd[j - 1] == ' ') j--; while (j > 0 && cmd[j - 1] != ' ') j--; return j }
+    fun wordRight(i: Int): Int { var j = i.coerceIn(0, cmd.length); while (j < cmd.length && cmd[j] == ' ') j++; while (j < cmd.length && cmd[j] != ' ') j++; return j }
+    fun histStep(d: Int) { if (termHistory.isEmpty()) return; hi = (hi + d).coerceIn(-1, termHistory.lastIndex); val t = if (hi < 0) "" else termHistory[hi]; setCmd(t, t.length) }
+    // Tab: the command (favourites, history, the usual ones) or, after a space, a file or folder name in the current folder, as a shell completes it
+    fun complete() {
+        val sp = cmd.lastIndexOf(' ')
+        if (sp < 0) { (favs + termHistory + TERM_COMMON).distinct().firstOrNull { it.startsWith(cmd, true) && !it.equals(cmd, true) }?.let { setCmd(it, it.length) }; return }
+        val part = cmd.substring(sp + 1)
+        val dirPart = if (part.contains('/')) part.substringBeforeLast('/') + "/" else ""
+        val namePart = part.substringAfterLast('/')
+        val base = when { dirPart.startsWith("/") -> java.io.File(dirPart); else -> java.io.File(TermSession.cwd.ifEmpty { home }, dirPart) }
+        val names = runCatching { base.list()?.filter { it.startsWith(namePart) }?.sorted() }.getOrNull().orEmpty()
+        if (names.isEmpty()) return
+        fun put(n: String, dir: Boolean) { val t = cmd.substring(0, sp + 1) + dirPart + n + (if (dir) "/" else ""); setCmd(t, t.length) }
+        if (names.size == 1) { put(names[0], java.io.File(base, names[0]).isDirectory); return }
+        val common = names.reduce { a, b -> a.commonPrefixWith(b) }
+        if (common.length > namePart.length) put(common, false) else TermSession.appendOut(names.joinToString("  "))
+    }
+    // Ctrl with a letter, as a terminal reads it
+    fun ctrlKey(ch: Char): Boolean {
+        val r = lineV().selection
+        when (ch.lowercaseChar()) {
+            'c' -> { TermSession.interrupt(); setCmd("", 0) }
+            'l' -> TermSession.text = ""
+            'd' -> if (cmd.isEmpty()) { TermSession.text += "$ exit\n"; TermSession.stop() } else if (r.min < cmd.length) setCmd(cmd.removeRange(r.min, r.min + 1), r.min)
+            'u' -> setCmd(cmd.substring(r.min), 0)
+            'k' -> setCmd(cmd.substring(0, r.min), r.min)
+            'w' -> { val st = wordLeft(r.min); setCmd(cmd.removeRange(st, r.min), st) }
+            'a' -> setCmd(cmd, 0)
+            'e' -> setCmd(cmd, cmd.length)
+            'p' -> histStep(1)
+            'n' -> histStep(-1)
+            else -> return false
+        }
+        return true
+    }
+    fun xKey(k: String) {
+        val r = lineV().selection
+        when (k) {
+            "ESC" -> setCmd("", 0)
+            "TAB" -> complete()
+            "CTRL" -> { tCtrl = !tCtrl; return }
+            "ALT" -> { tAlt = !tAlt; return }
+            "HOME" -> setCmd(cmd, 0)
+            "END" -> setCmd(cmd, cmd.length)
+            "←" -> setCmd(cmd, if (tAlt) wordLeft(r.min) else r.min - 1)
+            "→" -> setCmd(cmd, if (tAlt) wordRight(r.max) else r.max + 1)
+            "↑" -> histStep(1)
+            "↓" -> histStep(-1)
+            "PGUP" -> { follow = false; scope.launch { scroll.animateScrollTo((scroll.value - outH * 9 / 10).coerceAtLeast(0)) } }
+            "PGDN" -> scope.launch { scroll.animateScrollTo((scroll.value + outH * 9 / 10).coerceAtMost(scroll.maxValue)) }
+            else -> if (!(tCtrl && k.length == 1 && ctrlKey(k[0]))) insert(k)
+        }
+        tCtrl = false; tAlt = false
+    }
     // Windows 11: the terminal window is see-through (the desktop shows behind the text), as Settings is
     val deskWin = com.umutk.pulse.extras.launcher.LocalDesktopWin.current
     // (also as its own app and inside Pulse, not only in a desktop window: the Windows 11 look is the see-through one)
@@ -385,11 +453,13 @@ fun TerminalPage(windows: Boolean = false) {
             Text("A+", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { size = (size + 1).coerceAtMost(24) }.padding(4.dp))
             Text("^C", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.interrupt() }.padding(4.dp))
             Text("clear", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.text = "" }.padding(4.dp))
+            // the Termux key rows under the output, shown or hidden
+            Text(if (xkeys) "keys\u2713" else "keys", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { xkeys = !xkeys; tp.edit().putBoolean("xkeys", xkeys).apply() }.padding(4.dp))
             if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))
             if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
             }
         }
-        Column(Modifier.weight(1f).fillMaxWidth().onSizeChanged { outW = it.width }.verticalScroll(scroll).padding(top = 6.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().onSizeChanged { outW = it.width; outH = it.height }.verticalScroll(scroll).padding(top = 6.dp)) {
             androidx.compose.foundation.text.BasicTextField(
                 value = outputValue,
                 onValueChange = { outputValue = it },
@@ -410,10 +480,28 @@ fun TerminalPage(windows: Boolean = false) {
                         .padding(horizontal = 10.dp, vertical = 5.dp))
             }
         }
+        if (xkeys) Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+            listOf(listOf("ESC", "/", "-", "HOME", "↑", "END", "PGUP"), listOf("TAB", "CTRL", "ALT", "←", "↓", "→", "PGDN")).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
+                    row.forEach { k ->
+                        val on = (k == "CTRL" && tCtrl) || (k == "ALT" && tAlt)
+                        Box(Modifier.weight(1f).height(34.dp).padding(1.dp).clip(RoundedCornerShape(4.dp)).background(if (on) green.copy(alpha = .35f) else Color(0x22FFFFFF)).clickable { xKey(k) }, contentAlignment = Alignment.Center) {
+                            Text(k, color = if (on) green else fg, fontSize = if (k.length > 2) 11.sp else 15.sp, fontFamily = TermMono, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("$ ", color = green, fontSize = 14.sp, fontFamily = TermMono)
             // grows to six lines for a long or pasted command (it went on in one line under the keyboard), then scrolls inside itself
-            androidx.compose.foundation.text.BasicTextField(cmd, { cmd = it }, singleLine = false, maxLines = 6,
+            androidx.compose.foundation.text.BasicTextField(lineV(), { v ->
+                    // Ctrl waiting: the letter typed next is the Ctrl key (Ctrl+C stops, Ctrl+L clears ...), not a letter in the line
+                    val ins = v.text.length == cmd.length + 1 && v.selection.collapsed && v.selection.start > 0
+                    if (tCtrl && ins && ctrlKey(v.text[v.selection.start - 1])) { tCtrl = false; tAlt = false; return@BasicTextField }
+                    if (ins) { tCtrl = false; tAlt = false }
+                    cmd = v.text; cmdV = v
+                }, singleLine = false, maxLines = 6,
                 textStyle = androidx.compose.ui.text.TextStyle(color = fg, fontSize = 14.sp, fontFamily = TermMono), cursorBrush = androidx.compose.ui.graphics.SolidColor(green),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None, imeAction = androidx.compose.ui.text.input.ImeAction.Go, autoCorrect = false, keyboardType = androidx.compose.ui.text.input.KeyboardType.Ascii),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }), modifier = Modifier.weight(1f))

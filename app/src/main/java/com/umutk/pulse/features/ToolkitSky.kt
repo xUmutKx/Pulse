@@ -143,7 +143,8 @@ private fun rememberLocation(gps: Boolean = true): Location? {
     var granted by remember { mutableStateOf(hasLoc(c)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = hasLoc(c); loc = lastLoc(c) ?: loc ?: weatherPlace(c) }
     LaunchedEffect(Unit) { if (!granted) ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
-    DisposableEffect(granted, gps) {
+    val front = com.umutk.pulse.rememberInFront()
+    DisposableEffect(granted, gps, front) {
         val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
             override fun onLocationChanged(location: Location) { loc = location }
@@ -151,7 +152,7 @@ private fun rememberLocation(gps: Boolean = true): Location? {
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
         }
-        if (granted) {
+        if (granted && front) {
             if (gps) runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2000L, 0f, l, Looper.getMainLooper()) }
             runCatching { lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 10000L, 0f, l, Looper.getMainLooper()) }
         }

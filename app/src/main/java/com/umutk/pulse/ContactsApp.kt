@@ -54,7 +54,7 @@ object CtPrefs {
     // extra name fields: shown in the editor / shown in names (an existing value always shows in the editor)
     var showPrefix by mutableStateOf(false); var showMiddle by mutableStateOf(false); var showSuffix by mutableStateOf(true); var showNick by mutableStateOf(false)
     var dispPrefix by mutableStateOf(false); var dispMiddle by mutableStateOf(false); var dispSuffix by mutableStateOf(false)
-    val looks = listOf("material", "oneui", "coloros", "win11", "win10", "win7", "xp", "win95")
+    val looks = listOf("material", "oneui", "win11", "win10", "win7", "xp", "win95")
 
     private fun sp(c: Context) = c.getSharedPreferences("contacts_app", Context.MODE_PRIVATE)
     fun load(c: Context) {

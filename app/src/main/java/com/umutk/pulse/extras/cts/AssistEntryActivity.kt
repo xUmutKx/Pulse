@@ -63,10 +63,19 @@ class AssistEntryActivity : Activity() {
             overridePendingTransition(0, 0)
         }
 
+        // a Windows look of the launcher is on screen: its taskbar sits where the hold is, so a hold there must not open the search (the Cortana button still does)
+        if (intent?.getBooleanExtra(LauncherCtsGate.FORCE, false) != true && LauncherCtsGate.blocked(this) && homeOnTop()) { finish(); return }
         android.util.Log.d("CircleToSearchAssist", "Assist intent received: ${intent?.action}")
         screenshot = extractScreenshot(intent)
         attemptHandoff(0)
     }
+
+    /** The launcher (a Windows look) is what the person looks at: the mark is set while it is in front and cleared when it goes. */
+    private fun homeOnTop(): Boolean = runCatching {
+        val am = getSystemService(android.app.ActivityManager::class.java)
+        @Suppress("DEPRECATION") val top = am.getRunningTasks(1).firstOrNull()?.topActivity?.className.orEmpty()
+        top.isEmpty() || top.contains("launcher", true)
+    }.getOrDefault(true)
 
     private fun attemptHandoff(attempt: Int) {
         val shot = screenshot

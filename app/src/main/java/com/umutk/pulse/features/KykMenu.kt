@@ -282,9 +282,14 @@ internal fun KykMenuTool() {
         if (days.isNotEmpty()) {
             MiniCal(days.map { it.key }.toSet(), pick) { pick = it }
             days.firstOrNull { it.key == pick }?.let { d ->
+                val nowMin = remember(rev) { java.util.Calendar.getInstance().let { it.get(java.util.Calendar.HOUR_OF_DAY) * 60 + it.get(java.util.Calendar.MINUTE) } }
+                val isToday = d.key == MealMenu.todayKey(0)
                 d.meals.forEach { m ->
                     val (hs, he) = remember(rev, m.kind) { Kyk.hours(ctx, m.kind) }
-                    PCard {
+                    // a meal of today that is already over folds to its title (a tap opens it); a day in the past folds every meal
+                    val over = d.key < MealMenu.todayKey(0) || (isToday && nowMin > he)
+                    var openPast by remember(d.key, m.kind) { mutableStateOf(false) }
+                    PCard(Modifier.graphicsLayer { alpha = if (over && !openPast) .6f else 1f }.clickable(enabled = over) { openPast = !openPast }) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(Kyk.mealName(m.kind), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                             // the hours of this meal: a tap sets the start, then the end
@@ -296,7 +301,7 @@ internal fun KykMenuTool() {
                             val k = m.dishes.sumOf { MealMenu.kcalOf(it).first }
                             if (k > 0) Text("$k kcal", color = T.sub, fontSize = 13.sp)
                         }
-                        m.dishes.forEach { DishRow(it) }
+                        if (!over || openPast) m.dishes.forEach { DishRow(it) }
                     }
                 }
             }

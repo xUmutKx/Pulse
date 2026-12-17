@@ -89,7 +89,7 @@ fun ModulePage(mode: Privilege.Mode, sp: SharedPreferences) {
                     sp.edit().putFloat("limit", limit).putInt("tint", tint).apply()
                 }
             }
-            var auto by remember { mutableStateOf(sp.getBoolean("lsp_auto", true)) }
+            var auto by remember { mutableStateOf(sp.getBoolean("lsp_auto", false)) }
             BoSwitchRow(tr("Every app automatically", "Her uygulamada otomatik"), tr("Whites turn black in each app the module is on for, as it opens. An app with its own colour rules keeps those.", "Modülün açık olduğu her uygulamada beyazlar, uygulama açılırken siyah olur. Kendi renk kuralı olan uygulama onları korur."), auto) { auto = it; sp.edit().putBoolean("lsp_auto", it).apply() }
             // root or Shizuku: opening an app's card used to turn its light backgrounds black by itself; it is a choice now (off), and the earlier automatic ones can be taken back
             var ovAuto by remember { mutableStateOf(sp.getBoolean("ov_auto", false)) }
@@ -109,9 +109,9 @@ fun ModulePage(mode: Privilege.Mode, sp: SharedPreferences) {
             var soft by remember { mutableStateOf(sp.getBoolean("amo_soft", false)) }
             BoSwitchRow(tr("Soft whites", "Yumuşak beyaz"), tr("Pure white becomes light grey. Less glare on AMOLED.", "Saf beyaz açık gri olur. AMOLED'de daha az parlama."), soft) { soft = it; sp.edit().putBoolean("amo_soft", it).apply() }
             GreyPreview(limit, keep, tint, soft)
-            var web by remember { mutableStateOf(sp.getBoolean("web_black", true)) }
+            var web by remember { mutableStateOf(sp.getBoolean("web_black", false)) }
             BoSwitchRow(tr("Web pages inside apps too", "Uygulama içi web sayfaları da"), tr("Dark grey backgrounds of web content turn black too.", "Web içeriğinin koyu gri arka planları da siyah olur."), web) { web = it; sp.edit().putBoolean("web_black", it).apply() }
-            var wd by remember { mutableStateOf(sp.getBoolean(WebDark.KEY, true)) }
+            var wd by remember { mutableStateOf(sp.getBoolean(WebDark.KEY, false)) }
             BoSwitchRow(tr("Dark web pages (Dark Reader)", "Koyu web sayfaları (Dark Reader)"), tr("Web views in other apps open black; light pages turn dark, white becomes pure black.", "Diğer uygulamalardaki web görünümleri siyah açılır; açık sayfalar koyulaşır, beyaz saf siyah olur."), wd) { wd = it; sp.edit().putBoolean(WebDark.KEY, it).apply() }
             var wdf by remember { mutableStateOf(sp.getBoolean(WebDark.FILTER, false)) }
             BoSwitchRow(tr("Invert mode", "Ters çevirme modu"), tr("Inverts the whole page, pictures stay. Faster, for pages the normal mode misses.", "Tüm sayfayı ters çevirir, resimler kalır. Daha hızlı, normal modun kaçırdığı sayfalar için."), wdf, enabled = wd) { wdf = it; sp.edit().putBoolean(WebDark.FILTER, it).apply() }

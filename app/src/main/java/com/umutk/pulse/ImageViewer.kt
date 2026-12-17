@@ -128,6 +128,9 @@ internal fun imgSiblingsOf(folder: File): List<File> =
         folder.listFiles()?.filter { it.isFile && !it.name.startsWith(".") && it.extension.lowercase() in IMG_EXTS }?.sortedBy { it.name.lowercase() } ?: emptyList()
     }.getOrDefault(emptyList())
 
+/** Extra of [ImageViewActivity]: open the picture (a screenshot) straight in the editor on this tab (0 crop, 3 pen). */
+const val SHOT_TAB = "shot_tab"
+
 class ImageViewActivity : ComponentActivity() {
     private val items = mutableStateListOf<ImgSrc>()
     private var startIdx = 0
@@ -139,6 +142,8 @@ class ImageViewActivity : ComponentActivity() {
         Cfg.load(this); Opt.load(this); PhotosPrefs.load(this); PhotosPrefs.apply()
         @Suppress("DEPRECATION") overridePendingTransition(0, 0); paintPhotos()
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        val shotTab = intent.getIntExtra(SHOT_TAB, -1)
+        if (shotTab >= 0 && intent.data != null) { openShot(shotTab); return }
         val uri = intent.data
         val fromPath = intent.getStringExtra("path")?.let { File(it) }?.takeIf { it.isFile }
         val f = fromPath ?: if (uri != null && uri.scheme == "file") uri.path?.let { File(it) }?.takeIf { it.isFile } else null
@@ -169,6 +174,48 @@ class ImageViewActivity : ComponentActivity() {
                 if (gallery) AppIntroGate("photos", th, onRecent = { u -> items.clear(); items.add(ImgSrc(u, null, "")); startIdx = 0; viewing = true }) {}
             }
         } }
+    }
+
+    /**
+     * A screenshot straight into the editor (from the screenshot toolbar): crop with a suggested crop that sticks to the picture's edges,
+     * or the pen; ✓ saves it in place, share sends it, the red-dot share sends it and deletes the screenshot.
+     */
+    private fun openShot(tab: Int) {
+        val uri = intent.data ?: return finish()
+        val f = intent.getStringExtra("path")?.let { File(it) }?.takeIf { it.isFile }
+        val src = ImgSrc(if (f != null) Uri.fromFile(f) else uri, f, f?.name ?: nameOf(uri))
+        val dm = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") windowManager.defaultDisplay.getRealMetrics(it) }
+        fun dim(name: String): Int = resources.getIdentifier(name, "dimen", "android").takeIf { it != 0 }?.let { runCatching { resources.getDimensionPixelSize(it) }.getOrNull() } ?: 0
+        val h = dm.heightPixels.coerceAtLeast(1).toFloat()
+        val opts = ShotOpts(dm.widthPixels / h, dim("status_bar_height") / h, dim("navigation_bar_height") / h) { bmp, delete ->
+            val out = runCatching {
+                val dir = File(cacheDir, "shots").apply { mkdirs(); listFiles()?.filter { System.currentTimeMillis() - it.lastModified() > 86_400_000L }?.forEach { it.delete() } }
+                File(dir, "Screenshot_" + System.currentTimeMillis() + ".png").also { o -> o.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } }
+            }.getOrNull()
+            val su = out?.let { runCatching { androidx.core.content.FileProvider.getUriForFile(this, "$packageName.files", it) }.getOrNull() }
+            if (su == null) Toast.makeText(this, tr("Could not share", "Paylaşılamadı"), Toast.LENGTH_SHORT).show()
+            else {
+                val send = Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, su).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runCatching { startActivity(Intent.createChooser(send, null)) }
+                // what is shared is its own copy, so the screenshot can go at once
+                if (delete) { shotDelete(uri, f); finish() }
+            }
+        }
+        setContent { LookHost(transparent = false, lookId = PhotosPrefs.look) { th ->
+            if (PhotosPrefs.amoled && th.material) Look.resolved = PhotosPrefs.black(th)
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(th.bg)) {
+                ImageEditor(src, { finish() }, tab, opts) { _, _ -> finish() }
+            }
+        } }
+    }
+
+    private fun shotDelete(uri: Uri, f: File?) {
+        if (f != null && runCatching { f.delete() }.getOrDefault(false)) {
+            android.media.MediaScannerConnection.scanFile(this, arrayOf(f.absolutePath), null, null)
+            if (uri.scheme == "content") runCatching { contentResolver.delete(uri, null, null) }
+            return
+        }
+        if (uri.scheme == "content") runCatching { contentResolver.delete(uri, null, null) }
     }
 
     // the Photos look / language are process-wide singletons: give the other Pulse screens their own back
@@ -494,7 +541,10 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
         androidx.compose.animation.AnimatedVisibility(info, Modifier.align(Alignment.BottomCenter),
             enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(320)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
             exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(240)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
-            ImgInfoSheet(lastRows, { info = false })
+            ImgInfoSheet(lastRows, { info = false }, onSwipe = { step ->
+                val to = pager.currentPage + step
+                if (to in items.indices) scope.launch { runCatching { pager.animateScrollToPage(to) } }
+            })
         }
         // the question before a delete: one red "Delete" right above the bin button that was pressed (one more tap deletes; a tap elsewhere cancels)
         if (del && cur != null) {

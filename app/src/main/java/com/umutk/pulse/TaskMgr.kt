@@ -441,6 +441,7 @@ fun PerformancePage() {
                         TMGraph("% Charge", "100%", listOf(h["bat"].orEmpty()), listOf(resColor("battery")), 100f)
                         StatGrid(listOf("Charge" to "${s.batPct}%", "Current" to "${s.batMa} mA", "Voltage" to "%.2f V".format(s.batV), "Temperature" to Opt.temp(s.batTemp)))
                         PCard { InfoRows(sec("Battery")) }
+                        com.umutk.pulse.features.PerfLogCard()
                     }
                     else -> {
                         DetailTitle("Thermal", "temperature zones")

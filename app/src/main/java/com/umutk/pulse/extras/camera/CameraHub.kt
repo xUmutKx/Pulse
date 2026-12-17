@@ -31,7 +31,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.focusable
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.ui.focus.FocusRequester
@@ -105,13 +104,20 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.ln
 import kotlin.math.exp
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 private val Yellow = Color(0xFFFFC62E)
 
 /** Pulse Camera: laid out like Samsung's camera (mode strip, round shutter, a quick-settings bar), with Photon-style multi-frame processing. */
+/** The camera always draws plain white line icons: the Windows 11 colour pictures of the app's look do not leak into it. */
 @Composable
 fun CameraHub(back: () -> Unit) {
+    androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides "line", com.umutk.pulse.LocalFluentIcons provides false) { CameraHubBody(back) }
+}
+
+@Composable
+private fun CameraHubBody(back: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("camera", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
@@ -188,8 +194,13 @@ fun CameraHub(back: () -> Unit) {
 
     // mode options
     var nightFrames by remember { mutableIntStateOf(8) }
+    var portraitFx by remember { mutableIntStateOf(prefs.getInt("portrait_fx", Portrait.BLUR)) }
+    var portraitLevel by remember { mutableIntStateOf(prefs.getInt("portrait_level", 4)) }
+    var screenLight by remember { mutableStateOf(false) }
     var rawFrames by remember { mutableIntStateOf(4) }
-    var astroMin by remember { mutableIntStateOf(15) }
+    var astroMin by remember { mutableIntStateOf(prefs.getInt("astro_min", 0)) }      // 0: the darkness decides
+    var starMin by remember { mutableIntStateOf(prefs.getInt("star_min", 60)) }
+    var live by remember { mutableStateOf<Bitmap?>(null) }  // Astro / Star trails: the picture as it gathers light
     var trailsSec by remember { mutableIntStateOf(30) }
     var hyperSpeed by remember { mutableIntStateOf(10) }
     var doubleMix by remember { mutableFloatStateOf(.5f) }
@@ -247,12 +258,36 @@ fun CameraHub(back: () -> Unit) {
             .onFailure { note = tr("Camera unavailable", "Kamera kullanılamıyor") }
     }
     LaunchedEffect(manual) { engine.set(manual) }
+    // a lens stop is reached by a short smooth zoom, not a jump: the phone moves between its cameras on the way, without the freeze of a jump
+    var zoomJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    fun zoomTo(z: Float) {
+        zoomJob?.cancel()
+        val from = manual.zoom.coerceAtLeast(.1f)
+        if (abs(from - z) < .01f) return
+        zoomJob = scope.launch {
+            val steps = 10
+            for (k in 1..steps) {
+                val t = k / steps.toFloat(); val e = 1 - (1 - t) * (1 - t)
+                manual = manual.copy(zoom = from * (z / from).toDouble().pow(e.toDouble()).toFloat()); delay(16)
+            }
+            manual = manual.copy(zoom = z)
+        }
+    }
+    // the night-sky modes pick their lens: the widest for star trails (more sky turning), the main one for Astro (the most light)
+    LaunchedEffect(mode, cam?.id) {
+        val c = cam ?: return@LaunchedEffect
+        when (mode) {
+            CamMode.STARTRAILS -> zoomTo(c.zoom.lower)
+            CamMode.ASTRO -> zoomTo(1f.coerceIn(c.zoom.lower, c.zoom.upper))
+            else -> {}
+        }
+    }
     LaunchedEffect(flash) { manual = manual.copy(flash = flash) }
     LaunchedEffect(stabilise) { manual = manual.copy(stabilise = stabilise) }
 
     // histogram and focus peaking from a small copy of the preview
     LaunchedEffect(mode, peaking, histo) {
-        if (mode != CamMode.PRO && mode != CamMode.PROVIDEO) { hist = null; peak = null; return@LaunchedEffect }
+        if (mode != CamMode.PRO && mode != CamMode.PROVIDEO && mode != CamMode.RAW) { hist = null; peak = null; return@LaunchedEffect }
         while (isActive) {
             delay(300)
             val small = texView[0]?.getBitmap(180, (180 * aspect).toInt()) ?: continue
@@ -284,6 +319,18 @@ fun CameraHub(back: () -> Unit) {
         return u
     }
     fun click() { if (shutterSound) runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }; scope.launch { flashScreen = true; delay(90); flashScreen = false } }
+    // the selfie flash (no flash on the front): the whole screen lit warm white at full brightness while the picture is taken
+    suspend fun frontLight(c: CamInfo): Boolean {
+        if (!c.front || flash == 0 || (flash == 1 && engine.autoIso < 640)) return false
+        screenLight = true
+        act?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = 1f } }
+        delay(550)  // the screen lit and the camera's exposure settled on it
+        return true
+    }
+    fun frontLightOff() {
+        screenLight = false
+        act?.window?.let { w -> w.attributes = w.attributes.apply { screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }
+    }
     fun exposureFor(c: CamInfo, factor: Double, maxNs: Long): Pair<Int, Long> {
         val total = engine.autoIso.toDouble() * engine.autoExp * factor
         val e = minOf(maxNs, c.exposure.upper, (engine.autoExp * factor).toLong()).coerceAtLeast(c.exposure.lower)
@@ -304,7 +351,8 @@ fun CameraHub(back: () -> Unit) {
                 when (mode) {
                     CamMode.PHOTO, CamMode.PRO, CamMode.FOOD -> {
                         click()
-                        val j = engine.shoot(deviceDeg, focusFirst = true) ?: return@launch
+                        val lit = frontLight(c)
+                        val j = (try { engine.shoot(deviceDeg, focusFirst = true) } finally { if (lit) frontLightOff() }) ?: return@launch
                         engine.releaseFocus()
                         if (capture == "image") { busy = tr("Saving", "Kaydediliyor"); withContext(Dispatchers.IO) { handBackPicture(act, j, captureOut) }; return@launch }
                         val ring = engine.motion
@@ -330,8 +378,23 @@ fun CameraHub(back: () -> Unit) {
                             finishPicture(Merge.decode(j, 60_000_000), if (mode == CamMode.FOOD) "FOOD" else "", if (mode == CamMode.FOOD) CamFilters.food else null)
                         }
                     }
+                    CamMode.PORTRAIT -> {
+                        click()
+                        val lit = frontLight(c)
+                        val j = (try { engine.shoot(deviceDeg, focusFirst = true) } finally { if (lit) frontLightOff() }) ?: return@launch
+                        engine.releaseFocus()
+                        busy = tr("Portrait", "Portre")
+                        val fx = portraitFx; val lv = portraitLevel
+                        val faces = withContext(Dispatchers.Default) {
+                            val src = Merge.decode(j, 13_000_000)
+                            val r = Portrait.apply(src, fx, lv); src.recycle()
+                            finishPicture(r.bitmap, "PORTRAIT"); r.faces
+                        }
+                        if (faces == 0) note = tr("No face found: the middle was kept sharp", "Yüz bulunamadı: orta kısım net tutuldu")
+                    }
                     CamMode.NIGHT, CamMode.UNLIMITED -> {
                         click(); running = mode == CamMode.UNLIMITED
+                        val lit = mode == CamMode.NIGHT && frontLight(c)
                         val (iso, e) = exposureFor(c, if (mode == CamMode.NIGHT) 1.6 else 1.0, 125_000_000L)
                         var stack: Merge.Stack? = null; var n = 0
                         val total = if (mode == CamMode.NIGHT) nightFrames else 128
@@ -341,6 +404,7 @@ fun CameraHub(back: () -> Unit) {
                             withContext(Dispatchers.Default) { val b = Merge.decode(j, 8_000_000); (stack ?: Merge.Stack(b.width, b.height, net = if (aiAlign && aiHave) FlowNet.get(ctx) else null).also { stack = it }).add(b); b.recycle() }
                             n++
                         }
+                        if (lit) frontLightOff()
                         running = false; busy = tr("Processing", "İşleniyor")
                         stack?.let { s -> withContext(Dispatchers.Default) { finishPicture(s.result(if (mode == CamMode.NIGHT) 1.08f else 1f), mode.name) } }
                     }
@@ -353,8 +417,22 @@ fun CameraHub(back: () -> Unit) {
                     }
                     CamMode.RAW -> {
                         click(); busy = tr("Expert RAW · $rawFrames frames", "Expert RAW · $rawFrames kare")
-                        val u = withContext(Dispatchers.IO) { saveDng(ctx, engine, rawFrames, deviceDeg) }
-                        if (u == null) note = tr("This camera gives no RAW", "Bu kamera RAW vermiyor") else { lastUri = u; lastThumb = null }
+                        var jpg: ByteArray? = null
+                        val u = if (c.raw) withContext(Dispatchers.IO) { saveDng(ctx, engine, rawFrames, deviceDeg) { jpg = it } } else null
+                        if (u != null) {
+                            // the DNG for editing and a JPEG beside it, like Samsung's Expert RAW
+                            jpg?.let { j -> withContext(Dispatchers.Default) { finishPicture(Merge.decode(j, 60_000_000), "EXPERTRAW") } } ?: run { lastUri = u; lastThumb = null }
+                        } else {
+                            // no RAW from this camera: the same frames merged into one clean JPEG
+                            var stack: Merge.Stack? = null
+                            repeat(rawFrames) { k ->
+                                busy = tr("Expert RAW · ${k + 1}/$rawFrames", "Expert RAW · ${k + 1}/$rawFrames")
+                                val j = engine.shoot(deviceDeg) ?: return@repeat
+                                withContext(Dispatchers.Default) { val b = Merge.decode(j, 12_000_000); (stack ?: Merge.Stack(b.width, b.height).also { stack = it }).add(b); b.recycle() }
+                            }
+                            stack?.let { s -> busy = tr("Processing", "İşleniyor"); withContext(Dispatchers.Default) { finishPicture(s.result(), "EXPERTRAW") } }
+                            note = tr("This camera gives no RAW: saved as JPEG", "Bu kamera RAW vermiyor: JPEG kaydedildi")
+                        }
                     }
                     CamMode.PANORAMA -> {
                         running = true
@@ -379,38 +457,79 @@ fun CameraHub(back: () -> Unit) {
                         running = false
                         if (frames.size >= 2) { busy = tr("Joining", "Birleştiriliyor"); withContext(Dispatchers.Default) { finishPicture(Merge.panorama(if (yaw < 0) frames else frames.reversed()), "PANO") } }
                     }
-                    CamMode.ASTRO, CamMode.TRAILS -> {
+                    CamMode.ASTRO, CamMode.STARTRAILS -> {
                         click(); running = true
-                        val astro = mode == CamMode.ASTRO
-                        val e = if (astro) minOf(c.exposure.upper, 30_000_000_000L) else minOf(c.exposure.upper, 500_000_000L)
-                        val iso = if (astro) 800.coerceIn(c.iso.lower, c.iso.upper) else (engine.autoIso.toDouble() * engine.autoExp / e).roundToInt().coerceIn(c.iso.lower, c.iso.upper)
-                        val end = System.currentTimeMillis() + if (astro) astroMin * 60_000L else trailsSec * 1000L
-                        var stack: Merge.Stack? = null; var trails: Merge.Trails? = null; var video: FrameVideo? = null; var n = 0
+                        val trailsMode = mode == CamMode.STARTRAILS
+                        val zoom = manual.zoom
+                        // a test frame measures the sky first (1 s, or the longest the sensor allows)
+                        busy = tr("Measuring the sky", "Gökyüzü ölçülüyor")
+                        val tExp = minOf(c.exposure.upper, 1_000_000_000L)
+                        val tIso = (engine.autoIso.toDouble() * engine.autoExp / tExp).roundToInt().coerceIn(c.iso.lower, minOf(c.iso.upper, 1600))
+                        val test = engine.shoot(deviceDeg) { Astro.tune(engine, c, it, tIso, tExp) } ?: return@launch
+                        val m = withContext(Dispatchers.Default) { Merge.decode(test, 300_000).let { b -> Astro.meter(b).also { b.recycle() } } }
+                        val plan = Astro.plan(c, zoom, tIso, tExp, m, trailsMode, if (trailsMode) starMin * 60 else astroMin.takeIf { it > 0 }?.let { it * 60 })
+                        val sec = plan.expNs / 1e9
+                        val shutterTxt = if (sec >= 1) "${"%.1f".format(sec).removeSuffix(".0")} s" else "1/${(1 / sec).roundToInt()}"
+                        var stack: Astro.Stack? = null; var trails: Astro.Trails? = null; var video: FrameVideo? = null; var n = 0
+                        val started = System.currentTimeMillis()
+                        val vStep = (12_000_000_000.0 / plan.expNs).roundToInt().coerceAtLeast(1)
+                        while (running && n < plan.frames) {
+                            val left = if (trailsMode) ((starMin * 60_000L - (System.currentTimeMillis() - started)) / 1000).coerceAtLeast(0)
+                                else ((plan.frames - n) * plan.expNs / 1_000_000_000L)
+                            busy = (if (trailsMode) tr("Star trails", "Yıldız izi") else "Astro") + " · ${n}/${plan.frames} · ISO ${plan.iso} · $shutterTxt · ${left / 60}:${"%02d".format(left % 60)}"
+                            val j = engine.shoot(deviceDeg) { Astro.tune(engine, c, it, plan.iso, plan.expNs) } ?: break
+                            withContext(Dispatchers.Default) {
+                                val b = Merge.decode(j, if (trailsMode) 4_000_000 else 5_000_000)
+                                if (trailsMode) {
+                                    val t = trails ?: Astro.Trails(b.width, b.height).also { trails = it }
+                                    t.add(b)
+                                    // the time-lapse: each frame is the trails so far
+                                    if (video == null) CameraStore.video(ctx, "STARTRAILS")?.let { o -> video = runCatching { FrameVideo(o, if (b.width > b.height) 1920 else 1080, if (b.width > b.height) 1080 else 1920, fps = 25) }.getOrNull() }
+                                    val f = t.result(maxOf(1, maxOf(b.width, b.height) / 1920))
+                                    // one video frame for each 12 s of sky (shorter exposures skip frames), so 1 hour always plays in about 12 s
+                                    if (n % vStep == 0) runCatching { video?.add(f) }
+                                    live = Bitmap.createScaledBitmap(f, 720, (720f * f.height / f.width).toInt().coerceAtLeast(1), true); f.recycle()
+                                } else {
+                                    val s = stack ?: Astro.Stack(b.width, b.height).also { stack = it }
+                                    s.add(b)
+                                    live = s.result(maxOf(1, maxOf(b.width, b.height) / 720))
+                                }
+                                b.recycle()
+                            }
+                            n++
+                            if (trailsMode && System.currentTimeMillis() - started >= starMin * 60_000L) break
+                        }
+                        running = false; busy = tr("Processing", "İşleniyor")
+                        withContext(Dispatchers.Default) {
+                            stack?.let { finishPicture(it.result(), "ASTRO") }
+                            trails?.let { finishPicture(it.result(), "STARTRAILS") }
+                            runCatching { video?.finish(n > 1) }
+                        }
+                        live = null
+                    }
+                    CamMode.TRAILS -> {
+                        click(); running = true
+                        val e = minOf(c.exposure.upper, 500_000_000L)
+                        val iso = (engine.autoIso.toDouble() * engine.autoExp / e).roundToInt().coerceIn(c.iso.lower, c.iso.upper)
+                        val end = System.currentTimeMillis() + trailsSec * 1000L
+                        var trails: Merge.Trails? = null; var video: FrameVideo? = null; var n = 0
                         while (running && System.currentTimeMillis() < end) {
                             val left = ((end - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
-                            busy = (if (astro) "Astro" else tr("Light trails", "Işık izi")) + " · $n · ${left / 60}:${"%02d".format(left % 60)}"
+                            busy = tr("Light trails", "Işık izi") + " · $n · ${left / 60}:${"%02d".format(left % 60)}"
                             val j = engine.shoot(deviceDeg) { engine.fixed(it, iso, e) } ?: break
                             withContext(Dispatchers.Default) {
                                 val b = Merge.decode(j, 4_000_000)
                                 (trails ?: Merge.Trails(b.width, b.height).also { trails = it }).add(b)
-                                if (astro) {
-                                    (stack ?: Merge.Stack(b.width, b.height, align = false).also { stack = it }).add(b)
-                                    // the time-lapse of the night sky, one frame per exposure
-                                    if (video == null) CameraStore.video(ctx, "ASTRO")?.let { o -> video = runCatching { FrameVideo(o, if (b.width > b.height) 1920 else 1080, if (b.width > b.height) 1080 else 1920) }.getOrNull() }
-                                    runCatching { video?.add(b) }
-                                } else {
-                                    // light trails: also a video of the trails being drawn, each frame the picture so far
-                                    if (video == null) CameraStore.video(ctx, "TRAILS")?.let { o -> video = runCatching { FrameVideo(o, if (b.width > b.height) 1920 else 1080, if (b.width > b.height) 1080 else 1920) }.getOrNull() }
-                                    trails?.result()?.let { r -> runCatching { video?.add(r) }; r.recycle() }
-                                }
+                                // also a video of the trails being drawn, each frame the picture so far
+                                if (video == null) CameraStore.video(ctx, "TRAILS")?.let { o -> video = runCatching { FrameVideo(o, if (b.width > b.height) 1920 else 1080, if (b.width > b.height) 1080 else 1920) }.getOrNull() }
+                                trails?.result()?.let { r -> runCatching { video?.add(r) }; r.recycle() }
                                 b.recycle()
                             }
                             n++
                         }
                         running = false; busy = tr("Processing", "İşleniyor")
                         withContext(Dispatchers.Default) {
-                            stack?.let { finishPicture(it.result(1.15f), "ASTRO") }
-                            trails?.let { finishPicture(it.result(), if (astro) "STARTRAILS" else "TRAILS") }
+                            trails?.let { finishPicture(it.result(), "TRAILS") }
                             runCatching { video?.finish(n > 1) }
                         }
                     }
@@ -468,15 +587,12 @@ fun CameraHub(back: () -> Unit) {
         }
     }
 
-    // the modes of the strip, in order; a swipe on the preview or on the strip moves one step (Samsung's camera does the same)
-    fun stripModes(): List<CamMode> = listOf(CamMode.NIGHT, CamMode.PRO, CamMode.PHOTO, CamMode.VIDEO) + (if (mode.more) listOf(mode) else emptyList())
+    // the modes of the strip, in order, all of them on it; a swipe on the preview moves one step, the strip itself scrolls freely
+    fun stripModes(): List<CamMode> = CamMode.strip
     fun stepMode(dir: Int) {
         if (running || capture != null || busy != null) return
         val order = stripModes(); val i = order.indexOf(mode).coerceAtLeast(0) + dir
-        when {
-            i >= order.size -> sheet = "more"
-            i >= 0 -> { mode = order[i]; doubleFirst = null }
-        }
+        if (i in order.indices) { mode = order[i]; doubleFirst = null }
     }
     fun volumeKey(up: Boolean) {
         when (volKey) {
@@ -520,7 +636,7 @@ fun CameraHub(back: () -> Unit) {
             // top: the quick-settings icons (flash, timer, shape, size, motion photo, settings), like Samsung's
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Box(Modifier.size(44.dp).clickable { sheet = "settings" }, contentAlignment = Alignment.Center) { PIcon("settings", Color.White, 22.dp) }
-                if (cam?.flash == true) Box(Modifier.size(44.dp).clickable { flash = (flash + 1) % 4; saveSettings() }, contentAlignment = Alignment.Center) {
+                if (cam?.flash == true || cam?.front == true) Box(Modifier.size(44.dp).clickable { flash = if (cam?.front == true) (flash.coerceAtMost(2) + 1) % 3 else (flash + 1) % 4; saveSettings() }, contentAlignment = Alignment.Center) {
                     PIcon("flash", if (flash == 0) Color.White.copy(alpha = .6f) else Yellow, 22.dp)
                     if (flash == 1) Text("A", color = Yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))
                 }
@@ -588,6 +704,8 @@ fun CameraHub(back: () -> Unit) {
                     // dual exposure: the first picture over the preview
                     doubleFirst?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().alpha(doubleMix * .8f), contentScale = ContentScale.Crop) }
                     peak?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
+                    // Astro and Star trails: the picture as it gathers light
+                    live?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                     Canvas(Modifier.fillMaxSize()) {
                         val line = Color.White.copy(alpha = .45f)
                         if (grid) for (i in 1..2) {
@@ -622,11 +740,13 @@ fun CameraHub(back: () -> Unit) {
             }
 
             // Pro: ISO, speed, EV, focus, white balance
-            if (mode == CamMode.PRO || mode == CamMode.PROVIDEO) cam?.let { c -> ProPanel(c, manual, proParam, { proParam = it }) { manual = it } }
+            if (mode == CamMode.PRO || mode == CamMode.PROVIDEO || mode == CamMode.RAW) cam?.let { c -> ProPanel(c, manual, proParam, { proParam = it }) { manual = it } }
 
             // mode options
-            ModeOptions(mode, nightFrames, { nightFrames = it }, rawFrames, { rawFrames = it }, astroMin, { astroMin = it }, trailsSec, { trailsSec = it },
-                hyperSpeed, { hyperSpeed = it }, doubleMix, { doubleMix = it }, cam)
+            ModeOptions(mode, nightFrames, { nightFrames = it }, rawFrames, { rawFrames = it }, astroMin, { astroMin = it; prefs.edit().putInt("astro_min", it).apply() },
+                starMin, { starMin = it; prefs.edit().putInt("star_min", it).apply() }, trailsSec, { trailsSec = it },
+                hyperSpeed, { hyperSpeed = it }, doubleMix, { doubleMix = it }, cam,
+                portraitFx, { portraitFx = it; prefs.edit().putInt("portrait_fx", it).apply() }, portraitLevel, { portraitLevel = it; prefs.edit().putInt("portrait_level", it).apply() })
 
             // zoom stops (0.6×, 1×, 3×, 10× on a Galaxy, by what the camera offers)
             cam?.let { c ->
@@ -636,7 +756,7 @@ fun CameraHub(back: () -> Unit) {
                         stops.forEach { z ->
                             val on = abs(manual.zoom - z) < .05f
                             Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) Color(0x66000000) else Color.Transparent)
-                                .clickable { manual = manual.copy(zoom = z.coerceIn(c.zoom.lower, c.zoom.upper)) }, contentAlignment = Alignment.Center) {
+                                .clickable { zoomTo(z.coerceIn(c.zoom.lower, c.zoom.upper)) }, contentAlignment = Alignment.Center) {
                                 Text(if (on) "${"%.1f".format(z).removeSuffix(".0")}×" else "%.1f".format(z).removeSuffix(".0"), color = if (on) Yellow else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                             }
                         }
@@ -657,22 +777,13 @@ fun CameraHub(back: () -> Unit) {
                     stripScroll.animateScrollTo((cx - stripW / 2f).roundToInt().coerceAtLeast(0))
                 }
                 Row(Modifier.fillMaxWidth().onSizeChanged { stripW = it.width }
-                    .pointerInput(Unit) {
-                        var acc = 0f; var done = false
-                        detectHorizontalDragGestures(onDragStart = { acc = 0f; done = false }) { ch, d ->
-                            acc += d
-                            if (!done && abs(acc) > 40.dp.toPx()) { done = true; stepMode(if (acc < 0) 1 else -1) }
-                            ch.consume()
-                        }
-                    }
-                    .horizontalScroll(stripScroll, enabled = false).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .horizontalScroll(stripScroll).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Spacer(Modifier.width(half))
                     stripModes().forEach { m ->
                         Box(Modifier.onGloballyPositioned { centers[m.name] = it.positionInParent().x + it.size.width / 2f }) {
                             ModeTab(m.label, mode == m) { if (!running) { mode = m; doubleFirst = null } }
                         }
                     }
-                    ModeTab(tr("MORE", "DAHA"), false) { if (!running) sheet = "more" }
                     Spacer(Modifier.width(half))
                 }
             }
@@ -687,28 +798,16 @@ fun CameraHub(back: () -> Unit) {
                     .background(if (rec) Color(0xFFFF3B30) else Color.White).clickable { shutter() }, contentAlignment = Alignment.Center) {
                     if (running) Box(Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)).background(if (rec) Color.White else Color(0xFFFF3B30)))
                 }
-                Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF222222)).clickable { if (!running) { front = !front; manual = manual.copy(zoom = 1f) } }, contentAlignment = Alignment.Center) {
+                Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF222222)).clickable { if (!running) { zoomJob?.cancel(); front = !front; manual = manual.copy(zoom = 1f) } }, contentAlignment = Alignment.Center) {
                     PIcon("rotate", Color.White, 24.dp)
                 }
             }
         }
+        // the selfie flash: the whole screen warm white
+        if (screenLight) Box(Modifier.fillMaxSize().background(Color(0xFFFFF3E0)))
 
         // More modes, the camera settings and the filters
         when (sheet) {
-            "more" -> Sheet({ sheet = null }) {
-                Text(tr("More modes", "Diğer modlar"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
-                CamMode.entries.filter { it.more }.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth()) {
-                        row.forEach { m ->
-                            Column(Modifier.weight(1f).clickable { mode = m; doubleFirst = null; sheet = null }.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(if (mode == m) Yellow.copy(alpha = .16f) else Color(0xFF1C1C1E)), contentAlignment = Alignment.Center) { PIcon(m.icon, if (mode == m) Yellow else Color.White, 24.dp) }
-                                Text(m.label.uppercase(), color = Color.White, fontSize = 11.sp, modifier = Modifier.padding(top = 6.dp), maxLines = 2)
-                            }
-                        }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
-                }
-            }
             "settings" -> {
                 // the phone's camera app: capture requests of other apps, the camera key and the double press of the power key open here
                 var defRev by remember { mutableIntStateOf(0) }
@@ -824,9 +923,9 @@ private fun Sheet(close: () -> Unit, content: @Composable () -> Unit) {
     // it rises from the bottom and the scrim fades in (it used to appear at once)
     val k = remember { androidx.compose.animation.core.Animatable(0f) }
     LaunchedEffect(Unit) { k.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .86f, stiffness = 420f)) }
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = k.value.coerceIn(0f, 1f) }.background(Color(0x99000000)).clickable { close() }) {
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = k.value.coerceIn(0f, 1f) }.background(Color(0x33000000)).clickable { close() }) {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().graphicsLayer { translationY = (1f - k.value) * 420.dp.toPx() }
-            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Color(0xFF000000))
+            .clip(RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp)).background(Color(0x99000000))
             .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) {}.navigationBarsPadding()
             .verticalScroll(rememberScrollState()).padding(18.dp)) { content() }
     }
@@ -840,15 +939,24 @@ private fun Chip(label: String, on: Boolean, click: () -> Unit) =
 /** The small options of a mode (frame count, duration, speed, blend). */
 @Composable
 private fun ModeOptions(mode: CamMode, night: Int, setNight: (Int) -> Unit, raw: Int, setRaw: (Int) -> Unit, astro: Int, setAstro: (Int) -> Unit,
-                        trails: Int, setTrails: (Int) -> Unit, hyper: Int, setHyper: (Int) -> Unit, mix: Float, setMix: (Float) -> Unit, cam: CamInfo?) {
-    val has = mode in setOf(CamMode.NIGHT, CamMode.RAW, CamMode.ASTRO, CamMode.TRAILS, CamMode.HYPERLAPSE, CamMode.SLOWMO, CamMode.SUPERSLOW, CamMode.DOUBLE)
+                        star: Int, setStar: (Int) -> Unit, trails: Int, setTrails: (Int) -> Unit, hyper: Int, setHyper: (Int) -> Unit, mix: Float, setMix: (Float) -> Unit, cam: CamInfo?,
+                        pfx: Int, setPfx: (Int) -> Unit, plv: Int, setPlv: (Int) -> Unit) {
+    val has = mode in setOf(CamMode.PORTRAIT, CamMode.NIGHT, CamMode.RAW, CamMode.ASTRO, CamMode.STARTRAILS, CamMode.TRAILS, CamMode.HYPERLAPSE, CamMode.SLOWMO, CamMode.SUPERSLOW, CamMode.DOUBLE)
     if (!has) return
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
         when (mode) {
+            // Samsung's portrait effects: blur, studio (a dark blurred background), colour point (a grey background), low-key mono
+            CamMode.PORTRAIT -> {
+                listOf(Portrait.BLUR to tr("Blur", "Bulanık"), Portrait.STUDIO to tr("Studio", "Stüdyo"), Portrait.COLOR to tr("Color point", "Renk noktası"),
+                    Portrait.LOWKEY to tr("Low-key mono", "Karanlık mono")).forEach { (id, t) -> Chip(t, pfx == id) { setPfx(id) } }
+                if (pfx == Portrait.BLUR || pfx == Portrait.STUDIO) Box(Modifier.width(120.dp)) { PSlider(plv.toFloat(), { setPlv(it.roundToInt()) }, 1f..7f) {} }
+            }
             CamMode.NIGHT -> listOf(4, 8, 16).forEach { n -> Chip(tr("$n frames", "$n kare"), night == n) { setNight(n) } }
             CamMode.RAW -> listOf(1, 4, 8).forEach { n -> Chip(tr("$n frames", "$n kare"), raw == n) { setRaw(n) } }
-            CamMode.ASTRO -> listOf(5, 10, 15, 20, 30).forEach { n -> Chip(tr("$n min", "$n dk"), astro == n) { setAstro(n) } }
+            CamMode.ASTRO -> listOf(0, 1, 2, 4, 8).forEach { n -> Chip(if (n == 0) tr("Auto", "Otomatik") else tr("$n min", "$n dk"), astro == n) { setAstro(n) } }
+            // the time, and how long its time-lapse video plays (one 12 s frame each, 25 a second: 1 hour plays in 12 s)
+            CamMode.STARTRAILS -> listOf(15, 30, 60, 120).forEach { n -> Chip((if (n < 60) tr("$n min", "$n dk") else tr("${n / 60} h", "${n / 60} sa")) + " · ${n / 5} s", star == n) { setStar(n) } }
             CamMode.TRAILS -> listOf(10, 30, 60, 120).forEach { n -> Chip(if (n < 60) tr("$n s", "$n sn") else tr("${n / 60} min", "${n / 60} dk"), trails == n) { setTrails(n) } }
             CamMode.HYPERLAPSE -> listOf(5, 10, 15, 30, 60).forEach { n -> Chip("${n}×", hyper == n) { setHyper(n) } }
             CamMode.SLOWMO, CamMode.SUPERSLOW -> Chip(cam?.highSpeedFor(if (mode == CamMode.SLOWMO) 120 else 960)?.second?.let { "$it fps" } ?: tr("Not supported", "Desteklenmiyor"), true) {}
@@ -899,9 +1007,9 @@ private fun ProPanel(c: CamInfo, m: Manual, param: String, setParam: (String) ->
 }
 
 /** RAW frames averaged into one DNG in DCIM/Pulse; null when the camera gives no RAW. */
-private suspend fun saveDng(ctx: Context, engine: CameraEngine, n: Int, deviceDeg: Int): Uri? {
+private suspend fun saveDng(ctx: Context, engine: CameraEngine, n: Int, deviceDeg: Int, jpegTo: ((ByteArray) -> Unit)? = null): Uri? {
     val buf = java.io.ByteArrayOutputStream()
-    if (!engine.rawStack(n, deviceDeg) { buf }) return null
+    if (!engine.rawStack(n, deviceDeg, jpegTo) { buf }) return null
     return CameraStore.save(ctx, "PULSE_${CameraStore.stamp()}_RAW.dng", "image/x-adobe-dng") { it.write(buf.toByteArray()) }
 }
 

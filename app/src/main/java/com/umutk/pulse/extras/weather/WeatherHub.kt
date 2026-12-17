@@ -164,7 +164,16 @@ fun WeatherHub(onBack: () -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         if (r.values.any { it }) load(devicePlace) else error = tr("Location is off. Search a city.", "Konum kapalı. Bir şehir arayın.")
     }
-    val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    // a refusal turns alerts back off; once Android stops showing the prompt, the app's notification page opens instead of asking again and again
+    val askNotif = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) {
+            alerts = false; WeatherAlerts.set(ctx, false)
+            runCatching {
+                ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
     fun useDevice() { if (hasLocation(ctx)) load(devicePlace) else ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) }
     fun search() {
         if (query.isBlank()) return

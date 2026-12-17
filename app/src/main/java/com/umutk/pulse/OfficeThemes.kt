@@ -101,13 +101,17 @@ enum class OfKind(val app: String, val accent: Color, val dark: Color, val lette
 class OfDoc(
     val file: java.io.File,
     val name: String,
-    val canEdit: Boolean,
+    /** the format can be written back */
+    val allowEdit: Boolean,
     /** write the new file with [writer] (given a temp file), then it replaces the original; [done] gets a short message */
     val save: (writer: (java.io.File) -> Unit, done: (String) -> Unit) -> Unit,
     /** the same, into a new "(copy)" file in the Office folder */
     val saveCopy: (writer: (java.io.File) -> Unit, done: (String) -> Unit) -> Unit,
     val close: () -> Unit,
 ) {
+    /** editing is off when a document opens (it is only read); the pencil button turns it on */
+    var editOn by mutableStateOf(false)
+    val canEdit: Boolean get() = allowEdit && editOn
     /** set true once the screen has unsaved changes: closing then asks first (the activity handles it) */
     var dirty by mutableStateOf(false)
     /** the screen's current content as plain text ("TXT olarak kaydet"); null when the kind has no text form */
@@ -317,7 +321,7 @@ fun ofKindOf(name: String, mime: String? = null): OfKind? {
     return when {
         e in setOf("docx", "doc", "rtf", "txt", "odt", "dotx") -> OfKind.WORD
         e in setOf("xlsx", "xls", "xlt", "csv", "tsv", "xlsm") -> OfKind.EXCEL
-        e in setOf("pptx", "ppt", "ppsx", "pps", "pot") -> OfKind.PPT
+        e in setOf("pptx", "ppt", "ppsx", "pps", "pot", "pptm", "ppsm", "potx", "potm") -> OfKind.PPT
         e == "pdf" -> OfKind.PDF
         mime == null -> null
         mime.contains("wordprocessingml") || mime == "application/msword" || mime == "application/rtf" -> OfKind.WORD
@@ -366,6 +370,8 @@ fun ofAutoHide(keep: Boolean = false): Pair<Boolean, Modifier> {
 
 /** Optional own ribbon body per tab name (modern looks only); the Word screen provides its stacked Home ribbon through it. */
 val LocalOfRibbon = compositionLocalOf<Map<String, @Composable () -> Unit>> { emptyMap() }
+/** Buttons the viewer puts in the title bar of every Office look (edit on/off, black pages), drawn in the title's ink colour. */
+val LocalOfTitleTail = compositionLocalOf<(@Composable (Color) -> Unit)?> { null }
 val LocalOfficePip = compositionLocalOf { false }
 
 /** The shape (width over height) of what is on screen: a slide, a PDF page. 0: none known, the window's default shape is used. */
@@ -471,6 +477,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
             Row(Modifier.fillMaxWidth().height(30.dp).background(band).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 OfLogo(t.kind, 18.dp); Spacer(Modifier.width(6.dp))
                 Text(title, color = if (OfficePrefs.bars != 0) pal.titleInk else Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                LocalOfTitleTail.current?.invoke(if (OfficePrefs.bars != 0) pal.titleInk else Color.White)
                 OfStatusIcons(if (OfficePrefs.bars != 0) pal.titleInk else Color.White)
                 Box(Modifier.size(22.dp).then(if (t.base == "95") Modifier.background(Color(0xFFC0C0C0)).bevel(true) else Modifier.clip(RoundedCornerShape(3.dp)).background(Color(0xFFD9543C)).border(1.dp, Color.White, RoundedCornerShape(3.dp))).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
                     Icon(Icons.Outlined.Close, null, Modifier.size(14.dp), if (t.base == "95") Color.Black else Color.White)
@@ -510,6 +517,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
                 if (landB) Spacer(Modifier.weight(1f))
                 Box(Modifier.size(40.dp).combinedClickable(onClick = { manualHid = true }, onLongClick = { manualHid = true }), contentAlignment = Alignment.Center) { Box(Modifier.width(26.dp).height(4.dp).clip(RoundedCornerShape(50)).background(titleInk)) }
                 acts.filter { it.group == "Quick" }.forEach { a -> Box(Modifier.size(40.dp).alpha(if (a.enabled) 1f else .4f).clickable(enabled = a.enabled, onClick = a.click), contentAlignment = Alignment.Center) { Icon(a.icon, null, Modifier.size(20.dp), titleInk) } }
+                LocalOfTitleTail.current?.invoke(titleInk)
                 OfStatusIcons(titleInk)
             }
             Row(Modifier.fillMaxWidth().then(if (is17) Modifier.background(below) else Modifier).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {

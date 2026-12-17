@@ -169,7 +169,7 @@ fun PowerampApp(
     val tabBody: @Composable (PowerampTab) -> Unit = { t ->
         when (t) {
             PowerampTab.LIBRARY -> if (com.umutk.pulse.extras.music.MusicSettings.spotiLibrary(ctx) && com.umutk.pulse.extras.music.MusicNav.artist == null && com.umutk.pulse.extras.music.MusicNav.album == null && com.umutk.pulse.extras.music.MusicNav.genre == null) com.umutk.pulse.extras.music.SpotiMusicHome(library, onPlayTracks = { l, i -> engine.playQueue(l, i); tab = null }, current = track) else LibraryScreen(library, track, style, onPlay = { engine.playQueue(library, it); tab = null }, queue = st.queue, onPlayTracks = { l, i -> engine.playQueue(l, i); tab = null })
-            PowerampTab.SEARCH -> SearchGated(library, track, style, onPlay = { engine.playQueue(library, it); tab = null }, onPlayList = { l, i -> engine.playQueue(l, i); tab = null })
+            PowerampTab.SEARCH -> SearchGated(library, track, style, under = tab == null, onPlay = { engine.playQueue(library, it); tab = null }, onPlayList = { l, i -> engine.playQueue(l, i); tab = null })
             PowerampTab.EFFECTS -> EffectsScreen(engine.equalizer, style, engine = engine, ui = eqUi)
             PowerampTab.QUEUE -> QueueScreen(
                 tracks = st.queue,
@@ -244,6 +244,11 @@ fun PowerampApp(
         if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxWidth().graphicsLayer { translationY = pullOffset + 8.dp.toPx(); alpha = (pullOffset / 60f).coerceIn(0f, 1f) }, contentAlignment = Alignment.TopCenter) {
             Box(Modifier.size(width = 44.dp, height = 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .65f)))
         }
+        // a bright canvas (a white wall, a light sky) left the title, the round buttons, the chips and the tabs at the bottom grey on grey:
+        // a soft dark shade at the top and a deeper one over the lower half keeps them readable on any canvas, the canvas itself stays clear in the middle
+        if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullOffset }.background(
+            androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = .38f), .16f to Color.Transparent, .38f to Color.Transparent,
+                .62f to Color.Black.copy(alpha = .42f), 1f to Color.Black.copy(alpha = .72f))))
         // the video whole, in the middle (a tap anywhere puts it back behind the page)
         if (tab == null && onlineNow && videoFront.front)
             com.umutk.pulse.extras.music.VideoCanvasLayer(st.current?.path, st.isPlaying, { engine.positionMs }, front = true,
@@ -269,7 +274,7 @@ fun PowerampApp(
                             hasPrev = prevIdx >= 0,
                             hasNext = nextIdx >= 0,
                             playing = st.isPlaying,
-                            positionMs = pos,
+                            positionMs = { pos },
                             durationMs = dur,
                             style = style,
                             onSeek = { engine.seekTo(it); pos = it },
@@ -288,10 +293,10 @@ fun PowerampApp(
                                 }
                             },
                             onRepeatMode = { engine.player.repeatMode = it },
-                            // the whole library from the first track; shuffled starts it in a random order
+                            // a new order for this queue only, every press (the shuffle setting is not switched); Play all goes in order
                             onPlayAll = { shuffled ->
-                                engine.player.shuffleModeEnabled = shuffled
-                                engine.playQueue(library, 0)
+                                if (shuffled) { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); engine.playQueue(library.shuffled(), 0) }
+                                else { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); engine.playQueue(library, 0) }
                             },
                             onOpenEffects = { tab = PowerampTab.EFFECTS },
                             rating = track?.let { ratings[it.path] } ?: 0,
@@ -303,7 +308,7 @@ fun PowerampApp(
                             onLyrics = { lyricsOpen = true },
                             onLyricsDismiss = { lyricsOpen = false },
                             onPageOffset = { pullShown = it; pullOffset = it },
-                            onPullDown = { tab = lastTab ?: PowerampTab.LIBRARY },
+                            onPullDown = { com.umutk.pulse.extras.music.MusicNav.pulledBackAt = android.os.SystemClock.uptimeMillis(); tab = lastTab ?: PowerampTab.LIBRARY },
                             // no suggestions under the player: the now playing page is one screen and does not scroll
                             lyricsOpen = lyricsOpen,
                             onEditTags = { tagEdit = true },
@@ -355,13 +360,13 @@ fun PowerampApp(
 
 /** Search is an ad-gated feature in the play build: one short ad opens it for 30 minutes. The foss build and Premium open it at once. */
 @Composable
-private fun SearchGated(library: List<Track>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, onPlayList: (List<Track>, Int) -> Unit) {
+private fun SearchGated(library: List<Track>, current: Track?, style: PowerampStyle, under: Boolean = false, onPlay: (Int) -> Unit, onPlayList: (List<Track>, Int) -> Unit) {
     val ctx = LocalContext.current
     val free = !com.umutk.pulse.ads.PulseAds.ENABLED || com.umutk.pulse.ads.Premium.on(ctx)
     var unlocked by remember { mutableStateOf(free || com.umutk.pulse.ads.AdUnlocks.isOpen(ctx, com.umutk.pulse.ads.AdUnlocks.PASS) || com.umutk.pulse.ads.AdUnlocks.isOpen(ctx, "search")) }
     val gate = com.umutk.pulse.ads.rememberAdGate(tr("Search", "Arama"), tr("Watch a short ad to search your music.", "Müziğinde arama yapmak için kısa bir reklam izle."), key = "search", minutes = 30)
     if (unlocked) {
-        SearchScreen(library, current, style, onPlay = onPlay, onPlayList = onPlayList)
+        SearchScreen(library, current, style, onPlay = onPlay, onPlayList = onPlayList, autoKeyboard = !under)
     } else {
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             com.umutk.pulse.PButton(tr("Watch an ad to search", "Aramak için reklam izle"), onClick = { gate { unlocked = true } })

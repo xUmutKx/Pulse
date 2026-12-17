@@ -82,6 +82,7 @@ class AlarmAudioService : Service() {
     private var snoozeTickerJob: Job? = null
 
     private var snoozeTriggerAtMillis: Long = 0L
+    private var snoozeTotalMillis: Long = 0L
 
     private var isSnoozed: Boolean = false
 
@@ -580,6 +581,7 @@ class AlarmAudioService : Service() {
     private fun enterSnoozedState(snoozeMinutes: Int) {
         isSnoozed = true
         snoozeTriggerAtMillis = System.currentTimeMillis() + snoozeMinutes * 60_000L
+        snoozeTotalMillis = snoozeMinutes * 60_000L
         val notification = buildSnoozedNotification(snoozeMinutes)
         try {
             startForeground(
@@ -663,7 +665,10 @@ class AlarmAudioService : Service() {
             )
 
         runCatching { builder.addExtras(buildSnoozeExtras(primary, secondary)) }
-        return builder.build()
+        // Android 16 Live Update: the snooze ticks down in the status-bar chip, with a bar of the snooze that is left
+        val totalSec = (snoozeTotalMillis / 1_000L).toInt()
+        return nowBar.promote(builder.build(), countdown, snoozeTriggerAtMillis.takeIf { it > 0L }, countDown = true,
+            total = totalSec, done = (totalSec - totalSeconds.toInt()).coerceIn(0, totalSec.coerceAtLeast(0)), accent = accentArgb)
     }
 
     private fun formatSnoozeTargetTime(triggerAtMillis: Long): String {

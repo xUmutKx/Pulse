@@ -100,7 +100,7 @@ fun CodeHome(back: () -> Unit) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { menu = !menu }, contentAlignment = Alignment.Center) { PIcon("menu", Color.White, 22.dp) }
-            Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", Color.White, 22.dp) }
+            // no back arrow on the home page (system/gesture back still leaves); the menu is the way around
             Text(tr("Code", "Kod"), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f).padding(start = 6.dp))
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

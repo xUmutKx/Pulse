@@ -26,6 +26,10 @@ data class Bookmark(
     val opened: Long = 0L,
     val source: String = "",
     val fetched: Boolean = false,
+    /** A short summary of the page (the simple one, or Pulse AI's). */
+    val summary: String = "",
+    /** When a reminder rings for this link (0: none). */
+    val remind: Long = 0L,
 ) {
     val host: String get() = Bookmarks.hostOf(url)
     val shownTitle: String get() = title.ifBlank { host.ifBlank { url } }
@@ -36,6 +40,8 @@ data class Bookmark(
         put("id", id); put("url", url); put("title", title); put("note", note); put("desc", desc); put("image", image)
         put("tags", JSONArray(tags)); put("topic", topic); put("state", state); put("fav", fav)
         put("added", added); put("opened", opened); put("source", source); put("fetched", fetched)
+        if (summary.isNotBlank()) put("summary", summary)
+        if (remind > 0) put("remind", remind)
     }
 
     companion object {
@@ -47,6 +53,7 @@ data class Bookmark(
                 o.optString("id").ifBlank { UUID.randomUUID().toString() }, url, o.optString("title"), o.optString("note"), o.optString("desc"), o.optString("image"),
                 tags, o.optString("topic"), o.optString("state", "inbox").takeIf { it in setOf("inbox", "later", "done") } ?: "inbox", o.optBoolean("fav"),
                 o.optLong("added", System.currentTimeMillis()), o.optLong("opened"), o.optString("source"), o.optBoolean("fetched"),
+                summary = o.optString("summary"), remind = o.optLong("remind"),
             )
         }
     }

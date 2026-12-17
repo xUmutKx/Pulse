@@ -75,3 +75,19 @@ fun android.widget.RemoteViews.tintList(viewId: Int, method: String, csl: androi
 }
 fun android.widget.RemoteViews.layoutWidth(viewId: Int, size: Float, unit: Int) { if (android.os.Build.VERSION.SDK_INT >= 31) setViewLayoutWidth(viewId, size, unit) }  // api-ok
 fun android.widget.RemoteViews.layoutHeight(viewId: Int, size: Float, unit: Int) { if (android.os.Build.VERSION.SDK_INT >= 31) setViewLayoutHeight(viewId, size, unit) }  // api-ok
+
+/**
+ * True while the screen that draws this is in front (started). Location, sensors and other live updates are keyed on it, so they stop when the app goes to
+ * the background even if the page is still composed (the GPS stayed on behind a page left open).
+ */
+@androidx.compose.runtime.Composable
+fun rememberInFront(): Boolean {
+    @Suppress("DEPRECATION") val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    val on = androidx.compose.runtime.remember(owner) { androidx.compose.runtime.mutableStateOf(owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) }
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val o = androidx.lifecycle.LifecycleEventObserver { _, _ -> on.value = owner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) }
+        owner.lifecycle.addObserver(o)
+        onDispose { owner.lifecycle.removeObserver(o) }
+    }
+    return on.value
+}

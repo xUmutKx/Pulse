@@ -200,6 +200,15 @@ object Backdrop {
     private fun sizeFor(c: Context) { val m = c.resources.displayMetrics; MAX = maxOf(m.widthPixels, m.heightPixels).coerceIn(1280, 2880) }
 
     private fun decodeRes(c: Context, id: Int): Bitmap? {
+        // the downloaded 4K picture first: the one inside the app is a small copy (it looked like a stretched preview)
+        com.umutk.pulse.extras.store.HdWalls.file(c, id)?.let { f ->
+            val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(f.path, o)
+            o.inSampleSize = sample(o.outWidth, o.outHeight); o.inJustDecodeBounds = false
+            BitmapFactory.decodeFile(f.path, o)?.let { return it }
+        }
+        // not downloaded yet: it is fetched now, and this picture is drawn again once it is in
+        com.umutk.pulse.extras.store.HdWalls.packFor("win11")?.first?.let { com.umutk.pulse.extras.store.PackAuto.ensure(c, it) }
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeResource(c.resources, id, o)
         o.inSampleSize = sample(o.outWidth, o.outHeight); o.inJustDecodeBounds = false

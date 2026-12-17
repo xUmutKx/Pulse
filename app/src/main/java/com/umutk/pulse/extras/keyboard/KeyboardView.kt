@@ -758,6 +758,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
     // "save this login?" on the keys, not in a notification: the bar shows it while the answer is open (ten minutes)
     val ask = LoginSaver.live()
     if (ask != null && st.panel == "keys" && !st.incognito) { LoginAskBar(th, ask); return }
+    // Ctrl+A selected everything: Copy and Cut straight away, the cross puts the bar away
+    if (st.copyAsk && st.panel == "keys") { CopyAskBar(th, st, act); return }
     // the emoji page: the bar above takes the categories, with only a back button at its left
     if (st.panel == "emoji") {
         val eth = emojiTh(th)
@@ -933,7 +935,22 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                                 }
                             } }
                             // a file: a small black tile with the colour and glyph of its kind (the same as in Files); the letters of its kind when the kind has none
-                            if (st.shotThumb == null && !st.shotVideo && st.shotFile.isNotEmpty()) {
+                            // several files copied at once (archives, documents): their tiles side by side, a little overlapped, with the count
+                            if (st.shotThumb == null && !st.shotVideo && st.shotExts.size > 1) Box {
+                                Row(horizontalArrangement = Arrangement.spacedBy((-8).dp), verticalAlignment = Alignment.CenterVertically) {
+                                    st.shotExts.take(4).forEach { ext ->
+                                        val b = com.umutk.pulse.features.exBadgeOf(ext)
+                                        val tn = b?.first ?: th.sub
+                                        Box(Modifier.size(30.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black).border(1.dp, tn.copy(alpha = .6f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                                            if (b != null) Icon(b.second, null, tint = tn, modifier = Modifier.size(18.dp))
+                                            else Text(ext.take(3), color = tn, fontSize = 9.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, maxLines = 1)
+                                        }
+                                    }
+                                }
+                                Text("${st.shotExts.size}", color = th.onAccent, fontSize = 10.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                    modifier = Modifier.align(Alignment.BottomEnd).offset(4.dp, 2.dp).background(th.accent, CircleShape).padding(horizontal = 5.dp, vertical = 1.dp))
+                            }
+                            else if (st.shotThumb == null && !st.shotVideo && st.shotFile.isNotEmpty()) {
                                 val badge = com.umutk.pulse.features.exBadgeOf(st.shotFile)
                                 val tint = badge?.first ?: th.sub
                                 Box(Modifier.size(30.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black).border(1.dp, tint.copy(alpha = .6f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
@@ -1183,6 +1200,22 @@ private fun LoginAskBar(th: KbTheme, ask: LoginSaver.Pending) {
     }
 }
 
+/** The bar after Ctrl+A: Copy (filled), Cut, and a cross. */
+@Composable
+private fun CopyAskBar(th: KbTheme, st: KbState, act: KbActions) {
+    LaunchedEffect(Unit) { kotlinx.coroutines.delay(12_000); st.copyAsk = false }
+    Row(Modifier.fillMaxWidth().height(kbBarHeight()).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(kbIcon(th, "SelectAll"), null, tint = th.sub, modifier = Modifier.size(18.dp))
+        Text(tr("All selected", "Tümü seçili"), color = th.text, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
+        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(th.accent).clickable { st.copyAsk = false; act.edit("copy") }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(kbIcon(th, "ContentCopy"), null, tint = th.onAccent, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
+            Text(tr("Copy", "Kopyala"), color = th.onAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        }
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { st.copyAsk = false; act.edit("cut") }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "ContentCut"), null, tint = th.text, modifier = Modifier.size(18.dp)) }
+        Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { st.copyAsk = false }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, tint = th.sub, modifier = Modifier.size(20.dp)) }
+    }
+}
+
 @Composable
 private fun BarIcon(th: KbTheme, icon: ImageVector, on: Boolean = false, onClick: () -> Unit) {
     Box(Modifier.size(minOf(44.dp, kbBarHeight())).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
@@ -1197,7 +1230,7 @@ internal fun toolIcon(th: KbTheme, id: String): ImageVector = when (id) {
     "incognito" -> kbIcon(th, "VisibilityOff"); "arrows" -> kbIcon(th, "OpenWith"); "proRow" -> kbIcon(th, "Dashboard"); "keyset" -> kbIcon(th, "Keyboard"); "numbers" -> kbIcon(th, "Pin")
     "layout" -> kbIcon(th, "Dashboard")
     "theme" -> kbIcon(th, "Palette"); "settings" -> kbIcon(th, "Settings"); "lang", "languages" -> kbIcon(th, "Language"); "onehand" -> kbIcon(th, "TouchApp"); "float" -> kbIcon(th, "OpenWith"); "keyPreview" -> kbIcon(th, "Search"); "toys" -> kbIcon(th, "Dashboard"); "findFile" -> kbIcon(th, "Search"); "cursorLeft" -> kbIcon(th, "ArrowBack"); "cursorRight" -> kbIcon(th, "ArrowForward")
-    "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix", "aiWrite" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome
+    "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix", "aiWrite" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome; "tidy" -> kbIcon(th, "Spellcheck")
     "passgen" -> Icons.Rounded.Key; "case" -> Icons.Rounded.Spellcheck; "lineStart" -> Icons.Rounded.ChevronLeft; "lineEnd" -> Icons.Rounded.ChevronRight; "apps" -> Icons.Rounded.Apps; "emojimix" -> kbIcon(th, "EmojiEmotions"); "torch" -> Icons.Rounded.FlashlightOn; "websearch" -> Icons.Rounded.Search; "alarm" -> Icons.Rounded.Alarm; "voice" -> Icons.Rounded.Mic; "translate" -> Icons.Rounded.Translate; "email" -> Icons.Rounded.AlternateEmail; else -> kbIcon(th, "Keyboard")
 }
 
@@ -1865,7 +1898,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 corner != null && !(KeyboardPrefs.circleGestures && maxOut > 30.dp.toPx() && (curRoot - startRoot).getDistance() < 16.dp.toPx()) -> { st.touch = null; if (corner.startsWith("@")) a.extraKey(corner.drop(1)) else a.type(corner) }
                                 key.kind == KeyKind.DELETE -> if (quick) a.quickDeleteEnd(true) else if (delRepeats == 0) a.backspace()
                                 glide && seq.length >= 3 -> a.glide(seq.toString())
-                                glide && key.alts.isNotEmpty() && KeyboardPrefs.flick && up > 24.dp.toPx() -> a.type(key.alts[0])
+                                glide && key.alts.isNotEmpty() && KeyboardPrefs.flick && up > KeyboardPrefs.keyDead.dp.toPx() -> a.type(key.alts[0])
                                 glide -> a.type(key.label)
                                 long && sel >= 0 && key.alts.isNotEmpty() -> a.type(key.alts[sel.coerceIn(0, key.alts.lastIndex)])
                                 assistantHold && !spaceDragged -> a.menu("assistant")
@@ -1876,7 +1909,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                         // a quick flick upwards types the first long-press character
                                         st.touch = if (key.kind == KeyKind.CHAR) curRoot else null
                                         if (KeyboardPrefs.holdShiftSymbols && st.shiftDown && key.alts.isNotEmpty()) { st.shiftUsed = true; st.touch = null; a.type(key.alts[0]) }
-                                        else if (KeyboardPrefs.flick && key.alts.isNotEmpty() && up > 24.dp.toPx() && big) { st.touch = null; a.type(key.alts[0]) } else a.type(hitTo ?: key.label)
+                                        else if (KeyboardPrefs.flick && key.alts.isNotEmpty() && up > KeyboardPrefs.keyDead.dp.toPx() && big) { st.touch = null; a.type(key.alts[0]) } else a.type(hitTo ?: key.label)
                                     }
                                     KeyKind.MULTI -> {
                                         val (ch, again) = MultiTap.press(key.label)
@@ -1904,7 +1937,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 if (KeyboardPrefs.keyPopups) st.preview = KbPreview(rect, if (t != null) KeyCorners.show(t) else key.label)
                             }
                             // a swipe over the letters: the keys it passes spell the word
-                            canGlide && !long && (glide || (curRoot - startRoot).getDistance() > 30.dp.toPx()) -> {
+                            canGlide && !long && (glide || (curRoot - startRoot).getDistance() > (KeyboardPrefs.keyDead + 6).dp.toPx()) -> {
                                 if (!glide) { glide = true; st.preview = null; seq.append(KeyboardLayouts.lower(key.label, st.lang)); st.trail = listOf(startRoot) }
                                 st.letterRects.entries.firstOrNull { it.value.contains(curRoot) }?.key?.let { l -> if (seq.isEmpty() || seq.last().toString() != l) seq.append(l) }
                                 if (st.trail.size < 400) st.trail = st.trail + curRoot
@@ -2002,14 +2035,14 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     // corner swipes: the small labels on the corners say what a swipe toward them gives
                     if (((isLetter && KeyboardPrefs.corners) || (!isLetter && cornerKey)) && KeyboardPrefs.cornerHints && st.page == 0 && !small) KeyCorners.of(k.label)?.let { cc ->
                         val ink = th.text.copy(alpha = .6f)
-                        if (cc.nw.isNotEmpty()) Text(KeyCorners.glyph(cc.nw) ?: KeyCorners.show(cc.nw), color = ink, fontSize = if (KeyCorners.glyph(cc.nw) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.nw) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.TopStart).padding(top = 2.dp, start = 4.dp))
-                        if (cc.ne.isNotEmpty()) Text(KeyCorners.glyph(cc.ne) ?: KeyCorners.show(cc.ne), color = ink, fontSize = if (KeyCorners.glyph(cc.ne) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.ne) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp))
-                        if (cc.sw.isNotEmpty()) Text(KeyCorners.glyph(cc.sw) ?: KeyCorners.show(cc.sw), color = ink, fontSize = if (KeyCorners.glyph(cc.sw) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.sw) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomStart).padding(bottom = 1.dp, start = 4.dp))
-                        if (cc.se.isNotEmpty()) Text(KeyCorners.glyph(cc.se) ?: KeyCorners.show(cc.se), color = ink, fontSize = if (KeyCorners.glyph(cc.se) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.se) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomEnd).padding(bottom = 1.dp, end = 4.dp))
-                        if (cc.s.isNotEmpty()) Text(KeyCorners.glyph(cc.s) ?: KeyCorners.show(cc.s), color = ink, fontSize = if (KeyCorners.glyph(cc.s) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.s) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp))
-                        if (cc.n.isNotEmpty()) Text(KeyCorners.glyph(cc.n) ?: KeyCorners.show(cc.n), color = ink, fontSize = if (KeyCorners.glyph(cc.n) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.n) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
-                        if (cc.w.isNotEmpty()) Text(KeyCorners.glyph(cc.w) ?: KeyCorners.show(cc.w), color = ink, fontSize = if (KeyCorners.glyph(cc.w) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.w) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
-                        if (cc.e.isNotEmpty()) Text(KeyCorners.glyph(cc.e) ?: KeyCorners.show(cc.e), color = ink, fontSize = if (KeyCorners.glyph(cc.e) != null) 11.sp else 9.sp, fontFamily = if (KeyCorners.glyph(cc.e) != null) kbIconFont else null, maxLines = 1, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
+                        if (cc.nw.isNotEmpty()) CornerLabel(cc.nw, ink, Modifier.align(Alignment.TopStart).padding(top = 2.dp, start = 4.dp))
+                        if (cc.ne.isNotEmpty()) CornerLabel(cc.ne, ink, Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 4.dp))
+                        if (cc.sw.isNotEmpty()) CornerLabel(cc.sw, ink, Modifier.align(Alignment.BottomStart).padding(bottom = 1.dp, start = 4.dp))
+                        if (cc.se.isNotEmpty()) CornerLabel(cc.se, ink, Modifier.align(Alignment.BottomEnd).padding(bottom = 1.dp, end = 4.dp))
+                        if (cc.s.isNotEmpty()) CornerLabel(cc.s, ink, Modifier.align(Alignment.BottomCenter).padding(bottom = 1.dp))
+                        if (cc.n.isNotEmpty()) CornerLabel(cc.n, ink, Modifier.align(Alignment.TopCenter).padding(top = 2.dp))
+                        if (cc.w.isNotEmpty()) CornerLabel(cc.w, ink, Modifier.align(Alignment.CenterStart).padding(start = 4.dp))
+                        if (cc.e.isNotEmpty()) CornerLabel(cc.e, ink, Modifier.align(Alignment.CenterEnd).padding(end = 4.dp))
                     }
                     if (!KeyboardPrefs.corners && !special && k.alts.isNotEmpty() && KeyboardPrefs.longPressSymbols && !small && k.alts.first().length == 1 && k.alts.first()[0].isDigit()) {
                         Text(k.alts.first(), color = th.text.copy(alpha = .75f), fontSize = 11.sp, modifier = Modifier.align(Alignment.TopEnd).padding(top = 2.dp, end = 5.dp))
@@ -2908,14 +2941,16 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                     }
                 }
             }
-            items(shown.filter { it.image == null }, key = { it.id }) { it2 ->
+            // the copied texts under the pictures, two side by side by default (the column count of the clipboard's settings); one column keeps the roomy rows
+            val cols = KeyboardPrefs.clipCols.coerceIn(1, 3)
+            val textRow: @Composable (ClipItem, Modifier) -> Unit = { it2, cellMod ->
                 // roomy rows; a swipe to the right deletes the item, a swipe to the left makes a shortcut of it
                 var dx by remember(it2.id) { mutableFloatStateOf(0f) }
                 // a pinned item asks a second slide before it goes (the first one marks it red for three seconds)
                 var armed by remember(it2.id) { mutableStateOf(false) }
                 LaunchedEffect(armed) { if (armed) { kotlinx.coroutines.delay(3000); armed = false } }
                 val threshold = with(LocalDensity.current) { 90.dp.toPx() }
-                Box(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+                Box(cellMod.padding(horizontal = if (cols > 1) 3.dp else 6.dp, vertical = 4.dp)) {
                     // what the swipe will do shows behind the row
                     if (dx > 8f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(Color(0xFFD32F2F)), contentAlignment = Alignment.CenterStart) { Icon(kbIcon(th, "Close"), null, tint = Color.White, modifier = Modifier.padding(start = 16.dp).size(22.dp)) }
                     if (dx < -8f) Box(Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)).background(th.accent), contentAlignment = Alignment.CenterEnd) { Icon(kbIcon(th, "TouchApp"), null, tint = Color.White, modifier = Modifier.padding(end = 16.dp).size(22.dp)) }
@@ -2940,9 +2975,12 @@ private fun ClipPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                             if (it2.image != null) ClipThumb(it2.image) else Text(it2.text.take(240), color = th.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(clipStamp(it2.time), color = th.sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
                         }
-                        Text(ago(now - it2.time), color = th.sub, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
+                        if (cols == 1) Text(ago(now - it2.time), color = th.sub, fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
+            }
+            items(shown.filter { it.image == null }.chunked(cols), key = { r -> r.first().id }) { r ->
+                Row(Modifier.fillMaxWidth().padding(horizontal = if (cols > 1) 3.dp else 0.dp)) { r.forEach { textRow(it, Modifier.weight(1f)) }; repeat(cols - r.size) { Spacer(Modifier.weight(1f)) } }
             }
         }
         if (searching) KeysPanel(th, st, act, keyH)
@@ -3527,7 +3565,7 @@ private fun emojiTh(th: KbTheme): KbTheme {
 /** The preview of the copied item held in the bar's right slot: the whole text (scrolls), the picture large, a video with a small playing animation. */
 @Composable
 private fun SlotPreview(st: KbState, th: KbTheme) {
-    val close = { st.previewText = null; st.previewShot = false }
+    val close = { st.previewText = null; st.previewShot = false; st.previewList = emptyList() }
     // the picture in its real size (the bar keeps a small one), up to 1600 px; HEIC and the other formats the phone reads come through the decoder too
     val path = st.previewPath
     val big by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, path, st.previewShot) {
@@ -3561,7 +3599,26 @@ private fun SlotPreview(st: KbState, th: KbTheme) {
     androidx.compose.ui.window.Popup(popupPositionProvider = place, onDismissRequest = close, properties = androidx.compose.ui.window.PopupProperties(focusable = false, clippingEnabled = false)) {
         Box(Modifier.padding(8.dp).widthIn(max = maxW).clip(RoundedCornerShape(16.dp)).background(th.bg).border(1.dp, th.text.copy(alpha = .18f), RoundedCornerShape(16.dp)).clickable { close() }.padding(10.dp), contentAlignment = Alignment.Center) {
             val txt = st.previewText
-            if (txt != null) Text(txt, color = th.text, fontSize = 14.sp, maxLines = 14, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()))
+            val many = st.previewList
+            // a stack of files: what is in it, one row each (its kind, its name, its size); a tap on the bar sends them all
+            if (txt == null && many.size > 1) Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState())) {
+                Text(com.umutk.pulse.tr("${many.size} files", "${many.size} dosya"), color = th.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 2.dp, bottom = 6.dp))
+                many.forEach { p ->
+                    val f = java.io.File(p)
+                    val ext = f.extension.uppercase().take(4).ifEmpty { "FILE" }
+                    val b = com.umutk.pulse.features.exBadgeOf(ext)
+                    val tn = b?.first ?: th.sub
+                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black).border(1.dp, tn.copy(alpha = .6f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
+                            if (b != null) Icon(b.second, null, tint = tn, modifier = Modifier.size(16.dp))
+                            else Text(ext.take(3), color = tn, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                        }
+                        Text(f.name, color = th.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+                        Text(kbSize(f.length()), color = th.sub, fontSize = 12.sp, maxLines = 1)
+                    }
+                }
+            }
+            else if (txt != null) Text(txt, color = th.text, fontSize = 14.sp, maxLines = 14, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.heightIn(max = 260.dp).verticalScroll(rememberScrollState()))
             else (big ?: st.shotThumb)?.let { bmp ->
                 val ratio = (bmp.width.toFloat() / bmp.height.coerceAtLeast(1)).coerceIn(.3f, 3f)
                 Box(Modifier.heightIn(max = 336.dp).fillMaxWidth().aspectRatio(ratio).clip(RoundedCornerShape(10.dp))
@@ -3577,6 +3634,8 @@ private fun SlotPreview(st: KbState, th: KbTheme) {
     }
 }
 
+
+private fun kbSize(b: Long): String = when { b >= 1L shl 30 -> "%.1f GB".format(b / 1073741824.0); b >= 1L shl 20 -> "%.1f MB".format(b / 1048576.0); b >= 1024 -> "${b / 1024} KB"; else -> "$b B" }
 
 /** The apps of the phone in the keyboard (from WM Keyboard's idea, MIT): a tap opens one; the letters typed before the cursor filter the list. */
 @Composable
@@ -3646,3 +3705,13 @@ private fun SlotVideo(path: String, modifier: Modifier, full: Boolean = false) {
 
 /** A suggestion too long for its slot even in small letters: cut, with a hyphen where it was cut. */
 private fun slotFit(s: String): String = if (s.length <= 17) s else s.take(16).trimEnd() + "-"
+
+
+/** A corner's label: the arrow functions are drawn as arrow icons, the others as their glyph or short name. */
+@Composable
+private fun CornerLabel(raw: String, ink: Color, modifier: Modifier) {
+    val arrow = when (raw) { "@left" -> Icons.Rounded.ArrowBack; "@right" -> Icons.Rounded.ArrowForward; "@up" -> Icons.Rounded.ArrowUpward; "@down" -> Icons.Rounded.ArrowDownward; else -> null }
+    if (arrow != null) { Icon(arrow, null, tint = ink, modifier = modifier.size(12.dp)); return }
+    val g = KeyCorners.glyph(raw)
+    Text(g ?: KeyCorners.show(raw), color = ink, fontSize = if (g != null) 11.sp else 9.sp, fontFamily = if (g != null) kbIconFont else null, maxLines = 1, modifier = modifier)
+}

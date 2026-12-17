@@ -65,8 +65,9 @@ class OrientationController(private val activity: Activity) {
 
     /** Leave the player's forced orientation and follow the device again. */
     fun exitFullscreen() {
-        // leaving full screen goes back to upright even when the rotation is locked (to landscape or portrait); with auto-rotate on the device is followed
-        forced = if (autoRotateOn()) null else Forced.Portrait
+        // leaving full screen goes back to upright, as YouTube does: held sideways the page would turn full screen again (or squeeze the player);
+        // the device is followed again once it is held upright (with auto-rotate on)
+        forced = Forced.Portrait
         apply()
     }
 
@@ -132,13 +133,29 @@ fun SystemBarsHidden(hidden: Boolean) {
             }
         }
 
-        if (hidden) {
+        fun hideBars() {
             controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller?.hide(WindowInsetsCompat.Type.systemBars())
+        }
+        // back in the app (or after a dialog, the notification shade, the recents screen) the system shows the bars again: in full screen they are hidden
+        // once more, so the status bar no longer sits over the top of the video until the page is refreshed
+        val focus = android.view.ViewTreeObserver.OnWindowFocusChangeListener { has -> if (has && hidden) hideBars() }
+        val owner = activity as? androidx.lifecycle.LifecycleOwner
+        val resumed = androidx.lifecycle.LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_RESUME && hidden) hideBars() }
+        if (hidden) {
+            hideBars()
+            view.viewTreeObserver.addOnWindowFocusChangeListener(focus)
+            owner?.lifecycle?.addObserver(resumed)
         } else {
             restoreBars()
         }
-        onDispose { restoreBars() }
+        onDispose {
+            if (hidden) {
+                runCatching { view.viewTreeObserver.removeOnWindowFocusChangeListener(focus) }
+                owner?.lifecycle?.removeObserver(resumed)
+            }
+            restoreBars()
+        }
     }
 }
 

@@ -76,6 +76,8 @@ class PShape(
     val el: Element, val kind: String, val x: Float, val y: Float, val w: Float, val h: Float, val rot: Float, val geom: String,
     val fill: Int?, val line: Int?, val lineW: Float, val paras: List<PPara>, val anchor: Int, val ins: FloatArray,
     val media: String?, val table: List<List<PCell>>?, val colW: List<Float>, val rowH: List<Float>, val ph: Boolean,
+    /** a video or sound in the slide: a part of the file ("ppt/media/…") or an address; [link]: where a tap on the shape goes (a web address or "#slide:N") */
+    val video: String? = null, val link: String? = null,
 )
 class PRender(val bg: Int, val shapes: List<PShape>)
 class PptSlide(var part: String, var rId: String, var sid: Int, var isNew: Boolean)
@@ -103,6 +105,19 @@ class PptModel(val file: File) {
 
     fun bytes(n: String): ByteArray? = blobs[n] ?: runCatching { zip.getEntry(n)?.takeIf { it.size < 40_000_000 }?.let { e -> zip.getInputStream(e).use { it.readBytes() } } }.getOrNull()
     fun doc(n: String): Document? = if (docs.containsKey(n)) docs[n] else (bytes(n)?.let { runCatching { pptDom(it) }.getOrNull() }).also { docs[n] = it }
+    /** The links of a part that point outside the file (web addresses, videos on the web): id -> address. */
+    fun extRels(part: String): Map<String, String> =
+        doc(pptRelsPath(part))?.documentElement?.kids("Relationship")?.filter { it.getAttribute("TargetMode") == "External" }
+            ?.associate { it.getAttribute("Id") to it.getAttribute("Target") } ?: emptyMap()
+
+    /** A part copied out to a file (a video of any size, streamed), so a player can open it. */
+    fun extract(n: String, dir: File): File? = runCatching {
+        val e = zip.getEntry(n) ?: return@runCatching null
+        val f = File(dir, "ppt_" + n.substringAfterLast('/'))
+        if (!f.exists() || f.length() != e.size) zip.getInputStream(e).use { i -> f.outputStream().use { i.copyTo(it) } }
+        f
+    }.getOrNull()
+
     fun rels(part: String): List<Triple<String, String, String>> =
         doc(pptRelsPath(part))?.documentElement?.kids("Relationship")?.filter { it.getAttribute("TargetMode") != "External" }
             ?.map { Triple(it.getAttribute("Id"), it.getAttribute("Type"), pptResolve(part, it.getAttribute("Target"))) } ?: emptyList()
@@ -264,7 +279,24 @@ class PptModel(val file: File) {
             } else return null
         }
         val kind = when { table != null -> "tbl"; media != null || e.localName == "pic" -> "pic"; else -> "sp" }
-        return PShape(e, kind, r[0], r[1], r[2], r[3], rot, geom, fill, line, lw, paras, anchor, ins, media, table, cw, rh, ph != null)
+        // a video or sound: the slide's own media part (p14:media / videoFile r:link), else a web address
+        val nvPr = e.k("nvPicPr", "nvPr")
+        val ext = if (nvPr != null || e.localName == "sp") extRels(part) else emptyMap()
+        val video: String? = nvPr?.let { n ->
+            val ids = listOfNotNull(n.k("videoFile")?.getAttributeNS(NS_R, "link"), n.k("audioFile")?.getAttributeNS(NS_R, "link"),
+                n.k("extLst")?.kids("ext")?.firstNotNullOfOrNull { x -> x.kids().firstOrNull { it.localName == "media" }?.getAttributeNS(NS_R, "embed") })
+                .filter { it.isNotEmpty() }
+            ids.firstNotNullOfOrNull { id -> rl.firstOrNull { it.first == id && (it.second.endsWith("/media") || it.second.endsWith("/video") || it.second.endsWith("/audio")) }?.third ?: ext[id] }
+        }
+        // a link: on the shape itself, else on its first linked run (a web address, or a jump to a slide)
+        val hl = (e.k("nvSpPr", "cNvPr") ?: e.k("nvPicPr", "cNvPr"))?.k("hlinkClick")
+            ?: body?.kids("p")?.firstNotNullOfOrNull { p -> p.kids("r").firstNotNullOfOrNull { it.k("rPr", "hlinkClick") } }
+        val link: String? = hl?.let { h ->
+            val id = h.getAttributeNS(NS_R, "id")
+            ext[id] ?: rl.firstOrNull { it.first == id }?.third?.let { t -> slides.indexOfFirst { it.part == t }.takeIf { it >= 0 }?.let { "#slide:$it" } }
+                ?: h.getAttribute("action").takeIf { it.contains("nextslide") }?.let { "#next" }
+        }
+        return PShape(e, kind, r[0], r[1], r[2], r[3], rot, geom, fill, line, lw, paras, anchor, ins, media, table, cw, rh, ph != null, video, link)
     }
 
     private fun para(p: Element, chain: List<Element>, c: Ctx, type: String, isPh: Boolean, scale: Float): PPara {

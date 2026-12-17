@@ -130,24 +130,15 @@ jobs:
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)/sdkmanager
           yes | "$SDKMANAGER" --licenses > /dev/null
           "$SDKMANAGER" "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null
-      # Pulse AI's engines: llama.cpp and whisper.cpp at the commits their JNI was written against (built into the app for arm64)
-      - name: llama.cpp and whisper.cpp sources
+      # Pulse AI's speech to text: whisper.cpp at the commit its JNI was written against (chat runs on LiteRT-LM, a Maven library)
+      - name: whisper.cpp source
         if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
         env:
-          LLAMA_COMMIT: a691b2345844ce1b430201fc5fd404ce062e05f2
           WHISPER_COMMIT: f92e1e4d1056700c39d4e86c1140f0a088fe1ab6
         run: |
           mkdir -p localai/vendor && cd localai/vendor
-          for r in "llama.cpp $LLAMA_COMMIT" "whisper.cpp $WHISPER_COMMIT"; do
-            set -- $r
-            git init -q "$1" && git -C "$1" remote add origin "https://github.com/ggml-org/$1.git"
-            git -C "$1" fetch -q --depth 1 origin "$2" && git -C "$1" checkout -q FETCH_HEAD
-          done
-          # Pulse AI: only the Android CPU variants up to armv8.2 are built into the APK (the armv8.6 and armv9 ones are about 6.5 MB of
-          # the app). A phone with those features runs the armv8.2 variant, which is the same code without the newest instructions.
-          f=llama.cpp/ggml/src/CMakeLists.txt   # (this step is still inside localai/vendor)
-          sed -i -E '/ggml_add_cpu_backend_variant\(android_armv(8\.6_1|9\.0_1|9\.2_1|9\.2_2)[ )]/d' "$f"
-          test "$(grep -c 'ggml_add_cpu_backend_variant(android_' "$f")" -eq 3
+          git init -q whisper.cpp && git -C whisper.cpp remote add origin https://github.com/ggml-org/whisper.cpp.git
+          git -C whisper.cpp fetch -q --depth 1 origin "$WHISPER_COMMIT" && git -C whisper.cpp checkout -q FETCH_HEAD
       # The keyboard's language model in Rust (native/kbdlm): about four times faster than the Java one. Optional: when this step fails the APK holds no libpulse_lm.so and the keyboard uses its Java code.
       - name: Rust keyboard model
         if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
@@ -200,7 +191,7 @@ jobs:
           mkdir -p out
           case "$VARIANT" in
             full)
-              # Pulse AI inside (llama.cpp chat and whisper.cpp speech to text, built natively): the longer build
+              # Pulse AI inside (LiteRT-LM chat, whisper.cpp speech to text built natively): the longer build
               G assembleFossFullRelease -x lintVitalAnalyzeFossFullRelease -x lintVitalReportFossFullRelease -x lintVitalFossFullRelease
               cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$VER.apk" ;;
             lite)

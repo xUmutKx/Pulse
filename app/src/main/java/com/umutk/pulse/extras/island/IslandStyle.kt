@@ -188,7 +188,7 @@ object IslandStyle {
 
     /** The look the island is drawn in: Pulse's own saved look (an extra app open in front changes the live one for a while). */
     fun currentLook(c: Context): String =
-        runCatching { com.umutk.pulse.ownPrefs(c, "pulse_settings").getString("theme", "win11") }.getOrNull()?.takeIf { it in LOOKS } ?: "material"
+        runCatching { com.umutk.pulse.ownPrefs(c, "pulse_settings").getString("theme", "amoled") }.getOrNull()?.takeIf { it in LOOKS } ?: "material"
 
     /** The launcher's blur strength (Settings > Look > Blur), in px for a window blur. */
     fun launcherBlurPx(c: Context): Int {

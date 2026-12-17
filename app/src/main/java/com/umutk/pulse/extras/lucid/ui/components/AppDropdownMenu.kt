@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,8 +92,9 @@ fun AppDropdownMenu(
         }
 
         FrostedBlurBox(
-            modifier = Modifier.widthIn(min = 155.dp, max = 195.dp),
-            shape = menuShape
+            modifier = Modifier.widthIn(min = 155.dp, max = 195.dp).then(if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Modifier.border(1.dp, Color.White.copy(alpha = .16f), menuShape) else Modifier),
+            shape = menuShape,
+            tintColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.Black else null
         ) {
             Column(
                 modifier = Modifier.padding(vertical = 6.dp)

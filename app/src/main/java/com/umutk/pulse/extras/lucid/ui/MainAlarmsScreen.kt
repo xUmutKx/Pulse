@@ -887,6 +887,7 @@ fun MainAlarmsScreen(
     if (showFilterDialog) {
         var draftStatus by remember { mutableStateOf(filterStatus) }
         AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showFilterDialog = false },
             title = { Text("Filter alarms") },
             text = {
@@ -965,6 +966,7 @@ private fun SortModeDialog(
     onSelect: (AlarmSortMode) -> Unit
 ) {
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         title = { Text("Sort alarms by") },
         text = {
@@ -1082,6 +1084,13 @@ private fun nextTriggerMillis(ctx: android.content.Context, alarm: AlarmEntity, 
         if (!after(now)) add(Calendar.DAY_OF_YEAR, 1)
     }
     val days = alarm.daysOfWeek
+    if (days.isEmpty() && alarm.onDate > 0L) {
+        val day = Calendar.getInstance().apply {
+            timeInMillis = alarm.onDate
+            set(Calendar.HOUR_OF_DAY, alarm.hour.coerceIn(0, 23)); set(Calendar.MINUTE, alarm.minute.coerceIn(0, 59)); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+        }
+        if (day.after(now)) return com.umutk.pulse.extras.lucid.receiver.AlarmSkip.adjust(ctx, alarm.id, alarm.hour, alarm.minute, days, day.timeInMillis, clearOld = false)
+    }
     if (days.isNotEmpty()) {
         var guard = 0
         while (guard < 8 && !days.contains(target.get(Calendar.DAY_OF_WEEK))) {
@@ -1268,6 +1277,7 @@ private fun DayFilterDialog(
     onDismiss: () -> Unit
 ) {
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         title = { Text("Filter by days") },
         text = {
@@ -1418,6 +1428,7 @@ private fun GroupEditDialog(
     val isDefault = group == AlarmEntity.DEFAULT_GROUP
 
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         shape = RoundedCornerShape(24.dp),
         title = { Text(if (isDefault) "General alarms" else "Edit group") },
@@ -1494,6 +1505,7 @@ private fun SelectionActionBar(
     ) {
         if (askDelete) {
             AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
                 onDismissRequest = { askDelete = false },
                 title = { Text("Delete the selected alarms?") },
                 text = { Text("They go to the recycle bin.") },
@@ -1574,8 +1586,8 @@ private fun SelectionActionBar(
                         )
                         SelectionAction(Icons.Outlined.CreateNewFolder, "Group", onMoveToGroup)
                         SelectionAction(Icons.Outlined.ContentCopy, "Copy", onCopy)
-                        SelectionAction(Icons.Outlined.PowerSettingsNew, "Toggle", onToggle)
                         SelectionAction(Icons.Outlined.DeleteOutline, "Delete") { askDelete = true }
+                        SelectionAction(Icons.Outlined.PowerSettingsNew, "Toggle", onToggle)
                     }
                 }
             }
@@ -1627,6 +1639,7 @@ private fun GroupAssignmentDialog(
     var newGroup by remember { mutableStateOf("") }
 
     AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
         onDismissRequest = onDismiss,
         title = { Text("Move / Add to group") },
         text = {

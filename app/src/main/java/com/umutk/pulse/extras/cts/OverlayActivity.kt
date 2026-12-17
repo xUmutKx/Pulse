@@ -69,6 +69,7 @@ class OverlayActivity : ComponentActivity() {
             navigationBarStyle = androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        holdRotation(intent)
         android.util.Log.d("CircleToSearch", "OverlayActivity onCreate")
         if (relaunchIfWindowed()) return
         
@@ -135,8 +136,20 @@ class OverlayActivity : ComponentActivity() {
     }
 
 
+    /** Keeps the screen as the app under the search had it (also 180°), so the shot is never shown turned. */
+    private fun holdRotation(i: android.content.Intent?) {
+        requestedOrientation = when (i?.getIntExtra("EXTRA_ROTATION", -1) ?: -1) {
+            android.view.Surface.ROTATION_0 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            android.view.Surface.ROTATION_90 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            android.view.Surface.ROTATION_180 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_PORTRAIT
+            android.view.Surface.ROTATION_270 -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+            else -> android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
+        holdRotation(intent)
         android.util.Log.d("CircleToSearch", "OverlayActivity onNewIntent - Resetting state")
         setIntent(intent)
         if (relaunchIfWindowed()) return

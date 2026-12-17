@@ -15,6 +15,8 @@ class OpenAsMusicReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, i: Intent) {
         val id = i.getStringExtra("id") ?: return
         val hit = OnlineMusic.Hit(i.getStringExtra("title").orEmpty(), i.getStringExtra("channel").orEmpty().replace(" - Topic", "", true).trim(), i.getStringExtra("thumb"), "yt", id)
+        // written into the music player's online history at once, whether or not the song starts
+        runCatching { OnlineHistory.record(ctx.applicationContext, id, hit.title, hit.artist, hit.thumb) }
         val pending = goAsync()
         CoroutineScope(Dispatchers.Main).launch {
             runCatching { OnlineMusic.playHere(ctx.applicationContext, listOf(hit), 0) }

@@ -97,8 +97,9 @@ internal object CoverFetch {
             // several tries, narrow to wide: the album with the artist, the song with the artist, the song alone; a hit counts when the same work is meant (and the same artist, when one is known).
             // No cover is better than a wrong one, so every try checks the names.
             val tries = ArrayList<Triple<String, String, String>>()   // search term, entity, name to match
-            if (album != null) tries += Triple(listOfNotNull(artist, album).joinToString(" "), "album", album)
+            // the song first (its title and artist), the album only after it
             if (song != null) { tries += Triple(listOfNotNull(artist, song).joinToString(" "), "song", song); if (artist != null) tries += Triple(song, "song", song) }
+            if (album != null) tries += Triple(listOfNotNull(artist, album).joinToString(" "), "album", album)
             var jpg: ByteArray? = null
             for ((term, entity, want) in tries) {
                 val all = PowerampCovers.search(term, entity)

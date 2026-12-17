@@ -163,8 +163,10 @@ object WidgetPickerGroups {
                 )
             }
         }
+        // the app's own widgets come right under the launcher's row, the other apps after them in order of name
         return (personal + workGroups(context, filterPackage, filter, grid, icons))
             .sortedWith(com.supernova.launcher.data.LabelOrder.by { it.label })
+            .sortedBy { if (it.key == context.packageName) 0 else 1 }
     }
 
     private fun shortcutEntries(
@@ -267,8 +269,10 @@ object WidgetPickerGroups {
         // Only the row's own icon is drawn up front, so this row is ready
         // to show the moment the sheet opens; the action tiles are drawn
         // when it is opened.
+        // A key of its own: the app itself (Pulse) has a row of its widgets under its package name, and sharing the key made the two rows share one
+        // list (Pulse's own widgets never showed, only these shortcuts).
         return WidgetPickerGroup(
-            key = context.packageName,
+            key = context.packageName + "#launcher",
             label = context.getString(R.string.sn_app_name),
             icon = context.getDrawable(R.mipmap.sn_ic_launcher)?.let(renderTile),
             widgetCount = 0,

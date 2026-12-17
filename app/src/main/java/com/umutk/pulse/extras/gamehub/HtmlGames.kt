@@ -42,12 +42,30 @@ internal object HtmlGames {
         // the games added before the drawn boxes get theirs once
         .onEach { if (!File(dir(c, it.id), COVER_MARK).isFile) runCatching { makeCover(c, it.id, it.name, it.desc) } } +
         // the Arcade pack's games: their own cover where they came with one, a drawn box otherwise
-        ArcadePack.games(c).also { ArcadePack.drawCovers(c, it) }
+        ArcadePack.games(c).also { ArcadePack.drawCovers(c, it) } +
+        runCatching { Online.items(c) }.getOrDefault(emptyList())
 
     fun get(c: Context, pkg: String): Item? = list(c).firstOrNull { it.id == idOf(pkg) }
 
+    /** Web games that live on their own site and are played there (never copied into the app: their licences allow playing them, not handing them out).
+     *  Shown with the web games under "html:on…", with a drawn box. */
+    internal object Online {
+        class Game(val id: String, val name: String, val desc: String, val url: String, val needsGpu: Boolean = false)
+        val ALL = listOf(
+            Game("onvoidstruck", "Voidstruck", "A whole galaxy to fly, land on and walk. Space exploration.", "https://voidstruck.com/play/", needsGpu = true),
+        )
+        fun owns(id: String) = id.startsWith("on") && ALL.any { it.id == id }
+        fun of(id: String) = ALL.firstOrNull { it.id == id }
+        private fun hidden(c: Context) = c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).getStringSet("onHidden", emptySet()) ?: emptySet()
+        fun hide(c: Context, id: String) { c.getSharedPreferences("gamehub", Context.MODE_PRIVATE).edit().putStringSet("onHidden", hidden(c) + id).apply() }
+        fun items(c: Context): List<Item> = ALL.filter { it.id !in hidden(c) }.map { g ->
+            if (!File(dir(c, g.id), COVER_MARK).isFile) runCatching { dir(c, g.id).mkdirs(); makeCover(c, g.id, g.name, g.desc) }
+            Item(g.id, g.name, g.desc)
+        }
+    }
+
     private fun save(c: Context, l: List<Item>) {
-        val a = JSONArray(); l.filter { !ArcadePack.owns(it.id) }.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("desc", it.desc)) }
+        val a = JSONArray(); l.filter { !ArcadePack.owns(it.id) && !Online.owns(it.id) }.forEach { a.put(JSONObject().put("id", it.id).put("name", it.name).put("desc", it.desc)) }
         prefs(c).edit().putString("htmlGames", a.toString()).apply()
     }
 
@@ -55,51 +73,84 @@ internal object HtmlGames {
         c.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
     }.getOrNull()
 
-    /** Takes a chosen .html or .zip into the app; true when a game was made of it. */
-    fun import(c: Context, uri: Uri): Boolean = runCatching {
+    /** Takes a chosen .html or .zip into the app; true when a game was made of it. A .zip whose folders each hold an index.html is a pack: every folder becomes a game of its own. */
+    fun import(c: Context, uri: Uri): Boolean = importCount(c, uri) > 0
+
+    /** Like [import], and says how many games were made (a pack makes many). */
+    fun importCount(c: Context, uri: Uri): Int = runCatching {
         val fileName = displayName(c, uri).orEmpty()
-        val id = "h" + java.lang.Long.toString(System.currentTimeMillis(), 36)
+        val stamp = java.lang.Long.toString(System.currentTimeMillis(), 36)
+        val id = "h$stamp"
         val d = dir(c, id).apply { mkdirs() }
-        val bytes = c.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: return false
-        if (bytes.size > 80_000_000) { d.deleteRecursively(); return false }
-        val zip = bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()
-        if (zip) {
-            var total = 0L
-            ZipInputStream(bytes.inputStream()).use { z ->
-                while (true) {
-                    val e = z.nextEntry ?: break
-                    val out = File(d, e.name)
-                    // a name that leaves the game's own folder is skipped
-                    if (!out.canonicalPath.startsWith(d.canonicalPath + File.separator)) continue
-                    if (e.isDirectory) { out.mkdirs(); continue }
-                    out.parentFile?.mkdirs()
-                    out.outputStream().use { o -> total += z.copyTo(o) }
-                    if (total > 200_000_000L) { d.deleteRecursively(); return false }
+        val input = java.io.BufferedInputStream(c.contentResolver.openInputStream(uri) ?: return 0)
+        input.use { inp ->
+            inp.mark(4)
+            val head = ByteArray(2).also { if (inp.read(it) < 2) { d.deleteRecursively(); return 0 } }
+            inp.reset()
+            val zip = head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()
+            if (zip) {
+                var total = 0L
+                ZipInputStream(inp).use { z ->
+                    while (true) {
+                        val e = z.nextEntry ?: break
+                        val out = File(d, e.name)
+                        // a name that leaves the game's own folder is skipped
+                        if (!out.canonicalPath.startsWith(d.canonicalPath + File.separator)) continue
+                        if (e.isDirectory) { out.mkdirs(); continue }
+                        out.parentFile?.mkdirs()
+                        out.outputStream().use { o -> total += z.copyTo(o) }
+                        if (total > 1_500_000_000L) { d.deleteRecursively(); return 0 }
+                    }
                 }
+            } else {
+                val bytes = inp.readBytes()
+                if (bytes.size > 80_000_000) { d.deleteRecursively(); return 0 }
+                File(d, "index.html").writeBytes(bytes)
             }
-            // the page to start: index.html, at the top or inside the single folder the archive was packed in
-            if (!File(d, "index.html").isFile) {
-                val inner = d.walkTopDown().maxDepth(3).firstOrNull { it.isFile && it.name.equals("index.html", true) }
-                if (inner == null) { d.deleteRecursively(); return false }
-                val base = inner.parentFile!!
-                if (base != d) { base.listFiles()?.forEach { it.renameTo(File(d, it.name)) } }
-                if (!File(d, "index.html").isFile) { d.deleteRecursively(); return false }
+        }
+        // a pack: no index.html at the top, two or more folders that each start with one
+        if (!File(d, "index.html").isFile) {
+            val games = d.listFiles()?.filter { it.isDirectory && File(it, "index.html").isFile }.orEmpty().sortedBy { it.name }
+            if (games.size >= 2) {
+                val made = ArrayList<Item>()
+                games.forEachIndexed { i, g ->
+                    val gid = "h$stamp" + "p$i"
+                    val gd = dir(c, gid)
+                    if (!g.renameTo(gd)) { g.copyRecursively(gd, true); g.deleteRecursively() }
+                    made += finish(c, gid, g.name)
+                }
+                d.deleteRecursively()
+                save(c, list(c) + made)
+                return made.size
             }
-        } else File(d, "index.html").writeBytes(bytes)
+            // the page to start: index.html inside the single folder the archive was packed in
+            val inner = d.walkTopDown().maxDepth(3).firstOrNull { it.isFile && it.name.equals("index.html", true) }
+            if (inner == null) { d.deleteRecursively(); return 0 }
+            val base = inner.parentFile!!
+            if (base != d) { base.listFiles()?.forEach { it.renameTo(File(d, it.name)) } }
+            if (!File(d, "index.html").isFile) { d.deleteRecursively(); return 0 }
+        }
+        save(c, list(c) + finish(c, id, fileName))
+        // the game is opened once for a few seconds, plays itself, and a busy frame of it becomes its cover (the drawn one stands until then)
+        runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("shoot", true).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
+        1
+    }.getOrDefault(0)
+
+    /** Names a game from its page (title, then the file or folder name) and draws its box. */
+    private fun finish(c: Context, id: String, fileName: String): Item {
+        val d = dir(c, id)
         val text = runCatching { File(d, "index.html").readText().take(200_000) }.getOrDefault("")
         val title = Regex("<title[^>]*>([^<]{1,80})</title>", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim()?.takeIf { it.isNotEmpty() }
         val name = (title ?: fileName.substringBeforeLast('.').replace('_', ' ').replace('-', ' ').trim().takeIf { it.isNotEmpty() } ?: "HTML game").take(60)
         val desc = Regex("<meta[^>]+name=[\"']description[\"'][^>]+content=[\"']([^\"']{1,300})", RegexOption.IGNORE_CASE).find(text)?.groupValues?.get(1)?.trim().orEmpty()
         makeCover(c, id, name, desc)
-        save(c, list(c) + Item(id, name, desc))
-        // the game is opened once for a few seconds, plays itself, and a busy frame of it becomes its cover (the drawn one stands until then)
-        runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("shoot", true).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
-        true
-    }.getOrDefault(false)
+        return Item(id, name, desc)
+    }
 
     fun remove(c: Context, pkg: String) {
         val id = idOf(pkg)
         if (ArcadePack.owns(id)) { ArcadePack.hide(c, id); return }
+        if (Online.owns(id)) { Online.hide(c, id); return }
         dir(c, id).deleteRecursively()
         save(c, list(c).filter { it.id != id })
     }
@@ -118,6 +169,10 @@ internal object HtmlGames {
 
     fun open(c: Context, pkg: String) {
         val id = idOf(pkg)
+        Online.of(id)?.let { g ->
+            runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).putExtra("url", g.url).putExtra("gpu", g.needsGpu).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
+            return
+        }
         if (!File(dir(c, id), "index.html").isFile) return
         runCatching { c.startActivity(Intent(c, HtmlGameActivity::class.java).putExtra("id", id).apply { if (c !is Activity) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }) }
     }
@@ -146,6 +201,50 @@ class HtmlGameActivity : Activity() {
         w.isLongClickable = false
         w.setOnLongClickListener { true }
         val shoot = intent.getBooleanExtra("shoot", false)
+        val online = HtmlGames.Online.of(id)
+        if (online != null) {
+            // a game played on its own site: the page is loaded from there, nothing is served from the phone
+            val gpu = intent.getBooleanExtra("gpu", false)
+            w.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String?) {
+                    // a game that needs WebGPU opens in the browser when this phone's WebView has none
+                    if (gpu) view.evaluateJavascript("(function(){return !!navigator.gpu})()") { has ->
+                        if (has != "true" && !isFinishing) {
+                            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(online.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            finish()
+                        }
+                    }
+                    view.evaluateJavascript(TouchPad.JS, null)
+                    // straight into the game: the title page's own "Continue" (else "New journey" / "Play") is pressed once it shows (for up to 20 s)
+                    view.evaluateJavascript("""(function(){if(window.__pulseSkip)return;window.__pulseSkip=1;var n=0,t=setInterval(function(){if(++n>80){clearInterval(t);return}
+                        var bs=[].slice.call(document.querySelectorAll('button,a,[role=button],div')).filter(function(b){return b.offsetParent&&b.children.length==0});
+                        var pick=function(re){return bs.find(function(b){return re.test((b.textContent||'').trim())})};
+                        var b=pick(/^(Continue|Resume)\b/i)||pick(/^(New journey|Play|Start)\b/i);if(b){clearInterval(t);b.click()}},250)})()""", null)
+                    if (runner != null || isFinishing) return
+                    // the cover is a frame of the game itself: never the title page or a menu (a visible "New journey" / pause button means not in the game)
+                    val inGame: ((Boolean) -> Unit) -> Unit = { cb -> view.evaluateJavascript("(function(){return ![...document.querySelectorAll('button,a,div')].some(function(b){return b.offsetParent&&b.children.length==0&&/^(New journey|Continue|Resume)\\b/i.test((b.textContent||'').trim())})})()") { r -> cb(r == "true") } }
+                    runner = ShotRunner(this@HtmlGameActivity, view, HtmlGames.PREFIX + id, false, inGame, { }).also { it.start() }
+                }
+                // the page is kept on the phone after the first visit (and fetched while online), so the game opens with no connection too
+                override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+                    if (request.method != "GET") return null
+                    val u = request.url; val home = Uri.parse(online.url).host ?: return null
+                    if (u.host != home) return null
+                    return OfflineCopy.serve(this@HtmlGameActivity, base, u.toString())
+                }
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val h = request.url.host ?: return true
+                    val home = Uri.parse(online.url).host ?: return true
+                    if (h == home || h.endsWith(".$home")) return false
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, request.url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    return true
+                }
+            }
+            setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            immersive()
+            w.loadUrl(online.url)
+            return
+        }
         w.webViewClient = object : WebViewClient() {
             // frames of the game are taken for its cover: right after it is added it plays itself for a few seconds, later while it is played
             override fun onPageFinished(view: WebView, url: String?) {
@@ -155,6 +254,7 @@ class HtmlGameActivity : Activity() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val u = request.url
                 val host = u.host ?: return null
+                if (host == "thearcadeshelf.com" || host == "www.thearcadeshelf.com") return arcadeShelf(u.toString(), base)
                 if (!host.endsWith(suffix)) return null
                 if (host != id + suffix) return WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
                 val rel = (u.path ?: "/").trimStart('/').ifEmpty { "index.html" }
@@ -168,6 +268,39 @@ class HtmlGameActivity : Activity() {
         setContentView(w, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         immersive()
         w.loadUrl("https://$id$suffix/index.html")
+    }
+
+    /**
+     * The Arcade pack's pages were saved from thearcadeshelf.com with that address put before every picture made in the page ("https://thearcadeshelf.com/<game>/" + a
+     * data: picture): the site answers those with 403 and the game showed empty boxes. The picture is in the address itself, so it is given straight back; a real file of the
+     * site is read from the game's own folder, else fetched once and kept there, so it never goes to the site again.
+     */
+    private fun arcadeShelf(url: String, base: File): WebResourceResponse? {
+        val empty = WebResourceResponse("text/plain", "utf-8", 404, "Not found", emptyMap(), java.io.ByteArrayInputStream(ByteArray(0)))
+        val at = url.indexOf("data:")
+        if (at > 0) return runCatching {
+            val d = url.substring(at + 5)
+            val comma = d.indexOf(','); if (comma < 0) return empty
+            val head = d.substring(0, comma); val body = d.substring(comma + 1)
+            val mime = head.substringBefore(';').ifEmpty { "text/plain" }
+            val bytes = if (head.endsWith(";base64")) android.util.Base64.decode(Uri.decode(body), android.util.Base64.DEFAULT) else Uri.decode(body).toByteArray()
+            WebResourceResponse(mime, null, java.io.ByteArrayInputStream(bytes))
+        }.getOrDefault(empty)
+        val path = Uri.parse(url).path?.trimStart('/') ?: return empty
+        // "<game>/<file>": the game's own folder holds the file under <file> (the first part is the site's folder for the game)
+        val rel = path.substringAfter('/', path)
+        val local = File(base, "site/$rel").takeIf { it.canonicalPath.startsWith(base.canonicalPath + File.separator) } ?: return empty
+        if (!local.isFile) runCatching {
+            val c = java.net.URL("https://thearcadeshelf.com/$path").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 8000; c.readTimeout = 15000
+            c.setRequestProperty("Referer", "https://thearcadeshelf.com/${path.substringBefore('/')}/")
+            c.setRequestProperty("User-Agent", android.webkit.WebSettings.getDefaultUserAgent(this))
+            if (c.responseCode in 200..299) { local.parentFile?.mkdirs(); val tmp = File(local.path + ".part"); c.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }; tmp.renameTo(local) }
+            c.disconnect()
+        }
+        if (!local.isFile) return empty
+        val mime = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(local.extension.lowercase()) ?: "application/octet-stream"
+        return WebResourceResponse(mime, null, local.inputStream())
     }
 
     private fun immersive() {
@@ -225,11 +358,62 @@ internal object ArcadePack {
         val v = com.umutk.pulse.extras.store.StoreInstaller.installedVersion(c, m) ?: return false
         return com.umutk.pulse.extras.store.compareVersions(m.surum, v) <= 0
     }
-    /** Downloads the pack once per run when it is not there (or is older). */
+    @Volatile private var askedAt = 0L
+    /** Downloads the pack when it is not there (or is older); a download that failed (a 403 from one of the hosts) is tried again a minute later, so the Arcade shelf never stays empty for the whole run. */
     fun ensure(c: Context) {
-        if (asked || current(c)) return
-        asked = true
+        if (current(c)) return
+        val now = System.currentTimeMillis()
+        if (asked && now - askedAt < 60_000L) return
+        asked = true; askedAt = now
         val m = com.umutk.pulse.extras.store.HdWalls.fallback(ID) ?: return
         if (com.umutk.pulse.extras.store.StoreInstaller.state(c, m) != com.umutk.pulse.extras.store.ModuleState.DOWNLOADING) runCatching { com.umutk.pulse.extras.store.StoreInstaller.download(c.applicationContext, m) }
     }
 }
+
+/** A web game's files kept on the phone: fetched fresh when online (and saved), read from the saved copy when not. */
+internal object OfflineCopy {
+    fun serve(c: Context, base: File, url: String): WebResourceResponse? {
+        val key = java.security.MessageDigest.getInstance("SHA-1").digest(url.toByteArray()).joinToString("") { "%02x".format(it) }
+        val dir = File(base, "offline").apply { mkdirs() }
+        val f = File(dir, key); val m = File(dir, "$key.type")
+        runCatching {
+            val con = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            con.connectTimeout = 4000; con.readTimeout = 15000
+            con.setRequestProperty("User-Agent", android.webkit.WebSettings.getDefaultUserAgent(c))
+            if (con.responseCode in 200..299) {
+                val tmp = File(dir, "$key.part"); con.inputStream.use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                tmp.renameTo(f); m.writeText(con.contentType ?: "")
+            }
+            con.disconnect()
+        }
+        if (!f.isFile) return null
+        val ct = runCatching { m.readText() }.getOrDefault("").ifEmpty { if (url.endsWith("/") || url.endsWith(".html")) "text/html" else "application/octet-stream" }
+        val mime = ct.substringBefore(';').trim(); val cs = Regex("charset=([^;]+)").find(ct)?.groupValues?.get(1) ?: if (mime.startsWith("text/") || mime.contains("javascript")) "utf-8" else null
+        return WebResourceResponse(mime, cs, f.inputStream())
+    }
+}
+
+/** On-screen controls for a keyboard-and-mouse web game on a phone: a stick for WASD on the left, a stick that aims on the right, and its keys as buttons. */
+internal object TouchPad {
+    val JS = """(function(){if(window.__pp||!('ontouchstart' in window))return;window.__pp=1;
+var K=function(t,c){document.dispatchEvent(new KeyboardEvent(t,{code:c,key:c.replace('Key',''),bubbles:true}))};
+var M=function(t,x,y){var o={clientX:x,clientY:y,button:0,bubbles:true};(document.elementFromPoint(innerWidth/2,innerHeight/2)||document.body).dispatchEvent(new MouseEvent(t,o))};
+var st=document.createElement('style');st.textContent='.pp{position:fixed;z-index:2147483647;touch-action:none;user-select:none;-webkit-user-select:none}.ppS{width:128px;height:128px;border-radius:50%;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.22);bottom:26px}.ppK{width:52px;height:52px;border-radius:50%;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);color:#fff;font:600 13px sans-serif;display:flex;align-items:center;justify-content:center}.ppN{position:absolute;left:40px;top:40px;width:48px;height:48px;border-radius:50%;background:rgba(255,255,255,.35)}';document.head.appendChild(st);
+function stick(left,move){var d=document.createElement('div');d.className='pp ppS';d.style[left?'left':'right']='26px';var n=document.createElement('div');n.className='ppN';d.appendChild(n);document.body.appendChild(d);var id=null,held={};
+function set(c,on){if(!!held[c]==on)return;held[c]=on;K(on?'keydown':'keyup',c)}
+function up(){id=null;n.style.transform='';if(move){['KeyW','KeyS','KeyA','KeyD'].forEach(function(c){set(c,false)})}}
+function mv(t){var r=d.getBoundingClientRect(),x=t.clientX-r.left-64,y=t.clientY-r.top-64,l=Math.hypot(x,y),k=l>44?44/l:1;x*=k;y*=k;n.style.transform='translate('+x+'px,'+y+'px)';
+if(move){set('KeyW',y<-14);set('KeyS',y>14);set('KeyA',x<-14);set('KeyD',x>14)}else{M('mousemove',innerWidth/2+x/44*innerWidth*.45,innerHeight/2+y/44*innerHeight*.45)}}
+d.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();var t=e.changedTouches[0];id=t.identifier;mv(t)},{passive:false});
+d.addEventListener('touchmove',function(e){e.preventDefault();e.stopPropagation();for(var t of e.changedTouches)if(t.identifier==id)mv(t)},{passive:false});
+d.addEventListener('touchend',function(e){e.preventDefault();up()},{passive:false});d.addEventListener('touchcancel',up)}
+stick(true,true);stick(false,false);
+var keys=[['Fire','fire',170,60],['Shift','ShiftLeft',170,124],['F','KeyF',230,40],['E','KeyE',230,100],['J','KeyJ',230,160],['C','KeyC',290,70],['T','KeyT',290,130]];
+keys.forEach(function(k){var b=document.createElement('div');b.className='pp ppK';b.textContent=k[0];b.style.right=k[2]+'px';b.style.bottom=k[3]+'px';document.body.appendChild(b);
+b.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();b.style.background='rgba(255,255,255,.3)';if(k[1]=='fire')M('mousedown',innerWidth/2,innerHeight/2);else K('keydown',k[1])},{passive:false});
+b.addEventListener('touchend',function(e){e.preventDefault();b.style.background='';if(k[1]=='fire')M('mouseup',innerWidth/2,innerHeight/2);else K('keyup',k[1])},{passive:false})});
+[['M','KeyM'],['N','KeyN'],['Q','KeyQ'],['L','KeyL'],['Esc','Escape']].forEach(function(k,i){var b=document.createElement('div');b.className='pp ppK';b.style.width=b.style.height='38px';b.style.fontSize='11px';b.textContent=k[0];b.style.top='12px';b.style.right=(12+i*46)+'px';document.body.appendChild(b);
+b.addEventListener('touchstart',function(e){e.preventDefault();e.stopPropagation();K('keydown',k[1]);setTimeout(function(){K('keyup',k[1])},80)},{passive:false})});
+})()"""
+}
+

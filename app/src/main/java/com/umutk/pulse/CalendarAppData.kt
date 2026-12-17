@@ -19,7 +19,7 @@ import java.time.format.DateTimeFormatter
 object CalPrefs {
     private var sp: android.content.SharedPreferences? = null
     var look by mutableStateOf("material")      // a Pulse look id, see [looks]
-    val looks = listOf("material", "oneui", "coloros", "win11", "win10", "win7", "xp", "win95")
+    val looks = listOf("material", "oneui", "win11", "win10", "win7", "xp", "win95")
     var dark by mutableStateOf("system")        // system / light / dark
     var dynamic by mutableStateOf(true)         // Material You colours
     var accent by mutableStateOf(0xFF2E6FD8.toInt())
@@ -34,6 +34,7 @@ object CalPrefs {
     var holCountry by mutableStateOf("")        // ISO code, "" = the device's country
     var holPublic by mutableStateOf(true)
     var holObs by mutableStateOf(false)         // observances and other non-public days
+    var holSpecial by mutableStateOf(true)      // Turkey's special days (kandils, Mother's Day, 10 November ...), worked out on the phone
     var defDur by mutableStateOf(60)            // default new-event length, minutes
     var defRem by mutableStateOf(10)            // default reminder, minutes before; -1 = none
     var weekNums by mutableStateOf(false)
@@ -56,7 +57,7 @@ object CalPrefs {
         lang = p.getString("lang", if (java.util.Locale.getDefault().language == "tr") "tr" else "en")!!
         weekStart = p.getInt("weekStart", weekStart); h24 = p.getBoolean("h24", h24); startView = p.getString("startView", startView)!!
         hidden = p.getStringSet("hidden", emptySet())!!.toSet(); defCal = p.getLong("defCal", -1L)
-        holShow = p.getBoolean("holShow", true); holCountry = p.getString("holCountry", "")!!; holPublic = p.getBoolean("holPublic", true); holObs = p.getBoolean("holObs", false)
+        holShow = p.getBoolean("holShow", true); holCountry = p.getString("holCountry", "")!!; holPublic = p.getBoolean("holPublic", true); holObs = p.getBoolean("holObs", false); holSpecial = p.getBoolean("holSpecial", true)
         defDur = p.getInt("defDur", 60); defRem = p.getInt("defRem", 10); weekNums = p.getBoolean("weekNums", false); hlWeekend = p.getBoolean("hlWeekend", false)
         showDeclined = p.getBoolean("showDeclined", true); colorSrc = p.getString("colorSrc", "event")!!; monthTitles = p.getBoolean("monthTitles", true); monthStyle = p.getString("monthStyle", "grid")!!
         weekHour = p.getInt("weekHour", 7); weekZoom = p.getInt("weekZoom", 48); defVis = p.getInt("defVis", 0); defAvail = p.getInt("defAvail", 0)
@@ -66,7 +67,7 @@ object CalPrefs {
         sp?.edit()?.putString("look", look)?.putString("dark", dark)?.putBoolean("dynamic", dynamic)?.putInt("accent", accent)
             ?.putBoolean("amoled", amoled)?.putString("lang", lang)?.putInt("weekStart", weekStart)?.putBoolean("h24", h24)
             ?.putString("startView", startView)?.putStringSet("hidden", hidden)?.putLong("defCal", defCal)
-            ?.putBoolean("holShow", holShow)?.putString("holCountry", holCountry)?.putBoolean("holPublic", holPublic)?.putBoolean("holObs", holObs)
+            ?.putBoolean("holShow", holShow)?.putString("holCountry", holCountry)?.putBoolean("holPublic", holPublic)?.putBoolean("holObs", holObs)?.putBoolean("holSpecial", holSpecial)
             ?.putInt("defDur", defDur)?.putInt("defRem", defRem)?.putBoolean("weekNums", weekNums)?.putBoolean("hlWeekend", hlWeekend)?.putBoolean("showDeclined", showDeclined)
             ?.putString("colorSrc", colorSrc)?.putBoolean("monthTitles", monthTitles)?.putString("monthStyle", monthStyle)?.putInt("weekHour", weekHour)?.putInt("weekZoom", weekZoom)
             ?.putInt("defVis", defVis)?.putInt("defAvail", defAvail)?.putBoolean("goToday", goToday)?.putLong("lastDay", lastDay)?.apply()
@@ -94,7 +95,7 @@ private val TR = mapOf(
     "Start view" to "Açılış görünümü", "Import .ics" to "İçe aktar .ics", "Export .ics" to "Dışa aktar .ics", "Mon" to "Pzt", "Sun" to "Paz", "Sat" to "Cmt",
     "Local calendar" to "Yerel takvim", "Add calendar" to "Takvim ekle", "Done" to "Bitti", "Imported" to "İçe aktarıldı", "Exported" to "Dışa aktarıldı",
     "Failed" to "Başarısız", "No writable calendar" to "Yazılabilir takvim yok", "Read-only calendar" to "Salt okunur takvim", "min" to "dk", "h" to "sa", "d" to "g",
-    "before" to "önce", "Default calendar" to "Varsayılan takvim", "Untitled" to "Başlıksız", "Colours" to "Renkler", "Calendar" to "Takvim", "Data" to "Veri", "Holidays" to "Tatiller", "Show holidays" to "Tatilleri göster", "Country" to "Ülke", "Public holidays" to "Resmi tatiller", "Observances" to "Anma günleri", "Device country" to "Cihaz ülkesi")
+    "before" to "önce", "Default calendar" to "Varsayılan takvim", "Untitled" to "Başlıksız", "Colours" to "Renkler", "Calendar" to "Takvim", "Data" to "Veri", "Holidays" to "Tatiller", "Show holidays" to "Tatilleri göster", "Country" to "Ülke", "Public holidays" to "Resmi tatiller", "Observances" to "Anma günleri", "Special days" to "Özel günler", "Device country" to "Cihaz ülkesi")
 private val TR2 = mapOf(
     "Search events" to "Etkinlik ara", "Results" to "Sonuçlar", "Clear" to "Temizle", "Events" to "Etkinlikler", "Views" to "Görünümler",
     "Default duration" to "Varsayılan süre", "Default reminder" to "Varsayılan hatırlatıcı", "None" to "Yok", "Week numbers" to "Hafta numaraları",

@@ -443,7 +443,9 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
         NumRow(tr("Darken the screen behind", "Arkadaki ekranı karart"), PanelsCfg.dim, 0f..0.8f, { "${(it * 100).toInt()}%" }) { PanelsCfg.dim = it }
         if (PanelsCfg.theme !in setOf("win11", "material")) NumRow(tr("Corners", "Köşeler"), PanelsCfg.corner.toFloat(), 0f..40f, { "${it.toInt()} dp" }) { PanelsCfg.corner = it.toInt() }
         Switch("scale", tr("Thin border", "İnce kenarlık"), PanelsCfg.border) { PanelsCfg.border = it }
-        NumRow(tr("Width", "Genişlik"), PanelsCfg.panelWidth.toFloat(), 80f..420f, { "${it.toInt()} dp" }) { PanelsCfg.panelWidth = it.toInt() }
+        NumRow(tr("Width", "Genişlik"), PanelsCfg.panelWidth.toFloat(), PanelsCfg.MIN_W.toFloat()..420f, { "${it.toInt()} dp" }) { PanelsCfg.panelWidth = it.toInt() }
+        NumRow(tr("Position (upright)", "Konum (dikey)"), PanelsCfg.panelY * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelY = it / 100f }
+        NumRow(tr("Position (landscape)", "Konum (yatay)"), PanelsCfg.panelYLand * 100f, 0f..100f, { if (it < 3f) tr("Top", "En üst") else "${it.toInt()}%" }) { PanelsCfg.panelYLand = it / 100f }
         NumRow(tr("Height", "Yükseklik"), PanelsCfg.panelHeight, 0.3f..0.95f, { "${(it * 100).toInt()}%" }) { PanelsCfg.panelHeight = it }
         PickRow("motion", tr("Opening animation", "Açılış animasyonu"), listOf("slide", "fade", "scale", "rotation", "book", "none").map { it to animName(it) }, PanelsCfg.anim) { PanelsCfg.anim = it }
         if (PanelsCfg.anim != "none") NumRow(tr("Animation speed", "Animasyon hızı"), PanelsCfg.animMs.toFloat(), 80f..800f, { "${it.toInt()} ms" }) { PanelsCfg.animMs = it.toInt() }
@@ -714,6 +716,10 @@ private fun PanelEditor(id: String, onGone: () -> Unit) {
     PickRow("apps", tr("Kind", "Tür"), TYPES.map { it to typeName(it) }, p.type) { t -> set { it.copy(type = t) } }
     if (p.type != "music" && p.type != "widgets")
         NumRow(tr("Columns", "Sütunlar"), p.cols.toFloat(), 0f..7f, { if (it < 1f) tr("Like the others (${PanelsCfg.cols})", "Diğerleri gibi (${PanelsCfg.cols})") else "${it.toInt()}" }) { v -> PanelsCfg.panels = PanelsCfg.panels.map { if (it.id == id) it.copy(cols = v.toInt()) else it } }
+    if (p.type == "items" || p.type == "tools" || p.type == "contacts")
+        PickRow("gridView", tr("View", "Görünüm"), listOf("grid" to tr("Icon grid", "Simge ızgarası"), "cards" to tr("Cards", "Kartlar"), "list" to tr("List", "Liste")), p.style) { v -> set { it.copy(style = v) } }
+    if (p.type != "music")
+        NumRow(tr("Width", "Genişlik"), p.width.toFloat(), 0f..420f, { if (it < PanelsCfg.MIN_W) tr("Default (${PanelsCfg.widthOf(p.copy(width = 0))} dp)", "Varsayılan (${PanelsCfg.widthOf(p.copy(width = 0))} dp)") else "${it.toInt()} dp" }) { v -> val n = if (v < PanelsCfg.MIN_W) 0 else v.toInt(); PanelsCfg.panels = PanelsCfg.panels.map { if (it.id == id) it.copy(width = n) else it } }
     when (p.type) {
         "items", "tools", "contacts" -> ItemsEditor(p, ::set)
         "widgets" -> WidgetsEditor(p, ::set)
@@ -737,6 +743,7 @@ private fun ItemsEditor(p: Panel, set: ((Panel) -> Panel) -> Unit) {
     var adding by remember { mutableStateOf<String?>(null) }
     var pairFirst by remember { mutableStateOf<String?>(null) }
     var folderName by remember { mutableStateOf<String?>(null) }
+    var toolKey by remember { mutableStateOf<String?>(null) }
     fun add(vararg it: PItem) = set { q -> q.copy(items = q.items + it) }
     val pickContact = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val uri = r.data?.data ?: return@rememberLauncherForActivityResult
@@ -788,7 +795,16 @@ private fun ItemsEditor(p: Panel, set: ((Panel) -> Panel) -> Unit) {
             else AppPickDialog(tr("Apps in the folder", "Klasördeki uygulamalar"), true, { l -> if (l.isNotEmpty()) add(PItem("folder", label = folderName!!, kids = l.map { PItem("app", it) })) }) { folderName = null; adding = null }
         "contact" -> LaunchedEffect(Unit) { adding = null; runCatching { pickContact.launch(Intent(Intent.ACTION_PICK, ContactsContract.CommonDataKinds.Phone.CONTENT_URI)) } }
         "action" -> SetPickDialog(tr("Action", "Eylem"), PanelsActions.ACTIONS.filter { it.id != "none" }.map { it.id to it.label }, "", { add(PItem("action", it)) }, { adding = null })
-        "tool" -> SetPickDialog(tr("Toolkit tool", "Toolkit aracı"), com.umutk.pulse.features.ToolkitCatalog.list().sortedBy { tr(it.label, it.trLabel).lowercase() }.map { it.key to tr(it.label, it.trLabel) }, "", { add(PItem("tool", it)) }, { adding = null })
+        // several tools are ticked and added at once; a tool with presets (the dice) asks for its preset when it is the only one picked
+        "tool" -> toolKey.let { tk ->
+            val pre = tk?.let { PanelPlay.presets(it) }.orEmpty()
+            if (tk == null || pre.isEmpty()) ToolPickDialog(p.items.filter { it.kind == "tool" }.map { it.a }.toSet(), { ks ->
+                if (ks.size == 1 && PanelPlay.presets(ks[0]).isNotEmpty()) toolKey = ks[0]
+                else add(*ks.map { k -> PItem("tool", k, PanelPlay.presets(k).firstOrNull()?.first.orEmpty()) }.toTypedArray())
+            }) { if (toolKey == null) adding = null }
+            else SetPickDialog(tr("Preset", "Hazır ayar"), pre, "", { b -> add(PItem("tool", tk, b)) }, { toolKey = null; adding = null },
+                lead = { b -> PanelPlay.Tile(ctx, PItem("tool", tk, b), 40.dp, T.text.copy(alpha = .08f), T.text, Look.accent) })
+        }
         "setting" -> SetPickDialog(tr("Settings page", "Ayarlar sayfası"), PanelsActions.SETTINGS.map { it.first to tr(it.second, it.third) }, "", { add(PItem("setting", it)) }, { adding = null })
         "web" -> TextDialog(tr("Web link", "Web bağlantısı"), tr("Address", "Adres"), tr("Name (optional)", "Ad (isteğe bağlı)"), { a, b ->
             add(PItem("web", if (a.startsWith("http://") || a.startsWith("https://")) a else "https://$a", label = b))
@@ -817,4 +833,66 @@ private fun WidgetsEditor(p: Panel, set: ((Panel) -> Panel) -> Unit) {
     }
     ButtonRow("add", tr("Add a widget", "Widget ekle")) { pick = true }
     if (pick) com.umutk.pulse.extras.launcher.WidgetPickDialog({ addWidget(it); pick = false }) { pick = false }
+}
+
+/**
+ * Every Toolkit tool to tick: a grid of cards with the tool's own icon (or its live tile), or a list; a search over both names.
+ * Add puts all the ticked ones on the panel in one go. Tools already on the panel are marked.
+ */
+@Composable
+private fun ToolPickDialog(have: Set<String>, onDone: (List<String>) -> Unit, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val all = remember { com.umutk.pulse.features.ToolkitCatalog.list().sortedBy { tr(it.label, it.trLabel).lowercase() } }
+    var q by remember { mutableStateOf("") }
+    var picked by remember { mutableStateOf<List<String>>(emptyList()) }
+    var grid by remember { mutableStateOf(true) }
+    fun flip(k: String) { picked = if (k in picked) picked - k else picked + k }
+    WinAlert(onDismissRequest = onDismiss, title = { Text(tr("Toolkit tools", "Toolkit araçları")) }, text = {
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PNameField(q, { q = it }, tr("Search", "Ara"), Modifier.weight(1f))
+                Box(Modifier.padding(start = 6.dp).size(40.dp).clip(RoundedCornerShape(10.dp)).clickable { grid = !grid }, contentAlignment = Alignment.Center) {
+                    PanelGlyph(if (grid) "list" else "grid", T.text, 22.dp)
+                }
+            }
+            val shown = all.filter { q.isBlank() || it.label.contains(q.trim(), true) || it.trLabel.contains(q.trim(), true) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (picked.isEmpty()) tr("${shown.size} tools", "${shown.size} araç") else tr("${picked.size} picked", "${picked.size} seçildi"), color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                val allOn = shown.isNotEmpty() && shown.all { it.key in picked }
+                Text(if (allOn) tr("None", "Hiçbiri") else tr("All", "Tümü"), color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.Medium,
+                    modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable { picked = if (allOn) picked - shown.map { it.key }.toSet() else (picked + shown.map { it.key }).distinct() }.padding(horizontal = 8.dp, vertical = 4.dp))
+            }
+            if (grid) androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Adaptive(86.dp), Modifier.heightIn(max = 400.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(shown.size, key = { shown[it].key }) { i ->
+                    val e = shown[i]; val on = e.key in picked
+                    Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (on) Look.accent.copy(alpha = .18f) else T.text.copy(alpha = .05f))
+                        .border(if (on) 2.dp else 0.dp, if (on) Look.accent else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(14.dp)).clickable { flip(e.key) }) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            PanelPlay.Preview(ctx, e.key, 42.dp, T.text.copy(alpha = .08f), T.text, Look.accent)
+                            Text(tr(e.label, e.trLabel), color = T.text, fontSize = 12.sp, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center, lineHeight = 14.sp, modifier = Modifier.padding(top = 6.dp))
+                        }
+                        if (on) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).clip(CircleShape).background(Look.accent), contentAlignment = Alignment.Center) {
+                            PanelGlyph("check", androidx.compose.ui.graphics.Color.White, 13.dp)
+                        } else if (e.key in have) Box(Modifier.align(Alignment.TopEnd).padding(7.dp).size(7.dp).clip(CircleShape).background(T.sub))
+                    }
+                }
+            }
+            else LazyColumn(Modifier.heightIn(max = 400.dp)) {
+                items(shown, key = { it.key }) { e ->
+                    val on = e.key in picked
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { flip(e.key) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PanelPlay.Preview(ctx, e.key, 36.dp, T.text.copy(alpha = .08f), T.text, Look.accent)
+                        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                            Text(tr(e.label, e.trLabel), color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (e.key in have) Text(tr("On the panel", "Panelde"), color = T.sub, fontSize = 11.sp)
+                        }
+                        PCheck(on, { flip(e.key) })
+                    }
+                }
+            }
+        }
+    }, confirmButton = { TextButton({ if (picked.isNotEmpty()) { onDone(picked); onDismiss() } }) { Text(tr("Add", "Ekle") + if (picked.isNotEmpty()) " (${picked.size})" else "", color = if (picked.isEmpty()) T.sub else Look.accent) } },
+        dismissButton = { TextButton(onDismiss) { Text(tr("Cancel", "İptal"), color = T.sub) } })
 }

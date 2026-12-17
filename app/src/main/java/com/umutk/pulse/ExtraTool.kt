@@ -86,14 +86,15 @@ object ExtraToolLook {
  * The own look store of one newer standalone tool (Voice, Notes, Weather): Material until the user picks another.
  * [apply] puts it on the shared Look before the first frame; AppLookGuard.leave restores Pulse's look.
  */
-class ToolLook(private val file: String, private val default: String = "material") {
+class ToolLook(private val file: String, private val default: String = "amoled") {
     fun get(c: Context): String = c.getSharedPreferences(file, Context.MODE_PRIVATE).getString("look", default)?.takeIf { it in ExtraToolLook.ids } ?: default
     fun set(c: Context, id: String) { c.getSharedPreferences(file, Context.MODE_PRIVATE).edit().putString("look", id).apply(); apply(c) }
     fun apply(c: Context) {
         // AMOLED is not one of Themes: Material underneath, dark, with the black windows (LookHost draws the black page)
         val id = get(c)
         Look.theme = Themes.firstOrNull { it.id == id } ?: Themes.first { it.id == "material" }
-        Look.mode = if (id == "amoled") "dark" else "system"; Look.windowTheme = if (id == "amoled") "amoled" else "win"; Look.dynamic = id != "amoled"; Look.accentIdx = -1
+        Look.mode = if (id == "amoled") "dark" else "system"; Look.windowTheme = if (id == "amoled") "amoled" else "win"; // the accent follows Pulse's own setting: white unless the system palette was switched on there, so it no longer jumps back to orange
+        Look.dynamic = id != "amoled" && com.umutk.pulse.ownPrefs(c, "pulse_settings").getBoolean("dynamic", false); Look.accentIdx = -1
     }
 }
 val VoiceLook = ToolLook("voice_look")
@@ -104,7 +105,7 @@ val WeatherLook = ToolLook("weather_look")
 val AiLook = ToolLook("ai_look")
 val PaintLook = ToolLook("paint_look")
 // the calculator opens in the Windows 11 look until another is picked
-val CalculatorLook = ToolLook("calculator_look", "win11")
+val CalculatorLook = ToolLook("calculator_look", "amoled")
 // LocalSend opens in Material until another look is picked (AMOLED is in the look list)
 val LocalSendLook = ToolLook("localsend_look")
 // the keyboard's settings open in Material until another look is picked (the keyboard's own theme is chosen inside)
@@ -113,6 +114,8 @@ val KeyboardLook = ToolLook("keyboard_look")
 val GoodLockLook = ToolLook("goodlock_look")
 // Browser opens AMOLED black until another look is picked, like the media players (the chrome, not the web content: that is just whatever the page itself looks like)
 val BrowserLook = ToolLook("browser_look", "amoled")
+// Maps keeps a look of its own (AMOLED until another is picked): the shared look of the players turned its icons Fluent after a Windows look was used elsewhere
+val MapsLook = ToolLook("maps_look", "amoled")
 // Office opens Material until another look is picked; the documents themselves keep their own separate Office look (OfficePrefs / OfTheme)
 val OfficeLook = ToolLook("office_look", "material")
 // Panels (the edge panels and gesture navigation) opens black (AMOLED) until another look is picked
@@ -177,7 +180,7 @@ open class ExtraToolActivity : ComponentActivity() {
     private fun enter() { toolLook?.apply(this) }
 
     // the own look store of each tool (null: the shared ExtraToolLook)
-    internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "bookmarks" -> BookmarksLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; "panels" -> PanelsLook; else -> null }
+    internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "bookmarks" -> BookmarksLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; "panels" -> PanelsLook; "maps" -> MapsLook; else -> null }
 
     // Windows 11: the window is see-through and blurs what is behind it, in every tool (the theme is fixed at start; a look change restarts the page)
     private var glass = false
@@ -225,8 +228,9 @@ open class ExtraToolActivity : ComponentActivity() {
         // a file handed to Code by "Open with": the editor opens it
         if (routeOf(intent) == "code") intent.data?.let { com.umutk.pulse.extras.code.CodeIntake.uri = it }
         // a picture or clip sent to the Studio from another process (Photos, the video player): opened here
-        if (savedInstanceState == null) intent.getStringExtra("studio_uri")?.let { runCatching { com.umutk.pulse.extras.studio.studioOpen(this, android.net.Uri.parse(it)) } }
+        if (savedInstanceState == null) intent.getStringExtra("studio_uri")?.let { runCatching { com.umutk.pulse.extras.studio.studioOpen(this, android.net.Uri.parse(it)); com.umutk.pulse.extras.studio.StudioFile.direct = true } }
         val start = routeOf(intent)
+        taskRoute = start
         taskLook(start)
         val store = storeOf(start)
         toolLook = store
@@ -251,7 +255,11 @@ open class ExtraToolActivity : ComponentActivity() {
                 val shown = if (frame != null && frame.removeSuffix("black") in ExtraToolLook.ids) frame.removeSuffix("black") else look
                 LookHost(lookId = shown) { th ->
                     CrashReportPrompt()
-                    CompositionLocalProvider(LocalOpenTool provides { id -> if (id.isNotEmpty()) route = id else back() }) {
+                    // outside the Windows looks every extra app draws the plain line icons: the Windows 11 pack and the Fluent pictures stay in Pulse's own Windows looks
+                    val winLook = shown in setOf("win11", "win10", "win7", "xp", "win95")
+                    val iconOverride = if (winLook) com.umutk.pulse.LocalIconStyleOverride.current else "line"
+                    CompositionLocalProvider(LocalOpenTool provides { id -> if (id.isNotEmpty()) route = id else back() },
+                        com.umutk.pulse.LocalIconStyleOverride provides iconOverride, com.umutk.pulse.LocalFluentIcons provides (if (winLook) com.umutk.pulse.LocalFluentIcons.current else false)) {
                         if (frame != null) com.umutk.pulse.extras.launcher.FramedWindow(frame, intent.getStringExtra("title") ?: route.substringAfter(':').replaceFirstChar { it.uppercase() }, { finish() }, if (route != start) back else null) {
                             Box(Modifier.fillMaxSize().background(th.bg)) { SubScreen(route, back) }
                         }
@@ -283,6 +291,11 @@ open class ExtraToolActivity : ComponentActivity() {
             }
         }
     }
+
+    // the route this window shows: its name and icon are given to the recent apps again each time it comes to the front (some phones kept "Pulse"
+    // when the card was made before the description was set, or after the window was brought back from the background)
+    private var taskRoute = ""
+    override fun onPostResume() { super.onPostResume(); if (taskRoute.isNotEmpty()) taskLook(taskRoute) }
 
     /** The picture of an app that opens with [com.umutk.pulse.extras.ui.OpeningCover] (0: it opens straight away). */
     // Game Hub opens straight away (its opening is kept for starting a game, and only when that game is slow to draw)
@@ -326,6 +339,8 @@ open class ExtraToolActivity : ComponentActivity() {
             "studio" -> "launch_studio" to "Studio"
             "camera" -> "launch_camera" to tr("Camera", "Kamera")
             "maps" -> "launch_maps" to tr("Maps", "Haritalar")
+            // SetEdit's own white gear on black in recents (it showed a dark Fluent picture)
+            "setedit" -> "launch_setedit" to "SetEdit"
             else -> return
         }
         val id = resources.getIdentifier(res, "drawable", packageName)
@@ -386,6 +401,7 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("GameHubLauncher") -> "gamehub"
             n.endsWith("HealthLauncher") -> "health"
             n.endsWith("IslandLauncher") -> "island"
+            n.endsWith("SetEditLauncher") -> "setedit"
             n.endsWith("KeyboardLauncher") || n.endsWith("KeyboardSettingsActivity") -> "keyboard"
             n.endsWith("PhotoCraftLauncher") -> "studio:photo"
             n.endsWith("FilmCraftLauncher") -> "studio:film"

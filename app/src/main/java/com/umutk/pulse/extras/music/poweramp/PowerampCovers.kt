@@ -97,6 +97,8 @@ internal object PowerampCovers {
         }.getOrNull()
         f.writeBytes(small ?: jpg)
         forgetArt(path)
+        // the cover goes into the song itself (MP3s that can be written); the app keeps its copy only for a song that cannot take it
+        runCatching { com.umutk.pulse.extras.music.CoverEmbed.embedSaved(c, path) }
     }
 
     /** Deletes every saved cover (the ones picked and the ones downloaded) and the "found nothing" marks; the embedded pictures stay. Returns how many files went. */
@@ -205,7 +207,8 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
     val album = track.album?.takeIf { it.isNotBlank() }
     // the names the search uses; the fields under "No results" change them for another try
     var qArtist by remember(track.artist) { mutableStateOf(track.artist.orEmpty()) }
-    var qName by remember(track.album, track.title) { mutableStateOf(album ?: track.displayName()) }
+    // the song's own name first (not the album, which is often the folder's name); the album is tried after the song
+    var qName by remember(track.album, track.title) { mutableStateOf(track.displayName()) }
     var attempt by remember { mutableIntStateOf(0) }
     var hits by remember { mutableStateOf<List<PowerampCovers.Hit>?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -216,12 +219,14 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
     LaunchedEffect(track.path, attempt, track.artist, track.album, track.title) {
         hits = null
         hits = withContext(Dispatchers.IO) {
-            val entity = if (album != null && attempt == 0) "album" else "song"
-            // narrowest first, then wider: artist and name, the name alone, the artist and the song title, the song title alone
-            listOf(listOf(qArtist, qName), listOf(qName), listOf(qArtist, track.displayName()), listOf(track.displayName()))
+            // the song first: artist and name, the name alone, the artist and the song title, the song title alone; then the album (with its artist, then alone)
+            val songTries = listOf(listOf(qArtist, qName), listOf(qName), listOf(qArtist, track.displayName()), listOf(track.displayName()))
                 .map { it.filter { w -> w.isNotBlank() }.joinToString(" ") }.filter { it.isNotBlank() }.distinct()
-                .firstNotNullOfOrNull { t -> PowerampCovers.search(t, entity).takeIf { it.isNotEmpty() } ?: PowerampCovers.search(t, if (entity == "album") "song" else "album").takeIf { it.isNotEmpty() } }
-                .orEmpty()
+            val albumTries = listOfNotNull(album?.let { "$qArtist $it".trim() }, album).distinct()
+            songTries.firstNotNullOfOrNull { t -> PowerampCovers.search(t, "song").takeIf { it.isNotEmpty() } }
+                ?: albumTries.firstNotNullOfOrNull { t -> PowerampCovers.search(t, "album").takeIf { it.isNotEmpty() } }
+                ?: songTries.firstNotNullOfOrNull { t -> PowerampCovers.search(t, "album").takeIf { it.isNotEmpty() } }
+                ?: emptyList()
         }
     }
     Dialog(onDismissRequest = { if (!saving) onClose() }) {
@@ -293,7 +298,7 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
                     modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .1f)).padding(horizontal = 12.dp, vertical = 8.dp),
                     decorationBox = { inner -> if (v.isEmpty()) Text(hint, color = Color.White.copy(alpha = .4f), fontSize = 14.sp); inner() })
                 f2(qArtist, tr("Artist", "Sanatçı")) { qArtist = it }
-                f2(qName, tr("Album or song", "Albüm ya da şarkı")) { qName = it }
+                f2(qName, tr("Song or album", "Şarkı ya da albüm")) { qName = it }
                 Text(tr("Search again", "Tekrar ara"), color = Color.Black, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp).align(Alignment.CenterHorizontally)
                     .clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { attempt++ }.padding(horizontal = 18.dp, vertical = 7.dp))
             }
@@ -337,7 +342,7 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
                         modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = .1f)).padding(horizontal = 12.dp, vertical = 10.dp),
                         decorationBox = { inner -> if (v.isEmpty()) Text(hint, color = Color.White.copy(alpha = .4f), fontSize = 15.sp); inner() })
                     field(qArtist, tr("Artist", "Sanatçı")) { qArtist = it }
-                    field(qName, tr("Album or song", "Albüm ya da şarkı")) { qName = it }
+                    field(qName, tr("Song or album", "Şarkı ya da albüm")) { qName = it }
                     Text(tr("Search again", "Tekrar ara"), color = Color.Black, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp)
                         .clip(RoundedCornerShape(20.dp)).background(Color.White).clickable { attempt++ }.padding(horizontal = 20.dp, vertical = 9.dp))
                 }

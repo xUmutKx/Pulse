@@ -166,7 +166,13 @@ internal object BottomChrome {
         // an indicator to go in it, which with the page padding and the
         // dock's own made the gap between them far too wide. Over an
         // overlay dock it stays put: the workspace runs under that dock.
-        val pagerFloor = if (chromeTop > 0) chromeTop + arrowStrip else dp(10) + s.navInset
+        // Pulse: an overlay dock still keeps the grid's last row clear of it (the icons rode over the dock); it only gives up the
+        // arrow strip and the indicator band a reserving dock adds, so the grid reaches right down to the dock's top
+        val pagerFloor = when {
+            chromeTop > 0 -> chromeTop + arrowStrip
+            overlayDock && visibleTop > 0 -> visibleTop + dp(OVERLAY_DOCK_GAP_DP)
+            else -> dp(10) + s.navInset
+        }
         val pagerBottom = if (s.indicatorOn && !overlayDock) {
             maxOf(pagerFloor, indicatorCenter + markHalf - s.pagePadding)
         } else {
@@ -185,6 +191,9 @@ internal object BottomChrome {
         val barTop = statusInset + dp(TOP_BAR_GAP_DP)
         return Top(barTop, barTop + dp(SEARCH_BAR_HEIGHT_DP) + dp(TOP_BAR_TO_GRID_DP))
     }
+
+    // The gap between an overlay dock's top and the grid's last row.
+    private const val OVERLAY_DOCK_GAP_DP = 4
 
     // The desktop search bar's own height, matching activity_launcher.xml.
     const val SEARCH_BAR_HEIGHT_DP = 48

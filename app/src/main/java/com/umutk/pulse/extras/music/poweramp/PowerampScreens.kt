@@ -1,5 +1,7 @@
 package com.umutk.pulse.extras.music.poweramp
 
+import androidx.compose.ui.draw.clipToBounds
+
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import com.umutk.pulse.extras.music.shownArtist
@@ -242,7 +244,8 @@ fun NowPlayingScreen(
     artPrev: ImageBitmap?,
     artNext: ImageBitmap?,
     playing: Boolean,
-    positionMs: Int,
+    // read where it is shown (a small part of the page), so the position's ticks do not redraw the whole page
+    positionMs: () -> Int,
     durationMs: Int,
     style: PowerampStyle,
     onSeek: (Int) -> Unit,
@@ -282,21 +285,21 @@ fun NowPlayingScreen(
     val fg = style.onBackdrop
     fun IV(n: String) = com.umutk.pulse.extras.ui.IconSet.vec(n, style.icons)
     var drag by remember { mutableStateOf<Float?>(null) }
-    val shownMs = drag?.let { (it * durationMs).roundToInt() } ?: positionMs
-    val rawProgress = if (durationMs > 0) (shownMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
+    val shownMs: () -> Int = { drag?.let { (it * durationMs).roundToInt() } ?: positionMs() }
+    val rawProgress: () -> Float = { if (durationMs > 0) (shownMs().toFloat() / durationMs).coerceIn(0f, 1f) else 0f }
     // the bar moves every display frame (120 Hz on a 120 Hz screen): the last polled position is carried on by the frame clock while
     // playing. Read only in the draw phase (SeekBar's progress lambda), so the page itself does not recompose every frame.
     var frameNs by remember { mutableStateOf(0L) }
-    var anchorMs by remember { mutableStateOf(positionMs) }
+    var anchorMs by remember { mutableStateOf(positionMs()) }
     var anchorNs by remember { mutableStateOf(0L) }
-    LaunchedEffect(positionMs) { anchorMs = positionMs; anchorNs = System.nanoTime() }
+    LaunchedEffect(Unit) { androidx.compose.runtime.snapshotFlow { positionMs() }.collect { anchorMs = it; anchorNs = System.nanoTime() } }
     LaunchedEffect(playing) { while (playing) androidx.compose.runtime.withFrameNanos { frameNs = it } }
     val liveFrac: () -> Float = {
         val now = frameNs
         if (drag == null && playing && durationMs > 0 && now > 0L && anchorNs > 0L) {
             val ms = (anchorMs + (now - anchorNs) / 1_000_000L).coerceIn(0L, durationMs.toLong())
             ms.toFloat() / durationMs
-        } else rawProgress
+        } else rawProgress()
     }
     // a video canvas behind the page: the panels are see-through
     val style = if (com.umutk.pulse.extras.music.VideoView.live) style.copy(panel = style.panel.copy(alpha = .28f)) else style
@@ -325,13 +328,13 @@ fun NowPlayingScreen(
         // the setting "full screen lyrics": the lyrics take the whole page, cover / title / artist across the top
         val fullLyrics = remember { com.umutk.pulse.extras.music.MusicSettings.lyricsFull(ctx) }
         Box(Modifier.fillMaxSize().zIndex(20f)) {
-            com.umutk.pulse.extras.lyrics.PlayerLyrics(
+            if (fullLyrics) AtPosition(positionMs) { pos -> com.umutk.pulse.extras.lyrics.PlayerLyrics(
                 visible = fullLyrics && lyricsOpen && track != null,
                 title = track?.displayName().orEmpty(), artist = track?.artist.orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
-                localPath = track?.path?.takeIf { !it.contains("://") }, positionMs = positionMs.toLong(),
+                localPath = track?.path?.takeIf { !it.contains("://") }, positionMs = pos.toLong(),
                 onDismiss = { (onLyricsDismiss ?: onLyrics)?.invoke() }, onSeek = { ms -> onSeekMs?.invoke(ms.toInt()) ?: onSeek(ms.toInt()) },
                 modifier = Modifier.fillMaxSize(), full = true, art = art, playing = playing, onTogglePlay = onPlayPause,
-            )
+            ) }
         }
         // a wide window (a phone on its side, a tablet) puts the cover at the left and everything else at the right; an upright tablet keeps the cover smaller,
         // so the title, the buttons and the wave are on the screen too (the full-width square pushed them off)
@@ -400,13 +403,13 @@ fun NowPlayingScreen(
                 }
                 // the lyrics lie over the cover square, above the star, the menu and the lyrics button
                 Box(Modifier.fillMaxSize().zIndex(10f)) {
-                    com.umutk.pulse.extras.lyrics.PlayerLyrics(
+                    if (!fullLyrics) AtPosition(positionMs) { pos -> com.umutk.pulse.extras.lyrics.PlayerLyrics(
                         visible = lyricsOpen && track != null && !fullLyrics,
                         title = track?.displayName().orEmpty(), artist = track?.artist.orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
-                        localPath = track?.path?.takeIf { !it.contains("://") }, positionMs = positionMs.toLong(),
+                        localPath = track?.path?.takeIf { !it.contains("://") }, positionMs = pos.toLong(),
                         onDismiss = { (onLyricsDismiss ?: onLyrics)?.invoke() }, onSeek = { ms -> onSeekMs?.invoke(ms.toInt()) ?: onSeek(ms.toInt()) },
                         modifier = Modifier.clip(RoundedCornerShape(style.artCorner.coerceAtMost(4.dp))), art = art, playing = playing, onTogglePlay = onPlayPause,
-                    )
+                    ) }
                 }
             }
         }) {
@@ -505,14 +508,14 @@ fun NowPlayingScreen(
                 Row(Modifier.fillMaxWidth().padding(start = 1.dp, end = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                     FlatBtn(Icons.Rounded.PlayArrow, tr("Play all", "Hepsini çal"), false, style) { onPlayAll?.invoke(false) }
                     FlatBtn(Icons.Rounded.Shuffle, tr("Play all shuffled", "Hepsini karıştırarak çal"), false, style) { onPlayAll?.invoke(true) }
-                    FlatBtn(Icons.Rounded.FastRewind, tr("Back 10 seconds", "10 sn geri"), false, style) { onSeek((positionMs.toInt() - 10_000).coerceAtLeast(0)) }
-                    FlatBtn(Icons.Rounded.FastForward, tr("Forward 10 seconds", "10 sn ileri"), false, style) { onSeek((positionMs.toInt() + 10_000).coerceAtMost(durationMs.toInt())) }
+                    FlatBtn(Icons.Rounded.FastRewind, tr("Back 10 seconds", "10 sn geri"), false, style) { onSeek((positionMs() - 10_000).coerceAtLeast(0)) }
+                    FlatBtn(Icons.Rounded.FastForward, tr("Forward 10 seconds", "10 sn ileri"), false, style) { onSeek((positionMs() + 10_000).coerceAtMost(durationMs.toInt())) }
                 }
             }
             if (sleepOpen && onSleepSet != null) SleepDialog(sleepMinutes, style, onSleepSet) { sleepOpen = false }
             // the gap above the transport shows the line that is sung (the setting "Show in player" of the live lyrics decides)
             Box(Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                if (!lyricsOpen) com.umutk.pulse.extras.lyrics.LiveLyricsLine(track, positionMs.toInt(), compact = true, color = fg)
+                if (!lyricsOpen) AtPosition(positionMs) { pos -> com.umutk.pulse.extras.lyrics.LiveLyricsLine(track, pos, compact = true, color = fg) }
             }
             // transport: play sits on the centre axis, previous and next on either side, over a tall waveform
             BoxWithConstraints(Modifier.fillMaxWidth().height(TRANSPORT_H + SEEK_EXTRA)) {
@@ -539,7 +542,7 @@ fun NowPlayingScreen(
                     windowFrac = if (durationMs > 60_000) 30_000f / durationMs else 1f,
                 )
                 // the elapsed time at the left end of the wave and the total at the right end, each on a dark pill so they read on every skin
-                Text(formatMs(shownMs), Modifier.align(Alignment.CenterStart).padding(start = 2.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                AtPosition(shownMs) { ms -> Text(formatMs(ms), Modifier.align(Alignment.CenterStart).padding(start = 2.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
                 Text(formatMs(durationMs), Modifier.align(Alignment.CenterEnd).padding(end = 2.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     // every transport button sits on a solid black disc, as in the reference player
@@ -579,14 +582,15 @@ fun NowPlayingScreen(
 
 /** The side of the player's cover square for a window of this size (PowerampApp draws the blended cover at the same place). */
 internal fun playerCoverSide(w: androidx.compose.ui.unit.Dp, h: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp =
-    if (w > h * 1.05f) minOf(h - 42.dp, w * .44f) else minOf(w - 26.dp, h * .5f)
+    if (w > h * 1.05f) minOf(h - 42.dp - 64.dp, w * .40f) else minOf(w - 26.dp, h * .5f)
 
 /** The player page's frame: cover at the left and the rest at the right on a wide window, else the cover on top, centred. */
 @Composable
 private fun PlayerFrame(wide: Boolean, side: androidx.compose.ui.unit.Dp, cover: @Composable () -> Unit, rest: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    if (wide) Row(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.padding(start = 8.dp).width(side)) { cover() }
-        Spacer(Modifier.width(26.dp))
+    // on its side the page keeps the bottom bar's height free (the transport and the wave ran under it) and the cover stays in its own square (it reached under the title)
+    if (wide) Row(Modifier.fillMaxSize().padding(start = 13.dp, end = 13.dp, top = 13.dp, bottom = 64.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(start = 8.dp).width(side).clipToBounds()) { cover() }
+        Spacer(Modifier.width(34.dp))
         Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(androidx.compose.foundation.rememberScrollState()), verticalArrangement = Arrangement.Center) { rest() }
     } else Column(Modifier.fillMaxSize().padding(horizontal = 13.dp, vertical = 13.dp)) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { Box(Modifier.width(side)) { cover() } }
@@ -1275,3 +1279,8 @@ private fun SleepKnob(minutes: Int, style: PowerampStyle, modifier: Modifier, on
         )
     }
 }
+
+
+/** Reads the song's position in a small scope of its own: only [content] is drawn again as it ticks, not the page around it. */
+@Composable
+private fun AtPosition(position: () -> Int, content: @Composable (Int) -> Unit) = content(position())

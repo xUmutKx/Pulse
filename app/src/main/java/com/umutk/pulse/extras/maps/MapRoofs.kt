@@ -1,0 +1,284 @@
+package com.umutk.pulse.extras.maps
+
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.FillExtrusionLayer
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonSource
+import org.maplibre.android.style.sources.VectorSource
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/**
+ * Roofs drawn by Pulse on the small houses of the buildings in view: a pitched roof (a ridge on top of two or three stepped tiers, so the
+ * silhouette peaks), a flat parapet on some, and a chimney on some of them. Not every house: the pick is by the building's id, so a street
+ * mixes plain flat roofs, gables, hips and chimneys. Rebuilt when the camera stops, close up only.
+ */
+object MapRoofs {
+    private const val SRC = "pulse-roofs"
+    private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
+    private const val MAX = 400
+
+    fun install(s: Style) {
+        if (s.getSource(SRC) == null) s.addSource(GeoJsonSource(SRC, EMPTY))
+        if (s.getLayer("pulse-roofs") == null) s.addLayer(FillExtrusionLayer("pulse-roofs", SRC).withProperties(
+            PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))),
+            PropertyFactory.fillExtrusionHeight(Expression.toNumber(Expression.get("h"))),
+            PropertyFactory.fillExtrusionBase(Expression.toNumber(Expression.get("b"))),
+            PropertyFactory.fillExtrusionOpacity(1f)))
+    }
+
+    fun clear(s: Style) { (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(EMPTY) }
+
+    private val tiles = intArrayOf(0xFFB5543A.toInt(), 0xFF7A4B3A.toInt(), 0xFF8A8F96.toInt(), 0xFF5E6E7E.toInt(), 0xFFA9774B.toInt(), 0xFF6E7F5E.toInt(), 0xFF9B4A52.toInt(), 0xFF4D4F57.toInt())
+    // the same tiles under the moon: dimmed, but a red tile roof still reads as red on the dark map
+    private val tilesNight = intArrayOf(0xFF6E3324.toInt(), 0xFF5A3526.toInt(), 0xFF4A4E55.toInt(), 0xFF3A4654.toInt(), 0xFF5E4430.toInt(), 0xFF3E4E36.toInt(), 0xFF5A2C32.toInt(), 0xFF35373E.toInt())
+
+    /** A place of worship on the map: where it is and what it is ("mosque" or "church"). */
+    private class Holy(val lon: Double, val lat: Double, val kind: String) { var used = false }
+
+    suspend fun update(s: Style, area: LatLngBounds, night: Boolean) {
+        val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
+        val feats = runCatching { vs.querySourceFeatures(arrayOf("building"), null) }.getOrDefault(emptyList())
+        // the mosques and churches among the places (by name: "Camii", "Mescit", "Kilise", "Church"...), to give their buildings domes,
+        // minarets and bell towers
+        val pois = runCatching { vs.querySourceFeatures(arrayOf("poi"), Expression.eq(Expression.get("class"), Expression.literal("place_of_worship"))) }.getOrDefault(emptyList())
+        val json = withContext(Dispatchers.Default) {
+            val holy = pois.mapNotNull { f ->
+                val pt = runCatching { f.geometry() as? org.maplibre.geojson.Point }.getOrNull() ?: return@mapNotNull null
+                val n = (runCatching { f.getStringProperty("name") }.getOrNull() ?: "").lowercase(java.util.Locale("tr", "TR"))
+                val kind = when {
+                    Regex("cami|mescid|mescit|mosque|cem ?evi").containsMatchIn(n) -> "mosque"
+                    Regex("kilise|church|katedral|cathedral|şapel|chapel|bazilika|basilica|manastır").containsMatchIn(n) -> "church"
+                    // a place of worship with no telling name: in Turkey most are mosques
+                    pt.latitude() in 35.8..42.2 && pt.longitude() in 25.6..44.9 -> "mosque"
+                    else -> "church"
+                }
+                Holy(pt.longitude(), pt.latitude(), kind)
+            }
+            build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night, holy)
+        }
+        (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json)
+    }
+
+    private fun hex(c: Int) = String.format("#%06X", 0xFFFFFF and c)
+
+    private fun build(raw: List<String>, area: LatLngBounds, night: Boolean, holy: List<Holy> = emptyList()): String {
+        val out = JSONArray(); val seen = HashSet<String>()
+        // nearest the middle of the view first, and the mosques and churches before all: the roof budget was used up by the first
+        // buildings the tiles happened to list, so most of the street (and the mosque's dome) had no roof at all
+        val cLat = (area.latitudeSouth + area.latitudeNorth) / 2; val cLon = (area.longitudeWest + area.longitudeEast) / 2
+        val kc = cos(Math.toRadians(cLat)) * 111320.0
+        fun firstPt(o: JSONObject): DoubleArray? {
+            val g = o.optJSONObject("geometry") ?: return null
+            val r = when (g.optString("type")) { "Polygon" -> g.optJSONArray("coordinates")?.optJSONArray(0); "MultiPolygon" -> g.optJSONArray("coordinates")?.optJSONArray(0)?.optJSONArray(0); else -> null } ?: return null
+            val p0 = r.optJSONArray(0) ?: return null; return doubleArrayOf(p0.optDouble(0), p0.optDouble(1))
+        }
+        val parsed = raw.mapNotNull { t -> runCatching { JSONObject(t) }.getOrNull()?.let { o -> firstPt(o)?.let { p0 ->
+            val near = holy.any { hp -> abs(hp.lat - p0[1]) * 110540 < 80 && abs(hp.lon - p0[0]) * kc < 80 }
+            Triple(o, (if (near) -1e7 else 0.0) + hypot((p0[0] - cLon) * kc, (p0[1] - cLat) * 110540.0), Unit)
+        } } }.sortedBy { it.second }
+        var done = 0
+        for ((f, _, _) in parsed) {
+            if (done >= MAX || out.length() >= MAX * 10) break
+            val pr = f.optJSONObject("properties") ?: continue
+            val h = pr.optDouble("render_height", 6.0).let { if (it.isNaN()) 6.0 else it }
+            if (h > 60.0 || pr.optDouble("render_min_height", 0.0) > 0.5) continue
+            val g = f.optJSONObject("geometry") ?: continue
+            val ring = when (g.optString("type")) {
+                "Polygon" -> g.optJSONArray("coordinates")?.optJSONArray(0)
+                "MultiPolygon" -> g.optJSONArray("coordinates")?.optJSONArray(0)?.optJSONArray(0)
+                else -> null
+            } ?: continue
+            if (ring.length() < 4) continue
+            val id = f.opt("id")?.toString() ?: (pr.optString("osm_id").ifBlank { ring.optJSONArray(0)?.toString().orEmpty() })
+            if (!seen.add(id)) continue
+            val hash = (id.hashCode() and 0x7fffffff)
+            val lon0 = ring.getJSONArray(0).getDouble(0); val lat0 = ring.getJSONArray(0).getDouble(1)
+            if (lat0 !in area.latitudeSouth..area.latitudeNorth || lon0 !in area.longitudeWest..area.longitudeEast) continue
+            val kx = cos(Math.toRadians(lat0)) * 111320.0; val ky = 110540.0
+            val pts = (0 until ring.length()).map { val p = ring.getJSONArray(it); doubleArrayOf((p.getDouble(0) - lon0) * kx, (p.getDouble(1) - lat0) * ky) }
+            // a mosque or a church: its place stands inside the building (or right by it)
+            val sacred = holy.firstOrNull { hp -> !hp.used && run {
+                val x = (hp.lon - lon0) * kx; val y = (hp.lat - lat0) * ky
+                inside(x, y, pts) || run { val cx = pts.sumOf { it[0] } / pts.size; val cy = pts.sumOf { it[1] } / pts.size; hypot(x - cx, y - cy) < 14.0 }
+            } }
+            done++
+            if (sacred != null) { sacred.used = true; holyBuilding(out, sacred.kind, pts, lon0, lat0, kx, ky, h, night, hash); continue }
+            // a third keep their flat roof (offices, shops and flat-roof blocks)
+            if (hash % 5 == 0) continue
+            // taller blocks (old apartment buildings up to about ten floors): a cornice or a mansard roof, as in Beyoğlu and Galata
+            val mid = h > 11.0
+            // the longest edge sets the ridge direction
+            var best = 0.0; var ang = 0.0
+            for (i in 0 until pts.size - 1) { val d = hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (d > best) { best = d; ang = atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]) } }
+            val ca = cos(ang); val sa = sin(ang)
+            var u0 = 1e9; var u1 = -1e9; var v0 = 1e9; var v1 = -1e9
+            for (q in pts) { val u = q[0] * ca + q[1] * sa; val v = -q[0] * sa + q[1] * ca; u0 = minOf(u0, u); u1 = maxOf(u1, u); v0 = minOf(v0, v); v1 = maxOf(v1, v) }
+            val len = u1 - u0; val wid = v1 - v0
+            if (len < 5 || wid < 4 || len * wid > (if (mid) 1500 else 600)) continue
+            val uc = (u0 + u1) / 2; val vc = (v0 + v1) / 2
+            val roof = hex((if (night) tilesNight else tiles)[(hash / 3) % tiles.size])
+            fun quad(uA: Double, uB: Double, vA: Double, vB: Double, b: Double, top: Double, c: String) {
+                fun at(u: Double, v: Double) = JSONArray().put(lon0 + (u * ca - v * sa) / kx).put(lat0 + (u * sa + v * ca) / ky)
+                out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", top).put("c", c))
+                    .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().put(at(uA, vA)).put(at(uB, vA)).put(at(uB, vB)).put(at(uA, vB)).put(at(uA, vA))))))
+            }
+            val dark = night
+            // 0-1: gable, 2: hip (ends pulled in), 3: gable with a dormer-like step, 4: low parapet, 5: Ottoman house (wide eaves, a bay
+            // window over the street), 6: baroque mansard with dormers, 7: rococo mansard with a round corner turret, 8: tiled hip
+            val style = if (mid) (if (hash % 3 == 1) 9 else if (hash % 2 == 0) 6 else 7) else hash % 9
+            when (style) {
+                4 -> { quad(u0, u1, v0, v1, h, h + 0.5, roof); continue }   // a flat roof with a raised rim
+                9 -> {
+                    // a stone cornice that sticks out round the top of an old block, and a low attic above it
+                    quad(u0 - 0.45, u1 + 0.45, v0 - 0.45, v1 + 0.45, h - 0.7, h, if (dark) "#4A4640" else "#E9E1D2")
+                    quad(u0 + 0.6, u1 - 0.6, v0 + 0.6, v1 - 0.6, h, h + 1.2, roof); continue
+                }
+                5 -> {
+                    // Ottoman timber house: a low hipped roof with deep eaves and a closed bay window (cumba) on the long side
+                    val eave = 0.7
+                    quad(u0 - eave, u1 + eave, v0 - eave, v1 + eave, h, h + 0.35, roof)
+                    for (k in 1..3) { val f2 = 1.0 - k / 3.5; quad(uc - len / 2 * f2, uc + len / 2 * f2, vc - wid / 2 * f2, vc + wid / 2 * f2, h + 0.35 + (k - 1) * 0.55, h + 0.35 + k * 0.55, roof) }
+                    val wall = listOf("#D9B48F", "#C98E6B", "#E6D3A3", "#B7C4B1", "#D8A7A0")[(hash / 7) % 5]
+                    val cw = minOf(len * 0.45, 4.5)
+                    quad(uc - cw / 2, uc + cw / 2, v1, v1 + 0.9, maxOf(2.6, h * 0.45), h - 0.2, if (dark) "#3A3028" else wall)
+                    continue
+                }
+                6, 7 -> {
+                    // mansard: a steep lower roof, a flat top, and dormer windows along both long sides
+                    val slate = if (dark) "#3A424C" else listOf("#4B5563", "#5B6470", "#3F4A55")[(hash / 5) % 3]
+                    quad(u0 + 0.2, u1 - 0.2, v0 + 0.2, v1 - 0.2, h, h + 1.4, slate)
+                    quad(u0 + 0.7, u1 - 0.7, v0 + 0.7, v1 - 0.7, h + 1.4, h + 2.6, slate)
+                    quad(u0 + 1.4, u1 - 1.4, v0 + 1.4, v1 - 1.4, h + 2.6, h + 2.9, slate)
+                    val n = ((len - 2) / 3.2).toInt().coerceIn(1, 6)
+                    for (i in 0 until n) {
+                        val du = u0 + 1.2 + (len - 2.4) * (i + 0.5) / n
+                        val dormer = if (dark) "#6B5A3A" else "#EDE6DA"
+                        quad(du - 0.55, du + 0.55, v0 + 0.25, v0 + 1.1, h + 0.6, h + 2.0, dormer)
+                        quad(du - 0.55, du + 0.55, v1 - 1.1, v1 - 0.25, h + 0.6, h + 2.0, dormer)
+                    }
+                    if (style == 7) {
+                        // a round turret with a pointed cap on one corner (rococo and Art Nouveau corner buildings)
+                        val tu = if (hash % 2 == 0) u0 + 1.4 else u1 - 1.4; val tv = if ((hash / 2) % 2 == 0) v0 + 1.4 else v1 - 1.4
+                        circle(out, tu, tv, 1.6, h - 3.0, h + 2.4, if (dark) "#3A3530" else "#E8DCC8", lon0, lat0, ca, sa, kx, ky)
+                        for (k in 0 until 4) circle(out, tu, tv, 1.7 * (1 - k / 4.0), h + 2.4 + k * 0.8, h + 2.4 + (k + 1) * 0.8, slate, lon0, lat0, ca, sa, kx, ky)
+                    }
+                    continue
+                }
+            }
+            val tiers = if (style == 3) 3 else 2
+            for (k in 0 until tiers) {
+                val f2 = 1.0 - k.toDouble() / tiers            // each tier is narrower: the ridge peaks
+                val half = wid / 2 * f2
+                val endIn = if (style == 2) k * (len * 0.12) else 0.0
+                quad(u0 + endIn, u1 - endIn, vc - half, vc + half, h + k * 0.9, h + (k + 1) * 0.9, roof)
+            }
+            // a chimney on some roofs: a small brick stack near one end of the ridge, taller than the ridge
+            if (hash % 7 < 3) {
+                val cu = uc + len * (if (hash % 2 == 0) 0.28 else -0.28)
+                quad(cu - 0.5, cu + 0.5, vc - 0.5, vc + 0.5, h + 0.4, h + tiers * 0.9 + 1.4, if (night) "#2A1A16" else "#8A4B3C")
+            }
+        }
+        return JSONObject().put("type", "FeatureCollection").put("features", out).toString()
+    }
+
+    private fun inside(x: Double, y: Double, p: List<DoubleArray>): Boolean {
+        var c = false; var j = p.size - 1
+        for (i in p.indices) { val a = p[i]; val b = p[j]; if ((a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; j = i }
+        return c
+    }
+
+    /** A round piece (a dome tier, a minaret, a turret) of [r] m round its centre (u, v), in the building's own turned axes. */
+    private fun circle(out: JSONArray, u: Double, v: Double, r: Double, b: Double, top: Double, c: String,
+                       lon0: Double, lat0: Double, ca: Double, sa: Double, kx: Double, ky: Double, n: Int = 14) {
+        if (r <= 0.05 || top <= b) return
+        val ring = JSONArray()
+        for (i in 0..n) {
+            val a = 2 * Math.PI * (i % n) / n
+            val uu = u + r * cos(a); val vv = v + r * sin(a)
+            ring.put(JSONArray().put(lon0 + (uu * ca - vv * sa) / kx).put(lat0 + (uu * sa + vv * ca) / ky))
+        }
+        out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", top).put("c", c))
+            .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring))))
+    }
+
+    /**
+     * A mosque: a great lead dome on a drum with half domes round it and one, two or four slender minarets with their balconies and
+     * pointed caps. A church: a pitched roof over the nave and a bell tower with a spire at one end.
+     */
+    private fun holyBuilding(out: JSONArray, kind: String, pts: List<DoubleArray>, lon0: Double, lat0: Double, kx: Double, ky: Double,
+                             h0: Double, night: Boolean, hash: Int) {
+        var best = 0.0; var ang = 0.0
+        for (i in 0 until pts.size - 1) { val d = hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]); if (d > best) { best = d; ang = atan2(pts[i + 1][1] - pts[i][1], pts[i + 1][0] - pts[i][0]) } }
+        val ca = cos(ang); val sa = sin(ang)
+        var u0 = 1e9; var u1 = -1e9; var v0 = 1e9; var v1 = -1e9
+        for (q in pts) { val u = q[0] * ca + q[1] * sa; val v = -q[0] * sa + q[1] * ca; u0 = minOf(u0, u); u1 = maxOf(u1, u); v0 = minOf(v0, v); v1 = maxOf(v1, v) }
+        val len = u1 - u0; val wid = v1 - v0
+        if (len < 4 || wid < 4) return
+        val uc = (u0 + u1) / 2; val vc = (v0 + v1) / 2
+        fun c(u: Double, v: Double, r: Double, b: Double, t: Double, col: String) = circle(out, u, v, r, b, t, col, lon0, lat0, ca, sa, kx, ky)
+        fun quad(uA: Double, uB: Double, vA: Double, vB: Double, b: Double, top: Double, col: String) {
+            fun at(u: Double, v: Double) = JSONArray().put(lon0 + (u * ca - v * sa) / kx).put(lat0 + (u * sa + v * ca) / ky)
+            out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", top).put("c", col))
+                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().put(at(uA, vA)).put(at(uB, vA)).put(at(uB, vB)).put(at(uA, vB)).put(at(uA, vA))))))
+        }
+        val stone = if (night) "#7A746A" else "#E6DFD1"
+        if (kind == "mosque") {
+            val h = h0.coerceIn(6.0, 22.0)
+            val lead = if (night) "#5E6873" else "#8E979F"
+            val gold = if (night) "#C9A23C" else "#D4AF37"
+            val R = (minOf(len, wid) * 0.42).coerceIn(2.5, 18.0)
+            // the drum, then the dome as stacked rings that narrow like a half sphere, and the crescent finial on top
+            c(uc, vc, R * 1.02, h, h + R * 0.22, stone)
+            val base = h + R * 0.22; val tiers = 6
+            for (k in 0 until tiers) {
+                val a0 = Math.PI / 2 * k / tiers; val a1 = Math.PI / 2 * (k + 1) / tiers
+                c(uc, vc, R * cos((a0 + a1) / 2), base + R * sin(a0), base + R * sin(a1), lead)
+            }
+            c(uc, vc, 0.25, base + R, base + R + 1.6, gold)
+            // half domes on the long axis of a big mosque
+            if (len > 18) for (sg in listOf(-1.0, 1.0)) {
+                val hu = uc + sg * R * 1.05; val r2 = R * 0.55
+                for (k in 0 until 4) { val a0 = Math.PI / 2 * k / 4; val a1 = Math.PI / 2 * (k + 1) / 4; c(hu, vc, r2 * cos((a0 + a1) / 2), h + r2 * sin(a0), h + r2 * sin(a1), lead) }
+            }
+            // the minarets: one on a small mosque, two on a larger one, four on a great one; tall, thin, with a balcony and a pointed cap
+            val area = len * wid
+            val corners = when {
+                area > 1400 -> listOf(u0 to v0, u1 to v0, u0 to v1, u1 to v1)
+                area > 420 -> listOf(u0 to v0, u0 to v1)
+                else -> listOf((if (hash % 2 == 0) u0 else u1) to v0)
+            }
+            val mh = maxOf(24.0, h * 2.4).coerceAtMost(72.0)
+            for ((mu, mv) in corners) {
+                val r = (if (area > 1400) 1.4 else 1.0)
+                c(mu, mv, r * 1.25, 0.0, 3.0, stone)                   // the base
+                c(mu, mv, r, 3.0, mh, stone)                            // the shaft
+                c(mu, mv, r * 1.7, mh * 0.72, mh * 0.72 + 0.6, stone)   // the balcony (şerefe)
+                if (area > 1400) c(mu, mv, r * 1.6, mh * 0.86, mh * 0.86 + 0.5, stone)
+                for (k in 0 until 4) c(mu, mv, r * (1 - k / 4.0), mh + k * 1.6, mh + (k + 1) * 1.6, lead)   // the pointed lead cap
+                c(mu, mv, 0.15, mh + 6.4, mh + 7.6, gold)
+            }
+        } else {
+            val h = h0.coerceIn(6.0, 25.0)
+            val roofC = if (night) "#5A2F28" else "#7A3E34"
+            // the nave's steep roof along the long side
+            for (k in 0 until 4) { val f2 = 1.0 - k / 4.0; quad(u0, u1, vc - wid / 2 * f2, vc + wid / 2 * f2, h + k * 1.4, h + (k + 1) * 1.4, roofC) }
+            // the bell tower at the front end, and its spire
+            val ts = (minOf(wid, len) * 0.32).coerceIn(2.5, 7.0)
+            val tu = u0 + ts / 2 + 0.3
+            val th = h * 1.7 + 6
+            quad(tu - ts / 2, tu + ts / 2, vc - ts / 2, vc + ts / 2, 0.0, th, stone)
+            for (k in 0 until 6) { val f2 = 1.0 - k / 6.0; c(tu, vc, ts * 0.6 * f2, th + k * 2.2, th + (k + 1) * 2.2, if (night) "#2D3B3A" else "#5E8C7E") }
+            c(tu, vc, 0.15, th + 13.2, th + 15.0, if (night) "#8C7330" else "#D4AF37")
+        }
+    }
+}

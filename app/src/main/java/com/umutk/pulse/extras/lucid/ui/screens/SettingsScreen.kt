@@ -1736,8 +1736,9 @@ private fun FrostedDropdownMenu(
         }
 
         FrostedBlurBox(
-            modifier = Modifier.fillMaxWidth(),
-            shape = menuShape
+            modifier = Modifier.fillMaxWidth().then(if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Modifier.border(1.dp, Color.White.copy(alpha = .16f), menuShape) else Modifier),
+            shape = menuShape,
+            tintColor = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color.Black else null
         ) {
             Column(
                 modifier = Modifier.padding(14.dp)

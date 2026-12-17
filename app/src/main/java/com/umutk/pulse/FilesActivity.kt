@@ -149,7 +149,7 @@ class FilesActivity : MainActivity() {
     private fun restorePulse() { Cfg.load(this); Opt.load(this) }
     override fun onStop() { super.onStop(); restorePulse() }
     override fun onDestroy() {
-        super.onDestroy(); restorePulse()
+        super.onDestroy(); restorePulse(); if (isFinishing && !isChangingConfigurations) com.umutk.pulse.features.ExColState.clear()
         // Files has a process of its own (:files) and nothing else runs in it: once the last window is closed the process is ended (it stayed in the background, with its
         // memory and a little work, after Files was closed). A new window opened within a moment keeps it.
         alive--

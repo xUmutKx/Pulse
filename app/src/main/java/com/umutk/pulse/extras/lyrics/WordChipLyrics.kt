@@ -101,6 +101,8 @@ object WordChipLyrics {
             gravity = Gravity.TOP or Gravity.START
             // top left, beside the clock and the live notification (the place is a setting)
             x = (d.widthPixels * LiveLyrics.wordChipX(app)).toInt(); y = (sbH * .11f).toInt()
+            // clear of the camera hole
+            CutoutFit.fit(wm, d.widthPixels, sbH, x, width, (d.widthPixels * .16f).toInt(), (6 * d.density).toInt()).let { (fx, fw) -> x = fx; width = fw }
             if (android.os.Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         }
         val t = TextView(base).apply {
@@ -120,8 +122,13 @@ object WordChipLyrics {
     fun place(ctx: Context) {
         val v = view ?: return
         val lp = params ?: return
-        lp.x = (v.resources.displayMetrics.widthPixels * LiveLyrics.wordChipX(ctx)).toInt()
-        runCatching { (v.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).updateViewLayout(v, lp) }
+        val wm = v.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val d = v.resources.displayMetrics
+        val sbId = v.resources.getIdentifier("status_bar_height", "dimen", "android")
+        val sbH = if (sbId > 0) v.resources.getDimensionPixelSize(sbId) else (24 * d.density).toInt()
+        CutoutFit.fit(wm, d.widthPixels, sbH, (d.widthPixels * LiveLyrics.wordChipX(ctx)).toInt(), (d.widthPixels * .34f).toInt(), (d.widthPixels * .16f).toInt(), (6 * d.density).toInt())
+            .let { (fx, fw) -> lp.x = fx; lp.width = fw }
+        runCatching { wm.updateViewLayout(v, lp) }
     }
 
     fun hide(ctx: Context) {

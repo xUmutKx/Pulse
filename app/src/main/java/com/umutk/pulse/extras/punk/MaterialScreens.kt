@@ -64,6 +64,6 @@ fun MaterialUpdates(s: Store, onOpen: (String) -> Unit) {
     LazyColumn(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp)) {
         item { Text(t("Güncellemeler", "Updates"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(4.dp)) }
         if (upd.isEmpty()) item { Text(t("Her şey güncel", "Everything is up to date"), color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(8.dp)) }
-        items(upd, key = { it.pkg }) { a -> Column { AppRow(s, a, onOpen); WhatsNew(s, a) } }
+        items(upd, key = { it.pkg }) { a -> AppRow(s, a, onOpen) }
     }
 }

@@ -124,17 +124,20 @@ internal object CtsSpeech {
     private var pending: String? = null
     fun say(context: Context, text: String) {
         if (text.isBlank()) return
+        app = context.applicationContext
         val t = tts
         if (t != null && ready) { speak(t, text); return }
         pending = text
-        if (t == null) tts = android.speech.tts.TextToSpeech(context.applicationContext) { status ->
+        if (t == null) tts = com.umutk.pulse.Voice.make(context.applicationContext) { status ->
             ready = status == android.speech.tts.TextToSpeech.SUCCESS
             val p = pending; pending = null
             if (ready && p != null) tts?.let { speak(it, p) }
         }
     }
+    private var app: Context? = null
     private fun speak(t: android.speech.tts.TextToSpeech, text: String) {
-        t.language = if (com.umutk.pulse.extras.cts.data.looksTurkish(text)) java.util.Locale("tr", "TR") else java.util.Locale.US
+        val loc = if (com.umutk.pulse.extras.cts.data.looksTurkish(text)) java.util.Locale("tr", "TR") else java.util.Locale.US
+        app?.let { com.umutk.pulse.Voice.prepare(it, t, loc) } ?: run { t.language = loc }
         t.speak(text.take(3900), android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "cts")
     }
     fun stop() { runCatching { tts?.stop() } }
@@ -216,6 +219,8 @@ fun WordSelectionOverlay(
     onSelectionBounds: (android.graphics.Rect?) -> Unit = {},
     // false while the results sheet is over the picture: the Copy / Select all bar goes away (the pick itself stays)
     showMenu: Boolean = true,
+    // Copy pressed: the results sheet drops to the bottom and waits there
+    onCopied: () -> Unit = {},
 ) {
     // the whole pick goes to the search on one line (a line break cut it to its first line, a few words), up to the length a search takes
     val onWebSearch: ((String) -> Unit)? = onWebSearch?.let { f -> { q: String -> f(q.replace(Regex("\\s+"), " ").trim().take(2000)) } }
@@ -264,10 +269,10 @@ fun WordSelectionOverlay(
         onSelectRegionHandled()
     }
 
-    // the panel waits a moment after the finger lifts (the pick can still be widened or moved by its handles), then slides up
+    // the panel slides up the moment the finger lifts (a short beat lets a handle grabbed right after still move the pick)
     LaunchedEffect(autoSearch, selStart, selEnd, dragging) {
         if (autoSearch == 0 || dragging || selStart == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(1800)
+        kotlinx.coroutines.delay(120)
         val q = textNow.value
         if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
     }
@@ -276,7 +281,7 @@ fun WordSelectionOverlay(
         if (has && !dragging && showMenu) {
             if (mode == null) mode = view.startActionMode(SelectionCallback(context, { textNow.value }, { rectNow.value },
                 { if (words.isNotEmpty()) { selStart = 0; selEnd = words.size - 1; recompute() } },
-                { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }, { autoSearch = 0 }), ActionMode.TYPE_FLOATING)
+                { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }, { autoSearch = 0; onCopied() }), ActionMode.TYPE_FLOATING)
             else mode?.invalidate()
         } else { mode?.finish(); mode = null }
     }
@@ -329,7 +334,7 @@ fun WordSelectionOverlay(
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss()
             } else {
                 val tt0 = t()
-                val hitSlop = 8.dp.toPx() / tt0.scale
+                val hitSlop = 12.dp.toPx() / tt0.scale
                 val downWord = index.wordAt(tt0.unmapX(down.position.x), tt0.unmapY(down.position.y), hitSlop).takeIf { it >= 0 }
                 var moved = false; var anchored = false
                 val lpMs = android.view.ViewConfiguration.getLongPressTimeout().toLong()
@@ -344,7 +349,8 @@ fun WordSelectionOverlay(
                         continue
                     }
                     val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
-                    if (!ch.pressed) break
+                    // a tap on a word is the word's: the screen's own tap (double tap picks everything) does not see it
+                    if (!ch.pressed) { if (!moved && downWord != null) ch.consume(); break }
                     if (!moved && (ch.position - down.position).getDistance() > slop) {
                         moved = true
                         // a drag that starts on text selects that text at once (any direction, word by word, line by line), as Lens does;
@@ -367,11 +373,12 @@ fun WordSelectionOverlay(
                 }
                 if (anchored) { dragging = false; autoSearch++; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
                 else if (!moved) {
+                    // a tap on text picks that word at once (no drag needed), a second tap its whole line; a tap off the text clears the pick
                     if (downWord == null) { selStart = null; selEnd = null }
                     else if (s0 == downWord && e0 == downWord) {
                         // a second tap on the picked word takes its whole line
-                        val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute(); autoSearch++
-                    } else { selStart = downWord; selEnd = downWord; recompute(); autoSearch++ }
+                        val ln = index.lineOf(downWord); selStart = ln.first; selEnd = ln.last; recompute()
+                    } else { selStart = downWord; selEnd = downWord; recompute() }
                 }
             }
         }

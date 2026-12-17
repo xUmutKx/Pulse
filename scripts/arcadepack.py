@@ -36,6 +36,8 @@ def build(src, dst):
                     t = b.decode('utf-8', 'surrogateescape')
                     if name.endswith('.html'): t = re.sub(r'^\s*<!--.*?-->\s*', '', t, count=1, flags=re.S)  # design notes, not the game
                     t = re.sub(r'data:(image/(?:webp|png|jpeg));base64,([A-Za-z0-9+/=]+)', rep, t)
+                    # pages saved from the site have its address in front of pictures made in the page (a data: URL): the site answers 403, so it is taken off
+                    t = re.sub(r'https://(?:www\.)?thearcadeshelf\.com/[^/"\'`$]+/(?=\$\{)', '', t)
                     b = t.encode('utf-8', 'surrogateescape')
                 os.makedirs(os.path.dirname(os.path.join(o, name)), exist_ok=True)
                 open(os.path.join(o, name), 'wb').write(b)

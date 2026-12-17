@@ -574,7 +574,8 @@ private fun InstallMultiBody(paths: List<String>, onDone: () -> Unit) {
     val dismiss = { if (!running || finished) onDone() }
     val body: @Composable () -> Unit = {
         Column(
-            Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()),
+            // only the list scrolls: the buttons under it always show whole
+            Modifier.fillMaxWidth().heightIn(max = 560.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -599,7 +600,7 @@ private fun InstallMultiBody(paths: List<String>, onDone: () -> Unit) {
             }
             Text(tr("Multi install", "Çoklu kurulum"), color = w.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(tr("${list.size} apps", "${list.size} uygulama") + if (bad.isNotEmpty()) "  ·  " + tr("could not read: $bad", "okunamadı: $bad") else "", color = w.sub, fontSize = 12.sp)
-            Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 300.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 list.forEach { pk ->
                     val st = statusOf(pk)
                     val r = results[pk.pkg]
@@ -638,6 +639,8 @@ private fun InstallMultiBody(paths: List<String>, onDone: () -> Unit) {
                     Text(tr("${minOf(doneHere + 1, picked.size)} / ${picked.size}", "${minOf(doneHere + 1, picked.size)} / ${picked.size}") +
                         (if (pr.label.isNotEmpty()) " · ${pr.label}" else "") + "  ${(frac * 100).toInt()}%", color = w.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Text(tr("Confirm in the system installer if it asks.", "Sistem kurucusu sorarsa onayla."), color = w.sub, fontSize = 12.sp)
+                    // the window goes, the apps keep installing in the background
+                    IButton(tr("Hide", "Gizle"), full) { onDone() }
                 }
                 else -> {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

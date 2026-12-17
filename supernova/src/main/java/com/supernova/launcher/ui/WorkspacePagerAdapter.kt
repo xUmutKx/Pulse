@@ -92,6 +92,8 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
 
     interface Host {
         fun state(): LauncherUiState
+        // The desktop icon's box, so the page's side margin puts the outer icons the padding in from the edges (DesktopEdge).
+        fun desktopIconBoxPx(prefs: LauncherPrefs): Int
         fun viewForItem(item: LauncherItem): View
         fun reportWidgetSize(item: LauncherItem, view: View)
         fun onCanvasLongPress()
@@ -491,9 +493,12 @@ class WorkspacePagerAdapter(private val host: Host) : RecyclerView.Adapter<Recyc
             val phone = itemView.resources.configuration.smallestScreenWidthDp < 600
             // sideways the grid spans about twice the height, and the right edge keeps a column for the recently used apps (LauncherActivity)
             val landSide = landscape && phone
-            val recentsW = if (landSide) (LAND_RECENTS_DP * density).toInt() else 0
+            // the recents moved into the dock's row, so no column is kept free at the right edge any more
+            val recentsW = 0
             val landInset = if (landSide) ((dm.widthPixels - recentsW - dm.heightPixels * 2.0f) / 2f).toInt().coerceAtLeast(0) else 0
-            val padH = maxOf((state.prefs.desktopPaddingH * density).toInt(), landInset)
+            // the padding is the room from the screen's edge to the outer icons (DesktopEdge), not a margin on top of the cells' slack
+            val pageW = (itemView.width.takeIf { it > 0 } ?: dm.widthPixels)
+            val padH = maxOf(DesktopEdge.marginPx(state.prefs.desktopPaddingH, cols, host.desktopIconBoxPx(state.prefs), pageW, density), landInset)
             val padV = pagePaddingVPx(state.prefs.desktopPaddingV, density, landscape)
             // Margins, not page padding: the drag grid's views around the
             // canvas span the whole page, so the sparkles on the grid's outer

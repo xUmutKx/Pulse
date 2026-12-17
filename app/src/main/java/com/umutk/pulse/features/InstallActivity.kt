@@ -44,7 +44,9 @@ class InstallActivity : ComponentActivity() {
         val uri = intent.data
         if (uri == null) { finish(); return }
         setContent {
-            LookHost(transparent = true) {
+            val lookId = androidx.compose.runtime.remember { runCatching { com.umutk.pulse.extras.launcher.LauncherPrefs.load(this@InstallActivity); com.umutk.pulse.extras.launcher.LauncherPrefs.look }.getOrDefault("")
+                .let { if (it in com.umutk.pulse.extras.launcher.WINDOWS_LOOKS) it.removeSuffix("black") else "amoled" } }
+            LookHost(transparent = true, lookId = lookId) {
                 Box(Modifier.fillMaxSize()) {
                     val f = file
                     if (f != null) InstallWindow(f, intent.getStringExtra("look")) { finish() } else ApkCopying(copied) { finish() }

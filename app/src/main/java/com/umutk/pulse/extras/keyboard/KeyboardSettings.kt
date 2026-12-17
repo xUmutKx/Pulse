@@ -335,6 +335,26 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 }
             }
             Text(tr("The chosen language shows its keys; both languages correct and suggest together. A language without a word list downloads one.", "Seçili dilin tuşları görünür; iki dil birlikte düzeltir ve öneri verir. Sözlüğü olmayan dil kendi sözlüğünü indirir."), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            // the spell dictionaries, downloaded like Termux's hunspell packages: a word they hold is never "corrected"
+            Text(tr("Spell dictionaries", "Yazım sözlükleri"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+            Text(tr("Hunspell word lists (Turkish: Harun Reşit Zafer, MIT; English: SCOWL). Words they hold, with their endings, are known and left as typed.", "Hunspell kelime listeleri (Türkçe: Harun Reşit Zafer, MIT; İngilizce: SCOWL). İçlerindeki kelimeler, ekleriyle birlikte, bilinir ve yazıldığı gibi kalır."), color = T.sub, fontSize = 12.sp)
+            KeyboardLayouts.all.forEach { l ->
+                var busy by remember(l.code) { mutableStateOf(false) }
+                val have = remember(rev, busy) { KeyboardDictionary.hasSpell(ctx, l.code) }
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(l.name + "  " + when { busy -> tr("downloading …", "indiriliyor …"); have -> KeyboardDictionary.spellCount(l.code).takeIf { it > 0 }?.let { tr("$it words", "$it kelime") } ?: tr("downloaded", "indirildi"); else -> tr("not downloaded", "indirilmedi") },
+                        color = T.text, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                    if (!busy) PButton(if (have) tr("Update", "Güncelle") else tr("Download", "İndir"), compact = true) {
+                        busy = true
+                        scope.launch {
+                            val n = withContext(Dispatchers.IO) { KeyboardDictionary.downloadSpell(ctx, l.code) }
+                            busy = false; rev++
+                            android.widget.Toast.makeText(ctx, if (n > 0) tr("$n words ready", "$n kelime hazır") else tr("Could not download; check the connection", "İndirilemedi; bağlantıyı kontrol edin"), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                    if (have && !busy) PButton(tr("Remove", "Kaldır"), compact = true) { KeyboardDictionary.removeSpell(ctx, l.code); rev++ }
+                }
+            }
             LayoutsBlock(save)
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.numberRow) { KeyboardPrefs.numberRow = it; save() }
             Switch(tr("Key bar", "Tuş çubuğu"), tr("Fn (F1 to F12), Shift, arrows, Home, End, Page up and down, Esc, Tab, select all, copy, paste", "Fn (F1-F12), Shift, oklar, Home, End, Page up ve down, Esc, Tab, tümünü seç, kopyala, yapıştır"), KeyboardPrefs.arrows) { KeyboardPrefs.arrows = it; save() }
@@ -618,6 +638,11 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             // (the Samsung look has its own switch, off until it is asked for)
             if (KeyboardPrefs.theme == "samsung") Switch(tr("Extra key row (Samsung look)", "Ek tuş satırı (Samsung görünümü)"), tr("Esc, Tab, Ctrl, Alt, Win, arrows", "Esc, Tab, Ctrl, Alt, Win, oklar"), KeyboardPrefs.samProRow) { KeyboardPrefs.samProRow = it; save() }
             Switch(tr("Extra key row", "Ek tuş satırı"), tr("Esc, Tab, Ctrl, Alt, Win, arrows, F-keys", "Esc, Tab, Ctrl, Alt, Win, oklar, F tuşları"), KeyboardPrefs.proRow) { KeyboardPrefs.proRow = it; save() }
+            // Termux's two rows in one press: ESC / - HOME ↑ END PGUP over TAB CTRL ALT ← ↓ → PGDN, above the keys as Termux has them
+            PButton(tr("Termux keys (two rows)", "Termux tuşları (iki satır)"), compact = true, modifier = Modifier.padding(vertical = 4.dp)) {
+                KeyboardPrefs.proRow = true; KeyboardPrefs.proRow2 = true; KeyboardPrefs.proBottom = false; KeyboardPrefs.proIcons = false
+                KeyboardPrefs.proKeys = ExtraKeys.TERMUX_1; KeyboardPrefs.proKeys2 = ExtraKeys.TERMUX_2; save()
+            }
             if (KeyboardPrefs.proRow) {
                 Switch(tr("Under the space row", "Boşluk satırının altında"), "", KeyboardPrefs.proBottom) { KeyboardPrefs.proBottom = it; save() }
                 Switch(tr("Icons on the keys", "Tuşlarda ikon"), "", KeyboardPrefs.proIcons) { KeyboardPrefs.proIcons = it; save() }
@@ -782,13 +807,16 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Quick period", "Hızlı nokta"), tr("Double tap on space puts in a period", "Boşluğa çift dokunuş nokta koyar"), KeyboardPrefs.quickPeriod) { KeyboardPrefs.quickPeriod = it; save() }
             Switch(tr("Auto capitalise", "Otomatik büyük harf"), tr("Capital letter at the start of a sentence", "Cümle başında büyük harf"), KeyboardPrefs.autoCap) { KeyboardPrefs.autoCap = it; save() }
             Switch(tr("Auto space", "Otomatik boşluk"), tr("A space after , ; : ! ?", "Virgül, noktalı virgül, iki nokta, ünlem ve sorudan sonra boşluk"), KeyboardPrefs.autoSpace) { KeyboardPrefs.autoSpace = it; save() }
-            Switch(tr("Cursor control", "İmleç denetimi"), tr("Hold space and slide to move the cursor", "Boşluğa basılı tutup kaydırınca imleç gider"), KeyboardPrefs.cursorControl) { KeyboardPrefs.cursorControl = it; save() }
+            Switch(tr("Cursor control", "İmleç denetimi"), tr("Hold space and slide to move the cursor (sensitivity, dead zone)", "Boşluğa basılı tutup kaydırınca imleç gider (hassasiyet, ölü bölge)"), KeyboardPrefs.cursorControl) { KeyboardPrefs.cursorControl = it; save() }
             if (KeyboardPrefs.cursorControl) {
                 Text("${tr("Cursor sensitivity", "İmleç hassasiyeti")}: ${KeyboardPrefs.cursorSens}%", color = T.sub, fontSize = 12.sp)
                 PSlider((KeyboardPrefs.cursorSens - 50) / 150f, { KeyboardPrefs.cursorSens = 50 + (it * 150).roundToInt() }, 0f..1f, onDone = { save() })
-                Text("${tr("Space bar dead zone", "Boşluk tuşu ölü bölge")}: ${KeyboardPrefs.spaceDead} dp", color = T.sub, fontSize = 12.sp)
-                PSlider((KeyboardPrefs.spaceDead - 4) / 56f, { KeyboardPrefs.spaceDead = 4 + (it * 56).roundToInt() }, 0f..1f, onDone = { save() })
             }
+            // the dead zones, always in sight (they were hidden under Cursor control and could not be found)
+            Text("${tr("Space bar dead zone", "Boşluk tuşu ölü bölge")}: ${KeyboardPrefs.spaceDead} dp", color = T.sub, fontSize = 12.sp)
+            PSlider((KeyboardPrefs.spaceDead - 4) / 56f, { KeyboardPrefs.spaceDead = 4 + (it * 56).roundToInt() }, 0f..1f, onDone = { save() })
+            Text("${tr("Key swipe dead zone", "Tuş kaydırma ölü bölge")}: ${KeyboardPrefs.keyDead} dp", color = T.sub, fontSize = 12.sp)
+            PSlider((KeyboardPrefs.keyDead - 8) / 52f, { KeyboardPrefs.keyDead = 8 + (it * 52).roundToInt() }, 0f..1f, onDone = { save() })
             Switch(tr("Quick delete", "Hızlı silme"), tr("Slide from the delete key to select and delete text", "Silme tuşundan kaydırarak seç ve sil"), KeyboardPrefs.quickDelete) { KeyboardPrefs.quickDelete = it; save() }
             Switch(tr("Emoji predictions", "Emoji tahminleri"), tr("Emoji on the suggestion bar", "Öneri çubuğunda emoji"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
             Switch(tr("Detect the language of a sentence", "Cümlenin dilini algıla"), tr("The words of the sentence decide: a single English word does not switch the keyboard", "Cümlenin kelimeleri belirler: tek bir İngilizce kelime klavyeyi değiştirmez"), KeyboardPrefs.autoLang) { KeyboardPrefs.autoLang = it; save() }
@@ -1467,7 +1495,7 @@ private fun Title(text: String) {
 private fun Switch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val q = KbFind.q.trim()
     // while searching, a switch only reports itself when its own title matches (the section shows the matches); nothing is drawn here
-    LocalKbSearchHits.current?.let { hits -> if (q.isNotEmpty() && title.contains(q, true) && hits.none { it.title == title }) hits += KbSearchHit(title, sub, on, onChange); return }
+    LocalKbSearchHits.current?.let { hits -> if (q.isNotEmpty() && (title.contains(q, true) || sub.contains(q, true)) && hits.none { it.title == title }) hits += KbSearchHit(title, sub, on, onChange); return }
     if (q.isNotEmpty() && !title.contains(q, true)) return
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {

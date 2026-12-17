@@ -6,6 +6,7 @@ import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.dropWhile
 import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
@@ -25,9 +26,23 @@ object OnlineMusic {
         if (OnlineArt.app == null) OnlineArt.app = ctx.applicationContext
         runCatching { com.umutk.pulse.extras.ytx.YTXTubeApplication.init(ctx) } }
 
+    /** The versions nobody searched for: sped up, slowed, reverb, nightcore, 8D, karaoke, hour-long loops (each is kept when the search itself asks for it). */
+    private val altVersion = Regex("sped\\s*up|speed\\s*up|spedup|slowed|reverb|nightcore|\\b8d\\b|bass\\s*boosted|karaoke|\\b1\\s*hour|\\b10\\s*hours?|\\bloop\\b|tiktok version|hızlandırılmış|yavaşlatılmış", RegexOption.IGNORE_CASE)
+
+    /** A song as it is meant to be heard: six minutes or shorter (a full album, a mix or an hour-long loop is longer), and not an altered version the search did not ask for. */
+    fun songLike(title: String, durationSec: Long, query: String): Boolean {
+        if (durationSec > 360L || (durationSec in 1L..29L)) return false
+        val m = altVersion.findAll(title).map { it.value.lowercase().replace(Regex("\\s+"), "") }.toList()
+        return m.isEmpty() || m.all { query.lowercase().replace(Regex("\\s+"), "").contains(it) }
+    }
+
     suspend fun youtube(ctx: Context, q: String): List<Hit> {
         ytInit(ctx)
-        return runCatching { com.umutk.pulse.extras.ytx.YouTube.searchMusic(q) }.getOrDefault(emptyList()).take(10)
+        // the songs of six minutes or less only (the music player's rule): the first good results were followed by long videos, sped up and slowed copies
+        val all = runCatching { com.umutk.pulse.extras.ytx.YouTube.searchMusic(q) }.getOrDefault(emptyList())
+        val good = all.filter { songLike(it.title, it.durationSec, q) }
+        // YouTube's own order stays (its first results are the right ones); only the long ones and the altered copies leave
+        return good.take(15)
             .map { Hit(it.title, it.channel.replace(" - Topic", "", true).trim(), it.thumbnail, "yt", it.id) }
     }
 
@@ -55,6 +70,44 @@ object OnlineMusic {
     private fun streamUrl(id: String): String? = runCatching {
         com.umutk.pulse.extras.ytx.StreamSelection.selectAudio(com.umutk.pulse.extras.ytx.StreamCache.getOrLoad(id))?.content
     }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /** [streamUrl] for the tapped song: a slow or failed answer is asked again (up to three times, a little apart), so a tap does not just do nothing. */
+    private suspend fun streamUrlRetry(id: String): String? {
+        repeat(3) { n ->
+            val u = kotlinx.coroutines.withTimeoutOrNull(12_000L) { kotlinx.coroutines.runInterruptible(Dispatchers.IO) { streamUrl(id) } }
+            if (u != null) return u
+            kotlinx.coroutines.delay(400L * (n + 1))
+        }
+        return null
+    }
+
+    /** The song being opened after a tap (its title), or null: the pages show a loading bar for it. */
+    val loading = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    /** Set when the tapped song could not be opened at all (the pages show it for a moment). */
+    val failed = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /**
+     * A mix of artists like [artist] (or like the song [seedId]): YouTube Music's radio of the seed and of two of the songs it brings by other artists,
+     * mixed one artist after another, at most two songs per artist and the seed artist only now and then. No fixed list: the artists come from the seed.
+     */
+    suspend fun similarMix(ctx: Context, artist: String, seedId: String? = null): List<Hit> = withContext(Dispatchers.IO) {
+        ytInit(ctx)
+        val seed = seedId ?: youtube(ctx, artist).firstOrNull()?.ytId ?: return@withContext emptyList()
+        val own = artistKey(artist)
+        val first = runCatching { com.umutk.pulse.extras.ytx.MusicRadio.after(seed) }.getOrDefault(emptyList())
+        val others = first.filter { artistKey(it.channel.replace(" - Topic", "", true)) != own }.distinctBy { artistKey(it.channel) }.take(2)
+        val more = kotlinx.coroutines.coroutineScope { others.map { v -> async { runCatching { com.umutk.pulse.extras.ytx.MusicRadio.after(v.id) }.getOrDefault(emptyList()) } }.map { it.await() } }
+        val all = (first + more.flatten()).filter { !ListenLog.disliked(ctx, it.id, it.channel) }.map { hitOf(it) }.distinctBy { it.ytId }
+        val byArtist = LinkedHashMap<String, ArrayDeque<Hit>>()
+        all.forEach { h -> byArtist.getOrPut(artistKey(h.artist)) { ArrayDeque() }.add(h) }
+        val out = ArrayList<Hit>()
+        var round = 0
+        while (out.size < 50 && round < 2) {
+            byArtist.forEach { (a, q) -> if (out.size < 50 && (a != own || out.size % 6 == 0)) q.removeFirstOrNull()?.let { out += it } }
+            round++
+        }
+        out
+    }
 
     /** The YouTube Music id of [h]: its own, or (a Spotify song) the best match of its title and artist. */
     private suspend fun idOf(ctx: Context, h: Hit): String? = h.ytId ?: youtube(ctx, "${h.artist} ${h.title}").firstOrNull()?.ytId
@@ -110,7 +163,8 @@ object OnlineMusic {
                 artistKey(hit.artist).takeIf { it.isNotEmpty() }?.let { counts.merge(it, 1, Int::plus) }
             }
         }
-        append(all.map(::hitOf))
+        // the songs of the same kind in a shuffled order (a setting), the radio's own order otherwise
+        append(all.map(::hitOf).let { if (MusicSettings.similarShuffle(ctx)) it.shuffled() else it })
         // A radio may return entries whose audio URLs have expired. Keep the queue moving with a fresh search in that case.
         if (added.size < 4) {
             val title = queue.getOrNull(state.index)?.title.orEmpty()
@@ -187,18 +241,31 @@ object OnlineMusic {
      * Plays [list] from [index] in the music player itself (its engine, its queue, its notification, whichever look is on): nothing else opens.
      * The tapped song starts first; the next ones are found in the background and join the queue as they are ready.
      */
-    suspend fun playHere(ctx: Context, list: List<Hit>, index: Int, max: Int = 15): Boolean {
+    suspend fun playHere(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false): Boolean {
         val h = list.getOrNull(index) ?: return false
         ytInit(ctx)
         radioJob?.cancel()
-        val seedId = withContext(Dispatchers.IO) { idOf(ctx, h) } ?: return false
-        val first = withContext(Dispatchers.IO) { streamUrl(seedId) } ?: return false
+        loading.value = h.title.ifBlank { "…" }; failed.value = null
+        val seedId = try { withContext(Dispatchers.IO) { idOf(ctx, h) } ?: idOf(ctx, h) } catch (e: Throwable) { null }
+        if (seedId == null) { loading.value = null; failed.value = h.title; return false }
+        val first = streamUrlRetry(seedId)
+        if (first == null) { loading.value = null; failed.value = h.title; return false }
         val engine = MusicPlayerEngine.get(ctx)
         withContext(Dispatchers.Main) { engine.playQueue(listOf(track(h, first, seedId)), 0) }
+        // the song may still not start (an address that has expired, a stall): after a few seconds it is asked again once with a fresh address
+        val started = kotlinx.coroutines.withTimeoutOrNull(9_000L) { engine.state.first { it.isPlaying } } != null
+        if (!started && engine.state.value.current?.path == first) {
+            runCatching { com.umutk.pulse.extras.ytx.StreamCache.invalidate(seedId) }
+            streamUrlRetry(seedId)?.takeIf { it != first }?.let { again -> withContext(Dispatchers.Main) { engine.playQueue(listOf(track(h, again, seedId)), 0) } }
+        }
+        loading.value = null
         // the radio runs from the first song on (it fills the queue behind the rest of the list and goes on for as long as online songs play)
+        // a song tapped in a search plays on its own (as YouTube Music's search); the menu's Similar starts its songs of the same kind
+        if (similar && !MusicSettings.similarNext(ctx)) return true
         startRadio(ctx, engine, seedId)
         // the rest of the list is found at the same time (a few at once), then joins the queue in its order
-        val rest = list.drop(index + 1).take(max)
+        // a song tapped among search results goes on with songs of its own kind (the radio above), not with the other results of the search (a setting)
+        val rest = if (similar && MusicSettings.similarNext(ctx)) emptyList() else list.drop(index + 1).take(max)
         val found = kotlinx.coroutines.coroutineScope {
             rest.map { n -> async(Dispatchers.IO) { idOf(ctx, n)?.let { id -> streamUrl(id)?.let { u -> Triple(n, u, id) } } } }.map { it.await() }
         }
@@ -206,12 +273,30 @@ object OnlineMusic {
         return true
     }
 
+    /** Songs of the same kind after [title] by [artist] (the song playing now, online or on the phone): YouTube Music's radio of it fills the queue and goes on. */
+    fun startSimilar(ctx: Context, path: String, title: String, artist: String) {
+        val app = ctx.applicationContext
+        playScope.launch {
+            runCatching {
+                ytInit(app)
+                val id = byUrl[path]?.second ?: withContext(Dispatchers.IO) { youtube(app, "$artist $title").firstOrNull()?.ytId } ?: return@runCatching
+                val engine = MusicPlayerEngine.get(app)
+                withContext(Dispatchers.IO) { addRadio(app, engine, id, artist) }
+                startRadio(app, engine, id)
+            }
+        }
+    }
+
     /** The scope the online songs are started in: it outlives the page that was tapped (a search that closes as the song starts no longer cancels it). */
     private val playScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Main)
     /** Starts [list] from [index] in the music player (YTXTube's player when it cannot be opened here), whatever happens to the page that asked. */
-    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 15) {
+    fun start(ctx: Context, list: List<Hit>, index: Int, max: Int = 30, similar: Boolean = false) {
         val app = ctx.applicationContext
-        playScope.launch { if (!runCatching { playHere(app, list, index, max) }.getOrDefault(false)) list.getOrNull(index)?.let { runCatching { play(app, it) } } }
+        playScope.launch {
+            val ok = runCatching { playHere(app, list, index, max, similar) }.getOrDefault(false)
+            loading.value = null
+            if (!ok) list.getOrNull(index)?.let { runCatching { play(app, it) } }
+        }
     }
 
     /** Plays [h] in YTXTube's music player: the fallback when the song could not be opened in the music player (a Spotify song is looked up on YouTube Music first). */

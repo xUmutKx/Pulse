@@ -994,6 +994,18 @@ class LauncherViewModel(
         }
     }
 
+    // Pulse: edit mode's selection, moved or resized together. done(false)
+    // when nothing could change (no room, or off the grid).
+    fun moveGroup(ids: Set<String>, dx: Int, dy: Int, page: Int?, done: (Boolean) -> Unit) {
+        val prefs = state.value.prefs
+        viewModelScope.launch { done(repository.moveGroup(ids, dx, dy, page, prefs.gridCols, prefs.gridRows)) }
+    }
+
+    fun resizeGroup(ids: Set<String>, grow: Boolean, done: (Boolean) -> Unit) {
+        val prefs = state.value.prefs
+        viewModelScope.launch { done(repository.resizeGroup(ids, grow, prefs.gridCols, prefs.gridRows) > 0) }
+    }
+
     fun setDesktopPadding(horizontal: Int, vertical: Int) = persist { preferences.setDesktopPadding(horizontal, vertical) }
 
     fun setSearchBarWidget(id: Int, provider: String) = persist { preferences.setSearchBarWidget(id, provider) }
@@ -1140,7 +1152,7 @@ class LauncherViewModel(
         val sort = current.prefs.drawerSort
         val byUsage = sort == com.supernova.launcher.ui.DrawerSort.MOST_USED ||
             sort == com.supernova.launcher.ui.DrawerSort.RECENTLY_USED
-        // Pulse: the games Game Hub holds live there, not in the drawer (PulseBridge.games is empty without Game Hub's entry)
+        // Pulse: the games Game Hub holds live there, not in the drawer, also the ones shown again on the phone
         val games = com.supernova.launcher.PulseBridge.games
         val inputs = listOf(
             current.apps, hidden, current.model.appOverrides, sort, current.prefs.drawerCustomOrder, current.prefs.drawerShortcuts,

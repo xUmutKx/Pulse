@@ -15,6 +15,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Canvas
@@ -54,7 +55,7 @@ import java.io.FileOutputStream
 import java.io.IOException
 
 /** Extensions the Pulse file manager hands to the Office viewer. */
-val OF_EXTS = setOf("docx", "xlsx", "pptx", "pdf", "csv", "rtf", "doc", "xls", "ppt", "xlt", "pps", "pot")
+val OF_EXTS = setOf("docx", "xlsx", "pptx", "pdf", "csv", "rtf", "doc", "xls", "ppt", "xlt", "pps", "pot", "pptm", "ppsx", "ppsm", "potx", "potm")
 
 /** Opens [f] in the Office viewer (editable where the app allows it). */
 fun ofOpen(ctx: Context, f: File, lookDefault: String? = null) = ofOpenUri(ctx, Uri.fromFile(f), lookDefault)
@@ -97,7 +98,7 @@ class OfficeViewActivity : ComponentActivity() {
     private var pendingSave by mutableStateOf<Pair<(File) -> Unit, (String) -> Unit>?>(null)
     /** "TXT olarak kaydet" asks for a .txt target; the text is the screen's current content */
     private var txtAsk by mutableStateOf(false)
-    private val convExt get() = name.substringAfterLast('.', "").lowercase().let { if (it in setOf("doc", "rtf", "odt", "dotx")) "docx" else if (it in setOf("xls", "xlt")) "xlsx" else if (it in setOf("ppt", "pps", "pot")) "pptx" else null }
+    private val convExt get() = name.substringAfterLast('.', "").lowercase().let { if (it in setOf("doc", "rtf", "odt", "dotx")) "docx" else if (it in setOf("xls", "xlt")) "xlsx" else if (it in setOf("ppt", "pps", "pot", "pptm", "ppsx", "ppsm", "potx", "potm")) "pptx" else null }
     private var name = ""
     private var srcFile: File? = null
     private var srcUri: Uri? = null
@@ -132,6 +133,15 @@ class OfficeViewActivity : ComponentActivity() {
         val k = kind
         if (k == null) { err = "Unsupported file type: $name"; kind = OfKind.WORD }
         setContent { LookHost(transparent = true) { Screen() } }
+        // Recents shows Office's own icon on black (it showed Pulse's, on a light card)
+        runCatching {
+            val px = (48 * resources.displayMetrics.density).toInt()
+            val ic = androidx.core.content.ContextCompat.getDrawable(this, R.drawable.launch_office)!!
+            val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+            ic.setBounds(0, 0, px, px); ic.draw(android.graphics.Canvas(bmp))
+            @Suppress("DEPRECATION")
+            setTaskDescription(android.app.ActivityManager.TaskDescription(name.ifBlank { "Office" }, bmp, android.graphics.Color.BLACK))
+        }
         if (k != null) Thread { load(uri, k) }.start()
     }
 
@@ -158,6 +168,8 @@ class OfficeViewActivity : ComponentActivity() {
             val canEdit = total > 0 // every supported format opens editable; originals that cannot be rewritten go through Save as
             val d = OfDoc(tmp, name, canEdit,
                 { w, done -> if (convExt != null) pendingSave = w to done else persist(false, w, done) }, { w, done -> if (saveAsDest != null) persist(true, w, done) else copyAsk = w to done }, { requestClose() })
+            // a document just made from "New" opens ready to write in; every other one opens read-only until the pencil is pressed
+            if (srcFile?.let { System.currentTimeMillis() - it.lastModified() < 15_000L && it.length() < 64 * 1024 } == true) d.editOn = true
             runOnUiThread {
                 doc = d
                 // every document opened here is listed under Recent, whether it came from Pulse's file manager or from another app
@@ -330,6 +342,17 @@ class OfficeViewActivity : ComponentActivity() {
         }.start()
     }
 
+    /** In the title bar: the pencil (read / edit, filled while editing) and the moon (black pages: the page, slide or PDF turns AMOLED black). */
+    @Composable
+    private fun OfTitleButtons(d: OfDoc, k: OfKind, ink: Color) {
+        val c = LocalContext.current
+        val dark = if (k == OfKind.PDF) OfficePrefs.darkPdf else OfficePrefs.darkPages
+        Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (dark) ink.copy(alpha = .22f) else Color.Transparent)
+            .clickable { if (k == OfKind.PDF) OfficePrefs.setDarkPdf(c, !dark) else OfficePrefs.setDarkPages(c, !dark) }, contentAlignment = Alignment.Center) { PIcon("sleep", ink, 20.dp) }
+        if (d.allowEdit) Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (d.editOn) ink.copy(alpha = .22f) else Color.Transparent)
+            .clickable { d.editOn = !d.editOn }, contentAlignment = Alignment.Center) { PIcon("edit", ink, 20.dp) }
+    }
+
     @Composable
     private fun Screen() {
         LaunchedEffect(Unit) { delay(800); splashDone = true }
@@ -345,7 +368,7 @@ class OfficeViewActivity : ComponentActivity() {
             else Box(Modifier.fillMaxSize().background(t.pal.canvas)) {
                 when {
                     e != null -> OfChromeBasic(t, name, emptyList(), "", { finish() }) { OfErrorCard(t, e) }
-                    d != null -> CompositionLocalProvider(LocalOfFile provides remember(d, k) { fileOps(d, k) }) { when (k) {
+                    d != null -> CompositionLocalProvider(LocalOfFile provides remember(d, k) { fileOps(d, k) }, LocalOfTitleTail provides { ink -> OfTitleButtons(d, k, ink) }) { when (k) {
                         OfKind.WORD -> OfWordScreen(d, t); OfKind.EXCEL -> OfExcelScreen(d, t); OfKind.PPT -> OfPptScreen(d, t); OfKind.PDF -> OfPdfScreen(d, t)
                     } }
                 }

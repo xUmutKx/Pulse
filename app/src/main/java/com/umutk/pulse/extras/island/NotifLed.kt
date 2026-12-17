@@ -31,7 +31,11 @@ internal class LedView(c: Context) : View(c) {
 
     init { setLayerType(LAYER_TYPE_SOFTWARE, null) }
 
-    fun run(on: Boolean) { if (on) { if (!anim.isStarted) anim.start() } else anim.cancel() }
+    /** Only a light that moves (pulse, or swirl on the ring) keeps redrawing; a still one is drawn once. */
+    fun run(on: Boolean) {
+        val moves = IslandPrefs.ledAnim == "pulse" || (IslandPrefs.ledAnim == "swirl" && IslandPrefs.ledStyle != "dot" && IslandPrefs.ledStyle != "glow")
+        if (on && moves) { if (!anim.isStarted) anim.start() } else { anim.cancel(); invalidate() }
+    }
 
     override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
 
@@ -113,7 +117,7 @@ internal class NotifLed(private val c: Context, private val wm: WindowManager) {
     }
 
     /** Position or size changed in the settings. */
-    fun relayout() { view?.let { v -> runCatching { wm.updateViewLayout(v, params()) }; v.invalidate() } }
+    fun relayout() { view?.let { v -> runCatching { wm.updateViewLayout(v, params()) }; v.run(true); v.invalidate() } }
 
     fun hide() { view?.let { v -> v.run(false); runCatching { wm.removeView(v) } }; view = null }
 }

@@ -79,10 +79,15 @@ private fun copy(ctx: Context, text: String) {
  * The password vault: logins, cards, identities, secure notes and SSH keys, the Bitwarden JSON import, and the switch that makes Pulse the phone's
  * autofill service. Opens behind the same screen-lock prompt as the Authenticator when that is on.
  */
+/** A search to start the password list with, set by the page that opens it (App info: the app's package or name). */
+object VaultOpen { @Volatile var query = "" }
+
 @Composable
 fun VaultScreen(back: () -> Unit) {
     BackHandler { back() }
     val ctx = LocalContext.current
+    // opened from an app's own page: the list starts filtered to that app's logins
+    val startQuery = remember { VaultOpen.query.also { VaultOpen.query = "" } }
     val scope = rememberCoroutineScope()
     var unlocked by remember { mutableStateOf(!AuthPrefs.biometric(ctx)) }
     LaunchedEffect(Unit) { if (!unlocked) askSystemLock(ctx, { unlocked = true }, {}) }
@@ -95,7 +100,7 @@ fun VaultScreen(back: () -> Unit) {
     }
     var entries by remember { mutableStateOf<List<VItem>>(emptyList()) }
     var kind by remember { mutableStateOf(0) }
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(startQuery) }
     var open by remember { mutableStateOf<VItem?>(null) }
     var editing by remember { mutableStateOf<VItem?>(null) }
     var msg by remember { mutableStateOf("") }

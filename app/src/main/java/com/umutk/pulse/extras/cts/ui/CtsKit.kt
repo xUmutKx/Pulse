@@ -13,6 +13,11 @@ import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.CropSquare
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowUp
+import androidx.compose.material.icons.outlined.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.outlined.CloudUpload
+import androidx.compose.material.icons.automirrored.outlined.TextSnippet
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material.icons.outlined.Fullscreen
 import androidx.compose.material.icons.outlined.FullscreenExit
@@ -81,6 +86,8 @@ internal fun ctsIconVector(k: String): ImageVector = when (k) {
     "share" -> Icons.Outlined.Share; "keyboard" -> Icons.Outlined.Keyboard; "phone" -> Icons.Outlined.PhoneAndroid; "translate" -> Icons.Outlined.Translate
     "grid" -> Icons.Outlined.GridView; "single" -> Icons.Outlined.ViewAgenda
     "account" -> Icons.Outlined.AccountCircle; "sparkle" -> Icons.Outlined.AutoAwesome
+    "rect" -> Icons.Outlined.CropSquare; "scrollUp" -> Icons.Outlined.KeyboardDoubleArrowUp; "scrollDown" -> Icons.Outlined.KeyboardDoubleArrowDown
+    "copyAll" -> Icons.AutoMirrored.Outlined.TextSnippet; "upload" -> Icons.Outlined.CloudUpload
     else -> Icons.Outlined.Info
 }
 
@@ -107,8 +114,14 @@ internal object CtsOpt {
     var searchWith by mutableStateOf(false)
     /** A result opens inside the search sheet (off: in the browser, the default). */
     var openInSheet by mutableStateOf(false)
-    /** Who answers in the AI box: "google" (Google's AI page) or "pulse" (Pulse's own AI; nothing is sent to Google). */
+    /** Who answers in the AI box: "google" (Google's AI answer, the default) or one of the other AIs switched on in the settings. */
     var aiSource by mutableStateOf("google")
+    /** ChatGPT and DeepSeek as answer sources: off until switched on in the settings. */
+    var chatgptOn by mutableStateOf(false)
+    var deepseekOn by mutableStateOf(false)
+    fun aiOn(id: String) = when (id) { "chatgpt" -> chatgptOn; "deepseek" -> deepseekOn; else -> false }
+    /** The other AIs that can answer, in the order of the menu (only those switched on). */
+    fun extraAis() = CtsAiExport.targets.filter { aiOn(it.id) }
     /** Phone numbers on the screen get their own call chip (off: Call is in the text bar of a picked number). */
     var phoneChips = false
     /** Google asked whether this is a robot ("unusual traffic"): its AI is skipped until then and Pulse's own answers. */
@@ -117,7 +130,8 @@ internal object CtsOpt {
     @Volatile var googleSignedIn = false
     /** The Google account signed in to YTXTube is used here too (its sign-in cookies, kept on the phone; nothing is sent anywhere else). */
     var ytxLogin by mutableStateOf(false)
-    fun googleAi(): Boolean = aiSource == "google" && System.currentTimeMillis() > googleBlockedUntil
+    /** Google's AI answers (always asked again; there is no other AI behind it to fall back to). */
+    fun googleAi(): Boolean = !aiOn(aiSource)
     private var loaded = false
     fun load(c: Context) {
         if (loaded) return
@@ -125,14 +139,16 @@ internal object CtsOpt {
         landDim = s.getBoolean("land_dim", false); landFloatKb = s.getBoolean("land_float_kb", false)
         aiDeviceInfo = s.getBoolean("ai_device", false); colourLogos = s.getBoolean("colour_logos", false)
         translateAll = s.getBoolean("translate_all", true); searchWith = s.getBoolean("search_with", false); openInSheet = s.getBoolean("open_in_sheet", false)
-        aiSource = s.getString("ai_source", "google") ?: "google"
+        chatgptOn = s.getBoolean("ai_chatgpt", false); deepseekOn = s.getBoolean("ai_deepseek", false)
+        // Pulse AI is gone, and an AI that is switched off never answers: both go back to Google
+        aiSource = (s.getString("ai_source", "google") ?: "google").let { if (aiOn(it)) it else "google" }
         googleSignedIn = s.getBoolean("google_signed_in", false)
         ytxLogin = s.getBoolean("ytx_login2", false)
         loaded = true
     }
     fun save(c: Context) {
         p(c).edit().putBoolean("land_dim", landDim).putBoolean("land_float_kb", landFloatKb).putBoolean("ai_device", aiDeviceInfo)
-            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", aiSource).putBoolean("google_signed_in", googleSignedIn).putBoolean("ytx_login2", ytxLogin).apply()
+            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", if (aiOn(aiSource)) aiSource else "google").putBoolean("ai_chatgpt", chatgptOn).putBoolean("ai_deepseek", deepseekOn).putBoolean("google_signed_in", googleSignedIn).putBoolean("ytx_login2", ytxLogin).apply()
     }
 
     /** Searches made with no connection: kept to run later. */

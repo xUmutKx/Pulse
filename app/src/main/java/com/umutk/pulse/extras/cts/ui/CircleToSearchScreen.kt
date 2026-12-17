@@ -238,6 +238,7 @@ import com.umutk.pulse.extras.cts.ocr.selectableUnderline
 import com.umutk.pulse.extras.cts.ocr.selectableHighlight
 import android.net.Uri
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -532,7 +533,8 @@ fun CircleToSearchScreen(
      *  [deleteAfter] is the camera's temp file: released once decoded, since the
      *  bitmap is already in memory and the file would otherwise linger in cache. */
     fun loadPickedImage(uri: android.net.Uri, deleteAfter: java.io.File? = null) {
-        val maxPixels = 12 * 1000 * 1000
+        // a phone photo is opened at about 4 MP: enough for its text, and it opens, reads and searches at once (12 MP stalled and crashed)
+        val maxPixels = CTS_PHOTO_PIXELS
         scope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val picked = ImageUtils.loadImageUri(context, uri, maxPixels)
             deleteAfter?.delete()
@@ -1120,6 +1122,8 @@ fun CircleToSearchScreen(
     var webSheetTop by remember { mutableStateOf<Float?>(null) }
     // the picked text's Copy / Select all bar stays up while the results sheet opens; it goes once the sheet itself is touched (a tap or a drag)
     var webTouched by remember { mutableStateOf(false) }
+    // the text was copied: the sheet waits low at the bottom until it is pulled up
+    var webSheetLow by remember { mutableStateOf(false) }
     // every text search made in CTS is kept in its history (on by default)
     LaunchedEffect(webSearchQuery) { webSearchQuery?.let { CtsHistory.add(context, it) } }
     // a new picture (uploaded or taken) ends the text search of the old one: its sheet and its picked words do not come back
@@ -1238,6 +1242,8 @@ fun CircleToSearchScreen(
 
     // Drawing State
     val currentPathPoints = remember { mutableStateListOf<Offset>() }
+    // Pulse: a drag draws a rectangle instead of a free circle (kept between searches)
+    var rectDraw by remember { mutableStateOf(context.getSharedPreferences("cts_opt", android.content.Context.MODE_PRIVATE).getBoolean("rect_draw", false)) }
     // Glow is motion-bound: it stays lit while the finger moves, then on pause
     // drains away starting from the TAIL (oldest glow) toward the fingertip —
     // each tail segment starts dying first, every newer segment 60ms later, so
@@ -1265,29 +1271,10 @@ fun CircleToSearchScreen(
     LaunchedEffect(capturedScreenshot) {
         if (CtsAsk.whole && capturedScreenshot != null) { CtsAsk.whole = false; kotlinx.coroutines.delay(200); uploadedImage = capturedScreenshot }
     }
-    // a picture that is opened (gallery, camera, shared) is searched whole at once: no circle is waited for
     var wordSelected by remember { mutableStateOf(false) }
     // the question typed on the bottom line: kept here so the sheet opening or the layout changing never wipes it, and the whole-picture search waits while it is written
     var typed by remember { mutableStateOf("") }
-    LaunchedEffect(uploadedImage) {
-        val up = uploadedImage ?: return@LaunchedEffect
-        // the photo stays whole on screen for a moment (its text can be picked and copied first); the search opens after that,
-        // and not at all once words were picked
-        kotlinx.coroutines.delay(3000)
-        // something is being typed on the bottom line: the search waits for its Enter instead of jumping open under the fingers
-        while (typed.isNotEmpty() && uploadedImage === up) kotlinx.coroutines.delay(300)
-        if (wordSelected) return@LaunchedEffect
-        // a newer picture replaces the one on screen and its open result page at once (it was ignored while the old one was selected)
-        if (selectedBitmap === up || uploadedImage !== up) return@LaunchedEffect
-        if (aiImage != null) aiImage = up
-        val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else up.width
-        val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else up.height
-        selectionRect = Rect(0, 0, viewW, viewH)
-        selectedBitmap = up
-        isSearching = true
-        selectionAnim.snapTo(0f)
-        selectionAnim.animateTo(1f, tween(400))
-    }
+    // an opened photo is never searched by itself: a part is picked (circle, a word, a drag over text) or it is tapped twice for the whole picture
 
     // Translator overlay mode: Circle to Search chrome hidden, the frozen screenshot
     // stays visible as the backdrop under the module's scan/result overlays.
@@ -1310,13 +1297,8 @@ fun CircleToSearchScreen(
     // A degenerate stroke (long-press drift, flat line) mapped into image space: handed to
     // the word overlay to select the words under it instead of cropping a useless image.
     var pendingWordSelectRegion by remember { mutableStateOf<android.graphics.Rect?>(null) }
-    // things on the capture that one tap picks (pictures, icons, cards), in the capture's pixels; marked over the screen like the phone's own search
-    var objectBoxes by remember { mutableStateOf<List<android.graphics.Rect>>(emptyList()) }
-    LaunchedEffect(screenshot, instantWords) {
-        val shot = screenshot ?: run { objectBoxes = emptyList(); return@LaunchedEffect }
-        val text = instantWords?.sourceWords?.map { w -> android.graphics.Rect(w.bounds.left.toInt(), w.bounds.top.toInt(), w.bounds.right.toInt(), w.bounds.bottom.toInt()) }.orEmpty()
-        objectBoxes = withContext(Dispatchers.Default) { com.umutk.pulse.extras.cts.utils.ObjectRegions.detect(shot, text) }
-    }
+    // a quick tap picks nothing now, so the things a tap used to pick are no longer looked for or marked (that pass cost time on every capture)
+    val objectBoxes = emptyList<android.graphics.Rect>()
 
     // Live "already extracted this capture" marker so the SmartScan pass below runs
     // once per canvas image, not on every recomposition.
@@ -1440,7 +1422,12 @@ fun CircleToSearchScreen(
             // Thin dense pointer samples (~2.5px): Catmull-Rom smoothing in the
             // canvas fills the gaps, so this only cuts jitter without hurting shapes.
             val last = currentPathPoints.lastOrNull()
-            if (last == null || (change.position - last).getDistance() > 2.5f) {
+            if (rectDraw && currentPathPoints.isNotEmpty()) {
+                // rectangle mode: the frame from where the finger went down to where it is now
+                val s0 = currentPathPoints.first(); val p = change.position
+                currentPathPoints.clear()
+                currentPathPoints.addAll(listOf(s0, Offset(p.x, s0.y), p, Offset(s0.x, p.y), s0))
+            } else if (last == null || (change.position - last).getDistance() > 2.5f) {
                 currentPathPoints.add(change.position)
             }
         }
@@ -1462,7 +1449,7 @@ fun CircleToSearchScreen(
     }
 
     /** One tap on a thing of the capture selects it (its box, a little wider) and searches it. */
-    fun selectObjectAt(o: Offset): Boolean {
+    fun selectObjectAt(o: Offset, strict: Boolean = false): Boolean {
         val bmp = screenshot ?: return false
         val viewW = if (canvasSizePx.width > 0) canvasSizePx.width else bmp.width
         val viewH = if (canvasSizePx.height > 0) canvasSizePx.height else bmp.height
@@ -1474,8 +1461,11 @@ fun CircleToSearchScreen(
         val near = with(density) { 20.dp.toPx() } / t.scale
         if (instantWords?.sourceWords.orEmpty().any { w -> ix >= w.bounds.left - near && ix <= w.bounds.right + near && iy >= w.bounds.top - near && iy <= w.bounds.bottom + near }) return false
         // the rectangle the tap is in (card, picture, button) first, then a thing that stands out, then a square around the finger
-        val box = com.umutk.pulse.extras.cts.utils.ObjectRegions.rectAt(bmp, ix.toInt(), iy.toInt())
+        val found = com.umutk.pulse.extras.cts.utils.ObjectRegions.rectAt(bmp, ix.toInt(), iy.toInt())
             ?: com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
+        // a single tap only picks a thing that is really there (a picture, a card, a box); the square around the finger is for the other callers
+        if (found == null && strict) return false
+        val box = found
             ?: android.graphics.Rect((ix.toInt() - half).coerceAtLeast(0), (iy.toInt() - half).coerceAtLeast(0),
                 (ix.toInt() + half).coerceAtMost(bmp.width), (iy.toInt() + half).coerceAtMost(bmp.height))
         if (box.width() < 4 || box.height() < 4) return false
@@ -1557,13 +1547,31 @@ fun CircleToSearchScreen(
                 )
 
                 // Pulse: an area with text in it is a text search (its words are picked and searched, the copy menu stays), not a picture search
+                // the words whose middle is inside what was drawn (the circle itself, not only its box)
+                val drawn = currentPathPoints.toList()
+                fun insideDrawn(x: Float, y: Float): Boolean {
+                    if (drawn.size < 3) return true
+                    var inside = false; var j = drawn.size - 1
+                    for (i in drawn.indices) {
+                        val a = drawn[i]; val b = drawn[j]
+                        if ((a.y > y) != (b.y > y) && x < (b.x - a.x) * (y - a.y) / ((b.y - a.y).takeIf { it != 0f } ?: 1e-3f) + a.x) inside = !inside
+                        j = i
+                    }
+                    return inside
+                }
+                var textShare = 0f
                 val wordsIn = if (bmp != null && rect.width() > 10 && rect.height() > 10) instantWords?.let { iw ->
                     val t = fitMapping(viewW.toFloat(), viewH.toFloat(), bmp.width.toFloat(), bmp.height.toFloat())
                     val l = t.unmapX(rect.left.toFloat()); val r = t.unmapX(rect.right.toFloat())
                     val tp = t.unmapY(rect.top.toFloat()); val bt = t.unmapY(rect.bottom.toFloat())
-                    iw.sourceWords.filter { w -> w.bounds.cx in l..r && w.bounds.cy in tp..bt }
+                    val inW = iw.sourceWords.filter { w -> w.bounds.cx in l..r && w.bounds.cy in tp..bt && insideDrawn(t.mapX(w.bounds.cx), t.mapY(w.bounds.cy)) }
+                    // how much of the drawn area is text: a picture with a caption stays a picture search
+                    val area = ((r - l) * (bt - tp)).coerceAtLeast(1f)
+                    textShare = inW.sumOf { w -> ((w.bounds.right - w.bounds.left) * (w.bounds.bottom - w.bounds.top)).toDouble() }.toFloat() / area
+                    inW
                 }.orEmpty() else emptyList()
-                if (wordsIn.sumOf { it.text.count { ch -> ch.isLetterOrDigit() } } >= 2) {
+                // text only when the drawing is mostly over text; any picture (or a frame drawn in rectangle mode over a picture) is searched as a picture
+                if (wordsIn.sumOf { it.text.count { ch -> ch.isLetterOrDigit() } } >= 2 && textShare >= (if (rectDraw) .45f else .3f)) {
                     currentPathPoints.clear()
                     pendingWordSelectRegion = android.graphics.Rect(
                         wordsIn.minOf { it.bounds.left }.toInt(), wordsIn.minOf { it.bounds.top }.toInt(),
@@ -1617,6 +1625,11 @@ fun CircleToSearchScreen(
     LaunchedEffect(screenshot) {
         android.util.Log.d("CircleToSearch", "Auto-scan Effect: screenshot=${screenshot != null}")
         if (screenshot != null) {
+            // an opened photo: its words are read first, the code search waits for them (both at once made the photo slow to answer)
+            if (openedFromHome || uploadedImage != null) kotlinx.coroutines.withTimeoutOrNull(5000) {
+                delay(60)
+                androidx.compose.runtime.snapshotFlow { instantOcrDone }.first { it }
+            }
             val found = withContext(Dispatchers.Default) {
                 android.util.Log.d("CircleToSearch", "Auto-scan starting...")
                 // a whole screen of text gives false 1D barcodes ("00854283" from lines of text): there only 2D codes and long product codes count;
@@ -1656,8 +1669,6 @@ fun CircleToSearchScreen(
     // pipeline, no translation) — shown as tappable words over the frozen capture.
     // Keyed on [ocrScanGeneration] too: picking different OCR languages re-runs the
     // recognition over the same capture with the new whitelist.
-    // pictures already turned straight (never turned twice)
-    val straightened = remember { java.util.Collections.newSetFromMap(java.util.WeakHashMap<Bitmap, Boolean>()) }
     LaunchedEffect(screenshot, ocrScanGeneration) {
         instantWords = null
         instantRegions = null
@@ -1672,12 +1683,7 @@ fun CircleToSearchScreen(
             // No capture-time scan runs for this image (gallery pick, assistant
             // capture): scan here, exactly as before.
             val output = InstantOcrScanner.scan(context, bmp) { instantRegions = it }
-            // leaning text (a photo of a page) is turned straight once and read again, so it is picked and copied line by line
-            val lean = output?.skewDeg ?: 0f
-            if (kotlin.math.abs(lean) in 1.5f..30f && bmp !in straightened) {
-                val flat = withContext(Dispatchers.Default) { runCatching { InstantOcrScanner.rotated(bmp, -lean) }.getOrNull() }
-                if (flat != null) { straightened.add(flat); uploadedImage = flat; return@LaunchedEffect }
-            }
+            // the picture stays as it was opened: it is never turned by a guess from its text (that turned photos and their words the wrong way)
             instantWords = output?.words
             instantOcrDone = true
         } else {
@@ -3138,9 +3144,12 @@ fun CircleToSearchScreen(
                                 onDragEnd = { endCircleDrag() },
                             )
                         }
-                        // a tap on a picture, icon or card picks it at once (words keep their own tap)
+                        // a quick tap opens nothing (a pick is made by circling, by holding on words, or by the double tap)
                         // a double tap picks the whole picture or screen (zoom stays on two fingers), ready to send
-                        .pointerInput(uploadedImage) { detectTapGestures(onDoubleTap = { photoZ = 1f; photoOff = Offset.Zero; selectWhole() }) { selectObjectAt(it) } }
+                        // one tap on a picture, card or box picks that thing and searches it (a tap on empty space or text does nothing here)
+                        .pointerInput(uploadedImage) { detectTapGestures(
+                            onTap = { if (selectionRect == null && !wordSelected && !isSearching) selectObjectAt(it, strict = true) },
+                            onDoubleTap = { photoZ = 1f; photoOff = Offset.Zero; selectWhole() }) }
                 ) {
                     // the things a tap can pick: the same soft highlight as the recognised text, faded in (a hard underline flashed before it)
                     if (screenshot != null && selectionRect == null && !wordSelected && !isEntityExtractMode && objectBoxes.isNotEmpty()) {
@@ -3189,6 +3198,7 @@ fun CircleToSearchScreen(
                                 // Pulse: no engine dock in between: the text opens at once in one source (Google for Turkish, DuckDuckGo otherwise,
                                 // both with their AI answer on top); the other sources stay as tabs of the same sheet
                                 onSelectionBounds = { webSelBounds = it },
+                                onCopied = { if (aiImage == null) { webSheetTop = null; webSheetLow = true } },
                                 onWebSearch = { query ->
                                     // a picture's AI page is open: the picked text is asked there, in its own line, not in a second search sheet above it
                                     if (aiImage != null) {
@@ -3203,6 +3213,7 @@ fun CircleToSearchScreen(
                                     webOthersOff = !uiPreferences.getOthersOn()
                                     webSheetTop = null
                                     webTouched = false
+                                    webSheetLow = false
                                     webSearchQuery = query
                                     // the merged tab opens first with its own pages; a single source's tab loads when it is picked
                                     val first = webSearchEngines.firstOrNull() ?: com.umutk.pulse.extras.cts.data.privacyEngineForText(query)
@@ -3270,6 +3281,43 @@ fun CircleToSearchScreen(
                         Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cts_cd_close), tint = Color.White)
                     }
                     Spacer(modifier = Modifier.weight(1f))
+
+                    // Pulse: the tools over the capture: rectangle drawing, scrolling the page behind, copying every word, and a picture link to copy
+                    if (selectionRect == null && !isSearching) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        @Composable fun tool(key: String, on: Boolean = false, act: () -> Unit) = Box(
+                            Modifier.size(36.dp).clip(CircleShape).background(if (on) Color.White.copy(alpha = .28f) else Color.Black.copy(alpha = .35f))
+                                .clickable { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); act() },
+                            contentAlignment = Alignment.Center,
+                        ) { CIc(key, Color.White, 19.dp) }
+                        tool("rect", rectDraw) {
+                            rectDraw = !rectDraw
+                            context.getSharedPreferences("cts_opt", android.content.Context.MODE_PRIVATE).edit().putBoolean("rect_draw", rectDraw).apply()
+                        }
+                        val svc = com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService.instance
+                        if (uploadedImage == null && svc != null && !ctsLand) {
+                            val h = context.resources.displayMetrics.heightPixels.toFloat()
+                            tool("scrollUp") { onClose(); svc.scrollBehindAndReopen(h * .6f) }
+                            tool("scrollDown") { onClose(); svc.scrollBehindAndReopen(-h * .6f) }
+                        }
+                        val words = instantWords?.sourceWords.orEmpty()
+                        if (words.isNotEmpty()) tool("copyAll") {
+                            val text = words.groupBy { it.lineIndex }.toSortedMap().values.joinToString("\n") { line -> line.sortedBy { it.bounds.cx }.joinToString(" ") { it.text } }
+                            (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                .setPrimaryClip(android.content.ClipData.newPlainText("text", text))
+                            android.widget.Toast.makeText(context, com.umutk.pulse.tr("Text copied", "Metin kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                        var linkBusy by remember { mutableStateOf(false) }
+                        screenshot?.let { shot -> tool(if (linkBusy) "redo" else "upload") {
+                            if (!linkBusy) { linkBusy = true; scope.launch {
+                                val link = withContext(Dispatchers.IO) { com.umutk.pulse.extras.cts.utils.ShotLink.upload(selectedBitmap ?: shot) }
+                                linkBusy = false
+                                if (link != null) (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager)
+                                    .setPrimaryClip(android.content.ClipData.newPlainText("link", link))
+                                android.widget.Toast.makeText(context, if (link != null) com.umutk.pulse.tr("Link copied", "Bağlantı kopyalandı") + "\n" + link
+                                    else com.umutk.pulse.tr("Upload failed", "Yüklenemedi"), android.widget.Toast.LENGTH_SHORT).show()
+                            } }
+                        } }
+                    }
 
                     // the page out to the browser is in the ⋮ menu: only the three dots stay up here
 
@@ -4459,7 +4507,7 @@ fun CircleToSearchScreen(
                 val maxTop = fullH * .72f
                 // just under the picked words, else near the top
                 val autoTop = webSelBounds?.let { (it.bottom + with(density) { 14.dp.toPx() }).coerceIn(minTop, maxTop) } ?: (fullH * .08f)
-                val sheetTop = (webSheetTop ?: autoTop).coerceIn(0f, fullH * .9f)
+                val sheetTop = (webSheetTop ?: if (webSheetLow) fullH * .8f else autoTop).coerceIn(0f, fullH * .9f)
                 // the sheet rises slowly when it opens (about 3.5 times slower than before)
                 var sheetOpened by remember { mutableStateOf(false) }
                 // one frame drawn closed first, so the rise is always seen; a soft ease-out with no snap at the end
@@ -4502,7 +4550,7 @@ fun CircleToSearchScreen(
                     var dragStartAt by remember { mutableStateOf(0L) }
                     var dragFrom by remember { mutableStateOf(0f) }
                     // the gesture reads the latest start position: captured once, a later selection moved it and the drag jumped or did not move
-                    val autoTopNow by rememberUpdatedState(autoTop)
+                    val autoTopNow by rememberUpdatedState(if (webSheetLow) fullH * .8f else autoTop)
                     val dragMod = Modifier.pointerInput(fullH) {
                         detectVerticalDragGestures(
                             onDragStart = { dragStartAt = System.currentTimeMillis(); dragFrom = webSheetTop ?: autoTopNow },

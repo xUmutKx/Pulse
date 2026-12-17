@@ -693,6 +693,8 @@ class MegaGameActivity : Activity() {
                 // they and VoxelCraft's script live in its pack now (the APK is lighter); an older APK's own copy is still read
                 val path = u.path.orEmpty().trimStart('/')
                 if (path == "voxel/voxel.js") return if (!VoxelPack.current(this@MegaGameActivity)) nf else VoxelPack.file(this@MegaGameActivity, "voxel.js")?.let { WebResourceResponse("application/javascript", "utf-8", java.io.FileInputStream(it)) } ?: nf
+                // the editable biomes file next to the engine (extra world variety); may be absent in an older pack — the page copes
+                if (path == "voxel/biomes.js") return VoxelPack.file(this@MegaGameActivity, "biomes.js")?.let { WebResourceResponse("application/javascript", "utf-8", java.io.FileInputStream(it)) } ?: nf
                 if (name.endsWith(".png") && !path.contains("..") && path.matches(Regex("[a-z0-9_]+(/[a-z0-9_]+)?\\.png")))
                     return VoxelPack.file(this@MegaGameActivity, path)?.let { WebResourceResponse("image/png", null, java.io.FileInputStream(it)) }
                         ?: runCatching { WebResourceResponse("image/png", null, assets.open("mega/$path")) }.getOrNull() ?: nf

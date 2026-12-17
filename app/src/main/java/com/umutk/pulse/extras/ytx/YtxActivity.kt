@@ -217,6 +217,21 @@ class YtxActivity : ComponentActivity() {
         }
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    // closed for good (not a rotation) with nothing playing in the background: the cache of videos and thumbnails is cleaned on the spot
+    override fun onDestroy() {
+        val wipe = isFinishing && playerHolder?.isPlaying != true
+        super.onDestroy()
+        if (wipe) {
+            val app = applicationContext
+            Thread {
+                runCatching { MediaCache.wipe(app) }
+                runCatching { coil.Coil.imageLoader(app).diskCache?.clear() }
+                runCatching { java.io.File(app.cacheDir, "updates").deleteRecursively() }
+            }.start()
+        }
+    }
+
     override fun onStop() {
         super.onStop()
         shortsPlayerHolder?.pause()
@@ -593,6 +608,19 @@ fun YtxTubeApp() {
                 orientation.enterFullscreen()
                 player.fullscreen = true
             }
+        }
+    }
+
+    // a phone turned sideways with a video open goes full screen by itself (the page's player squeezed into a landscape screen showed odd bits at the top),
+    // and turned upright again it leaves it, like YouTube; tablets, TVs and the picture-in-picture window keep their own layout
+    val landscapeNow = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    LaunchedEffect(landscapeNow) {
+        if (isTabletOrTv || pip.active || activity.isInPictureInPictureMode) return@LaunchedEffect
+        if (landscapeNow) {
+            if (playerOpen && !player.isMusicMode && !player.fullscreen) player.fullscreen = true
+        } else if (player.fullscreen && !player.portraitFullscreen) {
+            player.fullscreen = false
+            player.expanded = true
         }
     }
 
@@ -1098,8 +1126,8 @@ fun YtxTubeApp() {
             }
         }
 
-        // a settings panel over the player: the video behind it is softly blurred (Android 12 and newer), like the launcher's panels
-        val sheetBlur = if (player.sheet == PlayerSheet.Settings || player.sheet == PlayerSheet.Speed || player.sheet == PlayerSheet.Audio) Modifier.blur(10.dp) else Modifier
+        // a settings panel over the player: with Liquid Glass on, the video behind it is softly blurred (Android 12 and newer); off (the default) it is not, blurring a playing video every frame is heavy
+        val sheetBlur = if (GlassQuality.effectsSupported && (player.sheet == PlayerSheet.Settings || player.sheet == PlayerSheet.Speed || player.sheet == PlayerSheet.Audio)) Modifier.blur(10.dp) else Modifier
         if (showFullscreen) {
             Box(Modifier.fillMaxSize().layerBackdrop(playerBackdrop).then(sheetBlur)) {
                 FullscreenPlayer(player, onExit = { exitFullscreen() })
@@ -1170,7 +1198,8 @@ fun YtxTubeApp() {
             DownloadQualitySheet(
                 video = video,
                 onDownloadStarted = { msg -> downloadNotice = msg },
-                positionMs = if (player.current?.id == video.id) player.positionMs else 0L,
+                // the place when the sheet opened (read without following it, so the whole screen isn't composed again as the video plays)
+                positionMs = remember(video.id) { androidx.compose.runtime.snapshots.Snapshot.withoutReadObservation { if (player.current?.id == video.id) player.positionMs else 0L } },
                 onDismiss = { player.downloadFor = null },
             )
         }

@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -47,6 +49,7 @@ import com.umutk.pulse.Look
 import com.umutk.pulse.PButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.WrapText
+import androidx.compose.material.icons.outlined.ViewSidebar
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.UnfoldLess
 import androidx.compose.material.icons.outlined.UnfoldMore
@@ -85,7 +88,7 @@ class CodeHandle {
 
 /** The editor view itself: Sora Editor with the TextMate grammar of [lang], in the colours of the look. */
 @Composable
-fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boolean, wrap: Boolean, textSp: Float, modifier: Modifier = Modifier, bgOverride: androidx.compose.ui.graphics.Color? = null, onText: ((String) -> Unit)? = null) {
+fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boolean, wrap: Boolean, textSp: Float, modifier: Modifier = Modifier, bgOverride: androidx.compose.ui.graphics.Color? = null, onText: ((String) -> Unit)? = null, minimap: Boolean = false) {
     val ground = bgOverride ?: T.bg
     val dark = ground.luminance() < .5f
     val bg = ground.toArgb()
@@ -94,7 +97,25 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
     // where the view is (0 top … 1 bottom), for the thumb on the right edge
     var frac by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var long by androidx.compose.runtime.remember { mutableStateOf(false) }
-    Box(modifier) {
+    // the minimap: each line as a thin bar (its indent and length), the part in view as a lighter box, as VS Code draws it
+    // per line: runs of (start, length, colour) — the code itself in its syntax colours, drawn small
+    var shape by androidx.compose.runtime.remember { mutableStateOf(emptyArray<IntArray>()) }
+    var view by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
+    val reshape = androidx.compose.runtime.remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    fun measure(ed: CodeEditor) {
+        val lines = ed.text.toString().split('\n').take(20000)
+        shape = Array(lines.size) { i -> miniRuns(lines[i].replace("\t", "    ").take(120)) }
+    }
+    fun scrollTo(f: Float) {
+        val ed = h.ed ?: return
+        val y = (f.coerceIn(0f, 1f) * ed.scrollMaxY).toInt()
+        ed.scroller.forceFinished(true)
+        ed.scroller.startScroll(ed.offsetX, ed.offsetY, 0, y - ed.offsetY, 0)
+        ed.invalidate()
+        frac = f.coerceIn(0f, 1f)
+    }
+    Row(modifier) {
+    Box(Modifier.weight(1f).fillMaxHeight()) {
     AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
         PulseCode.init(c)
         CodeEditor(c).also { ed ->
@@ -104,10 +125,13 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
             ed.setBlockLineEnabled(true)
             ed.setScalable(true)
             ed.setTabWidth(4)
+            // the minimap is the scroll bar: the editor's own grey bar beside it is hidden
+            ed.isVerticalScrollBarEnabled = !minimap
             ed.setText(text)
             ed.subscribeEvent(ContentChangeEvent::class.java) { e, _ ->
                 if (!h.suppress && e.action != ContentChangeEvent.ACTION_SET_NEW_TEXT) { h.dirty = true; onTextNow?.invoke(ed.text.toString()) }
                 h.sync()
+                if (reshape.compareAndSet(false, true)) ed.postDelayed({ reshape.set(false); measure(ed) }, 400)
             }
             // a tap on a fold marker (in the viewer) opens it again
             ed.subscribeEvent(SelectionChangeEvent::class.java) { e, _ ->
@@ -118,8 +142,10 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
             }
             ed.subscribeEvent(io.github.rosemoe.sora.event.ScrollEvent::class.java) { _, _ ->
                 val max = ed.scrollMaxY; long = max > ed.height; frac = if (max > 0) ed.offsetY.toFloat() / max else 0f
+                view = if (max + ed.height > 0) ed.height.toFloat() / (max + ed.height) else 1f
             }
             h.sync()
+            ed.post { measure(ed) }
         }
     }, update = { ed ->
         val key = (lang?.scope ?: "") + "|" + dark + "|" + bg
@@ -135,30 +161,71 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
         fun ground() { val cs = ed.colorScheme; if (cs.getColor(EditorColorScheme.WHOLE_BACKGROUND) != bg || cs.getColor(EditorColorScheme.LINE_NUMBER_BACKGROUND) != bg) {
             cs.setColor(EditorColorScheme.WHOLE_BACKGROUND, bg); cs.setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, bg); ed.invalidate() } }
         ground(); ed.post { ground() }; ed.postDelayed({ ground() }, 400L); ed.postDelayed({ ground() }, 1500L)
+        if (ed.isVerticalScrollBarEnabled == minimap) ed.isVerticalScrollBarEnabled = !minimap
         if (ed.isEditable != editable) ed.setEditable(editable)
         if (ed.isWordwrap != wrap) ed.setWordwrap(wrap)
         if (h.sizeSet != textSp) { h.sizeSet = textSp; ed.setTextSize(textSp) }
-        ed.post { long = ed.scrollMaxY > ed.height }
+        ed.post { long = ed.scrollMaxY > ed.height; view = if (ed.scrollMaxY + ed.height > 0) ed.height.toFloat() / (ed.scrollMaxY + ed.height) else 1f }
+        // the grammar and the line heights settle a moment later (an html file was measured as short and got no thumb): measured again
+        ed.postDelayed({ long = ed.scrollMaxY > ed.height }, 600L)
     }, onRelease = { it.release() })
-    // the scroll thumb: held and dragged, the file goes along with it (a long file is crossed in one move)
-    if (long) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+    // the scroll thumb: held and dragged, the file goes along with it (a long file is crossed in one move). The drag is read on a strip that stays still down the
+    // right edge: read on the thumb itself, the thumb moved away under the finger and the drag stalled
+    if (long && !minimap) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.align(Alignment.TopEnd).fillMaxHeight().width(28.dp)) {
         val trackPx = with(androidx.compose.ui.platform.LocalDensity.current) { (maxHeight - 56.dp).toPx() }
+        val halfPx = with(androidx.compose.ui.platform.LocalDensity.current) { 28.dp.toPx() }
         var dragging by androidx.compose.runtime.remember { mutableStateOf(false) }
-        Box(Modifier.align(Alignment.TopEnd).padding(top = with(androidx.compose.ui.platform.LocalDensity.current) { (frac * trackPx).toDp() })
-            .size(width = 28.dp, height = 56.dp)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(onDragStart = { dragging = true }, onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, dy ->
-                    ch.consume()
-                    val ed = h.ed ?: return@detectVerticalDragGestures
-                    val f = (frac + dy / trackPx).coerceIn(0f, 1f); frac = f
-                    val y = (f * ed.scrollMaxY).toInt()
-                    ed.scroller.forceFinished(true)
-                    ed.scroller.startScroll(ed.offsetX, ed.offsetY, 0, y - ed.offsetY, 0)
-                    ed.invalidate()
-                }
-            }, contentAlignment = Alignment.CenterEnd) {
+        var grab by androidx.compose.runtime.remember { mutableStateOf(false) }
+        Box(Modifier.fillMaxSize().pointerInput(trackPx) {
+            detectVerticalDragGestures(onDragStart = { o -> grab = kotlin.math.abs(o.y - (frac * trackPx + halfPx)) < halfPx * 1.6f; dragging = grab },
+                onDragEnd = { dragging = false }, onDragCancel = { dragging = false }) { ch, dy ->
+                if (!grab) return@detectVerticalDragGestures
+                ch.consume()
+                scrollTo(frac + dy / trackPx)
+            }
+        })
+        Box(Modifier.padding(top = with(androidx.compose.ui.platform.LocalDensity.current) { (frac * trackPx).toDp() }).size(width = 28.dp, height = 56.dp), contentAlignment = Alignment.CenterEnd) {
             Box(Modifier.padding(end = 3.dp).size(width = if (dragging) 8.dp else 5.dp, height = 48.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
                 .background(if (dragging) Look.accent else T.sub.copy(alpha = .55f)))
+        }
+    }
+    }
+    if (minimap) {
+        val acc = Look.accent
+        androidx.compose.foundation.Canvas(Modifier.width(54.dp).fillMaxHeight().background(androidx.compose.ui.graphics.Color.White.copy(alpha = .03f))
+            .pointerInput(Unit) {
+                // a tap or a drag puts the middle of the view at that place of the file
+                fun go(y: Float) { val v = view.coerceIn(.01f, 1f); scrollTo(if (v >= 1f) 0f else ((y / size.height) - v / 2f) / (1f - v)) }
+                awaitPointerEventScope {
+                    while (true) {
+                        val e = awaitPointerEvent()
+                        e.changes.firstOrNull { it.pressed }?.let { go(it.position.y); it.consume() }
+                    }
+                }
+            }) {
+            val n = shape.size
+            if (n > 0) {
+                // two pixels a line, as VS Code; a file longer than the strip is squeezed to fit
+                val lh = minOf(2.dp.toPx() * 1.5f, size.height / n)
+                val cw = size.width / 90f
+                val total = lh * n
+                val pal = if (dark) MINI_DARK else MINI_LIGHT
+                for (i in 0 until n) {
+                    val r = shape[i]; if (r.isEmpty()) continue
+                    val y = i * lh
+                    var k = 0
+                    while (k + 2 < r.size) {
+                        val x0 = 4f + r[k] * cw
+                        if (x0 < size.width - 2f) drawRect(pal[r[k + 2]].copy(alpha = .9f), androidx.compose.ui.geometry.Offset(x0, y),
+                            androidx.compose.ui.geometry.Size((r[k + 1] * cw).coerceAtMost(size.width - 2f - x0).coerceAtLeast(1f), (lh * .75f).coerceAtLeast(1f)))
+                        k += 3
+                    }
+                }
+                val vh = (view.coerceIn(0f, 1f) * total).coerceAtLeast(12.dp.toPx())
+                val top = frac * (total - vh).coerceAtLeast(0f)
+                drawRect(acc.copy(alpha = .16f), androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(size.width, vh))
+                drawRect(acc.copy(alpha = .5f), androidx.compose.ui.geometry.Offset(0f, top), androidx.compose.ui.geometry.Size(2.dp.toPx(), vh))
+            }
         }
     }
     }
@@ -244,6 +311,8 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
     var editing by remember(src) { mutableStateOf(startEditing) }
     var wrap by remember { mutableStateOf(prefs.getBoolean("wrap", false)) }
     var size by remember { mutableStateOf(prefs.getFloat("size", 13f)) }
+    // the minimap at the right edge (VS Code): on by default
+    var mini by remember { mutableStateOf(prefs.getBoolean("minimap", true)) }
     // the tools are always in view (no ⋮ to open them); the ground is AMOLED black by default, the look's colour on request
     val tools = true
     var runHtml by remember { mutableStateOf<String?>(null) }
@@ -318,8 +387,8 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                 // the language: one icon that opens the list (the row of language names is gone)
                 Box {
                     TopIcon("details") { langMenu = true }
-                    androidx.compose.material3.DropdownMenu(langMenu, { langMenu = false }) {
-                        PulseCode.common.forEach { l -> androidx.compose.material3.DropdownMenuItem(text = { Text(l.label, color = if (lang?.scope == l.scope) Look.accent else T.text) }, onClick = { langMenu = false; lang = l; onLang?.invoke(l) }) }
+                    androidx.compose.material3.DropdownMenu(langMenu, { langMenu = false }, modifier = Modifier.background(androidx.compose.ui.graphics.Color.Black)) {
+                        PulseCode.common.forEach { l -> androidx.compose.material3.DropdownMenuItem(text = { Text(l.label, color = if (lang?.scope == l.scope) Look.accent else androidx.compose.ui.graphics.Color.White) }, onClick = { langMenu = false; lang = l; onLang?.invoke(l) }) }
                     }
                 }
                 TopIcon("search", accent = find) { startFind() }
@@ -342,6 +411,7 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
             if (tools) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ToolIcon(androidx.compose.material.icons.Icons.Outlined.AutoAwesome, ai) { ai = !ai; if (ai && !editing) { h.ed?.let { ed -> h.quiet { PulseCode.unfoldAll(ed, h.folds) } }; editing = true } }
                 ToolIcon(Icons.Outlined.WrapText, wrap) { wrap = !wrap; prefs.edit().putBoolean("wrap", wrap).apply() }
+                ToolIcon(Icons.Outlined.ViewSidebar, mini) { mini = !mini; prefs.edit().putBoolean("minimap", mini).apply() }
                 if (!editing) {
                     ToolIcon(Icons.Outlined.ExpandLess) { h.ed?.let { ed -> h.quiet { if (!PulseCode.foldAtCursor(ed, h.folds)) note = tr("No block here", "Burada blok yok") } } }
                     ToolIcon(Icons.Outlined.UnfoldLess) { h.ed?.let { ed -> h.quiet { PulseCode.foldAll(ed, h.folds) } } }
@@ -367,7 +437,7 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 val t = text
                 if (t == null) Text(tr("Reading…", "Okunuyor…"), color = T.sub, modifier = Modifier.align(Alignment.Center))
-                else CodePane(h, t, lang, editing, wrap, size, Modifier.fillMaxSize(), bgOverride = ground)
+                else CodePane(h, t, lang, editing, wrap, size, Modifier.fillMaxSize(), bgOverride = ground, minimap = mini)
             }
             if (ai) CodeAiBar(h, lang?.label, src.name) { ai = false }
             if (editing) SymbolBar(h)
@@ -381,12 +451,33 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
     // the page run: shown as a browser shows it, with its scripts (it may load what it links to from the internet)
     runHtml?.let { html ->
         Dialog(onDismissRequest = { runHtml = null }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+            // Back goes through the page's own history first, then back to the editor (never further)
+            var web by remember { mutableStateOf<android.webkit.WebView?>(null) }
+            // live: the page reloads as the code is typed (a developer preview); dev: the console opens below with the page's logs and errors
+            var live by remember { mutableStateOf(false) }
+            var dev by remember { mutableStateOf(false) }
+            val console = remember { androidx.compose.runtime.mutableStateListOf<String>() }
+            var lastLoaded by remember { mutableStateOf(html) }
+            androidx.activity.compose.BackHandler { val w = web; if (w != null && w.canGoBack()) w.goBack() else runHtml = null }
+            // while live is on, the editor's current text is reloaded whenever it changes (kept light: checked a few times a second)
+            LaunchedEffect(live) {
+                while (live) {
+                    kotlinx.coroutines.delay(600)
+                    val cur = h.ed?.text?.toString() ?: text.orEmpty()
+                    if (cur != lastLoaded) { lastLoaded = cur; console.clear(); runCatching { web?.loadDataWithBaseURL("https://localhost/", cur, "text/html", "utf-8", null) } }
+                }
+            }
             Column(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black).statusBarsPadding().navigationBarsPadding()) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     TopIcon("back") { runHtml = null }
                     Text(src.name, color = androidx.compose.ui.graphics.Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    // reload once from the editor
+                    TopIcon("up") { val cur = h.ed?.text?.toString() ?: text.orEmpty(); lastLoaded = cur; console.clear(); runCatching { web?.loadDataWithBaseURL("https://localhost/", cur, "text/html", "utf-8", null) } }
+                    // live preview on/off, developer console on/off
+                    TopIcon("play", accent = live) { live = !live }
+                    TopIcon("toolbox", accent = dev) { dev = !dev; if (!dev) console.clear() }
                 }
-                AndroidView(modifier = Modifier.fillMaxSize(), factory = { c ->
+                AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { c ->
                     android.webkit.WebView(c).apply {
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
@@ -395,12 +486,54 @@ fun CodeEditorHost(src: CodeSource, startEditing: Boolean, forced: PulseCode.Lan
                         settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
                         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                         settings.mediaPlaybackRequiresUserGesture = false
-                        webChromeClient = android.webkit.WebChromeClient()
+                        // the page's console.log / warnings / errors go to the developer console below; remote debugging (chrome://inspect) is on
+                        runCatching { android.webkit.WebView.setWebContentsDebuggingEnabled(true) }
+                        webChromeClient = object : android.webkit.WebChromeClient() {
+                            override fun onConsoleMessage(m: android.webkit.ConsoleMessage): Boolean {
+                                val tag = when (m.messageLevel()) { android.webkit.ConsoleMessage.MessageLevel.ERROR -> "✕"; android.webkit.ConsoleMessage.MessageLevel.WARNING -> "!"; else -> "›" }
+                                console.add("$tag ${m.message()}" + (m.lineNumber().let { if (it > 0) "  (:$it)" else "" }))
+                                if (console.size > 200) console.removeAt(0)
+                                return true
+                            }
+                        }
                         webViewClient = android.webkit.WebViewClient()
                         loadDataWithBaseURL("https://localhost/", html, "text/html", "utf-8", null)
+                        // the back key reaches the dialog even while the page has the focus
+                        setOnKeyListener { _, code, ev -> if (code == android.view.KeyEvent.KEYCODE_BACK && ev.action == android.view.KeyEvent.ACTION_UP) { if (canGoBack()) goBack() else runHtml = null; true } else false }
+                    }.also { web = it }
+                }, onRelease = { it.destroy() })
+                // the developer console: the page's logs and errors, newest at the foot
+                if (dev) Column(Modifier.fillMaxWidth().heightIn(max = 180.dp).background(androidx.compose.ui.graphics.Color(0xFF101014)).verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    if (console.isEmpty()) Text(tr("Console — no output", "Konsol — çıktı yok"), color = androidx.compose.ui.graphics.Color(0xFF6B6B74), fontSize = 12.sp)
+                    console.forEach { line ->
+                        Text(line, color = if (line.startsWith("✕")) androidx.compose.ui.graphics.Color(0xFFFF6B6B) else if (line.startsWith("!")) androidx.compose.ui.graphics.Color(0xFFF2C94C) else androidx.compose.ui.graphics.Color(0xFFCDD3DC),
+                            fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.padding(vertical = 1.dp))
                     }
-                })
+                }
             }
         }
     }
+}
+
+
+// the minimap's colours: plain, keyword, string, number, comment, call
+private val MINI_DARK = listOf(0xFFB8C0CC, 0xFFFF7B72, 0xFFA5D6A7, 0xFF79C0FF, 0xFF6E7681, 0xFFFFD580).map { androidx.compose.ui.graphics.Color(it) }
+private val MINI_LIGHT = listOf(0xFF57606A, 0xFFCF222E, 0xFF116329, 0xFF0550AE, 0xFFA0A7B0, 0xFF8250DF).map { androidx.compose.ui.graphics.Color(it) }
+private val MINI_KW = Regex("\\b(function|var|let|const|return|if|else|for|while|do|switch|case|break|continue|new|class|extends|import|export|from|this|true|false|null|undefined|typeof|try|catch|finally|throw|async|await|fun|val|private|public|static|void|int|def|package|object|when|in|of|override|internal|is|as)\\b")
+private val MINI_TOK = Regex("(//.*|/\\*.*?\\*/|<!--.*?-->)|(\"(?:\\\\.|[^\"])*\"|'(?:\\\\.|[^'])*'|`[^`]*`)|(\\b\\d+(?:\\.\\d+)?\\b)|(\\b[A-Za-z_]\\w*(?=\\())")
+
+/** One line of the minimap: runs of (start, length, colour index) for each word, spaces left out, coloured roughly as the code is. */
+private fun miniRuns(line: String): IntArray {
+    if (line.isBlank()) return IntArray(0)
+    val col = IntArray(line.length)
+    MINI_KW.findAll(line).forEach { m -> for (k in m.range) col[k] = 1 }
+    MINI_TOK.findAll(line).forEach { m -> val c = when { m.groups[1] != null -> 4; m.groups[2] != null -> 2; m.groups[3] != null -> 3; else -> 5 }; for (k in m.range) col[k] = c }
+    val out = ArrayList<Int>()
+    var x = 0
+    while (x < line.length) {
+        if (line[x] == ' ') { x++; continue }
+        var e = x; while (e < line.length && line[e] != ' ' && col[e] == col[x]) e++
+        out.add(x); out.add(e - x); out.add(col[x]); x = e
+    }
+    return out.toIntArray()
 }

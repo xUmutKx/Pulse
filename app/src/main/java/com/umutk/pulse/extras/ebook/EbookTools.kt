@@ -162,7 +162,7 @@ class Speaker(c: Context, private val onDone: () -> Unit) {
         // the engine the reader is set to; else the Samsung speech engine when the phone has it, else the phone's own
         val listener = TextToSpeech.OnInitListener { status -> ready = status == TextToSpeech.SUCCESS }
         val chosen = EbookPrefs.ttsEngine(c).takeIf { e -> e.isNotEmpty() && ttsEngines(c).any { it.first == e } }
-            ?: listOf("com.samsung.SMT").firstOrNull { pkg -> runCatching { c.packageManager.getPackageInfo(pkg, 0) }.isSuccess }
+            ?: com.umutk.pulse.Voice.engine(c)
         tts = if (chosen != null) TextToSpeech(c.applicationContext, listener, chosen) else TextToSpeech(c.applicationContext, listener)
         tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(utteranceId: String?) {}

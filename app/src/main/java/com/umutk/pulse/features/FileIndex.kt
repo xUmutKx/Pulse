@@ -3,8 +3,8 @@ package com.umutk.pulse.features
 import java.io.File
 
 /**
- * Every file and folder name on the phone, kept in memory, so a search over the whole phone answers at once.
- * It is read again when it is older than five minutes; the first search reads it.
+ * Every file and folder name on the phone, kept in memory and on disk, so a search over the whole phone answers at once.
+ * The phone is read once; after that only the folders that changed are read again.
  */
 object FileIndex {
     @Volatile private var files: List<File> = emptyList()
@@ -26,27 +26,95 @@ object FileIndex {
         files = list; builtRoot = root.path; withHidden = hidden; builtAt = System.currentTimeMillis()
     }
 
-    /** Walks [root] and keeps what it finds. Android's own folder (app data, mostly unreadable) is left out. */
-    fun build(root: File) {
+    /**
+     * Every folder walked, with the time it last changed and its names (a folder's name ends in '/'). A folder's time changes when a name is added,
+     * removed or renamed in it, so the next walk reads again only the folders that changed and takes the rest from here. It is kept on disk, so
+     * the whole phone is read once and later only what changed.
+     */
+    private val dirs = java.util.concurrent.ConcurrentHashMap<String, Pair<Long, Array<String>>>()
+    private val lock = Any()
+    @Volatile private var loaded = false
+    @Volatile private var building = false
+    private const val CACHE = "file_index.bin"
+
+    /** Walks [root] and keeps what it finds; only the folders that changed since the last walk are read again. Android's own folder (app data, mostly unreadable) is left out. */
+    fun build(root: File, ctx: android.content.Context? = null) = synchronized(lock) {
         // the crawl of the whole phone runs at background priority (the performance log showed it taking a core for a minute while the pages waited)
         runCatching { android.os.Process.setThreadPriority(android.os.Process.myTid(), android.os.Process.THREAD_PRIORITY_BACKGROUND) }
         try {
+            if (ctx != null && !loaded) load(ctx)
             val out = ArrayList<File>()
-            val stack = ArrayDeque<File>()
-            stack.add(root)
+            val seen = HashMap<String, Pair<Long, Array<String>>>()
+            var changed = false
+            val stack = ArrayDeque<String>()
+            stack.add(root.path)
             while (stack.isNotEmpty() && out.size < MAX_FILES) {
                 val dir = stack.removeLast()
-                val kids = dir.listFiles() ?: continue
-                for (f in kids) {
-                    out += f
-                    if (f.isDirectory && !(dir == root && f.name == "Android")) stack.add(f)
+                val d = File(dir)
+                val m = d.lastModified()
+                val old = dirs[dir]
+                val names = if (old != null && old.first == m && m != 0L) old.second else {
+                    changed = true
+                    val kids = d.listFiles() ?: continue
+                    Array(kids.size) { i -> if (kids[i].isDirectory && !com.umutk.pulse.Compat.isLink(kids[i])) kids[i].name + "/" else kids[i].name }
+                }
+                seen[dir] = m to names
+                for (n in names) {
+                    val isDir = n.endsWith("/")
+                    val name = if (isDir) n.dropLast(1) else n
+                    out += File(d, name)
+                    if (isDir && !(dir == root.path && name == "Android")) stack.add(dir.trimEnd('/') + "/" + name)
                 }
             }
+            if (seen.size != dirs.size) changed = true
+            dirs.clear(); dirs.putAll(seen)
             files = out
             builtRoot = root.path; withHidden = true
             builtAt = System.currentTimeMillis()
+            if (changed && ctx != null) save(ctx)
         } finally {
             runCatching { android.os.Process.setThreadPriority(android.os.Process.myTid(), android.os.Process.THREAD_PRIORITY_DEFAULT) }
+        }
+    }
+
+    /**
+     * True when a search under [root] can be answered from the index: the index of the whole storage is read from disk the first time and brought up
+     * to date (only the changed folders are read). With no index yet, the first full walk starts in the background and this says no.
+     */
+    fun ready(ctx: android.content.Context, root: File): Boolean {
+        val top = android.os.Environment.getExternalStorageDirectory()
+        if (root.path != top.path && !root.path.startsWith(top.path.trimEnd('/') + "/")) return false
+        if (!loaded) synchronized(lock) { if (!loaded) load(ctx) }
+        if (dirs.isEmpty()) {
+            if (!building) { building = true; Thread { try { build(top, ctx) } finally { building = false } }.start() }
+            return false
+        }
+        if (files.isEmpty() || !withHidden || builtRoot != top.path || System.currentTimeMillis() - builtAt > 20_000L) build(top, ctx)
+        return files.isNotEmpty()
+    }
+
+    private fun load(ctx: android.content.Context) {
+        loaded = true
+        runCatching {
+            java.io.DataInputStream(java.io.BufferedInputStream(File(ctx.filesDir, CACHE).inputStream(), 1 shl 16)).use { i ->
+                val n = i.readInt()
+                repeat(n) {
+                    val dir = i.readUTF(); val m = i.readLong(); val k = i.readInt()
+                    dirs[dir] = m to Array(k) { i.readUTF() }
+                }
+            }
+        }.onFailure { dirs.clear() }
+    }
+
+    private fun save(ctx: android.content.Context) {
+        runCatching {
+            val tmp = File(ctx.filesDir, "$CACHE.tmp")
+            java.io.DataOutputStream(java.io.BufferedOutputStream(tmp.outputStream(), 1 shl 16)).use { o ->
+                val snap = dirs.entries.toList()
+                o.writeInt(snap.size)
+                for ((dir, v) in snap) { o.writeUTF(dir); o.writeLong(v.first); o.writeInt(v.second.size); v.second.forEach { o.writeUTF(it) } }
+            }
+            tmp.renameTo(File(ctx.filesDir, CACHE))
         }
     }
 

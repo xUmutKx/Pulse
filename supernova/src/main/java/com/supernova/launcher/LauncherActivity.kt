@@ -299,6 +299,8 @@ class LauncherActivity :
     private val launchStartMs = SystemClock.elapsedRealtime()
 
     private lateinit var editMode: com.supernova.launcher.ui.HomeEditController
+    // Pulse: edit mode's Select (several items moved or resized together)
+    private lateinit var selection: com.supernova.launcher.ui.HomeSelection
 
     // A screen reader's way to move a dock or desktop icon, in place of the
     // drag it can't perform.
@@ -405,6 +407,10 @@ class LauncherActivity :
     private var renderedDock: List<Any?>? = null
     // The icon box the dock last drew at (#383).
     private var drawnDockIconBox = 0
+    // Pulse: how many recently used apps a turned phone's dock row holds after its own icons (they take slots of the same size)
+    private var landRecentSlots = 0
+    // Pulse: the dock's own side padding as last applied (behind-nav adds the insets on top of it)
+    private var appliedDockPadH = -1
     // The badge state the icons were last drawn from, so a replay of the same
     // state - which arrives on every return to the home screen - does nothing.
     private var renderedBadges: com.supernova.launcher.notification.BadgeState? = null
@@ -690,6 +696,7 @@ class LauncherActivity :
         // close the drawer. A launcher always consumes back itself.
         onBackPressedDispatcher.addCallback(this) {
             when {
+                ::selection.isInitialized && selection.isOpen -> selection.close()
                 // A long-press menu first: it is not focusable, so back
                 // reaches here, and closing the drawer under it left the
                 // menu floating over the home screen.
@@ -1103,6 +1110,11 @@ class LauncherActivity :
                 sp.edit().putBoolean("dock15", true).apply()
                 viewModel.set(com.supernova.launcher.data.Pref.dockLift, 15)
             }
+            // the dock's side padding 10 dp for everyone, once (the new default)
+            if (!sp.getBoolean("dockPad10", false)) {
+                sp.edit().putBoolean("dockPad10", true).apply()
+                viewModel.set(com.supernova.launcher.data.Pref.dockPaddingH, 10)
+            }
             // back from an app (by Back or Home) the home stays on the page it was left on; a home press on the home screen still goes to the first page
             if (!sp.getBoolean("keepPage", false)) {
                 sp.edit().putBoolean("keepPage", true).apply()
@@ -1217,6 +1229,8 @@ class LauncherActivity :
             pageDrag.onTouch(ev)
             return true
         }
+        // Select owns every touch while it is open: its layer over the home takes them
+        if (::selection.isInitialized && selection.isOpen) return super.dispatchTouchEvent(ev)
         if (::drag.isInitialized && drag.routeGesture(ev, window = null)) return true
         // An active drawer pull owns the stream until the finger lifts; it
         // runs before the visibility gate below, which the pull itself trips.
@@ -1645,7 +1659,7 @@ class LauncherActivity :
             binding = binding,
             viewModel = viewModel,
             decorateIcon = { icon, app -> itemIcons.withBadge(icon, app.packageName, app.className, app.userSerial) },
-            onAppClick = { view, app -> if (!com.supernova.launcher.ui.DrawerSelect.tap(app)) launchApp(app, view) },
+            onAppClick = { view, app -> launchApp(app, view) },
             onAppLongPress = ::longPressNewApp,
             onWebSearch = { query ->
                 val engine = com.supernova.launcher.search.WebEngine.of(viewModel.state.value.prefs)
@@ -2300,6 +2314,27 @@ class LauncherActivity :
             .filter { it.packageName !in inDock && it.packageName != packageName }.take(empty)
     }
 
+    // Pulse: a recently used app in the dock, drawn exactly as a dock item is (viewForItem's dock branch): the same icon box,
+    // padding and label, so it is never smaller than the dock's own icons. A tap opens it; it is not kept in the dock.
+    private fun recentDockView(app: LaunchableApp, prefs: LauncherPrefs): View {
+        val b = ItemIconBinding.inflate(LayoutInflater.from(this))
+        b.icon.setImageDrawable(runCatching { viewModel.appCatalog().iconFor(app) }.getOrNull())
+        val box = drawnDockIconBox.takeIf { it > 0 } ?: dockIconBoxPx(prefs)
+        b.icon.updateLayoutParams { width = box; height = box }
+        b.root.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        b.root.setPadding(
+            dp(DOCK_ITEM_PADDING_H_DP), dp(DOCK_ITEM_PADDING_V_DP),
+            dp(DOCK_ITEM_PADDING_H_DP), dp(DOCK_ITEM_PADDING_V_DP)
+        )
+        b.label.text = app.label
+        LabelStyler.apply(b.label, prefs, onWallpaper = true, context = com.supernova.launcher.ui.LabelContext.DOCK)
+        b.label.visibility = if (prefs.dockLabels) View.VISIBLE else View.GONE
+        b.root.contentDescription = app.label
+        b.icon.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        b.root.setOnClickListener { launchApp(app, it) }
+        return b.root
+    }
+
     // Pulse: a turned phone shows the five most recently used apps in a column at the right edge (the page leaves room for it)
     private var landRecents: android.widget.LinearLayout? = null
     private var landRecentsKey = ""
@@ -2310,7 +2345,7 @@ class LauncherActivity :
         val inDock = viewModel.dockItems().mapNotNull { it.packageName }.toSet()
         val slotsShown = dockRecents(state).map { it.packageName }.toSet()
         return runCatching { viewModel.recentApps(12) }.getOrDefault(emptyList())
-            .filter { it.packageName != packageName && it.packageName !in inDock && it.packageName !in slotsShown }.take(4)
+            .filter { it.packageName != packageName && it.packageName !in inDock && it.packageName !in slotsShown }.take(5)
     }
 
     private fun renderLandRecents(state: LauncherUiState) {
@@ -2371,6 +2406,7 @@ class LauncherActivity :
         // dock's own margins is the same number.
         // Pulse: a turned phone's recents share the row, so every slot (the dock's own and the recents) gets an even share of it
         val landShown = landDockRecents(state)
+        landRecentSlots = landShown.size
         val lineRoom = if (landShown.isEmpty()) 0 else dp(13)
         dockSlotWidthPx = (dockContentWidth(prefs) - lineRoom) / (prefs.dockCount + landShown.size).coerceAtLeast(1)
         drawnDockIconBox = dockIconBoxPx(prefs)
@@ -2418,15 +2454,8 @@ class LauncherActivity :
 
             // Pulse: a slot left empty shows a recently used app (not kept in the dock; a tap opens it)
             if (dockByRank[rank] == null) recentAt[slotIndex]?.let { app ->
-                val icon = android.widget.ImageView(this).apply {
-                    setImageDrawable(runCatching { viewModel.appCatalog().iconFor(app) }.getOrNull())
-                    contentDescription = app.label
-                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                    alpha = .85f
-                    setOnClickListener { launchApp(app, it) }
-                }
-                // fitted inside the slot (FIT_CENTER over its height) so a short row never cuts the icon
-                slot.addView(icon, FrameLayout.LayoutParams(minOf(drawnDockIconBox, dockSlotWidthPx.coerceAtLeast(1)), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.CENTER))
+                // drawn as a dock icon (the same box, padding and label), so the suggestions are as big as the dock's own apps
+                slot.addView(recentDockView(app, prefs), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 if (slotIndex == firstRecent && slotIndex > 0) {
                     // the divider between the dock's own icons and the suggestions
                     val bar = View(this).apply { setBackgroundColor(0x66FFFFFF); alpha = .6f }
@@ -2446,15 +2475,9 @@ class LauncherActivity :
             binding.dockBar.addView(line, android.widget.LinearLayout.LayoutParams(dp(1), (drawnDockIconBox * .7f).toInt()).apply {
                 gravity = android.view.Gravity.CENTER_VERTICAL; setMargins(dp(6), 0, dp(6), 0) })
             land.forEach { app ->
-                val slot = FrameLayout(this).apply { setPadding(0, dp(DOCK_SLOT_PADDING_V_DP), 0, dp(DOCK_SLOT_PADDING_V_DP)); isClickable = true }
-                slot.addView(android.widget.ImageView(this).apply {
-                    setImageDrawable(runCatching { viewModel.appCatalog().iconFor(app) }.getOrNull())
-                    contentDescription = app.label
-                    scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-                    alpha = .9f
-                    setOnClickListener { launchApp(app, it) }
-                // the slot's own height (not a square of the icon box): a turned phone's dock row is short, and a fixed square was cut at the top and bottom
-                }, FrameLayout.LayoutParams(minOf(drawnDockIconBox, dockSlotWidthPx.coerceAtLeast(1)), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.CENTER))
+                val slot = FrameLayout(this).apply { setPadding(0, dp(DOCK_SLOT_PADDING_V_DP), 0, dp(DOCK_SLOT_PADDING_V_DP)); isClickable = true; clipChildren = false; clipToPadding = false }
+                // the same icon as the dock's own (box, padding, label), not a smaller picture fitted into the row
+                slot.addView(recentDockView(app, prefs), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                 binding.dockBar.addView(slot, android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             }
         }
@@ -2551,7 +2574,7 @@ class LauncherActivity :
         val available = resources.displayMetrics.widthPixels - systemInsets.left - systemInsets.right -
             dp(SIDE_BY_SIDE_GAP_DP) * SIDE_BY_SIDE_GAPS
         val padding = 2 * dp(prefs.dockPaddingH)
-        val count = prefs.dockCount.coerceAtLeast(1)
+        val count = (prefs.dockCount + landRecentSlots).coerceAtLeast(1)
         val slot = ((available - dp(SHARED_BAR_MIN_DP) - padding) / count)
             .coerceAtMost(dockSlotPx(prefs, tight = false))
         if (slot < dockSlotPx(prefs, tight = true)) return null
@@ -2568,8 +2591,9 @@ class LauncherActivity :
         if (com.supernova.launcher.data.DeviceProfile.isWide(this)) return cap
         val available = resources.displayMetrics.widthPixels - systemInsets.left - systemInsets.right
         val padding = 2 * dp(prefs.dockPaddingH)
-        val roomy = prefs.dockCount * dockSlotPx(prefs, tight = false) + padding
-        val tight = prefs.dockCount * dockSlotPx(prefs, tight = true) + padding
+        val count = prefs.dockCount + landRecentSlots
+        val roomy = count * dockSlotPx(prefs, tight = false) + padding
+        val tight = count * dockSlotPx(prefs, tight = true) + padding
         return maxOf(minOf(cap, roomy), tight).coerceAtMost(available)
     }
 
@@ -2582,7 +2606,10 @@ class LauncherActivity :
     // Width the dock has for its slots: its laid-out width once it has one,
     // else the window minus the margins applyDockChrome is about to give it.
     private fun dockContentWidth(prefs: LauncherPrefs): Int {
-        val laidOut = binding.dockBar.width - binding.dockBar.paddingLeft - binding.dockBar.paddingRight
+        // Pulse: measured against the padding the prefs ask for now, not the one last applied: a padding change renders the dock
+        // before applyDockChrome sets the new padding, and the slots kept the old width until the launcher restarted
+        val padDelta = if (appliedDockPadH >= 0) 2 * (dp(appliedDockPadH) - dp(prefs.dockPaddingH)) else 0
+        val laidOut = binding.dockBar.width - binding.dockBar.paddingLeft - binding.dockBar.paddingRight + padDelta
         // A landscape dock's width follows its icon count and size, so the
         // last layout's width is stale the moment one of those changes.
         if (laidOut > 0 && !isLandscape) return laidOut
@@ -2689,7 +2716,7 @@ class LauncherActivity :
             prefs.dockOverlay, prefs.showScrims,
             prefs.styleConfig, prefs.paletteSource, prefs.paletteSeed,
             prefs.searchBarConfig, prefs.searchBarWidgetId,
-            prefs.dockPaddingH, prefs.dockPaddingV,
+            prefs.dockPaddingH, prefs.dockPaddingV, prefs.dockLift, landRecentSlots,
             prefs.dockBgBehindNav, prefs.dockBgPadding,
             // What a landscape dock's width is worked out from.
             prefs.dockCount, prefs.iconScale, prefs.dockIconScale, prefs.dockMatchDesktop,
@@ -2757,6 +2784,7 @@ class LauncherActivity :
         // A background gets room above and below the icons, so they don't
         // touch its edges.
         val bgPadV = if (prefs.dockBgStyle == DockBgStyle.NONE) 0 else dp(DOCK_BG_PADDING_V_DP)
+        appliedDockPadH = prefs.dockPaddingH
         binding.dockBar.setPadding(
             dp(prefs.dockPaddingH) + if (dockBehindNav) systemInsets.left else 0,
             dp(prefs.dockPaddingV) + bgPadV,
@@ -3160,6 +3188,8 @@ class LauncherActivity :
     }
 
     private fun launchApp(app: LaunchableApp, anchor: View? = null) {
+        // picking apps: a tap inside a drawer folder picks too (it opened the app)
+        if (com.supernova.launcher.ui.DrawerSelect.tap(app)) return
         // A shortcut put in the drawer opens as a shortcut.
         if (com.supernova.launcher.data.DrawerShortcuts.isShortcut(app)) {
             launchShortcut(app.packageName, com.supernova.launcher.data.DrawerShortcuts.idOf(app), app.userSerial, anchor)
@@ -5685,9 +5715,19 @@ class LauncherActivity :
                 }
             }
         )
+        selection = com.supernova.launcher.ui.HomeSelection(
+            this, binding, viewModel,
+            object : com.supernova.launcher.ui.HomeSelection.Host {
+                override fun currentPage(): Int = workspaceAdapter.realPage(binding.workspacePager.currentItem)
+                override fun pageCount(): Int = workspaceAdapter.realPageCount
+                override fun showPage(page: Int) =
+                    binding.workspacePager.setCurrentItem(workspaceAdapter.centerPosition(page), true)
+            }
+        )
         editMode = com.supernova.launcher.ui.HomeEditController(
             this, binding, viewModel,
             object : com.supernova.launcher.ui.HomeEditController.Host {
+                override fun openSelection() = selection.open()
                 // Read off the pager: the model's page trails a swipe by an
                 // emission, and the add-page slot is never in it.
                 override fun currentPage(): Int =
@@ -5839,8 +5879,10 @@ class LauncherActivity :
     override fun currentCellSizePx(): Pair<Int, Int> {
         val prefs = viewModel.state.value.prefs
         // Mirrors WorkspacePagerAdapter: pages carry the desktopPadding prefs.
-        val width = (binding.workspacePager.width.takeIf { it > 0 }
-            ?: resources.displayMetrics.widthPixels) - dp(prefs.desktopPaddingH) * 2
+        val pageW = binding.workspacePager.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val width = pageW - 2 * com.supernova.launcher.ui.DesktopEdge.marginPx(
+            prefs.desktopPaddingH, prefs.gridCols, desktopIconBoxPx(prefs), pageW, resources.displayMetrics.density
+        )
         val height = (binding.workspacePager.height.takeIf { it > 0 }
             ?: resources.displayMetrics.heightPixels) - dp(prefs.desktopPaddingV) * 2
         return max(1, width / max(1, prefs.gridCols)) to max(1, height / max(1, prefs.gridRows))

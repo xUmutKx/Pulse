@@ -665,20 +665,40 @@ class IslandView(ctx: Context, val preview: Boolean = false) : View(ctx) {
      * A lyric line: the letters sung are full colour, the rest dim (with word times); a whole line without word times is full colour.
      * A line too long for the room is shrunk a little first, then slides so the word being sung stays in sight.
      */
-    private fun drawLyric(c: Canvas, s: String, sung: Int, x: Float, y: Float, room: Float, size: Float, a: Float) {
+    private fun drawLyric(c: Canvas, s0: String, sung0: Int, x: Float, y: Float, room: Float, size: Float, a: Float) {
         txt.typeface = Typeface.DEFAULT_BOLD; txt.textSize = size * st.textScale
+        var s = s0; var sung = sung0
         var full = txt.measureText(s)
         if (full > room) { txt.textSize = max(txt.textSize * .82f, txt.textSize * room / full); full = txt.measureText(s) }
+        // still too long: only the words that fit around the one being sung, a page at a time (no sliding line)
+        if (full > room) {
+            val words = Regex("\\S+\\s*").findAll(s).toList()
+            var start = 0; var pageStart = 0; var pageEnd = s.length
+            val at = if (sung >= 0) sung.coerceIn(0, s.length) else 0
+            while (start < words.size) {
+                var end = start; var w = 0f
+                while (end < words.size && (end == start || w + txt.measureText(words[end].value.trimEnd()) <= room)) { w += txt.measureText(words[end].value); end++ }
+                val from = words[start].range.first; val to = if (end < words.size) words[end].range.first else s.length
+                pageStart = from; pageEnd = to
+                if (at < to || end >= words.size) break
+                start = end
+            }
+            s = s.substring(pageStart, pageEnd).trimEnd(); sung = if (sung >= 0) (sung - pageStart).coerceIn(0, s.length) else -1
+            full = txt.measureText(s)
+        }
         val k = sung.coerceIn(0, s.length)
         val litW = if (sung >= 0) txt.measureText(s, 0, k) else full
-        val shift = if (full <= room) 0f else (litW - room * .6f).coerceIn(0f, full - room)
         val hh = curH()
         c.save(); c.clipRect(x, 0f, x + room, hh)
-        if (sung < 0) { txt.color = fg; txt.alpha = (255 * a).toInt(); c.drawText(s, x - shift, y, txt) }
+        // white letters with a thin black outline: clear over any wallpaper or app colour
+        txt.style = Paint.Style.STROKE; txt.strokeWidth = dp(2.2f); txt.strokeJoin = Paint.Join.ROUND; txt.color = 0xFF000000.toInt(); txt.alpha = (200 * a).toInt()
+        c.drawText(s, x, y, txt)
+        txt.style = Paint.Style.FILL
+        if (sung < 0) { txt.color = 0xFFFFFFFF.toInt(); txt.alpha = (255 * a).toInt(); c.drawText(s, x, y, txt) }
         else {
-            txt.color = fgA(0x66); txt.alpha = (110 * a).toInt(); c.drawText(s, x - shift, y, txt)
-            txt.color = fg; txt.alpha = (255 * a).toInt()
-            c.save(); c.clipRect(x - shift, 0f, x - shift + litW, hh); c.drawText(s, x - shift, y, txt); c.restore()
+            txt.color = 0xFFFFFFFF.toInt(); txt.alpha = (120 * a).toInt(); c.drawText(s, x, y, txt)
+            txt.alpha = (255 * a).toInt()
+            c.save(); c.clipRect(x, 0f, x + litW, hh); c.drawText(s, x, y, txt); c.restore()
         }
         c.restore(); txt.color = fg
     }

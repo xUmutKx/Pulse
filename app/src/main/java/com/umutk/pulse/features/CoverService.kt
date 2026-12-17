@@ -395,7 +395,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             // the screen went off: the cover can stand in for the always-on display
             if (i.action == Intent.ACTION_SCREEN_OFF) { tick.removeCallbacks(idleCheck); CoverService.onScreenOff(this@CoverAccessibilityService); return }
             // the idle count only runs while the screen is on: with it off the service does not wake the phone every few seconds
-            if (i.action == Intent.ACTION_SCREEN_ON) { tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000) }
+            if (i.action == Intent.ACTION_SCREEN_ON) { tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000); applyFilters(force = true) }
             if (i.action == Intent.ACTION_SCREEN_ON) { com.umutk.pulse.extras.lyrics.LockLyricsOverlay.screenOnAt = android.os.SystemClock.elapsedRealtime(); com.umutk.pulse.extras.lyrics.LockLyricsOverlay.suppressed = false; lastTouch = android.os.SystemClock.uptimeMillis(); lastTrigger = false }
             autoCheck()
             // the charger plugged in: the animation of the cover's setting plays over everything (the cover, if it starts, is under it); with the screen off it waits for the screen
@@ -426,6 +426,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             val now = android.os.SystemClock.uptimeMillis()
             val sec = StandByPrefs.idleSec(this@CoverAccessibilityService)
             touchEvents(sec > 0)
+            applyFilters()
             if (StandBy.showing) lastTouch = now
             else if (sec > 0 && now - lastTouch >= sec * 1000L) {
                 val pm = getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
@@ -439,6 +440,28 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             runCatching { autoCheck() }
             // nothing to watch (no idle time, no charger trigger): look again only once a minute, a setting turned on is seen within it
             tick.postDelayed(this, if (sec > 0 || StandByPrefs.autoCharge(this@CoverAccessibilityService)) 3000L else 60_000L)
+        }
+    }
+
+    /**
+     * What else the service hears is set from what is switched on, looked at again once a minute: the focus changes of every app only with the lock screen lyrics
+     * (a text field takes them down), the keys of a physical keyboard only while Pulse's Windows launcher is the home screen (Win key, Alt+Tab).
+     * Both came all day from every app with neither in use.
+     */
+    private var filtersAt = 0L
+    private fun applyFilters(force: Boolean = false) {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (!force && now - filtersAt < 60_000L) return
+        filtersAt = now
+        runCatching {
+            val i = serviceInfo ?: return
+            val f = android.view.accessibility.AccessibilityEvent.TYPE_VIEW_FOCUSED
+            val wantFocus = runCatching { com.umutk.pulse.extras.lyrics.LiveLyrics.lockScreen(this) }.getOrDefault(true)
+            val types = if (wantFocus) i.eventTypes or f else i.eventTypes and f.inv()
+            val k = android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS
+            mineAt = 0L
+            val flags = if (winKeyMine()) i.flags or k else i.flags and k.inv()
+            if (types != i.eventTypes || flags != i.flags) { i.eventTypes = types; i.flags = flags; serviceInfo = i }
         }
     }
 
@@ -544,9 +567,11 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
     override fun onServiceConnected() {
         instance = this
         runCatching { PortalLogin.watch(this) }
+        runCatching { SiteUsage.start(this) }
         // Pulse's edge panel lives on this helper (no overlay permission, never killed while it runs)
         runCatching { EdgePanel.show(this) }
         lastTouch = android.os.SystemClock.uptimeMillis(); tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000)
+        applyFilters(force = true)
         runCatching {
             androidx.core.content.ContextCompat.registerReceiver(this, power, android.content.IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT); addAction("com.umutk.pulse.action.GLOBAL") }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         }
@@ -557,7 +582,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
         if (event?.eventType == android.view.accessibility.AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
             val p = event.packageName?.toString().orEmpty(); val k = event.className?.toString().orEmpty()
             // whether Pulse's launcher is the window in front (the keyboard and the system's own panels do not count as another app)
-            if (p == packageName && k.contains("LauncherActivity")) launcherFront = true
+            if (p == packageName && k.contains("LauncherActivity")) { if (!launcherFront) applyFilters(force = true); launcherFront = true }
             else if (p != packageName && !p.contains("systemui", true) && !p.contains("inputmethod", true) && !p.contains("keyboard", true)) launcherFront = false
             // a home screen came to the front (Pulse's launcher or any other): the lock screen lyrics go at once, they must not stay over the home screen while the unlock finishes
             if ((p == packageName && k.contains("LauncherActivity")) || (p != packageName && p in homePackages())) com.umutk.pulse.extras.lyrics.LockLyricsOverlay.homeShown(this)

@@ -68,6 +68,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.TransformOrigin
@@ -75,6 +76,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.text.TextStyle
@@ -158,9 +160,31 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
     val pv = show.value
     val dragScope = rememberCoroutineScope()
     val wPx = with(androidx.compose.ui.platform.LocalDensity.current) { PanelsCfg.panelWidth.coerceAtLeast(80).dp.toPx() }
+    // the pages of the panel scroll sideways: what they leave unused toward the edge (the first page pushed further right, the last further left) moves the panel
+    // itself, so it can be pushed back shut from anywhere on it, without letting go
+    val outSign = if (side == "left") -1f else 1f
+    val pushBack = remember(side) { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
+        override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
+            if (side == "bottom" || available.x * outSign <= 0f && show.value >= 1f) return androidx.compose.ui.geometry.Offset.Zero
+            dragScope.launch { show.snapTo((show.value - available.x * outSign / wPx).coerceIn(0f, 1f)) }
+            return androidx.compose.ui.geometry.Offset(available.x, 0f)
+        }
+        override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            if (show.value < 1f) { if (show.value < .7f || available.x * outSign > 1200f) close() else show.animateTo(1f); return available }
+            return androidx.compose.ui.unit.Velocity.Zero
+        }
+    } }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PanelsCfg.dim.coerceIn(0f, .9f) * pv))
+        .then(if (side == "bottom") Modifier else Modifier.nestedScroll(pushBack))
         // dragged back toward its edge (on the bars, outside it, or anywhere when it has one page), the panel follows and closes when let go past a third
-        .then(if (side == "bottom") Modifier else Modifier.pointerInput(side) {
+        .then(if (side == "bottom") Modifier.pointerInput(side) {
+            // the bottom panel closes when pulled down past a third of its height
+            val hPx = size.height * .45f
+            detectVerticalDragGestures(
+                onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
+                onDragCancel = { dragScope.launch { show.animateTo(1f) } },
+            ) { ch, d -> ch.consume(); dragScope.launch { show.snapTo((show.value - d / hPx).coerceIn(0f, 1f)) } }
+        } else Modifier.pointerInput(side) {
             val out = if (side == "left") -1f else 1f
             detectHorizontalDragGestures(
                 onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
@@ -172,14 +196,19 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         val start = if (PanelsCfg.rememberLast) PanelsCfg.lastPanel.coerceIn(0, panels.lastIndex) else 0
         val pager = rememberPagerState(start) { panels.size }
         LaunchedEffect(pager.currentPage) { if (PanelsCfg.rememberLast) PanelsCfg.saveLast(c, pager.currentPage) }
-        val w = if (side == "bottom") (conf.screenWidthDp * .94f).dp else PanelsCfg.panelWidth.dp.coerceAtMost((conf.screenWidthDp - 24).dp)
+        val w = if (side == "bottom") (conf.screenWidthDp * .94f).dp else androidx.compose.animation.core.animateDpAsState(PanelsCfg.widthOf(panels.getOrNull(pager.currentPage)).dp, label = "pw").value.coerceAtMost((conf.screenWidthDp - 24).dp)
         // a narrow panel shows fewer columns, down to one icon across (each cell needs the icon and a little room)
         val fit = (((w - 20.dp) / (PanelsCfg.iconSize.dp + 18.dp)).toInt()).coerceAtLeast(1)
-        val h = (screenH * PanelsCfg.panelHeight.coerceIn(.3f, .95f))
-        val align = when (side) { "left" -> Alignment.CenterStart; "bottom" -> Alignment.BottomCenter; else -> Alignment.CenterEnd }
+        val land = conf.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        // a gap kept free at the top and the bottom (the status bar, the camera hole): in landscape the top of a tall panel was under them
+        val edge = if (land) 12.dp else 32.dp
+        val h = (screenH * PanelsCfg.panelHeight.coerceIn(.3f, .95f)).coerceAtMost(screenH - edge * 2)
+        // top by default; the upright and the landscape place are set apart
+        val bias = -1f + 2f * (if (land) PanelsCfg.panelYLand else PanelsCfg.panelY).coerceIn(0f, 1f)
+        val align = when (side) { "left" -> androidx.compose.ui.BiasAlignment(-1f, bias); "bottom" -> Alignment.BottomCenter; else -> androidx.compose.ui.BiasAlignment(1f, bias) }
         val dir = if (side == "left") -1f else 1f
         val shape = RoundedCornerShape(st.corner)
-        Box(Modifier.align(align).padding(horizontal = 10.dp, vertical = if (side == "bottom") 28.dp else 0.dp).width(w).height(h)
+        Box(Modifier.align(align).padding(horizontal = 10.dp, vertical = if (side == "bottom") 28.dp else edge).width(w).height(h)
             .graphicsLayer {
                 val q = 1f - pv
                 when (PanelsCfg.anim) {
@@ -220,7 +249,8 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
 }
 
 @Composable
-private fun PanelPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
+private fun PanelPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) =
+    androidx.compose.runtime.CompositionLocalProvider(LocalPanelView provides (if (p.type == "items" || p.type == "tools" || p.type == "contacts") p.style else "grid")) {
     when (p.type) {
         "apps" -> AllAppsPage(c, st, close)
         "contacts" -> ContactsPage(c, p, st, close)
@@ -245,6 +275,21 @@ internal fun AppIconImg(c: Context, comp: String, size: Dp, modifier: Modifier =
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Cell(label: String, st: PStyle, onClick: () -> Unit, onLong: (() -> Unit)? = null, pic: @Composable () -> Unit) {
+    when (LocalPanelView.current) {
+        // a card: the picture over its name on a rounded tile of its own
+        "cards" -> { Column(Modifier.fillMaxWidth().padding(3.dp).clip(RoundedCornerShape(16.dp)).background(st.tile).combinedClickable(onClick = onClick, onLongClick = onLong)
+            .padding(horizontal = 6.dp, vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            pic()
+            Text(label, color = st.text, fontSize = PanelsCfg.labelSize.sp, fontWeight = FontWeight.Medium, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center, lineHeight = (PanelsCfg.labelSize + 2).sp, modifier = Modifier.padding(top = 6.dp))
+        }; return }
+        // a list: one row each, the picture and the name beside it
+        "list" -> { Row(Modifier.fillMaxWidth().padding(vertical = 2.dp).clip(RoundedCornerShape(14.dp)).background(st.tile.copy(alpha = st.tile.alpha * .6f)).combinedClickable(onClick = onClick, onLongClick = onLong)
+            .padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            pic()
+            Text(label, color = st.text, fontSize = (PanelsCfg.labelSize + 2).sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
+        }; return }
+    }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = (PanelsCfg.spacing / 2).dp),
         horizontalAlignment = Alignment.CenterHorizontally) {
         pic()
@@ -276,8 +321,16 @@ private fun ItemPic(c: Context, it: PItem, st: PStyle) {
         "setting" -> GlyphTile("setting", st)
         "web" -> GlyphTile("web", st)
         // a Toolkit tool: its own icon from the look's set on a round tile
-        "tool" -> Box(Modifier.size(s).clip(CircleShape).background(st.tile), contentAlignment = Alignment.Center) {
-            com.umutk.pulse.PIcon(com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.icon ?: "toolbox", st.text, s * .5f)
+        // the compass and the level work right on the panel (a live needle, a live bubble); a tap still opens the full tool
+        // a switch tool (flashlight, sound mode, rotation) is lit with the accent while it is on; every tool's tile flips over when tapped
+        "tool" -> if (it.a == "compass" || it.a == "compassandlevel" || it.a == "level") PanelPlay.Flip(it, s) { LiveSensorTile(it.a == "level", s, st.tile, st.text) }
+            else if (PanelPlay.hasTile(it.a)) PanelPlay.Tile(c, it, s, st.tile, st.text, st.accent) else PanelPlay.Flip(it, s) {
+            val tk = PanelsService.instance?.stateTick ?: 0
+            val on = PanelPlay.toggle(it.a) != null && remember(tk, PanelPlay.tick[it.a + "|" + it.b], it.a) { PanelPlay.lit(c, it.a) }
+            val ink = if (on) (if (st.accent.red * .3f + st.accent.green * .59f + st.accent.blue * .11f > .6f) Color.Black else Color.White) else st.text
+            Box(Modifier.size(s).clip(CircleShape).background(if (on) st.accent else st.tile), contentAlignment = Alignment.Center) {
+                com.umutk.pulse.PIcon(com.umutk.pulse.features.ToolkitCatalog.find(it.a)?.icon ?: "toolbox", ink, s * .5f)
+            }
         }
         "folder" -> Box(Modifier.size(s).clip(RoundedCornerShape(s * .28f)).background(st.tile).padding(s * .12f)) {
             val kids = it.kids.take(4)
@@ -310,14 +363,16 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
     var folder by remember { mutableStateOf<PItem?>(null) }
     var menu by remember { mutableStateOf<PItem?>(null) }
     val cols = (if (p.cols > 0) p.cols else PanelsCfg.cols).coerceIn(1, 8)
-    fun tap(it: PItem) { if (it.kind == "folder") folder = it else { PanelsActions.open(c, it); if (PanelsCfg.autoClose) close() } }
+    // a tool that is not played on the panel opens its own small window over the app in front, so the panel gets out of its way
+    fun tap(it: PItem) { if (it.kind == "folder") folder = it else if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (PanelsCfg.autoClose || it.kind == "tool") close() } }
     Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(GridCells.Fixed(fitCols(cols)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp, Alignment.CenterVertically)) {
             items(p.items) { it ->
                 val label = remember(it) { itemLabel(c, it) }
                 Cell(label, st, { tap(it) }, { if (it.kind != "folder") menu = it }) { ItemPic(c, it, st) }
             }
-            item { Cell(tr("Add", "Ekle"), st, { close(); PanelsNav.edit = p.id; PanelsActions.openSettings(c) }) { GlyphTile("add", st) } }
+            // the Add tile only shows on an empty panel; items are added in the panel settings
+            if (p.items.isEmpty()) item { Cell(tr("Add", "Ekle"), st, { close(); PanelsNav.edit = p.id; PanelsActions.openSettings(c) }) { GlyphTile("add", st) } }
         }
         folder?.let { f ->
             Box(Modifier.fillMaxSize().clip(RoundedCornerShape(16.dp)).background(st.bg.copy(alpha = 1f)).clickable(remember { MutableInteractionSource() }, null) { folder = null }.padding(10.dp)) {
@@ -484,7 +539,7 @@ private fun ToolsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
         items(items) { it ->
             val label = remember(it) { itemLabel(c, it) }
             val toggle = it.kind == "action" && PanelsActions.action(it.a)?.toggle == true
-            Cell(label, st, { PanelsActions.open(c, it); if (!toggle && PanelsCfg.autoClose) close() }) { ItemPic(c, it, st) }
+            Cell(label, st, { if (!PanelPlay.tap(c, it)) { PanelsActions.open(c, it); if (it.kind == "tool" || (!toggle && PanelsCfg.autoClose)) close() } }) { ItemPic(c, it, st) }
         }
     }
 }
@@ -641,7 +696,10 @@ private fun RecentCard(c: Context, p: String, modifier: Modifier, onOpen: () -> 
 internal val LocalPanelFit = androidx.compose.runtime.compositionLocalOf { 8 }
 
 @Composable
-internal fun fitCols(n: Int): Int = n.coerceAtMost(LocalPanelFit.current).coerceAtLeast(1)
+internal fun fitCols(n: Int): Int = when (LocalPanelView.current) { "list" -> 1; "cards" -> ((n + 1) / 2).coerceIn(1, 3); else -> n }.coerceAtMost(LocalPanelFit.current).coerceAtLeast(1)
+
+/** How this panel lays its items out: grid (round icons), cards or list (see [Panel.style]). */
+internal val LocalPanelView = androidx.compose.runtime.compositionLocalOf { "grid" }
 
 /** A panel being pulled out of a handle: it follows the finger ([progress], 0..1) until [release]. */
 internal object PanelsDrag {
@@ -651,3 +709,45 @@ internal object PanelsDrag {
     fun start() { progress = 0f; open = true; following = true }
     fun release(stay: Boolean) { open = stay; following = false }
 }
+
+/** A round tile that is the tool itself: a compass needle that points north, or a level's bubble, from the phone's sensors while the panel is open. */
+@androidx.compose.runtime.Composable
+private fun LiveSensorTile(level: Boolean, s: androidx.compose.ui.unit.Dp, bg: androidx.compose.ui.graphics.Color, ink: androidx.compose.ui.graphics.Color) {
+    val c = androidx.compose.ui.platform.LocalContext.current
+    var az by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var tx by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var ty by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    androidx.compose.runtime.DisposableEffect(level) {
+        val sm = c.getSystemService(android.content.Context.SENSOR_SERVICE) as android.hardware.SensorManager
+        val rot = FloatArray(9); val ori = FloatArray(3)
+        val l = object : android.hardware.SensorEventListener {
+            override fun onSensorChanged(e: android.hardware.SensorEvent) {
+                if (e.sensor.type == android.hardware.Sensor.TYPE_ROTATION_VECTOR) {
+                    android.hardware.SensorManager.getRotationMatrixFromVector(rot, e.values); android.hardware.SensorManager.getOrientation(rot, ori)
+                    val d = Math.toDegrees(ori[0].toDouble()).toFloat(); var diff = d - az; while (diff > 180) diff -= 360; while (diff < -180) diff += 360; az += diff * .25f
+                } else { tx += ((-e.values[0] / 9.81f).coerceIn(-1f, 1f) - tx) * .3f; ty += ((e.values[1] / 9.81f).coerceIn(-1f, 1f) - ty) * .3f }
+            }
+            override fun onAccuracyChanged(sn: android.hardware.Sensor?, a: Int) {}
+        }
+        val sensor = sm.getDefaultSensor(if (level) android.hardware.Sensor.TYPE_ACCELEROMETER else android.hardware.Sensor.TYPE_ROTATION_VECTOR)
+        if (sensor != null) sm.registerListener(l, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
+        onDispose { sm.unregisterListener(l) }
+    }
+    androidx.compose.foundation.Canvas(Modifier.size(s).clip(CircleShape).background(bg)) {
+        val r = size.minDimension / 2f; val cx = size.width / 2f; val cy = size.height / 2f
+        drawCircle(ink.copy(alpha = .35f), r * .82f, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5f))
+        if (level) {
+            drawLine(ink.copy(alpha = .35f), androidx.compose.ui.geometry.Offset(cx - r * .3f, cy), androidx.compose.ui.geometry.Offset(cx + r * .3f, cy), 1.5f)
+            drawLine(ink.copy(alpha = .35f), androidx.compose.ui.geometry.Offset(cx, cy - r * .3f), androidx.compose.ui.geometry.Offset(cx, cy + r * .3f), 1.5f)
+            val flat = kotlin.math.abs(tx) < .03f && kotlin.math.abs(ty) < .03f
+            drawCircle(if (flat) androidx.compose.ui.graphics.Color(0xFF4CD964) else ink, r * .2f, androidx.compose.ui.geometry.Offset(cx + tx * r * .6f, cy + ty * r * .6f))
+        } else {
+            rotate(-az, androidx.compose.ui.geometry.Offset(cx, cy)) {
+                val n = androidx.compose.ui.graphics.Path().apply { moveTo(cx, cy - r * .7f); lineTo(cx + r * .14f, cy); lineTo(cx - r * .14f, cy); close() }
+                val so = androidx.compose.ui.graphics.Path().apply { moveTo(cx, cy + r * .7f); lineTo(cx + r * .14f, cy); lineTo(cx - r * .14f, cy); close() }
+                drawPath(n, androidx.compose.ui.graphics.Color(0xFFE5484D)); drawPath(so, ink.copy(alpha = .8f))
+            }
+        }
+    }
+}
+

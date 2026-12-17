@@ -26,9 +26,9 @@ Pulse's own character-level GRU models (capitals and punctuation included), trai
 `eng-simple_wikipedia_2021_300K`, `eng_news_2020_300K`, `eng_newscrawl-public_2018_300K`, `eng-com_web-public_2018_300K`, licensed CC BY 4.0 (https://wortschatz.uni-leipzig.de/en/download). D. Goldhahn, T. Eckart, U. Quasthoff: Building Large Monolingual
 Dictionaries at the Leipzig Corpora Collection: From 100 to 200 Languages. LREC 2012. Everyday sentences from Tatoeba (tatoeba.org), CC BY 2.0 FR. Only the trained weights ship; no corpus text is included.
 
-## Pulse AI (localai/, aistt/)
+## Pulse AI (aistt/)
 
-local chat and speech to text: llama.cpp and whisper.cpp (MIT, ggml authors), fetched at build time; llama.cpp's Android example JNI (MIT) is in localai. See localai/NOTICE.md.
+speech to text: whisper.cpp (MIT, ggml authors), fetched at build time. Local chat runs on LiteRT-LM (see below).
 
 ## Sonic look of the music player
 
@@ -151,3 +151,11 @@ SOFTWARE.
 `app/src/main/res/font/term_mono.ttf` and `term_mono_bold.ttf` are DejaVu Sans Mono (Book and Bold), cut to Latin, punctuation, arrows and box drawing. DejaVu fonts are free
 (Bitstream Vera Fonts licence and the DejaVu changes in the public domain, https://dejavu-fonts.github.io/License.html). Used so the Terminal and the neofetch cards are monospace
 on every phone, also where the phone's own "monospace" is a proportional font.
+
+## Captivehotspot (the sign-in page on the phone's own hotspot)
+
+- **Captivehotspot** by Onlineraider (GPL-3.0, github.com/Onlineraider/Captivehotspot): the layout of the hotspot sign-in page follows it (own iptables chains that send guests' DNS and port 80 to a small local server and drop the rest until a guest is let in, the hotspot interface picked as a private one without a default route, names read from `dumpsys tethering` and the dnsmasq leases). No file of it is copied; `features/HotspotPortal.kt` is Pulse's own code. The makers of network cards come from the IEEE's public MA-L list, fetched once.
+
+## Google AI Edge Gallery / LiteRT-LM
+- Pulse AI's LiteRT-LM runner (`app/src/full/java/com/umutk/pulse/extras/ai/Lrt.kt`) follows Google AI Edge Gallery's `LlmChatModelHelper` and `ImageUtils.encodeTga`; the model list (Gemma 4 E2B/E4B, Gemma 3n, Gemma 3 1B) comes from its `model_allowlist`. https://github.com/google-ai-edge/gallery — Copyright 2025 Google LLC, Apache License 2.0.
+- LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`), Google, Apache License 2.0.

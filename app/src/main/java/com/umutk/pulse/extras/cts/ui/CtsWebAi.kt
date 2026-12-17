@@ -27,13 +27,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 internal object CtsWebAi {
     fun isWeb(src: String) = CtsAiExport.targets.any { it.id == src }
     fun target(src: String) = CtsAiExport.targets.firstOrNull { it.id == src }
-    fun title(src: String) = target(src)?.name ?: if (src == "pulse") "Pulse AI" else "Google AI"
+    fun title(src: String) = target(src)?.name ?: com.umutk.pulse.tr("AI answer", "Yapay zekâ cevabı")
     /** The header's name: the chosen AI, and the one that answered when that one only works signed in (DeepSeek). */
     fun label(src: String, via: String) = if (via.isEmpty() || via == src || !isWeb(src)) title(src) else title(src) + " → " + title(via)
-    fun startUrl(src: String) = when (src) { "chatgpt" -> "https://chatgpt.com/"; "deepseek" -> "https://chat.deepseek.com/"; else -> "https://gemini.google.com/app" }
-    /** The sites that answer with no account (ChatGPT and Gemini have a signed-out mode; DeepSeek has none), tried in this order after the chosen one. */
-    val guests = listOf("chatgpt", "gemini")
-    fun next(tried: Set<String>) = guests.firstOrNull { it !in tried }
+    fun startUrl(src: String) = when (src) { "deepseek" -> "https://chat.deepseek.com/"; else -> "https://chatgpt.com/" }
+    /** The site that answers with no account (ChatGPT has a signed-out mode; DeepSeek has none), tried after the chosen one when it is switched on. */
+    val guests = listOf("chatgpt")
+    fun next(tried: Set<String>) = guests.firstOrNull { it !in tried && CtsOpt.aiOn(it) }
 
     /**
      * The hidden page the question is typed into: its own WebView (not the results' one, whose dark and banner scripts broke these

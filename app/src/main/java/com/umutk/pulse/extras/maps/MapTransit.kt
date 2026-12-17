@@ -1,0 +1,805 @@
+package com.umutk.pulse.extras.maps
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.umutk.pulse.PChip
+import com.umutk.pulse.PField
+import com.umutk.pulse.PIcon
+import com.umutk.pulse.T
+import com.umutk.pulse.tr
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import org.maplibre.android.camera.CameraUpdateFactory
+import org.maplibre.android.geometry.LatLng
+import org.maplibre.android.geometry.LatLngBounds
+import org.maplibre.android.maps.MapLibreMap
+import org.maplibre.android.maps.Style
+import org.maplibre.android.style.expressions.Expression
+import org.maplibre.android.style.layers.CircleLayer
+import org.maplibre.android.style.layers.LineLayer
+import org.maplibre.android.style.layers.Property
+import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.layers.SymbolLayer
+import org.maplibre.android.style.sources.GeoJsonSource
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.math.cos
+import kotlin.math.sqrt
+
+/**
+ * Tekirdağ's buses straight in Pulse Maps, with no web page shown: the operator's (Tekulaş) own public site publishes every line,
+ * each line's route with its stops, its timetable and where its buses are now. Pulse reads those public pages itself and draws them on the map;
+ * nothing is taken from the operator's app. Everything is kept on the phone for days, so the lines also show offline.
+ * Elsewhere the lines come from OpenStreetMap (as Organic Maps does): bus, minibus and share_taxi (dolmuş) route relations.
+ */
+object Tekulas {
+    private const val BASE = "https://www.tekulas.com.tr"
+    private const val AJAX = "$BASE/wp-admin/admin-ajax.php"
+    private const val UA = "Mozilla/5.0 (Linux; Android) Pulse-Maps/1.0"
+    private const val DAY = 24 * 3600_000L
+    private val TZ: TimeZone = TimeZone.getTimeZone("Europe/Istanbul")
+    @Volatile private var dir: File? = null
+    fun init(c: Context) { if (dir == null) dir = File(c.applicationContext.filesDir, "transit").apply { mkdirs() } }
+
+    /** A line as the operator lists it. [kind]: "bus" (a town's numbered lines) or "minibus" (between towns and villages). */
+    class TLine(val id: Int, val name: String) { val kind = kindOf(name); val short = shortOf(name) }
+    class TStop(val name: String, val lat: Double, val lon: Double)
+    /** One direction of a line: its stops in order and the road it drives ([lon, lat] points). */
+    class TDir(val label: String, val stops: List<TStop>, val path: List<DoubleArray>) {
+        /** The path point at each stop and the metres driven up to each path point. */
+        val at: IntArray by lazy { var from = 0; IntArray(stops.size) { i -> MapNav.nearest(stops[i].lat, stops[i].lon, path, from).also { from = it } } }
+        val cum: DoubleArray by lazy { val c = DoubleArray(path.size); for (i in 1 until path.size) c[i] = c[i - 1] + m(path[i - 1][1], path[i - 1][0], path[i][1], path[i][0]); c }
+        fun metres(i: Int, j: Int): Double {
+            val d = if (path.size > 1) cum[at[j]] - cum[at[i]] else -1.0
+            return if (d > 0) d else (i until j).sumOf { m(stops[it].lat, stops[it].lon, stops[it + 1].lat, stops[it + 1].lon) } * 1.25
+        }
+        fun slice(i: Int, j: Int): List<DoubleArray> =
+            if (path.size > 1 && at[j] > at[i]) path.subList(at[i], at[j] + 1) else stops.subList(i, j + 1).map { doubleArrayOf(it.lon, it.lat) }
+    }
+    class TRoute(val line: TLine, val go: TDir, val back: TDir) { fun dir(d: Int) = if (d == 0) go else back }
+    class TDetail(val code: String, val times: JSONObject?)
+    class Vehicle(val plate: String, val lat: Double, val lon: Double, val heading: Float, val speed: Int, val at: Long)
+
+    /** Tekirdağ province, roughly. */
+    fun inArea(lat: Double, lon: Double) = lat in 40.45..41.65 && lon in 26.5..28.35
+
+    fun kindOf(n: String): String {
+        val u = n.trim().uppercase(Locale("tr", "TR"))
+        if (Regex("ŞEH[İI]R[İI]Ç[İI]|SEH[İI]R[İI]Ç[İI]|SARAY İÇİ|^R[İI]NG").containsMatchIn(u)) return "bus"
+        if (Regex("KIRSAL|M[İI]N[İI]BÜS|DOLMUŞ|DOLMUS").containsMatchIn(u)) return "minibus"
+        // a numbered line is one of the operator's buses (32 and others were shown as minibuses when their name did not end
+        // with a town); only lines named rural, minibus or dolmuş are minibuses
+        val numbered = Regex("^\\d+[A-ZÇĞİÖŞÜ]?\\s*([/-]|\\s|$)").containsMatchIn(u)
+        return if (numbered) "bus" else "minibus"
+    }
+    fun shortOf(n: String): String = Regex("^\\d+[A-ZÇĞİÖŞÜa-z]?(/\\d+)?").find(n.trim())?.value
+        ?: n.trim().substringBefore('-').substringBefore('/').trim().take(10)
+
+    fun m(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
+        val k = cos(Math.toRadians((aLat + bLat) / 2)) * 111320.0
+        val dx = (bLon - aLon) * k; val dy = (bLat - aLat) * 110540.0
+        return sqrt(dx * dx + dy * dy)
+    }
+
+    private fun http(url: String, form: Map<String, String>? = null): String {
+        val c = URL(url).openConnection() as HttpURLConnection
+        c.setRequestProperty("User-Agent", UA); c.connectTimeout = 12000; c.readTimeout = 25000
+        if (form != null) {
+            c.requestMethod = "POST"; c.doOutput = true
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
+            val body = form.entries.joinToString("&") { URLEncoder.encode(it.key, "UTF-8") + "=" + URLEncoder.encode(it.value, "UTF-8") }
+            c.outputStream.use { it.write(body.toByteArray()) }
+        }
+        try { return c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
+    }
+
+    /** A kept copy younger than [maxAge], else fetched again (and kept); with no network the old copy is used. [offline]: never fetched. */
+    private fun cached(name: String, maxAge: Long, offline: Boolean = false, fetch: () -> String?): String? {
+        val f = dir?.let { File(it, name) }
+        if (f != null && f.exists() && (offline || System.currentTimeMillis() - f.lastModified() < maxAge)) return runCatching { f.readText() }.getOrNull()
+        if (offline) return null
+        val s = runCatching { fetch() }.getOrNull()
+        if (s != null && f != null) runCatching { f.writeText(s) }
+        return s ?: f?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }
+    }
+
+    private fun unescape(s: String) = androidx.core.text.HtmlCompat.fromHtml(s, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()
+
+    @Volatile private var linesMem: List<TLine>? = null
+    suspend fun lines(): List<TLine> = withContext(Dispatchers.IO) {
+        linesMem?.let { return@withContext it }
+        val raw = cached("lines.json", 7 * DAY) {
+            val h = http("$BASE/ulasim/")
+            val a = JSONArray()
+            Regex("class=\"tekulas-line\" data-line-no=\"(\\d+)\" data-line-name=\"([^\"]*)\"").findAll(h).forEach { mt ->
+                a.put(JSONObject().put("id", mt.groupValues[1].toInt()).put("n", unescape(mt.groupValues[2])))
+            }
+            if (a.length() == 0) null else a.toString()
+        } ?: return@withContext emptyList()
+        runCatching { val a = JSONArray(raw); (0 until a.length()).map { a.getJSONObject(it).let { o -> TLine(o.getInt("id"), o.getString("n")) } } }
+            .getOrDefault(emptyList()).also { if (it.isNotEmpty()) linesMem = it }
+    }
+
+    private val routeMem = java.util.concurrent.ConcurrentHashMap<Int, TRoute>()
+    suspend fun route(l: TLine, offline: Boolean = false): TRoute? = withContext(Dispatchers.IO) {
+        routeMem[l.id]?.let { return@withContext it }
+        val raw = cached("r_${l.id}.json", 14 * DAY, offline) {
+            http(AJAX, mapOf("action" to "tekulas_guzergah_data", "line_no" to l.id.toString(), "line_name" to ""))
+        } ?: return@withContext null
+        runCatching {
+            val o = JSONObject(raw); if (!o.optBoolean("success")) return@runCatching null
+            val d = o.getJSONObject("data")
+            fun dirOf(k: String, label: String): TDir {
+                val x = d.optJSONObject(k) ?: JSONObject()
+                val sa = x.optJSONArray("stops") ?: JSONArray(); val pa = x.optJSONArray("path") ?: JSONArray()
+                val stops = (0 until sa.length()).mapNotNull { i -> sa.optJSONObject(i)?.let { s -> TStop(s.optString("name").trim(), s.optDouble("lat"), s.optDouble("lng")) } }
+                    .filter { !it.lat.isNaN() && !it.lon.isNaN() }
+                val path = (0 until pa.length()).mapNotNull { i -> pa.optJSONArray(i)?.let { p -> doubleArrayOf(p.optDouble(1), p.optDouble(0)) } }
+                    .filter { !it[0].isNaN() && !it[1].isNaN() }
+                return TDir(label, stops, if (path.size > 1) path else stops.map { doubleArrayOf(it.lon, it.lat) })
+            }
+            TRoute(l, dirOf("gidis", d.optString("gidisLabel")), dirOf("donus", d.optString("donusLabel")))
+                .takeIf { it.go.stops.size >= 2 || it.back.stops.size >= 2 }
+        }.getOrNull()?.also { routeMem[l.id] = it }
+    }
+
+    private val detailMem = java.util.concurrent.ConcurrentHashMap<Int, TDetail>()
+    /** The line's code for the live buses and its timetable (both on the line's public page). */
+    suspend fun detail(l: TLine): TDetail? = withContext(Dispatchers.IO) {
+        detailMem[l.id]?.let { return@withContext it }
+        val raw = cached("d_${l.id}.json", 3 * DAY) {
+            val h = http("$BASE/ulasim/${l.id}/")
+            val code = Regex("data-line-code=\"([^\"]*)\"").find(h)?.groupValues?.get(1)?.let { unescape(it) }.orEmpty()
+            val times = Regex("<script id=\"tekulas-data\" type=\"application/json\">(.*?)</script>", RegexOption.DOT_MATCHES_ALL).find(h)?.groupValues?.get(1)
+            JSONObject().put("code", code).put("times", times?.let { runCatching { JSONObject(it) }.getOrNull() } ?: JSONObject()).toString()
+        } ?: return@withContext null
+        runCatching { JSONObject(raw).let { TDetail(it.optString("code"), it.optJSONObject("times")) } }.getOrNull()?.also { detailMem[l.id] = it }
+    }
+
+    /** Where the line's buses are now (the operator refreshes them about every 30 s). */
+    suspend fun live(code: String): List<Vehicle> = withContext(Dispatchers.IO) {
+        if (code.isBlank()) return@withContext emptyList()
+        runCatching {
+            val o = JSONObject(http(AJAX, mapOf("action" to "tekulas_get_bus_locations", "line_code" to code))).optJSONObject("data")
+            val a = o?.optJSONArray("data") ?: return@runCatching emptyList<Vehicle>()
+            (0 until a.length()).mapNotNull { i ->
+                val b = a.getJSONObject(i); val lat = b.optDouble("latitude"); val lon = b.optDouble("longitude")
+                if (lat.isNaN() || lon.isNaN() || lat == 0.0) null
+                // only where the bus is: the driver, passengers and takings the service also sends are not read
+                else Vehicle(b.optString("plate"), lat, lon, b.optDouble("direction", 0.0).toFloat(), b.optInt("speed"), parseTime(b.optString("date")))
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun parseTime(s: String): Long = runCatching {
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TZ }.parse(s.take(19))!!.time
+    }.getOrDefault(0L)
+
+    /** Every line's route (fetched six at a time the first time, then kept for two weeks). */
+    suspend fun allRoutes(progress: (Int, Int) -> Unit = { _, _ -> }): List<TRoute> = coroutineScope {
+        val ls = lines(); val sem = Semaphore(6); var done = 0
+        ls.map { l -> async(Dispatchers.IO) { sem.withPermit { route(l) }.also { synchronized(this@Tekulas) { done++; progress(done, ls.size) } } } }.awaitAll().filterNotNull()
+    }
+
+    /** The lines kept on the phone that stop within [r] m of a point, nearest first (no network). */
+    suspend fun linesAt(lat: Double, lon: Double, r: Double = 450.0): List<Pair<TLine, Double>> = withContext(Dispatchers.IO) {
+        val ls = linesMem ?: run { if (dir?.let { File(it, "lines.json").exists() } == true) lines() else emptyList() }
+        ls.mapNotNull { l ->
+            val rt = route(l, offline = true) ?: return@mapNotNull null
+            val d = (rt.go.stops + rt.back.stops).minOfOrNull { m(lat, lon, it.lat, it.lon) } ?: return@mapNotNull null
+            if (d <= r) l to d else null
+        }.sortedBy { it.second }
+    }
+
+    private fun now(): Calendar = Calendar.getInstance(TZ)
+
+    /** The departures from the line's first stop on the day of [cal], in minutes after midnight. */
+    fun departures(d: TDetail?, dir: Int, cal: Calendar = now()): List<Int> {
+        val t = d?.times ?: return emptyList()
+        val key = when (cal.get(Calendar.DAY_OF_WEEK)) { Calendar.SATURDAY -> "6"; Calendar.SUNDAY -> "7"; else -> "8" }
+        val g = t.optJSONObject(if (dir == 0) "G" else "D")?.optJSONObject(key) ?: return emptyList()
+        val out = ArrayList<Int>()
+        g.keys().forEach { h ->
+            val a = g.optJSONArray(h) ?: return@forEach
+            for (i in 0 until a.length()) {
+                val p = a.optString(i).split(':'); if (p.size != 2) continue
+                val hh = p[0].trim().toIntOrNull(); val mm = p[1].trim().toIntOrNull()
+                if (hh != null && mm != null) out += hh * 60 + mm
+            }
+        }
+        return out.sorted()
+    }
+
+    /**
+     * The next few departures of a direction from its first stop from [from] on, as "12:59". When none is left that day
+     * (late at night), the first ones of the next day it runs are given, as "Tomorrow 06:10" (or the day's name).
+     */
+    fun nextTimes(d: TDetail?, dir: Int, n: Int = 4, from: Calendar = now()): List<String> {
+        val nowMin = from.get(Calendar.HOUR_OF_DAY) * 60 + from.get(Calendar.MINUTE)
+        val today = departures(d, dir, from).filter { it >= nowMin }
+        if (today.isNotEmpty()) return today.take(n).map { hm(it * 60.0) }
+        for (k in 1..7) {
+            val c = (from.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, k) }
+            val deps = departures(d, dir, c)
+            if (deps.isNotEmpty()) return deps.take(n).mapIndexed { i, m -> (if (i == 0) dayName(k, c) + " " else "") + hm(m * 60.0) }
+        }
+        return emptyList()
+    }
+
+    /** "Tomorrow", or the weekday's name further on. */
+    fun dayName(daysAhead: Int, c: Calendar): String = if (daysAhead == 1) tr("Tomorrow", "Yarın") else
+        java.text.SimpleDateFormat("EEEE", if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()).apply { timeZone = TZ }.format(c.time)
+
+    fun hm(secOfDay: Double): String { val s = secOfDay.toInt().mod(24 * 3600); return "%02d:%02d".format(s / 3600, (s / 60) % 60) }
+
+    /** A time in seconds after the planning day's midnight: a time on a later day says which day. */
+    fun whenText(sec: Double, base: Calendar): String {
+        val days = kotlin.math.floor(sec / 86400.0).toInt()
+        if (days <= 0) return hm(sec)
+        val c = (base.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, days) }
+        return dayName(days, c) + " " + hm(sec)
+    }
+
+    // ---------- the trip planner: walk, take a line (at a time from its timetable), maybe change once, walk ----------
+
+    private fun walkS(metres: Double) = metres * 1.3 / 1.3          // straight metres with the street detours, at 1.3 m/s
+    private fun rideS(d: TDir, i: Int, j: Int) = d.metres(i, j) / 5.0 + (j - i) * 12.0   // about 18 km/h with the stops
+
+    private class Ride(val r: TRoute, val d: Int, val i: Int, val j: Int)
+    private class Plan(val rides: List<Ride>, val wa: Double, val wb: Double, val change: Double, val cost: Double)
+
+    suspend fun plan(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: Calendar? = null): List<Route> = withContext(Dispatchers.IO) {
+        if (m(fromLat, fromLon, toLat, toLon) < 600) return@withContext emptyList()
+        val routes = allRoutes(); if (routes.isEmpty()) return@withContext emptyList()
+        val reach = 800.0
+        val plans = ArrayList<Plan>()
+        class End(val r: TRoute, val d: Int, val k: Int, val w: Double)
+        val starts = ArrayList<End>(); val ends = ArrayList<End>()
+        for (r in routes) for (d in 0..1) {
+            val st = r.dir(d).stops; if (st.size < 2) continue
+            st.indices.minByOrNull { m(fromLat, fromLon, st[it].lat, st[it].lon) }?.let { k -> val w = m(fromLat, fromLon, st[k].lat, st[k].lon); if (w <= reach) starts += End(r, d, k, w) }
+            st.indices.minByOrNull { m(toLat, toLon, st[it].lat, st[it].lon) }?.let { k -> val w = m(toLat, toLon, st[k].lat, st[k].lon); if (w <= reach) ends += End(r, d, k, w) }
+        }
+        // one line all the way
+        for (s in starts) {
+            val dir = s.r.dir(s.d); val st = dir.stops
+            var best: Plan? = null
+            for (j in s.k + 1 until st.size) {
+                val wb = m(toLat, toLon, st[j].lat, st[j].lon); if (wb > reach) continue
+                val c = walkS(s.w) + rideS(dir, s.k, j) + walkS(wb)
+                if (best == null || c < best.cost) best = Plan(listOf(Ride(s.r, s.d, s.k, j)), s.w, wb, 0.0, c)
+            }
+            best?.let { plans += it }
+        }
+        // one change, where the two lines stop within 300 m of each other
+        if (plans.size < 3) for (s in starts) for (e in ends) {
+            if (s.r === e.r) continue
+            val A = s.r.dir(s.d); val B = e.r.dir(e.d)
+            var best: Plan? = null
+            for (a in s.k + 1 until A.stops.size) for (b in 0 until e.k) {
+                val w = m(A.stops[a].lat, A.stops[a].lon, B.stops[b].lat, B.stops[b].lon); if (w > 300) continue
+                val c = walkS(s.w) + rideS(A, s.k, a) + walkS(w) + 420 + rideS(B, b, e.k) + walkS(e.w)
+                if (best == null || c < best.cost) best = Plan(listOf(Ride(s.r, s.d, s.k, a), Ride(e.r, e.d, b, e.k)), s.w, e.w, w, c)
+            }
+            best?.let { plans += it }
+        }
+        val direct = m(fromLat, fromLon, toLat, toLon)
+        val picked = plans.filter { it.cost < walkS(direct * 1.25) }.sortedBy { it.cost }
+            .distinctBy { p -> p.rides.joinToString("+") { it.r.line.short } }.take(5)
+        // the clock: each line is caught at its next time from the timetable (a line with no timetable: about every 15 minutes)
+        // from the chosen time (or now); late at night the line is caught on the next day it runs, never "no route"
+        val cal = (at?.clone() as? Calendar)?.apply { timeZone = TZ } ?: now(); val t0 = (cal.get(Calendar.HOUR_OF_DAY) * 3600 + cal.get(Calendar.MINUTE) * 60 + cal.get(Calendar.SECOND)).toDouble()
+        val dayDeps = HashMap<String, List<Int>>()
+        fun depsOn(l: TLine, d: Int, day: Int): List<Int> = dayDeps.getOrPut("${l.id}/$d/$day") {
+            departures(detailMem[l.id], d, (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, day) })
+        }
+        class Timed(val p: Plan, val board: List<Double>, val known: List<Boolean>, val arrive: Double)
+        val timed = picked.mapNotNull { p ->
+            var t = t0 + walkS(p.wa); val boards = ArrayList<Double>(); val known = ArrayList<Boolean>()
+            for ((n, rd) in p.rides.withIndex()) {
+                if (n > 0) t += walkS(p.change) + 60
+                val dir = rd.r.dir(rd.d)
+                val off = rideS(dir, 0, rd.i)
+                detail(rd.r.line)
+                val any = (0..7).any { depsOn(rd.r.line, rd.d, it).isNotEmpty() }
+                val b = if (!any) t + 450 else (0..7).asSequence().flatMap { day -> depsOn(rd.r.line, rd.d, day).asSequence().map { day * 86400.0 + it * 60.0 + off } }
+                    .firstOrNull { it >= t } ?: return@mapNotNull null
+                boards += b; known += any
+                t = b + rideS(dir, rd.i, rd.j)
+            }
+            Timed(p, boards, known, t + walkS(p.wb))
+        }.sortedBy { it.arrive }.take(3)
+        timed.map { tm -> build(tm.p, tm.board, tm.known, t0, tm.arrive, fromLat, fromLon, toLat, toLon, cal) }
+    }
+
+    private fun kindName(k: String) = if (k == "bus") tr("Bus", "Otobüs") else tr("Minibus / dolmuş", "Minibüs / dolmuş")
+
+    private suspend fun build(p: Plan, board: List<Double>, known: List<Boolean>, t0: Double, arrive: Double,
+                              fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, base: Calendar): Route {
+        fun hm(sec: Double) = whenText(sec, base)
+        // the legs in order; each step belongs to the leg it starts
+        val legs = ArrayList<Leg>(); val said = ArrayList<Pair<Int, RouteStep>>()
+        suspend fun walk(aLat: Double, aLon: Double, bLat: Double, bLon: Double, from: String, to: String): Leg {
+            val w = if (m(aLat, aLon, bLat, bLon) > 40) MapNav.walk(aLat, aLon, bLat, bLon) else null
+            return Leg("walk", w?.coords ?: listOf(doubleArrayOf(aLon, aLat), doubleArrayOf(bLon, bLat)), from = from, to = to,
+                seconds = w?.seconds ?: walkS(m(aLat, aLon, bLat, bLon))).also { legs += it }
+        }
+        fun say(text: String, lat: Double, lon: Double, type: String = "turn") { said += legs.size - 1 to RouteStep(text, lat, lon, type, "", 0) }
+        val first = p.rides.first(); val fs = first.r.dir(first.d).stops[first.i]
+        val w0 = walk(fromLat, fromLon, fs.lat, fs.lon, "", fs.name)
+        say(hm(maxOf(t0, (board.firstOrNull() ?: t0) - w0.seconds)) + " · " + tr("Walk ${MapNav.timeText(w0.seconds)} to ${fs.name}", "${fs.name} durağına ${MapNav.timeText(w0.seconds)} yürü"), fromLat, fromLon, "depart")
+        var t = t0
+        for ((n, rd) in p.rides.withIndex()) {
+            val dir = rd.r.dir(rd.d); val a = dir.stops[rd.i]; val b = dir.stops[rd.j]
+            if (n > 0) {
+                val prev = p.rides[n - 1]; val ps = prev.r.dir(prev.d).stops[prev.j]
+                val w = walk(ps.lat, ps.lon, a.lat, a.lon, ps.name, a.name)
+                say(tr("Change: walk ${MapNav.timeText(w.seconds)} to ${a.name}", "Aktarma: ${a.name} durağına ${MapNav.timeText(w.seconds)} yürü"), ps.lat, ps.lon)
+            }
+            val l = rd.r.line; val ride = rideS(dir, rd.i, rd.j)
+            legs += Leg(l.kind, dir.slice(rd.i, rd.j), l.short, a.name, b.name, ride)
+            val at = (if (known[n]) "" else "~") + hm(board[n])
+            val towards = dir.label.substringAfterLast('→').trim().ifBlank { dir.stops.last().name }
+            say(at + " · " + tr("Take ${kindName(l.kind)} ${l.short} towards $towards (${l.name}); get off at ${b.name} after ${rd.j - rd.i} stops, ${MapNav.timeText(ride)}",
+                "${kindName(l.kind)} ${l.short} hattına bin ($towards yönü, ${l.name}); ${rd.j - rd.i} durak, ${MapNav.timeText(ride)} sonra ${b.name} durağında in"), a.lat, a.lon)
+            t = board[n] + ride
+        }
+        val last = p.rides.last(); val ls = last.r.dir(last.d).stops[last.j]
+        val wz = walk(ls.lat, ls.lon, toLat, toLon, ls.name, "")
+        say(hm(t) + " · " + tr("Get off and walk ${MapNav.timeText(wz.seconds)}", "İn ve ${MapNav.timeText(wz.seconds)} yürü"), ls.lat, ls.lon)
+        val coords = ArrayList<DoubleArray>(); val start = IntArray(legs.size)
+        legs.forEachIndexed { i, lg -> start[i] = coords.size; coords += lg.coords }
+        val steps = said.map { (li, st) -> RouteStep(st.text, st.lat, st.lon, st.type, "", start[li.coerceIn(0, legs.size - 1)].coerceIn(0, maxOf(0, coords.size - 1)),
+            leg = if (legs.getOrNull(li)?.let { it.mode != "walk" } == true) li else -1) } +
+            RouteStep(hm(arrive) + " · " + tr("You arrive", "Varış"), toLat, toLon, "arrive", "", maxOf(0, coords.size - 1))
+        val metres = legs.sumOf { lg -> lg.coords.zipWithNext { u, v -> m(u[1], u[0], v[1], v[0]) }.sum() }
+        // the time it takes is counted from the walk to the stop; a long wait for the first bus (at night) is not travel time
+        val leave = (board.firstOrNull() ?: t0) - (legs.firstOrNull()?.seconds ?: 0.0)
+        return Route(coords, metres, arrive - maxOf(t0, leave), steps, "transit", legs)
+    }
+
+    /** A line opened from elsewhere (a place card) for the transit panel to show. */
+    @Volatile var pending: TLine? = null
+}
+
+/** The colour of each kind of line on the map and in the lists. */
+fun transitColor(kind: String): Color = when (kind) {
+    "minibus", "share_taxi", "dolmus" -> Color(0xFFF59E0B)
+    "subway", "light_rail", "monorail" -> Color(0xFFD7263D)
+    "metrobus" -> Color(0xFF9B1C31)
+    "tram" -> Color(0xFF8E44AD)
+    "train" -> Color(0xFF0F766E)
+    "ferry" -> Color(0xFF0891B2)
+    "funicular" -> Color(0xFF6B7280)
+    else -> Color(0xFF2E7DF6)
+}
+/** A leg's own line colour as "#RRGGBB" (from the service), else its kind's colour. */
+fun legHex(l: Leg): String = l.color.trim().let { c -> if (Regex("^#?[0-9A-Fa-f]{6}$").matches(c)) (if (c.startsWith("#")) c else "#$c").uppercase() else hex(transitColor(l.mode)) }
+private fun hex(c: Color) = String.format("#%06X", 0xFFFFFF and android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()))
+
+/** The line's number on its own colour. */
+@Composable
+fun LineBadge(short: String, kind: String, modifier: Modifier = Modifier, color: String = "") {
+    val bg = remember(color, kind) { runCatching { Color(android.graphics.Color.parseColor(if (color.startsWith("#")) color else "#$color")) }.getOrNull()?.takeIf { color.isNotBlank() } ?: transitColor(kind) }
+    Box(modifier.widthIn(min = 34.dp).clip(RoundedCornerShape(7.dp)).background(bg).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+        Text(short, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    }
+}
+
+/** The transit layers of the map: a picked line, its stops and its buses (drawn under Pulse's pins). */
+object TransitMap {
+    private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
+    fun install(s: Style) {
+        s.addSource(GeoJsonSource("pulse-tbus", EMPTY))
+        s.addSource(GeoJsonSource("pulse-tline", EMPTY)); s.addSource(GeoJsonSource("pulse-tstops", EMPTY)); s.addSource(GeoJsonSource("pulse-tveh", EMPTY))
+        val col = Expression.toColor(Expression.get("c"))
+        s.addLayer(LineLayer("pulse-tline-casing", "pulse-tline").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(9f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineOpacity(0.85f)))
+        s.addLayer(LineLayer("pulse-tline-line", "pulse-tline").withProperties(PropertyFactory.lineColor(col), PropertyFactory.lineWidth(5f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+        s.addLayer(CircleLayer("pulse-tstops-dot", "pulse-tstops").withProperties(PropertyFactory.circleColor("#FFFFFF"), PropertyFactory.circleRadius(5f),
+            PropertyFactory.circleStrokeColor(col), PropertyFactory.circleStrokeWidth(2.5f)))
+        s.addLayer(SymbolLayer("pulse-tstops-name", "pulse-tstops").withProperties(PropertyFactory.textField(Expression.get("n")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Regular")), PropertyFactory.textSize(11f), PropertyFactory.textColor("#1B1B1F"),
+            PropertyFactory.textHaloColor("#FFFFFF"), PropertyFactory.textHaloWidth(1.6f), PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
+            PropertyFactory.textOptional(true)).apply { minZoom = 14.5f })
+        // the buses themselves: a little 3D box (12 m long, a body with a lighter roof) turned the way the bus heads, seen when the map is close
+        s.addLayer(org.maplibre.android.style.layers.FillExtrusionLayer("pulse-tbus-body", "pulse-tbus").withProperties(
+            PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))), PropertyFactory.fillExtrusionHeight(Expression.toNumber(Expression.get("h"))), PropertyFactory.fillExtrusionBase(Expression.toNumber(Expression.get("b"))), PropertyFactory.fillExtrusionOpacity(1f)).apply { minZoom = 15.2f })
+        val bmp = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(bmp).apply {
+            val pa = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+            drawPath(android.graphics.Path().apply { moveTo(40f, 2f); lineTo(54f, 22f); lineTo(26f, 22f); close() }, pa)
+        }
+        s.addImage("pulse-tarrow", bmp)
+        s.addLayer(CircleLayer("pulse-tveh-dot", "pulse-tveh").withProperties(PropertyFactory.circleColor(col), PropertyFactory.circleRadius(12f),
+            PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f),
+            PropertyFactory.circleOpacity(Expression.toNumber(Expression.get("o"))), PropertyFactory.circleStrokeOpacity(Expression.toNumber(Expression.get("o")))))
+        s.addLayer(SymbolLayer("pulse-tveh-t", "pulse-tveh").withProperties(PropertyFactory.textField(Expression.get("t")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(10f), PropertyFactory.textColor("#FFFFFF"),
+            PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true)))
+        s.addLayerBelow(SymbolLayer("pulse-tveh-arrow", "pulse-tveh").withProperties(PropertyFactory.iconImage("pulse-tarrow"), PropertyFactory.iconRotate(Expression.toNumber(Expression.get("h"))),
+            PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconOpacity(Expression.toNumber(Expression.get("o")))), "pulse-tveh-t")
+    }
+
+    private fun fc(features: List<JSONObject>) = JSONObject().put("type", "FeatureCollection").put("features", JSONArray().apply { features.forEach { put(it) } }).toString()
+
+    fun line(s: Style?, path: List<DoubleArray>, stops: List<Triple<String, Double, Double>>, color: Color) {
+        val c = hex(color)
+        val line = if (path.size > 1) listOf(JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", c))
+            .put("geometry", JSONObject().put("type", "LineString").put("coordinates", JSONArray().apply { path.forEach { put(JSONArray().put(it[0]).put(it[1])) } }))) else emptyList()
+        (s?.getSource("pulse-tline") as? GeoJsonSource)?.setGeoJson(fc(line))
+        (s?.getSource("pulse-tstops") as? GeoJsonSource)?.setGeoJson(fc(stops.map { MapNav.pointJson(it.second, it.third, JSONObject().put("n", it.first).put("c", c)) }))
+    }
+
+    /** The point of the nearest path within 70 m (a GPS fix sits beside the road: the bus is drawn on it), else the fix itself. */
+    private fun snap(lat: Double, lon: Double, paths: List<List<DoubleArray>>): DoubleArray {
+        var best = doubleArrayOf(lat, lon); var bd = 70.0
+        val k = cos(Math.toRadians(lat)) * 111320.0; val mm = 110540.0
+        for (path in paths) for (i in 0 until path.size - 1) {
+            val ax = (path[i][0] - lon) * k; val ay = (path[i][1] - lat) * mm; val bx = (path[i + 1][0] - lon) * k; val by = (path[i + 1][1] - lat) * mm
+            val dx = bx - ax; val dy = by - ay; val len = dx * dx + dy * dy
+            val t = if (len == 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
+            val px = ax + t * dx; val py = ay + t * dy; val d = sqrt(px * px + py * py)
+            if (d < bd) { bd = d; best = doubleArrayOf(lat + py / mm, lon + px / k) }
+        }
+        return best
+    }
+
+    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>) {
+        val c = hex(color); val now = System.currentTimeMillis()
+        // a bus not heard from for a quarter of an hour is drawn faint; its arrow shows where it is heading
+        // a Tekirdağ city bus: wheels, a turquoise lower body, a black band of windows with a chamfered front, a white roof
+        (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(fc(v.flatMap { b ->
+            val p = snap(b.lat, b.lon, paths); val a = Math.toRadians(b.heading.toDouble())
+            val kx = cos(Math.toRadians(p[0])) * 111320.0; val ky = 110540.0
+            val fx = Math.sin(a); val fy = Math.cos(a); val rx = fy; val ry = -fx
+            fun pt(f: Double, r: Double) = JSONArray().put(p[1] + (fx * f + rx * r) / kx).put(p[0] + (fy * f + ry * r) / ky)
+            fun box(poly: List<Pair<Double, Double>>, base: Double, top: Double, col: String) = JSONObject().put("type", "Feature")
+                .put("properties", JSONObject().put("b", base).put("h", top).put("c", col))
+                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().apply { (poly + poly.first()).forEach { put(pt(it.first, it.second)) } })))
+            // the body outline, the front (+f) cut at its corners like a real bus nose; [i] insets it
+            fun body(i: Double, cut: Double) = listOf(4.5 - i - cut to -1.05 + i, 4.5 - i to -1.05 + i + cut, 4.5 - i to 1.05 - i - cut, 4.5 - i - cut to 1.05 - i, -4.5 + i to 1.05 - i, -4.5 + i to -1.05 + i)
+            val out = ArrayList<JSONObject>()
+            for (wf in listOf(2.9, -2.7)) for (wr in listOf(-0.95, 0.95)) out += box(listOf(wf - .5 to wr - .2, wf + .5 to wr - .2, wf + .5 to wr + .2, wf - .5 to wr + .2), 0.0, 0.8, "#15181B")
+            out += box(body(0.0, 0.6), 0.4, 1.3, "#19B4D6")           // the turquoise lower body
+            out += box(body(0.05, 0.8), 1.3, 2.4, "#0F1418")          // the black band: windows and windscreen
+            out += box(body(0.2, 0.8), 2.4, 2.75, "#E9EEF1")          // the pale roof with its air units
+            // the heading arrow lying on the road just ahead of the bus, so where it goes shows at a glance
+            out += box(listOf(8.6 to 0.0, 6.0 to 1.1, 6.0 to 0.35, 5.2 to 0.35, 5.2 to -0.35, 6.0 to -0.35, 6.0 to -1.1), 0.0, 0.25, "#FFFFFF")
+            out
+        }))
+        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map {
+            val p = snap(it.lat, it.lon, paths)
+            MapNav.pointJson(p[0], p[1], JSONObject().put("c", c).put("t", label).put("h", it.heading.toDouble()).put("o", if (it.at > 0 && now - it.at > 15 * 60_000L) 0.4 else 1.0))
+        }))
+    }
+
+    fun clear(s: Style?) {
+        listOf("pulse-tline", "pulse-tstops", "pulse-tveh", "pulse-tbus").forEach { (s?.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) }
+    }
+}
+
+/**
+ * The transit panel over the bottom of the map: Bus / Minibus / Dolmuş, the lines nearest the map first; a line picked is drawn
+ * with its stops and its buses moving live (refreshed every 30 s), with its next departures and its other direction.
+ */
+@Composable
+fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    remember { Tekulas.init(ctx); Iett.init(ctx); 0 }
+    val bg = if (amoled) Color.Black else T.panel
+    val center = remember { map?.cameraPosition?.target }
+    val inTekirdag = center == null || Tekulas.inArea(center.latitude, center.longitude)
+    val inIstanbul = center != null && Iett.inArea(center.latitude, center.longitude)
+    // every city can be picked by hand (Tekirdağ, Istanbul, the lines on OpenStreetMap); the one the map is over opens first
+    var tab by remember { mutableStateOf(if (inIstanbul) "ist" else if (inTekirdag) "bus" else "osm") }
+    var favs by remember { mutableStateOf(TransitFavs.all(ctx)) }
+    var iLines by remember { mutableStateOf<List<Iett.ILine>?>(null) }
+    var selI by remember { mutableStateOf<Iett.ILine?>(null) }
+    var q by remember { mutableStateOf("") }
+    var lines by remember { mutableStateOf<List<Tekulas.TLine>>(emptyList()) }
+    var routes by remember { mutableStateOf<Map<Int, Tekulas.TRoute>>(emptyMap()) }
+    var prog by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var loaded by remember { mutableStateOf(false) }
+    var osm by remember { mutableStateOf<List<MapNav.Line>?>(null) }
+    var selT by remember { mutableStateOf<Tekulas.TLine?>(null) }
+    var selO by remember { mutableStateOf<MapNav.Line?>(null) }
+    var dirN by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        Tekulas.pending?.let { selT = it; Tekulas.pending = null }
+        // a favourite tapped under the search box
+        TransitFavs.pending?.let { f -> TransitFavs.pending = null
+            if (f.src == "i") { tab = "ist"; selI = Iett.ILine(f.key, f.name) } else { tab = f.kind.takeIf { it == "minibus" } ?: "bus"; selT = Tekulas.TLine(f.key.toIntOrNull() ?: 0, f.name) } }
+        lines = Tekulas.lines(); loaded = true
+        if (lines.isNotEmpty()) { val all = Tekulas.allRoutes { d, n -> prog = d to n }; prog = null; routes = all.associateBy { it.line.id } }
+    }
+    LaunchedEffect(tab) {
+        if (tab == "ist" && iLines == null) iLines = Iett.lines()
+        if ((tab == "minibus" || tab == "osm") && osm == null && center != null)
+            osm = MapNav.linesNear(center.latitude, center.longitude, 3000)
+    }
+    DisposableEffect(style) { onDispose { TransitMap.clear(style) } }
+
+    val near = remember(routes, center) {
+        if (center == null) emptyMap() else routes.mapValues { (_, r) -> (r.go.stops + r.back.stops).minOfOrNull { Tekulas.m(center.latitude, center.longitude, it.lat, it.lon) } ?: 1e9 }
+    }
+    // the camera stays where the person is (or where the map is looking): a line shows only its part within about 1.2 km, never the whole route
+    fun home(zoom: Double = 15.0) {
+        val m = map ?: return
+        val c = me?.let { LatLng(it.first, it.second) } ?: m.cameraPosition.target ?: return
+        runCatching { m.animateCamera(CameraUpdateFactory.newLatLngZoom(c, maxOf(zoom, m.cameraPosition.zoom.coerceAtMost(16.5))), 700) }
+    }
+    fun fit(@Suppress("UNUSED_PARAMETER") pts: List<DoubleArray>) = home()
+
+    // a Tekulaş line: drawn, then its buses every 30 s
+    var info by remember { mutableStateOf<Tekulas.TRoute?>(null) }
+    var det by remember { mutableStateOf<Tekulas.TDetail?>(null) }
+    var buses by remember { mutableStateOf<List<Tekulas.Vehicle>>(emptyList()) }
+    var tick by remember { mutableIntStateOf(0) }
+    var refreshN by remember { mutableIntStateOf(0) }   // the refresh button: the buses are fetched again at once
+    var tracking by remember { mutableStateOf(true) }   // live tracking on or off (off: the buses are not fetched and are taken off the map)
+    var fitted by remember { mutableIntStateOf(-1) }   // the line the camera was fitted to: a direction change or a refresh does not zoom again
+    LaunchedEffect(selT, dirN, style, tracking) {
+        val l = selT ?: return@LaunchedEffect
+        selI = null
+        val r = Tekulas.route(l); info = r
+        val d = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
+        if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != l.id) { fitted = l.id; fit(d.path) } }
+        det = Tekulas.detail(l)
+        if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.short, emptyList()); return@LaunchedEffect }
+        // a steady rhythm: the buses are asked for every 5 s, always (the wait used to stretch from 3 s to 20 s as it tried to learn
+        // the operator's pace); a bus that moved shows at the next ask
+        while (true) {
+            val seen = refreshN
+            buses = Tekulas.live(det?.code.orEmpty())
+            TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path))
+            val until = System.currentTimeMillis() + 5_000L
+            while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
+        }
+    }
+    // an Istanbul (İETT) line: its stops both ways, the planned departures and its buses live. İETT updates a bus about every
+    // half minute and allows a limited number of asks an hour, so the buses are asked for every 15 s (the refresh button asks at once)
+    var iNext by remember { mutableStateOf<List<String>?>(null) }
+    LaunchedEffect(selI, dirN, style, tracking) {
+        val l = selI ?: return@LaunchedEffect
+        selT = null; selO = null
+        val r = Iett.route(l); info = r
+        val d = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
+        if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != -2) { fitted = -2; fit(d.path) } }
+        iNext = Iett.nextTimes(l, dirN)
+        if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.code, emptyList()); return@LaunchedEffect }
+        while (true) {
+            val seen = refreshN
+            buses = Iett.live(l)
+            TransitMap.vehicles(style, buses, transitColor(l.kind), l.code, listOfNotNull(r?.go?.path, r?.back?.path))
+            val until = System.currentTimeMillis() + 15_000L
+            while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
+        }
+    }
+    // an OpenStreetMap line (a dolmuş, or any line outside Tekirdağ): its stops joined up
+    LaunchedEffect(selO, style) {
+        if (selO != null) { selT = null; selI = null }
+        val o = selO ?: return@LaunchedEffect
+        val pts = o.stops.map { doubleArrayOf(it.lon, it.lat) }
+        TransitMap.line(style, pts, o.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(o.kind)); TransitMap.vehicles(style, emptyList(), Color.White, "", emptyList()); fit(pts)
+    }
+
+    // at most about a third of the screen, so the map with the line and its buses stays in view; the handle opens it taller
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    var tall by remember { mutableStateOf(false) }
+    Column(modifier.fillMaxWidth().heightIn(max = (screenH * if (tall) 0.7f else 0.34f).dp)
+        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(bg)
+        .clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.fillMaxWidth().height(16.dp).clickable { tall = !tall }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(T.sub.copy(alpha = .45f)))
+        }
+        val t = selT; val o = selO; val il = selI
+        // the open line as a favourite (Tekulaş or İETT)
+        val fav = when { t != null -> TransitFavs.Fav("t", t.id.toString(), t.short, t.name, t.kind); il != null -> TransitFavs.Fav("i", il.code, il.code, il.name, il.kind); else -> null }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (t != null || o != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { selT = null; selO = null; selI = null; dirN = 0; buses = emptyList(); TransitMap.clear(style) }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 20.dp) }
+            else BusGlyph(size = 24.dp)
+            Spacer(Modifier.size(8.dp))
+            when {
+                t != null -> { LineBadge(t.short, t.kind); Spacer(Modifier.size(8.dp)); Text(t.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
+                o != null -> { LineBadge(o.ref.ifBlank { "•" }, o.kind); Spacer(Modifier.size(8.dp)); Text(o.name.ifBlank { o.ref }, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
+                il != null -> { LineBadge(il.code, il.kind); Spacer(Modifier.size(8.dp)); Text(il.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
+                else -> Text(tr("Transit", "Toplu taşıma"), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            }
+            if (fav != null) { val on = favs.any { it.src == fav.src && it.key == fav.key }
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { TransitFavs.toggle(ctx, fav); favs = TransitFavs.all(ctx) }, contentAlignment = Alignment.Center) {
+                    PIcon("star", if (on) Color(0xFFF5B301) else T.sub, 20.dp) } }
+            // a line is open: refresh its buses now (in place of the location button); the list: back to where the person is
+            if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (!tracking) tracking = true; refreshN++ }, contentAlignment = Alignment.Center) { PIcon("refresh", T.accent, 20.dp) }
+            else Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { home() }, contentAlignment = Alignment.Center) { PIcon("location", T.accent, 20.dp) }
+            if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { tracking = !tracking }, contentAlignment = Alignment.Center) { PIcon(if (tracking) "pause" else "play", if (tracking) T.text else T.sub, 20.dp) }
+            if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable {
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.tekulas.com.tr/ulasim/${t.id}/")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }, contentAlignment = Alignment.Center) { PIcon("globe", T.sub, 18.dp) }
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { TransitMap.clear(style); onClose() }, contentAlignment = Alignment.Center) { PIcon("close", T.text, 18.dp) }
+        }
+
+        if (il != null) {
+            val r = info; val d = r?.dir(dirN)
+            if (r != null && r.back.stops.size >= 2 && r.go.stops.size >= 2) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 1 - dirN }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("sort", T.accent, 18.dp); Spacer(Modifier.size(8.dp))
+                Text(d?.label.orEmpty(), color = T.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PIcon("stopwatch", T.sub, 16.dp); Spacer(Modifier.size(6.dp))
+                Text(when { iNext == null -> "…"; iNext!!.isEmpty() -> tr("No timetable for this line", "Bu hattın sefer saatleri yok"); else -> iNext!!.joinToString("  ·  ") },
+                    color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(if (buses.isNotEmpty()) Color(0xFF1E8E52) else T.sub))
+                Spacer(Modifier.size(6.dp))
+                Text(if (buses.isEmpty()) tr("No bus on the line now", "Şu an hatta araç yok") else tr("${buses.size} live", "${buses.size} araç canlı") + "  ·  ${tick} s",
+                    color = T.sub, fontSize = 12.sp)
+            }
+            if (d != null) Text(d.stops.joinToString("  ›  ") { it.name }, color = T.sub, fontSize = 11.sp, maxLines = if (tall) 40 else 3, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+            else if (info == null) Text("…", color = T.sub, fontSize = 12.sp)
+            return@Column
+        }
+        if (t != null) {
+            val r = info; val d = r?.dir(dirN)
+            if (r != null && r.back.stops.size >= 2 && r.go.stops.size >= 2) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 1 - dirN }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("sort", T.accent, 18.dp); Spacer(Modifier.size(8.dp))
+                Text(d?.label?.ifBlank { null } ?: (d?.stops?.firstOrNull()?.name.orEmpty() + " → " + d?.stops?.lastOrNull()?.name.orEmpty()), color = T.text, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            val next = remember(det, dirN) { Tekulas.nextTimes(det, dirN, 5) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PIcon("stopwatch", T.sub, 16.dp); Spacer(Modifier.size(6.dp))
+                Text(when { det == null -> "…"; next.isEmpty() -> tr("No timetable for this line", "Bu hattın sefer saatleri yok"); else -> next.joinToString("  ·  ") },
+                    color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(RoundedCornerShape(5.dp)).background(if (buses.isNotEmpty()) Color(0xFF1E8E52) else T.sub))
+                Spacer(Modifier.size(6.dp))
+                Text(if (buses.isEmpty()) tr("No bus on the line now", "Şu an hatta araç yok") else tr("${buses.size} live", "${buses.size} araç canlı") + "  ·  ${tick} s",
+                    color = T.sub, fontSize = 12.sp)
+            }
+            if (d != null) Text(d.stops.joinToString("  ›  ") { it.name }, color = T.sub, fontSize = 11.sp, maxLines = if (tall) 40 else 3, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+            return@Column
+        }
+        if (o != null) {
+            Text(o.stops.joinToString("  ›  ") { it.name.ifBlank { "•" } }, color = T.sub, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
+            if (o.operator.isNotBlank()) Text(o.operator, color = T.sub, fontSize = 12.sp)
+            return@Column
+        }
+
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // the city the map is over comes first; the others can always be picked
+            val ist = @Composable { PChip(tab == "ist", tr("Istanbul İETT", "İstanbul İETT") + (iLines?.size?.let { " $it" } ?: "")) { tab = "ist" } }
+            if (inIstanbul) ist()
+            PChip(tab == "bus", tr("Tekirdağ bus", "Tekirdağ otobüs") + " " + lines.count { it.kind == "bus" }) { tab = "bus" }
+            PChip(tab == "minibus", tr("Minibus / dolmuş", "Minibüs / dolmuş") + " " + lines.count { it.kind == "minibus" }) { tab = "minibus" }
+            if (!inIstanbul) ist()
+            PChip(tab == "osm", tr("Lines nearby", "Yakındaki hatlar")) { tab = "osm" }
+        }
+        // starred lines first, one tap away
+        if (favs.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("star", Color(0xFFF5B301), 16.dp)
+            favs.forEach { f -> LineBadge(f.short, f.kind, Modifier.clickable {
+                dirN = 0; if (f.src == "i") { tab = "ist"; selI = Iett.ILine(f.key, f.name) } else selT = lines.firstOrNull { it.id.toString() == f.key } ?: Tekulas.TLine(f.key.toIntOrNull() ?: 0, f.name)
+            }) }
+        }
+        PField(q, { q = it }, tr("Line or stop", "Hat veya durak"), Modifier.fillMaxWidth())
+        prog?.let { (d, n) -> Text(tr("Getting the lines $d/$n", "Hatlar alınıyor $d/$n"), color = T.sub, fontSize = 12.sp) }
+        val ql = q.trim().lowercase(Locale("tr", "TR"))
+        if (tab == "ist") {
+            val all = iLines
+            val shown = all.orEmpty().filter { ql.isEmpty() || (it.code + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) }
+                .sortedBy { l -> if (favs.any { it.src == "i" && it.key == l.code }) 0 else 1 }
+            when {
+                all == null -> Text("…", color = T.sub, fontSize = 13.sp)
+                all.isEmpty() -> Text(tr("İETT's lines could not be fetched.", "İETT hatları alınamadı."), color = T.sub, fontSize = 13.sp)
+            }
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                items(shown, key = { it.code }) { l ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 0; selI = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(l.code, l.kind); Spacer(Modifier.size(10.dp))
+                        Text(l.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (favs.any { it.src == "i" && it.key == l.code }) PIcon("star", Color(0xFFF5B301), 14.dp)
+                    }
+                }
+            }
+        } else if (tab == "bus" || tab == "minibus") {
+            val shown = lines.filter { it.kind == tab }.filter { l ->
+                ql.isEmpty() || l.name.lowercase(Locale("tr", "TR")).contains(ql) ||
+                    routes[l.id]?.let { r -> (r.go.stops + r.back.stops).any { it.name.lowercase(Locale("tr", "TR")).contains(ql) } } == true
+            }.sortedWith(compareBy({ l -> if (favs.any { it.src == "t" && it.key == l.id.toString() }) 0 else 1 }, { near[it.id] ?: 1e9 }))
+            if (loaded && lines.isEmpty()) Text(tr("The lines could not be fetched.", "Hatlar alınamadı."), color = T.sub, fontSize = 13.sp)
+            val extra = if (tab == "minibus") osm.orEmpty().filter { it.kind == "share_taxi" || it.kind == "minibus" }
+                .filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) }.distinctBy { it.ref + "|" + it.name } else emptyList()
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                items(extra) { l ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(l.ref.ifBlank { "•" }, "minibus"); Spacer(Modifier.size(10.dp))
+                        Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    }
+                }
+                items(shown, key = { it.id }) { l ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 0; selT = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(l.short, l.kind); Spacer(Modifier.size(10.dp))
+                        Text(l.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        near[l.id]?.takeIf { it < 1e8 }?.let { Text(MapNav.distText(it), color = T.sub, fontSize = 12.sp) }
+                    }
+                }
+            }
+        } else {
+            val list = osm
+            val shown = list.orEmpty().filter { true }
+                .filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) }
+                .distinctBy { it.ref + "|" + it.name }
+            when {
+                list == null -> Text("…", color = T.sub, fontSize = 13.sp)
+                shown.isEmpty() -> Text(tr("No dolmuş line on OpenStreetMap here.", "Burada OpenStreetMap'te dolmuş hattı yok."), color = T.sub, fontSize = 13.sp)
+            }
+            LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                items(shown) { l ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(l.ref.ifBlank { "•" }, l.kind); Spacer(Modifier.size(10.dp))
+                        Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}

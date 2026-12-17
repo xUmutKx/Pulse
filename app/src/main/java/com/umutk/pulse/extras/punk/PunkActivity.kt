@@ -50,11 +50,26 @@ class PunkActivity : ComponentActivity() {
         }
         val ok = u.scheme == "market" || (u.host ?: "").endsWith("play.google.com")
         val pkg = runCatching { u.getQueryParameter("id") }.getOrNull()?.trim()
+        // an app that asks for its own Play page (its update or "get it from Google Play" prompt) goes to the Play Store: opening it here looped back
+        if (ok && pkg != null && com.umutk.pulse.features.PlayForward.selfLink(this, pkg)) {
+            com.umutk.pulse.features.PlayForward.toPlay(this, u, pkg)
+            if (!AppState.foreground) finish()
+            return
+        }
         if (ok && !pkg.isNullOrBlank() && pkg.matches(Regex("[A-Za-z0-9_.]+"))) store.linkPkg = pkg
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // in recents: the home-screen icon picked for Punk Store (a glass colour), else its black AMOLED icon from the manifest
+        runCatching {
+            val l = com.umutk.pulse.extras.store.LauncherGlass.lookOf(this, "PunkLauncher")
+            if (l != com.umutk.pulse.extras.store.LauncherGlass.LINE) com.umutk.pulse.extras.store.LauncherGlass.variantIcon(this, "PunkLauncher", l)?.let { d ->
+                val b = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+                d.setBounds(0, 0, 192, 192); d.draw(android.graphics.Canvas(b))
+                @Suppress("DEPRECATION") setTaskDescription(android.app.ActivityManager.TaskDescription("Punk Store", b))
+            }
+        }
         CrashLog.install(applicationContext)
         Browser.context = applicationContext
         AutoUpdate.apply(this)

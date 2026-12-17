@@ -297,6 +297,7 @@ object BackupManager {
         put("deletedAt", a.deletedAt)
         put("trashedGroup", a.trashedGroup)
         put("skipRingAt", a.skipRingAt)
+        put("onDate", a.onDate)
     }
 
     internal fun parseAlarms(arr: JSONArray): List<AlarmEntity> {
@@ -385,7 +386,8 @@ object BackupManager {
                 sortOrder = o.optInt("sortOrder", 0),
                 deletedAt = o.optLong("deletedAt", 0L),
                 trashedGroup = o.optString("trashedGroup", ""),
-                skipRingAt = o.optLong("skipRingAt", 0L)
+                skipRingAt = o.optLong("skipRingAt", 0L),
+                onDate = o.optLong("onDate", 0L)
             )
         }
         return out

@@ -254,13 +254,13 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
     // a list the person picked (a search, an artist, an album, a folder) plays as that list: Play goes through it in order, Shuffle mixes only its songs. The shuffle kinds that
     // reach for the whole library (ALL, ALBUMS) are switched off first: they used to replace the picked list with songs from everywhere
     fun playPicked(list: List<Track>, index: Int, shuffled: Boolean) {
-        com.umutk.pulse.extras.music.PlayModes.setShuffle(ctx, com.umutk.pulse.extras.music.ShuffleKind.OFF)
+        // only this queue changes: the shuffle setting stays as it was (Play and Shuffle are no switches)
         modesPrefs.edit().putBoolean("queue_shuffled", shuffled).apply(); shuffle = shuffled
-        if (shuffled) { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); engine.playQueue(list.shuffled()) } else engine.playQueue(list, index)
+        if (shuffled) { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); engine.playQueue(list.shuffled()) } else { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); engine.playQueue(list, index) }
     }
     var repeat by remember { mutableIntStateOf(engine.player.repeatMode) }
     LaunchedEffect(st.isPlaying, st.current) {
-        while (true) { if (!dragging) pos = engine.positionMs; dur = engine.durationMs; if (!st.isPlaying) break; delay(100) }
+        while (true) { if (!dragging) pos = engine.positionMs; dur = engine.durationMs; if (!st.isPlaying) break; delay(400) }
     }
 
     // sleep timer: minutes left, 0 = off

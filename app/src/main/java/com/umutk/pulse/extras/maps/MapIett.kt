@@ -1,0 +1,187 @@
+package com.umutk.pulse.extras.maps
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import java.util.TimeZone
+
+/**
+ * Istanbul's İETT buses and metrobüs from İBB's open data (İBB Açık Veri, free, no key): every line, each line's stops in order for both
+ * directions, the planned departures and where the line's buses are now. These are İETT's own public services, called the way they are
+ * documented; nothing is read from a web page. Lines, stops and timetables are kept on the phone for days, so a line opens at once.
+ */
+object Iett {
+    private const val BASE = "https://api.ibb.gov.tr/iett"
+    private const val DAY = 24 * 3600_000L
+    private val TZ: TimeZone = TimeZone.getTimeZone("Europe/Istanbul")
+    @Volatile private var dir: File? = null
+    fun init(c: Context) { if (dir == null) dir = File(c.applicationContext.filesDir, "iett").apply { mkdirs() } }
+
+    /** A line as İETT lists it: its code ("500T", "34AS") and name. Metrobüs lines are the 34s. */
+    class ILine(val code: String, val name: String) {
+        val kind = if (Regex("^34[A-ZÇĞİÖŞÜ]{0,2}$").matches(code)) "metrobus" else "bus"
+    }
+
+    /** Istanbul, roughly (both sides, from Silivri to Şile). */
+    fun inArea(lat: Double, lon: Double) = lat in 40.78..41.62 && lon in 27.95..29.95
+
+    private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    private fun unesc(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
+
+    /** One SOAP call; the answer's body as text. */
+    private fun soap(path: String, method: String, args: Map<String, String>): String {
+        val body = "<?xml version=\"1.0\" encoding=\"utf-8\"?><soap:Envelope xmlns:soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><soap:Body>" +
+            "<$method xmlns=\"http://tempuri.org/\">" + args.entries.joinToString("") { "<${it.key}>${esc(it.value)}</${it.key}>" } + "</$method></soap:Body></soap:Envelope>"
+        val c = URL("$BASE/$path").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 12000; c.readTimeout = 30000
+        c.setRequestProperty("Content-Type", "text/xml; charset=utf-8")
+        c.setRequestProperty("SOAPAction", "\"http://tempuri.org/$method\"")
+        c.setRequestProperty("User-Agent", "Pulse-Maps/1.0 (Android)")
+        try {
+            c.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            return c.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
+    /** The JSON a "…_json" method returns (inside its Result element). */
+    private fun jsonOf(xml: String, method: String): JSONArray? {
+        val m = Regex("<${method}Result>(.*?)</${method}Result>", RegexOption.DOT_MATCHES_ALL).find(xml) ?: return null
+        val t = unesc(m.groupValues[1]).trim()
+        return runCatching { if (t.startsWith("[")) JSONArray(t) else JSONArray().put(JSONObject(t)) }.getOrNull()
+    }
+
+    /** The rows of a DataSet answer (<Table> elements) as maps of their fields. */
+    private fun tables(xml: String): List<Map<String, String>> =
+        Regex("<Table[^>]*>(.*?)</Table>", RegexOption.DOT_MATCHES_ALL).findAll(xml).map { t ->
+            Regex("<([A-Za-z_0-9]+)>(.*?)</\\1>", RegexOption.DOT_MATCHES_ALL).findAll(t.groupValues[1]).associate { it.groupValues[1].uppercase(Locale.US) to unesc(it.groupValues[2]).trim() }
+        }.toList()
+
+    private fun cached(name: String, maxAge: Long, fetch: () -> String?): String? {
+        val f = dir?.let { File(it, name) }
+        if (f != null && f.exists() && System.currentTimeMillis() - f.lastModified() < maxAge) return runCatching { f.readText() }.getOrNull()
+        val s = runCatching { fetch() }.getOrNull()
+        if (s != null && f != null) runCatching { f.writeText(s) }
+        return s ?: f?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }
+    }
+    private fun safe(code: String) = code.replace(Regex("[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]"), "_")
+
+    @Volatile private var linesMem: List<ILine>? = null
+    suspend fun lines(): List<ILine> = withContext(Dispatchers.IO) {
+        linesMem?.let { return@withContext it }
+        val raw = cached("lines.json", 7 * DAY) {
+            val a = jsonOf(soap("UlasimAnaVeri/HatDurakGuzergah.asmx", "GetHat_json", mapOf("HatKodu" to "")), "GetHat_json") ?: return@cached null
+            val out = JSONArray()
+            for (i in 0 until a.length()) { val o = a.optJSONObject(i) ?: continue; val c = o.optString("SHATKODU").trim(); if (c.isNotEmpty()) out.put(JSONObject().put("c", c).put("n", o.optString("SHATADI").trim())) }
+            if (out.length() == 0) null else out.toString()
+        } ?: return@withContext emptyList()
+        runCatching { val a = JSONArray(raw); (0 until a.length()).map { a.getJSONObject(it).let { o -> ILine(o.getString("c"), o.optString("n")) } } }
+            .getOrDefault(emptyList()).sortedWith(compareBy({ it.code.takeWhile { c -> c.isDigit() }.toIntOrNull() ?: 9999 }, { it.code })).also { if (it.isNotEmpty()) linesMem = it }
+    }
+
+    private val routeMem = java.util.concurrent.ConcurrentHashMap<String, Tekulas.TRoute>()
+    /** The line's stops in order, both ways (İETT gives the stops, not the road between them: the bus is drawn on the stop line). */
+    suspend fun route(l: ILine): Tekulas.TRoute? = withContext(Dispatchers.IO) {
+        routeMem[l.code]?.let { return@withContext it }
+        val raw = cached("r_${safe(l.code)}.json", 7 * DAY) {
+            val rows = tables(soap("ibb/ibb.asmx", "DurakDetay_GYY", mapOf("hat_kodu" to l.code)))
+            if (rows.isEmpty()) return@cached null
+            val o = JSONObject()
+            for (yon in listOf("G", "D")) {
+                val a = JSONArray()
+                rows.filter { (it["YON"] ?: "").startsWith(yon) }.sortedBy { it["SIRANO"]?.toIntOrNull() ?: 0 }.forEach { r ->
+                    val x = r["XKOORDINATI"]?.replace(',', '.')?.toDoubleOrNull(); val y = r["YKOORDINATI"]?.replace(',', '.')?.toDoubleOrNull()
+                    if (x != null && y != null) {
+                        // the two columns are named X and Y; in Istanbul the latitude is the one near 41
+                        val (lat, lon) = if (x in 39.0..43.0 && y !in 39.0..43.0) x to y else y to x
+                        a.put(JSONObject().put("n", r["DURAKADI"].orEmpty()).put("lat", lat).put("lon", lon))
+                    }
+                }
+                o.put(yon, a)
+            }
+            o.toString()
+        } ?: return@withContext null
+        runCatching {
+            val o = JSONObject(raw)
+            fun dirOf(k: String): Tekulas.TDir {
+                val a = o.optJSONArray(k) ?: JSONArray()
+                val st = (0 until a.length()).map { a.getJSONObject(it).let { s -> Tekulas.TStop(s.optString("n"), s.getDouble("lat"), s.getDouble("lon")) } }
+                val label = if (st.size >= 2) st.first().name + " → " + st.last().name else ""
+                return Tekulas.TDir(label, st, st.map { doubleArrayOf(it.lon, it.lat) })
+            }
+            Tekulas.TRoute(Tekulas.TLine(0, l.code + " " + l.name), dirOf("G"), dirOf("D")).takeIf { it.go.stops.size >= 2 || it.back.stops.size >= 2 }
+        }.getOrNull()?.also { routeMem[l.code] = it }
+    }
+
+    private val planMem = java.util.concurrent.ConcurrentHashMap<String, JSONArray>()
+    /** The next planned departures from the line's first stop in direction [dir] (0 = G, 1 = D), as "HH:MM", rolling to tomorrow. */
+    suspend fun nextTimes(l: ILine, dir: Int, n: Int = 5): List<String> = withContext(Dispatchers.IO) {
+        val a = planMem[l.code] ?: cached("p_${safe(l.code)}.json", 3 * DAY) {
+            jsonOf(soap("UlasimAnaVeri/PlanlananSeferSaati.asmx", "GetPlanlananSeferSaati_json", mapOf("HatKodu" to l.code)), "GetPlanlananSeferSaati_json")?.toString()
+        }?.let { runCatching { JSONArray(it) }.getOrNull() }?.also { planMem[l.code] = it } ?: return@withContext emptyList()
+        val yon = if (dir == 0) "G" else "D"
+        val out = ArrayList<String>(); val now = Calendar.getInstance(TZ)
+        for (ahead in 0..2) {
+            val c = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, ahead) }
+            val type = when (c.get(Calendar.DAY_OF_WEEK)) { Calendar.SATURDAY -> "C"; Calendar.SUNDAY -> "P"; else -> "I" }
+            val from = if (ahead == 0) now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE) else -1
+            val mins = (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+                .filter { it.optString("SYON").startsWith(yon) && it.optString("SGUNTIPI") == type }
+                .mapNotNull { r -> r.optString("DT").split(':').takeIf { it.size >= 2 }?.let { p -> p[0].trim().toIntOrNull()?.let { h -> p[1].trim().take(2).toIntOrNull()?.let { m -> h * 60 + m } } } }
+                .filter { it > from }.distinct().sorted()
+            for (m in mins) { if (out.size >= n) break; out += (if (ahead == 0) "" else Tekulas.dayName(ahead, c) + " ") + "%02d:%02d".format(m / 60, m % 60) }
+            if (out.size >= n) break
+        }
+        out
+    }
+
+    private val lastPos = java.util.concurrent.ConcurrentHashMap<String, DoubleArray>()
+    /** Where the line's buses are now. İETT sends a position about every half minute; the heading comes from the last two. */
+    suspend fun live(l: ILine): List<Tekulas.Vehicle> = withContext(Dispatchers.IO) {
+        val a = runCatching { jsonOf(soap("FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", mapOf("HatKodu" to l.code)), "GetHatOtoKonum_json") }.getOrNull()
+            ?: return@withContext emptyList()
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply { timeZone = TZ }
+        (0 until a.length()).mapNotNull { i ->
+            val o = a.optJSONObject(i) ?: return@mapNotNull null
+            fun f(vararg k: String) = k.firstNotNullOfOrNull { key -> o.keys().asSequence().firstOrNull { it.equals(key, true) }?.let { o.optString(it) } }.orEmpty()
+            val lat = f("enlem").replace(',', '.').toDoubleOrNull() ?: return@mapNotNull null
+            val lon = f("boylam").replace(',', '.').toDoubleOrNull() ?: return@mapNotNull null
+            if (lat == 0.0 || !inArea(lat, lon)) return@mapNotNull null
+            val id = f("kapino")
+            val prev = lastPos[id]
+            val heading = if (prev != null && Tekulas.m(prev[0], prev[1], lat, lon) > 3)
+                Math.toDegrees(kotlin.math.atan2((lon - prev[1]) * kotlin.math.cos(Math.toRadians(lat)), lat - prev[0])).toFloat()
+            else prev?.get(2)?.toFloat() ?: 0f
+            lastPos[id] = doubleArrayOf(lat, lon, heading.toDouble())
+            val at = runCatching { fmt.parse(f("son_konum_zamani").replace('T', ' ').take(19))!!.time }.getOrDefault(0L)
+            Tekulas.Vehicle(id, lat, lon, heading, 0, at)
+        }
+    }
+}
+
+/** Transit lines the person stars: kept on the phone and shown under the search box, one tap opens the line live. */
+object TransitFavs {
+    class Fav(val src: String, val key: String, val short: String, val name: String, val kind: String)
+    private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
+    fun all(c: Context): List<Fav> = runCatching {
+        val a = JSONArray(sp(c).getString("transit_favs", "[]"))
+        (0 until a.length()).map { a.getJSONObject(it).let { o -> Fav(o.getString("s"), o.getString("k"), o.optString("sh"), o.optString("n"), o.optString("kd", "bus")) } }
+    }.getOrDefault(emptyList())
+    fun has(c: Context, src: String, key: String) = all(c).any { it.src == src && it.key == key }
+    fun toggle(c: Context, f: Fav): Boolean {
+        val l = all(c); val on = l.none { it.src == f.src && it.key == f.key }
+        val n = if (on) l + f else l.filterNot { it.src == f.src && it.key == f.key }
+        val a = JSONArray(); n.forEach { a.put(JSONObject().put("s", it.src).put("k", it.key).put("sh", it.short).put("n", it.name).put("kd", it.kind)) }
+        sp(c).edit().putString("transit_favs", a.toString()).apply()
+        return on
+    }
+    /** A favourite tapped under the search box: the transit panel opens on it. */
+    @Volatile var pending: Fav? = null
+}

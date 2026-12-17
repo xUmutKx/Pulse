@@ -138,6 +138,14 @@ object MediaCache {
         }.getOrNull()
     }
 
+    /** YTXTube closed: the played video pieces are dropped (they filled phones with hundreds of MB). */
+    @Synchronized
+    fun wipe(context: Context) {
+        runCatching { cache?.release() }
+        cache = null; factory = null
+        runCatching { File(context.cacheDir, "media").deleteRecursively() }
+    }
+
     @Synchronized
     fun dataSourceFactory(context: Context): DataSource.Factory {
         factory?.let { return it }

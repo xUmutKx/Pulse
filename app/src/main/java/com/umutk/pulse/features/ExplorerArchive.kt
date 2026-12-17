@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.draw.alpha
@@ -1643,61 +1644,99 @@ object TempCopies {
 internal fun isFirstPart(f: File): Boolean = f.isFile && f.name.endsWith(".001")
 
 /** Puts the parts of a split archive together into "x.zip" next to the first part. Returns a note. */
-internal fun joinParts(f: File): String {
+internal fun joinParts(f: File, ctx: android.content.Context? = null): String {
     val stem = f.name.dropLast(4)
     val dir = f.parentFile ?: return tr("Could not join", "Birleştirilemedi")
     val parts = generateSequence(1) { it + 1 }.map { File(dir, stem + ".%03d".format(it)) }.takeWhile { it.isFile }.toList()
     val out = uniqueFile(dir, stem)
     return runCatching {
         out.outputStream().buffered().use { o -> parts.forEach { p -> p.inputStream().use { it.copyTo(o) } } }
+        ctx?.let { c -> runCatching { android.media.MediaScannerConnection.scanFile(c, arrayOf(out.path), null, null) } }
         tr("Joined ${parts.size} parts into ${out.name}", "${parts.size} parça ${out.name} olarak birleştirildi")
     }.getOrElse { out.delete(); tr("Could not join", "Birleştirilemedi") }
 }
 
-/** Cuts [f] as it is (an APK, XAPK, zip, video…) into parts of [part] bytes: name.001, name.002, … beside it; Join parts puts them back. Returns a note. */
-internal fun splitFile(f: File, part: Long): String {
+/** Cuts [f] as it is (an APK, XAPK, zip, video…) into parts of [part] bytes: name.001, name.002, … beside it; Join parts puts them back.
+ *  Every part is handed to the media index at once, so Recent, the Files home and the keyboard see all of them, not only the first. Returns a note. */
+internal fun splitFile(f: File, part: Long, ctx: android.content.Context? = null): String {
     val dir = f.parentFile ?: return tr("Could not split", "Bölünemedi")
     if (part <= 0L || f.length() <= part) return tr("The file is smaller than one part", "Dosya bir parçadan küçük")
     val made = ArrayList<File>()
     return runCatching {
+        // parts of an earlier split of the same file are cleared first, so a shorter new split does not leave an old .004 behind
+        generateSequence(1) { it + 1 }.map { File(dir, f.name + ".%03d".format(it)) }.takeWhile { it.exists() }.toList().forEach { it.delete() }
         f.inputStream().buffered(1 shl 20).use { inp ->
             val buf = ByteArray(1 shl 20)
             var n = 1
             while (true) {
                 val out = File(dir, f.name + ".%03d".format(n))
                 var left = part; var wrote = 0L
-                out.outputStream().buffered(1 shl 20).use { o ->
+                java.io.FileOutputStream(out).use { fo ->
+                    val o = fo.buffered(1 shl 20)
                     while (left > 0) {
                         val r = inp.read(buf, 0, minOf(buf.size.toLong(), left).toInt())
                         if (r < 0) break
                         o.write(buf, 0, r); left -= r; wrote += r
                     }
+                    o.flush(); runCatching { fo.fd.sync() }
                 }
                 if (wrote == 0L) { out.delete(); break }
                 made += out; n++
                 if (left > 0) break
             }
         }
+        // every part really is on the disk with the size it should have; a short write is an error, not "split into 1 part"
+        val total = made.sumOf { it.length() }
+        if (total != f.length() || made.any { !it.isFile }) error("short")
+        ctx?.let { c -> runCatching { android.media.MediaScannerConnection.scanFile(c, made.map { it.path }.toTypedArray(), null, null) } }
         tr("Split into ${made.size} parts", "${made.size} parçaya bölündü")
     }.getOrElse { made.forEach { it.delete() }; tr("Could not split", "Bölünemedi") }
 }
 
-/** Asks the size of one part, then cuts the file. */
+/** Asks the size of one part, then cuts the file. The common choices are a tap (a number of parts or a size); the keyboard opens only when a size of one's own is asked for. */
 @Composable
 internal fun SplitAskDialog(f: File, onDismiss: () -> Unit, onStart: (Long) -> Unit) {
+    val len = f.length()
+    val mb = 1024L * 1024
+    // by count: the part is the size divided, rounded up so the last part is the smallest
+    val counts = listOf(2, 3, 4, 5).filter { len / it >= 1024 }
+    val sizes = listOf(25L * mb, 50L * mb, 100L * mb, 500L * mb, 1024L * mb, 2048L * mb).filter { it < len }
+    val choices: List<Pair<String, Long>> = counts.map { n -> tr("$n parts", "$n parça") + "  ·  " + exSizeText((len + n - 1) / n) to (len + n - 1) / n } +
+        sizes.map { s -> exSizeText(s) + "  ·  " + tr("${(len + s - 1) / s} parts", "${(len + s - 1) / s} parça") to s }
+    var picked by remember(f) { mutableStateOf(choices.firstOrNull()?.second ?: -1L) }
+    var custom by remember(f) { mutableStateOf(choices.isEmpty()) }
     var amount by remember(f) { mutableStateOf("") }
     var unit by remember(f) { mutableStateOf("MB") }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val fm = androidx.compose.ui.platform.LocalFocusManager.current
+    // the dialog never opens with the keyboard up: whatever had the focus before gives it back
+    LaunchedEffect(f) { fm.clearFocus(); kb?.hide() }
+    LaunchedEffect(custom) { if (custom && choices.isNotEmpty()) { kotlinx.coroutines.delay(80); runCatching { focus.requestFocus() } } }
     com.umutk.pulse.WinAlert(onDismissRequest = onDismiss, title = { Text(tr("Split into parts", "Parçalara böl")) },
-        text = { Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-            Text(f.name + "  ·  " + exSizeText(f.length()), color = T.sub, fontSize = 12.sp, maxLines = 1)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
-                com.umutk.pulse.PField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' }.take(7) }, tr("Size of a part (100)", "Parça boyutu (100)"), Modifier.weight(1f))
+        text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
+            Text(f.name + "  ·  " + exSizeText(len), color = T.sub, fontSize = 12.sp, maxLines = 1)
+            choices.forEach { (label, bytes) ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { picked = bytes; custom = false }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    com.umutk.pulse.PRadio(!custom && picked == bytes) { picked = bytes; custom = false }
+                    Text(label, color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+                }
+            }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { custom = true }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                com.umutk.pulse.PRadio(custom) { custom = true }
+                Text(tr("Own size", "Kendi boyutum"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
+            }
+            if (custom) Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+                com.umutk.pulse.PField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' }.take(7) }, tr("Size of a part (100)", "Parça boyutu (100)"), Modifier.weight(1f).focusRequester(focus), icon = null)
                 listOf("MB", "GB").forEach { u -> com.umutk.pulse.PChip(unit == u, u) { unit = u } }
             }
         } },
         confirmButton = { androidx.compose.material3.TextButton({
-            val v = (amount.toDoubleOrNull() ?: 100.0).coerceAtLeast(0.01)
-            onStart((v * (if (unit == "GB") 1024.0 * 1024 * 1024 else 1024.0 * 1024)).toLong())
+            if (!custom && picked > 0) onStart(picked)
+            else {
+                val v = (amount.toDoubleOrNull() ?: 100.0).coerceAtLeast(0.01)
+                onStart((v * (if (unit == "GB") 1024.0 * 1024 * 1024 else 1024.0 * 1024)).toLong())
+            }
         }) { Text(tr("Split", "Böl")) } },
         dismissButton = { androidx.compose.material3.TextButton(onDismiss) { Text(tr("Cancel", "İptal")) } })
 }

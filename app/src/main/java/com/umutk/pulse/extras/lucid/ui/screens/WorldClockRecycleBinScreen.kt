@@ -296,6 +296,7 @@ fun WorldClockRecycleBinScreen(
 
     if (showDeleteAllDialog) {
         AlertDialog(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showDeleteAllDialog = false },
             title = { Text("Delete all cities?") },
             text = {

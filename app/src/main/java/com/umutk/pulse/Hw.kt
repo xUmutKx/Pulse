@@ -108,7 +108,6 @@ object Hw {
         if (lp != null) {
             val ip = ArrayList<Pair<String, String>>()
             ip += "Interface" to (lp.interfaceName ?: "—")
-            lp.linkAddresses.forEach { ip += "Address" to (it.address.hostAddress ?: "") }
             lp.routes.firstOrNull { it.isDefaultRoute && it.gateway != null }?.gateway?.hostAddress?.let { ip += "Gateway" to it }
             lp.dnsServers.forEach { ip += "DNS" to (it.hostAddress ?: "") }
             if (lp.mtu > 0) ip += "MTU" to "${lp.mtu}"

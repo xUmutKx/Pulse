@@ -99,13 +99,19 @@ class NSpeaker(c: Context) {
     private var ready = false
 
     init {
-        tts = TextToSpeech(c) { status ->
+        tts = com.umutk.pulse.Voice.make(c) { status ->
             ready = status == TextToSpeech.SUCCESS
             if (ready) tts?.language = Locale.getDefault()
         }
     }
+    private val app = c.applicationContext
 
-    fun speak(text: String) { if (ready && text.isNotBlank()) tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "note") }
+    fun speak(text: String) {
+        val t = tts ?: return
+        if (!ready || text.isBlank()) return
+        com.umutk.pulse.Voice.prepare(app, t, com.umutk.pulse.Voice.localeOf(text))
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "note")
+    }
     fun stop() { tts?.stop() }
     fun release() { tts?.stop(); tts?.shutdown(); tts = null; ready = false }
 }

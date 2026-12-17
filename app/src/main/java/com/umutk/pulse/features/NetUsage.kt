@@ -247,6 +247,7 @@ fun NetUsageScreen(onBack: () -> Unit) {
     var filter by remember { mutableStateOf(0) }   // 0 both, 1 Wi-Fi, 2 mobile data
     var range by remember { mutableStateOf(0) }    // 0 one day at a time, 1 the last 7 days, 2 the last 30 days (the ring and the apps)
     var openPkg by remember { mutableStateOf("") }
+    var sites by remember { mutableStateOf(false) }   // the per-site page (Bare and the other browsers)
     LaunchedEffect(Unit) { NetBlock.restore(ctx) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
@@ -272,10 +273,12 @@ fun NetUsageScreen(onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onBack) { Text(com.umutk.pulse.tr("Back", "Geri"), color = T.accent) }
+            TextButton(onClick = { if (sites) sites = false else onBack() }) { Text(com.umutk.pulse.tr("Back", "Geri"), color = T.accent) }
             Spacer(Modifier.weight(1f))
-            Text(com.umutk.pulse.tr("Network usage", "Ağ kullanımı"), color = T.text, fontSize = 18.sp)
+            Text(if (sites) com.umutk.pulse.tr("Sites", "Siteler") else com.umutk.pulse.tr("Network usage", "Ağ kullanımı"), color = T.text, fontSize = 18.sp)
+            if (!sites) TextButton(onClick = { sites = true }) { PIcon("globe", T.accent, 20.dp); Spacer(Modifier.width(4.dp)); Text(com.umutk.pulse.tr("Sites", "Siteler"), color = T.accent) }
         }
+        if (sites) { androidx.activity.compose.BackHandler { sites = false }; SiteUsagePanel(); return@Column }
         if (!granted) {
             PCard {
                 Text(com.umutk.pulse.tr("Showing network use per app needs the \"usage access\" permission.", "Uygulama başına ağ kullanımı için \"kullanım erişimi\" izni gerekir."), color = T.text, fontSize = 14.sp)

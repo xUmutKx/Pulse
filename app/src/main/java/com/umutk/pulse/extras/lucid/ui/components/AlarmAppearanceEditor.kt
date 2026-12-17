@@ -962,6 +962,7 @@ fun AlarmAppearanceEditor(
 
     if (showBackgroundSheet) {
         ModalBottomSheet(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showBackgroundSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
@@ -1116,6 +1117,7 @@ fun AlarmAppearanceEditor(
 
     if (showClockSheet) {
         ModalBottomSheet(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showClockSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
@@ -1315,6 +1317,7 @@ fun AlarmAppearanceEditor(
 
     if (showSnoozeSheet) {
         ModalBottomSheet(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showSnoozeSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {
@@ -1374,6 +1377,7 @@ fun AlarmAppearanceEditor(
 
     if (showDismissSheet) {
         ModalBottomSheet(
+        containerColor = com.umutk.pulse.extras.lucid.ui.theme.popupBg(),
             onDismissRequest = { showDismissSheet = false },
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         ) {

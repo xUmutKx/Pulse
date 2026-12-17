@@ -80,7 +80,7 @@ open class MusicWidget : AppWidgetProvider() {
         }
 
         /** The Pulse app's Windows look for the music widget (small palette, existing shapes, no bitmaps); null for Material, glass and the rest. */
-        private fun appLookTheme(c: Context): MusicWidgetTheme? = when (com.umutk.pulse.ownPrefs(c, "pulse_settings").getString("theme", "win11")) {
+        private fun appLookTheme(c: Context): MusicWidgetTheme? = when (com.umutk.pulse.ownPrefs(c, "pulse_settings").getString("theme", "amoled")) {
             "win95" -> musicWidgetTheme("win95")
             "xp" -> MusicWidgetTheme("look_xp", "Windows XP", 0xFFECE9D8.toInt(), 0xFF000000.toInt(), 0xFF3C3C3C.toInt(), 0xFF0A5AE0.toInt(), 0xFFFFFFFF.toInt(), WidgetShape.SHARP, false)
             "win7" -> MusicWidgetTheme("look_win7", "Windows 7", 0xFFDCE9F7.toInt(), 0xFF000000.toInt(), 0xFF444444.toInt(), 0xFF3399FF.toInt(), 0xFFFFFFFF.toInt(), WidgetShape.ROUND, false)

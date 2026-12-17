@@ -362,7 +362,7 @@ fun LibraryScreen(
                 val items = tracks.withIndex().filter { groupKey(it.value, n.kind) == n.key }
                 val groupSongs = items.map { it.value }
                 SongList(items, current, style, onPlay, onPlayTracks, searchable = true, hidePlay = true,
-                    top = { items.firstOrNull()?.value?.let { BigCover(it, style, artist = if (n.kind == 1) n.key else null, onPlay = { onPlayTracks(groupSongs, 0) }, onShuffle = { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayTracks(groupSongs.shuffled(), 0) }) } })
+                    top = { items.firstOrNull()?.value?.let { BigCover(it, style, artist = if (n.kind == 1) n.key else null, onPlay = { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayTracks(groupSongs, 0) }, onShuffle = { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayTracks(groupSongs.shuffled(), 0) }) } })
             }
             Lib.Songs -> {
                 val stars = remember(tracks) { com.umutk.pulse.extras.music.stats.MusicStats.ratings(ctx) }
@@ -557,7 +557,7 @@ private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style:
             // Play and Shuffle side by side on the left, the number of songs and the view button at the right edge
             headerExtra()
             // (a page with its play and shuffle floating over the cover has no pair here)
-            if (!hidePlay) ListAction(Icons.Rounded.PlayArrow, tr("Play", "Çal"), style) { onPlayTracks(songs, 0) }
+            if (!hidePlay) ListAction(Icons.Rounded.PlayArrow, tr("Play", "Çal"), style) { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayTracks(songs, 0) }
             if (!hidePlay) ListAction(Icons.Rounded.Shuffle, tr("Shuffle", "Karıştır"), style) { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayTracks(songs.shuffled(), 0) }
             Spacer(Modifier.weight(1f))
             Text("${items.size}", color = style.textDim, fontSize = 13.sp)
@@ -659,7 +659,7 @@ private fun CatRow(icon: ImageVector, color: Color, label: String, style: Powera
  * The lyrics chip switches the results to an online lyrics search of the same text (the lyrics search screen's rule).
  */
 @Composable
-fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, modifier: Modifier = Modifier, onPlayList: (List<Track>, Int) -> Unit = { _, _ -> }) {
+fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, modifier: Modifier = Modifier, onPlayList: (List<Track>, Int) -> Unit = { _, _ -> }, autoKeyboard: Boolean = true) {
     // the text lives in MusicNav: an artist or album page opened from here returns to the same search
     // coming back to the search selects the last text, so typing replaces it at once
     var field by remember { val q = com.umutk.pulse.extras.music.MusicNav.searchQuery; mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(q, androidx.compose.ui.text.TextRange(0, q.length))) }
@@ -717,7 +717,12 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
     // the search always opens with the keyboard up; an earlier text comes back selected, ready to be typed over
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { delay(120); runCatching { focus.requestFocus(); keyboard?.show() } }
+    // the search drawn under the now playing page while it is pulled down, and the one that takes over after the pull, keep the keyboard down:
+    // each of them asked for it, so a pull down made the keyboard come up, go down and come up again
+    LaunchedEffect(Unit) {
+        if (!autoKeyboard || android.os.SystemClock.uptimeMillis() - com.umutk.pulse.extras.music.MusicNav.pulledBackAt < 2_000L) return@LaunchedEffect
+        delay(120); runCatching { focus.requestFocus(); keyboard?.show() }
+    }
     Box(modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(
@@ -735,7 +740,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                     val chipL = SearchGlass.copy(alpha = 1f).luminance()
                     if (kotlin.math.abs(fg.luminance() - chipL) < .35f || fg.alpha < .5f) (if (chipL > .5f) Color.Black else Color.White) else fg
                 }, fontSize = 17.sp),
-                cursorBrush = SolidColor(style.accent),
+                cursorBrush = SolidColor(Color.White),
                 modifier = Modifier.weight(1f).focusRequester(focus),
             )
             if (query.isNotEmpty()) {
@@ -754,11 +759,11 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
             listOf(Icons.Rounded.Menu to tr("All", "Tümü"), Icons.Rounded.MusicNote to tr("Songs", "Şarkılar"), Icons.Rounded.Album to tr("Albums", "Albümler"), Icons.Rounded.Person to tr("Artists", "Sanatçılar"), Icons.Rounded.Mic to tr("Lyrics", "Sözler")).forEachIndexed { i, (ic, name) ->
                 val on = kind == i
                 Box(
-                    Modifier.weight(1f).height(44.dp).clip(CircleShape).background(if (on) style.accent else SearchGlass)
+                    Modifier.weight(1f).height(44.dp).clip(CircleShape).background(if (on) Color.White else SearchGlass)
                         .semantics { contentDescription = name; role = Role.Tab; selected = on }
                         .clickable { kind = i },
                     contentAlignment = Alignment.Center,
-                ) { Icon(ic, null, tint = if (on) style.onAccent else style.textDim, modifier = Modifier.size(24.dp)) }
+                ) { Icon(ic, null, tint = if (on) Color.Black else style.textDim, modifier = Modifier.size(24.dp)) }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -811,19 +816,19 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                     listOf(Icons.Rounded.Shuffle to true, Icons.Rounded.PlayArrow to false).forEach { (ic, shuf) ->
                         Box(Modifier.size(width = 64.dp, height = 44.dp).clip(CircleShape).border(1.dp, style.textDim.copy(alpha = .45f), CircleShape)
                             .semantics { contentDescription = if (shuf) tr("Shuffle", "Karıştır") else tr("Play", "Çal"); role = Role.Button }
-                            .clickable { if (shuf) com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(if (shuf) playSet.shuffled() else playSet, 0) }, contentAlignment = Alignment.Center) {
+                            .clickable { if (shuf) com.umutk.pulse.extras.music.PlayModes.shuffleListNext() else com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(if (shuf) playSet.shuffled() else playSet, 0) }, contentAlignment = Alignment.Center) {
                             Icon(ic, null, tint = style.onBackdrop, modifier = Modifier.size(26.dp))
                         }
                     }
                 }
             }
-            if (songHits.isNotEmpty() && (kind == 0 || kind == 1)) item { SearchHeader(tr("Songs", "Şarkılar"), style, { onPlayList(songHits, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(songHits.shuffled(), 0) }) }
+            if (songHits.isNotEmpty() && (kind == 0 || kind == 1)) item { SearchHeader(tr("Songs", "Şarkılar"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(songHits, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(songHits.shuffled(), 0) }) }
             if (kind == 0 || kind == 1) { if (query.isNotBlank()) itemsIndexed(songHits) { pos, t -> TrackRow(t, t == current, style, onClick = { onPlayList(songHits, pos) }) }
             else itemsIndexed(hits) { _, (i, t) -> TrackRow(t, t == current, style, onClick = { onPlay(i) }) } }
             if (online.isNotEmpty() && (kind == 0 || kind == 1)) {
                 item { Text(tr("Online", "Çevrimiçi"), color = style.textDim, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 10.dp, bottom = 4.dp)) }
                 itemsIndexed(online) { oi, h ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, oi) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, oi, similar = true) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(SearchGlass)) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
                             Text(h.title, color = fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -834,7 +839,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 }
             }
             if (albumGroups.isNotEmpty() && (kind == 0 || kind == 2)) {
-                item { SearchHeader(tr("Albums", "Albümler"), style, { onPlayList(albumGroups.flatMap { it.second }, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(albumGroups.flatMap { it.second }.shuffled(), 0) }) }
+                item { SearchHeader(tr("Albums", "Albümler"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(albumGroups.flatMap { it.second }, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(albumGroups.flatMap { it.second }.shuffled(), 0) }) }
                 itemsIndexed(albumGroups) { _, (name, list) ->
                     val art = rememberTrackArt(list.firstOrNull())
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { openFromSearch(name, null) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {

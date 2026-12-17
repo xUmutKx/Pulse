@@ -35,8 +35,8 @@ object LauncherGlass {
         "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "PaintLauncher", "BrowserLauncher", "OfficeLauncher", "CalculatorLauncher", "ClockLauncher",
         "EbookLauncher", "TempMailLauncher", "KeyboardLauncher", "AiLauncher", "WeatherLauncher", "MessagesLauncher", "ScreenRecLauncher",
         "CodeLauncher", "HealthLauncher", "NotifHistLauncher", "ExtraStoreLauncher", "LocalSendLauncher", "PaletteLauncher", "GameHubLauncher", "BlackOutLauncher", "PanelsLauncher",
-        "YtxLauncher", "CtsLauncher", "TerminalLauncher", "CameraLauncher", "MapsLauncher",
-    ).filter { it != "ArtCraftLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE) } // the Play build has no ArtCraft (its icons are not in its manifest)
+        "YtxLauncher", "CtsLauncher", "TerminalLauncher", "CameraLauncher", "MapsLauncher", "PunkLauncher",
+    ).filter { (it != "ArtCraftLauncher" && it != "PunkLauncher") || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE && (it != "PunkLauncher" || android.os.Build.VERSION.SDK_INT >= 26)) } // the Play build has no ArtCraft (its icons are not in its manifest)
 
     /** Pulse's other icons (the Windows looks): they are off while a default or glass icon is applied. */
     private val MAIN_OTHERS = listOf("IconWin95", "IconXp", "IconWin7", "IconWin10", "IconWin11")
@@ -63,7 +63,7 @@ object LauncherGlass {
     /** On when switched on, or never touched and on in the manifest (only Pulse's default icon is; every other alias starts off). */
     private fun enabled(c: Context, a: String): Boolean = runCatching {
         val st = c.packageManager.getComponentEnabledSetting(cn(c, a))
-        st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && (a == "IconDefault" || a == COMPOSE))
+        st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && (a == "IconDefault" || a == COMPOSE || a == "SetEditLauncher"))
     }.getOrDefault(false)
 
     private fun set(c: Context, a: String, on: Boolean, swap: Boolean = false) {

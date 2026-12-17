@@ -9,7 +9,9 @@ import com.umutk.pulse.extras.ai.AiOcr
  * lite and mini have none, and Pulse AI's vision model reads the picture instead.
  */
 object Ocr {
+    @Volatile private var engineMade = false
     private val engine: OcrEngine? by lazy {
+        engineMade = true
         runCatching { Class.forName("com.umutk.pulse.ai.MlKitOcr").getDeclaredConstructor().newInstance() as OcrEngine }.getOrNull()
     }
 
@@ -19,4 +21,7 @@ object Ocr {
     suspend fun words(c: Context, bmp: Bitmap): List<OcrWordBox>? = engine?.words(c, bmp)
 
     fun warmUp() { engine?.warmUp() }
+
+    /** Frees the text model until the next read. */
+    fun release() { if (engineMade) engine?.release() }
 }

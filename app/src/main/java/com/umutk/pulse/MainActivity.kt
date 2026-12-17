@@ -57,7 +57,7 @@ object Cfg {
 
     fun load(c: Context) {
         val p = sp(c)
-        Look.theme = Themes.firstOrNull { it.id == p.getString("theme", "win11") } ?: Themes[0]
+        Look.theme = Themes.firstOrNull { it.id == p.getString("theme", "amoled") } ?: Themes[0]
         Look.accentIdx = p.getInt("accent2", -1)
         Look.mode = p.getString("mode", "system") ?: "system"
         Look.effect = p.getString("effect", "mica") ?: "mica"
@@ -67,7 +67,7 @@ object Cfg {
         Look.windowTheme = p.getString("windowTheme", "win") ?: "win"
         Look.blurDp = p.getFloat("blurDp2", 8f); Look.blurTint = p.getFloat("blurTint2", .1f)
         Look.seeThrough = p.getBoolean("seeThrough", false)
-        Look.dynamic = p.getBoolean("dynamic", true); Look.corner = p.getString("corner", "medium") ?: "medium"
+        Look.dynamic = p.getBoolean("dynamic", false); Look.corner = p.getString("corner", "medium") ?: "medium"
         interval = p.getLong("interval", 1000L); Sampler.interval = interval
         confirmKill = p.getBoolean("confirm", true)
     }
@@ -93,9 +93,9 @@ object Cfg {
     /** True when the shared Look is not Pulse's own saved look (an extra app in the same process wrote its look after Pulse came back). */
     fun differs(c: Context): Boolean {
         val p = sp(c)
-        return Look.theme.id != (Themes.firstOrNull { it.id == p.getString("theme", "win11") } ?: Themes[0]).id ||
+        return Look.theme.id != (Themes.firstOrNull { it.id == p.getString("theme", "amoled") } ?: Themes[0]).id ||
             Look.mode != (p.getString("mode", "system") ?: "system") || Look.windowTheme != (p.getString("windowTheme", "win") ?: "win") ||
-            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", true)
+            Look.accentIdx != p.getInt("accent2", -1) || Look.dynamic != p.getBoolean("dynamic", false)
     }
 }
 
@@ -172,6 +172,8 @@ open class MainActivity : ComponentActivity() {
         Thread {
             if (Shell.root != true) Shell.detectRoot()
             SelfGrant.run(app)
+            // the per-app internet cuts (iptables) are gone after a restart of the phone: set again once root is known
+            runCatching { com.umutk.pulse.features.NetPolicy.reapplyOnce(app) }
             // no root: the notification permission is asked once (Android 13+), so the progress notifications can show
             val sp = getSharedPreferences("p", MODE_PRIVATE)
             if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED && !sp.getBoolean("asked_notif", false)) {
@@ -294,13 +296,16 @@ fun effective(t: PTheme): PTheme {
         else PTheme(t.id, t.name, true, Color(0xFF0B1210), Color(0xFF16211D), Color(0xFFEEF6F1), Color(0xFF8FA79B), Color(0xFF2EDC8E), Color(0xFF24342D), t.radius, material = true, glassA = t.glassA)
     }
     val amoled = t.id == "amoled"
-    val dynamic = if (!amoled && Look.dynamic && android.os.Build.VERSION.SDK_INT >= 31) {
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
-    } else null
-    // AMOLED has one fixed accent, white: no wallpaper colour and no swatch.
-    // Material You's default accent is white too (wallpaper colour only when a swatch is picked)
-    val accent = if (amoled || (t.id == "material" && Look.accentIdx == -1)) Color.White else dynamic?.primary ?: MaterialAccents.getOrNull(Look.accentIdx) ?: t.accent
+    val dynamic = materialYou(t, dark)
+    // AMOLED has one fixed accent, white. Material: a picked swatch wins (the colours stay the person's to set), then the wallpaper's
+    // colour (Material You, when turned on), then one accent: white on black, black on light; never two accents at once.
+    val accent = when {
+        amoled -> Color.White
+        Look.accentIdx >= 0 -> MaterialAccents.getOrNull(Look.accentIdx) ?: MaterialDefaultAccent
+        dynamic != null -> dynamic.primary
+        t.id == "material" -> if (dark) MaterialDefaultAccent else Color(0xFF111111)
+        else -> t.accent
+    }
     val r = Look.cornerDp
     return materialTheme(t, dark, dynamic, amoled, accent, r).let { m ->
         // see-through: the page background is a thin veil over the wallpaper, the cards a stronger one (text stays readable)
@@ -314,11 +319,19 @@ private fun materialTheme(t: PTheme, dark: Boolean, dynamic: androidx.compose.ma
         dynamic != null -> PTheme(t.id, t.name, dark, if (dark) Color(0xFF050505) else dynamic.background, if (dark) Color(0xFF111111) else dynamic.surfaceContainer,
             dynamic.onBackground, dynamic.onSurfaceVariant, accent, dynamic.outlineVariant, r, material = true, glassA = t.glassA)
         amoled -> PTheme(t.id, t.name, true, t.bg, t.panel, t.text, t.sub, accent, t.line, r, material = true, glassA = t.glassA)
-        // Material You off: the fixed Material 3 palette, light or dark
-        dark -> PTheme(t.id, t.name, true, Color(0xFF141218), Color(0xFF211F26), Color(0xFFE6E1E5), Color(0xFFCAC4D0), accent, Color(0xFF49454F), r, material = true, glassA = t.glassA)
+        // Material You off: AMOLED black with the one accent like the other looks, light when the phone (or the Light choice) is light; neutral greys, no lilac
+        dark -> PTheme(t.id, t.name, true, Color(0xFF000000), Color(0xFF111111), Color(0xFFF2F2F2), Color(0xFF9E9E9E), accent, Color(0xFF262626), r, material = true, glassA = t.glassA)
         else -> PTheme(t.id, t.name, false, t.bg, t.panel, t.text, t.sub, accent, t.line, r, material = true, glassA = t.glassA)
     }
 }
+
+/** Material You's scheme from the wallpaper (Android 12+), when it is on and the look is Material; null otherwise. */
+@Composable
+fun materialYou(t: PTheme, dark: Boolean): androidx.compose.material3.ColorScheme? =
+    if (t.material && t.id == "material" && Look.dynamic && android.os.Build.VERSION.SDK_INT >= 31) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)
+    } else null
 
 /** The opening screen plays once per start of the app: not on a look change, not when the app comes back from the background. */
 object MainReady { @Volatile var ready = false }
@@ -521,8 +534,8 @@ fun LookHost(transparent: Boolean = false, lookId: String? = null, content: @Com
     // pop-up windows take their own look: the app look, Material, or AMOLED black
     val wl = if (files) (com.umutk.pulse.features.filesLook() ?: th) else when (Look.windowTheme) { "material" -> monoWindow(effective(Themes.first { it.id == "material" })); "amoled" -> amoledWindow(); else -> th }
     val acc = Look.accent
-    val cs = if (th.dark) darkColorScheme(primary = acc, onPrimary = onAccent(acc), background = th.bg, surface = th.panel, onBackground = th.text, onSurface = th.text, surfaceVariant = th.panel, onSurfaceVariant = th.sub, outline = th.line)
-    else lightColorScheme(primary = acc, onPrimary = onAccent(acc), background = th.bg, surface = th.panel, onBackground = th.text, onSurface = th.text, surfaceVariant = th.panel, onSurfaceVariant = th.sub, outline = th.line)
+    // Material You on and no swatch picked: the wallpaper's whole scheme; otherwise every role from the one accent (no baseline lilac)
+    val cs = lookScheme(th, acc, if (Look.accentIdx == -1) materialYou(th, th.dark) else null)
     val view = androidx.compose.ui.platform.LocalView.current
     SideEffect { WindowCompat.getInsetsController((view.context as android.app.Activity).window, view).apply { isAppearanceLightStatusBars = !th.dark; isAppearanceLightNavigationBars = !th.dark } }
     SideEffect { val w = (view.context as android.app.Activity).window; if (Opt.keepOn) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
@@ -576,7 +589,8 @@ private fun App(page: String, onPage: (String) -> Unit, sub: String, onSub: (Str
     val start = if (Opt.startPage in Pages.map { it.id }) Opt.startPage else "processes"
     // a tool opened from the Extra apps store returns to the store, not to the page behind it
     var subBack by rememberSaveable { mutableStateOf("") }
-    val openSub: (String) -> Unit = { id -> subBack = if (sub == "extrastore" && id.isNotEmpty() && id != "extrastore") "extrastore" else ""; onSub(id) }
+    // App lock and Passwords opened from an app's page return to that page
+    val openSub: (String) -> Unit = { id -> subBack = if (sub == "extrastore" && id.isNotEmpty() && id != "extrastore") "extrastore" else if (sub.startsWith("app:") && id in setOf("applock", "vault")) sub else ""; onSub(id) }
     val closeSub: () -> Unit = { val to = subBack; subBack = ""; onSub(to) }
     val go: (String) -> Unit = { p ->
         // a tool placed on the left menu: a tool screen opens on top of the page, a page-based one opens its page

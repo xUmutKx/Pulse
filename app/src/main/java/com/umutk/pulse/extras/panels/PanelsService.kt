@@ -71,7 +71,10 @@ class PanelsService : AccessibilityService() {
         /** Apps closed from the recent list: left out until they are opened again. */
         val dismissed: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         /** A small picture of each app, taken while it was in front. */
-        val thumbs = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+        val thumbs: MutableMap<String, Bitmap> = java.util.Collections.synchronizedMap(object : LinkedHashMap<String, Bitmap>(32, 0.75f, false) {
+            // only the last ones are kept: the oldest picture goes first
+            override fun removeEldestEntry(e: MutableMap.MutableEntry<String, Bitmap>?) = size > 24
+        })
         fun live() = instance
     }
 
@@ -96,7 +99,9 @@ class PanelsService : AccessibilityService() {
     private val screen = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             locked = (getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager).isKeyguardLocked
-            if (i.action == Intent.ACTION_SCREEN_OFF) { locked = true; closeOverlay(false) }
+            // the panel never outlives the screen going off or the phone being unlocked: a blurred window left behind took every touch
+            if (i.action == Intent.ACTION_SCREEN_OFF) { locked = true; removeOverlay() }
+            if (i.action == Intent.ACTION_SCREEN_ON || i.action == Intent.ACTION_USER_PRESENT) removeOverlay()
             refreshVisibility()
         }
     }
@@ -172,6 +177,12 @@ class PanelsService : AccessibilityService() {
     override fun onUnbind(intent: Intent?): Boolean { teardown(); return super.onUnbind(intent) }
     override fun onDestroy() { teardown(); super.onDestroy() }
 
+    /** When the phone runs short of memory, the pictures of the recent apps go (they come back as each app is opened again). */
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if ((level >= android.content.ComponentCallbacks2.TRIM_MEMORY_MODERATE || level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) && overlay == null) thumbs.clear()
+    }
+
     private fun teardown() {
         if (instance == null) return
         runCatching { unregisterReceiver(screen) }
@@ -179,6 +190,7 @@ class PanelsService : AccessibilityService() {
         closeOverlay(false)
         handleViews.values.forEach { v -> runCatching { wm.removeView(v) } }; handleViews.clear()
         navView?.let { v -> runCatching { wm.removeView(v) } }; navView = null
+        thumbs.clear()
         instance = null
     }
 
@@ -230,7 +242,7 @@ class PanelsService : AccessibilityService() {
         main.post {
             val blocked = front != null && front in PanelsCfg.blacklist
             val hide = (PanelsCfg.hideLandscape && landscape()) || (PanelsCfg.hideKeyboard && keyboard) || (PanelsCfg.hideLock && locked) || blocked || overlay != null
-            handleViews.values.forEach { setShown(it, !hide) }
+            handleViews.values.forEach { v -> if ((v as? HandleView)?.following == true) return@forEach; setShown(v, !hide) }
             navView?.let { setShown(it, !(locked || (!PanelsCfg.navLandscape && landscape()) || overlay != null || blocked)) }
         }
     }
@@ -296,7 +308,8 @@ class PanelsService : AccessibilityService() {
     private fun showOverlay(kind: String, side: String) {
         if (overlay != null) { if (overlayKind == kind) return; closeOverlay(false) }
         val (sw, sh) = screenSize()
-        val lp = baseLp(sw, sh, focus = true).apply {
+        // the whole screen, bars included: nothing under the open panel can be tapped (a size from the metrics could leave a strip uncovered)
+        val lp = baseLp(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, focus = true).apply {
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             val st = panelStyle(this@PanelsService)
@@ -309,6 +322,15 @@ class PanelsService : AccessibilityService() {
         val v = ComposeView(this).apply {
             setViewTreeLifecycleOwner(o); setViewTreeSavedStateRegistryOwner(o)
             isFocusable = true; isFocusableInTouchMode = true
+            // a touch outside the window closes it at once
+            // a touch on the panel while it still waits for the handle's finger (that touch was lost, e.g. on unlock) frees it at once: it closes
+            setOnTouchListener { _, ev ->
+                when (ev.actionMasked) {
+                    MotionEvent.ACTION_OUTSIDE -> closeOverlay(false)
+                    MotionEvent.ACTION_DOWN -> if (PanelsDrag.following) { PanelsDrag.release(false); closeOverlay(false); return@setOnTouchListener true }
+                }
+                false
+            }
             setOnKeyListener { _, code, ev -> if (code == KeyEvent.KEYCODE_BACK) { if (ev.action == KeyEvent.ACTION_UP) closeOverlay(true); true } else false }
             setContent {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides o) {
@@ -329,10 +351,16 @@ class PanelsService : AccessibilityService() {
     internal val closing = androidx.compose.runtime.mutableStateOf(false)
     fun closeOverlay(animate: Boolean) {
         if (overlay == null) return
-        if (animate && PanelsCfg.anim != "none") closing.value = true else removeOverlay()
+        if (animate && PanelsCfg.anim != "none") {
+            closing.value = true
+            // if the closing animation never ends (no frames while the screen is off or the window is stuck), take it away anyway
+            val v = overlay
+            main.postDelayed({ if (overlay === v) removeOverlay() }, 700)
+        } else removeOverlay()
     }
 
     private fun removeOverlay() {
+        if (PanelsDrag.following) PanelsDrag.release(false)
         val v = overlay ?: return
         runCatching { wm.removeView(v) }
         overlayOwner?.stop(); overlayOwner = null; overlay = null; overlayKind = ""; closing.value = false
@@ -364,13 +392,12 @@ class PanelsService : AccessibilityService() {
                         if (hw != null) {
                             val w = 360; val h = (hw.height * w / hw.width.toFloat()).toInt().coerceAtLeast(1)
                             val sw = hw.copy(Bitmap.Config.ARGB_8888, false)
-                            thumbs[p] = Bitmap.createScaledBitmap(sw, w, h, true)
-                            if (sw != thumbs[p]) sw.recycle()
+                            val small = Bitmap.createScaledBitmap(sw, w, h, true)
+                            thumbs.remove(p); thumbs[p] = small
+                            if (sw != small) sw.recycle()
                             hw.recycle()
                         }
                         r.hardwareBuffer.close()
-                        // only the last ones are kept
-                        if (thumbs.size > 24) thumbs.keys.firstOrNull { it != p }?.let { thumbs.remove(it) }
                     }
                     then?.invoke()
                 }
@@ -395,8 +422,35 @@ class PanelsService : AccessibilityService() {
         private var moved = false; private var done = false
         private var lastTap = 0L
         // the panel follows the finger after it opened from this swipe: how far in, and whether the last move went in
-        private var following = false; private var lastIn = 0f; private var peakIn = 0f
+        var following = false; private var lastIn = 0f; private var peakIn = 0f
         private val holdRun = Runnable { if (!moved && !done) { done = true; fire(this, h.hold, h.side) } }
+        // long press with no hold action: the handle comes loose and follows the finger along its edge
+        private var dragging = false
+        private val dragRun = Runnable { if (!moved && !done) { dragging = true; done = true; performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); paint.alpha = 160; invalidate() } }
+
+        private fun moveTo(e: MotionEvent) {
+            val (sw, sh) = screenSize()
+            val lp = layoutParams as? WindowManager.LayoutParams ?: return
+            val len = dp(h.length)
+            if (h.side == "bottom") lp.x = (e.rawX - len / 2f).toInt().coerceIn(0, (sw - len.toInt()).coerceAtLeast(0))
+            else lp.y = (e.rawY - len / 2f).toInt().coerceIn(0, (sh - len.toInt()).coerceAtLeast(0))
+            runCatching { wm.updateViewLayout(this, lp) }
+        }
+
+        private fun dropAt(e: MotionEvent) {
+            dragging = false; paint.alpha = (h.alpha * 255).toInt().coerceIn(0, 255); invalidate()
+            val (sw, sh) = screenSize()
+            val p = if (h.side == "bottom") e.rawX / sw else e.rawY / sh
+            val ctx = this@PanelsService
+            PanelsCfg.handles = PanelsCfg.handles.map { if (it.side == h.side) it.copy(pos = p.coerceIn(.05f, .95f)) else it }
+            PanelsCfg.save(ctx)
+        }
+
+        // the phone's own back gesture shares the edge: kept off the handle, so a pull opens the panel and never shows the back arrow
+        override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+            super.onLayout(changed, l, t, r, b)
+            if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height))
+        }
 
         override fun onDraw(c: Canvas) {
             val w = dp(h.width); val r = w / 2f
@@ -411,10 +465,12 @@ class PanelsService : AccessibilityService() {
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val min = dp(PanelsCfg.minSwipe)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) }
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; dragging = false
+                    if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) else postDelayed(dragRun, 550) }
                 MotionEvent.ACTION_MOVE -> {
+                    if (dragging) { moveTo(e); return true }
                     val dx = e.rawX - x0; val dy = e.rawY - y0
-                    if (hypot(dx, dy) > dp(8)) { moved = true; removeCallbacks(holdRun) }
+                    if (hypot(dx, dy) > dp(8)) { moved = true; removeCallbacks(holdRun); removeCallbacks(dragRun) }
                     if (!done && hypot(dx, dy) >= min) {
                         done = true
                         val a = when (h.side) {
@@ -429,17 +485,21 @@ class PanelsService : AccessibilityService() {
                     if (following) {
                         val inward = when (h.side) { "left" -> dx; "bottom" -> -dy; else -> -dx }
                         val span = dp(if (h.side == "bottom") 360 else PanelsCfg.panelWidth.coerceAtLeast(80)).toFloat()
-                        PanelsDrag.progress = ((inward - min * .5f) / span).coerceIn(0f, 1f)
+                        // the panel's inner edge stays under the finger (the panel slides its own width plus its 30 dp gap)
+                        PanelsDrag.progress = ((inward + dp(30)) / (span + dp(30))).coerceIn(0f, 1f)
                         lastIn = inward; peakIn = maxOf(peakIn, inward)
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    removeCallbacks(holdRun)
+                    removeCallbacks(holdRun); removeCallbacks(dragRun)
+                    if (dragging) { dropAt(e); return true }
                     // let go: the panel stays open, unless the finger was pulled back out (well back from its furthest point, or nearly to the edge)
                     if (following) {
                         following = false
                         val inward = if (e.actionMasked == MotionEvent.ACTION_UP) when (h.side) { "left" -> e.rawX - x0; "bottom" -> y0 - e.rawY; else -> x0 - e.rawX } else lastIn
                         PanelsDrag.release(!(peakIn - inward > dp(36) || inward < min * .5f))
+                        // the handle stayed under the finger while the panel was pulled (hiding it cancelled the touch and the panel could not be pushed back); now it hides as usual
+                        refreshVisibility()
                     }
                     if (e.actionMasked == MotionEvent.ACTION_UP && !moved && !done) {
                         val now = android.os.SystemClock.uptimeMillis()

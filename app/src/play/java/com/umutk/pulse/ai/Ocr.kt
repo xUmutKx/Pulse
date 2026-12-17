@@ -11,12 +11,21 @@ import kotlin.coroutines.resume
 
 /** Reads the text of a picture on the phone: ML Kit's bundled Latin model (the Play build), else Pulse AI's vision model when one is chosen. Nothing is sent anywhere. */
 object Ocr {
-    private val rec by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    // made on first use and closed again by [release], so an idle Circle to Search does not keep the model in memory
+    @Volatile private var client: com.google.mlkit.vision.text.TextRecognizer? = null
+    private val rec: com.google.mlkit.vision.text.TextRecognizer
+        @Synchronized get() = client ?: TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS).also { client = it }
+
+    private val busy = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Not while a read is running (a closed recognizer fails it). */
+    @Synchronized fun release() { if (busy.get() > 0) return; client?.let { runCatching { it.close() } }; client = null }
 
     suspend fun read(c: Context, bmp: Bitmap): String? {
         val kit = suspendCancellableCoroutine<String?> { k ->
             runCatching {
+                busy.incrementAndGet()
                 rec.process(InputImage.fromBitmap(bmp, 0))
+                    .addOnCompleteListener { busy.decrementAndGet() }
                     .addOnSuccessListener { if (k.isActive) k.resume(it.text.takeIf { t -> t.isNotBlank() }) }
                     .addOnFailureListener { if (k.isActive) k.resume(null) }
             }.onFailure { if (k.isActive) k.resume(null) }
@@ -35,7 +44,9 @@ object Ocr {
     /** The words of a picture with their boxes (picture pixels), line by line: Circle to Search's tappable text. Null when nothing could be read. */
     suspend fun words(c: Context, bmp: Bitmap): List<OcrWordBox>? = suspendCancellableCoroutine { k ->
         runCatching {
+            busy.incrementAndGet()
             rec.process(InputImage.fromBitmap(bmp, 0))
+                .addOnCompleteListener { busy.decrementAndGet() }
                 .addOnSuccessListener { res ->
                     val out = ArrayList<OcrWordBox>()
                     var line = 0

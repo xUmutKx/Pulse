@@ -18,9 +18,22 @@ import kotlin.math.sqrt
 class Place(val name: String, val detail: String, val lat: Double, val lon: Double)
 
 /** One turn of a route: what to do, where, and the road it leads onto. */
-class RouteStep(val text: String, val lat: Double, val lon: Double, val type: String, val modifier: String, val idx: Int = 0, val voice: String = text)
+class RouteStep(val text: String, val lat: Double, val lon: Double, val type: String, val modifier: String, val idx: Int = 0, val voice: String = text, val leg: Int = -1)
 
-class Route(val coords: List<DoubleArray>, val meters: Double, val seconds: Double, val steps: List<RouteStep>, val profile: String)
+/**
+ * A route. [jams]: the stretches of the line with traffic (first point, last point, level 1 slow, 2 heavy, 3 standing);
+ * [toll]: what the toll roads on it cost, or that there are some ("" for none); [usual]: the time it takes with no traffic (0: unknown);
+ * [via]: where the route came from (Google, Mapbox, TomTom...).
+ */
+class Route(val coords: List<DoubleArray>, val meters: Double, val seconds: Double, val steps: List<RouteStep>, val profile: String, val legs: List<Leg> = emptyList(),
+            val jams: List<IntArray> = emptyList(), val toll: String = "", val usual: Double = 0.0, val via: String = "")
+
+/**
+ * One part of a transit trip: a walk (drawn dotted) or a ride on a line from one stop to another. [color]: the line's own colour ("#RRGGBB", "" for
+ * the kind's colour); [dep]/[arr]: the times it leaves and arrives as shown ("" when unknown); [headsign]: where it goes; [stops]: stops ridden.
+ */
+class Leg(val mode: String, val coords: List<DoubleArray>, val line: String = "", val from: String = "", val to: String = "", val seconds: Double = 0.0,
+          val color: String = "", val dep: String = "", val arr: String = "", val headsign: String = "", val stops: Int = 0)
 
 /**
  * Search (OpenStreetMap's Nominatim) and routing: Valhalla on valhalla1.openstreetmap.de first (it picks the right side of the road
@@ -64,8 +77,39 @@ object MapNav {
     }
 
     /** [profile]: car, bike or foot. [heading]: the way the person is moving (degrees), so the route starts on their side of the road. */
-    suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float? = null): Route? =
-        valhalla(fromLat, fromLon, toLat, toLon, profile, heading) ?: osrm(fromLat, fromLon, toLat, toLon, profile, heading)
+    /**
+     * [at]: when to leave (transit; now when null). [avoidTolls]: a car route off the toll roads. With the person's keys the car route
+     * comes with live traffic and tolls (Google, Mapbox or TomTom) and transit with real times (Google); the free services follow.
+     */
+    suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float? = null,
+                      at: java.util.Calendar? = null, avoidTolls: Boolean = false): Route? =
+        (if (profile == "car") MapProviders.drive(fromLat, fromLon, toLat, toLon, avoidTolls) else null)
+            ?: (if (profile == "transit") google(fromLat, fromLon, toLat, toLon, at) else null)
+            ?: (if (profile == "transit") tekirdag(fromLat, fromLon, toLat, toLon, at) else null)
+            ?: (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading) else null)
+            ?: valhalla(fromLat, fromLon, toLat, toLon, profile, heading)
+            // transit: where the server has no timetables it is the walk to and between the stops
+            ?: (if (profile == "transit") valhalla(fromLat, fromLon, toLat, toLon, "foot", heading) else null)
+            ?: osrm(fromLat, fromLon, toLat, toLon, if (profile == "transit") "foot" else profile, heading)
+
+    /** Tekirdağ: the operator's own lines, stops and timetables (Tekulas); its choices are the transit choices. */
+    private suspend fun google(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
+        val rs = MapProviders.transit(fromLat, fromLon, toLat, toLon, at)
+        if (rs.isEmpty()) return null
+        transitChoices = rs
+        return rs.first()
+    }
+
+    private suspend fun tekirdag(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
+        if (!Tekulas.inArea(fromLat, fromLon) || !Tekulas.inArea(toLat, toLon)) return null
+        val rs = runCatching { Tekulas.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
+        if (rs.isEmpty()) return null
+        transitChoices = rs
+        return rs.first()
+    }
+
+    /** A walk between two points (Valhalla on foot). */
+    suspend fun walk(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Route? = valhalla(fromLat, fromLon, toLat, toLon, "foot", null)
 
     private suspend fun valhalla(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, profile: String, heading: Float?): Route? = withContext(Dispatchers.IO) {
         runCatching {
@@ -73,7 +117,7 @@ object MapNav {
             if (heading != null) start.put("heading", heading.roundToInt()).put("heading_tolerance", 45)
             val req = JSONObject()
                 .put("locations", JSONArray().put(start).put(JSONObject().put("lat", toLat).put("lon", toLon)))
-                .put("costing", when (profile) { "bike" -> "bicycle"; "foot" -> "pedestrian"; else -> "auto" })
+                .put("costing", when (profile) { "bike" -> "bicycle"; "foot" -> "pedestrian"; "transit" -> "multimodal"; else -> "auto" })
                 .put("directions_options", JSONObject().put("language", tr("en-US", "tr-TR")).put("units", "kilometers"))
             val o = JSONObject(get("https://valhalla1.openstreetmap.de/route?json=" + URLEncoder.encode(req.toString(), "UTF-8")))
             val trip = o.getJSONObject("trip")
@@ -100,7 +144,126 @@ object MapNav {
         }.getOrNull()
     }
 
-    /** Valhalla's line: Google's encoded polyline with six decimals. */
+    private fun overpass(q: String): String {
+        val c = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
+        c.requestMethod = "POST"; c.doOutput = true
+        c.setRequestProperty("User-Agent", UA)
+        c.connectTimeout = 12000; c.readTimeout = 30000
+        try {
+            c.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
+            return c.inputStream.bufferedReader().use { it.readText() }
+        } finally { c.disconnect() }
+    }
+
+    private fun dist(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
+        val r = 6371000.0; val dLat = Math.toRadians(bLat - aLat); val dLon = Math.toRadians(bLon - aLon)
+        val h = kotlin.math.sin(dLat / 2).let { it * it } + kotlin.math.cos(Math.toRadians(aLat)) * kotlin.math.cos(Math.toRadians(bLat)) * kotlin.math.sin(dLon / 2).let { it * it }
+        return 2 * r * kotlin.math.asin(sqrt(h))
+    }
+
+    /** A stop of a bus line, in the line's order. */
+    class Stop(val id: Long, val name: String, val lat: Double, val lon: Double)
+    /** A bus (or tram / minibus) line from OpenStreetMap: its number, name and its stops in order. */
+    class Line(val ref: String, val name: String, val operator: String, val kind: String, val stops: List<Stop>)
+
+    /** The bus lines that stop within [r] m of a point (OpenStreetMap route relations), with their stops. */
+    suspend fun linesNear(lat: Double, lon: Double, r: Int = 600): List<Line> = withContext(Dispatchers.IO) {
+        runCatching {
+            val q = "[out:json][timeout:25];node(around:$r,$lat,$lon)[~\"^(highway|public_transport|railway|amenity)$\"~\"^(bus_stop|platform|stop_position|station|halt|ferry_terminal)$\"]->.a;" +
+                "rel(bn.a)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]->.r;.r out body;node(r.r);out body;"
+            linesOf(JSONObject(overpass(q)).getJSONArray("elements"))
+        }.getOrDefault(emptyList())
+    }
+
+    private fun linesOf(el: JSONArray): List<Line> {
+        val nodes = HashMap<Long, JSONObject>()
+        for (i in 0 until el.length()) el.getJSONObject(i).let { if (it.optString("type") == "node") nodes[it.getLong("id")] = it }
+        val out = ArrayList<Line>()
+        for (i in 0 until el.length()) {
+            val e = el.getJSONObject(i); if (e.optString("type") != "relation") continue
+            val t = e.optJSONObject("tags") ?: JSONObject()
+            val ms = e.optJSONArray("members") ?: continue
+            val stops = ArrayList<Stop>()
+            for (k in 0 until ms.length()) {
+                val m = ms.getJSONObject(k)
+                if (m.optString("type") != "node" || !m.optString("role").startsWith("stop") && !m.optString("role").startsWith("platform")) continue
+                val n = nodes[m.getLong("ref")] ?: continue
+                val nm = n.optJSONObject("tags")?.optString("name").orEmpty()
+                // a stop and its platform are the same stop: one of them is kept
+                if (stops.isNotEmpty() && dist(stops.last().lat, stops.last().lon, n.getDouble("lat"), n.getDouble("lon")) < 40) continue
+                stops += Stop(n.getLong("id"), nm, n.getDouble("lat"), n.getDouble("lon"))
+            }
+            if (stops.size >= 2) out += Line(t.optString("ref"), t.optString("name"), t.optString("operator"), t.optString("route"), stops)
+        }
+        return out
+    }
+
+    /**
+     * Walk - ride - walk with the bus lines of OpenStreetMap (no timetables are needed): the lines that stop near both ends, the one whose stops in its own
+     * direction give the shortest walk at both ends wins. The walks come from Valhalla on foot, the ride follows the road between the two stops.
+     */
+    private suspend fun transit(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route? = withContext(Dispatchers.IO) {
+        transitChoices = emptyList()
+        runCatching {
+            if (dist(fromLat, fromLon, toLat, toLon) < 700) return@runCatching null // a short way is walked
+            val q = "[out:json][timeout:25];" +
+                "node(around:700,$fromLat,$fromLon)[~\"^(highway|public_transport|railway|amenity)$\"~\"^(bus_stop|platform|stop_position|station|halt|ferry_terminal)$\"]->.a;" +
+                "node(around:700,$toLat,$toLon)[~\"^(highway|public_transport|railway|amenity)$\"~\"^(bus_stop|platform|stop_position|station|halt|ferry_terminal)$\"]->.b;" +
+                "rel(bn.a)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]->.ra;rel(bn.b)[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]->.rb;" +
+                "rel.ra.rb->.r;.r out body;node(r.r);out body;"
+            val lines = linesOf(JSONObject(overpass(q)).getJSONArray("elements"))
+            // the lines whose nearest stop to the start comes before their nearest stop to the end; the walking metres count most
+            class Cand(val l: Line, val ia: Int, val ib: Int, val cost: Double)
+            val cands = ArrayList<Cand>()
+            for (l in lines) {
+                val ia = l.stops.indices.minByOrNull { dist(fromLat, fromLon, l.stops[it].lat, l.stops[it].lon) } ?: continue
+                val ib = l.stops.indices.filter { it > ia }.minByOrNull { dist(toLat, toLon, l.stops[it].lat, l.stops[it].lon) } ?: continue
+                val wa = dist(fromLat, fromLon, l.stops[ia].lat, l.stops[ia].lon); val wb = dist(toLat, toLon, l.stops[ib].lat, l.stops[ib].lon)
+                if (wa > 900 || wb > 900) continue
+                // rail and ferries are quicker per stop than a bus
+                val perStop = if (l.kind in setOf("subway", "light_rail", "train", "monorail", "ferry", "funicular")) 70 else 120
+                cands += Cand(l, ia, ib, (wa + wb) * 3 + (ib - ia) * perStop)
+            }
+            // up to three choices, one per line number (the two directions and variants of one line count once)
+            val picked = cands.sortedBy { it.cost }.distinctBy { it.l.ref.ifBlank { it.l.name } }.take(3)
+            val routes = picked.mapNotNull { c -> runCatching { ride(c.l, c.ia, c.ib, fromLat, fromLon, toLat, toLon, heading) }.getOrNull() }
+            transitChoices = routes
+            routes.firstOrNull()
+        }.getOrNull()
+    }
+
+    /** The other transit choices of the last transit route (the first is the route itself); each a different line. */
+    @Volatile var transitChoices: List<Route> = emptyList()
+
+    private suspend fun ride(l: Line, ia: Int, ib: Int, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route {
+            val a = l.stops[ia]; val b = l.stops[ib]
+            val w1 = valhalla(fromLat, fromLon, a.lat, a.lon, "foot", heading)
+            val rail = l.kind in setOf("subway", "light_rail", "train", "monorail", "ferry", "funicular")
+            // a train or a ferry does not follow the roads: its ride is the line between its stops
+            val ride = if (rail) null else valhalla(a.lat, a.lon, b.lat, b.lon, "car", null)
+            val w2 = valhalla(b.lat, b.lon, toLat, toLon, "foot", null)
+            val rideC = ride?.coords ?: l.stops.subList(ia, ib + 1).map { doubleArrayOf(it.lon, it.lat) }
+            val name = l.ref.ifBlank { l.name }
+            val stopsN = ib - ia
+            val rideM = ride?.meters ?: l.stops.subList(ia, ib + 1).zipWithNext { p, q -> dist(p.lat, p.lon, q.lat, q.lon) }.sum()
+            // the bus is slower than a car: stops and traffic (about 1.6x the driving time, at least a minute a stop); a train about 40 km/h with its stops
+            val rideS = if (rail) maxOf(rideM / 11.0, stopsN * 90.0) else maxOf((ride?.seconds ?: 0.0) * 1.6, stopsN * 60.0)
+            val legs = listOf(
+                Leg("walk", w1?.coords ?: listOf(doubleArrayOf(fromLon, fromLat), doubleArrayOf(a.lon, a.lat)), to = a.name, seconds = w1?.seconds ?: 0.0),
+                Leg(l.kind.ifBlank { "bus" }, rideC, name, a.name, b.name, rideS),
+                Leg("walk", w2?.coords ?: listOf(doubleArrayOf(b.lon, b.lat), doubleArrayOf(toLon, toLat)), from = b.name, seconds = w2?.seconds ?: 0.0))
+            val coords = ArrayList<DoubleArray>(); legs.forEach { coords += it.coords }
+            val steps = ArrayList<RouteStep>()
+            steps += RouteStep(tr("Walk to the stop ", "Durağa yürü: ") + a.name.ifBlank { tr("the stop", "durak") }, fromLat, fromLon, "depart", "", 0)
+            val i1 = legs[0].coords.size
+            steps += RouteStep(tr("Take line $name to ", "$name hattına bin, in: ") + b.name.ifBlank { tr("the stop", "durak") } + tr(" ($stopsN stops)", " ($stopsN durak)"), a.lat, a.lon, "turn", "", i1.coerceAtMost(coords.size - 1))
+            val i2 = i1 + legs[1].coords.size
+            steps += RouteStep(tr("Get off and walk", "İn ve yürü"), b.lat, b.lon, "turn", "", i2.coerceAtMost(coords.size - 1))
+            steps += RouteStep(tr("You have arrived", "Vardınız"), toLat, toLon, "arrive", "", coords.size - 1)
+            val meters = (w1?.meters ?: 0.0) + rideM + (w2?.meters ?: 0.0)
+            return Route(coords, meters, legs.sumOf { it.seconds } + 300, steps, "transit", legs)
+    }
+
     private fun polyline6(e: String): List<DoubleArray> {
         val out = ArrayList<DoubleArray>(); var i = 0; var lat = 0L; var lon = 0L
         while (i < e.length) {
@@ -202,6 +365,13 @@ object MapNav {
         val a = JSONArray(); coords.forEach { a.put(JSONArray().put(it[0]).put(it[1])) }
         return JSONObject().put("type", "Feature").put("properties", JSONObject())
             .put("geometry", JSONObject().put("type", "LineString").put("coordinates", a)).toString()
+    }
+
+    /** Several lines in one feature (the bus rides or the walks of a transit trip). */
+    fun multiLineJson(parts: List<List<DoubleArray>>): String {
+        val a = JSONArray(); parts.forEach { p -> val l = JSONArray(); p.forEach { l.put(JSONArray().put(it[0]).put(it[1])) }; a.put(l) }
+        return JSONObject().put("type", "Feature").put("properties", JSONObject())
+            .put("geometry", JSONObject().put("type", "MultiLineString").put("coordinates", a)).toString()
     }
 
     fun pointJson(lat: Double, lon: Double, props: JSONObject = JSONObject()): JSONObject =

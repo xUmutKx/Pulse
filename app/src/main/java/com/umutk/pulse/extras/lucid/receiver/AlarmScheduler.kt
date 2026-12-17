@@ -80,9 +80,17 @@ class AlarmScheduler(private val context: Context) {
     fun calculateTriggerTimeMillis(
         hour24: Int,
         minute: Int,
-        daysOfWeek: Set<Int> = emptySet()
+        daysOfWeek: Set<Int> = emptySet(),
+        onDate: Long = 0L
     ): Long {
         val now = Calendar.getInstance()
+        if (onDate > 0L && daysOfWeek.isEmpty()) {
+            val day = Calendar.getInstance().apply {
+                timeInMillis = onDate
+                set(Calendar.HOUR_OF_DAY, hour24.coerceIn(0, 23)); set(Calendar.MINUTE, minute.coerceIn(0, 59)); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+            }
+            if (day.after(now)) return day.timeInMillis
+        }
         val target = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, hour24.coerceIn(0, 23))
             set(Calendar.MINUTE, minute.coerceIn(0, 59))
@@ -108,7 +116,7 @@ class AlarmScheduler(private val context: Context) {
 
     /** The next ring of [alarm] is skipped when it is switched on again ("Turn back on for Friday"); [clearSkip] forgets that. */
     fun skipNextRing(alarm: AlarmEntity) {
-        AlarmSkip.set(context, alarm.id, calculateTriggerTimeMillis(alarm.hour, alarm.minute, alarm.daysOfWeek))
+        AlarmSkip.set(context, alarm.id, calculateTriggerTimeMillis(alarm.hour, alarm.minute, alarm.daysOfWeek, alarm.onDate))
     }
     fun clearSkip(id: Int) = AlarmSkip.clear(context, id)
 
@@ -120,6 +128,7 @@ class AlarmScheduler(private val context: Context) {
 
         runCatching {
             val triggerAtMillis = AlarmSkip.adjust(context, alarm.id, alarm.hour, alarm.minute, alarm.daysOfWeek, calculateTriggerTimeMillis(
+                onDate = alarm.onDate,
                 hour24 = alarm.hour,
                 minute = alarm.minute,
                 daysOfWeek = alarm.daysOfWeek

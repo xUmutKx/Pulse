@@ -159,7 +159,7 @@ fun RecolorCard(pkg: String, sp: SharedPreferences) {
             Box(Modifier.padding(start = 8.dp)) { PSwitch(on, { setOn(it) }) }
         }
         // the automatic black (big white surfaces) of "every app automatically": on by default, shown and switched per app here
-        val autoAll = sp.getBoolean("lsp_auto", true)
+        val autoAll = sp.getBoolean("lsp_auto", false)
         var autoOn by remember(pkg) { mutableStateOf(autoAll && pkg !in (sp.getStringSet("lsp_auto_off", emptySet()) ?: emptySet())) }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -174,7 +174,7 @@ fun RecolorCard(pkg: String, sp: SharedPreferences) {
             }, enabled = autoAll)
         }
         // dark web pages (WebDark): on by default in every app, switched off per app here
-        val wdAll = sp.getBoolean(WebDark.KEY, true)
+        val wdAll = sp.getBoolean(WebDark.KEY, false)
         var wdOn by remember(pkg) { mutableStateOf(wdAll && pkg !in (sp.getStringSet(WebDark.OFF, emptySet()) ?: emptySet())) }
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {

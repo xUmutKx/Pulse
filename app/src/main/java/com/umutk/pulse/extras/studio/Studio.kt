@@ -88,6 +88,8 @@ object StudioFile {
     /** A new blank canvas: width, height, background ARGB. */
     var blank by mutableStateOf<IntArray?>(null)
     val isOpen get() = uri != null || blank != null
+    /** The file came from another app (the music player's "Edit in Studio", a share): Back from it leaves the Studio at once, to that app. */
+    @Volatile var direct = false
     fun close() { uri = null; blank = null }
     /** The frame picked in New project, given to the next video opened in FilmCraft (null: none). */
     var pendingAspect: String? = null
@@ -134,6 +136,7 @@ internal fun nameOf(c: Context, u: Uri): String = runCatching {
 /** Opens [u] in the Studio and brings the Studio up (from the gallery, the video player or the music player). */
 fun studioLaunch(c: Context, u: Uri) {
     studioOpen(c, u)
+    StudioFile.direct = true
     // the Studio on its own, full page (its own window and look, not inside Pulse's sidebar); its first-run screen is skipped, a file is already open
     runCatching { com.umutk.pulse.setIntroSeen(c, "studio") }
     // the file goes with the intent too: Photos and the video player run in their own process, where the Studio's in-memory file is not seen
@@ -268,7 +271,7 @@ fun StudioScreen(back: () -> Unit, app: String = "") {
     var newFilm by remember { mutableStateOf(false) }
     fun newFile(key: String) { when (key) { "photo" -> newPhoto = true; "sound" -> rec = true; else -> newFilm = true } }
     // the house button: from a file to its app's Home, from an app's Home to the Studio (or out, when the app runs on its own)
-    val home: () -> Unit = { if (StudioFile.isOpen) StudioFile.close() else if (app.isEmpty() && cur.isNotEmpty()) cur = "" else back() }
+    val home: () -> Unit = { if (StudioFile.isOpen && StudioFile.direct) { StudioFile.direct = false; StudioFile.close(); back() } else if (StudioFile.isOpen) StudioFile.close() else if (app.isEmpty() && cur.isNotEmpty()) cur = "" else back() }
     // Back always walks the same steps as the house button, and on the Studio's own start page it leaves at once
     androidx.activity.compose.BackHandler(true) { home() }
     // a file left open when the Studio was closed is not opened again the next time (Back landed on that editor's page, not out)

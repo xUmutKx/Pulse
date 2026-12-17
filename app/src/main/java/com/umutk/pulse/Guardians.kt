@@ -318,12 +318,18 @@ fun StorageGuardian() {
     // TreeSize-style: start at the shared storage, tap a folder to see what is inside it, "Up" goes back
     val top = remember { Environment.getExternalStorageDirectory() }
     var here by remember { mutableStateOf(top) }
+    // the last measure of each folder is kept, so the page shows it at once and measures again quietly behind it
     LaunchedEffect(here) {
-        folders = null
-        folders = withContext(Dispatchers.IO) { try { Hw.childSizes(here) } catch (e: Throwable) { emptyList() } }
+        folders = SizeIndex.get(ctx, here.path)
+        val fresh = withContext(Dispatchers.IO) { try { Hw.childSizes(here) } catch (e: Throwable) { emptyList() } }
+        folders = fresh; if (fresh.isNotEmpty()) SizeIndex.put(ctx, here.path, fresh)
     }
     LaunchedEffect(Unit) {
-        if (root) apps = withContext(Dispatchers.IO) { Guard.appData() }
+        if (root) {
+            apps = SizeIndex.get(ctx, "#apps")
+            val fresh = withContext(Dispatchers.IO) { Guard.appData() }
+            apps = fresh; if (fresh.isNotEmpty()) SizeIndex.put(ctx, "#apps", fresh)
+        }
     }
     LaunchedEffect(Unit) {
         var prev: Pair<Long, Long>? = null
@@ -549,5 +555,22 @@ fun StorageDonutCard() {
                 }
             }
         }
+    }
+}
+
+
+/** The sizes measured last time, per folder (and "#apps" for the apps by data), kept on the phone so the Storage page opens without waiting. */
+internal object SizeIndex {
+    private fun sp(c: android.content.Context) = c.getSharedPreferences("size_index", android.content.Context.MODE_PRIVATE)
+    fun get(c: android.content.Context, key: String): List<Pair<String, Long>>? = runCatching {
+        val a = org.json.JSONArray(sp(c).getString(key, null) ?: return null)
+        (0 until a.length()).map { val o = a.getJSONArray(it); o.getString(0) to o.getLong(1) }
+    }.getOrNull()
+    fun put(c: android.content.Context, key: String, l: List<Pair<String, Long>>) {
+        val a = org.json.JSONArray(); l.take(40).forEach { (n, v) -> a.put(org.json.JSONArray().put(n).put(v)) }
+        val e = sp(c).edit().putString(key, a.toString())
+        // a few hundred folders at most: the oldest keys go when it grows past that
+        if (sp(c).all.size > 300) sp(c).all.keys.take(50).forEach { e.remove(it) }
+        e.apply()
     }
 }

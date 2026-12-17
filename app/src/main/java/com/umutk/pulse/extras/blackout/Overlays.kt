@@ -99,17 +99,35 @@ object Overlays {
         }.toMap()
 
     fun saveOverride(sp: android.content.SharedPreferences, pkg: String, name: String, color: Int?) {
+        sp.edit().remove("ovok_$pkg").apply()
         val m = overrides(sp, pkg).toMutableMap()
         if (color == null) m.remove(name) else m[name] = color
         sp.edit().putString("ov_$pkg", m.entries.joinToString(";") { "${it.key}=%06x".format(it.value and 0xFFFFFF) }).apply()
     }
 
     /** When an app with hand-set colors comes to the front and its overlays are gone (reboot, or Android dropped them), they are made again. */
+    /**
+     * Checked once per package while Pulse runs (overlays only go away on a reboot or an app update, and Pulse starts again after a reboot).
+     * It used to run `cmd overlay list` on every switch to the app and, when some colours had never taken (count below the wanted number),
+     * to enable every overlay again each time: the app's resources were rebuilt, its screen went fully black for a moment and the phone lagged.
+     * Now it is made again only when the overlays really dropped below what was reached last time.
+     */
+    private val checked = java.util.concurrent.ConcurrentHashMap<String, Int>()
     fun reapply(sp: android.content.SharedPreferences, pkg: String) {
         val o = overrides(sp, pkg)
-        if (o.isEmpty() || activeCount(pkg) >= o.size) return
+        if (o.isEmpty()) return
+        val sig = o.hashCode()
+        if (checked[pkg] == sig) return
+        checked[pkg] = sig
+        val reached = sp.getInt("ovok_$pkg", o.size).coerceAtMost(o.size)
+        val now = activeCount(pkg)
+        if (now >= reached) return
         apply(pkg, o.toList())
+        runCatching { sp.edit().putInt("ovok_$pkg", activeCount(pkg)).apply() }
     }
+
+    /** The user changed this app's colours: the next switch to it checks again. */
+    fun recheck(pkg: String) { checked.remove(pkg) }
 
     /** How many BlackOut overlays of [pkg] are enabled right now. */
     fun activeCount(pkg: String): Int {
@@ -129,6 +147,7 @@ object Overlays {
 
     /** Turns the app's BlackOut overlays on again (its hand-set colors are kept) or off, and restarts the app so the change shows. */
     fun setEnabled(pkg: String, on: Boolean) {
+        recheck(pkg)
         if (on) reapply(prefs ?: return, pkg) else remove(pkg)
         forceStop(pkg)
     }

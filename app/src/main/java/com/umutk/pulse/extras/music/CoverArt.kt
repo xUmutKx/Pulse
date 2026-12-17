@@ -93,7 +93,8 @@ object CoverArt {
      * [person]: a picture of a person with no background (from the net, when that setting is on) used in the scenes in place of the drawn figure.
      */
     fun make(t: Track, size: Int = 512, variant: Int = 0, pick: Pick? = null, person: Bitmap? = null): Bitmap {
-        val base = (t.shownArtist() + "|" + (t.album ?: t.title).orEmpty()).hashCode().toLong()
+        // each song its own cover, named with its own title and artist: the album tag is often the folder's name ("Download", "Music"), which every song of the folder shared
+        val base = (t.shownArtist() + "|" + t.displayName() + "|song").hashCode().toLong()
         // a new variant is a new random stream, so nothing of the last cover carries over
         val r = Random(base * 1_000_003L + variant * 7_919L + 17)
         val g = pick?.genre ?: genreOf(t)
@@ -107,7 +108,7 @@ object CoverArt {
         val scene = pick?.scene ?: (if (variant == 0) CoverLedger.kindFor(base.toString(), pool.distinct(), r) else null) ?: pool[r.nextInt(pool.size)]
         if (scene in CoverScenes.KINDS) {
             val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-            val name = (t.album?.takeIf { it.isNotBlank() && pick?.title != false } ?: t.displayName()).take(30)
+            val name = t.displayName().take(30)
             CoverScenes.draw(scene, Canvas(out), size.toFloat(), pal, r, if (pick?.title == false) "" else name, if (pick?.title == false) "" else t.shownArtist().take(36))
             return out
         }
@@ -461,7 +462,7 @@ object CoverArt {
      * [bottom] keeps them in the lower part (the graphic covers), else at the top.
      */
     private fun shapedTitle(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, bottom: Boolean) {
-        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()).take(24)
+        val name = t.displayName().take(24)
         val artist = t.shownArtist().take(30)
         val face = faces[r.nextInt(faces.size)]
         val ink = if (lum(pal[0]) + lum(pal[1]) > .9f) 0xFF161616.toInt() else Color.WHITE
@@ -510,7 +511,7 @@ object CoverArt {
 
     /** The words of a scene, set as on an album: the artist large at the top, the name small under it, or both small in a corner, or the name across the bottom. */
     private fun albumTitle(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, scene: Int) {
-        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()).take(30)
+        val name = t.displayName().take(30)
         val artist = t.shownArtist().take(30)
         val ink = Color.WHITE
         val face = faces[r.nextInt(faces.size)]
@@ -693,7 +694,7 @@ object CoverArt {
     )
 
     private fun title(c: Canvas, s: Float, t: Track, pal: IntArray, r: Random, layout: Int) {
-        val name = (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()).take(30)
+        val name = t.displayName().take(30)
         val artist = t.shownArtist().take(36)
         // the words in the palette's light colour when it reads on the background, else in white or near-black (a light palette's background is light)
         val ink = if (contrast(pal[4], pal[0]) >= 3f && contrast(pal[4], pal[1]) >= 3f) pal[4] else if (lum(pal[0]) + lum(pal[1]) > .9f) 0xFF161616.toInt() else Color.WHITE

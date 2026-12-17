@@ -71,7 +71,7 @@ internal object CoverArtClassic {
             c.restore()
         }
         // layer 3: the name of the song (or the album) and the artist, in one of a few styles
-        title(c, s, (t.album?.takeIf { it.isNotBlank() } ?: t.displayName()), t.shownArtist(), pal, r, g)
+        title(c, s, t.displayName(), t.shownArtist(), pal, r, g)
         return bmp
     }
 

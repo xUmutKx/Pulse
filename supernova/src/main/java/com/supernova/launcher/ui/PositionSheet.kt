@@ -9,13 +9,13 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.supernova.launcher.R
 import com.supernova.launcher.data.Pref
 
 /**
  * Pulse: the places of the dock and of the home's apps, set over the real home screen. Each slider writes its setting as it moves, so
- * the home under the sheet moves with it (no dimming, the sheet stays low); the settings page's sliders are the same values.
+ * the home under the panel moves with it. The panel hangs from the top of the screen (no dimming), so the dock and the bottom of the
+ * grid stay in view while they change; the settings page's sliders are the same values.
  */
 object PositionSheet {
     const val EXTRA = "pulse_positions"
@@ -43,9 +43,6 @@ object PositionSheet {
             setPadding(dp(20), dp(12), dp(20), dp(20))
             background = GradientDrawable().apply { setColor(bg); cornerRadii = floatArrayOf(dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), 0f, 0f, 0f, 0f) }
         }
-        box.addView(android.view.View(a).apply {
-            background = GradientDrawable().apply { setColor(Color.argb(90, Color.red(fg), Color.green(fg), Color.blue(fg))); cornerRadius = dp(2).toFloat() }
-        }, LinearLayout.LayoutParams(dp(36), dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL; bottomMargin = dp(12) })
 
         fun row(title: Int, min: Int, max: Int, start: Int, unit: (Int) -> String, set: (Int) -> Unit) {
             val label = TextView(a).apply { setTextColor(fg); textSize = 14f }
@@ -62,7 +59,21 @@ object PositionSheet {
                 })
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(40)))
         }
+        fun toggle(title: Int, start: Boolean, set: (Boolean) -> Unit) {
+            box.addView(android.widget.Switch(a).apply {
+                text = a.getString(title)
+                setTextColor(fg)
+                textSize = 14f
+                isChecked = start
+                setOnCheckedChangeListener { _, on -> set(on) }
+            }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(4) })
+        }
         val dpUnit = { v: Int -> "$v dp" }
+        val plain = { v: Int -> "$v" }
+        // the grid and the dock's slots first: the change shows right away on the home under the panel
+        row(R.string.grid_cols, 2, com.supernova.launcher.data.GridLimits.DESKTOP_BIG, prefs.gridCols, plain) { viewModel.set(Pref.gridCols, it) }
+        row(R.string.grid_rows, 2, com.supernova.launcher.data.GridLimits.DESKTOP_BIG, prefs.gridRows, plain) { viewModel.set(Pref.gridRows, it) }
+        row(R.string.dock_count, 3, com.supernova.launcher.data.GridLimits.DOCK_BIG, prefs.dockCount, plain) { viewModel.set(Pref.dockCount, it) }
         row(R.string.dock_lift, 0, 30, prefs.dockLift, { "%$it" }) { viewModel.set(Pref.dockLift, it) }
         row(R.string.dock_padding_v, 0, 48, prefs.dockPaddingV, dpUnit) { viewModel.set(Pref.dockPaddingV, it) }
         row(R.string.desktop_offset_v, -48, 48, prefs.desktopOffsetV, dpUnit) { viewModel.set(Pref.desktopOffsetV, it) }
@@ -76,19 +87,39 @@ object PositionSheet {
         row(R.string.dock_icon_scale, 70, 200, (prefs.dockIconScale * 100f).toInt(), pct) { viewModel.set(Pref.dockIconScale, it / 100f) }
         row(R.string.label_size, 9, 18, prefs.labelSize, { "$it sp" }) { viewModel.set(Pref.labelSize, it) }
         row(R.string.widget_padding, 0, 24, prefs.widgetPadding, dpUnit) { viewModel.set(Pref.widgetPadding, it) }
+        toggle(R.string.dock_overlay, prefs.dockOverlay) { viewModel.set(Pref.dockOverlay, it) }
+        toggle(R.string.show_labels, prefs.showLabels) { viewModel.set(Pref.showLabels, it) }
+        toggle(R.string.dock_labels, prefs.dockLabels) { viewModel.set(Pref.dockLabels, it) }
 
-        val dialog = BottomSheetDialog(a)
+        // a close button at the end of the rows: with touches passing through, a tap outside no longer closes the panel
+        box.addView(TextView(a).apply {
+            text = a.getString(R.string.ok)
+            setTextColor(fg)
+            textSize = 15f
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply { setColor(Color.argb(40, Color.red(fg), Color.green(fg), Color.blue(fg))); cornerRadius = dp(22).toFloat() }
+        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(44)).apply { topMargin = dp(16) })
+        val closeButton = box.getChildAt(box.childCount - 1)
+        val dialog = android.app.Dialog(a)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
         OpenDialogs.track(dialog)
-        // the rows scroll inside a sheet that keeps most of the home screen in view
-        val scroll = android.widget.ScrollView(a).apply {
-            addView(box)
-            layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (a.resources.displayMetrics.heightPixels * 0.42f).toInt())
-        }
+        // the rows scroll inside a panel at the top, so the dock and the grid's bottom rows stay in view under it
+        val panelH = (a.resources.displayMetrics.heightPixels * 0.42f).toInt()
+        val scroll = android.widget.ScrollView(a).apply { addView(box) }
         box.background = null
-        scroll.background = GradientDrawable().apply { setColor(bg); cornerRadii = floatArrayOf(dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), 0f, 0f, 0f, 0f) }
-        dialog.setContentView(scroll)
-        (scroll.parent as? android.view.View)?.setBackgroundColor(Color.TRANSPARENT)
-        dialog.window?.setDimAmount(0f)
+        scroll.background = GradientDrawable().apply { setColor(bg); cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat()) }
+        dialog.setContentView(scroll, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, panelH))
+        dialog.setCanceledOnTouchOutside(true)
+        dialog.window?.apply {
+            setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, panelH)
+            setGravity(Gravity.TOP)
+            setDimAmount(0f)
+            clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            // touches below the panel reach the home screen, so the dock can be looked at and swiped while it changes
+            addFlags(android.view.WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+        }
+        closeButton.setOnClickListener { dialog.dismiss() }
         // closed: back to the settings, on the same page and at the Positions row
         dialog.setOnDismissListener {
             runCatching {
@@ -97,7 +128,6 @@ object PositionSheet {
                     .putExtra(com.supernova.launcher.SettingsActivity.EXTRA_HIGHLIGHT_TITLE_RES, R.string.positions_live))
             }
         }
-        dialog.window?.navigationBarColor = bg
         dialog.show()
     }
 }

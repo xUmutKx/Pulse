@@ -28,16 +28,18 @@ data class PItem(val kind: String, val a: String = "", val b: String = "", val l
 }
 
 /** One panel. type: items (the person's own icons), apps (every app), contacts (favourite contacts), recents (recent apps), tools (quick switches),
- *  music (what is playing), widgets (home-screen widgets). [rows] / [cols] 0 = the defaults of the look settings. */
+ *  music (what is playing), widgets (home-screen widgets). [rows] / [cols] 0 = the defaults of the look settings.
+ *  [style]: how items, tools and contacts are laid out: grid (round icons), cards (an icon and its name on a card) or list (one row each). */
 data class Panel(val id: String, val name: String, val type: String, val items: List<PItem> = emptyList(), val widgets: List<Int> = emptyList(),
-                 val cols: Int = 0, val on: Boolean = true) {
-    fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("type", type).put("cols", cols).put("on", on)
+                 val cols: Int = 0, val on: Boolean = true, val width: Int = 0, val style: String = "grid") {
+    fun json(): JSONObject = JSONObject().put("id", id).put("name", name).put("type", type).put("cols", cols).put("on", on).put("width", width).put("style", style)
         .put("items", JSONArray().apply { items.forEach { put(it.json()) } })
         .put("widgets", JSONArray().apply { widgets.forEach { put(it) } })
     companion object {
         fun of(o: JSONObject): Panel = Panel(o.optString("id", System.nanoTime().toString(36)), o.optString("name"), o.optString("type", "items"),
             o.optJSONArray("items")?.let { a -> (0 until a.length()).mapNotNull { runCatching { PItem.of(a.getJSONObject(it)) }.getOrNull() } }.orEmpty(),
-            o.optJSONArray("widgets")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(), o.optInt("cols", 0), o.optBoolean("on", true))
+            o.optJSONArray("widgets")?.let { a -> (0 until a.length()).map { a.optInt(it) } }.orEmpty(), o.optInt("cols", 0), o.optBoolean("on", true), o.optInt("width", 0),
+            o.optString("style", "grid").ifEmpty { "grid" })
     }
 }
 
@@ -103,14 +105,25 @@ object PanelsCfg {
     var textColor by mutableIntStateOf(0xFFFFFFFF.toInt())
     var accentColor by mutableIntStateOf(0xFF4CC2FF.toInt())
     var blur by mutableIntStateOf(40)            // px radius of the blur behind (Android 12+)
-    var dim by mutableFloatStateOf(.35f)         // how dark the screen behind gets
+    var dim by mutableFloatStateOf(0f)         // how dark the screen behind gets
     var corner by mutableIntStateOf(24)          // dp
     var border by mutableStateOf(true)
+    var panelY by mutableFloatStateOf(0f)         // where the panel stands, 0 top … 1 bottom (upright)
+    var panelYLand by mutableFloatStateOf(0f)     // the same in landscape, set apart
+    const val MIN_W = 96                         // dp: the old 80 was too narrow to use
+    /** The width of one panel: its own, else the default of its kind (widgets 109, clipboard 140), else the shared width. */
+    fun widthOf(p: Panel?): Int = when {
+        p == null -> panelWidth
+        p.width > 0 -> p.width
+        p.type == "widgets" -> 109
+        p.type == "clipboard" -> 140
+        else -> panelWidth
+    }
     var panelWidth by mutableIntStateOf(220)     // dp (narrower by default: the owner found 300 far too wide)
     var panelHeight by mutableFloatStateOf(.9f) // part of the screen's height
     var anim by mutableStateOf("slide")          // slide / fade / scale / rotation / book / none
     var animMs by mutableIntStateOf(260)
-    var cols by mutableIntStateOf(4)
+    var cols by mutableIntStateOf(5)
     var iconSize by mutableIntStateOf(48)        // dp
     var iconShape by mutableStateOf("squircle")  // original / circle / squircle / rounded / square / teardrop
     var iconPack by mutableStateOf("")           // an installed icon pack's package, "" none
@@ -166,8 +179,8 @@ object PanelsCfg {
         contactTap = p.getString("contactTap", "call") ?: "call"
         theme = p.getString("theme", "black") ?: "black"; bgColor = p.getInt("bgColor", 0xFF000000.toInt()); bgAlpha = p.getFloat("bgAlpha", 1f)
         textColor = p.getInt("textColor", 0xFFFFFFFF.toInt()); accentColor = p.getInt("accentColor", 0xFF4CC2FF.toInt()); blur = p.getInt("blur", 40)
-        dim = p.getFloat("dim", .35f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth2", 220)
-        panelHeight = p.getFloat("panelHeight", .9f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 4)
+        dim = p.getFloat("dim2", 0f); corner = p.getInt("corner", 24); border = p.getBoolean("border", true); panelWidth = p.getInt("panelWidth2", 220).coerceAtLeast(MIN_W); panelY = p.getFloat("panelY", 0f); panelYLand = p.getFloat("panelYLand", 0f)
+        panelHeight = p.getFloat("panelHeight", .9f); anim = p.getString("anim", "slide") ?: "slide"; animMs = p.getInt("animMs", 260); cols = p.getInt("cols", 5)
         iconSize = p.getInt("iconSize", 48); iconShape = p.getString("iconShape", "squircle") ?: "squircle"; iconPack = p.getString("iconPack", "") ?: ""
         themedIcons = p.getBoolean("themedIcons", false); labels = p.getBoolean("labels", true); labelSize = p.getInt("labelSize", 12)
         labelLines = p.getInt("labelLines", 1); spacing = p.getInt("spacing", 10)
@@ -215,7 +228,7 @@ object PanelsCfg {
             .putBoolean("lockItems", lockItems).putString("appSort", appSort).putStringSet("hiddenApps", hiddenApps).putBoolean("quickSearch", quickSearch)
             .putString("contactTap", contactTap)
             .putString("theme", theme).putInt("bgColor", bgColor).putFloat("bgAlpha", bgAlpha).putInt("textColor", textColor).putInt("accentColor", accentColor)
-            .putInt("blur", blur).putFloat("dim", dim).putInt("corner", corner).putBoolean("border", border).putInt("panelWidth2", panelWidth)
+            .putInt("blur", blur).putFloat("dim2", dim).putInt("corner", corner).putBoolean("border", border).putInt("panelWidth2", panelWidth).putFloat("panelY", panelY).putFloat("panelYLand", panelYLand)
             .putFloat("panelHeight", panelHeight).putString("anim", anim).putInt("animMs", animMs).putInt("cols", cols).putInt("iconSize", iconSize)
             .putString("iconShape", iconShape).putString("iconPack", iconPack).putBoolean("themedIcons", themedIcons).putBoolean("labels", labels)
             .putInt("labelSize", labelSize).putInt("labelLines", labelLines).putInt("spacing", spacing)

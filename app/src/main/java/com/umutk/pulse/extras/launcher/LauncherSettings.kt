@@ -141,7 +141,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
         }
         // the looks themselves, as pictures of their home screens, at the top: one tap switches the launcher (no dialog to find first)
         if (cat.isEmpty()) {
-            val winIds = listOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal")
+            val winIds = listOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal", "kali", "debian", "ubuntu", "linuxmint")
             val nova = LauncherPrefs.look == "material" || LauncherPrefs.look == "amoled"
             val cards = listOf(Triple("amoled", "Supernova", nova)) + LauncherLooks.all.filter { it.id in winIds }.map { Triple(it.id, tr(it.nameEn, it.nameTr), it.id == LauncherPrefs.look) }
             var curLook by remember { mutableStateOf(LauncherPrefs.look) }
@@ -189,8 +189,10 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                     runCatching {
                         val out = java.io.File(ctx.filesDir, "launcher_custom_wall_" + System.currentTimeMillis() + ".img")
                         ctx.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
-                        ctx.filesDir.listFiles { f -> f.name.startsWith("launcher_custom_wall_") && f != out }?.forEach { it.delete() }
-                        android.os.Handler(android.os.Looper.getMainLooper()).post { LauncherPrefs.wallFile = out.path; save() }
+                        // only the picture this look had is replaced: the other looks keep theirs (each look remembers its own)
+                        val prev = LauncherPrefs.wallFile
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { LauncherPrefs.wallFile = out.path; save(); PhoneWall.sync(ctx, LauncherPrefs.look)
+                            if (prev.contains("launcher_custom_wall_") && prev != out.path) runCatching { java.io.File(prev).delete() } }
                     }
                 }.start()
             }
@@ -701,6 +703,7 @@ internal fun AppCheckDialog(title: String, initial: List<String>, max: Int, onDi
 /** A little picture of a launcher look's home screen: its wallpaper colours, its taskbar or dock, a few icons. */
 @Composable
 internal fun LookPicture(id: String, modifier: Modifier) {
+    if (id in LINUX_LOOKS) { LinuxLookPicture(id, modifier); return }
     val bg: Brush; val bar: Color?; val tiles: List<Color>
     when {
         id == "win11" -> { bg = Brush.verticalGradient(listOf(Color(0xFF0B1A33), Color(0xFF0A2A8A), Color(0xFF1F5BFF))); bar = Color(0xCC202020); tiles = listOf(Color(0xFF0078D4), Color(0xFF8764B8)) }
@@ -740,7 +743,7 @@ fun LauncherLookDialog(openHome: Boolean = false, onClose: () -> Unit) {
             val itemW = ((maxWidth - 16.dp) / 3).coerceIn(56.dp, 110.dp)
             // Supernova (the Material and AMOLED looks in one) first; the Windows looks (and the Terminal) wait in a folded group.
             // One UI and ColorOS are not listed: they stay reachable from Pulse's terminal ("launcher look oneui").
-            val winIds = setOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal")
+            val winIds = setOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal", "kali", "debian", "ubuntu", "linuxmint")
             val winLooks = LauncherLooks.all.filter { it.id in winIds }
             @Composable
             fun Card(id: String, en: String, trName: String, sel: Boolean, pickId: String) {

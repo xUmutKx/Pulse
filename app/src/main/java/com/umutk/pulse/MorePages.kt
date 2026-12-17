@@ -140,17 +140,6 @@ fun DashboardPage(onOpen: (String) -> Unit = {}) {
                 }
             }
         }
-        // SetEdit: the system settings editor, one tap from the overview
-        if (BuildConfig.APP_CORE) PCard(Modifier.fillMaxWidth().clickable { onOpen("setedit") }) {
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                PIcon("tune", T.text, 20.dp)
-                Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                    Text("SetEdit", color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Text(tr("System, secure and global settings", "Sistem, güvenli ve genel ayarlar"), color = T.sub, fontSize = 12.sp)
-                }
-                PIcon("chevronRight", T.sub, 18.dp)
-            }
-        }
         PCard {
             Text("Processor history (60 s)", color = T.sub, fontSize = 12.sp)
             Graph(listOf(h["cpu"].orEmpty()), listOf(resColor("cpu")), 100f, height = 70.dp)
@@ -239,6 +228,7 @@ fun BatteryPage() {
         // the level as a big ring with the percentage inside, then which apps used the battery
         com.umutk.pulse.features.BatteryRingCard()
         com.umutk.pulse.features.BatteryAppsCard()
+        com.umutk.pulse.features.PerfLogCard()
         // the charging power is part of the battery, not a tool of its own
         com.umutk.pulse.extras.charging.ChargingPowerSection()
         PCard {
@@ -257,8 +247,7 @@ fun NetworkPage() {
     val scope = rememberCoroutineScope()
     val openTool = com.umutk.pulse.LocalOpenTool.current
     LiveSections("Network", 4000, top = {
-        // the graph opens the two network tools: they are reached from here only
-        com.umutk.pulse.features.NetAccessCard()
+        // the graph opens the two network tools: they are reached from here only (the device count and per-app access card is gone from here)
         PCard(Modifier.clickable { openTool("netusage") }) {
             Graph(listOf(h["down"].orEmpty(), h["up"].orEmpty()), listOf(resColor("net"), resColor("gpu")), maxOf(1024f, (h["down"].orEmpty() + h["up"].orEmpty()).maxOrNull() ?: 1f) * 1.2f, height = 80.dp)
             Text("Orange: download · Blue: upload", color = T.sub, fontSize = 11.sp)
@@ -277,6 +266,7 @@ fun NetworkPage() {
         PButton(tr("Network lab", "Ağ laboratuvarı"), Modifier.fillMaxWidth()) { openTool("netlab") }
         }
         com.umutk.pulse.features.PortalLoginCard()
+        com.umutk.pulse.features.HotspotPortalCard()
         NetworksSection()
     }) { Hw.network(it) }
 }
