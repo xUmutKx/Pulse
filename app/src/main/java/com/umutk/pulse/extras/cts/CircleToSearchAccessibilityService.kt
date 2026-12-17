@@ -1259,6 +1259,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
                                 return
                             }
                             val copy = com.umutk.pulse.extras.cts.utils.ImageUtils.uprightShot(this@CircleToSearchAccessibilityService, copy0)
+                            // a protected app gave a black picture: root's screencap, or no picture (the app shows under the search)
+                            if (CtsSecureShot.looksBlank(copy)) { secureFallback(searchModeOverride); return }
                             
                             // Store in Repository (In-Memory)
                             BitmapRepository.setScreenshot(copy)
@@ -1286,10 +1288,33 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
 
                     override fun onFailure(errorCode: Int) {
                         android.util.Log.e("CircleToSearch", "Screenshot failed with error code: $errorCode")
+                        // a secure window (or any refusal): the search still opens, on root's picture or over the live app
+                        secureFallback(searchModeOverride)
                     }
                 }
             )
         }
+    }
+
+    /** No usable capture: root's screencap when there is root, else the search opens with no picture so the app stays visible under it. */
+    private fun secureFallback(searchModeOverride: Boolean?) {
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        Thread {
+            val shot = CtsSecureShot.viaRoot()
+            main.post {
+                BitmapRepository.setScreenshot(shot)
+                if (shot != null) {
+                    val ocrScanState = InstantOcrStore.beginScan(shot)
+                    instantScanJob?.cancel()
+                    instantScanJob = instantOcrScope.launch {
+                        val output = InstantOcrScanner.scan(applicationContext, shot) { ocrScanState.regions = it }
+                        ocrScanState.words = output?.words
+                        ocrScanState.done = true
+                    }
+                }
+                launchOverlay(searchModeOverride)
+            }
+        }.start()
     }
 
     fun launchOverlay(searchModeOverride: Boolean? = null) {

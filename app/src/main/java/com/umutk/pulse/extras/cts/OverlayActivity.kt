@@ -210,6 +210,8 @@ class OverlayActivity : ComponentActivity() {
             screenshotBitmap.value = bitmap
         } else {
             android.util.Log.e("CircleToSearch", "No bitmap in Repository")
+            // no picture (a protected app): the window stays clear and the app shows under the search, never an older capture
+            screenshotBitmap.value = null
         }
     }
     
