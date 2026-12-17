@@ -319,9 +319,10 @@ fun TerminalPage(windows: Boolean = false) {
         if (TermSession.asTermux) { if (c == "exit" || c == "sh") { TermSession.text += "$ $c\n"; TermSession.start(home, false) } else if (c == "clear") TermSession.text = "" else TermSession.send(c); return }
         // the Termux commands Pulse answers itself (storage links, open, clipboard, toast, vibrate, share, battery, Wi-Fi)
         if (TermuxBridge.builtin(ctx, c, home)) return
-        // "termux": the shell moves into Termux (root); pkg, apt and the programs Termux installs go there by themselves when it can
+        // "termux": the shell moves into the Termux app (root), only when asked by that word
         val first = c.substringBefore(' ')
-        if (c == "termux" || (first in TermuxBridge.TERMUX_CMDS && TermuxBridge.installed(ctx))) {
+        // pkg, apt and the programs they install are Pulse's own (TermPkg); only the word "termux" asks for the Termux app
+        if (c == "termux") {
             TermSession.text += "$ $c\n"
             if (Shell.root == true && TermSession.startTermux()) { TermSession.appendOut("Termux (root): Termux's own packages and commands; 'exit' comes back."); if (c != "termux") TermSession.send(c) ; return }
             if (c != "termux" && TermuxBridge.runCommand(ctx, c)) return

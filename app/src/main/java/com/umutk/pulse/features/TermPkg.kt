@@ -4,7 +4,8 @@ import android.content.Context
 import java.io.File
 
 /**
- * Pulse's own pkg / apt: Termux's packages (packages.termux.dev, termux-main) installed into Pulse's terminal without Termux.
+ * Pulse's own pkg / apt (no Termux app needed or used): the open package repository Termux publishes (packages.termux.dev, termux-main)
+ * is only the source of the files; Pulse resolves, downloads, checks, unpacks and runs them itself.
  *
  * The .deb files are fetched with their dependencies, checked by the SHA-256 the index gives, and unpacked from
  * data/data/com.termux/files/usr into Pulse's own prefix (files/pkg/usr). Android 10+ does not let an app execve a program it wrote,
