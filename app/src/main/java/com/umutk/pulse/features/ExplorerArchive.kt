@@ -908,7 +908,8 @@ private suspend fun arcThumb(ctx: android.content.Context, f: File, path: String
 private fun ArcFileRow(f: File, path: String, size: Long, name: String, sub: String, onClick: () -> Unit, onLong: () -> Unit) {
     val ctx = LocalContext.current
     val img = name.substringAfterLast('.', "").lowercase() in ARC_IMG
-    val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f, path) { if (img && FilesPrefs.thumbs) value = arcThumb(ctx, f, path, size) }
+    // keyed on the entry: a row reused for another entry (a folder opened, or back out of one) drops the last entry's picture at once
+    val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f, path) { value = null; if (img && FilesPrefs.thumbs) value = arcThumb(ctx, f, path, size) }
     Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
             val t = thumb

@@ -2844,6 +2844,8 @@ internal fun exThumb(f: File): ImageBitmap? {
     // then as the type icon, then as the picture, which made the list look broken while scrolling in AMOLED
     val first = remember(f.path, dark) { Thumbs.cached(f)?.let { if (dark) invertedCached(f.path, it) else it } }
     return produceState(first, f.path, dark) {
+        // produceState keeps its last value when its keys change: a reused row would show the previous file's picture (and stop there)
+        value = first
         if (value != null) return@produceState
         val base = Thumbs.cached(f) ?: Thumbs.load(ctx, f)
         value = if (dark && base != null) withContext(kotlinx.coroutines.Dispatchers.Default) { invertedPage(f.path, base) } else base
