@@ -69,9 +69,19 @@ object PortalLogin {
         val main = Handler(Looper.getMainLooper())
         runCatching {
             cm.registerNetworkCallback(req, object : ConnectivityManager.NetworkCallback() {
-                override fun onLost(network: Network) { tried -= network }
+                override fun onLost(network: Network) { tried -= network; opened -= network }
                 override fun onCapabilitiesChanged(network: Network, nc: NetworkCapabilities) {
                     if (!nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL)) return
+                    // no account saved: the sign-in page opens by itself, once per network (as a laptop does), unless turned off
+                    if ((user(c).isEmpty() || pass(c).isEmpty()) && sp(c).getBoolean("auto_open", true) && network !in opened) {
+                        opened += network
+                        Thread {
+                            val loc = probe(network)
+                            if (loc == null || loc == PROBE_FAILED) return@Thread
+                            main.post { openPage(c, loc) }
+                        }.start()
+                        return
+                    }
                     if (user(c).isEmpty() || pass(c).isEmpty() || running) return
                     val now = System.currentTimeMillis()
                     if (now - lastRun < 30_000L || network in tried) return
@@ -87,6 +97,19 @@ object PortalLogin {
             watching = true
         }
     }
+
+    /** Networks whose sign-in page was opened already. */
+    private val opened = java.util.Collections.synchronizedSet(HashSet<Network>())
+
+    /** Opens a Wi-Fi's sign-in page: the phone's own sign-in app when it takes the address, else the browser. */
+    private fun openPage(c: Context, url: String) {
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { c.startActivity(i) }.onFailure {
+            Toast.makeText(c, tr("Wi-Fi asks to sign in", "Wi-Fi giriş istiyor"), Toast.LENGTH_SHORT).show()
+        }
+    }
+    fun autoOpen(c: Context) = sp(c).getBoolean("auto_open", true)
+    fun setAutoOpen(c: Context, on: Boolean) = sp(c).edit().putBoolean("auto_open", on).apply()
 
     /** The Wi-Fi network (the one with the portal), or null. */
     fun wifi(c: Context): Network? {
