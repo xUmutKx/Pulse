@@ -462,8 +462,13 @@ fun openFileWithSystem(ctx: Context, f: File) {
             ctx.startActivity(Intent(ctx, com.umutk.pulse.features.HtmlViewActivity::class.java).setAction(Intent.ACTION_VIEW).setDataAndType(uri, "text/html").putExtra("path", f.absolutePath).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
             return@runCatching
         }
-        ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).putExtra("pulse_back", (ctx as? android.app.Activity)?.javaClass?.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+        if (f.extension.equals("apk", true)) { com.umutk.pulse.features.apkInstall(ctx, f); return@runCatching }
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).putExtra("pulse_back", (ctx as? android.app.Activity)?.javaClass?.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        // any kind of file opens: one no app claims by its type is offered to every app that opens files
+        if (ctx.packageManager.queryIntentActivities(view, 0).isEmpty())
+            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), f.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        else ctx.startActivity(view)
+    }.onFailure { android.widget.Toast.makeText(ctx, com.umutk.pulse.tr("No app opens this file", "Bu dosyayı açan uygulama yok"), android.widget.Toast.LENGTH_SHORT).show() }
 }
 
 /** The tabs of the Files bottom bar, picked and ordered in Settings (More always stays, so the rest is reachable). */

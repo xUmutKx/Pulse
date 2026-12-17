@@ -1036,6 +1036,14 @@ private fun apkExport(f: File): String {
     return tr("Saved $n APKs to Download/${out.name}", "$n APK Download/${out.name} içine kaydedildi")
 }
 
+/** The system's package installer that can take [i] (Google's or AOSP's), or null. */
+internal fun systemInstaller(ctx: android.content.Context, i: android.content.Intent): String? = runCatching {
+    ctx.packageManager.queryIntentActivities(i, 0).map { it.activityInfo }
+        .filter { (it.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 }
+        .sortedBy { if (it.packageName.contains("packageinstaller")) 0 else 1 }
+        .firstOrNull()?.packageName
+}.getOrNull()
+
 private fun uniqueDir(dir: File, name: String): File {
     var d = File(dir, name); var n = 2
     while (d.exists()) { d = File(dir, "$name ($n)"); n++ }
@@ -1043,11 +1051,13 @@ private fun uniqueDir(dir: File, name: String): File {
 }
 
 /** Starts the existing installer window; from the standalone Files app it is told to use the Files look. */
-private fun apkInstall(ctx: android.content.Context, f: File) {
+internal fun apkInstall(ctx: android.content.Context, f: File) {
     // lite, mini and the apps on their own have no installer of Pulse (its window stayed empty there): the phone's own installer opens the APK
     if (!com.umutk.pulse.BuildConfig.LOCAL_AI) {
         val sys = android.content.Intent(android.content.Intent.ACTION_VIEW).setDataAndType(androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f), "application/vnd.android.package-archive")
             .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        // straight to the phone's own installer: no chooser, and no third-party installer (SAI) picked up instead
+        systemInstaller(ctx, sys)?.let { sys.setPackage(it) }
         runCatching { ctx.startActivity(sys) }.onFailure { android.widget.Toast.makeText(ctx, tr("No installer found", "Yükleyici bulunamadı"), android.widget.Toast.LENGTH_SHORT).show() }
         return
     }

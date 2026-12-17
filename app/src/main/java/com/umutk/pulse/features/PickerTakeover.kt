@@ -27,6 +27,25 @@ object PickerTakeover {
 
     fun on(c: Context): Boolean = com.umutk.pulse.filesPrefs(c).getBoolean(KEY, false)
 
+    /**
+     * With root, Pulse's picker takes over by default: the first time root is seen (and the switch was never touched) it is turned on,
+     * so every app's "open a file" shows Pulse Files. Without root nothing changes (the phone's picker cannot be replaced then).
+     * Runs on its own thread.
+     */
+    fun autoOnce(c: Context) {
+        val app = c.applicationContext
+        val prefs = com.umutk.pulse.filesPrefs(app)
+        if (prefs.contains(KEY) || prefs.getBoolean("picker_takeover_auto_tried", false)) return
+        Thread {
+            runCatching {
+                if (com.umutk.pulse.Shell.root == null) com.umutk.pulse.Shell.detectRoot()
+                if (com.umutk.pulse.Shell.root != true) return@runCatching
+                prefs.edit().putBoolean("picker_takeover_auto_tried", true).apply()
+                set(app, true)
+            }
+        }.start()
+    }
+
     private fun requests(): List<Intent> = listOf(
         Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),
         Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),

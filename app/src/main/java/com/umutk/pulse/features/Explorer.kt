@@ -826,7 +826,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
         }
         // an APK and an app bundle (XAPK, APKS, APKM) ask first: details and Install (a bundle opened as a plain archive did nothing useful)
-        if (f.isFile && f.extension.lowercase() in setOf("apk", "xapk", "apks", "apkm")) { apkAsk = f; sel = emptySet(); return }
+        // a plain APK installs at once; a bundle (XAPK, APKS, APKM) shows its details and Install
+        if (f.isFile && f.extension.lowercase() == "apk") { recents = exAddRecent(ctx, f); sel = emptySet(); apkInstall(ctx, f); return }
+        if (f.isFile && f.extension.lowercase() in setOf("xapk", "apks", "apkm")) { apkAsk = f; sel = emptySet(); return }
         if (inDeskWindow && f.isFile && !isArchiveFile(f)) { recents = exAddRecent(ctx, f); com.umutk.pulse.extras.launcher.DesktopWindows.open("view:" + f.path, f.name); return }
         if (isArchiveFile(f)) { arcFile = f; arcCwd = ""; sel = emptySet(); return }
         // a video plays in Pulse's own player straight away; "Open as" holds the gallery and the other apps
