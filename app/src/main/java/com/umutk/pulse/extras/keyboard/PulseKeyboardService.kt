@@ -4744,11 +4744,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 }
             }
         // a word nothing is near (a slip the rule cannot reach): the bar is not left empty. A wider look for near words, and two words run together ("kşabye": "kısa bye")
-        val others2 = if (!fast && fix == null && others.size < 2 && lower.length >= 3 && !stretched && !keepCase) {
-            val wide = candCodes.flatMap { KeyboardDictionary.correct(it, lower, limit + 1.6f, tc) }.filter { it.word != lower && !KeyboardDictionary.isBanned(it.word) }
-                .sortedBy { it.cost }.distinctBy { it.word }.map { it.word }.filter { plausible(lower, it) }.take(3)
-            val pair = if (lower.length in 5..16) candCodes.firstNotNullOfOrNull { c0 -> looseSplit(c0, lower) } else null
-            (others + listOfNotNull(pair) + wide).distinct().filter { it != lower }
+        // several slips in one word: a word that is no word at all always gets the likeliest words a few slips away (common words first, by
+        // how often they are written less what the slips cost), even when the bar already had something
+        val unknownWord = lower.length >= 4 && !KeyboardDictionary.isKnown(lower) && KeyboardDictionary.userCount(lower) < 2
+        val others2 = if (!fast && fix == null && (others.size < 2 || unknownWord) && lower.length >= 3 && !stretched && !keepCase) {
+            val wide = candCodes.flatMap { c0 -> KeyboardDictionary.correct(c0, lower, limit + (if (lower.length >= 8) 2.2f else 1.6f), tc).map { c0 to it } }
+                .filter { (_, c) -> c.word != lower && !KeyboardDictionary.isBanned(c.word) && ' ' !in c.word }
+                .sortedByDescending { (c0, c) -> KeyboardDictionary.lexScore(c0, c.word) + 2f * KeyboardDictionary.userCount(c.word).coerceAtMost(5) - 3f * c.cost }
+                .map { it.second.word }.distinct().filter { plausible(lower, it) }.take(3)
+            if (unknownWord && others.size >= 2) (wide.take(2) + others).distinct().filter { it != lower }
+            else {
+                val pair = if (lower.length in 5..16) candCodes.firstNotNullOfOrNull { c0 -> looseSplit(c0, lower) } else null
+                (others + listOfNotNull(pair) + wide).distinct().filter { it != lower }
+            }
         } else others
         val emojis = if (KeyboardPrefs.emojiPredictions) EmojiData.suggestions(this@PulseKeyboardService, lower) else emptyList()
         val emoji = emojis.firstOrNull()
