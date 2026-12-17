@@ -936,6 +936,28 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
 
+    // the copy button's long-press menu: "Copy to…" / "Move to…" pick the folder, then the picked files go there
+    var copyMenu by remember { mutableStateOf(false) }
+    var copyToReq by remember { mutableStateOf<Pair<List<File>, Boolean>?>(null) }
+    val copyToPicker = androidx.activity.compose.rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.PickFolder()) { path ->
+        val req = copyToReq; copyToReq = null
+        if (!path.isNullOrBlank() && req != null) scope.launch {
+            val (files, move) = req; val dir = File(path)
+            note = withContext(Dispatchers.IO) { runCatching {
+                var n = 0
+                for (f in files) {
+                    var t = File(dir, f.name); var k = 2
+                    while (t.exists()) { t = File(dir, (if (f.isDirectory) f.name else f.nameWithoutExtension) + " ($k)" + (if (f.isDirectory || f.extension.isEmpty()) "" else "." + f.extension)); k++ }
+                    if (move && f.renameTo(t)) { n++; continue }
+                    if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t)
+                    if (move) f.deleteRecursively()
+                    n++
+                }
+                if (move) tr("$n moved to ${dir.name}", "$n öğe ${dir.name} içine taşındı") else tr("$n copied to ${dir.name}", "$n öğe ${dir.name} içine kopyalandı")
+            }.getOrElse { it.message ?: "Error" } }
+            refresh++
+        }
+    }
     var arcPasteNow: () -> Unit = {}
     // a physical keyboard: Ctrl+C / X / V copy, cut and paste the picked files into the folder on screen, Ctrl+A picks all, Delete deletes, F2 renames, Ctrl+N makes a folder,
     // Ctrl+F searches, F5 reads the folder again, Backspace or Alt+Left goes up, Esc drops the pick. While a field or a dialog is open the keys belong to it.
@@ -978,8 +1000,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             ThemedMenuItem(tr("Open archive", "Arşivi aç"), { onAction("open") }, iconKey = "zip")
             // one Extract: into a folder named after the archive
             ThemedMenuItem(tr("Extract to ${archive.nameWithoutExtension}/", "${archive.nameWithoutExtension}/ içine çıkar"), { onAction("named") }, iconKey = "extract")
+            ThemedMenuItem(tr("Extract here", "Buraya çıkar"), { onAction("here") }, iconKey = "extract")
+            ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
         } else {
-            ThemedMenuItem(tr("Choose destination for separate folders…", "Ayrı klasörler için hedef seç…"), { onAction("pick") }, iconKey = "openWith")
+            // each archive into a folder of its own name, right here (as 7-Zip's "Extract to *\\"), or all into a folder picked
+            ThemedMenuItem(tr("Extract each to its own folder (${archives.size})", "Her birini kendi klasörüne çıkar (${archives.size})"), { onAction("each") }, iconKey = "extract")
+            ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Delete originals", "Arşivleri sil"), Modifier.weight(1f), color = T.text, fontSize = 13.sp)
@@ -1046,7 +1072,29 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     runCatching { ctx.startActivity(i) }; sel = emptySet()
                 }, big = true) { ExGlyph(Icons.Outlined.Android, "installer", Look.accent, 24.dp) }
                 DenseSelSquare(T.text, { clip = Clip(picked, true); sel = emptySet(); note = tr("${picked.size} cut", "${picked.size} öğe kesildi") }, big = true) { ExIcon("cut", T.text, 24.dp) }
-                DenseSelSquare(T.text, { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }, big = true, onLong = { exCopy(ctx, picked.joinToString("\n") { it.path }); note = tr("Path copied", "Yol kopyalandı") }) { ExIcon("copy", T.text, 24.dp) }
+                Box {
+                    DenseSelSquare(T.text, { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }, big = true, onLong = { copyMenu = true }) { ExIcon("copy", T.text, 24.dp) }
+                    // held: everything copying does, as the archive button's menu
+                    ThemedMenu(copyMenu, { copyMenu = false }) {
+                        val items = picked
+                        ThemedMenuItem(tr("Copy", "Kopyala"), { copyMenu = false; clip = Clip(items, false); sel = emptySet(); note = tr("${items.size} copied", "${items.size} öğe kopyalandı") }, iconKey = "copy")
+                        ThemedMenuItem(tr("Cut", "Kes"), { copyMenu = false; clip = Clip(items, true); sel = emptySet(); note = tr("${items.size} cut", "${items.size} öğe kesildi") }, iconKey = "cut")
+                        ThemedMenuItem(tr("Copy to…", "Şuraya kopyala…"), { copyMenu = false; copyToReq = items to false; sel = emptySet(); copyToPicker.launch(Unit) }, iconKey = "folder")
+                        ThemedMenuItem(tr("Move to…", "Şuraya taşı…"), { copyMenu = false; copyToReq = items to true; sel = emptySet(); copyToPicker.launch(Unit) }, iconKey = "move")
+                        ThemedMenuItem(tr("Duplicate here", "Burada çoğalt"), { copyMenu = false; sel = emptySet(); scope.launch {
+                            note = withContext(Dispatchers.IO) { runCatching {
+                                items.forEach { f ->
+                                    val base = if (f.isDirectory) f.name else f.nameWithoutExtension; val ext = if (f.isDirectory || f.extension.isEmpty()) "" else "." + f.extension
+                                    var n = 1; var t: File
+                                    do { t = File(f.parentFile, "$base (${if (n == 1) tr("copy", "kopya") else "${tr("copy", "kopya")} $n"})$ext"); n++ } while (t.exists())
+                                    if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t)
+                                }
+                                tr("${items.size} duplicated", "${items.size} öğe çoğaltıldı")
+                            }.getOrElse { it.message ?: "Error" } }; refresh++ } }, iconKey = "copy")
+                        ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { copyMenu = false; exCopy(ctx, items.joinToString("\n") { it.path }); note = tr("Path copied", "Yol kopyalandı") }, iconKey = "clipboard")
+                        ThemedMenuItem(tr("Copy name", "Adı kopyala"), { copyMenu = false; exCopy(ctx, items.joinToString("\n") { it.name }); note = tr("Name copied", "Ad kopyalandı") }, iconKey = "rename")
+                    }
+                }
                 if (canPaste) DenseSelSquare(Look.accent, { sel = emptySet(); doPaste() }, big = true) { ExIcon("paste", Look.accent, 24.dp) }
                 // the share button opens the share sheet (files, paths or names); folders in the pick are left out of files and paths
                 // Delete one place further left than before (asked by the owner), before Share
