@@ -4034,6 +4034,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (emailRe.matches(tok)) {
             val low = tok.lowercase()
             getSharedPreferences("pulse_kb_emails", MODE_PRIVATE).let { sp -> sp.edit().putString("list", (listOf(low) + emailsSaved().filter { it != low }).take(8).joinToString("\n")).apply() }
+            getSharedPreferences("pulse_kb_email_uses", MODE_PRIVATE).let { sp -> sp.edit().putInt(low, sp.getInt(low, 0) + 1).apply() }
             // the domains typed most come first on the bar (counted here)
             val dom = low.substringAfter('@')
             getSharedPreferences("pulse_kb_domains", MODE_PRIVATE).let { sp -> sp.edit().putInt(dom, sp.getInt(dom, 0) + 1).apply() }
@@ -4054,7 +4055,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val saved = getSharedPreferences("pulse_kb_emails", MODE_PRIVATE).getString("list", "").orEmpty().split('\n').filter { it.isNotBlank() && !KeyboardDictionary.isBanned(it) }
         val list0 = when {
             // the addresses used most come first (the list is kept most recent first); all of them scroll on the bar
-            tok.isEmpty() -> saved.take(2)
+            // the one used most stays first (at the left, pinned), the rest follow by use and scroll on the bar
+            tok.isEmpty() -> getSharedPreferences("pulse_kb_email_uses", MODE_PRIVATE).let { u -> saved.sortedByDescending { u.getInt(it, 0) } }
             // the continuation of an address: saved addresses first, then the domains after the "@"
             '@' in tok -> {
                 val local = tok.substringBefore('@')
