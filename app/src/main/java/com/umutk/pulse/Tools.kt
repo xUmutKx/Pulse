@@ -184,6 +184,8 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id.startsWith("win:lsettings:")) && (BuildConfig.APP_LAUNCHER) -> { val win = com.umutk.pulse.extras.launcher.LocalDesktopWin.current; com.umutk.pulse.extras.launcher.LauncherSettings(back = { win?.let { com.umutk.pulse.extras.launcher.DesktopWindows.close(it) } }, fromLauncher = true, startCat = id.removePrefix("win:lsettings:")) }
         (id == "win:lsettings") && (BuildConfig.APP_LAUNCHER) -> { val win = com.umutk.pulse.extras.launcher.LocalDesktopWin.current; com.umutk.pulse.extras.launcher.LauncherSettings(back = { win?.let { com.umutk.pulse.extras.launcher.DesktopWindows.close(it) } }, fromLauncher = true) }
         (id == "win:regedit") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.MiniRegistry()
+        (id == "linux:kali") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.KaliToolsApp()
+        (id == "linux:sysmon") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxSystemMonitor()
         (id == "win:devmgmt") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DeviceManagerWindow()
         (id == "win:eventvwr") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.EventViewerWindow()
         (id == "win:diskmgmt") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DiskManagementWindow()

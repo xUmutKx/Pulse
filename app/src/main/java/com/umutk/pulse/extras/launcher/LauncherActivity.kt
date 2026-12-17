@@ -522,7 +522,7 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
     // Windows looks show Pulse's own pages in a window of that Windows
     if (id.startsWith("pulse:x:")) {
         val route = id.removePrefix("pulse:x:")
-        val title = desktopItems().firstOrNull { it.pkg == id }?.label ?: route
+        val title = (desktopItems() + LinuxApps.entries(lookId)).firstOrNull { it.pkg == id }?.label ?: route
         if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, title)
         // the app opens in the look that is on in the launcher (when it has that look)
         else runCatching { ctx.startActivity(Intent(ctx, ExtraToolActivity::class.java).putExtra("route", route).putExtra("look", lookId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -588,6 +588,8 @@ internal fun loadApps(ctx: Context): List<LaunchApp> {
         // Pulse's own apps (Music player, Notes, Video, Weather...) are in the list too, so they can be opened, hidden and put on the home screen or the dock like any other app
         // the joke apps belong to the Windows desktops only (their Programs list and Start menu); the phone looks' app list leaves them out
         .let { it + desktopItems().filter { d -> d.pkg.startsWith("pulse:x:") && (LauncherPrefs.look in WINDOWS_LOOKS || !d.pkg.startsWith("pulse:x:win:fun:")) } }
+        // a Linux desktop comes with its own apps (the terminal, the file manager, the system monitor, Kali's tools), in its own names
+        .let { base -> base.filter { b -> LinuxApps.entries(LauncherPrefs.look).none { it.pkg == b.pkg } } + LinuxApps.entries(LauncherPrefs.look) }
         // every extra app of Pulse (Files, Photos, Calendar, Contacts, Code, YTXTube ...) is in the list of this launcher, though the phone's own launchers do not show them (their entries are off
         // by default); one that is in the list already (the music player, notes ...) is not added twice
         .let { base ->
@@ -693,7 +695,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             if (!look.id.startsWith("winphone") || LauncherPrefs.wpSideDock) look.SideDock(state, Modifier.fillMaxHeight())
         Column(Modifier.weight(1f).fillMaxHeight()) {
             if (LauncherPrefs.clock) ClockHeader(Modifier.fillMaxWidth())
-            if (!(desktop && !LauncherPrefs.homeApps)) { if (LauncherPrefs.widgetPages) LauncherWidgetPages(Modifier.fillMaxWidth()) else LauncherWidgetStrip(Modifier.fillMaxWidth()) }
+            if (!((desktop || look.id in LINUX_LOOKS) && !LauncherPrefs.homeApps)) { if (LauncherPrefs.widgetPages) LauncherWidgetPages(Modifier.fillMaxWidth()) else LauncherWidgetStrip(Modifier.fillMaxWidth()) }
             // the taskbar: a long press opens its own menu (Task Manager, auto-hide, settings); hidden, a thin edge strip brings it back for a moment
             if (look.taskbarTop && LauncherPrefs.dockShown) {
                 val hide = look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
@@ -706,6 +708,11 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                     LabelScale { DesktopIcons(look, state, shortcuts + linkItems, iconDp, edge, open) }
                     // the clock gadget of the desktop, in the look's own style, top right
                     MovableDesktopClock(look.id)
+                    DesktopWidgetLayer()
+                }
+                else if (look.id in LINUX_LOOKS && !LauncherPrefs.homeApps) {
+                    // a Linux desktop: its icons down the left, and the widgets placed freely, moved and resized like on the Windows desktops
+                    LabelScale { LinuxDesktopIcons(look, iconDp) }
                     DesktopWidgetLayer()
                 }
                 else if (look.id == "winphone" && LauncherPrefs.phoneTiles) WinPhoneTiles(state, homeVisible, edge)
