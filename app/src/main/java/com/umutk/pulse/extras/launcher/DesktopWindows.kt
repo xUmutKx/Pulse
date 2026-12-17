@@ -178,9 +178,6 @@ fun DesktopWindowLayer(lookId: String, bottom: Dp) {
 }
 
 /** Mica on Windows 11 and Aero glass on Windows 7: the frame and title let the desktop show through, the body stays opaque. */
-/** The window kinds of the Linux looks (Plasma, GNOME, Xfce, Cinnamon). */
-internal val LINUX_KINDS = setOf("kde", "gnome", "xfce", "mint")
-
 private fun glass(skin: WinSkin, c: androidx.compose.ui.graphics.Color) = when (skin.kind) {
     "11" -> c.copy(alpha = .4f)
     "7" -> c.copy(alpha = .38f)
