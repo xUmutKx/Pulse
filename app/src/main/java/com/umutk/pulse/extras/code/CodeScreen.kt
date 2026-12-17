@@ -148,18 +148,31 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
             ed.post { measure(ed) }
         }
     }, update = { ed ->
+        // the copy / paste bar and the word suggestions: black with white text in the dark looks (they were grey), white in the light ones
+        fun popups(cs: EditorColorScheme) {
+            val ground = if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            val ink = if (dark) android.graphics.Color.WHITE else android.graphics.Color.BLACK
+            cs.setColor(EditorColorScheme.COMPLETION_WND_BACKGROUND, ground)
+            cs.setColor(EditorColorScheme.COMPLETION_WND_CORNER, if (dark) 0xFF3A3A3A.toInt() else 0xFFD0D0D0.toInt())
+            cs.setColor(EditorColorScheme.COMPLETION_WND_TEXT_PRIMARY, ink)
+            cs.setColor(EditorColorScheme.COMPLETION_WND_TEXT_SECONDARY, if (dark) 0xFFAAAAAA.toInt() else 0xFF555555.toInt())
+            cs.setColor(EditorColorScheme.COMPLETION_WND_ITEM_CURRENT, if (dark) 0xFF262626.toInt() else 0xFFEAEAEA.toInt())
+            cs.setColor(EditorColorScheme.TEXT_ACTION_WINDOW_BACKGROUND, ground)
+            cs.setColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR, ink)
+        }
         val key = (lang?.scope ?: "") + "|" + dark + "|" + bg
         if (ed.tag != key) {
             ed.tag = key
             val s = PulseCode.scheme(dark)
             s.setColor(EditorColorScheme.WHOLE_BACKGROUND, bg)
             s.setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, bg)
+            popups(s)
             ed.setColorScheme(s)
             ed.setEditorLanguage(PulseCode.language(lang?.scope))
         }
         // the grammar's theme puts its own grey ground back when it finishes loading: the ground is set again until it holds (AMOLED black)
-        fun ground() { val cs = ed.colorScheme; if (cs.getColor(EditorColorScheme.WHOLE_BACKGROUND) != bg || cs.getColor(EditorColorScheme.LINE_NUMBER_BACKGROUND) != bg) {
-            cs.setColor(EditorColorScheme.WHOLE_BACKGROUND, bg); cs.setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, bg); ed.invalidate() } }
+        fun ground() { val cs = ed.colorScheme; if (cs.getColor(EditorColorScheme.WHOLE_BACKGROUND) != bg || cs.getColor(EditorColorScheme.LINE_NUMBER_BACKGROUND) != bg || cs.getColor(EditorColorScheme.COMPLETION_WND_BACKGROUND) != (if (dark) android.graphics.Color.BLACK else android.graphics.Color.WHITE)) {
+            cs.setColor(EditorColorScheme.WHOLE_BACKGROUND, bg); cs.setColor(EditorColorScheme.LINE_NUMBER_BACKGROUND, bg); popups(cs); ed.invalidate() } }
         ground(); ed.post { ground() }; ed.postDelayed({ ground() }, 400L); ed.postDelayed({ ground() }, 1500L)
         if (ed.isVerticalScrollBarEnabled == minimap) ed.isVerticalScrollBarEnabled = !minimap
         if (ed.isEditable != editable) ed.setEditable(editable)
