@@ -119,12 +119,12 @@ fun MapsHub(back: () -> Unit) {
     remember { Tekulas.init(ctx); MapKeys.init(ctx); 0 }
 
     // settings
-    var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "dark" else "liberty") }
+    var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "dark" else "positron")   // the plain Kite-like look first: black or white }
     var threeD by remember { mutableStateOf(sp.getBoolean("3d", true)) }
     var cityLayer by remember { mutableStateOf(sp.getBoolean("city", false)) }
-    var amoled by remember { mutableStateOf(sp.getBoolean("amoled", T.id == "amoled")) }
+    var amoled by remember { mutableStateOf(sp.getBoolean("amoled", T.dark)) }
     var night by remember { mutableStateOf(sp.getBoolean("night", false)) }
-    var facades by remember { mutableStateOf(sp.getBoolean("facades", true)) }   // the 3D buildings painted with windows and walls, as in old city games
+    var facades by remember { mutableStateOf(sp.getBoolean("facades", false)) }   // the 3D buildings painted with windows and walls, as in old city games
     var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
     var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
     var life by remember { mutableStateOf(sp.getBoolean("life", false)) }   // fish and birds close up (off by default: they kept the map redrawing)
@@ -879,17 +879,14 @@ fun MapsHub(back: () -> Unit) {
                 // a single, unobtrusive ad in the settings panel (never over the map); gone in the FOSS build and for Premium
                 if (com.umutk.pulse.ads.PulseAds.ENABLED && !com.umutk.pulse.ads.PulseAds.off(ctx))
                     com.umutk.pulse.ads.PulseAds.NativeCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (amoled) Color(0xFF111114) else T.bg), bg = Color.Transparent, text = T.text, sub = T.sub, accent = T.accent)
-                // the maps in groups that fold: Dark first, then Google, then the rest; the group of the map in use is open
+                // four maps up front (white, dark, satellite, Google when it has a key); every other map folds under "More"
                 val srcs = MapSources.list(ctx)
                 val groups = listOf(
-                    tr("Maps", "Haritalar") to listOf("dark", "liberty", "bright", "positron", "osm"),
-                    "Google" to listOf("g_road", "g_hybrid", "g_sat"),
-                    tr("Satellite", "Uydu") to listOf("hybrid", "esri", "s2"),
-                    "Mapbox" to listOf("mb_dark", "mb_streets", "mb_sat"),
-                    "Yandex" to listOf("yandex"),
+                    tr("Maps", "Haritalar") to listOf("positron", "dark", "hybrid", "g_road"),
+                    tr("More", "Diğer") to listOf("liberty", "bright", "osm", "esri", "s2", "g_hybrid", "g_sat", "mb_dark", "mb_streets", "mb_sat", "yandex"),
                 ).let { g -> g + (tr("Other", "Diğer") to srcs.map { it.id }.filter { id -> g.none { id in it.second } }) }
                     .map { (n, ids) -> n to ids.mapNotNull { id -> srcs.firstOrNull { it.id == id } } }.filter { it.second.isNotEmpty() }
-                val openGroups = remember { mutableStateListOf<String>().apply { groups.firstOrNull { g -> g.second.any { it.id == sourceId } }?.let { add(it.first) } } }
+                val openGroups = remember { mutableStateListOf<String>().apply { groups.firstOrNull()?.let { add(it.first) }; groups.firstOrNull { g -> g.second.any { it.id == sourceId } }?.let { if (it.first !in this) add(it.first) } } }
                 groups.forEach { (name, list) ->
                     val open = name in openGroups
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { if (open) openGroups.remove(name) else openGroups.add(name) }

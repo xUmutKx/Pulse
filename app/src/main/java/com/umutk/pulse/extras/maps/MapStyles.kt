@@ -22,17 +22,17 @@ class MapSource(val id: String, val en: String, val trName: String, val vectorUr
 object MapSources {
     val all = listOf(
         MapSource("liberty", "Streets 3D", "Sokak 3D", vectorUrl = "https://tiles.openfreemap.org/styles/liberty"),
-        MapSource("dark", "Dark", "Karanlık", vectorUrl = "https://tiles.openfreemap.org/styles/dark"),
+        MapSource("dark", "Dark (AMOLED)", "Karanlık (AMOLED)", vectorUrl = "https://tiles.openfreemap.org/styles/dark"),
         MapSource("bright", "Bright", "Parlak", vectorUrl = "https://tiles.openfreemap.org/styles/bright"),
-        MapSource("positron", "Light", "Açık", vectorUrl = "https://tiles.openfreemap.org/styles/positron"),
+        MapSource("positron", "White", "Beyaz", vectorUrl = "https://tiles.openfreemap.org/styles/positron"),
         MapSource("osm", "OpenStreetMap", "OpenStreetMap", tiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
             attribution = "© OpenStreetMap contributors", offline = false),
         MapSource("s2", "Satellite (Sentinel-2)", "Uydu (Sentinel-2)", tiles = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
             attribution = "Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)", maxZoom = 15, satellite = true),
-        MapSource("esri", "Satellite (Esri)", "Uydu (Esri)", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        MapSource("esri", "Satellite photo only", "Sadece uydu fotoğrafı", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             attribution = "Esri, Maxar, Earthstar Geographics", offline = false, satellite = true),
         // the photo with the road names and borders over it (Esri's own reference layers, free like its photo)
-        MapSource("hybrid", "Hybrid (satellite and roads)", "Hibrit (uydu ve yollar)", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        MapSource("hybrid", "Satellite", "Uydu", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
             attribution = "Esri, Maxar, Earthstar Geographics", offline = false, satellite = true, overlays = listOf(
                 "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
                 "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}")),
