@@ -104,17 +104,20 @@ object LinuxWalls {
     /** The looks that have pictures in extras/linux. */
     private val HAS = setOf("kali", "linuxmint", "debian", "ubuntu")
     var rev by mutableIntStateOf(0)
+    /** Each look has this many pictures: its own (0) and the distribution's official ones (1..4), each tall and wide. */
+    const val COUNT = 5
     private fun name(id: String) = if (id == "linuxmint") "mint" else id
-    fun file(c: Context, id: String, land: Boolean) = java.io.File(c.filesDir, "linuxwalls2/" + name(id) + (if (land) "_land" else "") + ".webp")
+    fun file(c: Context, id: String, land: Boolean, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, COUNT - 1)) =
+        java.io.File(c.filesDir, "linuxwalls2/" + name(id) + (if (i > 0) "_$i" else "") + (if (land) "_land" else "") + ".webp")
     fun has(id: String) = id in HAS
 
-    /** Fetches the look's two pictures when they are not there yet (quietly; the gradient shows meanwhile). */
-    suspend fun ensure(c: Context, id: String) {
+    /** Fetches the look's two pictures (of picture [i]) when they are not there yet (quietly; the gradient shows meanwhile). */
+    suspend fun ensure(c: Context, id: String, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, COUNT - 1), wide: Boolean = true) {
         if (id !in HAS) return
         withContext(Dispatchers.IO) {
             var got = false
-            for (land in listOf(false, true)) {
-                val f = file(c, id, land)
+            for (land in if (wide) listOf(false, true) else listOf(false)) {
+                val f = file(c, id, land, i)
                 if (f.isFile && f.length() > 0) continue
                 runCatching {
                     f.parentFile?.mkdirs()
@@ -129,8 +132,8 @@ object LinuxWalls {
         }
     }
 
-    fun bitmap(c: Context, id: String, land: Boolean, maxSide: Int): ImageBitmap? = runCatching {
-        val f = file(c, id, land).takeIf { it.isFile } ?: file(c, id, !land).takeIf { it.isFile } ?: return null
+    fun bitmap(c: Context, id: String, land: Boolean, maxSide: Int, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, COUNT - 1)): ImageBitmap? = runCatching {
+        val f = file(c, id, land, i).takeIf { it.isFile } ?: file(c, id, !land, i).takeIf { it.isFile } ?: return null
         val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, b)
         var step = 1
@@ -145,8 +148,9 @@ private fun LinuxBackground(d: Distro, modifier: Modifier, content: @Composable 
     if (LauncherPrefs.wallFile.isNotEmpty() || LauncherPrefs.wallFileLand.isNotEmpty()) { LauncherWallpaper(d.id, d.fallback, modifier, content); return }
     val ctx = LocalContext.current
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    LaunchedEffect(d.id) { LinuxWalls.ensure(ctx, d.id) }
-    val bmp = remember(d.id, land, LinuxWalls.rev) {
+    val wi = LauncherPrefs.wallIndex(d.id)
+    LaunchedEffect(d.id, wi) { LinuxWalls.ensure(ctx, d.id) }
+    val bmp = remember(d.id, land, LinuxWalls.rev, wi) {
         val dm = ctx.resources.displayMetrics
         LinuxWalls.bitmap(ctx, d.id, land, maxOf(dm.widthPixels, dm.heightPixels))
     }
@@ -658,6 +662,29 @@ internal fun LinuxLookPicture(id: String, modifier: Modifier) {
         }
         Column(Modifier.padding(start = if (d == Distro.UBUNTU) 13.dp else 5.dp, top = if (d.top) 13.dp else 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(2) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (it == 0) d.accent else Color.White.copy(alpha = .85f))) }
+        }
+    }
+}
+
+/** The pictures of a Linux look to choose from: the distribution's own wallpapers, each with its tall and wide form. */
+@Composable
+internal fun LinuxWallDialog(id: String, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    val sel = LauncherPrefs.wallIndex(id)
+    LaunchedEffect(id) { for (i in 0 until LinuxWalls.COUNT) LinuxWalls.ensure(ctx, id, i, wide = false) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C1C1E)).padding(14.dp)) {
+            Text(tr("Wallpaper", "Duvar kağıdı"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(420.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items((0 until LinuxWalls.COUNT).toList()) { i ->
+                    val bmp = remember(i, LinuxWalls.rev) { LinuxWalls.bitmap(ctx, id, false, 300, i) }
+                    Box(Modifier.height(190.dp).clip(RoundedCornerShape(8.dp)).background(distro(id).fallback)
+                        .border(if (i == sel) 3.dp else 0.dp, if (i == sel) distro(id).accent else Color.Transparent, RoundedCornerShape(8.dp)).clickable { onPick(i) }) {
+                        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                    }
+                }
+            }
         }
     }
 }

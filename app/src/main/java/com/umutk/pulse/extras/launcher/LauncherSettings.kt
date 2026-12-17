@@ -120,6 +120,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
     var pickGesture by remember { mutableStateOf(0) }
     var pickHidden by remember { mutableStateOf(false) }
     var pickWall by remember { mutableStateOf(false) }
+    var pickLinuxWall by remember { mutableStateOf(false) }
     var showNews by remember { mutableStateOf(false) }
     var showWinX by remember { mutableStateOf(false) }
     var pickWidget by remember { mutableStateOf(false) }
@@ -143,7 +144,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
         if (cat.isEmpty()) {
             val winIds = listOf("win11", "win10", "win7", "winphone", "xp", "win95", "terminal", "kali", "debian", "ubuntu", "linuxmint")
             val nova = LauncherPrefs.look == "material" || LauncherPrefs.look == "amoled"
-            val cards = listOf(Triple("amoled", "Supernova", nova)) + LauncherLooks.all.filter { it.id in winIds }.map { Triple(it.id, tr(it.nameEn, it.nameTr), it.id == LauncherPrefs.look) }
+            val cards = listOf(Triple("amoled", "Supernova", nova)) + LauncherLooks.all.filter { it.id in winIds }.sortedBy { if (it.id in LINUX_LOOKS) 1 else 0 }.map { Triple(it.id, tr(it.nameEn, it.nameTr), it.id == LauncherPrefs.look) }
             var curLook by remember { mutableStateOf(LauncherPrefs.look) }
             Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 cards.forEach { (id, name, _) ->
@@ -180,7 +181,8 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             ValueRow("palette", tr("Look", "Görünüm"), tr(cur.nameEn, cur.nameTr)) { pickLook = true }
             // the same stock pictures as Pulse's settings for this look; the choice is kept in the launcher
             val walls = wallsFor(cur.id)
-            ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), if (walls.isEmpty()) "-" else "${(LauncherPrefs.wallIndex(cur.id) + 1).coerceAtMost(walls.size)}/${walls.size}") {
+            if (cur.id in LINUX_LOOKS) ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), "${LauncherPrefs.wallIndex(cur.id) + 1}/${LinuxWalls.COUNT}") { pickLinuxWall = true }
+            else ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), if (walls.isEmpty()) "-" else "${(LauncherPrefs.wallIndex(cur.id) + 1).coerceAtMost(walls.size)}/${walls.size}") {
                 if (walls.isNotEmpty()) pickWall = true
             }
             // a picture of the person's own, for every look (also those with no stock wallpaper)
@@ -527,6 +529,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
     if (pickWidget) WidgetPickDialog(onPick = { adGate { addWidget(it) } }, onDismiss = { pickWidget = false })
     if (showNews) NewsDialog { showNews = false }
     if (showWinX) WinXEditor { showWinX = false }
+    if (pickLinuxWall) LinuxWallDialog(cur.id, onDismiss = { pickLinuxWall = false }) { i -> LauncherPrefs.setWallIndex(cur.id, i); save(); pickLinuxWall = false }
     if (pickWall) com.umutk.pulse.features.WallPickDialog(cur.id, LauncherPrefs.wallIndex(cur.id), onDismiss = { pickWall = false }, onPickFile = { f -> LauncherPrefs.wallFile = f.path; save(); pickWall = false }) { i ->
         LauncherPrefs.setWallIndex(cur.id, i); save(); pickWall = false
     }
@@ -764,12 +767,19 @@ fun LauncherLookDialog(openHome: Boolean = false, onClose: () -> Unit) {
                 // every look side by side, three to a row: Supernova first, then the Windows looks
                 val nova = LauncherPrefs.look == "material" || LauncherPrefs.look == "amoled"
                 val cards = listOf<@Composable () -> Unit>({ Card("amoled", "Supernova", "Supernova", nova, if (nova) LauncherPrefs.look else "amoled") }) +
-                    winLooks.map { l -> @Composable { Card(l.id, l.nameEn, l.nameTr, l.id == LauncherPrefs.look, l.id) } }
-                cards.chunked(3).forEach { row ->
+                    winLooks.filter { it.id !in LINUX_LOOKS }.map { l -> @Composable { Card(l.id, l.nameEn, l.nameTr, l.id == LauncherPrefs.look, l.id) } }
+                // the Linux desktops come after the Windows ones, in a group of their own
+                val linux = winLooks.filter { it.id in LINUX_LOOKS }.map { l -> @Composable { Card(l.id, l.nameEn, l.nameTr, l.id == LauncherPrefs.look, l.id) } }
+                @Composable fun Grid(list: List<@Composable () -> Unit>) = list.chunked(3).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { it() }
                         repeat(3 - row.size) { Spacer(Modifier.width(itemW)) }
                     }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Grid(cards)
+                    Text("Linux", color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+                    Grid(linux)
                 }
             }
             }
