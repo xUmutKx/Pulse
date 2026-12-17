@@ -382,6 +382,12 @@ fun TerminalPage(windows: Boolean = false) {
         val common = names.reduce { a, b -> a.commonPrefixWith(b) }
         if (common.length > namePart.length) put(common, false) else TermSession.appendOut(names.joinToString("  "))
     }
+    // Ctrl+A with an empty line: the whole output is selected and copied at once (in a line it goes to the line's start, as in bash)
+    var allSel by remember { mutableIntStateOf(0) }
+    fun copyAll() {
+        (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown))
+        android.widget.Toast.makeText(ctx, com.umutk.pulse.tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+    }
     // Ctrl with a letter, as a terminal reads it
     fun ctrlKey(ch: Char): Boolean {
         val r = lineV().selection
@@ -392,7 +398,7 @@ fun TerminalPage(windows: Boolean = false) {
             'u' -> setCmd(cmd.substring(r.min), 0)
             'k' -> setCmd(cmd.substring(0, r.min), r.min)
             'w' -> { val st = wordLeft(r.min); setCmd(cmd.removeRange(st, r.min), st) }
-            'a' -> setCmd(cmd, 0)
+            'a' -> if (cmd.isEmpty()) { allSel++; copyAll() } else setCmd(cmd, 0)
             'e' -> setCmd(cmd, cmd.length)
             'p' -> histStep(1)
             'n' -> histStep(-1)
@@ -431,6 +437,7 @@ fun TerminalPage(windows: Boolean = false) {
     // the page lifts itself above the keyboard (once): the page host does not do it too, which had left an empty band as tall as the keyboard under the input line
     androidx.compose.runtime.DisposableEffect(Unit) { com.umutk.pulse.ImeFree.on = true; onDispose { com.umutk.pulse.ImeFree.on = false } }
     val cm = remember { ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager }
+    LaunchedEffect(allSel) { if (allSel > 0) outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length)) }
     Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (glass) .36f else .62f)).imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
         // the window's title line and its few buttons
         // (the buttons scroll sideways: with a large font or display size they went off the edge and pushed the title out)
@@ -441,7 +448,7 @@ fun TerminalPage(windows: Boolean = false) {
             Text("copy", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
             Text("paste", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { cmd += cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty() }.padding(4.dp))
             Box(Modifier.size(28.dp).clickable {
-                outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length))
+                outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length)); copyAll()
             }, contentAlignment = Alignment.Center) {
                 PIcon("selectAll", fg, 18.dp)
             }
