@@ -1,12 +1,12 @@
 # Yapılacak
 
 ## Haritalar
-- yapılacak: İstanbul raylı sistem haritası (metro, Marmaray, tramvay, füniküler, metrobüs hatları ve istasyonları). Veri ve planlayıcı `maps-rail` dalında (MapRail.kt), haritaya bağlanmadı ve derlenmedi.
+- yapıldı (derlenmedi, haritaya bağlandı, ayarda açılıp kapanır): İstanbul raylı sistem haritası (metro, Marmaray, tramvay, füniküler, metrobüs hatları ve istasyonları). Veri ve planlayıcı `maps-rail` dalında (MapRail.kt), haritaya bağlanmadı ve derlenmedi.
 - yapılacak: Hatta dokununca durakları göster; durakta en fazla 3 hat, kalanı açılır liste.
-- yapılacak: Çoklu aktarmalı toplu taşıma rotası (yürü, metrobüs, Marmaray, metro, otobüs aktarmalı; RAPTOR tarzı algoritma). Önce Transitous, yoksa kendi planlayıcı.
+- yapıldı (derlenmedi; İstanbul içinde Transitous, yoksa kendi planlayıcı): Çoklu aktarmalı toplu taşıma rotası (yürü, metrobüs, Marmaray, metro, otobüs aktarmalı; RAPTOR tarzı algoritma). Önce Transitous, yoksa kendi planlayıcı.
 - yapılacak: Kite (MatteoFX1/kite-maps) görünümü: AMOLED siyah sade harita ve beyaz (açık) görünüm.
-- yapılacak: Harita stili seçicisini sadeleştir (Beyaz, Karanlık/AMOLED, Uydu, Google); Kite görünümü varsayılan.
-- yapılacak: Bina kaynağı varsayılanı Kite'ın (OpenFreeMap) binaları, Pulse bina dokuları seçenek olarak kalsın.
+- yapıldı (derlenmedi): Harita stili seçicisini sadeleştir (Beyaz, Karanlık/AMOLED, Uydu, Google); Kite görünümü varsayılan.
+- yapıldı (derlenmedi): Bina kaynağı varsayılanı Kite'ın (OpenFreeMap) binaları, Pulse bina dokuları seçenek olarak kalsın.
 - yapılacak: Yer ayrıntısı: anahtarsız fotoğraf, yorum, saatler (Kite'ın yöntemi), bizde yoksa buradan.
 - yapılacak: Navigasyonu daha akıcı yap (kare kare kayma, imleç ekranın altında, hıza göre yakınlaştırma).
 - Krediler: egdmte/marmaroty (AGPL-3), MatteoFX1/kite-maps (GPL-3).
@@ -45,23 +45,22 @@ Bu oturumda yapılanlar "yapıldı (derlenmedi)" diye işaretli; geri kalan her 
 
 ## Son oturum (durum)
 
-Yapıldı ve main'e pushlandı. Telefonda denenmedi. b34652f8e'ye kadar derleme kontrolü aşağıda; sonraki commit'ler derlenmedi.
-- Linux temaları: alt panel ekranın tam altında, altta duvar kâğıdı görünmüyor; önizlemeler yenilendi.
-- Linux temaları: masaüstü simgeleri ve serbest widget'lar (taşınır, boyutlanır), çoklu ve boyutlandırılabilir pencereler.
-- Linux temaları: dağıtımın kendi uygulamaları (Kali Araçları, Sistem İzleyici, terminal, dosya yöneticisi, metin düzenleyici).
-- Files: kilitli klasörler listeden gizlenebilir (yol çubuğuna 5 hızlı dokunuşla açılır), telefon kilidi yerine basit şifre seçeneği (Ayarlar > Dosyalar).
-- Code/Txt: 48 MB'a kadar dosya açılıyor; kaydedilen dosya Files'ta hemen görünüyor.
-- Kamera ayarları telefonun açık/koyu moduna uyuyor.
-- Müzik canvas: altı koyulaştırıldı, yazılar parlak videoda da okunuyor.
-- Kontrol edildi, zaten vardı: YTX cam efekti varsayılan kapalı, video açılmazsa başka kaynağa otomatik geçiş, Galeri'de bilgi paneli açıkken fotoğraflar arası kaydırma.
+2026-12-17 oturumu: hepsi main'e pushlandı, telefonda denenmedi. Derleme kontrolü en sonda tek sefer yapıldı (sonuç aşağıda).
 
-Kalan (yapılacak):
-- Yukarıdaki "Haritalar" bölümü: Marmaray, raylı harita, aktarmalı rota, Kite, beyaz harita, mekan fotoğraf/yorum, akıcı navigasyon, cami kubbeleri, yakınlaştırma momentumu.
-- YTX: kasma (CPU), geçmiş, "bunu mu demek istediniz", yorumlar, tam ekran çubuğu tuhaflıkları.
-- Supernova: ana ekrana sürükleme, Material ikon ayarı. Kenar paneli kapanma. GameHub: siteler, sadece logolu yükleme, kapak seçenekleri.
-- CTS: uzun ekran görüntüsü kopyalama, serbest çizimle metin seçimi, kare seçim.
-- Klavye: üstte sabit e-posta önerisi. Terminal: Ctrl+A, doğrudan kopyalama, dead zone.
-- Files: momentum kaydırma, silme, çift çöp popup'ı, her dosyada 3 nokta, X'li yapıştır çubuğu, klasör kopyalama.
-- Music: karışık çalmayı sormadan, lyrics paylaşımı, LRC/etiket yazma, kapaklar dosyaya.
-- Yapay zeka (Gemma 4 ve diğerleri), model klasörü, Morphe helper, Store widget'ı, kamera yıldız haritası.
+Yapıldı:
+- Files: silme root/Shizuku'ya düşüyor, "silinemedi" sadece gerçekten kalanları sayıyor; çöpe taşırken soru yok (tek popup); sütun görünümünde her dosyada ⋮; yapıştır çubuğunda ✕; klasör kendi içine yapıştırılamıyor, klasör kopyalama düzeldi; kaydırma momentumu bozulmuyor; yeni dosya/klasör parlıyor.
+- Music: boş kuyrukta Oynat kütüphaneyi karışık çalıyor; söz paylaşımı çalan satırla açılıyor, bulanık ve 5 düz renk; FLAC'a söz ve kapak yazma.
+- CTS: ekran görüntüsü çubuğunda "metni kopyala" (uzun görüntü dilim dilim OCR). Serbest çizimle seçim ve kare seçim zaten vardı.
+- Klavye: e-posta alanında en çok kullanılan adres başta, diğerleri arkasında. Terminal Ctrl+A, dead zone, takvim özel günleri önceden yapılmıştı.
+- YTX: "Bunu mu demek istediniz" / düzeltilmiş arama satırı. Geçmiş ve yorumlar zaten vardı.
+- Kenar paneli: su, kronometre, zamanlayıcı canlı kutuları; sayaç/su/kronometre menüden sıfırlanıyor.
+- Pulse AI: eski klasördeki modeller tek model klasörüne taşınıyor; silmeden önce onay ve boşalacak alan.
+- Haritalar: stil listesi Beyaz, Karanlık (AMOLED), Uydu, Google; gerisi "Diğer" altında; varsayılan siyah/beyaz sade görünüm ve OpenFreeMap binaları. İstanbul raylı sistem haritası ve aktarmalı rota.
+- Zaten vardı: Supernova çekmeceden ana ekrana sürükleme, Punk Store widget'ları, model klasörü.
+
+Kalan (yapılacak, cihazda deneme veya daha fazla ayrıntı gerekiyor):
+- Haritalar: hatta dokununca duraklar listesi, mekan fotoğraf/yorum (Kite yöntemi), akıcı navigasyon, cami kubbeleri, yakınlaştırma momentumu.
+- YTX: kasma (CPU), tam ekran çubuğu tuhaflıkları.
+- Supernova Material ikon ayarı, kenar paneli kapanma sorunu, GameHub (siteler, sadece logolu yükleme, kapak seçenekleri).
+- Morphe helper Punk Store'a gömülü, kamera yıldız haritası, Ubuntu/Debian duvar kâğıtları, Gemma 4 ve diğer yapay zeka maddeleri, 8-ball renkli yazı.
 - Derlenirken: notlar ve WHATS_NEW, sonra build.
