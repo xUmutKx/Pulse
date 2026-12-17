@@ -300,18 +300,75 @@ internal fun archiveEntries(f: File): List<AEntry> { val l = ArrayList<AEntry>()
 /** Unpacks everything into [dest]; entries that would leave it are skipped. Returns a note for the user. */
 internal data class ArchiveExtractOutcome(val message: String, val succeeded: Boolean)
 
+/**
+ * A plain zip (an APK, a jar, an ordinary zip) taken out fast: the entries are split over a few threads, each with its own ZipFile (so the
+ * inflating and the many small file creations on the phone's storage overlap), one reused buffer per thread, each folder made once, and
+ * no path or date system call per file. A 100 MB APK of thousands of small files took half an hour one by one.
+ */
+private fun zipExtractFast(f: File, dest: File, job: FileJob?): Int {
+    val entries = ZipFile(f).use { z -> z.entries().toList().map { it.name } }
+    val made = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    fun dir(d: File) { if (made.add(d.path)) d.mkdirs() }
+    dir(dest)
+    val files = ArrayList<String>()
+    for (name in entries) {
+        val p = norm(name)
+        // no way out of the destination: ".." parts and absolute paths are dropped
+        if (p.isEmpty() || p.split('/').any { it == ".." }) continue
+        if (name.endsWith("/")) dir(File(dest, p)) else files += p
+    }
+    val count = java.util.concurrent.atomic.AtomicInteger()
+    val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+    val chunks = files.indices.groupBy { it % threads }.values.map { ix -> ix.map { files[it] } }
+    val byName = entries.associateBy { norm(it) }
+    val errors = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+    val pool = chunks.map { part ->
+        Thread {
+            runCatching {
+                ZipFile(f).use { z ->
+                    val buf = ByteArray(128 * 1024)
+                    for (p in part) {
+                        if (job?.cancelled == true || errors.get() != null) break
+                        while (job?.paused == true && !job.cancelled) Thread.sleep(150)
+                        val e = z.getEntry(byName[p] ?: continue) ?: continue
+                        val out = File(dest, p)
+                        out.parentFile?.let { dir(it) }
+                        z.getInputStream(e).use { i -> java.io.FileOutputStream(out).use { o ->
+                            while (true) { val k = i.read(buf); if (k < 0) break; o.write(buf, 0, k); job?.done?.addAndGet(k.toLong()) }
+                        } }
+                        if (part.size < 400 && e.time > 0) out.setLastModified(e.time)
+                        count.incrementAndGet()
+                    }
+                }
+            }.onFailure { errors.compareAndSet(null, it) }
+        }.apply { start() }
+    }
+    pool.forEach { it.join() }
+    errors.get()?.let { throw it }
+    return count.get()
+}
+
 internal fun archiveExtractOutcome(f: File, dest: File, job: FileJob? = null): ArchiveExtractOutcome = try {
+    if (kindOf(f) == "zip" && !f.name.lowercase().endsWith(".001") && ArchiveKeys.get(f) == null && !isEncryptedZip(f)) {
+        val n = zipExtractFast(f, dest, job)
+        ArchiveExtractOutcome(tr("Extracted $n files to ${dest.name}", "$n dosya ${dest.name} içine çıkarıldı"), job?.cancelled != true)
+    } else archiveExtractSlow(f, dest, job)
+} catch (x: Exception) { ArchiveExtractOutcome(tr("Could not extract ${f.name}", "${f.name} çıkarılamadı"), false) }
+
+private fun archiveExtractSlow(f: File, dest: File, job: FileJob? = null): ArchiveExtractOutcome = try {
     dest.mkdirs()
     val root = dest.canonicalPath + File.separator
     var n = 0
+    val buf = ByteArray(256 * 1024)
+    val made = HashSet<String>()
     walk(f) { e, open ->
         if (job?.cancelled == true) return@walk
         val out = File(dest, e.path)
-        if (!out.canonicalPath.startsWith(root)) return@walk
-        if (e.dir) out.mkdirs() else {
-            out.parentFile?.mkdirs()
+        if (e.path.split('/').any { it == ".." } && !out.canonicalPath.startsWith(root)) return@walk
+        if (e.dir) { if (made.add(out.path)) out.mkdirs() } else {
+            out.parentFile?.let { if (made.add(it.path)) it.mkdirs() }
             // copied in blocks, so the bar of the job moves and a cross stops it between blocks
-            open().use { i -> out.outputStream().use { o -> val buf = ByteArray(256 * 1024); while (job?.cancelled != true) { while (job?.paused == true && !job.cancelled) Thread.sleep(150); val k = i.read(buf); if (k < 0) break; o.write(buf, 0, k); job?.done?.addAndGet(k.toLong()) } } }
+            open().use { i -> out.outputStream().use { o -> while (job?.cancelled != true) { while (job?.paused == true && !job.cancelled) Thread.sleep(150); val k = i.read(buf); if (k < 0) break; o.write(buf, 0, k); job?.done?.addAndGet(k.toLong()) } } }
             if (e.time > 0) out.setLastModified(e.time)
             n++
         }

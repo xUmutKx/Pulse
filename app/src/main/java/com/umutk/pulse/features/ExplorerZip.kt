@@ -378,13 +378,15 @@ private fun ZipInfo(label: String, value: String) {
 
 /** A bar with a percentage and a cross at the end; the bar eases to each new value. */
 @Composable
-private fun JobLine(title: String, frac: Float, onCancel: () -> Unit) {
+private fun JobLine(title: String, frac: Float, left: String = "", onCancel: () -> Unit) {
     val shown by androidx.compose.animation.core.animateFloatAsState(frac.coerceIn(0f, 1f), androidx.compose.animation.core.tween(300), label = "job")
     Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row {
                 Text(title, Modifier.weight(1f), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                Text("${(shown * 100).toInt()}%", color = T.text, fontSize = 12.sp)
+                // the time left and the percent stay at the right end whatever the length of the name (a long name hid them)
+                if (left.isNotEmpty()) Text("  $left", color = T.text, fontSize = 12.sp, maxLines = 1)
+                Text("  ${(shown * 100).toInt()}%", color = T.text, fontSize = 12.sp, maxLines = 1)
             }
             androidx.compose.material3.LinearProgressIndicator(progress = { shown }, modifier = Modifier.fillMaxWidth().padding(top = 3.dp), color = com.umutk.pulse.Look.accent, trackColor = T.line)
         }
@@ -407,7 +409,7 @@ fun FileJobLines() {
     val jobs = remember(tick) { FileJobs.running() }
     jobs.forEach { j ->
         val progress = if (j.total > 0) j.done.get().toFloat() / j.total else 0f
-        JobLine(j.title + j.left().let { if (it.isEmpty()) "" else "  ·  $it" }, if (j.finalizing && progress >= 1f) .99f else progress) { j.cancelled = true }
+        JobLine(j.title, if (j.finalizing && progress >= 1f) .99f else progress, j.left()) { j.cancelled = true }
     }
 }
 
