@@ -196,6 +196,113 @@ object NeofetchText {
         return arrange(art, right(false), { right(true) }, cols)
     }
 
+    /** The ASCII logos of neofetch (MIT) for the launcher's Linux looks, and each one's colour. */
+    private val DISTRO_ART = mapOf(
+        "kali" to (Color(0xFF367BF0) to listOf(
+            "..............                    ",
+            "            ..,;:ccc,.            ",
+            "          ......''';lxO.          ",
+            ".....''''..........,:ld;          ",
+            "           .';;;:::;,,.x,         ",
+            "      ..'''.            0Xxoc:,.  ",
+            "    ....                ,ONkc;,;cokOdc',.",
+            "   .                   OMo           ':ddo.",
+            "                      dMc               :OO;",
+            "                      0M.                 .:o.",
+            "                      ;Wd",
+            "                       ;XO,",
+            "                         ,d0Odlc;,..",
+            "                             ..',;:cdOOd::,.",
+            "                                      .:d;.':;.",
+            "                                         'd,  .'",
+            "                                           ;l   ..",
+            "                                            .o",
+            "                                              c",
+            "                                              .'",
+            "                                               .")),
+        "debian" to (Color(0xFFD70A53) to listOf(
+            "       _,met\$\$\$\$\$gg.",
+            "    ,g\$\$\$\$\$\$\$\$\$\$\$\$\$\$\$P.",
+            "  ,g\$\$P\"        \"\"\"Y\$\$.\".",
+            " ,\$\$P'              `\$\$\$.",
+            "',\$\$P       ,ggs.     `\$\$b:",
+            "`d\$\$'     ,\$P\"'   .    \$\$\$",
+            " \$\$P      d\$'     ,    \$\$P",
+            " \$\$:      \$\$.   -    ,d\$\$'",
+            " \$\$;      Y\$b._   _,d\$P'",
+            " Y\$\$.    `.`\"Y\$\$\$\$P\"'",
+            " `\$\$b      \"-.__",
+            "  `Y\$\$",
+            "   `Y\$\$.",
+            "     `\$\$b.",
+            "       `Y\$\$b.",
+            "          `\"Y\$b._",
+            "              `\"\"\"")),
+        "ubuntu" to (Color(0xFFE95420) to listOf(
+            "            .-/+oossssoo+/-.            ",
+            "        `:+ssssssssssssssssss+:`        ",
+            "      -+ssssssssssssssssssyyssss+-      ",
+            "    .ossssssssssssssssssdMMMNysssso.    ",
+            "   /ssssssssssshdmmNNmmyNMMMMhssssss/   ",
+            "  +ssssssssshmydMMMMMMMNddddyssssssss+  ",
+            " /sssssssshNMMMyhhyyyyhmNMMMNhssssssss/ ",
+            ".ssssssssdMMMNhsssssssssshNMMMdssssssss.",
+            "+sssshhhyNMMNyssssssssssssyNMMMysssssss+",
+            "ossyNMMMNyMMhsssssssssssssshmmmhssssssso",
+            "ossyNMMMNyMMhsssssssssssssshmmmhssssssso",
+            "+sssshhhyNMMNyssssssssssssyNMMMysssssss+",
+            ".ssssssssdMMMNhsssssssssshNMMMdssssssss.",
+            " /sssssssshNMMMyhhyyyyhdNMMMNhssssssss/ ",
+            "  +sssssssssdmydMMMMMMMMddddyssssssss+  ",
+            "   /ssssssssssshdmNNNNmyNMMMMhssssss/   ",
+            "    .ossssssssssssssssssdMMMNysssso.    ",
+            "      -+sssssssssssssssssyyyssss+-      ",
+            "        `:+ssssssssssssssssss+:`        ",
+            "            .-/+oossssoo+/-.            ")),
+        "linuxmint" to (Color(0xFF8BC34A) to listOf(
+            "             ...-:::::-...              ",
+            "          .-MMMMMMMMMMMMMMM-.           ",
+            "      .-MMMM`..-:::::::-..`MMMM-.       ",
+            "    .:MMMM.:MMMMMMMMMMMMMMM:.MMMM:.     ",
+            "   -MMM-M---MMMMMMMMMMMMMMMMMMM.MMM-    ",
+            " `:MMM:MM`  :MMMM:....::-...-MMMM:MMM:` ",
+            " :MMM:MMM`  :MM:`  ``    ``  `:MMM:MMM: ",
+            ".MMM.MMMM`  :MM.  -MM.  .MM-  `MMMM.MMM.",
+            ":MMM:MMMM`  :MM.  -MM-  .MM:  `MMMM-MMM:",
+            ":MMM:MMMM`  :MM.  -MM-  .MM:  `MMMM:MMM:",
+            ":MMM:MMMM`  :MM.  -MM-  .MM:  `MMMM-MMM:",
+            ".MMM.MMMM`  :MM:--:MM:--:MM:  `MMMM.MMM.",
+            " :MMM:MMM-  `-MMMMMMMMMMMM-`  -MMM-MMM: ",
+            "  :MMM:MMM:`                `:MMM:MMM:  ",
+            "   .MMM.MMMM:--------------:MMMM.MMM.   ",
+            "     '-MMMM.-MMMMMMMMMMMMMMM-.MMMM-'    ",
+            "       '.-MMMM``--:::::--``MMMM-.'      ",
+            "            '-MMMMMMMMMMMMM-'           ",
+            "               ``-:::::-``              ")),
+    )
+    private val DISTRO_NAME = mapOf("kali" to "Kali GNU/Linux Rolling", "debian" to "Debian GNU/Linux 13 (trixie)", "ubuntu" to "Ubuntu 26.04 LTS", "linuxmint" to "Linux Mint 22")
+    private val DISTRO_DE = mapOf("kali" to "Plasma", "debian" to "Xfce", "ubuntu" to "GNOME", "linuxmint" to "Cinnamon")
+
+    /** The card of the launcher's Linux looks: the distribution's own logo and colour, its name on the OS line, its desktop on DE, and the user of that system (kali@...). */
+    fun linuxLines(ctx: Context, look: String, cols: Int = 0): List<List<NfSeg>> {
+        val (col, art0) = DISTRO_ART[look] ?: return lines(ctx, cols)
+        val user = when (look) { "kali" -> "kali"; "linuxmint" -> "mint"; else -> "user" }
+        val art = art0.map { listOf(NfSeg(it.trimEnd(), col)) }
+        fun right(compact: Boolean) = columns(ctx, compact = compact).second.map { line ->
+            line.map { seg ->
+                when {
+                    seg.text == "pulse" && seg.bold -> NfSeg(user, col, true)
+                    seg.color == KEY -> NfSeg(seg.text, col, seg.bold)
+                    seg.text.startsWith("Android ") -> NfSeg((DISTRO_NAME[look] ?: look) + if (compact) "" else " on " + seg.text, seg.color, seg.bold)
+                    seg.text == "Pulse Launcher" -> NfSeg(DISTRO_DE[look] ?: seg.text, seg.color, seg.bold)
+                    seg.text == "sh (Pulse Terminal)" -> NfSeg(if (look == "kali") "zsh 5.9" else "bash 5.2", seg.color, seg.bold)
+                    else -> seg
+                }
+            }
+        }
+        return arrange(art, right(false), { right(true) }, cols)
+    }
+
     /** The card in two columns: the logo lines, and the lines at its right (user@host, the phone's lines, the colour blocks). A screen that draws the columns side by side keeps the lines level whatever the font. */
     fun columns(ctx: Context, rows: Int = 99, compact: Boolean = false): Pair<List<String>, List<List<NfSeg>>> {
         val art = logo(Build.VERSION.SDK_INT)

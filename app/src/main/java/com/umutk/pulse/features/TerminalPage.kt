@@ -264,7 +264,14 @@ private fun ansi(src: String, base: Color): androidx.compose.ui.text.AnnotatedSt
 }
 
 /** The neofetch card as the terminal prints it: ANSI colour codes around each run. */
-private fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0): String = (if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
+/** The distribution neofetch draws: "neofetch --ascii_distro kali" names one, else the launcher's Linux look when one is on (Kali shows Kali's dragon, Debian its swirl). */
+private fun neofetchDistro(cmd: String): String? {
+    val want = Regex("--ascii_distro[ =]+(\\S+)").find(cmd)?.groupValues?.get(1)?.lowercase()?.let { if (it == "mint") "linuxmint" else it }
+    if (want != null) return want.takeIf { it in com.umutk.pulse.extras.launcher.LINUX_LOOKS }
+    return com.umutk.pulse.extras.launcher.LauncherPrefs.look.takeIf { it in com.umutk.pulse.extras.launcher.LINUX_LOOKS }
+}
+
+private fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0, distro: String? = null): String = (if (distro != null) NeofetchText.linuxLines(ctx, distro, cols) else if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
     line.joinToString("") { s ->
         val c = s.color
         if (c == null && !s.bold) s.text
@@ -341,7 +348,7 @@ fun TerminalPage(windows: Boolean = false) {
         // adb, shizuku and the privileged tools (pm, am, settings ...) are answered by the terminal itself
         if (TermTools.handle(c, home)) { return }
         // neofetch is part of the terminal, as if it were installed
-        if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols()); return }
+        if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols(), neofetchDistro(c)); return }
         if (c == "clear") { TermSession.text = ""; return }
         // pkg / apt: Pulse's shell has no package store of its own; what the terminal answers itself is listed, the rest is said plainly
         // busybox is the one package there is: downloaded from Pulse's release and checked
