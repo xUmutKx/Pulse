@@ -189,6 +189,8 @@ interface LauncherLook {
     val nameTr: String
     val taskbarHeight: Dp
     val taskbarTop: Boolean
+    /** The colour under the navigation bar below a bottom taskbar, so the panel reaches the screen's edge and no wallpaper shows under it (null: nothing). */
+    val navFill: androidx.compose.ui.graphics.Color? get() = null
     /** True when the look draws its own search field in its apps list; otherwise the launcher puts one above it. */
     val ownSearch: Boolean get() = false
     @Composable fun Background(modifier: Modifier, content: @Composable () -> Unit)

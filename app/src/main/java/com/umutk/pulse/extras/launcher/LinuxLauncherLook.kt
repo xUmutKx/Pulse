@@ -266,6 +266,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     override val nameTr = d.en
     override val taskbarHeight: Dp = if (d.top) 32.dp else 44.dp
     override val taskbarTop = d.top
+    override val navFill: Color? get() = if (d.top) null else d.panel.copy(alpha = 1f)
     override val ownSearch = true
 
     @Composable

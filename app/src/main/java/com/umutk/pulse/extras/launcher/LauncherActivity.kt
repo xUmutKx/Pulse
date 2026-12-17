@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -723,6 +724,12 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                 else Box(Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.taskbarPeek = true }, onLongPress = { HomeSheetState.taskbar = true }) }.pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d < -4f) LauncherSession.taskbarPeek = true } })
             }
         }
+        }
+        // the bottom panel reaches the screen's bottom edge: the strip under the navigation bar is the panel's colour, not the wallpaper
+        look.navFill?.takeIf { !look.taskbarTop && LauncherPrefs.dockShown }?.let { fill ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
+                Box(Modifier.fillMaxWidth().windowInsetsBottomHeight(androidx.compose.foundation.layout.WindowInsets.navigationBars).background(fill))
+            }
         }
         // settings and (with the dock hidden) the apps list stay reachable from the home screen
         if (!LauncherSession.startOpen && (LauncherPrefs.topChips || !LauncherPrefs.dockShown)) Box(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = maxOf(8.dp, edge), vertical = 8.dp), contentAlignment = Alignment.TopEnd) {
