@@ -369,7 +369,7 @@ private fun ItemsPage(c: Context, p: Panel, st: PStyle, close: () -> Unit) {
         LazyVerticalGrid(GridCells.Fixed(fitCols(cols)), Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(PanelsCfg.spacing.dp, Alignment.CenterVertically)) {
             items(p.items) { it ->
                 val label = remember(it) { itemLabel(c, it) }
-                Cell(label, st, { tap(it) }, { if (it.kind != "folder") menu = it }) { ItemPic(c, it, st) }
+                Cell(label, st, { tap(it) }, { if (it.kind != "folder" && !PanelPlay.reset(c, it)) menu = it }) { ItemPic(c, it, st) }
             }
             // the Add tile only shows on an empty panel; items are added in the panel settings
             if (p.items.isEmpty()) item { Cell(tr("Add", "Ekle"), st, { close(); PanelsNav.edit = p.id; PanelsActions.openSettings(c) }) { GlyphTile("add", st) } }

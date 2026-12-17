@@ -41,8 +41,8 @@ import kotlinx.coroutines.delay
  * A preset rides in the item's `b`: the dice count ("1", "2", "3") or "d20".
  */
 object PanelPlay {
-    private val PLAY = setOf("dice", "coinflip", "counter", "magic8ball", "rockpaperscissors")
-    private val LIVE = setOf("battery", "memory")
+    private val PLAY = setOf("dice", "coinflip", "counter", "magic8ball", "rockpaperscissors", "water", "stopwatch")
+    private val LIVE = setOf("battery", "memory", "timer")
     /** Tools that are a switch: they work on the panel (lit while on) and the panel stays open. */
     private val TOGGLE = mapOf("flashlight" to "torch", "soundmode" to "sound", "screenrotation" to "rotate")
     /** Tools that do one thing at once: the panel closes and it is done, no window opens. */
@@ -101,6 +101,9 @@ object PanelPlay {
             }
             "counter" -> "${FunTools.count(c) + 1}".also { FunTools.setCount(c, it.toInt()) }
             "magic8ball" -> "${FunTools.shakeBall(c)}"
+            // a glass more today; the stopwatch starts or stops (the tile shows its running time)
+            "water" -> "${FunTools.water(c) + 1}".also { FunTools.setWater(c, it.toInt()) }
+            "stopwatch" -> "".also { com.umutk.pulse.Stopwatch.toggle(c) }
             else -> "${FunTools.throwRps(c)}"
         }
         tick[k] = (tick[k] ?: 0) + 1
@@ -110,8 +113,13 @@ object PanelPlay {
 
     /** A long press on the counter sets it back to nought. */
     fun reset(c: Context, it: PItem): Boolean {
-        if (it.kind != "tool" || it.a != "counter") return false
-        FunTools.setCount(c, 0); result[id(it)] = "0"; tick[id(it)] = (tick[id(it)] ?: 0) + 1
+        if (it.kind != "tool" || it.a !in setOf("counter", "water", "stopwatch")) return false
+        when (it.a) {
+            "counter" -> { FunTools.setCount(c, 0); result[id(it)] = "0" }
+            "water" -> { FunTools.setWater(c, 0); result[id(it)] = "0" }
+            else -> com.umutk.pulse.Stopwatch.reset(c)
+        }
+        tick[id(it)] = (tick[id(it)] ?: 0) + 1
         return true
     }
 
@@ -189,6 +197,23 @@ object PanelPlay {
                 "battery" -> {
                     val pct by produceState(-1) { while (true) { value = (c.getSystemService(Context.BATTERY_SERVICE) as android.os.BatteryManager).getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY); delay(30_000) } }
                     Gauge(pct / 100f, "$pct%", s, ink, accent)
+                }
+                // the glasses drunk today against the day's goal
+                "water" -> {
+                    val n = shown.toIntOrNull() ?: FunTools.water(c)
+                    Gauge(n / FunTools.waterGoal(c).toFloat(), "$n/${FunTools.waterGoal(c)}", s, ink, Color(0xFF3BA7FF))
+                }
+                // the stopwatch's time, ticking while it runs
+                "stopwatch" -> {
+                    val ms by produceState(com.umutk.pulse.Stopwatch.elapsed(c), t) { while (true) { value = com.umutk.pulse.Stopwatch.elapsed(c); delay(if (com.umutk.pulse.Stopwatch.running(c)) 100 else 1_000) } }
+                    val run = com.umutk.pulse.Stopwatch.running(c)
+                    Text(com.umutk.pulse.Stopwatch.clock(ms).substringBeforeLast('.'), color = if (run) accent else ink, fontSize = (s.value * .19f).sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+                // the timer's time left, and how much of it has gone
+                "timer" -> {
+                    val left by produceState(com.umutk.pulse.features.TimerClock.remaining(c)) { while (true) { value = com.umutk.pulse.features.TimerClock.remaining(c); delay(500) } }
+                    val len = com.umutk.pulse.features.TimerClock.length(c).coerceAtLeast(1L)
+                    Gauge(left.toFloat() / len, com.umutk.pulse.features.timerText(left), s, ink, accent)
                 }
                 "memory" -> {
                     val used by produceState(-1f) {
