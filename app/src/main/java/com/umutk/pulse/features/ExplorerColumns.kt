@@ -93,6 +93,7 @@ internal fun ExColumnsPane(
     sel: Set<String> = emptySet(), onToggle: (File) -> Unit = {},
     sort: Int = 0, refresh: Int = 0, selBar: (@Composable () -> Unit)? = null, setSel: (Set<String>) -> Unit = {},
     moreMenu: @Composable () -> Unit = {}, sortMenuUi: @Composable () -> Unit = {},
+    fileMore: @Composable (File) -> Unit = {},
 ) {
     val narrow = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 900
     val ctx = LocalContext.current
@@ -189,7 +190,7 @@ internal fun ExColumnsPane(
                                 Text(if (i == 0) tr("Internal storage", "Dahili depolama") else folder.name, color = T.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.sideways())
                             }
                             else ExColumn(folder, showHidden, filter, sort = sort, refresh = refresh, setSel = setSel, mark = next?.path ?: picked?.path, last = i == chain.lastIndex,
-                                onFolder = { if (sel.isNotEmpty()) onToggle(it) else onGo(it.path) }, onFile = { if (sel.isNotEmpty()) onToggle(it) else pick(it) }, onLong = onSelect, sel = sel,
+                                onFolder = { if (sel.isNotEmpty()) onToggle(it) else onGo(it.path) }, onFile = { if (sel.isNotEmpty()) onToggle(it) else pick(it) }, onLong = onSelect, sel = sel, fileMore = fileMore,
                                 onFold = if (i < chain.lastIndex - 1) ({ unfold = false; ExColState.open -= folder.path }) else null)
                         }
                     }
@@ -207,7 +208,7 @@ internal fun ExColumnsPane(
 /** One column: the contents of [folder], folders first, then files; the row of [mark] is marked. */
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: Int = 0, refresh: Int = 0, setSel: (Set<String>) -> Unit = {}, mark: String?, last: Boolean, onFolder: (File) -> Unit, onFile: (File) -> Unit, onLong: (File) -> Unit = {}, sel: Set<String> = emptySet(), onFold: (() -> Unit)? = null) {
+private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: Int = 0, refresh: Int = 0, setSel: (Set<String>) -> Unit = {}, mark: String?, last: Boolean, onFolder: (File) -> Unit, onFile: (File) -> Unit, onLong: (File) -> Unit = {}, sel: Set<String> = emptySet(), fileMore: @Composable (File) -> Unit = {}, onFold: (() -> Unit)? = null) {
     // each column has its own order (name, size, type; a second tap turns it round); with none picked it follows the page's
     var own by remember(folder.path) { mutableStateOf(ExColState.sorts[folder.path]) }
     var ownF by remember(folder.path) { mutableStateOf(ExColState.filters[folder.path]) }
@@ -312,6 +313,8 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
                         Text(f.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(if (f.isDirectory) (f.list()?.size ?: 0).let { tr("$it items", "$it öğe") } else exSize(f.length()) + "  " + exDate(f.lastModified(), 0), color = T.sub, fontSize = 11.sp, maxLines = 1)
                     }
+                    // every row has its own ⋮ with the same menu as the list (hidden while picking: the bar above acts on the picks)
+                    if (sel.isEmpty()) fileMore(f)
                 }
             }
         }

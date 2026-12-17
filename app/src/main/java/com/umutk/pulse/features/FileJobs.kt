@@ -101,7 +101,9 @@ object FileJobs {
         if (job?.cancelled == true) return
         if (!src.isDirectory) { copyFile(src, dst, job); return }
         val pairs = ArrayList<Pair<File, File>>()
-        src.walkTopDown().forEach { f ->
+        // the whole tree is read first and only then laid out, so the new folders are never walked into; a folder that cannot be read is skipped, not the whole copy
+        val all = src.walkTopDown().onFail { _, _ -> }.toList()
+        all.forEach { f ->
             val t = File(dst, f.relativeTo(src).path)
             if (f.isDirectory) t.mkdirs() else pairs += f to t
         }
@@ -173,7 +175,10 @@ object FileJobs {
      * Deletes [f] for good. Shared storage (FUSE) can refuse the last step for a moment (the empty folder, or a file the media index still holds),
      * which left an empty 0 B entry behind in the list: what is still there is tried again a few times.
      */
-    fun deleteHard(f: File) {
+    fun deleteHard(f0: File) {
+        // a row listed through root (/data, Android/data) always answers "exists" and Android cannot touch it: only root's rm reaches it (it was tried six times and stayed)
+        val f = File(f0.path)
+        if (!f.exists() && f0.exists()) { rootRm(f0.path); return }
         repeat(6) { n ->
             if (!f.exists()) return
             if (f.isDirectory) {
@@ -182,6 +187,13 @@ object FileJobs {
             } else f.delete()
             if (f.exists() && n < 5) Thread.sleep(120L * (n + 1))
         }
+        // what plain deletes cannot remove (another app's folder, a file the system holds) goes through root or Shizuku when either is there
+        if (f.exists()) rootRm(f.path)
+    }
+
+    private fun rootRm(path: String) {
+        val q = "'" + path.replace("'", "'\\''") + "'"
+        runCatching { if (com.umutk.pulse.Shell.root == true) com.umutk.pulse.Shell.runRoot("rm -rf $q") else if (com.umutk.pulse.Shell.shizukuOk()) com.umutk.pulse.Shell.run("rm -rf $q") }
     }
 
     /** Tells the media index the files are gone, so Recent and the Files home drop them at once (they kept a row for a deleted file). */

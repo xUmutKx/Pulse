@@ -496,6 +496,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     LaunchedEffect(here) { ExNav.lastHere = here; if (standalone) { FilesPrefs.lastDir = here; com.umutk.pulse.filesPrefs(ctx).edit().putString("ex_last_dir", here).apply() }; if (standalone && here != top.path) com.umutk.pulse.files.home.RecentDirs.add(ctx, here) }
     var clip by remember { mutableStateOf<Clip?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
+    // a file or folder just made here: its row glows in the accent for a few seconds so the eye finds it at once
+    var fresh by remember { mutableStateOf<String?>(null) }
+    val freshGlow = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(fresh) {
+        if (fresh == null) return@LaunchedEffect
+        repeat(3) { freshGlow.animateTo(.38f, androidx.compose.animation.core.tween(380)); freshGlow.animateTo(.12f, androidx.compose.animation.core.tween(520)) }
+        freshGlow.animateTo(0f, androidx.compose.animation.core.tween(600)); fresh = null
+    }
     var dialog by remember { mutableStateOf<Pair<String, File>?>(null) }
     var apkAsk by remember { mutableStateOf<File?>(null) }
     // the hide choices of one file (Pulse only, galleries, every app) and the locked folder to move a file into
@@ -632,11 +640,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             val paths = files.map { it.path }.toSet()
             goneNow = goneNow - files.filter { !it.exists() }.map { it.path }.toSet()
             if (goneNow.any { it in paths }) launch { delay(3_000); goneNow = goneNow - files.filter { !it.exists() }.map { it.path }.toSet(); delay(20_000); goneNow = goneNow - paths }
-            note = if (u == null && FilesPrefs.recycle) "Could not delete" else ""
+            // only what is really still on the disk counts as not deleted (a file that could not go to the bin but was deleted said "Could not delete")
+            val left = withContext(Dispatchers.IO) { files.count { File(it.path).exists() } }
+            note = if (left > 0) tr("Could not delete $left", "$left öğe silinemedi") else ""
             refresh++
         }
     }
-    val askDelete: (List<File>) -> Unit = { if (FilesPrefs.confirm) bulk = it else deleteNow(it) }
+    // a move to the bin asks nothing (it can be undone, and its question came twice); only a delete for good asks first
+    val askDelete: (List<File>) -> Unit = { if (FilesPrefs.confirm && !FilesPrefs.recycle) bulk = it else deleteNow(it) }
     val dir = File(here)
     val sort = folderSort[here] ?: sortAll
     val (total, free) = remember(refresh) { exStorage(top) }
@@ -1306,7 +1317,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         LaunchedEffect(Unit) { withContext(Dispatchers.IO) { TempCopies.sweep(ctx) } }
         LaunchedEffect(here) {
             val want = ExScroll.memo[here] ?: 0
-            if (want > 0) { kotlinx.coroutines.withTimeoutOrNull(1500) { snapshotFlow { exScroll.maxValue }.first { it >= want } }; exScroll.scrollTo(want.coerceAtMost(exScroll.maxValue)) } else exScroll.scrollTo(0)
+            // the jump back to the old place waits for the rows, but never over a finger: a scrollTo stopped a fling that had just started (the list "did not glide")
+            if (want > 0) { kotlinx.coroutines.withTimeoutOrNull(1500) { snapshotFlow { exScroll.maxValue }.first { it >= want } }; if (!exScroll.isScrollInProgress && exScroll.value == 0) exScroll.scrollTo(want.coerceAtMost(exScroll.maxValue)) } else if (!exScroll.isScrollInProgress) exScroll.scrollTo(0)
             // kept as it moves, so a file opened and closed (or a turn of the phone) comes back to the same row, not the top
             snapshotFlow { exScroll.value }.collect { v -> if (v > 0 || exScroll.maxValue > 0) ExScroll.memo[here] = v }
         }
@@ -1316,10 +1328,187 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         val folderIn = remember { androidx.compose.animation.core.Animatable(1f) }
         LaunchedEffect(here) { if (FilesAnim.on(ctx)) { folderIn.snapTo(0f); folderIn.animateTo(1f, androidx.compose.animation.core.tween(150, easing = androidx.compose.animation.core.LinearOutSlowInEasing)) } }
         // a selection stays in the columns (a hold there used to drop back to the list)
+        // the ⋮ of one file or folder with its whole menu: the list rows, the grid tiles and the column view all use this one
+        val fileMore: @Composable (File) -> Unit = { f ->
+                Box {
+                    Box(Modifier.size(36.dp).clickable { menuOf = f }, contentAlignment = Alignment.Center) { MoreIcon(T.sub, 20.dp) }
+                    var archiveOpen by remember(f.path) { mutableStateOf(false) }
+                val deletePolicy = archiveDeletePolicy[f.path] ?: ArchiveDeletePolicy.NONE
+                    // the quick actions are icons on one line; the archive icon opens a menu of its own with every archive job
+                    val quick = buildList<Triple<String, String, () -> Unit>> {
+                        add(Triple("Cut", "move", { clip = Clip(listOf(f), true) }))
+                        add(Triple("Copy", "copy", { clip = Clip(listOf(f), false) }))
+                        if (canPaste) add(Triple("Paste", "paste", { doPaste() }))
+                        add(Triple("Rename", "rename", { name = f.name; dialog = "rename" to f }))
+                        add(Triple("Delete", "delete", { askDelete(listOf(f)) }))
+                        // a file that is no archive has one job only (Compress): the menu is skipped and the compress question opens at once
+                        add(Triple("Archive", "zip", { if (isArchiveFile(f) || isFirstPart(f)) archiveOpen = true else zipAsk = listOf(f) }))
+                    }
+                    // the rest, in groups: open, send, folder, details
+                    val groups = listOf(
+                        buildList<Triple<String, String, () -> Unit>> {
+                            add(Triple("Open", "view", { if (f.isDirectory) go(f.path) else openFile(f) }))
+                            if (!f.isDirectory && f.length() <= 6_000_000L && (com.umutk.pulse.ofIsText(f) || com.umutk.pulse.extras.code.PulseCode.detect(f.name) != null)) add(Triple("Code editor", "code", { recents = exAddRecent(ctx, f); codeView = f }))
+                            if (!f.isDirectory) add(Triple("Open with", "openWith", { if (exHandOver(ctx, f, false)) recents = exAddRecent(ctx, f) else note = "Could not open ${f.name}" }))
+                        },
+                        buildList<Triple<String, String, () -> Unit>> {
+                            add(Triple("Share", "share", { shareSheet = listOf(f) }))
+                            if (!f.isDirectory) add(Triple("Save as", "copy", { saveAsFile = f }))
+                            // Samsung's Secure Folder (the user 150): the file goes to the same folder there, as Samsung's own Files does (root or Shizuku)
+                            if (FilesPrefs.secure && f.path.startsWith("/storage/emulated/0/")) add(Triple("Move to Secure Folder", "lock", {
+                                val rel = f.path.removePrefix("/storage/emulated/0/")
+                                note = "Moving to Secure Folder…"
+                                Thread {
+                                    // the Secure Folder is a user of its own; its number is read from the phone (150 on most Samsung phones, but not on all)
+                                    val users = com.umutk.pulse.extras.blackout.Privilege.run("pm list users").text
+                                    val sfId = Regex("UserInfo\\{(\\d+):(?:Secure Folder|Güvenli Klasör|Secure folder)[^}]*\\}", RegexOption.IGNORE_CASE).find(users)?.groupValues?.get(1) ?: "150"
+                                    val dest = "/data/media/$sfId/$rel"
+                                    val q = { x: String -> "'" + x.replace("'", "'\\''") + "'" }
+                                    val dir = dest.substringBeforeLast('/')
+                                    // copied first, checked, and only then is the original removed: a failed step leaves the file where it was (it used to be moved at once and could be lost)
+                                    val script = "set -e; mkdir -p " + q(dir) + "; cp -p " + q(f.path) + " " + q(dest) + "; " +
+                                        "[ \"$(stat -c %s " + q(f.path) + ")\" = \"$(stat -c %s " + q(dest) + ")\" ]; " +
+                                        "chown --reference=" + q(dir) + " " + q(dest) + " 2>/dev/null || true; restorecon " + q(dest) + " 2>/dev/null || true; rm " + q(f.path)
+                                    val o = com.umutk.pulse.extras.blackout.Privilege.run(script)
+                                    // a failed run removes the half copy and nothing else
+                                    if (o.code != 0) com.umutk.pulse.extras.blackout.Privilege.run("rm -f " + q(dest))
+                                    // the gallery and the other media lists still hold the file's old row: scanning the path that is gone removes it
+                                    if (o.code == 0) runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(f.path), null, null) }
+                                    android.os.Handler(android.os.Looper.getMainLooper()).post { if (o.code == 0) refresh++; note = if (o.code == 0) "Moved to Secure Folder: $rel" else "Not moved (Secure Folder needs root, or Shizuku with access); the file is where it was" }
+                                }.start()
+                            }))
+                        },
+                        buildList<Triple<String, String, () -> Unit>> {
+                            if (f.isDirectory) {
+                                add(Triple(if (f.path in marks) "Remove bookmark" else "Add bookmark", "bookmark", { mark(f.path) }))
+                                add(Triple("Create shortcut", "link", { mark(f.path) }))
+                            }
+                        },
+                        listOf(Triple("Properties", "info", { propsOf = f })),
+                    ).filter { it.isNotEmpty() }
+                    // the actions of the menu as the user set them (Settings > File menu): each one an icon (rows of five) or a word (the list under the icons), or hidden
+                    val byLabel = (quick + groups.flatten()).associateBy { it.first }
+                    fun bg(job: () -> String) { scope.launch { note = withContext(Dispatchers.IO) { runCatching { job() }.getOrElse { it.message ?: "Error" } }; refresh++ } }
+                    val acts: Map<String, () -> Unit> = buildMap {
+                        byLabel["Cut"]?.let { put("cut", it.third) }; byLabel["Copy"]?.let { put("copy", it.third) }
+                        byLabel["Rename"]?.let { put("rename", it.third) }; byLabel["Delete"]?.let { put("delete", it.third) }; byLabel["Archive"]?.let { put("archive", it.third) }
+                        byLabel["Properties"]?.let { put("info", it.third) }; byLabel["Create shortcut"]?.let { put("shortcut", it.third) }
+                        (byLabel["Add bookmark"] ?: byLabel["Remove bookmark"])?.let { put("bookmark", it.third) }
+                        byLabel["Share"]?.let { put("share", it.third) }; byLabel["Open with"]?.let { put("openWith", it.third) }; byLabel["Save as"]?.let { put("saveAs", it.third) }
+                        byLabel["Move to Secure Folder"]?.let { put("secure", it.third) }; byLabel["Code editor"]?.let { put("code", it.third) }
+                        put("copyPath") { exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }
+                        put("copyName") { exCopy(ctx, f.name); note = tr("Name copied", "Ad kopyalandı") }
+                        put("duplicate") { bg {
+                            val base = if (f.isDirectory) f.name else f.nameWithoutExtension; val ext = if (f.isDirectory || f.extension.isEmpty()) "" else "." + f.extension
+                            var n = 1; var t: File
+                            do { t = File(f.parentFile, "$base (${if (n == 1) tr("copy", "kopya") else "${tr("copy", "kopya")} $n"})$ext"); n++ } while (t.exists())
+                            if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t); tr("Made ${t.name}", "${t.name} yapıldı")
+                        } }
+                        put("hide") { hideAsk = f }
+                        if (f.isDirectory) put("lock") { if (FilesLock.isLocked(f.path)) FilesLock.ask(ctx, f.path) { note = FilesLock.toggle(ctx, f); refresh++ } else { note = FilesLock.toggle(ctx, f); refresh++ } }
+                        if (!FilesLock.isLocked(f.path)) put("moveLocked") {
+                            val boxes = FilesLock.locked.map(::File).filter { it.isDirectory && !f.path.startsWith(it.path + "/") && it.path != f.path }
+                            if (boxes.size > 1) lockPick = f else bg { val b = boxes.firstOrNull() ?: FilesLock.defaultBox(ctx); FilesLock.moveInto(ctx, f, b) }
+                        }
+                        if (f.isFile) put("checksum") { bg {
+                            val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val buf = ByteArray(1 shl 16); while (true) { val r = i.read(buf); if (r < 0) break; md.update(buf, 0, r) } }
+                            val hex = md.digest().joinToString("") { "%02x".format(it) }
+                            android.os.Handler(android.os.Looper.getMainLooper()).post { exCopy(ctx, hex) }; "SHA-256: $hex"
+                        } }
+                        put("touch") { bg { if (f.setLastModified(System.currentTimeMillis())) tr("Date set to now", "Tarih şimdi yapıldı") else tr("Not changed", "Değişmedi") } }
+                        if (f.isFile) put("intoFolder") { bg {
+                            var d = File(f.parentFile, f.nameWithoutExtension.ifEmpty { f.name }); var n = 2
+                            while (d.exists()) { d = File(f.parentFile, "${f.nameWithoutExtension} $n"); n++ }
+                            if (d.mkdirs() && f.renameTo(File(d, f.name))) tr("Moved into ${d.name}", "${d.name} klasörüne taşındı") else tr("Not moved", "Taşınmadı")
+                        } }
+                        if (f.isFile) put("useAs") { runCatching {
+                            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
+                            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_ATTACH_DATA).setDataAndType(uri, ctx.contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Use as", "Farklı kullan")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }.onFailure { note = tr("No app can use it", "Kullanabilecek uygulama yok") } }
+                        put("calcSize") { bg { "${f.name}: " + exSize(if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()) } }
+                        f.parentFile?.let { par -> if (par.path != dir.path) put("openParent") { go(par.path) } }
+                        // the private (locked) folder itself: opens after the unlock
+                        put("private") { go(FilesLock.defaultBox(ctx).path) }
+                    }
+                    // Copy always leads the menu
+                    val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }.sortedBy { if (it.first == "copy") 0 else 1 }
+                    // a held icon writes its name over the row in the menu's own text colour (as Info, Cut, Copy); Copy held on a folder opens its copy choices in this same menu
+                    var hintK by remember(f.path) { mutableStateOf<String?>(null) }
+                    var copyAsk by remember(f.path) { mutableStateOf(false) }
+                    LaunchedEffect(hintK) { if (hintK != null) { kotlinx.coroutines.delay(1600); hintK = null } }
+                    ThemedMenu(menuOf == f, { menuOf = null; copyAsk = false }) {
+                        val st = com.umutk.pulse.LocalMenuStyle.current
+                        if (copyAsk) {
+                            // the copy choices as icons on one line: the menu keeps the width of the ⋮ menu; a held icon names itself
+                            var copyHint by remember(f.path) { mutableStateOf<String?>(null) }
+                            LaunchedEffect(copyHint) { if (copyHint != null) { kotlinx.coroutines.delay(1600); copyHint = null } }
+                            Text(copyHint ?: tr("Copy", "Kopyala"), color = if (copyHint != null) st.ink else st.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                listOf<Triple<String, String, () -> Unit>>(
+                                    Triple("link", tr("Copy path", "Yolu kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }),
+                                    Triple("folder", tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTree(f) }); note = tr("Tree copied", "Ağaç kopyalandı") } }),
+                                    Triple("copy", tr("Copy tree (paths)", "Ağacı kopyala (yollar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTreePaths(f) }); note = tr("Paths copied", "Yollar kopyalandı") } }),
+                                ).forEach { (ic, label, go) ->
+                                    Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).combinedClickable(onLongClick = { copyHint = label }, onClick = go), contentAlignment = Alignment.Center) { ExIcon(ic, st.ink, 20.dp) }
+                                }
+                            }
+                            return@ThemedMenu
+                        }
+                        hintK?.let { Text(FilesPrefs.menuName(it), color = st.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) }
+                        @Composable fun iconRow(items: List<Triple<String, Boolean, () -> Unit>>) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+                                items.forEach { (k, _, act) ->
+                                    val label = FilesPrefs.menuName(k)
+                                    Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                                        .combinedClickable(onLongClick = {
+                                            // Copy held: a file's path is copied at once; a folder asks: its path, or its tree (every folder and file name under it)
+                                            if (k == "copy") { if (f.isDirectory) copyAsk = true else { hintK = k; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
+                                            else hintK = k
+                                        }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
+                                        if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
+                                            // a padlock with an arrow going in: the file moves into the Secure Folder
+                                            ExIcon("lock", st.ink, 18.dp)
+                                            Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(st.ink), contentAlignment = Alignment.Center) { ExIcon("forward", st.bg, 9.dp) }
+                                        }
+                                        else ExIcon(if (T.id == "win11") W11_KEY[k] ?: FilesPrefs.menuIcon(k) else FilesPrefs.menuIcon(k), if (k == "archive") Look.accent else st.ink, 20.dp)
+                                    }
+                                }
+                            }
+                        }
+                        // a last row of one icon alone goes up into the first row (the rows hold up to seven then)
+                        val icons = chosen.filter { !it.second }.chunked(6).toMutableList().also { r -> if (r.size > 1 && r.last().size == 1) { val one = r.removeAt(r.lastIndex); r[0] = one + r[0] } }
+                        icons.forEachIndexed { i, r -> if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(st.sub.copy(alpha = .25f))); iconRow(r) }
+                        val words = chosen.filter { it.second }
+                        if (words.isNotEmpty()) {
+                            if (icons.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
+                            words.forEach { (k, _, act) -> ThemedMenuItem(FilesPrefs.menuName(k), { menuOf = null; act() }, leading = { ExIcon(FilesPrefs.menuIcon(k), st.sub, 18.dp) }) }
+                        }
+                    }
+                    // every archive job in one place: compress, and for an archive open / extract / add / info, for a split file join the parts
+                    ThemedMenu(archiveOpen, { archiveOpen = false }) {
+                        if (isArchiveFile(f)) {
+                            ArchiveExtractMenuItems(
+                                listOf(f),
+                                deletePolicy,
+                                onDeletePolicy = { archiveDeletePolicy[f.path] = it },
+                                onAction = { kind ->
+                                    archiveOpen = false
+                                    runArchiveAction(listOf(f), kind, archiveDeletePolicy[f.path] ?: ArchiveDeletePolicy.NONE)
+                                },
+                            )
+                        } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, iconKey = "zip")
+                        // an archive has Split in its own entries already
+                        if (f.isFile && !isFirstPart(f) && !isArchiveFile(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, iconKey = "cut")
+                        if (isFirstPart(f)) {
+                            ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f, ctx) }; refresh++ } }, iconKey = "zip")
+                        }
+                    }
+                }
+        }
         val columnsNow = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
         if (columnsNow) ExColumnsPane(dir, top, showHidden, onGo = { go(it) }, onOpen = { openFile(it) }, onList = { FilesPrefs.columns = false; FilesPrefs.save(ctx) }, onMenu = { drawer = true }, filter = filtNow, onFilter = { sortMenu = true }, sort = sort,
             sel = sel, refresh = refresh, selBar = selBar, setSel = { sel = it }, onToggle = { f -> sel = if (f.path in sel) sel - f.path else sel + f.path },
-            onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, moreMenu = ovfMenu, sortMenuUi = sortUi, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
+            onSelect = { f -> sel = sel + f.path }, onMore = { ovf = true }, moreMenu = ovfMenu, sortMenuUi = sortUi, fileMore = fileMore, onBack = { val p = File(here).parentFile; if (here != top.path && p != null) go(p.path) else { FilesPrefs.columns = false; FilesPrefs.save(ctx) } })
         else Column(Modifier.fillMaxSize().graphicsLayer { alpha = 0.5f + 0.5f * folderIn.value; translationX = (1f - folderIn.value) * 16.dp.toPx(); compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha }.onGloballyPositioned { ExScroll.viewTop = it.positionInRoot().y }.nestedScroll(pullConn).verticalScroll(exScroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
         // the bookmarked folders as a row of chips above the list: off by default (it took room at the top; they are in the menu), a setting turns it on
         if (FilesPrefs.barMarks && bookmarks.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1568,185 +1757,10 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             // folders keep their card; files are plain rows in a list
             val rowBody: @Composable () -> Unit = {
                 // one row: the name on the left, the three dots (menu) on the right of the same line
-                val more: @Composable () -> Unit = {
-                Box {
-                    Box(Modifier.size(36.dp).clickable { menuOf = f }, contentAlignment = Alignment.Center) { MoreIcon(T.sub, 20.dp) }
-                    var archiveOpen by remember(f.path) { mutableStateOf(false) }
-                val deletePolicy = archiveDeletePolicy[f.path] ?: ArchiveDeletePolicy.NONE
-                    // the quick actions are icons on one line; the archive icon opens a menu of its own with every archive job
-                    val quick = buildList<Triple<String, String, () -> Unit>> {
-                        add(Triple("Cut", "move", { clip = Clip(listOf(f), true) }))
-                        add(Triple("Copy", "copy", { clip = Clip(listOf(f), false) }))
-                        if (canPaste) add(Triple("Paste", "paste", { doPaste() }))
-                        add(Triple("Rename", "rename", { name = f.name; dialog = "rename" to f }))
-                        add(Triple("Delete", "delete", { askDelete(listOf(f)) }))
-                        // a file that is no archive has one job only (Compress): the menu is skipped and the compress question opens at once
-                        add(Triple("Archive", "zip", { if (isArchiveFile(f) || isFirstPart(f)) archiveOpen = true else zipAsk = listOf(f) }))
-                    }
-                    // the rest, in groups: open, send, folder, details
-                    val groups = listOf(
-                        buildList<Triple<String, String, () -> Unit>> {
-                            add(Triple("Open", "view", { if (f.isDirectory) go(f.path) else openFile(f) }))
-                            if (!f.isDirectory && f.length() <= 6_000_000L && (com.umutk.pulse.ofIsText(f) || com.umutk.pulse.extras.code.PulseCode.detect(f.name) != null)) add(Triple("Code editor", "code", { recents = exAddRecent(ctx, f); codeView = f }))
-                            if (!f.isDirectory) add(Triple("Open with", "openWith", { if (exHandOver(ctx, f, false)) recents = exAddRecent(ctx, f) else note = "Could not open ${f.name}" }))
-                        },
-                        buildList<Triple<String, String, () -> Unit>> {
-                            add(Triple("Share", "share", { shareSheet = listOf(f) }))
-                            if (!f.isDirectory) add(Triple("Save as", "copy", { saveAsFile = f }))
-                            // Samsung's Secure Folder (the user 150): the file goes to the same folder there, as Samsung's own Files does (root or Shizuku)
-                            if (FilesPrefs.secure && f.path.startsWith("/storage/emulated/0/")) add(Triple("Move to Secure Folder", "lock", {
-                                val rel = f.path.removePrefix("/storage/emulated/0/")
-                                note = "Moving to Secure Folder…"
-                                Thread {
-                                    // the Secure Folder is a user of its own; its number is read from the phone (150 on most Samsung phones, but not on all)
-                                    val users = com.umutk.pulse.extras.blackout.Privilege.run("pm list users").text
-                                    val sfId = Regex("UserInfo\\{(\\d+):(?:Secure Folder|Güvenli Klasör|Secure folder)[^}]*\\}", RegexOption.IGNORE_CASE).find(users)?.groupValues?.get(1) ?: "150"
-                                    val dest = "/data/media/$sfId/$rel"
-                                    val q = { x: String -> "'" + x.replace("'", "'\\''") + "'" }
-                                    val dir = dest.substringBeforeLast('/')
-                                    // copied first, checked, and only then is the original removed: a failed step leaves the file where it was (it used to be moved at once and could be lost)
-                                    val script = "set -e; mkdir -p " + q(dir) + "; cp -p " + q(f.path) + " " + q(dest) + "; " +
-                                        "[ \"$(stat -c %s " + q(f.path) + ")\" = \"$(stat -c %s " + q(dest) + ")\" ]; " +
-                                        "chown --reference=" + q(dir) + " " + q(dest) + " 2>/dev/null || true; restorecon " + q(dest) + " 2>/dev/null || true; rm " + q(f.path)
-                                    val o = com.umutk.pulse.extras.blackout.Privilege.run(script)
-                                    // a failed run removes the half copy and nothing else
-                                    if (o.code != 0) com.umutk.pulse.extras.blackout.Privilege.run("rm -f " + q(dest))
-                                    // the gallery and the other media lists still hold the file's old row: scanning the path that is gone removes it
-                                    if (o.code == 0) runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(f.path), null, null) }
-                                    android.os.Handler(android.os.Looper.getMainLooper()).post { if (o.code == 0) refresh++; note = if (o.code == 0) "Moved to Secure Folder: $rel" else "Not moved (Secure Folder needs root, or Shizuku with access); the file is where it was" }
-                                }.start()
-                            }))
-                        },
-                        buildList<Triple<String, String, () -> Unit>> {
-                            if (f.isDirectory) {
-                                add(Triple(if (f.path in marks) "Remove bookmark" else "Add bookmark", "bookmark", { mark(f.path) }))
-                                add(Triple("Create shortcut", "link", { mark(f.path) }))
-                            }
-                        },
-                        listOf(Triple("Properties", "info", { propsOf = f })),
-                    ).filter { it.isNotEmpty() }
-                    // the actions of the menu as the user set them (Settings > File menu): each one an icon (rows of five) or a word (the list under the icons), or hidden
-                    val byLabel = (quick + groups.flatten()).associateBy { it.first }
-                    fun bg(job: () -> String) { scope.launch { note = withContext(Dispatchers.IO) { runCatching { job() }.getOrElse { it.message ?: "Error" } }; refresh++ } }
-                    val acts: Map<String, () -> Unit> = buildMap {
-                        byLabel["Cut"]?.let { put("cut", it.third) }; byLabel["Copy"]?.let { put("copy", it.third) }
-                        byLabel["Rename"]?.let { put("rename", it.third) }; byLabel["Delete"]?.let { put("delete", it.third) }; byLabel["Archive"]?.let { put("archive", it.third) }
-                        byLabel["Properties"]?.let { put("info", it.third) }; byLabel["Create shortcut"]?.let { put("shortcut", it.third) }
-                        (byLabel["Add bookmark"] ?: byLabel["Remove bookmark"])?.let { put("bookmark", it.third) }
-                        byLabel["Share"]?.let { put("share", it.third) }; byLabel["Open with"]?.let { put("openWith", it.third) }; byLabel["Save as"]?.let { put("saveAs", it.third) }
-                        byLabel["Move to Secure Folder"]?.let { put("secure", it.third) }; byLabel["Code editor"]?.let { put("code", it.third) }
-                        put("copyPath") { exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }
-                        put("copyName") { exCopy(ctx, f.name); note = tr("Name copied", "Ad kopyalandı") }
-                        put("duplicate") { bg {
-                            val base = if (f.isDirectory) f.name else f.nameWithoutExtension; val ext = if (f.isDirectory || f.extension.isEmpty()) "" else "." + f.extension
-                            var n = 1; var t: File
-                            do { t = File(f.parentFile, "$base (${if (n == 1) tr("copy", "kopya") else "${tr("copy", "kopya")} $n"})$ext"); n++ } while (t.exists())
-                            if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t); tr("Made ${t.name}", "${t.name} yapıldı")
-                        } }
-                        put("hide") { hideAsk = f }
-                        if (f.isDirectory) put("lock") { if (FilesLock.isLocked(f.path)) FilesLock.ask(ctx, f.path) { note = FilesLock.toggle(ctx, f); refresh++ } else { note = FilesLock.toggle(ctx, f); refresh++ } }
-                        if (!FilesLock.isLocked(f.path)) put("moveLocked") {
-                            val boxes = FilesLock.locked.map(::File).filter { it.isDirectory && !f.path.startsWith(it.path + "/") && it.path != f.path }
-                            if (boxes.size > 1) lockPick = f else bg { val b = boxes.firstOrNull() ?: FilesLock.defaultBox(ctx); FilesLock.moveInto(ctx, f, b) }
-                        }
-                        if (f.isFile) put("checksum") { bg {
-                            val md = java.security.MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> val buf = ByteArray(1 shl 16); while (true) { val r = i.read(buf); if (r < 0) break; md.update(buf, 0, r) } }
-                            val hex = md.digest().joinToString("") { "%02x".format(it) }
-                            android.os.Handler(android.os.Looper.getMainLooper()).post { exCopy(ctx, hex) }; "SHA-256: $hex"
-                        } }
-                        put("touch") { bg { if (f.setLastModified(System.currentTimeMillis())) tr("Date set to now", "Tarih şimdi yapıldı") else tr("Not changed", "Değişmedi") } }
-                        if (f.isFile) put("intoFolder") { bg {
-                            var d = File(f.parentFile, f.nameWithoutExtension.ifEmpty { f.name }); var n = 2
-                            while (d.exists()) { d = File(f.parentFile, "${f.nameWithoutExtension} $n"); n++ }
-                            if (d.mkdirs() && f.renameTo(File(d, f.name))) tr("Moved into ${d.name}", "${d.name} klasörüne taşındı") else tr("Not moved", "Taşınmadı")
-                        } }
-                        if (f.isFile) put("useAs") { runCatching {
-                            val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
-                            ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_ATTACH_DATA).setDataAndType(uri, ctx.contentResolver.getType(uri) ?: "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), tr("Use as", "Farklı kullan")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }.onFailure { note = tr("No app can use it", "Kullanabilecek uygulama yok") } }
-                        put("calcSize") { bg { "${f.name}: " + exSize(if (f.isDirectory) f.walkTopDown().filter { it.isFile }.sumOf { it.length() } else f.length()) } }
-                        f.parentFile?.let { par -> if (par.path != dir.path) put("openParent") { go(par.path) } }
-                        // the private (locked) folder itself: opens after the unlock
-                        put("private") { go(FilesLock.defaultBox(ctx).path) }
-                    }
-                    // Copy always leads the menu
-                    val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }.sortedBy { if (it.first == "copy") 0 else 1 }
-                    // a held icon writes its name over the row in the menu's own text colour (as Info, Cut, Copy); Copy held on a folder opens its copy choices in this same menu
-                    var hintK by remember(f.path) { mutableStateOf<String?>(null) }
-                    var copyAsk by remember(f.path) { mutableStateOf(false) }
-                    LaunchedEffect(hintK) { if (hintK != null) { kotlinx.coroutines.delay(1600); hintK = null } }
-                    ThemedMenu(menuOf == f, { menuOf = null; copyAsk = false }) {
-                        val st = com.umutk.pulse.LocalMenuStyle.current
-                        if (copyAsk) {
-                            // the copy choices as icons on one line: the menu keeps the width of the ⋮ menu; a held icon names itself
-                            var copyHint by remember(f.path) { mutableStateOf<String?>(null) }
-                            LaunchedEffect(copyHint) { if (copyHint != null) { kotlinx.coroutines.delay(1600); copyHint = null } }
-                            Text(copyHint ?: tr("Copy", "Kopyala"), color = if (copyHint != null) st.ink else st.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                            Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                listOf<Triple<String, String, () -> Unit>>(
-                                    Triple("link", tr("Copy path", "Yolu kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }),
-                                    Triple("folder", tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTree(f) }); note = tr("Tree copied", "Ağaç kopyalandı") } }),
-                                    Triple("copy", tr("Copy tree (paths)", "Ağacı kopyala (yollar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTreePaths(f) }); note = tr("Paths copied", "Yollar kopyalandı") } }),
-                                ).forEach { (ic, label, go) ->
-                                    Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape).combinedClickable(onLongClick = { copyHint = label }, onClick = go), contentAlignment = Alignment.Center) { ExIcon(ic, st.ink, 20.dp) }
-                                }
-                            }
-                            return@ThemedMenu
-                        }
-                        hintK?.let { Text(FilesPrefs.menuName(it), color = st.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp)) }
-                        @Composable fun iconRow(items: List<Triple<String, Boolean, () -> Unit>>) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                                items.forEach { (k, _, act) ->
-                                    val label = FilesPrefs.menuName(k)
-                                    Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                        .combinedClickable(onLongClick = {
-                                            // Copy held: a file's path is copied at once; a folder asks: its path, or its tree (every folder and file name under it)
-                                            if (k == "copy") { if (f.isDirectory) copyAsk = true else { hintK = k; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
-                                            else hintK = k
-                                        }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
-                                        if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
-                                            // a padlock with an arrow going in: the file moves into the Secure Folder
-                                            ExIcon("lock", st.ink, 18.dp)
-                                            Box(Modifier.align(Alignment.BottomEnd).size(12.dp).clip(androidx.compose.foundation.shape.CircleShape).background(st.ink), contentAlignment = Alignment.Center) { ExIcon("forward", st.bg, 9.dp) }
-                                        }
-                                        else ExIcon(if (T.id == "win11") W11_KEY[k] ?: FilesPrefs.menuIcon(k) else FilesPrefs.menuIcon(k), if (k == "archive") Look.accent else st.ink, 20.dp)
-                                    }
-                                }
-                            }
-                        }
-                        // a last row of one icon alone goes up into the first row (the rows hold up to seven then)
-                        val icons = chosen.filter { !it.second }.chunked(6).toMutableList().also { r -> if (r.size > 1 && r.last().size == 1) { val one = r.removeAt(r.lastIndex); r[0] = one + r[0] } }
-                        icons.forEachIndexed { i, r -> if (i > 0) Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(st.sub.copy(alpha = .25f))); iconRow(r) }
-                        val words = chosen.filter { it.second }
-                        if (words.isNotEmpty()) {
-                            if (icons.isNotEmpty()) Box(Modifier.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(st.sub.copy(alpha = .25f)))
-                            words.forEach { (k, _, act) -> ThemedMenuItem(FilesPrefs.menuName(k), { menuOf = null; act() }, leading = { ExIcon(FilesPrefs.menuIcon(k), st.sub, 18.dp) }) }
-                        }
-                    }
-                    // every archive job in one place: compress, and for an archive open / extract / add / info, for a split file join the parts
-                    ThemedMenu(archiveOpen, { archiveOpen = false }) {
-                        if (isArchiveFile(f)) {
-                            ArchiveExtractMenuItems(
-                                listOf(f),
-                                deletePolicy,
-                                onDeletePolicy = { archiveDeletePolicy[f.path] = it },
-                                onAction = { kind ->
-                                    archiveOpen = false
-                                    runArchiveAction(listOf(f), kind, archiveDeletePolicy[f.path] ?: ArchiveDeletePolicy.NONE)
-                                },
-                            )
-                        } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, iconKey = "zip")
-                        // an archive has Split in its own entries already
-                        if (f.isFile && !isFirstPart(f) && !isArchiveFile(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, iconKey = "cut")
-                        if (isFirstPart(f)) {
-                            ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f, ctx) }; refresh++ } }, iconKey = "zip")
-                        }
-                    }
-                }
-                }
+                val more: @Composable () -> Unit = { fileMore(f) }
                 // picking for another app that wants one kind of file: the files of other kinds are greyed out
                 val dimmed = filePick != null && !pickMatches(pickMime, f)
-                if (grid) Box(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).padding(vertical = 2.dp).background(if (isPicked) Look.accent.copy(alpha = .18f) else Color.Transparent, SEL_SHAPE)) {
+                if (grid) Box(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).padding(vertical = 2.dp).background(if (isPicked) Look.accent.copy(alpha = .18f) else if (f.path == fresh) Look.accent.copy(alpha = freshGlow.value) else Color.Transparent, SEL_SHAPE)) {
                     Column(Modifier.fillMaxWidth().combinedClickable(
                     onClick = { if (sel.isNotEmpty()) toggle(f.path) else if (f.isDirectory) go(f.path) else openFile(f) }), horizontalAlignment = Alignment.CenterHorizontally) {
                     // an app's data folder shows that app's icon; other folders keep the folder icon
@@ -1764,7 +1778,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     Box(Modifier.align(Alignment.TopEnd)) { more() }
                 }
                 // the pick pill is thicker than the row's content (4 dp above and below it); the gaps between rows stay small
-                else Row(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).padding(horizontal = 6.dp, vertical = 1.dp).background(if (isPicked) Look.accent.copy(alpha = .18f) else Color.Transparent, SEL_SHAPE).padding(vertical = 2.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+                else Row(Modifier.fillMaxWidth().alpha(if (dimmed) .32f else 1f).padding(horizontal = 6.dp, vertical = 1.dp).background(if (isPicked) Look.accent.copy(alpha = .18f) else if (f.path == fresh) Look.accent.copy(alpha = freshGlow.value) else Color.Transparent, SEL_SHAPE).padding(vertical = 2.dp).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).heightIn(min = 44.dp).combinedClickable(
                     onClick = { if (sel.isNotEmpty()) toggle(f.path) else if (f.isDirectory) go(f.path) else openFile(f) }), verticalAlignment = Alignment.CenterVertically) {
                     // an app's data folder shows that app's icon; other folders keep the folder icon
@@ -2317,7 +2331,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             if (kind == "newfile") {
                 val (b, x) = newFileSplit(name, newExt)
                 val made = runCatching { com.umutk.pulse.ofCreateIn(f, b.ifBlank { "New" }, x) }.getOrNull()
-                note = if (made != null) "" else "Could not use that name"
+                note = if (made != null) tr("Made ${made.name}", "${made.name} oluşturuldu") else "Could not use that name"
+                if (made != null) { sel = emptySet(); query = ""; fresh = made.path }
                 dialog = null; refresh++
                 return
             }
@@ -2327,7 +2342,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }.getOrDefault(false)
             note = if (ok) "" else "Could not use that name"
             // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
-            if (ok && kind != "rename") { sel = emptySet(); query = "" }
+            if (ok && kind != "rename") { sel = emptySet(); query = ""; fresh = target.path; note = tr("Made ${target.name}", "${target.name} oluşturuldu") }
             dialog = null
             refresh++
         }
@@ -2990,7 +3005,10 @@ private fun paste(ctx: Context, c: Clip, dir: File, moved: MutableList<Pair<File
     // a real copy of 2 MB or more (also a move across storage) shows its progress in a notification that stays when Pulse goes to the background
     val total by lazy { c.files.sumOf { FileJobs.treeSize(it) } }
     var job: FileJob? = null
+    var inside = 0
     for (src in c.files) {
+        // a folder into itself or one of its own folders would copy without end (the walk met its own copy): skipped and said
+        if (src.isDirectory && (dir.path == src.path || dir.path.startsWith(src.path + "/"))) { inside++; continue }
         var target = File(dir, src.name)
         // a copy of the very same file is already there (same name, same size): it is not copied again as "1-name"
         if (!c.move && target.isFile && src.isFile && target.length() == src.length() && target.canonicalPath != src.canonicalPath) { same++; continue }
@@ -3010,6 +3028,7 @@ private fun paste(ctx: Context, c: Clip, dir: File, moved: MutableList<Pair<File
         if (!ok) failed++
     }
     job?.let { FileJobs.end(ctx, it, if (it.cancelled) tr("Cancelled", "İptal edildi") else if (failed == 0) tr("Done: ${c.files.size} items", "Bitti: ${c.files.size} öğe") else tr("$failed could not be copied", "$failed öğe kopyalanamadı")) }
+    if (inside > 0) return tr("A folder cannot go into itself", "Klasör kendi içine yapıştırılamaz")
     if (failed == 0 && same > 0) return tr("$same already here", "$same öğe zaten burada")
     return if (failed == 0) "" else "$failed could not be pasted"
 }
@@ -3391,8 +3410,15 @@ private fun androidx.compose.foundation.layout.BoxScope.ExPasteFab(count: Int, m
     val win = Opt.authentic && LocalWindowLook.current.id in com.umutk.pulse.winButtonLooks
     val shape = RoundedCornerShape(if (win) (if (LocalWindowLook.current.id == "win95") 0.dp else 4.dp) else 14.dp)
     Box(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 24.dp, bottom = 16.dp + 56.dp + 12.dp + (if (com.umutk.pulse.files.home.FilesNavPrefs.floatingNow) 60.dp else 0.dp))) {
-        Box(Modifier.size(44.dp).shadow(4.dp, shape).clip(shape).background(T.panel).border(1.dp, Look.accent, shape).combinedClickable(onClick = onPaste, onLongClick = onClear), contentAlignment = Alignment.Center) {
-            Icon(Icons.Outlined.ContentPaste, null, Modifier.size(22.dp), Look.accent)
+        // the paste button and, to its left, an ✕ that drops what was cut or copied (a long press on paste does the same)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).shadow(3.dp, shape).clip(shape).background(T.panel).border(1.dp, T.line, shape).clickable(onClick = onClear), contentAlignment = Alignment.Center) {
+                PIcon("close", T.text, 18.dp)
+            }
+            Spacer(Modifier.width(8.dp))
+            Box(Modifier.size(44.dp).shadow(4.dp, shape).clip(shape).background(T.panel).border(1.dp, Look.accent, shape).combinedClickable(onClick = onPaste, onLongClick = onClear), contentAlignment = Alignment.Center) {
+                Icon(Icons.Outlined.ContentPaste, null, Modifier.size(22.dp), Look.accent)
+            }
         }
         Box(Modifier.align(Alignment.TopEnd).offset(6.dp, (-6).dp).size(18.dp).clip(CircleShape).background(Look.accent), contentAlignment = Alignment.Center) {
             // the number sits in the middle of the dot: no font padding, one line as tall as the text, and the same size whatever the phone's font size
