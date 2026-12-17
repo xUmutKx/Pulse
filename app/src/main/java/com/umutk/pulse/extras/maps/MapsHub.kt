@@ -591,7 +591,8 @@ fun MapsHub(back: () -> Unit) {
                 }
                 // the starred bus and metrobüs lines, right under the search box: one tap opens the line with its buses live
                 if (results.isEmpty() && !searchFocused) {
-                    val tf = remember(showBus) { TransitFavs.all(ctx) }
+                    // only the city the map is over: Istanbul's lines are not shown over Adana
+                    val tf = remember(showBus) { val c = map?.cameraPosition?.target; val all = TransitFavs.all(ctx); if (c == null) all else TransitFavs.of(ctx, TransitCities.group(c.latitude, c.longitude)) }
                     if (tf.isNotEmpty()) Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         tf.forEach { f ->
                             Box(Modifier.clip(shape).background(glass).clickable { TransitFavs.pending = f; showBus = false; scope.launch { delay(50); showBus = true } }

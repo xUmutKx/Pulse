@@ -175,6 +175,16 @@ object MapNav {
         }.getOrDefault(emptyList())
     }
 
+    private val cityCache = HashMap<String, List<Line>>()
+    /** Every bus, metro, tram and dolmuş line of a city (OpenStreetMap route relations in its box), fetched once a session. */
+    suspend fun linesIn(id: String, s: Double, w: Double, n: Double, e: Double): List<Line> = withContext(Dispatchers.IO) {
+        cityCache[id]?.let { return@withContext it }
+        runCatching {
+            val q = "[out:json][timeout:60];rel[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]($s,$w,$n,$e)->.r;.r out body;node(r.r);out body;"
+            linesOf(JSONObject(overpass(q)).getJSONArray("elements"))
+        }.getOrNull()?.also { if (it.isNotEmpty()) cityCache[id] = it } ?: emptyList()
+    }
+
     private fun linesOf(el: JSONArray): List<Line> {
         val nodes = HashMap<Long, JSONObject>()
         for (i in 0 until el.length()) el.getJSONObject(i).let { if (it.optString("type") == "node") nodes[it.getLong("id")] = it }

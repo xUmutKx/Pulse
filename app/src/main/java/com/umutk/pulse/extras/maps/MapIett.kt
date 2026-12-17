@@ -1,6 +1,7 @@
 package com.umutk.pulse.extras.maps
 
 import android.content.Context
+import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -166,19 +167,47 @@ object Iett {
     }
 }
 
-/** Transit lines the person stars: kept on the phone and shown under the search box, one tap opens the line live. */
+/** Cities whose whole network (buses, metro, tram, dolmuş) is fetched from OpenStreetMap when the map is over them. */
+object TransitCities {
+    class City(val id: String, val en: String, val tr: String, val s: Double, val w: Double, val n: Double, val e: Double) {
+        fun has(lat: Double, lon: Double) = lat in s..n && lon in w..e
+    }
+    val all = listOf(
+        City("adana", "Adana", "Adana", 36.88, 35.15, 37.12, 35.52),
+        City("ankara", "Ankara", "Ankara", 39.78, 32.55, 40.08, 33.05),
+        City("izmir", "İzmir", "İzmir", 38.28, 26.95, 38.62, 27.35),
+        City("bursa", "Bursa", "Bursa", 40.12, 28.85, 40.30, 29.25),
+        City("antalya", "Antalya", "Antalya", 36.82, 30.55, 37.02, 30.85),
+        City("konya", "Konya", "Konya", 37.80, 32.38, 38.00, 32.62),
+        City("mersin", "Mersin", "Mersin", 36.72, 34.45, 36.88, 34.75),
+        City("gaziantep", "Gaziantep", "Gaziantep", 36.98, 37.25, 37.15, 37.50),
+        City("kayseri", "Kayseri", "Kayseri", 38.65, 35.35, 38.80, 35.62),
+        City("eskisehir", "Eskişehir", "Eskişehir", 39.72, 30.42, 39.82, 30.62),
+    )
+    fun at(lat: Double, lon: Double) = all.firstOrNull { it.has(lat, lon) }
+    /** The city group a place belongs to: "ist", "tek", a city id, or "" for anywhere else. */
+    fun group(lat: Double, lon: Double) = when { Iett.inArea(lat, lon) -> "ist"; Tekulas.inArea(lat, lon) -> "tek"; else -> at(lat, lon)?.id ?: "" }
+    fun name(g: String) = when (g) { "ist" -> tr("Istanbul", "İstanbul"); "tek" -> "Tekirdağ"; "" -> tr("Other", "Diğer"); else -> all.firstOrNull { it.id == g }?.let { tr(it.en, it.tr) } ?: g }
+}
+
+/** Transit lines the person stars: kept on the phone per city; under the search box only the city the map is over shows its own. */
 object TransitFavs {
-    class Fav(val src: String, val key: String, val short: String, val name: String, val kind: String)
+    class Fav(val src: String, val key: String, val short: String, val name: String, val kind: String, val city: String = when (src) { "i" -> "ist"; "t" -> "tek"; else -> "" })
     private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
     fun all(c: Context): List<Fav> = runCatching {
         val a = JSONArray(sp(c).getString("transit_favs", "[]"))
-        (0 until a.length()).map { a.getJSONObject(it).let { o -> Fav(o.getString("s"), o.getString("k"), o.optString("sh"), o.optString("n"), o.optString("kd", "bus")) } }
+        (0 until a.length()).map { a.getJSONObject(it).let { o ->
+            val src = o.getString("s")
+            Fav(src, o.getString("k"), o.optString("sh"), o.optString("n"), o.optString("kd", "bus"), o.optString("c").ifBlank { when (src) { "i" -> "ist"; "t" -> "tek"; else -> "" } })
+        } }
     }.getOrDefault(emptyList())
+    /** The favourites of one city group. */
+    fun of(c: Context, city: String) = all(c).filter { it.city == city }
     fun has(c: Context, src: String, key: String) = all(c).any { it.src == src && it.key == key }
     fun toggle(c: Context, f: Fav): Boolean {
         val l = all(c); val on = l.none { it.src == f.src && it.key == f.key }
         val n = if (on) l + f else l.filterNot { it.src == f.src && it.key == f.key }
-        val a = JSONArray(); n.forEach { a.put(JSONObject().put("s", it.src).put("k", it.key).put("sh", it.short).put("n", it.name).put("kd", it.kind)) }
+        val a = JSONArray(); n.forEach { a.put(JSONObject().put("s", it.src).put("k", it.key).put("sh", it.short).put("n", it.name).put("kd", it.kind).put("c", it.city)) }
         sp(c).edit().putString("transit_favs", a.toString()).apply()
         return on
     }
