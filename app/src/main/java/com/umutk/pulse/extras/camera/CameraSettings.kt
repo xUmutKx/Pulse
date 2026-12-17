@@ -56,7 +56,8 @@ private val CardBg = Color(0xFF111111)
 private val Line = Color(0xFF222222)
 private val Sub = Color(0xFF9AA0A6)
 private val Head = Color(0xFF8AB4F8)
-private val Accent = Color(0xFFFFC107)
+// white, not amber: the camera follows the plain AMOLED look (black with white)
+private val Accent = Color.White
 
 /**
  * The camera's settings, laid out like Samsung Camera's: a full black page, sections (Pictures, Videos, General, …) in rounded cards,
