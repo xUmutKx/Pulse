@@ -1,5 +1,6 @@
 package com.umutk.pulse.features
 
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.imePadding
@@ -253,6 +254,18 @@ private fun neofetchDistro(cmd: String): String? {
     return com.umutk.pulse.extras.launcher.LauncherPrefs.look.takeIf { it in com.umutk.pulse.extras.launcher.LINUX_LOOKS }
 }
 
+/** The launcher's Linux look when one is on: the terminal then takes that distribution's prompt and colours (Kali's two-line prompt, Ubuntu's aubergine). */
+private fun termDistro(): String? = com.umutk.pulse.extras.launcher.LauncherPrefs.look.takeIf { it in com.umutk.pulse.extras.launcher.LINUX_LOOKS }
+
+/** user@host of the distribution's default terminal. */
+private fun termHost(d: String) = when (d) { "kali" -> "kali@kali"; "debian" -> "user@debian"; "ubuntu" -> "user@ubuntu"; else -> "user@mint" }
+
+/** The terminal's own background in each distribution's dark theme (Ubuntu's is aubergine). */
+private fun termBg(d: String) = when (d) { "kali" -> Color(0xFF15181E); "debian" -> Color(0xFF1E2430); "ubuntu" -> Color(0xFF300A24); else -> Color(0xFF1E1E1E) }
+
+/** The cwd as the prompt shows it: the home folder as ~. */
+private fun shortCwd(cwd: String, home: String) = if (home.isNotEmpty() && cwd.startsWith(home)) "~" + cwd.removePrefix(home) else cwd.ifEmpty { "~" }
+
 private fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0, distro: String? = null): String = (if (distro != null) NeofetchText.linuxLines(ctx, distro, cols) else if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
     line.joinToString("") { s ->
         val c = s.color
@@ -438,11 +451,12 @@ fun TerminalPage(windows: Boolean = false) {
     androidx.compose.runtime.DisposableEffect(Unit) { com.umutk.pulse.ImeFree.on = true; onDispose { com.umutk.pulse.ImeFree.on = false } }
     val cm = remember { ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager }
     LaunchedEffect(allSel) { if (allSel > 0) outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length)) }
-    Column(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (glass) .36f else .62f)).imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
+    val lx = termDistro()
+    Column(Modifier.fillMaxSize().background(if (lx != null) termBg(lx).copy(alpha = if (glass) .7f else 1f) else Color.Black.copy(alpha = if (glass) .36f else .62f)).imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
         // the window's title line and its few buttons
         // (the buttons scroll sideways: with a large font or display size they went off the edge and pushed the title out)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text((if (TermSession.asTermux) "termux@phone" else "pulse@phone") + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = TermMono, modifier = Modifier.weight(1f, fill = false).widthIn(max = 140.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            Text((if (TermSession.asTermux) "termux@phone" else if (lx != null) termHost(lx) else "pulse@phone") + if (TermSession.asRoot) " (root)" else if (TermSession.asShizuku) " (shizuku)" else "", color = green, fontSize = 12.sp, fontFamily = TermMono, modifier = Modifier.weight(1f, fill = false).widthIn(max = 140.dp), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.End)) {
             // copy the whole output, paste into the command line, and the text size (the output itself can be selected by holding a word)
             Text("copy", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { cm.setPrimaryClip(android.content.ClipData.newPlainText("terminal", TermSession.shown)); android.widget.Toast.makeText(ctx, "Copied", android.widget.Toast.LENGTH_SHORT).show() }.padding(4.dp))
@@ -472,7 +486,16 @@ fun TerminalPage(windows: Boolean = false) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        Text(TermSession.cwd, color = Color(0xFF729FCF), fontSize = 11.sp, fontFamily = TermMono, maxLines = 1)
+        // a Linux look: Kali's two-line prompt carries the folder in its first line; the others show it inside "user@host:~$"
+        if (lx == "kali") Text(androidx.compose.ui.text.buildAnnotatedString {
+            val blue = Color(0xFF2F7FFF)
+            withStyle(androidx.compose.ui.text.SpanStyle(color = blue)) { append("┌──(") }
+            withStyle(androidx.compose.ui.text.SpanStyle(color = if (TermSession.asRoot) Color(0xFFFF4D4D) else Color(0xFF5FB3FF), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(if (TermSession.asRoot) "root㉿kali" else "kali㉿kali") }
+            withStyle(androidx.compose.ui.text.SpanStyle(color = blue)) { append(")-[") }
+            withStyle(androidx.compose.ui.text.SpanStyle(color = fg, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(shortCwd(TermSession.cwd, home)) }
+            withStyle(androidx.compose.ui.text.SpanStyle(color = blue)) { append("]") }
+        }, fontSize = 13.sp, fontFamily = TermMono, maxLines = 1)
+        else if (lx == null) Text(TermSession.cwd, color = Color(0xFF729FCF), fontSize = 11.sp, fontFamily = TermMono, maxLines = 1)
         // with nothing typed the favourites are on offer; typing offers the favourites, the history and the usual commands that start the same (a tap puts it in the line; hold a favourite to drop it)
         val sugg = if (cmd.isBlank()) favs.toList() else (favs + termHistory + TERM_COMMON).distinct().filter { it.startsWith(cmd, true) && !it.equals(cmd, true) }.take(8)
         if (sugg.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -496,7 +519,15 @@ fun TerminalPage(windows: Boolean = false) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("$ ", color = green, fontSize = 14.sp, fontFamily = TermMono)
+            if (lx == "kali") Text("└─" + if (TermSession.asRoot) "# " else "$ ", color = Color(0xFF2F7FFF), fontSize = 14.sp, fontFamily = TermMono)
+            else if (lx != null) Text(androidx.compose.ui.text.buildAnnotatedString {
+                // user@host:~$ in the distribution's colours (green and blue on Ubuntu, Debian and Mint alike)
+                withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8AE234), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(if (TermSession.asRoot) "root@" + termHost(lx).substringAfter('@') else termHost(lx)) }
+                append(":")
+                withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF729FCF), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(shortCwd(TermSession.cwd, home)) }
+                append(if (TermSession.asRoot) "# " else "$ ")
+            }, color = fg, fontSize = 14.sp, fontFamily = TermMono, maxLines = 1, modifier = Modifier.widthIn(max = 220.dp), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            else Text("$ ", color = green, fontSize = 14.sp, fontFamily = TermMono)
             // grows to six lines for a long or pasted command (it went on in one line under the keyboard), then scrolls inside itself
             androidx.compose.foundation.text.BasicTextField(lineV(), { v ->
                     // Ctrl waiting: the letter typed next is the Ctrl key (Ctrl+C stops, Ctrl+L clears ...), not a letter in the line

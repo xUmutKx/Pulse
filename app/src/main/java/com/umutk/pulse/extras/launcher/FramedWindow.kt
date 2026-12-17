@@ -52,9 +52,9 @@ internal fun frameSkin(look: String): WinSkin = when (look) {
     "win11" -> WinSkin("11", SolidColor(Color(0xFF202020)), Color.White, Color(0xFF202020), 1.dp, 10.dp,
         Color(0xFF1C1C1C), Color(0xFF202020), Color(0xFF2B2B2B), Color.White, Color(0xFFB0B0B0), Color(0xFF3A3A3A), Color.White, Color(0xFF505050))
     // the Linux looks: each distribution's own window decoration (dark, as their default dark themes)
-    // Ubuntu, GNOME's Yaru: one dark header, the title in the middle, round buttons, the close one in Ubuntu orange
+    // Ubuntu, GNOME's Yaru: one dark header, the title in the middle, round buttons, the close one in Ubuntu orange; the selected place in Files is orange too
     "ubuntu" -> WinSkin("gnome", SolidColor(Color(0xFF303030)), Color(0xFFF2F2F2), Color(0xFF303030), 0.dp, 12.dp,
-        Color(0xFF242424), Color(0xFF2C2C2C), Color(0xFF383838), Color(0xFFF2F2F2), Color(0xFFAAAAAA), Color(0xFF4A2A3E), Color.White, Color(0xFFE95420))
+        Color(0xFF242424), Color(0xFF2C2C2C), Color(0xFF383838), Color(0xFFF2F2F2), Color(0xFFAAAAAA), Color(0xFFE95420), Color.White, Color(0xFFE95420))
     // Kali, KDE Plasma's Breeze dark: the title in the middle, minimise / maximise as chevrons, close as a cross in a ring
     "kali" -> WinSkin("kde", SolidColor(Color(0xFF1F2530)), Color(0xFFE6E8EE), Color(0xFF1F2530), 1.dp, 5.dp,
         Color(0xFF14181F), Color(0xFF1A1F28), Color(0xFF232A36), Color(0xFFE6E8EE), Color(0xFF8A93A6), Color(0xFF243A5E), Color.White, Color(0xFF367BF0))

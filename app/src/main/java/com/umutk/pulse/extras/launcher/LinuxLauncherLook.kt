@@ -439,8 +439,8 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
             .padding(top = if (d.top) taskbarHeight else 0.dp, bottom = if (d.top) 0.dp else taskbarHeight), contentAlignment = if (d.top) Alignment.TopStart else Alignment.BottomStart) {
             Column(Modifier.padding(4.dp).widthIn(max = 460.dp).fillMaxWidth(.96f).fillMaxHeight(.82f).clip(RoundedCornerShape(if (kali) 4.dp else 6.dp))
                 .background(menuBg).border(1.dp, if (kali) d.accent.copy(alpha = .5f) else Color(0xFF4A4A4A), RoundedCornerShape(if (kali) 4.dp else 6.dp)).clickable(enabled = false) {}.padding(8.dp)) {
-                // the head: the user, and Settings / Lock / power
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // the head: the user, and Settings / Lock / power (Kali's Whisker menu; Cinnamon has these in its left column)
+                if (kali) Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(30.dp).clip(CircleShape).background(d.accent.copy(alpha = .3f)), contentAlignment = Alignment.Center) { PIcon("person", d.text, 18.dp) }
                     Text(if (kali) "kali" else tr("User", "Kullanıcı"), color = d.text, fontSize = 14.sp, fontFamily = mono, modifier = Modifier.padding(start = 8.dp).weight(1f))
                     Box(Modifier.size(32.dp).clip(CircleShape).clickable { onClose(); openLauncherSettings(ctx) }, contentAlignment = Alignment.Center) { PIcon("settings", d.text, 18.dp) }
@@ -473,7 +473,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                             items(rows) { (k, label) ->
                                 val sel = k == cat && q.isBlank()
                                 Text(label, color = if (sel) Color.White else d.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(if (sel) d.accent.copy(alpha = if (kali) .85f else .6f) else Color.Transparent)
+                                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(if (sel) (if (kali) d.accent.copy(alpha = .85f) else Color(0xFF4A4A4A)) else Color.Transparent)
                                         .clickable { cat = k; q = "" }.padding(horizontal = 8.dp, vertical = 9.dp))
                             }
                         }

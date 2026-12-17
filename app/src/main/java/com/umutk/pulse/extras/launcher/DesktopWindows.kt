@@ -178,11 +178,14 @@ fun DesktopWindowLayer(lookId: String, bottom: Dp) {
 }
 
 /** Mica on Windows 11 and Aero glass on Windows 7: the frame and title let the desktop show through, the body stays opaque. */
+/** The window kinds of the Linux looks (Plasma, GNOME, Xfce, Cinnamon). */
+internal val LINUX_KINDS = setOf("kde", "gnome", "xfce", "mint")
+
 private fun glass(skin: WinSkin, c: androidx.compose.ui.graphics.Color) = when (skin.kind) {
     "11" -> c.copy(alpha = .4f)
     "7" -> c.copy(alpha = .38f)
     // the Linux windows: solid dark grey unless the person turns on see-through panels and windows
-    "kde", "gnome", "xfce", "mint" -> if (LauncherPrefs.linuxGlass) c.copy(alpha = .72f) else c.copy(alpha = 1f)
+    in LINUX_KINDS -> if (LauncherPrefs.linuxGlass) c.copy(alpha = .72f) else c.copy(alpha = 1f)
     else -> c
 }
 
@@ -215,7 +218,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
         Modifier.fillMaxSize().background(glass(skin, skin.frame)).then(if (skin.kind == "95") Modifier.bevel(true) else Modifier).padding(skin.frameWidth),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp") 30.dp else 36.dp).then(Modifier.background(skin.title, alpha = when (skin.kind) { "11" -> 0f; "7" -> .34f; else -> 1f })).padding(start = 8.dp)
+            Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp") 30.dp else 36.dp).then(Modifier.background(skin.title, alpha = when { skin.kind == "11" -> 0f; skin.kind == "7" -> .34f; skin.kind in LINUX_KINDS && LauncherPrefs.linuxGlass -> .72f; else -> 1f })).padding(start = 8.dp)
                 // a double tap or a long press on the title bar switches between the window and the full screen, as on Windows
                 .pointerInput(w.id) { detectTapGestures(onPress = { DesktopWindows.front(w) }, onDoubleTap = { w.max = !w.max }, onLongPress = { w.max = !w.max }) }
                 .pointerInput(w.id, areaW, areaH) {
@@ -247,6 +250,8 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             skin.kind == "11" && LauncherPrefs.glassApps && android.os.Build.VERSION.SDK_INT >= 31 -> skin.body.copy(alpha = .22f)
             skin.kind == "11" -> skin.body.copy(alpha = .58f)
             skin.kind == "7" -> skin.body.copy(alpha = .7f)
+            // Linux: solid unless see-through panels and windows is on
+            skin.kind in LINUX_KINDS && LauncherPrefs.linuxGlass -> skin.body.copy(alpha = .78f)
             else -> skin.body
         }).clipToBounds()) {
             // Windows 11: the black of an app's page becomes dark glass (the lighter things stay solid), so every app in a window shows the blurred desktop behind it, as the launcher does
