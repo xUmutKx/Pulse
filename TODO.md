@@ -42,3 +42,26 @@ Bu oturumda yapılanlar "yapıldı (derlenmedi)" diye işaretli; geri kalan her 
 15. Kamera: yıldız izi (1 saat → 12 sn video) mevcut; ayarlar vurgusu beyaz yapıldı (derlenmedi). Pulse'ta Material You zaten varsayılan kapalı, mod "sistem". yapılacak/kontrol: kameranın açık modda açık tema göstermesi.
 16. Canvas: yapılacak/kontrol: alttaki yazıların bazı arka planlarda okunmaması.
 17. Kenar paneli: yukarıdaki "Kenar paneli" bölümüne bakın.
+
+## Son oturum (durum)
+
+Yapıldı ve main'e pushlandı. Telefonda denenmedi. b34652f8e'ye kadar derleme kontrolü aşağıda; sonraki commit'ler derlenmedi.
+- Linux temaları: alt panel ekranın tam altında, altta duvar kâğıdı görünmüyor; önizlemeler yenilendi.
+- Linux temaları: masaüstü simgeleri ve serbest widget'lar (taşınır, boyutlanır), çoklu ve boyutlandırılabilir pencereler.
+- Linux temaları: dağıtımın kendi uygulamaları (Kali Araçları, Sistem İzleyici, terminal, dosya yöneticisi, metin düzenleyici).
+- Files: kilitli klasörler listeden gizlenebilir (yol çubuğuna 5 hızlı dokunuşla açılır), telefon kilidi yerine basit şifre seçeneği (Ayarlar > Dosyalar).
+- Code/Txt: 48 MB'a kadar dosya açılıyor; kaydedilen dosya Files'ta hemen görünüyor.
+- Kamera ayarları telefonun açık/koyu moduna uyuyor.
+- Müzik canvas: altı koyulaştırıldı, yazılar parlak videoda da okunuyor.
+- Kontrol edildi, zaten vardı: YTX cam efekti varsayılan kapalı, video açılmazsa başka kaynağa otomatik geçiş, Galeri'de bilgi paneli açıkken fotoğraflar arası kaydırma.
+
+Kalan (yapılacak):
+- Yukarıdaki "Haritalar" bölümü: Marmaray, raylı harita, aktarmalı rota, Kite, beyaz harita, mekan fotoğraf/yorum, akıcı navigasyon, cami kubbeleri, yakınlaştırma momentumu.
+- YTX: kasma (CPU), geçmiş, "bunu mu demek istediniz", yorumlar, tam ekran çubuğu tuhaflıkları.
+- Supernova: ana ekrana sürükleme, Material ikon ayarı. Kenar paneli kapanma. GameHub: siteler, sadece logolu yükleme, kapak seçenekleri.
+- CTS: uzun ekran görüntüsü kopyalama, serbest çizimle metin seçimi, kare seçim.
+- Klavye: üstte sabit e-posta önerisi. Terminal: Ctrl+A, doğrudan kopyalama, dead zone.
+- Files: momentum kaydırma, silme, çift çöp popup'ı, her dosyada 3 nokta, X'li yapıştır çubuğu, klasör kopyalama.
+- Music: karışık çalmayı sormadan, lyrics paylaşımı, LRC/etiket yazma, kapaklar dosyaya.
+- Yapay zeka (Gemma 4 ve diğerleri), model klasörü, Morphe helper, Store widget'ı, kamera yıldız haritası.
+- Derlenirken: notlar ve WHATS_NEW, sonra build.
