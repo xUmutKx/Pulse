@@ -125,9 +125,23 @@ object HdWalls {
         return (if (land) File(dir, "${name0}_land.webp").takeIf { it.isFile } else null) ?: File(dir, "$name0.webp").takeIf { it.isFile }
     }
 
+    /**
+     * A big picture read no bigger than the screen needs: halved while both sides stay at least the screen's long side. A 4K picture on a
+     * 1080p phone is read at a quarter of its pixels (faster, and 3/4 less memory); a picture already near the screen is read whole.
+     */
+    fun decodeFit(c: Context, path: String): android.graphics.Bitmap? = runCatching {
+        val b = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(path, b)
+        val dm = c.resources.displayMetrics
+        val need = maxOf(dm.widthPixels, dm.heightPixels).coerceAtLeast(720)
+        var step = 1
+        while (b.outWidth / (step * 2) >= need && b.outHeight / (step * 2) >= need) step *= 2
+        android.graphics.BitmapFactory.decodeFile(path, android.graphics.BitmapFactory.Options().apply { inSampleSize = step })
+    }.getOrNull()
+
     /** The picture [resId] at its best: the big file when its pack is in, else the one inside the app. */
     fun bitmap(c: Context, resId: Int): android.graphics.Bitmap? =
-        file(c, resId)?.let { runCatching { android.graphics.BitmapFactory.decodeFile(it.path) }.getOrNull() } ?: runCatching { android.graphics.BitmapFactory.decodeResource(c.resources, resId) }.getOrNull()
+        file(c, resId)?.let { decodeFit(c, it.path) } ?: runCatching { android.graphics.BitmapFactory.decodeResource(c.resources, resId) }.getOrNull()
 
     /** The HD wallpaper packs as the app knows them, so the download button shows even when the list from GitHub could not be read (offline, an old saved list). */
     fun fallback(id: String): ExtraModule? {

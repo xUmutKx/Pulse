@@ -54,9 +54,9 @@ fun wallpaperRes(lookId: String, landscape: Boolean = false): Int? {
 fun launcherWallpaperBitmap(ctx: Context, lookId: String, landscape: Boolean): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
     val ownPath = (if (landscape) LauncherPrefs.wallFileLand.ifEmpty { LauncherPrefs.wallFile } else LauncherPrefs.wallFile.ifEmpty { LauncherPrefs.wallFileLand })
     val own = ownPath.takeIf { it.isNotEmpty() }?.let { java.io.File(it) }?.takeIf { it.isFile }
-    val hd = own?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+    val hd = own?.let { com.umutk.pulse.extras.store.HdWalls.decodeFit(ctx, it.path) }
         ?: wallpaperRes(lookId, landscape)?.let { r ->
-            com.umutk.pulse.extras.store.HdWalls.file(ctx, r)?.let { android.graphics.BitmapFactory.decodeFile(it.path) }
+            com.umutk.pulse.extras.store.HdWalls.file(ctx, r)?.let { com.umutk.pulse.extras.store.HdWalls.decodeFit(ctx, it.path) }
                 ?: android.graphics.BitmapFactory.decodeResource(ctx.resources, r)
         }
     hd?.asImageBitmap()
@@ -128,7 +128,7 @@ fun TaskbarClock(color: Color, modifier: Modifier = Modifier) {
 /** Sets the look's picture as the phone wallpaper. False when there is no picture or the system refuses. */
 fun setPhoneWallpaper(c: Context, lookId: String): Boolean = runCatching {
     val res = wallpaperRes(lookId) ?: return false
-    val full = (com.umutk.pulse.extras.store.HdWalls.file(c, res)?.let { BitmapFactory.decodeFile(it.path) } ?: BitmapFactory.decodeResource(c.resources, res)) ?: return false
+    val full = (com.umutk.pulse.extras.store.HdWalls.file(c, res)?.let { com.umutk.pulse.extras.store.HdWalls.decodeFit(c, it.path) } ?: BitmapFactory.decodeResource(c.resources, res)) ?: return false
     WallpaperManager.getInstance(c).setBitmap(full)
     true
 }.getOrDefault(false)

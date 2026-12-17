@@ -112,7 +112,7 @@ private fun Win10Logon(win11: Boolean, onUnlock: () -> Unit) {
             // the big file of the wallpaper pack when it is in (the wide 4K one on a screen turned sideways)
             val ctx = androidx.compose.ui.platform.LocalContext.current
             val wide = androidx.compose.ui.platform.LocalConfiguration.current.orientation
-            val hd = remember(wide) { com.umutk.pulse.extras.store.HdWalls.file(ctx, com.umutk.pulse.R.drawable.splash_win11_wallpaper)?.let { f -> runCatching { android.graphics.BitmapFactory.decodeFile(f.path)?.let { it.asImageBitmap() } }.getOrNull() } }
+            val hd = remember(wide) { com.umutk.pulse.extras.store.HdWalls.file(ctx, com.umutk.pulse.R.drawable.splash_win11_wallpaper)?.let { f -> com.umutk.pulse.extras.store.HdWalls.decodeFit(ctx, f.path)?.asImageBitmap() } }
             if (hd != null) Image(hd, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Image(painterResource(com.umutk.pulse.R.drawable.splash_win11_wallpaper), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }

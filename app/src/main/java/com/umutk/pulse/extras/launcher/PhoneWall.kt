@@ -49,7 +49,7 @@ object PhoneWall {
                 // the phone's wallpaper is made for the phone held upright: the upright picture, else the turned-phone one
                 // the wide picture goes in whole, with the upright middle as the part to show: the phone held upright shows that part, and turned on its side it shows the
                 // same picture wide (an upright cut was stretched over the turned screen, which looked like another, broken wallpaper)
-                fun dec(f: File?) = f?.takeIf { it.isFile }?.let { runCatching { BitmapFactory.decodeFile(it.path) }.getOrNull() }
+                fun dec(f: File?) = f?.takeIf { it.isFile }?.let { com.umutk.pulse.extras.store.HdWalls.decodeFit(app, it.path) }
                 fun decRes(r: Int) = com.umutk.pulse.extras.store.HdWalls.file(app, r)?.let { dec(it) } ?: runCatching { BitmapFactory.decodeResource(app.resources, r) }.getOrNull()
                 val ownWide = LauncherPrefs.wallFileLand.takeIf { it.isNotEmpty() }?.let { File(it) }
                 val ownUp = LauncherPrefs.wallFile.takeIf { it.isNotEmpty() }?.let { File(it) }
