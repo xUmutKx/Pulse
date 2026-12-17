@@ -272,6 +272,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     @Composable
     override fun Taskbar(state: LauncherState, modifier: Modifier) {
         val edge = LocalLauncherEdge.current
+        val wide = LocalConfiguration.current.screenWidthDp >= 600
         Row(modifier.background(d.panel).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             when (d) {
                 Distro.KALI -> {
@@ -282,10 +283,11 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     }
                     Spacer(Modifier.width(4.dp))
                     state.dock.take(3).forEach { app ->
-                        Row(Modifier.padding(horizontal = 2.dp).fillMaxHeight().widthIn(max = 120.dp).clip(RoundedCornerShape(3.dp)).appTap(state, app) { state.open(app) }
+                        Row(Modifier.padding(horizontal = 2.dp).fillMaxHeight().widthIn(max = if (wide) 160.dp else 40.dp).clip(RoundedCornerShape(3.dp)).appTap(state, app) { state.open(app) }
                             .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             LaunchAppPicture(app, 20.dp, d.accent, Color.White)
-                            Text(app.label, color = d.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
+                            // upright the panel is narrow: the task buttons are icons only (Plasma's icon task manager), no name cut in half
+                            if (wide) Text(app.label, color = d.text, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
                         }
                     }
                     Spacer(Modifier.weight(1f))
@@ -309,14 +311,14 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     }
                     Spacer(Modifier.width(4.dp))
                     state.dock.take(3).forEach { app ->
-                        Row(Modifier.fillMaxHeight().widthIn(max = 110.dp).appTap(state, app) { state.open(app) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxHeight().widthIn(max = if (wide) 150.dp else 34.dp).appTap(state, app) { state.open(app) }.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                             LaunchAppPicture(app, 16.dp, d.accent, Color.White)
-                            Text(app.label, color = d.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 5.dp))
+                            if (wide) Text(app.label, color = d.text, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 5.dp))
                         }
                     }
                     Spacer(Modifier.weight(1f))
                     Tray(d)
-                    PanelClock(d.text, false, xfce = !LocalConfiguration.current.let { it.screenWidthDp < 600 })
+                    PanelClock(d.text, false, xfce = wide)
                 }
                 Distro.UBUNTU -> {
                     // GNOME's top bar: Activities (the workspace pill on Ubuntu), the date and time in the middle, the system menu at the right
