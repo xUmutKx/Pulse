@@ -717,7 +717,7 @@ internal fun CdShelf(games: List<GameRow>, hidden: Set<String>, pal: Pal, onPlay
                 } },
                 // the rack starts under the Games / Web games switch, so the game's name is never under it
                 modifier = Modifier.fillMaxSize().graphicsLayer { val k = appear.value; alpha = k; scaleX = .9f + .1f * k; scaleY = .9f + .1f * k; translationY = (1f - k) * 90f * density }
-                    .padding(top = if (state.inspecting) 0.dp else 56.dp), background = Color.Black, contentColor = Color(0xFFEDEDF2),
+                    .padding(top = if (state.inspecting || androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp > androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp) 0.dp else 56.dp), background = Color.Black, contentColor = Color(0xFFEDEDF2),
                 inspectLabel = tr("Inspect", "İncele"), backLabel = tr("Back", "Geri"), openLabel = tr("Open", "Aç"), nextLabel = tr("Next", "Sonraki"), exitLabel = tr("Exit", "Çık"),
                 state = state,
             )
