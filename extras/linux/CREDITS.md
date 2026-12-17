@@ -11,11 +11,11 @@ The launcher's Kali, Debian, Ubuntu and Linux Mint looks fetch these pictures fr
 | ubuntu.webp, ubuntu_land.webp | drawn for Pulse (scripts in the commit): Ubuntu's orange-to-aubergine colours with thin network lines, no logo or mascot | — | Pulse | same as Pulse |
 | kali.webp (tall) | the blue neon Kali dragon the owner supplied | owner's picture | Kali Linux (OffSec trademark) | used as the owner's own pick for the Kali look |
 
-## The official sets (pictures 2 to 5 of each look; each a tall and a wide crop)
+## The official sets (pictures 2 to 5 of each look, 2 to 9 for Kali; wide, and tall with the whole picture over its own blur)
 
 | Files | Source | License |
 |---|---|---|
-| kali_1..4 | kali-wallpapers (gitlab.com/kalilinux/packages/kali-wallpapers): kali-aqua, kali-ferrofluid (2024), kali-waves, kali-tiles-purple (2025) | GPL-3.0-or-later; the Kali name and dragon are OffSec trademarks |
+| kali_1..8 | kali-wallpapers (gitlab.com/kalilinux/packages/kali-wallpapers): kali-neon, kali-legacy (2020.4), kali-red-sticker (2023), kali-ascii (2022), kali-aqua, kali-ferrofluid (2024), kali-waves, kali-tiles-purple (2025) | GPL-3.0-or-later; the Kali name and dragon are OffSec trademarks |
 | debian_1..4 | Debian desktop-base 13.0.4 (deb.debian.org): ceratopsian (Debian 12, its own tall picture), emerald (13), homeworld (11), futureprototype (9) | GPL-2+/CC BY-SA as listed in desktop-base's copyright file |
 | ubuntu_1..4 | ubuntu-wallpapers (ports.ubuntu.com): warty-final-ubuntu (26.04), Numbat dimmed (24.04), jj_dark by Hiking93 (22.04), Focal Fossa grey (20.04) | CC BY-SA 3.0 (the package's copyright file) |
 | mint_1..4 | mint-artwork 2.0.1 (linuxmint.jpg, sele_ring_center_green.jpg) and mint-backgrounds-wilma 1.1 (mfakurian_abstract, jcorl_eclipse) from packages.linuxmint.com | as listed by Linux Mint for each picture (CC BY-SA / free to use) |

@@ -181,7 +181,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             ValueRow("palette", tr("Look", "Görünüm"), tr(cur.nameEn, cur.nameTr)) { pickLook = true }
             // the same stock pictures as Pulse's settings for this look; the choice is kept in the launcher
             val walls = wallsFor(cur.id)
-            if (cur.id in LINUX_LOOKS) ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), "${LauncherPrefs.wallIndex(cur.id) + 1}/${LinuxWalls.COUNT}") { pickLinuxWall = true }
+            if (cur.id in LINUX_LOOKS) ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), "${LauncherPrefs.wallIndex(cur.id) + 1}/${LinuxWalls.count(cur.id)}") { pickLinuxWall = true }
             else ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), if (walls.isEmpty()) "-" else "${(LauncherPrefs.wallIndex(cur.id) + 1).coerceAtMost(walls.size)}/${walls.size}") {
                 if (walls.isNotEmpty()) pickWall = true
             }

@@ -105,14 +105,16 @@ object LinuxWalls {
     private val HAS = setOf("kali", "linuxmint", "debian", "ubuntu")
     var rev by mutableIntStateOf(0)
     /** Each look has this many pictures: its own (0) and the distribution's official ones (1..4), each tall and wide. */
-    const val COUNT = 5
+    const val COUNT = 9
+    /** Kali has nine (its dragons first), the others five. */
+    fun count(id: String) = if (id == "kali") 9 else 5
     private fun name(id: String) = if (id == "linuxmint") "mint" else id
-    fun file(c: Context, id: String, land: Boolean, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, COUNT - 1)) =
+    fun file(c: Context, id: String, land: Boolean, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, count(id) - 1)) =
         java.io.File(c.filesDir, "linuxwalls2/" + name(id) + (if (i > 0) "_$i" else "") + (if (land) "_land" else "") + ".webp")
     fun has(id: String) = id in HAS
 
     /** Fetches the look's two pictures (of picture [i]) when they are not there yet (quietly; the gradient shows meanwhile). */
-    suspend fun ensure(c: Context, id: String, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, COUNT - 1), wide: Boolean = true) {
+    suspend fun ensure(c: Context, id: String, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, count(id) - 1), wide: Boolean = true) {
         if (id !in HAS) return
         withContext(Dispatchers.IO) {
             var got = false
@@ -132,7 +134,7 @@ object LinuxWalls {
         }
     }
 
-    fun bitmap(c: Context, id: String, land: Boolean, maxSide: Int, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, COUNT - 1)): ImageBitmap? = runCatching {
+    fun bitmap(c: Context, id: String, land: Boolean, maxSide: Int, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, count(id) - 1)): ImageBitmap? = runCatching {
         val f = file(c, id, land, i).takeIf { it.isFile } ?: file(c, id, !land, i).takeIf { it.isFile } ?: return null
         val b = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, b)
@@ -671,13 +673,13 @@ internal fun LinuxLookPicture(id: String, modifier: Modifier) {
 internal fun LinuxWallDialog(id: String, onDismiss: () -> Unit, onPick: (Int) -> Unit) {
     val ctx = LocalContext.current
     val sel = LauncherPrefs.wallIndex(id)
-    LaunchedEffect(id) { for (i in 0 until LinuxWalls.COUNT) LinuxWalls.ensure(ctx, id, i, wide = false) }
+    LaunchedEffect(id) { for (i in 0 until LinuxWalls.count(id)) LinuxWalls.ensure(ctx, id, i, wide = false) }
     androidx.compose.ui.window.Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Color(0xFF1C1C1E)).padding(14.dp)) {
             Text(tr("Wallpaper", "Duvar kağıdı"), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
             LazyVerticalGrid(GridCells.Fixed(3), Modifier.height(420.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items((0 until LinuxWalls.COUNT).toList()) { i ->
+                items((0 until LinuxWalls.count(id)).toList()) { i ->
                     val bmp = remember(i, LinuxWalls.rev) { LinuxWalls.bitmap(ctx, id, false, 300, i) }
                     Box(Modifier.height(190.dp).clip(RoundedCornerShape(8.dp)).background(distro(id).fallback)
                         .border(if (i == sel) 3.dp else 0.dp, if (i == sel) distro(id).accent else Color.Transparent, RoundedCornerShape(8.dp)).clickable { onPick(i) }) {
