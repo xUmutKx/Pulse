@@ -229,6 +229,8 @@ object ShotBar {
             }, LinearLayout.LayoutParams(dp(s, 44), dp(s, 44)))
         }
         if (Build.VERSION.SDK_INT >= 30) button(R.drawable.ic_shot_scroll, "scroll capture") { longShot(id, path) }
+        // the text of the picture (a long capture too: the whole scrolled page) goes to the clipboard
+        button(R.drawable.ic_shot_text, "copy text") { copyText(s, uri) }
         button(R.drawable.ic_shot_crop, "crop") { edit(s, uri, path, 0); dismiss() }
         button(R.drawable.ic_shot_edit, "draw") { edit(s, uri, path, 3); dismiss() }
         button(if (shareDeletes(s)) R.drawable.ic_shot_share_delete else R.drawable.ic_shot_share, "share") {
@@ -294,6 +296,36 @@ object ShotBar {
             runCatching { c.startActivity(Intent.createChooser(i, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             Thread { delete(c, uri, path) }.start()
         }
+    }
+
+    /** Reads the text of the screenshot in slices (a long capture is too tall to read at once) and copies it all. */
+    private fun copyText(c: Context, uri: Uri) {
+        android.widget.Toast.makeText(c, com.umutk.pulse.tr("Reading the text…", "Metin okunuyor…"), android.widget.Toast.LENGTH_SHORT).show()
+        Thread {
+            val text = runCatching {
+                val full = c.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return@runCatching null
+                val slice = (full.width * 2).coerceAtLeast(800)
+                val parts = ArrayList<String>()
+                var y = 0
+                while (y < full.height) {
+                    val h = minOf(slice, full.height - y)
+                    val b = Bitmap.createBitmap(full, 0, y, full.width, h)
+                    kotlinx.coroutines.runBlocking { com.umutk.pulse.ai.Ocr.read(c.applicationContext, b) }?.trim()?.takeIf { it.isNotEmpty() }?.let { parts += it }
+                    if (b !== full) b.recycle()
+                    // the slices overlap a little, so a line cut in two is read whole in one of them
+                    y += if (h < slice) h else slice - 60
+                }
+                full.recycle()
+                parts.joinToString("\n")
+            }.getOrNull()
+            main.post {
+                if (text.isNullOrBlank()) android.widget.Toast.makeText(c, com.umutk.pulse.tr("No text found", "Metin bulunamadı"), android.widget.Toast.LENGTH_SHORT).show()
+                else {
+                    (c.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("text", text))
+                    if (Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(c, com.umutk.pulse.tr("Text copied", "Metin kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
     }
 
     private fun share(c: Context, uri: Uri) {
