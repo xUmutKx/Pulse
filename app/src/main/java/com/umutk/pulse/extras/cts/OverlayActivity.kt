@@ -49,7 +49,8 @@ class OverlayActivity : ComponentActivity() {
     // the new capture. Cancelled if we are re-triggered before it fires.
     private var killWhenHidden = false
     private val killHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val finishWhenHidden = Runnable { finish() }
+    // closed: the search goes for good (its task too), nothing of it waits behind the app
+    private val finishWhenHidden = Runnable { runCatching { finishAndRemoveTask() }.onFailure { finish() } }
     /** Swiped away (home, another app) and not covered by something it opened itself (the photo picker, the camera): it closes for good, so its pages stop working unseen. */
     private val closeIfLeft = Runnable {
         if (isFinishing || isChangingConfigurations || shownNow) return@Runnable
@@ -237,7 +238,7 @@ class OverlayActivity : ComponentActivity() {
             killWhenHidden = false
             killHandler.postDelayed(finishWhenHidden, KILL_AFTER_HIDE_DELAY_MS)
         }
-        else if (!isChangingConfigurations) killHandler.postDelayed(closeIfLeft, 1500L)
+        else if (!isChangingConfigurations) killHandler.postDelayed(closeIfLeft, 600L)
     }
 
     override fun onResume() {
