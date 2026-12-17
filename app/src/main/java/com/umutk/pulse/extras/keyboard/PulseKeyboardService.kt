@@ -635,6 +635,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onCreate() {
         super.onCreate()
+        // a one-time code that Pulse Messages (an app of its own) or Pulse received comes to the bar here too
+        runCatching { androidx.core.content.ContextCompat.registerReceiver(this, KbOtp.receiver, android.content.IntentFilter(KbOtp.ACTION), KbOtp.PERM, null, androidx.core.content.ContextCompat.RECEIVER_EXPORTED) }
         CtsGuard.restore(this)
         // the person's own touch sound and key font, read once
         runCatching { KeyboardEffects.loadOwn(this); KbFont.load(this) }
@@ -1189,6 +1191,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onDestroy() {
         KbOtp.listener = null
+        runCatching { unregisterReceiver(KbOtp.receiver) }
         runCatching { unregisterReceiver(videoPlaybackReceiver) }
         CtsGuard.restore(this)
         runCatching { recognizer?.destroy() }; recognizer = null

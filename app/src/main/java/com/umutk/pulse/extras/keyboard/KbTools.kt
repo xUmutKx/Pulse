@@ -53,10 +53,33 @@ object KbOtp {
     fun onNotification(c: android.content.Context, pkg: String, text: String) {
         if (!KeyboardPrefs.otpCodes(c)) return
         if (!near.containsMatchIn(text)) return
-        val m = digits.findAll(text).map { it.value }.firstOrNull { it.length in 4..8 && !(it.length == 4 && (it.startsWith("19") || it.startsWith("20"))) } ?: return
-        code = m; at = System.currentTimeMillis(); from = pkg
-        // the keyboard is open waiting for it: its bar shows the code at once
+        // the same reading as Pulse Messages (a 123-456 code too), then any 4-8 digit number that is not a year
+        val m = runCatching { com.umutk.pulse.extras.messages.MsgCore.otp(text) }.getOrNull()?.takeIf { it.length in 4..8 && it.any(Char::isDigit) }
+            ?: digits.findAll(text).map { it.value }.firstOrNull { it.length in 4..8 && !(it.length == 4 && (it.startsWith("19") || it.startsWith("20"))) } ?: return
+        take(m, System.currentTimeMillis(), pkg)
+        // Pulse Messages and Pulse Keyboard can be two apps (or one of them inside Pulse): the code goes to the other one too
+        for (p in KEYBOARDS) if (p != c.packageName) runCatching {
+            c.sendBroadcast(android.content.Intent(ACTION).setPackage(p).putExtra("code", m).putExtra("at", at).putExtra("from", pkg), PERM)
+        }
+    }
+
+    /** A code that came here or from the other Pulse app: the open keyboard's bar shows it at once. */
+    fun take(m: String, time: Long, pkg: String) {
+        if (m.isBlank() || System.currentTimeMillis() - time > 120_000L) return
+        code = m; at = time; from = pkg
         listener?.let { l -> android.os.Handler(android.os.Looper.getMainLooper()).post { runCatching { l() } } }
+    }
+
+    const val ACTION = "com.umutk.pulse.action.OTP_CODE"
+    const val PERM = "com.umutk.pulse.permission.SHARE_DATA"
+    private val KEYBOARDS = listOf("com.umutk.pulse", "com.umutk.pulse.keyboard")
+
+    /** The keyboard's ear for codes sent by the other Pulse app (only apps signed like Pulse can send it). */
+    val receiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: android.content.Context, i: android.content.Intent) {
+            if (i.action != ACTION || !KeyboardPrefs.otpCodes(c)) return
+            take(i.getStringExtra("code").orEmpty(), i.getLongExtra("at", 0L), i.getStringExtra("from").orEmpty())
+        }
     }
 
     /** Set by the open keyboard: called when a code comes in. */

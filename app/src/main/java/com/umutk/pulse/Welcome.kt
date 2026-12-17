@@ -364,7 +364,7 @@ private val WHATS_NEW = listOf(
     "music" to tr("Music: Play with nothing loaded shuffles the library; lyrics share at the playing line with blur or flat colours; lyrics and covers into FLAC too.", "Müzik: boşken Oynat kütüphaneyi karışık çalıyor; söz paylaşımı çalan satırda, bulanık ya da düz renk; söz ve kapak FLAC'a da yazılıyor."),
     "copy" to tr("Screenshot toolbar: copy the text of the picture, a long capture's whole page included.", "Ekran görüntüsü çubuğu: görüntüdeki metni kopyala, uzun görüntünün tüm sayfası dahil."),
     "apps" to tr("Edge panel: live tiles for water, stopwatch and timer; counters go back to zero from the item's menu.", "Kenar paneli: su, kronometre ve zamanlayıcı canlı kutuları; sayaçlar öğenin menüsünden sıfırlanıyor."),
-    "keyboard" to tr("Keyboard: the e-mail address used most stays first in an e-mail field; Ctrl+A selects all in terminals.", "Klavye: e-posta alanında en çok kullanılan adres başta; terminallerde Ctrl+A hepsini seçiyor."),
+    "keyboard" to tr("Keyboard: a code that comes by SMS shows on the bar at once, one tap types it; the e-mail address used most stays first; Ctrl+A in terminals.", "Klavye: SMS ile gelen kod hemen çubukta, tek dokunuşla yazılıyor; en çok kullanılan e-posta başta; terminallerde Ctrl+A."),
     "search" to tr("YTX: search shows \"Did you mean\" or the corrected word.", "YTX: aramada \"Bunu mu demek istediniz\" ya da düzeltilmiş kelime."),
     "calendar" to tr("Calendar: Turkey's special days, kandils and arefe included.", "Takvim: kandiller ve arefe dahil Türkiye'nin özel günleri."),
 )/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
