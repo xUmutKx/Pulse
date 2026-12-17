@@ -51,13 +51,15 @@ sealed class CamSet(val title: String) {
 
 class CamSection(val title: String, val rows: List<CamSet>)
 
-private val PageBg = Color.Black
-private val CardBg = Color(0xFF111111)
-private val Line = Color(0xFF222222)
-private val Sub = Color(0xFF9AA0A6)
-private val Head = Color(0xFF8AB4F8)
-// white, not amber: the camera follows the plain AMOLED look (black with white)
-private val Accent = Color.White
+// the page follows the phone: black (AMOLED) in dark mode, white in light mode; the accent is the text colour (no amber)
+private var camLight by mutableStateOf(false)
+private val PageBg get() = if (camLight) Color.White else Color.Black
+private val CardBg get() = if (camLight) Color(0xFFF2F2F4) else Color(0xFF111111)
+private val Line get() = if (camLight) Color(0xFFDDDDE0) else Color(0xFF222222)
+private val Sub get() = if (camLight) Color(0xFF5F6368) else Color(0xFF9AA0A6)
+private val Head get() = if (camLight) Color(0xFF1A73E8) else Color(0xFF8AB4F8)
+private val Ink get() = if (camLight) Color.Black else Color.White
+private val Accent get() = Ink
 
 /**
  * The camera's settings, laid out like Samsung Camera's: a full black page, sections (Pictures, Videos, General, …) in rounded cards,
@@ -66,13 +68,14 @@ private val Accent = Color.White
 @Composable
 fun CameraSettingsPage(title: String, sections: List<CamSection>, onBack: () -> Unit) {
     var choose by remember { mutableStateOf<CamSet.Choice?>(null) }
+    camLight = !androidx.compose.foundation.isSystemInDarkTheme()
     BackHandler { if (choose != null) choose = null else onBack() }
     Box(Modifier.fillMaxSize().background(PageBg).clickable(remember { MutableInteractionSource() }, null) {}) {
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(60.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(48.dp).clip(CircleShape).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", Color.White, 24.dp) }
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", Ink, 24.dp) }
                 Spacer(Modifier.width(4.dp))
-                Text(title, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+                Text(title, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).navigationBarsPadding()) {
                 sections.forEach { sec ->
@@ -92,9 +95,9 @@ fun CameraSettingsPage(title: String, sections: List<CamSection>, onBack: () -> 
         AnimatedVisibility(choose != null, enter = fadeIn(), exit = fadeOut()) {
             val c = choose
             Box(Modifier.fillMaxSize().background(Color(0xB3000000)).clickable { choose = null }, contentAlignment = Alignment.BottomCenter) {
-                if (c != null) Column(Modifier.padding(14.dp).navigationBarsPadding().fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Color(0xFF0E0E0E))
+                if (c != null) Column(Modifier.padding(14.dp).navigationBarsPadding().fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(if (camLight) Color.White else Color(0xFF0E0E0E))
                     .border(1.dp, Line, RoundedCornerShape(26.dp)).clickable(remember { MutableInteractionSource() }, null) {}.padding(vertical = 14.dp)) {
-                    Text(c.title, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
+                    Text(c.title, color = Ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp))
                     c.options.forEachIndexed { i, o ->
                         val on = i == c.index
                         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable { c.set(i); choose = null }.padding(horizontal = 22.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -102,7 +105,7 @@ fun CameraSettingsPage(title: String, sections: List<CamSection>, onBack: () -> 
                                 if (on) Box(Modifier.size(11.dp).clip(CircleShape).background(Accent))
                             }
                             Spacer(Modifier.width(16.dp))
-                            Text(o, color = if (on) Accent else Color.White, fontSize = 16.sp)
+                            Text(o, color = if (on) Accent else Ink, fontSize = 16.sp)
                         }
                     }
                 }
@@ -117,7 +120,7 @@ private fun SetLine(r: CamSet, choose: (CamSet.Choice) -> Unit) {
         is CamSet.Toggle -> Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).clickable { r.set(!r.on) }.padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(r.title, color = Color.White, fontSize = 16.sp)
+                Text(r.title, color = Ink, fontSize = 16.sp)
                 r.sub?.let { Text(it, color = Sub, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp)) }
             }
             Spacer(Modifier.width(12.dp))
@@ -125,12 +128,12 @@ private fun SetLine(r: CamSet, choose: (CamSet.Choice) -> Unit) {
         }
         is CamSet.Choice -> Column(Modifier.fillMaxWidth().heightIn(min = 62.dp).clickable { choose(r) }.padding(horizontal = 18.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.Center) {
-            Text(r.title, color = Color.White, fontSize = 16.sp)
+            Text(r.title, color = Ink, fontSize = 16.sp)
             Text(r.options.getOrElse(r.index) { "" }, color = Accent, fontSize = 13.sp, modifier = Modifier.padding(top = 2.dp))
         }
         is CamSet.Action -> Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).clickable { r.click() }.padding(horizontal = 18.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically) {
-            Text(r.title, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+            Text(r.title, color = Ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
             if (r.content != null) r.content.invoke()
             else r.value?.let { Text(it, color = if (r.accent) Accent else Sub, fontSize = 14.sp, fontWeight = FontWeight.Medium) }
         }
