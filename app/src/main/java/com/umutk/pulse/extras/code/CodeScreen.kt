@@ -121,6 +121,10 @@ fun CodePane(h: CodeHandle, text: String, lang: PulseCode.Lang?, editable: Boole
         CodeEditor(c).also { ed ->
             h.ed = ed
             ed.setTypefaceText(Typeface.MONOSPACE)
+            // the on-screen keyboard always comes up on a tap: the editor kept it down whenever the phone said a hardware keyboard was there
+            // (a watch, a remote or a game pad paired over Bluetooth counts as one), so typing was blocked
+            ed.setDisableSoftKbdIfHardKbdAvailable(false)
+            ed.setSoftKeyboardEnabled(true)
             ed.setLineNumberEnabled(true)
             ed.setBlockLineEnabled(true)
             ed.setScalable(true)
