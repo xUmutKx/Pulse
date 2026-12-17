@@ -751,24 +751,25 @@ class RotationTile : ToolkitTile() {
     override val motion: String get() = "rotate"
     override val start: String get() = "toolkit:rotate"
     override val trName: String get() = "Ekran yönü"
-    // taps go 0° → 90° → 180° → 270° → Auto → 0° …: Auto is in the round, so the screen is never left locked at one angle (a long press goes to Auto at once)
-    private val order = intArrayOf(0, 1, 2, 3, -1)
+    // taps go Off → 90° → 180° → 270° → Off …: Off gives the system's own setting back (auto-rotate on again if it was on);
+    // an angle keeps the system's setting aside and locks the screen there
+    private val order = intArrayOf(-1, 1, 2, 3)
     private var steps = 0
-    private var baseIdx = 4
+    private var baseIdx = 0
     private fun target() = order[(baseIdx + steps) % order.size]
     private val apply = Runnable {
         val t = target(); steps = 0
-        if (t != TileActions.rotation(this)) TileActions.setRotation(this, t) { paint() } else paint()
+        if (t == TileActions.turned(this)) paint()
+        else if (t < 0) TileActions.turnOff(this) { paint() } else TileActions.turnTo(this, t) { paint() }
     }
-    // 0° reads Off (the tile is grey then too): the screen stands upright, nothing is turned
-    private fun label(r: Int) = if (r == 0) tr("Off", "Kapalı") else TileActions.rotationLabel(r)
+    private fun label(r: Int) = if (r < 0) tr("Off", "Kapalı") else TileActions.rotationLabel(r)
     override fun subtitleFor(values: FloatArray?): String? =
-        label(if (steps > 0) target() else TileActions.rotation(this))
-    // off (grey) upright at 0° and on Auto; lit only while the screen is turned to 90°, 180° or 270°
-    override fun active(): Boolean = (if (steps > 0) target() else TileActions.rotation(this)) in 1..3
+        label(if (steps > 0) target() else TileActions.turned(this))
+    // lit only while the screen is turned to 90°, 180° or 270°
+    override fun active(): Boolean = (if (steps > 0) target() else TileActions.turned(this)) in 1..3
     override val picture: Int? get() = null
     override fun act(): Boolean {
-        if (steps == 0) baseIdx = order.indexOf(TileActions.rotation(this)).let { if (it < 0) 4 else it }
+        if (steps == 0) baseIdx = order.indexOf(TileActions.turned(this)).coerceAtLeast(0)
         steps++
         prefs.edit().putLong("rot_tap", System.currentTimeMillis()).apply()
         main.removeCallbacks(apply); main.postDelayed(apply, 250)

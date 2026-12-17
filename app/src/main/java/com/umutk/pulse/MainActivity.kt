@@ -250,9 +250,9 @@ open class MainActivity : ComponentActivity() {
                     if (!resumedOnce) finish()
                     return
                 }
-                // long press on the rotation tile: back to automatic rotation, nothing opens
+                // long press on the rotation tile: Off, the system's own rotation setting back, nothing opens
                 if (it.className.endsWith(".RotationTile")) {
-                    com.umutk.pulse.features.TileActions.setRotation(this, -1)
+                    com.umutk.pulse.features.TileActions.turnOff(this)
                     runCatching { android.service.quicksettings.TileService.requestListeningState(this, it) }
                     com.umutk.pulse.features.FunTools.reopenQuickPanel(this)
                     if (!resumedOnce) finish()

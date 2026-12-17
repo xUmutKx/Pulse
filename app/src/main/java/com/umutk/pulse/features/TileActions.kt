@@ -165,6 +165,29 @@ object TileActions {
         // pick the angle first, then lock: the lock alone would freeze whatever the screen shows now
         return putSystem(app, "user_rotation", r) { ok -> if (ok) putSystem(app, "accelerometer_rotation", 0, onDone) else onDone(false) }
     }
+    /** Turns the screen to [r] (1..3) and keeps the system's own rotation setting (auto or its locked angle) to give back later. */
+    fun turnTo(c: Context, r: Int, onDone: (Boolean) -> Unit = {}): Boolean {
+        val sp = c.applicationContext.getSharedPreferences("p", Context.MODE_PRIVATE)
+        if (sp.getInt("rot_turned", -1) !in 1..3) sp.edit().putInt("rot_sys_auto", getSystem(c, "accelerometer_rotation", 1)).putInt("rot_sys_user", getSystem(c, "user_rotation")).apply()
+        sp.edit().putInt("rot_turned", r).apply()
+        return setRotation(c, r, onDone)
+    }
+    /** Off: the system's own setting comes back as it was before Pulse turned the screen (auto-rotate on again if it was on). */
+    fun turnOff(c: Context, onDone: (Boolean) -> Unit = {}): Boolean {
+        val app = c.applicationContext
+        val sp = app.getSharedPreferences("p", Context.MODE_PRIVATE)
+        val auto = sp.getInt("rot_sys_auto", 1); val user = sp.getInt("rot_sys_user", 0)
+        sp.edit().putInt("rot_turned", -1).apply()
+        RotationHold.stop(app)
+        return if (auto == 1) putSystem(app, "accelerometer_rotation", 1, onDone)
+        else putSystem(app, "user_rotation", user) { ok -> if (ok) putSystem(app, "accelerometer_rotation", 0, onDone) else onDone(false) }
+    }
+    /** The angle Pulse turned the screen to (1..3), or -1 when the system's own setting rules (Off). */
+    fun turned(c: Context): Int {
+        val t = c.applicationContext.getSharedPreferences("p", Context.MODE_PRIVATE).getInt("rot_turned", -1)
+        val r = rotation(c)
+        return if (r in 1..3) r else if (t in 1..3 && r == t) t else -1
+    }
     fun rotationNext(c: Context, onDone: (Boolean) -> Unit = {}): Boolean {
         val cur = rotations.indexOf(rotation(c)).coerceAtLeast(0)
         return setRotation(c, rotations[(cur + 1) % rotations.size], onDone)
