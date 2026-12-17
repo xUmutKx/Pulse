@@ -1461,8 +1461,11 @@ fun CircleToSearchScreen(
         val near = with(density) { 20.dp.toPx() } / t.scale
         if (instantWords?.sourceWords.orEmpty().any { w -> ix >= w.bounds.left - near && ix <= w.bounds.right + near && iy >= w.bounds.top - near && iy <= w.bounds.bottom + near }) return false
         // the rectangle the tap is in (card, picture, button) first, then a thing that stands out, then a square around the finger
-        val found = com.umutk.pulse.extras.cts.utils.ObjectRegions.rectAt(bmp, ix.toInt(), iy.toInt())
-            ?: com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
+        // a single tap ([strict]) picks only a thing the object finder marked (the soft highlight shows them); any drawn box or card
+        // under the finger is no longer taken by itself — that is circled, so a tap never grabs an area out of the blue
+        val found = if (strict) com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
+            else com.umutk.pulse.extras.cts.utils.ObjectRegions.rectAt(bmp, ix.toInt(), iy.toInt())
+                ?: com.umutk.pulse.extras.cts.utils.ObjectRegions.at(objectBoxes, ix.toInt(), iy.toInt())
         // a single tap only picks a thing that is really there (a picture, a card, a box); the square around the finger is for the other callers
         if (found == null && strict) return false
         val box = found
@@ -1702,6 +1705,9 @@ fun CircleToSearchScreen(
                     break
                 }
                 if (preScan.done) {
+                    // the capture-time scan ended without words (it failed or was cut off by the trigger): the words are read here
+                    // once more, so the selectable text is always there over the capture
+                    if (instantWords == null) instantWords = InstantOcrScanner.scan(context, bmp) { instantRegions = it }?.words
                     instantOcrDone = true
                     break
                 }
