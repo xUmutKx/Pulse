@@ -97,10 +97,10 @@ internal fun distro(id: String) = Distro.values().first { it.id == id }
 object LinuxWalls {
     private const val BASE = "https://raw.githubusercontent.com/xUmutKx/Pulse/main/extras/linux/"
     /** The looks that have pictures in extras/linux. */
-    private val HAS = setOf("kali", "linuxmint")
+    private val HAS = setOf("kali", "linuxmint", "debian", "ubuntu")
     var rev by mutableIntStateOf(0)
     private fun name(id: String) = if (id == "linuxmint") "mint" else id
-    fun file(c: Context, id: String, land: Boolean) = java.io.File(c.filesDir, "linuxwalls/" + name(id) + (if (land) "_land" else "") + ".webp")
+    fun file(c: Context, id: String, land: Boolean) = java.io.File(c.filesDir, "linuxwalls2/" + name(id) + (if (land) "_land" else "") + ".webp")
     fun has(id: String) = id in HAS
 
     /** Fetches the look's two pictures when they are not there yet (quietly; the gradient shows meanwhile). */
