@@ -279,7 +279,8 @@ fun LyricsSelect(res: LyricsResult, selected: Set<Int>, onToggle: (Int) -> Unit,
 }
 
 /** The card's backgrounds, in the order of the circles: the blurred cover (the first, chosen when the page opens), black, the cover photo, the cover's colours blended. */
-object ShareLook { const val BLUR = 0; const val BLACK = 1; const val PHOTO = 2; const val BLEND = 3 }
+/** The card backgrounds: the blurred cover, or one of five flat colours of the cover (FLAT + 0..4). BLACK, PHOTO and BLEND are kept for older saved picks and fall back to the flat ones. */
+object ShareLook { const val BLUR = 0; const val BLACK = 1; const val PHOTO = 2; const val BLEND = 3; const val FLAT = 10 }
 
 /** Step two: the card alone, its background (the blurred cover, black, the cover photo, the blend), and Share. */
 @Composable
@@ -287,12 +288,13 @@ fun LyricsSharePage(title: String, artist: String, art: androidx.compose.ui.grap
     // a hardware bitmap cannot be read for its colours (the palette fell back to the blue-green): a software copy can
     val artBmp = remember(art) { art?.asAndroidBitmap()?.let { b -> if (android.os.Build.VERSION.SDK_INT >= 26 && b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b } }
     val colors = remember(artBmp) { LyricsShare.palette(artBmp) }
-    // without a cover there is nothing to blur or show: the blur falls back to the cover-less colour, the photo to black
-    val look = if (artBmp == null && style == ShareLook.PHOTO) ShareLook.BLACK else style.coerceIn(0, 3)
+    // the blurred cover, or one of five flat colours: the cover's two strongest, a dark and a light one of it, and black
+    val flats = remember(colors) { listOf(colors[0], colors.getOrElse(1) { colors[0] }, androidx.core.graphics.ColorUtils.blendARGB(colors[0], 0xFF000000.toInt(), .62f), androidx.core.graphics.ColorUtils.blendARGB(colors[0], 0xFFFFFFFF.toInt(), .55f), 0xFF000000.toInt()) }
+    val look = when (style) { ShareLook.BLUR -> ShareLook.BLUR; in ShareLook.FLAT until ShareLook.FLAT + 5 -> style; ShareLook.BLACK -> ShareLook.FLAT + 4; else -> ShareLook.FLAT }
     val blur = look == ShareLook.BLUR
-    val photo = look == ShareLook.PHOTO
-    val blend = if (look == ShareLook.BLEND) colors.take(4) else null
-    val card = when (look) { ShareLook.BLACK -> 0xFF000000.toInt(); ShareLook.BLUR -> LyricsShare.baseColor(artBmp); else -> colors[0] }
+    val photo = false
+    val blend: List<Int>? = null
+    val card = if (blur) LyricsShare.baseColor(artBmp) else flats[look - ShareLook.FLAT]
     val bmp = remember(title, artist, artBmp, lines, look) { LyricsShare.render(title, artist, artBmp, lines, card, 720, photo, blend, blur) }
     val img = remember(bmp) { bmp.asImageBitmap() }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -306,9 +308,7 @@ fun LyricsSharePage(title: String, artist: String, art: androidx.compose.ui.grap
                 if (thumb != null) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else Box(Modifier.fillMaxSize().background(Color(LyricsShare.baseColor(null))))
             }
-            circle(ShareLook.BLACK) { Box(Modifier.fillMaxSize().background(Color.Black)) }
-            if (art != null) circle(ShareLook.PHOTO) { Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            circle(ShareLook.BLEND) { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(colors.take(4).map { Color(it) }))) }
+            flats.forEachIndexed { i, c -> circle(ShareLook.FLAT + i) { Box(Modifier.fillMaxSize().background(Color(c))) } }
         }
         Row(Modifier.padding(vertical = 18.dp).clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = if (busy) .6f else 1f)).clickable(enabled = !busy) { onShare(LyricsShare.render(title, artist, artBmp, lines, card, photo = photo, blend = blend, blur = blur)) }.padding(horizontal = 34.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("share", Color.Black, 20.dp)

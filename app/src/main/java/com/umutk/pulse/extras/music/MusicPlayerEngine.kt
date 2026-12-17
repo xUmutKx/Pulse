@@ -428,7 +428,12 @@ class MusicPlayerEngine private constructor(context: Context) {
     }
 
     fun play() {
-        if (player.mediaItemCount == 0) return
+        // Play with nothing loaded: the whole library starts at once in a shuffled order, nothing is asked first
+        if (player.mediaItemCount == 0) {
+            val lib = MusicLibrary.tracks.value
+            if (lib.isEmpty()) return
+            PlayModes.shuffleListNext(); playQueue(lib.shuffled(), 0); return
+        }
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
         // a soft start: the volume rises over a third of a second instead of a hard cut in

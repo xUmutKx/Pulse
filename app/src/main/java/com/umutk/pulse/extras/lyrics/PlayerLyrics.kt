@@ -257,7 +257,7 @@ fun PlayerLyrics(
             }
             Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                 // the share button sits right here, no menu: Share opens the line picker; the edit button opens the editor
-                if (res != null && mode == 0) IconButton(onClick = { mode = 1; picked = emptySet() }) { PIcon("share", Color.White, 22.dp) }
+                if (res != null && mode == 0) IconButton(onClick = { shareFrom = LyricsShare.currentLine(res, positionMs); picked = setOf(shareFrom).filter { it in res.lines.indices && res.lines[it].text.isNotBlank() }.toSet(); mode = 1 }) { PIcon("share", Color.White, 22.dp) }
                 if (res != null && mode == 0) IconButton(onClick = { mode = 3 }) { PIcon("edit", Color.White, 22.dp) }
                 IconButton(onClick = { if (mode == 0) onDismiss() else mode = if (mode == 3) 0 else mode - 1 }) { PIcon(if (mode == 0) "close" else "back", Color.White, 22.dp) }
             }

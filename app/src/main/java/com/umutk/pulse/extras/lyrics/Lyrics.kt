@@ -338,7 +338,8 @@ object Lyrics {
     fun writeToSong(path: String, r: LyricsResult): Boolean {
         if (path.contains("://") || !File(path).isFile) return false
         val text = lrcText(r)
-        val inTag = embedMp3(path, r)
+        // MP3: its ID3 tag; FLAC: its Vorbis comment (LYRICS)
+        val inTag = embedMp3(path, r) || FlacTags.putLyrics(path, text)
         val lrc = runCatching {
             val song = File(path)
             // a .lrc of the song that is already beside it (another letter case, "Artist - Title") is written over; otherwise one named like the song
