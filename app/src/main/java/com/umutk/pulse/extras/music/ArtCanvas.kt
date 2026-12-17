@@ -533,7 +533,7 @@ fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier, d
         val z by tr.animateFloat(1f, 1.08f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(14000), androidx.compose.animation.core.RepeatMode.Reverse), label = "z")
         Box(modifier.fillMaxSize().then(if (fade) Modifier.canvasFade() else Modifier)) {
             bmp?.let { androidx.compose.foundation.Image(it, null, Modifier.fillMaxSize().graphicsLayer { val k = if (playing) z else 1f; scaleX = k; scaleY = k }, contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
-            if (dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
+            if (dim) Box(Modifier.fillMaxSize().background(CANVAS_SHADE))
         }
         return
     }
@@ -554,7 +554,7 @@ fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier, d
     Box(modifier.fillMaxSize().then(if (fade) Modifier.canvasFade() else Modifier)) {
         AndroidView({ c -> android.view.TextureView(c).also { v -> player.setVideoTextureView(v); v.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> cropZoom(v, vs.value) } } },
             Modifier.fillMaxSize(), update = { v -> cropZoom(v, vs.value) })
-        if (dim) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)))
+        if (dim) Box(Modifier.fillMaxSize().background(CANVAS_SHADE))
     }
 }
 
@@ -749,3 +749,6 @@ fun openDeviceBrowser(ctx: android.content.Context, url: String) {
     runCatching { ctx.startActivity(view.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK).also { if (pkg != null) it.setPackage(pkg) }) }
         .onFailure { runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }
+
+/** The shade over a canvas: light at the top, darker towards the bottom where the title, the bar and the buttons sit, so they read on a bright video too. */
+private val CANVAS_SHADE = androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = .40f), .35f to Color.Black.copy(alpha = .30f), .6f to Color.Black.copy(alpha = .55f), 1f to Color.Black.copy(alpha = .88f))
