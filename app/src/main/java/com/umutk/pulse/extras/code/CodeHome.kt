@@ -73,9 +73,12 @@ fun CodeHome(back: () -> Unit) {
     }
     // a file handed over by "Open with": a real path opens in the editor of Files, any other address is read as text through the system
     val handed = CodeIntake.uri
+    // a file handed over (from Files or another app): closing its editor goes straight back there, not to Code's own home
+    var fromHand by remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(handed) {
         val u = handed ?: return@LaunchedEffect
         CodeIntake.uri = null
+        fromHand = true
         val path = if (u.scheme == "file") u.path else null
         if (path != null && File(path).isFile) { keep(File(path)); file = File(path); return@LaunchedEffect }
         val name = runCatching { ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } }.getOrNull() ?: u.lastPathSegment ?: "file"
@@ -93,8 +96,9 @@ fun CodeHome(back: () -> Unit) {
     }
     val f = file
     val d = doc
-    if (f != null) { CodeEditorDialog(f) { file = null }; return }
-    if (d != null) { CodeEditorHost(d, false, null, null, onClose = { doc = null }); return }
+    fun closed() { if (fromHand) { fromHand = false; (ctx as? android.app.Activity)?.finish() } }
+    if (f != null) { CodeEditorDialog(f) { file = null; closed() }; return }
+    if (d != null) { CodeEditorHost(d, false, null, null, onClose = { doc = null; closed() }); return }
     BackHandler { back() }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
     Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp)) {

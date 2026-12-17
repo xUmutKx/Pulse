@@ -150,7 +150,15 @@ private fun urlItem(u: Uri) = VideoItem(u, u.lastPathSegment?.takeIf { it.isNotB
 fun VideoHub(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { VideoPrefs(ctx) }
-    var play by remember { mutableStateOf<Play?>(null) }
+    // a video handed in (Files, "Open with", the widget's Resume) plays from the very first frame, with no library page before it,
+    // and its back goes straight back to where it came from (Files), not to the player's own home
+    val handed = remember {
+        val act = ctx as? Activity
+        val u = act?.intent?.let { i -> if (i.action == android.content.Intent.ACTION_VIEW && i.data != null) i.data.toString() else i.getStringExtra("resume_video") }
+        if (u != null) act?.intent?.let { it.removeExtra("resume_video"); it.data = null }
+        u
+    }
+    var play by remember { mutableStateOf(handed?.let { s -> Play(listOf(urlItem(Uri.parse(s)).let { it.copy(name = displayName(ctx, it.uri)) }), 0) }) }
     var at by remember { mutableStateOf<String?>(null) }
     var videos by remember { mutableStateOf<List<VideoItem>?>(null) }
     var granted by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_MEDIA_VIDEO) == PackageManager.PERMISSION_GRANTED) }
@@ -213,7 +221,7 @@ fun VideoHub(onBack: () -> Unit) {
 
     if (!unlocked) { VideoLockGate(onBack) { unlocked = true }; return }
     play?.let { p ->
-        VideoPlayerScreen(p.items[p.index].uri, onBack = { play = null }, queue = p.items, index = p.index)
+        VideoPlayerScreen(p.items[p.index].uri, onBack = { if (handed != null) { (ctx as? Activity)?.finish() ?: run { play = null } } else play = null }, queue = p.items, index = p.index)
         return
     }
     if (settings) { VideoSettings(prefs, { settings = false }) { skinId = prefs.skin; rev++ }; return }
