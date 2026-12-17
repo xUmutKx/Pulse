@@ -119,7 +119,7 @@ fun MapsHub(back: () -> Unit) {
     remember { Tekulas.init(ctx); MapKeys.init(ctx); 0 }
 
     // settings
-    var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "dark" else "positron")   // the plain Kite-like look first: black or white }
+    var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "dark" else "positron") }   // the plain Kite-like look first: black or white
     var threeD by remember { mutableStateOf(sp.getBoolean("3d", true)) }
     var cityLayer by remember { mutableStateOf(sp.getBoolean("city", false)) }
     var amoled by remember { mutableStateOf(sp.getBoolean("amoled", T.dark)) }
