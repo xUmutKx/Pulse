@@ -588,6 +588,9 @@ fun MapsHub(back: () -> Unit) {
         }
     }
 
+    // Pulse Watch: the turn being navigated to is kept for the watch; a navigation the watch asked for starts once its route is there
+    WatchNavBridge(navigating, stepIdx, me, route, place) { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; r.steps.firstOrNull()?.let { say(it.text) } }
+
     BackHandler {
         when {
             showBus -> showBus = false
@@ -1422,4 +1425,17 @@ private fun PickBar(kind: String, ink: Color, glass: Color, shape: androidx.comp
         if (kind == "start") PChip(false, tr("My location", "Konumum")) { mine() }
         Box(Modifier.size(32.dp).clickable { cancel() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
     }
+}
+
+/** Pulse Watch's view of the navigation (its own function: MapsHub is near the JVM's method size). */
+@Composable
+private fun WatchNavBridge(navigating: Boolean, stepIdx: Int, me: Location?, route: Route?, place: Place?, start: (Route) -> Unit) {
+    LaunchedEffect(navigating, stepIdx, me, route) {
+        com.umutk.pulse.features.watch.MapWatch.publish(if (navigating) route else null, stepIdx, me?.latitude, me?.longitude, place?.name.orEmpty())
+        if (route != null && !navigating && com.umutk.pulse.features.watch.MapWatch.autoStart) {
+            com.umutk.pulse.features.watch.MapWatch.autoStart = false
+            start(route)
+        }
+    }
+    DisposableEffect(Unit) { onDispose { com.umutk.pulse.features.watch.MapWatch.nav = null } }
 }

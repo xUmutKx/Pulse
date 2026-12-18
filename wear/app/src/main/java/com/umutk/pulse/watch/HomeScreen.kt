@@ -66,11 +66,11 @@ fun HomeScreen(onOpen: (String) -> Unit) {
     }
 }
 
-/** The watch face: six faces (Glow, Classic, Ultra, Modular, Orbit, Neon); a tap goes to the next, with the battery, steps, heart, phone and next event. */
+/** The watch face: ten faces (Glow, Classic, Ultra, Modular, Orbit, Neon and the Windows 11, 95, XP and 7 looks); a tap goes to the next, with the battery, steps, heart, phone and next event. */
 @Composable
 private fun FacePage(onOpen: (String) -> Unit) {
     val ctx = LocalContext.current
-    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(if (com.umutk.pulse.watch.apps.Prefs.int("face", 0) in setOf(0, 1, 4)) 100L else 1000L) } }
+    val now by produceState(System.currentTimeMillis()) { while (true) { value = System.currentTimeMillis(); delay(if (com.umutk.pulse.watch.apps.Prefs.int("face", 0) in setOf(0, 1, 4, 9)) 100L else 1000L) } }
     val info by produceState(FaceInfo(), now / 30_000L) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { faceInfo(ctx) } }
     var face by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(com.umutk.pulse.watch.apps.Prefs.int("face", 0) % FACE_COUNT) }
     var shownName by androidx.compose.runtime.remember { androidx.compose.runtime.mutableLongStateOf(0L) }
