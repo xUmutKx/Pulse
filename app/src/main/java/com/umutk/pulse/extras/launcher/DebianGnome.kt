@@ -54,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -525,7 +526,12 @@ internal fun DebianPlymouth(onDone: () -> Unit) {
 /** The person's picture of GNOME: a grey disc with the outline of a person. */
 @Composable
 private fun AdwAvatar(size: Dp) {
-    Box(Modifier.size(size).clip(CircleShape).background(Color(0xFF5E5C64)), contentAlignment = Alignment.Center) { PIcon("person", Color(0xFFDEDDDA), size * .55f) }
+    Canvas(Modifier.size(size).clip(CircleShape).background(Color(0xFF5E5C64))) {
+        val s = this.size.width
+        val ink = Color(0xFFDEDDDA)
+        drawCircle(ink, s * .17f, Offset(s / 2, s * .4f))
+        drawArc(ink, 180f, 180f, true, Offset(s * .22f, s * .62f), Size(s * .56f, s * .5f))
+    }
 }
 
 /** The password entry of GDM and the lock screen: a dark rounded box, the dots, and the arrow that signs in. */
@@ -579,7 +585,7 @@ internal fun DebianGdm(lock: Boolean, onUnlock: () -> Unit) {
                 Text(SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm", loc).format(Date(now)), color = Color.White, fontSize = 88.sp, fontWeight = FontWeight.ExtraBold)
             }
             Column(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                PIcon("up", Color(0xCCFFFFFF), 20.dp)
+                PIcon("back", Color(0xCCFFFFFF), 20.dp, Modifier.rotate(90f))
                 Text(tr("Swipe up to unlock", "Kilidi açmak için yukarı kaydırın"), color = Color(0xCCFFFFFF), fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
             }
         } else {

@@ -83,8 +83,8 @@ internal enum class Distro(val id: String, val en: String, val bg: Color, val pa
     // Kali (KDE Plasma): the panel at the foot, dark navy, Kali's blue; the Kickoff menu with its numbered tool groups and its tabs
     KALI("kali", "Kali Linux", Color(0xFF0E1117), Color(0xF21B2230), Color(0xFF367BF0), Color(0xFFE6E8EE), Color(0xFF8A93A6), false, false,
         Brush.radialGradient(listOf(Color(0xFF1B2433), Color(0xFF0B0D12)))),
-    // Debian (Xfce): the slate panel at the foot with the search, the workspaces, the window list, the tray and the long date; the app finder in the middle
-    DEBIAN("debian", "Debian", Color(0xFF1E2430), Color(0xF2232A36), Color(0xFF4AA3F0), Color(0xFFE8ECF2), Color(0xFF8E98A8), false, false,
+    // Debian: GNOME 48 by default (DebianGnome.kt), libadwaita's dark greys and GNOME blue for its menus, terminal and windows; Xfce as a choice
+    DEBIAN("debian", "Debian", Color(0xFF242428), Color(0xF22E2E32), Color(0xFF3584E4), Color(0xFFFFFFFF), Color(0xFFB0B0B6), false, false,
         Brush.radialGradient(listOf(Color(0xFF5A1028), Color(0xFF2A2A2A), Color(0xFF161616)))),
     // Ubuntu (GNOME with the Ubuntu dock): the top bar, the dock down the left edge with Show Apps at its foot; aubergine and orange, Yaru-like
     UBUNTU("ubuntu", "Ubuntu", Color(0xFF2C001E), Color(0xFF000000), Color(0xFFE95420), Color(0xFFF7F7F7), Color(0xFFB7A6B2), true, true,

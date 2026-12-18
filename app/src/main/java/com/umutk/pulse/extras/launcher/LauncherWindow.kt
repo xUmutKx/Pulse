@@ -234,6 +234,7 @@ internal val LINUX_KINDS = setOf("gnome", "kde", "xfce", "mint")
 @Composable
 private fun LinuxCaption(skin: WinSkin, i: Int, onClick: () -> Unit) {
     if (skin.kind == "xfce" && LauncherPrefs.look == "kali") { KaliXfwmButton(i, onClick); return }
+    if (i != 2 && isDebGnome(LauncherPrefs.look)) return // GNOME as Debian ships it: the close button alone (button-layout appmenu:close)
     val ink = skin.titleInk
     val disc: Color? = when (skin.kind) {
         "gnome" -> if (i == 2 && LauncherPrefs.look == "ubuntu") Color(0xFFE95420) else Color(0x1FFFFFFF)

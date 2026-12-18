@@ -201,7 +201,7 @@ internal fun LinuxMenu(onDismiss: () -> Unit, width: Dp = 250.dp, content: @Comp
     val at = LauncherSession.pressAt
     val mint = d == Distro.MINT
     val gnome = d == Distro.UBUNTU && ubuntuGnome()
-    val radius = if (gnome) 14.dp else if (d == Distro.UBUNTU) 10.dp else 4.dp
+    val radius = if (gnome) 14.dp else if (d == Distro.UBUNTU) 10.dp else if (d == Distro.DEBIAN && debGnome()) 12.dp else 4.dp
     Popup(popupPositionProvider = remember(at) { AtPoint(at.x.toInt(), at.y.toInt()) }, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(Modifier.widthIn(min = 180.dp, max = width).shadow(10.dp, RoundedCornerShape(radius)).clip(RoundedCornerShape(radius)).background(if (gnome) Yaru.popover else if (mint) MintY.menu else d.panel.copy(alpha = 1f))
             .border(1.dp, if (d == Distro.KALI) d.accent.copy(alpha = .45f) else if (mint) MintY.line else Color(0x33FFFFFF), RoundedCornerShape(radius))

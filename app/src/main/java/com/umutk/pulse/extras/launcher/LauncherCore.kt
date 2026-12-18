@@ -236,7 +236,7 @@ fun LaunchAppPicture(app: LaunchApp, size: Dp, tile: Color, letter: Color, modif
     val lctx = androidx.compose.ui.platform.LocalContext.current
     val own = remember(app.pkg, AppIcons.rev) { AppIcons.bitmap(lctx, app.pkg) }
     // the Linux looks draw every item with the Flat Remix icon theme, on its own with nothing behind it
-    val fr = if (own == null && LauncherPrefs.look in LINUX_LOOKS && !ubuntuGnome()) remember(app.pkg) { FlatRemix.keyOf(app.pkg)?.let { FlatRemix.bitmap(lctx, it) } } else null
+    val fr = if (own == null && LauncherPrefs.look in LINUX_LOOKS && !ubuntuGnome()) remember(app.pkg, FlatRemix.theme()) { FlatRemix.keyOf(app.pkg)?.let { FlatRemix.bitmap(lctx, it) } } else null
     val bmp = own ?: app.icon
     // Windows 11 / 10 draw the desktop's own items (This PC, Recycle Bin, File Explorer, Settings, Control Panel) with pictures in the style of that version, on nothing
     val desk = if (own == null && app.icon == null) DESK_PIC[app.pkg]?.let { n -> when (LauncherPrefs.look) { "win11" -> "fc_desk11_$n"; "win10", "win10black" -> "fc_desk10_$n"; else -> null } } else null

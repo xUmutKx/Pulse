@@ -70,13 +70,13 @@ internal object LinuxApps {
     fun of(look: String): List<App> {
         // Kali on Xfce (its default) has Xfce's apps with QTerminal; Kali on Plasma has KDE's
         val kali = look == "kali"; val plasma = kali && !kaliXfce(); val xfce = lxXfce(look) || (look == "debian" && !debGnome()); val mint = look == "linuxmint"
-        val term = when { kali -> "QTerminal"; xfce -> "Xfce Terminal"; else -> "Terminal" }
+        val term = when { kali -> "QTerminal"; xfce -> "Xfce Terminal"; isDebGnome(look) -> "Console"; else -> "Terminal" }
         val files = when { plasma -> "Dolphin"; xfce -> "Thunar"; mint -> "Nemo"; else -> "Files" }
         val edit = when { plasma -> "KWrite"; xfce -> "Mousepad"; mint -> "Xed"; else -> "Text Editor" }
         val mon = when { plasma -> "KSysGuard"; xfce -> "Task Manager"; else -> "System Monitor" }
         return listOfNotNull(
             if (kali) App("kali", "Kali Tools", "Kali Araçları", "lock", "linux:kali") else null,
-            App("term", term, if (term == "Terminal") "Uçbirim" else term, "terminal", "page:terminal"),
+            App("term", term, when (term) { "Terminal" -> "Uçbirim"; "Console" -> "Konsol"; else -> term }, "terminal", "page:terminal"),
             App("files", files, if (files == "Files") "Dosyalar" else files, "folder", "page:filestabs"),
             App("edit", edit, if (edit == "Text Editor") "Metin Düzenleyici" else edit, "notes", "win:notepad"),
             App("mon", mon, if (mon == "KSysGuard") mon else tr("System Monitor", "Sistem İzleyici"), "performance", "linux:sysmon"),
