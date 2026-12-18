@@ -68,9 +68,13 @@ object BigFiles {
         for (n in NAMES) {
             val inside = File(c.filesDir, n)
             val shared = File(root(), n)
-            val ok = if (out) merge(inside, shared) else merge(shared, inside)
+            var ok = if (out) merge(inside, shared) else merge(shared, inside)
+            if (!ok) ok = if (out) merge(inside, shared) else merge(shared, inside)   // a file busy a moment ago goes on a second try
             // a folder is used from its new place only when every file in it went over
             if (ok) prefs(c).edit().putBoolean("moved_$n", out).apply()
+            // a move that stopped half way (part outside, part inside) is undone, so every file is in the one folder that is read
+            // (Game Hub's covers went missing: the moved ones sat outside while the folder was still read inside)
+            else if (out) merge(shared, inside)
         }
         memo.clear()
     }

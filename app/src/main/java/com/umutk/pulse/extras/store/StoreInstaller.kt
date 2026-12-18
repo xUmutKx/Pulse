@@ -117,8 +117,14 @@ object StoreInstaller {
         2 -> com.umutk.pulse.BigFiles.root()
         else -> c.getExternalFilesDir(null)?.parentFile ?: c.filesDir
     }
-    fun dataDir(c: Context, id: String): File =
-        if (id in SmallPack.MEMBERS) File(baseDir(c, location(c)), "extras/${SmallPack.ID}/$id") else File(baseDir(c, location(c)), "extras/$id")
+    fun dataDir(c: Context, id: String): File {
+        fun at(loc: Int) = if (id in SmallPack.MEMBERS) File(baseDir(c, loc), "extras/${SmallPack.ID}/$id") else File(baseDir(c, loc), "extras/$id")
+        val cur = location(c)
+        val here = at(cur)
+        if (here.isDirectory && !here.list().isNullOrEmpty()) return here
+        // a module that could not be copied when the place changed (or was left by an older build) is used where it still is, not lost
+        return listOf(2, 0, 1).filter { it != cur && (it != 2 || sharedOk(c)) }.map { at(it) }.firstOrNull { it.isDirectory && !it.list().isNullOrEmpty() } ?: here
+    }
 
     /** Moves every unzipped module to the chosen place; a module that fails to copy stays where it was. */
     @Synchronized
