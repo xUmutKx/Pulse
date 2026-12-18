@@ -20,4 +20,6 @@ The launcher's Kali, Debian, Ubuntu and Linux Mint looks fetch these pictures fr
 | ubuntu_1..4 | ubuntu-wallpapers (ports.ubuntu.com): warty-final-ubuntu (26.04), Numbat dimmed (24.04), jj_dark by Hiking93 (22.04), Focal Fossa grey (20.04) | CC BY-SA 3.0 (the package's copyright file) |
 | mint_1..4 | mint-artwork 2.0.1 (linuxmint.jpg, sele_ring_center_green.jpg) and mint-backgrounds-wilma 1.1 (mfakurian_abstract, jcorl_eclipse) from packages.linuxmint.com | as listed by Linux Mint for each picture (CC BY-SA / free to use) |
 
+The Linux Mint look starts on mint_2 (sele_ring_center_green, the default of Linux Mint 22); the others stay in the wallpaper picker.
+
 The menu buttons use Pulse's own Fluent icons.

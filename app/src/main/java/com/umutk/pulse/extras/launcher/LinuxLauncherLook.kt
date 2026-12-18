@@ -347,23 +347,8 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     PanelClock(d.text, true)
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { Tray(d) }
                 }
-                else -> {
-                    // Cinnamon: the menu, the pinned apps, the window list space, the tray and the clock
-                    Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(if (LauncherSession.startOpen) d.accent.copy(alpha = .35f) else Color.Transparent)
-                        .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PIcon("apps", d.accent, 22.dp)
-                        Text(" " + tr("Menu", "Menü"), color = d.text, fontSize = 13.sp)
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    state.dock.take(5).forEach { PanelApp(state, it, d, 24.dp) }
-                    LinuxWindowList(d, wide)
-                    Spacer(Modifier.weight(1f))
-                    // Cinnamon's workspace switcher applet
-                    LinuxPager(d, numbers = true, cellW = 20.dp, cellH = 20.dp)
-                    Spacer(Modifier.width(4.dp))
-                    Tray(d)
-                    PanelClock(d.text, false)
-                }
+                // Cinnamon (Linux Mint): see MintCinnamon.kt
+                else -> MintPanel(state, d, wide)
             }
         }
     }
@@ -397,7 +382,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
             Distro.UBUNTU -> GnomeOverview(state, onClose, modifier)
             Distro.KALI -> KdeMenu(state, onClose, modifier)
             Distro.DEBIAN -> XfceFinder(state, onClose, modifier)
-            Distro.MINT -> PanelMenu(state, onClose, modifier)
+            Distro.MINT -> MintMenu(state, onClose, modifier, taskbarHeight)
         }
     }
 

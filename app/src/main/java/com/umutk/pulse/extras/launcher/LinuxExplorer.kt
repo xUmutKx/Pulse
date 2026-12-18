@@ -103,6 +103,7 @@ private fun folderKey(f: File): String = when (f.name.lowercase()) {
 @Composable
 fun LinuxExplorer() {
     val d = distro(LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali")
+    if (d == Distro.MINT) { MintNemo(); return }
     val c = remember(d) { DolphinColors(d) }
     val root = remember { Environment.getExternalStorageDirectory() }
     val left = remember { DolphinPane(root) }
