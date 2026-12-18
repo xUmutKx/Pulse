@@ -393,7 +393,7 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             runCatching { LockWidgets.onEvent(this@CoverAccessibilityService, i.action) }
             if (i.action == Intent.ACTION_USER_PRESENT) return
             // the screen went off: the cover can stand in for the always-on display
-            if (i.action == Intent.ACTION_SCREEN_OFF) { tick.removeCallbacks(idleCheck); CoverService.onScreenOff(this@CoverAccessibilityService); return }
+            if (i.action == Intent.ACTION_SCREEN_OFF) { tick.removeCallbacks(idleCheck); CoverService.onScreenOff(this@CoverAccessibilityService); com.umutk.pulse.extras.launcher.PcMode.onScreenOff(this@CoverAccessibilityService); return }
             // the idle count only runs while the screen is on: with it off the service does not wake the phone every few seconds
             if (i.action == Intent.ACTION_SCREEN_ON) { tick.removeCallbacks(idleCheck); tick.postDelayed(idleCheck, 3000); applyFilters(force = true) }
             if (i.action == Intent.ACTION_SCREEN_ON) { com.umutk.pulse.extras.lyrics.LockLyricsOverlay.screenOnAt = android.os.SystemClock.elapsedRealtime(); com.umutk.pulse.extras.lyrics.LockLyricsOverlay.suppressed = false; lastTouch = android.os.SystemClock.uptimeMillis(); lastTrigger = false }

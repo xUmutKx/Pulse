@@ -182,7 +182,7 @@ object WinSnap {
         LauncherPrefs.touch(ctx, pkg)
         if (com.umutk.pulse.applock.AppLockGate.start(ctx, pkg, i, true)) return
         i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (!FreeformSetup.isOn(ctx)) { runCatching { ctx.startActivity(i) }; return }
+        if (!FreeformSetup.isOn(ctx) || android.os.Build.VERSION.SDK_INT < 24) { runCatching { ctx.startActivity(i) }; return }
         val o = android.app.ActivityOptions.makeBasic().setLaunchBounds(zoneRect(z))
         // the freeform windowing mode (5), asked for by name: not in the public API, ignored where the phone does not know it
         runCatching { android.app.ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(o, 5) }
