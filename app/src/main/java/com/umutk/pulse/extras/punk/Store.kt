@@ -119,7 +119,10 @@ class Store(app: Application) : AndroidViewModel(app) {
         if (a.pkg in wishlist) wishlist.remove(a.pkg) else wishlist.add(0, a.pkg)
         prefs.edit().putString("wish", wishlist.joinToString(",")).apply()
         remember(a)
+        saveWishWidget()
     }
+    /** The wishlist widget's copy of the list (names, prices, pictures). */
+    fun saveWishWidget() { val l = wishApps; runCatching { SteamWidgets.saveWish(getApplication(), l) } }
     /** Yüklenmeleri / açılışları say (profil istatistiği) */
     val launches = mutableStateMapOf<String, Int>().apply {
         (prefs.getString("launches", "") ?: "").split(',').filter { it.contains(':') }.forEach { put(it.substringBefore(':'), it.substringAfter(':').toIntOrNull() ?: 0) }
@@ -132,6 +135,8 @@ class Store(app: Application) : AndroidViewModel(app) {
         launches[pkg] = (launches[pkg] ?: 0) + 1
         lastPlayed[pkg] = System.currentTimeMillis()
         prefs.edit().putString("lastPlayed", lastPlayed.entries.sortedByDescending { it.value }.take(200).joinToString(",") { "${it.key}:${it.value}" }).apply()
+        // the "recent" widget follows (drawn off the UI thread: it reads the package manager)
+        getApplication<Application>().let { ctx -> Thread { runCatching { PunkWidgets.refresh(ctx) } }.start() }
         prefs.edit().putString("launches", launches.entries.joinToString(",") { "${it.key}:${it.value}" }).apply()
     }
     val getCount: Int get() = prefs.getInt("gets", 0)
@@ -250,7 +255,7 @@ class Store(app: Application) : AndroidViewModel(app) {
     var checking by mutableStateOf(false); private set
     var lastCheck by mutableStateOf(prefs.getLong("lastCheck", 0L)); private set
     var autoCheck by mutableStateOf(prefs.getBoolean("autoCheck2", false)); private set   // off unless switched on: updates are checked only on a tap
-    fun changeAutoCheck(v: Boolean) { autoCheck = v; prefs.edit().putBoolean("autoCheck2", v).apply() }
+    fun changeAutoCheck(v: Boolean, ask: Boolean = true) { autoCheck = v; prefs.edit().putBoolean("autoCheck2", v).apply(); if (v && ask) NotifPerm.askFromSwitch() }
 
     /** Katalogları yeniler + Punk Store'un kendi sürümünü denetler + güncelleme varsa bildirim gönderir. */
     fun checkUpdates(force: Boolean = false) {
@@ -283,7 +288,7 @@ class Store(app: Application) : AndroidViewModel(app) {
                 runCatching { selfUpdate = Updater.checkSelf(ctx, installed[ctx.packageName] ?: 0L) }
                 lastCheck = System.currentTimeMillis(); prefs.edit().putLong("lastCheck", lastCheck).apply()
                 val n = updateCount + (if (selfUpdate != null) 1 else 0)
-                prefs.edit().putInt("updates_n", n).putString("updates_pkgs", updateItems.map { ghReal(it.pkg) }.filter { !it.contains(':') }.take(5).joinToString(",")).apply(); PunkWidgets.refresh(ctx)
+                prefs.edit().putInt("updates_n", n).putString("updates_pkgs", updateItems.map { ghReal(it.pkg) }.filter { !it.contains(':') }.take(5).joinToString(",")).apply(); PunkWidgets.refresh(ctx); saveWishWidget()
                 // one notification when there are more updates than last time, and none while the store itself is open (its tab shows them)
                 if (n > 0 && autoCheck && n > prefs.getInt("notified", 0) && !AppState.foreground) Updater.notify(ctx, n)
                 prefs.edit().putInt("notified", n).apply()
@@ -554,7 +559,7 @@ class Store(app: Application) : AndroidViewModel(app) {
             st["design"]?.jsonPrimitive?.content?.let { v -> runCatching { changeDesign(Design.valueOf(v)) } }
             st["method"]?.jsonPrimitive?.content?.let { v -> runCatching { changeMethod(InstallMethod.valueOf(v)) } }
             st["deleteApk"]?.jsonPrimitive?.booleanOrNull?.let { changeDeleteApk(it) }; st["wifiOnly"]?.jsonPrimitive?.booleanOrNull?.let { changeWifiOnly(it) }
-            st["intervalH"]?.jsonPrimitive?.intOrNull?.let { changeInterval(it) }; st["autoCheck"]?.jsonPrimitive?.booleanOrNull?.let { changeAutoCheck(it) }
+            st["intervalH"]?.jsonPrimitive?.intOrNull?.let { changeInterval(it) }; st["autoCheck"]?.jsonPrimitive?.booleanOrNull?.let { changeAutoCheck(it, ask = false) }
             st["fontScale"]?.jsonPrimitive?.floatOrNull?.let { changeFontScale(it) }; st["haptic"]?.jsonPrimitive?.booleanOrNull?.let { changeHaptic(it) }; st["splash"]?.jsonPrimitive?.booleanOrNull?.let { changeSplash(it) }
             st["lang"]?.jsonPrimitive?.content?.let { v -> runCatching { changeLang(LangPref.valueOf(v)) } }
         }
@@ -1146,7 +1151,7 @@ class Store(app: Application) : AndroidViewModel(app) {
     var nightOnly by mutableStateOf(NightUpdate.on(app)); private set
     fun changeNightOnly(v: Boolean) { nightOnly = v; prefs.edit().putBoolean("nightOnly", v).apply(); AutoUpdate.apply(getApplication()) }
     var priceAlarm by mutableStateOf(PriceAlarm.on(app)); private set
-    fun changePriceAlarm(v: Boolean) { priceAlarm = v; prefs.edit().putBoolean("priceAlarm", v).apply(); AutoUpdate.apply(getApplication()) }
+    fun changePriceAlarm(v: Boolean) { priceAlarm = v; prefs.edit().putBoolean("priceAlarm", v).apply(); AutoUpdate.apply(getApplication()); if (v) NotifPerm.askFromSwitch() }
 
     /** The release notes of [a]'s new version: its own, else Google Play's, else Aptoide's. */
     suspend fun whatsNew(a: AppItem): String {
