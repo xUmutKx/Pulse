@@ -18,7 +18,11 @@ import kotlin.math.sqrt
 class Place(val name: String, val detail: String, val lat: Double, val lon: Double)
 
 /** One turn of a route: what to do, where, and the road it leads onto. */
-class RouteStep(val text: String, val lat: Double, val lon: Double, val type: String, val modifier: String, val idx: Int = 0, val voice: String = text, val leg: Int = -1)
+class RouteStep(val text: String, val lat: Double, val lon: Double, val type: String, val modifier: String, val idx: Int = 0, val voice: String = text, val leg: Int = -1) {
+    /** the lanes before this turn (empty: not known), and the exit to take: a roundabout's count or a motorway exit's number ("" none) */
+    @Volatile var lanes: List<Lane> = emptyList()
+    @Volatile var exit: String = ""
+}
 
 /**
  * A route. [jams]: the stretches of the line with traffic (first point, last point, level 1 slow, 2 heavy, 3 standing);
@@ -168,7 +172,11 @@ object MapNav {
                     val type = when (m.optInt("type")) { 1, 2, 3 -> "depart"; 4, 5, 6 -> "arrive"; else -> "turn" }
                     val text = m.optString("instruction")
                     val voice = m.optString("verbal_pre_transition_instruction").ifBlank { text }
-                    steps += RouteStep(text, coords[at][1], coords[at][0], type, "", at, voice)
+                    steps += RouteStep(text, coords[at][1], coords[at][0], type, "", at, voice).also { rs ->
+                        // the exit: how many exits round a roundabout, or the number on a motorway exit's sign
+                        val n = m.optInt("roundabout_exit_count", 0)
+                        rs.exit = if (n > 0) n.toString() else m.optJSONObject("sign")?.optJSONArray("exit_number_elements")?.optJSONObject(0)?.optString("text").orEmpty()
+                    }
                 }
             }
             if (coords.size < 2) return@runCatching null
@@ -338,7 +346,9 @@ object MapNav {
                     val st = s.getJSONObject(i); val m = st.getJSONObject("maneuver"); val loc = m.getJSONArray("location")
                     val type = m.optString("type"); val mod = m.optString("modifier")
                     val at = nearest(loc.getDouble(1), loc.getDouble(0), coords, steps.lastOrNull()?.idx ?: 0)
-                    steps += RouteStep(say(type, mod, st.optString("name"), m.optInt("exit", 0)), loc.getDouble(1), loc.getDouble(0), type, mod, at)
+                    steps += RouteStep(say(type, mod, st.optString("name"), m.optInt("exit", 0)), loc.getDouble(1), loc.getDouble(0), type, mod, at).also { rs ->
+                        rs.exit = if (type == "roundabout" || type == "rotary") m.optInt("exit", 0).takeIf { it > 0 }?.toString().orEmpty() else st.optString("exits").substringBefore(';')
+                    }
                 }
             }
             Route(coords, r.getDouble("distance"), r.getDouble("duration"), steps, profile)

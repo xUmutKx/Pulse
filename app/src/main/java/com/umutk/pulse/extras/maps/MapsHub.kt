@@ -47,6 +47,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -174,6 +175,11 @@ fun MapsHub(back: () -> Unit) {
     var walking by remember { mutableStateOf(false) }     // the street-level walk with a stick
     var spoken by remember { mutableIntStateOf(0) }          // 0: nothing said for this step, 1: said at 300 m, 2: said at 80 m
     var lastReroute by remember { mutableStateOf(0L) }
+    // driving extras: speed cameras on the route, which ones were already warned about, lanes found (a tick redraws the banner), the voice muted
+    var cams by remember { mutableStateOf<List<SpeedCam>>(emptyList()) }
+    val camWarned = remember { HashSet<Int>() }
+    var lanesTick by remember { mutableIntStateOf(0) }
+    var muted by remember { mutableStateOf(NavExtras.muted(ctx)) }
     var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
     var showBus by remember { mutableStateOf(false) }         // the operator's live-bus page, over the map
     var showPharm by remember { mutableStateOf(false) }       // tonight's pharmacies: their pins and the list, nearest first
@@ -201,7 +207,7 @@ fun MapsHub(back: () -> Unit) {
         tts[0] = com.umutk.pulse.Voice.make(ctx) { ok -> if (ok == TextToSpeech.SUCCESS) tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()) } }
         onDispose { tts[0]?.shutdown() }
     }
-    fun say(s: String) { tts[0]?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "pulse-nav") }
+    fun say(s: String) { if (!muted) tts[0]?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "pulse-nav") }
 
     // the map view and its lifecycle
     val view = remember { MapLibre.getInstance(ctx); MapView(ctx).also { it.onCreate(null) } }
@@ -342,6 +348,7 @@ fun MapsHub(back: () -> Unit) {
                 PropertyFactory.textHaloColor("#0B3D91"), PropertyFactory.textHaloWidth(2.5f), PropertyFactory.textOffset(arrayOf(0f, -1.6f)), PropertyFactory.textAllowOverlap(true)))
             TransitMap.install(s)
             Pharmacy.install(s, dens, night || black || sourceId == "dark")
+            NavExtras.install(s, dens)
             // the landmarks glow softly from street level, so they can be found
             s.addLayer(CircleLayer("pulse-eggs-glow", "pulse-eggs").withProperties(
                 PropertyFactory.circleColor(Expression.get("c")), PropertyFactory.circleOpacity(0.35f),
@@ -492,6 +499,17 @@ fun MapsHub(back: () -> Unit) {
         }
     }
 
+    // a driving route: lanes and exit numbers from OSRM, speed cameras from OpenStreetMap, in the background
+    LaunchedEffect(route) {
+        val r = route
+        camWarned.clear()
+        if (r == null || profile != "car") { cams = emptyList(); style?.let { NavExtras.show(it, emptyList()) }; return@LaunchedEffect }
+        launch { NavExtras.addLanes(r); if (route === r) lanesTick++ }
+        val c = NavExtras.cameras(r)
+        if (route === r) { cams = c; style?.let { NavExtras.show(it, c) } }
+    }
+    LaunchedEffect(style) { style?.let { NavExtras.show(it, cams) } }
+
     // picking a start or a stop: the place opened next goes there, and the destination's route is planned again
     LaunchedEffect(place) {
         val p = place ?: return@LaunchedEffect
@@ -556,6 +574,11 @@ fun MapsHub(back: () -> Unit) {
         val near = if (profile == "car" || profile == "transit") 300 else 120; val now0 = if (profile == "car") 80 else 30
         if (spoken < 1 && d < near && d > now0 + 20) { say(tr("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); spoken = 1 }
         if (spoken < 2 && d <= now0) { say(st.voice); spoken = 2 }
+        // a speed camera ahead within 400 m: said once
+        cams.firstOrNull { it.idx > progress && it.idx !in camWarned }?.let { c ->
+            val dc = MapNav.meters(loc.latitude, loc.longitude, c.lat, c.lon)
+            if (dc < 400 && (spoken != 1 || d > near)) { camWarned += c.idx; say(NavExtras.warnText(dc, c.limit)) }
+        }
         // off the route by more than 60 m: a new route from here (at most every 10 s)
         val now = System.currentTimeMillis()
         val slack = 45 + minOf(loc.accuracy.toDouble(), 40.0)
@@ -589,6 +612,13 @@ fun MapsHub(back: () -> Unit) {
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
+                key(lanesTick) { NavExtras.LanesBar(route?.steps?.getOrNull(stepIdx), Modifier.padding(top = 6.dp)) }
+                val here = me
+                val cam = if (here == null) null else cams.firstOrNull { it.idx > progress }
+                if (here != null && cam != null) {
+                    val dc = MapNav.meters(here.latitude, here.longitude, cam.lat, cam.lon)
+                    if (dc < 1000) NavExtras.CamChip(dc, cam.limit, Modifier.padding(top = 6.dp))
+                }
             } else {
                 Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
                     PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = {
@@ -727,6 +757,13 @@ fun MapsHub(back: () -> Unit) {
                         Text(MapNav.timeText(r.seconds), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         Text(MapNav.distText(r.meters), color = ink.copy(alpha = .65f), fontSize = 13.sp)
                     }
+                    Box(Modifier.size(44.dp).clip(shape).clickable { muted = !muted; NavExtras.setMuted(ctx, muted); if (muted) tts[0]?.stop() }, contentAlignment = Alignment.Center) {
+                        PIcon("volume", ink.copy(alpha = if (muted) .45f else 1f), 22.dp)
+                        if (muted) androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
+                            drawLine(ink, androidx.compose.ui.geometry.Offset(size.width * .12f, size.height * .12f), androidx.compose.ui.geometry.Offset(size.width * .88f, size.height * .88f), 2.4f * density)
+                        }
+                    }
+                    Spacer(Modifier.width(8.dp))
                     PButton(tr("End", "Bitir"), danger = true) { navigating = false; tts[0]?.stop() }
                 }
             } else if (p != null) {
