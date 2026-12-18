@@ -78,8 +78,9 @@ fun FilesSearchPage(root: File, showHidden: Boolean, onOpen: (File) -> Unit, onC
     Column(Modifier.fillMaxSize().background(bg).statusBarsPadding().navigationBarsPadding().imePadding()) {
         val shownHits = results.orEmpty().filterNot { FilesLock.hiddenFromSearch(it) }
         if (picked.isNotEmpty()) SearchSelectBar(picked.size, shownHits.size, { picked = emptySet() }, { picked = shownHits.map { it.path }.toSet() }) {
-            val n = searchTrash(ctx, shownHits.filter { it.path in picked }); results = results?.filterNot { it.path in picked }; picked = emptySet()
-            android.widget.Toast.makeText(ctx, tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı"), android.widget.Toast.LENGTH_SHORT).show()
+            val pick = shownHits.filter { it.path in picked }; val kept = FilesKeep.blocked(pick)
+            val n = searchTrash(ctx, pick); results = results?.filterNot { it.path in picked && it !in kept }; picked = emptySet()
+            android.widget.Toast.makeText(ctx, tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı") + if (kept.isNotEmpty()) "  ·  " + FilesKeep.note(kept.size) else "", android.widget.Toast.LENGTH_SHORT).show()
         } else Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             BasicTextField(
@@ -179,7 +180,9 @@ internal fun SearchSelectBar(count: Int, total: Int, onClear: () -> Unit, onAll:
 
 /** Sends the picked results to the bin; returns how many went. */
 internal fun searchTrash(ctx: android.content.Context, files: List<File>): Int {
-    val n = files.count { RecycleBin.trash(it) }
+    // locked items stay (RecycleBin.trash refuses them too)
+    val kept = FilesKeep.blocked(files)
+    val n = files.filter { it !in kept }.count { RecycleBin.trash(it) }
     runCatching { android.media.MediaScannerConnection.scanFile(ctx, files.map { it.absolutePath }.toTypedArray(), null, null) }
     return n
 }

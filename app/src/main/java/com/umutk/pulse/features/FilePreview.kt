@@ -200,5 +200,7 @@ fun ExBadged(f: File, size: androidx.compose.ui.unit.Dp, content: @Composable ()
         }
         // a locked folder carries a padlock
         if (f.isDirectory) LockBadge(f, (size.value * .42f).coerceIn(12f, 20f).dp, Modifier.align(Alignment.BottomEnd))
+        // locked against deletion
+        KeepBadge(f, (size.value * .36f).coerceIn(12f, 18f).dp, Modifier.align(Alignment.TopStart))
     }
 }

@@ -33,6 +33,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onCreate() {
         super.onCreate()
+        // the delete locks of Files are checked by every delete in Pulse, in both processes
+        runCatching { com.umutk.pulse.features.FilesKeep.init(this) }
         Compat.app = this
         // Android 10 and older: the storage permission is asked from the first screen (files, folders and picked pictures need it)
         if (android.os.Build.VERSION.SDK_INT in 23..29) registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {

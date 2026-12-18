@@ -499,6 +499,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val top = remember { Environment.getExternalStorageDirectory() }
     FilesPrefs.load(ctx)
     FilesLock.load(ctx)
+    remember { FilesKeep.init(ctx) }
     var here by rememberSaveable { mutableStateOf((ExNav.lastHere ?: FilesPrefs.lastDir.takeIf { it.isNotEmpty() && FilesPrefs.start.isEmpty() })?.takeIf { File(it).isDirectory && it.startsWith(top.path) } ?: FilesPrefs.start.takeIf { it.isNotEmpty() && File(it).isDirectory } ?: top.path) }
     LaunchedEffect(here) { ExNav.lastHere = here; if (standalone) { FilesPrefs.lastDir = here; com.umutk.pulse.filesPrefs(ctx).edit().putString("ex_last_dir", here).apply() }; if (standalone && here != top.path) com.umutk.pulse.files.home.RecentDirs.add(ctx, here) }
     var clip by remember { mutableStateOf<Clip?>(null) }
@@ -635,8 +636,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     // the bin (when on) keeps the files and Undo brings them back
     // what is being deleted leaves the list at once, and stays out while the disk still shows it (a deleted file stood there as an empty 0 B row)
     var goneNow by remember { mutableStateOf(emptySet<String>()) }
-    val deleteNow: (List<File>) -> Unit = { files ->
+    // files waiting for the lock question of a held Delete
+    var keepAsk by remember { mutableStateOf<List<File>?>(null) }
+    val deleteNow: (List<File>) -> Unit = del@{ all ->
+        // locked items (and folders holding one) stay where they are
+        val kept = FilesKeep.blocked(all)
+        val files = if (kept.isEmpty()) all else all.filter { it !in kept }
         sel = emptySet()
+        if (files.isEmpty()) { note = FilesKeep.note(kept.size); return@del }
         goneNow = goneNow + files.map { it.path }
         found = found?.filter { it.path !in goneNow }
         scope.launch {
@@ -652,12 +659,20 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             if (goneNow.any { it in paths }) launch { delay(3_000); goneNow = goneNow - files.filter { !it.exists() }.map { it.path }.toSet(); delay(20_000); goneNow = goneNow - paths }
             // only what is really still on the disk counts as not deleted (a file that could not go to the bin but was deleted said "Could not delete")
             val left = withContext(Dispatchers.IO) { files.count { File(it.path).exists() } }
-            note = if (left > 0) tr("Could not delete $left", "$left öğe silinemedi") else ""
+            note = listOfNotNull(if (left > 0) tr("Could not delete $left", "$left öğe silinemedi") else null, if (kept.isNotEmpty()) FilesKeep.note(kept.size) else null).joinToString("  ·  ")
             refresh++
         }
     }
     // a move to the bin asks nothing (it can be undone, and its question came twice); only a delete for good asks first
-    val askDelete: (List<File>) -> Unit = { if (FilesPrefs.confirm && !FilesPrefs.recycle) bulk = it else deleteNow(it) }
+    // locked items are left out of the question (deleteNow says how many stayed)
+    val askDelete: (List<File>) -> Unit = { all ->
+        val kept = FilesKeep.blocked(all)
+        val rest = all.filter { it !in kept }
+        if (rest.isEmpty()) { note = FilesKeep.note(kept.size) }
+        else if (FilesPrefs.confirm && !FilesPrefs.recycle) { bulk = rest; if (kept.isNotEmpty()) note = FilesKeep.note(kept.size) } else deleteNow(all)
+    }
+    // a held Delete: lock the items against deletion (or unlock them)
+    val askKeep: (List<File>) -> Unit = { if (it.isNotEmpty()) keepAsk = it }
     val dir = File(here)
     val sort = folderSort[here] ?: sortAll
     val (total, free) = remember(refresh) { exStorage(top) }
@@ -1001,9 +1016,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 for (f in files) {
                     var t = File(dir, f.name); var k = 2
                     while (t.exists()) { t = File(dir, (if (f.isDirectory) f.name else f.nameWithoutExtension) + " ($k)" + (if (f.isDirectory || f.extension.isEmpty()) "" else "." + f.extension)); k++ }
-                    if (move && f.renameTo(t)) { n++; continue }
+                    if (move && f.renameTo(t)) { FilesKeep.moved(f, t); n++; continue }
                     if (f.isDirectory) f.copyRecursively(t) else f.copyTo(t)
-                    if (move) f.deleteRecursively()
+                    if (move) { FilesKeep.moved(f, t); f.deleteRecursively() }
                     n++
                 }
                 if (move) tr("$n moved to ${dir.name}", "$n öğe ${dir.name} içine taşındı") else tr("$n copied to ${dir.name}", "$n öğe ${dir.name} içine kopyalandı")
@@ -1150,7 +1165,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 if (canPaste) DenseSelSquare(Look.accent, { sel = emptySet(); doPaste() }, big = true) { ExIcon("paste", Look.accent, 24.dp) }
                 // the share button opens the share sheet (files, paths or names); folders in the pick are left out of files and paths
                 // Delete one place further left than before (asked by the owner), before Share
-                if (!FilesPrefs.selIcons) DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
+                if (!FilesPrefs.selIcons) DenseSelSquare(T.text, { askDelete(picked) }, onLong = { askKeep(picked) }) { ExIcon("delete", T.text, 24.dp) }
                 // always in its place (dimmed when only folders are picked), so Rename and Properties never slide along the row
                 if (FilesPrefs.selIcons) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
                 else if (picked.isNotEmpty()) DenseSelSquare(T.text, { shareSheet = picked }) { ExIcon("share", T.text, 24.dp) }
@@ -1158,7 +1173,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 // Rename and Properties stay (dimmed when more than one is picked) and Delete is always the third from the right, so the buttons never move under a finger
                 if (FilesPrefs.selIcons) {
                     // Delete one place further left: the fourth from the right, before the archive button
-                    DenseSelSquare(T.text, { askDelete(picked) }) { ExIcon("delete", T.text, 24.dp) }
+                    DenseSelSquare(T.text, { askDelete(picked) }, onLong = { askKeep(picked) }) { ExIcon("delete", T.text, 24.dp) }
                     Box {
                         DenseSelSquare(T.text, { archiveAction(picked) }) { ExGlyph(Icons.Outlined.FolderZip, "zip", T.text, 24.dp) }
                         ThemedMenu(selArchiveMenu, { selArchiveMenu = false }) {
@@ -1191,11 +1206,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         // the quick actions first, as one row of icons: cut, copy, rename, delete, share
                         Row(Modifier.padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             val mc = com.umutk.pulse.LocalMenuStyle.current.ink
-                            @Composable fun q(k: String, on: Boolean = true, act: () -> Unit) = Box(Modifier.size(44.dp).alpha(if (on) 1f else .3f).clip(RoundedCornerShape(22.dp)).clickable(enabled = on) { selMore = false; act() }, contentAlignment = Alignment.Center) { ExIcon(k, mc, 22.dp) }
+                            @Composable fun q(k: String, on: Boolean = true, long: (() -> Unit)? = null, act: () -> Unit) = Box(Modifier.size(44.dp).alpha(if (on) 1f else .3f).clip(RoundedCornerShape(22.dp)).combinedClickable(enabled = on, onLongClick = long?.let { l -> { selMore = false; l() } }) { selMore = false; act() }, contentAlignment = Alignment.Center) { ExIcon(k, mc, 22.dp) }
                             q("cut") { clip = Clip(picked, true); sel = emptySet(); note = tr("${picked.size} cut", "${picked.size} öğe kesildi") }
                             q("copy") { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }
                             q("rename") { val one = picked.singleOrNull(); if (one != null) { name = one.name; dialog = "rename" to one } else { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }
-                            q("delete") { askDelete(picked) }
+                            q("delete", long = { askKeep(picked) }) { askDelete(picked) }
                             q("share", picked.isNotEmpty()) { shareSheet = picked }
                         }
                         Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.dp).background(com.umutk.pulse.LocalMenuStyle.current.sub.copy(alpha = .3f)))
@@ -1471,7 +1486,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         if (f.isFile) put("intoFolder") { bg {
                             var d = File(f.parentFile, f.nameWithoutExtension.ifEmpty { f.name }); var n = 2
                             while (d.exists()) { d = File(f.parentFile, "${f.nameWithoutExtension} $n"); n++ }
-                            if (d.mkdirs() && f.renameTo(File(d, f.name))) tr("Moved into ${d.name}", "${d.name} klasörüne taşındı") else tr("Not moved", "Taşınmadı")
+                            if (if (d.mkdirs() && f.renameTo(File(d, f.name))) { FilesKeep.moved(f, File(d, f.name)); true } else false) tr("Moved into ${d.name}", "${d.name} klasörüne taşındı") else tr("Not moved", "Taşınmadı")
                         } }
                         if (f.isFile) put("useAs") { runCatching {
                             val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.files", f)
@@ -1519,6 +1534,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                         .combinedClickable(onLongClick = {
                                             // Copy held: the copy choices in this same menu (a file: its path or its name; a folder: its path or its tree, every folder and file name under it)
                                             if (k == "copy") copyAsk = true
+                                            // Delete held: lock this one against deletion (or unlock it)
+                                            else if (k == "delete") { menuOf = null; askKeep(listOf(f)) }
                                             else hintK = k
                                         }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
                                         if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
@@ -2037,8 +2054,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             if (hitSel.isNotEmpty()) SearchSelectBar(hitSel.size, hits.orEmpty().size, { hitSel = emptySet() }, { hitSel = hits.orEmpty().map { it.path }.toSet() },
                 onClip = { move -> val picked = hits.orEmpty().filter { it.path in hitSel }; clip = Clip(picked, move); hitSel = emptySet(); resultsFor = null; searchOpen = false; query = ""
                     note = if (move) tr("${picked.size} cut", "${picked.size} öğe kesildi") else tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }) {
-                val n = searchTrash(ctx, hits.orEmpty().filter { it.path in hitSel }); found = found?.filterNot { it.path in hitSel }; hitSel = emptySet(); refresh++
-                note = tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı")
+                val pick = hits.orEmpty().filter { it.path in hitSel }; val kept = FilesKeep.blocked(pick)
+                val n = searchTrash(ctx, pick); found = found?.filterNot { it.path in hitSel && it !in kept }; hitSel = emptySet(); refresh++
+                note = tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı") + if (kept.isNotEmpty()) "  ·  " + FilesKeep.note(kept.size) else ""
             }
             Box(Modifier.fillMaxWidth().height(3.dp)) { if (finding) com.umutk.pulse.Busy(modifier = Modifier.fillMaxWidth()) }
             if (hits.isNullOrEmpty()) Text(if (finding || hits == null) tr("Searching…", "Aranıyor…") else tr("Nothing found", "Bulunamadı"), Modifier.padding(16.dp), color = T.sub, fontSize = 13.sp)
@@ -2257,6 +2275,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
 
 
+    keepAsk?.let { files -> KeepAskDialog(files, { keepAsk = null }) { msg -> keepAsk = null; sel = emptySet(); note = msg } }
     bulk?.let { files ->
         val title = if (files.size > 1) "Delete Items" else if (files[0].isDirectory) "Delete Folder" else "Delete File"
         val msg = if (FilesPrefs.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
@@ -2384,7 +2403,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     val n = newNameOf(f, i)
                     val t = File(f.parentFile, n)
                     if (n == f.name) return@forEachIndexed
-                    if (n.isBlank() || t.exists() || !runCatching { f.renameTo(t) }.getOrDefault(false)) bad++ else ok++
+                    if (n.isBlank() || t.exists() || !runCatching { f.renameTo(t) }.getOrDefault(false)) bad++ else { ok++; FilesKeep.moved(f, t) }
                 }
                 note = tr("Renamed $ok", "$ok öğe yeniden adlandırıldı") + if (bad > 0) tr(", $bad not renamed", ", $bad adlandırılamadı") else ""
                 bulkRen = null; sel = emptySet(); refresh++
@@ -2404,7 +2423,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
             val target = if (kind == "rename") File(f.parentFile, name.trim()) else File(f, name.trim())
             val ok = name.isNotBlank() && !target.exists() && runCatching {
-                if (kind == "rename") f.renameTo(target) else target.mkdirs()
+                if (kind == "rename") f.renameTo(target).also { if (it) FilesKeep.moved(f, target) } else target.mkdirs()
             }.getOrDefault(false)
             note = if (ok) "" else "Could not use that name"
             // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
@@ -3111,13 +3130,13 @@ private fun paste(ctx: Context, c: Clip, dir: File, moved: MutableList<Pair<File
         var n = 1
         while (target.exists()) target = File(dir, "$n-${src.name}").also { n++ }
         val ok = runCatching {
-            if (c.move && src.renameTo(target)) { moved += (target to src); true }
+            if (c.move && src.renameTo(target)) { moved += (target to src); FilesKeep.moved(src, target); true }
             else {
                 // every real copy shows its bar in Files at once (and in a notification), not only the big ones
                 if (job == null) job = FileJobs.begin(ctx, if (c.move) tr("Moving", "Taşınıyor") else tr("Copying", "Kopyalanıyor"), total)
                 FileJobs.copyTree(src, target, job)
                 // the source of a move across storage goes through the native rm (far faster than walking it here)
-                if (c.move && job?.cancelled != true) { if (src.isDirectory) runCatching { ProcessBuilder("rm", "-rf", src.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }; if (src.exists()) src.deleteRecursively() }
+                if (c.move && job?.cancelled != true) { FilesKeep.moved(src, target); if (src.isDirectory) runCatching { ProcessBuilder("rm", "-rf", src.absolutePath).redirectErrorStream(true).start().apply { inputStream.readBytes() }.waitFor() }; if (src.exists()) src.deleteRecursively() }
                 true
             }
         }.getOrDefault(false)

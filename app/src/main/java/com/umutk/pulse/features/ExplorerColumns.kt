@@ -306,8 +306,12 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
                     // files show their own small picture (photo, video frame, PDF page, APK icon …) like the list does; a type icon when there is none
                     val th = if (!picked && f.isFile) exThumb(f) else null
                     val isz = if (smallScreen) 30.dp else 36.dp
-                    if (th != null) androidx.compose.foundation.Image(th, null, Modifier.size(isz).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                    else Box(Modifier.size(isz), contentAlignment = Alignment.Center) { FilesIc(if (picked) "check" else if (f.isDirectory) "folder" else exKindIcon(f), if (f.isDirectory || picked) Look.accent else T.sub, if (smallScreen) 20.dp else 24.dp) }
+                    Box(Modifier.size(isz)) {
+                        if (th != null) androidx.compose.foundation.Image(th, null, Modifier.size(isz).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
+                        else Box(Modifier.size(isz), contentAlignment = Alignment.Center) { FilesIc(if (picked) "check" else if (f.isDirectory) "folder" else exKindIcon(f), if (f.isDirectory || picked) Look.accent else T.sub, if (smallScreen) 20.dp else 24.dp) }
+                        // locked against deletion
+                        KeepBadge(f, 12.dp, Modifier.align(Alignment.TopStart))
+                    }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(f.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

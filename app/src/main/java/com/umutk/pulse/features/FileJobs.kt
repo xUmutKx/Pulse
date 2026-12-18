@@ -151,7 +151,12 @@ object FileJobs {
     }
 
     /** Deletes [files] for good. Many items show a progress notification; a handful go quietly. */
-    fun deleteTracked(ctx: Context, files: List<File>) {
+    fun deleteTracked(ctx: Context, all: List<File>) {
+        // locked against deletion: left out
+        FilesKeep.init(ctx)
+        val kept = FilesKeep.blocked(all)
+        val files = if (kept.isEmpty()) all else all.filter { it !in kept }
+        if (files.isEmpty()) return
         // no walk before deleting (counting a big folder took as long as deleting it): progress counts the selected items
         val total = files.size.toLong()
         if (total <= 3 && files.none { it.isDirectory }) { files.forEach { deleteHard(it) }; scanGone(ctx, files); return }
