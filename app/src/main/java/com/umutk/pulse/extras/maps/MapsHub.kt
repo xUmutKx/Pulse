@@ -139,13 +139,15 @@ fun MapsHub(back: () -> Unit) {
     var facades by remember { mutableStateOf(sp.getBoolean("facades", false)) }   // the 3D buildings painted with windows and walls, as in old city games
     var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
     var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
+    var skyFx by remember { mutableStateOf(sp.getBoolean("sky_fx", true)) }   // rain or snow falling over the map when it rains or snows there now
+    var skyNow by remember { mutableStateOf<MapSky.Now?>(null) }
     var life by remember { mutableStateOf(sp.getBoolean("life2", true)) }   // people walking, fish and birds close up (on by default since 2.7.7)
     var rail by remember { mutableStateOf(sp.getBoolean("rail", true)) }   // İstanbul's metro, Marmaray, tram and metrobüs lines on the map
     var meModel by remember { mutableStateOf(MeMarker.get(ctx)) }   // the person's own marker: the purple blob, an arrow, a dot, a car, a motorbike, a bicycle
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("life2", life).putBoolean("rail", rail).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -354,6 +356,14 @@ fun MapsHub(back: () -> Unit) {
         }
     }
     // street lamps, trees and roofs, close up in 3D; built again only when the view really moved, never while it moves
+    // the weather where the map looks (a city or closer): read again when the map has moved far or ten minutes went by
+    LaunchedEffect(idleTick, skyFx) {
+        if (!skyFx) { skyNow = null; return@LaunchedEffect }
+        val m = map ?: return@LaunchedEffect
+        val c = m.cameraPosition
+        val t = c.target ?: return@LaunchedEffect
+        skyNow = if (c.zoom < 9.5) null else MapSky.at(t.latitude, t.longitude)
+    }
     LaunchedEffect(style, idleTick, threeD, life) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         // the map rests a moment before the buildings and the street things are read (in İstanbul's dense tiles that read is long,
@@ -573,6 +583,7 @@ fun MapsHub(back: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(if (amoled) Color.Black else T.bg)) {
         AndroidView({ view }, Modifier.fillMaxSize())
+        if (skyFx) MapSky.Overlay(skyNow, T.dark || amoled || night)
 
         // top: back, search and the results
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
@@ -955,6 +966,7 @@ fun MapsHub(back: () -> Unit) {
                 Switch(tr("City lights", "Şehir ışıkları"), night) { night = it; save() }
                 Switch(tr("Building textures", "Bina dokuları"), facades) { facades = it; save() }
                 Switch(tr("People, fish and birds", "İnsanlar, balıklar ve kuşlar"), life) { life = it; save() }
+                Switch(tr("Live rain and snow", "Canlı yağmur ve kar"), skyFx) { skyFx = it; save() }
                 Switch(tr("Traffic", "Trafik"), traffic) { traffic = it; save() }
                 if (traffic && MapKeys.ids.none { it != "yandex" && it != "apple" && MapKeys.get(ctx, it).isNotBlank() })
                     Text(tr("Live traffic needs a Google, Mapbox or TomTom key (Keys below).", "Canlı trafik için Google, Mapbox veya TomTom anahtarı gerekir (aşağıda Anahtarlar)."), color = T.sub, fontSize = 12.sp)

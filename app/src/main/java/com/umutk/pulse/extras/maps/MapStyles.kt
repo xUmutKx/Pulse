@@ -212,8 +212,10 @@ object MapSources {
             Expression.stop(55, Expression.color(dim(0xFF86888E.toInt()))))
         val top = FillExtrusionLayer("pulse-3d-roof", src).withSourceLayer("building").withProperties(
             PropertyFactory.fillExtrusionColor(roof),
-            PropertyFactory.fillExtrusionBase(h),
-            PropertyFactory.fillExtrusionHeight(Expression.sum(h, Expression.literal(0.4))),
+            // each building's slab at a height of its own (a few cm apart): two touching or overlapping buildings had slabs at the same
+            // height that flickered through each other (Topkapı's wings)
+            PropertyFactory.fillExtrusionBase(Expression.sum(h, Expression.literal(0.02), Expression.product(Expression.mod(Expression.floor(id), Expression.literal(9)), Expression.literal(0.03)))),
+            PropertyFactory.fillExtrusionHeight(Expression.sum(h, Expression.literal(0.4), Expression.product(Expression.mod(Expression.floor(id), Expression.literal(9)), Expression.literal(0.03)))),
             PropertyFactory.fillExtrusionOpacity(0.97f))
         if (firstLabel != null) style.addLayerBelow(top, firstLabel) else style.addLayer(top)
     }

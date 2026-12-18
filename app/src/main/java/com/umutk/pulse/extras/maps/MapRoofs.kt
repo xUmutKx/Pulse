@@ -120,7 +120,7 @@ object MapRoofs {
             // a mosque or a church: its place stands inside the building (or right by it)
             val sacred = holy.firstOrNull { hp -> !hp.used && run {
                 val x = (hp.lon - lon0) * kx; val y = (hp.lat - lat0) * ky
-                inside(x, y, pts) || run { val cx = pts.sumOf { it[0] } / pts.size; val cy = pts.sumOf { it[1] } / pts.size; hypot(x - cx, y - cy) < (if (hp.kind == "castle") 140.0 else 14.0) }
+                inside(x, y, pts) || run { val cx = pts.sumOf { it[0] } / pts.size; val cy = pts.sumOf { it[1] } / pts.size; hypot(x - cx, y - cy) < (if (hp.kind == "castle") 40.0 else 14.0) }
             } }
             done++
             if (sacred != null && sacred.kind == "castle") { castleBuilding(out, pts, lon0, lat0, kx, ky, h, night); continue }
@@ -138,7 +138,16 @@ object MapRoofs {
             var u0 = 1e9; var u1 = -1e9; var v0 = 1e9; var v1 = -1e9
             for (q in pts) { val u = q[0] * ca + q[1] * sa; val v = -q[0] * sa + q[1] * ca; u0 = minOf(u0, u); u1 = maxOf(u1, u); v0 = minOf(v0, v); v1 = maxOf(v1, v) }
             val len = u1 - u0; val wid = v1 - v0
-            if (len < 5 || wid < 4 || len * wid > (if (mid) 1500 else 600)) continue
+            // how much of its box the footprint fills: an L, a U or a courtyard building fills little of it, and a roof drawn over the whole box
+            // covered its neighbours and the yards and flickered against them (the Topkapı Palace's wings)
+            val area = abs((pts.indices).sumOf { i -> val q = pts[i]; val r = pts[(i + 1) % pts.size]; q[0] * r[1] - r[0] * q[1] }) / 2
+            val fill = if (len * wid > 1) area / (len * wid) else 0.0
+            // a big building (a mall, a market hall, a school, a factory) or an odd-shaped one gets a flat roof on its real outline, with the
+            // machines a flat roof carries: air conditioners, vents and skylights; no orange tiles over a whole shopping centre
+            if (len >= 4 && wid >= 4 && (area > 650 || fill < 0.78 || g.optString("type") == "MultiPolygon" || len * wid > (if (mid) 1500 else 600))) {
+                flatTop(out, (if (g.optString("type") == "MultiPolygon") g.optJSONArray("coordinates")?.optJSONArray(0) else g.optJSONArray("coordinates")) ?: JSONArray().put(ring), pts, u0, u1, v0, v1, ca, sa, lon0, lat0, kx, ky, h, night, hash, area); continue
+            }
+            if (len < 5 || wid < 4) continue
             val uc = (u0 + u1) / 2; val vc = (v0 + v1) / 2
             val roof = hex((if (night) tilesNight else tiles)[(hash / 3) % tiles.size])
             fun quad(uA: Double, uB: Double, vA: Double, vB: Double, b: Double, top: Double, c: String) {
@@ -351,6 +360,58 @@ object MapRoofs {
         var c = false; var j = p.size - 1
         for (i in p.indices) { val a = p[i]; val b = p[j]; if ((a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; j = i }
         return c
+    }
+
+    /**
+     * A flat roof on the building's own outline (not its box), a hair above the walls and a little different for each building so two that
+     * touch never share a height and flicker: a grey deck, air-conditioning units with their round fans, vents, and on big ones rows of
+     * skylights, each placed only where the roof really is.
+     */
+    private fun flatTop(out: JSONArray, rings: JSONArray, pts: List<DoubleArray>, u0: Double, u1: Double, v0: Double, v1: Double,
+                        ca: Double, sa: Double, lon0: Double, lat0: Double, kx: Double, ky: Double, h: Double, night: Boolean, hash: Int, area: Double) {
+        // above the style's own roof slab (which reaches up to 0.7 m over the walls) so its colour never shows through
+        val e = 0.55 + (hash % 9) * 0.035
+        val deck = if (night) listOf("#3C3D40", "#38393C", "#414145")[hash % 3] else listOf("#A7A9AC", "#B9B6AF", "#9DA3A8", "#C4C2BC")[(hash / 3) % 4]
+        out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", h).put("h", h + e + 0.22).put("c", deck))
+            .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", rings)))   // with its courtyards left open
+        val top = h + e + 0.22
+        fun xy(u: Double, v: Double) = doubleArrayOf(u * ca - v * sa, u * sa + v * ca)
+        fun on(u: Double, v: Double, r: Double) = listOf(0.0 to 0.0, r to 0.0, -r to 0.0, 0.0 to r, 0.0 to -r).all { (du, dv) -> val p = xy(u + du, v + dv); inside(p[0], p[1], pts) }
+        fun box(uA: Double, uB: Double, vA: Double, vB: Double, b: Double, t: Double, c: String) {
+            fun at(u: Double, v: Double) = JSONArray().put(lon0 + (u * ca - v * sa) / kx).put(lat0 + (u * sa + v * ca) / ky)
+            out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", t).put("c", c))
+                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().put(at(uA, vA)).put(at(uB, vA)).put(at(uB, vB)).put(at(uA, vB)).put(at(uA, vA))))))
+        }
+        val unit = if (night) "#5A5C60" else "#E4E5E2"
+        val fan = if (night) "#26272A" else "#4A4D52"
+        val glass = if (night) "#22324A" else "#7FA6C8"
+        val big = area > 650
+        // skylights down the middle of a big roof (a mall's atrium, a hall's light strips)
+        if (big && v1 - v0 > 14) {
+            val vc = (v0 + v1) / 2; var u = u0 + 6.0; var n = 0
+            while (u < u1 - 6 && n < 10) { if (on(u, vc, 3.0)) { box(u - 2.4, u + 2.4, vc - 1.6, vc + 1.6, top, top + 0.7, glass); n++ }; u += 9.0 }
+        }
+        // air conditioners in a loose grid, never on the skylights' line
+        val step = if (big) 7.0 else 4.5
+        val most = if (big) 18 else 3
+        var count = 0; var i = 0
+        var u = u0 + 3.0
+        while (u < u1 - 2.5 && count < most) {
+            var v = v0 + 3.0
+            while (v < v1 - 2.5 && count < most) {
+                i++
+                val midLine = big && abs(v - (v0 + v1) / 2) < 3.2
+                if (!midLine && (hash / 7 + i * 5) % 3 != 0 && on(u, v, 1.6)) {
+                    box(u - 0.8, u + 0.8, v - 0.55, v + 0.55, top, top + 1.0, unit)
+                    circle(out, u, v, 0.38, top + 1.0, top + 1.12, fan, lon0, lat0, ca, sa, kx, ky, 10)
+                    count++
+                }
+                v += step
+            }
+            u += step
+        }
+        // a vent pipe or two
+        if (on(u0 + 1.8, v1 - 1.8, 0.6)) circle(out, u0 + 1.8, v1 - 1.8, 0.25, top, top + 1.6, if (night) "#6A6C70" else "#8C9096", lon0, lat0, ca, sa, kx, ky, 8)
     }
 
     /** A round piece (a dome tier, a minaret, a turret) of [r] m round its centre (u, v), in the building's own turned axes. */
