@@ -668,7 +668,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { RootFs.ensureChecked() }; canRoot = Shell.root == true || Shell.shizuku == 2 }
     // why a root listing came back empty (root cannot see the folder, su refused), shown where "No files here" would be
     var rootErr by remember { mutableStateOf("") }
+    // which folder each background result below belongs to: a produced value stays until the new one comes, so for a moment after a move it still holds the folder just left
+    // (the list then showed that folder's rows, a size sort ordered the new folder with the old sizes and jumped, and the place kept for the folder was set on rows that then went away)
+    var rootFor by remember { mutableStateOf<String?>(null) }
+    var sizesFor by remember { mutableStateOf<String?>(null) }
+    var listedFor by remember { mutableStateOf<String?>(null) }
+    var shownFor by remember { mutableStateOf<String?>(null) }
     val viaRoot by produceState<List<File>?>(null, here, refresh, canRoot) {
+        val forDir = here
         rootErr = ""
         // under /data and Android/data, Android/obb the other apps' folders only list through root: Android returns just Pulse's own folder there, so a partial normal listing must not win
         val restricted = dir.path.startsWith("/data") || dir.path.contains("/Android/data") || dir.path.contains("/Android/obb")
@@ -678,22 +685,26 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             canRoot && (restricted || withContext(Dispatchers.IO) { dir.listFiles() == null }) -> withContext(Dispatchers.IO) { exRootList(dir) { rootErr = it } }
             else -> null
         }
+        rootFor = forDir
     }
     // the size of each folder here, measured one after the other in the background (shown under the name; the size sort uses it)
-    val dirSizes by produceState(emptyMap<String, Long>(), here, refresh, viaRoot) {
+    val dirSizes by produceState(emptyMap<String, Long>(), here, refresh, viaRoot, rootFor) {
+        val forDir = here
+        if (rootFor != forDir) return@produceState
         // folders the app cannot walk (other apps' Android/data and obb, /data): one du through root or Shizuku measures them all
         if (canRoot && RootFs.needsRoot(dir.path) && dir.path != "/data") {
             val list = viaRoot.orEmpty().filter { it.isDirectory }
-            if (list.isEmpty()) return@produceState
+            if (list.isEmpty()) { value = emptyMap(); sizesFor = forDir; return@produceState }
             val byName = withContext(Dispatchers.IO) { runCatching { RootFs.sizes(dir) }.getOrDefault(emptyMap()) }
             value = list.mapNotNull { f -> byName[f.name]?.let { f.path to it } }.toMap()
+            sizesFor = forDir
             return@produceState
         }
         // read off the main thread: a folder filling up from an extraction answered slowly and froze the screen (ANR)
         val dirs = withContext(Dispatchers.IO) { (viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { it.isDirectory && !it.path.startsWith("/data") && !it.path.contains("/Android/data") && !it.path.contains("/Android/obb") } }
         val acc = HashMap<String, Long>()
         withContext(Dispatchers.IO) { dirs.forEach { d -> ExDirSizes.cached(d)?.let { acc[d.path] = it } } }
-        value = acc.toMap()
+        value = acc.toMap(); sizesFor = forDir
         // the sizes are handed to the list a few at a time (each hand-over sorted and drew the whole folder again, which made a folder of many folders stutter)
         var last = android.os.SystemClock.uptimeMillis()
         for (d in dirs) {
@@ -710,10 +721,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     // the folder is read and sorted off the main thread, once, with each file's kind kept (no stat while sorting or filtering): a folder of thousands of pictures opens without a freeze
     val prevHere = remember { arrayOf<String?>(null) }
-    val listing by produceState<ExListing?>(null, here, refresh, showHidden, sort, viaRoot, if (sort / 2 == 1) dirSizes else null) {
-        if (prevHere[0] != here) value = null
-        prevHere[0] = here
-        value = withContext(Dispatchers.Default) {
+    val listing by produceState<ExListing?>(null, here, refresh, showHidden, sort, viaRoot, rootFor, if (sort / 2 == 1) dirSizes else null, if (sort / 2 == 1) sizesFor else null) {
+        val forDir = here
+        if (prevHere[0] != forDir) value = null
+        prevHere[0] = forDir
+        // wait for this folder's own root answer, and in the size sort for its own sizes (the kept ones come at once): the rows then open in their order, not in the plain order first
+        if (rootFor != forDir || (sort / 2 == 1 && sizesFor != forDir)) return@produceState
+        val l = withContext(Dispatchers.Default) {
             // the folder is read in one native pass (Rust) when the library is there: kind, size and time come with the names, no stat for each file
             // what was hidden in Pulse only (its name unchanged) is left out too, unless the hidden files are shown
             val appHid = FilesPrefs.appHidden
@@ -721,6 +735,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             if (fast != null) exSortEntries(fast.filter { FilesLock.listed(it.file.path) }, sort, dirSizes)
             else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { (showHidden || (!it.name.startsWith(".") && it.path !in appHid)) && FilesLock.listed(it.path) }, sort, dirSizes)
         }
+        value = l; listedFor = forDir
     }
     // back from the recent apps or the home screen: the folder is read again (a change inside a sub-folder or a deleted file did not show)
     val lifeOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
@@ -783,6 +798,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val filtNow = filtDir[here] ?: filtAll
     val shownState by produceState<List<File>?>(null, listing, query, filtNow, recentView, recents, arcFile, pickMime, goneNow) {
         val l = listing
+        val forDir = if (l != null && arcFile == null && !recentView) listedFor else here
         // an app asking for one kind of file (an APK installer: APKs only) sees only those files; folders stay so it can go into them
         val kindOk: (File, Boolean) -> Boolean = { f, isDir -> pickMime == null || isDir || pickMatches(pickMime, f) }
         value = withContext(Dispatchers.Default) {
@@ -800,13 +816,18 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 }
             }
         }
+        shownFor = forDir
     }
-    val listingReady = shownState != null
-    val shown: List<File> = shownState ?: emptyList()
+    // the rows of the folder just left are not drawn under the new folder's name
+    val shownHere = if (shownFor == here) shownState else null
+    val listingReady = shownHere != null
+    val shown: List<File> = shownHere ?: emptyList()
     // a folder of thousands (Camera) is shown in pages: one scrolled column cannot be taller than the layout system allows, so thousands of rows at once crashed the app
     var page by remember { mutableIntStateOf(0) }
     val pages = (shown.size + EX_PAGE - 1) / EX_PAGE
-    LaunchedEffect(here, query, filtNow, recentView, listing) { page = 0 }
+    // a new search, filter or sort starts on the first page; a folder you come back to opens on the page you left it on (a refresh or a folder size coming in no longer sent the list to page one)
+    val pageFor = remember { arrayOf<String?>(null) }
+    LaunchedEffect(here, query, filtNow, recentView, sort) { page = if (pageFor[0] != here && query.isEmpty() && !recentView) ExScroll.pages[here] ?: 0 else 0; pageFor[0] = here }
     val pg = page.coerceIn(0, (pages - 1).coerceAtLeast(0))
     // only the rows near the screen are composed (see ExWindowed), so a page can be long
     val shownNow = if (shown.size > EX_PAGE) shown.subList(pg * EX_PAGE, minOf(shown.size, (pg + 1) * EX_PAGE)) else shown
@@ -817,7 +838,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val bookmarks = marks.filter { File(it).isDirectory }
     val picked = sel.map { File(it) }
 
-    fun go(p: String) { FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { go(p) }; return }; ExScroll.live?.let { ExScroll.memo[here] = it.value }; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
+    fun go(p: String) { FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { go(p) }; return }; ExScroll.live?.let { ExScroll.memo[here] = it.value }; ExScroll.pages[here] = page; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
     // Browse pressed again in the bottom bar: back to the top folder from wherever we went into
     // the three lines on the home page open this drawer (the Browse tab's side list)
     // a folder picked in the home page's folder list opens here
@@ -1336,13 +1357,22 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
         // the folder you left keeps its place: coming back lands where you were
         SideEffect { ExScroll.live = exScroll }
+        // the folder whose list is being put back at its old place (hidden until then)
+        var placing by remember { mutableStateOf<String?>(null) }
         LaunchedEffect(Unit) { withContext(Dispatchers.IO) { TempCopies.sweep(ctx) } }
         LaunchedEffect(here) {
-            val want = ExScroll.memo[here] ?: 0
-            // the jump back to the old place waits for the rows, but never over a finger: a scrollTo stopped a fling that had just started (the list "did not glide")
-            if (want > 0) { kotlinx.coroutines.withTimeoutOrNull(1500) { snapshotFlow { exScroll.maxValue }.first { it >= want } }; if (!exScroll.isScrollInProgress && exScroll.value == 0) exScroll.scrollTo(want.coerceAtMost(exScroll.maxValue)) } else if (!exScroll.isScrollInProgress) exScroll.scrollTo(0)
+            val forDir = here
+            val want = ExScroll.memo[forDir] ?: 0
+            // the jump back waits for this folder's own rows: the folder just left stayed on screen a moment, the jump landed on its rows, and when they went the list fell back to the top
+            // the list stays hidden until it is in place, so the top is not seen first and then the jump
+            if (want > 0) placing = forDir
+            try {
+                snapshotFlow { shownFor == forDir && shownState != null }.first { it }
+                // and never over a finger: a scrollTo stopped a fling that had just started (the list "did not glide")
+                if (want > 0) { kotlinx.coroutines.withTimeoutOrNull(1500) { snapshotFlow { exScroll.maxValue }.first { it >= want } }; if (!exScroll.isScrollInProgress) exScroll.scrollTo(want.coerceAtMost(exScroll.maxValue)) } else if (!exScroll.isScrollInProgress) exScroll.scrollTo(0)
+            } finally { if (placing == forDir) placing = null }
             // kept as it moves, so a file opened and closed (or a turn of the phone) comes back to the same row, not the top
-            snapshotFlow { exScroll.value }.collect { v -> if (v > 0 || exScroll.maxValue > 0) ExScroll.memo[here] = v }
+            snapshotFlow { exScroll.value }.collect { v -> if (v > 0 || exScroll.maxValue > 0) ExScroll.memo[forDir] = v }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) {
         // a wide screen (a tablet turned sideways): columns, as in a file manager of a computer, instead of one list with an empty right side (the list view is one tap away)
@@ -1955,12 +1985,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             val cols = ((maxWidth + gap) / (tile + gap)).toInt().coerceAtLeast(1)
             val cell = (maxWidth - gap * (cols - 1)) / cols
             val chunks = remember(shownNow, cols) { shownNow.chunked(cols) }
-            ExWindowed(chunks.size, exScroll, 0.dp, "g$cols/${FilesPrefs.icon}") { i ->
+            ExWindowed(chunks.size, exScroll, 0.dp, "g$cols/${FilesPrefs.icon}", { placing == here }) { i ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
                     chunks[i].forEach { f -> Box(Modifier.width(cell).clipToBounds(), contentAlignment = Alignment.TopCenter) { key(f.path) { ExHit(f.path, hits) { item(f) } } } }
                 }
             }
-        } else ExWindowed(shownNow.size, exScroll, 3.dp, "l${FilesPrefs.icon}") { i ->
+        } else ExWindowed(shownNow.size, exScroll, 3.dp, "l${FilesPrefs.icon}", { placing == here }) { i ->
             val f = shownNow[i]
             key(f.path) { ExHit(f.path, hits) { item(f) } }
             if (FilesPrefs.rowSep && i < shownNow.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(T.line))
@@ -3599,6 +3629,8 @@ object ExScroll {
     /** The top of the scrolling list on the screen (px), to tell where the rows start inside the scrolled content. */
     @Volatile var viewTop = 0f
     val memo = HashMap<String, Int>()
+    /** The page each folder of thousands was left on (see EX_PAGE). */
+    val pages = HashMap<String, Int>()
     var live: androidx.compose.foundation.ScrollState? = null
 }
 
@@ -3943,10 +3975,10 @@ private fun ExHit(path: String, hits: ExHits, content: @Composable () -> Unit) {
 /**
  * Composes only the rows near the screen of a long list that lives inside a scrolled column: the rows before and after are one empty space each, of the height they
  * would take. A folder of thousands of pictures then costs as much as one screen. A row is as tall as the first one measured (rows of a list are even);
- * [sig] says when that has to be measured again (icon size, columns).
+ * [sig] says when that has to be measured again (icon size, columns). [hide]: the rows are not drawn while the list is being put back at its old place (the path bar above them stays).
  */
 @Composable
-private fun ExWindowed(count: Int, scroll: androidx.compose.foundation.ScrollState, gap: androidx.compose.ui.unit.Dp, sig: String, row: @Composable (Int) -> Unit) {
+private fun ExWindowed(count: Int, scroll: androidx.compose.foundation.ScrollState, gap: androidx.compose.ui.unit.Dp, sig: String, hide: () -> Boolean = { false }, row: @Composable (Int) -> Unit) {
     if (count == 0) return
     val density = androidx.compose.ui.platform.LocalDensity.current
     val gapPx = with(density) { gap.roundToPx() }
@@ -3958,7 +3990,7 @@ private fun ExWindowed(count: Int, scroll: androidx.compose.foundation.ScrollSta
     val first by remember(pitch, count) { androidx.compose.runtime.derivedStateOf { (((scroll.value - top) / pitch - 8).coerceAtLeast(0) / 4) * 4 } }
     val f0 = first.coerceIn(0, count - 1)
     val last = (f0 + viewport / pitch + 20).coerceAtMost(count - 1)
-    Column(Modifier.fillMaxWidth().onGloballyPositioned { c -> top = (c.positionInRoot().y + scroll.value - ExScroll.viewTop).toInt() }) {
+    Column(Modifier.fillMaxWidth().graphicsLayer { alpha = if (hide()) 0f else 1f }.onGloballyPositioned { c -> top = (c.positionInRoot().y + scroll.value - ExScroll.viewTop).toInt() }) {
         Spacer(Modifier.height(with(density) { (f0 * pitch).toDp() }))
         for (i in f0..last) {
             Column(Modifier.fillMaxWidth().onSizeChanged { sz -> if (!measured && i == f0 && sz.height > 0) { rowH = sz.height; measured = true } }) { row(i) }
