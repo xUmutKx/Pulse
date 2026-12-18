@@ -156,6 +156,9 @@ internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedVisible(Unit) { while (true) { now = System.currentTimeMillis(); delay(10_000) } }
     var pass by remember { mutableStateOf("") }
+    // the password set in the launcher's settings is asked here too (none set: any text opens, as before)
+    var wrong by remember { mutableStateOf(false) }
+    val go = { if (com.umutk.pulse.LoginPass.check(ctx, pass)) onUnlock() else { wrong = true; pass = "" } }
     val host = when (lookId) { "kali" -> "kali"; "debian" -> "debian"; "ubuntu" -> "ubuntu"; else -> "mint" }
     // Kali's greeter is dark (its Kali-Dark GTK theme); the others keep the light one
     val dark = lookId == "kali"
@@ -184,11 +187,12 @@ internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(field).border(1.dp, if (pass.isEmpty()) fieldLine else d.accent, RoundedCornerShape(4.dp))
                 .padding(horizontal = 10.dp, vertical = 9.dp)) {
                 if (pass.isEmpty()) Text(tr("Password", "Parola"), color = if (dark) Color(0xFF8D919C) else Color(0xFF8A8D96), fontSize = 14.sp)
-                BasicTextField(pass, { pass = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 14.sp), cursorBrush = SolidColor(d.accent),
+                BasicTextField(pass, { pass = it; wrong = false }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 14.sp), cursorBrush = SolidColor(d.accent),
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { onUnlock() }))
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { go() }))
             }
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(d.accent).clickable { onUnlock() }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+            if (wrong) Text(tr("Sorry, that didn't work. Please try again.", "Olmadı, lütfen yeniden deneyin."), color = Color(0xFFC01C28), fontSize = 13.sp)
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(d.accent).clickable { go() }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
                 Text(tr("Log In", "Oturum Aç"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
         }

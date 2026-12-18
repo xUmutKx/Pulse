@@ -145,9 +145,9 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("back", T.text, 22.dp) }
             Text(tr("Cleanup", "Temizlik"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp))
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(enabled = all != null) { rev++ }, contentAlignment = Alignment.Center) { PIcon("refresh", T.text, 22.dp) }
+            Box(Modifier.size(44.dp).clip(RoundedCornerShape(22.dp)).clickable(enabled = all != null) { rev++ }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("refresh", T.text, 22.dp) }
         }
         if (all == null) {
             // a sweeping ring while the storage is searched (a still spinner when Files' animations are off)
@@ -191,12 +191,12 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
                 Column((if (anim) Modifier.animateItem() else Modifier).fillMaxWidth().padding(vertical = 4.dp).clip(RoundedCornerShape(T.radius)).background(T.panel).animateContentSize()) {
                     Row(Modifier.fillMaxWidth().clickable { open = if (isOpen) open - g.key else open + g.key }.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         PCheck(inG == g.files.size, { on -> picked = if (on) picked + g.files.map { it.path } else picked - g.files.map { it.path }.toSet() })
-                        PIcon(g.icon, T.accent, 24.dp)
+                        com.umutk.pulse.features.FilesIc(g.icon, T.accent, 24.dp)
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                             Text(g.title, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                             Text(g.note + "  ·  " + (if (g.key == "emptyDirs") "${g.files.size}" else "${g.files.size} · ${human(g.bytes)}"), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Box(Modifier.rotate(turn)) { PIcon("chevron", T.sub, 20.dp) }
+                        Box(Modifier.rotate(turn)) { com.umutk.pulse.features.FilesIc("chevron", T.sub, 20.dp) }
                     }
                     if (isOpen) g.files.take(300).forEach { f ->
                         Row(Modifier.fillMaxWidth().clickable { picked = if (f.path in picked) picked - f.path else picked + f.path }.padding(start = 12.dp, end = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -232,7 +232,7 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
                 }
             }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PIcon("delete", if (n > 0) Color.White else T.sub, 20.dp)
+                com.umutk.pulse.features.FilesIc("delete", if (n > 0) Color.White else T.sub, 20.dp)
                 Text(if (busy) tr("Deleting…", "Siliniyor…") else tr("Delete", "Sil") + (if (n > 0) "  ·  $n  ·  ${human(pickedBytes)}" else ""),
                     color = if (n > 0) Color.White else T.sub, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
             }
@@ -243,7 +243,7 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
 @Composable
 private fun SuggestChip(icon: String, label: String, go: () -> Unit) {
     Row(Modifier.clip(RoundedCornerShape(T.radius)).background(T.bg).clickable { go() }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon(icon, T.accent, 18.dp)
+        com.umutk.pulse.features.FilesIc(icon, T.accent, 18.dp)
         Text(label, color = T.text, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
     }
 }

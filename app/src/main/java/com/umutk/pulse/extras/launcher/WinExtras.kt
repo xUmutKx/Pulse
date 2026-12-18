@@ -60,12 +60,25 @@ import java.util.Locale
 internal fun WinLockHost(th: PTheme) {
     var stage by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
-        if (stage == 0) WinLockScreen(th.id) { stage = 1 } else com.umutk.pulse.LoginScreen(th) { LauncherSession.lockOpen = false }
+        val look = LauncherPrefs.look
+        val back = rememberLookBackdrop(if (look in WINDOWS_LOOKS) look else th.id)
+        if (stage == 0) WinLockScreen(th.id, back) { stage = 1 } else com.umutk.pulse.LoginScreen(th, back) { LauncherSession.lockOpen = false }
     }
 }
 
+/** The picture the desktop shows (the person's own, else the look's, the big file when it is in), for the lock and sign-in screens; read off the main thread. */
 @Composable
-private fun WinLockScreen(lookId: String, onOpen: () -> Unit) {
+internal fun rememberLookBackdrop(lookId: String): androidx.compose.ui.graphics.ImageBitmap? {
+    val ctx = LocalContext.current
+    val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val pic by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, lookId, land, LauncherPrefs.wallFile, LauncherPrefs.wallFileLand) {
+        value = withContext(Dispatchers.IO) { launcherWallpaperBitmap(ctx, lookId, land) }
+    }
+    return pic
+}
+
+@Composable
+private fun WinLockScreen(lookId: String, back: androidx.compose.ui.graphics.ImageBitmap?, onOpen: () -> Unit) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     com.umutk.pulse.LaunchedVisible(Unit) { while (true) { now = System.currentTimeMillis(); delay(1000) } }
     val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -76,7 +89,8 @@ private fun WinLockScreen(lookId: String, onOpen: () -> Unit) {
     var dragged by remember { mutableLongStateOf(0L) }
     Box(Modifier.fillMaxSize().background(Color(0xFF0B1C34)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOpen() }
         .pointerInput(Unit) { detectVerticalDragGestures(onDragEnd = { onOpen() }) { _, _ -> dragged++ } }) {
-        if (pic != null) Image(painterResource(pic), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (back != null) Image(back, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else if (pic != null) Image(painterResource(pic), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .25f)))
         if (lookId == "win10") Column(Modifier.align(Alignment.BottomStart).padding(start = 36.dp, bottom = 64.dp)) {
             Text(time, color = Color.White, fontSize = 84.sp, fontWeight = FontWeight.Light)

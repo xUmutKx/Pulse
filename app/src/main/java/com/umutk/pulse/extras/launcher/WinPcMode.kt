@@ -9,6 +9,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -48,6 +51,8 @@ object PcMode {
     var on by mutableStateOf(false)
     var lock by mutableStateOf(false)
     var landscape by mutableStateOf(false)
+    /** The phone's recent apps screen (the recents button or the swipe up and hold) brings up the look's own Task View instead. */
+    var recents by mutableStateOf(false)
     /** The look in use when the launcher last showed: the service only brings the lock up on a desktop look. */
     private var look = ""
 
@@ -56,12 +61,12 @@ object PcMode {
     fun load(c: Context) {
         val p = Properties()
         runCatching { file(c).inputStream().use { p.load(it) } }
-        on = p.getProperty("on") == "1"; lock = p.getProperty("lock") == "1"; landscape = p.getProperty("land") == "1"; look = p.getProperty("look", "")
+        on = p.getProperty("on") == "1"; lock = p.getProperty("lock") == "1"; landscape = p.getProperty("land") == "1"; recents = p.getProperty("recents") == "1"; look = p.getProperty("look", "")
     }
 
     fun save(c: Context) {
         val p = Properties()
-        p.setProperty("on", if (on) "1" else "0"); p.setProperty("lock", if (lock) "1" else "0"); p.setProperty("land", if (landscape) "1" else "0"); p.setProperty("look", look)
+        p.setProperty("on", if (on) "1" else "0"); p.setProperty("lock", if (lock) "1" else "0"); p.setProperty("land", if (landscape) "1" else "0"); p.setProperty("recents", if (recents) "1" else "0"); p.setProperty("look", look)
         runCatching { val f = file(c); val t = File(f.path + ".tmp"); t.outputStream().use { p.store(it, null) }; t.renameTo(f) }
     }
 
@@ -77,7 +82,8 @@ object PcMode {
             if (pc) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.navigationBars())
         }
         if (pc && landscape) a.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        val over = pc && lock && lookId in WINDOWED_LOOKS
+        // the look's lock screen goes over the phone's, in PC mode or not
+        val over = lock && lookId in WINDOWED_LOOKS
         if (Build.VERSION.SDK_INT >= 27) a.setShowWhenLocked(over)
         else @Suppress("DEPRECATION") if (over) a.window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED) else a.window.clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED)
     }
@@ -85,10 +91,26 @@ object PcMode {
     /** The screen went off (from the accessibility service): with the lock screen on, the desktop comes up locked, so the next look at the phone is the look's lock screen. */
     fun onScreenOff(c: Context) {
         load(c)
-        if (!(active(look) && lock)) return
+        if (!(lock && look in WINDOWED_LOOKS)) return
         if (!isHome(c)) return
         runCatching {
             c.startActivity(Intent(c, LauncherActivity::class.java).putExtra("pclock", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }
+    }
+
+    /**
+     * A window came to the front (from the accessibility service): when it is the phone's recent apps screen and the switch is on, the launcher comes up with
+     * its Task View in its place. The recents screen belongs to the phone's own launcher, so it is only swapped once it shows; no root is needed for that.
+     */
+    fun onWindow(c: Context, pkg: String, cls: String) {
+        if (!cls.contains("Recents", true) || pkg == c.packageName) return
+        val sys = runCatching { android.content.res.Resources.getSystem().let { r -> r.getString(r.getIdentifier("config_recentsComponentName", "string", "android")) } }.getOrNull().orEmpty()
+        if (sys.isNotEmpty() && sys.substringBefore('/') != pkg) return
+        load(c)
+        if (!(recents && look in WINDOWED_LOOKS) || !isHome(c)) return
+        runCatching {
+            c.startActivity(Intent(c, LauncherActivity::class.java).putExtra("taskview", true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
     }
@@ -99,7 +121,7 @@ object PcMode {
 
     /** The launcher was opened by [onScreenOff]: the look's lock screen goes up. */
     fun onIntent(lookId: String): Boolean {
-        if (!(active(lookId) && lock)) return false
+        if (!(lock && lookId in WINDOWED_LOOKS)) return false
         LauncherSession.startOpen = false
         LauncherSession.lockOpen = true
         return true
@@ -128,7 +150,7 @@ internal fun PcModeKeeper(a: Activity) {
     val open = LauncherSession.lockOpen
     var was by remember { mutableStateOf(open) }
     LaunchedEffect(open) {
-        if (was && !open && PcMode.on && PcMode.lock && Build.VERSION.SDK_INT >= 26) {
+        if (was && !open && PcMode.lock && Build.VERSION.SDK_INT >= 26) {
             val km = a.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             if (km?.isKeyguardLocked == true) runCatching { km.requestDismissKeyguard(a, null) }
         }
@@ -145,14 +167,73 @@ internal fun PcModeSettings() {
     fun save() { PcMode.save(ctx); (ctx as? Activity)?.let { PcMode.apply(it, LauncherPrefs.look) } }
     Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         PcRow("tablet", tr("PC mode (whole screen is the desktop)", "PC modu (tüm ekran masaüstü)"), PcMode.on) { PcMode.on = it; save() }
-        if (PcMode.on) {
-            PcRow("lock", tr("Lock screen when the screen goes off", "Ekran kapanınca kilit ekranı"), PcMode.lock) { PcMode.lock = it; save() }
-            PcRow("rotate", tr("Always landscape", "Hep yatay"), PcMode.landscape) { PcMode.landscape = it; save() }
-        }
+        if (PcMode.on) PcRow("rotate", tr("Always landscape", "Hep yatay"), PcMode.landscape) { PcMode.landscape = it; save() }
+        PcRow("lock", tr("The look's lock screen instead of the phone's", "Telefonunki yerine temanın kilit ekranı"), PcMode.lock) { PcMode.lock = it; save() }
+        PcRow("gridView", tr("The look's Task View instead of the phone's recent apps", "Telefonun son uygulamalar ekranı yerine temanın Görev Görünümü"), PcMode.recents) { PcMode.recents = it; save() }
+        LoginPassRow()
         PcRow("gpu", tr("Desktop mode on a second screen (root / Shizuku)", "İkinci ekranda masaüstü modu (root / Shizuku)"), ext) { v ->
             if (PcMode.setExternal(ctx, v)) ext = v
             else android.widget.Toast.makeText(ctx, tr("Needs root, Shizuku or one adb command: ${FreeformSetup.ADB_GRANT}", "Root, Shizuku ya da tek bir adb komutu gerek: ${FreeformSetup.ADB_GRANT}"), android.widget.Toast.LENGTH_LONG).show()
         }
+    }
+}
+
+/** The sign-in password of the looks: set, change or take off (the old one is asked first). Only its hash is kept (LoginPass). */
+@Composable
+private fun LoginPassRow() {
+    val ctx = LocalContext.current
+    var has by remember { mutableStateOf(com.umutk.pulse.LoginPass.isSet(ctx)) }
+    var open by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        PIcon("key", T.text, 22.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(tr("Sign-in password", "Oturum açma parolası"), color = T.text, fontSize = 15.sp)
+            Text(if (has) tr("On: the lock and sign-in screens ask for it", "Açık: kilit ve oturum açma ekranları soruyor") else tr("Off", "Kapalı"), color = T.sub, fontSize = 13.sp)
+        }
+    }
+    if (!open) return
+    var old by remember { mutableStateOf("") }
+    var new1 by remember { mutableStateOf("") }
+    var new2 by remember { mutableStateOf("") }
+    var err by remember { mutableStateOf("") }
+    fun close() { open = false; old = ""; new1 = ""; new2 = ""; err = "" }
+    fun done(v: String) {
+        if (has && !com.umutk.pulse.LoginPass.check(ctx, old)) { err = tr("The current password is wrong.", "Şu anki parola yanlış."); return }
+        com.umutk.pulse.LoginPass.set(ctx, v); has = v.isNotEmpty(); close()
+    }
+    com.umutk.pulse.WinAlert(
+        onDismissRequest = { close() },
+        title = { Text(tr("Sign-in password", "Oturum açma parolası"), color = T.text) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (has) PassBox(old, { old = it; err = "" }, tr("Current password", "Şu anki parola"))
+                PassBox(new1, { new1 = it; err = "" }, tr("New password", "Yeni parola"))
+                PassBox(new2, { new2 = it; err = "" }, tr("New password again", "Yeni parola (tekrar)"))
+                if (err.isNotEmpty()) Text(err, color = androidx.compose.ui.graphics.Color(0xFFE53935), fontSize = 13.sp)
+            }
+        },
+        confirmButton = {
+            com.umutk.pulse.PButton(tr("Save", "Kaydet")) {
+                if (new1.isEmpty()) err = tr("Type a new password.", "Yeni bir parola yazın.")
+                else if (new1 != new2) err = tr("The two new passwords are not the same.", "İki yeni parola aynı değil.")
+                else done(new1)
+            }
+        },
+        dismissButton = { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (has) com.umutk.pulse.PButton(tr("Remove", "Kaldır"), danger = true) { done("") }
+            com.umutk.pulse.PButton(tr("Cancel", "İptal")) { close() }
+        } },
+    )
+}
+
+@Composable
+private fun PassBox(value: String, onChange: (String) -> Unit, hint: String) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(6.dp)).background(T.text.copy(alpha = .08f)).padding(horizontal = 10.dp, vertical = 9.dp)) {
+        if (value.isEmpty()) Text(hint, color = T.sub, fontSize = 14.sp)
+        androidx.compose.foundation.text.BasicTextField(value, onChange, singleLine = true, textStyle = androidx.compose.ui.text.TextStyle(color = T.text, fontSize = 14.sp),
+            cursorBrush = androidx.compose.ui.graphics.SolidColor(T.text), visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password), modifier = Modifier.fillMaxWidth())
     }
 }
 

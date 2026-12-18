@@ -48,15 +48,32 @@ val loginLooks = setOf("win95", "xp", "win7", "win10", "win11")
 
 /** The look's sign-in screen, shown at start when Opt.signIn is on. Other looks just unlock. */
 @Composable
-fun LoginScreen(look: PTheme, onUnlock: () -> Unit) {
+fun LoginScreen(look: PTheme, backdrop: androidx.compose.ui.graphics.ImageBitmap? = null, onUnlock: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
     when (look.id) {
         "xp" -> XpLogon(onUnlock)
         "win95" -> Win95Logon(look, onUnlock)
         "win7" -> Win7Logon(onUnlock)
-        "win10", "win11" -> Win10Logon(look.id == "win11", onUnlock)
-        else -> LaunchedEffect(Unit) { onUnlock() }
+        "win10", "win11" -> Win10Logon(look.id == "win11", backdrop, onUnlock)
+        // a look with no sign-in screen of its own: with a password set it still asks for it (on the Windows 10 screen), else it just opens
+        else -> if (remember { LoginPass.isSet(ctx) }) Win10Logon(false, backdrop, onUnlock) else LaunchedEffect(Unit) { onUnlock() }
     }
 }
+
+/** Signs in with what was typed: true (and in) when it is the password set in the launcher's settings, or when none is set. */
+@Composable
+private fun passCheck(onUnlock: () -> Unit): (String) -> Boolean {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return { p -> LoginPass.check(ctx, p).also { if (it) onUnlock() } }
+}
+
+@Composable
+private fun WrongPass(color: Color = Color.White) {
+    Spacer(Modifier.height(10.dp))
+    Text(tr("The password is incorrect. Try again.", "Parola yanlış. Yeniden deneyin."), color = color, fontSize = 13.sp)
+}
+
+private val GO = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password, imeAction = androidx.compose.ui.text.input.ImeAction.Go)
 
 /** The plain user figure used on the logon user pictures. */
 @Composable
@@ -70,6 +87,9 @@ private fun UserFigure(size: androidx.compose.ui.unit.Dp, color: Color = Color.W
 @Composable
 private fun Win7Logon(onUnlock: () -> Unit) {
     var pass by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val tryPass = passCheck(onUnlock)
+    val go = { if (!tryPass(pass)) { wrong = true; pass = "" } }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Image(painterResource(com.umutk.pulse.R.drawable.splash_win7_wallpaper), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -89,34 +109,44 @@ private fun Win7Logon(onUnlock: () -> Unit) {
                 Box(Modifier.width(200.dp).clip(RoundedCornerShape(3.dp)).background(Color.White)
                     .border(1.dp, Color(0xFF6E8AA8), RoundedCornerShape(3.dp)).padding(horizontal = 6.dp, vertical = 5.dp)) {
                     if (pass.isEmpty()) Text(tr("Password", "Parola"), color = Color(0xFF8A8A8A), fontSize = 13.sp, fontStyle = androidx.compose.ui.text.font.FontStyle.Italic)
-                    BasicTextField(pass, { pass = it }, singleLine = true, textStyle = TextStyle(color = Color.Black, fontSize = 13.sp),
-                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+                    BasicTextField(pass, { pass = it; wrong = false }, singleLine = true, textStyle = TextStyle(color = Color.Black, fontSize = 13.sp),
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = GO, keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }))
                 }
                 Spacer(Modifier.width(6.dp))
                 // the round blue arrow button next to the password box
                 Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape)
                     .background(Brush.verticalGradient(listOf(Color(0xFF6FB3F0), Color(0xFF1C5FB0))))
                     .border(1.dp, Color(0xCCFFFFFF), androidx.compose.foundation.shape.CircleShape)
-                    .clickable(onClick = onUnlock), contentAlignment = Alignment.Center) {
+                    .clickable { go() }, contentAlignment = Alignment.Center) {
                     Text("➜", color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
             }
+            if (wrong) WrongPass()
         }
     }
 }
 
 @Composable
-private fun Win10Logon(win11: Boolean, onUnlock: () -> Unit) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        if (win11) {
+private fun Win10Logon(win11: Boolean, backdrop: androidx.compose.ui.graphics.ImageBitmap?, onUnlock: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val locked = remember { LoginPass.isSet(ctx) }
+    val tryPass = passCheck(onUnlock)
+    var pass by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val go = { if (!tryPass(pass)) { wrong = true; pass = "" } }
+    val corner = RoundedCornerShape(if (win11) 4.dp else 0.dp)
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1E3A), Color(0xFF1F5FA8)))), contentAlignment = Alignment.Center) {
+        // the picture of the desktop behind the sign-in, as Windows does (the launcher passes its own; else the look's first picture)
+        if (backdrop != null) Image(backdrop, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else if (win11) {
             // the big file of the wallpaper pack when it is in (the wide 4K one on a screen turned sideways)
-            val ctx = androidx.compose.ui.platform.LocalContext.current
             val wide = androidx.compose.ui.platform.LocalConfiguration.current.orientation
             val hd = remember(wide) { com.umutk.pulse.extras.store.HdWalls.file(ctx, com.umutk.pulse.R.drawable.splash_win11_wallpaper)?.let { f -> com.umutk.pulse.extras.store.HdWalls.decodeFit(ctx, f.path)?.asImageBitmap() } }
             if (hd != null) Image(hd, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Image(painterResource(com.umutk.pulse.R.drawable.splash_win11_wallpaper), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
         }
-        else Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1E3A), Color(0xFF1F5FA8)))))
+        else com.umutk.pulse.features.wallsFor("win10").firstOrNull()?.let { Image(painterResource(it), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         // the sign-in screen blurs and dims the lock-screen picture
         Box(Modifier.fillMaxSize().background(Color(0x55000000)))
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -124,20 +154,41 @@ private fun Win10Logon(win11: Boolean, onUnlock: () -> Unit) {
             Spacer(Modifier.height(18.dp))
             Text("Pulse", color = Color.White, fontSize = 30.sp)
             Spacer(Modifier.height(22.dp))
-            Box(Modifier.width(150.dp).clip(RoundedCornerShape(if (win11) 4.dp else 0.dp)).background(Color(0x40FFFFFF))
-                .border(2.dp, Color(0x66FFFFFF), RoundedCornerShape(if (win11) 4.dp else 0.dp))
+            if (locked) Row(Modifier.width(260.dp).clip(corner).background(Color(0x40FFFFFF)).border(2.dp, Color(0x66FFFFFF), corner), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 9.dp)) {
+                    if (pass.isEmpty()) Text(tr("Password", "Parola"), color = Color.White.copy(alpha = .75f), fontSize = 14.sp)
+                    BasicTextField(pass, { pass = it; wrong = false }, singleLine = true, textStyle = TextStyle(color = Color.White, fontSize = 14.sp), cursorBrush = SolidColor(Color.White),
+                        visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = GO, keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }))
+                }
+                Box(Modifier.size(38.dp).background(Color(0x33FFFFFF)).clickable { go() }, contentAlignment = Alignment.Center) {
+                    Text("→", color = Color.White, fontSize = 18.sp)
+                }
+            }
+            else Box(Modifier.width(150.dp).clip(corner).background(Color(0x40FFFFFF))
+                .border(2.dp, Color(0x66FFFFFF), corner)
                 .clickable(onClick = onUnlock).padding(vertical = 7.dp), contentAlignment = Alignment.Center) {
                 Text(tr("Sign in", "Oturum aç"), color = Color.White, fontSize = 14.sp)
             }
+            if (wrong) WrongPass()
         }
     }
 }
 
 @Composable
 private fun XpLogon(onUnlock: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val locked = remember { LoginPass.isSet(ctx) }
+    val tryPass = passCheck(onUnlock)
+    var pass by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    // XP: a tap on the user opens the password box under the name when a password is set
+    var asking by remember { mutableStateOf(false) }
+    val go = { if (!tryPass(pass)) { wrong = true; pass = "" } }
+    val tap = { if (locked) asking = true else onUnlock() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Image(painterResource(com.umutk.pulse.R.drawable.xp_logon_bg), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Column(Modifier.clickable(onClick = onUnlock).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.clickable { tap() }.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(tr("To begin, click your user name", "Başlamak için kullanıcı adınıza tıklayın"), color = Color.White, fontSize = 18.sp)
             Spacer(Modifier.height(28.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -151,11 +202,25 @@ private fun XpLogon(onUnlock: () -> Unit) {
                     Text("Pulse", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(10.dp))
                     // the green Log On button of the XP logon screen
-                    Box(Modifier.clip(RoundedCornerShape(4.dp))
+                    if (asking) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(160.dp).clip(RoundedCornerShape(3.dp)).background(Color.White).padding(horizontal = 6.dp, vertical = 5.dp)) {
+                            BasicTextField(pass, { pass = it; wrong = false }, singleLine = true, textStyle = TextStyle(color = Color.Black, fontSize = 13.sp),
+                                visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                                keyboardOptions = GO, keyboardActions = androidx.compose.foundation.text.KeyboardActions(onGo = { go() }))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        // the green arrow next to the XP password box
+                        Box(Modifier.size(26.dp).clip(RoundedCornerShape(4.dp)).background(Brush.verticalGradient(listOf(Color(0xFF6CC45A), Color(0xFF3A9A2E))))
+                            .border(1.dp, Color.White, RoundedCornerShape(4.dp)).clickable { go() }, contentAlignment = Alignment.Center) {
+                            Text("➜", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                    else Box(Modifier.clip(RoundedCornerShape(4.dp))
                         .background(Brush.verticalGradient(listOf(Color(0xFF6CC45A), Color(0xFF3A9A2E))))
-                        .clickable(onClick = onUnlock).padding(horizontal = 20.dp, vertical = 6.dp)) {
+                        .clickable { tap() }.padding(horizontal = 20.dp, vertical = 6.dp)) {
                         Text(tr("Log On", "Oturum aç"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
+                    if (wrong) WrongPass()
                 }
             }
         }
@@ -166,6 +231,9 @@ private fun XpLogon(onUnlock: () -> Unit) {
 private fun Win95Logon(look: PTheme, onUnlock: () -> Unit) {
     var user by remember { mutableStateOf("Pulse User") }
     var pass by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    val tryPass = passCheck(onUnlock)
+    val go = { if (!tryPass(pass)) { wrong = true; pass = "" } }
     Box(Modifier.fillMaxSize().background(Color(0xFF008080)), contentAlignment = Alignment.Center) {
         Column(Modifier.width(330.dp).background(look.bg).bevel(true).padding(3.dp)) {
             // the title bar with a grey close button
@@ -202,12 +270,13 @@ private fun Win95Logon(look: PTheme, onUnlock: () -> Unit) {
                     Spacer(Modifier.height(8.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("Password:", "Parola:"), color = look.text, fontSize = 12.sp, modifier = Modifier.width(72.dp))
-                        Win95Field(pass, { pass = it }, Modifier.weight(1f), hidden = true)
+                        Win95Field(pass, { pass = it; wrong = false }, Modifier.weight(1f), hidden = true)
                     }
+                    if (wrong) WrongPass(look.text)
                 }
                 Spacer(Modifier.width(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Win95Button("OK", onUnlock)
+                    Win95Button("OK") { go() }
                     Win95Button(tr("Cancel", "İptal")) { }
                 }
             }

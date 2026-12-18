@@ -586,6 +586,8 @@ class CoverAccessibilityService : android.accessibilityservice.AccessibilityServ
             else if (p != packageName && !p.contains("systemui", true) && !p.contains("inputmethod", true) && !p.contains("keyboard", true)) launcherFront = false
             // a home screen came to the front (Pulse's launcher or any other): the lock screen lyrics go at once, they must not stay over the home screen while the unlock finishes
             if ((p == packageName && k.contains("LauncherActivity")) || (p != packageName && p in homePackages())) com.umutk.pulse.extras.lyrics.LockLyricsOverlay.homeShown(this)
+            // the phone's recent apps screen: on a desktop look with the switch on, its own Task View comes up instead
+            if (k.contains("Recents", true)) com.umutk.pulse.extras.launcher.PcMode.onWindow(this, p, k)
             // the lock screen itself has a camera shortcut (a window or view with "camera" in its name, drawn the moment the screen wakes): that is not the camera opening
             val sys = p.contains("systemui", true) || p.contains("keyguard", true) || p.contains("lockscreen", true) || p.contains("launcher", true)
             if (p != packageName && !sys && (p.contains("camera", true) || k.contains("camera", true))) {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Control Panel: a flat monitor with coloured bars (drawn for Pulse) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FF6D7680" android:pathData="M20,34 H28 V40 H20 Z" />
+    <path android:fillColor="#FF8C949C" android:pathData="M13,40 H35 V43 H13 Z" />
+    <path android:fillColor="#FF2F3A46" android:pathData="M3,6 H45 V36 H3 Z" />
+    <path android:fillColor="#FFE6F0FA" android:pathData="M5,8 H43 V34 H5 Z" />
+    <path android:fillColor="#FF1E7FD8" android:pathData="M10,22 H15 V30 H10 Z" />
+    <path android:fillColor="#FF10A35F" android:pathData="M18,15 H23 V30 H18 Z" />
+    <path android:fillColor="#FFE8A317" android:pathData="M26,19 H31 V30 H26 Z" />
+    <path android:fillColor="#FFD9363E" android:pathData="M34,12 H39 V30 H34 Z" />
+</vector>

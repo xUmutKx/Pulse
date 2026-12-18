@@ -521,3 +521,61 @@ internal fun MintGreeter(lock: Boolean, onUnlock: () -> Unit) {
         }
     }
 }
+
+/** Nemo's desktop icons on Mint: Computer, Home and the Trash, with white names over the wallpaper. Mint keeps its apps in the menu, not on the desktop. */
+@Composable
+internal fun MintDesktopIcons(iconDp: Int) {
+    val root = remember { Environment.getExternalStorageDirectory() }
+    val items: List<Triple<String, String, () -> Unit>> = listOf(
+        Triple("computer", tr("Computer", "Bilgisayar"), { mintOpenFolder(root, tr("Computer", "Bilgisayar")) }),
+        Triple("home", tr("Home", "Ev"), { mintOpenFolder(root, tr("Home", "Ev")) }),
+        Triple("trash", tr("Trash", "Çöp"), { DesktopWindows.open("page:recycle", tr("Trash", "Çöp")) }),
+    )
+    Column(Modifier.padding(top = 8.dp, start = 4.dp).width((iconDp + 40).dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        items.forEach { (icon, label, go) ->
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).clickable { go() }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                MintIcon(icon, iconDp.dp)
+                if (LauncherPrefs.labels) Text(label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                    style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f)), modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The desktop's menu on Cinnamon (nemo-desktop's): Open in Terminal, Open Home Folder, Change Desktop Background, Customize, Desktop Settings and
+ * System Settings; then Pulse's own switches (the distribution, Cinnamon or Xfce, widgets) and Lock Screen.
+ */
+@Composable
+internal fun MintDesktopMenu(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val d = Distro.MINT
+    var sub by remember { mutableStateOf("") }
+    LinuxMenu(onClose) {
+        LxItem("terminal", tr("Open in Terminal", "Uçbirimde Aç"), "Ctrl+Alt+T", flat = "terminal") { onClose(); openDesktopItem(ctx, "pulse:x:page:terminal", "linuxmint") }
+        LxItem("folder", tr("Open Home Folder", "Ev Klasörünü Aç"), flat = "home") { onClose(); mintOpenFolder(Environment.getExternalStorageDirectory(), tr("Home", "Ev")) }
+        LxSep()
+        LxItem("image", tr("Change Desktop Background", "Masaüstü Arka Planını Değiştir"), flat = "pictures") { onClose(); LinuxDesk.wallPick = true }
+        LxItem("tune", tr("Customize", "Özelleştir"), flat = "desktop") { onClose(); HomeSheetState.sheet = true }
+        LxItem("settings", tr("Desktop Settings", "Masaüstü Ayarları"), flat = "settings") { onClose(); DesktopWindows.open("linux:settings:desk", tr("Desktop", "Masaüstü")) }
+        LxItem("settings", tr("System Settings", "Sistem Ayarları"), flat = "cat_prefs") { onClose(); openLinuxSettings(ctx, "linuxmint") }
+        LxItem("home", tr("Show Desktop", "Masaüstünü Göster"), "Ctrl+Alt+D") { onClose(); LinuxDesk.showDesktop("linuxmint") }
+        LxSep()
+        LxItem("sort", tr("Distribution", "Dağıtım"), more = true, open = sub == "distro") { sub = if (sub == "distro") "" else "distro" }
+        if (sub == "distro") Column(Modifier.fillMaxWidth().background(Color(0x1AFFFFFF)).padding(start = 12.dp)) {
+            Distro.values().forEach { x -> LxItem(null, x.en, checked = x == d) { onClose(); if (x != d) switchLauncherLook(ctx, x.id) } }
+        }
+        LxItem("tune", tr("Desktop Environment", "Masaüstü Ortamı"), more = true, open = sub == "de") { sub = if (sub == "de") "" else "de" }
+        if (sub == "de") Column(Modifier.fillMaxWidth().background(Color(0x1AFFFFFF)).padding(start = 12.dp)) {
+            lxDesks(d).forEach { (k, n) -> LxItem(null, n, checked = lxDesk(d) == k) { onClose(); setLxDesk(ctx, d, k) } }
+        }
+        LxSep()
+        LxItem("lock", tr("Lock Screen", "Ekranı Kilitle"), "Ctrl+Alt+L") { onClose(); MintSession.logout = false; LauncherSession.lockOpen = true }
+    }
+}
+
+/** The picture of a System Settings tile on Mint: Cinnamon's own (cs-themes, cs-panel ...), else the tile's usual one. */
+internal fun mintSettingsIcon(id: String, fallback: String): String = when (id) {
+    "look" -> "cs_themes"; "desk" -> "cs_backgrounds"; "panel" -> "cs_panel"; "ws" -> "cs_workspaces"; "mouse" -> "cs_mouse"
+    "term" -> "terminal"; "session" -> "cs_startup"; "apps" -> "packages"; "about" -> "cs_overview"; else -> fallback
+}

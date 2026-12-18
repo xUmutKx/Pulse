@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File Explorer: a flat yellow folder with a blue strip (drawn for Pulse) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FFE8A317" android:pathData="M4,8 H18 L22,12 H44 V40 H4 Z" />
+    <path android:fillColor="#FFFFC83D" android:pathData="M4,16 H44 V40 H4 Z" />
+    <path android:fillColor="#FF1E7FD8" android:pathData="M4,27 H44 V32 H4 Z" />
+</vector>

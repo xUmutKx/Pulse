@@ -221,6 +221,9 @@ object LauncherLooks {
     fun byId(id: String): LauncherLook = all.firstOrNull { it.id == (if (id == "winphone_amoled") "winphone" else id) } ?: all.first()
 }
 
+/** The desktop items that wear a picture of the Windows version itself (fc_desk11_* / fc_desk10_*). */
+private val DESK_PIC = mapOf("pulse:pc" to "pc", "pulse:recycle" to "bin", "pulse:files" to "explorer", "pulse:winsettings" to "settings", "pulse:settings" to "control")
+
 /** App picture from the launcher icon, or a letter tile when the icon could not be read. Clipped to a squircle. */
 @Composable
 fun LaunchAppPicture(app: LaunchApp, size: Dp, tile: Color, letter: Color, modifier: Modifier = Modifier) {
@@ -235,9 +238,13 @@ fun LaunchAppPicture(app: LaunchApp, size: Dp, tile: Color, letter: Color, modif
     // the Linux looks draw every item with the Flat Remix icon theme, on its own with nothing behind it
     val fr = if (own == null && LauncherPrefs.look in LINUX_LOOKS) remember(app.pkg) { FlatRemix.keyOf(app.pkg)?.let { FlatRemix.bitmap(lctx, it) } } else null
     val bmp = own ?: app.icon
+    // Windows 11 / 10 draw the desktop's own items (This PC, Recycle Bin, File Explorer, Settings, Control Panel) with pictures in the style of that version, on nothing
+    val desk = if (own == null && app.icon == null) DESK_PIC[app.pkg]?.let { n -> when (LauncherPrefs.look) { "win11" -> "fc_desk11_$n"; "win10", "win10black" -> "fc_desk10_$n"; else -> null } } else null
+    val deskId = if (desk != null) remember(desk) { lctx.resources.getIdentifier(desk, "drawable", lctx.packageName) } else 0
     val n = if (LauncherPrefs.badges) LauncherBadges.counts[app.pkg] ?: 0 else 0
     Box(modifier.size(size)) {
         if (fr != null) Image(fr, null, Modifier.size(size))
+        else if (deskId != 0) Image(androidx.compose.ui.res.painterResource(deskId), null, Modifier.size(size))
         else if (bmp != null) Image(bmp, null, Modifier.size(size).clip(shape).background(plate))
         else if (w7pic != null) Image(w7pic, null, Modifier.size(size))
         else if (app.iconKey != null && (tile.alpha == 0f || LauncherPrefs.look in LINUX_LOOKS)) com.umutk.pulse.PIcon(app.iconKey, letter, size * .95f)   // no tile behind the icon (the old Windows desktops)

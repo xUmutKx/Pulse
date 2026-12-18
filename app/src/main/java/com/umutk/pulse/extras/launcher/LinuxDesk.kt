@@ -200,9 +200,10 @@ internal fun LinuxMenu(onDismiss: () -> Unit, width: Dp = 250.dp, content: @Comp
     val d = lxDistro()
     val at = LauncherSession.pressAt
     val radius = if (d == Distro.UBUNTU) 10.dp else 4.dp
+    val mint = d == Distro.MINT
     Popup(popupPositionProvider = remember(at) { AtPoint(at.x.toInt(), at.y.toInt()) }, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Column(Modifier.widthIn(min = 180.dp, max = width).shadow(10.dp, RoundedCornerShape(radius)).clip(RoundedCornerShape(radius)).background(d.panel.copy(alpha = 1f))
-            .border(1.dp, if (d == Distro.KALI) d.accent.copy(alpha = .45f) else Color(0x33FFFFFF), RoundedCornerShape(radius))
+        Column(Modifier.widthIn(min = 180.dp, max = width).shadow(10.dp, RoundedCornerShape(radius)).clip(RoundedCornerShape(radius)).background(if (mint) MintY.menu else d.panel.copy(alpha = 1f))
+            .border(1.dp, if (d == Distro.KALI) d.accent.copy(alpha = .45f) else if (mint) MintY.line else Color(0x33FFFFFF), RoundedCornerShape(radius))
             .verticalScroll(rememberScrollState()).padding(vertical = 4.dp), content = content)
     }
 }
@@ -242,6 +243,7 @@ private fun LxSub(content: @Composable ColumnScope.() -> Unit) {
  */
 @Composable
 internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
+    if (lookId == "linuxmint" && !lxXfce(lookId)) { MintDesktopMenu(onClose); return }
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf("") }
     fun toggle(k: String) { sub = if (sub == k) "" else k }
@@ -317,7 +319,7 @@ internal fun LinuxDeskOverlays(lookId: String) {
 
 /** The Linux settings: Pulse's launcher settings until the Linux settings manager has its own window. */
 internal fun openLinuxSettings(@Suppress("UNUSED_PARAMETER") ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") lookId: String) {
-    DesktopWindows.open("linux:settings", tr("Settings Manager", "Ayarlar yöneticisi"))
+    DesktopWindows.open("linux:settings", if (lookId == "linuxmint") tr("System Settings", "Sistem Ayarları") else tr("Settings Manager", "Ayarlar yöneticisi"))
 }
 
 // ---------------------------------------------------------------- Xfce (Kali's, and the other distributions' Xfce desktops)

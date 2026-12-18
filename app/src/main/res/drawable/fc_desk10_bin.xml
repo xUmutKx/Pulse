@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recycle Bin: a flat see-through bin (drawn for Pulse) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#D9DCE6EE" android:pathData="M10,14 H38 L35.5,44 H12.5 Z" />
+    <path android:fillColor="#B3808E9B" android:pathData="M17,19 H18.6 L19.4,40 H17.8 Z M23.2,19 H24.8 V40 H23.2 Z M29.4,19 H31 L30.2,40 H28.6 Z" />
+    <path android:fillColor="#FFAFBCC8" android:pathData="M7,9 H41 V14 H7 Z" />
+    <path android:fillColor="#FF95A3B0" android:pathData="M19,5.5 H29 V9 H19 Z" />
+</vector>
