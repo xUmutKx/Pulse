@@ -140,13 +140,13 @@ class LauncherActivity : ComponentActivity() {
                     val win = th.id in com.umutk.pulse.loginLooks
                     // now and then a surprise first on a Windows desktop: the BIOS screen of an old PC, very rarely a fake blue screen (stage -1)
                     val egg = remember { if (force == 1 && win) 1 else if (force == 2) 0 else if (win && LauncherPrefs.bootScreen && LauncherPrefs.bootEggs) BootEggs.roll() else 0 }
-                    fun afterBoot() = if ((win || look.id in LINUX_LOOKS) && LauncherPrefs.loginScreen) 1 else 2
+                    fun afterBoot() = if ((win || look.id in LINUX_LOOKS) && (LauncherPrefs.loginScreen || com.umutk.pulse.LoginPass.isSet(this@LauncherActivity))) 1 else 2
                     var stage by remember { mutableIntStateOf(if (force == 2 && win) 1 else if (egg != 0) -1 else if (LauncherPrefs.bootScreen) 0 else afterBoot()) }
                     when (stage) {
                         -1 -> if (egg == 2) BsodScreen(th.id) { stage = if (LauncherPrefs.bootScreen) 0 else afterBoot() }
                             else BiosScreen { stage = if (LauncherPrefs.bootScreen) 0 else afterBoot() }
                         0 -> if (win) com.umutk.pulse.Splash(th) { stage = afterBoot() } else if (look.id in LINUX_LOOKS) LinuxBoot(look.id) { stage = afterBoot() } else if (look.id == "terminal") TerminalBoot { stage = 2 } else WinPhoneBoot { stage = 2 }
-                        1 -> if (look.id in LINUX_LOOKS) LinuxGreeter(look.id) { stage = 2 } else com.umutk.pulse.LoginScreen(th) { stage = 2 }
+                        1 -> if (look.id in LINUX_LOOKS) LinuxGreeter(look.id) { stage = 2 } else com.umutk.pulse.LoginScreen(th, rememberLookBackdrop(look.id)) { stage = 2 }
                         else -> LaunchedEffect(Unit) { LauncherSession.booted = true; LauncherSounds.startup(this@LauncherActivity, th.id) }
                     }
                 } else LaunchedEffect(Unit) { if (!LauncherSession.booted) LauncherSounds.startup(this@LauncherActivity, th.id); LauncherSession.booted = true }
