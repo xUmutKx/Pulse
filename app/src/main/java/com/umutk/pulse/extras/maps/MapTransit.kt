@@ -150,11 +150,11 @@ object Tekulas {
     /** A kept copy younger than [maxAge], else fetched again (and kept); with no network the old copy is used. [offline]: never fetched. */
     private fun cached(name: String, maxAge: Long, offline: Boolean = false, fetch: () -> String?): String? {
         val f = dir?.let { File(it, name) }
-        if (f != null && f.exists() && (offline || System.currentTimeMillis() - f.lastModified() < maxAge)) return runCatching { f.readText() }.getOrNull()
+        if (f != null && f.exists() && (offline || System.currentTimeMillis() - f.lastModified() < maxAge)) return Kept.read(f)
         if (offline) return null
         val s = runCatching { fetch() }.getOrNull()
-        if (s != null && f != null) runCatching { f.writeText(s) }
-        return s ?: f?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }
+        if (s != null && f != null) Kept.write(f, s)
+        return s ?: f?.takeIf { it.exists() }?.let { Kept.read(it) }
     }
 
     private fun unescape(s: String) = androidx.core.text.HtmlCompat.fromHtml(s, androidx.core.text.HtmlCompat.FROM_HTML_MODE_LEGACY).toString().trim()

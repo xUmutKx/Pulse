@@ -257,11 +257,11 @@ object IstRail {
         val f = dir?.let { File(it, "network2.json") }
         val old = dir?.let { File(it, "network.json") }
         fun usable(t: String?) = t != null && t.length > 2000
-        var raw = f?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 14 * DAY }?.let { runCatching { it.readText() }.getOrNull() }?.takeIf { usable(it) }
+        var raw = f?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 14 * DAY }?.let { Kept.read(it) }?.takeIf { usable(it) }
         if (raw == null) {
             raw = runCatching { fetchNetwork() }.getOrNull()?.takeIf { usable(it) }
-            if (raw != null && f != null) runCatching { f.writeText(raw) }
-            if (raw == null) raw = listOfNotNull(f, old).firstNotNullOfOrNull { k -> k.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }?.takeIf { usable(it) } }
+            raw?.let { r -> f?.let { Kept.write(it, r) } }
+            if (raw == null) raw = listOfNotNull(f, old).firstNotNullOfOrNull { k -> k.takeIf { it.exists() }?.let { Kept.read(it) }?.takeIf { usable(it) } }
         }
         val lines = ArrayList<RLine>()
         val soon = ArrayList<Soon>()
