@@ -69,7 +69,7 @@ internal object LinuxApps {
 
     fun of(look: String): List<App> {
         // Kali on Xfce (its default) has Xfce's apps with QTerminal; Kali on Plasma has KDE's
-        val kali = look == "kali"; val plasma = kali && !kaliXfce(); val xfce = lxXfce(look) || look == "debian"; val mint = look == "linuxmint"
+        val kali = look == "kali"; val plasma = kali && !kaliXfce(); val xfce = lxXfce(look) || (look == "debian" && !debGnome()); val mint = look == "linuxmint"
         val term = when { kali -> "QTerminal"; xfce -> "Xfce Terminal"; else -> "Terminal" }
         val files = when { plasma -> "Dolphin"; xfce -> "Thunar"; mint -> "Nemo"; else -> "Files" }
         val edit = when { plasma -> "KWrite"; xfce -> "Mousepad"; mint -> "Xed"; else -> "Text Editor" }
@@ -430,6 +430,7 @@ private fun Graph(series: List<List<Float>>, colors: List<Color>, top: Float) {
 @Composable
 internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
     if (look.id == "linuxmint") { MintDesktopIcons(iconDp); return }
+    if (isDebGnome(look.id)) return // GNOME as Debian ships it keeps the desktop empty
     val ctx = LocalContext.current
     val items = remember(look.id) {
         listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) + LinuxApps.entries(look.id)

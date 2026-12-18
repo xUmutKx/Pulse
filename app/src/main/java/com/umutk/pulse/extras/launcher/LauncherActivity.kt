@@ -151,7 +151,7 @@ class LauncherActivity : ComponentActivity() {
                     }
                 } else LaunchedEffect(Unit) { if (!LauncherSession.booted) LauncherSounds.startup(this@LauncherActivity, th.id); LauncherSession.booted = true }
                 // the Linux looks lock to their greeter (Ctrl+Alt+L, the panel's Lock Screen)
-                if (look.id in LINUX_LOOKS && LauncherSession.lockOpen) LinuxGreeter(look.id) { LauncherSession.lockOpen = false }
+                if (look.id in LINUX_LOOKS && LauncherSession.lockOpen) LinuxGreeter(look.id, lock = true) { LauncherSession.lockOpen = false }
                 if (th.id in com.umutk.pulse.loginLooks) {
                     if (LauncherSession.clipOpen) WinClipPanel()
                     WinOsd()

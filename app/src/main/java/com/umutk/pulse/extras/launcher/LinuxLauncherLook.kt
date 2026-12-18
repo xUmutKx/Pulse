@@ -269,8 +269,10 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     /** Kali on Xfce has its panel at the top, as GNOME does; on Plasma at the foot. */
     /** The Xfce desktop (Kali's default, Debian's, Xubuntu, Mint Xfce): the top panel, the Whisker menu, the dock. */
     private val xfce get() = lxXfce(d)
-    private val top get() = d.top || xfce
-    override val taskbarHeight: Dp get() = if (xfce) 30.dp else if (d.top) 32.dp else 44.dp
+    /** Debian on GNOME (its default): GNOME's black top bar and overview, see DebianGnome.kt. */
+    private val gnomeDeb get() = d == Distro.DEBIAN && debGnome()
+    private val top get() = d.top || xfce || gnomeDeb
+    override val taskbarHeight: Dp get() = if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp
     override val taskbarTop get() = top
     override val navFill: Color? get() = if (top) null else d.panel.copy(alpha = 1f)
     override val ownSearch = true
@@ -282,6 +284,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     override fun Taskbar(state: LauncherState, modifier: Modifier) {
         val edge = LocalLauncherEdge.current
         val wide = LocalConfiguration.current.screenWidthDp >= 600
+        if (gnomeDeb) { DebianTopBar(modifier, edge); return }
         // solid grey by default; the see-through setting lets the wallpaper show through the panel
         Row(modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else 1f)).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             when {
@@ -353,6 +356,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     @Composable
     override fun StartMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
         if (xfce) { KaliWhiskerMenu(state, onClose, modifier, taskbarHeight, d); return }
+        if (gnomeDeb) { DebianOverview(state, onClose, modifier); return }
         when (d) {
             Distro.UBUNTU -> UbuntuOverview(state, onClose, modifier, if (LauncherPrefs.dockShown) taskbarHeight else 0.dp)
             Distro.KALI -> KdeMenu(state, onClose, modifier)
@@ -638,7 +642,8 @@ internal fun LinuxLookPicture(id: String, modifier: Modifier) {
     val bmp = remember(id, LinuxWalls.rev) { LinuxWalls.bitmap(ctx, id, false, 360) }
     Box(modifier.clip(RoundedCornerShape(4.dp)).background(d.fallback)) {
         if (bmp != null) Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-        Row(Modifier.fillMaxWidth().height(9.dp).align(if (d.top) Alignment.TopStart else Alignment.BottomStart).background(d.panel).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        val gnomeDeb = d == Distro.DEBIAN && debGnome()
+        Row(Modifier.fillMaxWidth().height(9.dp).align(if (d.top || gnomeDeb) Alignment.TopStart else Alignment.BottomStart).background(if (gnomeDeb) Color.Black else d.panel).padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(5.dp).clip(RoundedCornerShape(1.dp)).background(d.accent))
             Spacer(Modifier.weight(1f))
             Box(Modifier.size(width = 10.dp, height = 3.dp).background(d.text.copy(alpha = .7f)))
@@ -646,7 +651,7 @@ internal fun LinuxLookPicture(id: String, modifier: Modifier) {
         if (d == Distro.UBUNTU) Column(Modifier.padding(top = 9.dp).width(9.dp).fillMaxHeight().background(Color(0xD91D1D1D)).padding(vertical = 3.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             repeat(4) { Box(Modifier.size(5.dp).clip(RoundedCornerShape(1.dp)).background(if (it == 0) d.accent else Color(0xFF9A9A9A))) }
         }
-        Column(Modifier.padding(start = if (d == Distro.UBUNTU) 13.dp else 5.dp, top = if (d.top) 13.dp else 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (!gnomeDeb) Column(Modifier.padding(start = if (d == Distro.UBUNTU) 13.dp else 5.dp, top = if (d.top) 13.dp else 5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             repeat(2) { Box(Modifier.size(9.dp).clip(RoundedCornerShape(2.dp)).background(if (it == 0) d.accent else Color.White.copy(alpha = .85f))) }
         }
     }
