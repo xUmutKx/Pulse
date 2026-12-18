@@ -40,15 +40,16 @@ import java.util.concurrent.ConcurrentHashMap
  * (the frame times Android reports for every Pulse window, the keyboard included), the crash log, and with root or Shizuku Android's own
  * battery record of Pulse (wake locks, jobs, alarms, CPU, estimated power). Everything stays on this phone.
  *
- * On by default in 2.3.1 only; from then on it records only when the person allows it in the setup (or Settings > Monitor).
+ * Off by default; it switches itself on after a crash or a freeze of Pulse (or when the person turns it on in the setup or Settings > Monitor).
  */
 object PulseDiag {
-    private const val DEFAULT_ON_VERSION = "2.3.1"
     private fun sp(c: Context) = c.getSharedPreferences("pulse_diag", Context.MODE_PRIVATE)
     private fun ver(c: Context): String = runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName ?: "" }.getOrDefault("")
 
     @Volatile private var cached: Boolean? = null
-    fun on(c: Context): Boolean = cached ?: sp(c).getBoolean("on", runCatching { ver(c) == DEFAULT_ON_VERSION }.getOrDefault(false)).also { cached = it }
+    fun on(c: Context): Boolean = cached ?: sp(c).getBoolean("on", false).also { cached = it }
+    /** Off by default: a crash or a freeze switches the record on by itself, so what comes after it is written down. */
+    fun onError(c: Context) { if (!on(c)) runCatching { cached = true; sp(c).edit().putBoolean("on", true).putBoolean("auto", true).commit() } }
     fun setOn(c: Context, v: Boolean) { cached = v; sp(c).edit().putBoolean("on", v).apply(); if (!v) FrameWatch.clear(c) }
     /** The default the setup's question starts from. */
     fun defaultOn(c: Context): Boolean = on(c)

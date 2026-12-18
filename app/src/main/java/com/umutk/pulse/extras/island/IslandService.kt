@@ -62,6 +62,8 @@ class IslandListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val imp = runCatching { currentRanking.let { r -> android.service.notification.NotificationListenerService.Ranking().also { x -> r.getRanking(sbn.key, x) }.importance } }.getOrDefault(3)
         IslandService.live?.let { it.light(sbn, imp); it.onNotification(sbn, imp) }
+        // a one-time code in any notification reaches the keyboard's bar, whichever Pulse listener is on
+        if (sbn.packageName != packageName) runCatching { val e = sbn.notification.extras; com.umutk.pulse.extras.keyboard.KbOtp.onNotification(this, sbn.packageName, (e.getCharSequence("android.title")?.toString().orEmpty() + " " + e.getCharSequence("android.text")?.toString().orEmpty() + " " + e.getCharSequence("android.bigText")?.toString().orEmpty())) }
     }
     override fun onNotificationRemoved(sbn: StatusBarNotification) { IslandService.live?.let { it.remove("n:" + sbn.key); it.led?.remove(sbn.key); com.umutk.pulse.extras.island.ess.EssSources.onRemoved(it, sbn.key); it.countUnread() } }
 }

@@ -357,41 +357,47 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Google Drive without Google apps, with Shared with me and Docs as Office files.", "Google uygulamasız Google Drive; Benimle paylaşılanlar ve Dokümanlar Office dosyası olarak."),
+        tr("One Google sign-in for all of Pulse; the sign-in page opens again.", "Tüm Pulse için tek Google girişi; giriş sayfası yine açılıyor."),
+        tr("Pin a connection to the side menu and the home page.", "Bir bağlantıyı yan menüye ve ana sayfaya sabitle."),
+        tr("Broken storage folders are read through root, with a Repair button.", "Bozuk depolama klasörleri root ile okunuyor, Onar düğmesiyle."),
+        tr("App icons and previews in storage lists, select all.", "Depolama listelerinde uygulama simgeleri ve önizlemeler, tümünü seç."),
+        tr("The recycle bin is off by default.", "Çöp kutusu varsayılan olarak kapalı."),
+    )),
+    Triple("person", tr("Contacts", "Kişiler"), listOf(
+        tr("WhatsApp photos: progress bar and each contact as it is done.", "WhatsApp fotoğrafları: ilerleme çubuğu ve her kişi tek tek."),
+    )),
+    Triple("edit", tr("Keyboard", "Klavye"), listOf(
+        tr("One-time codes come on their own as a paste chip, in every field.", "Tek kullanımlık kodlar kendiliğinden yapıştırma çipi olarak geliyor, her alanda."),
+        tr("Quick paste covers every folder and file type; typing is lighter.", "Hızlı yapıştırma tüm klasör ve dosya türlerinde; yazmak daha hafif."),
+    )),
     Triple("globe", tr("Maps", "Harita"), listOf(
-        tr("The tools fold into one small button; the bus button is back; two fingers tilt the map again.", "Araçlar tek küçük tuşta toplandı; otobüs tuşu geri geldi; iki parmakla eğme yine çalışıyor."),
-        tr("Istanbul's metro, Marmaray, tram and funicular lines are in the transit panel; stops have no operator mark each.", "İstanbul'un metro, Marmaray, tramvay ve füniküler hatları toplu taşıma panelinde; duraklarda işletme yazısı yok."),
-        tr("Search shows nearby places as pins; the place card is simpler, with stops and leave time under the plan button.", "Arama yakındaki yerleri pin olarak gösteriyor; yer kartı sade, durak ve çıkış saati plan tuşunda."),
-        tr("Save an area: pick it first, then download, with pause and cancel.", "Bölgeyi kaydet: önce alanı seç, sonra indir; duraklatma ve iptal var."),
-        tr("City transit data takes far less space.", "Şehir toplu taşıma verisi çok daha az yer kaplıyor."),
+        tr("Real operator logos; Istanbul ferries; intercity trains, coaches and ferries.", "Gerçek işletme logoları; İstanbul vapurları; şehirlerarası tren, otobüs ve feribot."),
+        tr("Style previews and pure black AMOLED.", "Stil önizlemeleri ve saf siyah AMOLED."),
     )),
     Triple("camera", tr("Camera", "Kamera"), listOf(
-        tr("The zoom pill shows the real zoom; the strip is Pro, Photo, Video and More.", "Zoom düğmesi gerçek yakınlaştırmayı gösteriyor; şerit Pro, Fotoğraf, Video ve Daha fazla."),
+        tr("Expert RAW saves DNG and JPEG apart; the thumbnail opens Pulse's viewer.", "Expert RAW, DNG ve JPEG'i ayrı kaydediyor; küçük resim Pulse görüntüleyicisini açıyor."),
     )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Going back keeps the folder's order and place.", "Geri dönünce klasörün sırası ve yeri korunuyor."),
-        tr("Pulse Files in every app's Open from list, with previews.", "Pulse Dosyalar her uygulamanın Şuradan aç listesinde, önizlemeleriyle."),
-        tr("Hold Delete to lock a file against deletion; hold it again to unlock.", "Sil'e basılı tutunca dosya silinmeye karşı kilitlenir; yine basılı tutunca kilit açılır."),
+    Triple("image", tr("Photos", "Fotoğraflar"), listOf(
+        tr("Years, Months, Days and All, pinch between them.", "Yıllar, Aylar, Günler ve Tümü; parmakla geçiş."),
     )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("A one-time code stands in the bar like a word; one tap types it.", "Tek kullanımlık kod çubukta kelime gibi duruyor; tek dokunuşla yazılıyor."),
-        tr("Slide onto a key's pop-up to pick the entry under your finger.", "Tuşun açılır balonuna kaydırınca parmağının altındaki seçiliyor."),
+    Triple("play", tr("Game Hub", "Oyun Merkezi"), listOf(
+        tr("No black flash at boot; covers come after the opening.", "Açılışta siyah yanıp sönme yok; kapaklar açılıştan sonra iniyor."),
     )),
     Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Karaoke button beside Share in the lyrics, in every player look.", "Karaoke tuşu sözlerde Paylaş'ın yanında, her oynatıcı görünümünde."),
-        tr("Clips, artist pictures and covers live in Download/Pulse/Data, not app data.", "Klipler, sanatçı resimleri ve kapaklar uygulama verisinde değil, Download/Pulse/Data'da."),
+        tr("Karaoke no longer stutters.", "Karaoke artık takılmıyor."),
     )),
-    Triple("play", tr("YTXTube", "YTXTube"), listOf(
-        tr("A slow scroll on Home no longer jumps as new cards come in.", "Ana sayfada yavaş kaydırınca yeni kartlar gelirken artık takılmıyor."),
+    Triple("bell", tr("Notifications without Google", "Google'sız bildirimler"), listOf(
+        tr("New page: push status, keep apps awake, slim Play services.", "Yeni sayfa: bildirim durumu, uygulamaları uyanık tut, Play hizmetlerini incelt."),
+        tr("Google sign-in approvals: codes, accounts and 2-Step shortcuts.", "Google giriş onayları: kodlar, hesaplar ve 2 Adım kısayolları."),
     )),
-    Triple("game", tr("Game Hub", "Oyun Merkezi"), listOf(
-        tr("Pictures and game packs live outside app data too.", "Resimler ve oyun paketleri de uygulama verisinin dışında."),
-    )),
-    Triple("home", tr("Launcher", "Başlatıcı"), listOf(
-        tr("The edge panel follows your finger.", "Kenar paneli parmağını takip ediyor."),
-        tr("Supernova's default wallpaper is the mountain; picking a look opens the launcher.", "Supernova'nın varsayılan duvar kâğıdı dağ; görünüm seçince başlatıcı açılıyor."),
-    )),
-    Triple("robot", tr("Pulse AI", "Pulse AI"), listOf(
-        tr("Models open again; More models lists the newest ones.", "Modeller yine açılıyor; Daha fazla model en yenileri listeliyor."),
+    Triple("apps", tr("More", "Diğer"), listOf(
+        tr("Panels: an unseen handle never lights up.", "Paneller: görünmeyen tutamaç yanmıyor."),
+        tr("Downloaded data lives in Download/Pulse/Data.", "İndirilen veriler Download/Pulse/Data'da."),
+        tr("Voice recorder lists only its own recordings.", "Ses kaydedici yalnız kendi kayıtlarını listeliyor."),
+        tr("VoxelCraft: a small top-down window under trees.", "VoxelCraft: ağaç altında küçük üstten pencere."),
+        tr("Diagnostics are off by default and switch on after a crash.", "Tanılama varsayılan kapalı, çökmeden sonra açılıyor."),
     )),
 )
 

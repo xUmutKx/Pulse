@@ -17,7 +17,9 @@ object CrashSaver {
     fun install(app: Context) {
         val prev = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { t, e ->
-            if (runCatching { com.umutk.pulse.features.PulseDiag.on(app) }.getOrDefault(false)) runCatching { write(app, t, e) }
+            // the crash itself is always written (the log is read to fix it), and the record switches on after it
+            runCatching { write(app, t, e) }
+            runCatching { com.umutk.pulse.features.PulseDiag.onError(app) }
             prev?.uncaughtException(t, e)
         }
         // the main process also reads, at every start, why the Pulse processes died since last time (a crash while the app was closed, a native crash, a hang, a kill for memory)
@@ -95,6 +97,7 @@ object CrashSaver {
         }
         // a freeze (ANR) or a native crash of a Pulse process asks for a report on the next screen too, like a Java crash does
         list.lastOrNull { (it.reason == 6 || it.reason == 5) && it.processName.startsWith(app.packageName) }?.let { e ->
+            runCatching { com.umutk.pulse.features.PulseDiag.onError(app) }
             val trace = runCatching { e.traceInputStream?.use { it.readBytes().take(8000).toByteArray().toString(Charsets.ISO_8859_1) } }.getOrNull().orEmpty()
                 .filter { it == '\n' || it == '\t' || it in ' '..'~' }.lines().filter { it.isNotBlank() }.take(30).joinToString("\n")
             runCatching {

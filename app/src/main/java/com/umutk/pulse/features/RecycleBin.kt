@@ -61,6 +61,8 @@ object RecycleBin {
     fun trash(f: File): Boolean = runCatching {
         // locked against deletion: it stays where it is
         if (FilesKeep.blocked(listOf(f)).isNotEmpty()) return@runCatching false
+        // the bin is off (the default): the file is deleted for good, nothing piles up in the bin
+        if (!FilesPrefs.recycle && !com.umutk.pulse.Opt.recycle) return@runCatching f.deleteRecursively()
         val d = dir().apply { mkdirs() }
         val t = File(d, "${System.currentTimeMillis()}-0-${f.name}")
         if (!f.renameTo(t)) { if (!f.copyRecursively(t, true)) return@runCatching false; f.deleteRecursively() }

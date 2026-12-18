@@ -2770,9 +2770,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // the copied item in the right slot: held, a preview opens above the bar (the text in full, the picture bigger, the video playing)
         val sl = st.slots.getOrNull(i).orEmpty()
         if (sl.startsWith("\u0002")) { st.previewList = if (shotGroup.size > 1) shotGroup.map { it.path } else emptyList(); st.previewPath = shotItem?.image ?: shotVideo?.path ?: ""; st.previewShot = true; return }
-        if (sl.startsWith("\u0001")) { quickClip?.let { st.previewText = it; return } }
         // the one-time code is no word to block or look up
-        if (i == 1 && otpShown != null && w == otpShown) return
+        if (i == OTP_SLOT && otpShown != null && w == otpShown) return
+        if (sl.startsWith("\u0001")) { quickClip?.let { st.previewText = it; return } }
         if (KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(w)) {
             val query = word.toString().ifBlank { prevWord.orEmpty() }
             if (query.isNotBlank()) {
@@ -2910,7 +2910,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         // the one-time code in the middle: written as it is (no space after it, the digits already typed for it are taken over), then gone
         otpShown?.let { otp ->
-            if (i == 1 && slotWords.getOrNull(1) == otp && st.slots.getOrNull(1) == otp) {
+            if (i == OTP_SLOT && slotWords.getOrNull(OTP_SLOT) == otp) {
                 val c = currentInputConnection ?: return
                 finishWord("", false)
                 val typed = typedDigits().takeIf { it.isNotEmpty() && otp.startsWith(it) }
@@ -4283,26 +4283,28 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return true
     }
 
-    /** The one-time code the bar shows in its middle place now (null: none). */
+    /** The one-time code the bar shows now (null: none), in place [OTP_SLOT]. */
     private var otpShown: String? = null
+    private val OTP_SLOT = 2
 
     /** The digits typed at the end of the text before the cursor (the start of a code typed by hand). */
     private fun typedDigits(): String = currentInputConnection?.getTextBeforeCursor(12, 0)?.toString().orEmpty().takeLastWhile(Char::isDigit)
 
     /**
-     * A fresh one-time code goes into the middle place of the bar as a plain word (the way words and e-mail addresses are offered), not as a clipboard chip.
-     * Offered while no word is being typed, or while the digits typed so far are its start; not once it is written in full.
+     * A fresh one-time code (an SMS, a notification or a copy, read in the background) is offered at the right end of the bar the way a copy is, with the clipboard
+     * mark: in every field (a number or password box too), whether a word is being typed or not; not once it is written in full.
      */
     private fun showOtp(): Boolean {
-        if (currentInputConnection == null || !KeyboardPrefs.otpOn || word.isNotEmpty() || st.plain) return false
+        if (currentInputConnection == null || !KeyboardPrefs.otpOn || st.incognito) return false
         val otp = KbOtp.fresh() ?: return false
         val typed = typedDigits()
-        if (typed == otp || (typed.isNotEmpty() && !otp.startsWith(typed))) return false
+        if (typed == otp || (typed.isNotEmpty() && word.isEmpty() && !otp.startsWith(typed))) return false
         val n = maxOf(3, slotWords.size)
         val w = Array(n) { slotWords.getOrElse(it) { "" } }
         val sl = MutableList(n) { st.slots.getOrElse(it) { "" } }
-        // the word in the middle gives way (the chips at the sides keep their own text and place)
-        w[1] = otp; sl[1] = otp
+        // a word at the right end moves to the left one when that is free; the code takes the right end
+        if (sl[2].isNotBlank() && !sl[2].startsWith("\u0001") && sl[0].isBlank()) { w[0] = w[2]; sl[0] = sl[2] }
+        w[OTP_SLOT] = otp; sl[OTP_SLOT] = "\u0001$otp"
         slotWords = w; st.slots = sl
         otpShown = otp
         return true

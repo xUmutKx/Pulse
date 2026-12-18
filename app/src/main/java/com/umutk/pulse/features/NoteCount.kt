@@ -15,6 +15,7 @@ class NoteCounter : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         com.umutk.pulse.extras.launcher.LauncherBadges.request(this, sbn)
         if (sbn == null || sbn.packageName == packageName || sbn.isOngoing) return
+        runCatching { val e = sbn.notification.extras; com.umutk.pulse.extras.keyboard.KbOtp.onNotification(this, sbn.packageName, (e.getCharSequence("android.title")?.toString().orEmpty() + " " + e.getCharSequence("android.text")?.toString().orEmpty() + " " + e.getCharSequence("android.bigText")?.toString().orEmpty())) }
         val p = getSharedPreferences(NoteCount.PREFS, Context.MODE_PRIVATE)
         val k = NoteCount.key()
         p.edit().putInt(k, p.getInt(k, 0) + 1).apply()

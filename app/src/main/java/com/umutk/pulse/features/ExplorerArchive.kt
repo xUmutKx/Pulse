@@ -1440,8 +1440,8 @@ object FilesPrefs {
     var lastDir by mutableStateOf("")
     /** How see-through the glass window is, 10..95 %; -1 = the look's own amount (the default, unchanged). */
     var glassAmt by mutableStateOf(-1)
-    /** Deleted files go to the bin first (on by default). Files keeps its own switch: the standalone app never loads Pulse's settings, so it always deleted for good. */
-    var recycle by mutableStateOf(true)
+    /** Deleted files go to the bin first (off by default: deleted for good). Files keeps its own switch: the standalone app never loads Pulse's settings, so it always deleted for good. */
+    var recycle by mutableStateOf(false)
     var glass by mutableStateOf(true)        // the standalone app is see-through (blurred behind) in the glass looks (Windows 11); off: opaque
     var analysis by mutableStateOf(false)    // the folder sizes / file types / cleanup icons in the header (the menu and the home page reach them anyway)
     var radius by mutableStateOf(1)          // card corner radius: small / medium / large
@@ -1460,7 +1460,7 @@ object FilesPrefs {
         if (loaded) return
         loaded = true
         val p = sp(c)
-        recycle = com.umutk.pulse.ownPrefs(c, "pulse_settings").getBoolean("files_recycle", true)
+        recycle = com.umutk.pulse.ownPrefs(c, "pulse_settings").getBoolean("files_recycle2", false)
         start = p.getString("ex_start", "") ?: ""; hidden = p.getBoolean("ex_hidden", false); grid = p.getBoolean("ex_grid", false); columnsAll = p.getBoolean("ex_columns_all", false); if (!p.getBoolean("ex_columns_v2", false)) p.edit().putBoolean("ex_columns", true).putBoolean("ex_columns_v2", true).apply(); columns = p.getBoolean("ex_columns", true); selIcons = p.getBoolean("ex_selicons", true)
         icon = p.getInt("ex_icon", 1); confirm = p.getBoolean("ex_confirm", true); ext = p.getBoolean("ex_ext", true); sort = p.getInt("ex_sort_all", 0)
         stdFolders = p.getBoolean("ex_std", true); bookmarks = p.getBoolean("ex_bm", true); barMarks = p.getBoolean("ex_barmarks", false); menuActs = (p.getString("ex_menuacts", MENU_DEFAULT) ?: MENU_DEFAULT).let { m ->
@@ -1707,7 +1707,7 @@ fun FilesSettings() {
             SwRow(tr("Confirm before delete", "Silmeden önce sor"), "delete", fp.confirm) { fp.confirm = it }
             // the recycle bin switch: same Opt.recycle and "recycle" pref as before, written without Opt.save (that would write Pulse's other settings)
             SwRow(tr("Recycle bin", "Çöp kutusu"), "recycle", FilesPrefs.recycle, tr("Deleted files wait there; off deletes for good", "Silinen dosyalar orada bekler; kapalıyken kalıcı silinir")) {
-                FilesPrefs.recycle = it; com.umutk.pulse.ownPrefs(ctx, "pulse_settings").edit().putBoolean("files_recycle", it).apply()
+                FilesPrefs.recycle = it; com.umutk.pulse.ownPrefs(ctx, "pulse_settings").edit().putBoolean("files_recycle2", it).apply()
             }
             if (FilesPrefs.recycle && hit(tr("Open Recycle bin", "Çöp kutusunu aç"))) Row(Modifier.fillMaxWidth().clickable { openTool("recycle") }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ic("recycle")

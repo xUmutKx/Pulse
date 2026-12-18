@@ -1,5 +1,6 @@
 package com.umutk.pulse
 
+import androidx.compose.animation.core.animateFloat
 import android.Manifest
 import android.app.DatePickerDialog
 import android.content.Context
@@ -1331,7 +1332,7 @@ private fun CtWaDialog(busy: Boolean, step: CtWaStep, log: List<Pair<String, Int
                         if (frac >= 0f) Box(Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(ctAcc))
                         else {
                             val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "wa")
-                            val x by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100)), label = "wa")
+                            val x by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween<Float>(1100)), label = "wa")
                             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
                                 Box(Modifier.padding(start = maxWidth * (x * .7f)).width(maxWidth * .3f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(ctAcc))
                             }
