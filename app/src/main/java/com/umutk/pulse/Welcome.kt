@@ -366,6 +366,8 @@ private val WHATS_NEW = listOf(
     "search" to tr("Circle to Search: works out what the picture is first; pick the AI (Google, Pulse AI, ChatGPT, DeepSeek) and your own instruction in Settings.", "Daire Çiz ve Ara: önce görselin ne olduğunu buluyor; yapay zekâ (Google, Pulse AI, ChatGPT, DeepSeek) ve kendi talimatın Ayarlar'da."),
     "apps" to tr("Linux looks: Debian's GNOME 48, a software store, Update Manager, text editor, disk usage, screenshot tool and clipboard history.", "Linux görünümleri: Debian'da GNOME 48, yazılım mağazası, Güncelleme Yöneticisi, metin düzenleyici, disk kullanımı, ekran görüntüsü ve pano geçmişi."),
     "home" to tr("Launcher: phone apps open as the look's own windows (root or Shizuku); the home icon menu has fewer icons.", "Başlatıcı: telefon uygulamaları görünümün kendi pencerelerinde açılıyor (root veya Shizuku); ana ekran ikon menüsü sadeleşti."),
+    "robot" to tr("Desktop assistant: a dog, cat, robot, owl or Ember the dragon (Kali's) walks your Windows or Linux desktop and answers with Pulse AI.", "Masaüstü yardımcısı: köpek, kedi, robot, baykuş ya da ejderha Ember (Kali'nin) Windows ve Linux masaüstünde geziyor, Pulse AI ile cevap veriyor."),
+    "store" to tr("Punk Store: asks for notifications once; Wishlist and Recent widgets.", "Punk Store: bildirim iznini bir kez soruyor; İstek listesi ve Son eklenenler widget'ları."),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
