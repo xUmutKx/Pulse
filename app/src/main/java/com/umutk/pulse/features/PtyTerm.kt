@@ -491,8 +491,9 @@ private fun PtyPane(tab: PtyTerm.Tab, textPx: Int, scheme: IntArray, keys: PtyKe
                 override fun logStackTraceWithMessage(tag: String?, message: String?, e: Exception?) {}
                 override fun logStackTrace(tag: String?, e: Exception?) {}
             })
-            setTypeface(typeface)
+            // the size first: it makes the renderer, which setTypeface then reads
             setTextSize(textPx)
+            setTypeface(typeface)
             tag = textPx
             attachSession(tab.session)
             PtyTerm.bind(tab.session, this)
