@@ -19,7 +19,8 @@ Windows 95 to 11, Material and AMOLED looks for Android, with its own launcher, 
 > - **Maps**: stop arrivals, a home screen widget, on-duty pharmacy search, voice search, wheelchair and bike routes with climbs, speed warning and junction view.
 > - **Maps**: AFAD assembly areas, air quality and pollen, road reports, WhatsApp shared locations and Android Auto.
 > - **Transit cards**: sign in to your Kentkart account city by city and see your cards' balances, with a low-balance warning; NFC cards open with a key file.
-> - **Files**: connect to SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos and Telegram; fonts, SQLite and certificates open inside Files.
+> - **Files**: connect to SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos and Telegram; fonts, SQLite and certificates open inside Files; hold Copy to copy a path or tree, hold sort for folder sizes.
+> - **Circle to Search**: works out what the picture is first; pick the AI (Google, Pulse AI, ChatGPT, DeepSeek) and your own instruction in Settings.
 > - **Linux looks**: Debian's GNOME 48; a software store, Update Manager, text editor, disk usage, screenshot tool and clipboard history.
 > - **Launcher**: phone apps open as the look's own windows (root or Shizuku); a simpler home icon menu.
 
