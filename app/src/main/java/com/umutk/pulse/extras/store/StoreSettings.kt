@@ -75,10 +75,16 @@ fun StoreSettingsScreen(modules: List<ExtraModule>, onBack: () -> Unit) {
                 }
             }
             SRow("settings", tr("Auto-update", "Otomatik güncelle"), "", { StoreInstaller.setAutoAll(ctx, !auto); tick++ }, { PSwitch(auto, { StoreInstaller.setAutoAll(ctx, it); tick++ }) })
-            SRow("folder", tr("Install location", "Kurulum yeri"), if (loc == 0) tr("Shared storage", "Paylaşılan depolama") else tr("Private storage", "Özel depolama"), { open = if (open == "loc") "" else "loc" }) {
+            val outName = tr("Download/Pulse (outside app data)", "Download/Pulse (uygulama verisi dışında)")
+            val appName = tr("App folder (Android/data)", "Uygulama klasörü (Android/data)")
+            val privName = tr("Private storage", "Özel depolama")
+            var moving by remember { mutableStateOf(false) }
+            fun move(to: Int) { if (moving) return; moving = true; Thread { StoreInstaller.setLocation(ctx.applicationContext, to); android.os.Handler(android.os.Looper.getMainLooper()).post { moving = false; tick++ } }.start() }
+            SRow("folder", tr("Install location", "Kurulum yeri"), if (moving) tr("Moving…", "Taşınıyor…") else when (loc) { 2 -> outName; 1 -> privName; else -> appName }, { open = if (open == "loc") "" else "loc" }) {
                 if (open == "loc") {
-                    Opt(tr("Shared storage", "Paylaşılan depolama"), loc == 0) { StoreInstaller.setLocation(ctx, 0); tick++ }
-                    Opt(tr("Private storage", "Özel depolama"), loc == 1) { StoreInstaller.setLocation(ctx, 1); tick++ }
+                    if (com.umutk.pulse.Compat.isStorageManager()) Opt(outName, loc == 2) { move(2) }
+                    Opt(appName, loc == 0) { move(0) }
+                    Opt(privName, loc == 1) { move(1) }
                 }
             }
             SRow("delete", tr("Clear cache", "Önbelleği temizle"), formatMb(cache), {

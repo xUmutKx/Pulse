@@ -134,6 +134,7 @@ private fun whatIs(group: String, name: String): String = when {
     name == "lyrics-cache" || name == "lyrics-hits" || name == "lyrics" || name == "lyrics-search" ->
         tr("Old lyrics copies, now kept beside the songs", "Eski söz kopyaları, artık şarkıların yanında")
     name == "covers" -> tr("Book covers", "Kitap kapakları")
+    name == "music_covers" -> tr("Album covers of your songs, one file per picture (songs of one album share it)", "Şarkılarının albüm kapakları, her resim tek dosya (bir albümün şarkıları paylaşır)")
     name == "video_net" -> tr("Videos streamed from the net, for a quick replay", "Ağdan oynatılan videolar (hızlı tekrar için)")
     name == "thumbs" -> tr("Small pictures of files and music", "Dosya ve müzik küçük resimleri")
     name == "mediatools" -> tr("Temporary files of the media tools", "Medya araçlarının geçici dosyaları")
@@ -171,6 +172,20 @@ fun StorageCard() {
                 "Pulse'ın veri ve önbelleğinin yeri ve her parçanın ne için olduğu. Yol uygulamanın kendi klasörü içindedir."),
             color = T.sub, fontSize = 12.sp,
         )
+        // music extras (Canvas clips, artist pictures, covers) and Game Hub's pictures and games: outside app data (Download/Pulse/Data) by default
+        var place by remember { mutableIntStateOf(BigFiles.place(ctx)) }
+        var moving by remember { mutableStateOf(false) }
+        Text(tr("Music and Game Hub files", "Müzik ve Game Hub dosyaları"), color = T.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 6.dp))
+        if (moving) Text(tr("Moving…", "Taşınıyor…"), color = T.sub, fontSize = 12.sp)
+        listOf(0 to tr("Download/Pulse/Data (outside app data)", "Download/Pulse/Data (uygulama verisi dışında)"), 1 to tr("Inside app data", "Uygulama verisinin içinde")).forEach { (v, label) ->
+            val pick = { if (!moving && v != place) { place = v; moving = true; Thread { BigFiles.setPlace(ctx.applicationContext, v); com.umutk.pulse.extras.store.StoreInstaller.setLocation(ctx.applicationContext, if (v == 0) 2 else 0); android.os.Handler(android.os.Looper.getMainLooper()).post { moving = false; reload++ } }.start() } }
+            Row(Modifier.fillMaxWidth().clickable { pick() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                PRadio(place == v) { pick() }
+                Spacer(Modifier.width(10.dp))
+                Text(label, color = T.text, fontSize = 13.sp)
+            }
+        }
+        if (place == 0 && !Compat.isStorageManager()) Text(tr("Needs All files access; until then they stay inside app data.", "Tüm dosyalara erişim gerekir; o zamana kadar uygulama verisinde kalır."), color = T.sub, fontSize = 11.sp)
         val list = rows
         if (list == null) {
             Text(tr("Counting...", "Sayılıyor..."), color = T.sub, fontSize = 13.sp)

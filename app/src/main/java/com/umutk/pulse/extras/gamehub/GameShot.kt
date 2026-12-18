@@ -32,7 +32,7 @@ internal object GameShot {
     private const val W = 400
     private const val H = 600
 
-    private fun dir(c: Context) = File(c.filesDir, "gamehub/shots").apply { mkdirs() }
+    private fun dir(c: Context) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "shots").apply { mkdirs() }
     private fun safe(s: String) = s.replace(Regex("[^A-Za-z0-9_]"), "_")
     private fun sp(c: Context) = c.getSharedPreferences("gameshots", Context.MODE_PRIVATE)
 

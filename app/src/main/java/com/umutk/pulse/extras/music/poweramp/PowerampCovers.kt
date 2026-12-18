@@ -62,21 +62,35 @@ internal object PowerampCovers {
     /** One search result: a 100 px thumbnail and the 600 px artwork, with the artist and the album or song name it belongs to (to check a match). */
     class Hit(val thumb: String, val big: String, val artist: String = "", val name: String = "")
 
-    private fun fileFor(c: Context, path: String): File {
-        val hash = MessageDigest.getInstance("SHA-1").digest(path.toByteArray()).joinToString("") { "%02x".format(it) }
-        return File(File(c.filesDir, "covers"), "$hash.jpg")
+    /**
+     * The covers are kept once per picture: songs of one album that share the same art point to one file (art/<content hash>.jpg) through a tiny
+     * <song hash>.ref note, so twenty songs of an album take one picture, not twenty. The folder lives outside app data (BigFiles, "music_covers").
+     * Covers of older builds (covers/<song hash>.jpg in the app's files, one copy per song) are folded in once by [tidy].
+     */
+    private fun hashOf(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun hashOf(b: ByteArray) = MessageDigest.getInstance("SHA-1").digest(b).joinToString("") { "%02x".format(it) }
+    private fun dir(c: Context) = com.umutk.pulse.BigFiles.dir(c, "music_covers")
+    private fun art(c: Context) = File(dir(c), "art")
+    private fun legacy(c: Context) = File(c.filesDir, "covers")
+    private val SONG = Regex("^[0-9a-f]{40}$")
+
+    /** The cover file of [path], or null when none was picked or found. */
+    private fun fileFor(c: Context, path: String): File? {
+        val h = hashOf(path)
+        File(dir(c), "$h.ref").takeIf { it.isFile }?.let { r -> runCatching { File(art(c), r.readText().trim()) }.getOrNull()?.takeIf { it.isFile }?.let { return it } }
+        return File(legacy(c), "$h.jpg").takeIf { it.isFile }
     }
 
     /** The saved cover picture of [path] as a file, or null when there is none. */
-    fun jpgOf(c: Context, path: String): File? = fileFor(c, path).takeIf { it.isFile }
+    fun jpgOf(c: Context, path: String): File? = fileFor(c, path)
 
     /** The saved cover of [path], or null when none was picked (or the file no longer decodes). */
     fun saved(c: Context, path: String): ImageBitmap? =
-        fileFor(c, path).takeIf { it.isFile }?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
+        fileFor(c, path)?.let { BitmapFactory.decodeFile(it.path)?.asImageBitmap() }
 
     /** The saved cover at most about 512 px, for the song lists: a full-size picture takes megabytes for each row on screen. */
     fun savedSmall(c: Context, path: String): ImageBitmap? {
-        val f = fileFor(c, path).takeIf { it.isFile } ?: return null
+        val f = fileFor(c, path) ?: return null
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(f.path, o)
         var s = 1
@@ -84,41 +98,83 @@ internal object PowerampCovers {
         return BitmapFactory.decodeFile(f.path, BitmapFactory.Options().apply { inSampleSize = s })?.asImageBitmap()
     }
 
+    /** A picture at most 512 px, as a JPEG of quality 80 (the lists never show more); the bytes as they are when that is not smaller. */
+    private fun small(jpg: ByteArray): ByteArray = runCatching {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(jpg, 0, jpg.size, o)
+        var ss = 1; while (maxOf(o.outWidth, o.outHeight) / (ss * 2) >= 512) ss *= 2
+        val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size, BitmapFactory.Options().apply { inSampleSize = ss }) ?: return@runCatching null
+        val side = maxOf(bmp.width, bmp.height)
+        val out = if (side > 512) android.graphics.Bitmap.createScaledBitmap(bmp, bmp.width * 512 / side, bmp.height * 512 / side, true) else bmp
+        val bo = java.io.ByteArrayOutputStream(); out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, bo)
+        bo.toByteArray().takeIf { it.size < jpg.size }
+    }.getOrNull() ?: jpg
+
+    /** Keeps [bytes] once (art/<content hash>.jpg) and points [h] (a song's hash) at it. */
+    @Synchronized
+    private fun keep(c: Context, h: String, bytes: ByteArray) {
+        val name = hashOf(bytes) + ".jpg"
+        val blob = File(art(c), name)
+        if (!blob.isFile) { blob.parentFile?.mkdirs(); val tmp = File(blob.path + ".part"); tmp.writeBytes(bytes); tmp.renameTo(blob) }
+        File(dir(c), "$h.ref").apply { parentFile?.mkdirs() }.writeText(name)
+        File(legacy(c), "$h.jpg").delete()
+    }
+
     fun save(c: Context, path: String, jpg: ByteArray) {
-        val f = fileFor(c, path)
-        f.parentFile?.mkdirs()
-        // the pictures found online come at 600 px and 100-200 KB each: they are kept at 512 px, a JPEG of about 50 KB (the lists never show more)
-        val small = runCatching {
-            val bmp = BitmapFactory.decodeByteArray(jpg, 0, jpg.size) ?: return@runCatching null
-            val side = maxOf(bmp.width, bmp.height)
-            val out = if (side > 512) android.graphics.Bitmap.createScaledBitmap(bmp, bmp.width * 512 / side, bmp.height * 512 / side, true) else bmp
-            val bo = java.io.ByteArrayOutputStream(); out.compress(android.graphics.Bitmap.CompressFormat.JPEG, 80, bo)
-            bo.toByteArray().takeIf { it.size < jpg.size }
-        }.getOrNull()
-        f.writeBytes(small ?: jpg)
+        // the pictures found online come at 600 px and 100-200 KB each: they are kept at 512 px, a JPEG of about 50 KB
+        keep(c, hashOf(path), small(jpg))
         forgetArt(path)
         // the cover goes into the song itself (MP3s that can be written); the app keeps its copy only for a song that cannot take it
         runCatching { com.umutk.pulse.extras.music.CoverEmbed.embedSaved(c, path) }
     }
 
-    /** Deletes every saved cover (the ones picked and the ones downloaded) and the "found nothing" marks; the embedded pictures stay. Returns how many files went. */
+    /**
+     * Once per start (off the main thread): the one-copy-per-song covers of older builds become one shared picture each (and shrink to 512 px),
+     * their "found nothing" marks move along, and pictures no song points to any more are deleted. The book covers in the same old folder stay.
+     */
+    @Synchronized
+    fun tidy(c: Context) = runCatching {
+        val old = legacy(c)
+        old.listFiles()?.forEach { f ->
+            val h = f.nameWithoutExtension
+            if (!SONG.matches(h)) return@forEach
+            when (f.extension) {
+                "jpg" -> runCatching { keep(c, h, small(f.readBytes())) }
+                "miss" -> runCatching { val d = File(dir(c), f.name); d.parentFile?.mkdirs(); if (!d.exists()) d.writeText(""); d.setLastModified(f.lastModified()); f.delete() }
+            }
+        }
+        val used = dir(c).listFiles { f -> f.name.endsWith(".ref") }?.mapNotNull { runCatching { it.readText().trim() }.getOrNull() }?.toHashSet() ?: return@runCatching
+        art(c).listFiles()?.forEach { if (it.name !in used) it.delete() }
+    }
+
+    /** Deletes every saved cover (the ones picked and the ones downloaded) and the "found nothing" marks; the embedded pictures stay. Returns how many songs lost one. */
     fun clearAll(c: Context): Int {
-        val dir = File(c.filesDir, "covers")
-        val n = dir.listFiles()?.size ?: 0
-        dir.deleteRecursively()
+        val d = dir(c)
+        var n = d.listFiles { f -> f.name.endsWith(".ref") }?.size ?: 0
+        d.deleteRecursively()
+        legacy(c).listFiles { f -> SONG.matches(f.nameWithoutExtension) }?.forEach { if (it.extension == "jpg") n++; it.delete() }
         com.umutk.pulse.extras.music.forgetAllArt()
         return n
     }
 
+    /** [path] lets go of its saved cover (the shared picture goes at the next [tidy] when no other song points to it). */
+    fun forget(c: Context, path: String) {
+        val h = hashOf(path)
+        File(dir(c), "$h.ref").delete()
+        File(legacy(c), "$h.jpg").delete()
+    }
+
+    private fun missFile(c: Context, path: String) = File(dir(c), hashOf(path) + ".miss")
+
     /** Marker that an online lookup for [path] found nothing; [CoverFetch] retries after a week. */
     internal fun markMiss(c: Context, path: String) {
-        val f = fileFor(c, path).let { File(it.parentFile, it.nameWithoutExtension + ".miss") }
+        val f = missFile(c, path)
         f.parentFile?.mkdirs()
         f.writeText("")
     }
 
     internal fun missTime(c: Context, path: String): Long =
-        fileFor(c, path).let { File(it.parentFile, it.nameWithoutExtension + ".miss") }.takeIf { it.isFile }?.lastModified() ?: 0L
+        missFile(c, path).takeIf { it.isFile }?.lastModified() ?: File(legacy(c), hashOf(path) + ".miss").takeIf { it.isFile }?.lastModified() ?: 0L
 
     /** The pictures the picker has downloaded: each one is fetched once, Apply saves this copy, and closing the picker drops the rest. */
     private val fetched = LinkedHashMap<String, ByteArray>()

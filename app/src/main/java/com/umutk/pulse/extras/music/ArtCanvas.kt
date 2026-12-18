@@ -187,7 +187,7 @@ object ArtCanvas {
     }
 
     /** The short clip kept on the phone for the canvas at [url] (the first seconds, no sound). */
-    fun clipOf(c: Context, url: String): java.io.File = java.io.File(java.io.File(c.filesDir, "canvas_clips").apply { mkdirs() }, Integer.toHexString(url.hashCode()) + "_" + url.length + ".mp4")
+    fun clipOf(c: Context, url: String): java.io.File = java.io.File(com.umutk.pulse.BigFiles.dir(c, "canvas_clips").apply { mkdirs() }, Integer.toHexString(url.hashCode()) + "_" + url.length + ".mp4")
     /** A canvas that hardly moves is kept as one picture instead of a video (less data, less room). */
     fun stillOf(c: Context, url: String): java.io.File = java.io.File(clipOf(c, url).path.removeSuffix(".mp4") + ".jpg")
     /** The canvas to play: its picture or clip on the phone when it has one, else the address. */

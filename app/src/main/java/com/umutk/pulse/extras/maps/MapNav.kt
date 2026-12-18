@@ -228,11 +228,17 @@ object MapNav {
     suspend fun linesIn(id: String, s: Double, w: Double, n: Double, e: Double,
                         routes: String = "bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular"): List<Line> = withContext(Dispatchers.IO) {
         synchronized(cityCache) { cityCache[id] }?.let { return@withContext it }
-        val f = cityDir?.let { java.io.File(it, "city_$id.json") }
-        val kept = f?.takeIf { it.isFile && it.length() > 200 }
+        val f = cityDir?.let { java.io.File(it, "city_$id.tsv.gz") }
+        // the older builds kept the server's whole answer (Ankara: about 6 MB of JSON): it is read once more, kept in the small form and deleted
+        cityDir?.let { java.io.File(it, "city_$id.json") }?.takeIf { it.isFile }?.let { old ->
+            runCatching { linesOf(JSONObject(old.readText()).getJSONArray("elements")) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
+                if (f != null && !f.isFile) runCatching { writeCity(f, l); f.setLastModified(old.lastModified()) } }
+            old.delete()
+        }
+        val kept = f?.takeIf { it.isFile && it.length() > 20 }
         // a kept copy younger than ten days is used as it is
         if (kept != null && System.currentTimeMillis() - kept.lastModified() < 10 * 86_400_000L)
-            runCatching { linesOf(JSONObject(kept.readText()).getJSONArray("elements")) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
+            runCatching { readCity(kept) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
                 synchronized(cityCache) { cityCache[id] = l }; return@withContext l }
         // a whole city is big: the server gets two minutes, and the stops come with their names only
         val q = "[out:json][timeout:150];rel[type=route][route~\"^($routes)$\"]($s,$w,$n,$e)->.r;" +
@@ -240,12 +246,43 @@ object MapNav {
         val fresh = runCatching { Overpass.query(q, 170000) }.getOrNull()
         val l = fresh?.let { txt -> runCatching { linesOf(JSONObject(txt).getJSONArray("elements")) }.getOrNull() }?.takeIf { it.isNotEmpty() }
         if (l != null) {
-            runCatching { f?.parentFile?.mkdirs(); f?.writeText(fresh) }
+            runCatching { f?.let { writeCity(it, l) } }
             synchronized(cityCache) { cityCache[id] = l }
             return@withContext l
         }
         // no answer now: an older kept copy is still better than nothing
-        kept?.let { k -> runCatching { linesOf(JSONObject(k.readText()).getJSONArray("elements")) }.getOrNull() } ?: emptyList()
+        kept?.let { k -> runCatching { readCity(k) }.getOrNull() } ?: emptyList()
+    }
+
+    /**
+     * A city's network kept small: only what the lines need (each stop once, with its id, place and name; each line with its number, name,
+     * operator, kind and the numbers of its stops), as gzipped text. Ankara's 6 MB answer becomes a few hundred KB.
+     */
+    private fun clean(t: String) = t.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ')
+    private fun writeCity(f: java.io.File, lines: List<Line>) {
+        f.parentFile?.mkdirs()
+        val idx = LinkedHashMap<Long, Int>(); val stops = ArrayList<Stop>()
+        lines.forEach { l -> l.stops.forEach { st -> if (st.id !in idx) { idx[st.id] = stops.size; stops += st } } }
+        val tmp = java.io.File(f.path + ".part")
+        java.util.zip.GZIPOutputStream(tmp.outputStream().buffered()).bufferedWriter(Charsets.UTF_8).use { o ->
+            o.write("v1\n")
+            stops.forEach { st -> o.write("S\t${st.id}\t${"%.6f".format(java.util.Locale.ROOT, st.lat)}\t${"%.6f".format(java.util.Locale.ROOT, st.lon)}\t${clean(st.name)}\n") }
+            lines.forEach { l -> o.write("L\t${clean(l.ref)}\t${clean(l.name)}\t${clean(l.operator)}\t${clean(l.kind)}\t${l.stops.joinToString(",") { idx[it.id].toString() }}\n") }
+        }
+        if (!tmp.renameTo(f)) { f.delete(); tmp.renameTo(f) }
+    }
+    private fun readCity(f: java.io.File): List<Line> {
+        val stops = ArrayList<Stop>(); val out = ArrayList<Line>()
+        java.util.zip.GZIPInputStream(f.inputStream().buffered()).bufferedReader(Charsets.UTF_8).useLines { seq ->
+            seq.forEach { ln ->
+                val p = ln.split('\t')
+                when (p[0]) {
+                    "S" -> if (p.size >= 5) stops += Stop(p[1].toLong(), p[4], p[2].toDouble(), p[3].toDouble())
+                    "L" -> if (p.size >= 6) out += Line(p[1], p[2], p[3], p[4], p[5].split(',').mapNotNull { it.toIntOrNull()?.let { i -> stops.getOrNull(i) } })
+                }
+            }
+        }
+        return out
     }
 
     private fun linesOf(el: JSONArray): List<Line> {

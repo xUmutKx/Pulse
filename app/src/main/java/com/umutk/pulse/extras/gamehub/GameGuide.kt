@@ -50,7 +50,7 @@ internal fun prettyName(c: Context, pkg: String, label: String): String {
 
 internal object GameGuide {
     private val busy = ConcurrentHashMap.newKeySet<String>()
-    private fun file(c: Context, pkg: String) = File(c.filesDir, "gamehub/guide_" + pkg.replace('.', '_') + ".txt")
+    private fun file(c: Context, pkg: String) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "guide_" + pkg.replace('.', '_') + ".txt")
 
     /** The guide kept for the game (empty when none). */
     fun cached(c: Context, pkg: String): String = runCatching { file(c, pkg).takeIf { it.isFile }?.readText().orEmpty() }.getOrDefault("")
