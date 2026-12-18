@@ -501,7 +501,9 @@ public final class TerminalView extends View {
     }
 
     public void setTypeface(Typeface newTypeface) {
-        mRenderer = new TerminalRenderer(mRenderer.mTextSize, newTypeface);
+        // before the first setTextSize there is no renderer yet: start from a readable size instead of crashing (NPE on mRenderer.mTextSize)
+        int size = mRenderer != null ? mRenderer.mTextSize : Math.round(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 12, getResources().getDisplayMetrics()));
+        mRenderer = new TerminalRenderer(size, newTypeface == null ? Typeface.MONOSPACE : newTypeface);
         updateSize();
         invalidate();
     }

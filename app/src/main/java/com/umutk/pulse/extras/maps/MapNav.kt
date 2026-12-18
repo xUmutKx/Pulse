@@ -47,7 +47,7 @@ class Leg(val mode: String, val coords: List<DoubleArray>, val line: String = ""
 object MapNav {
     private const val UA = "Pulse-Maps/1.0 (Android)"
 
-    private fun get(url: String): String {
+    internal fun get(url: String): String {
         val c = URL(url).openConnection() as HttpURLConnection
         c.setRequestProperty("User-Agent", UA)
         c.setRequestProperty("Accept-Language", if (tr("en", "tr") == "tr") "tr,en" else "en")
@@ -167,8 +167,13 @@ object MapNav {
                 .apply { if (profile == "bike" && RouteAvoid.bikeLanes) put("costing_options", JSONObject().put("bicycle", JSONObject().put("use_roads", 0.15).put("avoid_bad_surfaces", 0.4))) }
                 .put("directions_options", JSONObject().put("language", tr("en-US", "tr-TR")).put("units", "kilometers"))
             val o = JSONObject(get("https://valhalla1.openstreetmap.de/route?json=" + URLEncoder.encode(req.toString(), "UTF-8")))
-            val trip = o.getJSONObject("trip")
-            if (trip.optInt("status", 0) != 0) return@runCatching null
+            tripRoute(o.getJSONObject("trip"), profile)
+        }.getOrNull()
+    }
+
+    /** A Valhalla trip as a route: its line, its turns (with exits) and its length and time; null for a trip with no answer. */
+    internal fun tripRoute(trip: JSONObject, profile: String): Route? {
+            if (trip.optInt("status", 0) != 0) return null
             val coords = ArrayList<DoubleArray>(); val steps = ArrayList<RouteStep>()
             val legs = trip.getJSONArray("legs")
             for (l in 0 until legs.length()) {
@@ -189,10 +194,10 @@ object MapNav {
                     }
                 }
             }
-            if (coords.size < 2) return@runCatching null
+            if (coords.size < 2) return null
             val sum = trip.getJSONObject("summary")
-            Route(coords, sum.getDouble("length") * 1000, sum.getDouble("time"), steps, profile)
-        }.getOrNull()
+            return Route(coords, sum.getDouble("length") * 1000, sum.getDouble("time"), steps, profile,
+                toll = if (sum.optBoolean("has_toll")) tr("yes", "var") else "")
     }
 
     private fun overpass(q: String): String = Overpass.query(q, 30000)

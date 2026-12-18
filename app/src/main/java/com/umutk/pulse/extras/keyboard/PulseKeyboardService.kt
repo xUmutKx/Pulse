@@ -2172,7 +2172,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (out == typed && KeyboardPrefs.learn && !st.plain && !st.incognito) KeyboardDictionary.learn(this, prevWord2, prevWord, typed)
         prevWord2 = prevWord; prevWord = out
         if (!st.incognito && !st.plain && out.length >= 2 && out.all { it.isLetter() || it == '\'' }) { recentWords.remove(out); recentWords.addFirst(out); while (recentWords.size > 6) recentWords.removeLast() }
-        word.clear(); target = null
+        word.clear(); target = null; caseCycleFor = null
         // typing fast left no time to mend the word: it is mended a moment later, in its place, when nothing new has been started behind it
         if (timedOut && out == typed) lateFix(typed, sep, tail, codeNow, locNow, pwNow, pw2Now, upNow, ctxNow, pending)
         // writing a long message: a word a little further back that was left wrong and has a clear correction is mended now, in its place
@@ -2663,6 +2663,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** the shift is on only because a sentence began (not pressed); the tap that turns it off then counts as the first of a caps-lock double tap */
     private var autoShift = false
     private var autoOffTap = false
+    /** The open word Shift was tapped on (the bar shows its other cases), or null. */
+    private var caseCycleFor: String? = null
 
     override fun shift() {
         // one tap: the next letter is capital; a tap again turns it off. Two quick taps (the second within 400 ms of the first) turn on caps lock; a tap turns it off again.
@@ -2680,6 +2682,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         autoOffTap = wasAuto && st.shift == 0
         autoShift = false
         lastShiftTap = now
+        // the cursor stands at the end of a word: the bar offers that word in the other cases (one tap Selam, caps lock SELAM, and small letters for a word in capitals)
+        caseCycleFor = if (word.isNotEmpty() && word.any { it.isLetter() } && st.shift > 0) word.toString() else null
         // the bar follows the shift key at once: an open word shows (or drops) its capital-letter form, and with no word open the next words (portakal) turn to capitals (Portakal)
         updateSuggestions()
     }
@@ -3003,6 +3007,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         if (word.isNotEmpty()) {
             val typed = word.toString()
+            // one of the cases Shift offered for the word: the word only changes its letters; nothing is learned as a slip, and the shift goes off for the next word
+            if (caseCycleFor == typed && !isEmoji && w != typed && w.lowercase(lang.locale) == typed.lowercase(lang.locale)) {
+                word.clear(); target = null; caseCycleFor = null
+                c.commitText("$w ", 1)
+                if (KeyboardPrefs.learn && !st.plain && !st.incognito) KeyboardDictionary.learn(this, prevWord, w.lowercase(lang.locale))
+                prevWord = w; st.shift = 0; autoShift = false
+                lastCorrection = null; lastWasSpace = true; spaceTap = SystemClock.uptimeMillis(); punctTyped = false
+                afterText(); return
+            }
             // the quoted word at the left is what was typed: a tap keeps it as it is, and it is remembered so it is not mended again
             if (st.slots.getOrNull(i)?.startsWith("\"") == true && w == typed && KeyboardPrefs.learn && !st.incognito && !st.plain && typed.length >= 2 && typed.none { it.isDigit() }) {
                 KeyboardDictionary.learnWord(typed, 3)
@@ -3022,6 +3035,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (KeyboardPrefs.learn && !st.plain && !st.incognito) KeyboardDictionary.learn(this, prevWord, w)
                 prevWord = w
             }
+            // a pick made while Shift waited on this word (its typed form at the left, a corrected one): the shift was for the word, not for the next one
+            if (caseCycleFor == typed) { caseCycleFor = null; if (st.shift > 0) { st.shift = 0; autoShift = false } }
         } else {
             c.commitText(if (isEmoji) "$w " else "$w ", 1)
             if (!isEmoji) prevWord = w
@@ -4322,6 +4337,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         detectLang()
         val typed = word.toString(); val code = st.lang; val l = lang; val prev = prevWord; val prev2 = prevWord2; val up = st.shift > 0
+        // Shift tapped on this open word: the bar holds its other cases (the level says which comes first)
+        val cycle = if (typed.isNotEmpty() && caseCycleFor == typed && st.shift > 0) st.shift else 0
+        if (cycle == 0) caseCycleFor = null
         // the text before the word, for the neural model (the word itself is the open one at the end)
         lmCtx = runCatching { currentInputConnection?.getTextBeforeCursor(160, 0)?.toString().orEmpty().let { b -> if (typed.isNotEmpty() && b.endsWith(typed)) b.dropLast(typed.length) else b } }.getOrDefault("")
         // the touch model needs the touch of every letter and the key positions; a word that was not touched letter by letter is judged without it
@@ -4362,17 +4380,17 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         job = scope.launch {
             // first the completions alone (a prefix look-up, no waiting), then the same with the corrections (from the first letter on: the bar is never behind the typing)
             if (typed.isNotEmpty()) {
-                val q = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc, fast = true) }
+                val q = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc, fast = true, cycle = cycle) }
                 if (word.toString() == typed) { target = q.third; targetFor = typed; val slots = EmojiData.fixedSuggestionSlots(q.second, q.first, KeyboardPrefs.emojiPredictions); slotWords = slots.second; st.slots = slots.first; withPersonal(typed); withFiles(typed); showClipSlot() }
             }
             // the full pass (the corrections) waits for a short pause in the typing: while the letters come fast nothing heavy runs behind them
             kotlinx.coroutines.delay(30)
             if (word.toString() != typed) return@launch
-            val res0 = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc) }
+            val res0 = withContext(Dispatchers.Default) { compute(code, l.locale, typed, prev, up, prev2, tc, cycle = cycle) }
             if (word.toString() != typed) return@launch
             // the middle of the bar is the word the space key will write: a fix the space would not make (not sure enough, typed slowly, undone before) moves to the left,
             // and a fix only the space's own rules find (WM's one-letter fix, several slips) takes the middle
-            val res = if (!autoNow || typed.isEmpty()) res0 else {
+            val res = if (!autoNow || typed.isEmpty() || cycle > 0) res0 else {
                 val dec = withContext(Dispatchers.Default) { runCatching { barDecide(typed, res0.third, res0.second, hybridNow) }.getOrDefault(res0.third) }
                 if (word.toString() != typed) return@launch
                 val recent = dec != null && recentFixed[typed.lowercase(l.locale)]?.let { SystemClock.uptimeMillis() - it < 300_000L } == true
@@ -4395,7 +4413,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 // nothing found for what is being typed (a first word, a name, a word no list knows): the bar is not left empty, it shows the word as typed (a tap keeps it)
                 // and the same word with a capital (a name), so something is always there to tap
                 if (typed.isNotEmpty() && st.slots.all { it.isBlank() }) {
-                    val cap = typed.replaceFirstChar { it.uppercase() }.takeIf { it != typed }.orEmpty()
+                    val cap = typed.replaceFirstChar { it.titlecase(l.locale) }.takeIf { it != typed }.orEmpty()
                     slotWords = arrayOf(typed, cap, "")
                     st.slots = listOf("\"$typed\"", cap, "")
                     target = null
@@ -4609,7 +4627,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun commonNext(code: String, up: Boolean): List<String> {
         val common = if (KeyboardLayouts.dict(code) == "tr") listOf("ve", "bir", "bu") else listOf("the", "to", "and")
         val w = (recentWords.toList().take(3) + common).filter { !KeyboardDictionary.isBanned(it) }.distinct().take(3)
-        return if (up) w.map { it.replaceFirstChar { c -> c.uppercase() } } else w
+        val loc = KeyboardLayouts.lang(code).locale
+        return if (up) w.map { it.replaceFirstChar { c -> c.titlecase(loc) } } else w
     }
 
     /** Two words run together with a slip in one of them: one half a word of the list, the other a near word ("kşabye" -> "kısa bye"). Null when there is no such pair. */
@@ -4647,7 +4666,26 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return prev[b.size] <= k
     }
 
-    private fun compute(code: String, loc: Locale, typed: String, prev: String?, up: Boolean, prev2: String? = null, tc: KeyboardDictionary.TouchCtx? = null, fast: Boolean = false, ctxText: String? = null): Triple<List<String>, Array<String>, String?> {
+    /** The other cases of [w] for a Shift tapped on the open word [typed], in the order the bar shows them (the first takes the middle); a form equal to [typed] is left out. */
+    private fun caseForms(w: String, typed: String, level: Int, loc: Locale): List<String> {
+        val low = w.lowercase(loc)
+        val title = low.replaceFirstChar { it.titlecase(loc) }
+        val upper = w.uppercase(loc)
+        val letters = typed.filter { it.isLetter() }
+        val kind = when {
+            letters.length >= 2 && letters.all { it.isUpperCase() } -> 2
+            letters.firstOrNull()?.isUpperCase() == true -> 1
+            else -> 0
+        }
+        val order = when (kind) {
+            0 -> if (level == 2) listOf(upper, title) else listOf(title, upper)
+            1 -> if (level == 2) listOf(upper, low) else listOf(low, upper)
+            else -> if (level == 2) listOf(low, title) else listOf(title, low)
+        }
+        return order.filter { it != typed }.distinct()
+    }
+
+    private fun compute(code: String, loc: Locale, typed: String, prev: String?, up: Boolean, prev2: String? = null, tc: KeyboardDictionary.TouchCtx? = null, fast: Boolean = false, ctxText: String? = null, cycle: Int = 0): Triple<List<String>, Array<String>, String?> {
         KeyboardDictionary.begin()
         if (typed.isEmpty()) {
             // the next word is chosen by the sentence so far, not only by the last two words: the candidates (the person's own pairs, their words, the language's pairs) are weighed by
@@ -4816,10 +4854,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val mid: String; val left: String; val right: String
         // Shift pressed while the word is open: the middle holds the capital-letter form (the one the correction would give, when there is one), and a tap puts it in
         val loc = lang.locale
-        val capital = up && typed.isNotEmpty() && typed[0].isLetter() && typed[0].isLowerCase()
+        val capital = cycle == 0 && up && typed.isNotEmpty() && typed[0].isLetter() && typed[0].isLowerCase()
         fun capped(w: String) = if (capital) w.replaceFirstChar { it.titlecase(loc) } else w
         // the emojis (two or three) all stand together in the right place; the left and the middle stay words
         val packed = if (emojis.isNotEmpty()) EmojiData.pack(emojis.take(3)) else null
+        // Shift tapped with the cursor at the end of the word: the word typed stays quoted at the left, the middle and the right hold its other cases
+        // (selam: one tap Selam, caps lock SELAM; Selam: small letters or capitals; SELAM: Selam or small letters), Turkish i and ı kept apart (iyi -> İyi, İYİ)
+        if (cycle > 0) {
+            val forms = caseForms(fix?.word?.let { cased(it, typed) } ?: typed, typed, cycle, loc)
+            val m = forms.getOrElse(0) { typed }; val r = forms.getOrElse(1) { "" }
+            if (!fast) { moreOut = emptyList(); moreFor = typed }
+            return Triple(listOf("\"$typed\"", m, r), arrayOf(typed, m, r), fix?.let { cased(it.word, typed) })
+        }
         if (fix != null) { mid = capped(cased(fix.word, typed)); left = "\"$typed\""; right = packed ?: others2.firstOrNull()?.let { cased(it, typed) }.orEmpty() }
         else if (capital) { mid = capped(typed); left = "\"$typed\""; right = packed ?: others2.getOrNull(0)?.let { capped(cased(it, typed)) }.orEmpty() }
         else { mid = typed; left = others2.getOrNull(0)?.let { cased(it, typed) }.orEmpty(); right = packed ?: others2.getOrNull(1)?.let { cased(it, typed) }.orEmpty() }

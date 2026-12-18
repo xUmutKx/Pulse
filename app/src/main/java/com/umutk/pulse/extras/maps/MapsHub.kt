@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -305,6 +306,7 @@ fun MapsHub(back: () -> Unit) {
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { pharms.getOrNull(it) } else null
                 val qk = if (quakes) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 16 * dens, tap.y - 16 * dens, tap.x + 16 * dens, tap.y + 16 * dens), MapQuake.LAYER) }.getOrNull()
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapQuake.last.getOrNull(it) } else null
+                if (route != null && !navigating) RouteAlts.hit(m, tap.x, tap.y, dens)?.let { route = it; return@addOnMapClickListener true }
                 val ovHit = MapOverlays.KINDS.filter { ovOn[it] == true }.firstNotNullOfOrNull { k ->
                     runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 18 * dens, tap.y - 18 * dens, tap.x + 18 * dens, tap.y + 18 * dens), MapOverlays.layer(k)) }.getOrNull()
                         ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapOverlays.last[k]?.getOrNull(it) }
@@ -384,6 +386,7 @@ fun MapsHub(back: () -> Unit) {
             s.addLayer(LineLayer("pulse-route-line", "pulse-route").withProperties(
                 PropertyFactory.lineColor(Expression.switchCase(Expression.has("c"), Expression.toColor(Expression.get("c")), Expression.toColor(Expression.literal(accent)))),
                 PropertyFactory.lineWidth(6f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+            RouteAlts.install(s)
             // the slow and standing stretches of a car route (live traffic from the person's map service)
             s.addSource(GeoJsonSource("pulse-jam", EMPTY))
             s.addLayer(LineLayer("pulse-jam-line", "pulse-jam").withProperties(
@@ -593,6 +596,7 @@ fun MapsHub(back: () -> Unit) {
             val r = if (via.isEmpty()) MapNav.route(a.first, a.second, p.lat, p.lon, profile, heading, leaveAt, avoidTolls)
                 else MapNav.chain(listOf(a) + via.map { it.lat to it.lon } + (p.lat to p.lon), profile, heading, leaveAt, avoidTolls)
             busy = false; route = r; stepIdx = 0; spoken = 0; progress = 0
+            if (r != null && profile == "car" && via.isEmpty()) RouteAlts.load(scope, a.first, a.second, p.lat, p.lon, heading, r) else RouteAlts.clear()
             if (r == null) saveMsg = tr("No route found", "Rota bulunamadı")
             else if (!navigating) map?.let { m ->
                 val b = LatLngBounds.Builder(); r.coords.forEach { b.include(LatLng(it[1], it[0])) }
@@ -613,6 +617,7 @@ fun MapsHub(back: () -> Unit) {
         if (route === r) { cams = c; style?.let { NavExtras.show(it, c) } }
     }
     LaunchedEffect(style) { style?.let { NavExtras.show(it, cams) } }
+    LaunchedEffect(style, route, navigating, RouteAlts.choices) { RouteAlts.show(style, route, navigating) }
 
     // picking a start or a stop: the place opened next goes there, and the destination's route is planned again
     LaunchedEffect(place) {
@@ -1021,7 +1026,8 @@ fun MapsHub(back: () -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     PButton(tr("End", "Bitir"), danger = true) { navigating = false; tts[0]?.stop() }
                 }
-            } else if (p != null) {
+            } else if (p != null && !(searchFocused && androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0)) {
+                // (while the search box has the keyboard the place card steps aside: it was squeezed under the keyboard)
                 // a sheet over the bottom of the map: at most about a third of the screen (the map stays in view above it), the rest
                 // scrolls inside it; the handle (a tap or a drag up) opens it taller
                 val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
@@ -1040,7 +1046,7 @@ fun MapsHub(back: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         // share the place: its name and a link any phone opens
                         Box(Modifier.size(36.dp).clickable {
@@ -1082,14 +1088,23 @@ fun MapsHub(back: () -> Unit) {
                                 MapGlyph(id, if (on) Color.White else ink.copy(alpha = .8f), 22.dp)
                             }
                         }
+                        // car: toll roads on or off in the same row, the ferries and motorways one tap further
+                        if (profile == "car") {
+                            Box(Modifier.size(width = 44.dp, height = 38.dp).clip(RoundedCornerShape(11.dp)).background(if (avoidTolls) T.accent else Color.Transparent).clickable {
+                                avoidTolls = !avoidTolls; RouteAvoid.tolls = avoidTolls; sp.edit().putBoolean("avoid_tolls", avoidTolls).apply()
+                                saveMsg = if (avoidTolls) tr("Avoiding toll roads", "Paralı yollardan kaçılıyor") else tr("Toll roads allowed", "Paralı yollar serbest")
+                                if (route != null) routeTo(p)
+                            }, contentAlignment = Alignment.Center) { RouteAlts.TollIcon(avoidTolls, if (avoidTolls) Color.White else ink.copy(alpha = .8f)) }
+                            Box(Modifier.size(width = 34.dp, height = 38.dp).clip(RoundedCornerShape(11.dp)).background(if (avoidFerry || avoidHwy) ink.copy(alpha = .12f) else Color.Transparent)
+                                .clickable { RouteAlts.moreAvoid = !RouteAlts.moreAvoid }, contentAlignment = Alignment.Center) { MapGlyph("more", ink.copy(alpha = .8f), 20.dp) }
+                        }
                     }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     RouteEnds(startPlace, stops, ink, pickStart = { pick("start", p) }, addStop = { pick("stop", p) },
                         resetStart = { startPlace = null; if (route != null) routeTo(p) }, removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) })
                     // car: keep off the toll roads (with a keyed map service)
                     // car: keep off toll roads (and the toll bridges), ferries and motorways; the free route follows these too
-                    if (profile == "car") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PChip(avoidTolls, tr("Avoid tolls", "Paralı yoldan kaçın")) { avoidTolls = !avoidTolls; RouteAvoid.tolls = avoidTolls; sp.edit().putBoolean("avoid_tolls", avoidTolls).apply(); if (route != null) routeTo(p) }
+                    if (profile == "car" && RouteAlts.moreAvoid) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PChip(avoidFerry, tr("Avoid ferries", "Feribottan kaçın")) { avoidFerry = !avoidFerry; RouteAvoid.ferries = avoidFerry; sp.edit().putBoolean("avoid_ferries", avoidFerry).apply(); if (route != null) routeTo(p) }
                         PChip(avoidHwy, tr("Avoid motorways", "Otoyoldan kaçın")) { avoidHwy = !avoidHwy; RouteAvoid.highways = avoidHwy; sp.edit().putBoolean("avoid_highways", avoidHwy).apply(); if (route != null) routeTo(p) }
                     }
@@ -1131,6 +1146,7 @@ fun MapsHub(back: () -> Unit) {
                             modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(Color(0xFF6D28D9)).padding(horizontal = 8.dp, vertical = 2.dp))
                         if (r.via.isNotBlank()) Text(r.via, color = ink.copy(alpha = .5f), fontSize = 11.sp)
                     }
+                    if (r != null && r.profile == "car") RouteAlts.Chips(r, ink) { route = it }
                     // transit: the other lines that go there, each with its time; a tap shows that one
                     val choices = if (r?.profile == "transit") MapNav.transitChoices else emptyList()
                     if (choices.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1666,21 +1682,14 @@ private fun PlaceGoogle(p: Place, ink: Color) {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (d.reviews.size > 3) PChip(allReviews, tr("Reviews", "Yorumlar") + " (${d.reviews.size})") { allReviews = !allReviews }
+            // Google gave the count but not the words: its own reviews page, in Google Maps
+            if (d.reviews.isEmpty() && d.count > 0) PChip(false, tr("Reviews on Google", "Google yorumları") + " (${d.count})") {
+                open("https://www.google.com/maps/search/?api=1&query=" + java.net.URLEncoder.encode(p.name + " " + "%.5f,%.5f".format(Locale.US, p.lat, p.lon), "UTF-8"))
+            }
             if (d.menu.isNotBlank()) PChip(false, tr("Menu", "Menü")) { open(d.menu) }
         }
     }
-    if (viewer >= 0) androidx.compose.ui.window.Dialog({ viewer = -1 }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        val list = androidx.compose.foundation.lazy.rememberLazyListState(viewer)
-        Box(Modifier.fillMaxSize().background(Color.Black).clickable { viewer = -1 }) {
-            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxSize(), state = list) {
-                items(d.photos.size) { i ->
-                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
-                        NetPhoto(d.photos[i].replace(Regex("=w\\d+-h\\d+$"), "=w1600-h1200"), Modifier.fillMaxWidth().aspectRatio(4f / 3f))
-                    }
-                }
-            }
-        }
-    }
+    if (viewer >= 0) PhotoViewer(d.photos, d.photos.map { bigPhoto(it) }, viewer) { viewer = -1 }
 }
 
 /**
