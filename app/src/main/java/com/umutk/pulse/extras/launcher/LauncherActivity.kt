@@ -102,6 +102,7 @@ class LauncherActivity : ComponentActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(window.decorView) { v, insets -> sideInsetPx = insetPx(insets); ViewCompat.onApplyWindowInsets(v, insets) }
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         setContent {
+            PcModeKeeper(this@LauncherActivity)
             // the Material and AMOLED looks are Supernova's home: Pulse's window stays black behind it
             // Supernova picked while this screen shows (from the launcher's own settings): it opens now, not only on the next return home
             if (SupernovaHome.on(LauncherPrefs.look)) { androidx.compose.runtime.LaunchedEffect(LauncherPrefs.look) { SupernovaHome.open(this@LauncherActivity) }
@@ -176,6 +177,8 @@ class LauncherActivity : ComponentActivity() {
         super.onNewIntent(intent)
         if (SupernovaHome.open(this)) return
         // the Windows key taken by the accessibility service (before the phone's own launcher could answer it): -1 the key alone (Start), else a letter with it
+        // PC mode: the screen went off, the desktop comes back locked
+        if (intent.getBooleanExtra("pclock", false)) { intent.removeExtra("pclock"); PcMode.load(this); PcMode.onIntent(LauncherPrefs.look); return }
         if (intent.hasExtra("winkey")) { winKey(intent.getIntExtra("winkey", -1)); intent.removeExtra("winkey"); return }
         // the Windows key of a keyboard makes the phone send the home intent: when Pulse is the home app, that is the Start menu (not "go home"), as on a PC
         val modern = LauncherPrefs.look == "win11" || LauncherPrefs.look == "win10" || LauncherPrefs.look == "win10black"
@@ -199,6 +202,7 @@ class LauncherActivity : ComponentActivity() {
             systemBarsBehavior = 2
             if (LauncherPrefs.fullScreen) hide(WindowInsetsCompat.Type.statusBars()) else show(WindowInsetsCompat.Type.statusBars())
         }
+        PcMode.apply(this, LauncherPrefs.look)
     }
     // Windows keyboard shortcuts (a physical keyboard, or Pulse's keyboard with its Win key): Win+X the menu, Win+R Run, Win+E Explorer, Win+I Settings, Win+S or Win+Q search, Win+D
     // the desktop; the Windows key alone opens and closes the Start menu. Windows 10 and 11 only (the older looks keep to what they were).
@@ -267,6 +271,7 @@ class LauncherActivity : ComponentActivity() {
                         front != null
                     }
                     android.view.KeyEvent.KEYCODE_DPAD_UP -> { front?.max = true; front != null }
+                    android.view.KeyEvent.KEYCODE_Z -> { if (front != null) WinSnap.openCentred(front); front != null }
                     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { if (front != null) { if (front.max) front.max = false else if (!DesktopWindows.unsnap(front)) front.min = true }; front != null }
                     android.view.KeyEvent.KEYCODE_X -> { LauncherSession.winXOpen = true; true }
                     android.view.KeyEvent.KEYCODE_R -> { LauncherSession.runOpen = true; true }

@@ -166,6 +166,8 @@ fun DesktopWindowLayer(lookId: String, bottom: Dp) {
         DesktopWindows.list.filter { !it.min }.forEach { w -> key(w.id) { DesktopWindowFrame(w, skin, lookId, maxWidth, maxHeight) } }
         // the minimised windows wait on the taskbar (TaskbarWindows); with the taskbar hidden they wait as small chips along the bottom
         TaskView()
+        // the snap layouts panel and the snap assist (Windows looks)
+        WinSnapLayer(lookId, maxWidth, maxHeight)
         val mins = DesktopWindows.list.filter { it.min }
         if (!LauncherPrefs.dockShown && mins.isNotEmpty()) Row(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             mins.forEach { w ->
@@ -190,9 +192,9 @@ private fun glass(skin: WinSkin, c: androidx.compose.ui.graphics.Color) = when (
 private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp, areaH: Dp) {
     val d = LocalDensity.current.density
     // the music player is a tall box, as Windows Media Player is: its width is taken from the screen and its height follows that width (it is not a stretched list)
-    val fw = if (w.max) areaW else if (w.wDp > 0f) w.wDp.dp.coerceIn(160.dp, areaW) else if (w.start == "music") (areaW * .9f).coerceAtMost(360.dp) else if (w.start.startsWith("win:fun:")) (areaW * .82f).coerceAtMost(300.dp) else if (areaW > areaH) (areaW * .55f).coerceAtMost(660.dp) else (areaW - 36.dp).coerceAtMost(areaW * .88f)
+    val fw = if (w.max) areaW else if (w.wDp > 0f) w.wDp.dp.coerceIn(160.dp, areaW) else if (w.start == "music") (areaW * .9f).coerceAtMost(360.dp) else if (w.start.startsWith("win:fun:")) (areaW * .82f).coerceAtMost(300.dp) else if (areaW > areaH) (areaW * .55f).coerceAtMost(660.dp) else if (areaW >= 600.dp) (areaW * .7f).coerceAtMost(640.dp) else (areaW - 36.dp).coerceAtMost(areaW * .88f)
     // a turned screen is wide and short: the window takes more of it, so a list of files shows more than a few rows
-    val fh = if (w.max) areaH else if (w.hDp > 0f) w.hDp.dp.coerceIn(120.dp, areaH) else if (w.start == "music") (fw * 1.28f).coerceAtMost(areaH * .92f) else if (w.start.startsWith("win:fun:")) (areaH * .5f).coerceAtMost(320.dp) else areaH * (if (areaW > areaH) .8f else .56f)
+    val fh = if (w.max) areaH else if (w.hDp > 0f) w.hDp.dp.coerceIn(120.dp, areaH) else if (w.start == "music") (fw * 1.28f).coerceAtMost(areaH * .92f) else if (w.start.startsWith("win:fun:")) (areaH * .5f).coerceAtMost(320.dp) else areaH * (if (areaW > areaH) .8f else if (areaW >= 600.dp) .6f else .56f)
     val shape = RoundedCornerShape(if (w.max) 0.dp else skin.corner)
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -237,7 +239,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             if (w.route != w.start) Box(Modifier.size(28.dp).clickable { w.route = w.start }, contentAlignment = Alignment.Center) { PIcon("back", skin.titleInk, 16.dp) }
             Text(w.title, color = skin.titleInk, fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), textAlign = linuxTitleAlign(skin))
-            Caption(skin, 0) { DesktopWindows.minimize(w) }; Caption(skin, 1) { w.max = !w.max }; Caption(skin, 2) { DesktopWindows.close(w) }
+            Caption(skin, 0) { DesktopWindows.minimize(w) }; SnapCaption(skin, w); Caption(skin, 2) { DesktopWindows.close(w) }
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(when {
             // a tool that tints itself (Windows 7 Explorer, Windows 11 Settings) gets a bare body; every other tool's body is see-through too, over the blurred desktop
