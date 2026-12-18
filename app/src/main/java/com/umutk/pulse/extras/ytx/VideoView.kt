@@ -1372,7 +1372,7 @@ fun PlayerSettingsSheet(state: PlayerState, backdrop: Backdrop, onDismiss: () ->
                 .align(if (land) Alignment.CenterEnd else Alignment.BottomCenter)
                 .then(if (land) Modifier.fillMaxHeight().fillMaxWidth(0.5f).padding(vertical = 8.dp, horizontal = 8.dp) else Modifier.fillMaxWidth().heightIn(max = 620.dp))
                 // in landscape a see-through dark panel (the video shows faintly through it), in portrait the sheet of the look
-                .then(if (land) Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xFF0A0A0A).copy(alpha = 0.80f)) else Modifier.liquidGlass(backdrop, spec))
+                .then(if (land) Modifier.clip(RoundedCornerShape(24.dp)).background(Color(0xFF0A0A0A).copy(alpha = 0.80f)) else if (!GlassQuality.effectsSupported) Modifier.clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(if (androidx.compose.foundation.isSystemInDarkTheme()) Color.Black else c.surface) else Modifier.liquidGlass(backdrop, spec))
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -1452,12 +1452,7 @@ fun PlayerSettingsSheet(state: PlayerState, backdrop: Backdrop, onDismiss: () ->
                         if (pipNow?.enter(state.videoAspect) != true) state.actionMessage = "Picture-in-picture is turned off for YTXTube in Settings."
                     }
                 )
-                PlayerSettingItem(
-                    icon = Icons.Rounded.Block,
-                    title = "SponsorBlock",
-                    value = if (SponsorBlock.enabled) com.umutk.pulse.tr("On", "Açık") else com.umutk.pulse.tr("Off", "Kapalı"),
-                    onClick = { SponsorBlock.updateEnabled(!SponsorBlock.enabled) }
-                )
+                // (SponsorBlock is switched in YTXTube's settings, not here)
                 val vid = state.current?.id
                 val highlightMs by androidx.compose.runtime.produceState<Long?>(null, vid) {
                     value = vid?.let { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { SponsorBlock.highlight(it) } }
