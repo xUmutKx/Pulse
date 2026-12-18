@@ -811,7 +811,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             DesktopWindowLayer(look.id, (if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp) + linuxDockH(look.id))
         }
         // Kali Xfce's bottom dock stays over the windows, as an Xfce panel does
-        if (linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, Modifier) }
+        if (linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, look.id, Modifier) }
         if (look.id in LINUX_LOOKS) LinuxDeskOverlays(look.id)
         // the Office Assistant keeps the old Windows desktops company, at the bottom right above the taskbar
         if (desktop && LauncherPrefs.clippy && look.id in setOf("win95", "xp")) {

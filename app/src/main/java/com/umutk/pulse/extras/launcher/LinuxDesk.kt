@@ -65,11 +65,33 @@ import com.umutk.pulse.tr
  * wallpaper), the window menu of the title bars, and the switcher on the panels. Each distribution keeps only its own look: its colours, its panel and its menu.
  */
 
-/** Kali's desktop: Xfce (Kali's default since 2019.4, the top panel, the Whisker menu, the bottom dock) or KDE Plasma (the panel at the foot, Kickoff). */
-internal fun kaliXfce() = LauncherPrefs.lxStr("kaliDesk", "xfce") == "xfce"
+/** The setting that keeps each distribution's desktop. */
+private fun deskKey(d: Distro) = when (d) { Distro.KALI -> "kaliDesk"; Distro.DEBIAN -> "debianDesk"; Distro.UBUNTU -> "ubuntuDesk"; Distro.MINT -> "mintDesk" }
 
-/** Kali Xfce's bottom dock (Show Desktop, the terminal, the files, the browser, the app finder, the home folder): on unless turned off. */
-internal fun linuxDockOn(lookId: String) = lookId == "kali" && kaliXfce() && LauncherPrefs.lxOn("dock", true) && LauncherPrefs.dockShown
+/** The desktops each distribution ships as editions, its own default first: Kali Xfce or KDE Plasma, Debian Xfce, Ubuntu GNOME or Xubuntu, Mint Cinnamon or Xfce. */
+internal fun lxDesks(d: Distro): List<Pair<String, String>> = when (d) {
+    Distro.KALI -> listOf("xfce" to "Xfce", "kde" to "KDE Plasma")
+    Distro.DEBIAN -> listOf("xfce" to "Xfce", "classic" to tr("Xfce, one panel", "Xfce, tek panel"))
+    Distro.UBUNTU -> listOf("gnome" to "GNOME", "xfce" to "Xfce (Xubuntu)")
+    Distro.MINT -> listOf("cinnamon" to "Cinnamon", "xfce" to "Xfce")
+}
+
+/** The desktop a Linux look shows now. */
+internal fun lxDesk(d: Distro): String = LauncherPrefs.lxStr(deskKey(d), lxDesks(d).first().first)
+internal fun setLxDesk(ctx: android.content.Context, d: Distro, v: String) = LauncherPrefs.setLx(ctx, deskKey(d), v)
+
+/**
+ * Whether a look shows the full Xfce desktop Kali brought (the top panel in default.xml's order, the Whisker menu, the bottom dock, the directory menu,
+ * the CPU graph): Kali's default, Debian's, and the Xfce editions of Ubuntu and Mint, each in its own colours and logo.
+ */
+internal fun lxXfce(d: Distro) = lxDesk(d) == "xfce"
+internal fun lxXfce(lookId: String) = lookId in LINUX_LOOKS && lxXfce(distro(lookId))
+
+/** Kali's desktop: Xfce (Kali's default since 2019.4, the top panel, the Whisker menu, the bottom dock) or KDE Plasma (the panel at the foot, Kickoff). */
+internal fun kaliXfce() = lxXfce(Distro.KALI)
+
+/** The Xfce bottom dock (Show Desktop, the terminal, the files, the browser, the app finder, the home folder): on unless turned off. */
+internal fun linuxDockOn(lookId: String) = lxXfce(lookId) && LauncherPrefs.lxOn("dock", true) && LauncherPrefs.dockShown
 
 /** The room the bottom dock takes. */
 internal fun linuxDockH(lookId: String): Dp = if (linuxDockOn(lookId)) 54.dp else 0.dp
@@ -250,13 +272,11 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         if (sub == "distro") LxSub {
             Distro.values().forEach { x -> LxItem(null, x.en, checked = x.id == lookId) { onClose(); if (x.id != lookId) switchLauncherLook(ctx, x.id) } }
         }
-        if (lookId == "kali") {
-            LxItem("tune", tr("Kali Desktop", "Kali masaüstü"), more = true, open = sub == "kde") { toggle("kde") }
-            if (sub == "kde") LxSub {
-                LxItem(null, "Xfce", checked = kaliXfce()) { onClose(); LauncherPrefs.setLx(ctx, "kaliDesk", "xfce") }
-                LxItem(null, "KDE Plasma", checked = !kaliXfce()) { onClose(); LauncherPrefs.setLx(ctx, "kaliDesk", "kde") }
-                if (kaliXfce()) LxItem(null, tr("Bottom Dock", "Alt dok"), checked = LauncherPrefs.lxOn("dock", true)) { LauncherPrefs.setLx(ctx, "dock", !LauncherPrefs.lxOn("dock", true)) }
-            }
+        val dd = distro(lookId)
+        LxItem("tune", tr("Desktop Environment", "Masaüstü ortamı"), more = true, open = sub == "kde") { toggle("kde") }
+        if (sub == "kde") LxSub {
+            lxDesks(dd).forEach { (k, n) -> LxItem(null, n, checked = lxDesk(dd) == k) { onClose(); setLxDesk(ctx, dd, k) } }
+            if (lxXfce(dd)) LxItem(null, tr("Bottom Dock", "Alt dok"), checked = LauncherPrefs.lxOn("dock", true)) { LauncherPrefs.setLx(ctx, "dock", !LauncherPrefs.lxOn("dock", true)) }
         }
         LxSep()
         LxItem("lock", tr("Lock Screen", "Ekranı kilitle"), "Ctrl+Alt+L") { onClose(); LauncherSession.lockOpen = true }
@@ -296,7 +316,13 @@ internal fun openLinuxSettings(ctx: android.content.Context, @Suppress("UNUSED_P
     openLauncherSettings(ctx)
 }
 
-// ---------------------------------------------------------------- Kali Xfce
+// ---------------------------------------------------------------- Xfce (Kali's, and the other distributions' Xfce desktops)
+
+/** The menu button's picture: Kali's own panel-menu picture, the other distributions' logos. */
+@Composable
+internal fun XfceMenuPicture(d: Distro, size: Dp) {
+    if (d == Distro.KALI) KaliPicture("panel-menu.png", size) { DockPicture("kali", "apps", size, d) } else DockPicture(d.id, "apps", size, d)
+}
 
 /** An app's picture on an Xfce panel or dock: the Flat Remix one when the theme has it. */
 @Composable
@@ -317,27 +343,27 @@ internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: La
     @Composable fun Sep() = Box(Modifier.padding(horizontal = 3.dp).width(1.dp).fillMaxHeight(.55f).background(Color(0x2EFFFFFF)))
     // 1 the Whisker menu, with Kali's own panel-menu picture
     Box(Modifier.size(30.dp).clip(RoundedCornerShape(3.dp)).background(if (LauncherSession.startOpen) d.accent.copy(alpha = .45f) else Color.Transparent)
-        .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }, contentAlignment = Alignment.Center) { KaliPicture("panel-menu.png", 22.dp) { DockPicture("kali", "apps", 22.dp, d) } }
+        .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }, contentAlignment = Alignment.Center) { XfceMenuPicture(d, 22.dp) }
     Sep()
     @Composable fun Launch(key: String, fb: String, go: () -> Unit) {
         Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).clickable(onClick = go), contentAlignment = Alignment.Center) { DockPicture(key, fb, 19.dp, d) }
     }
     // 2 Show Desktop, 3 the directory menu, then the launchers: editor, browser, terminal (a long press offers the root terminal, as Kali's dropdown does)
-    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).clickable { LinuxDesk.showDesktop("kali") }, contentAlignment = Alignment.Center) { KaliPicture("panel/user-desktop.png", 18.dp) { PIcon("home", d.text, 15.dp) } }
+    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).clickable { LinuxDesk.showDesktop(d.id) }, contentAlignment = Alignment.Center) { KaliPicture("panel/user-desktop.png", 18.dp) { PIcon("home", d.text, 15.dp) } }
     var dirs by remember { mutableStateOf(false) }
     Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).background(if (dirs) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { dirs = true }, contentAlignment = Alignment.Center) { DockPicture("filemanager", "folder", 19.dp, d) }
-    if (dirs) KaliDirectoryMenu { dirs = false }
+    if (dirs) KaliDirectoryMenu(d) { dirs = false }
     if (wide) {
-        Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:win:notepad", "kali") }
+        Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:win:notepad", d.id) }
         browserOf(state)?.let { b -> Launch("browser", "globe") { state.open(b) } }
     }
     var rootMenu by remember { mutableStateOf(false) }
-    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).combinedClickable(onLongClick = { rootMenu = true }) { openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).combinedClickable(onLongClick = { rootMenu = true }) { openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }, contentAlignment = Alignment.Center) {
         DockPicture("terminal", "terminal", 19.dp, d)
     }
     if (rootMenu) LinuxMenu({ rootMenu = false }, 220.dp) {
-        LxItem("terminal", "Terminal Emulator") { rootMenu = false; openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }
-        LxItem("lock", tr("Root Terminal Emulator", "Root Uçbirim Öykünücüsü")) { rootMenu = false; com.umutk.pulse.features.TermSession.asRoot = true; openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }
+        LxItem("terminal", "Terminal Emulator") { rootMenu = false; openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }
+        LxItem("lock", tr("Root Terminal Emulator", "Root Uçbirim Öykünücüsü")) { rootMenu = false; com.umutk.pulse.features.TermSession.asRoot = true; openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }
     }
     Sep()
     // 4 the workspaces as numbered buttons (miniature view off), 5 the window buttons as icons, grouped
@@ -348,17 +374,17 @@ internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: La
 
 /** Xfce's Directory Menu plugin: the home folder and its usual folders, each opening in the file manager, and the home folder in a terminal. */
 @Composable
-private fun KaliDirectoryMenu(onClose: () -> Unit) {
+private fun KaliDirectoryMenu(d: Distro, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val home = android.os.Environment.getExternalStorageDirectory()
     LinuxMenu(onClose, 230.dp) {
-        fun open(f: java.io.File) { onClose(); com.umutk.pulse.features.ExNav.lastHere = f.path; openDesktopItem(ctx, "pulse:x:page:filestabs", "kali") }
+        fun open(f: java.io.File) { onClose(); com.umutk.pulse.features.ExNav.lastHere = f.path; openDesktopItem(ctx, "pulse:x:page:filestabs", d.id) }
         LxItem("home", tr("Home", "Ev")) { open(home) }
         LxSep()
         listOf("Desktop" to "Masaüstü", "Documents" to "Belgeler", "Download" to "İndirilenler", "Music" to "Müzik", "Pictures" to "Resimler", "Movies" to "Videolar")
             .forEach { (en, trn) -> val f = java.io.File(home, en); if (f.isDirectory) LxItem("folder", tr(en, trn)) { open(f) } }
         LxSep()
-        LxItem("terminal", tr("Open in Terminal", "Uçbirimde Aç")) { onClose(); openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }
+        LxItem("terminal", tr("Open in Terminal", "Uçbirimde Aç")) { onClose(); openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }
     }
 }
 
@@ -447,7 +473,7 @@ internal fun KaliXfceTray(d: Distro, wide: Boolean) {
         Text(vpn ?: "", color = d.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 3.dp))
     }
     Icon("panel/audio-volume-high.png", "volume") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
-    Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:notifhist", "kali") }
+    Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:notifhist", d.id) }
     val batKey = when { bat >= 80 -> "full"; bat >= 40 -> "good"; bat >= 15 -> "low"; else -> "caution" }
     Icon("panel/battery-$batKey${if (charging && batKey != "caution") "-charging" else ""}.png", "battery") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
     val t = java.text.SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", java.util.Locale.getDefault()).format(java.util.Date(now))
@@ -462,23 +488,23 @@ internal fun KaliXfceTray(d: Distro, wide: Boolean) {
 
 /** Kali Xfce's bottom dock: Show Desktop, the terminal, the files, the browser, the app finder and the home folder, in a strip in the middle. */
 @Composable
-internal fun KaliXfceDock(state: LauncherState, modifier: Modifier) {
+internal fun KaliXfceDock(state: LauncherState, lookId: String, modifier: Modifier) {
     val ctx = LocalContext.current
-    val d = Distro.KALI
+    val d = distro(lookId)
     Box(modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
         Row(Modifier.padding(bottom = 4.dp).height(48.dp).clip(RoundedCornerShape(6.dp)).background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else .94f))
             .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             @Composable fun Item(key: String, fb: String, go: () -> Unit) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = go), contentAlignment = Alignment.Center) { DockPicture(key, fb, 32.dp, d) }
             }
-            Item("desktop", "home") { LinuxDesk.showDesktop("kali") }
+            Item("desktop", "home") { LinuxDesk.showDesktop(d.id) }
             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(30.dp).background(Color(0x33FFFFFF)))
-            Item("terminal", "terminal") { openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }
-            Item("filemanager", "folder") { openDesktopItem(ctx, "pulse:x:page:filestabs", "kali") }
+            Item("terminal", "terminal") { openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }
+            Item("filemanager", "folder") { openDesktopItem(ctx, "pulse:x:page:filestabs", d.id) }
             browserOf(state)?.let { b -> Item("browser", "globe") { state.open(b) } }
             Item("search", "search") { LauncherSession.startOpen = true }
             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(30.dp).background(Color(0x33FFFFFF)))
-            Item("home", "folder") { openDesktopItem(ctx, "pulse:x:page:filestabs", "kali") }
+            Item("home", "folder") { openDesktopItem(ctx, "pulse:x:page:filestabs", d.id) }
         }
     }
 }

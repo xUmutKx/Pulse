@@ -169,7 +169,7 @@ object DesktopWindows {
 /** Draws every open window over the desktop, the newest on top. [bottom] keeps them above the taskbar. */
 @Composable
 fun DesktopWindowLayer(lookId: String, bottom: Dp) {
-    val skin = remember(lookId, kaliXfce()) { frameSkin(lookId) }
+    val skin = remember(lookId, lxXfce(lookId)) { frameSkin(lookId) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottom)) {
         // the windows keep their place in the layout and are stacked by zIndex: moving a window's node to the end while a finger was on it
         // cancelled that touch, so a tap on a window behind did not always bring it up
@@ -264,7 +264,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
         Box(Modifier.weight(1f).fillMaxWidth().background(when {
             // a tool that tints itself (Windows 7 Explorer, Windows 11 Settings) gets a bare body; every other tool's body is see-through too, over the blurred desktop
             // (as the Translucent Windows mod of Windhawk does on a real PC: File Explorer, Task Manager, Control Panel all show the picture behind them)
-            (skin.kind == "7" || skin.kind == "11") && w.glass -> Color.Transparent
+            (skin.kind == "7" || skin.kind == "11" || skin.kind in LINUX_KINDS) && w.glass -> Color.Transparent
             // an app's page under the dark glass: the body is only a light tint, so the window is as see-through as the Task Manager
             skin.kind == "11" && LauncherPrefs.glassApps && android.os.Build.VERSION.SDK_INT >= 31 -> skin.body.copy(alpha = .22f)
             skin.kind == "11" -> skin.body.copy(alpha = .58f)

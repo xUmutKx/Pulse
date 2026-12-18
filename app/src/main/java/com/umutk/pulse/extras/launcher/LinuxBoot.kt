@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -65,7 +66,44 @@ import java.util.Locale
 /** The start of a Linux look: Kali's own Plymouth splash, the console boot lines for the others. */
 @Composable
 internal fun LinuxBoot(lookId: String, onDone: () -> Unit) {
-    if (lookId == "kali" && KaliArt.bitmap(LocalContext.current, "plymouth/kali-logo.png") != null) KaliPlymouth(onDone) else TerminalBoot(onDone)
+    val ctx = LocalContext.current
+    when {
+        lookId == "kali" && KaliArt.bitmap(ctx, "plymouth/kali-logo.png") != null -> KaliPlymouth(onDone)
+        lookId in LINUX_LOOKS && FlatRemix.bitmap(ctx, lookId) != null -> DistroPlymouth(distro(lookId), onDone)
+        else -> TerminalBoot(onDone)
+    }
+}
+
+/**
+ * The other distributions' Plymouth splash: their logo in the middle of a black screen and the spinner under it (Ubuntu's spinner theme, Mint's and
+ * Debian's own), then a fade into the sign-in. A tap skips it.
+ */
+@Composable
+private fun DistroPlymouth(d: Distro, onDone: () -> Unit) {
+    val fade = remember { Animatable(0f) }
+    val spin = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        fade.animateTo(1f, tween(450))
+        spin.animateTo(3f, tween(2600, easing = LinearEasing))
+        fade.animateTo(0f, tween(350))
+        onDone()
+    }
+    Box(Modifier.fillMaxSize().background(Color.Black).clickable(MutableInteractionSource(), null) { onDone() }, contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.graphicsLayer { alpha = fade.value }) {
+            FlatRemixIcon(d.id, 96.dp)
+            Spacer(Modifier.height(28.dp))
+            // the spinner: twelve dots, the lit one running round, the ones behind it fading
+            Canvas(Modifier.size(34.dp)) {
+                val r = size.minDimension / 2f; val dot = r * .16f
+                val head = ((spin.value % 1f) * 12).toInt()
+                for (i in 0 until 12) {
+                    val a = Math.toRadians(i * 30.0 - 90.0)
+                    val age = (head - i + 12) % 12
+                    drawCircle(Color.White.copy(alpha = (1f - age / 12f).coerceIn(.15f, 1f)), dot, Offset(size.width / 2f + (r - dot) * Math.cos(a).toFloat(), size.height / 2f + (r - dot) * Math.sin(a).toFloat()))
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -134,7 +172,7 @@ internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
         Column(Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 360.dp).fillMaxWidth().shadow(18.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
             .background(light).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(84.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF23252E)), contentAlignment = Alignment.Center) {
-                if (lookId == "kali") KaliPicture("panel-menu.png", 64.dp) { FlatRemixIcon("kali", 64.dp) } else PIcon("person", Color.White, 48.dp)
+                if (lookId == "kali") KaliPicture("panel-menu.png", 64.dp) { FlatRemixIcon("kali", 64.dp) } else if (FlatRemix.bitmap(ctx, lookId) != null) FlatRemixIcon(lookId, 64.dp) else PIcon("person", Color.White, 48.dp)
             }
             Text(host, color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.White).border(1.dp, if (pass.isEmpty()) Color(0xFFCDCED3) else d.accent, RoundedCornerShape(4.dp))

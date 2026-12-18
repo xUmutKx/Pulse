@@ -65,6 +65,18 @@ private val KALI_FAVS = listOf(
     WhiskerFav("@menu/kali-offsec-links", "VulnHub", "VulnHub", web("https://www.vulnhub.com/")),
 )
 
+/** The usual favourites of an Xfce Whisker menu, opening in [d]'s desktop, with the distribution's own web site in the browser. */
+private fun xfceFavs(d: Distro): List<WhiskerFav> {
+    val site = when (d) { Distro.DEBIAN -> "https://www.debian.org/"; Distro.UBUNTU -> "https://ubuntu.com/"; Distro.MINT -> "https://linuxmint.com/"; else -> "https://www.kali.org/" }
+    return listOf(
+        WhiskerFav("terminal", "Terminal Emulator", "Uçbirim Öykünücüsü") { openDesktopItem(it, "pulse:x:page:terminal", d.id) },
+        WhiskerFav("terminal", "Root Terminal Emulator", "Root Uçbirim Öykünücüsü") { com.umutk.pulse.features.TermSession.asRoot = true; openDesktopItem(it, "pulse:x:page:terminal", d.id) },
+        WhiskerFav("filemanager", "File Manager", "Dosya Yöneticisi") { openDesktopItem(it, "pulse:x:page:filestabs", d.id) },
+        WhiskerFav("editor", "Text Editor", "Metin Düzenleyici") { openDesktopItem(it, "pulse:x:win:notepad", d.id) },
+        WhiskerFav("browser", "Web Browser", "Web Tarayıcısı", web(site)),
+    )
+}
+
 @Composable
 private fun WhiskerPicture(key: String, size: Dp, d: Distro) {
     if (key.startsWith("@")) KaliPicture(key.removePrefix("@") + ".png", size) { PIcon("apps", d.text, size * .8f) }
@@ -76,13 +88,15 @@ private fun WhiskerPicture(key: String, size: Dp, d: Distro) {
  * right (switched by hovering, as hover-switch-category is on), the user at the foot with Settings Manager and Log Out.
  */
 @Composable
-internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier, panelH: Dp) {
+internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier, panelH: Dp, d: Distro = Distro.KALI) {
     val ctx = LocalContext.current
-    val d = Distro.KALI
+    val kali = d == Distro.KALI
+    // the other distributions' Xfce: the same menu with the usual favourites, their own web site and no Kali links or tools
+    val favs = remember(d) { if (kali) KALI_FAVS else xfceFavs(d) }
     var q by remember { mutableStateOf("") }
     var cat by remember { mutableStateOf("fav") }
     val groups = remember(state.apps) { groupedApps(state.apps) }
-    val bg = KaliArt.title; val sel = Color(0xFF367BF0); val line = Color(0xFF2F323D)
+    val bg = if (kali) KaliArt.title else d.panel.copy(alpha = 1f); val sel = d.accent; val line = Color(0xFF2F323D)
     Box(modifier.fillMaxSize().clickable(onClick = onClose).statusBarsPadding().navigationBarsPadding().padding(top = panelH), contentAlignment = Alignment.TopStart) {
         Column(Modifier.padding(start = 2.dp).widthIn(max = 570.dp).fillMaxWidth(.97f).fillMaxHeight(.86f).background(bg).border(1.dp, line).clickable(enabled = false) {}) {
             // the search
@@ -111,7 +125,7 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
                             Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
                         }
                         cat == "fav" -> {
-                            items(KALI_FAVS) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
+                            items(favs) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
                             items(state.dock, key = { "dock:" + it.pkg }) { app -> Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() } }
                         }
                         cat == "links" -> items(KALI_FAVS.drop(5)) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
@@ -127,9 +141,9 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
                 // the categories, on the right (position-categories-alternate)
                 LazyColumn(Modifier.width(170.dp).fillMaxHeight()) {
                     val rows = listOf(Triple("fav", "@menu/usual-applications", tr("Favorites", "Sık Kullanılanlar")), Triple("all", "@menu/usual-applications", tr("All Applications", "Tüm Uygulamalar"))) +
-                        Triple("tools", "kali", tr("Kali Tools", "Kali Araçları")) +
+                        (if (kali) listOf(Triple("tools", "kali", tr("Kali Tools", "Kali Araçları"))) else emptyList()) +
                         groups.map { Triple(it.first.name, FlatRemix.groupKey(it.first), tr(it.first.en, it.first.tr)) } +
-                        Triple("links", "@menu/kali-offsec-links", "Kali & OffSec Links")
+                        (if (kali) listOf(Triple("links", "@menu/kali-offsec-links", "Kali & OffSec Links")) else emptyList())
                     items(rows) { (k, pic, label) ->
                         val on = k == cat && q.isBlank()
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(if (on) sel else Color.Transparent)
@@ -145,8 +159,8 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
             Box(Modifier.fillMaxWidth().height(1.dp).background(line))
             Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(32.dp).clip(CircleShape), contentAlignment = Alignment.Center) { FlatRemixIcon("person", 32.dp) }
-                Text("kali", color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(3.dp)).clickable { onClose(); openLinuxSettings(ctx, "kali") }, contentAlignment = Alignment.Center) { DockPictureOrIcon("settings", "settings", d) }
+                Text(if (kali) "kali" else "user", color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                Box(Modifier.size(34.dp).clip(RoundedCornerShape(3.dp)).clickable { onClose(); openLinuxSettings(ctx, d.id) }, contentAlignment = Alignment.Center) { DockPictureOrIcon("settings", "settings", d) }
                 PowerClick(onDone = onClose, modifier = Modifier.size(34.dp)) { KaliPicture("panel/system-log-out.png", 20.dp) { PIcon("power", d.text, 18.dp) } }
             }
         }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -47,10 +48,10 @@ internal object PtyTerm {
     fun on(c: Context) = engine && c.getSharedPreferences("terminal", Context.MODE_PRIVATE).getBoolean("pty", true)
     fun setOn(c: Context, v: Boolean) = c.getSharedPreferences("terminal", Context.MODE_PRIVATE).edit().putBoolean("pty", v).apply()
 
-    enum class Kind { SH, ROOT, SHIZUKU, TERMUX }
+    enum class Kind { SH, ROOT, SHIZUKU, TERMUX, LINUX }
 
     class Tab(val kind: Kind, val look: String, val session: TerminalSession) {
-        var title by mutableStateOf(when (kind) { Kind.SH -> "sh"; Kind.ROOT -> "root"; Kind.SHIZUKU -> "shizuku"; Kind.TERMUX -> "termux" })
+        var title by mutableStateOf(when (kind) { Kind.SH -> "sh"; Kind.ROOT -> "root"; Kind.SHIZUKU -> "shizuku"; Kind.TERMUX -> "termux"; Kind.LINUX -> "bash" })
     }
 
     val tabs = mutableStateListOf<Tab>()
@@ -155,9 +156,10 @@ internal object PtyTerm {
                 Kind.ROOT -> arrayOf("sh", "-c", "exec su -c " + q("cd ${q(cwd ?: home)} 2>/dev/null; exec /system/bin/env $vars /system/bin/sh -i"))
                 Kind.SHIZUKU -> arrayOf("sh", "-c", "exec \"\$PULSE_CMD\" \"\$PULSE_LOOK\" shizuku")
                 Kind.TERMUX -> TermuxBridge.shellLine()?.let { arrayOf("sh", "-c", "exec $it") }
+                Kind.LINUX -> if (LinuxEnv.ready(app)) arrayOf("sh", "-c", LinuxEnv.line(app, look)) else null
             }
             main.post {
-                if (args == null) { android.widget.Toast.makeText(app, TermuxBridge.why(app), android.widget.Toast.LENGTH_LONG).show(); return@post }
+                if (args == null) { android.widget.Toast.makeText(app, if (kind == Kind.LINUX) tr("The Linux environment isn't set up yet", "Linux ortamı henüz kurulmadı") else TermuxBridge.why(app), android.widget.Toast.LENGTH_LONG).show(); return@post }
                 val s = TerminalSession("/system/bin/sh", cwd?.takeIf { java.io.File(it).isDirectory } ?: home, args, env.map { "${it.key}=${it.value}" }.toTypedArray(), 5000, client)
                 val t = Tab(kind, look, s)
                 tabs.add(t)
@@ -167,7 +169,14 @@ internal object PtyTerm {
     }
 
     /** The 16 colours, the text and the background of each look's terminal (index 256, 257, 258: text, background, cursor). */
-    fun scheme(look: String): Pair<IntArray, Int> {
+    /** The colour schemes the terminal's preferences offer (xfce4-terminal's and QTerminal's own presets); "" is the look's own. */
+    val PRESETS = listOf("", "kali", "tango", "solarized", "dracula", "nord", "green", "campbell")
+    fun presetName(id: String) = when (id) {
+        "" -> tr("The theme's own", "Temanın kendisi"); "kali" -> "Kali-Dark"; "tango" -> "Tango"; "solarized" -> "Solarized Dark"
+        "dracula" -> "Dracula"; "nord" -> "Nord"; "green" -> tr("Green on black", "Siyah üstüne yeşil"); else -> "Campbell"
+    }
+
+    fun scheme(look: String, preset: String = ""): Pair<IntArray, Int> {
         val base = com.termux.terminal.TerminalColors.COLOR_SCHEME.mDefaultColors.copyOf()
         fun set(pal: List<Long>, fg: Long, bg: Long, cursor: Long = fg) {
             pal.forEachIndexed { i, v -> base[i] = v.toInt() }
@@ -175,21 +184,37 @@ internal object PtyTerm {
         }
         val tango = listOf(0xFF2E3436, 0xFFCC0000, 0xFF4E9A06, 0xFFC4A000, 0xFF3465A4, 0xFF75507B, 0xFF06989A, 0xFFD3D7CF,
             0xFF555753, 0xFFEF2929, 0xFF8AE234, 0xFFFCE94F, 0xFF729FCF, 0xFFAD7FA8, 0xFF34E2E2, 0xFFEEEEEC)
-        val bg: Long = when {
+        val key = when (preset) { "" -> look; "kali" -> "lx:kali"; "tango" -> "lx:tango"; "campbell" -> "win:"; else -> preset }
+        val bg: Long = when (key) {
+            "solarized" -> 0xFF002B36.also {
+                set(listOf(0xFF073642, 0xFFDC322F, 0xFF859900, 0xFFB58900, 0xFF268BD2, 0xFFD33682, 0xFF2AA198, 0xFFEEE8D5,
+                    0xFF002B36, 0xFFCB4B16, 0xFF586E75, 0xFF657B83, 0xFF839496, 0xFF6C71C4, 0xFF93A1A1, 0xFFFDF6E3), 0xFF839496, it)
+            }
+            "dracula" -> 0xFF282A36.also {
+                set(listOf(0xFF21222C, 0xFFFF5555, 0xFF50FA7B, 0xFFF1FA8C, 0xFFBD93F9, 0xFFFF79C6, 0xFF8BE9FD, 0xFFF8F8F2,
+                    0xFF6272A4, 0xFFFF6E6E, 0xFF69FF94, 0xFFFFFFA5, 0xFFD6ACFF, 0xFFFF92DF, 0xFFA4FFFF, 0xFFFFFFFF), 0xFFF8F8F2, it)
+            }
+            "nord" -> 0xFF2E3440.also {
+                set(listOf(0xFF3B4252, 0xFFBF616A, 0xFFA3BE8C, 0xFFEBCB8B, 0xFF81A1C1, 0xFFB48EAD, 0xFF88C0D0, 0xFFE5E9F0,
+                    0xFF4C566A, 0xFFBF616A, 0xFFA3BE8C, 0xFFEBCB8B, 0xFF81A1C1, 0xFFB48EAD, 0xFF8FBCBB, 0xFFECEFF4), 0xFFD8DEE9, it)
+            }
+            "green" -> 0xFF000000.also { set(tango, 0xFF33FF33, it) }
+            else -> when {
             // Kali-Dark, the colour scheme of Kali's QTerminal (kali-themes: Kali-Dark.colorscheme)
-            look == "lx:kali" -> 0xFF23252E.also {
+            key == "lx:kali" -> 0xFF23252E.also {
                 set(listOf(0xFF1F2229, 0xFFD41919, 0xFF5EBDAB, 0xFFFEA44C, 0xFF367BF0, 0xFF9755B3, 0xFF49AEE6, 0xFFE6E6E6,
                     0xFF198388, 0xFFEC0101, 0xFF47D4B9, 0xFFFF8A18, 0xFF277FFF, 0xFF962AC3, 0xFF05A1F7, 0xFFFFFFFF), 0xFFFFFFFF, it)
             }
-            look == "lx:ubuntu" -> 0xFF300A24.also { set(tango, 0xFFFFFFFF, it) }
-            look == "lx:debian" -> 0xFF1E2430.also { set(tango, 0xFFD3D7CF, it) }
-            look.startsWith("lx:") -> 0xFF1E1E1E.also { set(tango, 0xFFD3D7CF, it) }
+            key == "lx:ubuntu" -> 0xFF300A24.also { set(tango, 0xFFFFFFFF, it) }
+            key == "lx:debian" -> 0xFF1E2430.also { set(tango, 0xFFD3D7CF, it) }
+            key.startsWith("lx:") -> 0xFF1E1E1E.also { set(tango, 0xFFD3D7CF, it) }
             // Windows Terminal's Campbell
-            look.startsWith("win:") -> 0xFF0C0C0C.also {
+            key.startsWith("win:") -> 0xFF0C0C0C.also {
                 set(listOf(0xFF0C0C0C, 0xFFC50F1F, 0xFF13A10E, 0xFFC19C00, 0xFF0037DA, 0xFF881798, 0xFF3A96DD, 0xFFCCCCCC,
                     0xFF767676, 0xFFE74856, 0xFF16C60C, 0xFFF9F1A5, 0xFF3B78FF, 0xFFB4009E, 0xFF61D6D6, 0xFFF2F2F2), 0xFFCCCCCC, it)
             }
             else -> 0xFF000000
+            }
         }
         return base to bg.toInt()
     }
@@ -211,25 +236,32 @@ fun PtyTerminalPage(windows: Boolean = false) {
     val keys = remember { PtyKeys() }
     var focused by remember { mutableStateOf<TerminalView?>(null) }
     var menu by remember { mutableStateOf<String?>(null) }
-    val (scheme, bgInt) = remember(look) { PtyTerm.scheme(look) }
-    val glass = com.umutk.pulse.T.id == "win11"
+    var preset by remember { mutableStateOf(tp.getString("ptyScheme", "") ?: "") }
+    var see by remember { mutableIntStateOf(tp.getInt("ptySee", 0)) }
+    var prefs by remember { mutableStateOf(false) }
+    val (scheme, bgInt) = remember(look, preset) { PtyTerm.scheme(look, preset) }
+    val glass = com.umutk.pulse.T.id == "win11" || see > 0
     val deskWin = com.umutk.pulse.extras.launcher.LocalDesktopWin.current
     DisposableEffect(deskWin, glass) { if (glass) deskWin?.glass = true; onDispose { if (glass) deskWin?.glass = false } }
     DisposableEffect(Unit) { com.umutk.pulse.ImeFree.on = true; onDispose { com.umutk.pulse.ImeFree.on = false } }
     val tabs = PtyTerm.tabs
     fun openTab(k: PtyTerm.Kind, cwd: String? = null) = PtyTerm.open(ctx, k, look, cwd) { t -> current = tabs.indexOf(t).coerceAtLeast(0) }
+    var linuxSetup by remember { mutableStateOf(false) }
+    // new tabs open in the Linux environment once it is set up, unless the Android shell was chosen
+    var linuxFirst by remember { mutableStateOf(tp.getBoolean("linuxFirst", true)) }
+    fun plainKind() = if (linuxFirst && LinuxEnv.ready(ctx)) PtyTerm.Kind.LINUX else PtyTerm.Kind.SH
     LaunchedEffect(Unit) {
         // the Root Terminal of the Kali menus asks for a root tab
         if (TermSession.asRoot && Shell.root == true) { TermSession.asRoot = false; openTab(PtyTerm.Kind.ROOT) }
-        else if (tabs.isEmpty()) openTab(PtyTerm.Kind.SH)
+        else if (tabs.isEmpty()) openTab(plainKind())
         runCatching { androidx.core.content.ContextCompat.startForegroundService(ctx, android.content.Intent(ctx, TermService::class.java)) }
     }
     // the last tab closed (exit): a new one opens, as a terminal window does
-    LaunchedEffect(tabs.size) { if (tabs.isEmpty()) openTab(PtyTerm.Kind.SH) }
+    LaunchedEffect(tabs.size) { if (tabs.isEmpty()) openTab(plainKind()) }
     val cur = tabs.getOrNull(current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))
     val other = if (split) tabs.getOrNull(second)?.takeIf { it !== cur } else null
 
-    val bg = Color(bgInt).copy(alpha = if (glass) .7f else 1f)
+    val bg = Color(bgInt).copy(alpha = when { see > 0 -> 1f - see / 100f; glass -> .7f; else -> 1f })
     val lx = look.removePrefix("lx:").takeIf { look.startsWith("lx:") }
     val fg = Color(0xFFE6E6E6)
     val bar = if (lx == "kali") Color(0xFF2B2E39) else Color(0x22FFFFFF)
@@ -262,7 +294,9 @@ fun PtyTerminalPage(windows: Boolean = false) {
                         @Composable fun item(t: String, enabled: Boolean = true, a: () -> Unit) = androidx.compose.material3.DropdownMenuItem(text = { Text(t, fontSize = 14.sp) }, enabled = enabled, onClick = { menu = null; a() })
                         when (id) {
                             "file" -> {
-                                item(tr("New Tab", "Yeni Sekme")) { openTab(PtyTerm.Kind.SH) }
+                                item(tr("New Tab", "Yeni Sekme")) { openTab(plainKind()) }
+                                item(tr("New Linux Tab (bash, pkg)", "Yeni Linux Sekmesi (bash, pkg)")) { if (LinuxEnv.ready(ctx)) openTab(PtyTerm.Kind.LINUX) else linuxSetup = true }
+                                item(tr("New Android Shell Tab", "Yeni Android Kabuğu Sekmesi")) { openTab(PtyTerm.Kind.SH) }
                                 item(tr("New Root Tab", "Yeni Root Sekmesi"), canRoot) { openTab(PtyTerm.Kind.ROOT) }
                                 item(tr("New Shizuku Tab", "Yeni Shizuku Sekmesi"), canShizuku) { openTab(PtyTerm.Kind.SHIZUKU) }
                                 item(tr("New Termux Tab", "Yeni Termux Sekmesi"), canTermux) { openTab(PtyTerm.Kind.TERMUX) }
@@ -279,6 +313,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
                                 item(tr("Zoom In", "Yakınlaştır")) { setSize(sizeSp + 1) }
                                 item(tr("Zoom Out", "Uzaklaştır")) { setSize(sizeSp - 1) }
                                 item(if (xkeys) tr("Hide Extra Keys", "Ek Tuşları Gizle") else tr("Show Extra Keys", "Ek Tuşları Göster")) { xkeys = !xkeys; tp.edit().putBoolean("xkeys", xkeys).apply() }
+                                item(tr("Preferences…", "Tercihler…")) { prefs = true }
                                 item(tr("Classic Terminal", "Klasik Uçbirim")) { PtyTerm.setOn(ctx, false); TermSessionUi.classic = true }
                             }
                             else -> {
@@ -312,6 +347,30 @@ fun PtyTerminalPage(windows: Boolean = false) {
                 } else key(cur) { pane(cur, Modifier.fillMaxSize()) }
             }
         }
+        if (linuxSetup) LinuxSetupDialog(onDone = { ok -> linuxSetup = false; if (ok) openTab(PtyTerm.Kind.LINUX) })
+        if (prefs) androidx.compose.material3.AlertDialog(onDismissRequest = { prefs = false }, confirmButton = { androidx.compose.material3.TextButton({ prefs = false }) { Text(tr("Close", "Kapat")) } },
+            title = { Text(tr("Terminal Preferences", "Uçbirim Tercihleri")) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text(tr("Colour scheme", "Renk şeması"), fontSize = 13.sp, modifier = Modifier.padding(bottom = 4.dp))
+                    PtyTerm.PRESETS.forEach { id ->
+                        val (pal, pbg) = remember(id, look) { PtyTerm.scheme(look, id) }
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { preset = id; tp.edit().putString("ptyScheme", id).apply() }
+                            .background(if (preset == id) Color(0x33367BF0) else Color.Transparent).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.clip(RoundedCornerShape(3.dp)).background(Color(pbg)).padding(3.dp)) {
+                                listOf(1, 2, 3, 4, 5, 6).forEach { k -> Box(Modifier.size(10.dp).background(Color(pal[k]))) }
+                            }
+                            Text(PtyTerm.presetName(id), fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp).clickable { linuxFirst = !linuxFirst; tp.edit().putBoolean("linuxFirst", linuxFirst).apply() }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr("New tabs open in the Linux environment", "Yeni sekmeler Linux ortamında açılsın"), fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.Switch(linuxFirst, { linuxFirst = it; tp.edit().putBoolean("linuxFirst", it).apply() })
+                    }
+                    Text("${tr("See-through", "Şeffaflık")} $see%", fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+                    androidx.compose.material3.Slider(see / 80f, { see = (it * 8).toInt() * 10 }, onValueChangeFinished = { tp.edit().putInt("ptySee", see).apply() })
+                }
+            })
         // Termux's extra keys
         if (xkeys) Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)) {
             listOf(listOf("ESC", "/", "-", "HOME", "↑", "END", "PGUP"), listOf("TAB", "CTRL", "ALT", "←", "↓", "→", "PGDN")).forEach { row ->
@@ -361,6 +420,7 @@ private fun PtyPane(tab: PtyTerm.Tab, textPx: Int, scheme: IntArray, keys: PtyKe
     val typeface = remember { runCatching { androidx.core.content.res.ResourcesCompat.getFont(ctx, com.umutk.pulse.R.font.term_mono) }.getOrNull() ?: android.graphics.Typeface.MONOSPACE }
     val scale by rememberUpdatedState(onScale)
     val focus by rememberUpdatedState(onFocus)
+    val colours by rememberUpdatedState(scheme)
     AndroidView(modifier = modifier, factory = { c ->
         TerminalView(c, null).apply {
             val v = this
@@ -388,7 +448,7 @@ private fun PtyPane(tab: PtyTerm.Tab, textPx: Int, scheme: IntArray, keys: PtyKe
                 override fun readFnKey() = false
                 override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?) = false
                 override fun onEmulatorSet() {
-                    v.mEmulator?.mColors?.setBase(scheme)
+                    v.mEmulator?.mColors?.setBase(colours)
                     v.setTerminalCursorBlinkerRate(0)
                 }
                 override fun logError(tag: String?, message: String?) {}
@@ -410,5 +470,38 @@ private fun PtyPane(tab: PtyTerm.Tab, textPx: Int, scheme: IntArray, keys: PtyKe
     }, update = { v ->
         if (v.attachSession(tab.session)) { PtyTerm.unbind(v); PtyTerm.bind(tab.session, v) }
         if (v.tag != textPx) { v.tag = textPx; v.setTextSize(textPx) }
+        v.mEmulator?.mColors?.let { if (it.mBase !== scheme) { it.setBase(scheme); v.invalidate() } }
     }, onRelease = { PtyTerm.unbind(it) })
+}
+
+/**
+ * Sets up the Linux environment: says what it is and how much it downloads, then downloads and unpacks Termux's bootstrap with its progress.
+ * [onDone] gets true when it is ready.
+ */
+@Composable
+internal fun LinuxSetupDialog(onDone: (Boolean) -> Unit) {
+    val ctx = LocalContext.current
+    var log by remember { mutableStateOf("") }
+    var running by remember { mutableStateOf(false) }
+    val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
+    androidx.compose.material3.AlertDialog(onDismissRequest = { if (!running) onDone(false) },
+        title = { Text(tr("Linux environment", "Linux ortamı")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(tr("Termux's own packages (bash, apt, pkg and every package of Termux's repositories, the graphical ones too) running inside Pulse. It downloads about 30 MB once and takes about 100 MB.",
+                    "Termux'un kendi paketleri (bash, apt, pkg ve Termux depolarındaki her paket, grafik olanlar da) Pulse'un içinde çalışır. Bir kez yaklaşık 30 MB indirir, yaklaşık 100 MB yer kaplar."), fontSize = 14.sp)
+                if (!LinuxEnv.supported(ctx)) Text(tr("This build of Pulse has no PRoot, so it can't run here.", "Pulse'un bu sürümünde PRoot yok, burada çalışamaz."), color = Color(0xFFE57373), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
+                if (log.isNotEmpty()) Text(log.lines().takeLast(8).joinToString("\n"), fontSize = 12.sp, fontFamily = TermMono, modifier = Modifier.padding(top = 8.dp))
+            }
+        },
+        confirmButton = {
+            androidx.compose.material3.TextButton(enabled = !running && LinuxEnv.supported(ctx), onClick = {
+                running = true
+                Thread {
+                    val ok = LinuxEnv.install(ctx.applicationContext) { l -> main.post { log += l } }
+                    main.post { running = false; if (ok) onDone(true) }
+                }.start()
+            }) { Text(if (running) LinuxEnv.progress.ifEmpty { tr("Setting up …", "Kuruluyor …") } else tr("Set up", "Kur")) }
+        },
+        dismissButton = { androidx.compose.material3.TextButton(enabled = !running, onClick = { onDone(false) }) { Text(tr("Cancel", "Vazgeç")) } })
 }

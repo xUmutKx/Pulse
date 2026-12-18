@@ -69,7 +69,7 @@ internal object LinuxApps {
 
     fun of(look: String): List<App> {
         // Kali on Xfce (its default) has Xfce's apps with QTerminal; Kali on Plasma has KDE's
-        val kali = look == "kali"; val plasma = kali && !kaliXfce(); val xfce = look == "debian" || (kali && !plasma); val mint = look == "linuxmint"
+        val kali = look == "kali"; val plasma = kali && !kaliXfce(); val xfce = lxXfce(look) || look == "debian"; val mint = look == "linuxmint"
         val term = when { kali -> "QTerminal"; xfce -> "Xfce Terminal"; else -> "Terminal" }
         val files = when { plasma -> "Dolphin"; xfce -> "Thunar"; mint -> "Nemo"; else -> "Files" }
         val edit = when { plasma -> "KWrite"; xfce -> "Mousepad"; mint -> "Xed"; else -> "Text Editor" }

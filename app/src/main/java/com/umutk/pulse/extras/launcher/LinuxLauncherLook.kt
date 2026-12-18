@@ -267,8 +267,10 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     override val nameEn = d.en
     override val nameTr = d.en
     /** Kali on Xfce has its panel at the top, as GNOME does; on Plasma at the foot. */
-    private val top get() = d.top || (d == Distro.KALI && kaliXfce())
-    override val taskbarHeight: Dp get() = if (d == Distro.KALI && kaliXfce()) 30.dp else if (d.top) 32.dp else 44.dp
+    /** The Xfce desktop (Kali's default, Debian's, Xubuntu, Mint Xfce): the top panel, the Whisker menu, the dock. */
+    private val xfce get() = lxXfce(d)
+    private val top get() = d.top || xfce
+    override val taskbarHeight: Dp get() = if (xfce) 30.dp else if (d.top) 32.dp else 44.dp
     override val taskbarTop get() = top
     override val navFill: Color? get() = if (top) null else d.panel.copy(alpha = 1f)
     override val ownSearch = true
@@ -283,7 +285,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         // solid grey by default; the see-through setting lets the wallpaper show through the panel
         Row(modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else 1f)).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             when {
-                d == Distro.KALI && kaliXfce() -> {
+                xfce -> {
                     KaliXfcePanel(state, d, wide)
                     KaliXfceTray(d, wide)
                 }
@@ -369,7 +371,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     /** Ubuntu's dock down the left edge: the favourite apps with the orange dot, Show Apps at its foot. The other looks draw none. */
     @Composable
     override fun SideDock(state: LauncherState, modifier: Modifier) {
-        if (d != Distro.UBUNTU || !LauncherPrefs.dockShown) return
+        if (d != Distro.UBUNTU || xfce || !LauncherPrefs.dockShown) return
         Column(modifier.width(58.dp).background(Color(0xD91D1D1D)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             state.dock.forEach { app ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -390,9 +392,10 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
 
     @Composable
     override fun StartMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
+        if (xfce) { KaliWhiskerMenu(state, onClose, modifier, taskbarHeight, d); return }
         when (d) {
             Distro.UBUNTU -> GnomeOverview(state, onClose, modifier)
-            Distro.KALI -> if (kaliXfce()) KaliWhiskerMenu(state, onClose, modifier, taskbarHeight) else KdeMenu(state, onClose, modifier)
+            Distro.KALI -> KdeMenu(state, onClose, modifier)
             Distro.DEBIAN -> XfceFinder(state, onClose, modifier)
             Distro.MINT -> PanelMenu(state, onClose, modifier)
         }

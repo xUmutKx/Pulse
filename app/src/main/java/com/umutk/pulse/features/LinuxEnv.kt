@@ -1,0 +1,200 @@
+package com.umutk.pulse.features
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.umutk.pulse.tr
+import java.io.File
+
+/**
+ * The Linux environment of the terminals and of the Linux apps: Termux's own bootstrap (bash, coreutils, apt, dpkg ... from termux-packages'
+ * bootstrap release, downloaded once, about 30 MB) unpacked into Pulse's files and run under PRoot, which shows Pulse's folder at the path the
+ * packages were built for (/data/data/com.termux/files/usr) and starts every program through its loader. So pkg, apt and every Termux package,
+ * the x11-repo ones included, work as in Termux, without the Termux app.
+ *
+ * PRoot, its loader and talloc are in the APK as libproot.so, libproot_loader.so and libtalloc.so (built from Termux's packages in build.yml):
+ * Android lets an app run only what came in its APK, and the loader is what PRoot runs for each program.
+ */
+internal object LinuxEnv {
+    const val T_PREFIX = "/data/data/com.termux/files/usr"
+    const val T_HOME = "/data/data/com.termux/files/home"
+
+    fun base(c: Context) = File(c.filesDir, "linux")
+    fun prefix(c: Context) = File(base(c), "usr")
+    fun home(c: Context) = File(base(c), "home").apply { mkdirs() }
+    private fun lib(c: Context, n: String) = File(c.applicationInfo.nativeLibraryDir, n)
+    fun proot(c: Context) = lib(c, "libproot.so")
+
+    /** Whether this build has PRoot (the APK's native part was built). */
+    fun supported(c: Context) = proot(c).isFile && lib(c, "libproot_loader.so").isFile
+    fun ready(c: Context) = File(base(c), ".ready").isFile && File(prefix(c), "bin/bash").isFile
+
+    var busy by mutableStateOf(false)
+    var progress by mutableStateOf("")
+
+    private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
+
+    /** What PRoot itself needs in its environment. */
+    fun prootVars(c: Context): Map<String, String> = buildMap {
+        put("PROOT_LOADER", lib(c, "libproot_loader.so").path)
+        put("PROOT_TMP_DIR", File(c.cacheDir, "proot").apply { mkdirs() }.path)
+        // talloc sits beside PRoot ($ORIGIN in its run path); Android 6 and older don't read $ORIGIN
+        if (android.os.Build.VERSION.SDK_INT < 24) put("LD_LIBRARY_PATH", c.applicationInfo.nativeLibraryDir)
+    }
+
+    /**
+     * The command line that runs [cmd] (a login shell when null) inside the environment, for /system/bin/sh -c. The terminal's look, Pulse's
+     * socket and its own commands (neofetch, adb, termux-* ...) come in with it; Pulse's commands are last on the PATH, so a real package wins.
+     */
+    fun line(c: Context, look: String, cmd: String? = null, extra: Map<String, String> = emptyMap()): String {
+        val pulseBin = File(TermSessionHome.home(c), "bin")
+        writeRc(c)
+        val vars = linkedMapOf(
+            "HOME" to T_HOME, "PREFIX" to T_PREFIX, "TMPDIR" to "$T_PREFIX/tmp", "PATH" to "$T_PREFIX/bin:/pulse/bin:/system/bin",
+            "LANG" to "en_US.UTF-8", "TERM" to "xterm-256color", "COLORTERM" to "truecolor", "SHELL" to "$T_PREFIX/bin/bash",
+            "ANDROID_ROOT" to "/system", "ANDROID_DATA" to "/data", "ANDROID_ART_ROOT" to (System.getenv("ANDROID_ART_ROOT") ?: "/apex/com.android.art"),
+            "ANDROID_I18N_ROOT" to (System.getenv("ANDROID_I18N_ROOT") ?: "/apex/com.android.i18n"), "ANDROID_TZDATA_ROOT" to (System.getenv("ANDROID_TZDATA_ROOT") ?: "/apex/com.android.tzdata"),
+            "BOOTCLASSPATH" to (System.getenv("BOOTCLASSPATH") ?: ""), "DEX2OATBOOTCLASSPATH" to (System.getenv("DEX2OATBOOTCLASSPATH") ?: ""),
+            "PULSE_SOCK" to TermBridge.name, "PULSE_TOKEN" to TermBridge.token, "PULSE_CMD" to (PtyTerm.cmdPath(c) ?: "/system/bin/false"), "PULSE_LOOK" to look,
+        )
+        vars.putAll(extra)
+        val p = listOf(proot(c).path, "--kill-on-exit", "--link2symlink",
+            "-b", "${prefix(c).path}:$T_PREFIX", "-b", "${home(c).path}:$T_HOME", "-b", "${pulseBin.path}:/pulse/bin", "-b", "/proc/self/fd:/dev/fd",
+            "-w", T_HOME, "$T_PREFIX/bin/env", "-i") + vars.map { "${it.key}=${it.value}" } +
+            (if (cmd == null) listOf("$T_PREFIX/bin/bash", "-l") else listOf("$T_PREFIX/bin/sh", "-c", cmd))
+        return "exec " + prootVars(c).entries.joinToString(" ") { "${it.key}=${q(it.value)}" } + " " + p.joinToString(" ") { q(it) }
+    }
+
+    /** A process running [cmd] in the environment, out of sight (the X server, a window manager, an app). */
+    fun spawn(c: Context, look: String, cmd: String, extra: Map<String, String> = emptyMap()): Process {
+        val pb = ProcessBuilder("/system/bin/sh", "-c", line(c, look, cmd, extra)).redirectErrorStream(true)
+        pb.environment()["HOME"] = home(c).path
+        pb.environment()["PATH"] = "/system/bin"
+        val p = pb.start()
+        // its output is read and dropped, so a full pipe never stops it
+        Thread { runCatching { p.inputStream.use { i -> val b = ByteArray(4096); while (i.read(b) >= 0) {} } } }.start()
+        return p
+    }
+
+    /** Runs [cmd] in the environment and hands its output on, line by line; the exit code. */
+    fun exec(c: Context, look: String, cmd: String, out: (String) -> Unit): Int {
+        val pb = ProcessBuilder("/system/bin/sh", "-c", line(c, look, cmd)).redirectErrorStream(true)
+        pb.environment()["PATH"] = "/system/bin"
+        val p = pb.start()
+        p.inputStream.bufferedReader().forEachLine { out(it + "\n") }
+        return p.waitFor()
+    }
+
+    /** ~/.bashrc of the environment reads Pulse's prompt: Kali's two-line prompt in the Kali look, user@distro in the others. */
+    private fun writeRc(c: Context) {
+        val h = home(c)
+        val rc = File(h, ".pulse_bashrc")
+        val body = """
+            |# written by Pulse: the prompt of the launcher's look (edit ~/.bashrc, not this file)
+            |case "${'$'}PULSE_LOOK" in
+            |  lx:kali)
+            |    if [ "${'$'}(id -u)" = 0 ]; then PS1='\[\e[94m\]┌──(\[\e[91m\]root㉿kali\[\e[94m\])-[\[\e[0m\]\w\[\e[94m\]]\n\[\e[94m\]└─\[\e[91m\]#\[\e[0m\] '
+            |    else PS1='\[\e[32m\]┌──(\[\e[94m\]kali㉿kali\[\e[32m\])-[\[\e[0m\]\w\[\e[32m\]]\n\[\e[32m\]└─\[\e[94m\]$\[\e[0m\] '; fi ;;
+            |  lx:*) PS1='\[\e[1;32m\]user@'"${'$'}{PULSE_LOOK#lx:}"'\[\e[0m\]:\[\e[1;34m\]\w\[\e[0m\]$ ' ;;
+            |  win:*) PS1='PS \w> ' ;;
+            |esac
+            |alias ls='ls --color=auto'
+            |""".trimMargin()
+        if (!rc.isFile || rc.readText() != body) rc.writeText(body)
+        val b = File(h, ".bashrc")
+        val src = "[ -f ~/.pulse_bashrc ] && . ~/.pulse_bashrc"
+        if (!b.isFile) b.writeText(src + "\n") else if (src !in b.readText()) b.appendText("\n$src\n")
+    }
+
+    private fun get(url: String): java.net.HttpURLConnection =
+        (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 60000; instanceFollowRedirects = true; setRequestProperty("User-Agent", "Pulse") }
+
+    /** The newest bootstrap of termux-packages for this processor: its address, size and SHA-256 when GitHub gives one. */
+    private fun bootstrapAsset(arch: String): Triple<String, Long, String?>? {
+        val con = get("https://api.github.com/repos/termux/termux-packages/releases?per_page=40")
+        val json = try { con.inputStream.bufferedReader().readText() } finally { con.disconnect() }
+        val rels = org.json.JSONArray(json)
+        for (i in 0 until rels.length()) {
+            val r = rels.getJSONObject(i)
+            if (!r.optString("tag_name").startsWith("bootstrap")) continue
+            val assets = r.optJSONArray("assets") ?: continue
+            for (j in 0 until assets.length()) {
+                val a = assets.getJSONObject(j)
+                if (a.optString("name") == "bootstrap-$arch.zip")
+                    return Triple(a.getString("browser_download_url"), a.optLong("size"), a.optString("digest").removePrefix("sha256:").takeIf { it.length == 64 })
+            }
+        }
+        return null
+    }
+
+    /** Downloads and unpacks the bootstrap, then runs its second stage; [out] gets the progress. True when the environment is ready. */
+    fun install(c: Context, out: (String) -> Unit): Boolean {
+        if (!supported(c)) { out(tr("This build has no PRoot, so the Linux environment can't run.\n", "Bu sürümde PRoot yok, Linux ortamı çalışamaz.\n")); return false }
+        val arch = TermPkg.arch() ?: run { out(tr("No Linux packages for this processor.\n", "Bu işlemci için Linux paketi yok.\n")); return false }
+        busy = true
+        try {
+            out(tr("Looking for Termux's bootstrap …\n", "Termux bootstrap'ı aranıyor …\n"))
+            val (url, size, sha) = bootstrapAsset(arch) ?: run { out(tr("The bootstrap could not be found.\n", "Bootstrap bulunamadı.\n")); return false }
+            val zip = File(c.cacheDir, "bootstrap-$arch.zip")
+            val con = get(url)
+            try {
+                if (con.responseCode !in 200..299) { out("HTTP ${con.responseCode}\n"); return false }
+                val md = java.security.MessageDigest.getInstance("SHA-256")
+                con.inputStream.use { i -> zip.outputStream().use { o ->
+                    val b = ByteArray(64 * 1024); var n: Int; var got = 0L; var last = -1L
+                    while (i.read(b).also { n = it } >= 0) {
+                        o.write(b, 0, n); md.update(b, 0, n); got += n
+                        val pc = if (size > 0) got * 100 / size else -1
+                        if (pc != last && (pc % 5 == 0L || pc < 0)) { last = pc; progress = if (pc >= 0) "$pc%" else "${got / 1048576} MB"; out(tr("Downloading", "İndiriliyor") + " $progress\n") }
+                    }
+                } }
+                val hex = md.digest().joinToString("") { "%02x".format(it) }
+                if (sha != null && !hex.equals(sha, true)) { zip.delete(); out(tr("The download did not match its checksum.\n", "İndirilen dosya sağlama toplamıyla uyuşmadı.\n")); return false }
+            } finally { con.disconnect() }
+            out(tr("Unpacking …\n", "Açılıyor …\n")); progress = tr("Unpacking", "Açılıyor")
+            val stage = File(base(c), "usr.new"); stage.deleteRecursively(); stage.mkdirs()
+            val links = ArrayList<Pair<String, String>>()
+            java.util.zip.ZipInputStream(zip.inputStream().buffered()).use { z ->
+                while (true) {
+                    val e = z.nextEntry ?: break
+                    if (e.name == "SYMLINKS.txt") {
+                        String(z.readBytes(), Charsets.UTF_8).lines().forEach { l -> val p = l.split('←'); if (p.size == 2) links += p[0] to p[1] }
+                        continue
+                    }
+                    val f = File(stage, e.name)
+                    if (!f.canonicalPath.startsWith(stage.canonicalPath)) continue
+                    if (e.isDirectory) { f.mkdirs(); continue }
+                    f.parentFile?.mkdirs()
+                    f.outputStream().use { z.copyTo(it) }
+                    val n = e.name
+                    if (n.startsWith("bin/") || n.startsWith("libexec") || n.startsWith("lib/apt/apt-helper") || n.startsWith("lib/apt/methods")) f.setExecutable(true, false)
+                }
+            }
+            links.forEach { (target, path) ->
+                val f = File(stage, path)
+                if (!f.canonicalPath.startsWith(stage.canonicalPath)) return@forEach
+                f.parentFile?.mkdirs(); f.delete()
+                runCatching { android.system.Os.symlink(target, f.path) }
+            }
+            File(stage, "tmp").mkdirs()
+            prefix(c).deleteRecursively()
+            if (!stage.renameTo(prefix(c))) { out(tr("The files could not be moved into place.\n", "Dosyalar yerine taşınamadı.\n")); return false }
+            zip.delete()
+            File(base(c), ".ready").writeText(arch)
+            // the bootstrap's second stage runs the packages' own setup scripts, as Termux does on its first start
+            val second = File(prefix(c), "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh")
+            if (second.isFile) { out(tr("Setting up the packages …\n", "Paketler kuruluyor …\n")); exec(c, "", "$T_PREFIX/bin/bash ${second.path.replace(prefix(c).path, T_PREFIX)}") { out(it) } }
+            out(tr("The Linux environment is ready.\n", "Linux ortamı hazır.\n"))
+            return true
+        } catch (e: Throwable) {
+            out((e.message ?: e.javaClass.simpleName) + "\n"); return false
+        } finally { busy = false; progress = "" }
+    }
+
+    /** Removes the environment and everything installed in it (the home folder stays). */
+    fun remove(c: Context) { File(base(c), ".ready").delete(); prefix(c).deleteRecursively(); File(base(c), "usr.new").deleteRecursively() }
+
+    /** The size of the environment on the phone, in MB. */
+    fun sizeMb(c: Context): Long = prefix(c).walkTopDown().filter { it.isFile }.sumOf { it.length() } / 1048576
+}

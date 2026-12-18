@@ -173,6 +173,14 @@ The terminal runs on Termux's own terminal emulator and view, taken from [termux
 resources and translated menu labels. `native/termux/pulsecmd.c` (the bridge to Pulse's own commands) is Pulse's. Termux's packages are
 downloaded on demand by `pkg` / `apt` from Termux's repositories (each package under its own licence); none of them is inside the APK.
 
+## PRoot and talloc (the Linux environment)
+- PRoot: https://github.com/termux/proot (GPL-2.0-or-later); talloc: https://talloc.samba.org (LGPL-3.0-or-later)
+
+The binaries of Termux's `proot` and `libtalloc` packages (built by https://github.com/termux/termux-packages, whose build scripts and patches are the
+corresponding source) are put in the APK at build time as `libproot.so`, `libproot_loader.so` and `libtalloc.so`, unchanged apart from their
+library names and run path (patchelf). The Linux environment's bootstrap (bash, coreutils, apt, dpkg …) is Termux's own bootstrap release, downloaded
+on the phone when the user sets the environment up; it is not inside the APK.
+
 ## Kali Linux artwork (kali-themes, kali-menu)
 
 - Source: https://gitlab.com/kalilinux/packages/kali-themes and https://gitlab.com/kalilinux/packages/kali-menu
