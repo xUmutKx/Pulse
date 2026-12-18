@@ -602,7 +602,11 @@ fun MapsHub(back: () -> Unit) {
     fun cancelPick() { val t = target; picking = null; target = null; if (t != null) { place = t; routeTo(t) } }
 
     // a geo:, navigation or map link handed in by another app (Maps as the phone's map app): its place opens, a navigation link plans the route
-    val linkUri = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }?.intent?.data }
+    // a location shared from WhatsApp, Telegram and the like comes as text ("Konum: https://maps.google.com/?q=…"): its link, or its bare
+    // coordinates, plans the route at once
+    val shareIntent = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }?.intent }
+    val sharedText = remember { shareIntent?.takeIf { it.action == android.content.Intent.ACTION_SEND }?.getStringExtra(android.content.Intent.EXTRA_TEXT) }
+    val linkUri = remember { shareIntent?.data ?: sharedText?.let { MapLinks.fromText(it) } }
     var linkDone by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(map) {
         val m = map ?: return@LaunchedEffect
@@ -610,6 +614,7 @@ fun MapsHub(back: () -> Unit) {
         linkDone = true
         val k = MapLinks.parse(MapLinks.expand(linkUri)) ?: run { saveMsg = tr("This link has no place", "Bu bağlantıda yer yok"); return@LaunchedEffect }
         k.profile?.let { profile = it }
+        val go = k.navigate || sharedText != null
         var p: Place? = null
         if (k.lat != null && k.lon != null) {
             p = Place(k.label ?: tr("Shared place", "Paylaşılan yer"), "", k.lat, k.lon)
@@ -620,12 +625,12 @@ fun MapsHub(back: () -> Unit) {
             val l = MapProviders.search(k.query, me?.latitude ?: c?.latitude, me?.longitude ?: c?.longitude)
             busy = false
             if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")
-            else if (k.navigate || l.size == 1) p = l.first() else { results.clear(); results.addAll(l) }
+            else if (go || l.size == 1) p = l.first() else { results.clear(); results.addAll(l) }
         }
         p?.let { t ->
             place = t; route = null; follow = false
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(t.lat, t.lon)).zoom(k.zoom ?: 16.0).tilt(if (threeD) 50.0 else 0.0).build()))
-            if (k.navigate) routeTo(t)
+            if (go) routeTo(t)
         }
     }
 
@@ -720,6 +725,11 @@ fun MapsHub(back: () -> Unit) {
                 Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
                     PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = {
                         val q = query.trim(); if (q.isEmpty()) return@PField
+                        // "eczane" when the pharmacies are shut (evenings, nights, Sundays): tonight's on-duty list instead of the closed ones
+                        if (Pharmacy.isPharmacyWord(q) && !Pharmacy.normalHours()) {
+                            showPharm = true; showBus = false; place = null; route = null; results.clear(); query = ""; searchFocused = false
+                            return@PField
+                        }
                         busy = true
                         scope.launch {
                             val c = map?.cameraPosition?.target

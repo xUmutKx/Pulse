@@ -2685,6 +2685,12 @@
                 <data android:host="goo.gl" />
                 <data android:pathPrefix="/maps" />
             </intent-filter>
+            <!-- a location shared as text from WhatsApp, Telegram and the like: "Directions in Maps" in the share sheet -->
+            <intent-filter android:label="@string/maps_share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
         <activity-alias android:name=".MapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps" android:roundIcon="@drawable/launch_maps" android:label="Maps">
             <intent-filter>
