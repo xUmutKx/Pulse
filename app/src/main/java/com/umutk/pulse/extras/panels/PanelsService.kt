@@ -477,13 +477,18 @@ class PanelsService : AccessibilityService() {
             val min = dp(PanelsCfg.minSwipe)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; dragging = false; vt?.clear(); track(e)
-                    if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) else postDelayed(dragRun, 550) }
+                    if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) else if (h.alpha > .05f) postDelayed(dragRun, 900) }
+                    // an unseen handle never comes loose under a resting finger (it lit up as a white strip and moved); its place is set in the settings
                 MotionEvent.ACTION_MOVE -> {
                     if (dragging) { moveTo(e); return true }
                     track(e)
                     val dx = e.rawX - x0; val dy = e.rawY - y0
                     if (hypot(dx, dy) > dp(8)) { moved = true; removeCallbacks(holdRun); removeCallbacks(dragRun) }
-                    if (!done && hypot(dx, dy) >= min) {
+                    val inwardNow = when (h.side) { "left" -> dx; "bottom" -> -dy; else -> -dx }
+                    val alongNow = if (h.side == "bottom") abs(dx) else abs(dy)
+                    // like One UI: a pull straight in starts moving the panel almost at once (8 dp), a pull along the edge still needs the full swipe
+                    val early = h.inward == "panel" && inwardNow >= dp(8) && inwardNow * 1.8f >= alongNow
+                    if (!done && (hypot(dx, dy) >= min || early)) {
                         done = true
                         val a = when (h.side) {
                             // a slanted pull inward still counts as inward (it used to fall to the along-the-edge action, often none, and nothing opened)
