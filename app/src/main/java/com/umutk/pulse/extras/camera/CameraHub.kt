@@ -785,7 +785,13 @@ private fun CameraHubBody(back: () -> Unit) {
             // gallery, shutter, switch
             Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 28.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 if (secure || capture != null) Spacer(Modifier.size(54.dp)) else Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF222222)).border(1.5.dp, Color.White.copy(alpha = .5f), CircleShape).clickable {
-                    lastUri?.let { u -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                    // Pulse's own viewer on the camera folder (the camera roll: swipe to the earlier shots); a video or an unknown file goes to its app
+                    lastUri?.let { u ->
+                        val f = runCatching { ctx.contentResolver.query(u, arrayOf(android.provider.MediaStore.MediaColumns.DATA), null, null, null)?.use { cu -> if (cu.moveToFirst()) cu.getString(0) else null } }.getOrNull()
+                            ?.let { java.io.File(it) }?.takeIf { it.isFile }
+                        if (f != null && f.extension.lowercase() in com.umutk.pulse.IMG_EXTS) com.umutk.pulse.imgOpen(ctx, f)
+                        else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
                 }, contentAlignment = Alignment.Center) { lastThumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: PIcon("image", Color.White, 22.dp) }
                 val rec = mode.video
                 Box(Modifier.size(78.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(7.dp).clip(CircleShape)
