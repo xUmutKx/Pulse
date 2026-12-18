@@ -586,7 +586,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     }
     LaunchedEffect(tab) {
         if (tab == "ist" && iLines == null) iLines = Iett.lines()
-        if (tab == "ist" && iRail == null) iRail = MapNav.linesIn("ist_rail", 40.78, 27.95, 41.62, 29.95, "subway|light_rail|tram|train|monorail|funicular")
+        if (tab == "ist" && iRail == null) iRail = MapNav.linesIn("ist_rail2", 40.78, 27.95, 41.62, 29.95, "subway|light_rail|tram|train|monorail|funicular|ferry")
         if ((tab == "bus" || tab == "osm") && osm == null && center != null)
             osm = MapNav.linesNear(center.latitude, center.longitude, 3000)
     }
@@ -805,7 +805,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             }
             val railShown = iRail.orEmpty().filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) || it.stops.any { s -> s.name.lowercase(Locale("tr", "TR")).contains(ql) } }
                 .distinctBy { it.ref + "|" + it.name }
-                .sortedWith(compareBy({ listOf("subway", "light_rail", "monorail", "train", "tram", "funicular").indexOf(it.kind).let { i -> if (i < 0) 99 else i } }, { it.ref.filter(Char::isDigit).toIntOrNull() ?: 9999 }, { it.ref }))
+                .sortedWith(compareBy({ listOf("subway", "light_rail", "monorail", "train", "tram", "funicular", "ferry").indexOf(it.kind).let { i -> if (i < 0) 99 else i } }, { it.ref.filter(Char::isDigit).toIntOrNull() ?: 9999 }, { it.ref }))
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 items(railShown) { l ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
