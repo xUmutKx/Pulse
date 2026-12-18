@@ -1254,6 +1254,11 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Maps: the home-screen widget (time home and to work, tonight's nearest on-duty pharmacy) -->
+        <receiver android:name="com.umutk.pulse.extras.maps.MapsWidgetProvider" android:label="Maps" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/maps_widget_info" />
+        </receiver>
         <!-- Maps: the reminder before a parking time runs out (extras/maps/MapParkReminder.kt) -->
         <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.extras.notes.NotesReminderReceiver" android:exported="false">
