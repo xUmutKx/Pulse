@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -191,23 +192,22 @@ internal fun weaveMatches(a: List<LensMatch>?, b: List<LensMatch>?): List<LensMa
 }
 
 internal object CtsImageAsk {
+    /** The built-in instruction (English whatever the phone's language; the answer's language is asked for apart). */
+    const val DEFAULT_PROMPT = "First work out what this picture shows: identify the thing, product, place, game, app, meme, document or screen in it and search the web for it. " +
+        "Then say what it is and explain it briefly. If it is a question, problem or exercise, solve it step by step and give the answer; if it is an error or a setting, say what to do. " +
+        "Give links to the most useful pages you found (official site, sources, where to get it). Use ## headings, **bold** key terms and short bullets. " +
+        "Do not repeat these instructions and do not copy the picture's text back."
+
     /**
-     * A short instruction goes with the picture (never shown: the answer's lines that repeat it are dropped): solve and explain it to the person,
-     * set out with headings and bullets; the phone it came from is named, for a screenshot of a setting or an error.
+     * The instruction that goes with the picture (never shown: the answer's lines that repeat it are dropped): the one set in the settings, else
+     * [DEFAULT_PROMPT]; the answer's language, the phone when that is switched on, and what the person typed are added.
      */
     fun prompt(extra: String, turkish: Boolean): String {
-        val dev = android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE
-        val base = if (turkish) "Talimat (tekrar etme): bu görseli kullanıcıya açıkla. Soru, problem veya ödevse adım adım çöz ve cevabı açıkla; ekran görüntüsüyse ne gösterdiğini anlat. Önce kısa cevabı ver, sonra ## başlıklar, **kalın** önemli terimler, maddeler ve numaralı adımlarla açıkla. Çoktan seçmeli soruda doğru şıkkı **kalın** yaz ve diğerlerinin neden yanlış olduğunu söyle. Yalnızca emin olduğunu yaz, sonda öneri ekleme. Kullanıcının telefonu: $dev."
-            else "Instruction (do not repeat): explain this picture to the user. If it is a question, problem or exercise, solve it step by step and explain the answer; if it is a screenshot, tell what it shows. Give the short answer first, then explain with ## headings, key terms in **bold**, bullets and numbered steps. For a multiple-choice question put the correct option in **bold** and say why the others are wrong. Only state what you are sure of; no suggestions at the end. The user's phone: $dev."
+        val base = CtsOpt.aiPrompt.trim().ifEmpty { DEFAULT_PROMPT }
+        val dev = if (CtsOpt.aiDeviceInfo) " The user's phone: " + android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() } + " " + android.os.Build.MODEL + ", Android " + android.os.Build.VERSION.RELEASE + "." else ""
+        val lang = if (turkish) " Answer in Turkish." else ""
         val e = extra.trim()
-        return if (e.isEmpty()) base else base + (if (turkish) " Kullanıcının sorusu: " else " The user asks: ") + e
-    }
-
-    @Suppress("unused") private fun oldPrompt(extra: String, turkish: Boolean): String {
-        val base = if (turkish) "Bu görselde ne var? Bir soru, problem veya ödevse adım adım doğru şekilde çöz; değilse ne olduğunu kısaca açıkla."
-        else "What is in this image? If it is a question, problem or exercise, solve it correctly step by step; otherwise briefly explain what it is. Answer in the language of the text in the image."
-        val e = extra.trim()
-        return if (e.isEmpty()) base else base + (if (turkish) " Kullanıcının sorusu: " else " The user asks: ") + e
+        return base + dev + lang + (if (e.isEmpty()) "" else " The user asks: $e")
     }
 
     /** The Lens results page (google.com/search with the picture's session) made into the AI Mode answer for [q]; null for any other page. */
@@ -319,6 +319,57 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     // a question typed on CTS's bottom line is asked about this picture at once
     LaunchedEffect(CtsAsk.pending) { val p = CtsAsk.pending; if (p.isNotBlank()) { CtsAsk.pending = ""; ask = p; if (CtsOwnData.isTurkish(p)) turkish = true; send() } }
 
+    // the AI answer's state lives here, outside the list: a row scrolled away and back never asks again
+    var retry by remember(q) { mutableStateOf(0) }
+    // 1: the picture's answer was slow, so the question goes again in words (the text read from the picture), which needs no upload
+    var alt by remember(q) { mutableStateOf(0) }
+    // the question as Google gets it (the instruction, plus the picture's text on the second try): its lines are never shown as the answer
+    var sentQ by remember(q) { mutableStateOf(q) }
+    val ans0 = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt + "#" + CtsOpt.aiSource, sentQ)
+    // ChatGPT or DeepSeek chosen: the question goes to its site unseen and its reply is shown here
+    val webAns = rememberWebAiAnswer(CtsOpt.aiSource, q, retry)
+    // the words read from the picture (empty when none): the picture sits beside the answer
+    val pictureWords by androidx.compose.runtime.produceState<List<com.umutk.pulse.ai.OcrWordBox>?>(null, bmp) {
+        value = withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.ai.Ocr.words(ctx.applicationContext, bmp) }.getOrNull() } ?: emptyList()
+    }
+    // Pulse AI chosen: it starts once the picture's words and the matches are in (it cannot search, so they are what the web found)
+    var pulseWaited by remember(bmp) { mutableStateOf(false) }
+    LaunchedEffect(bmp) { delay(7000); pulseWaited = true }
+    val pulseReady = CtsOpt.pulseAi() && pictureWords != null && (matchesNow != null || pulseWaited)
+    val pulseFound = remember(pulseReady) {
+        if (!pulseReady) "" else buildString {
+            val w = pictureWords.orEmpty().joinToString(" ") { it.text }.take(1500)
+            if (w.isNotBlank()) append("Text read from the picture: ").append(w).append("\n")
+            val m = matchesNow.orEmpty().take(10)
+            if (m.isNotEmpty()) append("Pages showing the same picture:\n").append(m.joinToString("\n") { "- " + it.title.ifBlank { it.host } + " (" + it.href + ")" })
+        }
+    }
+    val pulseAns = rememberPulseAiAnswer(pulseReady, q, bmp, pulseFound, matchesNow.orEmpty().take(6).map { it.href to it.title.ifBlank { it.host } }, retry)
+    val ans = when { CtsWebAi.isWeb(CtsOpt.aiSource) -> webAns; CtsOpt.pulseAi() -> pulseAns; else -> ans0 }
+    val ansNow by androidx.compose.runtime.rememberUpdatedState(ans)
+    val wordsNow by androidx.compose.runtime.rememberUpdatedState(pictureWords)
+    LaunchedEffect(q, retry) {
+        if (alt > 0 || !CtsOpt.googleAi()) return@LaunchedEffect
+        // a few seconds for the picture's own answer; nothing yet: the other way
+        delay(8000)
+        repeat(10) {
+            if (ansNow.text.isNotEmpty()) return@LaunchedEffect
+            val words = wordsNow?.joinToString(" ") { it.text }?.take(1500).orEmpty()
+            if (words.isNotBlank()) {
+                sentQ = (q + "\n\nText read from the picture (may have reading errors): " + words).take(1800)
+                aiView?.loadUrl("https://www.google.com/search?udm=50&hl=" + (if (turkish) "tr" else "en") + "&q=" + Uri.encode(sentQ))
+                alt = 1
+                return@LaunchedEffect
+            }
+            delay(1500)
+        }
+    }
+    // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together
+    val about = matches?.firstOrNull { it.title.length > 3 }?.title
+    var web by remember(about) { mutableStateOf<CtsOwnData.Page?>(null) }
+    LaunchedEffect(about) { if (about != null) web = runCatching { CtsOwnData.load(about) }.getOrNull() }
+    val thumbBmp = remember(bmp) { bmp.asImageBitmap() }
+
     // a quick flick back to the top stops there: what is left of the fling never pulls the sheet down (it closed while the options were looked for);
     // a slow drag at the top still lowers and closes it
     val keepFling = remember {
@@ -328,7 +379,22 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity) = available
         }
     }
-    Column(Modifier.fillMaxSize().background(Color.Black).then(Modifier.nestedScroll(keepFling)).verticalScroll(rememberScrollState())) {
+    // the whole view is one layer: dragging the sheet moves it without drawing every card again
+    Box(Modifier.fillMaxSize().background(Color.Black).graphicsLayer()) {
+        // the pages that work unseen sit outside the list (a list row scrolled away would destroy them); they fetch no pictures and are never drawn
+        Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
+            AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
+            // only made when the light way found nothing
+            val pg = page
+            if (useWeb && pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
+                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f })
+            val bp = bingPage
+            if (useWeb && bp != null) AndroidView(factory = { c -> makeWeb(c).also { bingView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(bp.first, bp.second, "text/html", "utf-8", null) } },
+                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f })
+        }
+        // a list: only the rows on screen are drawn (a long column of picture cards made every frame of the sheet's drag heavy)
+        LazyColumn(Modifier.fillMaxSize().nestedScroll(keepFling)) {
+        item(key = "ask") {
         // the line to ask about the picture (the picture itself is shown above the sheet)
         Row(Modifier.fillMaxWidth().padding(12.dp).clip(RoundedCornerShape(24.dp)).background(card).border(1.dp, line, RoundedCornerShape(24.dp)).padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -341,48 +407,44 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             }
             if (ask.isNotBlank()) Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(link).clickable { send() }, contentAlignment = Alignment.Center) { CIc("send", Color.Black, 16.dp) }
         }
+        }
+        item(key = "tabs") {
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
             listOf(tr("All", "Tümü"), tr("Visual matches", "Görsel eşleşmeler"), tr("Web", "Web")).forEachIndexed { i, t ->
                 Text(t, color = if (tab == i) Color.Black else ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (tab == i) link else card).border(1.dp, if (tab == i) link else line, RoundedCornerShape(16.dp)).clickable { tab = i }.padding(horizontal = 14.dp, vertical = 7.dp))
             }
         }
-        // the AI answer (folded to a few lines until opened), in "All" only; its hidden page keeps working in every tab
-        Column(Modifier.fillMaxWidth().then(if (tab == 0) Modifier.padding(horizontal = 12.dp) else Modifier.height(0.dp).clipToBounds()).clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).animateContentSize()) {
+        }
+        // the AI answer (folded to a few lines until opened), in "All" only; its hidden page and its state keep working in every tab
+        if (tab == 0) item(key = "ai") {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(18.dp)).border(1.dp, line, RoundedCornerShape(18.dp)).animateContentSize()) {
             Row(Modifier.fillMaxWidth().clickable { aiTall = !aiTall }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 CtsSparkle(Modifier.size(18.dp), true)
                 Spacer(Modifier.width(8.dp))
                 var srcMenu by remember { mutableStateOf(false) }
                 Box(Modifier.weight(1f)) {
-                    // the name is a menu only when another AI is switched on in the settings
-                    val others = CtsOpt.extraAis()
-                    Row(Modifier.clip(RoundedCornerShape(12.dp)).then(if (others.isNotEmpty()) Modifier.clickable { srcMenu = true } else Modifier).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(CtsWebAi.title(CtsOpt.aiSource), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                        if (others.isNotEmpty()) { Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp) }
+                    // which AI answers: Google AI Mode, Pulse AI, and the others switched on in the settings
+                    Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(CtsWebAi.title(CtsOpt.aiSource), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp)
                     }
                     androidx.compose.material3.DropdownMenu(srcMenu, { srcMenu = false }, containerColor = Color(0xFF111111),
                         border = androidx.compose.foundation.BorderStroke(1.dp, line), tonalElevation = 0.dp) {
-                        listOf("google" to CtsWebAi.title("google")).forEach { (id, name) ->
+                        CtsOpt.sources().forEach { (id, name) ->
                             androidx.compose.material3.DropdownMenuItem(
                                 trailingIcon = { if (CtsOpt.aiSource == id) CIc("check", ink, 18.dp) },
                                 text = { Text(name, color = ink) },
                                 onClick = { CtsOpt.aiSource = id; CtsOpt.save(ctx); if (id == "google") CtsOpt.googleBlockedUntil = 0L; srcMenu = false },
                             )
                         }
-                        // the same question (and picture) to another AI, in its app or on its page
-                        androidx.compose.material3.HorizontalDivider(color = line)
-                        CtsOpt.extraAis().forEach { t ->
-                            androidx.compose.material3.DropdownMenuItem(
-                                trailingIcon = { if (CtsOpt.aiSource == t.id) CIc("check", ink, 18.dp) },
-                                text = { Text(t.name, color = ink) },
-                                onClick = { CtsOpt.aiSource = t.id; CtsOpt.save(ctx); srcMenu = false },
-                            )
-                        }
                     }
                 }
                 Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable {
-                    val w = aiView ?: return@clickable
-                    if (CtsSpeak.speaking) CtsSpeak.stop() else w.evaluateJavascript("(function(){var m=document.querySelector('main,#rcnt')||document.body;return m.innerText.slice(0,4000);})()") { raw ->
+                    val w = aiView
+                    if (CtsSpeak.speaking) CtsSpeak.stop()
+                    else if (!CtsOpt.googleAi() || w == null) CtsSpeak.say(ctx, ans.text, turkish)
+                    else w.evaluateJavascript("(function(){var m=document.querySelector('main,#rcnt')||document.body;return m.innerText.slice(0,4000);})()") { raw ->
                         val t = runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault("")
                         CtsSpeak.say(w.context, t, turkish)
                     }
@@ -398,90 +460,41 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 Spacer(Modifier.width(4.dp))
                 CIc(if (aiTall) "up" else "down", sub, 16.dp)
             }
-            // the answer page works unseen; its answer text is shown in Pulse's own letters (the page shows only when no text could be read)
-            var retry by remember(q) { mutableStateOf(0) }
-            // 1: the picture's answer was slow, so the question goes to another source: the AI asked in words (the text read from the picture
-            // and what the visual matches are), which needs no upload and answers in a few seconds
-            var alt by remember(q) { mutableStateOf(0) }
-            val ans0 = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt + "#" + CtsOpt.aiSource, q)
-            // ChatGPT, DeepSeek or Gemini chosen: the question goes to its site unseen and its reply is shown here
-            val webAns = rememberWebAiAnswer(CtsOpt.aiSource, q, retry)
-            val ans = if (CtsWebAi.isWeb(CtsOpt.aiSource)) webAns else ans0
-            // Google's page is never shown: only the text read from it, else Pulse's own answer
-            Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-                AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
-            }
-            val seen = matchesNow?.take(8)?.joinToString("\n") { it.title + " (" + it.host + ")" }.orEmpty()
-            // the words read from the picture: when there are some, the picture sits beside the answer and the words the answer uses are lit on it
-            val pictureWords by androidx.compose.runtime.produceState<List<com.umutk.pulse.ai.OcrWordBox>?>(null, bmp) {
-                value = withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.ai.Ocr.words(ctx.applicationContext, bmp) }.getOrNull() }
-            }
-            val lit = remember(pictureWords, ans.text) { ctsLitWords(pictureWords, ans.text) }
-            val ansNow by androidx.compose.runtime.rememberUpdatedState(ans)
-            val wordsNow by androidx.compose.runtime.rememberUpdatedState(pictureWords)
-            val matchesLatest by androidx.compose.runtime.rememberUpdatedState(matchesNow)
-            LaunchedEffect(q, retry) {
-                if (alt > 0 || !CtsOpt.googleAi()) return@LaunchedEffect
-                // a few seconds for the picture's own answer; nothing yet: the other source
-                delay(8000)
-                repeat(10) {
-                    if (ansNow.text.isNotEmpty()) return@LaunchedEffect
-                    // the whole text read from the picture (the matches' titles are left out: the answer is about the photo itself)
-                    val words = wordsNow?.joinToString(" ") { it.text }?.take(1500).orEmpty()
-                    val titles = ""
-                    if (words.isNotBlank()) {
-                        val tr = turkish
-                        val ctxLine = buildString {
-                            // ask for the meaning, never the text back: a summary of what it says and what to do
-                            append(if (tr) "\n\nBu metni tekrar yazma; ne anlama geldiğini kısaca açıkla ve ne yapmam gerektiğini söyle." else "\n\nDo not repeat the text; briefly explain what it means and what I should do.")
-                            if (words.isNotBlank()) append(if (tr) "\n\nResimdeki yazı: " else "\n\nText in the picture: ").append(words)
-                            if (titles.isNotBlank()) append(if (tr) "\n\nResim şunlara benziyor: " else "\n\nThe picture looks like: ").append(titles)
-                        }
-                        aiView?.loadUrl("https://www.google.com/search?udm=50&hl=" + (if (tr) "tr" else "en") + "&q=" + Uri.encode((q + ctxLine).take(1800)))
-                        alt = 1
-                        return@LaunchedEffect
-                    }
-                    delay(1500)
-                }
-            }
-            // the picture is a small photo at the answer's top left (the answer's lines run beside it); no second big picture here
-            val thumbBmp = remember(bmp) { bmp.asImageBitmap() }
-            CtsAiBody(ans, q, pictureWords?.joinToString(" ") { it.text }?.take(2500)?.let { if (it.isBlank()) "" else (if (turkish) "Resimdeki yazının tamamı: " else "All the text in the picture: ") + it + "\n" }.orEmpty(), aiTall, thumbBmp) { retry++; aiView?.url?.let { u -> aiView?.loadUrl(u) } }
+            // the picture is a small photo at the answer's top left (the answer's lines run beside it)
+            CtsAiBody(ans, q, "", aiTall, thumbBmp) { retry++; if (CtsOpt.googleAi()) aiView?.url?.let { u -> aiView?.loadUrl(u) } }
         }
-        // what Lens finds for the same picture
-        if (tab != 2) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        }
+        // what the picture search finds for the same picture
+        if (tab != 2) item(key = "vmhead") {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             CIc("image", sub, 18.dp); Spacer(Modifier.width(8.dp))
             Text(tr("Visual matches", "Görsel eşleşmeler"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { lensView?.url?.takeIf { it.startsWith("http") }?.let { ctsOpenInBrowser(ctx, it) } }, contentAlignment = Alignment.Center) { CIc("globe", sub, 18.dp) }
         }
-        // Lens works unseen too: its matches are read out and drawn as Pulse's own cards
-        Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-            // only made when the light way found nothing; they fetch no pictures (the addresses are read, not drawn)
-            val pg = page
-            if (useWeb && pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
-                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f })
-            val bp = bingPage
-            if (useWeb && bp != null) AndroidView(factory = { c -> makeWeb(c).also { bingView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(bp.first, bp.second, "text/html", "utf-8", null) } },
-                modifier = Modifier.fillMaxWidth().requiredHeight(900.dp).graphicsLayer { alpha = 0f })
         }
         if (tab == 2) Unit
-        else if (matches == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), color = link, trackColor = line)
-        else if (matches.isEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("No visual matches", "Görsel eşleşme yok"), color = sub, fontSize = 14.sp, modifier = Modifier.weight(1f))
-            // the line may have been slow: the picture goes again
-            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { again++ }, contentAlignment = Alignment.Center) { CIc("redo", ink, 18.dp) }
+        else if (matches == null) item(key = "vmload") { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), color = link, trackColor = line) }
+        else if (matches.isEmpty()) item(key = "vmnone") {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(tr("No visual matches", "Görsel eşleşme yok"), color = sub, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                // the line may have been slow: the picture goes again
+                Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { again++ }, contentAlignment = Alignment.Center) { CIc("redo", ink, 18.dp) }
+            }
         }
-        else Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+        else {
             // six at first (the visual matches tab shows all); the rest under More
             val shownM = if (tab == 1 || moreMatches) matches else matches.take(6)
-            shownM.chunked(2).forEach { row ->
-                Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+            val rows = shownM.chunked(2)
+            items(rows.size, key = { i -> "vm:" + i + ":" + rows[i].first().href }) { i ->
+                val row = rows[i]
+                Row(Modifier.padding(horizontal = 12.dp).padding(bottom = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                     row.forEach { m ->
                         Column(Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).background(card).clickable { open(m.href) }) {
-                            m.bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop) }
-                                ?: coil.compose.AsyncImage(coil.request.ImageRequest.Builder(ctx).data(m.img).size(360).crossfade(false).build(), null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
+                            val img = remember(m) { m.bmp?.asImageBitmap() }
+                            if (img != null) Image(img, null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
+                            else coil.compose.AsyncImage(remember(m.img) { coil.request.ImageRequest.Builder(ctx).data(m.img).size(360).crossfade(false).build() }, null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
                             Text(m.host, color = sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
-                            // the page's own title: from the match when Lens gives one, else read from the page itself (never the bare address)
+                            // the page's own title: from the match when it gives one, else read from the page itself (never the bare address)
                             val title = rememberPageTitle(m.href, m.title)
                             Text(title.ifBlank { m.host }, color = ink, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
                         }
@@ -489,27 +502,30 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            if (tab != 1 && !moreMatches && matches.size > 6) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { moreMatches = true }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Text(tr("More", "Daha fazla"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("down", ink, 16.dp)
+            if (tab != 1 && !moreMatches && matches.size > 6) item(key = "vmmore") {
+                Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { moreMatches = true }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("More", "Daha fazla"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("down", ink, 16.dp)
+                }
             }
             // the next page of matches, added under these
-            if ((tab == 1 || moreMatches || matches.size <= 6) && !useWeb && !yEnd) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { nextPage() }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                if (yBusy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
-                else { Text(tr("Continue", "Devam et"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("next", ink, 16.dp) }
+            if ((tab == 1 || moreMatches || matches.size <= 6) && !useWeb && !yEnd) item(key = "vmnext") {
+                Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { nextPage() }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    if (yBusy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
+                    else { Text(tr("Continue", "Devam et"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("next", ink, 16.dp) }
+                }
             }
         }
-        // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together
-        val about = matches?.firstOrNull { it.title.length > 3 }?.title
         if (about != null && tab != 1) {
-            var web by remember(about) { mutableStateOf<CtsOwnData.Page?>(null) }
-            LaunchedEffect(about) { web = runCatching { CtsOwnData.load(about) }.getOrNull() }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CIc("globe", sub, 18.dp); Spacer(Modifier.width(8.dp))
-                Text(tr("On the web", "Web'de"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            item(key = "webhead") {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CIc("globe", sub, 18.dp); Spacer(Modifier.width(8.dp))
+                    Text(tr("On the web", "Web'de"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                }
             }
             val hits = web?.hits.orEmpty().take(12)
-            if (web == null) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), color = link, trackColor = line)
-            hits.forEach { h ->
+            if (web == null) item(key = "webload") { androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), color = link, trackColor = line) }
+            items(hits.size, key = { i -> "web:" + i + ":" + hits[i].url }) { i ->
+                val h = hits[i]
                 Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(18.dp)).background(card).clickable { open(h.url) }.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${h.host}.ico", null, Modifier.size(16.dp).clip(RoundedCornerShape(4.dp)))
@@ -521,10 +537,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 }
             }
         }
-        Spacer(Modifier.height(24.dp))
+        item(key = "end") { Spacer(Modifier.height(24.dp)) }
+        }
     }
 }
-
 
 private val ctsTitles = java.util.concurrent.ConcurrentHashMap<String, String>()
 

@@ -114,8 +114,15 @@ internal object CtsOpt {
     var searchWith by mutableStateOf(false)
     /** A result opens inside the search sheet (off: in the browser, the default). */
     var openInSheet by mutableStateOf(false)
-    /** Who answers in the AI box: "google" (Google's AI answer, the default) or one of the other AIs switched on in the settings. */
+    /** Who answers in the AI box: "google" (Google's AI Mode, the default), "pulse" (Pulse AI on this phone) or ChatGPT / DeepSeek. Picked in the settings. */
     var aiSource by mutableStateOf("google")
+    /** The instruction the picture's question starts with; empty: the built-in English one. */
+    var aiPrompt by mutableStateOf("")
+    /** The sources that can be picked: Google, Pulse AI, and the other AIs switched on. */
+    fun srcOk(id: String) = id == "google" || id == "pulse" || aiOn(id)
+    fun pulseAi() = aiSource == "pulse"
+    /** Every source with its name, in the order of the menus. */
+    fun sources(): List<Pair<String, String>> = listOf("google" to CtsWebAi.title("google"), "pulse" to CtsWebAi.title("pulse")) + extraAis().map { it.id to it.name }
     /** ChatGPT and DeepSeek as answer sources: off until switched on in the settings. */
     var chatgptOn by mutableStateOf(false)
     var deepseekOn by mutableStateOf(false)
@@ -131,7 +138,7 @@ internal object CtsOpt {
     /** The Google account signed in to YTXTube is used here too (its sign-in cookies, kept on the phone; nothing is sent anywhere else). */
     var ytxLogin by mutableStateOf(false)
     /** Google's AI answers (always asked again; there is no other AI behind it to fall back to). */
-    fun googleAi(): Boolean = !aiOn(aiSource)
+    fun googleAi(): Boolean = !srcOk(aiSource) || aiSource == "google"
     private var loaded = false
     fun load(c: Context) {
         if (loaded) return
@@ -140,15 +147,16 @@ internal object CtsOpt {
         aiDeviceInfo = s.getBoolean("ai_device", false); colourLogos = s.getBoolean("colour_logos", false)
         translateAll = s.getBoolean("translate_all", true); searchWith = s.getBoolean("search_with", false); openInSheet = s.getBoolean("open_in_sheet", false)
         chatgptOn = s.getBoolean("ai_chatgpt", false); deepseekOn = s.getBoolean("ai_deepseek", false)
-        // Pulse AI is gone, and an AI that is switched off never answers: both go back to Google
-        aiSource = (s.getString("ai_source", "google") ?: "google").let { if (aiOn(it)) it else "google" }
+        // an AI that is switched off never answers: it goes back to Google
+        aiSource = (s.getString("ai_source", "google") ?: "google").let { if (srcOk(it)) it else "google" }
+        aiPrompt = s.getString("ai_prompt", "") ?: ""
         googleSignedIn = s.getBoolean("google_signed_in", false)
         ytxLogin = s.getBoolean("ytx_login2", false)
         loaded = true
     }
     fun save(c: Context) {
         p(c).edit().putBoolean("land_dim", landDim).putBoolean("land_float_kb", landFloatKb).putBoolean("ai_device", aiDeviceInfo)
-            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", if (aiOn(aiSource)) aiSource else "google").putBoolean("ai_chatgpt", chatgptOn).putBoolean("ai_deepseek", deepseekOn).putBoolean("google_signed_in", googleSignedIn).putBoolean("ytx_login2", ytxLogin).apply()
+            .putBoolean("colour_logos", colourLogos).putBoolean("translate_all", translateAll).putBoolean("search_with", searchWith).putBoolean("open_in_sheet", openInSheet).putString("ai_source", if (srcOk(aiSource)) aiSource else "google").putString("ai_prompt", aiPrompt).putBoolean("ai_chatgpt", chatgptOn).putBoolean("ai_deepseek", deepseekOn).putBoolean("google_signed_in", googleSignedIn).putBoolean("ytx_login2", ytxLogin).apply()
     }
 
     /** Searches made with no connection: kept to run later. */
