@@ -13,7 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
@@ -155,29 +158,29 @@ fun AiHub(onBack: () -> Unit) {
         var working by remember { mutableStateOf(false) }
         var look by remember { mutableStateOf(MascotStyle.load(c)) }
         if (mascotOpen) MascotSheet(look, { look = it; MascotStyle.save(c, it); AiBuddyService.live?.refresh() }) { mascotOpen = false }
+        // the mascot as a jelly toy: held, it comes out of the header and follows the finger (AiJellyBuddy.kt)
+        val jelly = remember { JellyBuddy() }
+        var mascotAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        Box(Modifier.fillMaxSize()) {
         // the screen is AMOLED black, as in the Claude chat
         Column(Modifier.fillMaxSize().background(if (inBubble) Color.Transparent else AiBg).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clickable { scope.launch { drawer.open() } }, contentAlignment = Alignment.Center) { PIcon("menu", AiInk, 22.dp) }
                 // the mascot: a tap opens its sheet (the look, the scene); it dances only while the model works.
-                // Held, it grows and shuts its eyes, and this chat pops out as a bubble over the other apps
+                // Held, it shuts its eyes and comes out of the header as a jelly toy that follows the finger; let go, it flies, bounces and comes back
                 var held by remember { mutableStateOf(false) }
                 val grow by androidx.compose.animation.core.animateFloatAsState(if (held) 1.18f else 1f, androidx.compose.animation.core.spring(dampingRatio = .45f, stiffness = 500f), label = "mascotHold")
                 val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                Box(Modifier.padding(start = 2.dp).size(44.dp).graphicsLayer { scaleX = grow; scaleY = grow }.clip(CircleShape).background(Color(0xFF2A2A2A))
-                    .pointerInput(chat.id, models, inBubble) {
-                        detectTapGestures(
-                            onPress = { held = true; tryAwaitRelease(); held = false },
-                            onTap = { mascotOpen = true },
-                            onLongPress = {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                if (!models && !inBubble && com.umutk.pulse.ChatBubbles.supported) {
-                                    saveChats(c, chats)
-                                    val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
-                                    com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" },
-                                        mascotBubbleIcon(c), i, chat.msgs.lastOrNull()?.text)
-                                } else mascotOpen = true
-                            },
+                Box(Modifier.padding(start = 2.dp).size(44.dp)
+                    .onGloballyPositioned { lc -> mascotAt = lc.positionInRoot(); jelly.home = mascotAt + androidx.compose.ui.geometry.Offset(lc.size.width / 2f, lc.size.height / 2f) }
+                    .graphicsLayer { scaleX = grow; scaleY = grow; alpha = if (jelly.out) 0f else 1f }.clip(CircleShape).background(Color(0xFF2A2A2A))
+                    .pointerInput(Unit) { detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { if (!jelly.out) mascotOpen = true }) }
+                    .pointerInput(Unit) {
+                        detectDragGesturesAfterLongPress(
+                            onDragStart = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); jelly.grab(mascotAt + it) },
+                            onDrag = { ch, _ -> jelly.move(mascotAt + ch.position) },
+                            onDragEnd = { held = false; jelly.release() },
+                            onDragCancel = { held = false; jelly.release() },
                         )
                     }, contentAlignment = Alignment.Center) {
                     // the scene only behind the mascot: the mascot keeps its size with or without a scene
@@ -188,11 +191,19 @@ fun AiHub(onBack: () -> Unit) {
                     Text(if (models) tr("Models", "Modeller") else chat.title.ifEmpty { "Pulse AI" }, color = AiInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (working) tr("Working…", "Çalışıyor…") else tr("Idle", "Boşta"), color = AiSub, fontSize = 12.sp, maxLines = 1)
                 }
+                // this chat as its own Android bubble over the other apps
+                if (!models && !inBubble && com.umutk.pulse.ChatBubbles.supported) Box(Modifier.size(40.dp).clip(CircleShape).clickable {
+                    saveChats(c, chats)
+                    val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
+                    com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" }, mascotBubbleIcon(c), i, chat.msgs.lastOrNull()?.text)
+                }, contentAlignment = Alignment.Center) { PIcon("open", AiInk, 22.dp) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (models) AiModelsPage()
                 else key(chat.id) { AiChat(chat, onSaved = { saveOne(c, chats, chat) }, onBusy = { working = it; AiLive.set(c, it) }, toModels = { models = true }) }
             }
+        }
+        JellyBuddyLayer(jelly, look, working)
         }
     }
 }
@@ -256,6 +267,8 @@ private fun AiModelsPage() {
     var found by remember { mutableStateOf<List<AiModel>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var scanDir by remember { mutableStateOf(Store.scanDir(c)) }
+    // more models: litert-community's LiteRT-LM chat models on Hugging Face, read once when the page opens
+    val more by produceState(emptyList<AiModel>(), Unit) { value = withContext(Dispatchers.IO) { runCatching { communityModels() }.getOrDefault(emptyList()) } }
     val onPhone by produceState(emptyList<AiModel>(), tick / 60, scanDir) { value = withContext(Dispatchers.IO) { runCatching { phoneModels(c) }.getOrDefault(emptyList()) } }
     // Pulse's own folder picker (the system one opened in Music); the path comes back as text
     val pickDir = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.PickFolder()) { path: String? ->
@@ -278,7 +291,7 @@ private fun AiModelsPage() {
                 Text(tr("Allow file access: models already on the phone are found", "Dosya erişimine izin ver: telefondaki modeller bulunur"), color = AiAccent, fontSize = 13.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PField(query, { query = it }, tr("Search every GGUF on Hugging Face", "Hugging Face'teki tüm GGUF'larda ara"), Modifier.weight(1f), onDone = {
+                PField(query, { query = it }, tr("Search LiteRT-LM models on Hugging Face", "Hugging Face'te LiteRT-LM modeli ara"), Modifier.weight(1f), onDone = {
                     if (query.isNotBlank()) { searching = true; scope.launch { found = withContext(Dispatchers.IO) { runCatching { searchHf(query) }.getOrDefault(emptyList()) }; searching = false } }
                 })
                 Box(Modifier.size(44.dp).clickable { if (query.isNotBlank()) { searching = true; scope.launch { found = withContext(Dispatchers.IO) { runCatching { searchHf(query) }.getOrDefault(emptyList()) }; searching = false } } }, contentAlignment = Alignment.Center) { PIcon("search", AiInk, 22.dp) }
@@ -295,10 +308,16 @@ private fun AiModelsPage() {
         }
         item { Section(tr("Chat", "Sohbet")) }
         items((CHAT_MODELS.filter { it.projector == null } + extras.filter { it.kind == "chat" && it.path == null && it.projector == null }).distinctBy { it.id }.sortedBy { it.bytes }, key = { "c" + it.id }) { m -> ModelRow(m, tick, m == rec) { tick++ } }
+        // the ones already downloaded or picked are in Chat above
+        val moreLeft = more.filter { m -> extras.none { it.id == m.id || it.file == m.file } }
+        if (moreLeft.isNotEmpty()) {
+            item { Section(tr("More models", "Daha fazla model")) }
+            items(moreLeft.distinctBy { it.id }.sortedBy { it.bytes }, key = { "m" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
+        }
         item { Section(tr("Vision (sees pictures)", "Görsel (resim görür)")) }
         items(CHAT_MODELS.filter { it.projector != null }, key = { "v" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
         item {
-            TextButton({ pick.launch(arrayOf("*/*")) }) { Text(tr("Use a model file from the phone (.gguf / .bin)", "Telefondaki bir model dosyasını kullan (.gguf / .bin)"), color = AiAccent, fontSize = 13.sp) }
+            TextButton({ pick.launch(arrayOf("*/*")) }) { Text(tr("Use a model file from the phone (.litertlm)", "Telefondaki bir model dosyasını kullan (.litertlm)"), color = AiAccent, fontSize = 13.sp) }
             Text(tr("Each model keeps its own licence (on its row). Abliterated models answer without the usual refusals; you are responsible for how you use them.",
                 "Her model kendi lisansını taşır (satırında). Abliterated modeller olağan retler olmadan yanıt verir; nasıl kullandığından sen sorumlusun."), color = AiSub, fontSize = 11.sp, modifier = Modifier.padding(vertical = 14.dp))
         }

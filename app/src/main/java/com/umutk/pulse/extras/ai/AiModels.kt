@@ -215,27 +215,67 @@ fun gb(bytes: Long): String = if (bytes >= 1_000_000_000) "%.1f GB".format(bytes
 /** Pulse AI runs on arm64 phones with Android 9 or newer (its engines are built for those). */
 val aiSupported: Boolean get() = android.os.Build.VERSION.SDK_INT >= 28 && android.os.Build.SUPPORTED_ABIS.firstOrNull() == "arm64-v8a"
 
+private fun hfGet(u: String): String = (URL(u).openConnection() as HttpURLConnection).run { connectTimeout = 10000; readTimeout = 20000; inputStream.bufferedReader().use { it.readText() } }
+
+/** Repos that hold no chat model (speech, voices, pictures, embeddings, the Gallery's one-task models). */
+private val NOT_CHAT = Regex("tts|asr|whisper|parakeet|moonshine|kokoro|phonon|embedding|image|flux|bonsai|diffusion|segment|depth|yolo|siglip|clip|garden|mobile-actions|magic", RegexOption.IGNORE_CASE)
+/** Model files built for one chip (Snapdragon / Dimensity NPU builds) or for the web: the plain file runs everywhere. */
+private val ONE_CHIP = Regex("(sm\\d{4}|mt\\d{4}|qualcomm|mediatek|npu|qnn|tensor_?g\\d|[_-]web)", RegexOption.IGNORE_CASE)
+
+/** The LiteRT-LM model files of a repo's file list (names only), the ones that run on any phone. */
+private fun litertFiles(sib: JSONArray?): List<String> = if (sib == null) emptyList() else (0 until sib.length()).map { sib.getJSONObject(it).optString("rfilename") }
+    .filter { it.endsWith(".litertlm", true) && !ONE_CHIP.containsMatchIn(it.substringAfterLast('/')) }
+
 /**
- * Any GGUF on Hugging Face, by words (the idea of Pumpkin's model search): the most downloaded repos for [q], and in each the Q4_K_M file
- * (else the smallest Q4 one), with its size so the phone's fit can be shown. Runs on the network; call it off the main thread.
+ * The chat model of a Hugging Face repo as a row: its plain .litertlm file (the 4096-token build when there are several, else the smallest),
+ * pinned to the repo's commit, with its size. Null for a repo with none, or a gated one (it needs a Hugging Face sign-in to download).
  */
-fun searchHf(q: String, limit: Int = 12): List<AiModel> {
-    fun get(u: String): String = (URL(u).openConnection() as HttpURLConnection).run { connectTimeout = 10000; readTimeout = 20000; inputStream.bufferedReader().use { it.readText() } }
-    val repos = JSONArray(get("https://huggingface.co/api/models?search=" + java.net.URLEncoder.encode(q, "UTF-8") + "&filter=gguf&sort=downloads&direction=-1&limit=$limit"))
+private fun litertOf(id: String): AiModel? {
+    val info = runCatching { JSONObject(hfGet("https://huggingface.co/api/models/$id?blobs=true")) }.getOrNull() ?: return null
+    val gated = info.opt("gated")
+    if (gated is String && gated != "false") return null
+    val sib = info.optJSONArray("siblings") ?: return null
+    val files = (0 until sib.length()).map { sib.getJSONObject(it) }.filter { o -> o.optString("rfilename").let { it.endsWith(".litertlm", true) && !ONE_CHIP.containsMatchIn(it.substringAfterLast('/')) } }
+    val pick = files.filter { it.optString("rfilename").contains("4096") }.minByOrNull { it.optLong("size") } ?: files.minByOrNull { it.optLong("size") } ?: return null
+    val f = pick.getString("rfilename")
+    val sha = info.optString("sha").ifEmpty { "main" }
+    val lic = info.optJSONObject("cardData")?.optString("license").orEmpty().ifEmpty { "?" }
+    val ctx = Regex("ekv(\\d+)").find(f)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+    val name = id.substringAfter('/').replace(Regex("[-_]?litert[-_]?lm", RegexOption.IGNORE_CASE), "").replace('_', ' ')
+    return AiModel("hf:$id/$f", "chat", name, f.substringAfterLast('/'), "https://huggingface.co/$id/resolve/$sha/$f?download=true", pick.optLong("size"), lic,
+        uncensored = Regex("abliterat|uncensor", RegexOption.IGNORE_CASE).containsMatchIn(id), note = "LiteRT-LM", context = ctx)
+}
+
+/** The repos of a Hugging Face model list (with their file names) that hold a LiteRT-LM chat model, in the list's order. */
+private fun litertRepos(listUrl: String, want: Int): List<AiModel> {
+    val repos = JSONArray(hfGet(listUrl))
     val out = ArrayList<AiModel>()
     for (i in 0 until repos.length()) {
-        val id = repos.getJSONObject(i).getString("id")
-        val info = runCatching { JSONObject(get("https://huggingface.co/api/models/$id?blobs=true")) }.getOrNull() ?: continue
-        val files = info.optJSONArray("siblings") ?: continue
-        val ggufs = (0 until files.length()).map { files.getJSONObject(it) }.filter { it.getString("rfilename").endsWith(".gguf", true) && !it.getString("rfilename").contains("mmproj", true) }
-        val pick = ggufs.firstOrNull { it.getString("rfilename").contains("q4_k_m", true) } ?: ggufs.filter { it.getString("rfilename").contains("q4", true) }.minByOrNull { it.optLong("size") } ?: continue
-        val f = pick.getString("rfilename")
-        val lic = info.optJSONObject("cardData")?.optString("license").orEmpty().ifEmpty { "?" }
-        out += AiModel("hf:" + id + "/" + f, "chat", id.substringAfter('/'), f.substringAfterLast('/'), "https://huggingface.co/$id/resolve/main/$f", pick.optLong("size"), lic,
-            uncensored = Regex("abliterat|uncensor", RegexOption.IGNORE_CASE).containsMatchIn(id))
+        if (out.size >= want) break
+        val r = repos.getJSONObject(i)
+        val id = r.getString("id")
+        if (NOT_CHAT.containsMatchIn(id)) continue
+        // the list carries the file names (full=true); a repo with no .litertlm file is skipped without a second request
+        val sib = r.optJSONArray("siblings")
+        if (sib != null && litertFiles(sib).isEmpty()) continue
+        litertOf(id)?.takeIf { m -> CHAT_MODELS.none { it.file == m.file } }?.let { out += it }
     }
     return out
 }
+
+/**
+ * Any LiteRT-LM model on Hugging Face, by words (the idea of Pumpkin's model search): the most downloaded repos for [q] that hold a .litertlm file,
+ * with its size so the phone's fit can be shown. Pulse AI chats on LiteRT-LM only, so GGUF repos are not listed. Runs on the network; call it off the main thread.
+ */
+fun searchHf(q: String, limit: Int = 12): List<AiModel> =
+    litertRepos("https://huggingface.co/api/models?search=" + java.net.URLEncoder.encode(q, "UTF-8") + "&sort=downloads&direction=-1&limit=80&full=true", limit)
+
+/**
+ * More models: the chat models that Google's litert-community publishes on Hugging Face for LiteRT-LM (Qwen, Llama, SmolLM, Gemma, Phi and the rest),
+ * most downloaded first, without the ones already in the catalog. Read live, so new ones show up without an update. Runs on the network.
+ */
+fun communityModels(limit: Int = 24): List<AiModel> =
+    litertRepos("https://huggingface.co/api/models?author=litert-community&sort=downloads&direction=-1&limit=200&full=true", limit)
 
 /** GGUF and whisper files already on the phone: in the chosen folder, or (default) all over the phone starting with Download. Used in place, nothing is copied. */
 fun phoneModels(c: Context): List<AiModel> {
