@@ -296,7 +296,7 @@ fun KaliToolsApp() {
 
 // ---------------------------------------------------------------- system monitor
 
-private fun cpuFreqs(): List<Float> = (0 until Runtime.getRuntime().availableProcessors()).map { i ->
+internal fun cpuFreqs(): List<Float> = (0 until Runtime.getRuntime().availableProcessors()).map { i ->
     runCatching {
         val cur = java.io.File("/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq").readText().trim().toFloat()
         val max = java.io.File("/sys/devices/system/cpu/cpu$i/cpufreq/cpuinfo_max_freq").readText().trim().toFloat()

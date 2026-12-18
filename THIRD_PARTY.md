@@ -166,6 +166,17 @@ on every phone, also where the phone's own "monospace" is a proportional font.
 GPL-3.0, turned from SVG into 144 px PNG and renamed. The Linux launcher looks (Kali, Debian, Ubuntu, Linux Mint) and their Dolphin-style file manager draw their
 items, folders, places and menu groups with them.
 
+## Kali Linux artwork (kali-themes, kali-menu)
+
+- Source: https://gitlab.com/kalilinux/packages/kali-themes and https://gitlab.com/kalilinux/packages/kali-menu
+- Licence: GPL-3.0+ (Copyright Offensive Security / Kali; the Flat Remix panel icons inside kali-themes by Daniel Ruiz de Alegría, GPL-3.0)
+
+`app/src/main/assets/kali/` holds pictures copied unchanged or turned from SVG into PNG: `xfwm4/` the Kali-Dark window buttons and its themerc,
+`plymouth/` the Kali boot splash (logo, container, fade, outline, password field), `panel-menu.png` the Whisker menu button, `panel/` the panel's status
+icons (Flat-Remix-Blue-Dark), `menu/` the category icons of Kali's menu. The Kali panel layout, Whisker menu favourites, terminal colours and boot animation
+follow Kali's own config files in those packages. "Kali Linux" and the Kali dragon are trademarks of OffSec Services Limited; Pulse uses them only to
+draw the Kali look and is not made or endorsed by OffSec.
+
 ## Kite Maps (place details from Google Maps' web pages)
 
 - Source: https://github.com/MatteoFX1/kite-maps

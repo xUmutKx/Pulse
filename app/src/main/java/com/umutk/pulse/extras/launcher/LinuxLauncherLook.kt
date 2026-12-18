@@ -285,8 +285,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
             when {
                 d == Distro.KALI && kaliXfce() -> {
                     KaliXfcePanel(state, d, wide)
-                    Tray(d)
-                    PanelClock(d.text, false, xfce = wide)
+                    KaliXfceTray(d, wide)
                 }
                 d == Distro.KALI -> {
                     // KDE Plasma's panel: the application launcher (the dragon's blue button), the pinned apps as task buttons, the pager, the tray and the clock
@@ -393,7 +392,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     override fun StartMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
         when (d) {
             Distro.UBUNTU -> GnomeOverview(state, onClose, modifier)
-            Distro.KALI -> if (kaliXfce()) PanelMenu(state, onClose, modifier) else KdeMenu(state, onClose, modifier)
+            Distro.KALI -> if (kaliXfce()) KaliWhiskerMenu(state, onClose, modifier, taskbarHeight) else KdeMenu(state, onClose, modifier)
             Distro.DEBIAN -> XfceFinder(state, onClose, modifier)
             Distro.MINT -> PanelMenu(state, onClose, modifier)
         }

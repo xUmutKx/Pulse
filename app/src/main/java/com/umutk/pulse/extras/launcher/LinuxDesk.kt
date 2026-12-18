@@ -1,9 +1,12 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+
 package com.umutk.pulse.extras.launcher
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -52,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import com.umutk.pulse.LaunchedVisible
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.tr
 
@@ -303,28 +308,156 @@ private fun DockPicture(key: String, fallback: String, size: Dp, d: Distro) {
 private fun browserOf(state: LauncherState): LaunchApp? = state.apps.firstOrNull { FlatRemix.keyOf(it.pkg) == "browser" } ?: state.apps.firstOrNull { FlatRemix.keyOf(it.pkg) == "chrome" }
 
 /**
- * Kali's Xfce top panel: the dragon (the Whisker menu), the launchers (terminal, files, editor, browser), the workspaces with their numbers, the window
- * buttons, then the tray, the clock and the power button at the right.
+ * Kali's Xfce top panel, in the order of Kali's own panel default.xml: the Whisker menu, Show Desktop, the directory menu, the launchers (editor, browser,
+ * terminal with the root terminal), the numbered workspaces, the window buttons as icons; [KaliXfceTray] draws the right end.
  */
 @Composable
 internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: LauncherState, d: Distro, wide: Boolean) {
     val ctx = LocalContext.current
+    @Composable fun Sep() = Box(Modifier.padding(horizontal = 3.dp).width(1.dp).fillMaxHeight(.55f).background(Color(0x2EFFFFFF)))
+    // 1 the Whisker menu, with Kali's own panel-menu picture
     Box(Modifier.size(30.dp).clip(RoundedCornerShape(3.dp)).background(if (LauncherSession.startOpen) d.accent.copy(alpha = .45f) else Color.Transparent)
-        .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }, contentAlignment = Alignment.Center) { DockPicture("kali", "apps", 22.dp, d) }
-    Box(Modifier.padding(horizontal = 4.dp).width(1.dp).fillMaxHeight(.6f).background(Color(0x33FFFFFF)))
+        .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }, contentAlignment = Alignment.Center) { KaliPicture("panel-menu.png", 22.dp) { DockPicture("kali", "apps", 22.dp, d) } }
+    Sep()
     @Composable fun Launch(key: String, fb: String, go: () -> Unit) {
         Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).clickable(onClick = go), contentAlignment = Alignment.Center) { DockPicture(key, fb, 19.dp, d) }
     }
-    Launch("terminal", "terminal") { openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }
-    Launch("filemanager", "folder") { openDesktopItem(ctx, "pulse:x:page:filestabs", "kali") }
-    // upright the panel is narrow: the editor and the browser stay in the dock below
+    // 2 Show Desktop, 3 the directory menu, then the launchers: editor, browser, terminal (a long press offers the root terminal, as Kali's dropdown does)
+    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).clickable { LinuxDesk.showDesktop("kali") }, contentAlignment = Alignment.Center) { KaliPicture("panel/user-desktop.png", 18.dp) { PIcon("home", d.text, 15.dp) } }
+    var dirs by remember { mutableStateOf(false) }
+    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).background(if (dirs) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { dirs = true }, contentAlignment = Alignment.Center) { DockPicture("filemanager", "folder", 19.dp, d) }
+    if (dirs) KaliDirectoryMenu { dirs = false }
     if (wide) {
         Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:win:notepad", "kali") }
         browserOf(state)?.let { b -> Launch("browser", "globe") { state.open(b) } }
     }
-    Box(Modifier.padding(horizontal = 4.dp).width(1.dp).fillMaxHeight(.6f).background(Color(0x33FFFFFF)))
+    var rootMenu by remember { mutableStateOf(false) }
+    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).combinedClickable(onLongClick = { rootMenu = true }) { openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }, contentAlignment = Alignment.Center) {
+        DockPicture("terminal", "terminal", 19.dp, d)
+    }
+    if (rootMenu) LinuxMenu({ rootMenu = false }, 220.dp) {
+        LxItem("terminal", "Terminal Emulator") { rootMenu = false; openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }
+        LxItem("lock", tr("Root Terminal Emulator", "Root Uçbirim Öykünücüsü")) { rootMenu = false; com.umutk.pulse.features.TermSession.asRoot = true; openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }
+    }
+    Sep()
+    // 4 the workspaces as numbered buttons (miniature view off), 5 the window buttons as icons, grouped
     LinuxPager(d, numbers = true, cellW = 22.dp, cellH = 20.dp)
-    LinuxWindowList(d, wide, Modifier.weight(1f))
+    Sep()
+    KaliTaskList(d, Modifier.weight(1f))
+}
+
+/** Xfce's Directory Menu plugin: the home folder and its usual folders, each opening in the file manager, and the home folder in a terminal. */
+@Composable
+private fun KaliDirectoryMenu(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val home = android.os.Environment.getExternalStorageDirectory()
+    LinuxMenu(onClose, 230.dp) {
+        fun open(f: java.io.File) { onClose(); com.umutk.pulse.features.ExNav.lastHere = f.path; openDesktopItem(ctx, "pulse:x:page:filestabs", "kali") }
+        LxItem("home", tr("Home", "Ev")) { open(home) }
+        LxSep()
+        listOf("Desktop" to "Masaüstü", "Documents" to "Belgeler", "Download" to "İndirilenler", "Music" to "Müzik", "Pictures" to "Resimler", "Movies" to "Videolar")
+            .forEach { (en, trn) -> val f = java.io.File(home, en); if (f.isDirectory) LxItem("folder", tr(en, trn)) { open(f) } }
+        LxSep()
+        LxItem("terminal", tr("Open in Terminal", "Uçbirimde Aç")) { onClose(); openDesktopItem(ctx, "pulse:x:page:terminal", "kali") }
+    }
+}
+
+/** Kali's task list: the open windows of this workspace as icon buttons only (show-labels off), the one in front lit up. */
+@Composable
+private fun KaliTaskList(d: Distro, modifier: Modifier) {
+    val list = DesktopWindows.list.filter { it.ws == LinuxDesk.ws }
+    val topZ = list.filter { !it.min }.maxOfOrNull { it.z }
+    Row(modifier.fillMaxHeight().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+        // grouped: one button for each app, its windows cycle on taps
+        list.groupBy { it.start }.forEach { (start, ws) ->
+            val front = ws.any { !it.min && it.z == topZ }
+            Box(Modifier.fillMaxHeight().width(34.dp).background(if (front) Color(0x24FFFFFF) else Color.Transparent)
+                .clickable {
+                    val w = if (front) ws.first { it.z == topZ } else ws.maxBy { it.z }
+                    if (front && ws.size == 1) DesktopWindows.minimize(w) else { val next = if (front) ws[(ws.indexOf(w) + 1) % ws.size] else w; next.min = false; DesktopWindows.front(next) }
+                }, contentAlignment = Alignment.Center) {
+                val key = FlatRemix.keyOf("pulse:x:$start")
+                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                    if (key != null) FlatRemixIcon(key, 20.dp) else Text(ws.first().title.take(1).uppercase(), color = d.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                if (ws.size > 1) Text("${ws.size}", color = d.text, fontSize = 8.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 2.dp))
+                if (front) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(d.accent))
+            }
+        }
+    }
+}
+
+/** A picture of Kali's own artwork (assets/kali), or [fallback] when it can't be read. */
+@Composable
+internal fun KaliPicture(path: String, size: Dp, fallback: @Composable () -> Unit) {
+    val b = KaliArt.bitmap(LocalContext.current, path)
+    if (b != null) androidx.compose.foundation.Image(b, null, Modifier.size(size), filterQuality = androidx.compose.ui.graphics.FilterQuality.Medium) else fallback()
+}
+
+/**
+ * The right end of Kali's panel, in the order of its default.xml: the CPU graph (blue, cyan load), the tray, the VPN address (only with a tunnel up),
+ * sound, notifications, power, the clock, then Lock Screen and Log Out.
+ */
+@Composable
+internal fun KaliXfceTray(d: Distro, wide: Boolean) {
+    val ctx = LocalContext.current
+    var load by remember { mutableStateOf(List(24) { 0f }) }
+    var vpn by remember { mutableStateOf<String?>(null) }
+    var bat by remember { mutableIntStateOf(100) }
+    var charging by remember { mutableStateOf(false) }
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedVisible(Unit) {
+        while (true) {
+            val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { cpuFreqs().average().toFloat() }.getOrDefault(0f) }
+            load = (load + f).takeLast(24)
+            vpn = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().filter { it.isUp && (it.name.startsWith("tun") || it.name.startsWith("wg") || it.name.startsWith("ppp")) }
+                    .flatMap { it.inetAddresses.toList() }.firstOrNull { it is java.net.Inet4Address }?.hostAddress }.getOrNull()
+            }
+            val bm = ctx.getSystemService(android.content.Context.BATTERY_SERVICE) as android.os.BatteryManager
+            bat = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY); charging = android.os.Build.VERSION.SDK_INT >= 23 && bm.isCharging
+            now = System.currentTimeMillis()
+            kotlinx.coroutines.delay(2_000L)
+        }
+    }
+    // xfce4-cpugraph: the load as bars, Kali's blue at the bottom, cyan at the top
+    Canvas(Modifier.padding(horizontal = 4.dp).size(28.dp, 20.dp).background(Color(0xFF1A1C22)).border(1.dp, Color(0x33FFFFFF))) {
+        val w = size.width / load.size
+        load.forEachIndexed { i, v ->
+            val h = size.height * v.coerceIn(0f, 1f)
+            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xFF00FFE0), Color(0xFF2777FF)), size.height - h, size.height),
+                Offset(i * w, size.height - h), androidx.compose.ui.geometry.Size(w, h))
+        }
+    }
+    @Composable fun Icon(path: String, fb: String, onClick: () -> Unit) {
+        Box(Modifier.size(26.dp).clip(RoundedCornerShape(3.dp)).clickable(onClick = onClick), contentAlignment = Alignment.Center) { KaliPicture(path, 16.dp) { PIcon(fb, d.text, 14.dp) } }
+    }
+    val cm = remember { ctx.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager }
+    val caps = runCatching { cm.getNetworkCapabilities(cm.activeNetwork) }.getOrNull()
+    val net = when {
+        caps == null -> "panel/network-wireless-signal-none.png"
+        caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "panel/network-wired.png"
+        else -> "panel/network-wireless-signal-excellent.png"
+    }
+    Icon(net, "wifi") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
+    if (vpn != null) Row(Modifier.clip(RoundedCornerShape(3.dp)).clickable {
+            (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("VPN IP", vpn))
+        }.padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        KaliPicture("panel/network-vpn.png", 15.dp) { PIcon("lock", d.text, 13.dp) }
+        Text(vpn ?: "", color = d.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 3.dp))
+    }
+    Icon("panel/audio-volume-high.png", "volume") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
+    Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:notifhist", "kali") }
+    val batKey = when { bat >= 80 -> "full"; bat >= 40 -> "good"; bat >= 15 -> "low"; else -> "caution" }
+    Icon("panel/battery-$batKey${if (charging && batKey != "caution") "-charging" else ""}.png", "battery") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
+    val t = java.text.SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", java.util.Locale.getDefault()).format(java.util.Date(now))
+    Text(t, color = d.text, fontSize = 13.sp, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(3.dp)).clickable { LauncherSession.clockOpen = !LauncherSession.clockOpen }.padding(horizontal = 6.dp, vertical = 3.dp))
+    Box(Modifier.padding(horizontal = 3.dp).width(1.dp).fillMaxHeight(.55f).background(Color(0x2EFFFFFF)))
+    // the Action Buttons plugin: Lock Screen and Log Out
+    Icon("panel/system-lock-screen.png", "lock") { LauncherSession.lockOpen = true }
+    PowerClick(onDone = {}, modifier = Modifier.size(26.dp)) { KaliPicture("panel/system-log-out.png", 16.dp) { PIcon("power", d.text, 14.dp) } }
+    Spacer(Modifier.width(2.dp))
 }
 
 /** Kali Xfce's bottom dock: Show Desktop, the terminal, the files, the browser, the app finder and the home folder, in a strip in the middle. */
