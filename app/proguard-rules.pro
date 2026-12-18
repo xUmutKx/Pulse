@@ -129,3 +129,16 @@
 -keeppackagenames coil.**
 -keeppackagenames okhttp3.**
 -keeppackagenames okio.**
+
+# Files' Connect (files/remote): JSch loads its ciphers, key exchanges and signatures by class name from its own config; smbj builds its packets
+# and its message bus (mbassador) by reflection. Only their names and constructors are kept, the rest is shrunk.
+-keepnames class com.jcraft.jsch.**
+-keep class com.jcraft.jsch.** { <init>(...); }
+-dontwarn com.jcraft.jsch.**
+-keep class com.hierynomus.** { <init>(...); }
+-keepnames class com.hierynomus.**
+-keep class net.engio.mbassy.** { *; }
+-keepclassmembers class com.hierynomus.** { @net.engio.mbassy.listener.Handler *; }
+-dontwarn com.hierynomus.**
+-dontwarn net.engio.mbassy.**
+-dontwarn javax.el.**

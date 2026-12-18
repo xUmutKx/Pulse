@@ -266,7 +266,7 @@ private fun FilesPageInner() {
     val tabBack: @Composable () -> Unit = {
         // Back from any other tab of the standalone app goes to the home page first
         // (a tool tab also registers with the shared back arrow at the top of the window, which used to close the app from a type list)
-        com.umutk.pulse.InnerBackStep(standalone && tab != "home" && tab != "files") { if (tab in setOf("tree", "types", "cache", "apps") && toolFrom.isNotEmpty()) back() else tab = "home" }
+        com.umutk.pulse.InnerBackStep(standalone && tab != "home" && tab != "files") { if (tab in setOf("tree", "types", "cache", "apps", "connect") && toolFrom.isNotEmpty()) back() else tab = "home" }
         androidx.activity.compose.BackHandler(enabled = (standalone || picking) && tab == "files") { tab = "home" }
         androidx.activity.compose.BackHandler(enabled = picking && tab in setOf("types", "apps")) { tab = "home" }
         // a tool page (Folder sizes, File types, Clean cache, Apps) always steps back to the page it was opened from, never out of the app
@@ -362,6 +362,7 @@ private fun FilesPageInner() {
                     // the bin inside Files itself (opened as a Pulse tool it showed a black screen in the Files app)
                     "bin" -> { androidx.activity.compose.BackHandler { back() }; RecycleBinPage() }
                     "share" -> com.umutk.pulse.files.home.FilesSharePage(onBack = { tab = "files" })
+                    "connect" -> com.umutk.pulse.files.remote.RemotePage(onBack = back)
                     else -> ExplorerTab(full || !standalone, { tab = it }) { full = !full }
                 }
                 }
@@ -1202,6 +1203,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 }
                 row(tr("Sizes and dates", "Boyut ve tarih"), Icons.Outlined.Straighten, showSizes) { showSizes = !showSizes }
                 row(tr("Recycle bin", "Çöp kutusu"), Icons.Outlined.Delete) { onTab("bin") }
+                // servers, a remote desktop, cloud folders, Google Photos, a Telegram channel (files/remote)
+                row(tr("Connect", "Bağlan"), Icons.Outlined.Cloud) { onTab("connect") }
                 row(tr("Recent", "Son"), Icons.Outlined.History, recentView) { recentView = !recentView; query = "" }
                 row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
                 row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
@@ -2588,6 +2591,8 @@ internal val FILES_MAT: Map<String, ImageVector> = mapOf(
     "tool_mediatools" to Icons.Outlined.PermMedia, "zip" to Icons.Outlined.FolderZip, "zoomIn" to Icons.Outlined.ZoomIn, "sparkle" to Icons.Outlined.AutoAwesome,
     "contacts" to Icons.Outlined.Contacts, "columns" to Icons.Outlined.ViewColumn, "installer" to Icons.Outlined.InstallMobile, "ext" to Icons.Outlined.TextFields,
     "useAs" to Icons.Outlined.Wallpaper, "newFolder" to Icons.Outlined.CreateNewFolder,
+    // Connect (files/remote): the kinds of connection and the folder view's buttons
+    "cloud" to Icons.Outlined.Cloud, "chat" to Icons.Outlined.Send, "upload" to Icons.Outlined.Upload, "document" to Icons.Outlined.Description,
 )
 
 /** An icon of the Files app: in Material / AMOLED a Material picture (never a Fluent glyph), in the other looks the look's own (PIcon). */

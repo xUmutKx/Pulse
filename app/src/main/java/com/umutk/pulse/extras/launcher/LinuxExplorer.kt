@@ -224,6 +224,8 @@ private fun DolphinPlaces(c: DolphinColors, root: File, p: DolphinPane, go: (Fil
         Place("trash", tr("Trash", "Çöp"), false) { DesktopWindows.open("page:recycle", tr("Trash", "Çöp")) }
         Head(tr("Remote", "Uzak"))
         Place("network", tr("Network", "Ağ"), false) { DesktopWindows.open("localsend", "LocalSend") }
+        // SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos, Telegram (Files' Connect)
+        Place("network", tr("Connect to Server", "Sunucuya Bağlan"), false) { DesktopWindows.open("page:connect", tr("Connect to Server", "Sunucuya Bağlan")) }
         Head(tr("Devices", "Aygıtlar"))
         Place("drive", tr("Internal storage", "Dahili depolama"), false) { go(root) }
     }

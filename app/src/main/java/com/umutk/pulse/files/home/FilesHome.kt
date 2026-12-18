@@ -647,6 +647,7 @@ fun FilesMorePage(onTab: (String) -> Unit) {
     val rows = listOf(
         Triple("tool_mediatools", tr("Media tools and converter", "Medya araçları ve dönüştürücü"), tr("Compress pictures and videos, make GIFs, convert files", "Resim ve videoları sıkıştır, GIF yap, dosya dönüştür")) to { openTool("mediatools") },
         Triple("copy", tr("Duplicate files", "Yinelenen dosyalar"), tr("Files with the same content, delete the extra copies", "Aynı içerikli dosyalar, fazla kopyaları sil")) to { openTool("duplicates") },
+        Triple("cloud", tr("Connect", "Bağlan"), tr("SFTP, SMB, FTP, WebDAV, remote desktop, cloud apps, Google Photos, Telegram", "SFTP, SMB, FTP, WebDAV, uzak masaüstü, bulut uygulamaları, Google Fotoğraflar, Telegram")) to { onTab("connect") },
         Triple("disk", tr("Folder sizes", "Klasör boyutları"), tr("Where the storage went, folder by folder", "Depolama nereye gitti, klasör klasör")) to { onTab("tree") },
         Triple("filetypes", tr("File types", "Dosya türleri"), tr("Pictures, videos, audio, documents, archives, apps", "Resimler, videolar, ses, belgeler, arşivler, uygulamalar")) to { onTab("types") },
         Triple("delete", tr("Cleanup", "Temizlik"), tr("Suggestions: temporary, cache, unused, large files and more", "Öneriler: geçici, önbellek, kullanılmayan, büyük dosyalar ve dahası")) to { onTab("cleanup") },

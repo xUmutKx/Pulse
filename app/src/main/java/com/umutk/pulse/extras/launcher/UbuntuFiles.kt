@@ -228,6 +228,8 @@ private fun NautilusSidebar(p: NautilusPane, root: File, modifier: Modifier, spe
         Place({ PIcon("add", Yaru.text, 16.dp) }, tr("Other Locations", "Diğer Konumlar"), p.view == null && !p.dir.path.startsWith(root.path)) {
             p.go(File("/storage")); special("other")
         }
+        // Nautilus' "Connect to Server": Files' Connect (SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos, Telegram)
+        Place({ PIcon("globe", Yaru.text, 16.dp) }, tr("Connect to Server", "Sunucuya Bağlan"), false) { DesktopWindows.open("page:connect", tr("Connect to Server", "Sunucuya Bağlan")) }
     }
 }
 

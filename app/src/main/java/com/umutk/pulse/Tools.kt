@@ -218,6 +218,8 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "page:device") && (BuildConfig.APP_CORE) -> DeviceModule()
         (id == "page:settings") && (BuildConfig.APP_CORE) -> SettingsPage()
         (id == "page:recycle") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.RecycleBinPage()
+        // Files' Connect, opened from the Linux looks' file managers (Dolphin, Nemo, Nautilus): servers, cloud folders, Google Photos, Telegram
+        (id == "page:connect") && (BuildConfig.APP_CORE) -> com.umutk.pulse.files.remote.RemotePage()
         (id == "page:terminal") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.TerminalPage()
         (id == "linux:x") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.LinuxXApp()
         (id == "linux:apps") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.LinuxXApp(apps = true)
