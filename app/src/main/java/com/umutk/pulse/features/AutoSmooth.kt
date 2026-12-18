@@ -80,7 +80,7 @@ object AutoSmooth {
     }
 
     /** From PulseApp.onCreate, before the first window: every Compose window of this process runs its animations with [Scale]. */
-    @OptIn(InternalComposeUiApi::class)
+    @OptIn(InternalComposeUiApi::class, androidx.compose.ui.ExperimentalComposeUiApi::class)
     fun install(app: Context) {
         runCatching {
             readSystemScale(app)
