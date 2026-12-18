@@ -1808,6 +1808,12 @@ object SettingsCatalogue {
                     subtitle = R.string.popup_action_icons_summary
                 ),
                 SettingItem.Toggle(
+                    R.string.popup_material_icons,
+                    get = { it.popupMaterialIcons },
+                    set = { viewModel.set(Pref.popupMaterialIcons, it) },
+                    subtitle = R.string.popup_material_icons_summary
+                ),
+                SettingItem.Toggle(
                     R.string.popup_notifications,
                     get = { it.popupNotifications },
                     set = { enabled ->

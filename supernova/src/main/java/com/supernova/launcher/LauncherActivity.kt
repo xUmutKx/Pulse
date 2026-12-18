@@ -3515,6 +3515,7 @@ class LauncherActivity :
             groupShortcuts = viewModel.state.value.prefs.popupGroupShortcuts
         )
         menu.actionIcons = forItem // Pulse: an item menu is always one row of icons
+        menu.materialIcons = viewModel.state.value.prefs.popupMaterialIcons
         // Same dismiss contract PopupMenu had; the armed-drag interplay
         // (activeItemPopup dismissal in routeItemGesture) relies on it.
         menu.setOnDismissListener { if (drag.activeItemPopup === menu) drag.activeItemPopup = null }
@@ -3981,6 +3982,10 @@ class LauncherActivity :
                         removeItemWithUndo(item)
                     } else menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
                         removeItemWithUndo(item)
+                    }
+                    // Pulse: Uninstall on the home screen too, as in the drawer (the icon's own row: second from the right)
+                    if (item.itemType == ItemType.APP && pkg != null && pkg != packageName) menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall) {
+                        runCatching { startActivity(viewModel.appCatalog().uninstallIntent(pkg, item.userSerial)) }
                     }
                 }
                 if (item.itemType == ItemType.APP && !locked &&
@@ -5641,6 +5646,7 @@ class LauncherActivity :
             groupShortcuts = false
         )
         menu.iconColor = base.accent
+        menu.materialIcons = viewModel.state.value.prefs.popupMaterialIcons
         menu.setOnDismissListener { if (drag.activeItemPopup === menu) drag.activeItemPopup = null }
         menu.addRow(getString(R.string.sn_home_widgets), R.drawable.ic_menu_widgets) { widgets.showPicker() }
         menu.addRow(getString(R.string.sn_home_wallpapers), R.drawable.ic_wallpaper) { showWallpaperSources() }

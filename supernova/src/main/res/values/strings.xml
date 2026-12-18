@@ -1217,4 +1217,6 @@
     <string name="hsel_hint">Tap icons, widgets or dock apps to select them</string>
     <string name="hsel_no_room">No room there</string>
     <string name="hsel_no_size">No room to change the size</string>
+    <string name="popup_material_icons">Material icons</string>
+    <string name="popup_material_icons_summary">Menu icons in Material Symbols; off: Fluent</string>
 </resources>

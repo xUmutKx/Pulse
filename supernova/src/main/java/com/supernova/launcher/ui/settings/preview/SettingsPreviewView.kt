@@ -538,6 +538,7 @@ class SettingsPreviewView @JvmOverloads constructor(
             cardBackground = prefs.popupCardBg, style = prefs.popupStyle, groupShortcuts = prefs.popupGroupShortcuts
         )
         menu.actionIcons = prefs.popupActionIcons
+        menu.materialIcons = prefs.popupMaterialIcons
         if (prefs.popupNotifications) {
             menu.addNotification(
                 apps.firstOrNull()?.first?.label?.toString().orEmpty(),

@@ -118,6 +118,17 @@ class SupernovaPopupMenu(
     // before any row is added.
     var actionIcons: Boolean = false
 
+    // Pulse: Material Symbols in place of the Fluent glyphs (popupMaterialIcons, on by default). Each ic_menu_x has its twin ic_menu_x_m;
+    // an icon without one keeps its own picture. The menu order still knows a row by the Fluent name.
+    var materialIcons: Boolean = true
+
+    @DrawableRes private fun glyph(@DrawableRes icon: Int): Int {
+        if (!materialIcons) return icon
+        val name = runCatching { context.resources.getResourceEntryName(icon) }.getOrNull() ?: return icon
+        val twin = context.resources.getIdentifier(name + "_m", "drawable", context.packageName)
+        return if (twin != 0) twin else icon
+    }
+
     // A colour for the row icons when they differ from the text (the home
     // menu: white text, accent icons); null = the text colour.
     var iconColor: Int? = null
@@ -291,7 +302,11 @@ class SupernovaPopupMenu(
     /** The waiting rows, in the person's order (PopupOrder), drawn now. */
     private fun flushRows() {
         if (pendingRows.isEmpty()) return
-        val rows = PopupOrder.sort(context, pendingRows.map { r -> PopupOrder.keyOf(context, r.second) to r }).map { it.second }
+        val rows = PopupOrder.sort(context, pendingRows.map { r -> PopupOrder.keyOf(context, r.second) to r }).map { it.second }.toMutableList()
+        // Pulse: in the row of icons, Uninstall is always the second icon from the right
+        if (actionIcons && rows.size >= 2) rows.indexOfFirst { it.second == R.drawable.ic_menu_uninstall }.takeIf { it >= 0 }?.let { i ->
+            val u = rows.removeAt(i); rows.add(rows.size - 1, u)
+        }
         PopupOrder.remember(context, pendingRows.map { PopupOrder.keyOf(context, it.second) to it.first.toString() })
         pendingRows.clear()
         rows.forEach { (label, icon, onClick) ->
@@ -352,7 +367,7 @@ class SupernovaPopupMenu(
             actionStrips += this
         }
         val button = ImageView(context).apply {
-            setImageResource(icon)
+            setImageResource(glyph(icon))
             imageTintList = ColorStateList.valueOf(iconColor ?: textColor)
             val pad = context.dp(ACTION_ICON_PAD_DP)
             setPadding(pad, pad, pad, pad)
@@ -585,7 +600,7 @@ class SupernovaPopupMenu(
 
     private fun iconView(@DrawableRes icon: Int, sizePx: Int): ImageView =
         ImageView(context).apply {
-            setImageResource(icon)
+            setImageResource(glyph(icon))
             imageTintList = ColorStateList.valueOf(iconColor ?: textColor)
             layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
                 marginEnd = labelGap(sizePx)

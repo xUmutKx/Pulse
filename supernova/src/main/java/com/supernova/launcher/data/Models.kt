@@ -528,6 +528,8 @@ data class LauncherPrefs(
     // icons, named by their tooltips, instead of a labelled row each.
     // Pulse: one row of icons by default
     val popupActionIcons: Boolean = true,
+    // Pulse: the long-press menu's icons in Material Symbols (default) or in Fluent
+    val popupMaterialIcons: Boolean = true,
     // Long-press menu layout (ui/PopupMenuStyle name): BLOCK/PILLS/ANDROID12.
     val popupStyle: PopupMenuStyle = PopupMenuStyle.BLOCK,
     // Optional popup rows (ui/SupernovaPopupMenu PopupRows tokens, comma

@@ -241,7 +241,8 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
         }
         if (win11 && sk != null) {
             // the row of icons at the top
-            val quick = acts.filter { it.quick }
+            // Uninstall sits in the row too, second from the right
+            val quick = acts.filter { it.quick || it.key == "uninstall" }.let { q -> secondFromRight(q) { it.key == "uninstall" } }
             if (quick.isNotEmpty()) {
                 Row(Modifier.fillMaxWidth().padding(bottom = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     quick.forEach { a ->
@@ -253,7 +254,7 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
                 Box(Modifier.fillMaxWidth().padding(vertical = 3.dp).height(1.dp).background(sk.text.copy(alpha = .12f)))
             }
             ExtraActs.of(ctx, app.pkg).forEach { (n, t) -> ActionRow("open", n.ifBlank { t }, sk.text) { ExtraActs.run(ctx, t); onDismiss() } }
-            val rest = acts.filter { !it.quick }
+            val rest = acts.filter { !it.quick && it.key != "uninstall" }
             val firstSet = rest.take(4); val moreSet = rest.drop(4)
             firstSet.forEach { a -> ActionRow(a.icon, label(a), sk.text) { go(a) } }
             if (moreSet.isNotEmpty()) {
@@ -270,7 +271,13 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
             // the app's own extra rows (set in Extra actions) as rows above the icons
             ExtraActs.of(ctx, app.pkg).forEach { (n, t) -> ActionRow("open", n.ifBlank { t }, ink) { ExtraActs.run(ctx, t); onDismiss() } }
             val items = acts.map { a -> Triple(a, label(a), { go(a) }) } + (if (inFolder) listOf(Triple(null as MenuAct?, tr("Remove from folder", "Klasörden çıkar"), { LauncherFolders.remove(ctx, app.pkg); onDismiss() })) else emptyList())
-            items.chunked(5).forEach { row ->
+            // Uninstall is the second icon from the right of the first row, in every look
+            val firstRow = items.size.coerceAtMost(5)
+            val ordered = items.toMutableList().also { l ->
+                val i = l.indexOfFirst { it.first?.key == "uninstall" }
+                if (i >= 0 && firstRow >= 2) { val u = l.removeAt(i); l.add((firstRow - 2).coerceAtMost(l.size), u) }
+            }
+            ordered.chunked(5).forEach { row ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     row.forEach { (a, name, act) ->
                         Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape)
@@ -288,6 +295,12 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
         }
         // (arranging the menu is in the launcher settings, Context menu: no row for it here)
     }
+}
+
+/** [l] with the first item that [pick] matches moved to the second place from the right. */
+private fun <T> secondFromRight(l: List<T>, pick: (T) -> Boolean): List<T> {
+    val i = l.indexOfFirst(pick); if (i < 0 || l.size < 2) return l
+    val m = l.toMutableList(); val u = m.removeAt(i); m.add(m.size - 1, u); return m
 }
 
 /** A row of the Windows 10 menu with a Fluent icon (the look's own pictures are not used there). */

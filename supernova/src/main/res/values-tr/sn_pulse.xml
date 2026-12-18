@@ -46,4 +46,6 @@
     <string name="hsel_hint">Seçmek için ikonlara, widget\'lara ya da dock\'a dokun</string>
     <string name="hsel_no_room">Orada yer yok</string>
     <string name="hsel_no_size">Boyut için yer yok</string>
+    <string name="popup_material_icons">Material simgeler</string>
+    <string name="popup_material_icons_summary">Menü simgeleri Material Symbols; kapalıyken Fluent</string>
 </resources>
