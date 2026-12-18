@@ -1004,17 +1004,17 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     @Composable
     fun ArchiveExtractMenuItems(archives: List<File>, deletePolicy: ArchiveDeletePolicy, onDeletePolicy: (ArchiveDeletePolicy) -> Unit, onAction: (String) -> Unit) {
         // one archive is not compressed again; several picked archives can be packed together
-        if (archives.size != 1) ThemedMenuItem(tr("Compress", "Sıkıştır"), { onAction("compress") }, iconKey = "zip")
+        if (archives.size != 1) ThemedMenuItem(tr("Compress", "Sıkıştır"), { onAction("compress") }, leading = { FilesIc("zip", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
         if (archives.size == 1) {
             val archive = archives.single()
-            ThemedMenuItem(tr("Open archive", "Arşivi aç"), { onAction("open") }, iconKey = "zip")
+            ThemedMenuItem(tr("Open archive", "Arşivi aç"), { onAction("open") }, leading = { FilesIc("zip", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
             // one Extract: into a folder named after the archive
             ThemedMenuItem(tr("Extract to ${archive.nameWithoutExtension}/", "${archive.nameWithoutExtension}/ içine çıkar"), { onAction("named") }, iconKey = "extract")
-            ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
+            ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, leading = { FilesIc("openWith", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
         } else {
             // each archive into a folder of its own name, right here (as 7-Zip's "Extract to *\\"), or all into a folder picked
             ThemedMenuItem(tr("Extract each to its own folder (${archives.size})", "Her birini kendi klasörüne çıkar (${archives.size})"), { onAction("each") }, iconKey = "extract")
-            ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
+            ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, leading = { FilesIc("openWith", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Delete originals", "Arşivleri sil"), Modifier.weight(1f), color = T.text, fontSize = 13.sp)
@@ -1022,20 +1022,20 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 onClick = { onDeletePolicy(if (deletePolicy == ArchiveDeletePolicy.EACH_SUCCESS) ArchiveDeletePolicy.NONE else ArchiveDeletePolicy.EACH_SUCCESS) },
                 onLongClick = { android.widget.Toast.makeText(ctx, tr("Delete each source archive as soon as its extraction succeeds", "Her arşiv başarıyla çıkar çıkmaz kaynağını sil"), android.widget.Toast.LENGTH_SHORT).show() },
             ).semantics { contentDescription = tr("Delete each archive after its extraction succeeds", "Her arşiv başarıyla çıkarılınca sil") }, contentAlignment = Alignment.Center) {
-                PIcon("delete", if (deletePolicy == ArchiveDeletePolicy.EACH_SUCCESS) Look.accent else T.sub, 23.dp)
+                FilesIc("delete", if (deletePolicy == ArchiveDeletePolicy.EACH_SUCCESS) Look.accent else T.sub, 23.dp)
             }
             Box(Modifier.size(42.dp).combinedClickable(
                 onClick = { onDeletePolicy(if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) ArchiveDeletePolicy.NONE else ArchiveDeletePolicy.ALL_SUCCESS) },
                 onLongClick = { android.widget.Toast.makeText(ctx, tr("Delete all source archives only after every extraction succeeds", "Tüm arşivleri yalnızca hepsi başarıyla çıkarılırsa sil"), android.widget.Toast.LENGTH_SHORT).show() },
             ).semantics { contentDescription = tr("Delete all archives only when every extraction succeeds", "Tüm çıkarma işlemleri başarılı olursa hepsini sil") }, contentAlignment = Alignment.Center) {
-                PIcon("history", if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) Look.accent else T.sub, 23.dp)
+                FilesIc("history", if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) Look.accent else T.sub, 23.dp)
                 if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) Box(Modifier.align(Alignment.BottomEnd).size(17.dp).background(T.panel, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                    PIcon("delete", Look.accent, 11.dp)
+                    FilesIc("delete", Look.accent, 11.dp)
                 }
             }
         }
-        ThemedMenuItem(tr("Add to archive…", "Arşive ekle…"), { onAction("add") }, iconKey = "zip")
-        if (archives.size == 1) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { onAction("split") }, iconKey = "cut")
+        ThemedMenuItem(tr("Add to archive…", "Arşive ekle…"), { onAction("add") }, leading = { FilesIc("zip", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
+        if (archives.size == 1) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { onAction("split") }, leading = { FilesIc("cut", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
         if (archives.size == 1) ThemedMenuItem(tr("Archive info", "Arşiv bilgisi"), { onAction("info") }, iconKey = "info")
     }
     fun runArchiveAction(archives: List<File>, kind: String, deletePolicy: ArchiveDeletePolicy = ArchiveDeletePolicy.NONE) {
@@ -1087,7 +1087,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     ThemedMenu(copyMenu, { copyMenu = false }) {
                         val items = picked
                         ThemedMenuItem(tr("Copy", "Kopyala"), { copyMenu = false; clip = Clip(items, false); sel = emptySet(); note = tr("${items.size} copied", "${items.size} öğe kopyalandı") }, iconKey = "copy")
-                        ThemedMenuItem(tr("Cut", "Kes"), { copyMenu = false; clip = Clip(items, true); sel = emptySet(); note = tr("${items.size} cut", "${items.size} öğe kesildi") }, iconKey = "cut")
+                        ThemedMenuItem(tr("Cut", "Kes"), { copyMenu = false; clip = Clip(items, true); sel = emptySet(); note = tr("${items.size} cut", "${items.size} öğe kesildi") }, leading = { FilesIc("cut", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         ThemedMenuItem(tr("Copy to…", "Şuraya kopyala…"), { copyMenu = false; copyToReq = items to false; sel = emptySet(); copyToPicker.launch(Unit) }, iconKey = "folder")
                         ThemedMenuItem(tr("Move to…", "Şuraya taşı…"), { copyMenu = false; copyToReq = items to true; sel = emptySet(); copyToPicker.launch(Unit) }, iconKey = "move")
                         ThemedMenuItem(tr("Duplicate here", "Burada çoğalt"), { copyMenu = false; sel = emptySet(); scope.launch {
@@ -1494,11 +1494,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                     runArchiveAction(listOf(f), kind, archiveDeletePolicy[f.path] ?: ArchiveDeletePolicy.NONE)
                                 },
                             )
-                        } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, iconKey = "zip")
+                        } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, leading = { FilesIc("zip", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         // an archive has Split in its own entries already
-                        if (f.isFile && !isFirstPart(f) && !isArchiveFile(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, iconKey = "cut")
+                        if (f.isFile && !isFirstPart(f) && !isArchiveFile(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, leading = { FilesIc("cut", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         if (isFirstPart(f)) {
-                            ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f, ctx) }; refresh++ } }, iconKey = "zip")
+                            ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f, ctx) }; refresh++ } }, leading = { FilesIc("zip", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         }
                     }
                 }
@@ -1636,7 +1636,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         var pathTop by remember { mutableStateOf(0f) }
         ExPathCard(Modifier.onPlaced { pathTop = it.positionInParent().y }.zIndex(1f).graphicsLayer { translationY = (exScroll.value - pathTop).coerceAtLeast(0f) }.sizeDrag(ctx) { sizing = it }.sizeOverlay(sizing, T.panel, Look.accent)) {
             if (arcFile != null && arcSel.isNotEmpty()) arcBar() else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (dir != top || arcFile != null) Box(Modifier.clickable { if (arcFile != null) { if (arcCwd.isEmpty()) arcFile = null else arcCwd = arcCwd.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } } else go((dir.parentFile ?: top).path) }) { PIcon("chevron", T.text, 22.dp, Modifier.rotate(180f)) }
+                if (dir != top || arcFile != null) Box(Modifier.clickable { if (arcFile != null) { if (arcCwd.isEmpty()) arcFile = null else arcCwd = arcCwd.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } } else go((dir.parentFile ?: top).path) }) { FilesIc("chevron", T.text, 22.dp, Modifier.rotate(180f)) }
                 val cur = buildList<Triple<String, String, () -> Unit>> {
                     val inTop = dir.path == top.path || dir.path.startsWith(top.path + "/")
                     val base = if (inTop) top.path else ""
@@ -2434,7 +2434,7 @@ private fun ExCrumbs(segs: List<Pair<String, () -> Unit>>, curIdx: Int, modifier
     Row(modifier.horizontalScroll(sc, enabled = sc.maxValue > 0), verticalAlignment = Alignment.CenterVertically) {
         segs.forEachIndexed { i, (n, act) ->
             // chevron pointing right between two segments (the down chevron turned a quarter back)
-            if (i > 0) PIcon("chevron", othC, 14.dp, Modifier.rotate(-90f))
+            if (i > 0) FilesIc("chevron", othC, 14.dp, Modifier.rotate(-90f))
             Box(Modifier.padding(end = 2.dp).clip(RoundedCornerShape(6.dp)).combinedClickable(onLongClick = keys.getOrNull(i)?.let { k -> { onCopy(k) } }, onClick = act).padding(horizontal = 6.dp, vertical = 5.dp)) {
                 Text(n, color = if (i == curIdx) curC else othC, fontSize = 14.sp, fontWeight = if (i == curIdx) androidx.compose.ui.text.font.FontWeight.Bold else androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
             }
@@ -2521,7 +2521,7 @@ internal fun ExGlyph(material: ImageVector, fluent: String, tint: Color, size: D
     // every Windows look (95, XP, 7, 10, 11) and One UI / ColorOS draw the look's own glyph; only Material and AMOLED keep the Material outline
     // the drawer button: the classic looks show their own "Folders" picture (the XP / 7 Explorer folder-tree button), not a phone hamburger
     val key = if (fluent == "menu" && T.id in setOf("win95", "xp", "win7")) "openFolder" else fluent
-    if (!T.material || T.id == "oneui" || T.id == "coloros") PIcon(key, tint, size) else Icon(material, null, Modifier.size(size), tint)
+    if (!T.material || T.id == "oneui" || T.id == "coloros") FilesIc(key, tint, size) else Icon(material, null, Modifier.size(size), tint)
 }
 
 /** Material outline icons in the Material looks; the Windows looks use the nearest Fluent glyph they already have. */
@@ -2549,10 +2549,12 @@ private fun ExIcon(k: String, tint: Color, size: Dp = 22.dp, rot: Float = 0f) = 
     val ctx = LocalContext.current
     // a pack that has the exact key (share, link, zip...) shows its own icon before the nearest-Fluent stand-in
     val own = !T.material && T.id != "win10" && k != "delete" && (ThemeIcons.bitmap(ctx, T.id, k) != null || ((T.id == "win11" || T.id == "win10") && FluentPaths.map[k] != null))
-    if (k == "delete" && T.id != "win11") BinIcon(tint, size, m)
-    else if (T.material && v != null) Icon(v, null, m.size(size), tint)
-    else if (T.id == "win11") PIcon(k, tint, size, m)
-    else PIcon(if (own) k else EX_FLUENT[k] ?: k, tint, size, m)
+    // Material / AMOLED: always a Material picture; a key with none of its own used to fall through to the Windows 11 (Fluent) glyph
+    if (T.material && (v ?: FILES_MAT[k]) != null) Icon(v ?: FILES_MAT.getValue(k), null, m.size(size), tint)
+    else if (T.material) FilesIc(k, tint, size, m)
+    else if (k == "delete" && T.id != "win11") BinIcon(tint, size, m)
+    else if (T.id == "win11") FilesIc(k, tint, size, m)
+    else FilesIc(if (own) k else EX_FLUENT[k] ?: k, tint, size, m)
 }
 
 private val EX_MATERIAL: Map<String, ImageVector> = mapOf(
@@ -2569,6 +2571,31 @@ private val EX_MATERIAL: Map<String, ImageVector> = mapOf(
     "delete" to Icons.Filled.Delete, "document" to Icons.Filled.Description, "cut" to Icons.Outlined.ContentCut,
     "search" to Icons.Filled.Search, "code" to Icons.Outlined.Code, "filter" to Icons.Filled.FilterList, "back" to Icons.Filled.ArrowBack, "close" to Icons.Filled.Close, "openFolder" to Icons.Filled.FolderOpen,
 )
+
+/**
+ * Files' Material / AMOLED pictures for the keys that have none in Pulse's Material set: without them PIcon drew the Windows 11 (Fluent)
+ * glyph, so a Windows look showed through in the menus, the search bar and the settings of Files.
+ */
+internal val FILES_MAT: Map<String, ImageVector> = mapOf(
+    "bigFile" to Icons.Outlined.SdStorage, "clock" to Icons.Outlined.Schedule, "code" to Icons.Outlined.Code, "cut" to Icons.Outlined.ContentCut,
+    "down" to Icons.Outlined.KeyboardArrowDown, "up" to Icons.Outlined.KeyboardArrowUp, "dupes" to Icons.Outlined.FileCopy, "emptyFolder" to Icons.Outlined.FolderOff,
+    "filter" to Icons.Outlined.FilterList, "folderLink" to Icons.Outlined.AddLink, "foldersCopy" to Icons.Outlined.FolderCopy,
+    "forward" to Icons.AutoMirrored.Outlined.ArrowForward, "chevronRight" to Icons.AutoMirrored.Outlined.KeyboardArrowRight, "gridView" to Icons.Outlined.GridView,
+    "key" to Icons.Outlined.Key, "link" to Icons.Outlined.Link, "music" to Icons.Outlined.MusicNote, "open" to Icons.AutoMirrored.Outlined.OpenInNew,
+    "openFolder" to Icons.Outlined.FolderOpen, "openWith" to Icons.Outlined.OpenWith, "properties" to Icons.Outlined.Info, "recent" to Icons.Outlined.History,
+    "refresh" to Icons.Outlined.Refresh, "selectAll" to Icons.Outlined.SelectAll, "shield" to Icons.Outlined.Shield, "sizes" to Icons.Outlined.Straighten,
+    "sortDate" to Icons.Outlined.Schedule, "sortName" to Icons.Outlined.SortByAlpha, "sortSize" to Icons.Outlined.DataUsage, "starOn" to Icons.Outlined.Star,
+    "tool_mediatools" to Icons.Outlined.PermMedia, "zip" to Icons.Outlined.FolderZip, "zoomIn" to Icons.Outlined.ZoomIn, "sparkle" to Icons.Outlined.AutoAwesome,
+    "contacts" to Icons.Outlined.Contacts, "columns" to Icons.Outlined.ViewColumn, "installer" to Icons.Outlined.InstallMobile, "ext" to Icons.Outlined.TextFields,
+    "useAs" to Icons.Outlined.Wallpaper, "newFolder" to Icons.Outlined.CreateNewFolder,
+)
+
+/** An icon of the Files app: in Material / AMOLED a Material picture (never a Fluent glyph), in the other looks the look's own (PIcon). */
+@Composable
+internal fun FilesIc(k: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifier) {
+    val v = if (T.material) FILES_MAT[k] else null
+    if (v != null) Icon(v, null, modifier.size(size), tint) else PIcon(k, tint, size, modifier)
+}
 
 /** Win11 file menu: one distinct Fluent glyph per action. */
 private val W11_KEY = mapOf("info" to "properties", "cut" to "cut", "shortcut" to "folderLink", "copyPath" to "link")
@@ -3043,7 +3070,7 @@ fun RootPage() {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         PCard {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PIcon("info", if (has) Look.accent else T.sub, 22.dp)
+                FilesIc("info", if (has) Look.accent else T.sub, 22.dp)
                 Spacer(Modifier.width(10.dp))
                 Text(if (has) "Root is granted" else "No root on this phone", color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
                 if (has) Box(Modifier.clickable {
@@ -3051,7 +3078,7 @@ fun RootPage() {
                         withContext(Dispatchers.IO) { Shell.run("pm trim-caches 999G") }
                         done = true
                     }
-                }) { PIcon("clean", Look.accent, 22.dp) }
+                }) { FilesIc("clean", Look.accent, 22.dp) }
             }
         }
         if (has) PCard {
@@ -3333,7 +3360,7 @@ private fun ExHtmlViewer(f: File, onClose: () -> Unit, @Suppress("UNUSED_PARAMET
                 }
             })
             Box(Modifier.padding(12.dp).size(40.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)).clickable { onClose() }, contentAlignment = Alignment.Center) {
-                com.umutk.pulse.PIcon("back", Color.White, 22.dp)
+                FilesIc("back", Color.White, 22.dp)
             }
         }
     }
@@ -3411,7 +3438,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ExPasteFab(count: Int, m
         // the paste button and, to its left, an ✕ that drops what was cut or copied (a long press on paste does the same)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).shadow(3.dp, shape).clip(shape).background(T.panel).border(1.dp, T.line, shape).clickable(onClick = onClear), contentAlignment = Alignment.Center) {
-                PIcon("close", T.text, 18.dp)
+                FilesIc("close", T.text, 18.dp)
             }
             Spacer(Modifier.width(8.dp))
             Box(Modifier.size(44.dp).shadow(4.dp, shape).clip(shape).background(T.panel).border(1.dp, Look.accent, shape).combinedClickable(onClick = onPaste, onLongClick = onClear), contentAlignment = Alignment.Center) {
@@ -3435,6 +3462,7 @@ private fun androidx.compose.foundation.layout.BoxScope.ExPasteFab(count: Int, m
 private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean, open: Boolean, onOpen: () -> Unit, query: String, onQuery: (String) -> Unit, onSearch: () -> Unit, onClose: () -> Unit, all: Boolean,
     deep: Boolean = false, onDeep: () -> Unit = {}, onLongOpen: () -> Unit = onOpen, onAll: () -> Unit) {
     val shape = if (T.material) RoundedCornerShape(28.dp) else RoundedCornerShape(0.dp)
+    val amoled = T.id == "amoled" || (T.material && T.dark && T.bg.luminance() < .01f)
     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
     LaunchedEffect(open) { if (open) runCatching { fr.requestFocus() } }
     // the standalone Files app: the search button is the one at the top right; the field grows out of it to the left, over the header
@@ -3454,21 +3482,38 @@ private fun androidx.compose.foundation.layout.BoxScope.ExSearchBar(top: Boolean
     }
     Row(Modifier.align(Alignment.BottomStart).navigationBarsPadding().imePadding().padding(start = 16.dp, bottom = 16.dp, end = if (open) 88.dp else 0.dp)
         .then(if (open) Modifier.fillMaxWidth() else Modifier)
-        .shadow(6.dp, shape).clip(shape).background(if (T.panel.luminance() < .03f) Color(0xFF1E1E1E) else T.panel)
-        .then(if (T.dark) Modifier.border(1.dp, Color.White.copy(alpha = .16f), shape) else Modifier).then(if (!open) Modifier.combinedClickable(onLongClick = onLongOpen, onClick = onOpen) else Modifier),
+        // AMOLED: the bar is pure black like the page, only a thin light edge marks it (it was a grey slab with a second grey pill inside)
+        .then(if (amoled) Modifier else Modifier.shadow(6.dp, shape)).clip(shape).background(if (amoled) Color.Black else if (T.panel.luminance() < .03f) Color(0xFF1E1E1E) else T.panel)
+        .then(if (T.dark) Modifier.border(1.dp, Color.White.copy(alpha = if (amoled) .22f else .16f), shape) else Modifier).then(if (!open) Modifier.combinedClickable(onLongClick = onLongOpen, onClick = onOpen) else Modifier),
         verticalAlignment = Alignment.CenterVertically) {
         if (!open) Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) { ExIcon("search", T.text, 24.dp) }
         else {
             Box(Modifier.size(44.dp).clickable(onClick = onClose), contentAlignment = Alignment.Center) { ExIcon("back", T.text, 20.dp) }
             // this folder only (the whole phone is the search at the top)
-            PField(query, onQuery, if (deep) tr("Search here and below", "Burada ve altında ara") else tr("Search this folder", "Bu klasörde ara"), Modifier.weight(1f).focusRequester(fr), onDone = onSearch)
+            val hint = if (deep) tr("Search here and below", "Burada ve altında ara") else tr("Search this folder", "Bu klasörde ara")
+            // Material / AMOLED: the text sits straight on the bar (one line, no second pill and no second magnifier inside it)
+            if (T.material) ExBarField(query, onQuery, hint, Modifier.weight(1f).focusRequester(fr), onSearch)
+            else PField(query, onQuery, hint, Modifier.weight(1f).focusRequester(fr), onDone = onSearch)
             if (query.isNotEmpty()) Box(Modifier.size(44.dp).clickable { onQuery("") }, contentAlignment = Alignment.Center) { ExIcon("close", T.sub, 20.dp) }
             // the folders under this one too: lit while on
-            Box(Modifier.size(44.dp).clickable(onClick = onDeep), contentAlignment = Alignment.Center) { PIcon("foldersCopy", if (deep) Look.accent else T.sub, 22.dp) }
+            Box(Modifier.size(44.dp).clickable(onClick = onDeep), contentAlignment = Alignment.Center) { FilesIc("foldersCopy", if (deep) Look.accent else T.sub, 22.dp) }
             // the whole storage
             Box(Modifier.size(44.dp).clickable(onClick = onAll), contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Public, "globe", if (all) Look.accent else T.sub, 22.dp) }
         }
     }
+}
+
+/** The text of the floating search bar in Material / AMOLED: no box of its own, the hint on one line (it broke onto two lines in a narrow bar). */
+@Composable
+private fun ExBarField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier, onDone: () -> Unit) {
+    androidx.compose.foundation.text.BasicTextField(value, onChange, modifier.padding(vertical = 14.dp), singleLine = true,
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
+        keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { onDone() }),
+        textStyle = androidx.compose.ui.text.TextStyle(color = T.text, fontSize = 16.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(Look.accent),
+        decorationBox = { inner -> Box(contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) Text(hint, color = T.sub, fontSize = 16.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            inner()
+        } })
 }
 
 /** Floating "+" at the bottom-right: Material = speed-dial, Windows looks (Opt.authentic) = a copy of Explorer's "New" menu. [pick] gets "folder" or the file extension. */
@@ -3796,7 +3841,7 @@ private fun ExShareSheet(picks: List<File>, onDismiss: () -> Unit, note: (String
                         done(if (ok) (if (folders) tr("Folders were left out", "Klasörler paylaşıma alınmadı") else "") else tr("Could not share", "Paylaşılamadı"))
                     }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         val ic = t.icon
-                        if (ic != null) Image(ic, null, Modifier.size(44.dp)) else PIcon(t.key, T.text, 36.dp)
+                        if (ic != null) Image(ic, null, Modifier.size(44.dp)) else FilesIc(t.key, T.text, 36.dp)
                         Text(t.label, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                     }
                 }
@@ -3833,7 +3878,7 @@ private fun ExShareSheet(picks: List<File>, onDismiss: () -> Unit, note: (String
             }
             rows.forEach { (ic, label, act) ->
                 Row(Modifier.fillMaxWidth().clickable { act() }.padding(horizontal = 20.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon(ic, T.text, 22.dp)
+                    FilesIc(ic, T.text, 22.dp)
                     Spacer(Modifier.width(16.dp))
                     Text(label, color = T.text, fontSize = 16.sp)
                 }

@@ -952,7 +952,7 @@ private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote:
                             ).semantics { contentDescription = tr("Delete after extraction", "Çıkarma sonrası sil") },
                             contentAlignment = Alignment.Center,
                         ) {
-                            PIcon("delete", if (deletePolicy == ArchiveDeletePolicy.EACH_SUCCESS) Look.accent else T.sub, 23.dp)
+                            FilesIc("delete", if (deletePolicy == ArchiveDeletePolicy.EACH_SUCCESS) Look.accent else T.sub, 23.dp)
                         }
                         Box(
                             Modifier.size(42.dp).combinedClickable(
@@ -963,9 +963,9 @@ private fun ExtractOptionsDialog(files: List<File>, onClose: () -> Unit, onNote:
                             ).semantics { contentDescription = tr("Delete selected archives after all extractions succeed", "Tüm çıkarma işlemleri başarılı olunca seçili arşivleri sil") },
                             contentAlignment = Alignment.Center,
                         ) {
-                            PIcon("history", if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) Look.accent else T.sub, 23.dp)
+                            FilesIc("history", if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) Look.accent else T.sub, 23.dp)
                             if (deletePolicy == ArchiveDeletePolicy.ALL_SUCCESS) Box(Modifier.align(Alignment.BottomEnd).size(17.dp).background(T.panel, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-                                PIcon("delete", Look.accent, 11.dp)
+                                FilesIc("delete", Look.accent, 11.dp)
                             }
                         }
                     }
@@ -1063,7 +1063,7 @@ private fun ArcFileRow(f: File, path: String, size: Long, name: String, sub: Str
         Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
             val t = thumb
             if (t != null) Image(t, null, Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else PIcon(if (img) "image" else exKindIcon(File(name)), Look.accent, 20.dp)
+            else FilesIc(if (img) "image" else exKindIcon(File(name)), Look.accent, 20.dp)
         }
         Spacer(Modifier.width(10.dp))
         Text(name, Modifier.weight(1f), color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1074,7 +1074,7 @@ private fun ArcFileRow(f: File, path: String, size: Long, name: String, sub: Str
 @Composable
 private fun ArcRow(icon: String, name: String, sub: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon(icon, Look.accent, 20.dp)
+        FilesIc(icon, Look.accent, 20.dp)
         Spacer(Modifier.width(10.dp))
         Text(name, Modifier.weight(1f), color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 11.sp)
@@ -1348,9 +1348,14 @@ object FilesLook {
         // no Files choice saved yet: Pulse's own colours / language are the fallback (read from Pulse's settings file, not "p")
         val pulse = com.umutk.pulse.ownPrefs(c, "pulse_settings")
         dynamic = q.getBoolean("files_dyn", pulse.getBoolean("dynamic", true)); accentIdx = q.getInt("files_accent", pulse.getInt("accent2", -1)); lang = q.getString("files_lang", pulse.getString("lang", "auto")) ?: "auto"
-        // no choice saved yet: the file manager follows the app's look, so it does not switch to Material when opened
-        theme = (q.getString("files_theme", "app") ?: "app")
-            .takeIf { it == "app" || it == "amoled" || com.umutk.pulse.Themes.any { t -> t.id == it } } ?: "app"
+        // Files has a look of its own: Material when nothing was picked, never the Pulse / launcher look by itself. A saved "app" came from turning the
+        // AMOLED switch off (it wrote "app", so a Windows 11 launcher look put its Fluent icons into Files): taken back to Material once.
+        if (!q.getBoolean("files_theme_own", false)) {
+            if (q.getString("files_theme", null) == "app") q.edit().putString("files_theme", "material").apply()
+            q.edit().putBoolean("files_theme_own", true).apply()
+        }
+        theme = (q.getString("files_theme", "material") ?: "material")
+            .takeIf { it == "app" || it == "amoled" || com.umutk.pulse.Themes.any { t -> t.id == it } } ?: "material"
     }
     fun set(c: android.content.Context, v: String) { theme = v; sp(c).edit().putString("files_theme", v).apply() }
 }
@@ -1537,19 +1542,19 @@ fun FilesSettings() {
     if (page != null) androidx.activity.compose.BackHandler { page = null }
     if (page == null) com.umutk.pulse.PField(find, { find = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth())
     @Composable
-    fun Ic(k: String) = PIcon(k, T.text, 22.dp)
+    fun Ic(k: String) = FilesIc(k, T.text, 22.dp)
     @Composable
     fun Sec(title: String, k: String, @Suppress("UNUSED_PARAMETER") open: Boolean = false, c: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
         when {
             q.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = c)
             page == null -> Row(Modifier.fillMaxWidth().clickable { page = title }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.runtime.key(T.id) { PIcon(k, Look.accent, 24.dp) }
+                androidx.compose.runtime.key(T.id) { FilesIc(k, Look.accent, 24.dp) }
                 Text(title, Modifier.weight(1f).padding(start = 14.dp), color = T.text, fontSize = 16.sp)
-                PIcon("chevronRight", T.sub, 18.dp)
+                FilesIc("chevronRight", T.sub, 18.dp)
             }
             page == title -> Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(40.dp).clickable { page = null }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+                    Box(Modifier.size(40.dp).clickable { page = null }, contentAlignment = Alignment.Center) { FilesIc("back", T.text, 22.dp) }
                     Text(title, Modifier.weight(1f).padding(start = 8.dp), color = T.text, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
                 }
                 Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), content = c)
@@ -1639,7 +1644,7 @@ fun FilesSettings() {
             }
             if (hit("AMOLED")) Row(verticalAlignment = Alignment.CenterVertically) {
                 Ic("light"); Text("AMOLED", Modifier.weight(1f).padding(start = 12.dp), color = T.text, fontSize = 15.sp)
-                com.umutk.pulse.PSwitch(FilesLook.theme == "amoled", { FilesLook.set(ctx, if (it) "amoled" else "app") })
+                com.umutk.pulse.PSwitch(FilesLook.theme == "amoled", { FilesLook.set(ctx, if (it) "amoled" else "material") })
             }
         }
         Sec(tr("Language", "Dil"), "globe") {
@@ -1707,7 +1712,7 @@ fun FilesSettings() {
             if (FilesPrefs.recycle && hit(tr("Open Recycle bin", "Çöp kutusunu aç"))) Row(Modifier.fillMaxWidth().clickable { openTool("recycle") }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ic("recycle")
                 Text(tr("Open Recycle bin", "Çöp kutusunu aç"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
-                PIcon("chevron", T.sub, 18.dp)
+                FilesIc("chevron", T.sub, 18.dp)
             }
             SwRow(tr("Thumbnails", "Küçük resimler"), "image", fp.thumbs) { fp.thumbs = it }
             SwRow(tr("Previews and type badges", "Önizleme ve tür rozetleri"), "image", fp.previews) { fp.previews = it }
@@ -1767,7 +1772,7 @@ fun FilesSettings() {
             marks.filter { hit(java.io.File(it).name, it) }.forEach { m ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Ic("bookmark"); Text(java.io.File(m).name.ifEmpty { "/" }, Modifier.weight(1f).padding(start = 12.dp), color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Box(Modifier.size(36.dp).clickable { marks = marks - m; sp(ctx).edit().putString("ex_marks", marks.joinToString("\n")).apply() }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 20.dp) }
+                    Box(Modifier.size(36.dp).clickable { marks = marks - m; sp(ctx).edit().putString("ex_marks", marks.joinToString("\n")).apply() }, contentAlignment = Alignment.Center) { FilesIc("delete", T.sub, 20.dp) }
                 }
             }
         }
@@ -1779,7 +1784,7 @@ fun FilesSettings() {
 private fun FilesPickRow(k: String, title: String, opts: List<String>, sel: Int, thumb: (@Composable (Int) -> Unit)?, onPick: (Int) -> Unit) {
     var open by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon(k, T.text, 22.dp)
+        FilesIc(k, T.text, 22.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(title, color = T.text, fontSize = 15.sp)
             Text(opts.getOrElse(sel) { "" }, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -2043,7 +2048,7 @@ private fun archiveExtractEachTree(
 internal fun ExMenuEditor() {
     val fp = FilesPrefs
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    @Composable fun Ic(k: String) = PIcon(k, T.text, 22.dp)
+    @Composable fun Ic(k: String) = FilesIc(k, T.text, 22.dp)
         val list = fp.menuActs.split(',').filter { it.isNotBlank() }
         fun modeOf(k: String) = list.firstOrNull { it.substringBefore(':') == k }?.let { if (it.endsWith(":w")) 1 else 0 } ?: 2
         val order = list.map { it.substringBefore(':') } + FilesPrefs.MENU_ALL.filter { k -> list.none { it.substringBefore(':') == k } }
