@@ -806,15 +806,7 @@ fun MapsHub(back: () -> Unit) {
                     // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
                     PlaceGoogle(p, ink)
                     // pictures taken at the place (Wikimedia Commons, by location)
-                    var pics by remember(p) { mutableStateOf<List<MapPhotos.Photo>>(emptyList()) }
-                    LaunchedEffect(p) { pics = MapPhotos.near(p.lat, p.lon) }
-                    if (pics.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        items(pics.size) { i ->
-                            NetPhoto(pics[i].thumb, Modifier.size(width = 118.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)).clickable {
-                                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(pics[i].page)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                            })
-                        }
-                    }
+                    WikiPhotos(p)
                     // the Tekirdağ lines that stop here; a tap draws that line with its buses
                     var here by remember(p) { mutableStateOf<List<Pair<Tekulas.TLine, Double>>>(emptyList()) }
                     LaunchedEffect(p) { if (Tekulas.inArea(p.lat, p.lon)) here = Tekulas.linesAt(p.lat, p.lon) }
@@ -1200,7 +1192,6 @@ private fun PlaceGoogle(p: Place, ink: Color) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (d.reviews.size > 3) PChip(allReviews, tr("Reviews", "Yorumlar") + " (${d.reviews.size})") { allReviews = !allReviews }
             if (d.menu.isNotBlank()) PChip(false, tr("Menu", "Menü")) { open(d.menu) }
-            if (d.page.isNotBlank()) PChip(false, "Google Maps") { open(d.page) }
         }
     }
     if (viewer >= 0) androidx.compose.ui.window.Dialog({ viewer = -1 }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
@@ -1245,5 +1236,32 @@ private fun zoomGlide(m: MapLibreMap) {
         val dz = (v * 0.35).coerceIn(-2.5, 2.5)
         val to = (m.cameraPosition.zoom + dz).coerceIn(m.minZoomLevel, m.maxZoomLevel)
         m.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomTo(to), 650)
+    }
+}
+
+/** Pictures taken near the place (Wikimedia Commons): a row of thumbnails; a tap shows them large here, without leaving the map. */
+@Composable
+private fun WikiPhotos(p: Place) {
+    var pics by remember(p) { mutableStateOf<List<MapPhotos.Photo>>(emptyList()) }
+    var big by remember(p) { mutableIntStateOf(-1) }
+    LaunchedEffect(p) { pics = MapPhotos.near(p.lat, p.lon) }
+    if (pics.isEmpty()) return
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        items(pics.size) { i -> NetPhoto(pics[i].thumb, Modifier.size(width = 118.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)).clickable { big = i }) }
+    }
+    if (big >= 0) androidx.compose.ui.window.Dialog({ big = -1 }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState(big)
+        Box(Modifier.fillMaxSize().background(Color.Black).clickable { big = -1 }) {
+            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxSize(), state = list, verticalAlignment = Alignment.CenterVertically) {
+                items(pics.size) { i ->
+                    // Wikimedia's 1280 px thumbnail of the same file (one of its standard widths)
+                    val url = pics[i].thumb.replace(Regex("/\\d+px-"), "/1280px-")
+                    Box(Modifier.fillParentMaxWidth().fillMaxSize(), contentAlignment = Alignment.Center) {
+                        coil.compose.AsyncImage(url, null, Modifier.fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                    }
+                }
+            }
+            PIcon("close", Color.White, 26.dp, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp).clickable { big = -1 })
+        }
     }
 }
