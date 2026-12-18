@@ -38,17 +38,23 @@ ITEMS = {
 # apps that the features map does not hold yet (from their code: extras/camera, extras/maps)
 EXTRA = {
     "camera": [
-        {"t": "Modes", "d": "Photo, Video, Pro, Pro video, Night, Expert RAW, Astro, Panorama, Food, Single take, Slow motion, Hyperlapse, Light trails and Unlimited."},
+        {"t": "Modes", "d": "Photo, Video, Pro, Pro video, Night, Portrait, HDR, Unlimited, Expert RAW, Food, Panorama, Slow motion, Super slow-mo, Hyperlapse, Astro, Star trails, Light trails, Dual exposure, Single take and Director's view."},
         {"t": "Pro controls", "d": "focus peaking, a histogram, white balance presets (daylight, cloudy, shade, fluorescent), bulb exposure, and RAW saved beside the JPEG."},
-        {"t": "Night and Expert RAW merge several frames; an optional AI alignment (a separate download) lines them up."},
+        {"t": "Night, Unlimited and Astro stack many aligned frames on the phone; Astro measures the sky and keeps the stars sharp; Star trails makes a trails picture and a time-lapse."},
+        {"t": "Portrait blur with Pulse's own edge finding around hair and shoulders (Blur, Studio, Color point, Low-key mono); a selfie screen flash."},
         {"t": "Motion photos on by default, HDR, 4K and 60 fps video, video stabilisation, grid lines, a level, filters and a watermark."},
-        {"t": "Can be the phone's default camera; laid out like Samsung's camera."},
+        {"t": "An optional AI alignment (a separate download) lines the frames up."},
+        {"t": "Can be the phone's default camera; laid out like Samsung's camera, with plain white line icons."},
     ],
     "maps": [
-        {"t": "A 3D map with buildings, satellite and AMOLED black styles, or a map source of your own."},
-        {"t": "Routes by car, bike or on foot with voice navigation and rerouting."},
-        {"t": "Save an area for offline use; offline routing on the phone."},
-        {"t": "Search places, drop a pin, share a place; opens map links from other apps and can be the default maps app."},
+        {"t": "A 3D city: steep, hipped and pyramid roofs, flat roofs with air conditioners on malls, famous mosques as they stand, people walking, fish and birds, night lights."},
+        {"t": "Light, dark, AMOLED black, white and Storybook styles, or a map source of your own; live rain and snow over the map where they are falling now."},
+        {"t": "Places with photos, reviews, opening hours and menus without a Google key; Wikipedia pictures."},
+        {"t": "Routes by car, bike, on foot or by transit, from another start point and with stops on the way, leaving now or later, avoiding tolls."},
+        {"t": "Navigation", "d": "voice turn by turn (Samsung's voice when the phone has it) with a mute button, lane arrows, exit numbers at roundabouts and motorway exits, speed cameras with a spoken warning, rerouting, your own location marker."},
+        {"t": "Istanbul transit: metro, tram, Marmaray and the metrobüs (Beylikdüzü Sondurak to Söğütlüçeşme) with their stations, lines being built (M12 ...) as opening soon; İETT, Tekirdağ and other cities' buses with each operator's mark."},
+        {"t": "On-duty pharmacies, nearest first, with call and route."},
+        {"t": "Save an area for offline use; search places, drop a pin, share a place; opens map links from other apps and can be the default maps app."},
     ],
 }
 

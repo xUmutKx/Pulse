@@ -150,6 +150,15 @@
         {
          "t": "File picker",
          "d": "Opens on Images, Videos and Documents tiles and Recents; with root it can replace the system file picker."
+        },
+        {
+         "t": "Zips from Windows and the newer packings (Deflate64, BZip2, LZMA, XZ) and APKs extract, each into its own folder, with the time left; split archives join up."
+        },
+        {
+         "t": "Columns view with a filter and its own order per column; locked folders can be hidden."
+        },
+        {
+         "t": "Takes over the phone's file picker with real previews (also inside archives and APKs); code files previewed in their syntax colours; the phone is indexed once."
         }
        ],
        "d": "file manager, archives, search, cleanup, recycle bin, private folder",
@@ -179,6 +188,9 @@
         },
         {
          "t": "Text files open in a Notepad-style editor drawn per look."
+        },
+        {
+         "t": "Documents open read-only with a pencil to edit and a moon for black pages; every PowerPoint format, with a slide's videos, sounds and links; a PDF pen mode."
         }
        ],
        "d": "Word, Excel, PowerPoint, PDF: open and edit",
@@ -227,6 +239,9 @@
         {
          "t": "Pulse AI edits your code on the phone.",
          "i": "🤖"
+        },
+        {
+         "t": "A minimap that shows the code itself in its colours; HTML live preview with a developer console."
         }
        ],
        "d": "code editor with VS Code grammars and Pulse AI",
@@ -381,6 +396,12 @@
         {
          "t": "Library map and smart shuffle",
          "d": "Every song by genre or artist on one zoomable map; play or shuffle a region. Smart shuffle learns from skips."
+        },
+        {
+         "t": "Sing (karaoke) in the player's own audio chain: a voice and music slider and the key in semitones, under the lyrics."
+        },
+        {
+         "t": "Online artist pages with albums and singles, online playlists, a whole album or artist into a playlist or downloaded; lyrics and covers written into FLAC tags too."
         }
        ],
        "d": "Poweramp, Winamp, WMP, BitChord and Spotify looks; lyrics, canvas, recap",
@@ -411,6 +432,12 @@
         },
         {
          "t": "Built from YTXTube 2.2.0 (GPL-3.0), changed for Pulse."
+        },
+        {
+         "t": "Search shows YouTube's \"Did you mean\"; a video that will not start tries another source; turned sideways it goes full screen."
+        },
+        {
+         "t": "Like and dislike counts, date and views; share, download and save as icons; a video sent to the music player stops for good."
         }
        ],
        "d": "YouTube and YouTube Music without ads",
@@ -536,6 +563,9 @@
         {
          "t": "Screen recorder",
          "d": "the screen with sound, a small control over the screen, a quick settings tile."
+        },
+        {
+         "t": "Voice recorder: share from a row or a selection; takes saved to Recordings."
         }
        ],
        "i": "🎙️"
@@ -570,7 +600,7 @@
            "t": "One-handed, resizable, split, landscape and tablet layouts, a floating keyboard (with WASD for games through root or Shizuku)."
           },
           {
-           "t": "Offline voice typing with Whisper (Pulse AI), and an AI fix key."
+           "t": "Offline voice typing with Pulse AI (on the phone), and an AI fix key."
           }
          ]
         },
@@ -596,6 +626,12 @@
           },
           {
            "t": "Toolbar, extra rows and menu are edited as keys you drag."
+          },
+          {
+           "t": "A fresh SMS code shows in the bar by itself; an amount of money fills the bar with its conversions; in an e-mail field the saved addresses scroll in the bar."
+          },
+          {
+           "t": "Text and art styles type straight into the field; offline Tidy text; downloadable spell dictionaries (Turkish Hunspell, English SCOWL); Termux's two extra key rows."
           }
          ]
         }
@@ -636,6 +672,9 @@
         },
         {
          "t": "Both can be the default for their links; a Contacts widget."
+        },
+        {
+         "t": "Calendar: Turkey's special days (kandils, arefe, national days, Mother's and Father's Day) worked out on the phone."
         }
        ],
        "i": "👥"
@@ -648,6 +687,9 @@
         },
         {
          "t": "Timer, stopwatch, world clock, a Pomodoro timer with four faces (digits, ring, bold, tomato)."
+        },
+        {
+         "t": "Snooze, timer, stopwatch and the next alarm as live notifications; a one-time alarm on a picked day."
         }
        ],
        "d": "alarms with a wake-up check, timer, stopwatch, world clock",
@@ -729,10 +771,10 @@
        "t": "Pulse AI",
        "c": [
         {
-         "t": "Local chat with llama.cpp and speech to text with whisper.cpp; nothing leaves the phone."
+         "t": "Chat and speech to text on the phone with Google's LiteRT-LM (GPU first, then the CPU, the NPU when picked); nothing leaves the phone."
         },
         {
-         "t": "Models are downloaded into Download/Pulse/AI, or any GGUF already on the phone is used where it is; models are suggested by the phone's memory."
+         "t": "Models: Gemma 4 E2B and E4B, Gemma 3n, Gemma 3 1B, Qwen 2.5 1.5B, DeepSeek R1 Distill 1.5B (thinks first) and Phi-4 mini, downloaded into Download/Pulse/AI and suggested by the phone's memory."
         },
         {
          "t": "Reads pictures (OCR), your saves, and works in the keyboard, Code and Circle to Search."
@@ -742,6 +784,12 @@
         },
         {
          "t": "In the full and Play builds (not in lite and mini)."
+        },
+        {
+         "t": "Hold the mascot: it grows, shuts its eyes and the chat pops out as a bubble."
+        },
+        {
+         "t": "An attached picture can have its background cut out or one part kept, then saved, shared or asked about."
         }
        ],
        "d": "chat and speech to text on the phone",
@@ -843,6 +891,12 @@
       },
       {
        "t": "Pulse keeps the home role (with root or Shizuku it takes it back if the system gives it away)."
+      },
+      {
+       "t": "Snap layouts, snap assist and PC mode for the Windows looks; Open as window from any app's menu."
+      },
+      {
+       "t": "Linux looks: Kali (KDE Plasma), Debian (Xfce), Ubuntu (GNOME) and Linux Mint (Cinnamon), with their own panels, menus, window buttons and official wallpapers."
       }
      ],
      "d": "windows, taskbar, Start, shortcuts, Windows tools",
@@ -878,6 +932,9 @@
       },
       {
        "t": "Newly installed apps stay off the home screen by default; hidden apps are hidden from search too; backup and export."
+      },
+      {
+       "t": "Drawer shortcuts with their own icon and notification count; apps added in the last hour first; Select in edit mode moves many icons and widgets together."
       }
      ],
      "d": "the Material and AMOLED home screen",
@@ -893,7 +950,12 @@
       },
       {
        "t": "Edge panel in place of One UI Home's",
-       "d": "A thin handle at the side; a swipe or tap slides out a column of chosen apps."
+       "d": "A thin handle at the side; a swipe or tap slides out a column of chosen apps.",
+       "c": [
+        {
+         "t": "Tools that work on the panel: dice, coin, counter, 8 ball, water, stopwatch, timer, compass and level; live battery and memory tiles."
+        }
+       ]
       },
       {
        "t": "Try Pulse's launcher, or any other, without making it the default."
@@ -1250,7 +1312,12 @@
        "t": "Terminal",
        "d": "the phone's shell with root and Shizuku, busybox, ADB-style quick commands, pkg / apt answers, Run in Termux.",
        "i": "⌨️",
-       "g": "screenshots/neofetch.jpg"
+       "g": "screenshots/neofetch.jpg",
+       "c": [
+        {
+         "t": "Termux's real terminal: full-screen programs, colours, tabs and split view; pkg and apt install Termux's packages without the Termux app; Termux's extra key rows; neofetch with the look's own logo."
+        }
+       ]
       }
      ],
      "i": "➕"
@@ -1442,6 +1509,9 @@
        "t": "Debloat",
        "d": "every system app marked Safe, Expert or Unsafe with a description (Universal Android Debloater list), size, sort, removal for your user only, Reinstall tab, Undo last (root).",
        "i": "🧹"
+      },
+      {
+       "t": "Deep sleep for preinstalled apps on a safe list, with a log of every change; a Default apps page."
       }
      ],
      "i": "🧹",

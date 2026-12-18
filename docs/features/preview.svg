@@ -14,7 +14,7 @@
 <path d="M38 123.0 H70" stroke="#fff" stroke-opacity=".3" stroke-width="1.4"/>
 <path d="M38 123.0 V1272.0" stroke="#fff" stroke-opacity=".3" stroke-width="1.4"/>
 <text x="30" y="48" fill="#fff" font-size="24" font-weight="700" letter-spacing="6">PULSE</text>
-<text x="146" y="48" fill="#fff" fill-opacity=".55" font-size="15" letter-spacing="2">300 FEATURES · THE MAP</text>
+<text x="146" y="48" fill="#fff" fill-opacity=".55" font-size="15" letter-spacing="2">320 FEATURES · THE MAP</text>
 <path d="M284 123.0 C320 123.0 290 109.5 318 109.5" fill="none" stroke="#ff5ea8" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="109.5" r="3.2" fill="#ff5ea8"/>
 <text x="336" y="114.5" fill="#fff" fill-opacity=".9" font-size="15">🪟  The looks</text>
@@ -30,27 +30,27 @@
 <path d="M284 202.5 C320 202.5 290 175.5 318 175.5" fill="none" stroke="#4da3ff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="175.5" r="3.2" fill="#4da3ff"/>
 <text x="336" y="180.5" fill="#fff" fill-opacity=".9" font-size="15">📁  Files and documents</text>
-<text x="730" y="180.5" fill="#4da3ff" font-size="13" text-anchor="end">37</text>
+<text x="730" y="180.5" fill="#4da3ff" font-size="13" text-anchor="end">42</text>
 <path d="M284 202.5 C320 202.5 290 202.5 318 202.5" fill="none" stroke="#4da3ff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="202.5" r="3.2" fill="#4da3ff"/>
 <text x="336" y="207.5" fill="#fff" fill-opacity=".9" font-size="15">🎧  Media</text>
-<text x="730" y="207.5" fill="#4da3ff" font-size="13" text-anchor="end">59</text>
+<text x="730" y="207.5" fill="#4da3ff" font-size="13" text-anchor="end">64</text>
 <path d="M284 202.5 C320 202.5 290 229.5 318 229.5" fill="none" stroke="#4da3ff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="229.5" r="3.2" fill="#4da3ff"/>
 <text x="336" y="234.5" fill="#fff" fill-opacity=".9" font-size="15">☀️  Everyday</text>
-<text x="730" y="234.5" fill="#4da3ff" font-size="13" text-anchor="end">42</text>
+<text x="730" y="234.5" fill="#4da3ff" font-size="13" text-anchor="end">48</text>
 <rect x="70" y="186.5" width="214" height="32" rx="16" fill="#4da3ff" fill-opacity=".16" stroke="#4da3ff" stroke-opacity=".8"/>
 <circle cx="84" cy="202.5" r="3.5" fill="#4da3ff"/>
 <text x="96" y="208.0" fill="#fff" font-size="16" font-weight="600">📱 Apps</text>
-<text x="270" y="207.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">138</text>
+<text x="270" y="207.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">154</text>
 <path d="M284 295.5 C320 295.5 290 268.5 318 268.5" fill="none" stroke="#8b7bff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="268.5" r="3.2" fill="#8b7bff"/>
 <text x="336" y="273.5" fill="#fff" fill-opacity=".9" font-size="15">🖥️  Windows desktop launcher</text>
-<text x="730" y="273.5" fill="#8b7bff" font-size="13" text-anchor="end">13</text>
+<text x="730" y="273.5" fill="#8b7bff" font-size="13" text-anchor="end">15</text>
 <path d="M284 295.5 C320 295.5 290 295.5 318 295.5" fill="none" stroke="#8b7bff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="295.5" r="3.2" fill="#8b7bff"/>
 <text x="336" y="300.5" fill="#fff" fill-opacity=".9" font-size="15">🚀  Supernova</text>
-<text x="730" y="300.5" fill="#8b7bff" font-size="13" text-anchor="end">8</text>
+<text x="730" y="300.5" fill="#8b7bff" font-size="13" text-anchor="end">9</text>
 <path d="M284 295.5 C320 295.5 290 322.5 318 322.5" fill="none" stroke="#8b7bff" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="322.5" r="3.2" fill="#8b7bff"/>
 <text x="336" y="327.5" fill="#fff" fill-opacity=".9" font-size="15">🔒  Lock screen, edge panel and…</text>
@@ -58,7 +58,7 @@
 <rect x="70" y="279.5" width="214" height="32" rx="16" fill="#8b7bff" fill-opacity=".16" stroke="#8b7bff" stroke-opacity=".8"/>
 <circle cx="84" cy="295.5" r="3.5" fill="#8b7bff"/>
 <text x="96" y="301.0" fill="#fff" font-size="16" font-weight="600">🖥️ Launcher</text>
-<text x="270" y="300.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">24</text>
+<text x="270" y="300.5" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">27</text>
 <path d="M284 442.5 C320 442.5 290 361.5 318 361.5" fill="none" stroke="#ffb020" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="361.5" r="3.2" fill="#ffb020"/>
 <text x="336" y="366.5" fill="#fff" fill-opacity=".9" font-size="15">📏  Measure</text>
@@ -162,7 +162,7 @@
 <path d="M284 1005.0 C320 1005.0 290 991.5 318 991.5" fill="none" stroke="#ff7a2f" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="991.5" r="3.2" fill="#ff7a2f"/>
 <text x="336" y="996.5" fill="#fff" fill-opacity=".9" font-size="15">🧹  App manager and debloater</text>
-<text x="730" y="996.5" fill="#ff7a2f" font-size="13" text-anchor="end">4</text>
+<text x="730" y="996.5" fill="#ff7a2f" font-size="13" text-anchor="end">5</text>
 <path d="M284 1005.0 C320 1005.0 290 1018.5 318 1018.5" fill="none" stroke="#ff7a2f" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1018.5" r="3.2" fill="#ff7a2f"/>
 <text x="336" y="1023.5" fill="#fff" fill-opacity=".9" font-size="15">📥  Installer</text>
@@ -178,7 +178,7 @@
 <rect x="70" y="989.0" width="214" height="32" rx="16" fill="#ff7a2f" fill-opacity=".16" stroke="#ff7a2f" stroke-opacity=".8"/>
 <circle cx="84" cy="1005.0" r="3.5" fill="#ff7a2f"/>
 <text x="96" y="1010.5" fill="#fff" font-size="16" font-weight="600">⚙️ System</text>
-<text x="270" y="1010.0" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">30</text>
+<text x="270" y="1010.0" fill="#fff" fill-opacity=".6" font-size="13" text-anchor="end">31</text>
 <path d="M284 1165.5 C320 1165.5 290 1111.5 318 1111.5" fill="none" stroke="#ff4d5e" stroke-opacity=".45" stroke-width="1.4"/>
 <circle cx="324" cy="1111.5" r="3.2" fill="#ff4d5e"/>
 <text x="336" y="1116.5" fill="#fff" fill-opacity=".9" font-size="15">✅  No root needed</text>

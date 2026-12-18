@@ -192,7 +192,7 @@ Also we got TheIntroDb implemention for skipping intros recaps etc and one of my
 - **Shift + key**: hold Shift with one finger and tap a key with another to type its extra character (/ @ ...); a setting, on at first.
 - Emoji with search and kaomoji, a symbol tab (flowers, hearts, stars, arrows, presets, all Unicode symbol blocks, searchable by name), clipboard history with pins and images, extra key row (Ctrl, Alt, Win, Shift, arrows, F keys).
 - A new screenshot or download shows up for quick paste; one-time SMS codes show in the bar; a text pasted from the clipboard panel is not offered again.
-- **Offline voice typing** with Whisper, Dictionary, Calculator, Convert and Grammar tiles.
+- **Offline voice typing** through Pulse AI, Dictionary, Calculator, Convert and Grammar tiles.
 </details>
 
 <details><summary><b>🔍 Circle to Search</b>: circle, tap or drag anything on the screen</summary>
@@ -368,7 +368,8 @@ Settings has one **Apps** card for everything optional: the standalone apps, the
 
 <details><summary><b>🤖 Pulse AI</b>: chat and speech on the phone</summary>
 
-- Local chat (llama.cpp) and speech to text (whisper.cpp); nothing leaves the phone.
+- Local chat with LiteRT-LM (Gemma 4 E2B/E4B, Gemma 3n, Gemma 3 1B, Qwen 2.5 1.5B, DeepSeek R1 Distill, Phi-4 mini) and voice typing; nothing leaves the phone.
+- A floating chat bubble, and cutting a picture's subject out of its background.
 - Models are found anywhere on the phone (starting with Download), or downloaded into `Download/Pulse/AI`; the folder is picked in Pulse's own picker.
 - Works in the keyboard, Code and Circle to Search. In the full and Play builds.
 </details>
