@@ -68,10 +68,10 @@ import com.umutk.pulse.tr
 /** The setting that keeps each distribution's desktop. */
 private fun deskKey(d: Distro) = when (d) { Distro.KALI -> "kaliDesk"; Distro.DEBIAN -> "debianDesk"; Distro.UBUNTU -> "ubuntuDesk"; Distro.MINT -> "mintDesk" }
 
-/** The desktops each distribution ships as editions, its own default first: Kali Xfce or KDE Plasma, Debian Xfce, Ubuntu GNOME or Xubuntu, Mint Cinnamon or Xfce. */
+/** The desktops each distribution ships as editions, its own default first: Kali Xfce or KDE Plasma, Debian GNOME or Xfce, Ubuntu GNOME or Xubuntu, Mint Cinnamon or Xfce. */
 internal fun lxDesks(d: Distro): List<Pair<String, String>> = when (d) {
     Distro.KALI -> listOf("xfce" to "Xfce", "kde" to "KDE Plasma")
-    Distro.DEBIAN -> listOf("xfce" to "Xfce", "classic" to tr("Xfce, one panel", "Xfce, tek panel"))
+    Distro.DEBIAN -> listOf("gnome" to "GNOME", "xfce" to "Xfce", "classic" to tr("Xfce, one panel", "Xfce, tek panel"))
     Distro.UBUNTU -> listOf("gnome" to "GNOME", "xfce" to "Xfce (Xubuntu)")
     Distro.MINT -> listOf("cinnamon" to "Cinnamon", "xfce" to "Xfce")
 }
@@ -201,7 +201,7 @@ internal fun LinuxMenu(onDismiss: () -> Unit, width: Dp = 250.dp, content: @Comp
     val at = LauncherSession.pressAt
     val mint = d == Distro.MINT
     val gnome = d == Distro.UBUNTU && ubuntuGnome()
-    val radius = if (gnome) 14.dp else if (d == Distro.UBUNTU) 10.dp else 4.dp
+    val radius = if (gnome) 14.dp else if (d == Distro.UBUNTU) 10.dp else if (d == Distro.DEBIAN && debGnome()) 12.dp else 4.dp
     Popup(popupPositionProvider = remember(at) { AtPoint(at.x.toInt(), at.y.toInt()) }, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(Modifier.widthIn(min = 180.dp, max = width).shadow(10.dp, RoundedCornerShape(radius)).clip(RoundedCornerShape(radius)).background(if (gnome) Yaru.popover else if (mint) MintY.menu else d.panel.copy(alpha = 1f))
             .border(1.dp, if (d == Distro.KALI) d.accent.copy(alpha = .45f) else if (mint) MintY.line else Color(0x33FFFFFF), RoundedCornerShape(radius))
@@ -257,6 +257,7 @@ private fun LxSub(content: @Composable ColumnScope.() -> Unit) {
 internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
     if (lookId == "linuxmint" && !lxXfce(lookId)) { MintDesktopMenu(onClose); return }
     if (ubuntuGnome(lookId)) { UbuntuDesktopMenu(lookId, onClose); return }
+    if (isDebGnome(lookId)) { DebianDeskMenu(onClose); return }
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf("") }
     fun toggle(k: String) { sub = if (sub == k) "" else k }
@@ -387,7 +388,7 @@ internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: La
     Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).background(if (dirs) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { dirs = true }, contentAlignment = Alignment.Center) { DockPicture("filemanager", "folder", 19.dp, d) }
     if (dirs) KaliDirectoryMenu(d) { dirs = false }
     if (wide) {
-        Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:win:notepad", d.id) }
+        Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:linux:edit", d.id) }
         Launch("browser", "globe") { if (com.umutk.pulse.BuildConfig.APP_BROWSER) openWebWindow(ctx, null, d.id) else browserOf(state)?.let { b -> state.open(b) } }
     }
     var rootMenu by remember { mutableStateOf(false) }
@@ -506,7 +507,7 @@ internal fun KaliXfceTray(d: Distro, wide: Boolean) {
         Text(vpn ?: "", color = d.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 3.dp))
     }
     Icon("panel/audio-volume-high.png", "volume") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
-    Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:notifhist", d.id) }
+    Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:linux:notify", d.id) }
     val batKey = when { bat >= 80 -> "full"; bat >= 40 -> "good"; bat >= 15 -> "low"; else -> "caution" }
     Icon("panel/battery-$batKey${if (charging && batKey != "caution") "-charging" else ""}.png", "battery") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
     val t = java.text.SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", java.util.Locale.getDefault()).format(java.util.Date(now))

@@ -465,6 +465,11 @@ fun openFileWithSystem(ctx: Context, f: File) {
         }
         if (f.extension.equals("apk", true)) { com.umutk.pulse.features.apkInstall(ctx, f); return@runCatching }
         val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime).putExtra("pulse_back", (ctx as? android.app.Activity)?.javaClass?.name).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        // text of any kind no app claims (XML, JSON, an AndroidManifest.xml taken out of an APK, logs ...) opens in Pulse's own text editor, not an empty "open with" list
+        if (ctx.packageManager.queryIntentActivities(view, 0).isEmpty() && f.length() <= 48_000_000L &&
+            (com.umutk.pulse.ofIsText(f) || com.umutk.pulse.features.ExTree.kind(f) != null || com.umutk.pulse.features.FileDecode.binaryText(f) || com.umutk.pulse.features.FileDecode.wideText(f) || mime.startsWith("text/"))) {
+            com.umutk.pulse.ofOpenText(ctx, f); return@runCatching
+        }
         // any kind of file opens: one no app claims by its type is offered to every app that opens files
         if (ctx.packageManager.queryIntentActivities(view, 0).isEmpty())
             ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "*/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), f.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION))

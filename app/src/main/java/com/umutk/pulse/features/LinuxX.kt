@@ -322,7 +322,7 @@ fun LinuxXApp(apps: Boolean = false) {
     val ctx = LocalContext.current
     var envReady by remember { mutableStateOf(LinuxEnv.ready(ctx)) }
     var setup by remember { mutableStateOf(false) }
-    var showApps by remember { mutableStateOf(apps || !LinuxX.running()) }
+    var showApps by remember { mutableStateOf(apps || (!LinuxX.running() && (pendingLaunch == null || !LinuxX.serverInstalled(ctx)))) }
     var log by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
@@ -364,7 +364,8 @@ fun LinuxXApp(apps: Boolean = false) {
 }
 
 /** A program to open on the X screen as soon as it is up. */
-private var pendingLaunch: String? = null
+/** A program to start on the Linux screen once it is up (the store's Open sets it too). */
+internal var pendingLaunch: String? = null
 
 @Composable
 private fun XCatalog(tick: Int, busy: Boolean, log: String, full: Boolean, onFull: (Boolean) -> Unit, onBase: () -> Unit, onInstall: (String) -> Unit, onOpen: (String?) -> Unit) {

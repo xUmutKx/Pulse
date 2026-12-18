@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -86,15 +87,23 @@ fun TaskbarWindows(kind: String, ink: Color, height: Dp, modifier: Modifier = Mo
                     onClick = { if (active) DesktopWindows.minimize(w) else { w.min = false; DesktopWindows.front(w) } },
                     // a long press on the button opens the window's app as an app of its own (full screen, no window) and closes the window
                     onLongClick = {
-                        val look = when (kind) { "7" -> "win7"; "11" -> "win11"; "10" -> "win10"; "xp" -> "xp"; else -> "win95" }
-                        runCatching { tbCtx.startActivity(android.content.Intent(tbCtx, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", w.route).putExtra("look", look).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        DesktopWindows.close(w)
+                        // a phone app's window: the app leaves the window and goes back to full screen
+                        if (AppWindows.isTask(w)) AppWindows.fullScreen(w) else {
+                            val look = when (kind) { "7" -> "win7"; "11" -> "win11"; "10" -> "win10"; "xp" -> "xp"; else -> "win95" }
+                            runCatching { tbCtx.startActivity(android.content.Intent(tbCtx, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", w.route).putExtra("look", look).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                            DesktopWindows.close(w)
+                        }
                     },
                 ).padding(horizontal = 8.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
                 // Windows 7, 10 and 11 show the app's picture on the button, as the real taskbars do; 95 and XP keep the caption
-                if (kind == "7" || kind == "10" || kind == "11") {
+                if (AppWindows.isTask(w) && (kind == "7" || kind == "10" || kind == "11")) {
+                    val ic = remember(w.id) { AppWindows.icon(tbCtx, AppWindows.pkgOf(w)) }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        if (ic != null) androidx.compose.foundation.Image(ic, null, Modifier.size(22.dp)) else com.umutk.pulse.PIcon("apps", ink, 20.dp)
+                    }
+                } else if (kind == "7" || kind == "10" || kind == "11") {
                     val key = remember(w.start) { taskbarIconKey(w.start) }
                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon(key, ink, 20.dp) }
                 } else

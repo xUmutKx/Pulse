@@ -38,16 +38,14 @@ import java.io.File
 /** Text-based files the Office page can create and edit. */
 val OF_TEXT_EXTS = listOf("txt", "json", "lrc", "md", "xml", "html", "srt", "log", "ini", "yml")
 
-/** The text of a file: UTF-8 when it reads as UTF-8 (a BOM is dropped), else Windows-1254, the Turkish code page most old files are saved in. */
-fun ofReadText(f: File): String {
-    val b = f.readBytes()
-    if (b.size >= 3 && b[0] == 0xEF.toByte() && b[1] == 0xBB.toByte() && b[2] == 0xBF.toByte()) return String(b, 3, b.size - 3, Charsets.UTF_8)
-    return try {
-        Charsets.UTF_8.newDecoder().onMalformedInput(java.nio.charset.CodingErrorAction.REPORT).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT).decode(java.nio.ByteBuffer.wrap(b)).toString()
-    } catch (e: java.nio.charset.CharacterCodingException) {
-        String(b, java.nio.charset.Charset.forName("windows-1254"))
-    }
-}
+/**
+ * The text of a file, whatever it was saved as: UTF-8 (a BOM is dropped), UTF-16/32, the encoding an XML file names, else Windows-1254 (the Turkish code page
+ * most old files are saved in); Android's binary XML (AndroidManifest.xml from an APK) and Apple's binary plist come out as readable XML (FileDecode).
+ */
+fun ofReadText(f: File): String = com.umutk.pulse.features.FileDecode.read(f, Long.MAX_VALUE)?.text ?: throw java.io.IOException("Could not read ${f.name}")
+
+/** Saves [text] to [f] in the encoding it was read in; a binary file read as text (binary XML, plist) is never written over: the text goes beside it. Returns the file written. */
+fun ofWriteText(f: File, text: String, read: com.umutk.pulse.features.FileDecode.Decoded?): File = com.umutk.pulse.features.FileDecode.write(f, text, read)
 
 fun ofIsText(f: File) = f.extension.lowercase() in OF_TEXT_EXTS || f.extension.lowercase() in setOf("kt", "kts", "java", "py", "sh", "properties", "yaml", "cfg", "gradle", "htm", "xhtml", "vcf", "ics", "eml", "gpx", "kml", "sql", "css", "scss", "tsv", "conf", "bat", "cmd", "js", "mjs", "ts", "tsx", "jsx", "c", "h", "cpp", "hpp", "cs", "go", "rs", "rb", "php", "lua", "swift", "toml", "env", "gitignore", "csv", "svg", "rst", "tex", "pro", "cfg", "inf", "reg", "ps1", "vbs", "smali", "wgsl", "glsl")
 
@@ -77,14 +75,15 @@ class OfficeTextActivity : ComponentActivity() {
         val f = intent.getStringExtra("path")?.let { File(it) }
         if (f == null || !f.exists()) { finish(); return }
         OfficePrefs.addRecent(this, Uri.fromFile(f).toString(), f.name, OfKind.WORD)
-        val first = runCatching { ofReadText(f) }.getOrDefault("")
+        val read = com.umutk.pulse.features.FileDecode.read(f, Long.MAX_VALUE)
+        val first = read?.text ?: ""
         setContent {
             LookHost(transparent = false, lookId = intent.getStringExtra("look")) {
                 var text by remember { mutableStateOf(first) }
                 var saved by remember { mutableStateOf(first) }
                 var saveAs by remember { mutableStateOf(false) }
                 var txtSave by remember { mutableStateOf(false) }
-                fun save() { runCatching { f.writeText(text) }.onSuccess { saved = text; Toast.makeText(this, tr("Saved", "Kaydedildi"), Toast.LENGTH_SHORT).show() }.onFailure { Toast.makeText(this, "Could not save: ${it.message}", Toast.LENGTH_LONG).show() } }
+                fun save() { runCatching { ofWriteText(f, text, read) }.onSuccess { out -> saved = text; Toast.makeText(this, if (out != f) tr("Saved as ${out.name}", "${out.name} olarak kaydedildi") else tr("Saved", "Kaydedildi"), Toast.LENGTH_SHORT).show() }.onFailure { Toast.makeText(this, "Could not save: ${it.message}", Toast.LENGTH_LONG).show() } }
                 BackHandler { if (text != saved) save(); finish() }
                 val base = ofResolveId("app").removeSuffix("d")
                 // AMOLED black for the text editor, kept for every file (View > Black in Notepad, the moon button in the plain editor)

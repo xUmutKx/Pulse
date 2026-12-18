@@ -36,6 +36,15 @@ object MapLinks {
     }
     private fun mode(m: String?) = when (m) { "w", "walking" -> "foot"; "b", "bicycling", "l" -> "bike"; "d", "driving" -> "car"; else -> null }
 
+    /** The first map link in a shared message, else its first "lat, lon" pair as a geo: link; null when it has neither. */
+    fun fromText(t: String): Uri? {
+        Regex("""https?://\S+""").findAll(t).map { it.value.trimEnd('.', ',', ')', ']') }.firstOrNull { u ->
+            Regex("""^https?://(maps\.google\.com|maps\.app\.goo\.gl|goo\.gl/maps|(www\.)?google\.[a-z.]+/maps|(www\.)?openstreetmap\.org|osm\.org)""").containsMatchIn(u)
+        }?.let { return Uri.parse(it) }
+        val m = Regex("""(-?\d{1,2}\.\d{3,})\s*,\s*(-?\d{1,3}\.\d{3,})""").find(t) ?: return null
+        return Uri.parse("geo:${m.groupValues[1]},${m.groupValues[2]}")
+    }
+
     fun parse(u: Uri): MapLink? = runCatching {
         when (u.scheme?.lowercase()) {
             "geo" -> {

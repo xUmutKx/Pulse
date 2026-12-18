@@ -22,7 +22,7 @@ object OfflineRoads {
     /** The roads of the box, kept as [name] (the Overpass answer as it came). Runs on the caller's thread. */
     fun fetch(name: String, s: Double, w: Double, n: Double, e: Double): Boolean {
         val d = dir ?: return false
-        val q = "[out:json][timeout:170];way[highway~\"^($HW)$\"]($s,$w,$n,$e);out tags geom qt;"
+        val q = "[out:json][timeout:170];way[highway~\"^($HW)$\"]($s,$w,$n,$e);out body geom qt;"
         val txt = runCatching { Overpass.query(q, 190000) }.getOrNull() ?: return false
         if (!txt.contains("\"elements\"")) return false
         d.mkdirs()

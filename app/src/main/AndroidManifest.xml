@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Pulse AI's engines are built for Android 9+, Maps (MapLibre) for 6+; Pulse checks the version before it loads them -->
-    <uses-sdk tools:overrideLibrary="com.arm.aichat, com.umutk.pulse.ai.stt, com.supernova.launcher, org.maplibre.android, com.google.ai.edge.litertlm, com.google.ai.edge.litert, com.google.ai.edge.litert.gpu, com.google.ai.edge.litert.gpu.api, com.google.ai.edge.litert.api, com.google.ai.edge.litert.support, com.google.ai.edge.litert.metadata, com.google.ai.edge.litert.acceleration, com.google.ai.edge.litert.npu" />
+    <uses-sdk tools:overrideLibrary="com.arm.aichat, com.umutk.pulse.ai.stt, com.supernova.launcher, org.maplibre.android, androidx.car.app, com.google.ai.edge.litertlm, com.google.ai.edge.litert, com.google.ai.edge.litert.gpu, com.google.ai.edge.litert.gpu.api, com.google.ai.edge.litert.api, com.google.ai.edge.litert.support, com.google.ai.edge.litert.metadata, com.google.ai.edge.litert.acceleration, com.google.ai.edge.litert.npu" />
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
@@ -16,6 +16,9 @@
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Maps: reading a transit card held to the back of the phone -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
     <uses-permission android:name="android.permission.READ_SMS" />
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
@@ -56,6 +59,9 @@
     <uses-permission android:name="android.permission.BODY_SENSORS" />
     <!-- location tracking on the Health page, asked only when the user turns it on -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Maps on Android Auto: the navigation screen and the drawing of the route on the car display -->
+    <uses-permission android:name="androidx.car.app.NAVIGATION_TEMPLATES" />
+    <uses-permission android:name="androidx.car.app.ACCESS_SURFACE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- heart rate from the camera flash (Health tool); the phone may have no flash, so the features are optional -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -347,6 +353,23 @@
                 <data android:mimeType="application/x-zstd" />
                 <data android:mimeType="application/x-lzma" />
                 <data android:mimeType="application/x-compressed-tar" />
+            </intent-filter>
+            <!-- XML and JSON from another app (a manifest taken out of an APK, a saved API answer): the tree viewer of Files -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="text/json" />
+                <data android:mimeType="text/x-json" />
+                <data android:mimeType="application/x-plist" />
+                <data android:mimeType="application/geo+json" />
+                <data android:mimeType="application/rss+xml" />
+                <data android:mimeType="application/atom+xml" />
             </intent-filter>
             <!-- a file app or a download list that calls an archive a plain file (octet-stream, or no type): known by its name -->
             <intent-filter>
@@ -1254,6 +1277,22 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Maps: the home-screen widget (time home and to work, tonight's nearest on-duty pharmacy) -->
+        <receiver android:name="com.umutk.pulse.extras.maps.MapsWidgetProvider" android:label="Maps" android:exported="true">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/maps_widget_info" />
+        </receiver>
+        <!-- Maps: the reminder before a parking time runs out (extras/maps/MapParkReminder.kt) -->
+        <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" android:exported="false" />
+        <!-- Maps on Android Auto (extras/maps/MapCar.kt) -->
+        <service android:name="com.umutk.pulse.extras.maps.PulseCarService" android:exported="true">
+            <intent-filter>
+                <action android:name="androidx.car.app.CarAppService" />
+                <category android:name="androidx.car.app.category.NAVIGATION" />
+            </intent-filter>
+        </service>
+        <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
         <receiver android:name="com.umutk.pulse.extras.notes.NotesReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="com.umutk.pulse.notes.REMIND" />
@@ -2684,6 +2723,12 @@
                 <data android:host="google.com" />
                 <data android:host="goo.gl" />
                 <data android:pathPrefix="/maps" />
+            </intent-filter>
+            <!-- a location shared as text from WhatsApp, Telegram and the like: "Directions in Maps" in the share sheet -->
+            <intent-filter android:label="@string/maps_share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
         <activity-alias android:name=".MapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps" android:roundIcon="@drawable/launch_maps" android:label="Maps">

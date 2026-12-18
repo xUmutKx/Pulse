@@ -62,7 +62,9 @@ object AppEditSheet {
         // folders to put the app in.
         fromDrawer: Boolean = false,
         // A placed copy of `app`: the edit is that copy's own.
-        placed: com.supernova.launcher.data.LauncherItem? = null
+        placed: com.supernova.launcher.data.LauncherItem? = null,
+        // Pulse: the app's widgets (the long-press menu has no Widgets icon); null: none to offer
+        onWidgets: (() -> Unit)? = null
     ) {
         if (app == null && shortcut == null) return
         val binding = SheetAppEditBinding.inflate(LayoutInflater.from(context))
@@ -136,6 +138,11 @@ object AppEditSheet {
         app ?: return
 
         val groups = DrawerGroupsPick.forSheet(context, viewModel, app, fromDrawer, binding)
+
+        if (onWidgets != null) {
+            binding.widgetsRow.visibility = android.view.View.VISIBLE
+            binding.widgetsRow.setOnClickListener { dialog.dismiss(); onWidgets() }
+        }
 
         // Pulse: the app's own rows in its long-press menu (none until added)
         binding.extraActionsRow.visibility = android.view.View.VISIBLE

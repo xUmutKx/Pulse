@@ -216,7 +216,7 @@ object MapProviders {
             .put("travelMode", "DRIVE").put("routingPreference", "TRAFFIC_AWARE_OPTIMAL")
             .put("extraComputations", JSONArray().put("TOLLS").put("TRAFFIC_ON_POLYLINE"))
             .put("languageCode", lang()).put("units", "METRIC")
-            .put("routeModifiers", JSONObject().put("avoidTolls", avoidTolls))
+            .put("routeModifiers", JSONObject().put("avoidTolls", avoidTolls).put("avoidFerries", RouteAvoid.ferries).put("avoidHighways", RouteAvoid.highways))
         val o = JSONObject(http("https://routes.googleapis.com/directions/v2:computeRoutes", body.toString(), mapOf(
             "X-Goog-Api-Key" to MapKeys.of("google"),
             "X-Goog-FieldMask" to "routes.duration,routes.staticDuration,routes.distanceMeters,routes.polyline.encodedPolyline," +
@@ -255,7 +255,7 @@ object MapProviders {
 
     private fun mapboxDrive(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, avoidTolls: Boolean): Route? {
         val u = "https://api.mapbox.com/directions/v5/mapbox/driving-traffic/$fromLon,$fromLat;$toLon,$toLat?geometries=polyline6&overview=full&steps=true" +
-            "&annotations=congestion&language=${lang()}" + (if (avoidTolls) "&exclude=toll" else "") + "&access_token=${enc(MapKeys.of("mapbox"))}"
+            "&annotations=congestion&language=${lang()}" + (listOfNotNull("toll".takeIf { avoidTolls }, "ferry".takeIf { RouteAvoid.ferries }, "motorway".takeIf { RouteAvoid.highways }).takeIf { it.isNotEmpty() }?.joinToString(",", "&exclude=") ?: "") + "&access_token=${enc(MapKeys.of("mapbox"))}"
         val r = JSONObject(http(u)).optJSONArray("routes")?.optJSONObject(0) ?: return null
         val coords = polyline(r.getString("geometry"), 1e6)
         if (coords.size < 2) return null
@@ -283,7 +283,7 @@ object MapProviders {
 
     private fun tomtomDrive(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, avoidTolls: Boolean): Route? {
         val u = "https://api.tomtom.com/routing/1/calculateRoute/$fromLat,$fromLon:$toLat,$toLon/json?traffic=true&instructionsType=text" +
-            "&language=${if (lang() == "tr") "tr-TR" else "en-GB"}&sectionType=traffic&sectionType=tollRoad" + (if (avoidTolls) "&avoid=tollRoads" else "") +
+            "&language=${if (lang() == "tr") "tr-TR" else "en-GB"}&sectionType=traffic&sectionType=tollRoad" + listOfNotNull("tollRoads".takeIf { avoidTolls }, "ferries".takeIf { RouteAvoid.ferries }, "motorways".takeIf { RouteAvoid.highways }).joinToString("") { "&avoid=$it" } +
             "&key=${enc(MapKeys.of("tomtom"))}"
         val r = JSONObject(http(u)).optJSONArray("routes")?.optJSONObject(0) ?: return null
         val coords = ArrayList<DoubleArray>()

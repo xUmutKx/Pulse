@@ -259,8 +259,8 @@ object LauncherPrefs {
     fun lxOn(k: String, def: Boolean): Boolean = lx[k]?.let { it == "true" } ?: def
     fun setLx(c: Context, k: String, v: Any) { lx = lx + (k to v.toString()); save(c) }
 
-    // Mint's default is the one Mint 22 ships (the green tiles with the ring); the others start at their first
-    fun wallIndex(look: String): Int = walls[look] ?: when (look) { "linuxmint" -> 2; "ubuntu" -> 1; else -> 0 }
+    // Mint's default is the one Mint 22 ships (the green tiles with the ring), Debian's Debian 13's Ceratopsian; the others start at their first
+    fun wallIndex(look: String): Int = walls[look] ?: when (look) { "linuxmint" -> 2; "ubuntu" -> 1; "debian" -> DEBIAN_DEFAULT_WALL; else -> 0 }
     fun setWallIndex(look: String, i: Int) { walls = walls + (look to i); wallFile = "" }
 
     private const val FILE = "launcher.properties"

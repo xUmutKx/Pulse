@@ -19,15 +19,28 @@ import androidx.compose.ui.unit.Dp
 object FlatRemix {
     private val cache = HashMap<String, ImageBitmap?>()
 
+    /**
+     * The icon theme of the desktop in view: Debian's GNOME draws GNOME's own app icons and Adwaita's folders (assets/adwaita); Mint its Mint-Y; the others Flat Remix.
+     * On Debian's GNOME an app GNOME has no icon of its own for keeps its own Android icon, as it would on Debian; only the distribution logos and the menu groups fall back.
+     */
+    fun theme(): String = if (isDebGnome(LauncherPrefs.look)) "adwaita" else LauncherPrefs.look
+
     fun bitmap(ctx: Context, key: String): ImageBitmap? {
         // Linux Mint draws its own Mint-Y pictures; the ones Mint-Y has no match for stay Flat Remix
         if (LauncherPrefs.look == "linuxmint") Minty.bitmap(ctx, key)?.let { return it }
+        if (isDebGnome(LauncherPrefs.look)) return synchronized(cache) {
+            cache.getOrPut("adwaita/$key") { load(ctx, "adwaita", key) ?: if (key.startsWith("cat_") || key in DISTROS) load(ctx, "flatremix", key) else null }
+        }
         return flat(ctx, key)
     }
 
     private fun flat(ctx: Context, key: String): ImageBitmap? = synchronized(cache) {
-        cache.getOrPut(key) { runCatching { ctx.assets.open("flatremix/$key.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+        cache.getOrPut(key) { load(ctx, "flatremix", key) }
     }
+
+    private val DISTROS = setOf("kali", "debian", "ubuntu", "linuxmint")
+    private fun load(ctx: Context, dir: String, key: String): ImageBitmap? =
+        runCatching { ctx.assets.open("$dir/$key.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull()
 
     /** Pulse's own items, by the address the launcher opens them with. */
     private val own = mapOf(
@@ -35,7 +48,7 @@ object FlatRemix {
         "pulse:perf" to "sysmon", "pulse:settings" to "settings", "pulse:winsettings" to "settings", "pulse:control" to "settings", "pulse:store" to "store",
         "pulse:games" to "games", "pulse:mines" to "games", "pulse:solitaire" to "games", "pulse:freecell" to "games",
         "pulse:x:linux:kali" to "kali", "pulse:x:page:terminal" to "terminal", "pulse:x:page:filestabs" to "filemanager", "pulse:x:win:notepad" to "editor",
-        "pulse:x:linux:sysmon" to "sysmon", "pulse:x:linux:apps" to "packages", "pulse:x:linux:x" to "desktop", "pulse:x:music" to "musicapp", "pulse:x:video" to "videoapp", "pulse:x:notes" to "notes", "pulse:x:weather" to "weather",
+        "pulse:x:linux:sysmon" to "sysmon", "pulse:x:linux:store" to "store", "pulse:x:linux:updates" to "packages", "pulse:x:linux:edit" to "editor", "pulse:x:linux:disk" to "drive", "pulse:x:linux:shot" to "pictures", "pulse:x:linux:clip" to "notes", "pulse:x:linux:notify" to "bookmarks", "pulse:x:linux:apps" to "packages", "pulse:x:linux:x" to "desktop", "pulse:x:music" to "musicapp", "pulse:x:video" to "videoapp", "pulse:x:notes" to "notes", "pulse:x:weather" to "weather",
         "pulse:x:calculator" to "calculator", "pulse:x:voice" to "recorder", "pulse:x:screenrec" to "recorder", "pulse:x:whitenoise" to "musicapp",
         "pulse:x:notifhist" to "bookmarks", "pulse:x:messages" to "chat", "pulse:x:toolkit" to "packages", "pulse:x:localsend" to "network",
     )
@@ -87,6 +100,6 @@ object FlatRemix {
 @Composable
 fun FlatRemixIcon(key: String, size: Dp, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val b = remember(key, LauncherPrefs.look) { FlatRemix.bitmap(ctx, key) }
+    val b = remember(key, LauncherPrefs.look, FlatRemix.theme()) { FlatRemix.bitmap(ctx, key) }
     if (b != null) Image(b, null, modifier.size(size))
 }

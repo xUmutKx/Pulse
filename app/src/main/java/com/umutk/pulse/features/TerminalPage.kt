@@ -267,7 +267,7 @@ private fun termDistro(): String? = com.umutk.pulse.extras.launcher.LauncherPref
 private fun termHost(d: String) = when (d) { "kali" -> "kali@kali"; "debian" -> "user@debian"; "ubuntu" -> "user@ubuntu"; else -> "user@mint" }
 
 /** The terminal's own background in each distribution's dark theme (Ubuntu's is aubergine). */
-private fun termBg(d: String) = when (d) { "kali" -> Color(0xFF15181E); "debian" -> Color(0xFF1E2430); "ubuntu" -> Color(0xFF300A24); else -> Color(0xFF1E1E1E) }
+private fun termBg(d: String) = when (d) { "kali" -> Color(0xFF15181E); "debian" -> if (com.umutk.pulse.extras.launcher.debGnome()) Color(0xFF1D1D20) else Color(0xFF1E2430); "ubuntu" -> Color(0xFF300A24); else -> Color(0xFF1E1E1E) }
 
 /** The cwd as the prompt shows it: the home folder as ~. */
 private fun shortCwd(cwd: String, home: String) = if (home.isNotEmpty() && cwd.startsWith(home)) "~" + cwd.removePrefix(home) else cwd.ifEmpty { "~" }

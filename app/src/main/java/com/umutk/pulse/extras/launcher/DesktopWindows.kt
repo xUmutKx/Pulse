@@ -170,11 +170,13 @@ object DesktopWindows {
 /** Draws every open window over the desktop, the newest on top. [bottom] keeps them above the taskbar. */
 @Composable
 fun DesktopWindowLayer(lookId: String, bottom: Dp) {
-    val skin = remember(lookId, lxXfce(lookId)) { frameSkin(lookId) }
+    val skin = remember(lookId, lxXfce(lookId), isDebGnome(lookId)) { frameSkin(lookId) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottom)) {
         // the windows keep their place in the layout and are stacked by zIndex: moving a window's node to the end while a finger was on it
         // cancelled that touch, so a tap on a window behind did not always bring it up
-        DesktopWindows.list.filter { !it.min && LinuxDesk.shows(it, lookId) }.forEach { w -> key(w.id) { DesktopWindowFrame(w, skin, lookId, maxWidth, maxHeight) } }
+        DesktopWindows.list.filter { !it.min && LinuxDesk.shows(it, lookId) && !AppWindows.isTask(it) }.forEach { w -> key(w.id) { DesktopWindowFrame(w, skin, lookId, maxWidth, maxHeight) } }
+        // the phone's apps as the look's windows (drawn above the launcher, by the system and the frames over them)
+        AppWindowsHost(lookId)
         // the minimised windows wait on the taskbar (TaskbarWindows); with the taskbar hidden they wait as small chips along the bottom
         TaskView()
         // the snap layouts panel and the snap assist (Windows looks)

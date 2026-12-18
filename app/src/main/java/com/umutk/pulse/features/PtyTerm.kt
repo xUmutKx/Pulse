@@ -224,7 +224,7 @@ internal object PtyTerm {
                     0xFF198388, 0xFFEC0101, 0xFF47D4B9, 0xFFFF8A18, 0xFF277FFF, 0xFF962AC3, 0xFF05A1F7, 0xFFFFFFFF), 0xFFFFFFFF, it)
             }
             key == "lx:ubuntu" -> 0xFF300A24.also { set(tango, 0xFFFFFFFF, it) }
-            key == "lx:debian" -> 0xFF1E2430.also { set(tango, 0xFFD3D7CF, it) }
+            key == "lx:debian" -> 0xFF1D1D20.also { set(tango, 0xFFFFFFFF, it) } // GNOME Console dark
             key.startsWith("lx:") -> 0xFF1E1E1E.also { set(tango, 0xFFD3D7CF, it) }
             // Windows Terminal's Campbell
             key.startsWith("win:") -> 0xFF0C0C0C.also {

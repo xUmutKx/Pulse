@@ -19,8 +19,9 @@ object MapHomeWork {
 
     /** sets the place, or takes it off when it is already the one; true when it is set afterwards */
     fun toggle(c: Context, id: String, p: Place): Boolean {
-        if (isIt(c, id, p)) { sp(c).edit().remove("hw_$id").apply(); return false }
+        if (isIt(c, id, p)) { sp(c).edit().remove("hw_$id").apply(); MapsWidgetProvider.update(c); return false }
         sp(c).edit().putString("hw_$id", listOf(p.name, p.detail, p.lat.toString(), p.lon.toString()).joinToString("\u0001")).apply()
+        MapsWidgetProvider.update(c)
         return true
     }
 }

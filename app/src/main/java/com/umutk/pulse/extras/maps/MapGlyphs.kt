@@ -76,12 +76,24 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "market" -> { line(3f, 5f, 6f, 5f, 8f, 16f, 18f, 16f, 20f, 8f, 7f, 8f); circle(9f, 19.5f, 1.3f, true); circle(17f, 19.5f, 1.3f, true) }
             "atm" -> { rect(3f, 6f, 21f, 18f, 2f); circle(12f, 12f, 2.6f); line(6f, 9f, 6f, 9f); line(18f, 15f, 18f, 15f) }
             "parking" -> { rect(4f, 3f, 20f, 21f, 3f); line(9.5f, 17f, 9.5f, 7f, 13.5f, 7f); val path = Path(); path.moveTo(13.5f * u, 7f * u); path.cubicTo(17.5f * u, 7f * u, 17.5f * u, 13f * u, 13.5f * u, 13f * u); path.lineTo(9.5f * u, 13f * u); drawPath(path, tint, style = st) }
+            "heart" -> { val path = Path(); path.moveTo(12f * u, 20f * u); path.cubicTo(2f * u, 13f * u, 3f * u, 4f * u, 8.5f * u, 4.5f * u); path.cubicTo(10.5f * u, 4.7f * u, 11.5f * u, 6f * u, 12f * u, 7.5f * u); path.cubicTo(12.5f * u, 6f * u, 13.5f * u, 4.7f * u, 15.5f * u, 4.5f * u); path.cubicTo(21f * u, 4f * u, 22f * u, 13f * u, 12f * u, 20f * u); path.close(); drawPath(path, tint, style = st) }
+            "flag" -> { line(5f, 21f, 5f, 3.5f); line(5f, 4f, 18.5f, 4f, 15.5f, 8.5f, 18.5f, 13f, 5f, 13f) }
+            "quake" -> { line(2f, 12f, 6f, 12f, 8f, 7f, 10.5f, 18f, 13.5f, 4f, 16f, 15f, 18f, 12f, 22f, 12f) }
+            "ruler" -> { line(3f, 16f, 16f, 3f, 21f, 8f, 8f, 21f, 3f, 16f); line(7f, 12f, 9f, 14f); line(10f, 9f, 12.5f, 11.5f); line(13f, 6f, 15f, 8f) }
+            "stack" -> { rect(4f, 4f, 10.5f, 10.5f, 2f); rect(13.5f, 4f, 20f, 10.5f, 2f); rect(4f, 13.5f, 10.5f, 20f, 2f); rect(13.5f, 13.5f, 20f, 20f, 2f) }
             "home" -> { line(3f, 11.5f, 12f, 3.5f, 21f, 11.5f); line(5.5f, 9.5f, 5.5f, 20.5f, 18.5f, 20.5f, 18.5f, 9.5f); line(10f, 20.5f, 10f, 14.5f, 14f, 14.5f, 14f, 20.5f) }
             "work" -> { rect(3f, 7.5f, 21f, 20f, 2f); line(9f, 7.5f, 9f, 4.5f, 15f, 4.5f, 15f, 7.5f); line(3f, 13f, 21f, 13f); line(12f, 12f, 12f, 14.5f) }
             "charge" -> { line(13f, 3f, 6f, 13f, 11.5f, 13f, 10f, 21f, 18f, 10f, 12.5f, 10f, 13f, 3f) }
             "hospital" -> { rect(4f, 4f, 20f, 20f, 3f); line(12f, 8f, 12f, 16f); line(8f, 12f, 16f, 12f) }
             "hotel" -> { line(3f, 6f, 3f, 19f); line(3f, 15f, 21f, 15f, 21f, 19f); line(3f, 12f, 21f, 12f, 21f, 15f); circle(7f, 9.5f, 1.6f, true); line(10f, 12f, 10f, 9f, 18f, 9f, 21f, 12f) }
             "street" -> { circle(12f, 5f, 2.3f); line(12f, 8f, 12f, 15f); line(8f, 10.5f, 16f, 10.5f); line(12f, 15f, 9.5f, 21f); line(12f, 15f, 14.5f, 21f) }
+            "wheelchair" -> { circle(10f, 4f, 1.8f, true); line(10f, 7f, 10f, 13f, 16f, 13f, 18.5f, 19f, 20.5f, 18.2f); line(10f, 10f, 14.5f, 10f); circle(10f, 16f, 5f) }
+            "assembly" -> { rect(3.5f, 3.5f, 20.5f, 20.5f, 3f); circle(8f, 9f, 1.6f, true); circle(16f, 9f, 1.6f, true); circle(12f, 7f, 1.6f, true); line(6f, 17f, 8f, 12.5f, 10f, 17f); line(14f, 17f, 16f, 12.5f, 18f, 17f); line(10.2f, 15f, 12f, 10.5f, 13.8f, 15f) }
+            "cone" -> { line(4f, 20f, 20f, 20f); line(7f, 20f, 11f, 4f, 13f, 4f, 17f, 20f); line(8.6f, 14f, 15.4f, 14f); line(9.8f, 9f, 14.2f, 9f) }
+            "air" -> { line(3f, 9f, 15f, 9f, 17.5f, 6.5f, 15.5f, 4f, 13f, 5.5f); line(3f, 13f, 19f, 13f, 21f, 15.5f, 19f, 18f, 16.5f, 16.5f); line(3f, 17f, 11f, 17f) }
+            "card" -> { rect(3f, 6f, 21f, 18f, 2.5f); line(3f, 10f, 21f, 10f); line(6f, 14.5f, 10f, 14.5f); circle(17f, 14.5f, 1.5f) }
+            "clock" -> { circle(12f, 12f, 8.5f); line(12f, 7f, 12f, 12f, 15.5f, 14f) }
+            "mountain" -> { line(2.5f, 19f, 9f, 8f, 12.5f, 13f, 15.5f, 9f, 21.5f, 19f, 2.5f, 19f); line(7.3f, 11f, 9f, 12f, 10.6f, 10.8f) }
             else -> circle(12f, 12f, 3f, true)
         }
     }

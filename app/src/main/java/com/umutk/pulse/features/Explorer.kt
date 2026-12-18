@@ -204,6 +204,8 @@ object FilesLaunch {
     var archive by mutableStateOf<File?>(null)
     /** Set the moment such an archive is on its way in (a content:// copy can take a second): the Home page switches to Browse at once instead of flashing first. */
     var opening by mutableStateOf(false)
+    /** Any other file another app asked Files to open (XML, JSON): it opens in Files' own viewer. */
+    var file by mutableStateOf<File?>(null)
 }
 
 /** When set, tapping a file hands it to this callback instead of opening it (the Office "Open file" picker). */
@@ -283,6 +285,10 @@ private fun FilesPageInner() {
         val a = FilesLaunch.archive
         if (a != null && standalone) { FilesLaunch.archive = null; FilesLaunch.opening = false; com.umutk.pulse.files.home.FilesHomeNav.pendingFile = a; ExNav.lastHere = a.parentFile?.path ?: ExNav.lastHere; tab = "files" }
     }
+    LaunchedEffect(FilesLaunch.file) {
+        val a = FilesLaunch.file
+        if (a != null) { FilesLaunch.file = null; FilesLaunch.opening = false; com.umutk.pulse.files.home.FilesHomeNav.pendingFile = a; ExNav.lastHere = a.parentFile?.path ?: ExNav.lastHere; tab = "files" }
+    }
     var windowed by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val openTool = com.umutk.pulse.LocalOpenTool.current
@@ -348,10 +354,10 @@ private fun FilesPageInner() {
                         val ot = com.umutk.pulse.LocalOpenTool.current
                         com.umutk.pulse.files.home.FilesHome(onTab = { if (it != "files") toolFrom = "home"; tab = it },
                             onOpenDir = { d -> ExNav.lastHere = d; tab = "files" },
-                            onOpenFile = { f -> val fp = homePick; if (fp != null) { if (pickMatches(homeMime, f)) fp(f) } else { com.umutk.pulse.files.recent.RecentStore.add(ctx, f.path); if (isArchiveFile(f) || f.extension.equals("apk", true)) { ExNav.lastHere = f.parentFile?.path ?: ExNav.lastHere; com.umutk.pulse.files.home.FilesHomeNav.pendingFile = f; tab = "files" } else com.umutk.pulse.files.home.openFileWithSystem(ctx, f) } },
+                            onOpenFile = { f -> val fp = homePick; if (fp != null) { if (pickMatches(homeMime, f)) fp(f) } else { com.umutk.pulse.files.recent.RecentStore.add(ctx, f.path); if (isArchiveFile(f) || f.extension.equals("apk", true) || f.extension.lowercase() !in EX_VIDEO && f.extension.lowercase() !in com.umutk.pulse.IMG_EXTS) { ExNav.lastHere = f.parentFile?.path ?: ExNav.lastHere; com.umutk.pulse.files.home.FilesHomeNav.pendingFile = f; tab = "files" } else com.umutk.pulse.files.home.openFileWithSystem(ctx, f) } },
                             onSettings = { ot("files_settings") })
                     }
-                    "files" -> if (FilesLaunch.opening && FilesLaunch.archive == null) com.umutk.pulse.Center(tr("Opening…", "Açılıyor…"))
+                    "files" -> if (FilesLaunch.opening && FilesLaunch.archive == null && FilesLaunch.file == null) com.umutk.pulse.Center(tr("Opening…", "Açılıyor…"))
                         else ExplorerTab(full || !standalone, { tab = it }) { full = !full }
                     "more" -> com.umutk.pulse.files.home.FilesMorePage(onTab = { if (it != "files") toolFrom = "more"; tab = it })
                     "tree" -> FolderTreeScreen(top, back)
@@ -581,6 +587,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var hitSel by remember { mutableStateOf(emptySet<String>()) }
     // the code editor (extras/code): a code file opens in it, and any text file can be opened in it from its menu
     var codeView by remember { mutableStateOf<File?>(null) }
+    // a JSON or XML file (Android binary XML and binary plists too) in the tree / text viewer
+    var treeView by remember { mutableStateOf<Pair<File, String>?>(null) }
+    var moreView by remember { mutableStateOf<Pair<File, String>?>(null) }
     var lrcView by remember { mutableStateOf<File?>(null) }
     // bumped after a cut rewrote the archive, so its entries are read again
     var arcRev by remember { mutableStateOf(0) }
@@ -847,13 +856,17 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         // web pages open as a page straight away (before "Open as"; the code view stays in its menu) (a file with no extension that holds a page too; SVG and MHTML pages too)
         if (f.extension.lowercase() in setOf("html", "htm", "xhtml", "svg", "mht", "mhtml") || (f.extension.isEmpty() && exLooksHtml(f))) { recents = exAddRecent(ctx, f); htmlView = f; return }
         if (FilesPrefs.openAsk) { recents = exAddRecent(ctx, f); if (exHandOver(ctx, f, false)) return }
+        // JSON and XML (an AndroidManifest.xml taken out of an APK is binary XML: it is turned into readable XML): a tree that folds open, and the text
+        ExTree.kind(f)?.let { k -> recents = exAddRecent(ctx, f); treeView = f to k; return }
+        // fonts (a preview), SQLite databases (tables and rows) and certificates open in viewers of their own
+        ExMore.kind(f)?.let { k -> recents = exAddRecent(ctx, f); moreView = f to k; return }
         // program and binary files (Dalvik .dex, .so, .class ...): their header, the text inside them and a hex view
         if (f.extension.lowercase() in EX_BIN) { recents = exAddRecent(ctx, f); binView = f; return }
         // music files play right here, in a thin player at the bottom, not in another app
         if (f.extension.lowercase() in EX_AUDIO) { recents = exAddRecent(ctx, f); ExAudio.play(f); return }
         if (f.extension.lowercase() in com.umutk.pulse.OF_EXTS) { recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpen(ctx, f, if (ctx is com.umutk.pulse.FilesActivity) "material" else null); return }
         if (f.extension.lowercase() in com.umutk.pulse.RAW_EXTS) { recents = exAddRecent(ctx, f); com.umutk.pulse.rawOpen(ctx, f); return }
-        if (f.extension.lowercase() in com.umutk.pulse.IMG_EXTS || f.extension.lowercase() in setOf("heic", "heif", "avif")) {
+        if (f.extension.lowercase() in com.umutk.pulse.IMG_EXTS || f.extension.lowercase() in setOf("heic", "heif", "avif") || f.extension.lowercase() in ExMore.IMAGE_MORE) {
             // a picture opens in Pulse's own viewer on top of Files: quick, and Back returns to the same folder, selection and scroll
             recents = exAddRecent(ctx, f); imgView = f
             return
@@ -866,7 +879,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         if (f.extension.lowercase() in setOf("torrent", "magnet", "nfo", "diz", "srt", "vtt", "ass", "sub") && f.length() <= 6_000_000L) { recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpenText(ctx, f); return }
         if (com.umutk.pulse.ofIsText(f)) { recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpenText(ctx, f); return }
         // plain text of any name or extension (.md, .log, .conf, .env ...): opens in Files' own text viewer as it did (the code editor is in the file's menu and "Open as")
-        if (f.isFile && f.length() in 1..6_000_000L && exLooksText(f)) { recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpenText(ctx, f); return }
+        if (f.isFile && f.length() in 1..6_000_000L && (exLooksText(f) || FileDecode.wideText(f))) { recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpenText(ctx, f); return }
         // a file of no known type always asks how to open it (with or without an extension)
         if (f.extension.isEmpty() || fileMime(f) == "*/*") { openAsAsk = f; return }
         recents = exAddRecent(ctx, f)
@@ -2004,6 +2017,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     binView?.let { b -> ExBinViewer(b) { binView = null } }
     imgView?.let { f -> ExImgOverlay(f, shown) { imgView = null; refresh++ } }
     codeView?.let { c -> com.umutk.pulse.extras.code.CodeEditorDialog(c) { codeView = null } }
+    treeView?.let { (t, k) -> ExTreeViewer(t, k, { treeView = null }) { treeView = null; codeView = t } }
+    moreView?.let { (m, k) -> when (k) { "font" -> ExFontViewer(m) { moreView = null }; "db" -> ExDbViewer(m) { moreView = null }; else -> ExCertViewer(m) { moreView = null } } }
     lrcView?.let { c -> com.umutk.pulse.extras.code.LrcEditorDialog(c) { lrcView = null } }
     arcInfo?.let { p ->
         val af = arcFile
@@ -2101,7 +2116,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         confirmButton = { TextButton({ about = false }) { Text(tr("Close", "Kapat")) } })
     arc?.let { r ->
         ArchiveHost(r, { arc = null }, { note = it }, { refresh++ }) { v ->
-            if (v.extension.lowercase() in TEXT_EXT || v.extension.lowercase() in IMAGE_EXT) viewing = v else Downloads.openFile(ctx, v)
+            val tk = ExTree.kind(v)
+            if (tk != null) treeView = v to tk
+            else if (v.extension.lowercase() in TEXT_EXT || v.extension.lowercase() in IMAGE_EXT) viewing = v else Downloads.openFile(ctx, v)
         }
     }
     // after the archive window, so a picture opened from inside a zip / 7z shows above that window
@@ -2265,6 +2282,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 item("HTML", "globe") { openAsAsk = null; recents = exAddRecent(ctx, f); htmlView = f }
                 item(tr("Code editor", "Kod düzenleyici"), "code") { openAsAsk = null; recents = exAddRecent(ctx, f); codeView = f }
                 item(tr("Text", "Metin"), "document") { openAsAsk = null; recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpenText(ctx, f) }
+                item("JSON / XML", "list") { openAsAsk = null; recents = exAddRecent(ctx, f)
+                    val head = runCatching { FileDecode.read(f, ExTree.MAX)?.text?.trimStart()?.firstOrNull() }.getOrNull()
+                    treeView = f to (if (head == '{' || head == '[') "json" else "xml") }
+                item("Hex", "info") { openAsAsk = null; recents = exAddRecent(ctx, f); binView = f }
+                if (ExMore.isSqlite(f)) item("SQLite", "table") { openAsAsk = null; recents = exAddRecent(ctx, f); moreView = f to "db" }
                 item(tr("Image", "Resim"), "image") { openAsAsk = null; recents = exAddRecent(ctx, f); com.umutk.pulse.imgOpen(ctx, f) }
                 if (f.extension.lowercase() in EX_VIDEO) {
                     item(tr("Video player", "Video oynatıcı"), "video") { openAsAsk = null; recents = exAddRecent(ctx, f); if (!exOpenInPulseVideo(ctx, f)) note = "Could not open ${f.name}" }
@@ -3151,7 +3173,7 @@ private fun FileViewer(f: File, onOpen: (File) -> Unit, onDismiss: () -> Unit) {
         }.getOrNull() else null
     }
     val text = remember(f) {
-        if (image == null && ext in TEXT_EXT) runCatching { f.inputStream().use { String(it.readUpTo(TEXT_PREVIEW_MAX_BYTES)) } }.getOrNull() else null
+        if (image == null && ext in TEXT_EXT) runCatching { f.inputStream().use { FileDecode.decode(it.readUpTo(TEXT_PREVIEW_MAX_BYTES)).text } }.getOrNull() else null
     }
     val editable = text != null && f.length() <= 200_000L
     val textRows = remember(text) { text?.let(::textPreviewRows).orEmpty() }
@@ -3371,7 +3393,7 @@ private fun ExHtmlViewer(f: File, onClose: () -> Unit, @Suppress("UNUSED_PARAMET
     }
 }
 
-internal val EX_VIDEO = setOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v", "ts", "flv", "wmv", "mpg", "mpeg", "m2ts", "ogv")
+internal val EX_VIDEO = setOf("mp4", "mkv", "webm", "mov", "avi", "3gp", "m4v", "ts", "flv", "wmv", "mpg", "mpeg", "m2ts", "ogv") + ExMore.VIDEO_MORE
 
 /** Starts Pulse's video player on [f]. False when it cannot be started (the caller then falls back to the other ways). */
 private fun exOpenInPulseVideo(ctx: Context, f: File): Boolean = runCatching {
@@ -3382,7 +3404,7 @@ private fun exOpenInPulseVideo(ctx: Context, f: File): Boolean = runCatching {
     ctx.startActivity(i)
 }.isSuccess
 
-internal val EX_AUDIO = setOf("mp3", "ogg", "oga", "opus", "wav", "flac", "m4a", "aac", "amr")
+internal val EX_AUDIO = setOf("mp3", "ogg", "oga", "opus", "wav", "flac", "m4a", "aac", "amr") + ExMore.AUDIO_MORE
 
 /** The player of the music files tapped in Files: one file at a time, played in place, with speed. */
 internal object ExAudio {

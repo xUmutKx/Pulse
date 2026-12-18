@@ -104,6 +104,7 @@ fun ExplorerTabsWindow() {
     // Windows 11 has its own too: a tab, an address bar, a command bar, Quick access cards, see-through panels
     if (T.id == "win11") { Win11Explorer(); return }
     // the Linux looks have Dolphin (Kali's file manager): Places at the left, big Flat Remix folders, split view
+    if (isDebGnome(LauncherPrefs.look)) { DebianFiles(); return } // Debian's GNOME: Files (Nautilus)
     if (LauncherPrefs.look in LINUX_LOOKS) { LinuxExplorer(); return }
     var tabs by remember { mutableIntStateOf(1) }
     var cur by remember { mutableIntStateOf(0) }
