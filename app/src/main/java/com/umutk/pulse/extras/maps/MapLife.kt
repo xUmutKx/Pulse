@@ -55,8 +55,10 @@ object MapLife {
     }
 
     /** New fish and birds for what is on screen (after the lamps and trees were rebuilt, so the water is known). */
+    @Volatile private var nightNow = false
+
     @Synchronized fun seed(on: LatLngBounds, night: Boolean) {
-        area = on
+        area = on; nightNow = night
         val rnd = Random(System.nanoTime())
         val w = on.longitudeWest; val e = on.longitudeEast; val so = on.latitudeSouth; val n = on.latitudeNorth
         fun inside(lon: Double, lat: Double) = lat in so..n && lon in w..e
@@ -166,7 +168,7 @@ object MapLife {
             poly(listOf(stride + 0.09 to 0.12, stride - 0.09 to 0.12, stride - 0.09 to 0.02, stride + 0.09 to 0.02), lon, lat, head, 0.0, p.tall * 0.5, p.legs)
             poly(listOf(-stride + 0.09 to -0.02, -stride - 0.09 to -0.02, -stride - 0.09 to -0.12, -stride + 0.09 to -0.12), lon, lat, head, 0.0, p.tall * 0.5, p.legs)
             poly(listOf(0.13 to 0.2, -0.13 to 0.2, -0.13 to -0.2, 0.13 to -0.2), lon, lat, head, p.tall * 0.5, p.tall * 0.85, p.shirt)
-            poly((0 until 8).map { val a = it * PI / 4; 0.12 * cos(a) to 0.12 * sin(a) }, lon, lat, head, p.tall * 0.86, p.tall, if (night) "#8C7A6A" else "#E0B48C")
+            poly((0 until 8).map { val a = it * PI / 4; 0.12 * cos(a) to 0.12 * sin(a) }, lon, lat, head, p.tall * 0.86, p.tall, if (nightNow) "#8C7A6A" else "#E0B48C")
         }
         for (b in birds) {
             b.a += b.w * dt
