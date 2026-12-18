@@ -732,7 +732,13 @@ fun MapsHub(back: () -> Unit) {
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
-                key(lanesTick) { NavExtras.LanesBar(route?.steps?.getOrNull(stepIdx), Modifier.padding(top = 6.dp)) }
+                key(lanesTick) {
+                    val st = route?.steps?.getOrNull(stepIdx); val at = me
+                    val dj = if (st != null && at != null) MapNav.meters(at.latitude, at.longitude, st.lat, st.lon) else Double.MAX_VALUE
+                    // a motorway exit or a fork close ahead: the big junction view in place of the lanes row
+                    if (route?.profile == "car" && Junction.wants(st) && dj < 800 && sp.getBoolean("junction_view", true)) Junction.View(st!!, dj, Modifier.padding(top = 6.dp))
+                    else NavExtras.LanesBar(st, Modifier.padding(top = 6.dp))
+                }
                 val here = me
                 val cam = if (here == null) null else cams.firstOrNull { it.idx > progress }
                 if (here != null && cam != null) {
