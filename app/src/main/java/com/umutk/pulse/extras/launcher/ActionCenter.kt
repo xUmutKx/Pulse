@@ -243,7 +243,7 @@ private fun ColumnScope.WpNotifications(c: Context) {
     else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp)) {
         items(entries.take(40)) { e ->
             Column(Modifier.fillMaxWidth().padding(vertical = 8.dp, horizontal = 10.dp).clickable {
-                c.packageManager.getLaunchIntentForPackage(e.pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { c.startActivity(it) }
+                c.packageManager.getLaunchIntentForPackage(e.pkg)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { if (!com.umutk.pulse.applock.AppLockGate.start(c, e.pkg, it)) c.startActivity(it) }
                 ActionCenter.open = false
             }) {
                 Text(e.app, color = Color(0xFF00B7C3), fontSize = 12.sp, maxLines = 1)

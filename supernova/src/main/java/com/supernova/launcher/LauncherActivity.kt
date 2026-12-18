@@ -3200,6 +3200,20 @@ class LauncherActivity :
             PulseBridge.unlock(this, app.packageName) { launchAppNow(app, null) }
             return
         }
+        // An app locked in Pulse's App Lock asks for the lock here, before it starts: not one frame of it shows,
+        // and the lock holds even when Android has switched the accessibility service off.
+        if (!app.work && !app.privateSpace && runCatching {
+                getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(app.userSerial) == android.os.Process.myUserHandle()
+            }.getOrDefault(false)) {
+            val target = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+                .setComponent(android.content.ComponentName(app.packageName, app.className))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            if (app.packageName != packageName && PulseBridge.gateLaunch(this, app.packageName, target)) {
+                viewModel.noteLaunch(app)
+                maybeAutoCloseDrawer()
+                return
+            }
+        }
         launchAppNow(app, anchor)
     }
 

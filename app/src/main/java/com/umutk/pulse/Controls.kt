@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -83,7 +84,9 @@ fun PSwitch(on: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) {
         t.id == "amoled" -> Switch(on, onChange, enabled = enabled, colors = SwitchDefaults.colors(
             checkedTrackColor = Color.Black, checkedBorderColor = Color.White, checkedThumbColor = Color.White,
             uncheckedTrackColor = Color.Black, uncheckedBorderColor = Color(0xFF9E9E9E), uncheckedThumbColor = Color(0xFF9E9E9E)))
-        t.material -> Switch(on, onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Look.accent))
+        t.material -> Switch(on, onChange, enabled = enabled, colors = SwitchDefaults.colors(checkedTrackColor = Look.accent,
+            // a light accent (white on AMOLED black) gets a dark thumb, so the switch reads as on
+            checkedThumbColor = if (Look.accent.luminance() > .6f) Color.Black else Color.White))
         classic -> PCheck(on, onChange, enabled)
         else -> { // Windows 10 / 11 toggle
             val a = if (enabled) 1f else .45f

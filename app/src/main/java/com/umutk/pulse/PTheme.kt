@@ -174,7 +174,9 @@ object Look {
     @Volatile var resolved: PTheme? = null   // the Material look as resolved for this composition (see effective in MainActivity)
     val current get() = resolved ?: theme
     // Material: the resolved look's accent (the wallpaper's with Material You, the picked swatch, or the default orange)
-    val accent get() = if (current.id == "amoled") Color.White else if (current.id == "material" || current.id == "oneui" || current.id == "coloros") current.accent else (if (current.material || !current.tabs || current.id == "win10" || current.id == "win11") accentsFor(current.material).getOrNull(accentIdx) ?: current.accent else current.accent)
+    /** A page that draws in one colour (App info, App Lock on a dark page): set while it shows, read by every control through [accent]. */
+    var accentOverride by mutableStateOf<Color?>(null)
+    val accent get() = accentOverride ?: if (current.id == "amoled") Color.White else if (current.id == "material" || current.id == "oneui" || current.id == "coloros") current.accent else (if (current.material || !current.tabs || current.id == "win10" || current.id == "win11") accentsFor(current.material).getOrNull(accentIdx) ?: current.accent else current.accent)
         // Windows 11: the accent is drawn half see-through
         .let { if (current.id == "win11" && it != Color.White) it.copy(alpha = .5f) else it }
 }

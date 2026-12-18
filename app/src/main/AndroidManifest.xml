@@ -2004,6 +2004,9 @@
         <activity android:name="com.umutk.pulse.applock.LockActivity" android:exported="false" android:excludeFromRecents="true"
             android:launchMode="singleInstance" android:taskAffinity="" android:showWhenLocked="true"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:windowSoftInputMode="adjustPan" />
+        <!-- App Lock inside Pulse's launchers: the lock before a locked app starts (main process, where the lock service keeps what is unlocked) -->
+        <activity android:name="com.umutk.pulse.applock.AppLockGateActivity" android:exported="false" android:excludeFromRecents="true"
+            android:taskAffinity="" android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen" android:windowSoftInputMode="adjustPan" />
         <!-- transparent host for the fingerprint prompt of App Lock; its own task, so the locked app stays behind it -->
         <activity android:name="com.umutk.pulse.applock.AppLockAuthActivity" android:exported="false" android:excludeFromRecents="true"
             android:taskAffinity="" android:theme="@android:style/Theme.Translucent.NoTitleBar" />

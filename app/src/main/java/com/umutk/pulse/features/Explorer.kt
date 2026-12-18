@@ -1011,7 +1011,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             ThemedMenuItem(tr("Open archive", "Arşivi aç"), { onAction("open") }, iconKey = "zip")
             // one Extract: into a folder named after the archive
             ThemedMenuItem(tr("Extract to ${archive.nameWithoutExtension}/", "${archive.nameWithoutExtension}/ içine çıkar"), { onAction("named") }, iconKey = "extract")
-            ThemedMenuItem(tr("Extract here", "Buraya çıkar"), { onAction("here") }, iconKey = "extract")
             ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { onAction("pick") }, iconKey = "openWith")
         } else {
             // each archive into a folder of its own name, right here (as 7-Zip's "Extract to *\\"), or all into a folder picked

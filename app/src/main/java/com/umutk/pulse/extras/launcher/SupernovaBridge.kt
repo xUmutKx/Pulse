@@ -21,6 +21,9 @@ object SupernovaBridge {
 
     fun isLocked(c: Context, pkg: String): Boolean = runCatching { com.umutk.pulse.features.AppLock.load(c); pkg in com.umutk.pulse.features.AppLock.locked }.getOrDefault(false)
 
+    /** A locked app asks for Pulse's lock before it starts (true: the lock took the launch over; false: start it as usual). */
+    fun gateLaunch(c: Context, pkg: String, target: Intent): Boolean = runCatching { com.umutk.pulse.applock.AppLockGate.start(c, pkg, target) }.getOrDefault(false)
+
     fun setLocked(c: Context, pkg: String, on: Boolean) { runCatching { com.umutk.pulse.features.AppLock.load(c); com.umutk.pulse.features.AppLock.setLocked(c, pkg, on) } }
 
     /**

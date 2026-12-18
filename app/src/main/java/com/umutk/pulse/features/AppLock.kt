@@ -260,6 +260,7 @@ object AppLock {
 fun AppLockPage() {
     val ctx = LocalContext.current
     val t = T
+    MonoAccent()
     LaunchedEffect(Unit) { AppLock.load(ctx) }
 
     // Re-read the permission states when the user comes back from Settings.
@@ -476,7 +477,7 @@ private fun StatusRow(label: String, ok: Boolean, note: String? = null, onOpen: 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(label, color = T.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(note ?: if (ok) tr("On", "Açık") else tr("Off", "Kapalı"), color = if (ok) T.accent else T.sub, fontSize = 12.sp)
+            Text(note ?: if (ok) tr("On", "Açık") else tr("Off", "Kapalı"), color = if (ok) com.umutk.pulse.Look.accent else T.sub, fontSize = 12.sp)
         }
         PButton(if (ok) tr("Settings", "Ayarlar") else tr("Turn on", "Aç"), onClick = onOpen)
     }
@@ -516,4 +517,12 @@ private fun lockPreview(c: Context, id: String): android.view.View {
         val sc = minOf((r - l) / w.toFloat(), (b - tp) / h.toFloat()); v.scaleX = sc; v.scaleY = sc
     }
     return box
+}
+
+/** On a dark page the controls take the page's own text colour (white on black) in place of the accent, so nothing is left in the wallpaper's orange. */
+@Composable
+internal fun MonoAccent() {
+    val t = com.umutk.pulse.T
+    val c = if (t.dark) t.text else null
+    androidx.compose.runtime.DisposableEffect(c) { com.umutk.pulse.Look.accentOverride = c; onDispose { if (com.umutk.pulse.Look.accentOverride == c) com.umutk.pulse.Look.accentOverride = null } }
 }

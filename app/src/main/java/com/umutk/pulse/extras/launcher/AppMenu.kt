@@ -149,7 +149,7 @@ private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>,
     val pkg = app.pkg
     fun open(i: Intent) { runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     when (a.key) {
-        "open" -> ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { open(it) }
+        "open" -> ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { if (!com.umutk.pulse.applock.AppLockGate.start(ctx, pkg, it)) open(it) }
         // a window in the middle of the screen (the phone's freeform windows; Pulse turns them on in Settings > Windows when it has the power)
         "window" -> ctx.packageManager.getLaunchIntentForPackage(pkg)?.let { startApp(ctx, it, true); LauncherPrefs.touch(ctx, pkg) }
         "pin" -> togglePin(ctx, pkg, auto)

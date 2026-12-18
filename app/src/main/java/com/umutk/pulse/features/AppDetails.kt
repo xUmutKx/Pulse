@@ -260,6 +260,7 @@ private fun qualify(pkg: String, name: String?): String? = when {
 @Composable
 fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
     val ctx = LocalContext.current
+    MonoAccent()
     val scope = rememberCoroutineScope()
     var details by remember(pkg) { mutableStateOf<Details?>(null) }
     var error by remember(pkg) { mutableStateOf<String?>(null) }

@@ -504,6 +504,13 @@ private fun DesktopIconsBody(look: LauncherLook, state: LauncherState, items: Li
  * That needs the system's freeform windows (developer option or desktop mode); without them the bounds are ignored and the app opens full screen.
  */
 internal fun startApp(ctx: Context, intent: Intent, windowed: Boolean) {
+    // a locked app asks for the lock first, here in the launcher: nothing of it shows before that
+    val pkg = intent.`package` ?: intent.component?.packageName
+    if (pkg != null && pkg != ctx.packageName && com.umutk.pulse.applock.AppLockGate.start(ctx, pkg, intent, windowed)) return
+    startAppNow(ctx, intent, windowed)
+}
+
+internal fun startAppNow(ctx: Context, intent: Intent, windowed: Boolean) {
     // the app comes up from slightly smaller and the home screen fades back, like a phone launcher
     if (!windowed) {
         val anim = runCatching { android.app.ActivityOptions.makeCustomAnimation(ctx, com.umutk.pulse.R.anim.launcher_open, com.umutk.pulse.R.anim.launcher_hold).toBundle() }.getOrNull()

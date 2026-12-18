@@ -36,6 +36,10 @@ object PulseBridge {
         call("setLocked", arrayOf(CTX, STR, java.lang.Boolean.TYPE), c, pkg, on)
     }
 
+    /** A locked app asks for Pulse's lock before it starts. True: Pulse took the launch over; false (not locked, or no Pulse): start it as usual. */
+    fun gateLaunch(c: Context, pkg: String, target: android.content.Intent): Boolean =
+        call("gateLaunch", arrayOf(CTX, STR, android.content.Intent::class.java), c, pkg, target) as? Boolean ?: false
+
     /** Pulse's lock screen, then [onOk]. Without a lock set (or without Pulse) [onOk] runs at once. */
     fun unlock(a: Activity, key: String, onOk: () -> Unit) {
         val shown = call("unlock", arrayOf(Activity::class.java, STR, Runnable::class.java), a, key, Runnable { onOk() }) as? Boolean ?: false
