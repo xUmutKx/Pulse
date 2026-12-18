@@ -34,6 +34,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
     override fun onCreate() {
         super.onCreate()
         Compat.app = this
+        // stutter guard: every Compose window of this process gets an animation scale that drops to 0 while frames come slowly (AutoSmooth)
+        com.umutk.pulse.features.AutoSmooth.install(this)
         // Android 10 and older: the storage permission is asked from the first screen (files, folders and picked pictures need it)
         if (android.os.Build.VERSION.SDK_INT in 23..29) registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
@@ -94,15 +96,22 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // the analyzer counts the frames of every Pulse screen while it is in front (only when it is on)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private val stops = java.util.WeakHashMap<android.app.Activity, () -> Unit>()
-            override fun onActivityResumed(a: android.app.Activity) { stops[a] = com.umutk.pulse.features.FrameWatch.attach(a, a.window, a.javaClass.simpleName) }
-            override fun onActivityPaused(a: android.app.Activity) { stops.remove(a)?.invoke() }
+            private val smooth = java.util.WeakHashMap<android.app.Activity, () -> Unit>()
+            override fun onActivityResumed(a: android.app.Activity) {
+                stops[a] = com.umutk.pulse.features.FrameWatch.attach(a, a.window, a.javaClass.simpleName)
+                // the stutter guard watches each Pulse window while it is in front
+                smooth.remove(a)?.invoke(); smooth[a] = com.umutk.pulse.features.AutoSmooth.attach(a, a.window)
+            }
+            override fun onActivityPaused(a: android.app.Activity) { stops.remove(a)?.invoke(); smooth.remove(a)?.invoke() }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
             // the window that came up last in this process: a window that stops later must not put Pulse's look over it (AppLookGuard.leave)
             override fun onActivityStarted(a: android.app.Activity) { AppLookGuard.started(a) }
             override fun onActivityStopped(a: android.app.Activity) {}
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
-            override fun onActivityDestroyed(a: android.app.Activity) { stops.remove(a)?.invoke() }
+            override fun onActivityDestroyed(a: android.app.Activity) { stops.remove(a)?.invoke(); smooth.remove(a)?.invoke() }
         })
+        // after an update Pulse's code is compiled ahead of time at once (root or Shizuku), not only at the phone's night-time compile (ArtCompile)
+        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ArtCompile.afterUpdate(this) }
         // the player widgets (Poweramp, Winamp, music) redraw when any Pulse app starts, the screen comes on or the phone unlocks, so they never stay blank
         if ((!BuildConfig.SOLO || BuildConfig.STANDALONE == "music") && runCatching { Application.getProcessName() == packageName }.getOrDefault(true))
             runCatching { com.umutk.pulse.extras.music.widgets.WidgetWake.install(this) }

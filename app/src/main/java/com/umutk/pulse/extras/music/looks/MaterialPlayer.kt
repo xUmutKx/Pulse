@@ -155,11 +155,12 @@ private fun Art(t: Track?, size: androidx.compose.ui.unit.Dp?, tint: Color, modi
 /** Three bars that bounce while the current track plays and rest low when it is paused. */
 @Composable
 private fun PlayingBars(color: Color, playing: Boolean) {
-    val inf = rememberInfiniteTransition(label = "bars")
+    // the bars only move while playing, and their height is set while drawing (a layer's scale): the list row does not lay out again every frame
+    val inf = if (playing) rememberInfiniteTransition(label = "bars") else null
     Row(Modifier.padding(horizontal = 6.dp).size(width = 18.dp, height = 16.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.Bottom) {
         listOf(380, 520, 450).forEachIndexed { i, ms ->
-            val h by inf.animateFloat(.25f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing), RepeatMode.Reverse), label = "bar$i")
-            Box(Modifier.width(4.dp).fillMaxHeight(if (playing) h else .25f).background(color, RoundedCornerShape(1.dp)))
+            val h = inf?.animateFloat(.25f, 1f, infiniteRepeatable(tween(ms, easing = LinearEasing), RepeatMode.Reverse), label = "bar$i")
+            Box(Modifier.width(4.dp).fillMaxHeight().graphicsLayer { scaleY = h?.value ?: .25f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f) }.background(color, RoundedCornerShape(1.dp)))
         }
     }
 }
@@ -319,7 +320,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
 
     Box(modifier.fillMaxSize().background(pbg).onSizeChanged { rootH = it.height.toFloat() }) {
         // the cover's blurred picture is always behind the library (with the art switch on): the library under a half-pulled player is the one that stays, no dark flash
-        if (artBackground) Crossfade(art, animationSpec = tween(600), label = "libBg") { a -> if (a != null) Image(a, null, Modifier.fillMaxSize().blur(48.dp).alpha(.55f), contentScale = ContentScale.Crop) }
+        if (artBackground) Crossfade(art, animationSpec = tween(600), label = "libBg") { a -> if (a != null) com.umutk.pulse.features.SoftArt(a, 48.dp, Modifier.fillMaxSize().alpha(.55f)) }
         Column(Modifier.fillMaxSize()) {
             // search
             Row(Modifier.fillMaxWidth().padding(12.dp, 8.dp).clip(RoundedCornerShape(28.dp)).background(PANEL).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -448,7 +449,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                     // with the lyrics open a pull down that the lyrics list did not take (it is at its top) closes the lyrics only; the player stays
                     onVerticalDrag = { c, d -> if (showLyrics) { c.consume(); lyricsPull += d } else { c.consume(); pageDrag(d) } }) }) {
                 // one layer: the blurred cover is the background when the art switch is on, nothing extra is drawn otherwise
-                if (artBackground) Crossfade(art, animationSpec = tween(600), label = "bg") { a -> if (a != null) Image(a, null, Modifier.fillMaxSize().blur(48.dp).alpha(.55f), contentScale = ContentScale.Crop) }
+                if (artBackground) Crossfade(art, animationSpec = tween(600), label = "bg") { a -> if (a != null) com.umutk.pulse.features.SoftArt(a, 48.dp, Modifier.fillMaxSize().alpha(.55f)) }
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = TXT, modifier = Modifier.size(36.dp).clickable { showQueue = false; showNow = false })

@@ -60,7 +60,7 @@ fun PowerampPlayer(
     Box(modifier.fillMaxSize()) {
         Box(Modifier.matchParentSize().background(if (look.background == SkinBackground.SOLID) look.solid else Color.Black))
         if (look.background == SkinBackground.ALBUM_BLUR && art != null) {
-            Image(art, null, Modifier.matchParentSize().blur(32.dp), contentScale = ContentScale.Crop)
+            com.umutk.pulse.features.SoftArt(art, 32.dp, Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .45f)))
         }
         Column(

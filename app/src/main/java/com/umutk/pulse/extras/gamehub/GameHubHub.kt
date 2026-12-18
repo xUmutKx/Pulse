@@ -637,7 +637,7 @@ internal fun GameCover(pkg: String, pal: Pal, wide: Boolean = true, title: Strin
         val ic = icon
         // the tile's ambient glow: its icon, blurred and under a black veil, so the colours show but the icon is not read (the crisp icon is on top)
         if (!wide && ic != null) {
-            Image(ic, null, Modifier.fillMaxSize().blur(48.dp), contentScale = ContentScale.Crop)
+            com.umutk.pulse.features.SoftArt(ic, 48.dp, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f)))
         }
         // a wide banner (a landscape store picture) is shown whole on a tile, so its logo is not cut off; covers still fill the card

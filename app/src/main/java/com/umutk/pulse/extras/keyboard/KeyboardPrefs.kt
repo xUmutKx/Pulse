@@ -279,8 +279,8 @@ object KeyboardPrefs {
     var videoPlaying by mutableStateOf(false)
     /** The phone's battery saver is on (read each time the keyboard opens). */
     var saverOn by mutableStateOf(false)
-    /** Smooth mode, or power saving while the battery saver is on (WM Keyboard's power-saving idea). */
-    val calm get() = smooth || (powerSave && saverOn) || (autoSmoothVideo && videoPlaying)
+    /** Smooth mode, or power saving while the battery saver is on (WM Keyboard's power-saving idea), or while the keyboard stutters (AutoSmooth). */
+    val calm get() = smooth || (powerSave && saverOn) || (autoSmoothVideo && videoPlaying) || com.umutk.pulse.features.AutoSmooth.light
     val animOn get() = anim && !calm
     val keyFxNow get() = if (calm) 0 else keyFx
     val boardFxNow get() = if (calm) 0 else boardFx

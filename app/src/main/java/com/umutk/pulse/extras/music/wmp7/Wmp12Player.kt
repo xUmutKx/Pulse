@@ -174,7 +174,7 @@ private fun WmpBackdrop(th: WTheme, cover: ImageBitmap?) {
         drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .30f)), startY = h * .6f, endY = h))
     }
     if (th.id == "cover" && cover != null) {
-        Image(cover, null, Modifier.fillMaxSize().blur(40.dp), contentScale = ContentScale.Crop, alpha = .45f)
+        com.umutk.pulse.features.SoftArt(cover, 40.dp, Modifier.fillMaxSize(), alpha = .45f)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x66000000), Color(0xCC000000)))))
     }
 }
@@ -524,7 +524,7 @@ private fun len(sec: Int) = "%d:%02d".format(sec / 60, sec % 60)
 @Composable
 private fun FluentBackdrop(mica: Boolean, cover: ImageBitmap?) {
     Box(Modifier.fillMaxSize().background(if (mica) Color(0x8C101826) else Color(0xFF1B1B1F))) {
-        if (cover != null) Image(cover, null, Modifier.fillMaxSize().blur(60.dp), contentScale = ContentScale.Crop, alpha = if (mica) .28f else .18f)
+        if (cover != null) com.umutk.pulse.features.SoftArt(cover, 60.dp, Modifier.fillMaxSize(), alpha = if (mica) .28f else .18f)
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0x22FFFFFF), Color.Transparent, Color(0x55000000)))))
     }
 }

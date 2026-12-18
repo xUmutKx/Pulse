@@ -811,7 +811,7 @@ private fun CtDetailScreen(id: Long, groups: List<CtGroup>, onBack: () -> Unit, 
         val hero = bg != null || heroPhoto != null
         Box(Modifier.fillMaxWidth()) {
         if (bg != null) { CtBgView(bg, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .35f))) }
-        else heroPhoto?.let { Box(Modifier.matchParentSize().clipToBounds()) { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().blur(24.dp), contentScale = ContentScale.Crop) }; Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .5f))) }
+        else heroPhoto?.let { hp -> val hb = androidx.compose.runtime.remember(hp) { hp.asImageBitmap() }; Box(Modifier.matchParentSize().clipToBounds()) { com.umutk.pulse.features.SoftArt(hb, 24.dp, Modifier.fillMaxSize()) }; Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .5f))) }
         Column(Modifier.fillMaxWidth().then(if (hero) Modifier else fill).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             CtAvatar(c.photo, name, if (l == "win95") 72.dp else 112.dp)
             Spacer(Modifier.height(12.dp))
