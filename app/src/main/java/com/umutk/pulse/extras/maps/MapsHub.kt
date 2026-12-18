@@ -818,7 +818,15 @@ fun MapsHub(back: () -> Unit) {
                             place = Place(tr("Where I parked", "Park yerim"), tr("Kept at $t", "$t'de kaydedildi"), park[0], park[1]); route = null; follow = false
                             map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(park[0], park[1]), 17.0), 700)
                         }
-                        Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply() }
+                        val due = ParkReminder.at(ctx)
+                        if (due == null) {
+                            Item({ MapGlyph("clock", ink, 20.dp) }, tr("Remind me in 1 hour", "1 saat sonra hatırlat")) { ParkReminder.set(ctx, 55); saveMsg = tr("I'll remind you 5 min before the hour", "Saat dolmadan 5 dk önce hatırlatırım") }
+                            Item({ MapGlyph("clock", ink, 20.dp) }, tr("Remind me in 2 hours", "2 saat sonra hatırlat")) { ParkReminder.set(ctx, 115); saveMsg = tr("I'll remind you 5 min before the time", "Süre dolmadan 5 dk önce hatırlatırım") }
+                        } else {
+                            val dt = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(due))
+                            Item({ MapGlyph("clock", T.accent, 20.dp) }, tr("Reminder at $dt · cancel", "$dt hatırlatma · iptal")) { ParkReminder.cancel(ctx) }
+                        }
+                        Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply(); ParkReminder.cancel(ctx) }
                     }
                     Item({ MapGlyph("cone", ink, 20.dp) }, tr("Report on the road", "Yolda bildir"), reporting) { reporting = !reporting }
                     Item({ MapGlyph("ruler", ink, 20.dp) }, tr("Measure distance", "Mesafe ölç"), measuring) { measuring = !measuring; measure.clear(); if (measuring) { place = null; route = null; saveMsg = tr("Tap the map to add points", "Noktaları eklemek için haritaya dokun") } }

@@ -1254,6 +1254,8 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
+        <!-- Maps: the reminder before a parking time runs out (extras/maps/MapParkReminder.kt) -->
+        <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" android:exported="false" />
         <receiver android:name="com.umutk.pulse.extras.notes.NotesReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="com.umutk.pulse.notes.REMIND" />
