@@ -195,6 +195,7 @@ fun MapsHub(back: () -> Unit) {
     var avoidTolls by remember { mutableStateOf(sp.getBoolean("avoid_tolls", false)) }   // car: keep off toll roads
     var tools by remember { mutableStateOf(false) }   // the right side's tools button is open
     val ovOn = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { MapOverlays.KINDS.forEach { put(it, sp.getBoolean("ov_$it", false)) } } }
+    var airOn by remember { mutableStateOf(sp.getBoolean("air", false)) }   // air quality and pollen where the map is
     var reportTick by remember { mutableIntStateOf(0) }   // a mark of the person's own was added: the works layer is drawn again
     var reporting by remember { mutableStateOf(false) }
     var measuring by remember { mutableStateOf(false) }   // measure distance: each tap on the map adds a point
@@ -1071,6 +1072,13 @@ fun MapsHub(back: () -> Unit) {
                         PChip(avoidFerry, tr("Avoid ferries", "Feribottan kaçın")) { avoidFerry = !avoidFerry; RouteAvoid.ferries = avoidFerry; sp.edit().putBoolean("avoid_ferries", avoidFerry).apply(); if (route != null) routeTo(p) }
                         PChip(avoidHwy, tr("Avoid motorways", "Otoyoldan kaçın")) { avoidHwy = !avoidHwy; RouteAvoid.highways = avoidHwy; sp.edit().putBoolean("avoid_highways", avoidHwy).apply(); if (route != null) routeTo(p) }
                     }
+                    // on foot: the step-free way for a wheelchair or a pram; by bike: the bike lanes and quiet streets first
+                    if (profile == "foot" || profile == "bike") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (profile == "foot") { var wc by remember { mutableStateOf(RouteAvoid.wheelchair) }
+                            PChip(wc, tr("Step-free (wheelchair)", "Engelsiz (tekerlekli sandalye)")) { wc = !wc; RouteAvoid.wheelchair = wc; sp.edit().putBoolean("wheelchair", wc).apply(); if (route != null) routeTo(p) } }
+                        if (profile == "bike") { var bl by remember { mutableStateOf(RouteAvoid.bikeLanes) }
+                            PChip(bl, tr("Prefer bike lanes", "Bisiklet yolu öncelikli")) { bl = !bl; RouteAvoid.bikeLanes = bl; sp.edit().putBoolean("bike_lanes", bl).apply(); if (route != null) routeTo(p) } }
+                    }
                     // transit: when to leave (now, a little later, or any day and hour); late at night the next bus of the next day is found
                     if (profile == "transit") {
                         val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()) }
@@ -1126,7 +1134,7 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                     }
-                    if (r != null) RouteSteps(r, ink)
+                    if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
                     // a station in İzmir: its next trains, metros and trams from the operators' own timetables
                     if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink); PlaceNotes.Card(p, ink) }
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
@@ -1286,6 +1294,7 @@ fun MapsHub(back: () -> Unit) {
                     { m -> MapTile("bus", tr("Bus lines", "Otobüs hatları"), busLines, T.accent, T.text, T.sub, m) { busLines = !busLines; save(); if (busLines && (map?.cameraPosition?.zoom ?: 0.0) < 13.5) saveMsg = tr("Zoom in to see the lines", "Hatları görmek için yakınlaş") } },
                     { m -> MapTile("cloud", tr("Weather", "Hava"), weather, T.accent, T.text, T.sub, m) { weather = !weather; save() } },
                     { m -> MapTile("quake", tr("Earthquakes", "Depremler"), quakes, T.accent, T.text, T.sub, m) { quakes = !quakes; save() } },
+                    { m -> MapTile("air", tr("Air, pollen", "Hava, polen"), airOn, T.accent, T.text, T.sub, m) { airOn = !airOn; sp.edit().putBoolean("air", airOn).apply() } },
                     { m -> MapTile("bike", tr("Bike lanes", "Bisiklet yolu"), ovOn["bike"] == true, T.accent, T.text, T.sub, m) { ovOn["bike"] = ovOn["bike"] != true; sp.edit().putBoolean("ov_bike", ovOn["bike"] == true).apply() } },
                     { m -> MapTile("wheelchair", tr("Step-free", "Engelsiz"), ovOn["access"] == true, T.accent, T.text, T.sub, m) { ovOn["access"] = ovOn["access"] != true; sp.edit().putBoolean("ov_access", ovOn["access"] == true).apply() } },
                     { m -> MapTile("assembly", tr("Assembly areas", "Toplanma alanı"), ovOn["assembly"] == true, T.accent, T.text, T.sub, m) { ovOn["assembly"] = ovOn["assembly"] != true; sp.edit().putBoolean("ov_assembly", ovOn["assembly"] == true).apply() } },
@@ -1422,6 +1431,10 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // transit: the lines (bus / minibus / dolmuş) and their buses drawn on this map, no web page
+        // the air where the map is: quality index, fine dust, pollen
+        if (airOn && place == null && route == null && !navigating) map?.cameraPosition?.target?.let { t ->
+            key(idleTick / 4) { MapAir.Card(t.latitude, t.longitude, glass, ink, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 84.dp)) }
+        }
         // the nearest assembly area, with the walk there: shown while that layer is on and nothing else is open
         if (ovOn["assembly"] == true && place == null && route == null && !showPharm && !showBus) {
             val from = me?.let { it.latitude to it.longitude } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }

@@ -161,6 +161,10 @@ object MapNav {
                 .apply { if (profile == "car" && (RouteAvoid.tolls || RouteAvoid.ferries || RouteAvoid.highways)) put("costing_options", JSONObject().put("auto", JSONObject().apply {
                     if (RouteAvoid.tolls) put("use_tolls", 0.0); if (RouteAvoid.ferries) put("use_ferry", 0.0); if (RouteAvoid.highways) put("use_highways", 0.0)
                 })) }
+                // on foot in a wheelchair: Valhalla's wheelchair walk (no steps, kerbs kept low, gentle slopes)
+                .apply { if (profile == "foot" && RouteAvoid.wheelchair) put("costing_options", JSONObject().put("pedestrian", JSONObject().put("type", "wheelchair").put("step_penalty", 600).put("max_grade", 8))) }
+                // by bike: keep to the bike lanes and the quiet streets
+                .apply { if (profile == "bike" && RouteAvoid.bikeLanes) put("costing_options", JSONObject().put("bicycle", JSONObject().put("use_roads", 0.15).put("avoid_bad_surfaces", 0.4))) }
                 .put("directions_options", JSONObject().put("language", tr("en-US", "tr-TR")).put("units", "kilometers"))
             val o = JSONObject(get("https://valhalla1.openstreetmap.de/route?json=" + URLEncoder.encode(req.toString(), "UTF-8")))
             val trip = o.getJSONObject("trip")
@@ -476,5 +480,8 @@ object RouteAvoid {
     @Volatile var tolls = false
     @Volatile var ferries = false
     @Volatile var highways = false
-    fun load(c: android.content.Context) { val sp = c.getSharedPreferences("maps", android.content.Context.MODE_PRIVATE); tolls = sp.getBoolean("avoid_tolls", false); ferries = sp.getBoolean("avoid_ferries", false); highways = sp.getBoolean("avoid_highways", false) }
+    @Volatile var wheelchair = false
+    @Volatile var bikeLanes = false
+    fun load(c: android.content.Context) { val sp = c.getSharedPreferences("maps", android.content.Context.MODE_PRIVATE); tolls = sp.getBoolean("avoid_tolls", false); ferries = sp.getBoolean("avoid_ferries", false); highways = sp.getBoolean("avoid_highways", false)
+        wheelchair = sp.getBoolean("wheelchair", false); bikeLanes = sp.getBoolean("bike_lanes", false) }
 }
