@@ -46,7 +46,8 @@ class PulseDocsProvider : DocumentsProvider() {
             add(Root.COLUMN_ROOT_ID, "primary")
             add(Root.COLUMN_DOCUMENT_ID, HOME)
             add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_SEARCH or Root.FLAG_SUPPORTS_RECENTS or Root.FLAG_LOCAL_ONLY)
-            add(Root.COLUMN_TITLE, ctx.getString(R.string.files_name))
+            // "Pulse Files": the phone has a Files of its own in the same list
+            add(Root.COLUMN_TITLE, ctx.getString(R.string.files_pick_name))
             add(Root.COLUMN_SUMMARY, tr("Recent, pictures, documents and storage", "Son, resimler, belgeler ve depolama"))
             add(Root.COLUMN_ICON, R.drawable.launch_files)
             add(Root.COLUMN_AVAILABLE_BYTES, runCatching { vols.firstOrNull()?.usableSpace ?: 0L }.getOrDefault(0L))
@@ -57,7 +58,7 @@ class PulseDocsProvider : DocumentsProvider() {
 
     /** The picker's first page and its groups: name and, for a group, which files it holds. */
     private fun virtualName(id: String): String? = when (id) {
-        HOME -> context?.getString(R.string.files_name) ?: "Files"
+        HOME -> context?.getString(R.string.files_pick_name) ?: "Pulse Files"
         "cat:recent" -> tr("Recent", "Son")
         "cat:images" -> tr("Pictures", "Resimler")
         "cat:videos" -> tr("Videos", "Videolar")
@@ -168,17 +169,30 @@ class PulseDocsProvider : DocumentsProvider() {
 
     override fun openDocumentThumbnail(documentId: String, sizeHint: Point?, signal: CancellationSignal?): android.content.res.AssetFileDescriptor {
         val f = fileOf(documentId)
+        val ctx = context ?: throw FileNotFoundException(documentId)
         val px = (sizeHint?.let { maxOf(it.x, it.y) } ?: 256).coerceIn(64, 512)
+        val out = File(ctx.cacheDir, "docthumbs").apply { mkdirs() }.let { File(it, Integer.toHexString("${f.path}|${f.lastModified()}|${f.length()}".hashCode()) + ".jpg") }
+        if (!out.exists()) {
+            // a picture: itself, made small; every other kind Pulse Files shows a picture of (video frame, album cover, PDF and Office page, app icon, book cover): the same picture as in Files
+            val bmp = (if (PulseDocs.mimeOf(f).startsWith("image/")) picture(f, px) else null)
+                ?: com.umutk.pulse.features.FilePreviews.loadNow(ctx, f)
+                ?: throw FileNotFoundException(documentId)
+            val flat = if (bmp.hasAlpha()) android.graphics.Bitmap.createBitmap(bmp.width, bmp.height, android.graphics.Bitmap.Config.ARGB_8888).also { b ->
+                // an app icon has see-through corners: on white, not black, once it is a JPEG
+                android.graphics.Canvas(b).apply { drawColor(android.graphics.Color.WHITE); drawBitmap(bmp, 0f, 0f, null) }
+            } else bmp
+            out.outputStream().use { flat.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
+        }
+        val pfd = ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_ONLY)
+        return android.content.res.AssetFileDescriptor(pfd, 0, android.content.res.AssetFileDescriptor.UNKNOWN_LENGTH)
+    }
+
+    private fun picture(f: File, px: Int): android.graphics.Bitmap? {
         val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
         android.graphics.BitmapFactory.decodeFile(f.path, o)
         var s = 1
         while (o.outWidth / (s * 2) >= px && o.outHeight / (s * 2) >= px) s *= 2
-        val bmp = android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = s }) ?: throw FileNotFoundException(documentId)
-        val out = File(context!!.cacheDir, "docthumbs").apply { mkdirs() }.let { File(it, Integer.toHexString(f.path.hashCode()) + ".jpg") }
-        out.outputStream().use { bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 85, it) }
-        bmp.recycle()
-        val pfd = ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_ONLY)
-        return android.content.res.AssetFileDescriptor(pfd, 0, android.content.res.AssetFileDescriptor.UNKNOWN_LENGTH)
+        return android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = s })
     }
 
     override fun createDocument(parentDocumentId: String, mimeType: String, displayName: String): String {
@@ -231,7 +245,7 @@ class PulseDocsProvider : DocumentsProvider() {
         else if (w) flags = flags or Document.FLAG_SUPPORTS_WRITE
         if (w) flags = flags or Document.FLAG_SUPPORTS_DELETE or Document.FLAG_SUPPORTS_RENAME
         val mime = PulseDocs.mimeOf(f)
-        if (mime.startsWith("image/")) flags = flags or Document.FLAG_SUPPORTS_THUMBNAIL
+        if (!dir && (mime.startsWith("image/") || com.umutk.pulse.features.FilePreviews.supports(f.extension.lowercase(java.util.Locale.ROOT)))) flags = flags or Document.FLAG_SUPPORTS_THUMBNAIL
         c.newRow().apply {
             add(Document.COLUMN_DOCUMENT_ID, PulseDocs.idOf(f))
             add(Document.COLUMN_DISPLAY_NAME, f.name)

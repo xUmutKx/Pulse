@@ -132,6 +132,7 @@
         <activity-alias android:name="com.umutk.pulse.IconWin10" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.IconWin11" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.FilePickOpenDoc" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.FilePickPhotos" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.FilesLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassFilesLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleFilesLauncher" tools:node="remove" />

@@ -266,7 +266,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
-        <activity android:name=".FilePickActivity" android:process=":filepick" android:exported="true" android:theme="@style/Theme.Pulse" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:excludeFromRecents="true">
+        <activity android:name=".FilePickActivity" android:process=":filepick" android:exported="true" android:theme="@style/Theme.Pulse" android:label="@string/files_pick_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:excludeFromRecents="true">
             <intent-filter>
                 <action android:name="android.intent.action.GET_CONTENT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -287,7 +287,7 @@
         </activity>
         <!-- on only while Pulse stands in for the phone's own picker (Files settings, root): open, save-as and folder requests of every app.
              GET_CONTENT is FilePickActivity's own filter, so it is not repeated here (the app would be listed twice). -->
-        <activity-alias android:name=".FilePickOpenDoc" android:targetActivity=".FilePickActivity" android:enabled="false" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files">
+        <activity-alias android:name=".FilePickOpenDoc" android:targetActivity=".FilePickActivity" android:enabled="false" android:exported="true" android:label="@string/files_pick_name" android:icon="@drawable/launch_files">
             <intent-filter>
                 <action android:name="android.intent.action.OPEN_DOCUMENT" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -304,7 +304,10 @@
                 <action android:name="android.intent.action.OPEN_DOCUMENT_TREE" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
-            <!-- the photo picker's request (photos and videos of an app's "choose a picture") -->
+        </activity-alias>
+        <!-- the photo picker's request (photos and videos of an app's "choose a picture"): an alias of its own, on only while the phone's own picker
+             really is off. The phone's picker hides every app that answers this request from its side list, so while it is on, Pulse Files would vanish there. -->
+        <activity-alias android:name=".FilePickPhotos" android:targetActivity=".FilePickActivity" android:enabled="false" android:exported="true" android:label="@string/files_pick_name" android:icon="@drawable/launch_files">
             <intent-filter>
                 <action android:name="android.provider.action.PICK_IMAGES" />
                 <category android:name="android.intent.category.DEFAULT" />
