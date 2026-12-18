@@ -30,7 +30,7 @@ class DavFs(private val c: Conn) : RemoteFs {
     }
     private fun run(r: Request): okhttp3.Response {
         val res = http.newCall(r).execute()
-        if (!res.isSuccessful) { res.close(); throw IOException("HTTP ${res.code}" + if (res.code == 401) " · " + com.umutk.pulse.tr("wrong user name or password", "kullanıcı adı ya da şifre yanlış") else "") }
+        if (!res.isSuccessful) { res.close(); throw IOException("HTTP ${res.code}" + if (res.code == 401) " · " + com.umutk.pulse.tr("sign-in refused, check the login details", "giriş reddedildi, giriş bilgilerini kontrol edin") else "") }
         return res
     }
 
