@@ -128,7 +128,32 @@ object IstRail {
         "rel[type=route][route~\"^(subway|light_rail|tram|monorail|funicular)$\"](40.70,28.30,41.45,29.60);" +
         "rel[type=route][route=train][name~\"Marmaray\",i](40.70,28.30,41.45,29.60);" +
         "rel[type=route][route=bus][name~\"Metrob\",i](40.70,28.30,41.45,29.60);" +
-        ")->.r;.r out geom;node(r.r);out body;"
+        ")->.r;" +
+        // lines still being built: their route relations, and the tracks under construction
+        "rel[\"construction:route\"~\"^(subway|light_rail|tram|monorail)$\"](40.70,28.30,41.45,29.60)->.cr;" +
+        "way[railway=construction][construction~\"^(subway|light_rail|tram|monorail)$\"](40.70,28.30,41.45,29.60)->.w;" +
+        ".r out geom;.cr out geom;.w out tags geom;node(r.r);out body;"
+
+    /** A line still being built ("opening soon"): its code and name and its track, in pieces; drawn dashed, not planned on. */
+    class Soon(val ref: String, val name: String, val color: String, val parts: List<List<DoubleArray>>)
+
+    private val SOON_STATES = setOf("construction", "proposed", "planned", "under_construction")
+
+    /** Whether a relation's tags say it is not running yet: still being built, or its opening date is ahead. */
+    private fun notOpen(t: JSONObject): Boolean {
+        if (t.has("construction:route") || t.optString("state") in SOON_STATES || t.optString("status") in SOON_STATES) return true
+        if (Regex("inşaat|yapım aşama|under construction", RegexOption.IGNORE_CASE).containsMatchIn(t.optString("name") + " " + t.optString("note"))) return true
+        val od = t.optString("opening_date").take(10)
+        if (od.length >= 4) {
+            val now = Calendar.getInstance(TZ); val today = "%04d-%02d-%02d".format(Locale.US, now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH))
+            if (od > today.take(od.length)) return true
+        }
+        return false
+    }
+
+    /** "M12 Göztepe - Ümraniye Metro Hattı" → "M12". */
+    private fun refFrom(t: JSONObject): String =
+        t.optString("ref").ifBlank { Regex("\\b([MTF]\\d{1,2}[A-Z]?)\\b").find(t.optString("name"))?.groupValues?.get(1).orEmpty() }.trim().uppercase(Locale.US)
 
     /** OpenStreetMap's answer, reduced to what is drawn and planned on: one small file. */
     private fun fetchNetwork(): String? {
@@ -156,12 +181,33 @@ object IstRail {
                     stops.put(JSONObject().put("n", name).put("a", lat).put("o", lon))
                 }
             }
+            if (notOpen(t)) {
+                // not running yet: only its track, as it is, drawn dashed
+                val parts = JSONArray()
+                ways.filter { it.size >= 2 }.forEach { w -> parts.put(JSONArray().apply { w.forEach { put(JSONArray().put(round5(it[0])).put(round5(it[1]))) } }) }
+                if (parts.length() > 0) out.put(JSONObject().put("soon", true).put("ref", refFrom(t)).put("name", t.optString("name"))
+                    .put("route", t.optString("route").ifBlank { t.optString("construction:route") }).put("colour", t.optString("colour")).put("parts", parts))
+                continue
+            }
             if (stops.length() < 2) continue
             val path = chain(ways)
             val pa = JSONArray(); path.forEach { pa.put(JSONArray().put(round5(it[0])).put(round5(it[1]))) }
             out.put(JSONObject().put("ref", t.optString("ref")).put("name", t.optString("name")).put("route", t.optString("route"))
                 .put("colour", t.optString("colour")).put("stops", stops).put("path", pa))
         }
+        // the tracks under construction, one entry per line (by its code, else its name)
+        val built = HashMap<String, Pair<JSONObject, JSONArray>>()
+        for (i in 0 until el.length()) {
+            val e = el.getJSONObject(i); if (e.optString("type") != "way") continue
+            val t = e.optJSONObject("tags") ?: continue
+            val g = e.optJSONArray("geometry") ?: continue
+            if (g.length() < 2) continue
+            val key = refFrom(t).ifBlank { t.optString("name").ifBlank { "?" } }
+            val slot = built.getOrPut(key) { JSONObject().put("soon", true).put("ref", refFrom(t)).put("name", t.optString("name"))
+                .put("route", t.optString("construction")).put("colour", t.optString("colour")) to JSONArray() }
+            slot.second.put(JSONArray().apply { for (j in 0 until g.length()) g.optJSONObject(j)?.let { p -> put(JSONArray().put(round5(p.optDouble("lon"))).put(round5(p.optDouble("lat")))) } })
+        }
+        built.values.forEach { (o, parts) -> out.put(o.put("parts", parts)) }
         return if (out.length() == 0) null else out.toString()
     }
     private fun round5(d: Double) = Math.round(d * 1e5) / 1e5
@@ -182,29 +228,58 @@ object IstRail {
     }
 
     @Volatile private var mem: List<RLine>? = null
+    @Volatile private var soonMem: List<Soon> = emptyList()
+
+    /** The lines being built. */
+    fun soon(): List<Soon> = soonMem
+
+    /**
+     * A route's track cut to its first and last stop, and checked: a track with a jump of more than 1.5 km between two points (OpenStreetMap's
+     * pieces joined in the wrong order) is not drawn; the stops, in order, are used instead.
+     */
+    private fun trimmed(path: List<DoubleArray>, stops: List<Tekulas.TStop>): List<DoubleArray> {
+        if (path.size < 2 || stops.size < 2) return path
+        for (i in 1 until path.size) if (Tekulas.m(path[i - 1][1], path[i - 1][0], path[i][1], path[i][0]) > 1500) return stops.map { doubleArrayOf(it.lon, it.lat) }
+        fun at(s: Tekulas.TStop) = path.indices.minBy { Tekulas.m(s.lat, s.lon, path[it][1], path[it][0]) }
+        val a = at(stops.first()); val b = at(stops.last())
+        val cut = if (a <= b) path.subList(a, b + 1) else path.subList(b, a + 1).reversed()
+        // the track must pass near every stop, else it is the wrong track
+        val far = stops.count { s -> cut.minOf { Tekulas.m(s.lat, s.lon, it[1], it[0]) } > 400 }
+        return if (cut.size < 2 || far > stops.size / 5) stops.map { doubleArrayOf(it.lon, it.lat) } else cut
+    }
     @Volatile private var stationsMem: List<Station> = emptyList()
 
     /** The network: kept a month on the phone; with no network the kept copy (or Marmaray alone) is used. */
     suspend fun load(): List<RLine> = withContext(Dispatchers.IO) {
         mem?.let { return@withContext it }
-        val f = dir?.let { File(it, "network.json") }
-        var raw = f?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 30 * DAY }?.let { runCatching { it.readText() }.getOrNull() }
+        // a fortnight on the phone (new lines open often); "network2" holds the lines being built too
+        val f = dir?.let { File(it, "network2.json") }
+        dir?.let { File(it, "network.json").delete() }
+        var raw = f?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 14 * DAY }?.let { runCatching { it.readText() }.getOrNull() }
         if (raw == null) {
             raw = runCatching { fetchNetwork() }.getOrNull()
             if (raw != null && f != null) runCatching { f.writeText(raw) }
             if (raw == null) raw = f?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }
         }
         val lines = ArrayList<RLine>()
+        val soon = ArrayList<Soon>()
         if (raw != null) runCatching {
             val a = JSONArray(raw)
             class Rel(val ref: String, val name: String, val kind: String, val color: String, val dir: Tekulas.TDir)
             val rels = (0 until a.length()).mapNotNull { i ->
                 val o = a.getJSONObject(i)
+                if (o.optBoolean("soon")) {
+                    val ps = o.optJSONArray("parts") ?: return@mapNotNull null
+                    val parts = (0 until ps.length()).map { k -> ps.getJSONArray(k).let { q -> (0 until q.length()).map { j -> q.getJSONArray(j).let { p -> doubleArrayOf(p.getDouble(0), p.getDouble(1)) } } } }
+                    val ref = o.optString("ref").trim()
+                    soon += Soon(ref, cleanName(o.optString("name").trim(), ref), colorOf(o.optString("colour"), ref, kindOf(o.optString("route"), ref, o.optString("name"))), parts)
+                    return@mapNotNull null
+                }
                 val ref = o.optString("ref").trim(); val name = o.optString("name").trim()
                 val kind = kindOf(o.optString("route"), ref, name)
                 val sa = o.getJSONArray("stops"); val pa = o.optJSONArray("path") ?: JSONArray()
                 val stops = (0 until sa.length()).map { k -> sa.getJSONObject(k).let { s -> Tekulas.TStop(s.optString("n"), s.getDouble("a"), s.getDouble("o")) } }
-                val path = (0 until pa.length()).map { k -> pa.getJSONArray(k).let { p -> doubleArrayOf(p.getDouble(0), p.getDouble(1)) } }
+                val path = trimmed((0 until pa.length()).map { k -> pa.getJSONArray(k).let { p -> doubleArrayOf(p.getDouble(0), p.getDouble(1)) } }, stops)
                 if (stops.size < 2) null else Rel(if (kind == "marmaray") "Marmaray" else ref, name, kind, colorOf(o.optString("colour"), ref, kind),
                     Tekulas.TDir(stops.first().name + " → " + stops.last().name, stops, if (path.size > 1) path else stops.map { doubleArrayOf(it.lon, it.lat) }))
             }
@@ -213,15 +288,31 @@ object IstRail {
                 lines += RLine(k, r0.ref, cleanName(r0.name, r0.ref), r0.kind, r0.color, g.map { it.dir })
             }
         }
-        // the metrobüs is one road with many services (34, 34AS, 34BZ, 34C, 34Z...): only its whole line, Beylikdüzü to Söğütlüçeşme, is kept
+        // the metrobüs is one road with many services (34, 34AS, 34BZ, 34C, 34Z...): only its whole line is kept, from its real ends,
+        // Beylikdüzü Sondurak and Söğütlüçeşme (the service between those two, either way), not whichever service came first
         val mb = lines.filter { it.kind == "metrobus" }
-        if (mb.size > 1) {
-            val main = mb.firstOrNull { it.ref.equals("34G", true) } ?: mb.maxBy { l -> l.dirs.maxOf { it.stops.size } }
-            lines.removeAll { it.kind == "metrobus" && it !== main }
-            lines.remove(main)
-            val d = main.dirs.maxBy { it.stops.size }
-            lines += RLine(main.id, main.ref, d.stops.first().name + " – " + d.stops.last().name, main.kind, main.color, main.dirs)
+        if (mb.isNotEmpty()) {
+            val all = mb.flatMap { it.dirs }
+            fun westEnd(s: Tekulas.TStop) = norm(s.name).let { n -> n.contains("beylikd") && (n.contains("sondurak") || n.contains("tüyap") || n.contains("tuyap")) }
+            fun eastEnd(s: Tekulas.TStop) = norm(s.name).contains("söğütlüçeşme")
+            fun whole(d: Tekulas.TDir) = (westEnd(d.stops.first()) && eastEnd(d.stops.last())) || (eastEnd(d.stops.first()) && westEnd(d.stops.last()))
+            val best = all.filter { whole(it) }.ifEmpty { all.filter { d -> d.stops.any { westEnd(it) } && d.stops.any { eastEnd(it) } } }.ifEmpty { all }
+            val go = best.filter { westEnd(it.stops.first()) || (!eastEnd(it.stops.first()) && it.stops.first().lon < it.stops.last().lon) }.maxByOrNull { it.stops.size }
+                ?: best.maxBy { it.stops.size }.let { d -> Tekulas.TDir(d.stops.last().name + " → " + d.stops.first().name, d.stops.reversed(), d.path.reversed()) }
+            val back = best.filter { it !== go && it.stops.first().lon > it.stops.last().lon }.maxByOrNull { it.stops.size }
+                ?: Tekulas.TDir(go.stops.last().name + " → " + go.stops.first().name, go.stops.reversed(), go.path.reversed())
+            val main = mb.firstOrNull { l -> l.dirs.any { it === go } } ?: mb.first()
+            lines.removeAll { it.kind == "metrobus" }
+            lines += RLine("metrobus|main", main.ref.ifBlank { "34" }, go.stops.first().name + " – " + go.stops.last().name, "metrobus", main.color, listOf(go, back))
         }
+        // a line being built whose code already runs (an extension) keeps only its new track; one that runs already in full is left out
+        val running = lines.filter { it.ref.isNotBlank() }.associateBy { it.ref.uppercase(Locale.US) }
+        soonMem = soon.mapNotNull { s ->
+            val run = running[s.ref.uppercase(Locale.US)] ?: return@mapNotNull s
+            val track = run.dirs.flatMap { d -> d.path.filterIndexed { i, _ -> i % 3 == 0 } }
+            val fresh = s.parts.filter { part -> part[part.size / 2].let { mid -> track.none { Tekulas.m(mid[1], mid[0], it[1], it[0]) < 80 } } }
+            if (fresh.isEmpty()) null else Soon(s.ref, s.name, s.color, fresh)
+        }.groupBy { it.ref.ifBlank { it.name } }.map { (_, g) -> Soon(g.first().ref, g.first().name, g.first().color, g.flatMap { it.parts }) }
         // Marmaray is always there: OpenStreetMap's when it came, otherwise the built-in one
         if (lines.none { it.kind == "marmaray" }) lines += builtInMarmaray()
         val sorted = lines.sortedWith(compareBy({ order(it.kind) }, { it.ref.filter { c -> c.isDigit() }.toIntOrNull() ?: 99 }, { it.ref }))
@@ -283,6 +374,14 @@ object IstRail {
         // the metrobüs runs on the road: drawn dashed over its own colour, so it reads apart from the metro
         s.addLayer(LineLayer("pulse-rail-bus", "pulse-rail").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(Expression.product(w, Expression.literal(0.35f))),
             PropertyFactory.lineDasharray(arrayOf(2f, 2f)), PropertyFactory.lineOpacity(0.8f)).apply { setFilter(Expression.eq(Expression.get("k"), "metrobus")) })
+        // lines being built: dashed, faint, with "M12 · opening soon" along them
+        s.addSource(GeoJsonSource("pulse-rail-soon", EMPTY))
+        s.addLayer(LineLayer("pulse-rail-soon-line", "pulse-rail-soon").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
+            PropertyFactory.lineDasharray(arrayOf(1.2f, 1.2f)), PropertyFactory.lineOpacity(0.7f)))
+        s.addLayer(SymbolLayer("pulse-rail-soon-name", "pulse-rail-soon").withProperties(PropertyFactory.textField(Expression.get("t")),
+            PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(11f),
+            PropertyFactory.textColor(Expression.toColor(Expression.get("c"))), PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.8f),
+            PropertyFactory.textOffset(arrayOf(0f, -0.9f))).apply { minZoom = 11f })
         s.addLayer(CircleLayer(ST_LAYER, "pulse-rail-sts").withProperties(PropertyFactory.circleColor("#FFFFFF"),
             PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 2f), Expression.stop(13, 4.5f), Expression.stop(17, 7f))),
             PropertyFactory.circleStrokeColor(Expression.toColor(Expression.get("c"))),
@@ -306,12 +405,20 @@ object IstRail {
                 .put("geometry", JSONObject().put("type", "LineString").put("coordinates", JSONArray().apply { d.path.forEach { put(JSONArray().put(it[0]).put(it[1])) } })))
         }
         (s.getSource("pulse-rail") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", fs).toString())
+        val sf = JSONArray()
+        if (on) for (l in soonMem) {
+            val label = listOf(l.ref, tr("opening soon", "yakında")).filter { it.isNotBlank() }.joinToString(" · ")
+            sf.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", l.color).put("t", label))
+                .put("geometry", JSONObject().put("type", "MultiLineString").put("coordinates", JSONArray().apply {
+                    l.parts.forEach { part -> put(JSONArray().apply { part.forEach { put(JSONArray().put(it[0]).put(it[1])) } }) } })))
+        }
+        (s.getSource("pulse-rail-soon") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", sf).toString())
         val ss = JSONArray()
         if (on) stationsMem.forEachIndexed { i, st ->
             ss.put(MapNav.pointJson(st.lat, st.lon, JSONObject().put("n", st.name).put("i", i).put("c", st.lines.first().color)))
         }
         (s.getSource("pulse-rail-sts") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", ss).toString())
-        listOf("pulse-rail-casing", LINE_LAYER, "pulse-rail-bus", ST_LAYER, "pulse-rail-name").forEach { id ->
+        listOf("pulse-rail-casing", LINE_LAYER, "pulse-rail-bus", "pulse-rail-soon-line", "pulse-rail-soon-name", ST_LAYER, "pulse-rail-name").forEach { id ->
             s.getLayer(id)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
         }
     }
