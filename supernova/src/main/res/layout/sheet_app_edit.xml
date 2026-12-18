@@ -388,6 +388,20 @@
                     style="@style/SheetRowValue" />
             </LinearLayout>
 
+            <!-- Pulse: the app's widgets (moved here from the long-press menu); only for an app that offers some -->
+            <LinearLayout
+                android:id="@+id/widgetsRow"
+                style="@style/SheetRow"
+                android:visibility="gone">
+
+                <TextView
+                    style="@style/SheetRowTitle"
+                    android:text="@string/widgets_row" />
+
+                <TextView
+                    style="@style/SheetRowValue" />
+            </LinearLayout>
+
             <!-- Pulse: the app's own extra rows in its long-press menu (off until set) -->
             <LinearLayout
                 android:id="@+id/extraActionsRow"

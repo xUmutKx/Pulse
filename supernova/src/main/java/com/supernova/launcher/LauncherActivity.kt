@@ -3995,24 +3995,14 @@ class LauncherActivity :
                 if (!locked) {
                     // held: the app itself is uninstalled (the system asks first), tapped: only the icon goes
                     val pkg = item.packageName
-                    if (item.itemType == ItemType.APP && pkg != null) menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item,
+                    if (item.itemType == ItemType.APP && pkg != null && pkg != packageName) menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item,
                         onHold = { runCatching { startActivity(viewModel.appCatalog().uninstallIntent(pkg, item.userSerial)) } }) {
                         removeItemWithUndo(item)
                     } else menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
                         removeItemWithUndo(item)
                     }
-                    // Pulse: Uninstall on the home screen too, as in the drawer (the icon's own row: second from the right)
-                    if (item.itemType == ItemType.APP && pkg != null && pkg != packageName) menu.addRow(getString(R.string.uninstall), R.drawable.ic_menu_uninstall) {
-                        runCatching { startActivity(viewModel.appCatalog().uninstallIntent(pkg, item.userSerial)) }
-                    }
                 }
-                if (item.itemType == ItemType.APP && !locked &&
-                    item.packageName?.let { com.supernova.launcher.ui.WidgetPickerGroups.offersAny(this, it) } == true
-                ) {
-                    menu.addRow(getString(R.string.widgets_row), R.drawable.ic_menu_widgets) {
-                        widgets.showPickerFor(item.packageName)
-                    }
-                }
+                // Pulse: no Uninstall icon (Remove held uninstalls) and no Widgets icon: the app's widgets are in Edit
                 if (!locked) addIconSizeRow(menu, item)
                 // A launcher action or a picked activity has no package, and
                 // the row did nothing for it.
@@ -4022,7 +4012,7 @@ class LauncherActivity :
                     }
                 }
                 menu.addRow(getString(R.string.edit), R.drawable.ic_menu_edit) {
-                    showItemEditSheet(item, allowSwipe = !locked)
+                    showItemEditSheet(item, allowSwipe = !locked, onWidgets = widgetsFor(item).takeUnless { locked })
                 }
                 item.toLaunchableApp()?.let { app ->
                     addExtraRows(
@@ -4074,7 +4064,14 @@ class LauncherActivity :
 
     // Edit for a placed workspace item: the app-level fields (label, icon)
     // plus per-item swipe gestures, so the popup menu stays minimal.
-    private fun showItemEditSheet(item: LauncherItem, allowSwipe: Boolean) {
+    // Pulse: the app's widgets, opened from its Edit sheet (null: the app offers none)
+    private fun widgetsFor(item: LauncherItem): (() -> Unit)? {
+        val pkg = item.packageName ?: return null
+        if (item.itemType != ItemType.APP || !com.supernova.launcher.ui.WidgetPickerGroups.offersAny(this, pkg)) return null
+        return { widgets.showPickerFor(pkg) }
+    }
+
+    private fun showItemEditSheet(item: LauncherItem, allowSwipe: Boolean, onWidgets: (() -> Unit)? = null) {
         // A launcher action has a name and an icon of its own, as a folder has.
         if (com.supernova.launcher.gesture.ActionShortcut.decode(item.intentUri) != null) {
             com.supernova.launcher.ui.FolderEditSheet.show(
@@ -4106,11 +4103,11 @@ class LauncherActivity :
         // An app icon's Edit is this copy's own, not the drawer's.
         val placed = item.takeIf { shortcut == null }
         if (!allowSwipe) {
-            AppEditSheet.show(this, lifecycleScope, viewModel, app, ::pickPhoto, shortcut = shortcut, placed = placed)
+            AppEditSheet.show(this, lifecycleScope, viewModel, app, ::pickPhoto, shortcut = shortcut, placed = placed, onWidgets = onWidgets)
             return
         }
         AppEditSheet.show(
-            this, lifecycleScope, viewModel, app, ::pickPhoto, shortcut = shortcut, placed = placed,
+            this, lifecycleScope, viewModel, app, ::pickPhoto, shortcut = shortcut, placed = placed, onWidgets = onWidgets,
             // Read live so a re-open (or a just-committed pick) shows the
             // current binding, not the snapshot captured when the menu opened.
             swipeLabels = { down ->
@@ -4534,7 +4531,8 @@ class LauncherActivity :
         addNotificationRows(menu, member.packageName, member.userSerial)
         member.packageName?.let { com.supernova.launcher.ui.AppExtraActions.addRows(this, menu, it) }
         if (!locked) {
-            menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item) {
+            val memberPkg = member.packageName?.takeIf { member.itemType == ItemType.APP && it != packageName }
+            val removeMember: () -> Unit = {
                 val before = viewModel.state.value.model
                 // The folder's last app takes the folder with it, and one of
                 // two leaves the other in its place (#345).
@@ -4551,16 +4549,12 @@ class LauncherActivity :
                 }
                 applied(before)
             }
+            // held: the app itself is uninstalled (the system asks first), tapped: only the icon goes
+            if (memberPkg != null) menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item,
+                onHold = { runCatching { startActivity(viewModel.appCatalog().uninstallIntent(memberPkg, member.userSerial)) } }, onClick = removeMember)
+            else menu.addRow(getString(R.string.remove), R.drawable.ic_menu_remove_item, removeMember)
         }
         member.packageName?.let { pkg ->
-            if (member.itemType == ItemType.APP && !locked &&
-                com.supernova.launcher.ui.WidgetPickerGroups.offersAny(this, pkg)
-            ) {
-                menu.addRow(getString(R.string.widgets_row), R.drawable.ic_menu_widgets) {
-                    closeFolder()
-                    widgets.showPickerFor(pkg)
-                }
-            }
             menu.addRow(getString(R.string.app_info), R.drawable.ic_menu_info) {
                 viewModel.appCatalog().openAppInfo(pkg, member.className, member.userSerial)
             }
@@ -4569,7 +4563,7 @@ class LauncherActivity :
             // The folder closes first: as a focusable window it
             // would keep the keyboard from the sheet's name field.
             closeFolder()
-            editFolderMember(member, allowSwipe = !locked)
+            editFolderMember(member, allowSwipe = !locked, onWidgets = widgetsFor(member).takeUnless { locked })
         }
         if (!locked) addMoveToHomeRow(menu, folder, member, applied)
         member.toLaunchableApp()?.let { app ->
@@ -4599,14 +4593,14 @@ class LauncherActivity :
     }
 
     // A folder inside a folder (#369) gets a folder's Edit sheet.
-    private fun editFolderMember(member: LauncherItem, allowSwipe: Boolean) {
+    private fun editFolderMember(member: LauncherItem, allowSwipe: Boolean, onWidgets: (() -> Unit)? = null) {
         if (member.itemType == ItemType.FOLDER) {
             FolderEditSheet.show(
                 this, lifecycleScope, viewModel, member, ::pickPhoto,
                 onEditSwipe = { down, onPicked -> showSwipeActionPicker(member, down) { onPicked(it) } }
             )
         } else {
-            showItemEditSheet(member, allowSwipe)
+            showItemEditSheet(member, allowSwipe, onWidgets)
         }
     }
 

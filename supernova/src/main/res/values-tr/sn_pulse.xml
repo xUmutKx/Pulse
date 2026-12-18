@@ -49,4 +49,5 @@
     <string name="popup_material_icons">Material simgeler</string>
     <string name="popup_material_icons_summary">Menü simgeleri Material Symbols; kapalıyken Fluent</string>
     <string name="picker_add_shortcuts">Uygulamalara ekle</string>
+    <string name="widgets_row">Widget\'lar</string>
 </resources>
