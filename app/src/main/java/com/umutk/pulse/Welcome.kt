@@ -357,14 +357,11 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "compass" to tr("Maps navigation: lane arrows, exit numbers at roundabouts and motorway exits, speed camera warnings, a mute button.", "Harita navigasyonu: şerit okları, kavşak ve otoyol çıkış numaraları, hız kamerası uyarıları, ses kapatma düğmesi."),
-    "globe" to tr("Maps: Istanbul lines being built (M12...) shown as opening soon; the metrobüs from Beylikdüzü Sondurak to Söğütlüçeşme.", "Harita: yapımı süren İstanbul hatları (M12...) yakında olarak görünüyor; metrobüs Beylikdüzü Sondurak'tan Söğütlüçeşme'ye."),
-    "globe" to tr("Maps: on-duty pharmacies, mosques and walking people, no flickering roofs, flat roofs on malls, live rain and snow.", "Harita: nöbetçi eczaneler, camiler ve yürüyen insanlar, titremeyen çatılar, AVM'lerde düz çatılar, canlı yağmur ve kar."),
-    "folder" to tr("Files: extracting and compressing no longer freeze or close the app.", "Dosyalar: çıkarma ve sıkıştırma artık uygulamayı dondurmuyor ya da kapatmıyor."),
-    "home" to tr("Launcher: shortcuts with their own icons, apps added in the last hour first; the edge panel no longer blocks touches after closing.", "Launcher: kendi simgeleriyle kısayollar, son bir saatte eklenenler önde; kenar paneli kapandıktan sonra dokunmaları engellemiyor."),
-    "terminal" to tr("Linux desktops: Kali on Xfce like the real one, Termux's real terminal everywhere, a real Linux environment and Linux apps with windows on demand.", "Linux masaüstleri: gerçeği gibi Xfce'li Kali, her yerde Termux'un gerçek terminali, isteğe bağlı gerçek Linux ortamı ve pencereli Linux uygulamaları."),
-    "pointer" to tr("Mouse and cursor settings for the Windows and Linux desktops: cursor themes, touchpad mode; Windows snap layouts and PC mode.", "Windows ve Linux masaüstleri için fare ve imleç ayarları: imleç temaları, dokunmatik yüzey modu; Windows'ta yerleşim düzenleri ve PC modu."),
-    "keyboard" to tr("Keyboard: SMS codes in the suggestion bar; text styles type straight into the field.", "Klavye: SMS kodları öneri çubuğunda; yazı stilleri doğrudan alana yazılıyor."),
+    "globe" to tr("Maps: Istanbul's metro lines are back; rail lines glow in their colour with their names; hills are shaded, satellite is sharper.", "Harita: İstanbul metro hatları geri geldi; raylı hatlar kendi renginde ve adlarıyla; tepeler gölgeli, uydu daha net."),
+    "compass" to tr("Maps: how to go as one row of icons, a three-step pull bar, short spoken directions, street-level photos from the person icon.", "Harita: gitme şekli tek sıra ikon, üç kademeli çekme çubuğu, kısa sesli yönlendirme, insan ikonundan sokak görünümü."),
+    "layers" to tr("Maps: layers as small tiles, a rail on/off button, buses and pharmacies in the ⋮ menu, 3D off by default.", "Harita: küçük ikonlu katmanlar, raylı aç/kapa tuşu, otobüs ve eczane ⋮ menüsünde, 3D başta kapalı."),
+    "location" to tr("Maps: what's near (food, fuel, cash, parking...), share a place, where I parked; offline areas keep names and route with no connection.", "Harita: yakındakiler (yemek, akaryakıt, ATM, otopark...), yer paylaşma, park yerim; çevrimdışı alanlar adları tutuyor, bağlantısız rota."),
+    "keyboard" to tr("Keyboard: no more crashes while typing.", "Klavye: yazarken artık çökmüyor."),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

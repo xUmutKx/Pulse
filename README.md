@@ -15,12 +15,11 @@
 <p align="center"><b>One app, every Windows, a whole phone toolkit.</b><br>
 Windows 95 to 11, Material and AMOLED looks for Android, with its own launcher, keyboard, store, maps, files, music and system tools built in.</p>
 
-> **What's new in 2.7.7**
-> - **Maps navigation**: lane arrows before a turn, exit numbers at roundabouts and motorway exits, speed camera warnings and a mute button.
-> - **Maps**: Istanbul lines being built (M12 ...) drawn as "opening soon", the metrobüs from Beylikdüzü Sondurak to Söğütlüçeşme, on-duty pharmacies, mosques and walking people, flat roofs with air conditioners on malls, live rain and snow.
-> - **Files**: extracting and compressing no longer freeze or close the app.
-> - **Launcher**: shortcuts with their own icons, apps added in the last hour first; the edge panel no longer blocks touches after it closes.
-> - **Keyboard**: SMS codes in the suggestion bar, text styles typed straight into the field.
+> **What's new in 2.7.8**
+> - **Maps**: Istanbul's metro lines are back; rail lines glow in their own colour with their names; shaded hills and sharper satellite.
+> - **Maps**: how to go as one row of icons, a three-step pull bar, short spoken directions, street-level photos from the person icon, layers as small tiles.
+> - **Maps**: what's near (food, fuel, cash, parking ...), share a place, where I parked; offline areas keep their names and route with no connection.
+> - **Keyboard**: no more crashes while typing.
 
 
 <p align="center"><a href="docs/media/Pulse-long.mp4"><img src="docs/media/cover-wide.jpg" width="900" alt="Pulse: Windows 95 to 11, Material and AMOLED looks for Android"></a></p>

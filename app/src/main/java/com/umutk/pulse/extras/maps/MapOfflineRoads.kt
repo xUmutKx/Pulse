@@ -63,7 +63,7 @@ object OfflineRoads {
         val ways = ArrayList<Way>()
         fun pt(a: Double, b: Double): Int {
             val k = (Math.round(a * 1e6) shl 30) xor Math.round(b * 1e6)
-            return index.getOrPut(k) { la += a; lo += b; adj += ArrayList(); adjW += ArrayList(); la.size - 1 }
+            return index.getOrPut(k) { la.add(a); lo.add(b); adj.add(ArrayList()); adjW.add(ArrayList()); la.size - 1 }
         }
         for (i in 0 until el.length()) {
             val o = el.getJSONObject(i); val g = o.optJSONArray("geometry") ?: continue
@@ -72,15 +72,15 @@ object OfflineRoads {
             val ow = when { t.optString("oneway") in setOf("yes", "true", "1") -> 1; t.optString("oneway") == "-1" -> -1
                 kind == "motorway" || t.optString("junction") in setOf("roundabout", "circular") -> 1; else -> 0 }
             val kmh = t.optString("maxspeed").filter(Char::isDigit).toDoubleOrNull()?.takeIf { it in 5.0..140.0 } ?: speed(kind)
-            ways += Way(t.optString("name:tr").ifBlank { t.optString("name") }.ifBlank { t.optString("ref") }, kind, ow, kmh)
+            ways.add(Way(t.optString("name:tr").ifBlank { t.optString("name") }.ifBlank { t.optString("ref") }, kind, ow, kmh))
             val wi = ways.size - 1
             var prev = -1
             for (k in 0 until g.length()) {
                 val p = g.optJSONObject(k) ?: continue
                 val cur = pt(p.optDouble("lat"), p.optDouble("lon"))
                 if (prev >= 0 && prev != cur) {
-                    adj[prev] += cur; adjW[prev] += wi
-                    adj[cur] += -(prev + 1); adjW[cur] += wi    // a negative target: the edge runs against the way's drawing direction
+                    adj[prev].add(cur); adjW[prev].add(wi)
+                    adj[cur].add(-(prev + 1)); adjW[cur].add(wi)    // a negative target: the edge runs against the way's drawing direction
                 }
                 prev = cur
             }
