@@ -111,7 +111,7 @@ private fun QuickPage(onOpen: (String) -> Unit) {
                 QuickButton("🎛", "remote", onOpen); QuickButton("📱", "phone", onOpen); QuickButton("📅", "calendar", onOpen); QuickButton("🔦", "light", onOpen)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                QuickButton("⏱", "stopwatch", onOpen); QuickButton("⏲", "timer", onOpen); QuickButton("⚙", "settings", onOpen)
+                QuickButton("🗺", "maps", onOpen); QuickButton("🔔", "notifs", onOpen); QuickButton("⏱", "stopwatch", onOpen); QuickButton("⚙", "settings", onOpen)
             }
         }
     }

@@ -79,7 +79,7 @@ internal fun NeedsLink(content: @Composable () -> Unit) {
 
 /** Shown while the link is not up: what is going on, and Retry. */
 @Composable
-private fun LinkState(onRetry: () -> Unit) {
+internal fun LinkState(onRetry: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(22.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         when (PhoneLink.state) {
             PhoneLink.State.CONNECTING, PhoneLink.State.OFF -> T("Connecting…", color = W.sub, size = 14.sp)
@@ -118,6 +118,8 @@ fun PhoneScreen(onOpen: (String) -> Unit) = NeedsLink {
                 Chip(if (on) "Stop ringing" else "Find my phone", "🔔", if (on) "Ringing" else "Rings even when silent", color = if (on) W.red.copy(alpha = .35f) else W.card) { send("find", JSONObject().put("on", !on)) }
             }
             item { Chip("Now playing", "🎵", "Music on the phone") { onOpen("nowplaying") } }
+            item { Chip("Notifications", "🔔", "Read, answer, clear") { onOpen("notifs") } }
+            item { Chip("Phone controls", "🎛", "Wi-Fi, Bluetooth, do not disturb, lock") { onOpen("controls") } }
             item { Chip("Phone files", "📁", "Browse and copy to the watch") { onOpen("phonefiles") } }
             item { val on = s.optBoolean("torch"); Chip("Flashlight", "🔦", if (on) "On" else "Off") { send("torch", JSONObject().put("on", !on)) } }
             item {
@@ -174,6 +176,8 @@ fun NowPlayingScreen() = NeedsLink {
                 T(x.optString("app"), color = W.accent, size = 11.sp, maxLines = 1)
                 T(x.optString("title"), size = 15.sp, weight = FontWeight.SemiBold, maxLines = 2, align = TextAlign.Center)
                 T(x.optString("artist"), color = W.sub, size = 12.sp, maxLines = 1)
+                // the line of the lyrics being sung (Pulse's live lyrics on the phone), when there is one
+                x.optString("lyric").takeIf { it.isNotBlank() }?.let { T(it, color = W.text.copy(alpha = .85f), size = 12.sp, maxLines = 2, align = TextAlign.Center, modifier = Modifier.padding(top = 4.dp)) }
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     RoundButton("⏮", size = 40.dp, textSize = 15.sp) { cmd("prev") }
                     RoundButton(if (x.optBoolean("playing")) "⏸" else "▶", size = 54.dp, color = W.accent, textColor = W.bg) { cmd("toggle") }

@@ -91,3 +91,20 @@ class InfoTile : TileService() {
     }
     override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> = noResources()
 }
+
+/** Pulse · Phone: the phone's battery (as last seen), and the phone's pages: maps, notifications, controls, now playing. */
+class PhoneTile : TileService() {
+    override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
+        val bat = getSharedPreferences("watch", Context.MODE_PRIVATE).getInt("phoneBat", -1)
+        return tile(
+            LayoutElementBuilders.Column.Builder()
+                .addContent(text("📱 " + (if (bat >= 0) "$bat%" else "–"), 13f, 0xFF82B1FF.toInt(), bold = true)).addContent(gap(6f))
+                .addContent(row(button(this, "🗺", "maps", 0xFF26A69A.toInt()), button(this, "🔔", "notifs", 0xFFFF7043.toInt())))
+                .addContent(gap(8f))
+                .addContent(row(button(this, "🎛", "controls", 0xFF2979FF.toInt()), button(this, "🎵", "nowplaying", 0xFFFF4081.toInt())))
+                .build(),
+            refreshMs = 15 * 60_000L,
+        )
+    }
+    override fun onTileResourcesRequest(requestParams: RequestBuilders.ResourcesRequest): ListenableFuture<ResourceBuilders.Resources> = noResources()
+}

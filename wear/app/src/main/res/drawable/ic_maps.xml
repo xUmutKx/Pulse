@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Pulse Watch maps: a pin -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#FF26A69A" android:pathData="M24,2a22,22 0,1 1,0 44a22,22 0,1 1,0 -44z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M24,10c-5.5,0 -10,4.4 -10,9.9c0,7.4 10,18.1 10,18.1s10,-10.7 10,-18.1c0,-5.5 -4.5,-9.9 -10,-9.9zM24,16a4,4 0,1 1,0 8a4,4 0,1 1,0 -8z" />
+</vector>

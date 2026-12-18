@@ -24,6 +24,10 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Calendar and the next event on the faces -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <!-- Maps: where the watch is (its own GPS where it has one) -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-feature android:name="android.hardware.location.gps" android:required="false" />
 
     <application
         android:allowBackup="true"
@@ -87,11 +91,24 @@
             </intent-filter>
             <meta-data android:name="route" android:value="phone" />
         </activity-alias>
+        <activity-alias android:name=".MapsApp" android:targetActivity=".MainActivity" android:exported="true"
+            android:label="Maps" android:icon="@drawable/ic_maps" android:taskAffinity="com.umutk.pulse.watch.maps">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data android:name="route" android:value="maps" />
+        </activity-alias>
 
         <service android:name=".tiles.QuickTile" android:exported="true" android:label="Pulse" android:icon="@drawable/ic_launcher"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
             <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
             <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_launcher" />
+        </service>
+        <service android:name=".tiles.PhoneTile" android:exported="true" android:label="Pulse · Phone" android:icon="@drawable/ic_phone"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+            <meta-data android:name="androidx.wear.tiles.PREVIEW" android:resource="@drawable/ic_phone" />
         </service>
         <service android:name=".tiles.InfoTile" android:exported="true" android:label="Pulse · Today" android:icon="@drawable/ic_launcher"
             android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
