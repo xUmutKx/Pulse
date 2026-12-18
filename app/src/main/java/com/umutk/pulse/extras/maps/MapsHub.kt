@@ -193,6 +193,7 @@ fun MapsHub(back: () -> Unit) {
     var keysApplied by remember { mutableIntStateOf(0) }
     var leaveAt by remember { mutableStateOf<java.util.Calendar?>(null) }   // transit: when to leave (null: now)
     var avoidTolls by remember { mutableStateOf(sp.getBoolean("avoid_tolls", false)) }   // car: keep off toll roads
+    var tools by remember { mutableStateOf(false) }   // the right side's tools button is open
     var measuring by remember { mutableStateOf(false) }   // measure distance: each tap on the map adds a point
     val measure = remember { mutableStateListOf<LatLng>() }
     var listsOpen by remember { mutableStateOf(false) }   // the place card's list chooser
@@ -870,16 +871,27 @@ fun MapsHub(back: () -> Unit) {
                 Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (on) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { click() }, contentAlignment = Alignment.Center) {
                     if (key != null) PIcon(key, if (on) T.accent else ink, 22.dp) else Text(label ?: "", color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
-            Fab("layers", null) { panel = "layers"; reloadSaved() }
-            // the rail lines (metro, Marmaray, tram, metrobüs) on or off, right here
-            Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (rail) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { rail = !rail; save() },
-                contentAlignment = Alignment.Center) { MapGlyph("rail", if (rail) T.accent else ink, 22.dp) }
-            Fab("compass", null, bearing != 0f) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
-            // the person: the street as it looks from the ground, where the map is (or the chosen place)
-            Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (street != null) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable {
-                val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
-                street = if (street != null) null else t
-            }, contentAlignment = Alignment.Center) { MapGlyph("street", if (street != null) T.accent else ink, 22.dp) }
+            // one button holds the map's tools (layers, rail, 3D, street view, measuring), so the map stays clear; it opens upwards
+            if (tools) {
+                Fab("layers", null) { tools = false; panel = "layers"; reloadSaved() }
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (rail) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { rail = !rail; save() },
+                    contentAlignment = Alignment.Center) { MapGlyph("rail", if (rail) T.accent else ink, 22.dp) }
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (threeD) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { threeD = !threeD; save() },
+                    contentAlignment = Alignment.Center) { MapGlyph("cube", if (threeD) T.accent else ink, 22.dp) }
+                // the person: the street as it looks from the ground, where the map is (or the chosen place)
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (street != null) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable {
+                    val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+                    street = if (street != null) null else t; tools = false
+                }, contentAlignment = Alignment.Center) { MapGlyph("street", if (street != null) T.accent else ink, 22.dp) }
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (measuring) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable {
+                    measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null }
+                }, contentAlignment = Alignment.Center) { MapGlyph("ruler", if (measuring) T.accent else ink, 22.dp) }
+            }
+            Box(Modifier.size(46.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
+                if (tools) PIcon("close", Color.White, 20.dp) else MapGlyph("stack", ink, 22.dp)
+            }
+            // north up: only while the map is turned
+            if (bearing != 0f) Fab("compass", null, true) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
             Fab("myLocation", null, follow) {
                 if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
