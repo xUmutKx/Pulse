@@ -87,6 +87,13 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "hospital" -> { rect(4f, 4f, 20f, 20f, 3f); line(12f, 8f, 12f, 16f); line(8f, 12f, 16f, 12f) }
             "hotel" -> { line(3f, 6f, 3f, 19f); line(3f, 15f, 21f, 15f, 21f, 19f); line(3f, 12f, 21f, 12f, 21f, 15f); circle(7f, 9.5f, 1.6f, true); line(10f, 12f, 10f, 9f, 18f, 9f, 21f, 12f) }
             "street" -> { circle(12f, 5f, 2.3f); line(12f, 8f, 12f, 15f); line(8f, 10.5f, 16f, 10.5f); line(12f, 15f, 9.5f, 21f); line(12f, 15f, 14.5f, 21f) }
+            "wheelchair" -> { circle(10f, 4f, 1.8f, true); line(10f, 7f, 10f, 13f, 16f, 13f, 18.5f, 19f, 20.5f, 18.2f); line(10f, 10f, 14.5f, 10f); circle(10f, 16f, 5f) }
+            "assembly" -> { rect(3.5f, 3.5f, 20.5f, 20.5f, 3f); circle(8f, 9f, 1.6f, true); circle(16f, 9f, 1.6f, true); circle(12f, 7f, 1.6f, true); line(6f, 17f, 8f, 12.5f, 10f, 17f); line(14f, 17f, 16f, 12.5f, 18f, 17f); line(10.2f, 15f, 12f, 10.5f, 13.8f, 15f) }
+            "cone" -> { line(4f, 20f, 20f, 20f); line(7f, 20f, 11f, 4f, 13f, 4f, 17f, 20f); line(8.6f, 14f, 15.4f, 14f); line(9.8f, 9f, 14.2f, 9f) }
+            "air" -> { line(3f, 9f, 15f, 9f, 17.5f, 6.5f, 15.5f, 4f, 13f, 5.5f); line(3f, 13f, 19f, 13f, 21f, 15.5f, 19f, 18f, 16.5f, 16.5f); line(3f, 17f, 11f, 17f) }
+            "card" -> { rect(3f, 6f, 21f, 18f, 2.5f); line(3f, 10f, 21f, 10f); line(6f, 14.5f, 10f, 14.5f); circle(17f, 14.5f, 1.5f) }
+            "clock" -> { circle(12f, 12f, 8.5f); line(12f, 7f, 12f, 12f, 15.5f, 14f) }
+            "mountain" -> { line(2.5f, 19f, 9f, 8f, 12.5f, 13f, 15.5f, 9f, 21.5f, 19f, 2.5f, 19f); line(7.3f, 11f, 9f, 12f, 10.6f, 10.8f) }
             else -> circle(12f, 12f, 3f, true)
         }
     }

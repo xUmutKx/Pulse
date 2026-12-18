@@ -194,6 +194,9 @@ fun MapsHub(back: () -> Unit) {
     var leaveAt by remember { mutableStateOf<java.util.Calendar?>(null) }   // transit: when to leave (null: now)
     var avoidTolls by remember { mutableStateOf(sp.getBoolean("avoid_tolls", false)) }   // car: keep off toll roads
     var tools by remember { mutableStateOf(false) }   // the right side's tools button is open
+    val ovOn = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { MapOverlays.KINDS.forEach { put(it, sp.getBoolean("ov_$it", false)) } } }
+    var reportTick by remember { mutableIntStateOf(0) }   // a mark of the person's own was added: the works layer is drawn again
+    var reporting by remember { mutableStateOf(false) }
     var measuring by remember { mutableStateOf(false) }   // measure distance: each tap on the map adds a point
     val measure = remember { mutableStateListOf<LatLng>() }
     var listsOpen by remember { mutableStateOf(false) }   // the place card's list chooser
@@ -300,7 +303,14 @@ fun MapsHub(back: () -> Unit) {
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { pharms.getOrNull(it) } else null
                 val qk = if (quakes) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 16 * dens, tap.y - 16 * dens, tap.x + 16 * dens, tap.y + 16 * dens), MapQuake.LAYER) }.getOrNull()
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapQuake.last.getOrNull(it) } else null
-                if (qk != null) {
+                val ovHit = MapOverlays.KINDS.filter { ovOn[it] == true }.firstNotNullOfOrNull { k ->
+                    runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 18 * dens, tap.y - 18 * dens, tap.x + 18 * dens, tap.y + 18 * dens), MapOverlays.layer(k)) }.getOrNull()
+                        ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapOverlays.last[k]?.getOrNull(it) }
+                }
+                if (ovHit != null) {
+                    place = Place(ovHit.name, "", ovHit.lat, ovHit.lon); route = null; follow = false
+                    true
+                } else if (qk != null) {
                     place = Place(tr("Earthquake ", "Deprem ") + "M" + "%.1f".format(Locale.US, qk.mag), listOf(qk.where, MapQuake.ago(qk.at), tr("depth ", "derinlik ") + "%.0f km".format(Locale.US, qk.depth)).filter { it.isNotBlank() }.joinToString(" · "), qk.lat, qk.lon)
                     route = null; follow = false
                     true
@@ -499,6 +509,19 @@ fun MapsHub(back: () -> Unit) {
         if (c.zoom < 13.5) return@LaunchedEffect
         val d = MapBusLines.load(t.latitude, t.longitude) ?: return@LaunchedEffect
         runCatching { if (st.isFullyLoaded) MapBusLines.show(st, true, d, dark) }
+    }
+    // bike lanes, lifts and step-free entrances, assembly areas, road works: the area in view, when the map stops moving
+    LaunchedEffect(style, ovOn.toMap(), idleTick, reportTick) {
+        val st = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
+        val dark = night || black || sourceId == "dark" || sourceId == "mb_dark"
+        delay(400)
+        val c = m.cameraPosition; val t = c.target ?: return@LaunchedEffect
+        for (k in MapOverlays.KINDS) {
+            if (ovOn[k] != true) { MapOverlays.show(st, k, false, null, dark = dark); continue }
+            val extra = if (k == "works") MyReports.asPoints(ctx) else emptyList()
+            val d = if (c.zoom >= 12.5) MapOverlays.load(k, t.latitude, t.longitude) else null
+            runCatching { if (st.isFullyLoaded) MapOverlays.show(st, k, true, d, extra, dark) }
+        }
     }
     // the measured line and its points
     LaunchedEffect(style, measure.size, measuring) {
@@ -796,6 +819,7 @@ fun MapsHub(back: () -> Unit) {
                         }
                         Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply() }
                     }
+                    Item({ MapGlyph("cone", ink, 20.dp) }, tr("Report on the road", "Yolda bildir"), reporting) { reporting = !reporting }
                     Item({ MapGlyph("ruler", ink, 20.dp) }, tr("Measure distance", "Mesafe ölç"), measuring) { measuring = !measuring; measure.clear(); if (measuring) { place = null; route = null; saveMsg = tr("Tap the map to add points", "Noktaları eklemek için haritaya dokun") } }
                     Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
                 }
@@ -1262,6 +1286,10 @@ fun MapsHub(back: () -> Unit) {
                     { m -> MapTile("bus", tr("Bus lines", "Otobüs hatları"), busLines, T.accent, T.text, T.sub, m) { busLines = !busLines; save(); if (busLines && (map?.cameraPosition?.zoom ?: 0.0) < 13.5) saveMsg = tr("Zoom in to see the lines", "Hatları görmek için yakınlaş") } },
                     { m -> MapTile("cloud", tr("Weather", "Hava"), weather, T.accent, T.text, T.sub, m) { weather = !weather; save() } },
                     { m -> MapTile("quake", tr("Earthquakes", "Depremler"), quakes, T.accent, T.text, T.sub, m) { quakes = !quakes; save() } },
+                    { m -> MapTile("bike", tr("Bike lanes", "Bisiklet yolu"), ovOn["bike"] == true, T.accent, T.text, T.sub, m) { ovOn["bike"] = ovOn["bike"] != true; sp.edit().putBoolean("ov_bike", ovOn["bike"] == true).apply() } },
+                    { m -> MapTile("wheelchair", tr("Step-free", "Engelsiz"), ovOn["access"] == true, T.accent, T.text, T.sub, m) { ovOn["access"] = ovOn["access"] != true; sp.edit().putBoolean("ov_access", ovOn["access"] == true).apply() } },
+                    { m -> MapTile("assembly", tr("Assembly areas", "Toplanma alanı"), ovOn["assembly"] == true, T.accent, T.text, T.sub, m) { ovOn["assembly"] = ovOn["assembly"] != true; sp.edit().putBoolean("ov_assembly", ovOn["assembly"] == true).apply() } },
+                    { m -> MapTile("cone", tr("Road works", "Yol çalışması"), ovOn["works"] == true, T.accent, T.text, T.sub, m) { ovOn["works"] = ovOn["works"] != true; sp.edit().putBoolean("ov_works", ovOn["works"] == true).apply() } },
                     { m -> MapTile("rain", tr("Rain, snow", "Yağmur, kar"), skyFx, T.accent, T.text, T.sub, m) { skyFx = !skyFx; save() } },
                     { m -> MapTile("city", tr("Borders", "Sınırlar"), cityLayer, T.accent, T.text, T.sub, m) { cityLayer = !cityLayer; save() } },
                     { m -> MapTile("lights", tr("City lights", "Işıklar"), night, T.accent, T.text, T.sub, m) { night = !night; save() } },
@@ -1394,6 +1422,30 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // transit: the lines (bus / minibus / dolmuş) and their buses drawn on this map, no web page
+        // the nearest assembly area, with the walk there: shown while that layer is on and nothing else is open
+        if (ovOn["assembly"] == true && place == null && route == null && !showPharm && !showBus) {
+            val from = me?.let { it.latitude to it.longitude } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+            val near = remember(idleTick, from?.first?.times(2000)?.toInt()) { from?.let { MapOverlays.nearest("assembly", it.first, it.second) } }
+            if (near != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF12A150))
+                .clickable { val t = Place(near.first.name, tr("Assembly area", "Toplanma alanı"), near.first.lat, near.first.lon); profile = "foot"; place = t; route = null; follow = false; routeTo(t) }
+                .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                MapGlyph("assembly", Color.White, 20.dp)
+                Text(tr("Nearest assembly area · ", "En yakın toplanma alanı · ") + MapNav.distText(near.second), color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        // reporting on the road: the kind, marked where the person is (else the map's middle), for six hours on this phone
+        if (reporting) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 12.dp, end = 12.dp).clip(RoundedCornerShape(22.dp)).background(glass)
+            .horizontalScroll(rememberScrollState()).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            MyReports.kinds().forEach { (k, n) ->
+                PChip(false, n) {
+                    val at = me?.let { it.latitude to it.longitude } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+                    if (at != null) { MyReports.add(ctx, k, at.first, at.second); ovOn["works"] = true; sp.edit().putBoolean("ov_works", true).apply(); reportTick++
+                        saveMsg = tr("Marked on your map for 6 hours", "Haritana 6 saatliğine işaretlendi") }
+                    reporting = false
+                }
+            }
+            Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { reporting = false }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+        }
         if (showPharm) PharmacySheet(style, amoled, me?.let { it.latitude to it.longitude }, map?.cameraPosition?.target?.let { it.latitude to it.longitude },
             visible = place == null && route == null && !showBus, modifier = Modifier.align(Alignment.BottomCenter), onList = { pharms = it },
             open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
