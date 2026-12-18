@@ -229,7 +229,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             }
         }
         // PC mode: the whole screen is the desktop, with the look's own lock screen
-        if (cat == "desktop" && cur.id in WINDOWED_LOOKS) PcModeSettings()
+        if (cat == "desktop" && cur.id in WINDOWED_LOOKS) { PcModeSettings(); AppWindowSettings() }
         if (cat == "home") Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // the owner's ready-made set-up of the apps list (folders, hidden tools, dock, 5 x 6 grid): only when asked for
             // the extras of the big launchers: a page for each widget, loops, labels, another grid for the turned phone, unused apps, backups, the web search

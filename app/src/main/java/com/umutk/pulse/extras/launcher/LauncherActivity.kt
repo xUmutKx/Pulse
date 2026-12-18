@@ -584,11 +584,14 @@ internal fun startAppNow(ctx: Context, intent: Intent, windowed: Boolean) {
         runCatching { ctx.startActivity(intent, anim) }.onFailure { ctx.startActivity(intent) }
         return
     }
+    // with root or Shizuku the window is one of the desktop's (the look's title bar and frame); else Android's own pop-up window
+    if (AppWindows.running() && AppWindows.launch(ctx, intent)) return
     val dm = ctx.resources.displayMetrics
     val w = (dm.widthPixels * .8f).toInt(); val h = (dm.heightPixels * .7f).toInt()
     val left = (dm.widthPixels - w) / 2; val top = (dm.heightPixels - h) / 3
     if (android.os.Build.VERSION.SDK_INT < 24) { ctx.startActivity(intent); return }
     val options = android.app.ActivityOptions.makeBasic().setLaunchBounds(android.graphics.Rect(left, top, left + w, top + h))
+    runCatching { android.app.ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType).invoke(options, 5) }
     runCatching { ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options.toBundle()) }.onFailure { ctx.startActivity(intent) }
 }
 
@@ -739,7 +742,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             else com.umutk.pulse.AppPlace.byAlias(alias)?.run?.invoke(ctx) { }
         }
         else if (app.pkg.startsWith("pulse:")) openDesktopItem(ctx, app.pkg, look.id)
-        else ctx.packageManager.getLaunchIntentForPackage(app.pkg)?.let { startApp(ctx, it, LauncherPrefs.windowed && look.id in WINDOWS_LOOKS && FreeformSetup.isOn(ctx)); LauncherPrefs.touch(ctx, app.pkg) }
+        else ctx.packageManager.getLaunchIntentForPackage(app.pkg)?.let { startApp(ctx, it, LauncherPrefs.windowed && look.id in WINDOWED_LOOKS && (AppWindows.running() || FreeformSetup.isOn(ctx))); LauncherPrefs.touch(ctx, app.pkg) }
     }
     // what was put on the home screen by hand: files, pictures, folders, apps
     val linkItems = remember(LauncherPrefs.links, apps, homeHidden) { LauncherPrefs.links.mapNotNull { linkApp(it, apps) }.filter { it.pkg !in homeHidden } }
