@@ -138,15 +138,18 @@ fun RemotePage(onBack: (() -> Unit)? = null) {
     var edit by remember { mutableStateOf<Conn?>(null) }
     var addMenu by remember { mutableStateOf(false) }
     var rowMenu by remember { mutableStateOf<Conn?>(null) }
-    var open by remember { mutableStateOf<Conn?>(null) }
-    var vnc by remember { mutableStateOf<Conn?>(null) }
+    // a pin in Files' menu or home page opens its connection straight away
+    var open by remember { mutableStateOf<Conn?>(RemotePins.openNow?.let { id -> ConnStore.all(ctx).firstOrNull { it.id == id && it.k != RKind.VNC } }) }
+    var vnc by remember { mutableStateOf<Conn?>(RemotePins.openNow?.let { id -> ConnStore.all(ctx).firstOrNull { it.id == id && it.k == RKind.VNC } }) }
+    val fromPin = remember { RemotePins.openNow != null }
+    LaunchedEffect(Unit) { RemotePins.openNow = null }
     fun save(c: Conn) { ConnStore.put(ctx, c); conns = ConnStore.all(ctx) }
 
     vnc?.let { v ->
-        BackHandler { vnc = null }
+        BackHandler { if (fromPin && onBack != null) onBack() else vnc = null }
         Column(Modifier.fillMaxSize().background(Color.Black)) {
             Row(Modifier.fillMaxWidth().background(T.panel).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp).clickable { vnc = null }, contentAlignment = Alignment.Center) { FilesIc("back", T.text, 20.dp) }
+                Box(Modifier.size(40.dp).clickable { if (fromPin && onBack != null) onBack() else vnc = null }, contentAlignment = Alignment.Center) { FilesIc("back", T.text, 20.dp) }
                 Text(v.name.ifBlank { v.host }, color = T.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
             }
             Box(Modifier.weight(1f)) { com.umutk.pulse.features.RemoteDesktop(v.host, if (v.port > 0) v.port else 5900, v.secret) }
@@ -155,7 +158,7 @@ fun RemotePage(onBack: (() -> Unit)? = null) {
     }
 
     open?.let { c ->
-        RemoteBrowser(c, onClose = { open = null }, onSave = { save(it) })
+        RemoteBrowser(c, onClose = { if (fromPin && onBack != null) onBack() else open = null }, onSave = { save(it) })
         return
     }
 
@@ -196,8 +199,10 @@ fun RemotePage(onBack: (() -> Unit)? = null) {
                 }
                 ThemedMenu(rowMenu?.id == c.id, { rowMenu = null }) {
                     ThemedMenuItem(tr("Edit", "Düzenle"), { rowMenu = null; edit = c }, iconKey = "rename")
+                    val pinned = remember(RemotePins.rev) { RemotePins.isPinned(ctx, c.id) }
+                    ThemedMenuItem(if (pinned) tr("Unpin from Files", "Files'tan kaldır") else tr("Pin to Files menu", "Files menüsüne sabitle"), { rowMenu = null; RemotePins.toggle(ctx, c.id) }, iconKey = "star")
                     ThemedMenuItem(tr("Remove", "Kaldır"), {
-                        rowMenu = null; ConnStore.remove(ctx, c.id); conns = ConnStore.all(ctx)
+                        rowMenu = null; ConnStore.remove(ctx, c.id); if (RemotePins.isPinned(ctx, c.id)) RemotePins.toggle(ctx, c.id); conns = ConnStore.all(ctx)
                         if (c.k == RKind.SAF) runCatching { ctx.contentResolver.releasePersistableUriPermission(Uri.parse(c.path), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
                         if (c.k == RKind.TG) File(ctx.filesDir, "remote/tg_${c.id}.json").delete()
                     }, iconKey = "delete")

@@ -1,5 +1,9 @@
 package com.umutk.pulse.files.home
 
+import androidx.compose.foundation.rememberScrollState
+
+import androidx.compose.foundation.horizontalScroll
+
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.navigationBarsPadding
 import android.content.Context
@@ -331,6 +335,20 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
                                 Text(" $n", color = if (th != null) Color.White else fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
+                    }
+                }
+            }
+        }
+        // connections pinned from Connect: Drive, Google Photos, servers … one tap opens them
+        val pins = com.umutk.pulse.files.remote.RemotePins.pinned(ctx)
+        if (!picking && pins.isNotEmpty()) item {
+            Caption(tr("Connected", "Bağlantılar"))
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pins.forEach { c ->
+                    Row(box(Modifier).clickable { com.umutk.pulse.files.remote.RemotePins.openNow = c.id; onTab("connect") }.padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.features.FilesIc(c.k.icon, accent, 22.dp)
+                        Text("  " + c.name.ifBlank { c.host.ifBlank { c.k.label } }, color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

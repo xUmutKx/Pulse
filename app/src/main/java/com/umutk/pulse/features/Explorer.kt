@@ -2153,6 +2153,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     ThemedMenu(rm == p, { rm = null }) { ThemedMenuItem(tr("Remove", "Kaldır"), { rm = null; mark(p) }, leading = { ExIcon("delete", com.umutk.pulse.LocalMenuStyle.current.sub, 18.dp) }) }
                 } }
             }
+            // connections pinned from Connect (servers, Drive, Google Photos …): one tap opens them
+            val pins = com.umutk.pulse.files.remote.RemotePins.pinned(ctx)
+            if (pins.isNotEmpty()) {
+                ExDrawerDivider(); ExDrawerHead(tr("Connected", "Bağlantılar"))
+                pins.forEach { c -> ExDrawerRow("cloud", c.name.ifBlank { c.host.ifBlank { c.k.label } }, false) {
+                    drawer = false; com.umutk.pulse.files.remote.RemotePins.openNow = c.id; onTab("connect") } }
+            }
             ExDrawerRow("recent", tr("Recent", "Son"), false) { drawer = false; sel = emptySet(); recentView = true }
             // the most opened folders, apart from the fixed ones above
             val defaults = listOf(File(top, "DCIM").path, File(top, "Download").path)

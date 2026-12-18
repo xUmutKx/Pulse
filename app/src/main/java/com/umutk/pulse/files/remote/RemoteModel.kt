@@ -3,6 +3,8 @@ package com.umutk.pulse.files.remote
 import android.content.Context
 import android.graphics.Bitmap
 import android.util.Base64
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.umutk.pulse.tr
 import org.json.JSONArray
 import org.json.JSONObject
@@ -155,3 +157,17 @@ internal val PIC_EXT = setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic",
 internal val VID_EXT = setOf("mp4", "mkv", "webm", "mov", "3gp", "avi", "m4v")
 internal fun isPic(name: String) = name.substringAfterLast('.', "").lowercase() in PIC_EXT
 internal fun isVid(name: String) = name.substringAfterLast('.', "").lowercase() in VID_EXT
+
+/** Connections pinned to Files' side menu and home page; [openNow] is the one a pin asked to open (read once by [RemotePage]). */
+object RemotePins {
+    private const val KEY = "remote_pins"
+    var openNow: String? = null
+    var rev by androidx.compose.runtime.mutableIntStateOf(0)
+    fun ids(c: Context): List<String> = com.umutk.pulse.filesPrefs(c).getString(KEY, "").orEmpty().split(',').filter { it.isNotBlank() }
+    fun pinned(c: Context): List<Conn> { rev; val ids = ids(c); return ConnStore.all(c).filter { it.id in ids }.sortedBy { ids.indexOf(it.id) } }
+    fun isPinned(c: Context, id: String) = id in ids(c)
+    fun toggle(c: Context, id: String) {
+        val l = ids(c).toMutableList(); if (!l.remove(id)) l += id
+        com.umutk.pulse.filesPrefs(c).edit().putString(KEY, l.joinToString(",")).apply(); rev++
+    }
+}
