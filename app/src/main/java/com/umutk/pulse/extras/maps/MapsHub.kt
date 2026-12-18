@@ -193,6 +193,8 @@ fun MapsHub(back: () -> Unit) {
     var keysApplied by remember { mutableIntStateOf(0) }
     var leaveAt by remember { mutableStateOf<java.util.Calendar?>(null) }   // transit: when to leave (null: now)
     var avoidTolls by remember { mutableStateOf(sp.getBoolean("avoid_tolls", false)) }   // car: keep off toll roads
+    var measuring by remember { mutableStateOf(false) }   // measure distance: each tap on the map adds a point
+    val measure = remember { mutableStateListOf<LatLng>() }
     var listsOpen by remember { mutableStateOf(false) }   // the place card's list chooser
     var keptVer by remember { mutableIntStateOf(0) }       // bumped when a list changes, so the star redraws
     var avoidFerry by remember { mutableStateOf(sp.getBoolean("avoid_ferries", false)) }
@@ -287,6 +289,7 @@ fun MapsHub(back: () -> Unit) {
                 idleTick++
             }
             m.addOnMapClickListener { p ->
+                if (measuring) { measure.add(p); return@addOnMapClickListener true }
                 // a famous building under the finger: it lights up, the camera circles it and it tells a line
                 val proj = m.projection; val tap = proj.toScreenLocation(p)
                 val hit = Landmarks.all.minByOrNull { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) }
@@ -495,6 +498,25 @@ fun MapsHub(back: () -> Unit) {
         if (c.zoom < 13.5) return@LaunchedEffect
         val d = MapBusLines.load(t.latitude, t.longitude) ?: return@LaunchedEffect
         runCatching { if (st.isFullyLoaded) MapBusLines.show(st, true, d, dark) }
+    }
+    // the measured line and its points
+    LaunchedEffect(style, measure.size, measuring) {
+        val st = style ?: return@LaunchedEffect
+        runCatching {
+            val pts = if (measuring) measure.toList() else emptyList()
+            val fc = org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().apply {
+                if (pts.size > 1) put(org.json.JSONObject().put("type", "Feature").put("properties", org.json.JSONObject()).put("geometry", org.json.JSONObject().put("type", "LineString")
+                    .put("coordinates", org.json.JSONArray().apply { pts.forEach { put(org.json.JSONArray().put(it.longitude).put(it.latitude)) } })))
+                pts.forEach { put(MapNav.pointJson(it.latitude, it.longitude)) }
+            }).toString()
+            (st.getSource("pulse-measure") as? GeoJsonSource)?.setGeoJson(fc) ?: run {
+                st.addSource(GeoJsonSource("pulse-measure", fc))
+                st.addLayer(LineLayer("pulse-measure-line", "pulse-measure").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(3f),
+                    PropertyFactory.lineDasharray(arrayOf(2f, 1.5f))).apply { setFilter(org.maplibre.android.style.expressions.Expression.eq(org.maplibre.android.style.expressions.Expression.geometryType(), "LineString")) })
+                st.addLayer(org.maplibre.android.style.layers.CircleLayer("pulse-measure-dot", "pulse-measure").withProperties(PropertyFactory.circleColor("#FFFFFF"), PropertyFactory.circleRadius(5f),
+                    PropertyFactory.circleStrokeColor("#1565C0"), PropertyFactory.circleStrokeWidth(2f)).apply { setFilter(org.maplibre.android.style.expressions.Expression.eq(org.maplibre.android.style.expressions.Expression.geometryType(), "Point")) })
+            }
+        }
     }
     // earthquakes: drawn when switched on, read again every five minutes
     LaunchedEffect(style, quakes) {
@@ -751,6 +773,7 @@ fun MapsHub(back: () -> Unit) {
                         }
                         Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply() }
                     }
+                    Item({ MapGlyph("ruler", ink, 20.dp) }, tr("Measure distance", "Mesafe ölç"), measuring) { measuring = !measuring; measure.clear(); if (measuring) { place = null; route = null; saveMsg = tr("Tap the map to add points", "Noktaları eklemek için haritaya dokun") } }
                     Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
                 }
                 // one row for a found place, a recent place or a starred place — tapping it opens the place
@@ -873,6 +896,15 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // walking: the stick at the bottom left
+        // measuring: the total length, undo and close
+        if (measuring) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).clip(RoundedCornerShape(50)).background(glass).padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            var total = 0.0; for (i in 1 until measure.size) total += MapNav.meters(measure[i - 1].latitude, measure[i - 1].longitude, measure[i].latitude, measure[i].longitude)
+            MapGlyph("ruler", ink, 20.dp)
+            Text(if (measure.size < 2) tr("Tap to add points", "Nokta eklemek için dokun") else MapNav.distText(total), color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
+            if (measure.isNotEmpty()) Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measure.removeAt(measure.size - 1) }, contentAlignment = Alignment.Center) { PIcon("undo", ink, 20.dp) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measuring = false; measure.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+        }
         if (walking) WalkStick(map, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = if (place != null) 210.dp else 28.dp))
 
         // bottom: the chosen place and its route, or the navigation's remaining distance
