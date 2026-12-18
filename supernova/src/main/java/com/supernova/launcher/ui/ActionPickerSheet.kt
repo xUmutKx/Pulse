@@ -39,6 +39,8 @@ sealed class ActionPick {
     data class App(val app: LaunchableApp) : ActionPick()
     data class Shortcut(val app: LaunchableApp, val shortcutId: String, val label: String) : ActionPick()
     data class Legacy(val component: ComponentName, val label: String) : ActionPick()
+    // A home-screen shortcut that fires an intent (a created or legacy shortcut): its target as stored.
+    data class Target(val target: String, val label: String) : ActionPick()
 }
 
 // The action picker for gestures and icon swipes: three tabs, each a list
@@ -62,6 +64,8 @@ class ActionPickerSheet private constructor(
         val keys: List<String> = listOf(label.toString()),
         // A remove button at the row's end (an added shortcut), or none.
         val onRemove: (() -> Unit)? = null,
+        // When it was added or installed: rows from the last hour go first (RecentAdds).
+        val addedAt: Long = 0L,
         val onClick: () -> Unit
     )
 
@@ -217,24 +221,61 @@ class ActionPickerSheet private constructor(
         }
     }
 
-    // The shortcuts added to the app list first, each with its remove
-    // button, then every app.
+    // What was added or installed in the last hour first (newest on top), then the shortcuts on the
+    // home screen and in the app list, each with its own icon, then every app.
     private fun appRows(): List<Row> {
+        val recents = com.supernova.launcher.data.RecentAdds
+        val drawer = com.supernova.launcher.data.DrawerShortcuts
+        val catalog = viewModel.appCatalog()
         val apps = viewModel.appsForPicking()
-        val shortcuts = com.supernova.launcher.data.DrawerShortcuts.apps(added).mapNotNull { sc ->
-            val owner = apps.firstOrNull { it.packageName == sc.packageName && it.userSerial == sc.userSerial }
-                ?: return@mapNotNull null
+        fun ownerOf(pkg: String, serial: Long) = apps.firstOrNull { it.packageName == pkg && it.userSerial == serial }
+        val drawerApps = drawer.apps(added)
+        val homeItems = viewModel.state.value.model.items.filter {
+            it.itemType == com.supernova.launcher.data.ItemType.SHORTCUT &&
+                (it.shortcutId != null || (!appsOnly && it.intentUri != null &&
+                    com.supernova.launcher.gesture.ActionShortcut.decode(it.intentUri) == null))
+        }
+        val keys = drawerApps.map { recents.shortcutKey(it.userSerial, it.packageName, drawer.idOf(it)) } +
+            homeItems.map { recents.itemKey(it.id) }
+        val at = recents.addedAt(context, keys)
+        val shortcuts = drawerApps.mapNotNull { sc ->
+            val owner = ownerOf(sc.packageName, sc.userSerial) ?: return@mapNotNull null
             Row(
-                viewModel.appCatalog().iconFor(owner), sc.label, listOf(sc.label, owner.label),
-                onRemove = { saveAdded(com.supernova.launcher.data.DrawerShortcuts.without(added, sc)) }
+                catalog.iconFor(sc) ?: catalog.iconFor(owner), sc.label, listOf(sc.label, owner.label),
+                onRemove = { saveAdded(drawer.without(added, sc)) },
+                addedAt = at[recents.shortcutKey(sc.userSerial, sc.packageName, drawer.idOf(sc))] ?: 0L
             ) {
-                picked(ActionPick.Shortcut(owner, com.supernova.launcher.data.DrawerShortcuts.idOf(sc), sc.label))
+                picked(ActionPick.Shortcut(owner, drawer.idOf(sc), sc.label))
             }
         }
-        return com.supernova.launcher.data.LabelOrder.sorted(shortcuts) { it.label.toString() } +
-            com.supernova.launcher.data.LabelOrder.sorted(apps) { it.label }.map { app ->
-                Row(viewModel.appCatalog().iconFor(app), app.label) { pickAppOrShortcut(app) }
+        val inDrawer = drawerApps.map { "${it.userSerial}/${it.packageName}/${drawer.idOf(it)}" }.toSet()
+        val icons = ItemIcons(context, viewModel)
+        val home = homeItems
+            .filter { it.shortcutId == null || "${it.userSerial}/${it.packageName}/${it.shortcutId}" !in inDrawer }
+            .distinctBy { it.shortcutId?.let { id -> "${it.userSerial}/${it.packageName}/$id" } ?: it.intentUri }
+            .mapNotNull { item ->
+                val label = item.label.ifBlank { return@mapNotNull null }
+                val when0 = at[recents.itemKey(item.id)] ?: 0L
+                val sid = item.shortcutId
+                if (sid != null) {
+                    val owner = ownerOf(item.packageName ?: return@mapNotNull null, item.userSerial) ?: return@mapNotNull null
+                    val icon = runCatching { icons.intentItemIcon(item) }.getOrNull() ?: catalog.iconFor(owner)
+                    Row(icon, label, listOf(label, owner.label), addedAt = when0) {
+                        picked(ActionPick.Shortcut(owner, sid, label))
+                    }
+                } else {
+                    val uri = item.intentUri ?: return@mapNotNull null
+                    Row(runCatching { icons.intentItemIcon(item) }.getOrNull(), label, addedAt = when0) {
+                        picked(ActionPick.Target(uri, label))
+                    }
+                }
             }
+        val appList = com.supernova.launcher.data.LabelOrder.sorted(apps) { it.label }.map { app ->
+            Row(catalog.iconFor(app), app.label, addedAt = app.installTime) { pickAppOrShortcut(app) }
+        }
+        val all = com.supernova.launcher.data.LabelOrder.sorted(home + shortcuts) { it.label.toString() } + appList
+        val (fresh, rest) = all.partition { recents.isRecent(it.addedAt) }
+        return fresh.sortedByDescending { it.addedAt } + rest
     }
 
     // Which of an app's own shortcuts sit in the app list: ticking adds one,
@@ -254,7 +295,10 @@ class ActionPickerSheet private constructor(
                     val entry = drawer.apps(next).firstOrNull {
                         it.packageName == app.packageName && it.userSerial == app.userSerial && drawer.idOf(it) == sc.id
                     }
-                    if (checked[i] && entry == null) next = next + drawer.encode(app.userSerial, app.packageName, sc.id, names[i])
+                    if (checked[i] && entry == null) {
+                        next = next + drawer.encode(app.userSerial, app.packageName, sc.id, names[i])
+                        com.supernova.launcher.data.RecentAdds.mark(context, com.supernova.launcher.data.RecentAdds.shortcutKey(app.userSerial, app.packageName, sc.id))
+                    }
                     if (!checked[i] && entry != null) next = drawer.without(next, entry)
                 }
                 if (next != added) saveAdded(next)

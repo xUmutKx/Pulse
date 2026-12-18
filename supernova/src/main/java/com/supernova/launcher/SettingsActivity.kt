@@ -1505,6 +1505,8 @@ class SettingsActivity : AppCompatActivity() {
                     payload = "${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}",
                     label = pick.label
                 )
+                is com.supernova.launcher.ui.ActionPick.Target ->
+                    GestureBinding(GestureAction.LAUNCH_INTENT, payload = pick.target, label = pick.label)
                 is com.supernova.launcher.ui.ActionPick.Legacy -> {
                     pendingShortcutPick = save
                     runLogged("open shortcut creator") {

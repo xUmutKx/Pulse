@@ -17,6 +17,7 @@ import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
 import android.util.LruCache
+import androidx.core.graphics.drawable.toBitmap
 import androidx.core.graphics.drawable.toDrawable
 import com.supernova.launcher.runLogged
 
@@ -199,6 +200,13 @@ class AppCatalog(
     ): Drawable? {
         // A shortcut put in the drawer wears its app's icon, or the icon the person gave it in Edit (saved under the shortcut's own key)
         @Suppress("NAME_SHADOWING") val own = own ?: if (DrawerShortcuts.isShortcut(app0)) overrides["${app0.userSerial}/${app0.packageName}/${app0.className}"] else null
+        // Pulse: with no Edit icon, a drawer shortcut wears the shortcut's own picture (a chat's photo, a Chrome page's icon), not its app's
+        if (own == null && DrawerShortcuts.isShortcut(app0)) {
+            val ownKey = "${app0.userSerial}/${app0.packageName}/${app0.className}#own" + if (large) LARGE_KEY else ""
+            iconCache.get(ownKey)?.let { return it }
+            if (cachedOnly) return null
+            shortcutOwnDrawn(app0)?.let { iconCache.put(ownKey, it); return it }
+        }
         val app = if (DrawerShortcuts.isShortcut(app0)) {
             val main = runCatching { pm.getLaunchIntentForPackage(app0.packageName)?.component?.className }.getOrNull()
                 ?: return null
@@ -646,6 +654,17 @@ class AppCatalog(
     }
 
     private var renderedDensityDpi = 0
+
+    // A drawer shortcut's own icon through the shape pipeline, unbadged; null when the app no longer has the shortcut.
+    private fun shortcutOwnDrawn(app: LaunchableApp): Drawable? {
+        val info = shortcutsFor(app.packageName, app.userSerial).firstOrNull { it.id == DrawerShortcuts.idOf(app) } ?: return null
+        val raw = shortcutIcon(info) ?: return null
+        val picture = runCatching { raw.toBitmap() }.getOrNull()?.let(::renderShortcutPicture)
+        val drawn = picture ?: renderThemedDrawable(raw) ?: raw
+        val user = userForSerial(app.userSerial)
+        return if (user == null || user == android.os.Process.myUserHandle()) drawn
+        else runCatching { pm.getUserBadgedIcon(drawn, user) }.getOrDefault(drawn)
+    }
 
     fun shortcutIcon(shortcut: android.content.pm.ShortcutInfo): Drawable? = runCatching {
         launcherApps.getShortcutIconDrawable(shortcut, context.resources.displayMetrics.densityDpi)

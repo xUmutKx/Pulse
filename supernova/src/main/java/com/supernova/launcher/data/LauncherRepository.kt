@@ -158,7 +158,7 @@ class LauncherRepository(private val context: Context) {
         mergeTargetId: String? = null
     ) {
         val item = LauncherItem(
-            id = id(),
+            id = newShortcutId(),
             itemType = ItemType.SHORTCUT,
             container = ContainerType.WORKSPACE,
             page = page,
@@ -241,7 +241,7 @@ class LauncherRepository(private val context: Context) {
         displace: List<WorkspaceGeometry.ReorderMove> = emptyList()
     ) {
         val item = LauncherItem(
-            id = id(),
+            id = newShortcutId(),
             itemType = ItemType.SHORTCUT,
             container = ContainerType.WORKSPACE,
             page = page,
@@ -284,7 +284,7 @@ class LauncherRepository(private val context: Context) {
     ) {
         addNewItemToDock(
             LauncherItem(
-                id = id(),
+                id = newShortcutId(),
                 itemType = ItemType.SHORTCUT,
                 container = ContainerType.DOCK,
                 rank = rank,
@@ -1312,6 +1312,9 @@ class LauncherRepository(private val context: Context) {
     }
 
     private fun id(): String = UUID.randomUUID().toString()
+
+    // A new home or dock shortcut, noted for the pickers' "added in the last hour" (RecentAdds).
+    private fun newShortcutId(): String = id().also { RecentAdds.mark(context, RecentAdds.itemKey(it)) }
 
     companion object {
         // One lock for the process, not one per repository: every open

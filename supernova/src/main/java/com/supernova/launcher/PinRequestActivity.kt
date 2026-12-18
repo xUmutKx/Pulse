@@ -141,6 +141,7 @@ class PinRequestActivity : AppCompatActivity() {
                 if (request.accept()) {
                     val serial = getSystemService(UserManager::class.java)?.getSerialNumberForUser(shortcut.userHandle) ?: 0L
                     val entry = com.supernova.launcher.data.DrawerShortcuts.encode(serial, shortcut.`package`, shortcut.id, label.toString())
+                    com.supernova.launcher.data.RecentAdds.mark(this, com.supernova.launcher.data.RecentAdds.shortcutKey(serial, shortcut.`package`, shortcut.id))
                     lifecycleScope.launch {
                         preferences.set(com.supernova.launcher.data.Pref.drawerShortcuts, preferences.flow.first().drawerShortcuts + entry)
                         say(getString(R.string.added_to_drawer))

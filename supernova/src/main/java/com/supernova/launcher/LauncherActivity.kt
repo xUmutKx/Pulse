@@ -1658,7 +1658,11 @@ class LauncherActivity :
         drawer = DrawerController(
             binding = binding,
             viewModel = viewModel,
-            decorateIcon = { icon, app -> itemIcons.withBadge(icon, app.packageName, app.className, app.userSerial) },
+            decorateIcon = { icon, app ->
+                // a shortcut in the drawer counts only the notifications about it, not its app's (as on the home screen)
+                val sid = if (com.supernova.launcher.data.DrawerShortcuts.isShortcut(app)) com.supernova.launcher.data.DrawerShortcuts.idOf(app) else null
+                itemIcons.withBadge(icon, app.packageName, app.className, app.userSerial, sid)
+            },
             onAppClick = { view, app -> launchApp(app, view) },
             onAppLongPress = ::longPressNewApp,
             onWebSearch = { query ->
@@ -4503,6 +4507,7 @@ class LauncherActivity :
                 }
                 is com.supernova.launcher.ui.ActionPick.Shortcut ->
                     save("${pick.app.packageName}|${pick.shortcutId}@${pick.app.userSerial}", pick.label)
+                is com.supernova.launcher.ui.ActionPick.Target -> save(pick.target, pick.label)
                 is com.supernova.launcher.ui.ActionPick.Legacy -> {
                     pendingSwipeShortcut = PendingSwipeShortcut(itemId, down, onPicked, dir, extraOnly)
                     val create = Intent(Intent.ACTION_CREATE_SHORTCUT).setComponent(pick.component)
