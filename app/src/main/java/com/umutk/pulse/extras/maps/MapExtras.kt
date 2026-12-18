@@ -43,23 +43,31 @@ import kotlin.math.sin
 
 /** Places the person keeps (a star on the place card): kept on the phone, shown on the map as gold dots, listed in the layers panel. */
 object MapBookmarks {
+    /** the lists, as in Google Maps: starred, favourites, want to go */
+    val lists = listOf("star", "fav", "togo")
+    fun listName(l: String) = when (l) { "fav" -> com.umutk.pulse.tr("Favourites", "Favoriler"); "togo" -> com.umutk.pulse.tr("Want to go", "Gidilecek yerler"); else -> com.umutk.pulse.tr("Starred", "Yıldızlı") }
+    private class Kept(val p: Place, val l: String)
     private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
-    fun all(c: Context): List<Place> = runCatching {
+    private fun read(c: Context): List<Kept> = runCatching {
         val a = JSONArray(sp(c).getString("bookmarks", "[]"))
-        (0 until a.length()).map { i -> a.getJSONObject(i).let { Place(it.optString("n"), it.optString("d"), it.getDouble("lat"), it.getDouble("lon")) } }
+        (0 until a.length()).map { i -> a.getJSONObject(i).let { Kept(Place(it.optString("n"), it.optString("d"), it.getDouble("lat"), it.getDouble("lon")), it.optString("l", "star")) } }
     }.getOrDefault(emptyList())
-    private fun write(c: Context, l: List<Place>) {
-        val a = JSONArray(); l.forEach { a.put(JSONObject().put("n", it.name).put("d", it.detail).put("lat", it.lat).put("lon", it.lon)) }
+    private fun write(c: Context, l: List<Kept>) {
+        val a = JSONArray(); l.forEach { a.put(JSONObject().put("n", it.p.name).put("d", it.p.detail).put("lat", it.p.lat).put("lon", it.p.lon).put("l", it.l)) }
         sp(c).edit().putString("bookmarks", a.toString()).apply()
     }
     private fun same(a: Place, b: Place) = MapNav.meters(a.lat, a.lon, b.lat, b.lon) < 15
-    fun has(c: Context, p: Place) = all(c).any { same(it, p) }
-    /** Keeps [p], or lets it go when it is kept already; true when it is kept now. */
-    fun toggle(c: Context, p: Place): Boolean {
-        val l = all(c)
-        return if (l.any { same(it, p) }) { write(c, l.filterNot { same(it, p) }); false } else { write(c, listOf(p) + l); true }
+    /** every kept place once, whatever its lists */
+    fun all(c: Context): List<Place> = read(c).map { it.p }.fold(ArrayList<Place>()) { acc, p -> if (acc.none { same(it, p) }) acc += p; acc }
+    fun of(c: Context, l: String): List<Place> = read(c).filter { it.l == l }.map { it.p }
+    fun has(c: Context, p: Place) = read(c).any { same(it.p, p) }
+    fun inList(c: Context, p: Place, l: String) = read(c).any { it.l == l && same(it.p, p) }
+    /** puts [p] in list [l], or takes it out; true when it is in the list now */
+    fun toggle(c: Context, p: Place, l: String = "star"): Boolean {
+        val k = read(c)
+        return if (k.any { it.l == l && same(it.p, p) }) { write(c, k.filterNot { it.l == l && same(it.p, p) }); false } else { write(c, listOf(Kept(p, l)) + k); true }
     }
-    fun remove(c: Context, p: Place) = write(c, all(c).filterNot { same(it, p) })
+    fun remove(c: Context, p: Place, l: String? = null) = write(c, read(c).filterNot { (l == null || it.l == l) && same(it.p, p) })
     fun geoJson(c: Context): String {
         val f = JSONArray()
         all(c).forEach { f.put(MapNav.pointJson(it.lat, it.lon, JSONObject().put("name", it.name))) }

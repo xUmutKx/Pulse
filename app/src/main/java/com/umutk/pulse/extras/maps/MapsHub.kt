@@ -140,6 +140,7 @@ fun MapsHub(back: () -> Unit) {
     var facades by remember { mutableStateOf(sp.getBoolean("facades", false)) }   // the 3D buildings painted with windows and walls, as in old city games
     var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
     var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
+    var quakes by remember { mutableStateOf(sp.getBoolean("quakes", false)) }   // the earthquakes of the last day and a half
     var skyFx by remember { mutableStateOf(sp.getBoolean("sky_fx", true)) }   // rain or snow falling over the map when it rains or snows there now
     var skyNow by remember { mutableStateOf<MapSky.Now?>(null) }
     var life by remember { mutableStateOf(sp.getBoolean("life2", true)) }   // people walking, fish and birds close up (on by default since 2.7.7)
@@ -149,7 +150,7 @@ fun MapsHub(back: () -> Unit) {
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -191,6 +192,11 @@ fun MapsHub(back: () -> Unit) {
     var keysApplied by remember { mutableIntStateOf(0) }
     var leaveAt by remember { mutableStateOf<java.util.Calendar?>(null) }   // transit: when to leave (null: now)
     var avoidTolls by remember { mutableStateOf(sp.getBoolean("avoid_tolls", false)) }   // car: keep off toll roads
+    var listsOpen by remember { mutableStateOf(false) }   // the place card's list chooser
+    var keptVer by remember { mutableIntStateOf(0) }       // bumped when a list changes, so the star redraws
+    var avoidFerry by remember { mutableStateOf(sp.getBoolean("avoid_ferries", false)) }
+    var avoidHwy by remember { mutableStateOf(sp.getBoolean("avoid_highways", false)) }
+    remember { RouteAvoid.load(ctx) }
     var egg by remember { mutableStateOf<Landmark?>(null) }
     var bearing by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableIntStateOf(0) }       // the route point the person has reached
@@ -287,7 +293,13 @@ fun MapsHub(back: () -> Unit) {
                 // an on-duty pharmacy's pin: it opens as the place (its route, its phone)
                 val ph = if (showPharm) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 22 * dens, tap.y - 40 * dens, tap.x + 22 * dens, tap.y + 8 * dens), Pharmacy.LAYER) }.getOrNull()
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { pharms.getOrNull(it) } else null
-                if (ph != null) {
+                val qk = if (quakes) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 16 * dens, tap.y - 16 * dens, tap.x + 16 * dens, tap.y + 16 * dens), MapQuake.LAYER) }.getOrNull()
+                    ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapQuake.last.getOrNull(it) } else null
+                if (qk != null) {
+                    place = Place(tr("Earthquake ", "Deprem ") + "M" + "%.1f".format(Locale.US, qk.mag), listOf(qk.where, MapQuake.ago(qk.at), tr("depth ", "derinlik ") + "%.0f km".format(Locale.US, qk.depth)).filter { it.isNotBlank() }.joinToString(" · "), qk.lat, qk.lon)
+                    route = null; follow = false
+                    true
+                } else if (ph != null) {
                     place = Place(ph.name, listOf(ph.address, ph.district, ph.phone).filter { it.isNotBlank() }.joinToString(" · "), ph.lat, ph.lon); route = null; follow = false
                     true
                 } else if (hit != null) {
@@ -471,6 +483,13 @@ fun MapsHub(back: () -> Unit) {
     // one sheet at a time over the map: the bus sheet closes the place card, a place (or a route) closes the bus sheet
     LaunchedEffect(showBus) { if (showBus) { place = null; route = null } }
     LaunchedEffect(place) { if (place != null) { showBus = false; panel = null } }
+    LaunchedEffect(place) { listsOpen = false }
+    // earthquakes: drawn when switched on, read again every five minutes
+    LaunchedEffect(style, quakes) {
+        val st = style ?: return@LaunchedEffect
+        if (!quakes) { MapQuake.show(st, false, emptyList()); return@LaunchedEffect }
+        while (true) { val q = MapQuake.load(); runCatching { if (st.isFullyLoaded) MapQuake.show(st, true, q) }; delay(5 * 60_000L) }
+    }
     LaunchedEffect(style, place) { (style?.getSource("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
     // the marker turns with the way the person moves (the last heading is kept while they stand)
     val meHeading = remember { floatArrayOf(0f) }
@@ -655,6 +674,12 @@ fun MapsHub(back: () -> Unit) {
                 if (here != null && cam != null) {
                     val dc = MapNav.meters(here.latitude, here.longitude, cam.lat, cam.lon)
                     if (dc < 1000) NavExtras.CamChip(dc, cam.limit, Modifier.padding(top = 6.dp))
+                }
+                // the road's speed limit and the car's own speed, as Google Maps shows them while driving
+                if (route?.profile == "car" && here != null) {
+                    var lim by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(here.latitude.times(500).toInt(), here.longitude.times(500).toInt()) { lim = SpeedLimit.at(here.latitude, here.longitude, if (here.hasBearing()) here.bearing else null) }
+                    SpeedLimit.Sign(lim, if (here.hasSpeed()) (here.speed * 3.6f).toInt() else 0, Modifier.padding(top = 6.dp))
                 }
             } else {
                 Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
@@ -851,6 +876,18 @@ fun MapsHub(back: () -> Unit) {
                         Text(MapNav.timeText(r.seconds), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         Text(MapNav.distText(r.meters), color = ink.copy(alpha = .65f), fontSize = 13.sp)
                     }
+                    // share the trip: where the person is now and when they get there, sent with any app
+                    Box(Modifier.size(44.dp).clip(shape).clickable {
+                        val left = if (r.coords.size > 1) (1.0 - progress.toDouble() / (r.coords.size - 1)).coerceIn(0.0, 1.0) else 1.0
+                        val eta = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(System.currentTimeMillis() + (r.seconds * left * 1000).toLong()))
+                        val to = r.steps.lastOrNull()?.let { "%.6f,%.6f".format(Locale.US, it.lat, it.lon) }
+                        val now = me?.let { "%.6f,%.6f".format(Locale.US, it.latitude, it.longitude) }
+                        val dest = target?.name ?: place?.name ?: ""
+                        val text = tr("On my way" + (if (dest.isNotBlank()) " to $dest" else "") + ", arriving about $eta.", (if (dest.isNotBlank()) "$dest yolundayım" else "Yoldayım") + ", tahmini varış $eta.") +
+                            (now?.let { "\n" + tr("I'm here now: ", "Şu an buradayım: ") + "https://www.google.com/maps/search/?api=1&query=$it" } ?: "") +
+                            (to?.let { "\n" + tr("Going to: ", "Gittiğim yer: ") + "https://www.google.com/maps/search/?api=1&query=$it" } ?: "")
+                        runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }, contentAlignment = Alignment.Center) { PIcon("share", ink, 22.dp) }
                     Box(Modifier.size(44.dp).clip(shape).clickable { muted = !muted; NavExtras.setMuted(ctx, muted); if (muted) tts[0]?.stop() }, contentAlignment = Alignment.Center) {
                         PIcon("volume", ink.copy(alpha = if (muted) .45f else 1f), 22.dp)
                         if (muted) androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
@@ -900,9 +937,17 @@ fun MapsHub(back: () -> Unit) {
                             runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}&layers=N")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, contentAlignment = Alignment.Center) { PIcon("info", ink, 20.dp) }
                         // keep the place (a gold dot on the map, listed under Map > Saved places)
-                        var kept by remember(p) { mutableStateOf(MapBookmarks.has(ctx, p)) }
-                        Box(Modifier.size(36.dp).clickable { kept = MapBookmarks.toggle(ctx, p); MapLayers.refreshSaved(style, ctx); saveMsg = if (kept) tr("Saved", "Kaydedildi") else tr("Removed from saved", "Kaydedilenlerden çıkarıldı") }, contentAlignment = Alignment.Center) { PIcon("star", if (kept) Color(0xFFF2B705) else ink, 20.dp) }
+                        // a tap opens the lists (starred, favourites, want to go) under the name
+                        Box(Modifier.size(36.dp).clickable { listsOpen = !listsOpen }, contentAlignment = Alignment.Center) { PIcon("star", if (keptVer >= 0 && MapBookmarks.has(ctx, p)) Color(0xFFF2B705) else ink, 20.dp) }
                         Box(Modifier.size(36.dp).clickable { place = null; route = null; startPlace = null; stops.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+                    }
+                    if (listsOpen) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MapBookmarks.lists.forEach { l ->
+                            PChip(keptVer >= 0 && MapBookmarks.inList(ctx, p, l), MapBookmarks.listName(l)) {
+                                val on = MapBookmarks.toggle(ctx, p, l); keptVer++; MapLayers.refreshSaved(style, ctx)
+                                saveMsg = if (on) tr("Saved to ", "Eklendi: ") + MapBookmarks.listName(l) else tr("Taken out of ", "Çıkarıldı: ") + MapBookmarks.listName(l)
+                            }
+                        }
                     }
                     // how to go: one row of icons, always in view (never cut off under the buttons); the chosen one filled
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = .07f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -918,8 +963,11 @@ fun MapsHub(back: () -> Unit) {
                     RouteEnds(startPlace, stops, ink, pickStart = { pick("start", p) }, addStop = { pick("stop", p) },
                         resetStart = { startPlace = null; if (route != null) routeTo(p) }, removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) })
                     // car: keep off the toll roads (with a keyed map service)
-                    if (profile == "car") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PChip(avoidTolls, tr("Avoid tolls", "Paralı yoldan kaçın")) { avoidTolls = !avoidTolls; sp.edit().putBoolean("avoid_tolls", avoidTolls).apply(); if (route != null) routeTo(p) }
+                    // car: keep off toll roads (and the toll bridges), ferries and motorways; the free route follows these too
+                    if (profile == "car") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PChip(avoidTolls, tr("Avoid tolls", "Paralı yoldan kaçın")) { avoidTolls = !avoidTolls; RouteAvoid.tolls = avoidTolls; sp.edit().putBoolean("avoid_tolls", avoidTolls).apply(); if (route != null) routeTo(p) }
+                        PChip(avoidFerry, tr("Avoid ferries", "Feribottan kaçın")) { avoidFerry = !avoidFerry; RouteAvoid.ferries = avoidFerry; sp.edit().putBoolean("avoid_ferries", avoidFerry).apply(); if (route != null) routeTo(p) }
+                        PChip(avoidHwy, tr("Avoid motorways", "Otoyoldan kaçın")) { avoidHwy = !avoidHwy; RouteAvoid.highways = avoidHwy; sp.edit().putBoolean("avoid_highways", avoidHwy).apply(); if (route != null) routeTo(p) }
                     }
                     // transit: when to leave (now, a little later, or any day and hour); late at night the next bus of the next day is found
                     if (profile == "transit") {
@@ -1132,6 +1180,7 @@ fun MapsHub(back: () -> Unit) {
                     { m -> MapTile("cube", tr("Buildings", "Binalar"), threeD, T.accent, T.text, T.sub, m) { threeD = !threeD; save() } },
                     { m -> MapTile("rail", tr("Rail", "Raylı"), rail, T.accent, T.text, T.sub, m) { rail = !rail; save() } },
                     { m -> MapTile("cloud", tr("Weather", "Hava"), weather, T.accent, T.text, T.sub, m) { weather = !weather; save() } },
+                    { m -> MapTile("quake", tr("Earthquakes", "Depremler"), quakes, T.accent, T.text, T.sub, m) { quakes = !quakes; save() } },
                     { m -> MapTile("rain", tr("Rain, snow", "Yağmur, kar"), skyFx, T.accent, T.text, T.sub, m) { skyFx = !skyFx; save() } },
                     { m -> MapTile("city", tr("Borders", "Sınırlar"), cityLayer, T.accent, T.text, T.sub, m) { cityLayer = !cityLayer; save() } },
                     { m -> MapTile("lights", tr("City lights", "Işıklar"), night, T.accent, T.text, T.sub, m) { night = !night; save() } },
@@ -1191,10 +1240,15 @@ fun MapsHub(back: () -> Unit) {
                     }
                 }
 
-                // the kept places: a tap goes there, the bin lets one go
-                val kept = remember(panel) { mutableStateListOf<Place>().also { it.addAll(MapBookmarks.all(ctx)) } }
+                // the kept places, list by list (starred, favourites, want to go): a tap goes there, the bin takes it out of that list
                 Text(tr("Saved places", "Kaydedilen yerler"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
-                if (kept.isEmpty()) Text(tr("None yet", "Henüz yok"), color = T.sub, fontSize = 13.sp)
+                if (keptVer >= 0 && MapBookmarks.all(ctx).isEmpty()) Text(tr("None yet", "Henüz yok"), color = T.sub, fontSize = 13.sp)
+                MapBookmarks.lists.forEach { l ->
+                val kept = remember(panel, keptVer) { MapBookmarks.of(ctx, l) }
+                if (kept.isNotEmpty()) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MapGlyph(when (l) { "fav" -> "heart"; "togo" -> "flag"; else -> "star" }, when (l) { "fav" -> Color(0xFFE53935); "togo" -> Color(0xFF43A047); else -> Color(0xFFF2B705) }, 16.dp)
+                    Text(MapBookmarks.listName(l) + " · ${kept.size}", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                }
                 kept.forEach { b ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                         panel = null; place = b; route = null; follow = false
@@ -1205,8 +1259,9 @@ fun MapsHub(back: () -> Unit) {
                             Text(b.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (b.detail.isNotBlank()) Text(b.detail, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Box(Modifier.size(36.dp).clickable { MapBookmarks.remove(ctx, b); kept.remove(b); MapLayers.refreshSaved(style, ctx) }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
+                        Box(Modifier.size(36.dp).clickable { MapBookmarks.remove(ctx, b, l); keptVer++; MapLayers.refreshSaved(style, ctx) }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
                     }
+                }
                 }
 
                 // my reviews: the places I gave stars, words or photos
