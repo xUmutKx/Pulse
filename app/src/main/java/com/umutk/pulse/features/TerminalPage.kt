@@ -364,7 +364,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
         // busybox is the one package there is: downloaded from Pulse's release and checked
         val pw = c.split(Regex("\\s+"))
         if ((pw.firstOrNull() == "pkg" || pw.firstOrNull() == "apt") && pw.getOrNull(1) in setOf("install", "add") && "busybox" in pw.drop(2)) {
-            TermSession.text += "$ $c\n"; TermBusybox.install(ctx, home) { line -> android.os.Handler(android.os.Looper.getMainLooper()).post { TermSession.appendOut(line) } }; return
+            TermSession.text += "$ $c\n"; TermBusybox.install(ctx, home, out = { line -> android.os.Handler(android.os.Looper.getMainLooper()).post { TermSession.appendOut(line) } }); return
         }
         if (c == "busybox-setup") { TermSession.text += "$ $c\n"; if (TermSession.asRoot || TermSession.asShizuku) TermBusybox.setupPrivileged(ctx) else TermSession.appendOut("open the root or Shizuku shell first"); return }
         // pkg / apt: Termux's packages, installed into Pulse's own prefix and run through the system linker (TermPkg)
