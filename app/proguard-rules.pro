@@ -120,3 +120,12 @@
 -dontwarn org.openjsse.**
 -dontwarn org.jspecify.annotations.**
 -dontwarn com.google.re2j.**
+
+# The ahead-of-time profile (src/main/baseline-prof.txt) names its code by package (com/umutk/pulse/extras/ytx/** and the like). With the package names
+# shortened by the shrinker those rules matched nothing, and the code they name (YTXTube, the keyboard, the looks) ran interpreted after every update.
+-keeppackagenames com.umutk.pulse.**
+-keeppackagenames androidx.media3.**
+-keeppackagenames androidx.compose.foundation.lazy.**
+-keeppackagenames coil.**
+-keeppackagenames okhttp3.**
+-keeppackagenames okio.**

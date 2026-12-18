@@ -123,7 +123,7 @@ fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, fro
             androidx.compose.foundation.Image(img, null, Modifier.fillMaxWidth().aspectRatio(16f / 9f), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
         } else Box(modifier.fillMaxSize().combinedClickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null, onClick = {}, onLongClick = { VideoView.off = true })) {
             // a still picture is the song's photo: blurred behind the player, as a cover is (only a moving canvas is shown sharp)
-            androidx.compose.foundation.Image(img, null, Modifier.fillMaxSize().blur(36.dp), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            com.umutk.pulse.features.SoftArt(img, 36.dp, Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .35f)))
         }
         return

@@ -86,7 +86,8 @@ fun TurntablePlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<
     // the arm lifts to its rest when nothing plays, and sits on the record otherwise
     val progress = if (dur > 0) (pos / dur.toFloat()).coerceIn(0f, 1f) else 0f
     val armAngle = if (st.isPlaying || pos > 0) 8f + 22f * progress else -6f
-    val spin = if (st.isPlaying) turn else 0f
+    // the turning angle is read while drawing only: the page does not compose again every frame while the record turns
+    val spin = { if (st.isPlaying) turn else 0f }
     val ink = if (th.base.luminance() > .5f) Color(0xFF1B1B1B) else Color.White
     val wood = rememberTexture(Tex.WALNUT)
     val steel = rememberTexture(Tex.STEEL)
@@ -101,13 +102,13 @@ fun TurntablePlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<
                 drawCircle(Brush.radialGradient(listOf(th.metal, th.metal.copy(alpha = .75f).compositeOver(Color.Black)), c, r * 1.1f), r * 1.1f, c)
                 drawCircle(steel, r * 1.1f, c, alpha = .45f)
                 // the strobe dots of the platter rim (they turn with it)
-                rotate(spin, c) { for (i in 0 until 60) { val an = Math.toRadians(i * 6.0); drawCircle(Color.Black.copy(alpha = .45f), s * .0045f, Offset(c.x + (cos(an) * r * 1.075f).toFloat(), c.y + (sin(an) * r * 1.075f).toFloat())) } }
+                rotate(spin(), c) { for (i in 0 until 60) { val an = Math.toRadians(i * 6.0); drawCircle(Color.Black.copy(alpha = .45f), s * .0045f, Offset(c.x + (cos(an) * r * 1.075f).toFloat(), c.y + (sin(an) * r * 1.075f).toFloat())) } }
                 // the vinyl: black with a sheen, the lead-in ring, many fine grooves and the gaps between the tracks
                 drawCircle(Brush.radialGradient(listOf(Color(0xFF1B1B1D), Color(0xFF070708)), c, r), r, c)
                 for (k in 0..34) drawCircle(Color.White.copy(alpha = if (k % 7 == 0) .09f else .035f), r * (0.40f + k * .0165f), c, style = Stroke(1f))
                 for (g in listOf(.52f, .66f, .79f, .90f)) drawCircle(Color.Black.copy(alpha = .8f), r * g, c, style = Stroke(s * .004f))
                 drawCircle(Color.White.copy(alpha = .08f), r * .985f, c, style = Stroke(s * .006f))
-                rotate(spin, c) {
+                rotate(spin(), c) {
                     // two soft light wedges turn with the record, so the turning can be seen
                     drawArc(Brush.sweepGradient(listOf(Color.White.copy(alpha = .14f), Color.Transparent), c), -22f, 44f, true, Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(r * 2, r * 2))
                     drawArc(Brush.sweepGradient(listOf(Color.White.copy(alpha = .14f), Color.Transparent), c), 158f, 44f, true, Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(r * 2, r * 2))

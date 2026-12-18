@@ -278,14 +278,14 @@ fun SpotiPlayerGround(cover: ImageBitmap?, tone: String, modifier: Modifier = Mo
         when (tone) {
             "black" -> {
                 Box(Modifier.fillMaxSize().background(Color.Black))
-                if (cover != null) Image(cover, null, Modifier.fillMaxSize().blur(80.dp), contentScale = ContentScale.Crop, alpha = .16f)
+                if (cover != null) com.umutk.pulse.features.SoftArt(cover, 80.dp, Modifier.fillMaxSize(), alpha = .16f)
                 Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .2f), Color.Black.copy(alpha = .75f)))))
             }
             "spotify" -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to col, .7f to Color(0xFF121212), 1f to Color(0xFF121212))))
             "gray" -> Box(Modifier.fillMaxSize().background(Color(0xFF121212)))
             else -> {
                 Box(Modifier.fillMaxSize().background(Color(0xFF121212)))
-                if (cover != null) Image(cover, null, Modifier.fillMaxSize().blur(48.dp), contentScale = ContentScale.Crop)
+                if (cover != null) com.umutk.pulse.features.SoftArt(cover, 48.dp, Modifier.fillMaxSize())
                 Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f)))
             }
         }

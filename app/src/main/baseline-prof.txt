@@ -22,3 +22,37 @@ Lcom/umutk/pulse/Cfg**;
 HSPLcom/umutk/pulse/Cfg**->**(**)**
 Lcom/umutk/pulse/Opt**;
 HSPLcom/umutk/pulse/Opt**->**(**)**
+# YTXTube (its own process): its screens, the feed, the player and the code it runs on every frame and every video were never in this profile, so after
+# each update they ran interpreted / JIT-compiled until the phone's night-time compile, which is the lag that came back after every update.
+Lcom/umutk/pulse/extras/ytx/**;
+HSPLcom/umutk/pulse/extras/ytx/**->**(**)**
+Lcom/umutk/pulse/extras/ui/**;
+HSPLcom/umutk/pulse/extras/ui/**->**(**)**
+# the libraries it draws, plays and loads with
+Landroidx/compose/foundation/lazy/**;
+HSPLandroidx/compose/foundation/lazy/**->**(**)**
+Landroidx/media3/exoplayer/**;
+HSPLandroidx/media3/exoplayer/**->**(**)**
+Landroidx/media3/common/**;
+HSPLandroidx/media3/common/**->**(**)**
+Landroidx/media3/session/**;
+HSPLandroidx/media3/session/**->**(**)**
+Landroidx/media3/datasource/**;
+HSPLandroidx/media3/datasource/**->**(**)**
+Lcoil/**;
+HSPLcoil/**->**(**)**
+Lokhttp3/**;
+HSPLokhttp3/**->**(**)**
+Lokio/**;
+HSPLokio/**->**(**)**
+Lorg/schabi/newpipe/extractor/services/youtube/**;
+HSPLorg/schabi/newpipe/extractor/services/youtube/**->**(**)**
+Lcom/grack/nanojson/**;
+HSPLcom/grack/nanojson/**->**(**)**
+# the music player (its looks, the cover art and the levels it draws every frame) and the small helpers every screen uses (AutoSmooth, SoftArt)
+Lcom/umutk/pulse/extras/music/**;
+HSPLcom/umutk/pulse/extras/music/**->**(**)**
+Lcom/umutk/pulse/features/AutoSmooth**;
+HSPLcom/umutk/pulse/features/AutoSmooth**->**(**)**
+Lcom/umutk/pulse/features/SoftArt**;
+HSPLcom/umutk/pulse/features/SoftArt**->**(**)**

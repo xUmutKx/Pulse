@@ -217,7 +217,7 @@ fun PowerampApp(
             if (now) Box(Modifier.fillMaxWidth().graphicsLayer { translationY = pullOffset + 8.dp.toPx(); alpha = (pullOffset / 60f).coerceIn(0f, 1f) }, contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.size(width = 44.dp, height = 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .65f)))
             }
-        } else if (artBg && PowerampPrefs.artPage(ctx, pageKey)) cover?.let { Image(it, null, Modifier.fillMaxSize().blur(40.dp), contentScale = ContentScale.Crop) }
+        } else if (artBg && PowerampPrefs.artPage(ctx, pageKey)) cover?.let { com.umutk.pulse.features.SoftArt(it, 40.dp, Modifier.fillMaxSize()) }
         // the video of an online song behind the now-playing page (its canvas), in step with the music
         val videoFront = com.umutk.pulse.extras.music.VideoView
         val onlineNow = st.current?.path?.let { com.umutk.pulse.extras.music.OnlineMusic.ofUrl(it) } != null

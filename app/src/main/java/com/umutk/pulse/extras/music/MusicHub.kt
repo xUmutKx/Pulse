@@ -214,7 +214,7 @@ private fun MusicHubBody(onBack: () -> Unit) {
         // the song's real moving art (Apple Music motion art, Spotify Canvas; as in BitChord) behind every look, else the blurred cover
         val realCanvas = if (artBg && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD && look != MusicLook.SPOTIFY && MusicSettings.videoCanvas(ctx)) rememberArtCanvas(st.current?.title, st.current?.artist, st.current?.album, st.current?.path) else null
         if (realCanvas != null) ArtCanvasLayer(realCanvas, st.isPlaying, Modifier.fillMaxSize())
-        else if (artBg && cover != null && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD && look != MusicLook.SPOTIFY) Image(cover, null, Modifier.fillMaxSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
+        else if (artBg && cover != null && look != MusicLook.POWERAMP && look != MusicLook.BITCHORD && look != MusicLook.SPOTIFY) com.umutk.pulse.features.SoftArt(cover, 40.dp, Modifier.fillMaxSize().alpha(.45f))
         // the Material look (its library and its player sheet) and Poweramp take the whole window: no inset, so the library seen under the
         // player while it is pulled down is the same one that stays when it closes (it used to jump in by the inset and lose the cover)
         val fullNow = look == MusicLook.POWERAMP || look == MusicLook.MATERIAL || look == MusicLook.BITCHORD || look == MusicLook.SPOTIFY || (look == MusicLook.WMP && prefs(ctx).getBoolean("wmp12", true))
@@ -271,7 +271,7 @@ private fun MusicHubBody(onBack: () -> Unit) {
             val ink = if (blendSet || spSet) Color.White else T.text
             Box(Modifier.fillMaxSize().background(if (spSet) Color(0xFF121212) else Color.Black)) {
             if (bcSet) com.umutk.pulse.extras.music.looks.BitChordBackdrop(cover, Modifier.fillMaxSize())
-            else if (blendSet) cover?.let { Image(it, null, Modifier.fillMaxSize().blur(48.dp).alpha(.5f), contentScale = ContentScale.Crop) }
+            else if (blendSet) cover?.let { com.umutk.pulse.features.SoftArt(it, 48.dp, Modifier.fillMaxSize().alpha(.5f)) }
             // with the art background on, the menu sits on a half-transparent dark layer so its white text reads over the cover
             Column(Modifier.fillMaxSize().background(if (spSet) Color(0xFF121212) else if (blendSet) Color.Black.copy(alpha = .35f) else T.bg).statusBarsPadding().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp).verticalScroll(rememberScrollState())) {
                 if (!inCat) {

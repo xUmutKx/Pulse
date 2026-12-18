@@ -122,7 +122,7 @@ internal fun TrackSheet(
         val bg = if (canvasLive && tint != null) androidx.compose.ui.graphics.lerp(SheetBg, tint, .12f).copy(alpha = .96f) else SheetBg
         Box(Modifier.fillMaxWidth(.94f).clip(RoundedCornerShape(28.dp)).background(bg)) {
             if (art != null && !canvasLive) {
-                Image(art, null, Modifier.matchParentSize().blur(40.dp).alpha(.45f), contentScale = ContentScale.Crop)
+                com.umutk.pulse.features.SoftArt(art, 40.dp, Modifier.matchParentSize().alpha(.45f))
                 Box(Modifier.matchParentSize().background(SheetBg.copy(alpha = .82f)))
             }
             Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {

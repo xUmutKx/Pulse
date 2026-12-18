@@ -114,7 +114,8 @@ private fun CassetteBody(engine: MusicPlayerEngine, st: PlaybackState, library: 
         while (true) { pos = engine.positionMs; dur = engine.durationMs; delay(if (st.isPlaying) 200L else 800L) }
     }
     val turn by rememberInfiniteTransition(label = "reel").animateFloat(0f, 360f, infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart), label = "turn")
-    val spin = if (st.isPlaying) turn else 0f
+    // the reels' angle is read while drawing only: the deck does not compose again every frame while the tape runs
+    val spin = { if (st.isPlaying) turn else 0f }
     val progress = if (dur > 0) (pos / dur.toFloat()).coerceIn(0f, 1f) else 0f
     val leather = rememberTexture(Tex.LEATHER)
     Box(modifier.background(cas.main).drawBehind { drawRect(leather, alpha = .10f) }) {
@@ -200,7 +201,7 @@ private fun Toggle(icon: String, on: Boolean, onClick: () -> Unit) {
 
 /** The cassette drawn on a canvas: the cream body with its label strip, the window with the two reels, the tape between them. */
 @Composable
-private fun Cassette(track: Track?, spin: Float, progress: Float, modifier: Modifier) {
+private fun Cassette(track: Track?, spin: () -> Float, progress: Float, modifier: Modifier) {
     val cas = LocalCas.current
     val steel = rememberTexture(Tex.STEEL)
     BoxWithConstraints(modifier) {
@@ -253,7 +254,8 @@ private fun Cassette(track: Track?, spin: Float, progress: Float, modifier: Modi
             drawLine(tapeC, touch(rl, leftR, post1), post1, tw)
             drawLine(tapeC, post1, post2, tw)
             drawLine(tapeC, post2, touch(rr, rightR, post2), tw)
-            reel(rl, wh * .20f, spin, cas.ink); reel(rr, wh * .20f, spin, cas.ink)
+            val angle = spin()
+            reel(rl, wh * .20f, angle, cas.ink); reel(rr, wh * .20f, angle, cas.ink)
             // two guide posts
             for (gx in listOf(wx + ww * .36f, wx + ww * .64f)) { drawCircle(Color(0xFFB8B8B0), h * .014f, Offset(gx, wy + wh * .98f)); drawCircle(Color.Black.copy(alpha = .4f), h * .014f, Offset(gx, wy + wh * .98f), style = Stroke(h * .003f)) }
             // glass shine over the window
