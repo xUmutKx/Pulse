@@ -14,7 +14,7 @@ import java.nio.charset.CodingErrorAction
  */
 internal object ZipX {
     fun open(f: File): org.apache.commons.compress.archivers.zip.ZipFile =
-        org.apache.commons.compress.archivers.zip.ZipFile(f, "ISO-8859-1", false)
+        org.apache.commons.compress.archivers.zip.ZipFile(f, "ISO-8859-1", false, true)   // no local header read per entry on opening (thousands of seeks in a big APK)
 
     fun entries(z: org.apache.commons.compress.archivers.zip.ZipFile): List<ZipArchiveEntry> = java.util.Collections.list(z.entries)
 

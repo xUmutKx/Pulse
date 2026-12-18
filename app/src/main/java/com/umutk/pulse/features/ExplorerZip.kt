@@ -68,7 +68,7 @@ private const val ZC_ACT_CANCEL = "com.umutk.pulse.ZIP_CANCEL"
 enum class ZipState { RUNNING, DONE, FAILED, CANCELLED }
 
 /** One compression: [done] counts the bytes read so far out of [total]; [cancelled] stops it between reads. */
-class ZipJob(val id: Int, val name: String, val files: List<File>, val target: File, val total: Long, val kind: String = "zip", val password: String = "") {
+class ZipJob(val id: Int, val name: String, val files: List<File>, val target: File, @Volatile var total: Long, val kind: String = "zip", val password: String = "") {
     val done = MutableStateFlow(0L)
     val state = MutableStateFlow(ZipState.RUNNING)
     @Volatile var cancelled = false
@@ -96,10 +96,12 @@ object ZipJobs {
     /** Starts compressing [files] into [dir] as "[name].[kind]" (zip or 7z; a number is added when the name is taken). */
     fun start(ctx: Context, files: List<File>, name: String, dir: File, kind: String = "zip", splitBytes: Long = 0, password: String = ""): ZipJob {
         val c = ctx.applicationContext
-        val job = ZipJob(++seq, name, files, zipTarget(dir, name, kind), files.sumOf { sizeOf(it) }, kind, password)
+        // the size is measured in the background: walking a big folder on the main thread froze the app (ANR) before the zip began
+        val job = ZipJob(++seq, name, files, zipTarget(dir, name, kind), 0L, kind, password)
         list.value = list.value + job
         runCatching { ContextCompat.startForegroundService(c, Intent(c, ZipService::class.java)) }
         scope.launch {
+            job.total = runCatching { files.sumOf { sizeOf(it) } }.getOrDefault(0L)
             val failed = runCatching { zipWrite(job); if (splitBytes > 0) splitVolumes(job.target, splitBytes) { job.cancelled } }.exceptionOrNull()
             if (failed != null && failed !is ZipCancelled) {
                 job.error = "${failed.javaClass.simpleName}: ${failed.message ?: "-"}"

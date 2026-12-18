@@ -261,10 +261,19 @@ private fun walk(f: File, body: (AEntry, () -> InputStream) -> Unit) {
         return
     }
     when (kindOf(f)) {
-        "zip" -> if (ArchiveKeys.get(f) != null || isEncryptedZip(f)) zip4jWalk(f, body) else ZipX.open(f).use { z ->
-            for (e in ZipX.entries(z)) {
-                val p = norm(ZipX.name(e))
-                if (p.isNotEmpty()) body(AEntry(p, e.isDirectory, maxOf(e.size, 0), if (e.compressedSize >= 0) e.compressedSize else maxOf(e.size, 0), maxOf(e.time, 0))) { ZipX.stream(z, e) }
+        "zip" -> if (ArchiveKeys.get(f) != null || isEncryptedZip(f)) zip4jWalk(f, body) else {
+            // the phone's own zip reader first (fast, as before 2.7.6); the wider reader only for a zip it refuses (code-page names, Deflate64, LZMA...)
+            val plain = runCatching { ZipFile(f).use { z -> z.entries().toList().also { list -> list.forEach { it.name } } } }.getOrNull()
+            if (plain != null) ZipFile(f).use { z ->
+                for (e in z.entries().toList()) {
+                    val p = norm(e.name)
+                    if (p.isNotEmpty()) body(AEntry(p, e.isDirectory, maxOf(e.size, 0), if (e.compressedSize >= 0) e.compressedSize else maxOf(e.size, 0), maxOf(e.time, 0))) { z.getInputStream(e) }
+                }
+            } else ZipX.open(f).use { z ->
+                for (e in ZipX.entries(z)) {
+                    val p = norm(ZipX.name(e))
+                    if (p.isNotEmpty()) body(AEntry(p, e.isDirectory, maxOf(e.size, 0), if (e.compressedSize >= 0) e.compressedSize else maxOf(e.size, 0), maxOf(e.time, 0))) { ZipX.stream(z, e) }
+                }
             }
         }
         "tar" -> f.inputStream().buffered().use { tarWalk(it, body) }
@@ -305,12 +314,21 @@ internal data class ArchiveExtractOutcome(val message: String, val succeeded: Bo
  * inflating and the many small file creations on the phone's storage overlap), one reused buffer per thread, each folder made once, and
  * no path or date system call per file. A 100 MB APK of thousands of small files took half an hour one by one.
  */
-private fun zipExtractFast(f: File, dest: File, job: FileJob?): Pair<Int, Int> {
+private fun zipExtractFast(f: File, dest: File, job: FileJob?): Pair<Int, Int> =
+    // the phone's own zip reader, as before 2.7.6 (fast, and it does not freeze the phone); the wider one only for a zip it refuses
+    // (a zip it opens but with entries packed in ways it does not know, Deflate64 or LZMA, goes to the wide one at once)
+    if (runCatching { ZipFile(f).use { z -> z.entries().asSequence().all { it.method == ZipEntry.STORED || it.method == ZipEntry.DEFLATED } } }.getOrDefault(false))
+        try { zipExtractFastWith(f, dest, job, wide = false) } catch (x: java.util.zip.ZipException) { zipExtractFastWith(f, dest, job, wide = true) }
+    else zipExtractFastWith(f, dest, job, wide = true)
+
+private fun zipExtractFastWith(f: File, dest: File, job: FileJob?, wide: Boolean): Pair<Int, Int> {
     // the entries by their place in the zip's list: every thread opens the zip itself and finds the same list in the same order
-    val names = ZipX.open(f).use { z -> ZipX.entries(z).map { (ZipX.name(it) to it.isDirectory) } }
+    val names = if (wide) ZipX.open(f).use { z -> ZipX.entries(z).map { (ZipX.name(it) to it.isDirectory) } }
+        else ZipFile(f).use { z -> z.entries().toList().map { it.name to it.isDirectory } }
     val made = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     fun dir(d: File) { if (made.add(d.path)) d.mkdirs() }
     dir(dest)
+    val parents = java.util.concurrent.ConcurrentHashMap<String, File>()
     val files = ArrayList<Int>()
     names.forEachIndexed { ix, (name, isDir) ->
         val p = norm(name)
@@ -320,31 +338,46 @@ private fun zipExtractFast(f: File, dest: File, job: FileJob?): Pair<Int, Int> {
     }
     val count = java.util.concurrent.atomic.AtomicInteger()
     val skipped = java.util.concurrent.atomic.AtomicInteger()
-    val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
+    // a few threads, not six: more only fought over the storage, and the rest of the phone waited behind them
+    val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
     val chunks = files.indices.groupBy { it % threads }.values.map { ix -> ix.map { files[it] } }
     val errors = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
+    fun write(p: String, time: Long, few: Boolean, buf: ByteArray, open: () -> InputStream) {
+        // the folder part is worked out once per folder (no storage check for every file in it)
+        val cut = p.lastIndexOf('/')
+        val parent = if (cut < 0) dest else parents.getOrPut(p.substring(0, cut)) { safeOut(dest, p.substring(0, cut)).also { dir(it) } }
+        var out = File(parent, p.substring(cut + 1).map { if (it < ' ' || it in "\\:*?\"<>|") '_' else it }.joinToString("").trimEnd('.', ' ').ifEmpty { "_" }.take(200))
+        val o = try { java.io.FileOutputStream(out) } catch (x: java.io.FileNotFoundException) { out = safeOut(dest, p); out.parentFile?.let { dir(it) }; java.io.FileOutputStream(out) }
+        o.use { os -> open().use { i -> while (true) { val k = i.read(buf); if (k < 0) break; os.write(buf, 0, k); job?.done?.addAndGet(k.toLong()) } } }
+        if (few && time > 0) out.setLastModified(time)
+    }
     val pool = chunks.map { part ->
         Thread {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
             runCatching {
-                ZipX.open(f).use { z ->
-                    val all = ZipX.entries(z)
-                    val buf = ByteArray(128 * 1024)
+                val buf = ByteArray(128 * 1024)
+                fun each(body: (Int) -> Unit) {
                     for (ix in part) {
                         if (job?.cancelled == true || errors.get() != null) break
                         while (job?.paused == true && !job.cancelled) Thread.sleep(150)
-                        val e = all.getOrNull(ix) ?: continue
-                        val p = norm(names[ix].first)
                         // one entry that can not be read or written (a packing not known here, a name the storage refuses, a file where a folder is) is skipped, not the whole archive
-                        try {
-                            if (!ZipX.canRead(z, e)) { skipped.incrementAndGet(); continue }
-                            val out = safeOut(dest, p)
-                            out.parentFile?.let { dir(it) }
-                            ZipX.stream(z, e).use { i -> java.io.FileOutputStream(out).use { o ->
-                                while (true) { val k = i.read(buf); if (k < 0) break; o.write(buf, 0, k); job?.done?.addAndGet(k.toLong()) }
-                            } }
-                            if (part.size < 400 && e.time > 0) out.setLastModified(e.time)
-                            count.incrementAndGet()
-                        } catch (x: Exception) { skipped.incrementAndGet() }
+                        try { body(ix) } catch (x: Exception) { skipped.incrementAndGet() }
+                    }
+                }
+                if (wide) ZipX.open(f).use { z ->
+                    val all = ZipX.entries(z)
+                    each { ix ->
+                        val e = all[ix]
+                        if (!ZipX.canRead(z, e)) { skipped.incrementAndGet(); return@each }
+                        write(norm(names[ix].first), e.time, part.size < 400, buf) { ZipX.stream(z, e) }
+                        count.incrementAndGet()
+                    }
+                } else ZipFile(f).use { z ->
+                    val all = z.entries().toList()
+                    each { ix ->
+                        val e = all[ix]
+                        write(norm(names[ix].first), e.time, part.size < 400, buf) { z.getInputStream(e) }
+                        count.incrementAndGet()
                     }
                 }
             }.onFailure { errors.compareAndSet(null, it) }
@@ -997,6 +1030,8 @@ private suspend fun arcThumb(ctx: android.content.Context, f: File, path: String
             if (!out.isFile || out.length() == 0L) {
                 out.parentFile?.mkdirs()
                 val fast = kindOf(f) == "zip" && !isEncryptedZip(f) && runCatching {
+                    java.util.zip.ZipFile(f).use { z -> val e = z.getEntry(path); if (e == null) false else { z.getInputStream(e).use { i -> out.outputStream().use { i.copyTo(it) } }; true } }
+                }.getOrDefault(false) || kindOf(f) == "zip" && !isEncryptedZip(f) && runCatching {
                     ZipX.open(f).use { z -> val e = ZipX.entries(z).firstOrNull { norm(ZipX.name(it)) == path }; if (e == null) false else { ZipX.stream(z, e).use { i -> out.outputStream().use { i.copyTo(it) } }; true } }
                 }.getOrDefault(false)
                 if (!fast && !archiveExtractOne(f, path, out)) return@runCatching null

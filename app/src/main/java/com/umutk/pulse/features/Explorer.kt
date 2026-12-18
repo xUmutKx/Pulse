@@ -665,15 +665,16 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         // /data/data lists every installed app from PackageManager (root's ls shows only a few of them there)
         value = when {
             canRoot && dir.path == "/data/data" -> withContext(Dispatchers.IO) { AppDataFolders.list(ctx).map { RootFile(it.path, true) } }
-            canRoot && (dir.listFiles() == null || restricted) -> withContext(Dispatchers.IO) { exRootList(dir) { rootErr = it } }
+            canRoot && (restricted || withContext(Dispatchers.IO) { dir.listFiles() == null }) -> withContext(Dispatchers.IO) { exRootList(dir) { rootErr = it } }
             else -> null
         }
     }
     // the size of each folder here, measured one after the other in the background (shown under the name; the size sort uses it)
     val dirSizes by produceState(emptyMap<String, Long>(), here, refresh, viaRoot) {
-        val dirs = (viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { it.isDirectory && !it.path.startsWith("/data") && !it.path.contains("/Android/data") && !it.path.contains("/Android/obb") }
+        // read off the main thread: a folder filling up from an extraction answered slowly and froze the screen (ANR)
+        val dirs = withContext(Dispatchers.IO) { (viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { it.isDirectory && !it.path.startsWith("/data") && !it.path.contains("/Android/data") && !it.path.contains("/Android/obb") } }
         val acc = HashMap<String, Long>()
-        dirs.forEach { d -> ExDirSizes.cached(d)?.let { acc[d.path] = it } }
+        withContext(Dispatchers.IO) { dirs.forEach { d -> ExDirSizes.cached(d)?.let { acc[d.path] = it } } }
         value = acc.toMap()
         // the sizes are handed to the list a few at a time (each hand-over sorted and drew the whole folder again, which made a folder of many folders stutter)
         var last = android.os.SystemClock.uptimeMillis()
