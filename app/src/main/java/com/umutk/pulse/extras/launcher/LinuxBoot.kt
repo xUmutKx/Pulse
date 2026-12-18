@@ -1,0 +1,152 @@
+package com.umutk.pulse.extras.launcher
+
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.umutk.pulse.LaunchedVisible
+import com.umutk.pulse.PIcon
+import com.umutk.pulse.tr
+import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/** The start of a Linux look: Kali's own Plymouth splash, the console boot lines for the others. */
+@Composable
+internal fun LinuxBoot(lookId: String, onDone: () -> Unit) {
+    if (lookId == "kali" && KaliArt.bitmap(LocalContext.current, "plymouth/kali-logo.png") != null) KaliPlymouth(onDone) else TerminalBoot(onDone)
+}
+
+/**
+ * Kali's Plymouth theme, played as its kali.script does: on black, the blue outline bar rises behind the dragon-shaped window of the container, the
+ * dragon fades in after 30 %, the light flash runs over it between 80 and 90 %, and the dragon fades out at the end. A tap skips it.
+ */
+@Composable
+private fun KaliPlymouth(onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    val container = remember { KaliArt.bitmap(ctx, "plymouth/kali-logo-container.png") }
+    val logo = remember { KaliArt.bitmap(ctx, "plymouth/kali-logo.png") }
+    val outline = remember { KaliArt.bitmap(ctx, "plymouth/outline.png") }
+    val fade = remember { KaliArt.bitmap(ctx, "plymouth/kali-logo-fade.png") }
+    val p = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { p.animateTo(1f, tween(4200, easing = LinearEasing)); delay(150); onDone() }
+    Canvas(Modifier.fillMaxSize().background(Color.Black).clickable(remember { MutableInteractionSource() }, null) { onDone() }) {
+        if (container == null || logo == null || outline == null) return@Canvas
+        // the script's scale: the 400 px container a little under half the short side
+        val k = (minOf(size.width, size.height) * .45f / container.width).coerceAtMost(density * .75f)
+        val cx = size.width / 2 + logo.width * -0.13f * k; val cy = size.height / 2 + logo.height * -0.07f * k
+        fun at(b: ImageBitmap, y: Float = cy - b.height * k / 2, alpha: Float = 1f) {
+            if (alpha <= 0f) return
+            drawImage(b, IntOffset.Zero, IntSize(b.width, b.height), IntOffset((cx - b.width * k / 2).toInt(), y.toInt()), IntSize((b.width * k).toInt(), (b.height * k).toInt()), alpha = alpha.coerceIn(0f, 1f))
+        }
+        val a = p.value
+        val contTop = cy - container.height * k / 2
+        val range = (container.height - outline.height) * k
+        // 1 the outline bar (behind), 2 the container with the dragon-shaped window, 3 the flash, 4 the dragon
+        if (a < .9f) at(outline, contTop + range - range * (a / .9f))
+        at(container, alpha = if (a < 1f) 1f else 0f)
+        if (fade != null) at(fade, alpha = when { a >= .8f && a < .85f -> (a - .8f) / .05f; a >= .85f && a < .9f -> 1f - (a - .85f) / .05f; else -> 0f })
+        at(logo, alpha = if (a < .9f) minOf(a / .3f - 1f, 1f) else (1f - a) / .1f)
+    }
+}
+
+
+/**
+ * The sign-in screen of the Linux looks, as LightDM's GTK greeter draws it on Kali and Debian (Kali's lightdm-gtk-greeter.conf: the blurred wallpaper,
+ * the light top bar with the host, the clock as "18 Dec, 13:58" and power, the user picture and the password box in the middle). Also the lock screen.
+ */
+@Composable
+internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
+    val ctx = LocalContext.current
+    val d = distro(lookId)
+    val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    val bmp = remember(lookId, land) { val dm = ctx.resources.displayMetrics; LinuxWalls.bitmap(ctx, lookId, land, maxOf(dm.widthPixels, dm.heightPixels) / 2) }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedVisible(Unit) { while (true) { now = System.currentTimeMillis(); delay(10_000) } }
+    var pass by remember { mutableStateOf("") }
+    val host = when (lookId) { "kali" -> "kali"; "debian" -> "debian"; "ubuntu" -> "ubuntu"; else -> "mint" }
+    val light = Color(0xFFF6F6F7); val ink = Color(0xFF2E3036)
+    Box(Modifier.fillMaxSize().background(d.bg).clickable(remember { MutableInteractionSource() }, null) {}) {
+        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize().blur(18.dp), contentScale = ContentScale.Crop) else Box(Modifier.fillMaxSize().background(d.fallback))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .25f)))
+        // the indicator bar
+        Row(Modifier.fillMaxWidth().background(light.copy(alpha = .92f)).statusBarsPadding().height(28.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(host, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            PIcon("person", ink, 15.dp)
+            Spacer(Modifier.width(14.dp))
+            Text(SimpleDateFormat("d MMM, HH:mm", Locale.getDefault()).format(Date(now)), color = ink, fontSize = 13.sp)
+            Spacer(Modifier.width(14.dp))
+            PowerClick(onDone = {}, modifier = Modifier.size(24.dp)) { PIcon("power", ink, 15.dp) }
+        }
+        // the login window
+        Column(Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 360.dp).fillMaxWidth().shadow(18.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
+            .background(light).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(84.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF23252E)), contentAlignment = Alignment.Center) {
+                if (lookId == "kali") KaliPicture("panel-menu.png", 64.dp) { FlatRemixIcon("kali", 64.dp) } else PIcon("person", Color.White, 48.dp)
+            }
+            Text(host, color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.White).border(1.dp, if (pass.isEmpty()) Color(0xFFCDCED3) else d.accent, RoundedCornerShape(4.dp))
+                .padding(horizontal = 10.dp, vertical = 9.dp)) {
+                if (pass.isEmpty()) Text(tr("Password", "Parola"), color = Color(0xFF8A8D96), fontSize = 14.sp)
+                BasicTextField(pass, { pass = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 14.sp), cursorBrush = SolidColor(d.accent),
+                    visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { onUnlock() }))
+            }
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(d.accent).clickable { onUnlock() }.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                Text(tr("Log In", "Oturum Aç"), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+    }
+}
