@@ -166,6 +166,8 @@ fun DesktopWindowLayer(lookId: String, bottom: Dp) {
         DesktopWindows.list.filter { !it.min }.forEach { w -> key(w.id) { DesktopWindowFrame(w, skin, lookId, maxWidth, maxHeight) } }
         // the minimised windows wait on the taskbar (TaskbarWindows); with the taskbar hidden they wait as small chips along the bottom
         TaskView()
+        // the snap layouts panel and the snap assist (Windows looks)
+        WinSnapLayer(lookId, maxWidth, maxHeight)
         val mins = DesktopWindows.list.filter { it.min }
         if (!LauncherPrefs.dockShown && mins.isNotEmpty()) Row(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             mins.forEach { w ->
@@ -237,7 +239,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             if (w.route != w.start) Box(Modifier.size(28.dp).clickable { w.route = w.start }, contentAlignment = Alignment.Center) { PIcon("back", skin.titleInk, 16.dp) }
             Text(w.title, color = skin.titleInk, fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), textAlign = linuxTitleAlign(skin))
-            Caption(skin, 0) { DesktopWindows.minimize(w) }; Caption(skin, 1) { w.max = !w.max }; Caption(skin, 2) { DesktopWindows.close(w) }
+            Caption(skin, 0) { DesktopWindows.minimize(w) }; SnapCaption(skin, w); Caption(skin, 2) { DesktopWindows.close(w) }
         }
         Box(Modifier.weight(1f).fillMaxWidth().background(when {
             // a tool that tints itself (Windows 7 Explorer, Windows 11 Settings) gets a bare body; every other tool's body is see-through too, over the blurred desktop
