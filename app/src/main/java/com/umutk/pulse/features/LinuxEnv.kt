@@ -28,7 +28,8 @@ internal object LinuxEnv {
 
     /** Whether this build has PRoot (the APK's native part was built). */
     fun supported(c: Context) = proot(c).isFile && lib(c, "libproot_loader.so").isFile
-    fun ready(c: Context) = File(base(c), ".ready").isFile && File(prefix(c), "bin/bash").isFile
+    // a system set up by the other build (64-bit vs 32-bit) can't run here, so it counts as not set up and is installed again
+    fun ready(c: Context) = File(base(c), ".ready").let { it.isFile && it.readText().trim().let { a -> a.isEmpty() || a == TermPkg.arch() } } && File(prefix(c), "bin/bash").isFile
 
     var busy by mutableStateOf(false)
         private set
@@ -47,6 +48,8 @@ internal object LinuxEnv {
         put("PROOT_TMP_DIR", File(c.cacheDir, "proot").apply { mkdirs() }.path)
         // talloc sits beside PRoot ($ORIGIN in its run path); Android 6 and older don't read $ORIGIN
         if (android.os.Build.VERSION.SDK_INT < 24) put("LD_LIBRARY_PATH", c.applicationInfo.nativeLibraryDir)
+        // the old 32-bit phones' kernels often break PRoot's seccomp shortcut (programs hang or die at once); the slow, safe path there
+        if (!android.os.Process.is64Bit()) put("PROOT_NO_SECCOMP", "1")
     }
 
     /**

@@ -196,6 +196,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "linux:settings") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxSettingsManager()
         (id.startsWith("linux:settings:")) && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxSettingsManager(id.removePrefix("linux:settings:"))
         (id == "page:pointer") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.PointerSettingsPage()
+        (id == "page:buddy") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DeskBuddySettingsPage()
         (id == "win:devmgmt") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DeviceManagerWindow()
         (id == "win:eventvwr") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.EventViewerWindow()
         (id == "win:diskmgmt") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DiskManagementWindow()

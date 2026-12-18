@@ -287,6 +287,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         LxItem("tune", tr("Widgets…", "Pencere öğeleri…")) { onClose(); HomeSheetState.sheet = true }
         LxItem("settings", tr("Settings Manager", "Ayarlar yöneticisi"), flat = "settings") { onClose(); openLinuxSettings(ctx, lookId) }
         LxItem("pointer", tr("Mouse and Touchpad…", "Fare ve dokunmatik yüzey…")) { onClose(); DesktopWindows.open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey")) }
+        LxItem("pointer", tr("Desktop assistant…", "Masaüstü asistanı…")) { onClose(); DesktopWindows.open("page:buddy", tr("Desktop assistant", "Masaüstü asistanı")) }
         LxSep()
         LxItem("sort", tr("Distribution", "Dağıtım"), more = true, open = sub == "distro") { toggle("distro") }
         if (sub == "distro") LxSub {

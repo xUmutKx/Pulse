@@ -20,8 +20,11 @@ internal object TermPkg {
 
     class Pkg(val name: String, val version: String, val depends: List<List<String>>, val file: String, val size: Long, val sha: String, val desc: String)
 
+    /** The packages must match the app's own process, not the phone: the 32-bit build (or a phone with a 32-bit Android) runs
+     *  32-bit PRoot and linker, so it needs "arm"/"i686" packages even on a 64-bit processor. */
     fun arch(): String? {
-        val abis = android.os.Build.SUPPORTED_ABIS.toList()
+        val b64 = android.os.Process.is64Bit()
+        val abis = (if (b64) android.os.Build.SUPPORTED_64_BIT_ABIS else android.os.Build.SUPPORTED_32_BIT_ABIS).toList()
         return when {
             "arm64-v8a" in abis -> "aarch64"
             "x86_64" in abis -> "x86_64"
@@ -69,7 +72,20 @@ internal object TermPkg {
         } catch (e: Throwable) { out("pkg: the list could not be read (${e.message ?: e.javaClass.simpleName})\n"); false }
     }
 
+    /** Packages installed by the other build (64-bit vs 32-bit) can't run in this one: they are cleared once, with the list. */
+    private fun sameArch(c: Context) {
+        val mark = File(base(c), "arch"); val a = arch() ?: return
+        if (mark.isFile && mark.readText().trim() == a) return
+        // no mark yet (set up before this check): the first program's ELF class (32/64-bit) tells which build installed it
+        val wrong = if (mark.isFile) true else File(prefix(c), "bin").listFiles()?.asSequence()?.filter { it.isFile }
+            ?.mapNotNull { f -> runCatching { f.inputStream().use { i -> val h = ByteArray(5); if (i.read(h) == 5 && h[0] == 0x7f.toByte() && h[1] == 'E'.code.toByte()) h[4].toInt() else null } }.getOrNull() }
+            ?.firstOrNull()?.let { (it == 2) != android.os.Process.is64Bit() } ?: false
+        if (wrong) { prefix(c).deleteRecursively(); indexFile(c).delete(); File(lists(c), "installed").delete(); cache = null }
+        base(c).mkdirs(); mark.writeText(a)
+    }
+
     private fun index(c: Context, out: (String) -> Unit): Map<String, Pkg>? {
+        sameArch(c)
         cache?.let { return it }
         val f = indexFile(c)
         // a list older than a week is read again

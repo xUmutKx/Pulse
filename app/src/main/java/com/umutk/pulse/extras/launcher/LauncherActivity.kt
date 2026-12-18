@@ -128,6 +128,8 @@ class LauncherActivity : ComponentActivity() {
             LookHost(lookId = if (look.id == "terminal" || look.id in LINUX_LOOKS) "amoled" else look.id) { th ->
                 WindowsCursor(look.id) {
                 key(look.id) { CompositionLocalProvider(LocalLauncherEdge provides edge) { LauncherRoot(look, apps) } }
+                // the desktop assistant (off until it is turned on) lives over the Windows and Linux desktops, under the pointer
+                if (DeskPointer.on(look.id)) DeskBuddyLayer(look.id)
                 }
                 // the looks that boot start like what they imitate (once per launcher process): a Windows desktop with its boot screen and sign-in screen, the Terminal like a Linux
                 // machine, Windows Phone with its own start
