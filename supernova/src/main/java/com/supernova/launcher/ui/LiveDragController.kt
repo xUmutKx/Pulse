@@ -842,6 +842,28 @@ class LiveDragController(
     // What the drag layer carries: an icon drawn at the size it is seen (the
     // picture starts exactly over it), a widget's own frame, or a picker
     // preview scaled to the cells it will take.
+    // A widget's picture. Many widgets draw hardware bitmaps, which a
+    // software canvas (drawToBitmap) refuses with an exception: the widget
+    // then had no picture, so a hold showed its menu and the drag never
+    // started. Those are recorded and drawn through a hardware picture,
+    // and a widget that still cannot be drawn lifts as a plain card of its
+    // size, so the drag always starts.
+    private fun widgetSnapshot(anchor: View): android.graphics.Bitmap {
+        runCatching { return anchor.drawToBitmap() }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            runCatching {
+                val picture = android.graphics.Picture()
+                anchor.draw(picture.beginRecording(anchor.width, anchor.height))
+                picture.endRecording()
+                return android.graphics.Bitmap.createBitmap(picture)
+                    .copy(android.graphics.Bitmap.Config.ARGB_8888, false)
+            }
+        }
+        return android.graphics.Bitmap.createBitmap(anchor.width, anchor.height, android.graphics.Bitmap.Config.ARGB_8888).apply {
+            eraseColor(context.getColor(R.color.textSecondary) and 0x00FFFFFF or 0x66000000)
+        }
+    }
+
     private fun dragPicture(anchor: View, payload: DragPayload): DragPicture? = when (payload) {
         // Drawn at least at the desktop's icon size, where it is going: a
         // pill's 22dp icon, lifted at its own size, was blown up about twice
@@ -868,7 +890,7 @@ class LiveDragController(
                     // corner radius is cut into the picture by hand.
                     val radius = context.dp(viewModel.state.value.prefs.widgetCornerRadius).toFloat()
                     runLogged("draw drag picture") {
-                        DragPicture(roundedCorners(anchor.drawToBitmap(), radius), anchor.screenRect())
+                        DragPicture(roundedCorners(widgetSnapshot(anchor), radius), anchor.screenRect())
                     }
                         .getOrNull()
                 } else {
