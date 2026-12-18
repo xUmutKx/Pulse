@@ -357,17 +357,14 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "apps" to tr("Launcher: four Linux looks, Kali Linux, Debian, Ubuntu and Linux Mint, with desktop icons, free widgets, windows and each distro's own apps.", "Launcher: dört Linux görünümü; Kali Linux, Debian, Ubuntu ve Linux Mint; masaüstü simgeleri, serbest widget'lar, pencereler ve her dağıtımın kendi uygulamaları."),
-    "star" to tr("Pulse AI: LiteRT-LM with Gemma 4 E2B and E4B, GPU first; models live in one folder and deleting one asks first.", "Pulse AI: LiteRT-LM ile Gemma 4 E2B ve E4B, önce GPU; modeller tek klasörde, silmeden önce soruyor."),
-    "folder" to tr("Files: delete with root or Shizuku when needed, no bin question, ⋮ on every file in columns, ✕ on the paste bar, safe folder copy, hidden locked folders.", "Dosyalar: gerekince root veya Shizuku ile silme, çöp sorusu yok, sütunlarda her dosyada ⋮, yapıştır çubuğunda ✕, güvenli klasör kopyalama, gizlenebilen kilitli klasörler."),
-    "globe" to tr("Maps: White, Dark (AMOLED), Satellite and Google up front; İstanbul rail lines on the map and transit trips with transfers.", "Haritalar: önde Beyaz, Karanlık (AMOLED), Uydu ve Google; haritada İstanbul raylı sistem hatları ve aktarmalı toplu taşıma rotası."),
-    "music" to tr("Music: Play with nothing loaded shuffles the library; lyrics share at the playing line with blur or flat colours; lyrics and covers into FLAC too.", "Müzik: boşken Oynat kütüphaneyi karışık çalıyor; söz paylaşımı çalan satırda, bulanık ya da düz renk; söz ve kapak FLAC'a da yazılıyor."),
-    "copy" to tr("Screenshot toolbar: copy the text of the picture, a long capture's whole page included.", "Ekran görüntüsü çubuğu: görüntüdeki metni kopyala, uzun görüntünün tüm sayfası dahil."),
-    "apps" to tr("Edge panel: live tiles for water, stopwatch and timer; counters go back to zero from the item's menu.", "Kenar paneli: su, kronometre ve zamanlayıcı canlı kutuları; sayaçlar öğenin menüsünden sıfırlanıyor."),
-    "keyboard" to tr("Keyboard: a code that comes by SMS shows on the bar at once, one tap types it; the e-mail address used most stays first; Ctrl+A in terminals.", "Klavye: SMS ile gelen kod hemen çubukta, tek dokunuşla yazılıyor; en çok kullanılan e-posta başta; terminallerde Ctrl+A."),
-    "search" to tr("YTX: search shows \"Did you mean\" or the corrected word.", "YTX: aramada \"Bunu mu demek istediniz\" ya da düzeltilmiş kelime."),
-    "calendar" to tr("Calendar: Turkey's special days, kandils and arefe included.", "Takvim: kandiller ve arefe dahil Türkiye'nin özel günleri."),
-)/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
+    "globe" to tr("Maps: Google photos, reviews, hours and menu of a place inside the map; start from another place and add stops on the way.", "Haritalar: mekanın Google fotoğrafları, yorumları, saatleri ve menüsü harita içinde; başka bir yerden başlama ve yola durak ekleme."),
+    "globe" to tr("Maps: AMOLED black and Storybook maps (hills, flowers and bugs); a pinch let go keeps zooming; turn-by-turn steps.", "Haritalar: AMOLED siyah ve Masal haritaları (tepeler, çiçekler, böcekler); bırakılan yakınlaştırma kayarak sürüyor; adım adım yol tarifi."),
+    "apps" to tr("Launcher: Flat Remix icons and a Dolphin-style file manager in the Linux looks; Uninstall in the long-press menu.", "Launcher: Linux görünümlerinde Flat Remix simgeleri ve Dolphin tarzı dosya yöneticisi; basılı tutma menüsünde Kaldır."),
+    "keyboard" to tr("Keyboard: after Ctrl+A the bar shows copy, cut, paste, delete, translate, search and deselect; typing in the fancy-font box works again.", "Klavye: Ctrl+A sonrası çubukta kopyala, kes, yapıştır, sil, çevir, ara ve seçimi bırak; farklı yazı tipleri kutusuna yazma düzeldi."),
+    "mic" to tr("Voice recorder: share recordings, one or several; new ones go to the Recordings folder.", "Ses kaydedici: kayıtları tek tek ya da toplu paylaş; yenileri Recordings klasörüne gidiyor."),
+)
+
+/** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
 @Composable
 fun WhatsNew(onDone: () -> Unit) {
     val ctx = LocalContext.current

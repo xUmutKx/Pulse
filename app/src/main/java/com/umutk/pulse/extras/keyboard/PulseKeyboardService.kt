@@ -1916,7 +1916,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.clipQuery?.let { if (st.panel == "clip") { st.clipQuery = it + s; return } }
         if (st.panel == "vault") { if (s.all { ch -> ch.isLetterOrDigit() || ch in "@.-_ " }) { st.vaultQuery += s; refreshVault() }; return }
         if (st.trans) { st.transIn += s; scheduleTrans(); return }
-        if (st.artOn) { st.artIn += s; return }
+        if (artTyping()) { st.artIn += s; return }
         // another digit set (a setting): the digit keys type its digits
         if (s.length == 1 && s[0] in '0'..'9' && KeyboardPrefs.numerals != "latin" && !st.plain && !st.numpad) { finishWord("", false); c.commitText(KbNumerals.map(s, KeyboardPrefs.numerals), 1); afterText(); return }
         if (s.length == 1) termKey(s[0])
@@ -2505,6 +2505,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun space() {
         endFlash()
         val c = currentInputConnection ?: return
+        // the text-and-art box takes the space before anything touches the app's field
+        if (artTyping()) { st.artIn += " "; return }
         termKey(' ')
         captureEmail(c); commitNumber(); learnLink(c)
         st.emojiQuery?.let { if (st.panel == "emoji") { if (it.isNotEmpty() && !it.endsWith(" ")) st.emojiQuery = "$it "; return } }
@@ -2513,7 +2515,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.clipQuery?.let { if (st.panel == "clip") { if (it.isNotEmpty() && !it.endsWith(" ")) st.clipQuery = "$it "; return } }
         if (st.panel == "vault") return
         if (st.trans) { if (st.transIn.isNotEmpty() && !st.transIn.endsWith(" ")) st.transIn += " "; return }
-        if (st.artOn) { st.artIn += " "; return }
         val now = SystemClock.uptimeMillis()
         if (word.isEmpty() && lastWasSpace && KeyboardPrefs.quickPeriod && !st.plain && now - spaceTap < 600) {
             val before = c.getTextBeforeCursor(2, 0)
@@ -2547,6 +2548,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (st.clipQuery != null && st.panel == "clip") return
         if (st.panel == "vault") return
         if (st.trans) { transOp("apply"); return }
+        if (artTyping()) return
         captureEmail(c); commitNumber()
         runCatching { trackLogin() }
         // Enter (send) ends the word as it stands: only the space key mends a word; a correction still being worked out for an earlier word is dropped
@@ -2560,6 +2562,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         afterText()
     }
 
+    /**
+     * The keys write into the text-and-art box: while its page is on screen, or while its own keys are up. The keys' screen is
+     * checked from the state itself, because the page it replaces can clear [KbState.artOn] after the keys' screen has set it.
+     */
+    private fun artTyping() = st.artOn || (st.artKeys && st.panel == "emoji" && st.emojiTab == 11 && st.emojiQuery == null)
+
     override fun backspace() {
         endFlash()
         val c = currentInputConnection ?: return
@@ -2570,7 +2578,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.clipQuery?.let { if (st.panel == "clip") { st.clipQuery = it.dropLast(1); return } }
         if (st.panel == "vault") { st.vaultQuery = st.vaultQuery.dropLast(1); refreshVault(); return }
         if (st.trans && st.transIn.isNotEmpty()) { st.transIn = st.transIn.dropLast(1); scheduleTrans(); return }
-        if (st.artOn) { if (st.artIn.isNotEmpty()) st.artIn = st.artIn.dropLast(1); return }
+        if (artTyping()) { if (st.artIn.isNotEmpty()) st.artIn = st.artIn.dropLast(1); return }
         lastWasSpace = false
         numPending = null
         lastGlide?.let { g ->
@@ -3132,6 +3140,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun deleteWord() {
         val c = currentInputConnection ?: return
+        if (artTyping()) { st.artIn = st.artIn.trimEnd().dropLastWhile { !it.isWhitespace() }; return }
         finishWord("", false); lastGlide = null; lastCorrection = null
         feedback()
         // a terminal gives no text before the cursor, so the word is taken back by key events: the letters just typed one by one, else Ctrl+W (the shell's word delete)
@@ -3164,16 +3173,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         afterText()
     }
 
-    override fun quickDeleteStart() { finishWord("", false); anchor = selEnd; st.selecting = true }
+    override fun quickDeleteStart() { if (artTyping()) return; finishWord("", false); anchor = selEnd; st.selecting = true }
 
     override fun quickDelete(chars: Int) {
         val c = currentInputConnection ?: return
+        if (artTyping()) return
         val from = (anchor - chars).coerceAtLeast(0)
         c.setSelection(from, anchor)
     }
 
     override fun quickDeleteEnd(apply: Boolean) {
         val c = currentInputConnection ?: return
+        if (artTyping()) { if (apply) st.artIn = st.artIn.trimEnd().dropLastWhile { !it.isWhitespace() }; return }
         if (apply) {
             // a whole word swiped away: it counts like a word deleted letter by letter, so the next word typed in its place can teach the slip
             c.getSelectedText(0)?.toString()?.takeIf { it.length in 3..30 && it.all { ch -> ch.isLetter() || ch == '\'' } }?.let { if (peak == null) peak = it }
@@ -3740,6 +3751,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun typeRaw(s: String) {
         val c = currentInputConnection ?: return
+        if (artTyping()) { st.artIn += s; return }
         finishWord("", false)
         c.commitText(s, 1)
         lastWasSpace = false
@@ -3757,6 +3769,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val c = currentInputConnection ?: return
         val found = dictCodes(st.lang).flatMap { KeyboardDictionary.glide(it, letters, 4) }.distinct().take(4)
         if (found.isEmpty()) return
+        // a word swiped in the text-and-art box goes into the box, never into the app's field
+        if (artTyping()) { val w = if (st.shift > 0) found[0].replaceFirstChar { it.titlecase(lang.locale) } else found[0]; st.artIn += (if (st.artIn.isNotEmpty() && !st.artIn.endsWith(" ")) " " else "") + w + " "; if (st.shift == 1) st.shift = 0; return }
         finishWord(" ", true)
         // a word swiped right after another is a new word
         val before = c.getTextBeforeCursor(1, 0)?.toString().orEmpty()

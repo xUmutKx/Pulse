@@ -2583,9 +2583,11 @@ private fun SymbolPage(th: KbTheme, act: KbActions, st: KbState, fams: List<Keyb
         val wide = fam?.id == "Patterns" || textArt
         // the text and art page: your own text in every style, the picture-to-ASCII tool, then the ASCII pictures
         // the keys type into the text box only while this page is the one on screen (a neighbouring page is composed too)
+        // only the art page itself switches it: a neighbouring page (composed too) leaves it alone, so it can not turn it off
         androidx.compose.runtime.DisposableEffect(textArt, st.emojiTab, st.panel) {
-            st.artOn = textArt && st.emojiTab == 11 && st.panel == "emoji"
-            onDispose { st.artOn = false }
+            val on = textArt && st.emojiTab == 11 && st.panel == "emoji"
+            if (on) st.artOn = true
+            onDispose { if (on) st.artOn = false }
         }
         if (textArt) TextAndArtPage(subs.getOrNull(sub)?.second.orEmpty(), th, st)
         else if (wide) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
