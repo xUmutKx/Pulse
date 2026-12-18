@@ -2286,9 +2286,24 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             .map { it to KeyboardDictionary.lexScore(code, it.word) }.filter { it.second >= MULTI_MIN_SCORE }
             .map { (c, lx) -> c.word to lx - 3f * c.cost }
             .sortedByDescending { it.second }.distinctBy { it.first }.take(2).toList()
-        val best = ranked.firstOrNull() ?: return null
+        // WM Keyboard's engine, given three edits on a long word, reads the same slips another way ("isiyyprum" -> "istiyorum", "bilnyşorum" -> "biliyorum"):
+        // when both name the same word it is taken even with a smaller lead; when Pulse's finds none, WM's clear winner is
+        val deep = wmDeep(lw)
+        val best = ranked.firstOrNull() ?: return deep
+        if (deep == best.first) return best.first
         if (ranked.size > 1 && best.second - ranked[1].second < MULTI_MARGIN) return null
         return best.first
+    }
+
+    /** WM's best reading of [lw] with two or three slips: a common listed word, at most a letter longer or shorter, ahead of the next by [MULTI_MARGIN]. */
+    private fun wmDeep(lw: String): String? {
+        val wm = WmFix.searchDeep(KeyboardLayouts.dict(st.lang), lw, 3, if (lw.length >= 8) 3 else 2)
+        val top = wm.firstOrNull() ?: return null
+        if (top.word == lw || top.edits < 2 || kotlin.math.abs(top.word.length - lw.length) > 1 || ' ' in top.word) return null
+        if (wm.getOrNull(1)?.let { top.score - it.score < MULTI_MARGIN } == true) return null
+        if (KeyboardDictionary.isBanned(top.word) || KeyboardDictionary.rejectCount(lw, top.word) >= KeyboardPrefs.undoToKeep) return null
+        if (KeyboardDictionary.lexScore(st.lang, top.word) < MULTI_MIN_SCORE) return null
+        return top.word
     }
 
     private fun shortFix(lt: String, lf: String): Boolean {
