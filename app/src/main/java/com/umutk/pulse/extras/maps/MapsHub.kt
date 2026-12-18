@@ -114,6 +114,16 @@ fun MapsHub(back: () -> Unit) {
         }
         return
     }
+    // an APK built without the map's native library shows a message instead of crashing (issue #146)
+    val mapLib = remember { runCatching { System.loadLibrary("maplibre") }.isSuccess }
+    if (!mapLib) {
+        BackHandler { back() }
+        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            PIcon("location", T.sub, 48.dp)
+            Text(tr("The map is not part of this app. Pulse Maps has it.", "Harita bu uygulamada yok. Pulse Maps'te var."), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp))
+        }
+        return
+    }
     val ctx = LocalContext.current
     val sp = remember { ctx.getSharedPreferences("maps", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
