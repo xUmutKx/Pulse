@@ -12,7 +12,7 @@ import java.io.File
  */
 internal object SubStore {
     private fun sp(c: Context) = c.getSharedPreferences("video_sub_saved", Context.MODE_PRIVATE)
-    private fun dir(c: Context) = File(c.filesDir, "subs").also { it.mkdirs() }
+    private fun dir(c: Context) = com.umutk.pulse.BigFiles.dir(c, "subs").also { it.mkdirs() }
 
     /** Copies the subtitle at [src] for [v]; returns the kept file's address (null when it could not be read). */
     fun save(c: Context, v: VideoItem, src: Uri, name: String): Uri? = runCatching {

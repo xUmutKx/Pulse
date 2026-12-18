@@ -93,7 +93,7 @@ object Tekulas {
     private const val DAY = 24 * 3600_000L
     private val TZ: TimeZone = TimeZone.getTimeZone("Europe/Istanbul")
     @Volatile private var dir: File? = null
-    fun init(c: Context) { if (dir == null) dir = File(c.applicationContext.filesDir, "transit").apply { mkdirs() } }
+    fun init(c: Context) { if (dir == null) dir = com.umutk.pulse.BigFiles.dir(c.applicationContext, "transit").apply { mkdirs() } }
 
     /** A line as the operator lists it. [kind]: "bus" (a town's numbered lines) or "minibus" (between towns and villages). */
     class TLine(val id: Int, val name: String) { val kind = kindOf(name); val short = shortOf(name) }
@@ -542,7 +542,7 @@ object TransitMap {
 @Composable
 fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    remember { Tekulas.init(ctx); Iett.init(ctx); MapNav.cityDir = java.io.File(ctx.filesDir, "transit"); 0 }
+    remember { Tekulas.init(ctx); Iett.init(ctx); MapNav.cityDir = com.umutk.pulse.BigFiles.dir(ctx, "transit"); 0 }
     // on the black look the sheet is a shade lighter than the map, so it stands apart from it
     val bg = if (amoled) Color(0xFF1A1A1A) else T.panel
     val center = remember { map?.cameraPosition?.target }

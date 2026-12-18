@@ -113,7 +113,7 @@ object LinuxWalls {
     private fun name(id: String) = if (id == "linuxmint") "mint" else id
     fun file(c: Context, id: String, land: Boolean, i: Int = LauncherPrefs.wallIndex(id).coerceIn(0, count(id) - 1)) =
         // linuxwalls3: the upright pictures were redone (no blur, the logo and text whole), so they are fetched again
-        java.io.File(c.filesDir, "linuxwalls3/" + name(id) + (if (i > 0) "_$i" else "") + (if (land) "_land" else "") + ".webp")
+        java.io.File(com.umutk.pulse.BigFiles.dir(c, "linuxwalls3"), name(id) + (if (i > 0) "_$i" else "") + (if (land) "_land" else "") + ".webp")
     fun has(id: String) = id in HAS
 
     /** Fetches the look's two pictures (of picture [i]) when they are not there yet (quietly; the gradient shows meanwhile). */

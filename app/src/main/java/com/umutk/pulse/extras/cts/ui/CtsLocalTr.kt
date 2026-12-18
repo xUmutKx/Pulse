@@ -100,7 +100,7 @@ internal object CtsLocalTr {
             if (System.currentTimeMillis() - failedAt < 10 * 60_000L) return false
             val c = runCatching { Class.forName("android.app.ActivityThread").getMethod("currentApplication").invoke(null) as Context? }.getOrNull() ?: return false
             val abi = android.os.Build.SUPPORTED_ABIS.firstOrNull { it in SHA } ?: return false
-            val dir = java.io.File(c.filesDir, "trlib").apply { mkdirs() }
+            val dir = com.umutk.pulse.BigFiles.dir(c, "trlib").apply { mkdirs() }
             val so = java.io.File(dir, "libtranslate_jni.so")
             return runCatching {
                 if (!so.isFile || sha256(so) != SHA[abi]) {

@@ -11,7 +11,9 @@ import java.io.File
  */
 object BigFiles {
     /** The folders (by their old name under filesDir) that are kept outside app data. */
-    val NAMES = listOf("canvas_clips", "artist_art", "music_covers", "cover_backup", "gamehub", "htmlgames")
+    val NAMES = listOf("canvas_clips", "artist_art", "music_covers", "cover_backup", "gamehub", "htmlgames",
+        // downloaded assets: Linux wallpapers, offline maps and their styles, city transit networks, the Turkish word library, subtitles
+        "linuxwalls3", "maps", "transit", "trlib", "subs")
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("big_files", Context.MODE_PRIVATE)
 

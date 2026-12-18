@@ -123,7 +123,7 @@ object MapSources {
      */
     fun styleUri(c: Context, s: MapSource, amoled: Boolean): String {
         if (s.vectorUrl != null) return s.vectorUrl
-        val dir = File(c.filesDir, "maps/styles").apply { mkdirs() }
+        val dir = File(com.umutk.pulse.BigFiles.dir(c, "maps"), "styles").apply { mkdirs() }
         val f = File(dir, "${s.id}${if (amoled) "_k" else ""}.json")
         val tiles = resolved[s.id] ?: s.tiles
         // a photo map is asked one zoom level deeper than its size on screen (128 px tiles): every pixel of the photo stays sharp on a
