@@ -73,12 +73,12 @@ fun RecentScreen(onOpen: (File) -> Unit, onClose: () -> Unit, onLong: (File) -> 
 
     Column(Modifier.fillMaxSize().background(T.panel)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(40.dp).clickable { onClose() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 24.dp) }
+            Box(Modifier.size(40.dp).clickable { onClose() }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("back", T.text, 24.dp) }
             Text(tr("Recent", "Son"), Modifier.padding(start = 4.dp).weight(1f), color = T.text, fontSize = 18.sp)
             Box {
-                Box(Modifier.size(40.dp).clickable { filterMenu = true }, contentAlignment = Alignment.Center) { PIcon("filter", if (filt != "all") com.umutk.pulse.Look.accent else T.text, 22.dp) }
+                Box(Modifier.size(40.dp).clickable { filterMenu = true }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("filter", if (filt != "all") com.umutk.pulse.Look.accent else T.text, 22.dp) }
                 com.umutk.pulse.ThemedMenu(filterMenu, { filterMenu = false }) {
-                    RECENT_KINDS.forEach { (id, label, ic) -> com.umutk.pulse.ThemedMenuItem(label, { filt = id; filterMenu = false }, iconKey = ic, checked = filt == id) }
+                    RECENT_KINDS.forEach { (id, label, ic) -> com.umutk.pulse.ThemedMenuItem(label, { filt = id; filterMenu = false }, leading = { com.umutk.pulse.features.FilesIc(ic, com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) }, checked = filt == id) }
                 }
             }
         }

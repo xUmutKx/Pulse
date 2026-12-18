@@ -128,7 +128,7 @@ object FilesLock {
 @Composable
 fun LockBadge(f: File, size: Dp = 16.dp, modifier: Modifier = Modifier) {
     if (!FilesLock.isLocked(f.path)) return
-    Box(modifier.size(size).clip(CircleShape).background(Color.Black.copy(alpha = .75f)), contentAlignment = Alignment.Center) { PIcon("lock", Color.White, size * .66f) }
+    Box(modifier.size(size).clip(CircleShape).background(Color.Black.copy(alpha = .75f)), contentAlignment = Alignment.Center) { FilesIc("lock", Color.White, size * .66f) }
 }
 
 /** How a file or folder is hidden: 0 Pulse Files only (name kept), 1 galleries and players (".nomedia", name kept), 2 every app (a dot before the name). */

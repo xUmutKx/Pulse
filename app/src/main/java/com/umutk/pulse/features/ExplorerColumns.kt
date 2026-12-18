@@ -114,9 +114,9 @@ internal fun ExColumnsPane(
         // the way to here, as one pill; each part opens that folder
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             // the places drawer and the search live in this row (no separate top row above it: the height is kept for the files)
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onMenu() }, contentAlignment = Alignment.Center) { PIcon(if (T.id in setOf("win95", "xp", "win7")) "openFolder" else "menu", T.text, 22.dp) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onMenu() }, contentAlignment = Alignment.Center) { FilesIc(if (T.id in setOf("win95", "xp", "win7")) "openFolder" else "menu", T.text, 22.dp) }
             // back: up one folder, at the top back to the list view
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { onBack() }, contentAlignment = Alignment.Center) { FilesIc("back", T.text, 22.dp) }
             Row(Modifier.weight(1f).clip(RoundedCornerShape(if (T.id == "win95") 0.dp else if (T.material) 50.dp else 5.dp)).background(if (T.id == "win11") Look.accent.copy(alpha = .16f) else T.panel).horizontalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 chain.forEachIndexed { i, f ->
                     val last = i == chain.lastIndex
@@ -132,7 +132,7 @@ internal fun ExColumnsPane(
             val ic = if (small) 16.dp else 20.dp; val hit = if (small) 30.dp else 34.dp
             // the search lives in the bottom bar (no second one up here); the filter and sort menu opens under its own button
             Box {
-                Box(Modifier.size(hit).clickable { onFilter() }, contentAlignment = Alignment.Center) { PIcon("filter", if (filter != "all") Look.accent else T.text, ic) }
+                Box(Modifier.size(hit).clickable { onFilter() }, contentAlignment = Alignment.Center) { FilesIc("filter", if (filter != "all") Look.accent else T.text, ic) }
                 sortMenuUi()
             }
             var viewMenu by remember { mutableStateOf(false) }
@@ -144,7 +144,7 @@ internal fun ExColumnsPane(
                 }
             }
             Box {
-                Box(Modifier.size(hit).clickable { onMore() }, contentAlignment = Alignment.Center) { PIcon("more", T.text, ic) }
+                Box(Modifier.size(hit).clickable { onMore() }, contentAlignment = Alignment.Center) { FilesIc("more", T.text, ic) }
                 moreMenu()
             }
         }
@@ -166,7 +166,7 @@ internal fun ExColumnsPane(
                     val on = dir.path == f.path || dir.path.startsWith(f.path + "/") && f.path != top.path
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(if (T.id == "win95") 0.dp else 5.dp)).background(if (on) T.text.copy(alpha = .08f) else androidx.compose.ui.graphics.Color.Transparent).clickable { onGo(f.path) }
                         .drawBehind { if (on) { val h = 16.dp.toPx(); drawRoundRect(Look.accent, androidx.compose.ui.geometry.Offset(0f, (size.height - h) / 2), androidx.compose.ui.geometry.Size(3.dp.toPx(), h), androidx.compose.ui.geometry.CornerRadius(1.5f.dp.toPx())) } }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PIcon(ic, if (on) Look.accent else T.sub, 20.dp)
+                        FilesIc(ic, if (on) Look.accent else T.sub, 20.dp)
                         Spacer(Modifier.width(10.dp))
                         Text(label, color = if (on) Look.accent else T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
@@ -185,7 +185,7 @@ internal fun ExColumnsPane(
                         LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.tween(140)) }
                         Box(Modifier.fillMaxHeight().graphicsLayer { alpha = enter.value }) {
                             if (folded) Column(Modifier.width(44.dp).fillMaxHeight().clickable { unfold = true; ExColState.open += folder.path }.padding(top = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                PIcon("folder", Look.accent, 20.dp)
+                                FilesIc("folder", Look.accent, 20.dp)
                                 Spacer(Modifier.height(10.dp))
                                 Text(if (i == 0) tr("Internal storage", "Dahili depolama") else folder.name, color = T.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.sideways())
                             }
@@ -237,7 +237,7 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
             // the column's own order and type filter behind one icon (lit while this column differs from the page)
             var fm by remember { mutableStateOf(false) }
             Box {
-                Box(Modifier.size(30.dp).clip(RoundedCornerShape(if (T.id == "win95") 0.dp else 6.dp)).clickable { fm = true }, contentAlignment = Alignment.Center) { PIcon("filter", if (own != null || ownF != null) Look.accent else T.sub, 18.dp) }
+                Box(Modifier.size(30.dp).clip(RoundedCornerShape(if (T.id == "win95") 0.dp else 6.dp)).clickable { fm = true }, contentAlignment = Alignment.Center) { FilesIc("filter", if (own != null || ownF != null) Look.accent else T.sub, 18.dp) }
                 androidx.compose.material3.DropdownMenu(fm, { fm = false }) {
                     listOf(tr("Name", "Ad") to 0, tr("Size", "Boyut") to 2, tr("Date", "Tarih") to 4, tr("Type", "Tür") to 6).forEach { (label, base) ->
                         val on = own != null && own!! / 2 == base / 2
@@ -257,7 +257,7 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
                 }
             }
             Spacer(Modifier.weight(1f))
-            if (onFold != null) Box(Modifier.size(26.dp).clip(RoundedCornerShape(13.dp)).clickable { onFold() }, contentAlignment = Alignment.Center) { PIcon("chevronRight", T.sub, 16.dp, Modifier.graphicsLayer { rotationZ = 180f }) }
+            if (onFold != null) Box(Modifier.size(26.dp).clip(RoundedCornerShape(13.dp)).clickable { onFold() }, contentAlignment = Alignment.Center) { FilesIc("chevronRight", T.sub, 16.dp, Modifier.graphicsLayer { rotationZ = 180f }) }
         }
         val l = list
         if (l == null) Box(Modifier.fillMaxSize())
@@ -307,7 +307,7 @@ private fun ExColumn(folder: File, showHidden: Boolean, filter: String, sort: In
                     val th = if (!picked && f.isFile) exThumb(f) else null
                     val isz = if (smallScreen) 30.dp else 36.dp
                     if (th != null) androidx.compose.foundation.Image(th, null, Modifier.size(isz).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-                    else Box(Modifier.size(isz), contentAlignment = Alignment.Center) { PIcon(if (picked) "check" else if (f.isDirectory) "folder" else exKindIcon(f), if (f.isDirectory || picked) Look.accent else T.sub, if (smallScreen) 20.dp else 24.dp) }
+                    else Box(Modifier.size(isz), contentAlignment = Alignment.Center) { FilesIc(if (picked) "check" else if (f.isDirectory) "folder" else exKindIcon(f), if (f.isDirectory || picked) Look.accent else T.sub, if (smallScreen) 20.dp else 24.dp) }
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(f.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -346,7 +346,7 @@ private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
     }
     val thumb = decoded ?: shared
     if (thumb != null) androidx.compose.foundation.Image(thumb, f.name, Modifier.fillMaxWidth().heightIn(max = 520.dp).aspectRatio((thumb.width.toFloat() / thumb.height.coerceAtLeast(1)).coerceIn(.4f, 3f)).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Fit)
-    else Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentAlignment = Alignment.Center) { PIcon(if (f.isDirectory) "folder" else exKindIcon(f), Look.accent, 44.dp) }
+    else Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(12.dp)).background(T.panel), contentAlignment = Alignment.Center) { FilesIc(if (f.isDirectory) "folder" else exKindIcon(f), Look.accent, 44.dp) }
     Text(f.name, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
     if (f.isFile) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -371,7 +371,7 @@ private fun ExDetails(ctx: Context, f: File, onOpen: (File) -> Unit) {
     line(tr("Path", "Konum"), f.path)
     // open with another app
     if (f.isFile) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(T.panel).clickable { exHandOver(ctx, f, false) }, contentAlignment = Alignment.Center) { PIcon("gridView", T.text, 20.dp) }
+        Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).background(T.panel).clickable { exHandOver(ctx, f, false) }, contentAlignment = Alignment.Center) { FilesIc("gridView", T.text, 20.dp) }
     }
 }
 

@@ -77,7 +77,7 @@ internal fun ArcThumb(arc: File, path: String, name: String, dir: Boolean, size:
     val b = bmp
     if (b != null) Box(Modifier.size(box), contentAlignment = Alignment.Center) {
         Image(b, null, Modifier.size(box).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-        if (name.substringAfterLast('.', "").lowercase() in EX_VIDEO) PIcon("play", androidx.compose.ui.graphics.Color.White, 16.dp)
+        if (name.substringAfterLast('.', "").lowercase() in EX_VIDEO) FilesIc("play", androidx.compose.ui.graphics.Color.White, 16.dp)
     }
-    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { PIcon(if (dir) "folder" else exKindIcon(File(name)), Look.accent, 22.dp) }
+    else Box(Modifier.size(box), contentAlignment = Alignment.Center) { FilesIc(if (dir) "folder" else exKindIcon(File(name)), Look.accent, 22.dp) }
 }

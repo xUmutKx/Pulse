@@ -29,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -304,12 +305,12 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         item {
             Row(Modifier.fillMaxWidth().padding(top = 0.dp), verticalAlignment = Alignment.CenterVertically) {
                 // the three lines open the Browse tab's side menu (the same one, with the same ad, everywhere)
-                Box(Modifier.size(44.dp).clickable { FilesHomeNav.openDrawer = true; onTab("files") }, contentAlignment = Alignment.Center) { PIcon("menu", fg, 24.dp) }
+                Box(Modifier.size(44.dp).clickable { FilesHomeNav.openDrawer = true; onTab("files") }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("menu", fg, 24.dp) }
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.Bottom) {
                     Text(tr("Files", "Dosyalar"), color = fg, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                     Text(".", color = accent, fontSize = 34.sp, fontWeight = FontWeight.Bold)
                 }
-                Box(Modifier.size(44.dp).clickable { onSettings() }, contentAlignment = Alignment.Center) { PIcon("settings", fg, 26.dp) }
+                Box(Modifier.size(44.dp).clickable { onSettings() }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("settings", fg, 26.dp) }
             }
         }
         // a picker for another app: three big tiles with the newest picture, video and document open the files of that kind
@@ -321,10 +322,10 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
                     Box(box(Modifier.weight(1f).height(132.dp)).clickable { FilesHomeNav.kind = k; onTab("types") }) {
                         val th = newest?.let { if (k == "docs") null else exThumb(it) }
                         if (th != null) androidx.compose.foundation.Image(th, null, Modifier.fillMaxSize().clip(RoundedCornerShape(if (mat) 14.dp else 0.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { PIcon(ic, sub, 40.dp) }
+                        else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc(ic, sub, 40.dp) }
                         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(if (th != null) Color.Black.copy(alpha = .45f) else Color.Transparent).padding(horizontal = 10.dp, vertical = 6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                PIcon(ic, if (th != null) Color.White else fg, 16.dp)
+                                com.umutk.pulse.features.FilesIc(ic, if (th != null) Color.White else fg, 16.dp)
                                 Text(" $n", color = if (th != null) Color.White else fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -429,7 +430,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
                 LazyRow(state = dirsRow, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(dirs.distinct(), key = { it }) { d ->
                         Row(box(Modifier).clickable { onOpenDir(d) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PIcon("folder", accent, 22.dp)
+                            com.umutk.pulse.features.FilesIc("folder", accent, 22.dp)
                             Text("  " + (File(d).name.ifEmpty { tr("Internal storage", "Dahili depolama") }), color = fg, fontSize = 16.sp, maxLines = 1)
                         }
                     }
@@ -439,7 +440,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         item { Caption(tr("Types", "Türler")) }
         items(stats?.parts.orEmpty().filter { it.bytes > 0 || it.count > 0 }, key = { it.key }) { p ->
             Row(Modifier.fillMaxWidth().clickable { if (p.key == "apps") onTab("apps") else { FilesHomeNav.kind = p.key; onTab("types") } }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (mat) 14.dp else 4.dp)).background(p.color), contentAlignment = Alignment.Center) { PIcon(p.icon, Color.White, 28.dp) }
+                Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (mat) 14.dp else 4.dp)).background(p.color), contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc(p.icon, Color.White, 28.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(tr(p.en, p.tr), color = fg, fontSize = 18.sp)
                     Text("%,d ".format(p.count) + tr("files", "dosya"), color = sub, fontSize = 13.sp, fontFamily = mono)
@@ -535,15 +536,15 @@ fun FilesFloatingNav(tab: String, onTab: (String) -> Unit, onShare: () -> Unit, 
             Row(Modifier.padding(end = 8.dp).card().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 items.forEach { (id, il, target) ->
                     val on = filesNavOn(id, target, tab)
-                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(if (mat) 20.dp else 0.dp)).background(if (on) T.accent.copy(alpha = .2f) else Color.Transparent)
-                        .clickable { open = false; filesNavGo(id, target, tab, onTab, onShare) }, contentAlignment = Alignment.Center) {
-                        PIcon(il.first, if (on) T.accent else fg, 22.dp)
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(if (mat) 20.dp else 0.dp)).background(if (on) T.accent.copy(alpha = if (mat && T.dark) .16f else .2f) else Color.Transparent)
+                        .clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { open = false; filesNavGo(id, target, tab, onTab, onShare) }, contentAlignment = Alignment.Center) {
+                        com.umutk.pulse.features.FilesIc(il.first, if (on) T.accent else fg, 22.dp)
                     }
                 }
             }
         }
         Box(Modifier.size(48.dp).card().clickable { open = !open }, contentAlignment = Alignment.Center) {
-            PIcon(if (open) "close" else cur?.second?.first ?: "gridView", if (open) fg else T.accent, 22.dp)
+            com.umutk.pulse.features.FilesIc(if (open) "close" else cur?.second?.first ?: "gridView", if (open) fg else T.accent, 22.dp)
         }
     }
 }
@@ -555,12 +556,12 @@ fun FilesNavSettingsRow() {
     var open by remember { mutableStateOf(false) }
     val cur = FilesNavPrefs.tabs(ctx)
     Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon("gridView", T.text, 22.dp)
+        com.umutk.pulse.features.FilesIc("gridView", T.text, 22.dp)
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             Text(tr("Bottom bar", "Alt çubuk"), color = T.text, fontSize = 15.sp)
             Text(FilesNavPrefs.all().filter { it.first in cur }.sortedBy { cur.indexOf(it.first) }.joinToString(", ") { it.second.second }, color = T.sub, fontSize = 12.sp, maxLines = 1)
         }
-        PIcon("chevronRight", T.sub, 18.dp)
+        com.umutk.pulse.features.FilesIc("chevronRight", T.sub, 18.dp)
     }
     if (open) com.umutk.pulse.WinAlert(onDismissRequest = { open = false }, title = { Text(tr("Bottom bar", "Alt çubuk")) }, text = {
         Column {
@@ -571,16 +572,16 @@ fun FilesNavSettingsRow() {
                 val i = cur.indexOf(id)
                 Row(Modifier.fillMaxWidth().clickable(enabled = id != "more") { FilesNavPrefs.set(ctx, if (on) cur - id else cur + id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     com.umutk.pulse.PCheck(on, { if (id != "more") FilesNavPrefs.set(ctx, if (on) cur - id else cur + id) })
-                    PIcon(il.first, T.text, 20.dp, Modifier.padding(horizontal = 10.dp))
+                    com.umutk.pulse.features.FilesIc(il.first, T.text, 20.dp, Modifier.padding(horizontal = 10.dp))
                     Text(il.second, color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
                     if (on) {
-                        Box(Modifier.size(36.dp).clickable(enabled = i > 0) { FilesNavPrefs.move(ctx, id, -1) }, contentAlignment = Alignment.Center) { PIcon("up", if (i > 0) T.text else T.sub.copy(alpha = .35f), 18.dp) }
-                        Box(Modifier.size(36.dp).clickable(enabled = i < cur.size - 1) { FilesNavPrefs.move(ctx, id, 1) }, contentAlignment = Alignment.Center) { PIcon("down", if (i < cur.size - 1) T.text else T.sub.copy(alpha = .35f), 18.dp) }
+                        Box(Modifier.size(36.dp).clickable(enabled = i > 0) { FilesNavPrefs.move(ctx, id, -1) }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("up", if (i > 0) T.text else T.sub.copy(alpha = .35f), 18.dp) }
+                        Box(Modifier.size(36.dp).clickable(enabled = i < cur.size - 1) { FilesNavPrefs.move(ctx, id, 1) }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("down", if (i < cur.size - 1) T.text else T.sub.copy(alpha = .35f), 18.dp) }
                     }
                 }
             }
             Row(Modifier.fillMaxWidth().clickable { FilesNavPrefs.setFloating(ctx, !FilesNavPrefs.floating(ctx)) }.padding(top = 10.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                PIcon("phone", T.text, 20.dp, Modifier.padding(end = 10.dp).graphicsLayer { rotationZ = 90f })
+                com.umutk.pulse.features.FilesIc("phone", T.text, 20.dp, Modifier.padding(end = 10.dp).graphicsLayer { rotationZ = 90f })
                 Text(tr("Floating when sideways", "Yatayda yüzen"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 com.umutk.pulse.PSwitch(FilesNavPrefs.floating(ctx), { FilesNavPrefs.setFloating(ctx, it) })
             }
@@ -603,17 +604,23 @@ fun FilesNavBar(tab: String, onTab: (String) -> Unit, onShare: () -> Unit) {
     Row(Modifier.fillMaxWidth().background(bg).then(if (mat) Modifier else Modifier.frame(T)).navigationBarsPadding().padding(vertical = 8.dp)) {
         items.forEach { (id, iconLabel, target) ->
             val on = filesNavOn(id, target, tab)
-            Column(Modifier.weight(1f).clickable { filesNavGo(id, target, tab, onTab, onShare) }, horizontalAlignment = Alignment.CenterHorizontally) {
+            // a press flashes nothing over the whole cell (the grey square that lit up behind the tab): the pill only gives a little under the finger
+            val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+            val down by press.collectIsPressedAsState()
+            val pill by androidx.compose.animation.animateColorAsState(if (on) accent.copy(alpha = if (mat) (if (T.dark) .16f else .18f) else .22f) else Color.Transparent, label = "pill")
+            val ink by androidx.compose.animation.animateColorAsState(if (on) accent else fg, label = "ink")
+            val sc by androidx.compose.animation.core.animateFloatAsState(if (down) .9f else 1f, label = "press")
+            Column(Modifier.weight(1f).clickable(interactionSource = press, indication = null) { filesNavGo(id, target, tab, onTab, onShare) }.padding(top = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        // the chosen tab: a soft accent pill on the black bar (Material / AMOLED), a flat square in the Windows looks; never a grey or tinted panel
-                        Box(Modifier.clip(RoundedCornerShape(if (mat) 16.dp else 0.dp)).background(if (on) accent.copy(alpha = if (mat) .18f else .22f) else Color.Transparent).padding(horizontal = 16.dp, vertical = 3.dp)) {
-                            PIcon(iconLabel.first, if (on) accent else fg, 26.dp)
+                        // the chosen tab: the Material 3 indicator (a 64 x 32 pill with the icon in its middle), a flat square in the Windows looks
+                        Box(Modifier.size(64.dp, 32.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(RoundedCornerShape(if (mat) 16.dp else 0.dp)).background(pill), contentAlignment = Alignment.Center) {
+                            com.umutk.pulse.features.FilesIc(iconLabel.first, ink, 24.dp)
                         }
-                        Text(iconLabel.second, color = if (on) accent else fg, fontSize = 12.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
+                        Text(iconLabel.second, color = ink, fontSize = 12.sp, fontWeight = if (on) FontWeight.Medium else FontWeight.Normal, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
                     }
                     if (id == "more") com.umutk.pulse.ThemedMenu(menu, { menu = false }) {
-                        com.umutk.pulse.ThemedMenuItem(tr("Media tools and converter", "Medya araçları ve dönüştürücü"), { menu = false; openTool("mediatools") }, iconKey = "tool_mediatools")
+                        com.umutk.pulse.ThemedMenuItem(tr("Media tools and converter", "Medya araçları ve dönüştürücü"), { menu = false; openTool("mediatools") }, leading = { com.umutk.pulse.features.FilesIc("tool_mediatools", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         com.umutk.pulse.ThemedMenuItem(tr("Duplicate files", "Yinelenen dosyalar"), { menu = false; openTool("duplicates") }, iconKey = "copy")
                         com.umutk.pulse.ThemedMenuItem(tr("Folder sizes", "Klasör boyutları"), { menu = false; onTab("tree") }, iconKey = "disk")
                         com.umutk.pulse.ThemedMenuItem(tr("File types", "Dosya türleri"), { menu = false; onTab("types") }, iconKey = "folder")
@@ -651,12 +658,12 @@ fun FilesMorePage(onTab: (String) -> Unit) {
         items(rows.size) { i ->
             val (info, go) = rows[i]
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(T.panel, androidx.compose.foundation.shape.RoundedCornerShape(T.radius)).clickable { go() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                PIcon(info.first, T.accent, 28.dp)
+                com.umutk.pulse.features.FilesIc(info.first, T.accent, 28.dp)
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(info.second, color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
                     Text(info.third, color = T.sub, fontSize = 12.sp)
                 }
-                PIcon("chevron", T.sub, 20.dp)
+                com.umutk.pulse.features.FilesIc("chevron", T.sub, 20.dp)
             }
         }
     }
