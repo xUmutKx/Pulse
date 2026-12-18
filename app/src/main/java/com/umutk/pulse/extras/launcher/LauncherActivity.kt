@@ -267,6 +267,7 @@ class LauncherActivity : ComponentActivity() {
                         front != null
                     }
                     android.view.KeyEvent.KEYCODE_DPAD_UP -> { front?.max = true; front != null }
+                    android.view.KeyEvent.KEYCODE_Z -> { if (front != null) WinSnap.openCentred(front); front != null }
                     android.view.KeyEvent.KEYCODE_DPAD_DOWN -> { if (front != null) { if (front.max) front.max = false else if (!DesktopWindows.unsnap(front)) front.min = true }; front != null }
                     android.view.KeyEvent.KEYCODE_X -> { LauncherSession.winXOpen = true; true }
                     android.view.KeyEvent.KEYCODE_R -> { LauncherSession.runOpen = true; true }

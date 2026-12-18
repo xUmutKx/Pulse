@@ -104,7 +104,10 @@ object WinSnap {
     internal var sizePx = Offset.Zero
     private val ui by lazy { CoroutineScope(androidx.compose.ui.platform.AndroidUiDispatcher.Main) }
 
-    fun openFor(w: DWin, at: Offset) { assist = null; forApp = null; anchor = at; forWin = w; DesktopWindows.front(w) }
+    /** The panel stands in the middle of the desktop (Win+Z, or an app of the phone) and not under the button. */
+    var centre by mutableStateOf(false)
+    fun openFor(w: DWin, at: Offset) { assist = null; forApp = null; anchor = at; centre = false; forWin = w; DesktopWindows.front(w) }
+    fun openCentred(w: DWin) { assist = null; forApp = null; centre = true; forWin = w; DesktopWindows.front(w) }
     fun openForApp(app: LaunchApp) { assist = null; forWin = null; forApp = app; LauncherSession.startOpen = false; LauncherSession.w11SearchOpen = false }
     fun close() { forWin = null; forApp = null }
 
@@ -285,7 +288,7 @@ internal fun WinSnapLayer(lookId: String, areaW: Dp, areaH: Dp) {
     val split = WinSnap.forApp != null && !FreeformSetup.isOn(ctx)
     if (WinSnap.forWin != null || WinSnap.forApp != null) {
         val layouts = if (split) WinSnap.splitLayouts(areaW.value, areaH.value) else WinSnap.layouts(areaW.value, areaH.value)
-        SnapPanel(skin, layouts, areaW, areaH, centred = WinSnap.forWin == null)
+        SnapPanel(skin, layouts, areaW, areaH, centred = WinSnap.forWin == null || WinSnap.centre)
     }
     WinSnap.assist?.let { SnapAssist(skin, it, areaW, areaH) }
 }
