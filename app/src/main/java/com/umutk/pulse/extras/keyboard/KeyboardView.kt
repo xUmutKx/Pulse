@@ -986,11 +986,6 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                             }
                             Text(fname, color = th.sub, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
                         }
-                        else if (s.startsWith("\u0001🔑")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                            // the code that just came: a lock-key mark and the digits, large and in one piece
-                            Icon(kbIcon(th, "Pin"), null, tint = th.accent, modifier = Modifier.size(18.dp))
-                            Text(s.removePrefix("\u0001🔑").trim(), color = th.accent, fontSize = 20.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, letterSpacing = 1.5.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
-                        }
                         else if (s.startsWith("\u0001")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             Icon(kbIcon(th, "ContentPaste"), null, tint = th.sub, modifier = Modifier.size(16.dp))
                             Text(s.drop(1).replace('\n', ' ').take(14) + if (s.length > 15) "…" else "", color = th.sub, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
@@ -1281,14 +1276,16 @@ private fun chordHint(st: KbState, ch: Char): String? {
 }
 
 /** The name of what holding [key] does, for its bubble (null: nothing, or its own pop-up characters). */
-private fun holdName(key: KbKey, st: KbState): String? {
-    val id = when (key.kind) {
+private fun holdName(key: KbKey, st: KbState): String? = holdIdOf(key, st)?.let { cornerName(it) }
+
+/** The action a hold of [key] runs (the comma's voice, the pad's clipboard ...), or null when its hold opens characters or nothing. */
+private fun holdIdOf(key: KbKey, st: KbState): String? {
+    return when (key.kind) {
         KeyKind.COMMA, KeyKind.PERIOD, KeyKind.MENU, KeyKind.EMOJI, KeyKind.LANG -> holdOf(key.kind).takeIf { it != "none" }
         // the number pad's 1, 2 and 3 held: the clipboard, the authenticator (quick auth) and the passwords (on by default, Settings > Keyboard > Number pad)
         KeyKind.CHAR -> if (KeyboardPrefs.numPadTools && (st.numpad || st.forceLayout == "numpad") && key.label in listOf("1", "2", "3")) when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" } else null
         else -> null
-    } ?: return null
-    return cornerName(id)
+    }
 }
 
 /** A key of the key bar or a menu tile by its name (Esc, Tab, Copy, Clipboard ...). */
@@ -1759,7 +1756,11 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     // the bubble shows the letter the touch will really type (an edge of a narrowed key types its neighbour)
                     if (big && KeyboardPrefs.keyPopups) st.preview = KbPreview(rect, hitTo ?: key.label)
                     // a key whose hold does something (the comma's voice, the key beside ?123, the pad's 1-2-3): its bubble names what holding it will do
-                    holdName(key, st)?.let { st.preview = KbPreview(rect, key.label, listOf(it), 0) }
+                    // it lights up once the finger slides up into it: a release there runs the hold at once, without waiting for the hold time
+                    val holdId = holdIdOf(key, st)
+                    val holdLabel = holdId?.let { cornerName(it) }
+                    if (holdLabel != null) st.preview = KbPreview(rect, key.label, listOf(holdLabel), -1)
+                    var armed = false
                     // a corner swipe shows the symbol (or the key) it will type while the finger is still down
                     var hinting = false
                     var long = false
@@ -1772,7 +1773,8 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     var quick = false
                     var delRepeats = 0
                     var startX = d.position.x
-                    val altStartX = d.position.x
+                    // where the finger was when the pop-up characters opened: until it moves from there, the first one stays picked
+                    var altOpenX = Float.NaN
                     var startY = d.position.y
                     var lastLine = 0
                     var curX = d.position.x
@@ -1821,7 +1823,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 KeyKind.COMMA, KeyKind.PERIOD, KeyKind.MENU, KeyKind.EMOJI, KeyKind.LANG -> {
                                     val h = holdOf(key.kind)
                                     if (h != "none") { long = true; held = true; st.preview = null; a.feedback(); runHold(a, h) }
-                                    else if (!glide && key.alts.isNotEmpty() && big) { long = true; sel = 0; st.preview = KbPreview(rect, key.label, key.alts, 0); a.feedback() }
+                                    else if (!glide && key.alts.isNotEmpty() && big) { long = true; sel = 0; altOpenX = curRoot.x; st.preview = KbPreview(rect, key.label, key.alts, 0); a.feedback() }
                                     due = Long.MAX_VALUE / 2
                                 }
                                 // the number pad's digits have no pop-up characters, so the hold is read here: 1 opens the clipboard, 2 the authenticator (it runs at once, the release then does nothing)
@@ -1836,7 +1838,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                     long = true; held = true; st.preview = null; a.feedback(); due = Long.MAX_VALUE / 2
                                     a.menu(when (key.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" })
                                 } else if (!glide && key.alts.isNotEmpty() && big) {
-                                    long = true; sel = 0; due = Long.MAX_VALUE / 2
+                                    long = true; sel = 0; due = Long.MAX_VALUE / 2; altOpenX = curRoot.x
                                     st.preview = KbPreview(rect, key.label, key.alts, 0); a.feedback()
                                 } else due = Long.MAX_VALUE / 2
                             }
@@ -1880,6 +1882,12 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 hinting = true
                             } else if (hinting) { hinting = false; st.preview = if (big && KeyboardPrefs.keyPopups) KbPreview(rect, key.label) else null }
                         }
+                        // a key with a hold action: sliding up into its bubble picks the action (lit), sliding back out lets it go; the release then runs it
+                        if (holdLabel != null && !held && !glide && !hinting) {
+                            val inBubble = curRoot.y < rect.top - rect.height * .3f && curRoot.y > rect.top - rect.height * 1.9f &&
+                                abs(curRoot.x - rect.center.x) < maxOf(rect.width, popupCellW(listOf(holdLabel), st.rootW, density)) / 2f + 16.dp.toPx()
+                            if (inBubble != armed) { armed = inBubble; st.preview = KbPreview(rect, key.label, listOf(holdLabel), if (armed) 0 else -1); if (armed) a.feedback() }
+                        }
                         if (c.changedToUp() || !c.pressed) {
                             if (st.swiped) { st.preview = null; break }
                             if (glide) {
@@ -1898,6 +1906,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 else -> null
                             } else null
                             when {
+                                armed && !held && holdId != null && corner == null -> { st.touch = null; runHold(a, holdId) }
                                 gesture != null -> { st.touch = null; a.type(gesture) }
                                 corner != null && !(KeyboardPrefs.circleGestures && maxOut > 30.dp.toPx() && (curRoot - startRoot).getDistance() < 16.dp.toPx()) -> { st.touch = null; if (corner.startsWith("@")) a.extraKey(corner.drop(1)) else a.type(corner) }
                                 key.kind == KeyKind.DELETE -> if (quick) a.quickDeleteEnd(true) else if (delRepeats == 0) a.backspace()
@@ -1968,10 +1977,12 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 if (lines != lastLine) { a.moveLine(lines - lastLine); lastLine = lines }
                             }
                             long && !held && key.alts.isNotEmpty() -> {
+                                // the entry under the finger is the one picked: slide straight onto it and let go (up into the pop-up or along the keys)
                                 val count = key.alts.size
-                                val w = minOf(POPUP_W.dp.toPx(), st.rootW * .96f / count)
-                                val slide = c.position.x - altStartX
-                                val i = KeyboardLayouts.longPressPopupIndex(slide, 18.dp.toPx(), w, count)
+                                val w = popupCellW(key.alts, st.rootW, density)
+                                val left = popupLeft(rect, count, st.rootW, w)
+                                val i = if (!altOpenX.isNaN() && abs(curRoot.x - altOpenX) < 8.dp.toPx()) sel.coerceAtLeast(0)
+                                    else { altOpenX = Float.NaN; ((curRoot.x - left) / w).toInt().coerceIn(0, count - 1) }
                                 if (i != sel) { sel = i; st.preview = KbPreview(rect, key.label, key.alts, i); a.feedback() }
                             }
                         }
@@ -2087,10 +2098,17 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
     }
 }
 
+/** The left edge of a key's pop-up: one entry is centred on the key; with more, the first stands right above the key (the default pick under the finger), the rest follow to the right (moved left at the screen's edge). */
 private fun popupLeft(rect: Rect, count: Int, rootW: Float, w: Float): Float {
     val total = count * w
-    return (rect.center.x - total / 2f).coerceIn(0f, (rootW - total).coerceAtLeast(0f))
+    val start = if (count <= 1) rect.center.x - total / 2f else rect.center.x - w / 2f
+    return start.coerceIn(0f, (rootW - total).coerceAtLeast(0f))
 }
+
+/** The width of one entry of a pop-up in px ([dp] is one dp in px): a single word (what a hold does) is as wide as the word; many entries share the keyboard's width. */
+private fun popupCellW(alts: List<String>, rootW: Float, dp: Float): Float =
+    if (alts.size == 1 && alts[0].length > 2) (alts[0].length * 9f + 24f).coerceAtMost(220f) * dp
+    else minOf(POPUP_W * dp, rootW * .96f / alts.size.coerceAtLeast(1))
 
 /** The fill, border and 3D edge of a key, per theme; pressed keys take a tint of the accent. */
 private fun Modifier.keyLook(th: KbTheme, color: Color, pressed: Boolean, shape: RoundedCornerShape): Modifier {
@@ -2229,8 +2247,7 @@ private fun Preview(th: KbTheme, st: KbState) {
     } else {
         // many entries (accents and element symbols) share the width of the keyboard
         // one word (what a hold or a corner swipe will do: "Clipboard", "Esc"): the bubble is as wide as the word
-        val w = if (p.alts.size == 1 && p.alts[0].length > 2) with(dens) { (p.alts[0].length * 9f + 24f).coerceAtMost(220f).dp.toPx() }
-            else minOf(with(dens) { POPUP_W.dp.toPx() }, st.rootW * .96f / p.alts.size)
+        val w = popupCellW(p.alts, st.rootW, dens.density)
         val left = popupLeft(p.rect, p.alts.size, st.rootW, w); val y = (p.rect.top - p.rect.height * 1.15f - 2f).coerceAtLeast(0f)
         Row(Modifier.offset { IntOffset(left.roundToInt(), y.roundToInt()) }.graphicsLayer { scaleX = pop.value; scaleY = pop.value }.height(with(dens) { (p.rect.height * 1.15f).toDp() }).clip(shape).background(th.popup, shape)) {
             p.alts.forEachIndexed { i, s ->

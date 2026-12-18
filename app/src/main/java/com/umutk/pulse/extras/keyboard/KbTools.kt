@@ -42,7 +42,7 @@ object KbNumerals {
     }
 }
 
-/** A one-time code read from a new notification (when the setting is on and Pulse's notification access is given): offered at the right of the bar for two minutes. */
+/** A one-time code read from a new notification, an SMS or a copy (when the setting is on): offered in the bar as a word for two minutes, a tap types it. */
 object KbOtp {
     @Volatile var code: String? = null
     @Volatile var at = 0L
@@ -55,6 +55,24 @@ object KbOtp {
         if (!near.containsMatchIn(text)) return null
         return runCatching { com.umutk.pulse.extras.messages.MsgCore.otp(text) }.getOrNull()?.takeIf { it.length in 4..8 && it.any(Char::isDigit) }
             ?: digits.findAll(text).map { it.value }.firstOrNull { it.length in 4..8 && !(it.length == 4 && (it.startsWith("19") || it.startsWith("20"))) }
+    }
+
+    private val bareCode = Regex("""^[0-9]{3,4}[ -]?[0-9]{2,4}$|^[0-9]{4,8}$""")
+
+    /**
+     * A copy that is a one-time code (Messages' "Copy code", a bank app's copy button, the system's own code copy): its digits, or null. A copy of a code alone
+     * (4 to 8 digits, or "123 456" / "123-456") counts; a longer copy only when its label or its text says it is a code. A 4-digit year (19xx, 20xx) alone is no code.
+     */
+    fun copied(text: String, label: String): String? {
+        val t = text.trim()
+        if (t.isEmpty() || t.length > 400) return null
+        if (bareCode.matches(t)) {
+            val d = t.filter(Char::isDigit)
+            if (d.length !in 4..8) return null
+            if (d.length == 4 && (d.startsWith("19") || d.startsWith("20")) && !near.containsMatchIn(label)) return null
+            return d
+        }
+        return if (near.containsMatchIn(label) || (t.length <= 60 && near.containsMatchIn(t))) extract("$label $t")?.filter(Char::isDigit)?.takeIf { it.length in 4..8 } else null
     }
 
     fun onNotification(c: android.content.Context, pkg: String, text: String) {
