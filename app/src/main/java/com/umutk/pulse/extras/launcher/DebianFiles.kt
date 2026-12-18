@@ -282,8 +282,22 @@ private fun Picture(f: File, size: Dp) {
     if (f.isDirectory) { FlatRemixIcon(adwFolderKey(f), size); return }
     val thumb = com.umutk.pulse.features.exThumb(f) ?: com.umutk.pulse.features.exPreview(f)
     if (thumb != null) Image(thumb, null, Modifier.size(size).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop)
-    else Box(Modifier.size(size * .78f, size).clip(RoundedCornerShape(4.dp)).background(Color(0xFFF6F5F4)), contentAlignment = Alignment.Center) {
-        PIcon(com.umutk.pulse.features.fileTypeKey(f), Color(0xFF5E5C64), size * .42f)
-    }
+    else FlatRemixIcon(mimeKey(f), size)
+}
+
+/** Adwaita's picture of a file's kind (its mimetypes icons). */
+private fun mimeKey(f: File): String = when (f.extension.lowercase()) {
+    "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "svg", "avif" -> "mime_image"
+    "mp3", "flac", "ogg", "opus", "m4a", "wav", "aac", "mid", "midi" -> "mime_audio"
+    "mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v" -> "mime_video"
+    "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "zst", "tgz" -> "mime_archive"
+    "doc", "docx", "odt", "rtf", "pdf", "epub" -> "mime_doc"
+    "xls", "xlsx", "ods", "csv" -> "mime_sheet"
+    "ppt", "pptx", "odp" -> "mime_slides"
+    "html", "htm", "xhtml", "mhtml" -> "mime_html"
+    "sh", "py", "js", "kt", "java", "c", "cpp", "rs", "json", "xml", "yml", "yaml", "lua", "pl", "rb", "go" -> "mime_script"
+    "ttf", "otf", "woff", "woff2" -> "mime_font"
+    "apk", "xapk", "apks", "jar", "bin", "exe", "deb", "appimage" -> "mime_exec"
+    else -> "mime_text"
 }
 

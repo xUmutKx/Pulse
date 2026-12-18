@@ -4,3 +4,4 @@ Settings, Software, Calculator, Calendar, Clocks, Contacts, Maps, Weather, Camer
 Document Viewer (Evince), File Roller, Disks, Mines, Builder, Connections, Calls. Folders, Home, Desktop and Trash: adwaita-icon-theme (Adwaita/scalable/places).
 By the GNOME Project and the apps' designers (Jakub Steiner, Tobias Bernard and others). License: CC BY-SA 3.0 / CC BY-SA 4.0 or LGPL/GPL as each app's
 repository states. Converted from SVG to 144 px PNG and renamed for Pulse. debian.png: the Debian swirl (see extras/linux/CREDITS.md).
+Mimetype icons (mime_*.png): adwaita-icon-theme, Adwaita/scalable/mimetypes, CC BY-SA 3.0 / LGPL-3.0.
