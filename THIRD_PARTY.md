@@ -201,3 +201,7 @@ draw the Kali look and is not made or endorsed by OffSec.
 - License: GPL-3.0
 - Used in: `app/src/main/java/com/umutk/pulse/extras/maps/MapGoogleFree.kt` (the keyless search template, the answer's paths for photos, stars, hours and status, and the reviews request, ported to Pulse's own code)
 
+## Files' Connect (files/remote)
+- JSch, the maintained fork by Matthias Wiedemann (github.com/mwiede/jsch): SFTP and the SSH terminal. BSD-3-Clause.
+- smbj and asn-one by Jeroen van Erp / Hierynomus (github.com/hierynomus/smbj): Windows shares (SMB 2/3). Apache-2.0. Its event bus, mbassador (github.com/bennidi/mbassador), MIT.
+- thecloud (github.com/ra-rear/thecloud), Apache-2.0: the Google Photos source follows its Lumen web client (the photos.google.com session tokens and the batchexecute calls for the library, albums and album items), rewritten in Pulse; the Telegram channel as storage is the idea of its TeleDrive, done here with a bot (Bot API) instead of TDLib.

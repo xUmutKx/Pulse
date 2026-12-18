@@ -210,6 +210,10 @@ dependencies {
     implementation("androidx.media3:media3-database:1.4.1")
     implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.26.5")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Files' Connect (files/remote): SFTP and the SSH terminal (JSch, the maintained fork, BSD-3-Clause) and Windows shares (smbj, Apache-2.0).
+    // FTP, WebDAV, Telegram (Bot API) and Google Photos are Pulse's own code over sockets and OkHttp; the remote desktop reuses the Linux X screen's VNC viewer
+    implementation("com.github.mwiede:jsch:0.2.24")
+    implementation("com.hierynomus:smbj:0.14.0") { exclude(group = "org.slf4j"); exclude(group = "org.bouncycastle") } // slf4j-api 1.7.36 and bcprov 1.79 are already here
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     // The code editor (Files and Notes, extras/code): Sora Editor (LGPL-2.1) with TextMate grammars (the VS Code ones, as in Xed-Editor, GPL-3.0): highlighting for about forty languages

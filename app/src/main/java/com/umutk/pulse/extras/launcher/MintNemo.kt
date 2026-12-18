@@ -319,5 +319,7 @@ private fun NemoSide(root: File, dir: File, free: Pair<Long, Long>, go: (File) -
         }
         Head(tr("Network", "Ağ"))
         Place("network", tr("Network", "Ağ"), false) { DesktopWindows.open("localsend", "LocalSend") }
+        // SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos, Telegram (Files' Connect)
+        Place("network", tr("Connect to Server", "Sunucuya Bağlan"), false) { DesktopWindows.open("page:connect", tr("Connect to Server", "Sunucuya Bağlan")) }
     }
 }

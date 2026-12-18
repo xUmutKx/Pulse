@@ -132,7 +132,10 @@ object LinuxX {
 }
 
 /** A VNC (RFB 3.8) client: the screen in 32-bit colour by the Raw and CopyRect encodings, and the pointer and keys back. */
-internal class Rfb(private val port: Int, private val onFrame: () -> Unit) {
+/** A small VNC (RFB) viewer: Pulse's own X server, or another computer's VNC server (Files' Connect) with VNC's password check. */
+internal class Rfb(private val port: Int, private val host: String = "127.0.0.1", private val password: String = "", private val onFrame: () -> Unit) {
+    /** why the last [run] stopped, for the screen's message */
+    @Volatile var error = ""
     @Volatile var w = 0; private set
     @Volatile var h = 0; private set
     @Volatile var bitmap: Bitmap? = null; private set
@@ -148,7 +151,7 @@ internal class Rfb(private val port: Int, private val onFrame: () -> Unit) {
         val until = System.currentTimeMillis() + waitMs
         var s: java.net.Socket? = null
         while (alive && s == null) {
-            s = runCatching { java.net.Socket("127.0.0.1", port) }.getOrNull()
+            s = runCatching { java.net.Socket().apply { connect(java.net.InetSocketAddress(host, port), 10_000) } }.onFailure { error = it.message.orEmpty() }.getOrNull()
             if (s == null) { if (System.currentTimeMillis() > until) return false; Thread.sleep(400) }
         }
         val so = s ?: return false
@@ -157,13 +160,29 @@ internal class Rfb(private val port: Int, private val onFrame: () -> Unit) {
             val i = DataInputStream(so.getInputStream().buffered(1 shl 16))
             val o = DataOutputStream(so.getOutputStream().buffered()); out = o
             val ver = ByteArray(12); i.readFully(ver)
-            o.write("RFB 003.008\n".toByteArray()); o.flush()
-            val n = i.readUnsignedByte()
-            if (n == 0) return false
-            val types = ByteArray(n); i.readFully(types)
-            if (types.none { it.toInt() == 1 }) return false
-            o.write(1); o.flush()
-            if (i.readInt() != 0) return false
+            val minor = String(ver, Charsets.ISO_8859_1).substring(8, 11).toIntOrNull() ?: 8
+            val v38 = minor >= 8; val v37 = minor >= 7
+            o.write((if (v38) "RFB 003.008\n" else if (v37) "RFB 003.007\n" else "RFB 003.003\n").toByteArray()); o.flush()
+            val sec: Int
+            if (v37) {
+                val n = i.readUnsignedByte()
+                if (n == 0) { error = String(ByteArray(i.readInt()).also { i.readFully(it) }); return false }
+                val types = ByteArray(n).also { i.readFully(it) }.map { it.toInt() and 255 }
+                sec = if (2 in types && password.isNotEmpty()) 2 else if (1 in types) 1 else if (2 in types) 2 else { error = "security $types"; return false }
+                o.write(sec); o.flush()
+            } else sec = i.readInt().also { if (it == 0) { error = String(ByteArray(i.readInt()).also { b -> i.readFully(b) }); return false } }
+            if (sec == 2) { // VNC authentication: the challenge, DES-encrypted with the password (8 bytes, each byte's bits reversed)
+                val ch = ByteArray(16); i.readFully(ch)
+                val k = ByteArray(8); password.toByteArray(Charsets.ISO_8859_1).take(8).forEachIndexed { x, b -> k[x] = (Integer.reverse(b.toInt() and 255) ushr 24).toByte() }
+                val key = javax.crypto.spec.SecretKeySpec(k + k + k, "DESede") // triple DES with one key three times is plain DES
+                val ci = javax.crypto.Cipher.getInstance("DESede/ECB/NoPadding"); ci.init(javax.crypto.Cipher.ENCRYPT_MODE, key)
+                o.write(ci.doFinal(ch)); o.flush()
+            }
+            if ((sec != 1 || v38) && i.readInt() != 0) {
+                error = if (v38) runCatching { String(ByteArray(i.readInt()).also { i.readFully(it) }) }.getOrDefault("") else ""
+                if (error.isEmpty()) error = com.umutk.pulse.tr("Wrong password", "Şifre yanlış")
+                return false
+            }
             o.write(1); o.flush() // shared
             resize(i.readUnsignedShort(), i.readUnsignedShort())
             i.readFully(ByteArray(16))
@@ -181,7 +200,7 @@ internal class Rfb(private val port: Int, private val onFrame: () -> Unit) {
                     else -> return true
                 }
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) { error = e.message.orEmpty()
         } finally { close() }
         return true
     }
@@ -395,7 +414,10 @@ private fun XCatalog(tick: Int, busy: Boolean, log: String, full: Boolean, onFul
 }
 
 @Composable
-private fun XScreen(full: Boolean) {
+internal fun RemoteDesktop(host: String, port: Int, password: String) = XScreen(false, host, port, password)
+
+@Composable
+private fun XScreen(full: Boolean, host: String? = null, vncPort: Int = 0, pass: String = "") {
     val ctx = LocalContext.current
     val density = LocalDensity.current
     var frame by remember { mutableIntStateOf(0) }
@@ -404,7 +426,7 @@ private fun XScreen(full: Boolean) {
     var alt by remember { mutableStateOf(false) }
     var kb by remember { mutableStateOf(false) }
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
-    val rfb = remember { Rfb(LinuxX.PORT) { main.post { frame++ } } }
+    val rfb = remember { if (host != null) Rfb(vncPort, host, pass) { main.post { frame++ } } else Rfb(LinuxX.PORT) { main.post { frame++ } } }
     val keys = remember { FocusRequester() }
     val typing = remember { FocusRequester() }
     val ime = LocalSoftwareKeyboardController.current
@@ -425,6 +447,7 @@ private fun XScreen(full: Boolean) {
             LaunchedEffect(Unit) {
                 // nothing here may take Pulse down: a server that doesn't start shows as failed
                 val ok = withContext(Dispatchers.IO) {
+                    if (host != null) return@withContext runCatching { rfb.run(0) && rfb.w > 0 }.getOrDefault(false)
                     runCatching {
                         LinuxX.start(ctx.applicationContext, sw, sh, full)
                         pendingLaunch?.let { cmd -> pendingLaunch = null; Thread { Thread.sleep(2500); runCatching { LinuxX.launch(ctx.applicationContext, cmd) } }.start() }
@@ -508,7 +531,8 @@ private fun XScreen(full: Boolean) {
                     drawImage(b.asImageBitmap(), IntOffset.Zero, IntSize(rfb.w, rfb.h), IntOffset(((cw - dw) / 2).toInt(), ((ch - dh) / 2).toInt()), IntSize(dw, dh))
                 }
             }
-            if (rfb.w == 0) Text(if (failed) tr("The X server didn't start.", "X sunucusu başlamadı.") else tr("Starting the X server …", "X sunucusu başlıyor …"),
+            if (rfb.w == 0) Text(if (host != null) (if (failed) tr("Couldn't connect", "Bağlanılamadı") + rfb.error.let { if (it.isEmpty()) "" else ": $it" } else tr("Connecting to $host …", "$host adresine bağlanılıyor …"))
+                else if (failed) tr("The X server didn't start.", "X sunucusu başlamadı.") else tr("Starting the X server …", "X sunucusu başlıyor …"),
                 color = XDIM, fontSize = 14.sp, modifier = Modifier.align(Alignment.Center))
             // the soft keyboard types into an invisible field; what it types is sent on as keys
             var field by remember { mutableStateOf(TextFieldValue("  ", TextRange(2))) }
