@@ -524,28 +524,7 @@ fun MapsHub(back: () -> Unit) {
         // top: back, search and the results
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
             if (navigating) {
-                val r = route; val st = r?.steps?.getOrNull(stepIdx)
-                // AMOLED: a black turn card with a thin blue edge (the route's colour) in place of the green one
-                Row(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF0B5D3B)).then(if (amoled) Modifier.border(1.5.dp, Color(0xFF4C8DF6), shape) else Modifier).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    if (st?.type == "arrive") PIcon("location", Color.White, 34.dp)
-                    else PIcon("back", Color.White, 34.dp, Modifier.rotate(st?.let { MapNav.turnAngle(it) } ?: 90f))
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        val d = me?.let { st?.let { s -> MapNav.meters(it.latitude, it.longitude, s.lat, s.lon) } }
-                        if (d != null) Text(MapNav.distText(d), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                        // the whole instruction, never cut short
-                        Text(st?.text.orEmpty(), color = Color.White, fontSize = 16.sp)
-                        r?.steps?.getOrNull(stepIdx + 1)?.let { nx ->
-                            Text(tr("Then: ", "Sonra: ") + nx.text, color = Color.White.copy(alpha = .7f), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-                        }
-                    }
-                    // step through the instructions by hand
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (stepIdx > 0) { stepIdx--; spoken = 2 } }, contentAlignment = Alignment.Center) {
-                            PIcon("back", Color.White.copy(alpha = if (stepIdx > 0) 1f else .35f), 20.dp, Modifier.rotate(90f)) }
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (r != null && stepIdx < r.steps.size - 1) { stepIdx++; spoken = 2 } }, contentAlignment = Alignment.Center) {
-                            PIcon("back", Color.White.copy(alpha = if (r != null && stepIdx < r.steps.size - 1) 1f else .35f), 20.dp, Modifier.rotate(270f)) }
-                    }
-                }
+                NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
             } else {
                 Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
                     PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = {
@@ -675,11 +654,7 @@ fun MapsHub(back: () -> Unit) {
             val p = place; val r = route
             if (navigating && r != null) {
                 val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-                if (stepIdx + 1 < r.steps.size) Column(Modifier.fillMaxWidth().heightIn(max = (screenH * 0.26f).dp).clip(shape).background(glass)
-                    .verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (i in stepIdx + 1 until r.steps.size) RouteStepRow(r, i, ink)
-                }
-                Spacer(Modifier.size(8.dp))
+                NavStepsLeft(r, stepIdx, ink, glass, shape, screenH)
                 Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(MapNav.timeText(r.seconds), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -779,9 +754,7 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                     }
-                    if (r != null && !(r.profile == "transit" && r.legs.any { it.mode != "walk" }) && r.steps.size > 1) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        r.steps.indices.forEach { i -> RouteStepRow(r, i, ink) }
-                    }
+                    if (r != null) RouteSteps(r, ink)
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
                     var info by remember(p) { mutableStateOf<PlaceInfo?>(null) }
                     LaunchedEffect(p) { info = MapPlaceInfo.load(p) }
@@ -1087,6 +1060,52 @@ internal fun locationOffIfMapsTurnedItOn() {
     Thread { runCatching { com.umutk.pulse.extras.blackout.Privilege.run("cmd location set-location-enabled false") } }.start()
 }
 
+
+/** The turn card at the top while navigating: the arrow, the distance to the turn, the whole instruction, the one after it, and buttons to step through them. */
+@androidx.compose.runtime.Composable
+private fun NavBanner(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, shape: androidx.compose.ui.graphics.Shape, setStep: (Int) -> Unit) {
+    val st = r?.steps?.getOrNull(stepIdx)
+    // AMOLED: a black turn card with a thin blue edge (the route's colour) in place of the green one
+    Row(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF0B5D3B)).then(if (amoled) Modifier.border(1.5.dp, Color(0xFF4C8DF6), shape) else Modifier).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (st?.type == "arrive") PIcon("location", Color.White, 34.dp)
+        else PIcon("back", Color.White, 34.dp, Modifier.rotate(st?.let { MapNav.turnAngle(it) } ?: 90f))
+        Column(Modifier.weight(1f).padding(start = 12.dp)) {
+            val d = me?.let { st?.let { s -> MapNav.meters(it.latitude, it.longitude, s.lat, s.lon) } }
+            if (d != null) Text(MapNav.distText(d), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            // the whole instruction, never cut short
+            Text(st?.text.orEmpty(), color = Color.White, fontSize = 16.sp)
+            r?.steps?.getOrNull(stepIdx + 1)?.let { nx ->
+                Text(tr("Then: ", "Sonra: ") + nx.text, color = Color.White.copy(alpha = .7f), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        // step through the instructions by hand
+        val last = (r?.steps?.size ?: 1) - 1
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (stepIdx > 0) setStep(stepIdx - 1) }, contentAlignment = Alignment.Center) {
+                PIcon("back", Color.White.copy(alpha = if (stepIdx > 0) 1f else .35f), 20.dp, Modifier.rotate(90f)) }
+            Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (stepIdx < last) setStep(stepIdx + 1) }, contentAlignment = Alignment.Center) {
+                PIcon("back", Color.White.copy(alpha = if (stepIdx < last) 1f else .35f), 20.dp, Modifier.rotate(270f)) }
+        }
+    }
+}
+
+/** The steps still to come while navigating, each with its turn and its distance, at the foot above the time card. */
+@androidx.compose.runtime.Composable
+private fun NavStepsLeft(r: Route, stepIdx: Int, ink: Color, glass: Color, shape: androidx.compose.ui.graphics.Shape, screenH: Int) {
+    if (stepIdx + 1 >= r.steps.size) return
+    Column(Modifier.fillMaxWidth().heightIn(max = (screenH * 0.26f).dp).clip(shape).background(glass)
+        .verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (i in stepIdx + 1 until r.steps.size) RouteStepRow(r, i, ink)
+    }
+    Spacer(Modifier.size(8.dp))
+}
+
+/** Every step of a route (not of a bus or train plan, which has its own legs) on the route card. */
+@androidx.compose.runtime.Composable
+private fun RouteSteps(r: Route, ink: Color) {
+    if ((r.profile == "transit" && r.legs.any { it.mode != "walk" }) || r.steps.size <= 1) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { r.steps.indices.forEach { i -> RouteStepRow(r, i, ink) } }
+}
 
 /** One step of a route: which way it turns, what to do and how far it goes until the next one. */
 @androidx.compose.runtime.Composable
