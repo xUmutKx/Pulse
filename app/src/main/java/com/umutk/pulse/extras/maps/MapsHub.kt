@@ -141,6 +141,7 @@ fun MapsHub(back: () -> Unit) {
     var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
     var life by remember { mutableStateOf(sp.getBoolean("life2", true)) }   // people walking, fish and birds close up (on by default since 2.7.7)
     var rail by remember { mutableStateOf(sp.getBoolean("rail", true)) }   // İstanbul's metro, Marmaray, tram and metrobüs lines on the map
+    var meModel by remember { mutableStateOf(MeMarker.get(ctx)) }   // the person's own marker: the purple blob, an arrow, a dot, a car, a motorbike, a bicycle
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
@@ -348,15 +349,16 @@ fun MapsHub(back: () -> Unit) {
                 PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
             s.addLayer(CircleLayer("pulse-me-halo", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
                 PropertyFactory.circleOpacity(0.18f), PropertyFactory.circleRadius(22f)))
-            s.addLayer(CircleLayer("pulse-me", "pulse-me").withProperties(PropertyFactory.circleColor("#2F80ED"),
-                PropertyFactory.circleRadius(8f), PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f)))
+            MeMarker.install(s, dens, meModel)
             style = s
         }
     }
     // street lamps, trees and roofs, close up in 3D; built again only when the view really moved, never while it moves
     LaunchedEffect(style, idleTick, threeD, life) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
-        delay(250)
+        // the map rests a moment before the buildings and the street things are read (in İstanbul's dense tiles that read is long,
+        // and starting it while the map still settles made it stutter); a frame is drawn between the two reads
+        delay(450)
         if (moving[0]) return@LaunchedEffect
         val cam = m.cameraPosition
         if (!threeD || cam.zoom < 15.5) { MapProps.clear(s); MapRoofs.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
@@ -367,6 +369,8 @@ fun MapsHub(back: () -> Unit) {
             kotlin.math.abs(t.latitude - built[0]) > bounds.latitudeSpan * 0.2 || kotlin.math.abs(t.longitude - built[1]) > bounds.longitudeSpan * 0.2
         if (far) {
             runCatching { MapProps.update(s, bounds, night || black) }
+            delay(16)
+            if (moving[0]) return@LaunchedEffect
             runCatching { MapRoofs.update(s, bounds, night || black) }
             if (t != null) { built[0] = t.latitude; built[1] = t.longitude; built[2] = cam.zoom; builtOn[0] = s }
         }
@@ -426,7 +430,13 @@ fun MapsHub(back: () -> Unit) {
     LaunchedEffect(showBus) { if (showBus) { place = null; route = null } }
     LaunchedEffect(place) { if (place != null) { showBus = false; panel = null } }
     LaunchedEffect(style, place) { (style?.getSource("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
-    LaunchedEffect(style, me) { (style?.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(me?.let { MapNav.pointJson(it.latitude, it.longitude).toString() } ?: EMPTY) }
+    // the marker turns with the way the person moves (the last heading is kept while they stand)
+    val meHeading = remember { floatArrayOf(0f) }
+    LaunchedEffect(style, me) {
+        me?.let { if (it.hasBearing() && (!it.hasSpeed() || it.speed > 0.7f)) meHeading[0] = it.bearing }
+        (style?.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(me?.let { MapNav.pointJson(it.latitude, it.longitude, org.json.JSONObject().put("b", meHeading[0].toDouble())).toString() } ?: EMPTY)
+    }
+    LaunchedEffect(style, meModel) { MeMarker.choose(style, meModel) }
 
     // location updates
     @SuppressLint("MissingPermission")
@@ -951,6 +961,19 @@ fun MapsHub(back: () -> Unit) {
                 Switch(tr("Weather (clouds and rain)", "Hava (bulut ve yağmur)"), weather) { weather = it; save() }
                 Switch(tr("City layer (borders and names)", "Şehir katmanı (sınırlar ve adlar)"), cityLayer) { cityLayer = it; save() }
                 Switch(tr("İstanbul rail lines", "İstanbul raylı sistem"), rail) { rail = it; save() }
+                // the person's own marker, seen as it is on the map
+                Text(tr("My marker", "Konum işaretim"), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MeMarker.ids.forEach { id ->
+                        val pic = remember(id) { MeMarker.bitmap(id, dens).asImageBitmap() }
+                        Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (id == meModel) T.accent.copy(alpha = .16f) else Color.Transparent)
+                            .border(if (id == meModel) 2.dp else 1.dp, if (id == meModel) T.accent else T.sub.copy(alpha = .3f), RoundedCornerShape(12.dp))
+                            .clickable { meModel = id; MeMarker.set(ctx, id) }.padding(horizontal = 10.dp, vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            androidx.compose.foundation.Image(pic, MeMarker.name(id), Modifier.size(40.dp))
+                            Text(MeMarker.name(id), color = if (id == meModel) T.accent else T.sub, fontSize = 11.sp)
+                        }
+                    }
+                }
                 Text(tr("Opens at", "Açılışta"), color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PChip(startAt == "me", tr("My location", "Konumum")) { startAt = "me"; save(); if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
