@@ -19,7 +19,13 @@ import androidx.compose.ui.unit.Dp
 object FlatRemix {
     private val cache = HashMap<String, ImageBitmap?>()
 
-    fun bitmap(ctx: Context, key: String): ImageBitmap? = synchronized(cache) {
+    fun bitmap(ctx: Context, key: String): ImageBitmap? {
+        // Linux Mint draws its own Mint-Y pictures; the ones Mint-Y has no match for stay Flat Remix
+        if (LauncherPrefs.look == "linuxmint") Minty.bitmap(ctx, key)?.let { return it }
+        return flat(ctx, key)
+    }
+
+    private fun flat(ctx: Context, key: String): ImageBitmap? = synchronized(cache) {
         cache.getOrPut(key) { runCatching { ctx.assets.open("flatremix/$key.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
     }
 
@@ -81,6 +87,6 @@ object FlatRemix {
 @Composable
 fun FlatRemixIcon(key: String, size: Dp, modifier: Modifier = Modifier) {
     val ctx = LocalContext.current
-    val b = remember(key) { FlatRemix.bitmap(ctx, key) }
+    val b = remember(key, LauncherPrefs.look) { FlatRemix.bitmap(ctx, key) }
     if (b != null) Image(b, null, modifier.size(size))
 }

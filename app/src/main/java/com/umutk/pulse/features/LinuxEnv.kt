@@ -31,7 +31,13 @@ internal object LinuxEnv {
     fun ready(c: Context) = File(base(c), ".ready").isFile && File(prefix(c), "bin/bash").isFile
 
     var busy by mutableStateOf(false)
+        private set
     var progress by mutableStateOf("")
+        private set
+    // the setup runs on a thread of its own; Compose's state is only changed on the main thread
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private fun setBusy(b: Boolean) = main.post { busy = b }
+    private fun setProgress(p: String) = main.post { progress = p }
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
@@ -47,7 +53,7 @@ internal object LinuxEnv {
      * The command line that runs [cmd] (a login shell when null) inside the environment, for /system/bin/sh -c. The terminal's look, Pulse's
      * socket and its own commands (neofetch, adb, termux-* ...) come in with it; Pulse's commands are last on the PATH, so a real package wins.
      */
-    fun line(c: Context, look: String, cmd: String? = null, extra: Map<String, String> = emptyMap()): String {
+    fun line(c: Context, look: String, cmd: String? = null, extra: Map<String, String> = emptyMap(), wd: String? = null): String {
         val pulseBin = File(TermSessionHome.home(c), "bin")
         writeRc(c)
         val vars = linkedMapOf(
@@ -61,7 +67,7 @@ internal object LinuxEnv {
         vars.putAll(extra)
         val p = listOf(proot(c).path, "--kill-on-exit", "--link2symlink",
             "-b", "${prefix(c).path}:$T_PREFIX", "-b", "${home(c).path}:$T_HOME", "-b", "${pulseBin.path}:/pulse/bin", "-b", "/proc/self/fd:/dev/fd",
-            "-w", T_HOME, "$T_PREFIX/bin/env", "-i") + vars.map { "${it.key}=${it.value}" } +
+            "-w", wd ?: T_HOME, "$T_PREFIX/bin/env", "-i") + vars.map { "${it.key}=${it.value}" } +
             (if (cmd == null) listOf("$T_PREFIX/bin/bash", "-l") else listOf("$T_PREFIX/bin/sh", "-c", cmd))
         return "exec " + prootVars(c).entries.joinToString(" ") { "${it.key}=${q(it.value)}" } + " " + p.joinToString(" ") { q(it) }
     }
@@ -132,7 +138,7 @@ internal object LinuxEnv {
     fun install(c: Context, out: (String) -> Unit): Boolean {
         if (!supported(c)) { out(tr("This build has no PRoot, so the Linux environment can't run.\n", "Bu sürümde PRoot yok, Linux ortamı çalışamaz.\n")); return false }
         val arch = TermPkg.arch() ?: run { out(tr("No Linux packages for this processor.\n", "Bu işlemci için Linux paketi yok.\n")); return false }
-        busy = true
+        setBusy(true)
         try {
             out(tr("Looking for Termux's bootstrap …\n", "Termux bootstrap'ı aranıyor …\n"))
             val (url, size, sha) = bootstrapAsset(arch) ?: run { out(tr("The bootstrap could not be found.\n", "Bootstrap bulunamadı.\n")); return false }
@@ -145,14 +151,15 @@ internal object LinuxEnv {
                     val b = ByteArray(64 * 1024); var n: Int; var got = 0L; var last = -1L
                     while (i.read(b).also { n = it } >= 0) {
                         o.write(b, 0, n); md.update(b, 0, n); got += n
-                        val pc = if (size > 0) got * 100 / size else -1
-                        if (pc != last && (pc % 5 == 0L || pc < 0)) { last = pc; progress = if (pc >= 0) "$pc%" else "${got / 1048576} MB"; out(tr("Downloading", "İndiriliyor") + " $progress\n") }
+                        // a line each 5 % (each MB when the size isn't known), so the log stays short
+                        val mark = if (size > 0) got * 100 / size else got / 1048576
+                        if (mark != last && (size <= 0 || mark % 5 == 0L)) { last = mark; val pr = if (size > 0) "$mark%" else "$mark MB"; setProgress(pr); out(tr("Downloading", "İndiriliyor") + " $pr\n") }
                     }
                 } }
                 val hex = md.digest().joinToString("") { "%02x".format(it) }
                 if (sha != null && !hex.equals(sha, true)) { zip.delete(); out(tr("The download did not match its checksum.\n", "İndirilen dosya sağlama toplamıyla uyuşmadı.\n")); return false }
             } finally { con.disconnect() }
-            out(tr("Unpacking …\n", "Açılıyor …\n")); progress = tr("Unpacking", "Açılıyor")
+            out(tr("Unpacking …\n", "Açılıyor …\n")); setProgress(tr("Unpacking", "Açılıyor"))
             val stage = File(base(c), "usr.new"); stage.deleteRecursively(); stage.mkdirs()
             val links = ArrayList<Pair<String, String>>()
             java.util.zip.ZipInputStream(zip.inputStream().buffered()).use { z ->
@@ -184,12 +191,12 @@ internal object LinuxEnv {
             File(base(c), ".ready").writeText(arch)
             // the bootstrap's second stage runs the packages' own setup scripts, as Termux does on its first start
             val second = File(prefix(c), "etc/termux/termux-bootstrap/second-stage/termux-bootstrap-second-stage.sh")
-            if (second.isFile) { out(tr("Setting up the packages …\n", "Paketler kuruluyor …\n")); exec(c, "", "$T_PREFIX/bin/bash ${second.path.replace(prefix(c).path, T_PREFIX)}") { out(it) } }
+            if (second.isFile) { out(tr("Setting up the packages …\n", "Paketler kuruluyor …\n")); setProgress(tr("Setting up", "Kuruluyor")); runCatching { exec(c, "", "$T_PREFIX/bin/bash ${second.path.replace(prefix(c).path, T_PREFIX)}") { out(it) } } }
             out(tr("The Linux environment is ready.\n", "Linux ortamı hazır.\n"))
             return true
         } catch (e: Throwable) {
             out((e.message ?: e.javaClass.simpleName) + "\n"); return false
-        } finally { busy = false; progress = "" }
+        } finally { setBusy(false); setProgress("") }
     }
 
     /** Removes the environment and everything installed in it (the home folder stays). */

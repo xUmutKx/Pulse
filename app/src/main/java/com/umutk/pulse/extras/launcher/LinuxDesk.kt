@@ -264,7 +264,10 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         }
         LxItem("home", tr("Show Desktop", "Masaüstünü göster"), "Ctrl+Alt+D") { onClose(); LinuxDesk.showDesktop(lookId) }
         LxSep()
-        LxItem("image", tr("Desktop Settings…", "Masaüstü ayarları…"), flat = "pictures") { onClose(); LinuxDesk.wallPick = true }
+        LxItem("image", tr("Desktop Settings…", "Masaüstü ayarları…"), flat = "pictures") {
+            onClose()
+            if (LauncherPrefs.windowedApps) DesktopWindows.open("linux:settings:desk", tr("Desktop", "Masaüstü")) else LinuxDesk.wallPick = true
+        }
         LxItem("tune", tr("Widgets…", "Pencere öğeleri…")) { onClose(); HomeSheetState.sheet = true }
         LxItem("settings", tr("Settings Manager", "Ayarlar yöneticisi"), flat = "settings") { onClose(); openLinuxSettings(ctx, lookId) }
         LxItem("pointer", tr("Mouse and Touchpad…", "Fare ve dokunmatik yüzey…")) { onClose(); DesktopWindows.open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey")) }
@@ -331,6 +334,20 @@ private fun DockPicture(key: String, fallback: String, size: Dp, d: Distro) {
     if (FlatRemix.bitmap(LocalContext.current, key) != null) FlatRemixIcon(key, size) else PIcon(fallback, d.text, size * .8f)
 }
 
+/**
+ * Opens [url] (the browser's home page when null) in Pulse's own browser, in a window of the Linux desktop, as Firefox ESR opens on Kali; with the windows
+ * turned off or in a build without the browser, the phone's browser opens it.
+ */
+internal fun openWebWindow(ctx: android.content.Context, url: String?, lookId: String = LauncherPrefs.look) {
+    if (com.umutk.pulse.BuildConfig.APP_BROWSER && lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) {
+        if (url != null) com.umutk.pulse.extras.browser.BrowserNav.pendingUrl = url
+        DesktopWindows.open("browser", if (lookId == "kali") "Firefox ESR" else tr("Web Browser", "Web Tarayıcısı"))
+        return
+    }
+    if (com.umutk.pulse.BuildConfig.APP_BROWSER && url == null) { runCatching { ctx.startActivity(android.content.Intent(ctx, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "browser").putExtra("look", lookId).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }; return }
+    runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url ?: "https://www.kali.org/")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
 /** The web browser of the phone (Firefox, IronFox, Chrome ...): the first app that reads as one. */
 private fun browserOf(state: LauncherState): LaunchApp? = state.apps.firstOrNull { FlatRemix.keyOf(it.pkg) == "browser" } ?: state.apps.firstOrNull { FlatRemix.keyOf(it.pkg) == "chrome" }
 
@@ -356,7 +373,7 @@ internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: La
     if (dirs) KaliDirectoryMenu(d) { dirs = false }
     if (wide) {
         Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:win:notepad", d.id) }
-        browserOf(state)?.let { b -> Launch("browser", "globe") { state.open(b) } }
+        Launch("browser", "globe") { if (com.umutk.pulse.BuildConfig.APP_BROWSER) openWebWindow(ctx, null, d.id) else browserOf(state)?.let { b -> state.open(b) } }
     }
     var rootMenu by remember { mutableStateOf(false) }
     Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).combinedClickable(onLongClick = { rootMenu = true }) { openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }, contentAlignment = Alignment.Center) {
@@ -502,7 +519,7 @@ internal fun KaliXfceDock(state: LauncherState, lookId: String, modifier: Modifi
             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(30.dp).background(Color(0x33FFFFFF)))
             Item("terminal", "terminal") { openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }
             Item("filemanager", "folder") { openDesktopItem(ctx, "pulse:x:page:filestabs", d.id) }
-            browserOf(state)?.let { b -> Item("browser", "globe") { state.open(b) } }
+            Item("browser", "globe") { if (com.umutk.pulse.BuildConfig.APP_BROWSER) openWebWindow(ctx, null, d.id) else browserOf(state)?.let { b -> state.open(b) } }
             Item("search", "search") { LauncherSession.startOpen = true }
             Box(Modifier.padding(horizontal = 3.dp).width(1.dp).height(30.dp).background(Color(0x33FFFFFF)))
             Item("home", "folder") { openDesktopItem(ctx, "pulse:x:page:filestabs", d.id) }

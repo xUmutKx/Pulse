@@ -368,6 +368,8 @@ internal val WINDOWED_LOOKS = WINDOWS_LOOKS + setOf("kali", "debian", "ubuntu", 
 
 /** The launcher's settings: a window of the desktop in the Windows looks (with its caption buttons, see-through as the other windows), a screen of their own elsewhere. */
 internal fun openLauncherSettings(ctx: Context, cat: String = "", title: String = com.umutk.pulse.tr("Settings", "Ayarlar")) {
+    // the Linux desktops have their own Settings Manager (Appearance, Desktop, Panel ...), in the distribution's colours, not Windows' Personalization
+    if (LauncherPrefs.look in LINUX_LOOKS && LauncherPrefs.windowedApps && cat.isEmpty()) { DesktopWindows.open("linux:settings", com.umutk.pulse.tr("Settings Manager", "Ayarlar Yöneticisi")); return }
     if (LauncherPrefs.look in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(if (cat.isEmpty()) "win:lsettings" else "win:lsettings:$cat", title)
     else runCatching { ctx.startActivity(Intent(ctx, LauncherSettingsActivity::class.java).putExtra("cat", cat).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

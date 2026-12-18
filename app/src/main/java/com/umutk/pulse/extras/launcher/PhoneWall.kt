@@ -30,7 +30,9 @@ object PhoneWall {
 
     // the 4K file once its pack is in counts too: the phone takes the big picture as soon as it is downloaded
     private fun key(c: Context, lookId: String): String = "w2|$lookId|${wallpaperRes(lookId)}|${LauncherPrefs.wallFile}|${LauncherPrefs.wallFileLand}|" +
-        (wallpaperRes(lookId)?.let { com.umutk.pulse.extras.store.HdWalls.file(c, it) != null } ?: false)
+        (wallpaperRes(lookId)?.let { com.umutk.pulse.extras.store.HdWalls.file(c, it) != null } ?: false) +
+        // a Linux look: its own wallpaper (Kali's dragon ...), once it is on the phone
+        (if (lookId in LINUX_LOOKS) "|lx${LauncherPrefs.wallIndex(lookId)}:${LinuxWalls.file(c, lookId, true).isFile}" else "")
 
     /** The launcher is on screen: its picture becomes the phone's when Pulse is the home app (off the main thread). */
     fun sync(c: Context, lookId: String) {
@@ -53,9 +55,10 @@ object PhoneWall {
                 fun decRes(r: Int) = com.umutk.pulse.extras.store.HdWalls.file(app, r)?.let { dec(it) } ?: runCatching { BitmapFactory.decodeResource(app.resources, r) }.getOrNull()
                 val ownWide = LauncherPrefs.wallFileLand.takeIf { it.isNotEmpty() }?.let { File(it) }
                 val ownUp = LauncherPrefs.wallFile.takeIf { it.isNotEmpty() }?.let { File(it) }
-                val wide = dec(ownWide) ?: (if (ownUp == null) wallpaperRes(lookId, true)?.let { decRes(it) } else dec(ownUp))
+                val lx = lookId in LINUX_LOOKS
+                val wide = dec(ownWide) ?: (if (ownUp == null) (wallpaperRes(lookId, true)?.let { decRes(it) } ?: (if (lx) dec(LinuxWalls.file(app, lookId, true)) else null)) else dec(ownUp))
                 // Supernova with no picture of its own: the phone's own wallpaper (saved before Pulse changed it) comes back, not the last Windows picture
-                val full = wide?.takeIf { it.width > it.height } ?: dec(ownUp) ?: wallpaperRes(lookId)?.let { decRes(it) }
+                val full = wide?.takeIf { it.width > it.height } ?: dec(ownUp) ?: wallpaperRes(lookId)?.let { decRes(it) } ?: (if (lx) dec(LinuxWalls.file(app, lookId, false)) else null)
                     ?: (if (SupernovaHome.on(lookId)) dec(backup(app)) else null) ?: return@runCatching
                 if (full.width > full.height) {
                     val dm = app.resources.displayMetrics
