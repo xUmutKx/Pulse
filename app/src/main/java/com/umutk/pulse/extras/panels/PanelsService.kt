@@ -335,8 +335,8 @@ class PanelsService : AccessibilityService() {
             setContent {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides o) {
                     // only this window: a late "gone" from an old window must not take away the one opened after it
-                    if (kind == "recents") RecentsUi(this@PanelsService, closing) { if (overlay === this@apply) removeOverlay() }
-                    else PanelsUi(this@PanelsService, side, closing) { if (overlay === this@apply) removeOverlay() }
+                    if (kind == "recents") RecentsUi(this@PanelsService, closing) { if (this@PanelsService.overlay === this@apply) removeOverlay() }
+                    else PanelsUi(this@PanelsService, side, closing) { if (this@PanelsService.overlay === this@apply) removeOverlay() }
                 }
             }
         }
