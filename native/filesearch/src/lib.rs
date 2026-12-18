@@ -1,6 +1,7 @@
 //! Fast file-name search for Pulse Files: the whole phone's folders are walked by several threads at once, the names are compared without allocating, and the walk stops
 //! as soon as enough names matched. Called from Kotlin through JNI (`FileSearchNative`). std only (no thread pool crate).
 
+mod jni_guard;
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jobjectArray};
 use jni::JNIEnv;
@@ -163,18 +164,20 @@ pub extern "system" fn Java_com_umutk_pulse_features_FileSearchNative_list(
     dir: JString,
     hidden: jboolean,
 ) -> jobjectArray {
-    let dir: String = env.get_string(&dir).map(|s| s.into()).unwrap_or_default();
-    let found = list(&dir, hidden != 0);
-    let string_class = env.find_class("java/lang/String").expect("String class");
-    let empty = env.new_string("").expect("empty string");
-    let arr = env.new_object_array(found.len() as jint, string_class, empty).expect("array");
-    for (i, (n, d, sz, ms)) in found.iter().enumerate() {
-        let row = format!("{}\u{1}{}\u{1}{}\u{1}{}", n, if *d { 1 } else { 0 }, sz, ms);
-        if let Ok(js) = env.new_string(row) {
-            let _ = env.set_object_array_element(&arr, i as jint, js);
+    crate::jni_guard::guard("list", std::ptr::null_mut(), move || {
+        let dir: String = env.get_string(&dir).map(|s| s.into()).unwrap_or_default();
+        let found = list(&dir, hidden != 0);
+        let string_class = env.find_class("java/lang/String").expect("String class");
+        let empty = env.new_string("").expect("empty string");
+        let arr = env.new_object_array(found.len() as jint, string_class, empty).expect("array");
+        for (i, (n, d, sz, ms)) in found.iter().enumerate() {
+            let row = format!("{}\u{1}{}\u{1}{}\u{1}{}", n, if *d { 1 } else { 0 }, sz, ms);
+            if let Ok(js) = env.new_string(row) {
+                let _ = env.set_object_array_element(&arr, i as jint, js);
+            }
         }
-    }
-    arr.into_raw()
+        arr.into_raw()
+    })
 }
 
 #[no_mangle]
@@ -186,18 +189,20 @@ pub extern "system" fn Java_com_umutk_pulse_features_FileSearchNative_search(
     hidden: jboolean,
     limit: jint,
 ) -> jobjectArray {
-    let root: String = env.get_string(&root).map(|s| s.into()).unwrap_or_default();
-    let query: String = env.get_string(&query).map(|s| s.into()).unwrap_or_default();
-    let found = search(&root, &query, hidden != 0, limit.max(1) as usize, 4);
-    let string_class = env.find_class("java/lang/String").expect("String class");
-    let empty = env.new_string("").expect("empty string");
-    let arr = env.new_object_array(found.len() as jint, string_class, empty).expect("array");
-    for (i, p) in found.iter().enumerate() {
-        if let Ok(js) = env.new_string(p) {
-            let _ = env.set_object_array_element(&arr, i as jint, js);
+    crate::jni_guard::guard("search", std::ptr::null_mut(), move || {
+        let root: String = env.get_string(&root).map(|s| s.into()).unwrap_or_default();
+        let query: String = env.get_string(&query).map(|s| s.into()).unwrap_or_default();
+        let found = search(&root, &query, hidden != 0, limit.max(1) as usize, 4);
+        let string_class = env.find_class("java/lang/String").expect("String class");
+        let empty = env.new_string("").expect("empty string");
+        let arr = env.new_object_array(found.len() as jint, string_class, empty).expect("array");
+        for (i, p) in found.iter().enumerate() {
+            if let Ok(js) = env.new_string(p) {
+                let _ = env.set_object_array_element(&arr, i as jint, js);
+            }
         }
-    }
-    arr.into_raw()
+        arr.into_raw()
+    })
 }
 
 #[cfg(test)]
