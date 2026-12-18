@@ -83,6 +83,19 @@ object MapSources {
             con.requestMethod = "POST"; con.doOutput = true; con.setRequestProperty("Content-Type", "application/json")
             con.connectTimeout = 12000; con.readTimeout = 15000
             con.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (con.responseCode !in 200..299) {
+                // Google's own reason, short: most often the key's project has not turned on the "Map Tiles API"
+                val why = runCatching { JSONObject(con.errorStream.bufferedReader().use { it.readText() }).optJSONObject("error")?.optString("message") }.getOrNull().orEmpty()
+                googleWhy = when {
+                    why.contains("Map Tiles API", true) || why.contains("not been used", true) || why.contains("disabled", true) ->
+                        com.umutk.pulse.tr("turn on \"Map Tiles API\" for this key in Google Cloud", "bu anahtar için Google Cloud'da \"Map Tiles API\"yi aç")
+                    why.contains("billing", true) -> com.umutk.pulse.tr("the key's project needs billing turned on", "anahtarın projesinde faturalandırma açık olmalı")
+                    why.contains("API key not valid", true) || why.contains("invalid", true) -> com.umutk.pulse.tr("the key is not valid", "anahtar geçersiz")
+                    else -> why.take(90)
+                }
+                error("HTTP ${con.responseCode}")
+            }
+            googleWhy = ""
             val o = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
             val session = o.getString("session")
             val until = (o.optString("expiry").toLongOrNull()?.times(1000) ?: (System.currentTimeMillis() + 86_400_000L)) - 3_600_000L
@@ -91,6 +104,8 @@ object MapSources {
             url
         }.getOrNull()
     }
+    /** Why Google's map could not be opened the last time ("" when it opened or there is no reason). */
+    @Volatile var googleWhy: String = ""
     private val resolved = HashMap<String, String>()
     /** Gets a keyed source ready before its style is loaded (Google's session); false when it cannot be used now. */
     suspend fun prepare(c: Context, s: MapSource): Boolean {
@@ -113,7 +128,7 @@ object MapSources {
         val tiles = resolved[s.id] ?: s.tiles
         // a photo map is asked one zoom level deeper than its size on screen (128 px tiles): every pixel of the photo stays sharp on a
         // high-density phone instead of being stretched three times
-        val sharp = s.satellite && s.maxZoom >= 18
+        val sharp = s.satellite && s.maxZoom >= 18 && s.needs != "google"   // Google's tiles already come at twice the size
         val sources = JSONObject().put("r", JSONObject().put("type", "raster").put("tiles", JSONArray().put(tiles))
             .put("tileSize", if (sharp) 128 else 256).put("maxzoom", s.maxZoom).put("attribution", s.attribution))
         val layers = JSONArray()

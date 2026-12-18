@@ -16,6 +16,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -424,8 +427,20 @@ fun PharmacySheet(style: Style?, amoled: Boolean, me: Pair<Double, Double>?, cen
     // a pharmacy opened as the place: its pins stay on the map, the list waits under the place card
     if (!visible) return
 
-    Column(modifier.fillMaxWidth().heightIn(max = 420.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(bg)
-        .navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
+    // the same bar as the place card: a tap or a drag moves it between three heights, a drag down from the lowest closes the list
+    val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
+    var level by remember { mutableIntStateOf(0) }
+    Column(modifier.fillMaxWidth().heightIn(max = (screenH * when (level) { 0 -> 0.42f; 1 -> 0.62f; else -> 0.86f }).dp)
+        .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(bg)
+        .navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 10.dp)) {
+        Box(Modifier.fillMaxWidth().height(22.dp).clickable { level = (level + 1) % 3 }.pointerInput(Unit) {
+            var dy = 0f
+            detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
+                if (dy < -30) level = minOf(2, level + if (dy < -220) 2 else 1) else if (dy > 30) { if (level == 0) onClose() else level = maxOf(0, level - if (dy > 220) 2 else 1) }
+            }) { _, d -> dy += d }
+        }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(T.sub.copy(alpha = .45f)))
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             PharmGlyph(26.dp)
             Spacer(Modifier.width(10.dp))

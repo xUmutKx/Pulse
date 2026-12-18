@@ -320,7 +320,8 @@ fun MapsHub(back: () -> Unit) {
         val m = map ?: return@LaunchedEffect
         // a keyed source (Google, Mapbox, Yandex) gets ready first; when it cannot be used now the free street map stands in
         val want = MapSources.byId(ctx, sourceId)
-        val src = if (MapSources.prepare(ctx, want)) want else { saveMsg = tr("${tr(want.en, want.trName)} could not be opened; check its key", "${tr(want.en, want.trName)} açılamadı; anahtarını kontrol et"); MapSources.all.first() }
+        val src = if (MapSources.prepare(ctx, want)) want else { saveMsg = tr(want.en, want.trName) + tr(" could not be opened: ", " açılamadı: ") +
+            (MapSources.googleWhy.takeIf { want.needs == "google" && it.isNotBlank() } ?: if (want.needs != null && MapKeys.get(ctx, want.needs).isBlank()) tr("it needs a key", "anahtar gerekiyor") else tr("no connection or the key was refused", "bağlantı yok ya da anahtar kabul edilmedi")); MapSources.all.first() }
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, black))) { s ->
             MapSources.decorate(s, threeD, black, night, facades)
             runCatching { MapThemes.apply(s, sourceId) }
@@ -692,6 +693,19 @@ fun MapsHub(back: () -> Unit) {
                         if (!walking) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).zoom(17.0).tilt(0.0).build()), 600) }
                         else follow = false
                     }
+                    // where I parked: kept on the phone; a second tap opens it as a place (with its route), a long hold forgets it
+                    val park = sp.getString("park_at", "").orEmpty().split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size >= 2 }
+                    if (park == null) Item({ MapGlyph("parking", ink, 22.dp) }, tr("I parked here", "Buraya park ettim")) {
+                        val at = me?.let { it.latitude to it.longitude } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+                        if (at != null) { sp.edit().putString("park_at", "${at.first},${at.second},${System.currentTimeMillis()}").apply(); saveMsg = tr("Parking spot kept", "Park yeri kaydedildi") }
+                    } else {
+                        val t = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(park.getOrNull(2)?.toLong() ?: 0L))
+                        Item({ MapGlyph("parking", T.accent, 22.dp) }, tr("Where I parked · $t", "Park yerim · $t")) {
+                            place = Place(tr("Where I parked", "Park yerim"), tr("Kept at $t", "$t'de kaydedildi"), park[0], park[1]); route = null; follow = false
+                            map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(park[0], park[1]), 17.0), 700)
+                        }
+                        Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply() }
+                    }
                     Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
                 }
                 // one row for a found place, a recent place or a starred place — tapping it opens the place
@@ -732,6 +746,24 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                 }
+                // what is near, as Google Maps has it: food, coffee, fuel, groceries, cash, parking, charging, hospital, hotels; a tap lists them nearest first
+                if (results.isEmpty() && place == null && route == null && !navigating && !searchFocused && !menu)
+                    Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MapNearby.kinds.forEach { k ->
+                            Row(Modifier.clip(RoundedCornerShape(50)).background(glass).clickable {
+                                val c = map?.cameraPosition?.target ?: return@clickable
+                                busy = true
+                                scope.launch {
+                                    val l = MapNearby.find(k, c.latitude, c.longitude)
+                                    busy = false
+                                    if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı") else { results.clear(); results.addAll(l) }
+                                }
+                            }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                MapGlyph(k.id, ink.copy(alpha = .85f), 16.dp)
+                                Text(tr(k.en, k.tr), color = ink, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                            }
+                        }
+                    }
                 // the starred bus and metrobüs lines, right under the search box: one tap opens the line with its buses live
                 if (results.isEmpty() && !searchFocused) {
                     // only the city the map is over: Istanbul's lines are not shown over Adana
@@ -830,6 +862,12 @@ fun MapsHub(back: () -> Unit) {
                             Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
+                        // share the place: its name and a link any phone opens
+                        Box(Modifier.size(36.dp).clickable {
+                            val link = "https://www.google.com/maps/search/?api=1&query=" + "%.6f,%.6f".format(Locale.US, p.lat, p.lon)
+                            runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                                .putExtra(android.content.Intent.EXTRA_TEXT, p.name + "\n" + link), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }, contentAlignment = Alignment.Center) { PIcon("share", ink, 20.dp) }
                         // gone, moved or wrong? an OpenStreetMap note at this spot: the map's data is OpenStreetMap's, so the fix is made there and every map gets it
                         Box(Modifier.size(36.dp).clickable {
                             runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}&layers=N")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }

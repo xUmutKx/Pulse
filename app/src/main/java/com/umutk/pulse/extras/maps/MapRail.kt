@@ -373,13 +373,24 @@ object IstRail {
         s.addSource(GeoJsonSource("pulse-rail", EMPTY)); s.addSource(GeoJsonSource("pulse-rail-sts", EMPTY))
         val w = Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 1.2f), Expression.stop(12, 2.6f), Expression.stop(15, 4.5f), Expression.stop(18, 7f))
         val wc = Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 2.4f), Expression.stop(12, 4.6f), Expression.stop(15, 7.5f), Expression.stop(18, 11f))
+        // a soft glow of the line's own colour under it, then a thin edge, then the line: it reads like a transit map over any style
+        s.addLayer(LineLayer("pulse-rail-glow", "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))),
+            PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 5f), Expression.stop(12, 10f), Expression.stop(15, 16f), Expression.stop(18, 24f))),
+            PropertyFactory.lineBlur(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 2f), Expression.stop(12, 4f), Expression.stop(15, 7f), Expression.stop(18, 10f))),
+            PropertyFactory.lineOpacity(if (dark) 0.32f else 0.2f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
         s.addLayer(LineLayer("pulse-rail-casing", "pulse-rail").withProperties(PropertyFactory.lineColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.lineWidth(wc),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineOpacity(0.9f)))
         s.addLayer(LineLayer(LINE_LAYER, "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
         // the metrobüs runs on the road: drawn dashed over its own colour, so it reads apart from the metro
-        s.addLayer(LineLayer("pulse-rail-bus", "pulse-rail").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(Expression.product(w, Expression.literal(0.35f))),
+        s.addLayer(LineLayer("pulse-rail-bus", "pulse-rail").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0.45f), Expression.stop(12, 0.9f), Expression.stop(15, 1.6f), Expression.stop(18, 2.5f))),
             PropertyFactory.lineDasharray(arrayOf(2f, 2f)), PropertyFactory.lineOpacity(0.8f)).apply { setFilter(Expression.eq(Expression.get("k"), "metrobus")) })
+        // the line's name along it now and then (M4, T1, B1): white letters on its own colour
+        s.addLayer(SymbolLayer("pulse-rail-ref", "pulse-rail").withProperties(PropertyFactory.textField(Expression.get("r")),
+            PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.symbolSpacing(320f), PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11, 9.5f), Expression.stop(16, 12f))),
+            PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textHaloColor(Expression.toColor(Expression.get("c"))), PropertyFactory.textHaloWidth(2.6f),
+            PropertyFactory.textKeepUpright(true), PropertyFactory.textOptional(true)).apply { minZoom = 11f })
         // lines being built: dashed, faint, with "M12 · opening soon" along them
         s.addSource(GeoJsonSource("pulse-rail-soon", EMPTY))
         s.addLayer(LineLayer("pulse-rail-soon-line", "pulse-rail-soon").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
@@ -388,9 +399,14 @@ object IstRail {
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(11f),
             PropertyFactory.textColor(Expression.toColor(Expression.get("c"))), PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.8f),
             PropertyFactory.textOffset(arrayOf(0f, -0.9f))).apply { minZoom = 11f })
+        // a station: a white dot in its line's colour; a change between lines: bigger, with a dark ring
+        val xr = Expression.toBool(Expression.get("x"))
         s.addLayer(CircleLayer(ST_LAYER, "pulse-rail-sts").withProperties(PropertyFactory.circleColor("#FFFFFF"),
-            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 2f), Expression.stop(13, 4.5f), Expression.stop(17, 7f))),
-            PropertyFactory.circleStrokeColor(Expression.toColor(Expression.get("c"))),
+            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(10, Expression.switchCase(xr, Expression.literal(3f), Expression.literal(2f))),
+                Expression.stop(13, Expression.switchCase(xr, Expression.literal(6f), Expression.literal(4.5f))),
+                Expression.stop(17, Expression.switchCase(xr, Expression.literal(9f), Expression.literal(7f))))),
+            PropertyFactory.circleStrokeColor(Expression.switchCase(xr, Expression.toColor(Expression.literal(if (dark) "#E6E6E6" else "#1B1B1F")), Expression.toColor(Expression.get("c")))),
             PropertyFactory.circleStrokeWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 1f), Expression.stop(14, 2.5f)))).apply { minZoom = 10.5f })
         s.addLayer(SymbolLayer("pulse-rail-name", "pulse-rail-sts").withProperties(PropertyFactory.textField(Expression.get("n")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(11.5f),
@@ -407,7 +423,7 @@ object IstRail {
             // both directions run on the same track: one is drawn (the longest)
             val d = l.dirs.maxByOrNull { it.path.size } ?: continue
             if (d.path.size < 2) continue
-            fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", l.color).put("id", l.id).put("k", l.kind))
+            fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", l.color).put("id", l.id).put("k", l.kind).put("r", l.ref))
                 .put("geometry", JSONObject().put("type", "LineString").put("coordinates", JSONArray().apply { d.path.forEach { put(JSONArray().put(it[0]).put(it[1])) } })))
         }
         (s.getSource("pulse-rail") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", fs).toString())
@@ -421,10 +437,10 @@ object IstRail {
         (s.getSource("pulse-rail-soon") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", sf).toString())
         val ss = JSONArray()
         if (on) stationsMem.forEachIndexed { i, st ->
-            ss.put(MapNav.pointJson(st.lat, st.lon, JSONObject().put("n", st.name).put("i", i).put("c", st.lines.first().color)))
+            ss.put(MapNav.pointJson(st.lat, st.lon, JSONObject().put("n", st.name).put("i", i).put("c", st.lines.first().color).put("x", st.lines.map { it.ref }.distinct().size > 1)))
         }
         (s.getSource("pulse-rail-sts") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", ss).toString())
-        listOf("pulse-rail-casing", LINE_LAYER, "pulse-rail-bus", "pulse-rail-soon-line", "pulse-rail-soon-name", ST_LAYER, "pulse-rail-name").forEach { id ->
+        listOf("pulse-rail-glow", "pulse-rail-casing", LINE_LAYER, "pulse-rail-ref", "pulse-rail-bus", "pulse-rail-soon-line", "pulse-rail-soon-name", ST_LAYER, "pulse-rail-name").forEach { id ->
             s.getLayer(id)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
         }
     }

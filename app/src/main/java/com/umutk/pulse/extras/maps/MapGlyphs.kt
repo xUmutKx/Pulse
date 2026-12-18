@@ -70,6 +70,15 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "life" -> { circle(8f, 6f, 2f, true); line(8f, 9f, 8f, 15f); line(8f, 15f, 6f, 21f); line(8f, 15f, 10f, 21f); line(5f, 11f, 11f, 11f); val path = Path(); path.moveTo(13f * u, 15f * u); path.cubicTo(15f * u, 12f * u, 19f * u, 12f * u, 21f * u, 15f * u); path.cubicTo(19f * u, 18f * u, 15f * u, 18f * u, 13f * u, 15f * u); drawPath(path, tint, style = st); line(13f, 15f, 12f, 13.5f); line(13f, 15f, 12f, 16.5f) }
             "pharmacy" -> { rect(4f, 4f, 20f, 20f, 3.5f); line(12f, 8f, 12f, 16f); line(8f, 12f, 16f, 12f) }
             "flat", "2d" -> { line(3f, 16f, 9f, 13f, 15f, 16f, 21f, 13f); line(3f, 16f, 3f, 8f, 9f, 5f, 15f, 8f, 21f, 5f, 21f, 13f); line(9f, 5f, 9f, 13f); line(15f, 8f, 15f, 16f) }
+            "food" -> { line(7f, 3f, 7f, 21f); line(4.5f, 3f, 4.5f, 8f, 9.5f, 8f, 9.5f, 3f); line(16f, 21f, 16f, 3f, 19f, 6f, 19f, 13f, 16f, 13f) }
+            "cafe" -> { line(4f, 9f, 16f, 9f, 16f, 15f); line(4f, 9f, 4f, 15f); line(4f, 15f, 7f, 19f, 13f, 19f, 16f, 15f); line(16f, 10.5f, 19f, 10.5f, 19f, 14f, 16f, 14f); line(8f, 3.5f, 8f, 6f); line(12f, 3.5f, 12f, 6f) }
+            "fuel" -> { rect(4f, 4f, 14f, 21f, 1.5f); line(4f, 10f, 14f, 10f); line(14f, 8f, 18f, 11f, 18f, 18f, 20f, 18f, 20f, 9f, 17.5f, 6.5f) }
+            "market" -> { line(3f, 5f, 6f, 5f, 8f, 16f, 18f, 16f, 20f, 8f, 7f, 8f); circle(9f, 19.5f, 1.3f, true); circle(17f, 19.5f, 1.3f, true) }
+            "atm" -> { rect(3f, 6f, 21f, 18f, 2f); circle(12f, 12f, 2.6f); line(6f, 9f, 6f, 9f); line(18f, 15f, 18f, 15f) }
+            "parking" -> { rect(4f, 3f, 20f, 21f, 3f); line(9.5f, 17f, 9.5f, 7f, 13.5f, 7f); val path = Path(); path.moveTo(13.5f * u, 7f * u); path.cubicTo(17.5f * u, 7f * u, 17.5f * u, 13f * u, 13.5f * u, 13f * u); path.lineTo(9.5f * u, 13f * u); drawPath(path, tint, style = st) }
+            "charge" -> { line(13f, 3f, 6f, 13f, 11.5f, 13f, 10f, 21f, 18f, 10f, 12.5f, 10f, 13f, 3f) }
+            "hospital" -> { rect(4f, 4f, 20f, 20f, 3f); line(12f, 8f, 12f, 16f); line(8f, 12f, 16f, 12f) }
+            "hotel" -> { line(3f, 6f, 3f, 19f); line(3f, 15f, 21f, 15f, 21f, 19f); line(3f, 12f, 21f, 12f, 21f, 15f); circle(7f, 9.5f, 1.6f, true); line(10f, 12f, 10f, 9f, 18f, 9f, 21f, 12f) }
             "street" -> { circle(12f, 5f, 2.3f); line(12f, 8f, 12f, 15f); line(8f, 10.5f, 16f, 10.5f); line(12f, 15f, 9.5f, 21f); line(12f, 15f, 14.5f, 21f) }
             else -> circle(12f, 12f, 3f, true)
         }
