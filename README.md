@@ -20,6 +20,8 @@ Windows 95 to 11, Material and AMOLED looks for Android, with its own launcher, 
 > - **Maps**: how to go as one row of icons, a three-step pull bar, short spoken directions, street-level photos from the person icon, layers as small tiles.
 > - **Maps**: what's near (food, fuel, cash, parking ...), share a place, where I parked; offline areas keep their names and route with no connection.
 > - **Keyboard**: no more crashes while typing.
+> - **Windows and Linux looks**: Windows desktops with icons, a lock password and Task View; Linux Mint's Cinnamon desktop; Kali's real tools in a terminal.
+> - **Files**: its own look with Material icons and a clean bottom bar.
 
 
 <p align="center"><a href="docs/media/Pulse-long.mp4"><img src="docs/media/cover-wide.jpg" width="900" alt="Pulse: Windows 95 to 11, Material and AMOLED looks for Android"></a></p>
