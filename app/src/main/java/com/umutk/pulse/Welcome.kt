@@ -372,9 +372,16 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Pulse Files in every app's Open from list, with previews.", "Pulse Dosyalar her uygulamanın Şuradan aç listesinde, önizlemeleriyle."),
         tr("Hold Delete to lock a file against deletion; hold it again to unlock.", "Sil'e basılı tutunca dosya silinmeye karşı kilitlenir; yine basılı tutunca kilit açılır."),
     )),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("A one-time code stands in the bar like a word; one tap types it.", "Tek kullanımlık kod çubukta kelime gibi duruyor; tek dokunuşla yazılıyor."),
+        tr("Slide onto a key's pop-up to pick the entry under your finger.", "Tuşun açılır balonuna kaydırınca parmağının altındaki seçiliyor."),
+    )),
     Triple("music", tr("Music", "Müzik"), listOf(
         tr("Karaoke button beside Share in the lyrics, in every player look.", "Karaoke tuşu sözlerde Paylaş'ın yanında, her oynatıcı görünümünde."),
         tr("Clips, artist pictures and covers live in Download/Pulse/Data, not app data.", "Klipler, sanatçı resimleri ve kapaklar uygulama verisinde değil, Download/Pulse/Data'da."),
+    )),
+    Triple("play", tr("YTXTube", "YTXTube"), listOf(
+        tr("A slow scroll on Home no longer jumps as new cards come in.", "Ana sayfada yavaş kaydırınca yeni kartlar gelirken artık takılmıyor."),
     )),
     Triple("game", tr("Game Hub", "Oyun Merkezi"), listOf(
         tr("Pictures and game packs live outside app data too.", "Resimler ve oyun paketleri de uygulama verisinin dışında."),
