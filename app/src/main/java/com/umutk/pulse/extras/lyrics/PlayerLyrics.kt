@@ -76,6 +76,7 @@ fun PlayerLyrics(
         exit = slideOutVertically(tween(300, easing = FastOutLinearInEasing)) { it } + fadeOut(tween(220)),
     ) {
         val ctx = LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(Unit) { com.umutk.pulse.extras.music.Karaoke.load(ctx) }
         var attempt by remember { mutableIntStateOf(0) }
         // a find the person chose: the lyrics are looked up again, now from beside the song
         var pickRev by remember { mutableIntStateOf(0) }
@@ -197,11 +198,11 @@ fun PlayerLyrics(
                     }
                     LyricsView(res, positionMs, onSeek, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), onDark = true)
                     // Sing (karaoke): the voice down or the music down, and the key, under the lyrics in every look
-                    com.umutk.pulse.extras.music.KaraokeBar(Color.White, com.umutk.pulse.Look.accent, Modifier.navigationBarsPadding())
+                    if (com.umutk.pulse.extras.music.Karaoke.on) com.umutk.pulse.extras.music.KaraokeBar(Color.White, com.umutk.pulse.Look.accent, Modifier.navigationBarsPadding())
                 }
                 res != null -> Column(Modifier.fillMaxSize()) {
                     LyricsView(res, positionMs, onSeek, Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 8.dp), onDark = true)
-                    com.umutk.pulse.extras.music.KaraokeBar(Color.White, com.umutk.pulse.Look.accent, Modifier.navigationBarsPadding())
+                    if (com.umutk.pulse.extras.music.Karaoke.on) com.umutk.pulse.extras.music.KaraokeBar(Color.White, com.umutk.pulse.Look.accent, Modifier.navigationBarsPadding())
                 }
                 // a find tried against the song that plays: its lines follow the position; "Use these" keeps it beside the song
                 preview != null && res == null -> Column(Modifier.fillMaxSize()) {
@@ -263,6 +264,10 @@ fun PlayerLyrics(
             }
             Row(Modifier.align(Alignment.TopEnd).padding(4.dp)) {
                 // the share button sits right here, no menu: Share opens the line picker; the edit button opens the editor
+                // Sing (karaoke) beside Share: it turns the voice down; its slider and key show under the lyrics while it is on
+                if (res != null && mode == 0) IconButton(onClick = { com.umutk.pulse.extras.music.Karaoke.setOn(ctx, !com.umutk.pulse.extras.music.Karaoke.on) }) {
+                    PIcon("voice", if (com.umutk.pulse.extras.music.Karaoke.on) com.umutk.pulse.Look.accent else Color.White, 22.dp)
+                }
                 if (res != null && mode == 0) IconButton(onClick = { shareFrom = LyricsShare.currentLine(res, positionMs); picked = setOf(shareFrom).filter { it in res.lines.indices && res.lines[it].text.isNotBlank() }.toSet(); mode = 1 }) { PIcon("share", Color.White, 22.dp) }
                 if (res != null && mode == 0) IconButton(onClick = { mode = 3 }) { PIcon("edit", Color.White, 22.dp) }
                 IconButton(onClick = { if (mode == 0) onDismiss() else mode = if (mode == 3) 0 else mode - 1 }) { PIcon(if (mode == 0) "close" else "back", Color.White, 22.dp) }

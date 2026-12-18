@@ -2604,3 +2604,4 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - 🔴 Dosyalar: klasörü anında kopyalama hata veriyor
 - 🔴 Kilitli klasör: taşınan dosya bulunamıyor; bir başlığa 5 kez dokununca açılsın; kilitliler galeri gibi yerlerde görünmesin; basılı tutunca "Kilitlemeye ekle"; basit şifre
 - Music: Karaoke (Sing) bar under the lyrics in every player look (Material, Poweramp, BitChord, Spotify, Winamp, Lyrics), not only the hub lyrics page (derlenmedi)
+- Music: Poweramp/Material lyrics: karaoke (Sing) button beside Share; the slider and key show under the lyrics only while it is on (derlenmedi)
