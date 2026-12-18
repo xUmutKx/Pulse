@@ -102,8 +102,8 @@ object MapThemes {
             style.addSource(RasterDemSource(DEM, ts, 256))
             val layer = HillshadeLayer("pulse-story-hills", DEM).withProperties(
                 PropertyFactory.hillshadeExaggeration(0.55f),
-                PropertyFactory.hillshadeShadowColor("#8A6E4B"),
-                PropertyFactory.hillshadeHighlightColor("#FFF6DC"),
+                PropertyFactory.hillshadeShadowColor(arrayOf("#8A6E4B")),
+                PropertyFactory.hillshadeHighlightColor(arrayOf("#FFF6DC")),
                 PropertyFactory.hillshadeAccentColor("#B79A6A"),
             )
             val water = style.layers.firstOrNull { it.id.lowercase().contains("water") }?.id
