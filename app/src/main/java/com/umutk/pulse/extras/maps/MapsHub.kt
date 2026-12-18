@@ -211,12 +211,12 @@ fun MapsHub(back: () -> Unit) {
         onDispose { tts[0]?.shutdown() }
     }
     // what is spoken is short (MapVoice), and the same words are never said twice within a few seconds (no stutter when the fix jumps)
-    val lastSaid = remember { arrayOf("", 0L) }
+    val lastText = remember { arrayOf("") }; val lastAt = remember { longArrayOf(0L) }
     fun say(s0: String) {
         if (muted) return
         val s = MapVoice.short(s0); val now = System.currentTimeMillis()
-        if (s == lastSaid[0] && now - (lastSaid[1] as Long) < 8000) return
-        lastSaid[0] = s; lastSaid[1] = now
+        if (s == lastText[0] && now - lastAt[0] < 8000) return
+        lastText[0] = s; lastAt[0] = now
         tts[0]?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "pulse-nav")
     }
 
@@ -1171,7 +1171,8 @@ fun MapsHub(back: () -> Unit) {
                 else PButton(tr("Save this area", "Bu alanı kaydet"), Modifier.fillMaxWidth(), icon = null) {
                     val m = map ?: return@PButton
                     val b = m.projection.visibleRegion.latLngBounds
-                    val z = MapOffline.fitZoom(b, 0, minOf(src.maxZoom, 16))
+                    // a vector map's data ends at zoom 14 (deeper is drawn from it): saving to 14 keeps every street name and place; a photo map goes deeper
+                    val z = MapOffline.fitZoom(b, 0, if (src.vectorUrl != null) 14 else minOf(src.maxZoom, 16))
                     saving = 0f
                     val name = "${tr(src.en, src.trName)} · ${"%.3f".format(b.center.latitude)}, ${"%.3f".format(b.center.longitude)}"
                     MapOffline.save(ctx, MapSources.styleUri(ctx, src, amoled), b, z, name, src.id, ctx.resources.displayMetrics.density,

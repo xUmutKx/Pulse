@@ -87,3 +87,54 @@ fun MapTile(kind: String, name: String, on: Boolean, accent: Color, ink: Color, 
         Text(name, color = if (on) accent else sub, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
     }
 }
+
+/** A city's own small picture for the transit sheet: Adana a kebab on its skewer, İzmir its clock tower, Ankara Anıtkabir. Null: the city goes by its name. */
+fun cityPicture(id: String): Boolean = id in setOf("adana", "izmir", "ankara")
+
+@Composable
+fun CityGlyph(id: String, size: Dp = 26.dp) {
+    Canvas(Modifier.size(size)) {
+        val u = this.size.width / 24f
+        fun p(x: Float, y: Float) = Offset(x * u, y * u)
+        when (id) {
+            "adana" -> {
+                // the skewer, the meat in three pieces, a green pepper at the end
+                drawLine(Color(0xFFB0BEC5), p(2f, 20f), p(22f, 4f), 1.6f * u, StrokeCap.Round)
+                drawCircle(Color(0xFFB0BEC5), 1.6f * u, p(21.5f, 4.4f))
+                listOf(6.5f to 16.4f, 10.5f to 13.2f, 14.5f to 10f).forEach { (x, y) ->
+                    drawOval(Color(0xFF8D4A24), p(x - 2.6f, y - 2.2f), Size(5.2f * u, 4.4f * u))
+                    drawOval(Color(0xFFC0672F), p(x - 1.6f, y - 1.6f), Size(2.6f * u, 1.6f * u))
+                }
+                drawOval(Color(0xFF43A047), p(16.6f, 5.4f), Size(4.4f * u, 3.2f * u))
+                drawOval(Color(0xFFD32F2F), p(2.8f, 16.6f), Size(2.6f * u, 2.6f * u))
+            }
+            "izmir" -> {
+                // the clock tower: a wider foot, the shaft, the clock, a small dome
+                val stone = Color(0xFFE6C9A0); val line = Color(0xFF8D6E4C)
+                drawRect(stone, p(6f, 19f), Size(12f * u, 3f * u))
+                drawRect(stone, p(8f, 9f), Size(8f * u, 10.5f * u))
+                drawRect(line, p(8f, 9f), Size(8f * u, 10.5f * u), style = Stroke(0.8f * u))
+                drawRect(line, p(6f, 19f), Size(12f * u, 3f * u), style = Stroke(0.8f * u))
+                drawCircle(Color.White, 2.6f * u, p(12f, 12.6f))
+                drawCircle(line, 2.6f * u, p(12f, 12.6f), style = Stroke(0.8f * u))
+                drawLine(line, p(12f, 12.6f), p(12f, 10.8f), 0.7f * u)
+                drawLine(line, p(12f, 12.6f), p(13.4f, 12.6f), 0.7f * u)
+                drawRect(line, p(10.5f, 16f), Size(3f * u, 3.5f * u))
+                val dome = Path().apply { moveTo(7.5f * u, 9f * u); cubicTo(9f * u, 4.5f * u, 15f * u, 4.5f * u, 16.5f * u, 9f * u); close() }
+                drawPath(dome, Color(0xFF90A4AE))
+                drawLine(line, p(12f, 4.5f), p(12f, 2f), 0.9f * u)
+            }
+            "ankara" -> {
+                // Anıtkabir: the steps, the row of columns, the flat roof
+                val stone = Color(0xFFE0D6C2); val line = Color(0xFF7D7365)
+                drawRect(stone, p(2f, 18f), Size(20f * u, 4f * u))
+                drawRect(stone, p(4f, 8f), Size(16f * u, 3f * u))
+                for (i in 0..5) drawRect(stone, p(4.6f + i * 2.8f, 11f), Size(1.6f * u, 7f * u))
+                drawRect(line, p(4f, 8f), Size(16f * u, 3f * u), style = Stroke(0.7f * u))
+                drawRect(line, p(2f, 18f), Size(20f * u, 4f * u), style = Stroke(0.7f * u))
+                drawRect(Color(0xFFE53935), p(11.4f, 3f), Size(0.6f * u, 5f * u))
+                drawRect(Color(0xFFE53935), p(12f, 3f), Size(3.2f * u, 2.2f * u))
+            }
+        }
+    }
+}

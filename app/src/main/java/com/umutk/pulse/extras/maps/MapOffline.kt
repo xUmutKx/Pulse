@@ -38,6 +38,7 @@ object MapOffline {
     }
 
     fun list(c: Context, done: (List<SavedArea>) -> Unit) {
+        OfflineRoads.dir = java.io.File(c.filesDir, "maps/roads")
         OfflineManager.getInstance(c).listOfflineRegions(object : OfflineManager.ListOfflineRegionsCallback {
             override fun onList(regions: Array<OfflineRegion>?) {
                 val out = ArrayList<SavedArea>(); val all = regions?.toList() ?: emptyList()
@@ -66,7 +67,11 @@ object MapOffline {
              progress: (Float) -> Unit, finished: (Boolean, String?) -> Unit) {
         val z = fitZoom(b, 0, maxZ)
         val def = OfflineTilePyramidRegionDefinition(styleUri, b, 0.0, z.toDouble(), ratio)
-        val meta = JSONObject().put("name", name).put("source", source).toString().toByteArray()
+        // the area's roads and paths are kept beside it, so a route can be found on the phone with no connection
+        OfflineRoads.dir = java.io.File(c.filesDir, "maps/roads")
+        val roads = "roads_${System.currentTimeMillis()}.json"
+        Thread { runCatching { OfflineRoads.fetch(roads, b.latitudeSouth, b.longitudeWest, b.latitudeNorth, b.longitudeEast) } }.start()
+        val meta = JSONObject().put("name", name).put("source", source).put("roads", roads).toString().toByteArray()
         OfflineManager.getInstance(c).createOfflineRegion(def, meta, object : OfflineManager.CreateOfflineRegionCallback {
             override fun onCreate(r: OfflineRegion) {
                 r.setObserver(object : OfflineRegion.OfflineRegionObserver {
@@ -83,8 +88,11 @@ object MapOffline {
         })
     }
 
-    fun delete(r: OfflineRegion, done: () -> Unit) = r.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
-        override fun onDelete() = done()
-        override fun onError(error: String) = done()
-    })
+    fun delete(r: OfflineRegion, done: () -> Unit) {
+        runCatching { OfflineRoads.delete(JSONObject(String(r.metadata)).optString("roads")) }
+        r.delete(object : OfflineRegion.OfflineRegionDeleteCallback {
+            override fun onDelete() = done()
+            override fun onError(error: String) = done()
+        })
+    }
 }

@@ -125,15 +125,16 @@ object Pharmacy {
                 return@withContext ch.list.map { d -> Duty(d.name, d.address, d.phone, d.district, d.lat, d.lon, meters(lat, lon, d.lat, d.lon), d.exact, d.allDay) }
                     .filter { it.meters <= km * 1000.0 }.sortedBy { it.meters }
         }
-        val addr = runCatching { JSONObject(http("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&lat=$lat&lon=$lon")).optJSONObject("address") }.getOrNull()
-        val country = addr?.optString("country_code").orEmpty()
-        val prov = addr?.let { a -> listOf("province", "state", "city").map { a.optString(it) }.firstOrNull { it.isNotBlank() } }.orEmpty()
-            .replace(Regex("(?i)\\s*(ili|province)$"), "").trim()
+        val (country, prov) = province(c, lat, lon)
         val osm = runCatching { osmPharmacies(lat, lon, km) }.getOrDefault(emptyList())
         var list: List<Duty> = emptyList()
         if (country == "tr" && prov.isNotBlank()) {
+            // one list after another until one answers: the person's own CollectAPI key, then the public duty pages
             val raw = runCatching { collect(c, prov) }.getOrNull()?.takeIf { it.isNotEmpty() }?.also { lastSource = "CollectAPI" }
+                ?: runCatching { mapsPage("https://www.posta.com.tr/nobetci-eczaneler/${slug(prov)}/", prov) }.getOrNull()?.takeIf { it.isNotEmpty() }?.also { lastSource = "Posta" }
+                ?: runCatching { mapsPage("https://www.gazetevatan.com/nobetci-eczaneler/${slug(prov)}/", prov) }.getOrNull()?.takeIf { it.isNotEmpty() }?.also { lastSource = "Vatan" }
                 ?: runCatching { genTr(prov) }.getOrNull()?.takeIf { it.isNotEmpty() }?.also { lastSource = "eczaneler.gen.tr" }
+                ?: runCatching { byNames(http("https://www.haberturk.com/nobetci-eczaneler/${slug(prov)}"), prov) }.getOrNull()?.takeIf { it.isNotEmpty() }?.also { lastSource = "Habertürk" }
                 ?: emptyList()
             list = place(raw, prov, osm, lat, lon)
         }
@@ -162,6 +163,105 @@ object Pharmacy {
             val loc = p.optString("loc").split(',').mapNotNull { it.trim().toDoubleOrNull() }
             Raw(p.optString("name"), p.optString("dist"), p.optString("address"), p.optString("phone"), loc.getOrNull(0), loc.getOrNull(1))
         }.filter { it.name.isNotBlank() }
+    }
+
+    private fun slug(prov: String) = fold(prov).replace(Regex("[^a-z0-9]+"), "-").trim('-')
+
+    /** Country code and province of a point: the phone's own geocoder, then Nominatim, then (in Turkey) the nearest province seat. */
+    private fun province(c: Context, lat: Double, lon: Double): Pair<String, String> {
+        val clean = { s: String? -> s.orEmpty().replace(Regex("(?i)(\\s+(ili|il)|\\s*province)$"), "").trim() }
+        runCatching {
+            @Suppress("DEPRECATION")
+            val a = android.location.Geocoder(c, java.util.Locale("tr", "TR")).getFromLocation(lat, lon, 1)?.firstOrNull()
+            if (a != null && !a.countryCode.isNullOrBlank() && !a.adminArea.isNullOrBlank()) return a.countryCode.lowercase() to clean(a.adminArea)
+        }
+        runCatching {
+            val a = JSONObject(http("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=10&addressdetails=1&lat=$lat&lon=$lon")).optJSONObject("address")
+            val p = a?.let { x -> listOf("province", "state", "city").map { x.optString(it) }.firstOrNull { it.isNotBlank() } }
+            if (a != null && !p.isNullOrBlank()) return a.optString("country_code") to clean(p)
+        }
+        // offline: inside Turkey's box, the nearest of the 81 province seats
+        if (lat in 35.8..42.2 && lon in 25.6..44.9)
+            return "tr" to SEATS.minBy { meters(lat, lon, it.second, it.third) }.first
+        return "" to ""
+    }
+
+    private val SEATS = listOf(
+        Triple("Adana", 37.00, 35.32), Triple("Adıyaman", 37.76, 38.28), Triple("Afyonkarahisar", 38.76, 30.54), Triple("Ağrı", 39.72, 43.05),
+        Triple("Amasya", 40.65, 35.83), Triple("Ankara", 39.93, 32.86), Triple("Antalya", 36.89, 30.71), Triple("Artvin", 41.18, 41.82),
+        Triple("Aydın", 37.85, 27.85), Triple("Balıkesir", 39.65, 27.88), Triple("Bilecik", 40.14, 29.98), Triple("Bingöl", 38.88, 40.50),
+        Triple("Bitlis", 38.40, 42.11), Triple("Bolu", 40.74, 31.61), Triple("Burdur", 37.72, 30.29), Triple("Bursa", 40.19, 29.06),
+        Triple("Çanakkale", 40.15, 26.41), Triple("Çankırı", 40.60, 33.62), Triple("Çorum", 40.55, 34.95), Triple("Denizli", 37.78, 29.09),
+        Triple("Diyarbakır", 37.91, 40.24), Triple("Edirne", 41.68, 26.56), Triple("Elazığ", 38.67, 39.22), Triple("Erzincan", 39.75, 39.49),
+        Triple("Erzurum", 39.90, 41.27), Triple("Eskişehir", 39.78, 30.52), Triple("Gaziantep", 37.07, 37.38), Triple("Giresun", 40.91, 38.39),
+        Triple("Gümüşhane", 40.46, 39.48), Triple("Hakkari", 37.57, 43.74), Triple("Hatay", 36.20, 36.16), Triple("Isparta", 37.76, 30.55),
+        Triple("Mersin", 36.81, 34.64), Triple("İstanbul", 41.01, 28.98), Triple("İzmir", 38.42, 27.14), Triple("Kars", 40.60, 43.10),
+        Triple("Kastamonu", 41.38, 33.78), Triple("Kayseri", 38.73, 35.48), Triple("Kırklareli", 41.73, 27.22), Triple("Kırşehir", 39.15, 34.16),
+        Triple("Kocaeli", 40.77, 29.92), Triple("Konya", 37.87, 32.48), Triple("Kütahya", 39.42, 29.98), Triple("Malatya", 38.35, 38.31),
+        Triple("Manisa", 38.61, 27.43), Triple("Kahramanmaraş", 37.58, 36.94), Triple("Mardin", 37.31, 40.74), Triple("Muğla", 37.22, 28.36),
+        Triple("Muş", 38.75, 41.49), Triple("Nevşehir", 38.62, 34.71), Triple("Niğde", 37.97, 34.68), Triple("Ordu", 40.98, 37.88),
+        Triple("Rize", 41.03, 40.52), Triple("Sakarya", 40.78, 30.40), Triple("Samsun", 41.29, 36.33), Triple("Siirt", 37.93, 41.94),
+        Triple("Sinop", 42.03, 35.15), Triple("Sivas", 39.75, 37.02), Triple("Tekirdağ", 40.98, 27.51), Triple("Tokat", 40.31, 36.55),
+        Triple("Trabzon", 41.00, 39.72), Triple("Tunceli", 39.11, 39.55), Triple("Şanlıurfa", 37.17, 38.79), Triple("Uşak", 38.68, 29.41),
+        Triple("Van", 38.50, 43.38), Triple("Yozgat", 39.82, 34.81), Triple("Zonguldak", 41.45, 31.79), Triple("Aksaray", 38.37, 34.03),
+        Triple("Bayburt", 40.26, 40.23), Triple("Karaman", 37.18, 33.22), Triple("Kırıkkale", 39.85, 33.51), Triple("Batman", 37.89, 41.13),
+        Triple("Şırnak", 37.52, 42.46), Triple("Bartın", 41.63, 32.34), Triple("Ardahan", 41.11, 42.70), Triple("Iğdır", 39.92, 44.04),
+        Triple("Yalova", 40.66, 29.27), Triple("Karabük", 41.20, 32.62), Triple("Kilis", 36.72, 37.12), Triple("Osmaniye", 37.07, 36.25),
+        Triple("Düzce", 40.84, 31.16))
+
+    private val PHONE = Regex("0\\s*\\(?\\d{3}\\)?\\s*\\d{3}[\\s-]?\\d{2}[\\s-]?\\d{2}")
+    private val GENERIC = setOf("nobetci eczane", "eczane", "nobetci eczanesi", "en yakin nobetci eczane")
+    private val NAME = Regex("(?i)^.{2,70}ecz(\\.|ane(si)?)?$")
+
+    /** A page's text as lines, tags and entities gone. */
+    private fun lines(html: String) = strip(html.replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
+        .replace(Regex("(?i)<br\\s*/?>|</div>|</p>|</span>|</td>|</li>|</h\\d>|</a>|</strong>|</b>"), "\n"))
+        .lines().map { it.replace(Regex("\\s+"), " ").trim() }.filter { it.isNotBlank() }
+
+    /** One pharmacy's name, district, address and phone out of its lines. */
+    private fun record(ls: List<String>, prov: String, lat: Double? = null, lon: Double? = null, last: Boolean = false): Raw? {
+        val names = ls.filter { NAME.matches(fold(it)) && fold(it) !in GENERIC }
+        val name = (if (last) names.lastOrNull() else names.firstOrNull()) ?: return null
+        val rest = ls.dropWhile { it != name }.drop(1)
+        val ph = rest.firstNotNullOfOrNull { PHONE.find(it)?.value }.orEmpty()
+        val pf = fold(prov)
+        val address = rest.filter { !PHONE.matches(it) && it.length > 10 && !NAME.matches(fold(it)) }
+            .maxByOrNull { (if (fold(it).contains("/ $pf") || fold(it).contains("mah")) 1000 else 0) + it.length }.orEmpty()
+        // "… Ceyhan / Adana": the word before the province is the district
+        val dist = Regex("([^,/]+?)\\s*/\\s*\\S+\\s*$").find(address)?.groupValues?.get(1)?.trim()?.split(' ')?.lastOrNull()
+            ?.takeIf { fold(it) != pf } ?: rest.firstOrNull { it.length in 3..24 && it.none(Char::isDigit) && !NAME.matches(fold(it)) && fold(it) != pf }.orEmpty()
+        return Raw(name, dist, address, ph, lat, lon)
+    }
+
+    /** A duty page whose every pharmacy has a "show on the map" link with its coordinates (posta.com.tr, gazetevatan.com). */
+    private fun mapsPage(url: String, prov: String): List<Raw> {
+        val html = http(url)
+        val pin = Regex("(?i)(?:query=|[?&]q=|/@|ll=|destination=)(-?\\d{1,2}\\.\\d{3,})(?:,|%2C)\\s*(-?\\d{1,3}\\.\\d{3,})")
+        val hits = pin.findAll(html).toList()
+        if (hits.isEmpty()) return byNames(html, prov)
+        val out = ArrayList<Raw>()
+        var from = 0
+        var lastAt = ""
+        for (m in hits) {
+            val at = m.groupValues[1] + "," + m.groupValues[2]
+            val seg = html.substring(from, m.range.first)
+            from = m.range.last + 1
+            // the same pharmacy's second map link: nothing new in between
+            if (at == lastAt && lines(seg).none { NAME.matches(fold(it)) }) continue
+            lastAt = at
+            val la = m.groupValues[1].toDoubleOrNull(); val lo = m.groupValues[2].toDoubleOrNull()
+            record(lines(seg), prov, la?.takeIf { it in 35.0..43.0 }, lo?.takeIf { it in 25.0..45.5 }, last = true)?.let { out += it }
+        }
+        return out.distinctBy { key(it.name) + "|" + fold(it.district) }
+    }
+
+    /** A duty page with names, addresses and phones but no places: one pharmacy from each name to the next. */
+    private fun byNames(html: String, prov: String): List<Raw> {
+        val ls = lines(html)
+        val starts = ls.indices.filter { NAME.matches(fold(ls[it])) }
+        return starts.mapIndexedNotNull { i, s -> record(ls.subList(s, if (i + 1 < starts.size) starts[i + 1] else minOf(ls.size, s + 12)), prov) }
+            .filter { it.phone.isNotBlank() || it.address.isNotBlank() }
+            .distinctBy { key(it.name) + "|" + fold(it.district) }
     }
 
     /** The province's public duty list (eczaneler.gen.tr/nobetci-<il>): each pharmacy's name, district, address and phone. */
