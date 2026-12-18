@@ -420,7 +420,9 @@ private fun CameraHubBody(back: () -> Unit) {
                     CamMode.RAW -> {
                         click(); busy = tr("Expert RAW · $rawFrames frames", "Expert RAW · $rawFrames kare")
                         var jpg: ByteArray? = null
-                        val u = if (c.raw) withContext(Dispatchers.IO) { saveDng(ctx, engine, rawFrames, deviceDeg) { jpg = it } } else null
+                        val u = if (c.raw && engine.hasRaw) withContext(Dispatchers.IO) { saveDng(ctx, engine, rawFrames, deviceDeg) { jpg = it } } else null
+                        // the JPEG beside the DNG is its own shot (one request for both was refused by many cameras)
+                        if (u != null && jpg == null) jpg = engine.shoot(deviceDeg)
                         if (u != null) {
                             // the DNG for editing and a JPEG beside it, like Samsung's Expert RAW
                             jpg?.let { j -> withContext(Dispatchers.Default) { finishPicture(Merge.decode(j, 60_000_000), "EXPERTRAW") } } ?: run { lastUri = u; lastThumb = null }
@@ -433,7 +435,7 @@ private fun CameraHubBody(back: () -> Unit) {
                                 withContext(Dispatchers.Default) { val b = Merge.decode(j, 12_000_000); (stack ?: Merge.Stack(b.width, b.height).also { stack = it }).add(b); b.recycle() }
                             }
                             stack?.let { s -> busy = tr("Processing", "İşleniyor"); withContext(Dispatchers.Default) { finishPicture(s.result(), "EXPERTRAW") } }
-                            note = tr("This camera gives no RAW: saved as JPEG", "Bu kamera RAW vermiyor: JPEG kaydedildi")
+                            note = if (c.raw) tr("RAW could not be taken: saved as JPEG", "RAW alınamadı: JPEG kaydedildi") else tr("This camera gives no RAW: saved as JPEG", "Bu kamera RAW vermiyor: JPEG kaydedildi")
                         }
                     }
                     CamMode.PANORAMA -> {

@@ -29,6 +29,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -168,7 +169,12 @@ class CameraEngine(private val ctx: Context) {
         val d = openDevice(c.id); device = d
         session = runCatching { makeSession(d, listOfNotNull(p, jpeg?.surface, rawReader?.surface, motion?.surface), false) }.getOrElse {
             // a camera that can't add the motion stream takes pictures without it
-            motion?.release(); motion = null; makeSession(d, listOfNotNull(p, jpeg?.surface, rawReader?.surface), false)
+            motion?.release(); motion = null
+            runCatching { makeSession(d, listOfNotNull(p, jpeg?.surface, rawReader?.surface), false) }.getOrElse {
+                // nor RAW beside the full-size JPEG: pictures without RAW (Expert RAW then merges JPEG frames) instead of no camera at all
+                runCatching { rawReader?.close() }; rawReader = null
+                makeSession(d, listOfNotNull(p, jpeg?.surface), false)
+            }
         }
         highSpeed = false
         repeat()
@@ -392,7 +398,7 @@ class CameraEngine(private val ctx: Context) {
         repeat(n) { k ->
             val done = CompletableDeferred<TotalCaptureResult>()
             // the first frame also gives the JPEG beside the DNG (Expert RAW saves both)
-            val withJpeg = k == 0 && jpegTo != null && jpeg != null
+            val withJpeg = false   // RAW and full-size JPEG in one request is refused by many cameras (the capture never came): the JPEG is taken on its own after
             val b = d.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                 addTarget(rr.surface); preview?.let { addTarget(it) }; if (withJpeg) addTarget(jpeg!!.surface); controls(this, false)
                 set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation(deviceDeg)); set(CaptureRequest.JPEG_QUALITY, jpegQuality.coerceIn(50, 100).toByte())
@@ -402,8 +408,8 @@ class CameraEngine(private val ctx: Context) {
             s.capture(b.build(), object : CameraCaptureSession.CaptureCallback() {
                 override fun onCaptureCompleted(x: CameraCaptureSession, r: CaptureRequest, res: TotalCaptureResult) { done.complete(res) }
             }, h)
-            val img = withTimeout(10_000) { rawOut.receive() }
-            val res = withTimeout(10_000) { done.await() }
+            val img = withTimeoutOrNull(6_000) { rawOut.receive() } ?: return false
+            val res = withTimeoutOrNull(6_000) { done.await() } ?: run { img.close(); return false }
             if (withJpeg) runCatching { withTimeout(4_000) { jpegOut.receive() } }.getOrNull()?.let { jpegTo!!(it) }
             if (first == null) first = res
             img.use { im ->
@@ -446,6 +452,9 @@ class CameraEngine(private val ctx: Context) {
             true
         }.getOrDefault(false)
     }
+
+    /** True when the open photo session has a RAW stream. */
+    val hasRaw get() = rawReader != null
 
     fun close() {
         runCatching { session?.close() }; session = null
