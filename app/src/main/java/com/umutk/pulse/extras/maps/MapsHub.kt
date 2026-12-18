@@ -133,10 +133,10 @@ fun MapsHub(back: () -> Unit) {
     remember { Tekulas.init(ctx); MapKeys.init(ctx); 0 }
 
     // settings
-    var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "dark" else "positron") }   // flat dark (or white) first   // the plain Kite-like look first: black or white
+    var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "amoled" else "positron") }   // flat dark (or white) first   // the plain Kite-like look first: black or white
     var threeD by remember { mutableStateOf(sp.getBoolean("3d_v2", false)) }   // 3D buildings: off by default (the dark 3D city looked heavy); the tilt is a two-finger drag
     var cityLayer by remember { mutableStateOf(sp.getBoolean("city", false)) }
-    var amoled by remember { mutableStateOf(sp.getBoolean("amoled", T.dark)) }
+    var amoled by remember { mutableStateOf(sp.getBoolean("amoled", true)) }   // pure black by default (a white map stays white)
     var night by remember { mutableStateOf(sp.getBoolean("night", false)) }
     var facades by remember { mutableStateOf(sp.getBoolean("facades", false)) }   // the 3D buildings painted with windows and walls, as in old city games
     var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
@@ -365,7 +365,8 @@ fun MapsHub(back: () -> Unit) {
             (MapSources.googleWhy.takeIf { want.needs == "google" && it.isNotBlank() } ?: if (want.needs != null && MapKeys.get(ctx, want.needs).isBlank()) tr("it needs a key", "anahtar gerekiyor") else tr("no connection or the key was refused", "bağlantı yok ya da anahtar kabul edilmedi")); MapSources.all.first() }
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, black))) { s ->
             MapSources.decorate(s, threeD, black, night, facades)
-            runCatching { MapThemes.apply(s, sourceId) }
+            // AMOLED on: a dark map is painted pure black (it read as grey with only its background black)
+            runCatching { MapThemes.apply(s, if (black && sourceId != "story" && !MapSources.byId(ctx, sourceId).satellite) "amoled" else sourceId) }
             if (terrain && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
@@ -1308,13 +1309,13 @@ fun MapsHub(back: () -> Unit) {
                 }
                 fun pickSrc(id: String) { sourceId = id; if (id == "amoled") amoled = true; save() }
                 val looks = buildList<@Composable (Modifier) -> Unit> {
-                    add { m -> MapTile("sun", tr("White", "Beyaz"), sourceId == "positron", T.accent, T.text, T.sub, m) { pickSrc("positron") } }
-                    add { m -> MapTile("moon", tr("Dark", "Karanlık"), sourceId == "dark", T.accent, T.text, T.sub, m) { pickSrc("dark") } }
-                    if (sats.isNotEmpty()) add { m -> MapTile("globe", tr("Satellite", "Uydu"), cur?.satellite == true, T.accent, T.text, T.sub, m) { if (cur?.satellite != true) pickSrc(sats.first().id) } }
-                    add { m -> MapTile("amoled", "AMOLED", sourceId == "amoled", T.accent, T.text, T.sub, m) { pickSrc("amoled") } }
-                    add { m -> MapTile("road", tr("Streets 3D", "Sokak 3D"), sourceId == "liberty", T.accent, T.text, T.sub, m) { pickSrc("liberty") } }
-                    add { m -> MapTile("story", tr("Storybook", "Masal"), sourceId == "story", T.accent, T.text, T.sub, m) { pickSrc("story") } }
-                    if (srcs.any { it.id == "g_road" }) add { m -> MapTile("google", "Google", sourceId == "g_road", T.accent, T.text, T.sub, m) { pickSrc("g_road") } }
+                    add { m -> MapTile("sun", tr("White", "Beyaz"), sourceId == "positron", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "positron"), amoled, pm) }) { pickSrc("positron") } }
+                    add { m -> MapTile("moon", tr("Dark", "Karanlık"), sourceId == "dark", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "dark"), amoled, pm) }) { pickSrc("dark") } }
+                    if (sats.isNotEmpty()) add { m -> MapTile("globe", tr("Satellite", "Uydu"), cur?.satellite == true, T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(sats.first(), amoled, pm) }) { if (cur?.satellite != true) pickSrc(sats.first().id) } }
+                    add { m -> MapTile("amoled", "AMOLED", sourceId == "amoled", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "amoled"), amoled, pm) }) { pickSrc("amoled") } }
+                    add { m -> MapTile("road", tr("Streets 3D", "Sokak 3D"), sourceId == "liberty", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "liberty"), amoled, pm) }) { pickSrc("liberty") } }
+                    add { m -> MapTile("story", tr("Storybook", "Masal"), sourceId == "story", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "story"), amoled, pm) }) { pickSrc("story") } }
+                    if (srcs.any { it.id == "g_road" }) add { m -> MapTile("google", "Google", sourceId == "g_road", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "g_road"), amoled, pm) }) { pickSrc("g_road") } }
                     add { m -> MapTile("more", tr("More", "Diğer"), moreOpen || (cur != null && cur.id !in setOf("positron", "dark", "amoled", "liberty", "story", "g_road") && !cur.satellite), T.accent, T.text, T.sub, m) { moreOpen = !moreOpen } }
                 }
                 Grid(looks)

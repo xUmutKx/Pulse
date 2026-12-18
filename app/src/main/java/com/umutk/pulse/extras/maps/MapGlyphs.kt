@@ -1,5 +1,7 @@
 package com.umutk.pulse.extras.maps
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,12 +103,14 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
 
 /** A small square tile: the glyph over a short name; [on] fills it with the accent. Used in a two-row grid in the layers panel. */
 @Composable
-fun MapTile(kind: String, name: String, on: Boolean, accent: Color, ink: Color, sub: Color, modifier: Modifier = Modifier, click: () -> Unit) {
+fun MapTile(kind: String, name: String, on: Boolean, accent: Color, ink: Color, sub: Color, modifier: Modifier = Modifier, preview: (@Composable (Modifier) -> Unit)? = null, click: () -> Unit) {
     val sh = RoundedCornerShape(12.dp)
     Column(modifier.clip(sh).background(if (on) accent.copy(alpha = .18f) else sub.copy(alpha = .08f))
         .border(if (on) 1.5.dp else 0.dp, if (on) accent else Color.Transparent, sh)
         .clickable { click() }.padding(vertical = 8.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        MapGlyph(kind, if (on) accent else ink, 22.dp)
+        // a map style shows a small picture of itself; the rest their glyph
+        if (preview != null) preview(Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(34.dp).clip(RoundedCornerShape(8.dp)))
+        else MapGlyph(kind, if (on) accent else ink, 22.dp)
         Text(name, color = if (on) accent else sub, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
     }
 }
