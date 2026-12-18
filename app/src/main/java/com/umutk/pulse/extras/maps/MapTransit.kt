@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -661,12 +662,20 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
 
     // at most about a third of the screen, so the map with the line and its buses stays in view; the handle opens it taller
     val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-    var tall by remember { mutableStateOf(false) }
-    Column(modifier.fillMaxWidth().heightIn(max = (screenH * if (tall) 0.7f else 0.34f).dp)
+    val dens = androidx.compose.ui.platform.LocalDensity.current.density
+    // small at first, also once a line is picked; only dragging the handle up (or a tap on it) makes it taller
+    var grow by remember { mutableStateOf(0f) }
+    val open = selT != null || selO != null || selI != null
+    LaunchedEffect(open, selT, selO, selI) { grow = 0f }
+    val tall = grow > screenH * 0.12f
+    val maxH = ((if (open) 0.22f else 0.30f) * screenH + grow).coerceIn(screenH * 0.16f, screenH * 0.82f)
+    val dragH = androidx.compose.foundation.gestures.rememberDraggableState { d -> grow = (grow - d / dens).coerceIn(-screenH * 0.1f, screenH * 0.6f) }
+    Column(modifier.fillMaxWidth().heightIn(max = maxH.dp)
         .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(bg)
         .clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding().padding(horizontal = 14.dp).padding(bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Box(Modifier.fillMaxWidth().height(16.dp).clickable { tall = !tall }, contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().height(22.dp).draggable(dragH, androidx.compose.foundation.gestures.Orientation.Vertical)
+            .clickable { grow = if (tall) 0f else screenH * 0.45f }, contentAlignment = Alignment.Center) {
             Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(T.sub.copy(alpha = .45f)))
         }
         val t = selT; val o = selO; val il = selI

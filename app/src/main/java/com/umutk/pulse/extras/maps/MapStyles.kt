@@ -50,6 +50,9 @@ object MapSources {
             attribution = "© Yandex", maxZoom = 21, offline = false, needs = "yandex"),
     )
 
+    /** The light maps (White, Bright, Google, OpenStreetMap...): the AMOLED switch never paints these black. */
+    fun light(id: String) = id in setOf("positron", "bright", "g_road", "osm", "mb_streets", "yandex")
+
     private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
     /** The person's own tile address ({z}/{x}/{y}), empty when none was added. */
     fun customUrl(c: Context): String = sp(c).getString("custom_url", "") ?: ""

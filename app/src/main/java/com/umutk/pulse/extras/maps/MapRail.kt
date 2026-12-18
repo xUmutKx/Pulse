@@ -213,6 +213,15 @@ object IstRail {
                 lines += RLine(k, r0.ref, cleanName(r0.name, r0.ref), r0.kind, r0.color, g.map { it.dir })
             }
         }
+        // the metrobüs is one road with many services (34, 34AS, 34BZ, 34C, 34Z...): only its whole line, Beylikdüzü to Söğütlüçeşme, is kept
+        val mb = lines.filter { it.kind == "metrobus" }
+        if (mb.size > 1) {
+            val main = mb.firstOrNull { it.ref.equals("34G", true) } ?: mb.maxBy { l -> l.dirs.maxOf { it.stops.size } }
+            lines.removeAll { it.kind == "metrobus" && it !== main }
+            lines.remove(main)
+            val d = main.dirs.maxBy { it.stops.size }
+            lines += RLine(main.id, main.ref, d.stops.first().name + " – " + d.stops.last().name, main.kind, main.color, main.dirs)
+        }
         // Marmaray is always there: OpenStreetMap's when it came, otherwise the built-in one
         if (lines.none { it.kind == "marmaray" }) lines += builtInMarmaray()
         val sorted = lines.sortedWith(compareBy({ order(it.kind) }, { it.ref.filter { c -> c.isDigit() }.toIntOrNull() ?: 99 }, { it.ref }))

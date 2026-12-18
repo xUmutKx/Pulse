@@ -399,6 +399,30 @@ object MapNav {
         JSONObject().put("type", "Feature").put("properties", props)
             .put("geometry", JSONObject().put("type", "Point").put("coordinates", JSONArray().put(lon).put(lat)))
 
+    /** How far one step of a route goes: along the route line to the next step, or straight there when the steps carry no place on the line. */
+    fun stepMeters(r: Route, i: Int): Double {
+        val a = r.steps.getOrNull(i) ?: return 0.0; val b = r.steps.getOrNull(i + 1) ?: return 0.0
+        if (b.idx > a.idx && b.idx < r.coords.size) {
+            var d = 0.0
+            for (k in a.idx until b.idx) d += meters(r.coords[k][1], r.coords[k][0], r.coords[k + 1][1], r.coords[k + 1][0])
+            return d
+        }
+        return meters(a.lat, a.lon, b.lat, b.lon)
+    }
+
+    /** Which way a step turns, as the angle of a left-pointing arrow: 0 left, 90 ahead, 180 right, 270 back. */
+    fun turnAngle(st: RouteStep): Float {
+        val k = (st.modifier + " " + st.type + " " + st.text).lowercase(java.util.Locale("tr", "TR"))
+        return when {
+            k.contains("uturn") || k.contains("u-turn") || k.contains("geri dön") -> 270f
+            (k.contains("slight") || k.contains("hafif")) && (k.contains("left") || k.contains("sol")) -> 45f
+            (k.contains("slight") || k.contains("hafif")) && (k.contains("right") || k.contains("sağ")) -> 135f
+            k.contains("left") || k.contains("sola") || k.contains("solda") -> 0f
+            k.contains("right") || k.contains("sağa") || k.contains("sağda") -> 180f
+            else -> 90f
+        }
+    }
+
     fun distText(m: Double): String = if (m >= 1000) "%.1f km".format(m / 1000) else "${(m / 10).roundToInt() * 10} m"
     fun timeText(s: Double): String { val min = (s / 60).roundToInt(); return if (min >= 60) tr("${min / 60} h ${min % 60} min", "${min / 60} sa ${min % 60} dk") else tr("$min min", "$min dk") }
 }

@@ -25,7 +25,8 @@ import java.net.URL
  */
 object MapPhotos {
     class Photo(val thumb: String, val page: String)
-    private const val UA = "Pulse-Maps/1.0 (Android; place photos)"
+    // Wikimedia turns away a User-Agent with no way to reach its maker, so it names the project's page
+    private const val UA = "Pulse-Maps/1.0 (https://github.com/xUmutKx/Pulse; place photos) Android"
     private val cache = HashMap<String, List<Photo>>()
     private val bitmaps = LruCache<String, ImageBitmap>(40)
 
@@ -36,10 +37,17 @@ object MapPhotos {
     suspend fun near(lat: Double, lon: Double, radius: Int = 120): List<Photo> = withContext(Dispatchers.IO) {
         val key = "%.5f,%.5f".format(java.util.Locale.US, lat, lon)
         synchronized(cache) { cache[key] }?.let { return@withContext it }
-        val out = runCatching {
+        // close to the place first; a place with no picture that close gets the ones a little further away
+        val out = query(lat, lon, radius).ifEmpty { query(lat, lon, 400) }
+        if (out.isNotEmpty()) synchronized(cache) { cache[key] = out }
+        out
+    }
+
+    private fun query(lat: Double, lon: Double, radius: Int): List<Photo> =
+        runCatching {
             val u = "https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=geosearch" +
                 "&ggscoord=" + "%.6f%%7C%.6f".format(java.util.Locale.US, lat, lon) +
-                "&ggsradius=$radius&ggsnamespace=6&ggslimit=16&prop=imageinfo&iiprop=url&iiurlwidth=360"
+                "&ggsradius=$radius&ggsnamespace=6&ggslimit=16&prop=imageinfo&iiprop=url&iiurlwidth=330"   // 330: one of Wikimedia's standard thumbnail widths (others are refused)
             val c = open(u)
             val txt = try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
             val pages = JSONObject(txt).optJSONObject("query")?.optJSONObject("pages") ?: return@runCatching emptyList<Photo>()
@@ -51,15 +59,30 @@ object MapPhotos {
                 val th = ii.optString("thumburl"); if (th.isBlank()) null else Photo(th, ii.optString("descriptionurl").ifBlank { th })
             }.toList()
         }.getOrDefault(emptyList())
-        synchronized(cache) { cache[key] = out }
-        out
-    }
 
     suspend fun bitmap(url: String): ImageBitmap? = withContext(Dispatchers.IO) {
         bitmaps.get(url)?.let { return@withContext it }
         runCatching {
-            val c = open(url)
-            try { c.inputStream.use { BitmapFactory.decodeStream(it) } } finally { c.disconnect() }
+            // a Google Places photo: ask for its address first (the key goes in a header), then load the picture itself
+            val real = if (url.startsWith("https://places.googleapis.com/") && url.contains("/media")) {
+                val key = android.net.Uri.parse(url).getQueryParameter("key").orEmpty()
+                val ask = url.substringBefore("&key=").substringBefore("?key=") + (if (url.contains("?")) "&" else "?") + "skipHttpRedirect=true"
+                val c = open(ask).apply { setRequestProperty("X-Goog-Api-Key", key) }
+                val txt = try { c.inputStream.bufferedReader().use { it.readText() } } finally { c.disconnect() }
+                JSONObject(txt).optString("photoUri").ifBlank { null } ?: return@runCatching null
+            } else url
+            var u = real
+            // follow a moved picture by hand, also from http to https and back
+            repeat(4) {
+                val c = open(u).apply { instanceFollowRedirects = false }
+                try {
+                    val code = c.responseCode
+                    if (code in 300..399) { u = URL(URL(u), c.getHeaderField("Location") ?: return@runCatching null).toString(); return@repeat }
+                    if (code !in 200..299) return@runCatching null
+                    return@runCatching c.inputStream.use { BitmapFactory.decodeStream(it) }
+                } finally { c.disconnect() }
+            }
+            null
         }.getOrNull()?.asImageBitmap()?.also { bitmaps.put(url, it) }
     }
 }
