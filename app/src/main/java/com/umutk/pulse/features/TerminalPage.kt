@@ -592,8 +592,12 @@ class TermService : android.app.Service() {
         val n = androidx.core.app.NotificationCompat.Builder(this, channel).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_terminal)
             .setContentTitle(com.umutk.pulse.tr("Terminal session open", "Terminal oturumu açık")).setContentText(com.umutk.pulse.tr("The shell keeps running in the background", "Kabuk arka planda çalışmaya devam ediyor"))
             .setOngoing(true).setSilent(true).addAction(0, com.umutk.pulse.tr("Stop", "Durdur"), stop).build()
-        if (android.os.Build.VERSION.SDK_INT >= 34) androidx.core.app.ServiceCompat.startForeground(this, 7301, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(7301, n)
+        // Android may refuse a foreground service (started while Pulse was in the background, or held back by the system): the terminal goes on
+        // without it rather than taking Pulse down
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 34) androidx.core.app.ServiceCompat.startForeground(this, 7301, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            else startForeground(7301, n)
+        } catch (e: Throwable) { stopSelf(); return START_NOT_STICKY }
         if (wl == null) wl = (getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pulse:terminal").apply { setReferenceCounted(false); acquire(LOCK_MS) }   // a minute at a time, renewed while the session is in use (it used to be held for ever)
         h.removeCallbacks(check); h.postDelayed(check, 5000)
         return START_NOT_STICKY

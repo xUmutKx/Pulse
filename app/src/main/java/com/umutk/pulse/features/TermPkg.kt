@@ -254,4 +254,15 @@ internal object TermPkg {
 /** Where the terminal's home is (the same folder the shell starts in). */
 internal object TermSessionHome {
     fun home(c: Context): File = c.filesDir
+
+    /**
+     * The folder a new terminal starts in: Download/Pulse on the phone's storage, so what is made there can be opened and edited in any file manager
+     * (the home, with the shell's own files, stays private). Null when Pulse may not write there; the home is used then.
+     */
+    fun work(c: Context): File? = runCatching {
+        val ok = if (android.os.Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager()
+            else androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.WRITE_EXTERNAL_STORAGE) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (!ok) return@runCatching null
+        File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "Pulse").takeIf { (it.isDirectory || it.mkdirs()) && it.canWrite() }
+    }.getOrNull()
 }

@@ -139,34 +139,52 @@ internal object PtyTerm {
         return m
     }
 
-    /** Opens a new tab of [kind] in [cwd] (the home when null); a root or Termux tab is set up off the main thread, so the call returns at once. */
-    fun open(c: Context, kind: Kind, look: String, cwd: String? = null, onOpen: (Tab) -> Unit = {}) {
+    /** A command for a new Linux tab (Kali Tools sets it, the terminal window opens the tab and runs it). */
+    var pending by androidx.compose.runtime.mutableStateOf<String?>(null)
+
+    /**
+     * Opens a new tab of [kind] in [cwd] (Download/Pulse when null and Pulse may write there, else the home), running [cmd] in a Linux tab;
+     * it is set up off the main thread, so the call returns at once. [onFail] runs when the tab could not be opened.
+     */
+    fun open(c: Context, kind: Kind, look: String, cwd: String? = null, cmd: String? = null, onFail: () -> Unit = {}, onOpen: (Tab) -> Unit = {}) {
         val app = c.applicationContext
         val home = TermSessionHome.home(app).absolutePath
-        TermBridge.ensure(app)
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         Thread {
-            prepare(app, home)
-            val env = env(app, home, look)
-            // root and Termux go through su: the environment is given on its command line (su may start from a clean one)
-            val vars = listOf("HOME", "TERM", "COLORTERM", "LANG", "TMPDIR", "PATH", "ENV", "PULSE_SOCK", "PULSE_TOKEN", "PULSE_CMD", "PULSE_LOOK")
-                .joinToString(" ") { k -> "$k=" + q(env[k].orEmpty()) }
-            val args: Array<String>? = when (kind) {
-                Kind.SH -> arrayOf("-sh")
-                Kind.ROOT -> arrayOf("sh", "-c", "exec su -c " + q("cd ${q(cwd ?: home)} 2>/dev/null; exec /system/bin/env $vars /system/bin/sh -i"))
-                Kind.SHIZUKU -> arrayOf("sh", "-c", "exec \"\$PULSE_CMD\" \"\$PULSE_LOOK\" shizuku")
-                Kind.TERMUX -> TermuxBridge.shellLine()?.let { arrayOf("sh", "-c", "exec $it") }
-                Kind.LINUX -> if (LinuxEnv.ready(app)) arrayOf("sh", "-c", LinuxEnv.line(app, look)) else null
-            }
-            main.post {
-                if (args == null) { android.widget.Toast.makeText(app, if (kind == Kind.LINUX) tr("The Linux environment isn't set up yet", "Linux ortamı henüz kurulmadı") else TermuxBridge.why(app), android.widget.Toast.LENGTH_LONG).show(); return@post }
-                val s = TerminalSession("/system/bin/sh", cwd?.takeIf { java.io.File(it).isDirectory } ?: home, args, env.map { "${it.key}=${it.value}" }.toTypedArray(), 5000, client)
-                val t = Tab(kind, look, s)
-                tabs.add(t)
-                onOpen(t)
-            }
+            // nothing that goes wrong here may take Pulse down: the tab just doesn't open, and says why
+            try {
+                TermBridge.ensure(app)
+                prepare(app, home)
+                val env = env(app, home, look)
+                val work = cwd ?: TermSessionHome.work(app)?.path
+                // ~/Pulse in both homes leads to the same folder
+                if (work != null) for (h in listOf(java.io.File(home), LinuxEnv.home(app))) runCatching {
+                    val l = java.io.File(h, "Pulse"); if (!l.exists() && runCatching { android.system.Os.lstat(l.path) }.isFailure) android.system.Os.symlink(work, l.path)
+                }
+                // root and Termux go through su: the environment is given on its command line (su may start from a clean one)
+                val vars = listOf("HOME", "TERM", "COLORTERM", "LANG", "TMPDIR", "PATH", "ENV", "PULSE_SOCK", "PULSE_TOKEN", "PULSE_CMD", "PULSE_LOOK")
+                    .joinToString(" ") { k -> "$k=" + q(env[k].orEmpty()) }
+                val args: Array<String>? = when (kind) {
+                    Kind.SH -> arrayOf("-sh")
+                    Kind.ROOT -> arrayOf("sh", "-c", "exec su -c " + q("cd ${q(work ?: home)} 2>/dev/null; exec /system/bin/env $vars /system/bin/sh -i"))
+                    Kind.SHIZUKU -> arrayOf("sh", "-c", "exec \"\$PULSE_CMD\" \"\$PULSE_LOOK\" shizuku")
+                    Kind.TERMUX -> TermuxBridge.shellLine()?.let { arrayOf("sh", "-c", "exec $it") }
+                    Kind.LINUX -> if (LinuxEnv.ready(app)) arrayOf("sh", "-c", LinuxEnv.line(app, look, cmd, wd = work)) else null
+                }
+                main.post {
+                    try {
+                        if (args == null) { onFail(); android.widget.Toast.makeText(app, if (kind == Kind.LINUX) tr("The Linux environment isn't set up yet", "Linux ortamı henüz kurulmadı") else TermuxBridge.why(app), android.widget.Toast.LENGTH_LONG).show(); return@post }
+                        val s = TerminalSession("/system/bin/sh", work?.takeIf { java.io.File(it).isDirectory } ?: home, args, env.map { "${it.key}=${it.value}" }.toTypedArray(), 5000, client)
+                        val t = Tab(kind, look, s)
+                        tabs.add(t)
+                        onOpen(t)
+                    } catch (e: Throwable) { onFail(); failed(app, e) }
+                }
+            } catch (e: Throwable) { main.post { onFail(); failed(app, e) } }
         }.start()
     }
+
+    private fun failed(c: Context, e: Throwable) = android.widget.Toast.makeText(c, tr("The terminal could not open: ", "Uçbirim açılamadı: ") + (e.message ?: e.javaClass.simpleName), android.widget.Toast.LENGTH_LONG).show()
 
     /** The 16 colours, the text and the background of each look's terminal (index 256, 257, 258: text, background, cursor). */
     /** The colour schemes the terminal's preferences offer (xfce4-terminal's and QTerminal's own presets); "" is the look's own. */
@@ -245,7 +263,13 @@ fun PtyTerminalPage(windows: Boolean = false) {
     DisposableEffect(deskWin, glass) { if (glass) deskWin?.glass = true; onDispose { if (glass) deskWin?.glass = false } }
     DisposableEffect(Unit) { com.umutk.pulse.ImeFree.on = true; onDispose { com.umutk.pulse.ImeFree.on = false } }
     val tabs = PtyTerm.tabs
-    fun openTab(k: PtyTerm.Kind, cwd: String? = null) = PtyTerm.open(ctx, k, look, cwd) { t -> current = tabs.indexOf(t).coerceAtLeast(0) }
+    // a tab on its way (they open off the main thread): no second one is started for an empty window meanwhile
+    var opening by remember { mutableStateOf(false) }
+    var fails by remember { mutableIntStateOf(0) }
+    fun openTab(k: PtyTerm.Kind, cwd: String? = null, cmd: String? = null) {
+        opening = true
+        PtyTerm.open(ctx, k, look, cwd, cmd, onFail = { opening = false; fails++ }) { t -> opening = false; current = tabs.indexOf(t).coerceAtLeast(0) }
+    }
     var linuxSetup by remember { mutableStateOf(false) }
     // new tabs open in the Linux environment once it is set up, unless the Android shell was chosen
     var linuxFirst by remember { mutableStateOf(tp.getBoolean("linuxFirst", true)) }
@@ -253,11 +277,15 @@ fun PtyTerminalPage(windows: Boolean = false) {
     LaunchedEffect(Unit) {
         // the Root Terminal of the Kali menus asks for a root tab
         if (TermSession.asRoot && Shell.root == true) { TermSession.asRoot = false; openTab(PtyTerm.Kind.ROOT) }
-        else if (tabs.isEmpty()) openTab(plainKind())
         runCatching { androidx.core.content.ContextCompat.startForegroundService(ctx, android.content.Intent(ctx, TermService::class.java)) }
     }
-    // the last tab closed (exit): a new one opens, as a terminal window does
-    LaunchedEffect(tabs.size) { if (tabs.isEmpty()) openTab(plainKind()) }
+    // a tool of Kali Tools: a Linux tab that runs it (the environment is set up first when it isn't yet)
+    LaunchedEffect(PtyTerm.pending) {
+        val p = PtyTerm.pending ?: return@LaunchedEffect
+        if (LinuxEnv.ready(ctx)) { PtyTerm.pending = null; openTab(PtyTerm.Kind.LINUX, cmd = p) } else linuxSetup = true
+    }
+    // an empty window (at the start, or the last tab closed with exit): a new tab opens, as a terminal window does
+    LaunchedEffect(tabs.size, opening, PtyTerm.pending, linuxSetup) { if (tabs.isEmpty() && !opening && PtyTerm.pending == null && !linuxSetup && fails < 3) openTab(if (fails > 0) PtyTerm.Kind.SH else plainKind()) }
     val cur = tabs.getOrNull(current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))
     val other = if (split) tabs.getOrNull(second)?.takeIf { it !== cur } else null
 
@@ -347,7 +375,11 @@ fun PtyTerminalPage(windows: Boolean = false) {
                 } else key(cur) { pane(cur, Modifier.fillMaxSize()) }
             }
         }
-        if (linuxSetup) LinuxSetupDialog(onDone = { ok -> linuxSetup = false; if (ok) openTab(PtyTerm.Kind.LINUX) })
+        if (linuxSetup) LinuxSetupDialog(onDone = { ok ->
+            linuxSetup = false
+            val p = PtyTerm.pending; PtyTerm.pending = null
+            if (ok) openTab(PtyTerm.Kind.LINUX, cmd = p)
+        })
         if (prefs) androidx.compose.material3.AlertDialog(onDismissRequest = { prefs = false }, confirmButton = { androidx.compose.material3.TextButton({ prefs = false }) { Text(tr("Close", "Kapat")) } },
             title = { Text(tr("Terminal Preferences", "Uçbirim Tercihleri")) },
             text = {
@@ -474,34 +506,3 @@ private fun PtyPane(tab: PtyTerm.Tab, textPx: Int, scheme: IntArray, keys: PtyKe
     }, onRelease = { PtyTerm.unbind(it) })
 }
 
-/**
- * Sets up the Linux environment: says what it is and how much it downloads, then downloads and unpacks Termux's bootstrap with its progress.
- * [onDone] gets true when it is ready.
- */
-@Composable
-internal fun LinuxSetupDialog(onDone: (Boolean) -> Unit) {
-    val ctx = LocalContext.current
-    var log by remember { mutableStateOf("") }
-    var running by remember { mutableStateOf(false) }
-    val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
-    androidx.compose.material3.AlertDialog(onDismissRequest = { if (!running) onDone(false) },
-        title = { Text(tr("Linux environment", "Linux ortamı")) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(tr("Termux's own packages (bash, apt, pkg and every package of Termux's repositories, the graphical ones too) running inside Pulse. It downloads about 30 MB once and takes about 100 MB.",
-                    "Termux'un kendi paketleri (bash, apt, pkg ve Termux depolarındaki her paket, grafik olanlar da) Pulse'un içinde çalışır. Bir kez yaklaşık 30 MB indirir, yaklaşık 100 MB yer kaplar."), fontSize = 14.sp)
-                if (!LinuxEnv.supported(ctx)) Text(tr("This build of Pulse has no PRoot, so it can't run here.", "Pulse'un bu sürümünde PRoot yok, burada çalışamaz."), color = Color(0xFFE57373), fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
-                if (log.isNotEmpty()) Text(log.lines().takeLast(8).joinToString("\n"), fontSize = 12.sp, fontFamily = TermMono, modifier = Modifier.padding(top = 8.dp))
-            }
-        },
-        confirmButton = {
-            androidx.compose.material3.TextButton(enabled = !running && LinuxEnv.supported(ctx), onClick = {
-                running = true
-                Thread {
-                    val ok = LinuxEnv.install(ctx.applicationContext) { l -> main.post { log += l } }
-                    main.post { running = false; if (ok) onDone(true) }
-                }.start()
-            }) { Text(if (running) LinuxEnv.progress.ifEmpty { tr("Setting up …", "Kuruluyor …") } else tr("Set up", "Kur")) }
-        },
-        dismissButton = { androidx.compose.material3.TextButton(enabled = !running, onClick = { onDone(false) }) { Text(tr("Cancel", "Vazgeç")) } })
-}
