@@ -92,6 +92,31 @@ object MapRecents {
     fun clear(c: Context) = sp(c).edit().remove("recents").apply()
 }
 
+/**
+ * Where the person goes: each route planned to a place is counted, so the places they go to again and again come first
+ * ("Often": their gym, their mum's, the office). On the phone only.
+ */
+object MapTrips {
+    private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
+    private fun read(c: Context) = runCatching { JSONArray(sp(c).getString("trips", "[]")) }.getOrDefault(JSONArray())
+    fun add(c: Context, p: Place) {
+        if (p.name.isBlank()) return
+        val a = read(c); val out = JSONArray(); var hit = false
+        for (i in 0 until a.length()) { val o = a.getJSONObject(i)
+            if (!hit && MapNav.meters(o.getDouble("lat"), o.getDouble("lon"), p.lat, p.lon) < 60) { hit = true; o.put("c", o.optInt("c") + 1).put("t", System.currentTimeMillis()).put("n", p.name) }
+            out.put(o) }
+        if (!hit) out.put(JSONObject().put("n", p.name).put("d", p.detail).put("lat", p.lat).put("lon", p.lon).put("c", 1).put("t", System.currentTimeMillis()))
+        // the 60 most recent are kept
+        val l = (0 until out.length()).map { out.getJSONObject(it) }.sortedByDescending { it.optLong("t") }.take(60)
+        sp(c).edit().putString("trips", JSONArray(l).toString()).apply()
+    }
+    /** the places gone to at least twice, the most often first */
+    fun often(c: Context): List<Place> { val a = read(c)
+        return (0 until a.length()).map { a.getJSONObject(it) }.filter { it.optInt("c") >= 2 }.sortedByDescending { it.optInt("c") }
+            .map { Place(it.optString("n"), it.optString("d"), it.getDouble("lat"), it.getDouble("lon")) } }
+    fun clear(c: Context) = sp(c).edit().remove("trips").apply()
+}
+
 /** The person's own notes on places: stars, a short review and photos (copies kept in the app's files). On the phone only. */
 object MapReviews {
     class Review(val place: Place, val stars: Int, val text: String, val photos: List<String>, val at: Long)

@@ -853,8 +853,13 @@ fun MapsHub(back: () -> Unit) {
                     var placesTick by remember { mutableStateOf(0) }
                     val recents = remember(searchFocused, placesTick) { MapRecents.all(ctx) }
                     val stars = remember(searchFocused, placesTick) { MapBookmarks.all(ctx) }
-                    if (recents.isNotEmpty() || stars.isNotEmpty())
+                    val often = remember(searchFocused, placesTick) { MapTrips.often(ctx) }
+                    if (recents.isNotEmpty() || stars.isNotEmpty() || often.isNotEmpty())
                         Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                            if (often.isNotEmpty()) {
+                                Text(tr("Where you go often", "Sık gittiğin yerler"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
+                                often.take(4).forEach { p -> PlaceRow(p, "history", T.accent) }
+                            }
                             if (stars.isNotEmpty()) {
                                 Text(tr("Starred", "Yıldızlı"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
                                 stars.take(6).forEach { p -> PlaceRow(p, "star", Color(0xFFF2B705)) }
@@ -1144,7 +1149,7 @@ fun MapsHub(back: () -> Unit) {
                     }
                     if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
                     // a station in İzmir: its next trains, metros and trams from the operators' own timetables
-                    if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink); PlaceNotes.Card(p, ink) }
+                    if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink) }
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
                     var info by remember(p) { mutableStateOf<PlaceInfo?>(null) }
                     LaunchedEffect(p) { info = MapPlaceInfo.load(p) }
@@ -1225,7 +1230,7 @@ fun MapsHub(back: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { routeTo(p) }
                         if (r != null) PButton(tr("Start", "Başlat"), Modifier.weight(1f)) {
-                            navigating = true; follow = true; stepIdx = 0; spoken = 0
+                            navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) }
                             r.steps.firstOrNull()?.let { say(it.text) }
                         }
                     }
