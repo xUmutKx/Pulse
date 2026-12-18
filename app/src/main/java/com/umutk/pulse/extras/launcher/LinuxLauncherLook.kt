@@ -521,7 +521,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         Box(modifier.fillMaxSize().clickable(onClick = onClose).statusBarsPadding().navigationBarsPadding().padding(bottom = taskbarHeight), contentAlignment = Alignment.BottomStart) {
             Column(Modifier.widthIn(max = 470.dp).fillMaxWidth(.97f).fillMaxHeight(.84f).background(bg).border(1.dp, Color(0xFF39445A)).clickable(enabled = false) {}) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF5AA0FF), Color(0xFF1F5FCB)))), contentAlignment = Alignment.Center) { PIcon("person", Color.White, 26.dp) }
+                    FlatRemixIcon("person", 48.dp)
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
                         Text("kali", color = d.text, fontSize = 15.sp)
                         Box(Modifier.padding(top = 4.dp).fillMaxWidth().border(1.dp, d.accent, RoundedCornerShape(2.dp)).background(Color(0xFF151A24)).padding(horizontal = 6.dp, vertical = 5.dp)) {
@@ -543,9 +543,9 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                         tab == 0 -> items(state.dock, key = { it.pkg }) { AppRow(it) }
                         tab == 3 -> items(recent, key = { it.pkg }) { AppRow(it) }
                         tab == 2 -> item {
-                            listOf(Triple("folder", tr("Home", "Ev"), "files"), Triple("download", tr("Downloads", "İndirilenler"), "files"), Triple("storage", tr("Internal storage", "Dahili depolama"), "files"), Triple("settings", tr("System Settings", "Sistem Ayarları"), "settings")).forEach { (ic, label, what) ->
+                            listOf(Triple("home", tr("Home", "Ev"), "files"), Triple("downloads", tr("Downloads", "İndirilenler"), "files"), Triple("drive", tr("Internal storage", "Dahili depolama"), "files"), Triple("settings", tr("System Settings", "Sistem Ayarları"), "settings")).forEach { (ic, label, what) ->
                                 Row(Modifier.fillMaxWidth().clickable { onClose(); if (what == "settings") openLauncherSettings(ctx) else com.umutk.pulse.launchExtra(ctx, "com.umutk.pulse.FilesActivity") }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    PIcon(ic, d.text, 26.dp); Text(label, color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
+                                    FlatRemixIcon(ic, 26.dp); Text(label, color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
                                 }
                             }
                         }
@@ -562,13 +562,13 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                         else -> {
                             item {
                                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp).border(1.dp, d.accent, RoundedCornerShape(2.dp)).background(sel.copy(alpha = .35f)).clickable { tab = 0 }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    PIcon("star", d.text, 26.dp); Text(tr("Usual Applications", "Sık Uygulamalar"), color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp).weight(1f)); PIcon("chevron", d.text, 12.dp)
+                                    FlatRemixIcon("cat_usual", 26.dp); Text(tr("Usual Applications", "Sık Uygulamalar"), color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp).weight(1f)); PIcon("chevron", d.text, 12.dp)
                                 }
                             }
                             items(groups.size) { i ->
                                 val g = groups[i].first
                                 Row(Modifier.fillMaxWidth().clickable { group = g.name }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    LaunchAppPicture(groups[i].second.first(), 26.dp, d.accent, Color.White)
+                                    FlatRemixIcon(FlatRemix.groupKey(g), 26.dp)
                                     Text("%02d - %s".format(i + 1, tr(g.en, g.tr)), color = d.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
                                     PIcon("chevron", d.sub, 12.dp)
                                 }

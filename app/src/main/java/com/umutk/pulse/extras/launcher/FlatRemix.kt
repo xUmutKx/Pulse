@@ -1,0 +1,86 @@
+package com.umutk.pulse.extras.launcher
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
+
+/**
+ * The Flat Remix icon theme (Flat-Remix-Blue-Dark, by Daniel Ruiz de Alegría, GPL-3.0, github.com/daniruiz/flat-remix) that the Linux looks draw their
+ * items with: assets/flatremix/<key>.png, drawn on their own with nothing behind them, like a Plasma desktop.
+ */
+object FlatRemix {
+    private val cache = HashMap<String, ImageBitmap?>()
+
+    fun bitmap(ctx: Context, key: String): ImageBitmap? = synchronized(cache) {
+        cache.getOrPut(key) { runCatching { ctx.assets.open("flatremix/$key.png").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+    }
+
+    /** Pulse's own items, by the address the launcher opens them with. */
+    private val own = mapOf(
+        "pulse:files" to "home", "pulse:recycle" to "trash", "pulse:pc" to "drive", "pulse:paint" to "paint", "pulse:cmd" to "terminal", "pulse:taskmgr" to "sysmon",
+        "pulse:perf" to "sysmon", "pulse:settings" to "settings", "pulse:winsettings" to "settings", "pulse:control" to "settings", "pulse:store" to "store",
+        "pulse:games" to "games", "pulse:mines" to "games", "pulse:solitaire" to "games", "pulse:freecell" to "games",
+        "pulse:x:linux:kali" to "kali", "pulse:x:page:terminal" to "terminal", "pulse:x:page:filestabs" to "filemanager", "pulse:x:win:notepad" to "editor",
+        "pulse:x:linux:sysmon" to "sysmon", "pulse:x:music" to "musicapp", "pulse:x:video" to "videoapp", "pulse:x:notes" to "notes", "pulse:x:weather" to "weather",
+        "pulse:x:calculator" to "calculator", "pulse:x:voice" to "recorder", "pulse:x:screenrec" to "recorder", "pulse:x:whitenoise" to "musicapp",
+        "pulse:x:notifhist" to "bookmarks", "pulse:x:messages" to "chat", "pulse:x:toolkit" to "packages", "pulse:x:localsend" to "network",
+    )
+
+    /** Android apps, by their exact package. */
+    private val pkgs = mapOf(
+        "com.android.chrome" to "chrome", "com.whatsapp" to "whatsapp", "com.whatsapp.w4b" to "whatsapp", "com.spotify.music" to "spotify",
+        "com.google.android.youtube" to "youtube", "com.discord" to "discord", "org.thoughtcrime.securesms" to "signal",
+        "com.valvesoftware.android.steam.community" to "steam", "com.google.android.gm" to "mail", "com.android.settings" to "settings",
+        "com.android.vending" to "store", "com.google.android.apps.maps" to "maps", "com.google.android.calendar" to "calendar",
+        "com.google.android.contacts" to "contacts", "com.google.android.dialer" to "phoneapp", "com.google.android.apps.messaging" to "chat",
+        "com.google.android.apps.photos" to "gallery", "com.google.android.deskclock" to "clock", "com.google.android.calculator" to "calculator",
+        "com.termux" to "terminal", "com.google.android.documentsui" to "filemanager", "com.android.documentsui" to "filemanager",
+        "com.google.android.apps.docs" to "documents", "com.google.android.keep" to "notes", "com.google.android.apps.fitness" to "health",
+    )
+
+    /** Words in a package that tell what kind of app it is, for the apps without an exact entry. */
+    private val words = listOf(
+        "telegram" to "telegram", "whatsapp" to "whatsapp", "youtube" to "youtube", "newpipe" to "youtube", "spotify" to "spotify", "discord" to "discord",
+        "signal" to "signal", "firefox" to "browser", "ironfox" to "browser", "browser" to "browser", "chrome" to "chrome", "termux" to "terminal",
+        "camera" to "camera", "gallery" to "gallery", "photos" to "gallery", "calculator" to "calculator", "deskclock" to "clock", "clock" to "clock",
+        "contacts" to "contacts", "calendar" to "calendar", "maps" to "maps", "dialer" to "phoneapp", "messaging" to "chat", "mms" to "chat",
+        "mail" to "mail", "weather" to "weather", "recorder" to "recorder", "notes" to "notes", "music" to "musicapp", "player" to "videoapp", "video" to "videoapp",
+        "files" to "filemanager", "filemanager" to "filemanager", "pdf" to "reader", "reader" to "reader", "zip" to "archive", "rar" to "archive",
+        "code" to "code", "editor" to "editor", "health" to "health", "fit" to "health", "store" to "store", "market" to "store", "settings" to "settings",
+    )
+
+    /** The Flat Remix picture of [pkg], or null when the theme has none for it. */
+    fun keyOf(pkg: String): String? {
+        own[pkg]?.let { return it }
+        if (pkg.startsWith("pulse:x:win:")) return "games"
+        if (pkg.startsWith("pulse:")) return null
+        val p = pkg.lowercase()
+        pkgs[p.substringBefore('/')]?.let { return it }
+        // Pulse itself keeps its own picture; its extra apps (Files, Photos ...) are told apart by their activity
+        if (p.substringBefore('/') == "com.umutk.pulse" && '/' !in p) return null
+        val parts = p.split('.', '_', '/')
+        return words.firstOrNull { (w, _) -> parts.any { it == w || (w.length > 4 && it.contains(w)) } }?.second
+    }
+
+    /** The picture of each group of the Kali menu. */
+    fun groupKey(g: StartGroup): String = "cat_" + when (g) {
+        StartGroup.GAMES -> "games"; StartGroup.MEDIA -> "media"; StartGroup.TALK -> "talk"; StartGroup.PRODUCTIVITY -> "productivity"
+        StartGroup.MAPS -> "maps"; StartGroup.SYSTEM -> "system"; StartGroup.OTHER -> "other"; StartGroup.FUN -> "fun"
+    }
+}
+
+/** A Flat Remix picture on its own, at [size]. */
+@Composable
+fun FlatRemixIcon(key: String, size: Dp, modifier: Modifier = Modifier) {
+    val ctx = LocalContext.current
+    val b = remember(key) { FlatRemix.bitmap(ctx, key) }
+    if (b != null) Image(b, null, modifier.size(size))
+}

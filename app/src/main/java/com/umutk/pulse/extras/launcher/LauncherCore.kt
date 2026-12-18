@@ -232,12 +232,15 @@ fun LaunchAppPicture(app: LaunchApp, size: Dp, tile: Color, letter: Color, modif
     // a picture the person chose for this app wins over its own icon and the icon pack's
     val lctx = androidx.compose.ui.platform.LocalContext.current
     val own = remember(app.pkg, AppIcons.rev) { AppIcons.bitmap(lctx, app.pkg) }
+    // the Linux looks draw every item with the Flat Remix icon theme, on its own with nothing behind it
+    val fr = if (own == null && LauncherPrefs.look in LINUX_LOOKS) remember(app.pkg) { FlatRemix.keyOf(app.pkg)?.let { FlatRemix.bitmap(lctx, it) } } else null
     val bmp = own ?: app.icon
     val n = if (LauncherPrefs.badges) LauncherBadges.counts[app.pkg] ?: 0 else 0
     Box(modifier.size(size)) {
-        if (bmp != null) Image(bmp, null, Modifier.size(size).clip(shape).background(plate))
+        if (fr != null) Image(fr, null, Modifier.size(size))
+        else if (bmp != null) Image(bmp, null, Modifier.size(size).clip(shape).background(plate))
         else if (w7pic != null) Image(w7pic, null, Modifier.size(size))
-        else if (app.iconKey != null && tile.alpha == 0f) com.umutk.pulse.PIcon(app.iconKey, letter, size * .95f)   // no tile behind the icon (the old Windows desktops)
+        else if (app.iconKey != null && (tile.alpha == 0f || LauncherPrefs.look in LINUX_LOOKS)) com.umutk.pulse.PIcon(app.iconKey, letter, size * .95f)   // no tile behind the icon (the old Windows desktops)
         else if (app.iconKey != null) Box(Modifier.size(size).clip(shape).background(tile), contentAlignment = Alignment.Center) {
             com.umutk.pulse.PIcon(app.iconKey, letter, size * .7f)
         }

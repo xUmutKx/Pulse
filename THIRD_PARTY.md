@@ -159,3 +159,9 @@ on every phone, also where the phone's own "monospace" is a proportional font.
 ## Google AI Edge Gallery / LiteRT-LM
 - Pulse AI's LiteRT-LM runner (`app/src/full/java/com/umutk/pulse/extras/ai/Lrt.kt`) follows Google AI Edge Gallery's `LlmChatModelHelper` and `ImageUtils.encodeTga`; the model list (Gemma 4 E2B/E4B, Gemma 3n, Gemma 3 1B) comes from its `model_allowlist`. https://github.com/google-ai-edge/gallery — Copyright 2025 Google LLC, Apache License 2.0.
 - LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`), Google, Apache License 2.0.
+
+## Flat Remix icon theme (the Linux looks)
+
+`app/src/main/assets/flatremix/*.png` are icons of [Flat Remix](https://github.com/daniruiz/flat-remix) (Flat-Remix-Blue-Dark) by Daniel Ruiz de Alegría,
+GPL-3.0, turned from SVG into 144 px PNG and renamed. The Linux launcher looks (Kali, Debian, Ubuntu, Linux Mint) and their Dolphin-style file manager draw their
+items, folders, places and menu groups with them.
