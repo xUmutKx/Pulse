@@ -300,13 +300,13 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             // the side edges widen or narrow the window (the left one moves its left side), as on Windows; the caption's maximise button or a double tap brings back the size it had
             if (!w.max) {
                 Box(Modifier.align(Alignment.CenterEnd).width(14.dp).fillMaxHeight(.86f).pointerInput(w.id, areaW, areaH) {
-                    detectDragGestures(onDragStart = { if (w.wDp <= 0f) { w.wDp = fw.value; w.hDp = fh.value } }) { c, drag ->
+                    detectDragGestures(onDragStart = { DeskPointer.resizing(true); if (w.wDp <= 0f) { w.wDp = fw.value; w.hDp = fh.value } }, onDragEnd = { DeskPointer.resizing(false) }, onDragCancel = { DeskPointer.resizing(false) }) { c, drag ->
                         c.consume()
                         w.wDp = (w.wDp + drag.x / d).coerceIn(160f, areaW.value)
                     }
                 })
                 Box(Modifier.align(Alignment.CenterStart).width(14.dp).fillMaxHeight(.86f).pointerInput(w.id, areaW, areaH) {
-                    detectDragGestures(onDragStart = { if (w.wDp <= 0f) { w.wDp = fw.value; w.hDp = fh.value } }) { c, drag ->
+                    detectDragGestures(onDragStart = { DeskPointer.resizing(true); if (w.wDp <= 0f) { w.wDp = fw.value; w.hDp = fh.value } }, onDragEnd = { DeskPointer.resizing(false) }, onDragCancel = { DeskPointer.resizing(false) }) { c, drag ->
                         c.consume()
                         val dx = drag.x / d
                         val nw = (w.wDp - dx).coerceIn(160f, areaW.value)
@@ -316,7 +316,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             }
             // the grip at the bottom right resizes the window
             if (!w.max) Box(Modifier.align(Alignment.BottomEnd).size(28.dp).pointerInput(w.id, areaW, areaH) {
-                detectDragGestures { c, drag ->
+                detectDragGestures(onDragStart = { DeskPointer.resizing(true) }, onDragEnd = { DeskPointer.resizing(false) }, onDragCancel = { DeskPointer.resizing(false) }) { c, drag ->
                     c.consume()
                     if (w.wDp <= 0f) { w.wDp = fw.value; w.hDp = fh.value }
                     w.wDp = (w.wDp + drag.x / d).coerceIn(160f, areaW.value); w.hDp = (w.hDp + drag.y / d).coerceIn(120f, areaH.value)
