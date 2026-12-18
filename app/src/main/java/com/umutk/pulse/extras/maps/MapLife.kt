@@ -27,6 +27,11 @@ object MapLife {
     private class Fish(var lon: Double, var lat: Double, var dir: Double, val speed: Double, val size: Double, val c: String, val wet: Wet)
     private class Bird(val cx: Double, val cy: Double, val r: Double, var a: Double, val w: Double, val alt: Double, val size: Double, val c: String, val phase: Double)
 
+    // a person walking along a street piece (a to b), on the pavement [side] m off its middle, turning back at its ends
+    private class Walker(val ax: Double, val ay: Double, val bx: Double, val by: Double, val side: Double, var s: Double, var dir: Double,
+                         val speed: Double, val shirt: String, val legs: String, val tall: Double, val phase: Double)
+    private const val MAX_PEOPLE = 60
+    private var people = ArrayList<Walker>()
     private var fish = ArrayList<Fish>()
     private var birds = ArrayList<Bird>()
     private var area: LatLngBounds? = null
@@ -45,7 +50,7 @@ object MapLife {
     }
 
     @Synchronized fun clear(s: Style) {
-        fish = ArrayList(); birds = ArrayList(); area = null
+        fish = ArrayList(); birds = ArrayList(); people = ArrayList(); area = null
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(EMPTY)
     }
 
@@ -87,6 +92,28 @@ object MapLife {
             }
         }
         birds = nb
+        // people on the footways, squares and pavements, most of them near the middle of the screen
+        val np = ArrayList<Walker>()
+        val walks = MapProps.lastWalks
+        if (walks.isNotEmpty()) {
+            val cLon = (w + e) / 2; val cLat = (so + n) / 2
+            val near = walks.sortedBy { kotlin.math.hypot(it[0] - cLon, (it[1] - cLat) * 1.3) }.take(400)
+            var tries = 0
+            while (np.size < MAX_PEOPLE && tries < 400) {
+                tries++
+                val sg = near[rnd.nextInt(near.size)]
+                val mx0 = cos(Math.toRadians(sg[1])) * 111320.0
+                val len = kotlin.math.hypot((sg[2] - sg[0]) * mx0, (sg[3] - sg[1]) * 110540.0)
+                if (len < 6) continue
+                val side = if (sg[4] == 0.0) (rnd.nextDouble() - 0.5) * 3 else sg[4] * (if (rnd.nextBoolean()) 1 else -1)
+                val shirt = if (night) listOf("#8A7F9E", "#7E9A8A", "#9E8A6E", "#6E7E9E")[rnd.nextInt(4)]
+                    else listOf("#E5484D", "#2F80ED", "#F2C94C", "#27AE60", "#FFFFFF", "#9B51E0", "#F2994A", "#333333", "#56CCF2")[rnd.nextInt(9)]
+                val legs = if (night) "#2A2C34" else listOf("#2C3E50", "#34495E", "#5D4037", "#1B1B1B", "#7F8C8D")[rnd.nextInt(5)]
+                np += Walker(sg[0], sg[1], sg[2], sg[3], side, rnd.nextDouble() * len, if (rnd.nextBoolean()) 1.0 else -1.0,
+                    1.0 + rnd.nextDouble() * 0.6, shirt, legs, 1.55 + rnd.nextDouble() * 0.3, rnd.nextDouble() * 6.28)
+            }
+        }
+        people = np
     }
 
     /** Move everything [dt] seconds on and draw it (the shapes are worked out off the main thread; only the hand-over is on it). */
@@ -97,7 +124,7 @@ object MapLife {
 
     @Synchronized private fun frame(dt: Double): String? {
         val on = area ?: return null
-        if (fish.isEmpty() && birds.isEmpty()) return null
+        if (fish.isEmpty() && birds.isEmpty() && people.isEmpty()) return null
         t += dt
         val lat0 = on.center.latitude
         val mx = cos(Math.toRadians(lat0)) * 111320.0; val my = 110540.0
@@ -123,6 +150,23 @@ object MapLife {
             // the body (a long diamond) and the tail fin that wags
             poly(listOf(L to 0.0, 0.0 to L * 0.28, -L * 0.7 to 0.0, 0.0 to -L * 0.28), f.lon, f.lat, f.dir, 0.0, 0.35, f.c)
             poly(listOf(-L * 0.6 to 0.0, -L * 1.05 to L * 0.3, -L * 1.05 to -L * 0.3), f.lon, f.lat, f.dir + wag, 0.0, 0.3, f.c)
+        }
+        for (p in people) {
+            val kx = cos(Math.toRadians(p.ay)) * 111320.0
+            val dx = (p.bx - p.ax) * kx; val dy = (p.by - p.ay) * my; val len = kotlin.math.hypot(dx, dy)
+            if (len < 1e-3) continue
+            p.s += p.dir * p.speed * dt
+            if (p.s > len) { p.s = len; p.dir = -1.0 } else if (p.s < 0) { p.s = 0.0; p.dir = 1.0 }
+            val ux = dx / len; val uy = dy / len
+            val x = ux * p.s - uy * p.side; val y = uy * p.s + ux * p.side
+            val lon = p.ax + x / kx; val lat = p.ay + y / my
+            val head = kotlin.math.atan2(uy, ux) + (if (p.dir < 0) PI else 0.0)
+            val stride = sin(t * p.speed * 5 + p.phase) * 0.18
+            // two legs that step, a body, and a round head
+            poly(listOf(stride + 0.09 to 0.12, stride - 0.09 to 0.12, stride - 0.09 to 0.02, stride + 0.09 to 0.02), lon, lat, head, 0.0, p.tall * 0.5, p.legs)
+            poly(listOf(-stride + 0.09 to -0.02, -stride - 0.09 to -0.02, -stride - 0.09 to -0.12, -stride + 0.09 to -0.12), lon, lat, head, 0.0, p.tall * 0.5, p.legs)
+            poly(listOf(0.13 to 0.2, -0.13 to 0.2, -0.13 to -0.2, 0.13 to -0.2), lon, lat, head, p.tall * 0.5, p.tall * 0.85, p.shirt)
+            poly((0 until 8).map { val a = it * PI / 4; 0.12 * cos(a) to 0.12 * sin(a) }, lon, lat, head, p.tall * 0.86, p.tall, if (night) "#8C7A6A" else "#E0B48C")
         }
         for (b in birds) {
             b.a += b.w * dt

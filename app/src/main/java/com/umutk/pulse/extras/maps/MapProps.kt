@@ -29,6 +29,8 @@ internal class Wet(val poly: JSONArray, val w: Double, val e: Double, val s: Dou
 object MapProps {
     /** The water areas the last rebuild found on screen (the fish swim in them). */
     @Volatile internal var lastWater: List<Wet> = emptyList()
+    /** Footways, squares and side streets the last rebuild found on screen (lon, lat, lon, lat, sidewalk offset m): people walk on them. */
+    @Volatile internal var lastWalks: List<DoubleArray> = emptyList()
     private const val SRC = "pulse-props"
     private const val LIGHT_SRC = "pulse-lamps"
     private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
@@ -148,6 +150,28 @@ object MapProps {
             disc(lon, lat, 2.4 * big, 2.2 * big, 7.5 * big, crown)
             disc(lon, lat, 1.5 * big, 7.5 * big, 9.2 * big, crown)
         }
+
+        // where people walk: footways and squares down the middle, streets on the pavement beside them
+        val walks = ArrayList<DoubleArray>()
+        for (j in roads) {
+            if (walks.size >= 3000) break
+            val f = runCatching { JSONObject(j) }.getOrNull() ?: continue
+            val pr = f.optJSONObject("properties") ?: continue
+            val off = when (pr.optString("class")) { "path", "pedestrian", "footway" -> 0.0; "minor", "service" -> 4.0; "tertiary" -> 6.0; "secondary" -> 8.5; else -> continue }
+            if (pr.optString("brunnel") == "tunnel") continue
+            val g = f.optJSONObject("geometry") ?: continue
+            val lines = when (g.optString("type")) {
+                "LineString" -> listOf(g.getJSONArray("coordinates"))
+                "MultiLineString" -> g.getJSONArray("coordinates").let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
+                else -> emptyList()
+            }
+            for (line in lines) for (i in 0 until line.length() - 1) {
+                val a = line.getJSONArray(i); val b = line.getJSONArray(i + 1)
+                if (!inside(a.getDouble(0), a.getDouble(1))) continue
+                walks += doubleArrayOf(a.getDouble(0), a.getDouble(1), b.getDouble(0), b.getDouble(1), off)
+            }
+        }
+        lastWalks = walks
 
         for (j in roads) {
             if (lamps >= MAX_LAMPS && trees >= MAX_TREES) break

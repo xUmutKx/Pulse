@@ -223,10 +223,12 @@ object MapSources {
         0xFFB9D3B8.toInt(), 0xFFA9C3D9.toInt(), 0xFFC4B6D6.toInt(), 0xFFE9CF7A.toInt(), 0xFFBDB8AE.toInt(),
         0xFFF1EEE7.toInt(), 0xFFD6C29A.toInt(), 0xFFA3A57A.toInt(), 0xFF7FA9A2.toInt(), 0xFF8C9BB0.toInt())
     /** A wall colour by day, or the same colour in the dark (dimmed, still telling one building from the next). */
-    private fun wallColour(w: Int, dark: Boolean): Int {
-        val c = WALLS[w]; if (!dark) return c
-        return android.graphics.Color.rgb((android.graphics.Color.red(c) * .40).toInt() + 10, (android.graphics.Color.green(c) * .40).toInt() + 10, (android.graphics.Color.blue(c) * .40).toInt() + 14)
-    }
+    private fun wallColour(w: Int, dark: Boolean): Int = if (dark) WALLS_NIGHT[w] else WALLS[w]
+    // the walls in the dark: each its own hue (ochre, brick, teal, olive, plum, navy...), so a street at night is not one grey;
+    // the pastels of the day would all dim to the same grey
+    private val WALLS_NIGHT = intArrayOf(0xFF6B5D48.toInt(), 0xFF7A5A2C.toInt(), 0xFF6E3E2C.toInt(), 0xFF5C2E26.toInt(), 0xFF6E4A52.toInt(),
+        0xFF3E5A40.toInt(), 0xFF34506A.toInt(), 0xFF54456E.toInt(), 0xFF7A6A2E.toInt(), 0xFF55524C.toInt(),
+        0xFF6A6860.toInt(), 0xFF6E5E3E.toInt(), 0xFF4E5A32.toInt(), 0xFF2E5E58.toInt(), 0xFF3E4A62.toInt())
     private fun shade(c: Int, k: Float) = android.graphics.Color.rgb((android.graphics.Color.red(c) * k).toInt().coerceIn(0, 255),
         (android.graphics.Color.green(c) * k).toInt().coerceIn(0, 255), (android.graphics.Color.blue(c) * k).toInt().coerceIn(0, 255))
 
