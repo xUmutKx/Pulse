@@ -29,7 +29,7 @@ internal object HtmlGames {
     const val PREFIX = "html:"
     class Item(val id: String, val name: String, val desc: String)
 
-    private fun root(c: Context) = File(c.filesDir, "htmlgames").apply { mkdirs() }
+    private fun root(c: Context) = com.umutk.pulse.BigFiles.dir(c, "htmlgames").apply { mkdirs() }
     fun dir(c: Context, id: String) = if (ArcadePack.owns(id)) ArcadePack.dir(c, id) else File(root(c), id)
     fun coverFile(c: Context, id: String) = File(dir(c, id), "cover.jpg")
     fun isHtml(pkg: String) = pkg.startsWith(PREFIX)

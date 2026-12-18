@@ -33,7 +33,7 @@ internal object CaseCover {
     fun style(c: Context): String = sp(c).getString("boxStyle", "steam")?.takeIf { it in STYLES } ?: "steam"
     fun setStyle(c: Context, s: String) { sp(c).edit().putString("boxStyle", s).apply() }
 
-    fun file(c: Context, pkg: String, style: String): File = File(c.filesDir, "gamehub/case_" + pkg.replace(Regex("[^A-Za-z0-9_]"), "_") + "_$style.jpg")
+    fun file(c: Context, pkg: String, style: String): File = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "case_" + pkg.replace(Regex("[^A-Za-z0-9_]"), "_") + "_$style.jpg")
 
     /** The box of [pkg] in the chosen style, or null for the plain cover. In the mix each game has its own style (see [applyAll]). */
     fun fileFor(c: Context, pkg: String): File? {
@@ -158,9 +158,9 @@ internal object CaseCover {
         val keep: Set<String>? = if (cur == "mix") mixMap(c).map { (p, st) -> file(c, p, st).name }.toSet() else null
         var freed = 0L
         // the stored boxes of built-in and web games (older versions kept them) and the cached built-in covers are deleted
-        File(c.filesDir, "gamehub").listFiles { f -> (f.name.startsWith("case_mega_") || f.name.startsWith("case_html_")) && f.name.endsWith(".jpg") }?.forEach { f -> freed += f.length(); f.delete() }
+        com.umutk.pulse.BigFiles.dir(c, "gamehub").listFiles { f -> (f.name.startsWith("case_mega_") || f.name.startsWith("case_html_")) && f.name.endsWith(".jpg") }?.forEach { f -> freed += f.length(); f.delete() }
         File(c.cacheDir, "megacover").takeIf { it.isDirectory }?.let { d -> d.listFiles()?.forEach { freed += it.length() }; d.deleteRecursively() }
-        File(c.filesDir, "gamehub").listFiles { f -> f.name.startsWith("case_") && f.name.endsWith(".jpg") }?.forEach { f ->
+        com.umutk.pulse.BigFiles.dir(c, "gamehub").listFiles { f -> f.name.startsWith("case_") && f.name.endsWith(".jpg") }?.forEach { f ->
             val stale = if (keep != null) f.name !in keep else !f.name.endsWith("_$cur.jpg")
             if (stale) { freed += f.length(); f.delete() }
         }

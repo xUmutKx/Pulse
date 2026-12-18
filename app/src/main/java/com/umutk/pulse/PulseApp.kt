@@ -157,6 +157,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             com.umutk.pulse.features.StartupQueue.later("lyrics-move") { kotlinx.coroutines.runBlocking { LyricsMigrate.run(this@PulseApp) } }
         // the folders Pulse made in Downloads before are moved under Download/Pulse (once the storage permission is there; nothing happens without it)
         if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("dirs-move") { PulseDirs.migrateAll() }
+        // music extras (Canvas clips, artist pictures, covers) and Game Hub pictures and games go outside app data (Download/Pulse/Data), once
+        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("big-files") { BigFiles.moveAll(this); com.umutk.pulse.extras.music.poweramp.PowerampCovers.tidy(this); com.umutk.pulse.extras.store.StoreInstaller.moveToDefault(this) }
         // the older-look icons and full-size Windows wallpapers download automatically at first start, from the main process only
         if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("packs") { com.umutk.pulse.extras.store.PackAuto.firstRun(this) }
         // the ads start (play build) and Premium is checked with Google Play, so a reinstall gets it back

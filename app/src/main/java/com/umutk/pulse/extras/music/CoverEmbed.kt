@@ -42,9 +42,10 @@ object CoverEmbed {
      */
     fun embedSaved(c: Context, path: String): Boolean {
         if (path.contains("://") || !(path.endsWith(".mp3", true) || path.endsWith(".flac", true)) || !File(path).canWrite()) return false
-        val jpg = PowerampCovers.jpgOf(c, path) ?: return false
+        if (PowerampCovers.jpgOf(c, path) == null) return false
         if (!embed(c, Track(path))) return false
-        jpg.delete()
+        // only this song lets go of the picture: other songs of the album may still point to the same file
+        PowerampCovers.forget(c, path)
         forgetArt(path)
         runCatching { android.media.MediaScannerConnection.scanFile(c.applicationContext, arrayOf(path), null, null) }
         return true
@@ -66,7 +67,7 @@ object CoverEmbed {
     /** One song: true when the picture is in and checked, false when nothing changed (the copy was put back if the file had been touched). */
     fun embed(c: Context, t: Track): Boolean {
         val f = File(t.path); val jpg = PowerampCovers.jpgOf(c, t.path) ?: return false
-        val bak = File(c.filesDir, "cover_backup/${f.name}.bak").apply { parentFile?.mkdirs() }
+        val bak = File(com.umutk.pulse.BigFiles.dir(c, "cover_backup"), "${f.name}.bak").apply { parentFile?.mkdirs() }
         return runCatching {
             f.copyTo(bak, overwrite = true)
             if (bak.length() != f.length()) { bak.delete(); return false }

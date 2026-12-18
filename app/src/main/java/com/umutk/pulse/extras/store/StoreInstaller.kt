@@ -59,8 +59,30 @@ object StoreInstaller {
     fun source(c: Context) = prefs(c).getInt("src", 0)
     fun setSource(c: Context, v: Int) = prefs(c).edit().putInt("src", v).putLong("checked", 0L).apply()
 
-    /** Settings: where unzipped modules live, 0 app storage on the shared volume, 1 private internal storage. */
-    fun location(c: Context) = prefs(c).getInt("loc", 0)
+    /**
+     * Settings: where unzipped modules live: 2 Download/Pulse/Data (outside app data, the default when Pulse may write there),
+     * 0 the app's folder on the shared volume (Android/data, counted as app data), 1 private internal storage.
+     * Without "All files" access the outside place cannot be used, so the app's folder is used instead.
+     */
+    fun location(c: Context): Int {
+        val p = prefs(c)
+        if (!p.contains("loc")) {
+            // a new install (nothing in the app's folder yet) starts outside app data; an older one keeps its place until [moveToDefault] moves it
+            val old = File(baseDir(c, 0), "extras")
+            if (sharedOk(c) && com.umutk.pulse.BigFiles.place(c) == 0 && old.list().isNullOrEmpty()) { p.edit().putInt("loc", 2).apply(); return 2 }
+            return 0
+        }
+        val v = p.getInt("loc", 0)
+        return if (v == 2 && !sharedOk(c)) 0 else v
+    }
+    private fun sharedOk(c: Context) = runCatching { if (android.os.Build.VERSION.SDK_INT >= 30) android.os.Environment.isExternalStorageManager() else com.umutk.pulse.Compat.legacyStorage(c.applicationContext) }.getOrDefault(false)
+
+    /** Once per start: an install that never chose a place and still has its packs in the app's folder moves them outside app data. */
+    fun moveToDefault(c: Context) {
+        if (prefs(c).contains("loc") || !sharedOk(c) || com.umutk.pulse.BigFiles.place(c) != 0) return
+        prefs(c).edit().putInt("loc", 0).apply()
+        setLocation(c, 2)
+    }
 
     fun autoAll(c: Context) = prefs(c).getBoolean("auto", false)
     fun setAutoAll(c: Context, v: Boolean) = prefs(c).edit().putBoolean("auto", v).apply()
@@ -90,20 +112,30 @@ object StoreInstaller {
         return "https://github.com/${m.groupValues[1]}/${m.groupValues[2]}/raw/${m.groupValues[3]}/${m.groupValues[4]}"
     }
 
-    private fun baseDir(c: Context, loc: Int) = if (loc == 1) c.filesDir else (c.getExternalFilesDir(null)?.parentFile ?: c.filesDir)
+    private fun baseDir(c: Context, loc: Int) = when (loc) {
+        1 -> c.filesDir
+        2 -> com.umutk.pulse.BigFiles.root()
+        else -> c.getExternalFilesDir(null)?.parentFile ?: c.filesDir
+    }
     fun dataDir(c: Context, id: String): File =
         if (id in SmallPack.MEMBERS) File(baseDir(c, location(c)), "extras/${SmallPack.ID}/$id") else File(baseDir(c, location(c)), "extras/$id")
 
     /** Moves every unzipped module to the chosen place; a module that fails to copy stays where it was. */
+    @Synchronized
     fun setLocation(c: Context, loc: Int) {
+        if (loc == 2 && !sharedOk(c)) return
         val from = File(baseDir(c, location(c)), "extras")
-        prefs(c).edit().putInt("loc", loc).apply()
         val to = File(baseDir(c, loc), "extras")
-        if (from.canonicalPath == to.canonicalPath || !from.isDirectory) return
+        if (from.canonicalPath == to.canonicalPath || !from.isDirectory) { prefs(c).edit().putInt("loc", loc).apply(); rev.update { it + 1 }; return }
+        // every module is copied first and the place switches after, so nothing reads a half-copied folder; a module that fails to copy is fetched again later
+        val done = ArrayList<File>()
         from.listFiles()?.filter { it.isDirectory }?.forEach { d ->
             val dst = File(to, d.name)
-            if (runCatching { dst.deleteRecursively(); d.copyRecursively(dst, true) }.getOrDefault(false)) d.deleteRecursively()
+            if (runCatching { dst.deleteRecursively(); d.copyRecursively(dst, true) }.getOrDefault(false)) done += d
         }
+        if (loc == 2) runCatching { File(baseDir(c, 2), ".nomedia").let { if (!it.exists()) { it.parentFile?.mkdirs(); it.createNewFile() } } }
+        prefs(c).edit().putInt("loc", loc).apply()
+        done.forEach { it.deleteRecursively() }
         rev.update { it + 1 }
     }
 

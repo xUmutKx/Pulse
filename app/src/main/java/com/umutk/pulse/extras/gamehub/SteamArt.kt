@@ -13,9 +13,9 @@ import java.net.URLEncoder
  * picture from Google Play; a cover the person chose always comes first.
  */
 
-internal fun steamCoverFile(c: Context, pkg: String) = File(c.filesDir, "gamehub/steam_" + pkg.replace('.', '_') + ".jpg")
-internal fun steamHeroFile(c: Context, pkg: String) = File(c.filesDir, "gamehub/hero_" + pkg.replace('.', '_') + ".jpg")
-internal fun steamLogoFile(c: Context, pkg: String) = File(c.filesDir, "gamehub/logo_" + pkg.replace('.', '_') + ".png")
+internal fun steamCoverFile(c: Context, pkg: String) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "steam_" + pkg.replace('.', '_') + ".jpg")
+internal fun steamHeroFile(c: Context, pkg: String) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "hero_" + pkg.replace('.', '_') + ".jpg")
+internal fun steamLogoFile(c: Context, pkg: String) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "logo_" + pkg.replace('.', '_') + ".png")
 
 private fun normName(s: String) = s.lowercase().replace(Regex("[\\u2122\\u00AE\\u00A9]"), " ").replace(Regex("\\b(mobile|android|the|for)\\b"), " ")
     .replace(Regex("[^a-z0-9]+"), " ").trim()
@@ -166,7 +166,7 @@ internal fun fetchBestCover(c: Context, g: GameRow): Boolean {
     return !playCoverFile(c, g.pkg).isFile && fetchPlayCover(c, g.pkg)
 }
 
-internal fun steamShotFile(c: Context, pkg: String, k: Int) = File(c.filesDir, "gamehub/shot_" + pkg.replace('.', '_') + "_$k.jpg")
+internal fun steamShotFile(c: Context, pkg: String, k: Int) = File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "shot_" + pkg.replace('.', '_') + "_$k.jpg")
 
 /** Up to four of the Steam store's screenshots (the 600 px ones), for the back of the box. */
 internal fun fetchSteamShots(c: Context, pkg: String, id: String) {

@@ -16,7 +16,7 @@ object ArtistArt {
     private const val SMALL_FILE = 150_000L
 
     private fun key(name: String) = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFKD).replace(Regex("\\p{M}+"), "").lowercase().filter { it.isLetterOrDigit() }
-    private fun folder(c: Context) = File(c.filesDir, "artist_art")
+    private fun folder(c: Context) = com.umutk.pulse.BigFiles.dir(c, "artist_art")
     private fun file(c: Context, name: String) = File(folder(c), key(name).ifEmpty { "x" } + ".jpg")
 
     /** The picture scaled so its longest side is at most [MAX_SIDE] px, as a JPEG; the original bytes when they cannot be decoded. */

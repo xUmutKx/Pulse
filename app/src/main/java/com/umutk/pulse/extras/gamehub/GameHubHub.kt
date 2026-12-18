@@ -302,7 +302,7 @@ fun gameHubPackages(c: Context): Set<String> = runCatching {
 
 /** The cover a person picked for a game (at most 3 MB). */
 private const val COVER_MAX = 3L * 1024 * 1024
-internal fun playCoverFile(c: Context, pkg: String) = java.io.File(c.filesDir, "gamehub/play_" + pkg.replace('.', '_') + ".jpg")
+internal fun playCoverFile(c: Context, pkg: String) = java.io.File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "play_" + pkg.replace('.', '_') + ".jpg")
 internal fun favSet(c: Context): Set<String> = prefs(c).getStringSet("favs", emptySet()) ?: emptySet()
 internal fun toggleFav(c: Context, pkg: String) {
     prefs(c).edit().putStringSet("favs", if (pkg in favSet(c)) favSet(c) - pkg else favSet(c) + pkg).apply()
@@ -335,7 +335,7 @@ internal fun fetchPlayCover(c: Context, pkg: String): Boolean {
     }.getOrDefault(false)
 }
 
-internal fun coverFile(c: Context, pkg: String) = java.io.File(c.filesDir, "gamehub/cover_" + pkg.replace('.', '_') + ".jpg")
+internal fun coverFile(c: Context, pkg: String) = java.io.File(com.umutk.pulse.BigFiles.dir(c, "gamehub"), "cover_" + pkg.replace('.', '_') + ".jpg")
 
 /** Removes every downloaded or chosen cover source so a later cover search really starts from empty. */
 internal fun removeGameCover(c: Context, pkg: String) {
