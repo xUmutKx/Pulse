@@ -15,7 +15,7 @@
 <p align="center"><b>One app, every Windows, a whole phone toolkit.</b><br>
 Windows 95 to 11, Material and AMOLED looks for Android, with its own launcher, keyboard, store, maps, files, music and system tools built in.</p>
 
-> **What's new in 2.7.9**
+> **What's new in 2.8.0**
 > - **Maps**: stop arrivals, a home screen widget, on-duty pharmacy search, voice search, wheelchair and bike routes with climbs, speed warning and junction view.
 > - **Maps**: AFAD assembly areas, air quality and pollen, road reports, WhatsApp shared locations and Android Auto.
 > - **Transit cards**: sign in to your Kentkart account city by city and see your cards' balances, with a low-balance warning; NFC cards open with a key file.
