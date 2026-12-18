@@ -423,7 +423,15 @@ class PanelsService : AccessibilityService() {
         private var moved = false; private var done = false
         private var lastTap = 0L
         // the panel follows the finger after it opened from this swipe: how far in, and whether the last move went in
-        var following = false; private var lastIn = 0f; private var peakIn = 0f
+        var following = false; private var lastIn = 0f
+        // the finger's speed (screen coordinates), so a flick opens or shuts the panel and it settles on at that speed
+        private var vt: android.view.VelocityTracker? = null
+        private fun track(e: MotionEvent) {
+            val t = vt ?: android.view.VelocityTracker.obtain().also { vt = it }
+            val c = MotionEvent.obtain(e); c.setLocation(e.rawX, e.rawY); t.addMovement(c); c.recycle()
+        }
+        // how far the panel slides from shut to open: as the panel last laid itself out, else from the settings
+        private fun span() = if (h.side == "bottom") dp(390) else PanelsDrag.span.takeIf { it > 0f } ?: dp(PanelsCfg.panelWidth.coerceAtLeast(80) + 30)
         private val holdRun = Runnable { if (!moved && !done) { done = true; fire(this, h.hold, h.side) } }
         // long press with no hold action: the handle comes loose and follows the finger along its edge
         private var dragging = false
@@ -447,6 +455,8 @@ class PanelsService : AccessibilityService() {
             PanelsCfg.save(ctx)
         }
 
+        override fun onDetachedFromWindow() { super.onDetachedFromWindow(); vt?.recycle(); vt = null }
+
         // the phone's own back gesture shares the edge: kept off the handle, so a pull opens the panel and never shows the back arrow
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
             super.onLayout(changed, l, t, r, b)
@@ -466,10 +476,11 @@ class PanelsService : AccessibilityService() {
         override fun onTouchEvent(e: MotionEvent): Boolean {
             val min = dp(PanelsCfg.minSwipe)
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; dragging = false
+                MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; dragging = false; vt?.clear(); track(e)
                     if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) else postDelayed(dragRun, 550) }
                 MotionEvent.ACTION_MOVE -> {
                     if (dragging) { moveTo(e); return true }
+                    track(e)
                     val dx = e.rawX - x0; val dy = e.rawY - y0
                     if (hypot(dx, dy) > dp(8)) { moved = true; removeCallbacks(holdRun); removeCallbacks(dragRun) }
                     if (!done && hypot(dx, dy) >= min) {
@@ -480,25 +491,35 @@ class PanelsService : AccessibilityService() {
                             "bottom" -> if (dy < 0 && abs(dy) * 1.8f >= abs(dx)) h.inward else if (abs(dy) >= abs(dx)) "none" else if (dx < 0) h.along1 else h.along2
                             else -> if (dx < 0 && abs(dx) * 1.8f >= abs(dy)) h.inward else if (abs(dx) >= abs(dy)) "none" else if (dy < 0) h.along1 else h.along2
                         }
-                        if (a == "panel" && PanelsCfg.anim != "none" && overlay == null) { following = true; lastIn = 0f; peakIn = 0f; PanelsDrag.start() }
+                        if (a == "panel" && PanelsCfg.anim != "none" && overlay == null) { following = true; lastIn = 0f; PanelsDrag.start() }
                         fire(this, a, h.side)
                     }
                     if (following) {
                         val inward = when (h.side) { "left" -> dx; "bottom" -> -dy; else -> -dx }
-                        val span = dp(if (h.side == "bottom") 360 else PanelsCfg.panelWidth.coerceAtLeast(80)).toFloat()
-                        // the panel's inner edge stays under the finger (the panel slides its own width plus its 30 dp gap)
-                        PanelsDrag.progress = ((inward + dp(30)) / (span + dp(30))).coerceIn(0f, 1f)
-                        lastIn = inward; peakIn = maxOf(peakIn, inward)
+                        // the panel's inner edge stays under the finger, in and back out (the panel slides its own width plus its 30 dp gap)
+                        PanelsDrag.progress = ((inward + dp(30)) / span()).coerceIn(0f, 1f)
+                        lastIn = inward
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     removeCallbacks(holdRun); removeCallbacks(dragRun)
                     if (dragging) { dropAt(e); return true }
-                    // let go: the panel stays open, unless the finger was pulled back out (well back from its furthest point, or nearly to the edge)
+                    // let go: a flick in opens it and a flick back out shuts it; a slow finger leaves it open from a third of the way. Either way the panel
+                    // goes on from where the finger left it, at the finger's speed: no slide played over from the start
                     if (following) {
                         following = false
-                        val inward = if (e.actionMasked == MotionEvent.ACTION_UP) when (h.side) { "left" -> e.rawX - x0; "bottom" -> y0 - e.rawY; else -> x0 - e.rawX } else lastIn
-                        PanelsDrag.release(!(peakIn - inward > dp(36) || inward < min * .5f))
+                        val up = e.actionMasked == MotionEvent.ACTION_UP
+                        val inward = if (up) when (h.side) { "left" -> e.rawX - x0; "bottom" -> y0 - e.rawY; else -> x0 - e.rawX } else lastIn
+                        var vIn = 0f
+                        if (up) vt?.let { t ->
+                            track(e); t.computeCurrentVelocity(1000)
+                            vIn = when (h.side) { "left" -> t.xVelocity; "bottom" -> -t.yVelocity; else -> -t.xVelocity }
+                        }
+                        val sp = span()
+                        val prog = ((inward + dp(30)) / sp).coerceIn(0f, 1f)
+                        val vel = vIn / sp
+                        PanelsDrag.progress = prog
+                        PanelsDrag.release(when { vel > 1.5f -> true; vel < -1.5f -> false; else -> prog >= .33f }, vel)
                         // the handle stayed under the finger while the panel was pulled (hiding it cancelled the touch and the panel could not be pushed back); now it hides as usual
                         refreshVisibility()
                     }

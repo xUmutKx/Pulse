@@ -20,6 +20,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -128,27 +129,37 @@ fun panelStyle(c: Context): PStyle {
 /** The opening and closing of a window: 0 hidden .. 1 shown; [closing] true plays it backwards, then [onGone]. */
 @Composable
 private fun rememberShow(closing: MutableState<Boolean>, onGone: () -> Unit): Animatable<Float, androidx.compose.animation.core.AnimationVector1D> {
-    val p = remember { Animatable(if (PanelsCfg.anim == "none") 1f else 0f) }
+    // kept between shut and open: a fast finger never pushes the panel past either end (no bounce off the edge, no gap at its side)
+    val p = remember { Animatable(if (PanelsCfg.anim == "none") 1f else 0f).apply { updateBounds(0f, 1f) } }
     val ms = PanelsCfg.animMs.coerceIn(60, 900)
     LaunchedEffect(Unit) {
         if (PanelsCfg.anim == "none") return@LaunchedEffect
-        // opened by a swipe on a handle: the panel follows the finger until it lets go, then settles open or slides back
-        if (PanelsDrag.following) {
-            androidx.compose.runtime.snapshotFlow { PanelsDrag.following to PanelsDrag.progress }.collect { (f, v) -> if (f) p.snapTo(v) else return@collect }
+        // opened by a pull on a handle (still held, or let go before this window drew its first frame): no canned slide. The panel stands where the finger
+        // is, follows it in and back out until it lets go, then carries on from there at the finger's speed, open or shut
+        val pulled = PanelsDrag.following || (PanelsDrag.pending && android.os.SystemClock.uptimeMillis() - PanelsDrag.startedAt < 2000)
+        PanelsDrag.pending = false
+        if (!pulled) {
+            PanelsDrag.closeVel = Float.NaN
+            p.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 380f))
+            return@LaunchedEffect
         }
-    }
-    LaunchedEffect(Unit) {
-        if (PanelsCfg.anim == "none") return@LaunchedEffect
-        // a pull let go before this window drew its first frame still counts as a pull (it opened fully after being pushed back shut)
-        val pulled = PanelsDrag.following || (!PanelsDrag.open && android.os.SystemClock.uptimeMillis() - PanelsDrag.startedAt < 2000)
-        if (PanelsDrag.following) androidx.compose.runtime.snapshotFlow { PanelsDrag.following }.first { !it }
-        if (!pulled || PanelsDrag.open) p.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 380f)) else closing.value = true
+        p.snapTo(PanelsDrag.progress)
+        if (PanelsDrag.following) androidx.compose.runtime.snapshotFlow { PanelsDrag.following to PanelsDrag.progress }.first { (f, v) -> if (f) p.snapTo(v); !f }
+        if (PanelsDrag.open) {
+            PanelsDrag.closeVel = Float.NaN
+            p.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 380f), initialVelocity = PanelsDrag.velocity)
+        } else closing.value = true
     }
     // the window always goes once it is closing: a drag that touched the panel during the slide stopped the animation, onGone never came, and the
     // invisible window kept every touch on the screen until the panel was opened and shut again
     LaunchedEffect(closing.value) {
         if (!closing.value) return@LaunchedEffect
-        kotlinx.coroutines.withTimeoutOrNull(ms + 400L) { runCatching { p.animateTo(0f, tween((ms * .8f).toInt(), easing = FastOutSlowInEasing)) } }
+        // let go by a finger: it slides on shut from where it was, at that finger's speed; otherwise (a tap outside, Back, an app opened) the usual slide
+        val v = PanelsDrag.closeVel; PanelsDrag.closeVel = Float.NaN
+        kotlinx.coroutines.withTimeoutOrNull(ms + 400L) { runCatching {
+            if (!v.isNaN()) p.animateTo(0f, androidx.compose.animation.core.spring(dampingRatio = 1f, stiffness = 420f), initialVelocity = v.coerceAtMost(0f))
+            else p.animateTo(0f, tween((ms * .8f).toInt(), easing = FastOutSlowInEasing))
+        } }
         onGone()
     }
     return p
@@ -164,40 +175,55 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
     val panels = PanelsCfg.panels.filter { it.on }
     val conf = LocalConfiguration.current
     val screenH = conf.screenHeightDp.dp
-    val pv = show.value
+    // show.value is read only where the panel is drawn (its layer and the dim), never here: a pull redraws the panel each frame without composing it again,
+    // so it follows the finger smoothly on slow and 32-bit phones too
     val dragScope = rememberCoroutineScope()
-    val wPx = with(androidx.compose.ui.platform.LocalDensity.current) { PanelsCfg.panelWidth.coerceAtLeast(80).dp.toPx() }
+    val cfgW = with(androidx.compose.ui.platform.LocalDensity.current) { (PanelsCfg.panelWidth.coerceAtLeast(80) + 30).dp.toPx() }
+    // how far the panel slides from shut to open (its own width and the gap): a drag moves it exactly as far as the finger goes
+    fun wPx() = PanelsDrag.span.takeIf { it > 0f } ?: cfgW
+    // let go: on past a fast flick, else open from half way (speeds in panel widths a second, + toward open), carrying on at the finger's speed
+    fun settle(vel: Float) {
+        if (closing.value) return
+        val stay = when { vel > 1.5f -> true; vel < -1.5f -> false; else -> show.value >= .5f }
+        if (stay) dragScope.launch { show.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 380f), initialVelocity = vel) }
+        else { PanelsDrag.closeVel = vel; close() }
+    }
     // the pages of the panel scroll sideways: what they leave unused toward the edge (the first page pushed further right, the last further left) moves the panel
     // itself, so it can be pushed back shut from anywhere on it, without letting go
     val outSign = if (side == "left") -1f else 1f
     val pushBack = remember(side) { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
             if (closing.value || side == "bottom" || available.x * outSign <= 0f && show.value >= 1f) return androidx.compose.ui.geometry.Offset.Zero
-            dragScope.launch { show.snapTo((show.value - available.x * outSign / wPx).coerceIn(0f, 1f)) }
+            dragScope.launch { show.snapTo((show.value - available.x * outSign / wPx()).coerceIn(0f, 1f)) }
             return androidx.compose.ui.geometry.Offset(available.x, 0f)
         }
         override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
             if (closing.value) return available
-            if (show.value < 1f) { if (show.value < .7f || available.x * outSign > 1200f) close() else show.animateTo(1f); return available }
+            if (show.value < 1f) { settle(-available.x * outSign / wPx()); return available }
             return androidx.compose.ui.unit.Velocity.Zero
         }
     } }
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = PanelsCfg.dim.coerceIn(0f, .9f) * pv))
+    val dim = PanelsCfg.dim.coerceIn(0f, .9f)
+    Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black.copy(alpha = dim * show.value)) }
         .then(if (side == "bottom") Modifier else Modifier.nestedScroll(pushBack))
         // dragged back toward its edge (on the bars, outside it, or anywhere when it has one page), the panel follows and closes when let go past a third
         .then(if (side == "bottom") Modifier.pointerInput(side) {
             // the bottom panel closes when pulled down past a third of its height
             val hPx = size.height * .45f
+            val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
             detectVerticalDragGestures(
-                onDragEnd = { if (!closing.value) dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
-                onDragCancel = { if (!closing.value) dragScope.launch { show.animateTo(1f) } },
-            ) { ch, d -> ch.consume(); if (!closing.value) dragScope.launch { show.snapTo((show.value - d / hPx).coerceIn(0f, 1f)) } }
+                onDragStart = { vt.resetTracking() },
+                onDragEnd = { settle(-vt.calculateVelocity().y / hPx) },
+                onDragCancel = { settle(0f) },
+            ) { ch, d -> ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position); if (!closing.value) dragScope.launch { show.snapTo((show.value - d / hPx).coerceIn(0f, 1f)) } }
         } else Modifier.pointerInput(side) {
             val out = if (side == "left") -1f else 1f
+            val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
             detectHorizontalDragGestures(
-                onDragEnd = { if (!closing.value) dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
-                onDragCancel = { if (!closing.value) dragScope.launch { show.animateTo(1f) } },
-            ) { ch, d -> ch.consume(); if (!closing.value) dragScope.launch { show.snapTo((show.value - d * out / wPx).coerceIn(0f, 1f)) } }
+                onDragStart = { vt.resetTracking() },
+                onDragEnd = { settle(-vt.calculateVelocity().x * out / wPx()) },
+                onDragCancel = { settle(0f) },
+            ) { ch, d -> ch.consume(); vt.addPosition(ch.uptimeMillis, ch.position); if (!closing.value) dragScope.launch { show.snapTo((show.value - d * out / wPx()).coerceIn(0f, 1f)) } }
         })
         .clickable(remember { MutableInteractionSource() }, null) { close() }) {
         if (panels.isEmpty()) return@Box
@@ -218,7 +244,9 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
         val shape = RoundedCornerShape(st.corner)
         Box(Modifier.align(align).padding(horizontal = 10.dp, vertical = if (side == "bottom") 28.dp else edge).width(w).height(h)
             .graphicsLayer {
+                val pv = show.value
                 val q = 1f - pv
+                if (side != "bottom") PanelsDrag.span = size.width + 30.dp.toPx()
                 when (PanelsCfg.anim) {
                     "fade" -> alpha = pv
                     "scale" -> { alpha = pv; scaleX = .86f + .14f * pv; scaleY = .86f + .14f * pv }
@@ -717,8 +745,16 @@ internal object PanelsDrag {
     var progress by androidx.compose.runtime.mutableFloatStateOf(0f)
     var open by androidx.compose.runtime.mutableStateOf(true)
     var startedAt = 0L
-    fun start() { progress = 0f; open = true; following = true; startedAt = android.os.SystemClock.uptimeMillis() }
-    fun release(stay: Boolean) { open = stay; following = false }
+    /** A pull started and its window has not yet taken it up (a pull let go before the first frame still counts as one). */
+    var pending = false
+    /** The finger's speed when it let go, in panel widths a second (+ toward open), so the panel settles on from that speed. */
+    var velocity = 0f
+    /** How far the panel slides from shut to open, in px, as last laid out (0: not yet known), so the handle maps the finger onto it exactly. */
+    var span = 0f
+    /** Set when a finger let the panel go toward shut: the closing slide carries on at this speed (widths a second, + toward open). NaN: none. */
+    var closeVel = Float.NaN
+    fun start() { progress = 0f; open = true; pending = true; velocity = 0f; closeVel = Float.NaN; following = true; startedAt = android.os.SystemClock.uptimeMillis() }
+    fun release(stay: Boolean, vel: Float = 0f) { velocity = vel; if (!stay) closeVel = vel; open = stay; following = false }
 }
 
 /** A round tile that is the tool itself: a compass needle that points north, or a level's bubble, from the phone's sensors while the panel is open. */
