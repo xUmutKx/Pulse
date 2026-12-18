@@ -1635,7 +1635,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         stopShotWatch()
     }
     private var frameStop: (() -> Unit)? = null
-    private var smoothStop: (() -> Unit)? = null
     override fun onWindowHidden() {
         kbUp = false; quickExpiry.removeCallbacks(quickExpire)
         stopShotWatch()
@@ -1645,7 +1644,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // draw 60 frames a second behind the other apps all day (the lifecycle stayed RESUMED and they ran on, the main drain on the battery)
         owner?.pause()
         frameStop?.invoke(); frameStop = null
-        smoothStop?.invoke(); smoothStop = null
         mirrorPrefs()
         // the touch area is asked again at once: a hidden keyboard takes no touches
         runCatching { window.window?.decorView?.requestLayout() }
@@ -1665,10 +1663,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onWindowShown() {
         kbUp = true
+        // queued start-up work (storage walks, app lists) waits while the keyboard is being used
+        com.umutk.pulse.features.StartupQueue.quiet()
         owner?.resume()
         frameStop?.invoke(); frameStop = com.umutk.pulse.features.FrameWatch.attach(this, window.window, "Keyboard")
-        // the stutter guard: slow frames turn the keyboard's effects and animations off until it is smooth again (KeyboardPrefs.calm)
-        smoothStop?.invoke(); smoothStop = com.umutk.pulse.features.AutoSmooth.attach(this, window.window)
         // the copied text: away for over a minute, it is gone; otherwise it stays ten more seconds with the keyboard up
         if (quickClip != null && !quickPinned) { if (SystemClock.uptimeMillis() - quickAt > 180_000L) { quickClip = null; quickDeadline = 0L } else armQuick() }
         applyCtsBlock()

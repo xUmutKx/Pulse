@@ -3539,17 +3539,37 @@ object ExDirSizes {
      */
     fun warm(c: Context) {
         val app = c.applicationContext
-        Thread({
-            runCatching {
-                val f = File(app.filesDir, "ex_dirsizes.tsv"); store = f
-                if (cache.isEmpty() && f.isFile) f.readLines().forEach { l -> l.split('\t').takeIf { it.size == 3 }?.let { cache[it[0]] = (it[1].toLongOrNull() ?: 0L) to (it[2].toLongOrNull() ?: 0L) } }
-                val top = android.os.Environment.getExternalStorageDirectory()
-                val dirs = top.listFiles()?.filter { it.isDirectory && it.name != "Android" }.orEmpty()
-                (dirs + dirs.flatMap { d -> d.listFiles()?.filter { it.isDirectory }.orEmpty() }).forEach { measure(it) }
-                measure(top)
-                f.writeText(cache.entries.joinToString("") { "${it.key}\t${it.value.first}\t${it.value.second}\n" })
+        Thread({ warmNow(app) }, "pulse-dirsizes").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
+    }
+
+    /** At a process start (StartupQueue): measured again only when the last measure is over six hours old, since Files measures again each time it opens. */
+    fun warmIfOld(c: Context) {
+        val f = File(c.applicationContext.filesDir, "ex_dirsizes.tsv")
+        if (f.isFile && System.currentTimeMillis() - f.lastModified() < 6 * 3_600_000L) return
+        warmNow(c.applicationContext)
+    }
+
+    /**
+     * One pass: each folder of the second level is walked (or taken from the cache), a first-level folder is its own files plus its folders, and the root is its files
+     * plus its folders. The older code walked the whole storage three times over (each level again, then the root from the top), seconds of disk and CPU each start.
+     */
+    @Synchronized fun warmNow(app: Context) {
+        runCatching {
+            val f = File(app.filesDir, "ex_dirsizes.tsv"); store = f
+            if (cache.isEmpty() && f.isFile) f.readLines().forEach { l -> l.split('\t').takeIf { it.size == 3 }?.let { cache[it[0]] = (it[1].toLongOrNull() ?: 0L) to (it[2].toLongOrNull() ?: 0L) } }
+            val top = android.os.Environment.getExternalStorageDirectory()
+            var rootTotal = 0L
+            top.listFiles()?.forEach { d ->
+                if (!d.isDirectory) { rootTotal += d.length(); return@forEach }
+                if (d.name == "Android") { rootTotal += measure(d); return@forEach }
+                var t = 0L
+                d.listFiles()?.forEach { k -> t += if (k.isDirectory) measure(k) else k.length() }
+                cache[d.path] = t to d.lastModified()
+                rootTotal += t
             }
-        }, "pulse-dirsizes").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
+            cache[top.path] = rootTotal to top.lastModified()
+            f.writeText(cache.entries.joinToString("") { "${it.key}\t${it.value.first}\t${it.value.second}\n" })
+        }
     }
 }
 

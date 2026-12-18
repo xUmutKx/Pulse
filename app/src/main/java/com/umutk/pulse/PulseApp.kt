@@ -34,8 +34,6 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
     override fun onCreate() {
         super.onCreate()
         Compat.app = this
-        // stutter guard: every Compose window of this process gets an animation scale that drops to 0 while frames come slowly (AutoSmooth)
-        com.umutk.pulse.features.AutoSmooth.install(this)
         // Android 10 and older: the storage permission is asked from the first screen (files, folders and picked pictures need it)
         if (android.os.Build.VERSION.SDK_INT in 23..29) registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
@@ -59,7 +57,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             override fun onActivityDestroyed(a: android.app.Activity) {}
         })
         // a screen angle held from the quick tile is held again after the process restarts (main process only: one overlay)
-        if (android.os.Build.VERSION.SDK_INT < 28 || runCatching { android.app.Application.getProcessName() == packageName }.getOrDefault(true)) { runCatching { com.umutk.pulse.features.RotationHold.restore(this) }; runCatching { com.umutk.pulse.features.ExDirSizes.warm(this) } }
+        if (android.os.Build.VERSION.SDK_INT < 28 || runCatching { android.app.Application.getProcessName() == packageName }.getOrDefault(true)) { runCatching { com.umutk.pulse.features.RotationHold.restore(this) }; com.umutk.pulse.features.StartupQueue.later("dirsizes") { com.umutk.pulse.features.ExDirSizes.warmIfOld(this) } }
         // the decorative fonts fetched on first use are kept here (BundledFonts.kt)
         OnDemandFonts.dir = java.io.File(filesDir, "fonts")
         // the keyboard's "Block Circle to Search" left the phone's search off (the app was stopped while the keyboard was up): it goes back now
@@ -92,23 +90,18 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // a crash is written to Download/Pulse/crash.txt, so it can be read on the phone
         CrashSaver.install(this)
         // Termux and the other tools are shown again at every start of Pulse (after a reboot too, once the shell is up): they are never hidden
-        if (runCatching { android.os.Build.VERSION.SDK_INT < 28 || android.app.Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.extras.gamehub.unhideTools(this) }
+        if (runCatching { android.os.Build.VERSION.SDK_INT < 28 || android.app.Application.getProcessName() == packageName }.getOrDefault(true)) com.umutk.pulse.features.StartupQueue.laterOnce("unhide") { com.umutk.pulse.extras.gamehub.unhideTools(this, wait = true) }
         // the analyzer counts the frames of every Pulse screen while it is in front (only when it is on)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private val stops = java.util.WeakHashMap<android.app.Activity, () -> Unit>()
-            private val smooth = java.util.WeakHashMap<android.app.Activity, () -> Unit>()
-            override fun onActivityResumed(a: android.app.Activity) {
-                stops[a] = com.umutk.pulse.features.FrameWatch.attach(a, a.window, a.javaClass.simpleName)
-                // the stutter guard watches each Pulse window while it is in front
-                smooth.remove(a)?.invoke(); smooth[a] = com.umutk.pulse.features.AutoSmooth.attach(a, a.window)
-            }
-            override fun onActivityPaused(a: android.app.Activity) { stops.remove(a)?.invoke(); smooth.remove(a)?.invoke() }
+            override fun onActivityResumed(a: android.app.Activity) { stops[a] = com.umutk.pulse.features.FrameWatch.attach(a, a.window, a.javaClass.simpleName) }
+            override fun onActivityPaused(a: android.app.Activity) { stops.remove(a)?.invoke() }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
             // the window that came up last in this process: a window that stops later must not put Pulse's look over it (AppLookGuard.leave)
             override fun onActivityStarted(a: android.app.Activity) { AppLookGuard.started(a) }
             override fun onActivityStopped(a: android.app.Activity) {}
             override fun onActivitySaveInstanceState(a: android.app.Activity, b: android.os.Bundle) {}
-            override fun onActivityDestroyed(a: android.app.Activity) { stops.remove(a)?.invoke(); smooth.remove(a)?.invoke() }
+            override fun onActivityDestroyed(a: android.app.Activity) { stops.remove(a)?.invoke() }
         })
         // after an update Pulse's code is compiled ahead of time at once (root or Shizuku), not only at the phone's night-time compile (ArtCompile)
         if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ArtCompile.afterUpdate(this) }
@@ -129,7 +122,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             runCatching { Updates.schedule(this) }
         }
         // the APKs of Pulse's own updates that stayed in Download/Pulse/Updates and are not newer than this version are deleted (an old one was left there); nothing is downloaded by itself
-        if (Application.getProcessName() == packageName) Thread {
+        if (Application.getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("old-updates") {
             runCatching {
                 val cur = BuildConfig.VERSION_NAME.split('.').mapNotNull { it.toIntOrNull() }
                 PulseDirs.updates().listFiles()?.filter { it.isFile && it.name.endsWith(".apk", true) }?.forEach { f ->
@@ -138,7 +131,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
                     if (older) f.delete()
                 }
             }
-        }.start()
+        }
         // once for each version, in the main process: the notification channels an older version made with the icon badge on are removed, and made again (without it) by the code that posts to them:
         // Android does not let an app turn the badge off of a channel that exists, and every extra app of Pulse wore the dot. (Alarm channels and a channel that holds a running
         // foreground service are left alone.)
@@ -160,21 +153,20 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // unused background services stop (01, 06, 12, 18 o'clock, and after 10 unused minutes); Settings > Battery
         if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ServiceJanitor.schedule(this) }
         // the lyrics kept in the app's data and cache move beside their songs, once, in the background
-        CoroutineScope(Dispatchers.IO).launch { LyricsMigrate.run(this@PulseApp) }
+        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true))
+            com.umutk.pulse.features.StartupQueue.later("lyrics-move") { kotlinx.coroutines.runBlocking { LyricsMigrate.run(this@PulseApp) } }
         // the folders Pulse made in Downloads before are moved under Download/Pulse (once the storage permission is there; nothing happens without it)
-        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) CoroutineScope(Dispatchers.IO).launch { runCatching { PulseDirs.migrateAll() } }
+        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("dirs-move") { PulseDirs.migrateAll() }
         // the older-look icons and full-size Windows wallpapers download automatically at first start, from the main process only
-        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) runCatching { com.umutk.pulse.extras.store.PackAuto.firstRun(this) }
+        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("packs") { com.umutk.pulse.extras.store.PackAuto.firstRun(this) }
         // the ads start (play build) and Premium is checked with Google Play, so a reinstall gets it back
         com.umutk.pulse.ads.PulseAds.init(this)
         com.umutk.pulse.ads.PulseAds.restorePremium(this)
         // nearby sharing stays visible while Pulse runs (the keyboard keeps this process alive), so a phone whose LocalSend page is closed is still found
         if (runCatching { Application.getProcessName() == packageName }.getOrDefault(false)) runCatching { com.umutk.pulse.extras.localsend.LocalSendEngine.keepAlive(this) }
         // the main process only: the list of the App manager is read in the background, so that page opens already filled
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(false)) CoroutineScope(Dispatchers.IO).launch {
-            kotlinx.coroutines.delay(2500)
-            runCatching { com.umutk.pulse.features.prewarmAppManager(this@PulseApp) }
-        }
+        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(false))
+            com.umutk.pulse.features.StartupQueue.later("app-list") { com.umutk.pulse.features.prewarmAppManager(this@PulseApp) }
     }
 
     @Volatile private var loaderMade = false

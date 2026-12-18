@@ -51,13 +51,11 @@ object Motion {
 @Composable
 fun rememberReducedMotion(): Boolean {
     val context = LocalContext.current
-    val off = remember(context) {
+    return remember(context) {
         runCatching {
             Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
         }.getOrDefault(1f) == 0f
     }
-    // while YTX stutters (AutoSmooth) it moves as with Android's animations off
-    return off || com.umutk.pulse.features.AutoSmooth.light
 }
 
 /** YouTube-ish blue, visible on light, dark and video surfaces. */

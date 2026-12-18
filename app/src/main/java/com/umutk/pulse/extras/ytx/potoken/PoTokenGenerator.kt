@@ -27,6 +27,9 @@ class PoTokenGenerator {
   fun initialize() {
     if (!webViewSupported || webViewBadImpl) return
     kotlinx.coroutines.GlobalScope.launch(Dispatchers.Main) {
+      // the WebView is built on the main thread: not while YTX's first screen is being laid out and its feed loaded.
+      // A video played sooner makes its own (getWebClientPoToken), and this one then finds it made.
+      kotlinx.coroutines.delay(6_000L)
       try {
         webPoTokenGenLock.withLock {
           if (webPoTokenGenerator == null) {

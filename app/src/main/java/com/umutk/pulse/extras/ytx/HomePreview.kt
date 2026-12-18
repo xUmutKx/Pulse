@@ -144,8 +144,7 @@ internal fun HomePreviewEffects(list: LazyListState, videos: List<VideoItem>) {
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs); HomePreview.release() }
     }
-    // no muted preview while YTX stutters (AutoSmooth): a second video player is the heaviest thing on the Home page
-    val open = HomePreview.enabled && !HomePreview.blocked && resumed && !com.umutk.pulse.features.AutoSmooth.light
+    val open = HomePreview.enabled && !HomePreview.blocked && resumed
     val previewable = androidx.compose.runtime.remember(videos) { videos.filter { !it.isLive && it.durationSec in 1..(4 * 3600) && it.durationSec > 60 }.mapTo(HashSet()) { it.id } }
     LaunchedEffect(list, previewable, open) {
         if (!open || !HomePreview.unmetered(ctx)) { HomePreview.stop(); return@LaunchedEffect }
