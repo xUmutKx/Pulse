@@ -41,7 +41,7 @@ object SpeedLimit {
         val now = System.currentTimeMillis()
         if (lastAt > 0 && now - lastAt < 40_000 && MapNav.meters(lat, lon, lastLat, lastLon) < 250) return@withContext last
         lastLat = lat; lastLon = lon; lastAt = now
-        val q = "[out:json][timeout:10];way(around:25,$lat,$lon)[highway~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link|secondary_link|living_street|service)$\"];out tags geom;"
+        val q = "[out:json][timeout:10];way(around:25,$lat,$lon)[highway~\"^(motorway|trunk|primary|secondary|tertiary|unclassified|residential|motorway_link|trunk_link|primary_link|secondary_link|living_street|service)$\"];out body geom;"
         val o = runCatching { JSONObject(Overpass.query(q, 15_000)) }.getOrNull() ?: return@withContext last
         val els = o.optJSONArray("elements") ?: return@withContext last
         var best = Double.MAX_VALUE; var lim = 0

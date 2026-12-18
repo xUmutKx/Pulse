@@ -141,6 +141,7 @@ fun MapsHub(back: () -> Unit) {
     var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
     var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
     var quakes by remember { mutableStateOf(sp.getBoolean("quakes", false)) }   // the earthquakes of the last day and a half
+    var busLines by remember { mutableStateOf(sp.getBoolean("bus_lines", false)) }   // bus and dolmuş lines with their stops, close up
     var skyFx by remember { mutableStateOf(sp.getBoolean("sky_fx", true)) }   // rain or snow falling over the map when it rains or snows there now
     var skyNow by remember { mutableStateOf<MapSky.Now?>(null) }
     var life by remember { mutableStateOf(sp.getBoolean("life2", true)) }   // people walking, fish and birds close up (on by default since 2.7.7)
@@ -150,7 +151,7 @@ fun MapsHub(back: () -> Unit) {
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -484,6 +485,17 @@ fun MapsHub(back: () -> Unit) {
     LaunchedEffect(showBus) { if (showBus) { place = null; route = null } }
     LaunchedEffect(place) { if (place != null) { showBus = false; panel = null } }
     LaunchedEffect(place) { listsOpen = false }
+    // bus lines and their stops: the area in view, read when the map stops moving close up
+    LaunchedEffect(style, busLines, idleTick) {
+        val st = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
+        val dark = night || black || sourceId == "dark" || sourceId == "mb_dark"
+        if (!busLines) { MapBusLines.show(st, false, null, dark); return@LaunchedEffect }
+        delay(500)
+        val c = m.cameraPosition; val t = c.target ?: return@LaunchedEffect
+        if (c.zoom < 13.5) return@LaunchedEffect
+        val d = MapBusLines.load(t.latitude, t.longitude) ?: return@LaunchedEffect
+        runCatching { if (st.isFullyLoaded) MapBusLines.show(st, true, d, dark) }
+    }
     // earthquakes: drawn when switched on, read again every five minutes
     LaunchedEffect(style, quakes) {
         val st = style ?: return@LaunchedEffect
@@ -1025,6 +1037,8 @@ fun MapsHub(back: () -> Unit) {
                         }
                     }
                     if (r != null) RouteSteps(r, ink)
+                    // a station in İzmir: its next trains, metros and trams from the operators' own timetables
+                    if (r == null) MapTimetable.Departures(p, ink)
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
                     var info by remember(p) { mutableStateOf<PlaceInfo?>(null) }
                     LaunchedEffect(p) { info = MapPlaceInfo.load(p) }
@@ -1179,6 +1193,7 @@ fun MapsHub(back: () -> Unit) {
                     { m -> MapTile("traffic", tr("Traffic", "Trafik"), traffic, T.accent, T.text, T.sub, m) { traffic = !traffic; save() } },
                     { m -> MapTile("cube", tr("Buildings", "Binalar"), threeD, T.accent, T.text, T.sub, m) { threeD = !threeD; save() } },
                     { m -> MapTile("rail", tr("Rail", "Raylı"), rail, T.accent, T.text, T.sub, m) { rail = !rail; save() } },
+                    { m -> MapTile("bus", tr("Bus lines", "Otobüs hatları"), busLines, T.accent, T.text, T.sub, m) { busLines = !busLines; save(); if (busLines && (map?.cameraPosition?.zoom ?: 0.0) < 13.5) saveMsg = tr("Zoom in to see the lines", "Hatları görmek için yakınlaş") } },
                     { m -> MapTile("cloud", tr("Weather", "Hava"), weather, T.accent, T.text, T.sub, m) { weather = !weather; save() } },
                     { m -> MapTile("quake", tr("Earthquakes", "Depremler"), quakes, T.accent, T.text, T.sub, m) { quakes = !quakes; save() } },
                     { m -> MapTile("rain", tr("Rain, snow", "Yağmur, kar"), skyFx, T.accent, T.text, T.sub, m) { skyFx = !skyFx; save() } },
