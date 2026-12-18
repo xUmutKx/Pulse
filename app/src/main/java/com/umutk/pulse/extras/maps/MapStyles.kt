@@ -111,13 +111,37 @@ object MapSources {
         val dir = File(c.filesDir, "maps/styles").apply { mkdirs() }
         val f = File(dir, "${s.id}${if (amoled) "_k" else ""}.json")
         val tiles = resolved[s.id] ?: s.tiles
+        // a photo map is asked one zoom level deeper than its size on screen (128 px tiles): every pixel of the photo stays sharp on a
+        // high-density phone instead of being stretched three times
+        val sharp = s.satellite && s.maxZoom >= 18
         val sources = JSONObject().put("r", JSONObject().put("type", "raster").put("tiles", JSONArray().put(tiles))
-            .put("tileSize", 256).put("maxzoom", s.maxZoom).put("attribution", s.attribution))
+            .put("tileSize", if (sharp) 128 else 256).put("maxzoom", s.maxZoom).put("attribution", s.attribution))
         val layers = JSONArray()
             .put(JSONObject().put("id", "bg").put("type", "background").put("paint", JSONObject().put("background-color", if (amoled) "#000000" else "#e8e8e8")))
             .put(JSONObject().put("id", "r").put("type", "raster").put("source", "r")
                 .put("paint", JSONObject().put("raster-brightness-max", if (amoled && !s.satellite) 0.55 else 1.0)))
-        s.overlays.forEachIndexed { i, u ->
+        if (s.id == "hybrid") {
+            // the names over the photo are drawn, not pictures: crisp at every zoom and at a readable size (OpenFreeMap's vector data, the
+            // same as the other maps): thin road lines, road names, district, town and city names, Turkish names first
+            sources.put("v", JSONObject().put("type", "vector").put("url", "https://tiles.openfreemap.org/planet"))
+            val name = JSONArray("[\"coalesce\",[\"get\",\"name:tr\"],[\"get\",\"name\"]]")
+            fun halo(o: JSONObject) = o.put("text-color", "#FFFFFF").put("text-halo-color", "rgba(0,0,0,0.85)").put("text-halo-width", 1.6)
+            layers.put(JSONObject().put("id", "hy-roads").put("type", "line").put("source", "v").put("source-layer", "transportation").put("minzoom", 10)
+                .put("filter", JSONArray("[\"in\",[\"get\",\"class\"],[\"literal\",[\"motorway\",\"trunk\",\"primary\",\"secondary\",\"tertiary\",\"minor\",\"street\"]]]"))
+                .put("paint", JSONObject().put("line-color", "rgba(255,255,255,0.55)")
+                    .put("line-width", JSONArray("[\"interpolate\",[\"linear\"],[\"zoom\"],10,0.4,14,1,18,2.4]"))))
+            layers.put(JSONObject().put("id", "hy-road-names").put("type", "symbol").put("source", "v").put("source-layer", "transportation_name").put("minzoom", 13)
+                .put("layout", JSONObject().put("text-field", name).put("symbol-placement", "line").put("text-font", JSONArray().put("Noto Sans Bold"))
+                    .put("text-size", JSONArray("[\"interpolate\",[\"linear\"],[\"zoom\"],13,11,18,15]")))
+                .put("paint", halo(JSONObject())))
+            layers.put(JSONObject().put("id", "hy-places").put("type", "symbol").put("source", "v").put("source-layer", "place")
+                .put("layout", JSONObject().put("text-field", name).put("text-font", JSONArray().put("Noto Sans Bold"))
+                    .put("text-size", JSONArray("[\"match\",[\"get\",\"class\"],\"city\",17,\"town\",15,13]")))
+                .put("paint", halo(JSONObject())))
+            layers.put(JSONObject().put("id", "hy-pois").put("type", "symbol").put("source", "v").put("source-layer", "poi").put("minzoom", 16)
+                .put("layout", JSONObject().put("text-field", name).put("text-font", JSONArray().put("Noto Sans Regular")).put("text-size", 12).put("text-optional", true))
+                .put("paint", halo(JSONObject()).put("text-color", "#FFE8A3")))
+        } else s.overlays.forEachIndexed { i, u ->
             sources.put("o$i", JSONObject().put("type", "raster").put("tiles", JSONArray().put(u)).put("tileSize", 256).put("maxzoom", s.maxZoom))
             layers.put(JSONObject().put("id", "o$i").put("type", "raster").put("source", "o$i"))
         }

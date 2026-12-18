@@ -115,6 +115,30 @@ object MapThemes {
         }
     }
 
+    /**
+     * Hills on any map: the same free Terrarium elevation tiles, shaded softly under the roads and names (grey on dark maps, warm on
+     * light ones), so slopes and valleys read at a glance. Satellite photos keep their own light.
+     */
+    fun relief(style: Style, dark: Boolean) {
+        if (style.getSource(RELIEF) != null) return
+        val ts = TileSet("2.2.0", "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png").apply { maxZoom = 15f }
+        val ok = runCatching { ts.javaClass.getMethod("setEncoding", String::class.java).invoke(ts, "terrarium") }.isSuccess
+        if (!ok) return
+        runCatching {
+            style.addSource(RasterDemSource(RELIEF, ts, 256))
+            val layer = HillshadeLayer("pulse-relief", RELIEF).withProperties(
+                PropertyFactory.hillshadeExaggeration(if (dark) 0.42f else 0.35f),
+                PropertyFactory.hillshadeShadowColor(arrayOf(if (dark) "#000000" else "#6B5B45")),
+                PropertyFactory.hillshadeHighlightColor(arrayOf(if (dark) "#3A3D44" else "#FFFFFF")),
+                PropertyFactory.hillshadeAccentColor(if (dark) "#15171B" else "#9C8A6E"),
+            )
+            // over the land and water, under roads, buildings and names
+            val below = style.layers.firstOrNull { l -> l.id.lowercase().let { it.contains("road") || it.contains("highway") || it.contains("transport") || it.contains("building") } }?.id
+                ?: style.layers.firstOrNull { it is SymbolLayer }?.id
+            if (below != null) style.addLayerBelow(layer, below) else style.addLayer(layer)
+        }
+    }
+
     /** Flowers along the edges of parks and meadows, and a ladybird, bee or butterfly in the middle of each. */
     private fun critters(style: Style, below: String?) {
         val src = style.sources.firstOrNull { it is VectorSource }?.id ?: return
@@ -154,6 +178,7 @@ object MapThemes {
     }
 
     private const val DEM = "pulse-story-dem"
+    private const val RELIEF = "pulse-relief-dem"
     private val FLOWERS = intArrayOf(0xFFF48FB1.toInt(), 0xFFFFD54F.toInt(), 0xFFB39DDB.toInt())
     private const val PX = 48
 

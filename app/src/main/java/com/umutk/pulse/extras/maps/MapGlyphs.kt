@@ -1,0 +1,89 @@
+package com.umutk.pulse.extras.maps
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * The map's own small line icons (travel modes, map looks and layers), drawn the same in every look like the bus and pharmacy signs:
+ * a 24-unit grid, round strokes in [tint].
+ */
+@Composable
+fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(size)) {
+        val u = this.size.width / 24f
+        val sw = 1.8f * u
+        val st = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        fun p(vararg xy: Float) = Offset(xy[0] * u, xy[1] * u)
+        fun line(vararg xy: Float) {
+            val path = Path(); path.moveTo(xy[0] * u, xy[1] * u)
+            var i = 2; while (i + 1 < xy.size) { path.lineTo(xy[i] * u, xy[i + 1] * u); i += 2 }
+            drawPath(path, tint, style = st)
+        }
+        fun rect(l: Float, t: Float, r: Float, b: Float, rad: Float = 2f, fill: Boolean = false) =
+            drawRoundRect(tint, Offset(l * u, t * u), Size((r - l) * u, (b - t) * u), CornerRadius(rad * u, rad * u), style = if (fill) androidx.compose.ui.graphics.drawscope.Fill else st)
+        fun circle(x: Float, y: Float, r: Float, fill: Boolean = false) = drawCircle(tint, r * u, p(x, y), style = if (fill) androidx.compose.ui.graphics.drawscope.Fill else st)
+        when (kind) {
+            "car" -> { line(4f, 13f, 6f, 7.5f, 18f, 7.5f, 20f, 13f); rect(3f, 13f, 21f, 18f, 2.5f); circle(7.5f, 15.5f, 1.2f, true); circle(16.5f, 15.5f, 1.2f, true); line(5f, 18f, 5f, 20f); line(19f, 18f, 19f, 20f) }
+            "bus", "transit" -> { rect(5f, 3f, 19f, 18f, 3f); line(5f, 11f, 19f, 11f); line(9f, 6f, 15f, 6f); circle(8.5f, 14.5f, 1f, true); circle(15.5f, 14.5f, 1f, true); line(7f, 18f, 7f, 21f); line(17f, 18f, 17f, 21f) }
+            "walk", "foot" -> { circle(13f, 4.5f, 1.8f, true); line(12f, 8f, 10f, 14f, 8f, 21f); line(10f, 14f, 14f, 16f, 15f, 21f); line(12f, 8f, 16f, 12f, 18f, 12f); line(11.5f, 8.5f, 8f, 11f, 7f, 13f) }
+            "bike" -> { circle(6f, 16f, 3.6f); circle(18f, 16f, 3.6f); line(6f, 16f, 10f, 9f, 15f, 9f, 18f, 16f); line(10f, 9f, 12.5f, 16f, 15f, 9f); line(9f, 6.5f, 11.5f, 6.5f); line(15f, 9f, 14f, 6f, 16.5f, 6f) }
+            "rail" -> { rect(6f, 3f, 18f, 17f, 3.5f); line(6f, 10f, 18f, 10f); circle(9.5f, 13.5f, 1f, true); circle(14.5f, 13.5f, 1f, true); line(8f, 21f, 10f, 17f); line(16f, 21f, 14f, 17f); line(9f, 19.5f, 15f, 19.5f) }
+            "sun" -> { circle(12f, 12f, 4f); for (k in 0 until 8) { val a = Math.toRadians(k * 45.0); line(12f + 7f * Math.cos(a).toFloat(), 12f + 7f * Math.sin(a).toFloat(), 12f + 9.5f * Math.cos(a).toFloat(), 12f + 9.5f * Math.sin(a).toFloat()) } }
+            "moon" -> { val path = Path(); path.moveTo(15f * u, 3.5f * u); path.cubicTo(8f * u, 4f * u, 4f * u, 11f * u, 7f * u, 16.5f * u); path.cubicTo(10f * u, 21.5f * u, 17.5f * u, 21.5f * u, 20.5f * u, 15.5f * u); path.cubicTo(14.5f * u, 17f * u, 10.5f * u, 10f * u, 15f * u, 3.5f * u); drawPath(path, tint, style = st) }
+            "globe", "satellite" -> { circle(12f, 12f, 8.5f); drawOval(tint, Offset(8f * u, 3.5f * u), Size(8f * u, 17f * u), style = st); line(3.5f, 12f, 20.5f, 12f); line(5f, 7.5f, 19f, 7.5f); line(5f, 16.5f, 19f, 16.5f) }
+            "amoled" -> { circle(12f, 12f, 8.5f); drawArc(tint, 90f, 180f, true, Offset(3.5f * u, 3.5f * u), Size(17f * u, 17f * u)) }
+            "road", "streets" -> { line(8f, 3f, 4f, 21f); line(16f, 3f, 20f, 21f); line(12f, 4f, 12f, 7f); line(12f, 10.5f, 12f, 13.5f); line(12f, 17f, 12f, 20f) }
+            "story" -> { circle(12f, 9f, 2.2f, true); for (k in 0 until 5) { val a = Math.toRadians(k * 72.0 - 90); circle(12f + 4f * Math.cos(a).toFloat(), 9f + 4f * Math.sin(a).toFloat(), 2.2f) }; line(12f, 14f, 12f, 21f); line(12f, 18f, 8.5f, 15.5f) }
+            "google" -> { drawArc(tint, 45f, 270f, false, Offset(4f * u, 4f * u), Size(16f * u, 16f * u), style = st); line(12f, 12f, 20f, 12f) }
+            "more" -> { circle(6f, 12f, 1.7f, true); circle(12f, 12f, 1.7f, true); circle(18f, 12f, 1.7f, true) }
+            "traffic" -> { rect(8f, 2.5f, 16f, 21.5f, 3f); circle(12f, 7f, 1.8f); circle(12f, 12f, 1.8f); circle(12f, 17f, 1.8f) }
+            "cube", "3d" -> { line(12f, 3f, 20f, 7.5f, 20f, 16.5f, 12f, 21f, 4f, 16.5f, 4f, 7.5f, 12f, 3f); line(4f, 7.5f, 12f, 12f, 20f, 7.5f); line(12f, 12f, 12f, 21f) }
+            "cloud", "weather" -> { val path = Path(); path.moveTo(7f * u, 18f * u); path.cubicTo(2.5f * u, 18f * u, 2.5f * u, 11.5f * u, 7f * u, 11.5f * u); path.cubicTo(7.5f * u, 5.5f * u, 16f * u, 5f * u, 17f * u, 10.5f * u); path.cubicTo(21.5f * u, 10.5f * u, 22f * u, 18f * u, 17f * u, 18f * u); path.close(); drawPath(path, tint, style = st) }
+            "rain" -> { line(8f, 4f, 6f, 9f); line(14f, 4f, 12f, 9f); line(20f, 4f, 18f, 9f); line(8f, 12f, 6f, 17f); line(14f, 12f, 12f, 17f); line(20f, 12f, 18f, 17f); line(11f, 19f, 10f, 21.5f) }
+            "city" -> { line(3f, 21f, 21f, 21f); rect(4.5f, 10f, 10.5f, 21f, 1f); rect(10.5f, 4f, 17f, 21f, 1f); rect(17f, 13f, 20f, 21f, 0.8f); line(13f, 8f, 14.5f, 8f); line(13f, 12f, 14.5f, 12f); line(13f, 16f, 14.5f, 16f) }
+            "lights" -> { circle(12f, 10f, 5.5f); line(10f, 17f, 14f, 17f); line(10.5f, 20f, 13.5f, 20f); line(12f, 2f, 12f, 3f) }
+            "brick" -> { rect(3f, 5f, 21f, 19f, 1f); line(3f, 9.7f, 21f, 9.7f); line(3f, 14.3f, 21f, 14.3f); line(9f, 5f, 9f, 9.7f); line(15f, 5f, 15f, 9.7f); line(12f, 9.7f, 12f, 14.3f); line(6f, 9.7f, 6f, 14.3f); line(18f, 9.7f, 18f, 14.3f); line(9f, 14.3f, 9f, 19f); line(15f, 14.3f, 15f, 19f) }
+            "life" -> { circle(8f, 6f, 2f, true); line(8f, 9f, 8f, 15f); line(8f, 15f, 6f, 21f); line(8f, 15f, 10f, 21f); line(5f, 11f, 11f, 11f); val path = Path(); path.moveTo(13f * u, 15f * u); path.cubicTo(15f * u, 12f * u, 19f * u, 12f * u, 21f * u, 15f * u); path.cubicTo(19f * u, 18f * u, 15f * u, 18f * u, 13f * u, 15f * u); drawPath(path, tint, style = st); line(13f, 15f, 12f, 13.5f); line(13f, 15f, 12f, 16.5f) }
+            "pharmacy" -> { rect(4f, 4f, 20f, 20f, 3.5f); line(12f, 8f, 12f, 16f); line(8f, 12f, 16f, 12f) }
+            "flat", "2d" -> { line(3f, 16f, 9f, 13f, 15f, 16f, 21f, 13f); line(3f, 16f, 3f, 8f, 9f, 5f, 15f, 8f, 21f, 5f, 21f, 13f); line(9f, 5f, 9f, 13f); line(15f, 8f, 15f, 16f) }
+            "street" -> { circle(12f, 5f, 2.3f); line(12f, 8f, 12f, 15f); line(8f, 10.5f, 16f, 10.5f); line(12f, 15f, 9.5f, 21f); line(12f, 15f, 14.5f, 21f) }
+            else -> circle(12f, 12f, 3f, true)
+        }
+    }
+}
+
+/** A small square tile: the glyph over a short name; [on] fills it with the accent. Used in a two-row grid in the layers panel. */
+@Composable
+fun MapTile(kind: String, name: String, on: Boolean, accent: Color, ink: Color, sub: Color, modifier: Modifier = Modifier, click: () -> Unit) {
+    val sh = RoundedCornerShape(12.dp)
+    Column(modifier.clip(sh).background(if (on) accent.copy(alpha = .18f) else sub.copy(alpha = .08f))
+        .border(if (on) 1.5.dp else 0.dp, if (on) accent else Color.Transparent, sh)
+        .clickable { click() }.padding(vertical = 8.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        MapGlyph(kind, if (on) accent else ink, 22.dp)
+        Text(name, color = if (on) accent else sub, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+    }
+}
