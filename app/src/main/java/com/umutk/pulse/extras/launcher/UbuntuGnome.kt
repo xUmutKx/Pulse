@@ -248,13 +248,29 @@ internal fun YaruIcon(key: String, size: Dp, modifier: Modifier = Modifier) {
 /** An item of the Ubuntu desktop, dock or app grid: its Yaru picture when Yaru has one, else the app's own icon. */
 @Composable
 internal fun UbuntuAppPicture(app: LaunchApp, size: Dp) {
+    val ctx = LocalContext.current
+    val own = remember(app.pkg, AppIcons.rev) { AppIcons.bitmap(ctx, app.pkg) }
     val k = yaruKey(app.pkg)
-    if (k != null && AppIcons.bitmap(LocalContext.current, app.pkg) == null) YaruIcon(k, size) else LaunchAppPicture(app, size, Yaru.orange, Color.White)
+    when {
+        own == null && k != null -> YaruIcon(k, size)
+        own == null && app.icon == null && app.iconKey != null -> {
+            // Pulse's own apps as Yaru draws an app: a rounded tile in one of Ubuntu's colours, the symbol in white
+            val tones = listOf(Color(0xFFE95420) to Color(0xFFF7894F), Color(0xFF77216F) to Color(0xFFA34A9B), Color(0xFF2C6FB7) to Color(0xFF5A9BE0),
+                Color(0xFF3A8A4E) to Color(0xFF62B371), Color(0xFF5E5E5E) to Color(0xFF8A8A8A))
+            val (lo, hi) = tones[(app.pkg.hashCode() and 0x7fffffff) % tones.size]
+            Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(size * .9f).clip(RoundedCornerShape(size * .22f)).background(Brush.verticalGradient(listOf(hi, lo))), contentAlignment = Alignment.Center) {
+                    PIcon(app.iconKey, Color.White, size * .5f)
+                }
+            }
+        }
+        else -> LaunchAppPicture(app, size, Yaru.orange, Color.White)
+    }
 }
 
 /** GNOME's symbolic icons that Pulse's set has no picture for: Bluetooth and the plane. */
 @Composable
-private fun GnGlyph(kind: String, tint: Color, size: Dp) {
+internal fun GnSymbol(kind: String, tint: Color, size: Dp) {
     Canvas(Modifier.size(size)) {
         val w = this.size.width; val h = this.size.height
         val s = Stroke(w * .1f, cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -332,7 +348,7 @@ private fun Modifier.gnSlide(onX: (Float, Float) -> Unit): Modifier = this.then(
 })
 
 @Composable
-private fun GnSlider(v: Float, icon: @Composable () -> Unit, set: (Float) -> Unit) {
+internal fun GnSlider(v: Float, icon: @Composable () -> Unit, set: (Float) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) { icon() }
         BoxWithConstraints(Modifier.padding(start = 6.dp, end = 8.dp).weight(1f).height(24.dp).gnSlide { x, w -> set((x / w).coerceIn(0f, 1f)) }) {
@@ -417,7 +433,7 @@ internal fun GnomeQuickSettings(onClose: () -> Unit) {
         val gap = Arrangement.spacedBy(10.dp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
             Pill(wifi, "Wi-Fi", ssid ?: if (wifi) tr("On", "Açık") else tr("Off", "Kapalı"), { PIcon("wifi", it, 18.dp) }, { page(android.provider.Settings.ACTION_WIFI_SETTINGS) }, Modifier.weight(1f)) { flip("Wi-Fi") }
-            Pill(bt, "Bluetooth", if (bt) tr("On", "Açık") else tr("Off", "Kapalı"), { GnGlyph("bluetooth", it, 18.dp) }, { page(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS) }, Modifier.weight(1f)) { flip("Bluetooth") }
+            Pill(bt, "Bluetooth", if (bt) tr("On", "Açık") else tr("Off", "Kapalı"), { GnSymbol("bluetooth", it, 18.dp) }, { page(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS) }, Modifier.weight(1f)) { flip("Bluetooth") }
         }
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
@@ -428,7 +444,7 @@ internal fun GnomeQuickSettings(onClose: () -> Unit) {
         Spacer(Modifier.height(10.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = gap) {
             Pill(dark, tr("Dark Style", "Koyu Biçem"), null, { PIcon("sleep", it, 18.dp) }, null, Modifier.weight(1f)) { flip("Dark mode") }
-            Pill(air, tr("Airplane Mode", "Uçak Kipi"), null, { GnGlyph("plane", it, 18.dp) }, null, Modifier.weight(1f)) { flip("Airplane mode") }
+            Pill(air, tr("Airplane Mode", "Uçak Kipi"), null, { GnSymbol("plane", it, 18.dp) }, null, Modifier.weight(1f)) { flip("Airplane mode") }
         }
     }
 }

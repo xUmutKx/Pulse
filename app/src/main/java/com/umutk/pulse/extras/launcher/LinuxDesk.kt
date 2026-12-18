@@ -199,12 +199,13 @@ private fun lxDistro(): Distro = distro(LauncherPrefs.look.takeIf { it in LINUX_
 internal fun LinuxMenu(onDismiss: () -> Unit, width: Dp = 250.dp, content: @Composable ColumnScope.() -> Unit) {
     val d = lxDistro()
     val at = LauncherSession.pressAt
-    val radius = if (d == Distro.UBUNTU) 10.dp else 4.dp
     val mint = d == Distro.MINT
+    val gnome = d == Distro.UBUNTU && ubuntuGnome()
+    val radius = if (gnome) 14.dp else if (d == Distro.UBUNTU) 10.dp else 4.dp
     Popup(popupPositionProvider = remember(at) { AtPoint(at.x.toInt(), at.y.toInt()) }, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
-        Column(Modifier.widthIn(min = 180.dp, max = width).shadow(10.dp, RoundedCornerShape(radius)).clip(RoundedCornerShape(radius)).background(if (mint) MintY.menu else d.panel.copy(alpha = 1f))
+        Column(Modifier.widthIn(min = 180.dp, max = width).shadow(10.dp, RoundedCornerShape(radius)).clip(RoundedCornerShape(radius)).background(if (gnome) Yaru.popover else if (mint) MintY.menu else d.panel.copy(alpha = 1f))
             .border(1.dp, if (d == Distro.KALI) d.accent.copy(alpha = .45f) else if (mint) MintY.line else Color(0x33FFFFFF), RoundedCornerShape(radius))
-            .verticalScroll(rememberScrollState()).padding(vertical = 4.dp), content = content)
+            .verticalScroll(rememberScrollState()).padding(vertical = 4.dp, horizontal = if (gnome) 6.dp else 0.dp), content = content)
     }
 }
 
@@ -213,6 +214,17 @@ internal fun LinuxMenu(onDismiss: () -> Unit, width: Dp = 250.dp, content: @Comp
 internal fun LxItem(icon: String?, label: String, keys: String = "", more: Boolean = false, open: Boolean = false, checked: Boolean = false, enabled: Boolean = true, flat: String? = null, onClick: () -> Unit) {
     val d = lxDistro()
     val ink = if (enabled) d.text else d.sub.copy(alpha = .6f)
+    if (d == Distro.UBUNTU && ubuntuGnome()) {
+        // GNOME's popover menu: words only, a rounded shade on the row, the tick and the arrow at the right
+        Row(Modifier.fillMaxWidth().height(36.dp).clip(RoundedCornerShape(8.dp)).background(if (open) Color(0x1FFFFFFF) else Color.Transparent).clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = if (enabled) Yaru.text else Yaru.sub.copy(alpha = .5f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (keys.isNotEmpty()) Text(keys, color = Yaru.sub, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
+            if (checked) PIcon("check", Yaru.text, 16.dp)
+            if (more) PIcon(if (open) "chevron" else "forward", Yaru.sub, 13.dp)
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth().height(34.dp).background(if (open) d.accent.copy(alpha = .3f) else Color.Transparent).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterStart) {
@@ -244,6 +256,7 @@ private fun LxSub(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
     if (lookId == "linuxmint" && !lxXfce(lookId)) { MintDesktopMenu(onClose); return }
+    if (ubuntuGnome(lookId)) { UbuntuDesktopMenu(lookId, onClose); return }
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf("") }
     fun toggle(k: String) { sub = if (sub == k) "" else k }
@@ -318,8 +331,8 @@ internal fun LinuxDeskOverlays(lookId: String) {
 }
 
 /** The Linux settings: Pulse's launcher settings until the Linux settings manager has its own window. */
-internal fun openLinuxSettings(@Suppress("UNUSED_PARAMETER") ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") lookId: String) {
-    DesktopWindows.open("linux:settings", if (lookId == "linuxmint") tr("System Settings", "Sistem Ayarları") else tr("Settings Manager", "Ayarlar yöneticisi"))
+internal fun openLinuxSettings(@Suppress("UNUSED_PARAMETER") ctx: android.content.Context, lookId: String) {
+    DesktopWindows.open("linux:settings", if (lookId == "linuxmint") tr("System Settings", "Sistem Ayarları") else if (ubuntuGnome(lookId)) tr("Settings", "Ayarlar") else tr("Settings Manager", "Ayarlar yöneticisi"))
 }
 
 // ---------------------------------------------------------------- Xfce (Kali's, and the other distributions' Xfce desktops)
