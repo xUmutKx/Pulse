@@ -65,7 +65,8 @@ import kotlinx.coroutines.withContext
  * monitor, and on Kali the tools menu with its numbered groups. Their names follow the distribution (Konsole and Dolphin on Kali's Plasma, Mousepad on Xfce ...).
  */
 internal object LinuxApps {
-    data class App(val id: String, val en: String, val trName: String, val icon: String, val route: String)
+    /** [desk]: shown among the desktop's own icons too (the rest are in the menus). */
+    data class App(val id: String, val en: String, val trName: String, val icon: String, val route: String, val desk: Boolean = true)
 
     fun of(look: String): List<App> {
         // Kali on Xfce (its default) has Xfce's apps with QTerminal; Kali on Plasma has KDE's
@@ -78,14 +79,20 @@ internal object LinuxApps {
             if (kali) App("kali", "Kali Tools", "Kali Araçları", "lock", "linux:kali") else null,
             App("term", term, when (term) { "Terminal" -> "Uçbirim"; "Console" -> "Konsol"; else -> term }, "terminal", "page:terminal"),
             App("files", files, if (files == "Files") "Dosyalar" else files, "folder", "page:filestabs"),
-            App("edit", edit, if (edit == "Text Editor") "Metin Düzenleyici" else edit, "notes", "win:notepad"),
+            App("edit", edit, if (edit == "Text Editor") "Metin Düzenleyici" else edit, "notes", "linux:edit"),
             App("mon", mon, if (mon == "KSysGuard") mon else tr("System Monitor", "Sistem İzleyici"), "performance", "linux:sysmon"),
             App("x", "Linux Programs", "Linux Programları", "apps", "linux:apps"),
+            App("store", linuxStoreName(look), linuxStoreName(look), "download", "linux:store"),
+            App("updates", if (look == "ubuntu") "Software Updater" else "Update Manager", if (look == "ubuntu") "Yazılım Güncelleyici" else "Güncelleme Yöneticisi", "download", "linux:updates", desk = false),
+            App("disk", "Disk Usage Analyzer", "Disk Kullanım Çözümleyici", "disk", "linux:disk", desk = false),
+            App("shot", if (xfce || kali) "Screenshooter" else "Screenshot", "Ekran Görüntüsü", "camera", "linux:shot", desk = false),
+            App("clip", if (xfce || kali) "Clipman" else "Clipboard", if (xfce || kali) "Clipman" else "Pano", "clipboard", "linux:clip", desk = false),
+            App("notify", "Notifications", "Bildirimler", "bell", "linux:notify", desk = false),
         )
     }
 
     /** The launcher's entries for the apps of [look] (empty for a look that is not Linux). */
-    fun entries(look: String): List<LaunchApp> = if (look !in LINUX_LOOKS) emptyList() else of(look).map { LaunchApp(tr(it.en, it.trName), "pulse:x:" + it.route, null, iconKey = it.icon) }
+    fun entries(look: String, deskOnly: Boolean = false): List<LaunchApp> = if (look !in LINUX_LOOKS) emptyList() else of(look).filter { !deskOnly || it.desk }.map { LaunchApp(tr(it.en, it.trName), "pulse:x:" + it.route, null, iconKey = it.icon) }
 }
 
 /** The colours of a Linux app's window: the distribution's dark theme, with a pure black body for the terminal parts. */
@@ -394,6 +401,21 @@ fun LinuxSystemMonitor() {
                 Text(tr("Network", "Ağ"), color = d.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
                 Graph(listOf(rx.toList()), listOf(Color(0xFF62A0EA)), (rx.maxOrNull() ?: 1f).coerceAtLeast(1f))
                 Text(netText, color = d.sub, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))
+                // the battery, read again with every tick of the graphs
+                val bat = remember(memText) { runCatching { ctx.registerReceiver(null, android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED)) }.getOrNull() }
+                if (bat != null) {
+                    val lvl = bat.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) * 100 / bat.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                    val st = bat.getIntExtra(android.os.BatteryManager.EXTRA_STATUS, -1)
+                    val charging = st == android.os.BatteryManager.BATTERY_STATUS_CHARGING || st == android.os.BatteryManager.BATTERY_STATUS_FULL
+                    val temp = bat.getIntExtra(android.os.BatteryManager.EXTRA_TEMPERATURE, 0) / 10f
+                    val volt = bat.getIntExtra(android.os.BatteryManager.EXTRA_VOLTAGE, 0) / 1000f
+                    Text(tr("Battery", "Pil"), color = d.text, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                    Box(Modifier.fillMaxWidth().height(14.dp).clip(RoundedCornerShape(3.dp)).background(Color(0xFF333333))) {
+                        Box(Modifier.fillMaxWidth(lvl.coerceIn(0, 100) / 100f).fillMaxHeight().background(if (lvl <= 15 && !charging) Color(0xFFFF6B6B) else Color(0xFF6BE27A)))
+                    }
+                    Text("$lvl%   " + (if (charging) tr("Charging", "Şarj oluyor") else tr("On battery", "Pilde")) + "   %.1f °C   %.2f V".format(temp, volt),
+                        color = d.sub, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))
+                }
             }
             else -> Column(Modifier.weight(1f).fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("/" to android.os.Environment.getRootDirectory(), "/data" to android.os.Environment.getDataDirectory(), "/sdcard" to android.os.Environment.getExternalStorageDirectory()).forEach { (n, f) ->
@@ -433,7 +455,7 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
     if (isDebGnome(look.id)) return // GNOME as Debian ships it keeps the desktop empty
     val ctx = LocalContext.current
     val items = remember(look.id) {
-        listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) + LinuxApps.entries(look.id)
+        listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) + LinuxApps.entries(look.id, deskOnly = true)
     }
     Column(Modifier.padding(top = 8.dp, start = 4.dp).width((iconDp + 40).dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         items.forEach { a -> look.IconCell(a, iconDp, Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { openDesktopItem(ctx, a.pkg, look.id) }) }

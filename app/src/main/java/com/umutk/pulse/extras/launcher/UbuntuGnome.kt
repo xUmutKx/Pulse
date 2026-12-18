@@ -160,7 +160,7 @@ internal fun UbuntuWordmark(height: Dp, color: Color = Color.White, modifier: Mo
 /** The Yaru picture of a desktop item or one of the Ubuntu apps, by the item; null when Yaru has none of its own (the app's icon is drawn then). */
 internal fun yaruKey(pkg: String): String? = when (pkg) {
     "pulse:files" -> "home"; "pulse:recycle" -> "trash"; "pulse:x:page:terminal" -> "terminal"; "pulse:x:page:filestabs" -> "files"
-    "pulse:x:win:notepad" -> "editor"; "pulse:x:linux:sysmon" -> "sysmon"; "pulse:x:linux:apps" -> "appcenter"
+    "pulse:x:win:notepad", "pulse:x:linux:edit" -> "editor"; "pulse:x:linux:store", "pulse:x:linux:updates" -> "appcenter"; "pulse:x:linux:sysmon" -> "sysmon"; "pulse:x:linux:apps" -> "appcenter"
     "pulse:settings", "pulse:winsettings", "pulse:control" -> "settings"
     else -> null
 }
