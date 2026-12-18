@@ -4879,7 +4879,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a word nothing is near (a slip the rule cannot reach): the bar is not left empty. A wider look for near words, and two words run together ("kşabye": "kısa bye")
         // several slips in one word: a word that is no word at all always gets the likeliest words a few slips away (common words first, by
         // how often they are written less what the slips cost), even when the bar already had something
-        val unknownWord = lower.length >= 4 && !KeyboardDictionary.isKnown(lower) && KeyboardDictionary.userCount(lower) < 2
+        // (a word still being typed, whose start the bar already completes, is not a slip: the wide look ran at every key and made typing heavy)
+        val unknownWord = lower.length >= 5 && !KeyboardDictionary.isKnown(lower) && KeyboardDictionary.userCount(lower) < 2 && others.none { it.length > lower.length && it.startsWith(lower, true) }
         val others2 = if (!fast && fix == null && (others.size < 2 || unknownWord) && lower.length >= 3 && !stretched && !keepCase) {
             val wide = candCodes.flatMap { c0 -> KeyboardDictionary.correct(c0, lower, limit + (if (lower.length >= 8) 2.2f else 1.6f), tc).map { c0 to it } }
                 .filter { (_, c) -> c.word != lower && !KeyboardDictionary.isBanned(c.word) && ' ' !in c.word }
