@@ -353,7 +353,11 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
     val ans0 = rememberCtsAnswer(aiView, aiUrl + "#" + aiRetry + "#" + CtsOpt.aiSource, aiQ)
     // ChatGPT, DeepSeek or Gemini chosen: the question goes to its site unseen and its reply is shown here
     val webAns = rememberWebAiAnswer(CtsOpt.aiSource, aiQ, aiRetry)
-    val ans = if (CtsWebAi.isWeb(CtsOpt.aiSource)) webAns else ans0
+    // Pulse AI chosen: the model on the phone answers (the results' first pages are what the web found)
+    val pulseHits = page?.hits.orEmpty().take(8)
+    val pulseAns = rememberPulseAiAnswer(CtsOpt.pulseAi() && page != null, aiQ, null,
+        pulseHits.joinToString("\n") { "- " + it.title + " (" + it.url + "): " + it.snippet.take(200) }, pulseHits.take(6).map { it.url to it.title }, aiRetry)
+    val ans = when { CtsWebAi.isWeb(CtsOpt.aiSource) -> webAns; CtsOpt.pulseAi() -> pulseAns; else -> ans0 }
     Box(Modifier.fillMaxSize()) {
     Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
         AndroidView(factory = { c -> makeWeb(c).apply { settings.blockNetworkImage = true; tag = aiUrl; if (CtsOpt.googleAi()) loadUrl(aiUrl); aiView = this } }, update = { w -> if (w.tag != aiUrl && CtsOpt.googleAi()) { w.tag = aiUrl; w.loadUrl(aiUrl) } },
@@ -409,21 +413,20 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     // the name opens the sources: the results below come from the one picked (Google by default, or all of them woven)
                     var srcMenu by remember { mutableStateOf(false) }
                     Box(Modifier.weight(1f)) {
-                        // the name is a menu only when another AI is switched on in the settings
-                        val others = CtsOpt.extraAis()
-                        Row(Modifier.clip(RoundedCornerShape(12.dp)).then(if (others.isNotEmpty()) Modifier.clickable { srcMenu = true } else Modifier).padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // which AI answers: Google AI Mode, Pulse AI, and the others switched on in the settings
+                        Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { srcMenu = true }.padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(CtsWebAi.label(CtsOpt.aiSource, ans.via), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (others.isNotEmpty()) { Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp) }
+                            Spacer(Modifier.width(4.dp)); CIc("down", sub, 14.dp)
                         }
                         androidx.compose.material3.DropdownMenu(srcMenu, { srcMenu = false }, containerColor = Color(0xFF111111),
                             border = androidx.compose.foundation.BorderStroke(1.dp, line), tonalElevation = 0.dp) {
-                            listOf("google" to CtsWebAi.title("google")).forEach { (id, name) ->
+                            listOf("google" to CtsWebAi.title("google"), "pulse" to CtsWebAi.title("pulse")).forEach { (id, name) ->
                                 androidx.compose.material3.DropdownMenuItem(
                                     leadingIcon = { CtsSparkle(Modifier.size(18.dp), true) },
                                     trailingIcon = { if (CtsOpt.aiSource == id) CIc("check", ink, 18.dp) },
                                     text = { Text(name, color = ink) },
                                     onClick = {
-                                        CtsOpt.aiSource = id; CtsOpt.save(ctxH); srcMenu = false
+                                        CtsOpt.aiSource = id; CtsOpt.save(ctxH); srcMenu = false; if (id == "pulse") aiRetry++
                                         if (id == "google") { CtsOpt.googleBlockedUntil = 0L; aiView?.let { w -> w.tag = aiUrl; w.loadUrl(aiUrl) } }
                                     },
                                 )
@@ -442,6 +445,7 @@ internal fun CtsOwnResults(query: String, makeWeb: (android.content.Context) -> 
                     if (aiOpen) {
                     // read the answer aloud
                     Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable {
+                        if (!CtsSpeak.speaking && !CtsOpt.googleAi()) { CtsSpeak.say(ctxH, ans.text, tr); return@clickable }
                         val w = aiView ?: return@clickable
                         if (CtsSpeak.speaking) CtsSpeak.stop() else w.evaluateJavascript("(function(){var m=document.querySelector('[data-container-id],[jsname],main,#rcnt')||document.body;return m.innerText.slice(0,4000);})()") { raw ->
                             val t = runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault("")
@@ -600,7 +604,7 @@ private val ctsUiWords = setOf("AI Mode", "All", "Images", "Videos", "News", "Sh
     "Yapay Zeka Modu", "Yapay zeka modu", "Tümü", "Görseller", "Videolar", "Haberler", "Alışveriş", "Diğer", "Oturum aç", "Araçlar", "Paylaş", "Kısa videolar", "Forumlar", "Haritalar",
     // the text-selection menu Google's answer page draws over a held word, and its reading marks
     "Copy", "Select all", "Search", "Listen", "Kopyala", "Tümünü seç", "Ara", "Dinle", "Show more", "Show all", "Daha fazla göster", "Tümünü göster",
-    "Thank you", "Teşekkürler", "Good response", "Bad response", "Iyi yanıt", "Kötü yanıt")
+    "AI Mode conversation", "AI Modu Sohbeti", "AI Mode chat", "Yapay Zeka Modu Sohbeti", "Thank you", "Teşekkürler", "Good response", "Bad response", "Iyi yanıt", "Kötü yanıt")
 
 private val CTS_BLOCK = Regex("(unusual traffic|olağan ?dışı trafik|not a robot|robot olmad[ıi][ğg]|automated queries|otomatik sorgu)", RegexOption.IGNORE_CASE)
 
@@ -617,16 +621,16 @@ internal fun rememberCtsAnswer(w: WebView?, url: String, q: String): CtsAnswer {
         // another AI is the chosen one: it answers instead (Google's page is not read)
         if (!CtsOpt.googleAi()) { failed = true; done = true; return@LaunchedEffect }
         val wv = w ?: return@LaunchedEffect
-        runCatching { wv.onResume() }
-        // once the answer is read the unseen page sleeps (its scripts and animations stop), so the sheet and the keyboard stay smooth
-        fun finish() { done = true; runCatching { wv.stopLoading(); wv.onPause() } }
+        runCatching { wv.onResume(); wv.visibility = android.view.View.VISIBLE }
+        // once the answer is read the unseen page sleeps and stops drawing (its scripts and animations stop), so the sheet and the keyboard stay smooth
+        fun finish() { done = true; runCatching { wv.stopLoading(); wv.onPause(); wv.visibility = android.view.View.INVISIBLE } }
         val qs = org.json.JSONObject.quote(q.trim())
         val stops = org.json.JSONArray(listOf("Ask anything", "Ask a follow-up", "Bir şey sor", "AI responses may", "Yapay zekâ yanıtları", "Yapay zeka yanıtları", "AI can make mistakes", "Yapay zeka hata", "Here are top web results", "Here are some top web results", "İşte bu konuyu keşfetmek", "İşte en iyi web sonuçları", "Konuyu keşfetmek için",
             "Visual matches", "Görsel eşleşmeler", "Similar images", "Benzer görseller", "Bu görsel şunlara", "This image looks", "Looks similar to", "Şunlara benziyor", "People also ask", "Diğer kullanıcılar şunları da sordu", "Related searches", "İlgili aramalar", "Frequently asked questions", "Sık sorulan sorular", "Related questions", "İlgili sorular", "Follow-up questions", "Devam soruları", "Sıkça sorulan sorular", "FAQ", "SSS", "Suggested questions", "Önerilen sorular", "Daha fazla soru", "More questions"))
         val ui = org.json.JSONArray(ctsUiWords.toList())
         val js = "(function(){var q=$qs;var SRC=[];" + CTS_TEXT_JS + "var r=document.querySelector('[data-container-id=\"main-col\"]')||document.querySelector('main')||document.querySelector('#rcnt')||document.body;" +
             "var t=(r?tx(r):'').replace(/[ \\t]*\\n[ \\t]*/g,'\\n').replace(/\\s*\\[\\s*(?:Highlight start|Vurgu ba[şs]lang[ıi]c[ıi])\\s*\\]\\s*/gi,' \u27E6').replace(/\\s*\\[\\s*(?:Highlight end|Vurgu sonu|Vurgu biti[şs][ıi]?)\\s*\\]\\s*/gi,'\u27E7 ');var st=$stops;var i=1e9;st.forEach(function(s){var k=t.indexOf(s);if(k>0&&k<i)i=k});if(i<1e9)t=t.slice(0,i);var ui=$ui;" +
-            "var qn=q.replace(/\\s+/g,' ');return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&!(l.length>14&&qn.indexOf(l.replace(/\\s+/g,' '))>=0)&&!/(Önceki (soru|cevap):|Earlier (question|answer):|Şimdi bunu cevapla:|Now answer this:|tekrar etme|do not repeat|^\\(?(Biçim|Format|Cihaz|Device):)/i.test(l)&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
+            "var qn=q.replace(/\\s+/g,' ');return t.split('\\n').map(function(l){return l.trim()}).filter(function(l){return l.length>1&&l!==q&&!(l.length>14&&qn.indexOf(l.replace(/\\s+/g,' '))>=0)&&!(l.length>30&&qn.indexOf(l.replace(/\\s+/g,' ').replace(/(\u2026|\\.\\.\\.)$/,'').slice(0,40))>=0)&&!/(Önceki (soru|cevap):|Earlier (question|answer):|Şimdi bunu cevapla:|Now answer this:|tekrar etme|tekrar yazma|do not repeat|^(Resimdeki yazı|Text (read from|in) the picture)|^First work out what this picture shows|^AI Mod(e|u) (Sohbeti|conversation|chat)$|^Yapay Zeka Modu Sohbeti$|^\\(?(Biçim|Format|Cihaz|Device):)/i.test(l)&&ui.indexOf(l)<0&&!/(Explain briefly|Kısaca açıkla|Answer briefly|Kısa ve doğru)/.test(l)}).join('\\n').slice(0,8000)+'\\u0001'+JSON.stringify(SRC.slice(0,20))})()"
         var same = 0; var last = ""; var rawSame = 0; var lastRaw = ""
         repeat(50) { n ->
             kotlinx.coroutines.delay(if (n == 0) 1500 else 900)

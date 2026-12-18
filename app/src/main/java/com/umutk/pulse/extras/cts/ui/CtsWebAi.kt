@@ -27,7 +27,7 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 internal object CtsWebAi {
     fun isWeb(src: String) = CtsAiExport.targets.any { it.id == src }
     fun target(src: String) = CtsAiExport.targets.firstOrNull { it.id == src }
-    fun title(src: String) = target(src)?.name ?: com.umutk.pulse.tr("AI answer", "Yapay zekâ cevabı")
+    fun title(src: String) = target(src)?.name ?: if (src == "pulse") "Pulse AI" else com.umutk.pulse.tr("Google AI Mode", "Google Yapay Zeka Modu")
     /** The header's name: the chosen AI, and the one that answered when that one only works signed in (DeepSeek). */
     fun label(src: String, via: String) = if (via.isEmpty() || via == src || !isWeb(src)) title(src) else title(src) + " → " + title(via)
     fun startUrl(src: String) = when (src) { "deepseek" -> "https://chat.deepseek.com/"; else -> "https://chatgpt.com/" }

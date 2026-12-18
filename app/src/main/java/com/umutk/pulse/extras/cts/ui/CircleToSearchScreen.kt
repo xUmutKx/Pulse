@@ -2668,6 +2668,10 @@ fun CircleToSearchScreen(
                                         }
                                     },
                                     update = { webView ->
+                                        // a page nobody sees (another source's, or every one while the AI tab covers them) does not draw:
+                                        // it keeps loading, but dragging the sheet no longer moves and repaints a stack of hidden pages
+                                        val drawn = isSelected && !aiTab
+                                        if (engine.aiChatUrl == null) webView.visibility = if (drawn) android.view.View.VISIBLE else android.view.View.INVISIBLE
                                         // AI + direct-upload tabs navigate on their own —
                                         // never re-point them at a stored target URL.
                                         if (url != null && !url.startsWith("direct-upload:") &&
