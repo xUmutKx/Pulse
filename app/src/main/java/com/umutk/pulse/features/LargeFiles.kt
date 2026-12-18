@@ -215,7 +215,7 @@ fun LargeFilesScreen(root: File, onBack: () -> Unit) {
                     confirmDelete = false
                     val toDelete = chosen.map { it.file }
                     scope.launch {
-                        val deleted = withContext(Dispatchers.IO) { toDelete.filter { it.delete() }.toSet() }
+                        val deleted = withContext(Dispatchers.IO) { toDelete.filter { FilesKeep.blocked(listOf(it)).isEmpty() && it.delete() }.toSet() }
                         results = results?.filter { it.file !in deleted }
                         selected = selected - deleted
                         deleteFailed = toDelete.size - deleted.size

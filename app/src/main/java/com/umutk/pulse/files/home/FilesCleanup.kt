@@ -221,7 +221,8 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
                 scope.launch {
                     val gone = withContext(Dispatchers.IO) {
                         // files first, then folders (deepest first) so a folder emptied by this delete can go too
-                        val (dirs, files) = picked.map { File(it) }.partition { it.isDirectory }
+                        // locked items stay
+                        val (dirs, files) = picked.map { File(it) }.let { all -> val kept = com.umutk.pulse.features.FilesKeep.blocked(all); all.filter { it !in kept } }.partition { it.isDirectory }
                         files.count { runCatching { it.delete() }.getOrDefault(false) } + dirs.sortedByDescending { it.path.length }.count { runCatching { it.delete() }.getOrDefault(false) }
                     }
                     runCatching { android.media.MediaScannerConnection.scanFile(ctx, picked.toTypedArray(), null, null) }

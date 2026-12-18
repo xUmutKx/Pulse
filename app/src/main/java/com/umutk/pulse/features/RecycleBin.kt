@@ -59,6 +59,8 @@ object RecycleBin {
 
     /** Moves a file or folder into the bin and remembers where it was (a file that cannot be moved is copied there first, so it can still be restored). False when it could not be saved. */
     fun trash(f: File): Boolean = runCatching {
+        // locked against deletion: it stays where it is
+        if (FilesKeep.blocked(listOf(f)).isNotEmpty()) return@runCatching false
         val d = dir().apply { mkdirs() }
         val t = File(d, "${System.currentTimeMillis()}-0-${f.name}")
         if (!f.renameTo(t)) { if (!f.copyRecursively(t, true)) return@runCatching false; f.deleteRecursively() }
