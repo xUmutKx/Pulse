@@ -142,7 +142,8 @@ internal fun adHost(host: String?): Boolean {
 
 /** A page to open instead of the home page, for the one time another screen (Download manager's "open in Browser
  *  instead") starts this tool wanting a specific address rather than whatever the home page is set to. */
-object BrowserNav { var pendingUrl: String? = null }
+/** An address for the browser to open: read when it starts, and taken up by a browser that is already open (a link from a desktop's menu). */
+object BrowserNav { var pendingUrl by mutableStateOf<String?>(null) }
 
 /** A forced-dark stylesheet for the stubborn bits WebView's own force-dark leaves alone (a header painted through an
  *  image or a gradient, a fixed top bar coloured by inline JS): common header/nav/top-bar class and id names, and the
@@ -246,6 +247,12 @@ fun BrowserHub(onBack: () -> Unit) {
         }
         addr = url
         webRef.value?.loadUrl(url)
+    }
+
+    // a link opened while this browser is already open (a desktop's menu, a launcher link)
+    androidx.compose.runtime.LaunchedEffect(BrowserNav.pendingUrl, webRef.value) {
+        val u = BrowserNav.pendingUrl ?: return@LaunchedEffect
+        if (webRef.value != null) { BrowserNav.pendingUrl = null; go(u) }
     }
 
     BackHandler { if (canBack) webRef.value?.goBack() else onBack() }

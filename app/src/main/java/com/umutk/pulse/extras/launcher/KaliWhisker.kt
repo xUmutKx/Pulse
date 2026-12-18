@@ -47,7 +47,8 @@ import com.umutk.pulse.tr
 /** One row of Kali's Whisker favourites: a Pulse page, or one of the Kali & OffSec links (opened in the browser). */
 private class WhiskerFav(val key: String, val en: String, val trName: String, val go: (android.content.Context) -> Unit)
 
-private fun web(url: String): (android.content.Context) -> Unit = { ctx -> runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+/** A web page of the menu: in the desktop's own browser window (Firefox ESR on Kali), as on the real desktop. */
+private fun web(url: String): (android.content.Context) -> Unit = { ctx -> openWebWindow(ctx, url) }
 
 /** Kali's favourites, in the order of its whiskermenu defaults.rc. */
 private val KALI_FAVS = listOf(

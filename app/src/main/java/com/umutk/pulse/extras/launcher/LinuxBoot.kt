@@ -149,15 +149,20 @@ internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
     val ctx = LocalContext.current
     val d = distro(lookId)
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-    val bmp = remember(lookId, land) { val dm = ctx.resources.displayMetrics; LinuxWalls.bitmap(ctx, lookId, land, maxOf(dm.widthPixels, dm.heightPixels) / 2) }
+    // the look's own wallpaper behind it (fetched first when it isn't on the phone yet)
+    LaunchedEffect(lookId) { LinuxWalls.ensure(ctx, lookId) }
+    val bmp = remember(lookId, land, LinuxWalls.rev) { val dm = ctx.resources.displayMetrics; LinuxWalls.bitmap(ctx, lookId, land, maxOf(dm.widthPixels, dm.heightPixels) / 2) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedVisible(Unit) { while (true) { now = System.currentTimeMillis(); delay(10_000) } }
     var pass by remember { mutableStateOf("") }
     val host = when (lookId) { "kali" -> "kali"; "debian" -> "debian"; "ubuntu" -> "ubuntu"; else -> "mint" }
-    val light = Color(0xFFF6F6F7); val ink = Color(0xFF2E3036)
+    // Kali's greeter is dark (its Kali-Dark GTK theme); the others keep the light one
+    val dark = lookId == "kali"
+    val light = if (dark) Color(0xFF1E2028) else Color(0xFFF6F6F7); val ink = if (dark) Color(0xFFE8E9EC) else Color(0xFF2E3036)
+    val field = if (dark) Color(0xFF2A2D36) else Color.White; val fieldLine = if (dark) Color(0xFF454956) else Color(0xFFCDCED3)
     Box(Modifier.fillMaxSize().background(d.bg).clickable(remember { MutableInteractionSource() }, null) {}) {
-        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize().blur(18.dp), contentScale = ContentScale.Crop) else Box(Modifier.fillMaxSize().background(d.fallback))
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .25f)))
+        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize().then(if (dark) Modifier else Modifier.blur(18.dp)), contentScale = ContentScale.Crop) else Box(Modifier.fillMaxSize().background(d.fallback))
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (dark) .15f else .25f)))
         // the indicator bar
         Row(Modifier.fillMaxWidth().background(light.copy(alpha = .92f)).statusBarsPadding().height(28.dp).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(host, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -170,14 +175,14 @@ internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
         }
         // the login window
         Column(Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 360.dp).fillMaxWidth().shadow(18.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
-            .background(light).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            .background(light.copy(alpha = if (dark) .94f else 1f)).border(if (dark) 1.dp else 0.dp, if (dark) Color(0xFF34373F) else Color.Transparent, RoundedCornerShape(6.dp)).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(84.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF23252E)), contentAlignment = Alignment.Center) {
                 if (lookId == "kali") KaliPicture("panel-menu.png", 64.dp) { FlatRemixIcon("kali", 64.dp) } else if (FlatRemix.bitmap(ctx, lookId) != null) FlatRemixIcon(lookId, 64.dp) else PIcon("person", Color.White, 48.dp)
             }
             Text(host, color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(Color.White).border(1.dp, if (pass.isEmpty()) Color(0xFFCDCED3) else d.accent, RoundedCornerShape(4.dp))
+            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(field).border(1.dp, if (pass.isEmpty()) fieldLine else d.accent, RoundedCornerShape(4.dp))
                 .padding(horizontal = 10.dp, vertical = 9.dp)) {
-                if (pass.isEmpty()) Text(tr("Password", "Parola"), color = Color(0xFF8A8D96), fontSize = 14.sp)
+                if (pass.isEmpty()) Text(tr("Password", "Parola"), color = if (dark) Color(0xFF8D919C) else Color(0xFF8A8D96), fontSize = 14.sp)
                 BasicTextField(pass, { pass = it }, singleLine = true, textStyle = TextStyle(color = ink, fontSize = 14.sp), cursorBrush = SolidColor(d.accent),
                     visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { onUnlock() }))
