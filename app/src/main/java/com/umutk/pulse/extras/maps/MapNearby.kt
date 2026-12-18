@@ -33,10 +33,19 @@ object MapNearby {
                 val name = t.optString("name:tr").ifBlank { t.optString("name") }.ifBlank { t.optString("brand") }.ifBlank { t.optString("operator") }
                     .ifBlank { tr(k.en, k.tr) }
                 val d = m(lat, lon, la, lo)
-                val extra = listOf(t.optString("cuisine").replace(';', ',').replace('_', ' '), t.optString("opening_hours").takeIf { it == "24/7" }?.let { tr("open 24 h", "24 saat açık") }.orEmpty(),
-                    t.optString("addr:street")).filter { it.isNotBlank() }.joinToString(" · ")
-                Place(name, MapNav.distText(d) + if (extra.isNotBlank()) " · $extra" else "", la, lo) to d
-            }.sortedBy { it.second }.map { it.first }.distinctBy { it.name + "%.4f".format(it.lat) }.take(40)
+                val hours = t.optString("opening_hours")
+                // open now or shut, from the place's own hours; the open ones come first
+                val open = if (hours.isBlank()) null else if (hours == "24/7") true else runCatching { MapPlaceInfo.openNow(hours) }.getOrNull()
+                val parking = if (k.id == "parking") listOf(
+                    when (t.optString("fee")) { "yes" -> tr("paid", "ücretli"); "no" -> tr("free", "ücretsiz"); else -> "" },
+                    t.optString("capacity").takeIf { it.isNotBlank() }?.let { tr("$it spaces", "$it araçlık") }.orEmpty(),
+                    when (t.optString("parking")) { "multi-storey" -> tr("multi-storey", "katlı"); "underground" -> tr("underground", "kapalı"); else -> "" }) else emptyList()
+                val fuel = if (k.id in setOf("fuel", "charge")) listOf(t.optString("brand").takeIf { it.isNotBlank() && it != name }.orEmpty(),
+                    listOf("fuel:lpg" to "LPG", "fuel:diesel" to tr("diesel", "motorin"), "fuel:octane_95" to tr("petrol", "benzin")).filter { t.optString(it.first) == "yes" }.joinToString("/") { it.second }) else emptyList()
+                val extra = (listOf(when (open) { true -> if (hours == "24/7") tr("open 24 h", "24 saat açık") else tr("open now", "şu an açık"); false -> tr("closed now", "şu an kapalı"); null -> "" },
+                    t.optString("cuisine").replace(';', ',').replace('_', ' ')) + parking + fuel + t.optString("addr:street")).filter { it.isNotBlank() }.joinToString(" · ")
+                Triple(Place(name, MapNav.distText(d) + if (extra.isNotBlank()) " · $extra" else "", la, lo), d, open)
+            }.sortedWith(compareBy<Triple<Place, Double, Boolean?>> { if (it.third == false) 1 else 0 }.thenBy { it.second }).map { it.first }.distinctBy { it.name + "%.4f".format(it.lat) }.take(40)
             if (out.isNotEmpty()) return@withContext out
         }
         emptyList()

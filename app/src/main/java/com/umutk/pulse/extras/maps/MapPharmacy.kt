@@ -85,6 +85,19 @@ object Pharmacy {
     class Duty(val name: String, val address: String, val phone: String, val district: String, val lat: Double, val lon: Double,
                val meters: Double, val exact: Boolean, val allDay: Boolean = false)
 
+    /** a search that only asks for a pharmacy: "eczane", "nöbetçi eczane", "pharmacy", "en yakın eczane" */
+    fun isPharmacyWord(q: String): Boolean {
+        val t = q.lowercase(java.util.Locale("tr")).replace('ç', 'c').replace('ö', 'o').replace('ı', 'i').replace('ş', 's').replace('ü', 'u').replace('ğ', 'g').trim()
+        return Regex("^(en yakin |yakin(daki)? )?(nobetci )?(eczane(ler|si)?|pharmac(y|ies)|chemist)( nerede| acik)?$").matches(t)
+    }
+
+    /** Turkish pharmacies keep 9:00 to 19:00 on weekdays and Saturdays; outside that only the on-duty ones are open */
+    fun normalHours(now: java.util.Calendar = java.util.Calendar.getInstance()): Boolean {
+        if (now.get(java.util.Calendar.DAY_OF_WEEK) == java.util.Calendar.SUNDAY) return false
+        val m = now.get(java.util.Calendar.HOUR_OF_DAY) * 60 + now.get(java.util.Calendar.MINUTE)
+        return m in (9 * 60)..(19 * 60)
+    }
+
     fun radiusKm(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE).getInt("pharm_km", 30)
     fun setRadiusKm(c: Context, km: Int) = c.getSharedPreferences("maps", Context.MODE_PRIVATE).edit().putInt("pharm_km", km).apply()
 

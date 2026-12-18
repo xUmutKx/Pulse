@@ -512,5 +512,8 @@
         <meta-data android:name="xposedminversion" tools:node="remove" />
         <meta-data android:name="xposedscope" tools:node="remove" />
         <meta-data android:name="xposedsharedprefs" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.maps.MapsWidgetProvider" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" tools:node="remove" />
     </application>
 </manifest>

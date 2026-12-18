@@ -140,6 +140,8 @@ fun MapsHub(back: () -> Unit) {
     var facades by remember { mutableStateOf(sp.getBoolean("facades", false)) }   // the 3D buildings painted with windows and walls, as in old city games
     var traffic by remember { mutableStateOf(sp.getBoolean("traffic", false)) }   // the roads coloured by how busy they usually are
     var weather by remember { mutableStateOf(sp.getBoolean("weather", false)) }   // clouds and rain over the map, live
+    var quakes by remember { mutableStateOf(sp.getBoolean("quakes", false)) }   // the earthquakes of the last day and a half
+    var busLines by remember { mutableStateOf(sp.getBoolean("bus_lines", false)) }   // bus and dolmuş lines with their stops, close up
     var skyFx by remember { mutableStateOf(sp.getBoolean("sky_fx", true)) }   // rain or snow falling over the map when it rains or snows there now
     var skyNow by remember { mutableStateOf<MapSky.Now?>(null) }
     var life by remember { mutableStateOf(sp.getBoolean("life2", true)) }   // people walking, fish and birds close up (on by default since 2.7.7)
@@ -149,7 +151,7 @@ fun MapsHub(back: () -> Unit) {
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -191,6 +193,19 @@ fun MapsHub(back: () -> Unit) {
     var keysApplied by remember { mutableIntStateOf(0) }
     var leaveAt by remember { mutableStateOf<java.util.Calendar?>(null) }   // transit: when to leave (null: now)
     var avoidTolls by remember { mutableStateOf(sp.getBoolean("avoid_tolls", false)) }   // car: keep off toll roads
+    var tools by remember { mutableStateOf(false) }   // the right side's tools button is open
+    val ovOn = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { MapOverlays.KINDS.forEach { put(it, sp.getBoolean("ov_$it", false)) } } }
+    var airOn by remember { mutableStateOf(sp.getBoolean("air", false)) }   // air quality and pollen where the map is
+    var reportTick by remember { mutableIntStateOf(0) }   // a mark of the person's own was added: the works layer is drawn again
+    var reporting by remember { mutableStateOf(false) }
+    var cardsOpen by remember { mutableStateOf(false) }   // the transit cards panel (NFC)
+    var measuring by remember { mutableStateOf(false) }   // measure distance: each tap on the map adds a point
+    val measure = remember { mutableStateListOf<LatLng>() }
+    var listsOpen by remember { mutableStateOf(false) }   // the place card's list chooser
+    var keptVer by remember { mutableIntStateOf(0) }       // bumped when a list changes, so the star redraws
+    var avoidFerry by remember { mutableStateOf(sp.getBoolean("avoid_ferries", false)) }
+    var avoidHwy by remember { mutableStateOf(sp.getBoolean("avoid_highways", false)) }
+    remember { RouteAvoid.load(ctx) }
     var egg by remember { mutableStateOf<Landmark?>(null) }
     var bearing by remember { mutableFloatStateOf(0f) }
     var progress by remember { mutableIntStateOf(0) }       // the route point the person has reached
@@ -280,6 +295,7 @@ fun MapsHub(back: () -> Unit) {
                 idleTick++
             }
             m.addOnMapClickListener { p ->
+                if (measuring) { measure.add(p); return@addOnMapClickListener true }
                 // a famous building under the finger: it lights up, the camera circles it and it tells a line
                 val proj = m.projection; val tap = proj.toScreenLocation(p)
                 val hit = Landmarks.all.minByOrNull { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) }
@@ -287,7 +303,20 @@ fun MapsHub(back: () -> Unit) {
                 // an on-duty pharmacy's pin: it opens as the place (its route, its phone)
                 val ph = if (showPharm) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 22 * dens, tap.y - 40 * dens, tap.x + 22 * dens, tap.y + 8 * dens), Pharmacy.LAYER) }.getOrNull()
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { pharms.getOrNull(it) } else null
-                if (ph != null) {
+                val qk = if (quakes) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 16 * dens, tap.y - 16 * dens, tap.x + 16 * dens, tap.y + 16 * dens), MapQuake.LAYER) }.getOrNull()
+                    ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapQuake.last.getOrNull(it) } else null
+                val ovHit = MapOverlays.KINDS.filter { ovOn[it] == true }.firstNotNullOfOrNull { k ->
+                    runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 18 * dens, tap.y - 18 * dens, tap.x + 18 * dens, tap.y + 18 * dens), MapOverlays.layer(k)) }.getOrNull()
+                        ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapOverlays.last[k]?.getOrNull(it) }
+                }
+                if (ovHit != null) {
+                    place = Place(ovHit.name, "", ovHit.lat, ovHit.lon); route = null; follow = false
+                    true
+                } else if (qk != null) {
+                    place = Place(tr("Earthquake ", "Deprem ") + "M" + "%.1f".format(Locale.US, qk.mag), listOf(qk.where, MapQuake.ago(qk.at), tr("depth ", "derinlik ") + "%.0f km".format(Locale.US, qk.depth)).filter { it.isNotBlank() }.joinToString(" · "), qk.lat, qk.lon)
+                    route = null; follow = false
+                    true
+                } else if (ph != null) {
                     place = Place(ph.name, listOf(ph.address, ph.district, ph.phone).filter { it.isNotBlank() }.joinToString(" · "), ph.lat, ph.lon); route = null; follow = false
                     true
                 } else if (hit != null) {
@@ -471,6 +500,56 @@ fun MapsHub(back: () -> Unit) {
     // one sheet at a time over the map: the bus sheet closes the place card, a place (or a route) closes the bus sheet
     LaunchedEffect(showBus) { if (showBus) { place = null; route = null } }
     LaunchedEffect(place) { if (place != null) { showBus = false; panel = null } }
+    LaunchedEffect(place) { listsOpen = false }
+    // bus lines and their stops: the area in view, read when the map stops moving close up
+    LaunchedEffect(style, busLines, idleTick) {
+        val st = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
+        val dark = night || black || sourceId == "dark" || sourceId == "mb_dark"
+        if (!busLines) { MapBusLines.show(st, false, null, dark); return@LaunchedEffect }
+        delay(500)
+        val c = m.cameraPosition; val t = c.target ?: return@LaunchedEffect
+        if (c.zoom < 13.5) return@LaunchedEffect
+        val d = MapBusLines.load(t.latitude, t.longitude) ?: return@LaunchedEffect
+        runCatching { if (st.isFullyLoaded) MapBusLines.show(st, true, d, dark) }
+    }
+    // bike lanes, lifts and step-free entrances, assembly areas, road works: the area in view, when the map stops moving
+    LaunchedEffect(style, ovOn.toMap(), idleTick, reportTick) {
+        val st = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
+        val dark = night || black || sourceId == "dark" || sourceId == "mb_dark"
+        delay(400)
+        val c = m.cameraPosition; val t = c.target ?: return@LaunchedEffect
+        for (k in MapOverlays.KINDS) {
+            if (ovOn[k] != true) { MapOverlays.show(st, k, false, null, dark = dark); continue }
+            val extra = if (k == "works") MyReports.asPoints(ctx) else emptyList()
+            val d = if (c.zoom >= 12.5) MapOverlays.load(k, t.latitude, t.longitude) else null
+            runCatching { if (st.isFullyLoaded) MapOverlays.show(st, k, true, d, extra, dark) }
+        }
+    }
+    // the measured line and its points
+    LaunchedEffect(style, measure.size, measuring) {
+        val st = style ?: return@LaunchedEffect
+        runCatching {
+            val pts = if (measuring) measure.toList() else emptyList()
+            val fc = org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().apply {
+                if (pts.size > 1) put(org.json.JSONObject().put("type", "Feature").put("properties", org.json.JSONObject()).put("geometry", org.json.JSONObject().put("type", "LineString")
+                    .put("coordinates", org.json.JSONArray().apply { pts.forEach { put(org.json.JSONArray().put(it.longitude).put(it.latitude)) } })))
+                pts.forEach { put(MapNav.pointJson(it.latitude, it.longitude)) }
+            }).toString()
+            (st.getSource("pulse-measure") as? GeoJsonSource)?.setGeoJson(fc) ?: run {
+                st.addSource(GeoJsonSource("pulse-measure", fc))
+                st.addLayer(LineLayer("pulse-measure-line", "pulse-measure").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(3f),
+                    PropertyFactory.lineDasharray(arrayOf(2f, 1.5f))).apply { setFilter(org.maplibre.android.style.expressions.Expression.eq(org.maplibre.android.style.expressions.Expression.geometryType(), "LineString")) })
+                st.addLayer(org.maplibre.android.style.layers.CircleLayer("pulse-measure-dot", "pulse-measure").withProperties(PropertyFactory.circleColor("#FFFFFF"), PropertyFactory.circleRadius(5f),
+                    PropertyFactory.circleStrokeColor("#1565C0"), PropertyFactory.circleStrokeWidth(2f)).apply { setFilter(org.maplibre.android.style.expressions.Expression.eq(org.maplibre.android.style.expressions.Expression.geometryType(), "Point")) })
+            }
+        }
+    }
+    // earthquakes: drawn when switched on, read again every five minutes
+    LaunchedEffect(style, quakes) {
+        val st = style ?: return@LaunchedEffect
+        if (!quakes) { MapQuake.show(st, false, emptyList()); return@LaunchedEffect }
+        while (true) { val q = MapQuake.load(); runCatching { if (st.isFullyLoaded) MapQuake.show(st, true, q) }; delay(5 * 60_000L) }
+    }
     LaunchedEffect(style, place) { (style?.getSource("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
     // the marker turns with the way the person moves (the last heading is kept while they stand)
     val meHeading = remember { floatArrayOf(0f) }
@@ -548,7 +627,11 @@ fun MapsHub(back: () -> Unit) {
     fun cancelPick() { val t = target; picking = null; target = null; if (t != null) { place = t; routeTo(t) } }
 
     // a geo:, navigation or map link handed in by another app (Maps as the phone's map app): its place opens, a navigation link plans the route
-    val linkUri = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }?.intent?.data }
+    // a location shared from WhatsApp, Telegram and the like comes as text ("Konum: https://maps.google.com/?q=…"): its link, or its bare
+    // coordinates, plans the route at once
+    val shareIntent = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }?.intent }
+    val sharedText = remember { shareIntent?.takeIf { it.action == android.content.Intent.ACTION_SEND }?.getStringExtra(android.content.Intent.EXTRA_TEXT) }
+    val linkUri = remember { shareIntent?.data ?: sharedText?.let { MapLinks.fromText(it) } }
     var linkDone by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(map) {
         val m = map ?: return@LaunchedEffect
@@ -556,6 +639,7 @@ fun MapsHub(back: () -> Unit) {
         linkDone = true
         val k = MapLinks.parse(MapLinks.expand(linkUri)) ?: run { saveMsg = tr("This link has no place", "Bu bağlantıda yer yok"); return@LaunchedEffect }
         k.profile?.let { profile = it }
+        val go = k.navigate || sharedText != null
         var p: Place? = null
         if (k.lat != null && k.lon != null) {
             p = Place(k.label ?: tr("Shared place", "Paylaşılan yer"), "", k.lat, k.lon)
@@ -566,12 +650,12 @@ fun MapsHub(back: () -> Unit) {
             val l = MapProviders.search(k.query, me?.latitude ?: c?.latitude, me?.longitude ?: c?.longitude)
             busy = false
             if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")
-            else if (k.navigate || l.size == 1) p = l.first() else { results.clear(); results.addAll(l) }
+            else if (go || l.size == 1) p = l.first() else { results.clear(); results.addAll(l) }
         }
         p?.let { t ->
             place = t; route = null; follow = false
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(t.lat, t.lon)).zoom(k.zoom ?: 16.0).tilt(if (threeD) 50.0 else 0.0).build()))
-            if (k.navigate) routeTo(t)
+            if (go) routeTo(t)
         }
     }
 
@@ -649,17 +733,33 @@ fun MapsHub(back: () -> Unit) {
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
-                key(lanesTick) { NavExtras.LanesBar(route?.steps?.getOrNull(stepIdx), Modifier.padding(top = 6.dp)) }
+                key(lanesTick) {
+                    val st = route?.steps?.getOrNull(stepIdx); val at = me
+                    val dj = if (st != null && at != null) MapNav.meters(at.latitude, at.longitude, st.lat, st.lon) else Double.MAX_VALUE
+                    // a motorway exit or a fork close ahead: the big junction view in place of the lanes row
+                    if (route?.profile == "car" && Junction.wants(st) && dj < 800 && sp.getBoolean("junction_view", true)) Junction.View(st!!, dj, Modifier.padding(top = 6.dp))
+                    else NavExtras.LanesBar(st, Modifier.padding(top = 6.dp))
+                }
                 val here = me
                 val cam = if (here == null) null else cams.firstOrNull { it.idx > progress }
                 if (here != null && cam != null) {
                     val dc = MapNav.meters(here.latitude, here.longitude, cam.lat, cam.lon)
                     if (dc < 1000) NavExtras.CamChip(dc, cam.limit, Modifier.padding(top = 6.dp))
                 }
+                // the road's speed limit and the car's own speed, as Google Maps shows them while driving
+                if (route?.profile == "car" && here != null) {
+                    var lim by remember { mutableIntStateOf(0) }
+                    LaunchedEffect(here.latitude.times(500).toInt(), here.longitude.times(500).toInt()) { lim = SpeedLimit.at(here.latitude, here.longitude, if (here.hasBearing()) here.bearing else null) }
+                    SpeedLimit.Sign(lim, if (here.hasSpeed()) (here.speed * 3.6f).toInt() else 0, Modifier.padding(top = 6.dp))
+                }
             } else {
-                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
-                    PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = {
-                        val q = query.trim(); if (q.isEmpty()) return@PField
+                val search: () -> Unit = search@{
+                        val q = query.trim(); if (q.isEmpty()) return@search
+                        // "eczane" when the pharmacies are shut (evenings, nights, Sundays): tonight's on-duty list instead of the closed ones
+                        if (Pharmacy.isPharmacyWord(q) && !Pharmacy.normalHours()) {
+                            showPharm = true; showBus = false; place = null; route = null; results.clear(); query = ""; searchFocused = false
+                            return@search
+                        }
                         busy = true
                         scope.launch {
                             val c = map?.cameraPosition?.target
@@ -682,7 +782,20 @@ fun MapsHub(back: () -> Unit) {
                             results.clear(); results.addAll(l); busy = false
                             if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")
                         }
-                    })
+                }
+                // a spoken search: "en yakın eczane", "Kadıköy'e otobüsle nasıl giderim"
+                val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+                    val said = res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                    if (!said.isNullOrBlank()) { query = said; search() }
+                }
+                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
+                    PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = search)
+                    Box(Modifier.size(40.dp).clickable {
+                        runCatching { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, tr("Where to?", "Nereye?"))) }
+                            .onFailure { saveMsg = tr("No speech recognition on this phone", "Bu telefonda konuşma tanıma yok") }
+                    }, contentAlignment = Alignment.Center) { PIcon("mic", ink, 20.dp) }
                     // ⋮: saved places, my places and offline areas (the layers panel), no back arrow (the back gesture leaves)
                     Box(Modifier.size(40.dp).clickable { menu = !menu }, contentAlignment = Alignment.Center) { PIcon("more", ink, 20.dp) }
                 }
@@ -712,8 +825,19 @@ fun MapsHub(back: () -> Unit) {
                             place = Place(tr("Where I parked", "Park yerim"), tr("Kept at $t", "$t'de kaydedildi"), park[0], park[1]); route = null; follow = false
                             map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(park[0], park[1]), 17.0), 700)
                         }
-                        Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply() }
+                        val due = ParkReminder.at(ctx)
+                        if (due == null) {
+                            Item({ MapGlyph("clock", ink, 20.dp) }, tr("Remind me in 1 hour", "1 saat sonra hatırlat")) { ParkReminder.set(ctx, 55); saveMsg = tr("I'll remind you 5 min before the hour", "Saat dolmadan 5 dk önce hatırlatırım") }
+                            Item({ MapGlyph("clock", ink, 20.dp) }, tr("Remind me in 2 hours", "2 saat sonra hatırlat")) { ParkReminder.set(ctx, 115); saveMsg = tr("I'll remind you 5 min before the time", "Süre dolmadan 5 dk önce hatırlatırım") }
+                        } else {
+                            val dt = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(due))
+                            Item({ MapGlyph("clock", T.accent, 20.dp) }, tr("Reminder at $dt · cancel", "$dt hatırlatma · iptal")) { ParkReminder.cancel(ctx) }
+                        }
+                        Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply(); ParkReminder.cancel(ctx) }
                     }
+                    Item({ MapGlyph("cone", ink, 20.dp) }, tr("Report on the road", "Yolda bildir"), reporting) { reporting = !reporting }
+                    Item({ MapGlyph("card", ink, 20.dp) }, tr("Transit cards", "Ulaşım kartları"), cardsOpen) { cardsOpen = !cardsOpen; if (cardsOpen) { place = null; route = null } }
+                    Item({ MapGlyph("ruler", ink, 20.dp) }, tr("Measure distance", "Mesafe ölç"), measuring) { measuring = !measuring; measure.clear(); if (measuring) { place = null; route = null; saveMsg = tr("Tap the map to add points", "Noktaları eklemek için haritaya dokun") } }
                     Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
                 }
                 // one row for a found place, a recent place or a starred place — tapping it opens the place
@@ -737,8 +861,13 @@ fun MapsHub(back: () -> Unit) {
                     var placesTick by remember { mutableStateOf(0) }
                     val recents = remember(searchFocused, placesTick) { MapRecents.all(ctx) }
                     val stars = remember(searchFocused, placesTick) { MapBookmarks.all(ctx) }
-                    if (recents.isNotEmpty() || stars.isNotEmpty())
+                    val often = remember(searchFocused, placesTick) { MapTrips.often(ctx) }
+                    if (recents.isNotEmpty() || stars.isNotEmpty() || often.isNotEmpty())
                         Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
+                            if (often.isNotEmpty()) {
+                                Text(tr("Where you go often", "Sık gittiğin yerler"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
+                                often.take(4).forEach { p -> PlaceRow(p, "history", T.accent) }
+                            }
                             if (stars.isNotEmpty()) {
                                 Text(tr("Starred", "Yıldızlı"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
                                 stars.take(6).forEach { p -> PlaceRow(p, "star", Color(0xFFF2B705)) }
@@ -810,16 +939,27 @@ fun MapsHub(back: () -> Unit) {
                 Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (on) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { click() }, contentAlignment = Alignment.Center) {
                     if (key != null) PIcon(key, if (on) T.accent else ink, 22.dp) else Text(label ?: "", color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
-            Fab("layers", null) { panel = "layers"; reloadSaved() }
-            // the rail lines (metro, Marmaray, tram, metrobüs) on or off, right here
-            Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (rail) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { rail = !rail; save() },
-                contentAlignment = Alignment.Center) { MapGlyph("rail", if (rail) T.accent else ink, 22.dp) }
-            Fab("compass", null, bearing != 0f) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
-            // the person: the street as it looks from the ground, where the map is (or the chosen place)
-            Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (street != null) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable {
-                val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
-                street = if (street != null) null else t
-            }, contentAlignment = Alignment.Center) { MapGlyph("street", if (street != null) T.accent else ink, 22.dp) }
+            // one button holds the map's tools (layers, rail, 3D, street view, measuring), so the map stays clear; it opens upwards
+            if (tools) {
+                Fab("layers", null) { tools = false; panel = "layers"; reloadSaved() }
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (rail) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { rail = !rail; save() },
+                    contentAlignment = Alignment.Center) { MapGlyph("rail", if (rail) T.accent else ink, 22.dp) }
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (threeD) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { threeD = !threeD; save() },
+                    contentAlignment = Alignment.Center) { MapGlyph("cube", if (threeD) T.accent else ink, 22.dp) }
+                // the person: the street as it looks from the ground, where the map is (or the chosen place)
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (street != null) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable {
+                    val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+                    street = if (street != null) null else t; tools = false
+                }, contentAlignment = Alignment.Center) { MapGlyph("street", if (street != null) T.accent else ink, 22.dp) }
+                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (measuring) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable {
+                    measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null }
+                }, contentAlignment = Alignment.Center) { MapGlyph("ruler", if (measuring) T.accent else ink, 22.dp) }
+            }
+            Box(Modifier.size(46.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
+                if (tools) PIcon("close", Color.White, 20.dp) else MapGlyph("stack", ink, 22.dp)
+            }
+            // north up: only while the map is turned
+            if (bearing != 0f) Fab("compass", null, true) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
             Fab("myLocation", null, follow) {
                 if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
@@ -836,6 +976,15 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // walking: the stick at the bottom left
+        // measuring: the total length, undo and close
+        if (measuring) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).clip(RoundedCornerShape(50)).background(glass).padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            var total = 0.0; for (i in 1 until measure.size) total += MapNav.meters(measure[i - 1].latitude, measure[i - 1].longitude, measure[i].latitude, measure[i].longitude)
+            MapGlyph("ruler", ink, 20.dp)
+            Text(if (measure.size < 2) tr("Tap to add points", "Nokta eklemek için dokun") else MapNav.distText(total), color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
+            if (measure.isNotEmpty()) Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measure.removeAt(measure.size - 1) }, contentAlignment = Alignment.Center) { PIcon("undo", ink, 20.dp) }
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measuring = false; measure.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+        }
         if (walking) WalkStick(map, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = if (place != null) 210.dp else 28.dp))
 
         // bottom: the chosen place and its route, or the navigation's remaining distance
@@ -851,6 +1000,18 @@ fun MapsHub(back: () -> Unit) {
                         Text(MapNav.timeText(r.seconds), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                         Text(MapNav.distText(r.meters), color = ink.copy(alpha = .65f), fontSize = 13.sp)
                     }
+                    // share the trip: where the person is now and when they get there, sent with any app
+                    Box(Modifier.size(44.dp).clip(shape).clickable {
+                        val left = if (r.coords.size > 1) (1.0 - progress.toDouble() / (r.coords.size - 1)).coerceIn(0.0, 1.0) else 1.0
+                        val eta = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(System.currentTimeMillis() + (r.seconds * left * 1000).toLong()))
+                        val to = r.steps.lastOrNull()?.let { "%.6f,%.6f".format(Locale.US, it.lat, it.lon) }
+                        val now = me?.let { "%.6f,%.6f".format(Locale.US, it.latitude, it.longitude) }
+                        val dest = target?.name ?: place?.name ?: ""
+                        val text = tr("On my way" + (if (dest.isNotBlank()) " to $dest" else "") + ", arriving about $eta.", (if (dest.isNotBlank()) "$dest yolundayım" else "Yoldayım") + ", tahmini varış $eta.") +
+                            (now?.let { "\n" + tr("I'm here now: ", "Şu an buradayım: ") + "https://www.google.com/maps/search/?api=1&query=$it" } ?: "") +
+                            (to?.let { "\n" + tr("Going to: ", "Gittiğim yer: ") + "https://www.google.com/maps/search/?api=1&query=$it" } ?: "")
+                        runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }, contentAlignment = Alignment.Center) { PIcon("share", ink, 22.dp) }
                     Box(Modifier.size(44.dp).clip(shape).clickable { muted = !muted; NavExtras.setMuted(ctx, muted); if (muted) tts[0]?.stop() }, contentAlignment = Alignment.Center) {
                         PIcon("volume", ink.copy(alpha = if (muted) .45f else 1f), 22.dp)
                         if (muted) androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
@@ -900,9 +1061,17 @@ fun MapsHub(back: () -> Unit) {
                             runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}&layers=N")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, contentAlignment = Alignment.Center) { PIcon("info", ink, 20.dp) }
                         // keep the place (a gold dot on the map, listed under Map > Saved places)
-                        var kept by remember(p) { mutableStateOf(MapBookmarks.has(ctx, p)) }
-                        Box(Modifier.size(36.dp).clickable { kept = MapBookmarks.toggle(ctx, p); MapLayers.refreshSaved(style, ctx); saveMsg = if (kept) tr("Saved", "Kaydedildi") else tr("Removed from saved", "Kaydedilenlerden çıkarıldı") }, contentAlignment = Alignment.Center) { PIcon("star", if (kept) Color(0xFFF2B705) else ink, 20.dp) }
+                        // a tap opens the lists (starred, favourites, want to go) under the name
+                        Box(Modifier.size(36.dp).clickable { listsOpen = !listsOpen }, contentAlignment = Alignment.Center) { PIcon("star", if (keptVer >= 0 && MapBookmarks.has(ctx, p)) Color(0xFFF2B705) else ink, 20.dp) }
                         Box(Modifier.size(36.dp).clickable { place = null; route = null; startPlace = null; stops.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+                    }
+                    if (listsOpen) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MapBookmarks.lists.forEach { l ->
+                            PChip(keptVer >= 0 && MapBookmarks.inList(ctx, p, l), MapBookmarks.listName(l)) {
+                                val on = MapBookmarks.toggle(ctx, p, l); keptVer++; MapLayers.refreshSaved(style, ctx)
+                                saveMsg = if (on) tr("Saved to ", "Eklendi: ") + MapBookmarks.listName(l) else tr("Taken out of ", "Çıkarıldı: ") + MapBookmarks.listName(l)
+                            }
+                        }
                     }
                     // how to go: one row of icons, always in view (never cut off under the buttons); the chosen one filled
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = .07f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -918,8 +1087,18 @@ fun MapsHub(back: () -> Unit) {
                     RouteEnds(startPlace, stops, ink, pickStart = { pick("start", p) }, addStop = { pick("stop", p) },
                         resetStart = { startPlace = null; if (route != null) routeTo(p) }, removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) })
                     // car: keep off the toll roads (with a keyed map service)
-                    if (profile == "car") Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PChip(avoidTolls, tr("Avoid tolls", "Paralı yoldan kaçın")) { avoidTolls = !avoidTolls; sp.edit().putBoolean("avoid_tolls", avoidTolls).apply(); if (route != null) routeTo(p) }
+                    // car: keep off toll roads (and the toll bridges), ferries and motorways; the free route follows these too
+                    if (profile == "car") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PChip(avoidTolls, tr("Avoid tolls", "Paralı yoldan kaçın")) { avoidTolls = !avoidTolls; RouteAvoid.tolls = avoidTolls; sp.edit().putBoolean("avoid_tolls", avoidTolls).apply(); if (route != null) routeTo(p) }
+                        PChip(avoidFerry, tr("Avoid ferries", "Feribottan kaçın")) { avoidFerry = !avoidFerry; RouteAvoid.ferries = avoidFerry; sp.edit().putBoolean("avoid_ferries", avoidFerry).apply(); if (route != null) routeTo(p) }
+                        PChip(avoidHwy, tr("Avoid motorways", "Otoyoldan kaçın")) { avoidHwy = !avoidHwy; RouteAvoid.highways = avoidHwy; sp.edit().putBoolean("avoid_highways", avoidHwy).apply(); if (route != null) routeTo(p) }
+                    }
+                    // on foot: the step-free way for a wheelchair or a pram; by bike: the bike lanes and quiet streets first
+                    if (profile == "foot" || profile == "bike") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (profile == "foot") { var wc by remember { mutableStateOf(RouteAvoid.wheelchair) }
+                            PChip(wc, tr("Step-free (wheelchair)", "Engelsiz (tekerlekli sandalye)")) { wc = !wc; RouteAvoid.wheelchair = wc; sp.edit().putBoolean("wheelchair", wc).apply(); if (route != null) routeTo(p) } }
+                        if (profile == "bike") { var bl by remember { mutableStateOf(RouteAvoid.bikeLanes) }
+                            PChip(bl, tr("Prefer bike lanes", "Bisiklet yolu öncelikli")) { bl = !bl; RouteAvoid.bikeLanes = bl; sp.edit().putBoolean("bike_lanes", bl).apply(); if (route != null) routeTo(p) } }
                     }
                     // transit: when to leave (now, a little later, or any day and hour); late at night the next bus of the next day is found
                     if (profile == "transit") {
@@ -976,7 +1155,9 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                     }
-                    if (r != null) RouteSteps(r, ink)
+                    if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
+                    // a station in İzmir: its next trains, metros and trams from the operators' own timetables
+                    if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink) }
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
                     var info by remember(p) { mutableStateOf<PlaceInfo?>(null) }
                     LaunchedEffect(p) { info = MapPlaceInfo.load(p) }
@@ -1057,7 +1238,7 @@ fun MapsHub(back: () -> Unit) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { routeTo(p) }
                         if (r != null) PButton(tr("Start", "Başlat"), Modifier.weight(1f)) {
-                            navigating = true; follow = true; stepIdx = 0; spoken = 0
+                            navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) }
                             r.steps.firstOrNull()?.let { say(it.text) }
                         }
                     }
@@ -1131,7 +1312,14 @@ fun MapsHub(back: () -> Unit) {
                     { m -> MapTile("traffic", tr("Traffic", "Trafik"), traffic, T.accent, T.text, T.sub, m) { traffic = !traffic; save() } },
                     { m -> MapTile("cube", tr("Buildings", "Binalar"), threeD, T.accent, T.text, T.sub, m) { threeD = !threeD; save() } },
                     { m -> MapTile("rail", tr("Rail", "Raylı"), rail, T.accent, T.text, T.sub, m) { rail = !rail; save() } },
+                    { m -> MapTile("bus", tr("Bus lines", "Otobüs hatları"), busLines, T.accent, T.text, T.sub, m) { busLines = !busLines; save(); if (busLines && (map?.cameraPosition?.zoom ?: 0.0) < 13.5) saveMsg = tr("Zoom in to see the lines", "Hatları görmek için yakınlaş") } },
                     { m -> MapTile("cloud", tr("Weather", "Hava"), weather, T.accent, T.text, T.sub, m) { weather = !weather; save() } },
+                    { m -> MapTile("quake", tr("Earthquakes", "Depremler"), quakes, T.accent, T.text, T.sub, m) { quakes = !quakes; save() } },
+                    { m -> MapTile("air", tr("Air, pollen", "Hava, polen"), airOn, T.accent, T.text, T.sub, m) { airOn = !airOn; sp.edit().putBoolean("air", airOn).apply() } },
+                    { m -> MapTile("bike", tr("Bike lanes", "Bisiklet yolu"), ovOn["bike"] == true, T.accent, T.text, T.sub, m) { ovOn["bike"] = ovOn["bike"] != true; sp.edit().putBoolean("ov_bike", ovOn["bike"] == true).apply() } },
+                    { m -> MapTile("wheelchair", tr("Step-free", "Engelsiz"), ovOn["access"] == true, T.accent, T.text, T.sub, m) { ovOn["access"] = ovOn["access"] != true; sp.edit().putBoolean("ov_access", ovOn["access"] == true).apply() } },
+                    { m -> MapTile("assembly", tr("Assembly areas", "Toplanma alanı"), ovOn["assembly"] == true, T.accent, T.text, T.sub, m) { ovOn["assembly"] = ovOn["assembly"] != true; sp.edit().putBoolean("ov_assembly", ovOn["assembly"] == true).apply() } },
+                    { m -> MapTile("cone", tr("Road works", "Yol çalışması"), ovOn["works"] == true, T.accent, T.text, T.sub, m) { ovOn["works"] = ovOn["works"] != true; sp.edit().putBoolean("ov_works", ovOn["works"] == true).apply() } },
                     { m -> MapTile("rain", tr("Rain, snow", "Yağmur, kar"), skyFx, T.accent, T.text, T.sub, m) { skyFx = !skyFx; save() } },
                     { m -> MapTile("city", tr("Borders", "Sınırlar"), cityLayer, T.accent, T.text, T.sub, m) { cityLayer = !cityLayer; save() } },
                     { m -> MapTile("lights", tr("City lights", "Işıklar"), night, T.accent, T.text, T.sub, m) { night = !night; save() } },
@@ -1191,10 +1379,15 @@ fun MapsHub(back: () -> Unit) {
                     }
                 }
 
-                // the kept places: a tap goes there, the bin lets one go
-                val kept = remember(panel) { mutableStateListOf<Place>().also { it.addAll(MapBookmarks.all(ctx)) } }
+                // the kept places, list by list (starred, favourites, want to go): a tap goes there, the bin takes it out of that list
                 Text(tr("Saved places", "Kaydedilen yerler"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 8.dp))
-                if (kept.isEmpty()) Text(tr("None yet", "Henüz yok"), color = T.sub, fontSize = 13.sp)
+                if (keptVer >= 0 && MapBookmarks.all(ctx).isEmpty()) Text(tr("None yet", "Henüz yok"), color = T.sub, fontSize = 13.sp)
+                MapBookmarks.lists.forEach { l ->
+                val kept = remember(panel, keptVer) { MapBookmarks.of(ctx, l) }
+                if (kept.isNotEmpty()) Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    MapGlyph(when (l) { "fav" -> "heart"; "togo" -> "flag"; else -> "star" }, when (l) { "fav" -> Color(0xFFE53935); "togo" -> Color(0xFF43A047); else -> Color(0xFFF2B705) }, 16.dp)
+                    Text(MapBookmarks.listName(l) + " · ${kept.size}", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                }
                 kept.forEach { b ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
                         panel = null; place = b; route = null; follow = false
@@ -1205,8 +1398,9 @@ fun MapsHub(back: () -> Unit) {
                             Text(b.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (b.detail.isNotBlank()) Text(b.detail, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Box(Modifier.size(36.dp).clickable { MapBookmarks.remove(ctx, b); kept.remove(b); MapLayers.refreshSaved(style, ctx) }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
+                        Box(Modifier.size(36.dp).clickable { MapBookmarks.remove(ctx, b, l); keptVer++; MapLayers.refreshSaved(style, ctx) }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
                     }
+                }
                 }
 
                 // my reviews: the places I gave stars, words or photos
@@ -1258,6 +1452,35 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // transit: the lines (bus / minibus / dolmuş) and their buses drawn on this map, no web page
+        // the air where the map is: quality index, fine dust, pollen
+        if (airOn && place == null && route == null && !navigating) map?.cameraPosition?.target?.let { t ->
+            key(idleTick / 4) { MapAir.Card(t.latitude, t.longitude, glass, ink, Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 84.dp)) }
+        }
+        // the nearest assembly area, with the walk there: shown while that layer is on and nothing else is open
+        if (ovOn["assembly"] == true && place == null && route == null && !showPharm && !showBus) {
+            val from = me?.let { it.latitude to it.longitude } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+            val near = remember(idleTick, from?.first?.times(2000)?.toInt()) { from?.let { MapOverlays.nearest("assembly", it.first, it.second) } }
+            if (near != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF12A150))
+                .clickable { val t = Place(near.first.name, tr("Assembly area", "Toplanma alanı"), near.first.lat, near.first.lon); profile = "foot"; place = t; route = null; follow = false; routeTo(t) }
+                .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                MapGlyph("assembly", Color.White, 20.dp)
+                Text(tr("Nearest assembly area · ", "En yakın toplanma alanı · ") + MapNav.distText(near.second), color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+        // reporting on the road: the kind, marked where the person is (else the map's middle), for six hours on this phone
+        if (reporting) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp, start = 12.dp, end = 12.dp).clip(RoundedCornerShape(22.dp)).background(glass)
+            .horizontalScroll(rememberScrollState()).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            MyReports.kinds().forEach { (k, n) ->
+                PChip(false, n) {
+                    val at = me?.let { it.latitude to it.longitude } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+                    if (at != null) { MyReports.add(ctx, k, at.first, at.second); ovOn["works"] = true; sp.edit().putBoolean("ov_works", true).apply(); reportTick++
+                        saveMsg = tr("Marked on your map for 6 hours", "Haritana 6 saatliğine işaretlendi") }
+                    reporting = false
+                }
+            }
+            Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { reporting = false }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+        }
+        if (cardsOpen) TransitCards.Sheet(glass, ink, T.accent, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp)) { cardsOpen = false }
         if (showPharm) PharmacySheet(style, amoled, me?.let { it.latitude to it.longitude }, map?.cameraPosition?.target?.let { it.latitude to it.longitude },
             visible = place == null && route == null && !showBus, modifier = Modifier.align(Alignment.BottomCenter), onList = { pharms = it },
             open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
