@@ -4,14 +4,14 @@ import android.graphics.ColorMatrix
 import com.umutk.pulse.tr
 
 /**
- * The camera's modes. [video]: records a video; [more]: one of Samsung's "More" modes (all of them now sit on the strip); [icon]: its Pulse icon.
+ * The camera's modes. [video]: records a video; [more]: sits in the More popup, not on the strip; [icon]: its Pulse icon.
  */
 enum class CamMode(val en: String, val trName: String, val video: Boolean, val more: Boolean, val icon: String) {
     PHOTO("Photo", "Fotoğraf", false, false, "camera"),
     VIDEO("Video", "Video", true, false, "video"),
     PRO("Pro", "Pro", false, false, "tune"),
-    NIGHT("Night", "Gece", false, false, "sleep"),
-    PORTRAIT("Portrait", "Portre", false, false, "person"),
+    NIGHT("Night", "Gece", false, true, "sleep"),
+    PORTRAIT("Portrait", "Portre", false, true, "person"),
     HDRX("HDR", "HDR", false, true, "light"),
     UNLIMITED("Unlimited", "Sınırsız", false, true, "layers"),
     RAW("Expert RAW", "Expert RAW", false, true, "document"),
@@ -31,9 +31,11 @@ enum class CamMode(val en: String, val trName: String, val video: Boolean, val m
     val label get() = tr(en, trName)
 
     companion object {
-        /** The strip, all modes at once: the everyday ones in the middle, Photo at the centre (Samsung's order). */
-        val strip = listOf(SINGLETAKE, DIRECTOR, FOOD, PANORAMA, DOUBLE, TRAILS, STARTRAILS, ASTRO, NIGHT, PRO, PORTRAIT, PHOTO, VIDEO, RAW, PROVIDEO,
-            HDRX, UNLIMITED, SLOWMO, SUPERSLOW, HYPERLAPSE)
+        /** The strip: only Pro, Photo and Video, then More (Samsung's order). */
+        val strip = listOf(PRO, PHOTO, VIDEO)
+        /** The More popup, in Samsung's order. */
+        val moreModes = listOf(NIGHT, PORTRAIT, PANORAMA, FOOD, RAW, PROVIDEO, HDRX, UNLIMITED, SLOWMO, SUPERSLOW, HYPERLAPSE,
+            ASTRO, STARTRAILS, TRAILS, DOUBLE, SINGLETAKE, DIRECTOR)
     }
 }
 
