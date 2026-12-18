@@ -51,6 +51,8 @@ object PcMode {
     var on by mutableStateOf(false)
     var lock by mutableStateOf(false)
     var landscape by mutableStateOf(false)
+    /** The phone's recent apps screen (the recents button or the swipe up and hold) brings up the look's own Task View instead. */
+    var recents by mutableStateOf(false)
     /** The look in use when the launcher last showed: the service only brings the lock up on a desktop look. */
     private var look = ""
 
@@ -59,12 +61,12 @@ object PcMode {
     fun load(c: Context) {
         val p = Properties()
         runCatching { file(c).inputStream().use { p.load(it) } }
-        on = p.getProperty("on") == "1"; lock = p.getProperty("lock") == "1"; landscape = p.getProperty("land") == "1"; look = p.getProperty("look", "")
+        on = p.getProperty("on") == "1"; lock = p.getProperty("lock") == "1"; landscape = p.getProperty("land") == "1"; recents = p.getProperty("recents") == "1"; look = p.getProperty("look", "")
     }
 
     fun save(c: Context) {
         val p = Properties()
-        p.setProperty("on", if (on) "1" else "0"); p.setProperty("lock", if (lock) "1" else "0"); p.setProperty("land", if (landscape) "1" else "0"); p.setProperty("look", look)
+        p.setProperty("on", if (on) "1" else "0"); p.setProperty("lock", if (lock) "1" else "0"); p.setProperty("land", if (landscape) "1" else "0"); p.setProperty("recents", if (recents) "1" else "0"); p.setProperty("look", look)
         runCatching { val f = file(c); val t = File(f.path + ".tmp"); t.outputStream().use { p.store(it, null) }; t.renameTo(f) }
     }
 
@@ -93,6 +95,22 @@ object PcMode {
         if (!isHome(c)) return
         runCatching {
             c.startActivity(Intent(c, LauncherActivity::class.java).putExtra("pclock", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }
+    }
+
+    /**
+     * A window came to the front (from the accessibility service): when it is the phone's recent apps screen and the switch is on, the launcher comes up with
+     * its Task View in its place. The recents screen belongs to the phone's own launcher, so it is only swapped once it shows; no root is needed for that.
+     */
+    fun onWindow(c: Context, pkg: String, cls: String) {
+        if (!cls.contains("Recents", true) || pkg == c.packageName) return
+        val sys = runCatching { android.content.res.Resources.getSystem().let { r -> r.getString(r.getIdentifier("config_recentsComponentName", "string", "android")) } }.getOrNull().orEmpty()
+        if (sys.isNotEmpty() && sys.substringBefore('/') != pkg) return
+        load(c)
+        if (!(recents && look in WINDOWED_LOOKS) || !isHome(c)) return
+        runCatching {
+            c.startActivity(Intent(c, LauncherActivity::class.java).putExtra("taskview", true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_NO_ANIMATION))
         }
     }
@@ -151,6 +169,7 @@ internal fun PcModeSettings() {
         PcRow("tablet", tr("PC mode (whole screen is the desktop)", "PC modu (tüm ekran masaüstü)"), PcMode.on) { PcMode.on = it; save() }
         if (PcMode.on) PcRow("rotate", tr("Always landscape", "Hep yatay"), PcMode.landscape) { PcMode.landscape = it; save() }
         PcRow("lock", tr("The look's lock screen instead of the phone's", "Telefonunki yerine temanın kilit ekranı"), PcMode.lock) { PcMode.lock = it; save() }
+        PcRow("gridView", tr("The look's Task View instead of the phone's recent apps", "Telefonun son uygulamalar ekranı yerine temanın Görev Görünümü"), PcMode.recents) { PcMode.recents = it; save() }
         LoginPassRow()
         PcRow("gpu", tr("Desktop mode on a second screen (root / Shizuku)", "İkinci ekranda masaüstü modu (root / Shizuku)"), ext) { v ->
             if (PcMode.setExternal(ctx, v)) ext = v

@@ -182,6 +182,8 @@ class LauncherActivity : ComponentActivity() {
         // the Windows key taken by the accessibility service (before the phone's own launcher could answer it): -1 the key alone (Start), else a letter with it
         // PC mode: the screen went off, the desktop comes back locked
         if (intent.getBooleanExtra("pclock", false)) { intent.removeExtra("pclock"); PcMode.load(this); PcMode.onIntent(LauncherPrefs.look); return }
+        // the phone's recent apps screen came up (PcMode.onWindow): the look's Task View takes its place
+        if (intent.getBooleanExtra("taskview", false)) { intent.removeExtra("taskview"); LauncherSession.startOpen = false; LauncherSession.taskViewOpen = true; return }
         if (intent.hasExtra("winkey")) { winKey(intent.getIntExtra("winkey", -1)); intent.removeExtra("winkey"); return }
         // the Windows key of a keyboard makes the phone send the home intent: when Pulse is the home app, that is the Start menu (not "go home"), as on a PC
         val modern = LauncherPrefs.look == "win11" || LauncherPrefs.look == "win10" || LauncherPrefs.look == "win10black"
