@@ -25,6 +25,8 @@ Windows 95 to 11, Material and AMOLED looks for Android, with its own launcher, 
 > - **Circle to Search**: works out what the picture is first; pick the AI (Google, Pulse AI, ChatGPT, DeepSeek) and your own instruction in Settings.
 > - **Linux looks**: Debian's GNOME 48; a software store, Update Manager, text editor, disk usage, screenshot tool and clipboard history.
 > - **Launcher**: phone apps open as the look's own windows (root or Shizuku); a simpler home icon menu.
+> - **Desktop assistant**: a dog, cat, robot, owl or Ember the dragon walks the Windows and Linux desktops and answers with Pulse AI.
+> - **Punk Store**: notifications asked once; Wishlist and Recent widgets. **Terminal**: 32-bit packages on the 32-bit build.
 
 
 <p align="center"><a href="docs/media/Pulse-long.mp4"><img src="docs/media/cover-wide.jpg" width="900" alt="Pulse: Windows 95 to 11, Material and AMOLED looks for Android"></a></p>
