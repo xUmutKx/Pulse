@@ -24,7 +24,8 @@ object CtsGuard {
 
     private fun preferences(context: Context): android.content.SharedPreferences {
         app = context.applicationContext
-        return @Suppress("DEPRECATION") context.getSharedPreferences(PREFS, Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
+        @Suppress("DEPRECATION") val sp = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
+        return sp
     }
     @Volatile private var app: Context? = null
 
