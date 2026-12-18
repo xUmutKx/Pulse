@@ -143,7 +143,7 @@ fun MapsHub(back: () -> Unit) {
     var rail by remember { mutableStateOf(sp.getBoolean("rail", true)) }   // İstanbul's metro, Marmaray, tram and metrobüs lines on the map
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
-    val black = amoled && !MapSources.light(sourceId)
+    val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
     fun save() = sp.edit().putString("source", sourceId).putBoolean("3d", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("life", life).putBoolean("rail", rail).putString("start", startAt).apply()
 
     // where the person is
@@ -229,6 +229,7 @@ fun MapsHub(back: () -> Unit) {
             m.uiSettings.setCompassEnabled(false)
             // two fingers dragged up or down tilt the view (and turn it); a steeper look than the default is allowed
             m.uiSettings.isTiltGesturesEnabled = true; m.uiSettings.isRotateGesturesEnabled = true; runCatching { m.setMaxPitchPreference(75.0) }
+            zoomGlide(m)
             m.uiSettings.setAttributionTintColor(android.graphics.Color.GRAY)
             val last = sp.getString("cam", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
             // the person's own place right away (the phone's last fix), close enough to read the streets; the live fix then takes over
@@ -288,6 +289,7 @@ fun MapsHub(back: () -> Unit) {
         val src = if (MapSources.prepare(ctx, want)) want else { saveMsg = tr("${tr(want.en, want.trName)} could not be opened; check its key", "${tr(want.en, want.trName)} açılamadı; anahtarını kontrol et"); MapSources.all.first() }
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, black))) { s ->
             MapSources.decorate(s, threeD, black, night, facades)
+            runCatching { MapThemes.apply(s, sourceId) }
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night || black)
@@ -1124,6 +1126,8 @@ private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
     if (tile != null) { coil.compose.AsyncImage(tile, null, modifier, contentScale = androidx.compose.ui.layout.ContentScale.Crop); return }
     // land, minor roads, main road, water, park, buildings
     val pal = when (s.id) {
+        "amoled" -> listOf(0xFF000000, 0xFF1C1C20, 0xFF3A3A40, 0xFF030B16, 0xFF000000, 0xFF0C0C0E)
+        "story" -> listOf(0xFFF6EEDB, 0xFFFFFDF6, 0xFFF6B26B, 0xFFA8D8EA, 0xFFC9E6A8, 0xFFF2C9A0)
         "dark", "mb_dark" -> listOf(0xFF1E1E22, 0xFF34343A, 0xFF5A5A62, 0xFF0E1A26, 0xFF17251B, 0xFF2A2A30)
         "g_road" -> listOf(0xFFF5F5F5, 0xFFFFFFFF, 0xFFFDE293, 0xFFAADAFF, 0xFFC0ECAE, 0xFFE8E8E8)
         "yandex" -> listOf(0xFFF4F0E8, 0xFFFFFFFF, 0xFFFFD27F, 0xFF9AD3F0, 0xFFCDE8B5, 0xFFE3DDD2)
@@ -1210,5 +1214,36 @@ private fun PlaceGoogle(p: Place, ink: Color) {
                 }
             }
         }
+    }
+}
+
+/**
+ * A pinch let go while the map is still zooming carries on and slows down, like a fling: the zoom speed of the last moments
+ * of the gesture is kept and eased out. MapLibre's own zoom fling is turned off so the two do not fight.
+ */
+private fun zoomGlide(m: MapLibreMap) {
+    runCatching { m.uiSettings.isScaleVelocityAnimationEnabled = false }
+    val samples = ArrayDeque<Pair<Long, Double>>()
+    var gesture = false
+    m.addOnCameraMoveStartedListener { reason ->
+        gesture = reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE
+        samples.clear()
+    }
+    m.addOnCameraMoveListener {
+        if (!gesture) return@addOnCameraMoveListener
+        samples.addLast(android.os.SystemClock.uptimeMillis() to m.cameraPosition.zoom)
+        while (samples.size > 2 && samples.last().first - samples.first().first > 120) samples.removeFirst()
+    }
+    m.addOnCameraIdleListener {
+        if (!gesture) return@addOnCameraIdleListener
+        gesture = false
+        val a = samples.firstOrNull() ?: return@addOnCameraIdleListener; val b = samples.last(); samples.clear()
+        val dt = (b.first - a.first) / 1000.0
+        if (dt <= 0.0 || android.os.SystemClock.uptimeMillis() - b.first > 150) return@addOnCameraIdleListener
+        val v = (b.second - a.second) / dt   // zoom levels a second
+        if (kotlin.math.abs(v) < 0.8) return@addOnCameraIdleListener
+        val dz = (v * 0.35).coerceIn(-2.5, 2.5)
+        val to = (m.cameraPosition.zoom + dz).coerceIn(m.minZoomLevel, m.maxZoomLevel)
+        m.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomTo(to), 650)
     }
 }
