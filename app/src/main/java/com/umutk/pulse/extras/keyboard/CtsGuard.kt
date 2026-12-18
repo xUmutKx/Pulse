@@ -22,11 +22,37 @@ object CtsGuard {
     private var saved: Map<String, String>? = null
     private val main = Handler(Looper.getMainLooper())
 
-    private fun preferences(context: Context) = @Suppress("DEPRECATION") context.getSharedPreferences(PREFS, Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
+    private fun preferences(context: Context): android.content.SharedPreferences {
+        app = context.applicationContext
+        return @Suppress("DEPRECATION") context.getSharedPreferences(PREFS, Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
+    }
+    @Volatile private var app: Context? = null
+
+    /** The permission to change secure settings (given once by adb, the same one as the freeform windows): the settings change without root or Shizuku. */
+    private fun granted(): Boolean = app?.checkSelfPermission(android.Manifest.permission.WRITE_SECURE_SETTINGS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /**
+     * Runs [script] with root or Shizuku; without either but with the permission, its "settings get / put secure" parts are done by Pulse itself
+     * (the long press of Home that opens Circle to Search on purpose still needs root or Shizuku).
+     */
+    private fun sh(script: String): Privilege.Out {
+        if (Privilege.mode != Privilege.Mode.None || !granted()) return Privilege.run(script)
+        val cr = app?.contentResolver ?: return Privilege.run(script)
+        val out = StringBuilder()
+        for (part in script.split(";").map { it.trim() }.filter { it.isNotEmpty() }) {
+            val w = part.split(Regex("\\s+"))
+            when {
+                w.size == 4 && w[0] == "settings" && w[1] == "get" && w[2] == "secure" -> out.append(android.provider.Settings.Secure.getString(cr, w[3]) ?: "null").append('\n')
+                w.size == 5 && w[0] == "settings" && w[1] == "put" && w[2] == "secure" -> runCatching { android.provider.Settings.Secure.putString(cr, w[3], w[4]) }
+                else -> return Privilege.run(script)
+            }
+        }
+        return Privilege.Out(0, out.toString().trim())
+    }
 
     private fun ready(): Boolean {
-        if (Privilege.mode == Privilege.Mode.None) Privilege.detect()
-        return Privilege.mode != Privilege.Mode.None
+        if (Privilege.mode == Privilege.Mode.None && !granted()) Privilege.detect()
+        return Privilege.mode != Privilege.Mode.None || granted()
     }
 
     private fun readBackup(context: Context): Map<String, String>? =
@@ -44,14 +70,14 @@ object CtsGuard {
                 if (!blockRequested || !ready()) return@synchronized
                 if (saved == null) saved = readBackup(context)
                 if (saved != null && !restoreLocked(context)) return@synchronized
-                val now = KEYS.associateWith { Privilege.run("settings get secure $it").text.trim() }.filterValues { it == "1" }
+                val now = KEYS.associateWith { sh("settings get secure $it").text.trim() }.filterValues { it == "1" }
                 if (!blockRequested || now.isEmpty()) return@synchronized
                 // the settings seen on: only these are ever turned on again by ensureOnLocked (never one the phone had off, like "hold Home for the assistant")
                 val known = preferences(context).getStringSet("known_on", emptySet()).orEmpty()
                 if (!known.containsAll(now.keys)) preferences(context).edit().putStringSet("known_on", known + now.keys).apply()
                 if (!preferences(context).edit().putString(BACKUP, now.entries.joinToString("\n") { "${it.key}=${it.value}" }).commit()) return@synchronized
                 saved = now
-                Privilege.run(now.keys.joinToString("; ") { "settings put secure $it 0" })
+                sh(now.keys.joinToString("; ") { "settings put secure $it 0" })
                 if (!blockRequested) restoreLocked(context)
             }
         }
@@ -86,8 +112,8 @@ object CtsGuard {
                 if (!ready()) return@synchronized
                 restoreLocked(context)
                 if (com.umutk.pulse.extras.cts.CtsSystem.ownsHold(context)) return@synchronized
-                val off = KEYS.filter { Privilege.run("settings get secure $it").text.trim() == "0" }
-                if (off.isNotEmpty()) Privilege.run(off.joinToString("; ") { "settings put secure $it 1" })
+                val off = KEYS.filter { sh("settings get secure $it").text.trim() == "0" }
+                if (off.isNotEmpty()) sh(off.joinToString("; ") { "settings put secure $it 1" })
                 saved = null
                 preferences(context).edit().remove(BACKUP).commit()
             }
@@ -102,16 +128,16 @@ object CtsGuard {
         if (blockRequested || !ready()) return true
         if (com.umutk.pulse.extras.cts.CtsSystem.ownsHold(context)) return true
         val known = preferences(context).getStringSet("known_on", emptySet()).orEmpty()
-        val off = KEYS.filter { it in known && Privilege.run("settings get secure $it").text.trim() == "0" }
-        if (off.isNotEmpty() && !blockRequested) Privilege.run(off.joinToString("; ") { "settings put secure $it 1" })
+        val off = KEYS.filter { it in known && sh("settings get secure $it").text.trim() == "0" }
+        if (off.isNotEmpty() && !blockRequested) sh(off.joinToString("; ") { "settings put secure $it 1" })
         return true
     }
 
     private fun restoreLocked(context: Context): Boolean {
         val s = saved ?: readBackup(context) ?: return true
         if (!ready()) return false
-        Privilege.run(s.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
-        if (s.all { (key, value) -> Privilege.run("settings get secure $key").text.trim().let { it == value || it != "0" } }) {
+        sh(s.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
+        if (s.all { (key, value) -> sh("settings get secure $key").text.trim().let { it == value || it != "0" } }) {
             saved = null
             preferences(context).edit().remove(BACKUP).commit()
             return true
@@ -129,13 +155,13 @@ object CtsGuard {
                 if (saved == null) saved = readBackup(context)
                 val current = saved
                 if (current != null) {
-                    Privilege.run(current.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
-                    if (current.any { (key, value) -> Privilege.run("settings get secure $key").text.trim() != value }) {
+                    sh(current.entries.joinToString("; ") { "settings put secure ${it.key} ${it.value}" })
+                    if (current.any { (key, value) -> sh("settings get secure $key").text.trim() != value }) {
                         failed = true
                         return@synchronized null
                     }
                 }
-                val trigger = Privilege.run("input keyevent --longpress KEYCODE_HOME; echo __PULSE_CTS_EXIT:$?")
+                val trigger = sh("input keyevent --longpress KEYCODE_HOME; echo __PULSE_CTS_EXIT:$?")
                 if (!trigger.text.contains("__PULSE_CTS_EXIT:0")) {
                     failed = true
                     return@synchronized null
@@ -145,7 +171,7 @@ object CtsGuard {
             if (failed) {
                 val backup = synchronized(lock) { saved }
                 if (blockRequested && backup != null) {
-                    synchronized(lock) { Privilege.run(backup.keys.joinToString("; ") { "settings put secure $it 0" }) }
+                    synchronized(lock) { sh(backup.keys.joinToString("; ") { "settings put secure $it 0" }) }
                 }
                 main.post {
                     android.widget.Toast.makeText(
@@ -160,7 +186,7 @@ object CtsGuard {
                 if (keyboardUp()) {
                     thread(name = "cts-reblock") {
                         synchronized(lock) {
-                            if (blockRequested && saved != null) Privilege.run(s.keys.joinToString("; ") { "settings put secure $it 0" })
+                            if (blockRequested && saved != null) sh(s.keys.joinToString("; ") { "settings put secure $it 0" })
                         }
                     }
                 } else restore(context)
