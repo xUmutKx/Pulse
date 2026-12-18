@@ -370,6 +370,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("folder", tr("Files", "Dosyalar"), listOf(
         tr("Going back keeps the folder's order and place.", "Geri dönünce klasörün sırası ve yeri korunuyor."),
         tr("Pulse Files in every app's Open from list, with previews.", "Pulse Dosyalar her uygulamanın Şuradan aç listesinde, önizlemeleriyle."),
+        tr("Hold Delete to lock a file against deletion; hold it again to unlock.", "Sil'e basılı tutunca dosya silinmeye karşı kilitlenir; yine basılı tutunca kilit açılır."),
     )),
     Triple("music", tr("Music", "Müzik"), listOf(
         tr("Karaoke button beside Share in the lyrics, in every player look.", "Karaoke tuşu sözlerde Paylaş'ın yanında, her oynatıcı görünümünde."),
