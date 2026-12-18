@@ -2,6 +2,7 @@
 //! and logging. This keeps only the parts the feed reader looks at (the video entries and the next-page token), in their order, and drops
 //! the tracking fields inside them, so Kotlin's JSON reader gets a page several times smaller. Called through JNI (`YtFeedNative.prune`).
 
+mod jni_guard;
 use jni::objects::{JClass, JString};
 use jni::sys::jstring;
 use jni::JNIEnv;
@@ -68,14 +69,16 @@ pub fn prune(json: &str) -> Option<String> {
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_ytx_YtFeedNative_prune<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, json: JString<'l>) -> jstring {
-    let s: String = match env.get_string(&json) {
-        Ok(s) => s.into(),
-        Err(_) => return std::ptr::null_mut(),
-    };
-    match prune(&s).and_then(|p| env.new_string(p).ok()) {
-        Some(j) => j.into_raw(),
-        None => std::ptr::null_mut(),
-    }
+    crate::jni_guard::guard("prune", std::ptr::null_mut(), move || {
+        let s: String = match env.get_string(&json) {
+            Ok(s) => s.into(),
+            Err(_) => return std::ptr::null_mut(),
+        };
+        match prune(&s).and_then(|p| env.new_string(p).ok()) {
+            Some(j) => j.into_raw(),
+            None => std::ptr::null_mut(),
+        }
+    })
 }
 
 #[cfg(test)]

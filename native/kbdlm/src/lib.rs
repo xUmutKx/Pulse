@@ -1,5 +1,6 @@
 pub mod wm;
 pub mod wmfix;
+mod jni_guard;
 
 use jni::objects::{JClass, JFloatArray, JString};
 use jni::sys::{jfloat, jlong};
@@ -279,92 +280,120 @@ fn to_java<'l>(env: &mut JNIEnv<'l>, v: &[f32]) -> JFloatArray<'l> {
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_CharLmNative_load<'l>(env: JNIEnv<'l>, _c: JClass<'l>, data: jni::objects::JByteArray<'l>) -> jlong {
-    let bytes = match env.convert_byte_array(&data) {
-        Ok(b) => b,
-        Err(_) => return 0,
-    };
-    match Lm::load(&bytes) {
-        Some(lm) => Box::into_raw(Box::new(lm)) as jlong,
-        None => 0,
-    }
+    crate::jni_guard::guard("load", 0, move || {
+        let bytes = match env.convert_byte_array(&data) {
+            Ok(b) => b,
+            Err(_) => return 0,
+        };
+        match Lm::load(&bytes) {
+            Some(lm) => Box::into_raw(Box::new(lm)) as jlong,
+            None => 0,
+        }
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_CharLmNative_free(_env: JNIEnv, _c: JClass, h: jlong) {
-    if h != 0 {
-        unsafe { drop(Box::from_raw(h as *mut Lm)) };
-    }
+    crate::jni_guard::guard("free", (), move || {
+        if h != 0 {
+            unsafe { drop(Box::from_raw(h as *mut Lm)) };
+        }
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_CharLmNative_cased(_env: JNIEnv, _c: JClass, h: jlong) -> jni::sys::jboolean {
-    let lm = unsafe { &*(h as *const Lm) };
-    lm.cased() as jni::sys::jboolean
+    crate::jni_guard::guard("cased", Default::default(), move || {
+        let lm = unsafe { &*(h as *const Lm) };
+        lm.cased() as jni::sys::jboolean
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_CharLmNative_state<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, h: jlong, text: JString<'l>) -> JFloatArray<'l> {
-    let lm = unsafe { &*(h as *const Lm) };
-    let t = utf16(&mut env, &text);
-    let st = lm.state(&t);
-    to_java(&mut env, &st)
+    crate::jni_guard::guard("state", Default::default(), move || {
+        let lm = unsafe { &*(h as *const Lm) };
+        let t = utf16(&mut env, &text);
+        let st = lm.state(&t);
+        to_java(&mut env, &st)
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_CharLmNative_advance<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, h: jlong, st: JFloatArray<'l>, more: JString<'l>) -> JFloatArray<'l> {
-    let lm = unsafe { &*(h as *const Lm) };
-    let s = floats(&mut env, &st);
-    let m = utf16(&mut env, &more);
-    let r = lm.advance(&s, &m);
-    to_java(&mut env, &r)
+    crate::jni_guard::guard("advance", Default::default(), move || {
+        let lm = unsafe { &*(h as *const Lm) };
+        let s = floats(&mut env, &st);
+        let m = utf16(&mut env, &more);
+        let r = lm.advance(&s, &m);
+        to_java(&mut env, &r)
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_CharLmNative_score<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, h: jlong, ctx: JFloatArray<'l>, word: JString<'l>, floor: jfloat) -> jfloat {
-    let lm = unsafe { &*(h as *const Lm) };
-    let c = floats(&mut env, &ctx);
-    let w = utf16(&mut env, &word);
-    lm.score(&c, &w, floor)
+    crate::jni_guard::guard("score", f32::NEG_INFINITY, move || {
+        let lm = unsafe { &*(h as *const Lm) };
+        let c = floats(&mut env, &ctx);
+        let w = utf16(&mut env, &word);
+        lm.score(&c, &w, floor)
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_CharLmNative_stepNanos(_env: JNIEnv, _c: JClass, h: jlong) -> jlong {
-    let lm = unsafe { &*(h as *const Lm) };
-    lm.step_nanos()
+    crate::jni_guard::guard("stepNanos", 0, move || {
+        let lm = unsafe { &*(h as *const Lm) };
+        lm.step_nanos()
+    })
 }
 
 // ---- WM Keyboard's correction engine (wmfix): a fixer per word list, its search as "word\tscore\tedits" lines ----
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_WmFixNative_create<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, list: JString<'l>, rows: JString<'l>) -> jlong {
-    let list: String = match env.get_string(&list) { Ok(s) => s.into(), Err(_) => return 0 };
-    let rows: String = match env.get_string(&rows) { Ok(s) => s.into(), Err(_) => return 0 };
-    let r: Vec<&str> = rows.split(',').collect();
-    match wmfix::Fixer::new(&list, &r) { Some(f) => Box::into_raw(Box::new(f)) as jlong, None => 0 }
+    crate::jni_guard::guard("create", 0, move || {
+        let list: String = match env.get_string(&list) { Ok(s) => s.into(), Err(_) => return 0 };
+        let rows: String = match env.get_string(&rows) { Ok(s) => s.into(), Err(_) => return 0 };
+        let r: Vec<&str> = rows.split(',').collect();
+        match wmfix::Fixer::new(&list, &r) { Some(f) => Box::into_raw(Box::new(std::sync::Mutex::new(f))) as jlong, None => 0 }
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_WmFixNative_free(_env: JNIEnv, _c: JClass, h: jlong) {
-    if h != 0 { unsafe { drop(Box::from_raw(h as *mut wmfix::Fixer)); } }
+    crate::jni_guard::guard("free", (), move || {
+        if h != 0 { unsafe { drop(Box::from_raw(h as *mut std::sync::Mutex<wmfix::Fixer>)); } }
+    })
 }
 
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_WmFixNative_search<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, h: jlong, typed: JString<'l>, limit: jni::sys::jint) -> JString<'l> {
-    let out = if h == 0 { String::new() } else {
-        let f = unsafe { &mut *(h as *mut wmfix::Fixer) };
-        let t: String = env.get_string(&typed).map(|s| s.into()).unwrap_or_default();
-        f.search(&t, limit.max(1) as usize).into_iter().map(|(w, s, e)| format!("{w}\t{s:.3}\t{e}")).collect::<Vec<_>>().join("\n")
-    };
-    env.new_string(out).unwrap_or_else(|_| env.new_string("").unwrap())
+    crate::jni_guard::guard("search", Default::default(), move || {
+        let out = if h == 0 { String::new() } else {
+            // the bar (several coroutine threads at once) and the space key both search: one search at a time, since a fixer's
+            // workspace is shared and two searches in it at once read each other's half-built state ("index out of bounds")
+            let m = unsafe { &*(h as *const std::sync::Mutex<wmfix::Fixer>) };
+            let mut f = m.lock().unwrap_or_else(|e| e.into_inner());
+            let t: String = env.get_string(&typed).map(|s| s.into()).unwrap_or_default();
+            f.search(&t, limit.max(1) as usize).into_iter().map(|(w, s, e)| format!("{w}\t{s:.3}\t{e}")).collect::<Vec<_>>().join("\n")
+        };
+        env.new_string(out).unwrap_or_else(|_| env.new_string("").unwrap())
+    })
 }
 
 /// As `search`, with the edit budget given (1 to 3): the keyboard's several-slips step asks for three on a long word.
 #[no_mangle]
 pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_WmFixNative_searchEdits<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, h: jlong, typed: JString<'l>, limit: jni::sys::jint, max_edits: jni::sys::jint) -> JString<'l> {
-    let out = if h == 0 { String::new() } else {
-        let f = unsafe { &mut *(h as *mut wmfix::Fixer) };
-        let t: String = env.get_string(&typed).map(|s| s.into()).unwrap_or_default();
-        f.search_edits(&t, limit.max(1) as usize, max_edits.clamp(1, 3) as u32).into_iter().map(|(w, s, e)| format!("{w}\t{s:.3}\t{e}")).collect::<Vec<_>>().join("\n")
-    };
-    env.new_string(out).unwrap_or_else(|_| env.new_string("").unwrap())
+    crate::jni_guard::guard("searchEdits", Default::default(), move || {
+        let out = if h == 0 { String::new() } else {
+            // the bar (several coroutine threads at once) and the space key both search: one search at a time, since a fixer's
+            // workspace is shared and two searches in it at once read each other's half-built state ("index out of bounds")
+            let m = unsafe { &*(h as *const std::sync::Mutex<wmfix::Fixer>) };
+            let mut f = m.lock().unwrap_or_else(|e| e.into_inner());
+            let t: String = env.get_string(&typed).map(|s| s.into()).unwrap_or_default();
+            f.search_edits(&t, limit.max(1) as usize, max_edits.clamp(1, 3) as u32).into_iter().map(|(w, s, e)| format!("{w}\t{s:.3}\t{e}")).collect::<Vec<_>>().join("\n")
+        };
+        env.new_string(out).unwrap_or_else(|_| env.new_string("").unwrap())
+    })
 }
