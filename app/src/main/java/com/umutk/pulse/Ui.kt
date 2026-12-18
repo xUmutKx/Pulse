@@ -81,6 +81,14 @@ private fun material(k: String): ImageVector = when (k) {
     "phone" -> Icons.Outlined.PhoneAndroid; "play" -> Icons.Outlined.PlayArrow; "run" -> Icons.Outlined.PlayArrow; "pause" -> Icons.Outlined.Pause; "sort" -> Icons.Outlined.SwapVert; "book" -> Icons.Outlined.MenuBook; "snail" -> Icons.Outlined.HourglassEmpty; else -> Icons.Outlined.Info
 }
 
+/**
+ * A drawable's id by its name, looked up once per process: Android's name lookup is slow, and the icons ran it again for each new list row
+ * (YTX's feed card asked it for its "more" dots every time a card scrolled in).
+ */
+private val drawableIds = java.util.concurrent.ConcurrentHashMap<String, Int>()
+internal fun drawableIdCached(ctx: android.content.Context, name: String): Int =
+    drawableIds.getOrPut(name) { ctx.resources.getIdentifier(name, "drawable", ctx.packageName) }
+
 /** Material icons for the Material / AMOLED themes, Fluent (Windows 11 style) outlines for the Windows ones. */
 @Composable
 fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifier) {
@@ -103,12 +111,12 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
     // the tools and extra apps wear the colour Fluent picture of their own (fc_*.png), else the filled Fluent glyph, never the thin outline
     if (fluent && (k.startsWith("tool_") || k.startsWith("extra"))) {
         val n = FC_NAMED[k] ?: k.removePrefix("tool_")
-        val id = remember(n) { ctx.resources.getIdentifier("fc_${n.lowercase()}", "drawable", ctx.packageName) }
+        val id = remember(n) { drawableIdCached(ctx, "fc_${n.lowercase()}") }
         if (id != 0) { Image(painterResource(id), null, modifier.size(size)); return }
         if (FluentFilled.map.containsKey(k)) { FluentColorGlyph2(k, size, modifier); return }
     }
     // Fluent colour: the colour pictures of the pages, then the coloured glyph
-    if (fluent && colour) FC_PIC[k]?.let { n -> val id = remember(n) { ctx.resources.getIdentifier("fc_${n.lowercase()}", "drawable", ctx.packageName) }; if (id != 0) { Image(painterResource(id), null, modifier.size(size)); return } }
+    if (fluent && colour) FC_PIC[k]?.let { n -> val id = remember(n) { drawableIdCached(ctx, "fc_${n.lowercase()}") }; if (id != 0) { Image(painterResource(id), null, modifier.size(size)); return } }
     if (fluent && colour) { val fk = if (k == "recycle") "trash" else k; if (FluentColor.map.containsKey(fk)) { FluentColorGlyph(fk, tint, size, modifier); return } }
     if (k == "recycle" && !T.material) {
         if (fluent) ThemeIcons.bitmap(ctx, "win11", "trash")?.let { Image(it, null, modifier.size(size)); return }
@@ -123,7 +131,7 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
     if (T.id == "oneui" || T.id == "coloros") ThemeIcons.bitmap(ctx, T.id, k)?.let { Image(it, null, modifier.size(size), colorFilter = ColorFilter.tint(tint)); return }
     if (T.material) {
         // downloaded Material Symbols (res/drawable/mat_<key>.xml); the built-in set is the fallback for a missing one
-        val id = remember(k) { ctx.resources.getIdentifier("mat_$k", "drawable", ctx.packageName) }
+        val id = remember(k) { drawableIdCached(ctx, "mat_$k") }
         if (id != 0) { Image(painterResource(id), null, modifier.size(size), colorFilter = ColorFilter.tint(tint)); return }
         // a key with no Material picture used to show the "info" circle: the Fluent glyph of that key is drawn instead (below)
         val v = material(k)
