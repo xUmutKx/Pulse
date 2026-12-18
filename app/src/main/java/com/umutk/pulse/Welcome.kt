@@ -357,10 +357,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "folder" to tr("Files: zips from Windows and the newer packings (Deflate64, LZMA, XZ) extract; APKs extract again, each into its own folder.", "Dosyalar: Windows'tan gelen ve yeni sıkıştırmalı (Deflate64, LZMA, XZ) zip'ler açılıyor; APK'lar yine çıkarılıyor, her biri kendi klasörüne."),
-    "folder" to tr("Files: a tap on an APK shows details, Browse and Install; Pulse's picker by default, with real previews, also inside archives.", "Dosyalar: APK'ya dokununca bilgi, Gözat ve Yükle; varsayılan olarak Pulse seçicisi, gerçek önizlemelerle, arşivlerin içinde de."),
-    "lock" to tr("App lock: Pulse's launchers ask for the lock before a locked app starts, even with accessibility off; no orange accent.", "Uygulama kilidi: Pulse launcher'ları kilitli uygulama açılmadan kilidi soruyor, erişilebilirlik kapalıyken bile; turuncu vurgu yok."),
-    "star" to tr("Pulse AI: hold the mascot to pop the chat out as a bubble; new models Qwen 2.5, DeepSeek R1 Distill and Phi-4 mini.", "Pulse AI: sohbeti balon olarak açmak için maskota basılı tut; yeni modeller Qwen 2.5, DeepSeek R1 Distill ve Phi-4 mini."),
+    "compass" to tr("Maps navigation: lane arrows, exit numbers at roundabouts and motorway exits, speed camera warnings, a mute button.", "Harita navigasyonu: şerit okları, kavşak ve otoyol çıkış numaraları, hız kamerası uyarıları, ses kapatma düğmesi."),
+    "globe" to tr("Maps: Istanbul lines being built (M12...) shown as opening soon; the metrobüs from Beylikdüzü Sondurak to Söğütlüçeşme.", "Harita: yapımı süren İstanbul hatları (M12...) yakında olarak görünüyor; metrobüs Beylikdüzü Sondurak'tan Söğütlüçeşme'ye."),
+    "globe" to tr("Maps: on-duty pharmacies, mosques and walking people, no flickering roofs, flat roofs on malls, live rain and snow.", "Harita: nöbetçi eczaneler, camiler ve yürüyen insanlar, titremeyen çatılar, AVM'lerde düz çatılar, canlı yağmur ve kar."),
+    "folder" to tr("Files: extracting and compressing no longer freeze or close the app.", "Dosyalar: çıkarma ve sıkıştırma artık uygulamayı dondurmuyor ya da kapatmıyor."),
+    "home" to tr("Launcher: shortcuts with their own icons, apps added in the last hour first; the edge panel no longer blocks touches after closing.", "Launcher: kendi simgeleriyle kısayollar, son bir saatte eklenenler önde; kenar paneli kapandıktan sonra dokunmaları engellemiyor."),
+    "keyboard" to tr("Keyboard: SMS codes in the suggestion bar; text styles type straight into the field.", "Klavye: SMS kodları öneri çubuğunda; yazı stilleri doğrudan alana yazılıyor."),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
