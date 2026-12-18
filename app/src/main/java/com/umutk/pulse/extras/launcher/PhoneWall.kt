@@ -28,17 +28,36 @@ object PhoneWall {
         c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == c.packageName
     }.getOrDefault(false)
 
-    // the 4K file once its pack is in counts too: the phone takes the big picture as soon as it is downloaded
-    private fun key(c: Context, lookId: String): String = "w2|$lookId|${wallpaperRes(lookId)}|${LauncherPrefs.wallFile}|${LauncherPrefs.wallFileLand}|" +
-        (wallpaperRes(lookId)?.let { com.umutk.pulse.extras.store.HdWalls.file(c, it) != null } ?: false) +
-        // a Linux look: its own wallpaper (Kali's dragon ...), once it is on the phone
-        (if (lookId in LINUX_LOOKS) "|lx${LauncherPrefs.wallIndex(lookId)}:${LinuxWalls.file(c, lookId, true).isFile}" else "")
+    /** The upright picture the launcher shows for [lookId]: the person's own, a Linux distribution's (once fetched), else the look's stock phone picture. */
+    private fun source(c: Context, lookId: String): Pair<String, () -> Bitmap?>? {
+        fun dec(f: File?) = f?.takeIf { it.isFile }?.let { com.umutk.pulse.extras.store.HdWalls.decodeFit(c, it.path) }
+        val own = (LauncherPrefs.wallFile.ifEmpty { LauncherPrefs.wallFileLand }).takeIf { it.isNotEmpty() }?.let { File(it) }?.takeIf { it.isFile }
+        if (own != null) return ("own|" + own.path + "|" + own.lastModified()) to { dec(own) }
+        if (LinuxWalls.has(lookId)) {
+            // the tall picture of the distribution, else its wide one; not fetched yet: nothing now (the next return home tries again)
+            val f = LinuxWalls.file(c, lookId, false).takeIf { it.isFile } ?: LinuxWalls.file(c, lookId, true).takeIf { it.isFile } ?: return null
+            return ("linux|" + f.path) to { dec(f) }
+        }
+        val r = wallpaperRes(lookId, false)
+        if (r != null) {
+            val hd = com.umutk.pulse.extras.store.HdWalls.file(c, r)
+            return ("res|$r|" + (hd != null)) to { dec(hd) ?: runCatching { BitmapFactory.decodeResource(c.resources, r) }.getOrNull() }
+        }
+        // Supernova with no picture of its own: the phone's own wallpaper (saved before Pulse changed it) comes back, not the last Windows picture
+        if (SupernovaHome.on(lookId) && backup(c).isFile) return "backup" to { dec(backup(c)) }
+        return null
+    }
 
-    /** The launcher is on screen: its picture becomes the phone's when Pulse is the home app (off the main thread). */
+    /**
+     * The launcher is on screen: its picture becomes the phone's when Pulse is the home app (off the main thread). It is the same upright picture the launcher
+     * shows, cut to the screen's shape, so the recent apps and the lock screen show what the desktop shows (the wide desktop picture went in before, and phones
+     * zoomed it into a different, blurry picture behind the recent apps).
+     */
     fun sync(c: Context, lookId: String) {
         val app = c.applicationContext
         if (!enabled(app) || !isDefaultHome(app)) return
-        val k = key(app, lookId)
+        val (id, load) = source(app, lookId) ?: return
+        val k = "w3|$lookId|$id"
         if (prefs(app).getString("key", "") == k) return
         Thread {
             runCatching {
@@ -48,24 +67,8 @@ object PhoneWall {
                     val bmp = runCatching { wm.drawable?.toBitmap() }.getOrNull() ?: return@runCatching
                     backup(app).outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
                 }
-                // the phone's wallpaper is made for the phone held upright: the upright picture, else the turned-phone one
-                // the wide picture goes in whole, with the upright middle as the part to show: the phone held upright shows that part, and turned on its side it shows the
-                // same picture wide (an upright cut was stretched over the turned screen, which looked like another, broken wallpaper)
-                fun dec(f: File?) = f?.takeIf { it.isFile }?.let { com.umutk.pulse.extras.store.HdWalls.decodeFit(app, it.path) }
-                fun decRes(r: Int) = com.umutk.pulse.extras.store.HdWalls.file(app, r)?.let { dec(it) } ?: runCatching { BitmapFactory.decodeResource(app.resources, r) }.getOrNull()
-                val ownWide = LauncherPrefs.wallFileLand.takeIf { it.isNotEmpty() }?.let { File(it) }
-                val ownUp = LauncherPrefs.wallFile.takeIf { it.isNotEmpty() }?.let { File(it) }
-                val lx = lookId in LINUX_LOOKS
-                val wide = dec(ownWide) ?: (if (ownUp == null) (wallpaperRes(lookId, true)?.let { decRes(it) } ?: (if (lx) dec(LinuxWalls.file(app, lookId, true)) else null)) else dec(ownUp))
-                // Supernova with no picture of its own: the phone's own wallpaper (saved before Pulse changed it) comes back, not the last Windows picture
-                val full = wide?.takeIf { it.width > it.height } ?: dec(ownUp) ?: wallpaperRes(lookId)?.let { decRes(it) } ?: (if (lx) dec(LinuxWalls.file(app, lookId, false)) else null)
-                    ?: (if (SupernovaHome.on(lookId)) dec(backup(app)) else null) ?: return@runCatching
-                if (full.width > full.height) {
-                    val dm = app.resources.displayMetrics
-                    val aspect = minOf(dm.widthPixels, dm.heightPixels).toFloat() / maxOf(dm.widthPixels, dm.heightPixels)
-                    val w = (full.height * aspect).toInt().coerceIn(1, full.width)
-                    wm.setBitmap(full, android.graphics.Rect((full.width - w) / 2, 0, (full.width - w) / 2 + w, full.height), true, WallpaperManager.FLAG_SYSTEM)
-                } else wm.setBitmap(upright(app, full), null, true, WallpaperManager.FLAG_SYSTEM)
+                val pic = load() ?: return@runCatching
+                wm.setBitmap(upright(app, pic), null, true, WallpaperManager.FLAG_SYSTEM)
                 prefs(app).edit().putString("key", k).apply()
             }
         }.start()
@@ -121,4 +124,12 @@ fun switchLauncherLook(ctx: Context, id: String) {
     LauncherPrefs.wallFileLand = ok(mem.getString("land_" + group(id), ""))
     LauncherPrefs.look = id; LauncherPrefs.save(app)
     PhoneWall.sync(app, id)
+}
+
+/** While the launcher shows: a new picture (one picked, or a distribution's picture that has just been fetched) becomes the phone's at once. */
+@androidx.compose.runtime.Composable
+internal fun PhoneWallKeeper(c: Context) {
+    val look = LauncherPrefs.look
+    val idx = LauncherPrefs.wallIndex(look)
+    androidx.compose.runtime.LaunchedEffect(look, LauncherPrefs.wallFile, LauncherPrefs.wallFileLand, LinuxWalls.rev, idx) { PhoneWall.sync(c, look) }
 }

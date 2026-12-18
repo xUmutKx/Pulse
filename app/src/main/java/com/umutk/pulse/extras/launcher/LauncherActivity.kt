@@ -103,6 +103,7 @@ class LauncherActivity : ComponentActivity() {
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         setContent {
             PcModeKeeper(this@LauncherActivity)
+            PhoneWallKeeper(this@LauncherActivity)
             // the Material and AMOLED looks are Supernova's home: Pulse's window stays black behind it
             // Supernova picked while this screen shows (from the launcher's own settings): it opens now, not only on the next return home
             if (SupernovaHome.on(LauncherPrefs.look)) { androidx.compose.runtime.LaunchedEffect(LauncherPrefs.look) { SupernovaHome.open(this@LauncherActivity) }
