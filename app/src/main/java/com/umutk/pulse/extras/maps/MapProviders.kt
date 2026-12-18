@@ -66,7 +66,9 @@ object MapProviders {
     // ---------------- place details ----------------
 
     /** What people say about a place: its stars, how many rated it, open now or not, photos and a few reviews (author, stars, text). */
-    class Details(val rating: Double, val count: Int, val openNow: Boolean?, val photos: List<String>, val reviews: List<Triple<String, Int, String>>, val via: String)
+    class Details(val rating: Double, val count: Int, val openNow: Boolean?, val photos: List<String>, val reviews: List<Triple<String, Int, String>>, val via: String,
+        // from Google Maps' own pages (MapGoogleFree): its status line, price level, hours, menu link, the place's page and its short summary
+        val status: String = "", val price: String = "", val hours: List<String> = emptyList(), val menu: String = "", val page: String = "", val summary: String = "")
     private val detailMem = java.util.concurrent.ConcurrentHashMap<String, Details>()
 
     /**

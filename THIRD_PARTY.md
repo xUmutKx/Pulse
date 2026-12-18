@@ -165,3 +165,10 @@ on every phone, also where the phone's own "monospace" is a proportional font.
 `app/src/main/assets/flatremix/*.png` are icons of [Flat Remix](https://github.com/daniruiz/flat-remix) (Flat-Remix-Blue-Dark) by Daniel Ruiz de Alegría,
 GPL-3.0, turned from SVG into 144 px PNG and renamed. The Linux launcher looks (Kali, Debian, Ubuntu, Linux Mint) and their Dolphin-style file manager draw their
 items, folders, places and menu groups with them.
+
+## Kite Maps (place details from Google Maps' web pages)
+
+- Source: https://github.com/MatteoFX1/kite-maps
+- License: GPL-3.0
+- Used in: `app/src/main/java/com/umutk/pulse/extras/maps/MapGoogleFree.kt` (the keyless search template, the answer's paths for photos, stars, hours and status, and the reviews request, ported to Pulse's own code)
+

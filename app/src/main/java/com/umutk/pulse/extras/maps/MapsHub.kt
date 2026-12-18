@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
@@ -790,25 +791,8 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                     }
-                    // stars, photos and reviews from Google Places (with the person's key), asked apart from the map style in use
-                    var det by remember(p) { mutableStateOf<MapProviders.Details?>(null) }
-                    LaunchedEffect(p) { det = MapProviders.details(p) }
-                    det?.let { d ->
-                        if (d.rating > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("★ " + "%.1f".format(d.rating), color = Color(0xFFF2B705), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("  (${d.count})" + (d.openNow?.let { if (it) "  ·  " + tr("Open now", "Şu an açık") else "  ·  " + tr("Closed now", "Şu an kapalı") } ?: "") + "  ·  ${d.via}",
-                                color = ink.copy(alpha = .75f), fontSize = 12.sp)
-                        }
-                        if (d.photos.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(d.photos.size) { i -> NetPhoto(d.photos[i], Modifier.size(width = 118.dp, height = 84.dp).clip(RoundedCornerShape(10.dp))) }
-                        }
-                        d.reviews.take(3).forEach { (who, stars, text) ->
-                            Column {
-                                Text((if (who.isNotBlank()) "$who  " else "") + "★".repeat(stars.coerceIn(0, 5)), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(text, color = ink.copy(alpha = .75f), fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
+                    // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
+                    PlaceGoogle(p, ink)
                     // pictures taken at the place (Wikimedia Commons, by location)
                     var pics by remember(p) { mutableStateOf<List<MapPhotos.Photo>>(emptyList()) }
                     LaunchedEffect(p) { pics = MapPhotos.near(p.lat, p.lon) }
@@ -1157,6 +1141,64 @@ private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
             drawRect(shade(wall, .84f), androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(bw, bh))
             val roof = androidx.compose.ui.graphics.Path().apply { moveTo(x, y); lineTo(x + dx, y - up); lineTo(x + bw + dx, y - up); lineTo(x + bw, y); close() }
             drawPath(roof, Color(minOf(1f, wall.red + .06f), minOf(1f, wall.green + .06f), minOf(1f, wall.blue + .06f), 1f))
+        }
+    }
+}
+
+/** The place's Google side: stars and status, photos (a tap shows them large), reviews (all on a tap), hours, menu and the Google Maps page. */
+@Composable
+private fun PlaceGoogle(p: Place, ink: Color) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var det by remember(p) { mutableStateOf<MapProviders.Details?>(null) }
+    LaunchedEffect(p) { det = MapProviders.details(p) ?: MapGoogleFree.details(p) }
+    val d = det ?: return
+    val small = ink.copy(alpha = .75f)
+    fun open(u: String) = runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    var viewer by remember(p) { mutableStateOf(-1) }
+    var allReviews by remember(p) { mutableStateOf(false) }
+    var showHours by remember(p) { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (d.rating > 0 || d.status.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (d.rating > 0) Text("★ " + "%.1f".format(d.rating), color = Color(0xFFF2B705), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            val bits = listOfNotNull(
+                d.count.takeIf { it > 0 }?.let { "($it)" },
+                d.price.ifBlank { null },
+                d.status.ifBlank { null } ?: d.openNow?.let { if (it) tr("Open now", "Şu an açık") else tr("Closed now", "Şu an kapalı") },
+                d.via)
+            Text("  " + bits.joinToString("  ·  "), color = small, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false).let { m -> if (d.hours.isNotEmpty()) m.clickable { showHours = !showHours } else m })
+            if (d.hours.isNotEmpty()) Box(Modifier.size(28.dp).clickable { showHours = !showHours }, contentAlignment = Alignment.Center) {
+                PIcon(if (showHours) "up" else "down", small, 16.dp)
+            }
+        }
+        if (showHours) d.hours.forEach { Text(it, color = ink, fontSize = 12.sp) }
+        if (d.summary.isNotBlank()) Text(d.summary, color = small, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        if (d.photos.isNotEmpty()) androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(d.photos.size) { i -> NetPhoto(d.photos[i], Modifier.size(width = 150.dp, height = 104.dp).clip(RoundedCornerShape(10.dp)).clickable { viewer = i }) }
+        }
+        val shown = if (allReviews) d.reviews else d.reviews.take(3)
+        shown.forEach { (who, stars, text) ->
+            Column {
+                Text((if (who.isNotBlank()) "$who  " else "") + "★".repeat(stars.coerceIn(0, 5)), color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(text, color = small, fontSize = 12.sp, maxLines = if (allReviews) 12 else 4, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (d.reviews.size > 3) PChip(allReviews, tr("Reviews", "Yorumlar") + " (${d.reviews.size})") { allReviews = !allReviews }
+            if (d.menu.isNotBlank()) PChip(false, tr("Menu", "Menü")) { open(d.menu) }
+            if (d.page.isNotBlank()) PChip(false, "Google Maps") { open(d.page) }
+        }
+    }
+    if (viewer >= 0) androidx.compose.ui.window.Dialog({ viewer = -1 }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        val list = androidx.compose.foundation.lazy.rememberLazyListState(viewer)
+        Box(Modifier.fillMaxSize().background(Color.Black).clickable { viewer = -1 }) {
+            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxSize(), state = list) {
+                items(d.photos.size) { i ->
+                    Box(Modifier.fillParentMaxSize(), contentAlignment = Alignment.Center) {
+                        NetPhoto(d.photos[i].replace(Regex("=w\\d+-h\\d+$"), "=w1600-h1200"), Modifier.fillMaxWidth().aspectRatio(4f / 3f))
+                    }
+                }
+            }
         }
     }
 }
