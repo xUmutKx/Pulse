@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.gamehub
 
+import kotlinx.coroutines.flow.first
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Bitmap
@@ -430,7 +431,12 @@ internal fun BoxshelfWeb(modifier: Modifier = Modifier, onLaunch: (String) -> Un
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(4000); ShelfIntro.done.value = true }
     // the pictures of the games (the wide picture, the logo, the four screenshots, the rating) are looked for when the shelf opens, without a button
-    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ArtFetch.start(ctx, loadGames(ctx)) } }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        // after the opening animation and its music (downloading and decoding pictures during it made it stutter)
+        kotlinx.coroutines.withTimeoutOrNull(6000) { androidx.compose.runtime.snapshotFlow { ShelfIntro.done.value }.first { it } }
+        kotlinx.coroutines.delay(800)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ArtFetch.start(ctx, loadGames(ctx)) }
+    }
     val launch by rememberUpdatedState(onLaunch)
     val details by rememberUpdatedState(onDetails)
     val exit by rememberUpdatedState(onExit)

@@ -2302,12 +2302,12 @@ function runBoot(s,done){
   b.classList.remove("intro");b.classList.add("on");b.setAttribute("aria-hidden","false");
   const intro=()=>{if(!live())return;v.hidden=true;$("bootIntro").hidden=false;void b.offsetWidth;b.classList.add("intro");chime();clearTimeout(bootT);bootT=setTimeout(()=>endBoot(),3100+bootHold())};
   if(t.boot){clearTimeout(bootT);bootT=setTimeout(()=>{if(live())endBoot()},12000); /* a video that never ends (or never starts) must not keep the screen black */
-    $("bootIntro").hidden=true;v.hidden=false;v.src=t.boot;v.muted=!soundOn;applySinkTo(v);v.onended=()=>{if(live())endBoot()};v.onerror=intro;
+    $("bootIntro").hidden=true;v.hidden=false;v.style.transition="opacity .18s";v.style.opacity="0";v.onplaying=()=>{if(live())v.style.opacity="1"}; /* shown at its first frame: no black flash while it loads */v.src=t.boot;v.muted=!soundOn;applySinkTo(v);v.onended=()=>{if(live())endBoot()};v.onerror=intro;
     const stale=()=>{if(!live())try{v.pause()}catch(e){}}; // a play() that resolves after the boot was skipped must not keep playing hidden
     const p=v.play();if(p&&p.then)p.then(stale,()=>{if(!live())return;v.muted=true;const q=v.play();if(q&&q.then)q.then(stale,intro)})}
   else intro();
 }
-function endBoot(cancel){try{if(window.PulseHost&&PulseHost.introDone)PulseHost.introDone()}catch(e){}if(mode!=="boot")return;bootRun++;clearTimeout(bootT);const b=$("boot"),v=$("bootVideo");b.classList.remove("on","intro");b.setAttribute("aria-hidden","true");v.onended=v.onerror=null;try{v.pause();v.removeAttribute("src");v.load()}catch(e){} /* drop the video: nothing left to decode or play */const d=bootDone;bootDone=null;mode=(!cancel&&d)?"launch":"browse";if(cancel)musLaunch=null;if(!cancel&&d)setTimeout(d,200)}
+function endBoot(cancel){try{if(window.PulseHost&&PulseHost.introDone)PulseHost.introDone()}catch(e){}if(mode!=="boot")return;bootRun++;clearTimeout(bootT);const b=$("boot"),v=$("bootVideo");b.classList.remove("on","intro");b.setAttribute("aria-hidden","true");v.onended=v.onerror=v.onplaying=null;v.style.opacity="0";try{v.pause();v.removeAttribute("src");v.load()}catch(e){} /* drop the video: nothing left to decode or play */const d=bootDone;bootDone=null;mode=(!cancel&&d)?"launch":"browse";if(cancel)musLaunch=null;if(!cancel&&d)setTimeout(d,200)}
 
 /* ---------- customize (logos + boot videos on disk) ---------- */
 const THEME_IDS=[["gc","GameCube",true],["wii","Wii",true],["wiiu","Wii U",true],["sw","Switch",true],...(ANDROID?[]:[["sw2","Switch 2",true]]),["psp","PSP",true],["ps2","PS2",true],["ps3","PS3",true],["ps4","PS4",true],["ps5","PS5",true],["x360","Xbox 360",true],["n3ds","3DS",true],["pc","PC",false],["media","Media",false]];
