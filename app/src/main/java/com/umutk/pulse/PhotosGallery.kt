@@ -284,6 +284,9 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
     var results by rememberSaveable { mutableStateOf(false) }
     var q by rememberSaveable { mutableStateOf("") }
     var sel by remember { mutableStateOf(setOf<String>()) }
+    // the time zoom (Years, Months, Days, All) and the picture the next step opens at
+    var span by rememberSaveable { mutableIntStateOf(PhotoSpan.ALL) }
+    var spanAt by remember { mutableStateOf<Long?>(null) }
     var settings by rememberSaveable { mutableStateOf(false) }
     var confirmDel by remember { mutableStateOf(false) }
     val favs = PhotosPrefs.favs
@@ -351,6 +354,14 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
     val r = 0.dp // square tiles with thin gaps, as in Samsung's Gallery
     // the big title at the top of the pictures (Samsung's Gallery: "Pictures" large in the free space above the grid); the small one in the bar shows once it has scrolled away
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    LaunchedEffect(span, entries) {
+        val t = spanAt ?: return@LaunchedEffect
+        if (span != PhotoSpan.ALL) return@LaunchedEffect
+        val i = entries.indexOfFirst { it is Ph && it.date <= t + 86_400_000L && it.date >= t - 86_400_000L }.takeIf { it >= 0 } ?: return@LaunchedEffect
+        // the day's heading above it, and the big title before everything
+        gridState.scrollToItem((i - 1).coerceAtLeast(0) + (if (!results && sel.isEmpty() && visible.isNotEmpty()) 1 else 0))
+        spanAt = null
+    }
     val bigTitle = !results && sel.isEmpty() && !showAlbums && visible.isNotEmpty()
     val smallTitleA by animateFloatAsState(if (!bigTitle || gridState.firstVisibleItemIndex > 0) 1f else 0f, label = "smallTitle")
     val titleText = album ?: when (tab) { 1 -> tr("Albums", "Albümler"); 2 -> tr("Favorites", "Favoriler"); else -> tr("Pictures", "Resimler") }
@@ -418,6 +429,8 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                     visible.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         LIc(if (tab == 2) Icons.Outlined.FavoriteBorder else Icons.Outlined.PhotoLibrary, T.sub, 56.dp)
                     }
+                    span < PhotoSpan.ALL && tab == 0 && album == null && toks.isEmpty() && !results ->
+                        PhotoTimeline(visible, span, loc, spanAt, { span = it; spanAt = null }) { next, p -> spanAt = p.date; span = next }
                     else -> LazyVerticalGrid(GridCells.Fixed(cols), Modifier.fillMaxSize().pointerInput(Unit) {
                         // pinch: spread = fewer, bigger tiles; pinch in = more columns
                         awaitEachGesture {
@@ -429,7 +442,11 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                                     acc *= ev.calculateZoom()
                                     ev.changes.forEach { it.consume() }
                                     if (acc > 1.3f) { PhotosPrefs.cols = (PhotosPrefs.cols - 1).coerceAtLeast(2); acc = 1f; PhotosPrefs.save(ctx) }
-                                    else if (acc < .77f) { PhotosPrefs.cols = (PhotosPrefs.cols + 1).coerceAtMost(7); acc = 1f; PhotosPrefs.save(ctx) }
+                                    else if (acc < .77f) {
+                                        // past the smallest tiles the pinch goes on to the days, months and years (as on the iPhone)
+                                        if (PhotosPrefs.cols >= 7 && tab == 0 && album == null) { span = PhotoSpan.DAYS; spanAt = null; acc = 1f; break }
+                                        PhotosPrefs.cols = (PhotosPrefs.cols + 1).coerceAtMost(7); acc = 1f; PhotosPrefs.save(ctx)
+                                    }
                                 }
                             } while (ev.changes.any { it.pressed })
                         }
@@ -494,6 +511,8 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                 }
             }
         }
+        if (sel.isEmpty() && !results && !settings && !searchOpen && tab == 0 && album == null && l2nonEmpty(all)) PhotoSpanBar(span, { span = it; spanAt = null },
+            Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 16.dp, bottom = 94.dp))
         if (sel.isEmpty() && !results && !settings) PhotoSearchBar(searchOpen, q, { q = it }, { searchOpen = true }, { closeSearch() }, { if (q.isNotBlank()) results = true }, Modifier.align(Alignment.BottomCenter))
         if (settings) PhotosSettings { settings = false }
         playing?.let { v ->
@@ -780,3 +799,5 @@ internal fun SetColorDialog(title: String, colors: List<Color>, cur: Int, onPick
 /** Round colour dot shown as the value of an accent row. */
 @Composable
 internal fun ColorDot(c: Color) = Box(Modifier.size(24.dp).background(c, CircleShape).border(1.dp, T.line, CircleShape))
+
+private fun l2nonEmpty(l: List<Ph>?) = !l.isNullOrEmpty()
