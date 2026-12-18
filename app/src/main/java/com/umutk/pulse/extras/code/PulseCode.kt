@@ -202,5 +202,5 @@ object PulseCode {
         f.hidden.clear()
     }
 
-    fun readText(f: File): String? = runCatching { f.readText() }.getOrNull()
+    fun readText(f: File): String? = com.umutk.pulse.features.FileDecode.read(f)?.text
 }

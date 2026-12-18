@@ -291,7 +291,11 @@ fun CodeEditorDialog(file0: File, startEditing: Boolean = false, onClose: () -> 
     var project by remember { mutableStateOf(CodeProject.get(ctx)?.takeIf { file0.path.startsWith(it.path) }) }
     val src = remember(file) {
         // big logs and dumps open too (without colours); the saved file is told to the media store, so Files and other apps list it at once
-        CodeSource(file.name, { if (file.length() > 48_000_000L) null else PulseCode.readText(file) }, { body -> runCatching { file.writeText(body) }.isSuccess.also { if (it) runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(file.path), null, null) } } }, file.parent.orEmpty())
+        // read in the file's own encoding (UTF-16, Windows-1254 ...), Android's binary XML and binary plists as readable XML; saved back the same way
+        // (a binary file is never written over: its text goes to "name (text).ext" beside it)
+        val dec = arrayOfNulls<com.umutk.pulse.features.FileDecode.Decoded>(1)
+        CodeSource(file.name, { if (file.length() > 48_000_000L) null else com.umutk.pulse.features.FileDecode.read(file)?.also { dec[0] = it }?.text },
+            { body -> runCatching { com.umutk.pulse.features.FileDecode.write(file, body, dec[0]) }.getOrNull()?.also { out -> runCatching { android.media.MediaScannerConnection.scanFile(ctx, arrayOf(out.path), null, null) } } != null }, file.parent.orEmpty())
     }
     val tabs: @Composable () -> Unit = {
         if (open.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {

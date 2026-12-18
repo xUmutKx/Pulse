@@ -348,6 +348,23 @@
                 <data android:mimeType="application/x-lzma" />
                 <data android:mimeType="application/x-compressed-tar" />
             </intent-filter>
+            <!-- XML and JSON from another app (a manifest taken out of an APK, a saved API answer): the tree viewer of Files -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="text/xml" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="text/json" />
+                <data android:mimeType="text/x-json" />
+                <data android:mimeType="application/x-plist" />
+                <data android:mimeType="application/geo+json" />
+                <data android:mimeType="application/rss+xml" />
+                <data android:mimeType="application/atom+xml" />
+            </intent-filter>
             <!-- a file app or a download list that calls an archive a plain file (octet-stream, or no type): known by its name -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

@@ -58,6 +58,9 @@ class FilesActivity : MainActivity() {
             "application/x-bzip2" -> "bz2"
             "application/x-xz" -> "xz"
             "application/zstd", "application/x-zstd" -> "zst"
+            "application/json", "text/json", "text/x-json", "application/geo+json" -> "json"
+            "text/xml", "application/xml", "application/rss+xml", "application/atom+xml" -> "xml"
+            "application/x-plist" -> "plist"
             else -> "zip"
         }
         val name = if (name0.substringAfterLast('/').contains('.')) name0 else (name0.ifEmpty { "archive" } + "." + ext)
@@ -68,7 +71,12 @@ class FilesActivity : MainActivity() {
                 val d = java.io.File(cacheDir, "opened").apply { mkdirs() }
                 java.io.File(d, name.substringAfterLast('/')).also { out -> contentResolver.openInputStream(u)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
             }.getOrNull()
-            runOnUiThread { if (f != null && f.isFile) com.umutk.pulse.features.FilesLaunch.archive = f else com.umutk.pulse.features.FilesLaunch.opening = false }
+            // an archive is browsed; XML / JSON (and any other file) opens in Files' own viewer
+            runOnUiThread {
+                if (f != null && f.isFile && com.umutk.pulse.features.isArchiveFile(f)) com.umutk.pulse.features.FilesLaunch.archive = f
+                else if (f != null && f.isFile) com.umutk.pulse.features.FilesLaunch.file = f
+                else com.umutk.pulse.features.FilesLaunch.opening = false
+            }
         }.start()
     }
 
