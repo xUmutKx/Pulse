@@ -185,16 +185,7 @@ object MapNav {
         }.getOrNull()
     }
 
-    private fun overpass(q: String): String {
-        val c = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true
-        c.setRequestProperty("User-Agent", UA)
-        c.connectTimeout = 12000; c.readTimeout = 30000
-        try {
-            c.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
-            return c.inputStream.bufferedReader().use { it.readText() }
-        } finally { c.disconnect() }
-    }
+    private fun overpass(q: String): String = Overpass.query(q, 30000)
 
     private fun dist(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
         val r = 6371000.0; val dLat = Math.toRadians(bLat - aLat); val dLon = Math.toRadians(bLon - aLon)

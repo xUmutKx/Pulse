@@ -320,7 +320,14 @@ fun MapsHub(back: () -> Unit) {
             MapLayers.city(s, cityLayer, night || black || sourceId == "dark")
             // İstanbul's rail network under the route and the pins (kept a month on the phone)
             IstRail.init(ctx); IstRail.install(s, night || black || sourceId == "dark")
-            if (rail) scope.launch { runCatching { IstRail.load() }; runCatching { IstRail.show(s, true) } } else IstRail.show(s, false)
+            if (rail) scope.launch {
+                // until the whole network has come (only the built-in Marmaray so far), ask again a few times
+                for (k in 0 until 4) {
+                    runCatching { IstRail.load() }; runCatching { IstRail.show(s, true) }
+                    if (IstRail.full()) break
+                    kotlinx.coroutines.delay(95_000)
+                }
+            } else IstRail.show(s, false)
             s.addSource(GeoJsonSource("pulse-route", EMPTY))
             s.addSource(GeoJsonSource("pulse-me", EMPTY))
             s.addSource(GeoJsonSource("pulse-pin", EMPTY))

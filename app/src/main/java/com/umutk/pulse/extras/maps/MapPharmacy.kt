@@ -201,7 +201,7 @@ object Pharmacy {
     /** Every pharmacy OpenStreetMap knows within [km]: its name, place and whether it is open day and night. */
     private fun osmPharmacies(lat: Double, lon: Double, km: Int): List<Duty> {
         val q = "[out:json][timeout:40];nwr[\"amenity\"=\"pharmacy\"](around:${km * 1000},$lat,$lon);out center tags;"
-        val txt = http("https://overpass-api.de/api/interpreter", mapOf("Content-Type" to "application/x-www-form-urlencoded"), "data=" + URLEncoder.encode(q, "UTF-8"))
+        val txt = Overpass.query(q, 45000)
         val a = JSONObject(txt).optJSONArray("elements") ?: return emptyList()
         return (0 until a.length()).mapNotNull { i ->
             val e = a.getJSONObject(i); val t = e.optJSONObject("tags") ?: JSONObject()

@@ -133,7 +133,7 @@ object NavExtras {
             val use = (0 until (pts.size / step).toInt()).map { pts[(it * step).toInt()] } + listOf(pts.last())
             val line = use.joinToString(",") { "%.5f,%.5f".format(java.util.Locale.US, it[1], it[0]) }
             val q = "[out:json][timeout:25];node(around:${if (step > 1.5) 60 else 35},$line)[\"highway\"=\"speed_camera\"];out body;"
-            val els = JSONObject(post("https://overpass-api.de/api/interpreter", "data=" + URLEncoder.encode(q, "UTF-8"))).getJSONArray("elements")
+            val els = JSONObject(Overpass.query(q)).getJSONArray("elements")
             (0 until els.length()).map { els.getJSONObject(it) }.map { e ->
                 val lat = e.getDouble("lat"); val lon = e.getDouble("lon")
                 val lim = e.optJSONObject("tags")?.optString("maxspeed").orEmpty().filter { it.isDigit() }.toIntOrNull() ?: 0
