@@ -3,3 +3,4 @@ https://github.com/linuxmint/mint-y-icons
 Icons: CC BY-SA 4.0, Sam Hewitt and Alexey Varfolomeev (Moka / Paper / Mint-Y artwork).
 Package: GPL-3.0+, Clement Lefebvre and the Linux Mint team.
 Converted to PNG of 128 px at most and renamed for Pulse. Used by the launcher's Linux Mint look.
+Includes Cinnamon System Settings pictures (cs-themes, cs-panel, cs-workspaces, cs-startup-programs, cs-overview) from the same theme.

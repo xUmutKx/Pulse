@@ -45,7 +45,9 @@ fun LinuxSettingsManager(start: String = "") {
     val look = LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali"
     val d = distro(look)
     var page by remember { mutableStateOf(start) }
-    val bg = Color(0xFF1B1E24); val ink = Color(0xFFEDEDED); val dim = Color(0xFF9A9A9A); val tile = Color(0xFF262A32)
+    // Mint's System Settings are Mint-Y-Dark grey; the others keep the dark blue-grey
+    val mint = look == "linuxmint"
+    val bg = if (mint) Color(0xFF2B2B2B) else Color(0xFF1B1E24); val ink = Color(0xFFEDEDED); val dim = Color(0xFF9A9A9A); val tile = if (mint) Color(0xFF353535) else Color(0xFF262A32)
 
     @Composable fun Toggle(name: String, on: Boolean, set: (Boolean) -> Unit) {
         Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -77,7 +79,7 @@ fun LinuxSettingsManager(start: String = "") {
     Column(Modifier.fillMaxSize().background(bg)) {
         Row(Modifier.fillMaxWidth().background(d.panel.copy(alpha = 1f)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (page.isNotEmpty()) { Text("‹ " + tr("All Settings", "Tüm ayarlar"), color = d.accent, fontSize = 14.sp, modifier = Modifier.clickable { page = "" }.padding(end = 12.dp)) }
-            Text(tiles.firstOrNull { it.id == page }?.let { tr(it.en, it.trName) } ?: tr("Settings", "Ayarlar"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(tiles.firstOrNull { it.id == page }?.let { tr(it.en, it.trName) } ?: if (mint) tr("System Settings", "Sistem Ayarları") else tr("Settings", "Ayarlar"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
             when (page) {
@@ -92,7 +94,7 @@ fun LinuxSettingsManager(start: String = "") {
                                         else -> page = t.id
                                     }
                                 }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    FlatRemixIcon(t.flat, 40.dp)
+                                    FlatRemixIcon(if (mint) mintSettingsIcon(t.id, t.flat) else t.flat, 40.dp)
                                     Text(tr(t.en, t.trName), color = ink, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                                     Text(tr(t.enDesc, t.trDesc), color = dim, fontSize = 11.sp, maxLines = 2)
                                 }
