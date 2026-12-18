@@ -50,12 +50,16 @@ object KbOtp {
     private val near = Regex("(?i)(code|kod|otp|doğrulama|dogrulama|verification|onay|şifre|sifre|password|pin|tek kullanımlık|giriş|login|güvenlik|security)")
     private val digits = Regex("""(?<![0-9])([0-9]{4,8})(?![0-9])""")
 
+    /** The code in a message, or null: the same reading as Pulse Messages (a 123-456 code too), then any 4-8 digit number that is not a year. */
+    fun extract(text: String): String? {
+        if (!near.containsMatchIn(text)) return null
+        return runCatching { com.umutk.pulse.extras.messages.MsgCore.otp(text) }.getOrNull()?.takeIf { it.length in 4..8 && it.any(Char::isDigit) }
+            ?: digits.findAll(text).map { it.value }.firstOrNull { it.length in 4..8 && !(it.length == 4 && (it.startsWith("19") || it.startsWith("20"))) }
+    }
+
     fun onNotification(c: android.content.Context, pkg: String, text: String) {
         if (!KeyboardPrefs.otpCodes(c)) return
-        if (!near.containsMatchIn(text)) return
-        // the same reading as Pulse Messages (a 123-456 code too), then any 4-8 digit number that is not a year
-        val m = runCatching { com.umutk.pulse.extras.messages.MsgCore.otp(text) }.getOrNull()?.takeIf { it.length in 4..8 && it.any(Char::isDigit) }
-            ?: digits.findAll(text).map { it.value }.firstOrNull { it.length in 4..8 && !(it.length == 4 && (it.startsWith("19") || it.startsWith("20"))) } ?: return
+        val m = extract(text) ?: return
         take(m, System.currentTimeMillis(), pkg)
         // Pulse Messages and Pulse Keyboard can be two apps (or one of them inside Pulse): the code goes to the other one too
         for (p in KEYBOARDS) if (p != c.packageName) runCatching {
@@ -86,4 +90,42 @@ object KbOtp {
     @Volatile var listener: (() -> Unit)? = null
 
     fun fresh(): String? = code?.takeIf { System.currentTimeMillis() - at < 120_000L }
+
+    @Volatile private var readUpTo = 0L
+    /**
+     * The newest SMS in the phone's inbox (the last two minutes) read by the keyboard itself, so the code comes to the bar on its own
+     * whatever app receives the SMS and whether or not Pulse may read notifications. Needs the SMS permission; without it nothing happens.
+     */
+    fun fromInbox(c: android.content.Context): Boolean {
+        if (!KeyboardPrefs.otpCodes(c)) return false
+        if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return false
+        val since = maxOf(System.currentTimeMillis() - 120_000L, readUpTo)
+        return runCatching {
+            c.contentResolver.query(android.provider.Telephony.Sms.Inbox.CONTENT_URI, arrayOf("address", "body", "date"), "date > ?", arrayOf(since.toString()), "date DESC")?.use { cur ->
+                var hit = false
+                while (cur.moveToNext() && !hit) {
+                    val date = cur.getLong(2)
+                    val m = extract(cur.getString(1).orEmpty()) ?: continue
+                    if (m == code && date <= at) { hit = true; continue }
+                    take(m, date, cur.getString(0).orEmpty()); hit = true
+                    readUpTo = maxOf(readUpTo, date)
+                }
+                hit
+            } ?: false
+        }.getOrDefault(false)
+    }
+
+    /** While the keyboard is open, a new SMS is read as it lands (the other ways may be off). */
+    private var observer: android.database.ContentObserver? = null
+    fun watchInbox(c: android.content.Context, on: Boolean) {
+        val cr = c.contentResolver
+        if (!on) { observer?.let { runCatching { cr.unregisterContentObserver(it) } }; observer = null; return }
+        if (observer != null || !KeyboardPrefs.otpCodes(c)) return
+        if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val app = c.applicationContext
+        val o = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { Thread { fromInbox(app) }.start() }
+        }
+        runCatching { cr.registerContentObserver(android.provider.Telephony.Sms.CONTENT_URI, true, o); observer = o }
+    }
 }

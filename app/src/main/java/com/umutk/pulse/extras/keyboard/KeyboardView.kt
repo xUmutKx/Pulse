@@ -2452,11 +2452,11 @@ private fun familyIcon(id: String): ImageVector = when (id) {
 }
 
 /**
- * The "Text and art" page: a box for your own text, with every style of it below (a tap copies one), the picture-to-ASCII
+ * The "Text and art" page: a box for your own text, with every style of it below (a tap types it into the app's field), the picture-to-ASCII
  * tool, and the ASCII pictures, each drawn whole.
  */
 @Composable
-private fun TextAndArtPage(entries: List<Sign>, th: KbTheme, st: KbState) {
+private fun TextAndArtPage(entries: List<Sign>, th: KbTheme, st: KbState, act: KbActions) {
     val ctx = LocalContext.current
     // the keys of this keyboard write the text (the app's field is not touched), so the box only shows it
     val typed = st.artIn
@@ -2473,10 +2473,10 @@ private fun TextAndArtPage(entries: List<Sign>, th: KbTheme, st: KbState) {
                 .clickable(enabled = narrow) { st.artKeys = true }.padding(10.dp),
         )
         Box(Modifier.fillMaxWidth().height(16.dp), contentAlignment = Alignment.Center) {
-            if (copied != null) Text(tr("Copied", "Kopyalandı"), color = th.sub, fontSize = 12.sp)
+            if (copied != null) Text(tr("Added", "Eklendi"), color = th.sub, fontSize = 12.sp)
         }
         styles.forEach { (name, s) ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(th.special).clickable { copyArt(ctx, s); copied = s }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(th.special).clickable { act.insertArt(s); copied = s }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(s, color = th.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Clip, modifier = Modifier.weight(1f))
                 Text(name, color = th.sub, fontSize = 10.sp, maxLines = 1)
             }
@@ -2494,7 +2494,7 @@ private fun TextAndArtPage(entries: List<Sign>, th: KbTheme, st: KbState) {
             androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 entries.filter { it.name.startsWith("ascii art") }.forEach { sg ->
                     val art = sg.ch.replace("⏎", "\n")
-                    AsciiArtCell(art, th, Modifier.width(half)) { copyArt(ctx, art); copied = art }
+                    AsciiArtCell(art, th, Modifier.width(half)) { act.insertArt(art); copied = art }
                 }
             }
         }
@@ -2519,7 +2519,7 @@ private fun ArtKeysMode(th: KbTheme, st: KbState, act: KbActions, keyH: androidx
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 3.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             styles.forEach { (_, s) ->
-                Text(s, color = th.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(th.special).clickable { copyArt(ctx, s) }.padding(horizontal = 10.dp, vertical = 7.dp))
+                Text(s, color = th.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.clip(RoundedCornerShape(10.dp)).background(th.special).clickable { act.insertArt(s) }.padding(horizontal = 10.dp, vertical = 7.dp))
             }
         }
         KeysPanel(th, st, act, keyH)
@@ -2589,7 +2589,7 @@ private fun SymbolPage(th: KbTheme, act: KbActions, st: KbState, fams: List<Keyb
             if (on) st.artOn = true
             onDispose { if (on) st.artOn = false }
         }
-        if (textArt) TextAndArtPage(subs.getOrNull(sub)?.second.orEmpty(), th, st)
+        if (textArt) TextAndArtPage(subs.getOrNull(sub)?.second.orEmpty(), th, st, act)
         else if (wide) androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
             // a long preset is shrunk to the width of the keyboard, so every one shows whole
             val room = maxWidth - 12.dp

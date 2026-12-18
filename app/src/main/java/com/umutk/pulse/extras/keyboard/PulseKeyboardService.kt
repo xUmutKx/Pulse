@@ -1191,6 +1191,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onDestroy() {
         KbOtp.listener = null
+        KbOtp.watchInbox(this, false)
         runCatching { unregisterReceiver(KbOtp.receiver) }
         runCatching { unregisterReceiver(videoPlaybackReceiver) }
         CtsGuard.restore(this)
@@ -1523,6 +1524,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val perfT0 = SystemClock.elapsedRealtime()
         // a code that comes while the keyboard is open goes into the bar at once
         KbOtp.listener = { if (currentInputConnection != null) { updateSuggestions() } }
+        // the keyboard reads a fresh SMS code itself too (the SMS may land in another app, with Pulse unable to see its notification)
+        KbOtp.watchInbox(this, true)
+        if (KeyboardPrefs.otpOn) scope.launch(Dispatchers.IO) { KbOtp.fromInbox(applicationContext) }
         KeyboardPrefs.videoPlaying = KeyboardPrefs.readVideoPlayback(this)
         if (!restarting) shownAt = android.os.SystemClock.uptimeMillis()
         // the phone's colours again (a new wallpaper changes them) for the "System colours" tone
@@ -3755,6 +3759,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         finishWord("", false)
         c.commitText(s, 1)
         lastWasSpace = false
+    }
+
+    override fun insertArt(s: String) {
+        val c = currentInputConnection ?: return
+        finishWord("", false)
+        // the text box of the page is emptied, so the next text starts fresh; the page stays open
+        c.commitText(s, 1); st.artIn = ""; lastWasSpace = false; afterText()
     }
 
     override fun paste(s: String) {

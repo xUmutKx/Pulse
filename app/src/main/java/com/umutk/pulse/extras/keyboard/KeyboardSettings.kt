@@ -751,6 +751,18 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 }
             }
             Switch(tr("Hybrid correction", "Hibrit düzeltme"), tr("Adds WM Keyboard's rules: acronyms and codes are left alone, a held-down letter (helllo) and a missed space (twowords) are mended", "WM Keyboard'ın kurallarını ekler: kısaltmalara ve kodlara dokunmaz, basılı kalan harfi (merhabaaa) ve unutulan boşluğu (ikikelime) düzeltir"), KeyboardPrefs.hybridFix) { KeyboardPrefs.hybridFix = it; save() }
+            // one-time codes: the bar shows a fresh SMS code by itself; the keyboard reads the newest SMS for it (the SMS permission)
+            val smsAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { }
+            Switch(tr("SMS codes in the bar", "SMS kodları çubukta"), tr("A code that came in the last two minutes waits at the right of the bar", "Son iki dakikada gelen kod çubuğun sağında bekler"), KeyboardPrefs.otpOn) {
+                KeyboardPrefs.otpOn = it; save()
+                if (it && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    runCatching { smsAsk.launch(arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.RECEIVE_SMS)) }
+            }
+            if (KeyboardPrefs.otpOn && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.sub.copy(alpha = .12f))
+                    .clickable { runCatching { smsAsk.launch(arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.RECEIVE_SMS)) } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Allow reading SMS for the codes", "Kodlar için SMS okuma izni ver"), color = T.text, fontSize = 14.sp)
+                }
             Switch(tr("Clean copied links", "Kopyalanan linkleri temizle"), tr("Trackers (utm, fbclid, gclid, si …) are taken out of a copied link", "Kopyalanan linkten izleyiciler (utm, fbclid, gclid, si …) çıkarılır"), KeyboardPrefs.cleanLinks) { KeyboardPrefs.cleanLinks = it; save() }
             Switch(tr("Quick paste from every folder", "Her klasörden hızlı yapıştır"), tr("New pictures and files of any folder wait in the bar", "Herhangi bir klasördeki yeni resim ve dosyalar çubukta bekler"), KeyboardPrefs.pasteAllFolders) { KeyboardPrefs.pasteAllFolders = it; save() }
             if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED) Switch(tr("Secure Folder screenshots (root)", "Güvenli Klasör ekran görüntüleri (root)"),

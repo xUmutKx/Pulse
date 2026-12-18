@@ -225,6 +225,8 @@ interface KbActions {
     fun emoji(e: String)
     /** Types [s] as it is, without touching the word before it (the emoji page's space bar types the invisible "ㅤ"). */
     fun typeRaw(s: String) {}
+    /** A styled text or an ASCII picture from the text-and-art page, typed into the app's field (never the clipboard). */
+    fun insertArt(s: String) { paste(s) }
     fun paste(s: String)
     fun glide(letters: String)
     fun extraKey(id: String)

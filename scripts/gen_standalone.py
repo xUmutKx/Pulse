@@ -52,7 +52,9 @@ apps.append(("core", "IconDefault", NAMES["core"]))
 P = "android.permission."
 GROUPS = {
     "storage": [P + x for x in ("READ_EXTERNAL_STORAGE", "READ_MEDIA_IMAGES", "READ_MEDIA_AUDIO", "READ_MEDIA_VIDEO", "MANAGE_EXTERNAL_STORAGE")],
-    "sms": [P + x for x in ("READ_SMS", "SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH", "WRITE_SMS")],
+    "sms": [P + x for x in ("SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH", "WRITE_SMS")],
+    # reading the inbox only (the keyboard shows a fresh one-time code in its bar), without becoming an SMS app
+    "sms_read": [P + "READ_SMS"],
     "call": [P + "CALL_PHONE", P + "READ_CALL_LOG"],
     "contacts": [P + "READ_CONTACTS", P + "WRITE_CONTACTS"],
     "calendar": [P + "READ_CALENDAR", P + "WRITE_CALENDAR"],
@@ -78,17 +80,17 @@ COMPONENTS = {
 ALL_SENSITIVE = set(GROUPS) | set(COMPONENTS)
 KEEP = {  # the groups each app keeps (everything else of the lists above is taken out)
     "files": {"storage", "install", "packages", "shizuku", "usage"}, "photos": {"storage", "wallpaper"}, "calendar": {"calendar"}, "contacts": {"contacts", "call"},
-    "messages": {"sms", "contacts"}, "music": {"storage", "bluetooth", "listen_lyrics"}, "video": {"storage", "overlay"}, "ytx": {"install"},
+    "messages": {"sms", "sms_read", "contacts"}, "music": {"storage", "bluetooth", "listen_lyrics"}, "video": {"storage", "overlay"}, "ytx": {"install"},
     "code": {"storage"}, "terminal": {"storage", "shizuku"}, "ebook": {"storage"}, "office": {"storage"}, "paint": {"storage"}, "palette": {"storage", "wallpaper"},
     "weather": {"location"}, "voice": {"mic", "storage"}, "screenrec": {"mic", "overlay", "storage", "shizuku"}, "whitenoise": set(), "notes": set(), "bookmarks": set(), "clock": {"overlay"},
-    "keyboard": {"mic", "camera", "storage", "contacts", "a11y_keyboard", "listen_count", "shizuku"},  # shizuku: keeps Pulse Keyboard the default (ime set through root or Shizuku)
+    "keyboard": {"mic", "camera", "storage", "contacts", "a11y_keyboard", "listen_count", "shizuku", "sms_read"},  # shizuku: keeps Pulse Keyboard the default (ime set through root or Shizuku)
     "launcher": {"overlay", "usage", "packages", "contacts", "calendar", "storage", "listen_count", "listen_island", "secure", "dnd", "bluetooth", "location", "shizuku", "call"},
     "island": {"overlay", "listen_island", "bluetooth"}, "notifhist": {"listen_hist"}, "gamehub": {"usage", "overlay", "packages", "shizuku", "storage"},
     "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage"}, "browser": {"storage"}, "tempmail": set(),
     "extrastore": {"install", "packages"}, "camera": {"camera", "mic", "storage"}, "maps": {"location", "storage"}, "calculator": set(), "blackout": {"a11y_blackout", "usage", "shizuku", "overlay", "packages", "secure", "dnd"},
     "panels": {"a11y_panels", "usage", "packages", "contacts", "call", "bluetooth", "secure", "dnd"},
     # Pulse Core: the main app (task manager, settings, toolkit, App lock, cleaner) without the extra apps: no messages, calls, contacts or calendar
-    "core": ALL_SENSITIVE - {"sms", "call", "contacts", "calendar"},
+    "core": ALL_SENSITIVE - {"sms", "sms_read", "call", "contacts", "calendar"},
 }
 
 # ---- the components of the other apps ------------------------------------------------------------------------------------------------------------------------------
