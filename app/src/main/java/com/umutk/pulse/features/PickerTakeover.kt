@@ -22,6 +22,8 @@ object PickerTakeover {
     private val MEDIA_PKGS = listOf("com.google.android.providers.media.module", "com.android.providers.media.module", "com.android.providers.media")
     private val KNOWN = listOf("com.android.documentsui.picker.PickActivity")
     private const val ALIAS = "com.umutk.pulse.FilePickOpenDoc"
+    /** The photo picker's request (PICK_IMAGES) on its own alias: the phone's picker hides every app that answers it from its side list. */
+    private const val PHOTOS = "com.umutk.pulse.FilePickPhotos"
     private const val KEY = "picker_takeover"
     private const val OFF_LIST = "picker_takeover_off"
 
@@ -35,18 +37,39 @@ object PickerTakeover {
     fun autoOnce(c: Context) {
         val app = c.applicationContext
         val prefs = com.umutk.pulse.filesPrefs(app)
-        // on by default: turned on once (also for those who had it off before 2.7.5); after that only the switch changes it
-        if (prefs.getBoolean(DEFAULT_DONE, false) || (prefs.getBoolean(KEY, false) && saved(app).isNotEmpty())) return
         if (busy) return
         busy = true
         Thread {
             runCatching {
-                if (com.umutk.pulse.Shell.root == null) com.umutk.pulse.Shell.detectRoot()
-                if (com.umutk.pulse.Shell.root != true) return@runCatching
-                if (set(app, true).isEmpty()) prefs.edit().putBoolean(DEFAULT_DONE, true).apply()
+                // on by default: turned on once (also for those who had it off before 2.7.5); after that only the switch changes it
+                if (!prefs.getBoolean(DEFAULT_DONE, false) && !(prefs.getBoolean(KEY, false) && saved(app).isNotEmpty())) {
+                    if (com.umutk.pulse.Shell.root == null) com.umutk.pulse.Shell.detectRoot()
+                    if (com.umutk.pulse.Shell.root == true && set(app, true).isEmpty()) prefs.edit().putBoolean(DEFAULT_DONE, true).apply()
+                }
+                heal(app)
             }
             busy = false
         }.start()
+    }
+
+    /**
+     * Keeps Pulse Files in the phone's own picker. While Pulse's photo alias is on, the phone's picker counts Pulse as a photo picker and
+     * leaves it out of its side list (no "open in the app" arrow, and the app row vanishes). That alias belongs on only while the phone's picker
+     * really is off. An update of the phone can turn its picker back on behind the switch's back: with root the switch is put through again,
+     * without root the photo alias goes off, so Pulse Files is listed in the phone's picker once more.
+     */
+    private fun heal(c: Context) {
+        val pm = c.packageManager
+        val photosOn = runCatching { pm.getComponentEnabledSetting(ComponentName(c, PHOTOS)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }.getOrDefault(false)
+        if (!on(c)) {
+            // the switch is off: no alias of the takeover stays on (an older Pulse left the photo request on the document alias)
+            if (photosOn || runCatching { pm.getComponentEnabledSetting(ComponentName(c, ALIAS)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }.getOrDefault(false)) alias(c, false)
+            return
+        }
+        if (targets(c).isEmpty()) { if (!photosOn) alias(c, true); return }
+        if (com.umutk.pulse.Shell.root == null) com.umutk.pulse.Shell.detectRoot()
+        if (com.umutk.pulse.Shell.root == true && set(c, true).isEmpty()) return
+        photo(c, false)
     }
 
     @Volatile private var busy = false
@@ -97,8 +120,16 @@ object PickerTakeover {
         return out.filter { running(pm, it) }
     }
 
-    private fun alias(c: Context, on: Boolean) = runCatching {
-        c.packageManager.setComponentEnabledSetting(ComponentName(c, ALIAS),
+    private fun alias(c: Context, on: Boolean) {
+        runCatching {
+            c.packageManager.setComponentEnabledSetting(ComponentName(c, ALIAS),
+                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+        }
+        photo(c, on)
+    }
+
+    private fun photo(c: Context, on: Boolean) = runCatching {
+        c.packageManager.setComponentEnabledSetting(ComponentName(c, PHOTOS),
             if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
     }
 

@@ -149,6 +149,8 @@ def core_only(i, tag, n):
         return base not in OWN_WIDGETS.get(i, set())
     return False
 
+# components an app keeps though its own code never names them: Pulse Files serves the storage to the phone's own picker ("Open from" list)
+OWN_EXTRA = {"files": {"com.umutk.pulse.PulseDocsProvider"}}
 INFRA = {"com.umutk.pulse.StandaloneSetupActivity", "androidx.core.content.FileProvider", "com.umutk.pulse.features.share.PulseShareProvider"}
 import glob
 def app_text(i):
@@ -163,7 +165,7 @@ def kept_by_group(i):
     return {n for g in KEEP.get(i, set()) for _, n in COMPONENTS.get(g, [])}
 def core_root(i, tag, n):
     """True when the component is Pulse Core's own and an app on its own has no use for it: left in, it would keep the whole of Core in the app."""
-    if i == "core" or n in INFRA or n in kept_by_group(i): return False
+    if i == "core" or n in INFRA or n in kept_by_group(i) or n in OWN_EXTRA.get(i, set()): return False
     base = n.split(".")[-1]
     if tag == "activity-alias":
         t = ALIAS_TARGET.get(n)

@@ -757,7 +757,6 @@
         <receiver android:name="com.umutk.pulse.widgets.WeatherAllWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.blackout.HookReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.blackout.BlackOutBoot" tools:node="remove" />
-        <provider android:name="com.umutk.pulse.PulseDocsProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.OfficeRecentProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />

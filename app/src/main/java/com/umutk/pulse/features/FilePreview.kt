@@ -40,10 +40,19 @@ object FilePreviews {
     private val miss = HashSet<String>()
     @OptIn(ExperimentalCoroutinesApi::class) private val io: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(2)
 
-    val OFFICE = setOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "dotx")
-    fun supports(e: String) = e == "pdf" || e in OFFICE || e == "apk" || e == "xapk" || e in VIDEO || e in AUDIO
-    val VIDEO = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v")
-    val AUDIO = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav")
+    val OFFICE = setOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "dotx", "docm", "xlsm", "pptm", "potx", "ppsx")
+    /** App bundles that carry their icon as a picture inside (XAPK, APKM, SAI's APKS). */
+    val BUNDLES = setOf("xapk", "apkm", "apks")
+    /** Comic archives: their first picture. */
+    val COMICS = setOf("cbz")
+    fun supports(e: String) = e == "pdf" || e in OFFICE || e == "apk" || e in BUNDLES || e in VIDEO || e in AUDIO || e == "epub" || e in COMICS
+    val VIDEO = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "3g2", "m4v", "mts", "m2ts", "flv", "wmv", "mpg", "mpeg", "ogv")
+    val AUDIO = setOf("mp3", "m4a", "m4b", "aac", "flac", "ogg", "oga", "opus", "wav", "wma", "alac", "aiff", "aif", "ape", "wv", "dsf", "mka")
+
+    private val PIC = Regex("""\.(jpe?g|png|webp|gif|bmp)$""", RegexOption.IGNORE_CASE)
+
+    /** The same picture as [load], waited for (the documents provider answers the phone's picker from a worker thread). */
+    fun loadNow(ctx: Context, f: File): Bitmap? = if (f.isDirectory || !supports(f.extension.lowercase())) null else kotlinx.coroutines.runBlocking { load(ctx, f) }
 
     private fun key(f: File) = MessageDigest.getInstance("MD5").digest("v2|${f.path}|${f.lastModified()}|${f.length()}".toByteArray()).joinToString("") { "%02x".format(it) }
     fun cached(f: File): Bitmap? = mem.get(key(f))
@@ -81,9 +90,14 @@ object FilePreviews {
                 val en = listOf("docProps/thumbnail.jpeg", "docProps/thumbnail.jpg", "docProps/thumbnail.png", "Thumbnails/thumbnail.png").firstNotNullOfOrNull { z.getEntry(it) } ?: return null
                 z.getInputStream(en).use { android.graphics.BitmapFactory.decodeStream(it) }?.let { scaled(it) }
             }
-            e == "xapk" -> java.util.zip.ZipFile(f).use { z ->
-                val en = z.getEntry("icon.png") ?: return null
+            e in BUNDLES -> java.util.zip.ZipFile(f).use { z ->
+                val en = listOf("icon.png", "icon.webp", "icon.jpg").firstNotNullOfOrNull { z.getEntry(it) } ?: return null
                 z.getInputStream(en).use { android.graphics.BitmapFactory.decodeStream(it) }?.let { scaled(it) }
+            }
+            e == "epub" -> java.util.zip.ZipFile(f).use { z -> epubCover(z)?.let { en -> z.getInputStream(en).use { small(it.readBytes()) } } }
+            e in COMICS -> java.util.zip.ZipFile(f).use { z ->
+                val en = z.entries().asSequence().filter { !it.isDirectory && PIC.containsMatchIn(it.name) && !it.name.substringAfterLast('/').startsWith(".") }.minByOrNull { it.name.lowercase() } ?: return null
+                z.getInputStream(en).use { small(it.readBytes()) }
             }
             e == "apk" -> {
                 val pm = ctx.packageManager
@@ -103,6 +117,37 @@ object FilePreviews {
             }
             else -> null
         }
+    }
+
+    /** A picture read at about the preview's size (a book cover or a comic page can be many megapixels). */
+    private fun small(bytes: ByteArray): Bitmap? {
+        val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
+        var ss = 1
+        while (maxOf(o.outWidth, o.outHeight) / (ss * 2) >= PX) ss *= 2
+        return android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, android.graphics.BitmapFactory.Options().apply { inSampleSize = ss })?.let { scaled(it) }
+    }
+
+    /** An EPUB's cover: the picture its package file names as the cover, else the first picture whose name says cover. */
+    private fun epubCover(z: java.util.zip.ZipFile): java.util.zip.ZipEntry? {
+        val container = z.getEntry("META-INF/container.xml")?.let { en -> z.getInputStream(en).use { String(it.readBytes()) } }
+        val opfPath = container?.let { Regex("""full-path\s*=\s*"([^"]+)"""").find(it)?.groupValues?.get(1) }
+        val opf = opfPath?.let { z.getEntry(it) }?.let { en -> z.getInputStream(en).use { String(it.readBytes()) } }
+        if (opf != null && opfPath != null) {
+            val base = opfPath.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+            val items = Regex("""<item\b[^>]*>""").findAll(opf).map { it.value }.toList()
+            fun attr(tag: String, n: String) = Regex("""\b$n\s*=\s*"([^"]*)"""").find(tag)?.groupValues?.get(1)
+            // EPUB 3: properties="cover-image"; EPUB 2: <meta name="cover" content="the item's id">
+            val coverId = Regex("""<meta\b[^>]*name\s*=\s*"cover"[^>]*>""").find(opf)?.value?.let { attr(it, "content") }
+            val item = items.firstOrNull { attr(it, "properties")?.split(' ')?.contains("cover-image") == true }
+                ?: coverId?.let { id -> items.firstOrNull { attr(it, "id") == id } }
+            item?.let { attr(it, "href") }?.let { href ->
+                val path = java.net.URLDecoder.decode(base + href, "UTF-8")
+                val norm = java.io.File("/" + path).normalize().path.removePrefix("/")
+                (z.getEntry(norm) ?: z.getEntry(path))?.let { return it }
+            }
+        }
+        return z.entries().asSequence().filter { !it.isDirectory && PIC.containsMatchIn(it.name) && it.name.contains("cover", true) }.firstOrNull()
     }
 }
 
@@ -128,12 +173,18 @@ private fun badgeOf(f: File): Badge? {
         "xls", "xlsx", "ods", "csv", "tsv" -> Badge(Color(0xFF1E7145), Icons.Outlined.TableChart)
         "ppt", "pptx", "odp" -> Badge(Color(0xFFD24726), Icons.Outlined.Slideshow)
         "txt", "md", "log", "lrc" -> Badge(Color(0xFF757575), Icons.Outlined.Notes)
-        "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "jar" -> Badge(Color(0xFF8D6E63), Icons.Outlined.FolderZip)
-        "mp3", "m4a", "aac", "wav", "flac", "ogg", "opus", "wma" -> Badge(Color(0xFF8E44AD), Icons.Outlined.MusicNote)
-        "mp4", "mkv", "webm", "avi", "mov", "3gp", "m4v" -> Badge(Color(0xFFE91E63), Icons.Outlined.PlayArrow)
-        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "svg" -> Badge(Color(0xFF00897B), Icons.Outlined.Image)
+        "zip", "rar", "7z", "tar", "gz", "bz2", "xz", "jar", "zst", "lz4", "tgz", "cab" -> Badge(Color(0xFF8D6E63), Icons.Outlined.FolderZip)
+        "mp3", "m4a", "m4b", "aac", "wav", "flac", "ogg", "oga", "opus", "wma", "alac", "aiff", "aif", "ape", "wv", "dsf", "mka", "amr", "mid", "midi" -> Badge(Color(0xFF8E44AD), Icons.Outlined.MusicNote)
+        "mp4", "mkv", "webm", "avi", "mov", "3gp", "3g2", "m4v", "mts", "m2ts", "flv", "wmv", "mpg", "mpeg", "ogv" -> Badge(Color(0xFFE91E63), Icons.Outlined.PlayArrow)
+        "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "avif", "svg", "ico", "tif", "tiff", "dng", "raw" -> Badge(Color(0xFF00897B), Icons.Outlined.Image)
         "apk", "apks", "xapk", "apkm" -> Badge(Color(0xFF3DDC84), Icons.Outlined.Android)
-        "json", "xml", "html", "js", "kt", "java", "py", "sh", "css", "yml", "yaml" -> Badge(Color(0xFF455A64), Icons.Outlined.Code)
+        "json", "xml", "html", "htm", "js", "ts", "kt", "kts", "java", "py", "sh", "css", "yml", "yaml", "c", "cpp", "h", "rs", "go", "toml", "ini", "conf", "gradle", "sql", "php", "rb", "lua", "bat", "ps1" -> Badge(Color(0xFF455A64), Icons.Outlined.Code)
+        "epub", "mobi", "azw", "azw3", "fb2", "djvu", "cbz", "cbr" -> Badge(Color(0xFF6D4C41), Icons.Outlined.Book)
+        "ttf", "otf", "woff", "woff2" -> Badge(Color(0xFF5E35B1), Icons.Outlined.TextFields)
+        "iso", "img" -> Badge(Color(0xFF546E7A), Icons.Outlined.Album)
+        "vcf" -> Badge(Color(0xFF1E88E5), Icons.Outlined.Person)
+        "ics" -> Badge(Color(0xFF1E88E5), Icons.Outlined.Event)
+        "torrent" -> Badge(Color(0xFF43A047), Icons.Outlined.Download)
         else -> null
     }
 }
