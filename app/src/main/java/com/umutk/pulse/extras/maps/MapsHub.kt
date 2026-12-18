@@ -198,6 +198,7 @@ fun MapsHub(back: () -> Unit) {
     var airOn by remember { mutableStateOf(sp.getBoolean("air", false)) }   // air quality and pollen where the map is
     var reportTick by remember { mutableIntStateOf(0) }   // a mark of the person's own was added: the works layer is drawn again
     var reporting by remember { mutableStateOf(false) }
+    var cardsOpen by remember { mutableStateOf(false) }   // the transit cards panel (NFC)
     var measuring by remember { mutableStateOf(false) }   // measure distance: each tap on the map adds a point
     val measure = remember { mutableStateListOf<LatLng>() }
     var listsOpen by remember { mutableStateOf(false) }   // the place card's list chooser
@@ -835,6 +836,7 @@ fun MapsHub(back: () -> Unit) {
                         Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply(); ParkReminder.cancel(ctx) }
                     }
                     Item({ MapGlyph("cone", ink, 20.dp) }, tr("Report on the road", "Yolda bildir"), reporting) { reporting = !reporting }
+                    Item({ MapGlyph("card", ink, 20.dp) }, tr("Transit cards", "Ulaşım kartları"), cardsOpen) { cardsOpen = !cardsOpen; if (cardsOpen) { place = null; route = null } }
                     Item({ MapGlyph("ruler", ink, 20.dp) }, tr("Measure distance", "Mesafe ölç"), measuring) { measuring = !measuring; measure.clear(); if (measuring) { place = null; route = null; saveMsg = tr("Tap the map to add points", "Noktaları eklemek için haritaya dokun") } }
                     Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
                 }
@@ -1478,6 +1480,7 @@ fun MapsHub(back: () -> Unit) {
             }
             Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { reporting = false }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
         }
+        if (cardsOpen) TransitCards.Sheet(glass, ink, T.accent, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(10.dp)) { cardsOpen = false }
         if (showPharm) PharmacySheet(style, amoled, me?.let { it.latitude to it.longitude }, map?.cameraPosition?.target?.let { it.latitude to it.longitude },
             visible = place == null && route == null && !showBus, modifier = Modifier.align(Alignment.BottomCenter), onList = { pharms = it },
             open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
