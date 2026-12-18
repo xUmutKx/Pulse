@@ -56,8 +56,10 @@ object VoiceStore {
         val out = mutableListOf<Recording>()
         val proj = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.SIZE)
-        c.contentResolver.query(collection, proj, "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ? OR ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
-            arrayOf("Recordings/%", "$OLD_FOLDER/%"),
+        // only the recorder's own takes: the phone's call recordings (Recordings/Call, "Call Name_…") and other apps' subfolders stay out
+        val rp = MediaStore.Audio.Media.RELATIVE_PATH
+        c.contentResolver.query(collection, proj, "($rp = ? OR $rp = ? OR $rp = ? OR $rp = ?) AND ${MediaStore.Audio.Media.DISPLAY_NAME} NOT LIKE ?",
+            arrayOf("Recordings/", "Recordings", "$OLD_FOLDER/", OLD_FOLDER, "Call %"),
             "${MediaStore.Audio.Media.DATE_ADDED} DESC")?.use { cur ->
             while (cur.moveToNext()) {
                 out += Recording(ContentUris.withAppendedId(collection, cur.getLong(0)), cur.getString(1).orEmpty(),
