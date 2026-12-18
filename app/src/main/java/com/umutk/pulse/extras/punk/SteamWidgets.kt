@@ -28,7 +28,9 @@ import java.io.File
  * Three widgets in the look of the Steam client, each also in Material:
  * - Steam sales: the wishlist games on sale first, then Steam's own specials, with the cut and the price;
  * - play time: the hours of the Steam games (the list from SteamDB) and of the games on the phone (from Android's usage data), most played first;
- * - my games: the phone's games, last played first, one tap starts the game; the count of the Steam library beside the title.
+ * - my games: the phone's games, last played first, one tap starts the game; the count of the Steam library beside the title;
+ * - wishlist: the wishlist as the Steam app shows it, with the price and the cut, one tap opens the page;
+ * - recent: the library's "recent" shelf, the apps opened from the store last, one tap starts the app.
  */
 class SalesWidget : PunkWidget("sales", false)
 class SalesMaterialWidget : PunkWidget("sales", true)
@@ -36,6 +38,10 @@ class PlaytimeWidget : PunkWidget("playtime", false)
 class PlaytimeMaterialWidget : PunkWidget("playtime", true)
 class GamesWidget : PunkWidget("games", false)
 class GamesMaterialWidget : PunkWidget("games", true)
+class WishlistWidget : PunkWidget("wishlist", false)
+class WishlistMaterialWidget : PunkWidget("wishlist", true)
+class RecentWidget : PunkWidget("recent", false)
+class RecentMaterialWidget : PunkWidget("recent", true)
 
 object SteamWidgets {
     private fun p(c: Context) = c.getSharedPreferences("punk", Context.MODE_PRIVATE)
@@ -67,6 +73,50 @@ object SteamWidgets {
         steamGames(c).sortedByDescending { it.minutes }.take(4).forEach { fetchCapsule(c, it.appId) }
         PunkWidgets.refresh(c)
     }
+
+    /** Keeps the wishlist for its widget (the store calls it when the list changes or the catalog is read) and fetches its pictures. */
+    fun saveWish(c: Context, items: List<AppItem>) {
+        val rows = items.take(8)
+        p(c).edit().putString("w_wish", rows.joinToString("\n") { a ->
+            listOf(a.pkg, a.name, a.icon.orEmpty(), a.price, a.origPrice, a.discount).joinToString("\t") { it.toString().replace('\t', ' ').replace('\n', ' ') }
+        }).putInt("w_wish_n", items.size).apply()
+        Thread {
+            runCatching { PunkWidgets.refresh(c) }
+            rows.forEach { a -> a.pkg.removePrefix("steam:").toLongOrNull()?.takeIf { a.pkg.startsWith("steam:") }?.let { fetchCapsule(c, it) } ?: a.icon?.let { fetchIcon(c, it) } }
+            runCatching { PunkWidgets.refresh(c) }
+        }.start()
+    }
+
+    private class Wish(val pkg: String, val name: String, val icon: String, val price: String, val was: String, val cut: Int)
+    private fun wishes(c: Context): List<Wish> = (p(c).getString("w_wish", "") ?: "").lines().mapNotNull { l ->
+        val f = l.split('\t').takeIf { it.size == 6 } ?: return@mapNotNull null
+        Wish(f[0], f[1], f[2], f[3], f[4], f[5].toIntOrNull() ?: 0)
+    }
+
+    private fun iconFile(c: Context, url: String) = File(capDir(c), "i" + Integer.toHexString(url.hashCode()) + ".png")
+    /** An app's icon from its list, kept a week (the widget cannot load pictures itself). */
+    private fun fetchIcon(c: Context, url: String) = runCatching {
+        if (!url.startsWith("https://")) return@runCatching
+        val f = iconFile(c, url)
+        if (f.isFile && System.currentTimeMillis() - f.lastModified() < 7 * 86_400_000L) return@runCatching
+        http.newCall(okhttp3.Request.Builder().url(url).build()).execute().use { r ->
+            if (r.isSuccessful) r.body?.bytes()?.takeIf { it.size in 100..400_000 }?.let { f.writeBytes(it) }
+        }
+    }
+    private fun iconPic(c: Context, url: String): Bitmap? = runCatching { iconFile(c, url).takeIf { url.isNotBlank() && it.isFile }?.let { BitmapFactory.decodeFile(it.path) } }.getOrNull()
+
+    /** A square icon set in the middle of the wide tile, so it is not cut to a strip. */
+    private fun fit(b: Bitmap?): Bitmap? {
+        if (b == null) return null
+        val out = Bitmap.createBitmap(192, 72, Bitmap.Config.ARGB_8888)
+        val side = 60
+        android.graphics.Canvas(out).drawBitmap(b, null, android.graphics.Rect((192 - side) / 2, 6, (192 + side) / 2, 6 + side), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+        return out
+    }
+
+    /** The real package of a store entry (a GitHub entry names its repository). */
+    private fun realPkg(c: Context, pkg: String): String =
+        if (pkg.startsWith("gh:")) GitHubRepo.knownReal(pkg.removePrefix("gh:")) ?: p(c).getString("ghreal_$pkg", null) ?: pkg else pkg
 
     private fun sales(c: Context): List<Sale> = (p(c).getString("w_sales", "") ?: "").lines().mapNotNull { l ->
         val f = l.split('\t').takeIf { it.size == 6 } ?: return@mapNotNull null
@@ -170,16 +220,43 @@ object SteamWidgets {
                 rows = all.take(4).mapIndexed { i, (g, name, min) ->
                     if (g is SteamLink.Game) Row(capsule(c, g.appId), name, "Steam", hours(min), Color.TRANSPARENT, true, openStore(c, 400 + i, "punkstore://app/steam:${g.appId}"))
                     else { val pg = g as PhoneGame
-                        Row(appIcon(c, pg.pkg), name, t("Telefon", "Phone"), hours(min), Color.TRANSPARENT, false, launch(c, 400 + i, pg.pkg)) }
+                        Row(fit(appIcon(c, pg.pkg)), name, t("Telefon", "Phone"), hours(min), Color.TRANSPARENT, false, launch(c, 400 + i, pg.pkg)) }
                 }
                 empty = t("Steam hesabını bağla ya da kullanım erişimi ver", "Link Steam or allow usage access")
+            }
+            "wishlist" -> {
+                v.setTextViewText(R.id.punk_wl_title, t("İSTEK LİSTESİ", "WISHLIST"))
+                val n = p(c).getInt("w_wish_n", 0)
+                if (n > 0) v.setTextViewText(R.id.punk_wl_right, t("$n öğe", "$n items"))
+                rows = wishes(c).take(4).mapIndexed { i, w ->
+                    val steamId = w.pkg.removePrefix("steam:").toLongOrNull()?.takeIf { w.pkg.startsWith("steam:") }
+                    val img = steamId?.let { capsule(c, it) } ?: fit(iconPic(c, w.icon) ?: appIcon(c, realPkg(c, w.pkg)))
+                    val price = when { w.cut > 0 && w.was.isNotBlank() -> "${w.was} → ${w.price}"; w.price.isNotBlank() -> w.price; steamId != null -> "Steam"; else -> t("Ücretsiz", "Free") }
+                    Row(img, w.name, price, if (w.cut > 0) "-${w.cut}%" else "", if (w.cut > 0) green else Color.TRANSPARENT, steamId != null,
+                        openStore(c, 600 + i, "punkstore://app/${w.pkg}".takeIf { w.pkg.matches(Regex("[A-Za-z0-9_.:]+")) }))
+                }
+                empty = t("İstek listen boş", "Your wishlist is empty")
+            }
+            "recent" -> {
+                v.setTextViewText(R.id.punk_wl_title, t("SON OYNANANLAR", "RECENT"))
+                val pm = c.packageManager
+                val seen = HashSet<String>()
+                val recent = (p(c).getString("lastPlayed", "") ?: "").split(',').filter { it.contains(':') }
+                    .map { it.substringBeforeLast(':') to (it.substringAfterLast(':').toLongOrNull() ?: 0L) }.sortedByDescending { it.second }
+                    .mapNotNull { (pkg, at) -> realPkg(c, pkg).takeIf { r -> seen.add(r) && pm.getLaunchIntentForPackage(r) != null }?.let { it to at } }
+                rows = recent.take(4).mapIndexed { i, (pkg, at) ->
+                    val game = runCatching { pm.getApplicationInfo(pkg, 0).let { it.category == ApplicationInfo.CATEGORY_GAME || it.flags and ApplicationInfo.FLAG_IS_GAME != 0 } }.getOrDefault(false)
+                    Row(fit(appIcon(c, pkg)), runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrDefault(pkg), ago(at),
+                        if (game) t("OYNA", "PLAY") else t("AÇ", "OPEN"), if (material) accent else 0xFF1A9FFF.toInt(), false, launch(c, 700 + i, pkg))
+                }
+                empty = t("Punk Store'dan açtığın uygulamalar burada", "Apps you open from Punk Store show here")
             }
             else -> {
                 v.setTextViewText(R.id.punk_wl_title, t("OYUNLARIM", "MY GAMES"))
                 val n = steamGames(c).size
                 if (n > 0) v.setTextViewText(R.id.punk_wl_right, "+ $n Steam")
                 rows = phoneGames(c).sortedWith(compareByDescending<PhoneGame> { it.last }.thenBy { it.name.lowercase() }).take(4).mapIndexed { i, g ->
-                    Row(appIcon(c, g.pkg), g.name, ago(g.last).ifBlank { t("telefonda", "on the phone") }, t("OYNA", "PLAY"), if (material) accent else 0xFF1A9FFF.toInt(), false, launch(c, 500 + i, g.pkg))
+                    Row(fit(appIcon(c, g.pkg)), g.name, ago(g.last).ifBlank { t("telefonda", "on the phone") }, t("OYNA", "PLAY"), if (material) accent else 0xFF1A9FFF.toInt(), false, launch(c, 500 + i, g.pkg))
                 }
                 empty = t("Telefonda oyun bulunamadı", "No games on the phone")
             }
@@ -210,5 +287,8 @@ object SteamWidgets {
 
     val kinds = listOf(SalesWidget::class.java to ("sales" to false), SalesMaterialWidget::class.java to ("sales" to true),
         PlaytimeWidget::class.java to ("playtime" to false), PlaytimeMaterialWidget::class.java to ("playtime" to true),
-        GamesWidget::class.java to ("games" to false), GamesMaterialWidget::class.java to ("games" to true))
+        GamesWidget::class.java to ("games" to false), GamesMaterialWidget::class.java to ("games" to true),
+        WishlistWidget::class.java to ("wishlist" to false), WishlistMaterialWidget::class.java to ("wishlist" to true),
+        RecentWidget::class.java to ("recent" to false), RecentMaterialWidget::class.java to ("recent" to true))
+    val kindNames = setOf("sales", "playtime", "games", "wishlist", "recent")
 }

@@ -1027,6 +1027,22 @@
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_games_material_info" />
         </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.WishlistWidget" android:process=":punk" android:exported="false" android:label="Punk Store Wishlist · Steam">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_wishlist_steam_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.WishlistMaterialWidget" android:process=":punk" android:exported="false" android:label="Punk Store Wishlist · Material">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_wishlist_material_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.RecentWidget" android:process=":punk" android:exported="false" android:label="Punk Store Recent · Steam">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_recent_steam_info" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.punk.RecentMaterialWidget" android:process=":punk" android:exported="false" android:label="Punk Store Recent · Material">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/punk_widget_recent_material_info" />
+        </receiver>
         <!-- YTXTube (extras/ytx, GPL-3.0, Koustubh12345/YTXTube): YouTube and YouTube Music client, its own task and its own process (so video, the keyboard and the music player do not share one main thread) -->
         <activity android:name="com.umutk.pulse.extras.ytx.YtxActivity" android:process=":ytx" android:exported="true" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.ytx"
             android:supportsPictureInPicture="true" android:resizeableActivity="true" android:label="YTXTube" android:icon="@drawable/ytx_ic_brand" android:roundIcon="@drawable/ytx_ic_brand"

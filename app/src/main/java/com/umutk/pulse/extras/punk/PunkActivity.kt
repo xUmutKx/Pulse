@@ -23,7 +23,19 @@ import androidx.compose.animation.togetherWith
 class PunkActivity : ComponentActivity() {
     private val store by viewModels<Store>()
 
-    private val notifPerm = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    private var notifAskedAt = 0L
+    private var notifFromSwitch = false
+    private val notifPerm = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        // a switch in the settings asked and Android answered at once with no window: the permission was refused for good, so its settings page opens
+        if (!ok && notifFromSwitch && android.os.SystemClock.elapsedRealtime() - notifAskedAt < 600) NotifPerm.openSettings(this)
+        notifFromSwitch = false
+    }
+    /** Asks for the notification permission; [fromSwitch] is a settings switch the user just turned on. */
+    fun askNotifications(fromSwitch: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT < 33 || NotifPerm.granted(this)) return
+        notifFromSwitch = fromSwitch; notifAskedAt = android.os.SystemClock.elapsedRealtime()
+        runCatching { notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS) }.onFailure { if (fromSwitch) NotifPerm.openSettings(this) }
+    }
     override fun onStart() { super.onStart(); AppState.foreground = true; AppState.activity = this }
     override fun onStop() { AppState.foreground = false; if (AppState.activity === this) AppState.activity = null; super.onStop() }
     override fun onResume() {
@@ -74,7 +86,9 @@ class PunkActivity : ComponentActivity() {
         Browser.context = applicationContext
         AutoUpdate.apply(this)
         SteamDbWeb.ctx = applicationContext
-        if (android.os.Build.VERSION.SDK_INT >= 33) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        // the notification permission is asked once, on the very first start: a "Don't allow", Back or a tap outside is the answer, and it is not asked again by itself
+        // (the "Auto-check and notify" and "Sale alarm" switches ask again, or open the settings page when Android no longer shows the window)
+        if (savedInstanceState == null && NotifPerm.firstAsk(this)) askNotifications(false)
         if (savedInstanceState == null) takeLink(intent)
         setContent {
             PunkTheme(store.design, store.dark, store.amoled) {
@@ -264,3 +278,28 @@ private fun SettingsBar(onBack: () -> Unit) {
 
 @Composable
 private fun SplashOverlayHost(s: Store, onDone: () -> Unit) { Box(Modifier.fillMaxSize().zIndex(10f)) { SplashOverlay(s, onDone) } }
+
+/** The notification permission (Android 13+): asked once at the first start, then only from a switch that needs it. */
+object NotifPerm {
+    fun granted(c: android.content.Context) = android.os.Build.VERSION.SDK_INT < 33 ||
+        androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** True only the first time the store starts without the permission; marks it as asked. */
+    fun firstAsk(c: android.content.Context): Boolean {
+        if (android.os.Build.VERSION.SDK_INT < 33 || granted(c)) return false
+        val p = c.getSharedPreferences("punk", android.content.Context.MODE_PRIVATE)
+        if (p.getBoolean("notifAsked", false)) return false
+        p.edit().putBoolean("notifAsked", true).apply()
+        return true
+    }
+
+    /** A switch that sends notifications was turned on: asks (or opens the settings page) when they are off. */
+    fun askFromSwitch() { (AppState.activity as? PunkActivity)?.let { a -> a.runOnUiThread { a.askNotifications(true) } } }
+
+    fun openSettings(c: android.content.Context) {
+        val i = android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, c.packageName)
+        runCatching { c.startActivity(i) }.onFailure {
+            runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", c.packageName, null))) }
+        }
+    }
+}
