@@ -116,5 +116,6 @@ class NotifHistListener : NotificationListenerService() {
         runCatching { val e = sbn.notification.extras; com.umutk.pulse.extras.keyboard.KbOtp.onNotification(this, sbn.packageName, (e.getCharSequence("android.title")?.toString().orEmpty() + " " + e.getCharSequence("android.text")?.toString().orEmpty() + " " + e.getCharSequence("android.bigText")?.toString().orEmpty())) }
     }
     override fun onNotificationRemoved(sbn: StatusBarNotification) = com.umutk.pulse.extras.launcher.LauncherBadges.request(this, sbn)
-    override fun onListenerConnected() = com.umutk.pulse.extras.launcher.LauncherBadges.request(this)
+    override fun onListenerConnected() { com.umutk.pulse.features.watch.WatchNotifs.listener = this; com.umutk.pulse.extras.launcher.LauncherBadges.request(this) }
+    override fun onListenerDisconnected() { if (com.umutk.pulse.features.watch.WatchNotifs.listener === this) com.umutk.pulse.features.watch.WatchNotifs.listener = null }
 }

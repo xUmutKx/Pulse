@@ -31,8 +31,8 @@ class FaceInfo(
     val is24: Boolean = true,
 )
 
-const val FACE_COUNT = 6
-val FACE_NAMES = listOf("Glow", "Classic", "Ultra", "Modular", "Orbit", "Neon")
+const val FACE_COUNT = 10
+val FACE_NAMES = listOf("Glow", "Classic", "Ultra", "Modular", "Orbit", "Neon", "Windows 11", "Windows 95", "Windows XP", "Windows 7")
 
 /** One of the watch faces of Pulse Watch, drawn whole on a canvas (the round screen is the dial). */
 @Composable
@@ -46,7 +46,11 @@ fun WatchFace(style: Int, now: Long, info: FaceInfo, modifier: Modifier = Modifi
                 2 -> ultra(cal, info)
                 3 -> modular(cal, info)
                 4 -> orbit(cal, info)
-                else -> neon(cal, info)
+                5 -> neon(cal, info)
+                6 -> win11(cal, info)
+                7 -> win95(cal, info)
+                8 -> winXp(cal, info)
+                else -> win7(cal, info)
             }
         }
     }
@@ -234,4 +238,98 @@ private fun DrawScope.neon(c: Calendar, i: FaceInfo) {
     text("${DAYS[c.get(Calendar.DAY_OF_WEEK) - 1]} ${c.get(Calendar.DAY_OF_MONTH)}", o.x + r * .3f, o.y - r * .3f, r * .09f, Color.White.copy(alpha = .8f), bold = true)
     if (i.battery >= 0) text("${i.battery}%", o.x - r * .28f, o.y + r * .36f, r * .09f, Color.White.copy(alpha = .8f), bold = true)
     drawArc(Brush.sweepGradient(listOf(pink, cyan, pink), o), -90f, 6f * c.get(Calendar.SECOND), false, Offset(o.x - r * .95f, o.y - r * .95f), Size(r * 1.9f, r * 1.9f), style = Stroke(r * .03f, cap = StrokeCap.Round))
+}
+
+// ---- 6-9. Pulse's looks: Windows 11, 95, XP and 7 (wear/PLAN.md part 7) ------------------------------------------------------------------------
+
+/** Windows 11: the Bloom wallpaper's soft curves, the lock screen's big time and date, the taskbar along the bottom arc with the tray's battery. */
+private fun DrawScope.win11(c: Calendar, i: FaceInfo) {
+    val r = size.minDimension / 2; val o = center
+    drawCircle(Color.Black, r, o)
+    val blue = Color(0xFF0067C0); val light = Color(0xFF4CC2FF)
+    // the bloom: three soft petals from the lower left
+    for ((k, col) in listOf(Color(0xFF00305E), Color(0xFF0050A0), blue).withIndex()) {
+        drawCircle(Brush.radialGradient(listOf(col.copy(alpha = .9f), Color.Transparent), Offset(o.x - r * (.5f - k * .15f), o.y + r * (.55f - k * .1f)), r * (1.1f - k * .2f)),
+            r * (1.1f - k * .2f), Offset(o.x - r * (.5f - k * .15f), o.y + r * (.55f - k * .1f)))
+    }
+    drawCircle(Brush.radialGradient(listOf(light.copy(alpha = .35f), Color.Transparent), Offset(o.x + r * .3f, o.y + r * .2f), r * .7f), r * .7f, Offset(o.x + r * .3f, o.y + r * .2f))
+    text(hours(c, i) + ":" + two(c.get(Calendar.MINUTE)), o.x, o.y - r * .2f, r * .48f, Color.White, bold = true)
+    val day = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")[c.get(Calendar.DAY_OF_WEEK) - 1]
+    val mon = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")[c.get(Calendar.MONTH)]
+    text("$day, $mon ${c.get(Calendar.DAY_OF_MONTH)}", o.x, o.y + r * .2f, r * .11f, Color.White.copy(alpha = .9f))
+    // the taskbar: a frosted band on the lower part of the circle, the Start logo in the middle, the tray on its right
+    val top = o.y + r * .58f
+    drawRect(Color(0xFF202020).copy(alpha = .85f), Offset(0f, top), Size(size.width, size.height - top))
+    drawLine(Color.White.copy(alpha = .12f), Offset(0f, top), Offset(size.width, top), 1.5f)
+    val s = r * .07f; val lx = o.x - s * 1.6f; val ly = top + r * .12f
+    for (dx in 0..1) for (dy in 0..1) drawRect(light, Offset(lx + dx * s * 1.1f, ly + dy * s * 1.1f), Size(s, s))
+    drawRoundRect(Color.White.copy(alpha = .14f), Offset(o.x + s * .6f, ly), Size(s * 2.1f, s * 2.1f), androidx.compose.ui.geometry.CornerRadius(s * .4f))
+    text("⌕", o.x + s * 1.65f, ly + s * 1.05f, s * 1.6f, Color.White)
+    if (i.battery >= 0) text("${i.battery}%", o.x + r * .48f, ly + s * 1.05f, r * .085f, Color.White)
+    if (i.phoneBattery >= 0) text("📱${i.phoneBattery}%", o.x - r * .5f, ly + s * 1.05f, r * .08f, Color.White.copy(alpha = .8f))
+}
+
+/** Windows 95: teal desktop, a grey window with a navy title bar ("Clock"), raised 3D edges and the digital time inside, the taskbar's Start button. */
+private fun DrawScope.win95(c: Calendar, i: FaceInfo) {
+    val r = size.minDimension / 2; val o = center
+    drawCircle(Color(0xFF008080), r, o)
+    val grey = Color(0xFFC0C0C0); val dark = Color(0xFF808080); val navy = Color(0xFF000080)
+    fun bevel(l: Float, t: Float, w: Float, h: Float, sunk: Boolean = false) {
+        drawRect(grey, Offset(l, t), Size(w, h))
+        val a = if (sunk) dark else Color.White; val b = if (sunk) Color.White else Color.Black
+        drawLine(a, Offset(l, t), Offset(l + w, t), 2f); drawLine(a, Offset(l, t), Offset(l, t + h), 2f)
+        drawLine(b, Offset(l, t + h), Offset(l + w, t + h), 2f); drawLine(b, Offset(l + w, t), Offset(l + w, t + h), 2f)
+    }
+    val w = r * 1.3f; val h = r * .8f; val l = o.x - w / 2; val t = o.y - h / 2 - r * .1f
+    bevel(l, t, w, h)
+    drawRect(navy, Offset(l + 3f, t + 3f), Size(w - 6f, r * .14f))
+    text("Clock", l + r * .06f, t + 3f + r * .07f, r * .09f, Color.White, bold = true, align = android.graphics.Paint.Align.LEFT)
+    bevel(l + w - r * .15f, t + r * .025f, r * .11f, r * .1f); text("×", l + w - r * .095f, t + r * .075f, r * .09f, Color.Black, bold = true)
+    bevel(l + r * .06f, t + r * .22f, w - r * .12f, h - r * .3f, sunk = true)
+    drawRect(Color.Black, Offset(l + r * .08f, t + r * .24f), Size(w - r * .16f, h - r * .34f))
+    text(hours(c, i) + ":" + two(c.get(Calendar.MINUTE)) + ":" + two(c.get(Calendar.SECOND)), o.x, t + r * .24f + (h - r * .34f) / 2, r * .25f, Color(0xFF00FF00), mono = true)
+    // the taskbar at the bottom with Start and the tray clock
+    val tb = o.y + r * .55f
+    drawRect(grey, Offset(0f, tb), Size(size.width, size.height - tb)); drawLine(Color.White, Offset(0f, tb + 1f), Offset(size.width, tb + 1f), 2f)
+    bevel(o.x - r * .5f, tb + r * .05f, r * .42f, r * .17f); text("Start", o.x - r * .29f, tb + r * .135f, r * .1f, Color.Black, bold = true)
+    bevel(o.x + r * .05f, tb + r * .05f, r * .45f, r * .17f, sunk = true)
+    text(if (i.battery >= 0) "🔋${i.battery}%" else "${c.get(Calendar.DAY_OF_MONTH)}/${c.get(Calendar.MONTH) + 1}", o.x + r * .275f, tb + r * .135f, r * .085f, Color.Black)
+}
+
+/** Windows XP: the Bliss hill under a blue sky, the Luna taskbar with its green Start button, the time in the blue tray. */
+private fun DrawScope.winXp(c: Calendar, i: FaceInfo) {
+    val r = size.minDimension / 2; val o = center
+    drawCircle(Brush.verticalGradient(listOf(Color(0xFF2A6FD6), Color(0xFF7DB4F0), Color(0xFFBFDDF8)), 0f, size.height * .7f), r, o)
+    // clouds and the hill
+    drawCircle(Color.White.copy(alpha = .55f), r * .18f, Offset(o.x - r * .4f, o.y - r * .55f)); drawCircle(Color.White.copy(alpha = .55f), r * .14f, Offset(o.x - r * .2f, o.y - r * .5f))
+    drawCircle(Brush.verticalGradient(listOf(Color(0xFF6FB63A), Color(0xFF2E7D1E)), o.y + r * .1f, o.y + r), r * 1.3f, Offset(o.x + r * .2f, o.y + r * 1.45f))
+    text(hours(c, i) + ":" + two(c.get(Calendar.MINUTE)), o.x, o.y - r * .2f, r * .42f, Color.White, bold = true)
+    text("${DAYS[c.get(Calendar.DAY_OF_WEEK) - 1]} ${c.get(Calendar.DAY_OF_MONTH)} ${MONTHS[c.get(Calendar.MONTH)]}", o.x, o.y + r * .1f, r * .1f, Color.White, bold = true)
+    // the Luna taskbar
+    val tb = o.y + r * .55f
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF3F8CF3), Color(0xFF245EDB), Color(0xFF1941A5)), tb, size.height), Offset(0f, tb), Size(size.width, size.height - tb))
+    drawRoundRect(Brush.verticalGradient(listOf(Color(0xFF5EB65A), Color(0xFF3C9B37), Color(0xFF2F7E2C)), tb, tb + r * .2f), Offset(o.x - r * .6f, tb), Size(r * .5f, r * .2f), androidx.compose.ui.geometry.CornerRadius(r * .1f))
+    text("start", o.x - r * .35f, tb + r * .1f, r * .11f, Color.White, bold = true)
+    drawRect(Brush.verticalGradient(listOf(Color(0xFF13A8F0), Color(0xFF0F86D6)), tb, size.height), Offset(o.x + r * .05f, tb), Size(r * .6f, size.height - tb))
+    text(if (i.battery >= 0) "${i.battery}%" else "", o.x + r * .35f, tb + r * .1f, r * .09f, Color.White)
+}
+
+/** Windows 7: the Aero desktop gadget clock (a silver dial with a glass dome) on the Harmony wallpaper's blue glow. */
+private fun DrawScope.win7(c: Calendar, i: FaceInfo) {
+    val r = size.minDimension / 2; val o = center
+    drawCircle(Brush.radialGradient(listOf(Color(0xFF3FA9F5), Color(0xFF0D4C8C), Color(0xFF051B33)), Offset(o.x + r * .2f, o.y + r * .3f), r * 1.3f), r, o)
+    val g = r * .78f
+    drawCircle(Brush.linearGradient(listOf(Color(0xFFF4F4F4), Color(0xFF8F8F8F), Color(0xFFE0E0E0)), Offset(o.x - g, o.y - g), Offset(o.x + g, o.y + g)), g, o)
+    drawCircle(Brush.radialGradient(listOf(Color.White, Color(0xFFE6EEF5)), o, g * .9f), g * .9f, o)
+    for (k in 0 until 12) drawLine(Color(0xFF333333), pt(o, g * .74f, k * 30f), pt(o, g * .84f, k * 30f), if (k % 3 == 0) r * .03f else r * .015f, StrokeCap.Round)
+    for (h in listOf(12, 3, 6, 9)) text("$h", pt(o, g * .6f, h * 30f).x, pt(o, g * .6f, h * 30f).y, r * .11f, Color(0xFF333333))
+    val s = c.get(Calendar.SECOND) + c.get(Calendar.MILLISECOND) / 1000f
+    val m = c.get(Calendar.MINUTE) + s / 60f; val h = c.get(Calendar.HOUR) + m / 60f
+    rotate(h * 30f, o) { drawLine(Color(0xFF222222), o, Offset(o.x, o.y - g * .45f), r * .045f, StrokeCap.Round) }
+    rotate(m * 6f, o) { drawLine(Color(0xFF222222), o, Offset(o.x, o.y - g * .7f), r * .03f, StrokeCap.Round) }
+    rotate(s * 6f, o) { drawLine(Color(0xFFD32F2F), Offset(o.x, o.y + g * .12f), Offset(o.x, o.y - g * .78f), r * .012f, StrokeCap.Round) }
+    drawCircle(Color(0xFF222222), r * .03f, o)
+    // the glass: a light from the top
+    drawArc(Brush.verticalGradient(listOf(Color.White.copy(alpha = .55f), Color.Transparent), o.y - g, o.y), 180f, 180f, true, Offset(o.x - g * .85f, o.y - g * .9f), Size(g * 1.7f, g * 1.2f))
+    if (i.battery >= 0) text("${i.battery}%", o.x, o.y + g * 1.12f, r * .09f, Color.White.copy(alpha = .85f), bold = true)
 }

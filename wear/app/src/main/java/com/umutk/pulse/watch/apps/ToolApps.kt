@@ -218,7 +218,7 @@ fun SettingsScreen() {
             items(W.FONTS.size) { i ->
                 Chip(W.FONTS[i].first, icon = if (W.font == i) "●" else "Aa", color = if (W.font == i) W.accent.copy(alpha = .25f) else W.card) { Prefs.setFont(i) }
             }
-            item { T("Pulse Watch 1.2", color = W.sub, size = 11.sp, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
+            item { T("Pulse Watch 1.3", color = W.sub, size = 11.sp, align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 10.dp)) }
         }
     }
 }

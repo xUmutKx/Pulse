@@ -44,7 +44,8 @@ import java.util.UUID
  * The phone side of Pulse Watch (wear/PLAN.md, part 0): a Bluetooth RFCOMM server the watch connects to (no Google Play services). The watch must be paired
  * with the phone (bonded); anything else is turned away. One line of JSON each way: {"t": type, "id": n, "b": body}; the answer has the same id.
  * It answers: hello, status, media (now playing of any app, through the media sessions Pulse's notification access sees), mcmd (play, pause, next, previous,
- * volume, seek), find (ring the phone even when silent, the torch blinks), torch, ringer, list (a folder of the shared storage), get (a 48 KB piece of a file).
+ * volume, seek), find (ring the phone even when silent, the torch blinks), torch, ringer, list (a folder of the shared storage), get (a 48 KB piece of a file),
+ * and through WatchMore.kt Maps (nav, loc, places, search, route, go), notifications (list, dismiss, reply, open) and the phone's switches and shortcuts.
  */
 object WatchLink {
     const val VERSION = 1
@@ -84,6 +85,12 @@ object WatchLink {
         "yt_play" -> WatchYt.playOnPhone(c, b.optString("id"))
         "yt_stream" -> WatchYt.stream(c, b.optString("id"), b.optBoolean("video"))
         "yt_save" -> WatchYt.saveAudio(c, b.optString("id"), b.optString("title"))
+        // Maps on the watch, the phone's notifications, its switches and shortcuts (WatchMore.kt)
+        "nav", "loc", "map_places", "map_search", "map_route", "map_go", "map_keep" -> MapWatch.answer(c, t, b)
+        "notifs", "notif_dismiss", "notif_clear", "notif_reply", "notif_open" -> WatchNotifs.answer(c, t, b)
+        "phone_state" -> WatchPhone.state(c)
+        "phone_toggle" -> WatchPhone.toggle(c, b.optString("w"), b.optBoolean("on"))
+        "phone_act" -> WatchPhone.act(b.optString("w"))
         else -> JSONObject().put("err", "unknown")
     }
 
@@ -123,6 +130,8 @@ object WatchLink {
         o.put("title", md?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()).put("artist", md?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty())
             .put("app", runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(mc.packageName, 0)).toString() }.getOrDefault(mc.packageName))
             .put("playing", ps?.state == PlaybackState.STATE_PLAYING).put("pos", ps?.position ?: 0L).put("dur", md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
+            // the line of the lyrics sung now (Pulse's live lyrics, when they run for this song)
+            .put("lyric", com.umutk.pulse.extras.lyrics.LiveLyrics.currentLine.orEmpty())
         if (art) {
             val bmp = md?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) ?: md?.getBitmap(MediaMetadata.METADATA_KEY_ART)
             if (bmp != null) runCatching {
