@@ -56,12 +56,16 @@ object Karaoke {
 
     fun load(c: android.content.Context) {
         val p = c.getSharedPreferences("karaoke", 0)
-        mix = p.getFloat("mix", .15f); semis = p.getInt("semis", 0)
+        mix = p.getFloat("mix", .15f); mixA = mix; semis = p.getInt("semis", 0)
     }
     private fun save(c: android.content.Context) = c.getSharedPreferences("karaoke", 0).edit().putFloat("mix", mix).putInt("semis", semis).apply()
 
-    fun setOn(c: android.content.Context, v: Boolean) { on = v; applyPitch(c); version++ }
-    fun setMix(c: android.content.Context, v: Float) { mix = v.coerceIn(0f, 1f); save(c); version++ }
+    // plain copies for the audio thread: reading Compose state there on every buffer cost time on the sound's own thread
+    @Volatile private var onA = false
+    @Volatile private var mixA = .15f
+
+    fun setOn(c: android.content.Context, v: Boolean) { on = v; onA = v; applyPitch(c); version++ }
+    fun setMix(c: android.content.Context, v: Float) { mix = v.coerceIn(0f, 1f); mixA = mix; save(c); version++ }
     fun setSemis(c: android.content.Context, v: Int) { semis = v.coerceIn(-6, 6); save(c); applyPitch(c) }
 
     private fun applyPitch(c: android.content.Context) {
@@ -106,9 +110,9 @@ object Karaoke {
             val out = replaceOutputBuffer(size)
             val saved = inputBuffer.order()
             inputBuffer.order(ByteOrder.nativeOrder())
-            if (!on || ch < 1) { out.put(inputBuffer); inputBuffer.order(saved); out.flip(); return }
+            if (!onA || ch < 1) { out.put(inputBuffer); inputBuffer.order(saved); out.flip(); return }
             if (seen != version) { biquad(lp, 140.0, false); biquad(hp, 7000.0, true); seen = version }
-            val m = mix.toDouble()
+            val m = mixA.toDouble()
             // voice gain and music gain from the two-way slider
             val tV = if (m <= .5) (m * 2).pow(1.5) else 1.0
             val tM = if (m >= .5) ((1 - m) * 2).pow(1.5) else 1.0
@@ -120,15 +124,16 @@ object Karaoke {
                 if (ch >= 2) {
                     val l = if (float) inputBuffer.getFloat().toDouble() else inputBuffer.getShort() / 32768.0
                     val r = if (float) inputBuffer.getFloat().toDouble() else inputBuffer.getShort() / 32768.0
-                    // channels past the first two pass as they are
-                    val rest = DoubleArray(ch - 2) { if (float) inputBuffer.getFloat().toDouble() else inputBuffer.getShort() / 32768.0 }
                     val mid = (l + r) * .5; val side = (l - r) * .5
                     val low = run(lp, lpS, mid); val high = run(hp, hpS, mid)
                     val voice = mid - low - high
                     val mid2 = (low + high) * gM + voice * gV
                     val side2 = side * gM
                     put(out, mid2 + side2, float); put(out, mid2 - side2, float)
-                    rest.forEach { put(out, it * gM, float) }
+                    // channels past the first two pass as they are (read and written one by one: an array made for every sample, even an empty one
+                    // for stereo, was 44 100 allocations a second and the garbage collector made the sound stutter)
+                    var k = 2
+                    while (k < ch) { put(out, (if (float) inputBuffer.getFloat().toDouble() else inputBuffer.getShort() / 32768.0) * gM, float); k++ }
                 } else {
                     val x = if (float) inputBuffer.getFloat().toDouble() else inputBuffer.getShort() / 32768.0
                     val low = run(lp, lpS, x); val high = run(hp, hpS, x)
