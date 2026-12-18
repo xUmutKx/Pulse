@@ -14,6 +14,8 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
@@ -155,29 +157,29 @@ fun AiHub(onBack: () -> Unit) {
         var working by remember { mutableStateOf(false) }
         var look by remember { mutableStateOf(MascotStyle.load(c)) }
         if (mascotOpen) MascotSheet(look, { look = it; MascotStyle.save(c, it); AiBuddyService.live?.refresh() }) { mascotOpen = false }
+        // the mascot as a jelly toy: held, it comes out of the header and follows the finger (AiJellyBuddy.kt)
+        val jelly = remember { JellyBuddy() }
+        var mascotAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+        Box(Modifier.fillMaxSize()) {
         // the screen is AMOLED black, as in the Claude chat
         Column(Modifier.fillMaxSize().background(if (inBubble) Color.Transparent else AiBg).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clickable { scope.launch { drawer.open() } }, contentAlignment = Alignment.Center) { PIcon("menu", AiInk, 22.dp) }
                 // the mascot: a tap opens its sheet (the look, the scene); it dances only while the model works.
-                // Held, it grows and shuts its eyes, and this chat pops out as a bubble over the other apps
+                // Held, it shuts its eyes and comes out of the header as a jelly toy that follows the finger; let go, it flies, bounces and comes back
                 var held by remember { mutableStateOf(false) }
                 val grow by androidx.compose.animation.core.animateFloatAsState(if (held) 1.18f else 1f, androidx.compose.animation.core.spring(dampingRatio = .45f, stiffness = 500f), label = "mascotHold")
                 val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
-                Box(Modifier.padding(start = 2.dp).size(44.dp).graphicsLayer { scaleX = grow; scaleY = grow }.clip(CircleShape).background(Color(0xFF2A2A2A))
-                    .pointerInput(chat.id, models, inBubble) {
-                        detectTapGestures(
-                            onPress = { held = true; tryAwaitRelease(); held = false },
-                            onTap = { mascotOpen = true },
-                            onLongPress = {
-                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
-                                if (!models && !inBubble && com.umutk.pulse.ChatBubbles.supported) {
-                                    saveChats(c, chats)
-                                    val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
-                                    com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" },
-                                        mascotBubbleIcon(c), i, chat.msgs.lastOrNull()?.text)
-                                } else mascotOpen = true
-                            },
+                Box(Modifier.padding(start = 2.dp).size(44.dp)
+                    .onGloballyPositioned { lc -> mascotAt = lc.positionInRoot(); jelly.home = mascotAt + androidx.compose.ui.geometry.Offset(lc.size.width / 2f, lc.size.height / 2f) }
+                    .graphicsLayer { scaleX = grow; scaleY = grow; alpha = if (jelly.out) 0f else 1f }.clip(CircleShape).background(Color(0xFF2A2A2A))
+                    .pointerInput(Unit) { detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { if (!jelly.out) mascotOpen = true }) }
+                    .pointerInput(Unit) {
+                        androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress(
+                            onDragStart = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); jelly.grab(mascotAt + it) },
+                            onDrag = { ch, _ -> jelly.move(mascotAt + ch.position) },
+                            onDragEnd = { held = false; jelly.release() },
+                            onDragCancel = { held = false; jelly.release() },
                         )
                     }, contentAlignment = Alignment.Center) {
                     // the scene only behind the mascot: the mascot keeps its size with or without a scene
@@ -188,11 +190,19 @@ fun AiHub(onBack: () -> Unit) {
                     Text(if (models) tr("Models", "Modeller") else chat.title.ifEmpty { "Pulse AI" }, color = AiInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (working) tr("Working…", "Çalışıyor…") else tr("Idle", "Boşta"), color = AiSub, fontSize = 12.sp, maxLines = 1)
                 }
+                // this chat as its own Android bubble over the other apps
+                if (!models && !inBubble && com.umutk.pulse.ChatBubbles.supported) Box(Modifier.size(40.dp).clip(CircleShape).clickable {
+                    saveChats(c, chats)
+                    val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
+                    com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" }, mascotBubbleIcon(c), i, chat.msgs.lastOrNull()?.text)
+                }, contentAlignment = Alignment.Center) { PIcon("open", AiInk, 22.dp) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (models) AiModelsPage()
                 else key(chat.id) { AiChat(chat, onSaved = { saveOne(c, chats, chat) }, onBusy = { working = it; AiLive.set(c, it) }, toModels = { models = true }) }
             }
+        }
+        JellyBuddyLayer(jelly, look, working)
         }
     }
 }
