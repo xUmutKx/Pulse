@@ -47,10 +47,9 @@ import org.json.JSONObject
 /**
  * The person's city transit cards (İstanbulkart, Kentkart cities, Tekirdağ Kart, İzmirim Kart, Ankarakart...).
  *
- * None of these cards lets an outside app read its balance: the money on them sits in sectors locked with the operator's own keys
- * (İstanbulkart is a MIFARE DESFire card, the Kentkart cities use MIFARE cards keyed by Kentkart), and only the city's own app,
- * which gets its keys from its server, opens them. So a tap here tells what the card is (its chip and number) and keeps it, and the
- * balance comes from the city's own way of asking: its page or app, or, for the Kentkart cities, a text message the person sends.
+ * İstanbulkart is a MIFARE DESFire card whose balance file only the operator's key opens: a tap tells its chip and number, and the balance
+ * comes from its own page. MIFARE Classic cards (the Kentkart cities and many others) open with the keys of a key file the person adds
+ * (as MIFARE Classic Tool reads them); the value blocks found are shown as balances. Read only: nothing is ever written to a card.
  */
 object TransitCards {
     class System(val id: String, val en: String, val tr: String, val cities: String, val page: String, val sms: String? = null)
@@ -79,6 +78,35 @@ object TransitCards {
 
     private fun hex(b: ByteArray) = b.joinToString("") { "%02X".format(it) }
 
+    /** the keys from the person's own key file (one 12-digit hex key a line, as MIFARE Classic Tool keeps them); loaded by [loadKeys] */
+    @Volatile private var userKeys: List<ByteArray> = emptyList()
+    /** the keys that opened each card's sectors, so the next tap of the same card is quick (in memory only) */
+    private val foundKeys = java.util.concurrent.ConcurrentHashMap<String, HashMap<Int, ByteArray>>()
+    private fun parseKeys(s: String) = Regex("(?i)\\b[0-9a-f]{12}\\b").findAll(s).map { it.value.uppercase() }.distinct()
+        .map { h -> ByteArray(6) { i -> h.substring(i * 2, i * 2 + 2).toInt(16).toByte() } }.toList()
+    fun loadKeys(c: Context) { userKeys = parseKeys(c.getSharedPreferences("maps", Context.MODE_PRIVATE).getString("nfc_keys", "").orEmpty()) }
+    fun keyCount() = userKeys.size
+    /** keeps the keys of a key file the person picked (only the keys, nothing else of the file) */
+    fun importKeys(c: Context, u: Uri): Int {
+        val text = c.contentResolver.openInputStream(u)?.bufferedReader()?.use { it.readText() }.orEmpty()
+        val keys = parseKeys(text).take(5000)
+        c.getSharedPreferences("maps", Context.MODE_PRIVATE).edit().putString("nfc_keys", keys.joinToString("\n") { hex(it) }).apply()
+        userKeys = keys; foundKeys.clear()
+        return keys.size
+    }
+    fun clearKeys(c: Context) { c.getSharedPreferences("maps", Context.MODE_PRIVATE).edit().remove("nfc_keys").apply(); userKeys = emptyList(); foundKeys.clear() }
+
+    /** a MIFARE value block: the value, its inverse and the value again (little-endian), then the address four times (as, ~as, as, ~as); kuruş */
+    private fun valueOf(d: ByteArray): Long? {
+        if (d.size < 16) return null
+        fun i32(o: Int) = (d[o].toLong() and 0xff) or ((d[o + 1].toLong() and 0xff) shl 8) or ((d[o + 2].toLong() and 0xff) shl 16) or ((d[o + 3].toLong() and 0xff) shl 24)
+        val v = i32(0); val inv = i32(4); val v2 = i32(8)
+        if (v != v2 || (v xor inv) != 0xffffffffL) return null
+        if (d[12] != d[14] || d[13] != d[15] || (d[12].toInt() xor d[13].toInt()) and 0xff != 0xff) return null
+        val signed = v.toInt().toLong()
+        return signed.takeIf { it in 0..100_000_00 }
+    }
+
     fun read(t: Tag): Read {
         val uid = t.id ?: ByteArray(0)
         val dec = runCatching { java.math.BigInteger(1, uid.reversedArray()).toString() }.getOrDefault("")
@@ -87,11 +115,30 @@ object TransitCards {
         if ("MifareClassic" in techs) runCatching {
             val m = MifareClassic.get(t); m.connect()
             chip = "MIFARE Classic " + when (m.size) { MifareClassic.SIZE_1K -> "1K"; MifareClassic.SIZE_4K -> "4K"; MifareClassic.SIZE_2K -> "2K"; else -> "Mini" }
-            // the sectors that open with the keys every card leaves from the factory with; the balance sectors stay shut
-            val keys = listOf(MifareClassic.KEY_DEFAULT, MifareClassic.KEY_MIFARE_APPLICATION_DIRECTORY, MifareClassic.KEY_NFC_FORUM)
-            val open = (0 until m.sectorCount).count { s -> keys.any { k -> runCatching { m.authenticateSectorWithKeyA(s, k) }.getOrDefault(false) } }
-            note = tr("$open of ${m.sectorCount} sectors open with the public keys; the rest (the balance) are locked with the operator's keys.",
-                "${m.sectorCount} bölümün $open tanesi herkese açık anahtarla açılıyor; kalanı (bakiye) işletmenin kendi anahtarıyla kilitli.")
+            // the factory keys, then the person's own key file (Settings: "Key file"), the keys that opened this card before first; read only, never written
+            val keys = (listOf(MifareClassic.KEY_DEFAULT, MifareClassic.KEY_MIFARE_APPLICATION_DIRECTORY, MifareClassic.KEY_NFC_FORUM) + userKeys)
+            val uidKey = hex(uid)
+            val found = foundKeys[uidKey] ?: HashMap()
+            val values = ArrayList<String>(); var open = 0
+            for (s in 0 until m.sectorCount) {
+                if (!m.isConnected) break  // the card was taken away
+                val order = (listOfNotNull(found[s]) + found.values + keys).distinctBy { hex(it) }
+                val k = order.firstOrNull { k -> runCatching { m.authenticateSectorWithKeyA(s, k) }.getOrDefault(false) }
+                    ?: order.firstOrNull { k -> runCatching { m.authenticateSectorWithKeyB(s, k) }.getOrDefault(false) } ?: continue
+                open++; found[s] = k
+                val first = m.sectorToBlock(s)
+                for (b in first until first + m.getBlockCountInSector(s) - 1) {
+                    val d = runCatching { m.readBlock(b) }.getOrNull() ?: continue
+                    valueOf(d)?.let { v -> values += tr("Sector $s, block ${b - first}: ", "Sektör $s, blok ${b - first}: ") + "%.2f ₺".format(v / 100.0) }
+                }
+            }
+            foundKeys[uidKey] = found
+            note = when {
+                values.isNotEmpty() -> tr("Values on the card (the balance is usually the first): ", "Karttaki değerler (bakiye genelde ilki): ") + values.joinToString("; ")
+                open == m.sectorCount -> tr("Every sector opened, but none holds a value in the standard form.", "Bütün sektörler açıldı ama hiçbirinde standart biçimde bir değer yok.")
+                else -> tr("$open of ${m.sectorCount} sectors opened; the rest need the operator's keys. With a key file of your own, the balance sectors may open too.",
+                    "${m.sectorCount} sektörün $open tanesi açıldı; kalanı işletmenin anahtarını istiyor. Kendi anahtar dosyanla bakiye sektörleri de açılabilir.")
+            }
             m.close()
         }.onFailure { note = tr("This phone can't read MIFARE Classic cards (many phones without an NXP chip can't).", "Bu telefon MIFARE Classic kart okuyamıyor (NXP çipi olmayan birçok telefon okuyamaz).") }
         else if ("IsoDep" in techs) runCatching {
@@ -130,6 +177,10 @@ object TransitCards {
         var name by remember { mutableStateOf("") }
         var number by remember { mutableStateOf("") }
         val nfc = remember { NfcAdapter.getDefaultAdapter(ctx) }
+        var keyN by remember { loadKeys(ctx); mutableStateOf(keyCount()) }
+        val pickKeys = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
+            if (u != null) keyN = runCatching { importKeys(ctx, u) }.getOrDefault(keyCount())
+        }
         DisposableEffect(act, nfc) {
             if (act != null && nfc != null && nfc.isEnabled) runCatching {
                 nfc.enableReaderMode(act, { tag -> val r = runCatching { read(tag) }.getOrNull(); act.runOnUiThread { last = r; if (r != null && number.isBlank()) number = r.uidDec } },
@@ -149,6 +200,16 @@ object TransitCards {
                 !nfc.isEnabled -> tr("NFC is off: turn it on in the phone's settings, then hold the card to the back.", "NFC kapalı: telefon ayarlarından aç, sonra kartı arkaya tut.")
                 else -> tr("Hold the card to the back of the phone.", "Kartı telefonun arkasına tut.")
             }, color = ink.copy(alpha = .75f), fontSize = 13.sp)
+            // the person's own key file for MIFARE Classic cards: read only, kept on the phone
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Box(Modifier.clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = .18f)).clickable { pickKeys.launch(arrayOf("text/*", "application/octet-stream")) }.padding(horizontal = 10.dp, vertical = 6.dp)) {
+                    Text(if (keyN > 0) tr("Key file: $keyN keys", "Anahtar dosyası: $keyN anahtar") else tr("Add a key file", "Anahtar dosyası ekle"), color = accent, fontSize = 12.sp)
+                }
+                if (keyN > 0) Box(Modifier.size(30.dp).clickable { clearKeys(ctx); keyN = 0 }, contentAlignment = Alignment.Center) { PIcon("delete", ink.copy(alpha = .6f), 16.dp) }
+            }
+            Text(tr("MIFARE Classic cards (Kentkart, many city cards) open with the keys of a key file you add, as in MIFARE Classic Tool; Pulse only reads, it never writes to a card.",
+                "MIFARE Classic kartlar (Kentkart, birçok il kartı) eklediğin anahtar dosyasındaki anahtarlarla açılır, MIFARE Classic Tool'daki gibi; Pulse yalnızca okur, karta hiç yazmaz."),
+                color = ink.copy(alpha = .55f), fontSize = 11.sp)
             last?.let { r ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = .12f)).padding(10.dp)) {
                     Text(r.chip, color = ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
