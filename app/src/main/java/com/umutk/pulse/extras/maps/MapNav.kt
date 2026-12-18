@@ -93,6 +93,28 @@ object MapNav {
             ?: (if (profile == "transit") valhalla(fromLat, fromLon, toLat, toLon, "foot", heading) else null)
             ?: osrm(fromLat, fromLon, toLat, toLon, if (profile == "transit") "foot" else profile, heading)
 
+    /**
+     * A route through stops: each stretch is planned on its own and the stretches are joined. The arrivals at the stops in between
+     * become ordinary steps, so navigation goes on to the end.
+     */
+    suspend fun chain(pts: List<Pair<Double, Double>>, profile: String, heading: Float? = null, at: java.util.Calendar? = null, avoidTolls: Boolean = false): Route? {
+        val coords = ArrayList<DoubleArray>(); val steps = ArrayList<RouteStep>(); val legs = ArrayList<Leg>()
+        var meters = 0.0; var seconds = 0.0
+        for (i in 0 until pts.size - 1) {
+            val r = route(pts[i].first, pts[i].second, pts[i + 1].first, pts[i + 1].second, profile, if (i == 0) heading else null, at, avoidTolls) ?: return null
+            val off = if (coords.isEmpty()) 0 else coords.size - 1
+            coords += if (coords.isEmpty()) r.coords else r.coords.drop(1)
+            val last = i == pts.size - 2
+            r.steps.forEach { s ->
+                val type = if (!last && s.type == "arrive") "turn" else if (i > 0 && s.type == "depart") "turn" else s.type
+                steps += RouteStep(s.text, s.lat, s.lon, type, s.modifier, (s.idx + off).coerceIn(0, maxOf(0, coords.size - 1)), s.voice, s.leg)
+            }
+            legs += r.legs; meters += r.meters; seconds += r.seconds
+        }
+        if (coords.size < 2) return null
+        return Route(coords, meters, seconds, steps, profile, legs)
+    }
+
     /** Tekirdağ: the operator's own lines, stops and timetables (Tekulas); its choices are the transit choices. */
     private suspend fun google(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? {
         val rs = MapProviders.transit(fromLat, fromLon, toLat, toLon, at)

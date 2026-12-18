@@ -158,6 +158,10 @@ fun MapsHub(back: () -> Unit) {
     var searchFocused by remember { mutableStateOf(false) }
     val results = remember { mutableStateListOf<Place>() }
     var place by remember { mutableStateOf<Place?>(null) }
+    var startPlace by remember { mutableStateOf<Place?>(null) }   // where the route starts; null: the person's own location
+    val stops = remember { mutableStateListOf<Place>() }            // stops on the way, in order
+    var picking by remember { mutableStateOf<String?>(null) }       // "start" / "stop": the next place opened (search or map) fills it
+    var target by remember { mutableStateOf<Place?>(null) }         // the destination, kept while a start or a stop is picked
     // a route starts by car, bike or on foot (the last of these); transit only when it is picked or said ("otobüsle...")
     var profile by remember { mutableStateOf((sp.getString("profile", "car") ?: "car").let { if (it == "transit") "car" else it }) }
     var route by remember { mutableStateOf<Route?>(null) }
@@ -438,11 +442,16 @@ fun MapsHub(back: () -> Unit) {
     }
 
     fun routeTo(p: Place) {
-        val from = me ?: run { if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)); return }
+        val sp0 = startPlace
+        val from = me
+        if (sp0 == null && from == null) { if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)); return }
         busy = true
+        val via = stops.toList()
         scope.launch {
-            val heading = if (from.hasBearing() && from.hasSpeed() && from.speed > 2f) from.bearing else null
-            val r = MapNav.route(from.latitude, from.longitude, p.lat, p.lon, profile, heading, leaveAt, avoidTolls)
+            val heading = if (sp0 == null && from != null && from.hasBearing() && from.hasSpeed() && from.speed > 2f) from.bearing else null
+            val a = if (sp0 != null) sp0.lat to sp0.lon else from!!.latitude to from.longitude
+            val r = if (via.isEmpty()) MapNav.route(a.first, a.second, p.lat, p.lon, profile, heading, leaveAt, avoidTolls)
+                else MapNav.chain(listOf(a) + via.map { it.lat to it.lon } + (p.lat to p.lon), profile, heading, leaveAt, avoidTolls)
             busy = false; route = r; stepIdx = 0; spoken = 0; progress = 0
             if (r == null) saveMsg = tr("No route found", "Rota bulunamadı")
             else if (!navigating) map?.let { m ->
@@ -453,6 +462,18 @@ fun MapsHub(back: () -> Unit) {
             }
         }
     }
+
+    // picking a start or a stop: the place opened next goes there, and the destination's route is planned again
+    LaunchedEffect(place) {
+        val p = place ?: return@LaunchedEffect
+        val t = target ?: return@LaunchedEffect
+        val k = picking ?: return@LaunchedEffect
+        if (p === t) return@LaunchedEffect
+        if (k == "start") startPlace = p else stops += p
+        picking = null; target = null; place = t; routeTo(t)
+    }
+    fun pick(kind: String, dest: Place) { picking = kind; target = dest; place = null; route = null }
+    fun cancelPick() { val t = target; picking = null; target = null; if (t != null) { place = t; routeTo(t) } }
 
     // a geo:, navigation or map link handed in by another app (Maps as the phone's map app): its place opens, a navigation link plans the route
     val linkUri = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }?.intent?.data }
@@ -618,6 +639,7 @@ fun MapsHub(back: () -> Unit) {
                     }
                 }
             }
+            picking?.let { k -> PickBar(k, ink, glass, shape, mine = { startPlace = null; cancelPick() }, cancel = { cancelPick() }) }
             if (saveMsg.isNotBlank()) {
                 LaunchedEffect(saveMsg) { delay(2500); saveMsg = "" }
                 Text(saveMsg, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp).clip(shape).background(Color(0xCC000000)).padding(horizontal = 12.dp, vertical = 6.dp))
@@ -700,9 +722,11 @@ fun MapsHub(back: () -> Unit) {
                         // keep the place (a gold dot on the map, listed under Map > Saved places)
                         var kept by remember(p) { mutableStateOf(MapBookmarks.has(ctx, p)) }
                         Box(Modifier.size(36.dp).clickable { kept = MapBookmarks.toggle(ctx, p); MapLayers.refreshSaved(style, ctx); saveMsg = if (kept) tr("Saved", "Kaydedildi") else tr("Removed from saved", "Kaydedilenlerden çıkarıldı") }, contentAlignment = Alignment.Center) { PIcon("star", if (kept) Color(0xFFF2B705) else ink, 20.dp) }
-                        Box(Modifier.size(36.dp).clickable { place = null; route = null }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+                        Box(Modifier.size(36.dp).clickable { place = null; route = null; startPlace = null; stops.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
                     }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RouteEnds(startPlace, stops, ink, pickStart = { pick("start", p) }, addStop = { pick("stop", p) },
+                        resetStart = { startPlace = null; if (route != null) routeTo(p) }, removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("car" to tr("Car", "Araba"), "transit" to tr("Transit", "Toplu taşıma"), "bike" to tr("Bike", "Bisiklet"), "foot" to tr("Walk", "Yürüyüş")).forEach { (id, n) ->
                             PChip(profile == id, n) { profile = id; sp.edit().putString("profile", id).apply(); if (route != null) routeTo(p) }
@@ -1263,5 +1287,37 @@ private fun WikiPhotos(p: Place) {
             }
             PIcon("close", Color.White, 26.dp, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp).clickable { big = -1 })
         }
+    }
+}
+
+/** The route's start (the person's location unless another place was picked) and its stops on the way, each removable. */
+@Composable
+private fun RouteEnds(start: Place?, stops: List<Place>, ink: Color, pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, removeStop: (Int) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("myLocation", ink.copy(alpha = .7f), 18.dp)
+            PChip(start != null, start?.name ?: tr("My location", "Konumum")) { pickStart() }
+            if (start != null) PChip(false, tr("My location", "Konumum")) { resetStart() }
+            PChip(false, "+ " + tr("Stop", "Durak")) { addStop() }
+        }
+        stops.forEachIndexed { i, st ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${i + 1}", color = ink.copy(alpha = .7f), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text(st.name, color = ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                Box(Modifier.size(30.dp).clickable { removeStop(i) }, contentAlignment = Alignment.Center) { PIcon("close", ink.copy(alpha = .7f), 16.dp) }
+            }
+        }
+    }
+}
+
+/** Shown while a start or a stop is being picked: which one, the person's own location (for a start), and a way back. */
+@Composable
+private fun PickBar(kind: String, ink: Color, glass: Color, shape: androidx.compose.ui.graphics.Shape, mine: () -> Unit, cancel: () -> Unit) {
+    Row(Modifier.padding(top = 8.dp).fillMaxWidth().clip(shape).background(glass).padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PIcon(if (kind == "start") "myLocation" else "location", T.accent, 20.dp)
+        Text(if (kind == "start") tr("Start", "Başlangıç") else tr("Stop", "Durak"), color = ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+        if (kind == "start") PChip(false, tr("My location", "Konumum")) { mine() }
+        Box(Modifier.size(32.dp).clickable { cancel() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
     }
 }

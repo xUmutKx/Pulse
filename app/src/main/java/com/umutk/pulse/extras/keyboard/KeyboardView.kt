@@ -1200,19 +1200,22 @@ private fun LoginAskBar(th: KbTheme, ask: LoginSaver.Pending) {
     }
 }
 
-/** The bar after Ctrl+A: Copy (filled), Cut, and a cross. */
+/** The bar after Ctrl+A: what can be done with the selection, as icons (copy first, filled), no words and no cross. */
 @Composable
 private fun CopyAskBar(th: KbTheme, st: KbState, act: KbActions) {
     LaunchedEffect(Unit) { kotlinx.coroutines.delay(12_000); st.copyAsk = false }
-    Row(Modifier.fillMaxWidth().height(kbBarHeight()).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(kbIcon(th, "SelectAll"), null, tint = th.sub, modifier = Modifier.size(18.dp))
-        Text(tr("All selected", "Tümü seçili"), color = th.text, fontSize = 13.sp, modifier = Modifier.weight(1f), maxLines = 1)
-        Row(Modifier.clip(RoundedCornerShape(16.dp)).background(th.accent).clickable { st.copyAsk = false; act.edit("copy") }.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(kbIcon(th, "ContentCopy"), null, tint = th.onAccent, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp))
-            Text(tr("Copy", "Kopyala"), color = th.onAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { st.copyAsk = false; act.edit("cut") }, contentAlignment = Alignment.Center) { Icon(kbIcon(th, "ContentCut"), null, tint = th.text, modifier = Modifier.size(18.dp)) }
-        Box(Modifier.size(34.dp).clip(RoundedCornerShape(17.dp)).clickable { st.copyAsk = false }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, null, tint = th.sub, modifier = Modifier.size(20.dp)) }
+    @Composable fun item(icon: ImageVector, main: Boolean = false, run: () -> Unit) {
+        Box(Modifier.size(38.dp).clip(RoundedCornerShape(19.dp)).then(if (main) Modifier.background(th.accent) else Modifier).clickable { st.copyAsk = false; run() },
+            contentAlignment = Alignment.Center) { Icon(icon, null, tint = if (main) th.onAccent else th.text, modifier = Modifier.size(19.dp)) }
+    }
+    Row(Modifier.fillMaxWidth().height(kbBarHeight()).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+        item(kbIcon(th, "ContentCopy"), main = true) { act.edit("copy") }
+        item(kbIcon(th, "ContentCut")) { act.edit("cut") }
+        item(kbIcon(th, "ContentPaste")) { act.edit("paste") }
+        item(kbIcon(th, "Delete")) { act.edit("deleteSel") }
+        item(toolIcon(th, "translate")) { act.menu("translate") }
+        item(kbIcon(th, "Search")) { act.menu("websearch") }
+        item(toolIcon(th, "cursorRight")) { act.edit("deselect") }
     }
 }
 

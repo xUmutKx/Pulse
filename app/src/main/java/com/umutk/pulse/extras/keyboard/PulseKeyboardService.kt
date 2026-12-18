@@ -3063,6 +3063,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ takeClip(false) }, 120L)
             }
             "paste" -> c.performContextMenuAction(android.R.id.paste)
+            // the selection's bar: the selected text goes away; or the selection is let go with the cursor at its end
+            "deleteSel" -> if (!c.getSelectedText(0).isNullOrEmpty()) c.commitText("", 1)
+            "deselect" -> {
+                val end = runCatching { c.getExtractedText(android.view.inputmethod.ExtractedTextRequest(), 0)?.let { it.startOffset + it.selectionEnd } }.getOrNull() ?: selEnd
+                if (c.setSelection(end, end)) { selStart = end; selEnd = end }
+            }
             "undo" -> undoRedo(c, false)
             "redo" -> undoRedo(c, true)
             "capslock" -> st.shift = if (st.shift == 2) 0 else 2
