@@ -221,7 +221,9 @@ fun MapsHub(back: () -> Unit) {
     }
 
     // the map view and its lifecycle
-    val view = remember { MapLibre.getInstance(ctx); MapView(ctx).also { it.onCreate(null) } }
+    // the map opens in its own colour: a dark or black map no longer flashes white while its first tiles load
+    val view = remember { MapLibre.getInstance(ctx); MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx)
+        .foregroundLoadColor(when { black -> android.graphics.Color.BLACK; MapSources.light(sourceId) -> 0xFFF2EFE9.toInt(); else -> 0xFF15171B.toInt() })).also { it.onCreate(null) } }
     var map by remember { mutableStateOf<MapLibreMap?>(null) }
     var style by remember { mutableStateOf<Style?>(null) }
     val owner = LocalLifecycleOwner.current
@@ -433,6 +435,7 @@ fun MapsHub(back: () -> Unit) {
     // the first time Maps opens without the location permission, it asks (so it can open where the person is)
     LaunchedEffect(Unit) {
         if (!hasLoc && startAt == "me" && !sp.getBoolean("asked_loc", false)) {
+            delay(700) // the map shows first, then the question
             sp.edit().putBoolean("asked_loc", true).apply()
             askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
         }
@@ -576,11 +579,16 @@ fun MapsHub(back: () -> Unit) {
     LaunchedEffect(me, follow, navigating) {
         val loc = me ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
-        if (follow || navigating) m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
-            .target(LatLng(loc.latitude, loc.longitude))
-            .zoom(if (navigating) 17.5 else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
-            .tilt(if (navigating) 60.0 else m.cameraPosition.tilt)
-            .bearing(if (navigating && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing).build()), 800)
+        if (follow || navigating) {
+            val cp = CameraPosition.Builder()
+                .target(LatLng(loc.latitude, loc.longitude))
+                .zoom(if (navigating) 17.5 else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
+                .tilt(if (navigating) 60.0 else m.cameraPosition.tilt)
+                .bearing(if (navigating && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing).build()
+            // the first fix on a map still showing the whole country jumps straight to the person (it flew in from far away before)
+            if (!navigating && m.cameraPosition.zoom < 10) m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+            else m.animateCamera(CameraUpdateFactory.newCameraPosition(cp), 800)
+        }
         val r = route ?: return@LaunchedEffect
         if (!navigating) return@LaunchedEffect
         // the turn that comes next: where the person is along the route line, then the first turn ahead of that point
