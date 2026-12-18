@@ -32,6 +32,8 @@ if os.path.isdir('.github/notes'):
             entries.append(text)
 import re
 notes_text = '\n'.join(entries) if entries else 'Fixes and small changes.'
+# the heading is printed below (## Pulse <version>), so a title line at the top of the notes file is left out
+notes_text = re.sub(r'\A# [^\n]*\n+', '', notes_text.strip())
 latest_apk = {}
 if os.path.isfile('last_apps.tsv'):
     for row in open('last_apps.tsv', encoding='utf-8'):

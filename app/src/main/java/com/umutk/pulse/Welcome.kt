@@ -353,21 +353,38 @@ private fun PermissionsCard() {
 }
 
 /**
- * The notes of the current version, shown once after an update. Newest first.
+ * The notes of the current version, shown once after an update, grouped by app: an app's icon and name, then its changes under it.
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
-private val WHATS_NEW = listOf(
-    "globe" to tr("Maps: stop arrivals, a home screen widget, on-duty pharmacy search, voice search, wheelchair and bike routes with climbs.", "Harita: durakta gelecek araçlar, ana ekran widget'ı, nöbetçi eczane araması, sesli arama, tekerlekli sandalye ve bisiklet rotası, yokuşlarıyla."),
-    "compass" to tr("Maps: speed warning, junction view with lanes, AFAD assembly areas, air quality and pollen, road reports, Android Auto.", "Harita: hız uyarısı, şeritli kavşak görünümü, AFAD toplanma alanları, hava kalitesi ve polen, yol bildirimi, Android Auto."),
-    "layers" to tr("Maps: other ways drawn on the map with their times (fastest, no tolls); toll roads as an icon; photos full screen.", "Harita: diğer yollar haritada süreleriyle (en hızlı, ücretsiz); paralı yol tek ikon; fotoğraflar tam ekran."),
-    "keyboard" to tr("Keyboard: Shift on a word offers selam, Selam, SELAM; İYİ no longer replaces iyi.", "Klavye: kelimede Shift selam, Selam, SELAM önerir; İYİ artık iyi'nin yerine geçmiyor."),
-    "location" to tr("Transit cards: sign in to your Kentkart account per city and see your cards' balances, with a low-balance warning; NFC cards open with a key file.", "Toplu taşıma kartları: Kentkart hesabına il il giriş, kartların bakiyesi ve düşük bakiye uyarısı; NFC kartlar anahtar dosyasıyla okunuyor."),
-    "folder" to tr("Files: connect to SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos and Telegram; fonts, SQLite and more open inside.", "Dosyalar: SFTP, SMB, FTP, WebDAV, VNC, bulut klasörleri, Google Fotoğraflar ve Telegram bağlantısı; yazı tipi, SQLite ve daha fazlası içinde açılıyor."),
-    "search" to tr("Circle to Search: works out what the picture is first; pick the AI (Google, Pulse AI, ChatGPT, DeepSeek) and your own instruction in Settings.", "Daire Çiz ve Ara: önce görselin ne olduğunu buluyor; yapay zekâ (Google, Pulse AI, ChatGPT, DeepSeek) ve kendi talimatın Ayarlar'da."),
-    "apps" to tr("Linux looks: Debian's GNOME 48, a software store, Update Manager, text editor, disk usage, screenshot tool and clipboard history.", "Linux görünümleri: Debian'da GNOME 48, yazılım mağazası, Güncelleme Yöneticisi, metin düzenleyici, disk kullanımı, ekran görüntüsü ve pano geçmişi."),
-    "home" to tr("Launcher: phone apps open as the look's own windows (root or Shizuku); the home icon menu has fewer icons.", "Başlatıcı: telefon uygulamaları görünümün kendi pencerelerinde açılıyor (root veya Shizuku); ana ekran ikon menüsü sadeleşti."),
-    "robot" to tr("Desktop assistant: a dog, cat, robot, owl or Ember the dragon (Kali's) walks your Windows or Linux desktop and answers with Pulse AI.", "Masaüstü yardımcısı: köpek, kedi, robot, baykuş ya da ejderha Ember (Kali'nin) Windows ve Linux masaüstünde geziyor, Pulse AI ile cevap veriyor."),
-    "store" to tr("Punk Store: asks for notifications once; Wishlist and Recent widgets.", "Punk Store: bildirim iznini bir kez soruyor; İstek listesi ve Son eklenenler widget'ları."),
+private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+    Triple("globe", tr("Maps", "Harita"), listOf(
+        tr("The tools fold into one small button; the bus button is back; two fingers tilt the map again.", "Araçlar tek küçük tuşta toplandı; otobüs tuşu geri geldi; iki parmakla eğme yine çalışıyor."),
+        tr("Istanbul's metro, Marmaray, tram and funicular lines are in the transit panel; stops have no operator mark each.", "İstanbul'un metro, Marmaray, tramvay ve füniküler hatları toplu taşıma panelinde; duraklarda işletme yazısı yok."),
+        tr("Search shows nearby places as pins; the place card is simpler, with stops and leave time under the plan button.", "Arama yakındaki yerleri pin olarak gösteriyor; yer kartı sade, durak ve çıkış saati plan tuşunda."),
+        tr("Save an area: pick it first, then download, with pause and cancel.", "Bölgeyi kaydet: önce alanı seç, sonra indir; duraklatma ve iptal var."),
+        tr("City transit data takes far less space.", "Şehir toplu taşıma verisi çok daha az yer kaplıyor."),
+    )),
+    Triple("camera", tr("Camera", "Kamera"), listOf(
+        tr("The zoom pill shows the real zoom; the strip is Pro, Photo, Video and More.", "Zoom düğmesi gerçek yakınlaştırmayı gösteriyor; şerit Pro, Fotoğraf, Video ve Daha fazla."),
+    )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Going back keeps the folder's order and place.", "Geri dönünce klasörün sırası ve yeri korunuyor."),
+        tr("Pulse Files in every app's Open from list, with previews.", "Pulse Dosyalar her uygulamanın Şuradan aç listesinde, önizlemeleriyle."),
+    )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Karaoke button beside Share in the lyrics, in every player look.", "Karaoke tuşu sözlerde Paylaş'ın yanında, her oynatıcı görünümünde."),
+        tr("Clips, artist pictures and covers live in Download/Pulse/Data, not app data.", "Klipler, sanatçı resimleri ve kapaklar uygulama verisinde değil, Download/Pulse/Data'da."),
+    )),
+    Triple("game", tr("Game Hub", "Oyun Merkezi"), listOf(
+        tr("Pictures and game packs live outside app data too.", "Resimler ve oyun paketleri de uygulama verisinin dışında."),
+    )),
+    Triple("home", tr("Launcher", "Başlatıcı"), listOf(
+        tr("The edge panel follows your finger.", "Kenar paneli parmağını takip ediyor."),
+        tr("Supernova's default wallpaper is the mountain; picking a look opens the launcher.", "Supernova'nın varsayılan duvar kâğıdı dağ; görünüm seçince başlatıcı açılıyor."),
+    )),
+    Triple("robot", tr("Pulse AI", "Pulse AI"), listOf(
+        tr("Models open again; More models lists the newest ones.", "Modeller yine açılıyor; Daha fazla model en yenileri listeliyor."),
+    )),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
@@ -380,10 +397,16 @@ fun WhatsNew(onDone: () -> Unit) {
         Text(tr("Pulse is updated", "Pulse güncellendi"), color = T.text, fontSize = 28.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 12.dp))
         Text(tr("Version ", "Sürüm ") + appVersionName(ctx), color = T.sub, fontSize = 14.sp, modifier = Modifier.padding(top = 6.dp))
         WelcomeCard(tr("What's new", "Yenilikler")) {
-            WHATS_NEW.forEach { (ic, line) ->
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.Top) {
+            WHATS_NEW.forEach { (ic, name, lines) ->
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) { PIcon(ic, Look.accent, 22.dp) }
-                    Text(line, color = T.text, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 10.dp, top = 4.dp))
+                    Text(name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+                }
+                lines.forEach { line ->
+                    Row(Modifier.fillMaxWidth().padding(start = 38.dp, top = 4.dp), verticalAlignment = Alignment.Top) {
+                        Text("•", color = T.sub, fontSize = 13.sp)
+                        Text(line, color = T.text, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(start = 6.dp))
+                    }
                 }
             }
         }
