@@ -4079,11 +4079,11 @@ class LauncherActivity :
                 onEditSwipe = { down, onPicked -> showSwipeActionPicker(item, down) { onPicked(it) } }
             )
         } else {
-            showAppEditSheet(item, allowSwipe)
+            showAppEditSheet(item, allowSwipe, onWidgets)
         }
     }
 
-    private fun showAppEditSheet(item: LauncherItem, allowSwipe: Boolean) {
+    private fun showAppEditSheet(item: LauncherItem, allowSwipe: Boolean, onWidgets: (() -> Unit)? = null) {
         val app = item.toLaunchableApp()
         // Anything but an app icon edits its own name, label and icon, not
         // its app's.
