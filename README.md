@@ -15,13 +15,12 @@
 <p align="center"><b>One app, every Windows, a whole phone toolkit.</b><br>
 Windows 95 to 11, Material and AMOLED looks for Android, with its own launcher, keyboard, store, maps, files, music and system tools built in.</p>
 
-> **What's new in 2.5.7**
-> - **SetEdit** grew up: Samsung-style groups, clear root / Shizuku / ADB access, display changes that undo themselves after 15 s, and its own launcher icon.
-> - **Charging animation** plays once and can sit at the very top of the screen.
-> - **Maps**: fish in the water and birds in the sky in 3D, plus a city layer with borders and names.
-> - **Files** indexes the phone once and then reads only what changed.
-> - **Keyboard**: money amounts fill the whole suggestion bar ("15dolar" becomes "15$ ≈ … TL").
-> - **Wi-Fi sign-in** works on every network, and Play links no longer loop back into Pulse.
+> **What's new in 2.7.7**
+> - **Maps navigation**: lane arrows before a turn, exit numbers at roundabouts and motorway exits, speed camera warnings and a mute button.
+> - **Maps**: Istanbul lines being built (M12 ...) drawn as "opening soon", the metrobüs from Beylikdüzü Sondurak to Söğütlüçeşme, on-duty pharmacies, mosques and walking people, flat roofs with air conditioners on malls, live rain and snow.
+> - **Files**: extracting and compressing no longer freeze or close the app.
+> - **Launcher**: shortcuts with their own icons, apps added in the last hour first; the edge panel no longer blocks touches after it closes.
+> - **Keyboard**: SMS codes in the suggestion bar, text styles typed straight into the field.
 
 
 <p align="center"><a href="docs/media/Pulse-long.mp4"><img src="docs/media/cover-wide.jpg" width="900" alt="Pulse: Windows 95 to 11, Material and AMOLED looks for Android"></a></p>
@@ -238,6 +237,30 @@ Settings has one **Apps** card for everything optional: the standalone apps, the
 - **ArtCraft**: a launcher for the APKs of the ArtCraft project (download, install, update).
 - **Folders**: everything Pulse writes to shared storage lives under `Download/Pulse` (Share, Backup, AI, Crash, Desktop, ArtCraft, Updates, Palette); nothing is made at the storage root.
 - Each of them has its own launcher entry and its own look. It never changes the look of the main Pulse app. They start without an opening animation.
+</details>
+
+<details><summary><b>🗺️ Maps</b>: 3D city, navigation, transit, pharmacies</summary>
+
+- A map of its own (MapLibre, OpenStreetMap data): light, dark, AMOLED black, white and Storybook styles, hills, a city layer with borders and names; pinch-zoom that glides on. Areas can be saved for use with no connection.
+- **3D city**: buildings in their own colours, steep, hipped and pyramid roofs on houses, flat grey roofs with air conditioners, vents and skylights on malls and other big buildings, famous mosques as they stand (minarets, courtyard, Hagia Sophia), people walking, fish in the water and birds in the sky, night lights.
+- **Live weather**: rain, snow, storms and fog fall over the map where they are falling now (Open-Meteo; on by default, one switch turns it off).
+- **Places**: search, photos, reviews, opening hours and menus without a Google key, Wikipedia pictures, large photo viewer.
+- **Routes** by car, on foot, by bike and by transit, from your location or another start point, with stops on the way, leaving now or later, avoiding tolls.
+- **Navigation**: turn-by-turn voice (Samsung's voice when the phone has it), a mute button, lane arrows before a turn, exit numbers at roundabouts and motorway exits, speed cameras on the route with a spoken warning and the limit, a new route when you leave the road, your own location marker (blob, arrow, dot, car, motorbike, bicycle) turning with the heading.
+- **Istanbul transit**: metro, tram, funiculars, Marmaray and the metrobüs, each line in its colour with its stations; lines still being built (M12 ...) drawn dashed as "opening soon"; the metrobüs on its real road from Beylikdüzü Sondurak to Söğütlüçeşme; trips with every change spelled out.
+- **Buses**: İETT, Tekirdağ (bus, minibus and dolmuş in one list) and other cities, each operator's mark on its lines and stops, the buses drawn live on the map.
+- **On-duty pharmacies** as their own layer: nearest first within 30 km, call and route (from the province's public duty list, or a CollectAPI key in settings).
+- 🧪 Lanes, exits and speed cameras come from OpenStreetMap and need a drive to check; a line or camera missing there does not show.
+</details>
+
+<details><summary><b>📷 Camera</b>: Samsung-style camera with multi-frame processing</summary>
+
+- Laid out like Samsung's camera: a mode strip, a round shutter, a quick-settings bar and a settings page in rounded cards; plain white line icons in every look.
+- **Modes**: Photo, Video, Pro and Pro video, Night, Portrait, HDR, Unlimited, Expert RAW, Food, Panorama, Slow motion and Super slow-mo, Hyperlapse, Astro, Star trails, Light trails, Dual exposure, Single take and Director's view.
+- Multi-frame processing on the phone (Photon-style): frames aligned and stacked for Night, Unlimited and Astro; an astro time-lapse made from the long exposures.
+- **Portrait** blur with Pulse's own edge finding around hair and shoulders; **Motion photo** keeps the seconds before and after the shot inside the picture.
+- Colour filters live on the preview and in the saved picture; photos and videos go to `DCIM/Pulse`, so Photos and the phone's gallery list them.
+- Optional AI alignment (Photon camera's FlowNet), downloaded only when you ask for it.
 </details>
 
 <details><summary><b>📝 Office</b>: documents, sheets, slides, PDF</summary>
