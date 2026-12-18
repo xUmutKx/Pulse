@@ -371,6 +371,14 @@ fun ReportSettings() {
             PIcon("share", T.sub, 20.dp)
         }
     }
+    // notifications on a phone without Google Play services: keep apps awake, slim Play services, UnifiedPush
+    PCard(Modifier.fillMaxWidth().clickable { openTool("pushnogoogle") }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PIcon("bell", T.text, 22.dp)
+            Text(tr("Notifications without Google", "Google'sız bildirimler"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            PIcon("chevron", T.sub, 18.dp)
+        }
+    }
     // the crashes and freezes of Pulse, read again when opened (a freeze a moment ago is there)
     PCard(Modifier.fillMaxWidth().clickable { openTool("crashlog") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {
