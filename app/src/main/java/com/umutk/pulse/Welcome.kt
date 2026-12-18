@@ -362,6 +362,8 @@ private val WHATS_NEW = listOf(
     "globe" to tr("Maps: on-duty pharmacies, mosques and walking people, no flickering roofs, flat roofs on malls, live rain and snow.", "Harita: nöbetçi eczaneler, camiler ve yürüyen insanlar, titremeyen çatılar, AVM'lerde düz çatılar, canlı yağmur ve kar."),
     "folder" to tr("Files: extracting and compressing no longer freeze or close the app.", "Dosyalar: çıkarma ve sıkıştırma artık uygulamayı dondurmuyor ya da kapatmıyor."),
     "home" to tr("Launcher: shortcuts with their own icons, apps added in the last hour first; the edge panel no longer blocks touches after closing.", "Launcher: kendi simgeleriyle kısayollar, son bir saatte eklenenler önde; kenar paneli kapandıktan sonra dokunmaları engellemiyor."),
+    "terminal" to tr("Linux desktops: Kali on Xfce like the real one, Termux's real terminal everywhere, a real Linux environment and Linux apps with windows on demand.", "Linux masaüstleri: gerçeği gibi Xfce'li Kali, her yerde Termux'un gerçek terminali, isteğe bağlı gerçek Linux ortamı ve pencereli Linux uygulamaları."),
+    "pointer" to tr("Mouse and cursor settings for the Windows and Linux desktops: cursor themes, touchpad mode; Windows snap layouts and PC mode.", "Windows ve Linux masaüstleri için fare ve imleç ayarları: imleç temaları, dokunmatik yüzey modu; Windows'ta yerleşim düzenleri ve PC modu."),
     "keyboard" to tr("Keyboard: SMS codes in the suggestion bar; text styles type straight into the field.", "Klavye: SMS kodları öneri çubuğunda; yazı stilleri doğrudan alana yazılıyor."),
 )
 
