@@ -609,6 +609,8 @@ fun MapsHub(back: () -> Unit) {
         if (skyFx) MapSky.Overlay(skyNow, T.dark || amoled || night)
 
         // top: back, search and the results
+        // its own method (MapsHub alone is over the JVM method size)
+        Split {
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
@@ -705,6 +707,7 @@ fun MapsHub(back: () -> Unit) {
                 Text(saveMsg, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp).clip(shape).background(Color(0xCC000000)).padding(horizontal = 12.dp, vertical = 6.dp))
             }
         }
+        }
 
         // right: layers, 3D, north, my location
         Column(Modifier.align(Alignment.CenterEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -747,6 +750,8 @@ fun MapsHub(back: () -> Unit) {
         if (walking) WalkStick(map, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = if (place != null) 210.dp else 28.dp))
 
         // bottom: the chosen place and its route, or the navigation's remaining distance
+        // its own method (MapsHub alone is over the JVM method size)
+        Split {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(10.dp)) {
             val p = place; val r = route
             if (navigating && r != null) {
@@ -948,6 +953,7 @@ fun MapsHub(back: () -> Unit) {
                 }
             }
         }
+        }
 
         // a landmark's secret
         egg?.let { e ->
@@ -959,6 +965,8 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // the layers panel: map sources, look switches, own source and saved areas
+        // its own method (MapsHub alone is over the JVM method size)
+        Split {
         if (panel == "layers") Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable { panel = null }) {
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().heightIn(max = 560.dp).clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp))
                 .background(if (amoled) Color.Black else T.panel).clickable(remember { MutableInteractionSource() }, null) {}.navigationBarsPadding()
@@ -1122,6 +1130,7 @@ fun MapsHub(back: () -> Unit) {
                 }
             }
         }
+        }
 
         // transit: the lines (bus / minibus / dolmuş) and their buses drawn on this map, no web page
         if (showPharm) PharmacySheet(style, amoled, me?.let { it.latitude to it.longitude }, map?.cameraPosition?.target?.let { it.latitude to it.longitude },
@@ -1133,6 +1142,10 @@ fun MapsHub(back: () -> Unit) {
 
 /** The phone's freshest saved fix from any provider, without waiting for a new one. */
 @SuppressLint("MissingPermission")
+/** Runs [content] as its own composable lambda, so its code is a method of its own and MapsHub stays under the JVM's method size. */
+@Composable
+private fun androidx.compose.foundation.layout.BoxScope.Split(content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) = content()
+
 private fun lastFix(c: Context): Location? = runCatching {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
