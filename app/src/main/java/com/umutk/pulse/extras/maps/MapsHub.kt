@@ -1082,7 +1082,7 @@ fun MapsHub(back: () -> Unit) {
                     }
                     if (r != null) RouteSteps(r, ink)
                     // a station in İzmir: its next trains, metros and trams from the operators' own timetables
-                    if (r == null) MapTimetable.Departures(p, ink)
+                    if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink) }
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
                     var info by remember(p) { mutableStateOf<PlaceInfo?>(null) }
                     LaunchedEffect(p) { info = MapPlaceInfo.load(p) }
