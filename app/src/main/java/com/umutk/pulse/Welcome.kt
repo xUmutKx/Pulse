@@ -357,12 +357,12 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "globe" to tr("Maps: Istanbul's metro lines are back; rail lines glow in their colour with their names; hills are shaded, satellite is sharper.", "Harita: İstanbul metro hatları geri geldi; raylı hatlar kendi renginde ve adlarıyla; tepeler gölgeli, uydu daha net."),
-    "compass" to tr("Maps: how to go as one row of icons, a three-step pull bar, short spoken directions, street-level photos from the person icon.", "Harita: gitme şekli tek sıra ikon, üç kademeli çekme çubuğu, kısa sesli yönlendirme, insan ikonundan sokak görünümü."),
-    "layers" to tr("Maps: layers as small tiles, a rail on/off button, buses and pharmacies in the ⋮ menu, 3D off by default.", "Harita: küçük ikonlu katmanlar, raylı aç/kapa tuşu, otobüs ve eczane ⋮ menüsünde, 3D başta kapalı."),
-    "location" to tr("Maps: what's near (food, fuel, cash, parking...), share a place, where I parked; offline areas keep names and route with no connection.", "Harita: yakındakiler (yemek, akaryakıt, ATM, otopark...), yer paylaşma, park yerim; çevrimdışı alanlar adları tutuyor, bağlantısız rota."),
-    "keyboard" to tr("Keyboard: no more crashes while typing.", "Klavye: yazarken artık çökmüyor."),
-    "apps" to tr("Windows desktops with icons, a lock password and Task View; Linux Mint's Cinnamon desktop; Ubuntu's GNOME; Kali's real tools; Files in its own look.", "Windows masaüstlerinde ikonlar, kilit şifresi ve Görev Görünümü; Linux Mint'te Cinnamon masaüstü; Ubuntu'da GNOME; Kali'nin gerçek araçları; Dosyalar kendi görünümünde."),
+    "globe" to tr("Maps: stop arrivals, a home screen widget, on-duty pharmacy search, voice search, wheelchair and bike routes with climbs.", "Harita: durakta gelecek araçlar, ana ekran widget'ı, nöbetçi eczane araması, sesli arama, tekerlekli sandalye ve bisiklet rotası, yokuşlarıyla."),
+    "compass" to tr("Maps: speed warning, junction view with lanes, AFAD assembly areas, air quality and pollen, road reports, Android Auto.", "Harita: hız uyarısı, şeritli kavşak görünümü, AFAD toplanma alanları, hava kalitesi ve polen, yol bildirimi, Android Auto."),
+    "location" to tr("Transit cards: sign in to your Kentkart account per city and see your cards' balances, with a low-balance warning; NFC cards open with a key file.", "Toplu taşıma kartları: Kentkart hesabına il il giriş, kartların bakiyesi ve düşük bakiye uyarısı; NFC kartlar anahtar dosyasıyla okunuyor."),
+    "folder" to tr("Files: connect to SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos and Telegram; fonts, SQLite and more open inside.", "Dosyalar: SFTP, SMB, FTP, WebDAV, VNC, bulut klasörleri, Google Fotoğraflar ve Telegram bağlantısı; yazı tipi, SQLite ve daha fazlası içinde açılıyor."),
+    "apps" to tr("Linux looks: Debian's GNOME 48, a software store, Update Manager, text editor, disk usage, screenshot tool and clipboard history.", "Linux görünümleri: Debian'da GNOME 48, yazılım mağazası, Güncelleme Yöneticisi, metin düzenleyici, disk kullanımı, ekran görüntüsü ve pano geçmişi."),
+    "home" to tr("Launcher: phone apps open as the look's own windows (root or Shizuku); the home icon menu has fewer icons.", "Başlatıcı: telefon uygulamaları görünümün kendi pencerelerinde açılıyor (root veya Shizuku); ana ekran ikon menüsü sadeleşti."),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
