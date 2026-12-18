@@ -10,3 +10,13 @@ fn fixes_turkish_and_english() {
     for w in ["twst", "helo", "teh", "recieve", "becuase"] { println!("en {w} -> {:?}", e.search(w, 3)); }
     println!("10 searches in {:?}", t0.elapsed());
 }
+
+#[test]
+fn several_slips_on_a_long_word() {
+    let tr = std::fs::read_to_string("../../app/src/main/assets/kbd/tr.txt").unwrap();
+    let mut t = Fixer::new(&tr, &["qwertyuıopğü", "asdfghjklşi", "zxcvbnmöç"]).unwrap();
+    // two edits cannot reach it, three can
+    assert!(t.search_edits("isiyyprum", 3, 2).iter().all(|c| c.0 != "istiyorum"));
+    assert_eq!(t.search_edits("isiyyprum", 3, 3).first().map(|c| c.0.as_str()), Some("istiyorum"));
+    assert_eq!(t.search_edits("teşekürker", 3, 3).first().map(|c| c.0.as_str()), Some("teşekkürler"));
+}

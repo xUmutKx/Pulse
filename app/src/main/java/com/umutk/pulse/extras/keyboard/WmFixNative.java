@@ -18,4 +18,6 @@ final class WmFixNative {
     static native void free(long h);
     /** Up to [limit] candidates of [typed], best first, as "word\tscore\tedits" lines. */
     static native String search(long h, String typed, int limit);
+    /** As {@link #search}, with the edit budget given (1 to 3). */
+    static native String searchEdits(long h, String typed, int limit, int maxEdits);
 }

@@ -357,3 +357,14 @@ pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_WmFixNative_search<'
     };
     env.new_string(out).unwrap_or_else(|_| env.new_string("").unwrap())
 }
+
+/// As `search`, with the edit budget given (1 to 3): the keyboard's several-slips step asks for three on a long word.
+#[no_mangle]
+pub extern "system" fn Java_com_umutk_pulse_extras_keyboard_WmFixNative_searchEdits<'l>(mut env: JNIEnv<'l>, _c: JClass<'l>, h: jlong, typed: JString<'l>, limit: jni::sys::jint, max_edits: jni::sys::jint) -> JString<'l> {
+    let out = if h == 0 { String::new() } else {
+        let f = unsafe { &mut *(h as *mut wmfix::Fixer) };
+        let t: String = env.get_string(&typed).map(|s| s.into()).unwrap_or_default();
+        f.search_edits(&t, limit.max(1) as usize, max_edits.clamp(1, 3) as u32).into_iter().map(|(w, s, e)| format!("{w}\t{s:.3}\t{e}")).collect::<Vec<_>>().join("\n")
+    };
+    env.new_string(out).unwrap_or_else(|_| env.new_string("").unwrap())
+}

@@ -37,5 +37,15 @@ impl Fixer {
             .collect()
     }
 
+    /// As [search], with the edit budget given: Pulse's several-slips step asks for three on a long word (the default is two from five letters).
+    pub fn search_edits(&mut self, typed: &str, limit: usize, max_edits: u32) -> Vec<(String, f64, u32)> {
+        let src = [WalkSource { walker: &self.dict, log_weight: 0.0, tier: Tier::Dictionary, scale: RankScale::RAW }];
+        fuzzy::search(&src, &typed.to_lowercase(), &self.prox, limit, &mut self.ws, Some(max_edits.clamp(1, 3)), &NO_HABITS)
+            .into_iter()
+            .take(limit)
+            .map(|c| (c.word, c.score, c.edits))
+            .collect()
+    }
+
     pub fn contains(&self, w: &str) -> bool { self.dict.contains(&w.to_lowercase()) }
 }

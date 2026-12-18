@@ -26,8 +26,14 @@ object WmFix {
 
     fun search(lang: String, typed: String, limit: Int = 3): List<Cand> {
         val h = fixers[lang] ?: return emptyList()
-        return runCatching {
-            WmFixNative.search(h, typed, limit).split('\n').mapNotNull { l -> l.split('\t').takeIf { it.size == 3 }?.let { Cand(it[0], it[1].toDouble(), it[2].toInt()) } }
-        }.getOrDefault(emptyList())
+        return runCatching { parse(WmFixNative.search(h, typed, limit)) }.getOrDefault(emptyList())
     }
+
+    /** As [search] with [maxEdits] edits allowed (up to 3); nothing from a library built before it had this. */
+    fun searchDeep(lang: String, typed: String, limit: Int, maxEdits: Int): List<Cand> {
+        val h = fixers[lang] ?: return emptyList()
+        return runCatching { parse(WmFixNative.searchEdits(h, typed, limit, maxEdits)) }.getOrDefault(emptyList())
+    }
+
+    private fun parse(s: String) = s.split('\n').mapNotNull { l -> l.split('\t').takeIf { it.size == 3 }?.let { Cand(it[0], it[1].toDouble(), it[2].toInt()) } }
 }
