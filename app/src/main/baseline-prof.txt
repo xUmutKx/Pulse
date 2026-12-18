@@ -49,10 +49,8 @@ Lorg/schabi/newpipe/extractor/services/youtube/**;
 HSPLorg/schabi/newpipe/extractor/services/youtube/**->**(**)**
 Lcom/grack/nanojson/**;
 HSPLcom/grack/nanojson/**->**(**)**
-# the music player (its looks, the cover art and the levels it draws every frame) and the small helpers every screen uses (AutoSmooth, SoftArt)
+# the music player (its looks, the cover art and the levels it draws every frame) and the small helpers every screen uses (SoftArt)
 Lcom/umutk/pulse/extras/music/**;
 HSPLcom/umutk/pulse/extras/music/**->**(**)**
-Lcom/umutk/pulse/features/AutoSmooth**;
-HSPLcom/umutk/pulse/features/AutoSmooth**->**(**)**
 Lcom/umutk/pulse/features/SoftArt**;
 HSPLcom/umutk/pulse/features/SoftArt**->**(**)**

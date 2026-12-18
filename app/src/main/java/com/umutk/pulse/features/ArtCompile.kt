@@ -6,30 +6,47 @@ import com.umutk.pulse.Shell
 
 /**
  * After an update Android runs Pulse's code interpreted (and JIT-compiled bit by bit) until the phone compiles it at night while charging. Pulse is updated
- * several times a day, so that night-time compile rarely came: YTXTube's feed and player, the keyboard and the looks ran slow after every update, which no
- * change to the screens could fix. With Shizuku or root, Pulse asks Android to compile it ahead of time with its profile (src/main/baseline-prof.txt)
- * once per version, a little after the first start, in the background. Without either it stays as Android leaves it.
+ * several times a day, so that night-time compile rarely came. With Shizuku or root, Pulse asks Android to compile it with its profile
+ * (src/main/baseline-prof.txt) once per version. The compile itself is a minute of full CPU, so it runs only while the screen is off: never while the
+ * phone is being used. Without Shizuku or root it stays as Android leaves it.
  */
 object ArtCompile {
     private const val PREFS = "art_compile"
     private const val KEY = "done_version"
-    private const val WAIT_MS = 45_000L
+    @Volatile private var armed = false
+    @Volatile private var running = false
 
-    /** Called at the start of the main process: once per version, on a thread of its own. */
+    /** Called at the start of the main process: when this version is not compiled yet, it waits for the screen to go off. */
     fun afterUpdate(ctx: Context) {
-        if (!BuildConfig.ROOT_ALLOWED) return
+        if (!BuildConfig.ROOT_ALLOWED || armed) return
         val app = ctx.applicationContext
         val sp = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (sp.getInt(KEY, 0) >= BuildConfig.VERSION_CODE) return
-        Thread({
-            runCatching {
-                // the profile is written by the profile installer a few seconds after the first start; Shizuku's binder and the root check come in that time too
-                Thread.sleep(WAIT_MS)
-                val out = compile(app.packageName) ?: return@runCatching
-                android.util.Log.i("Pulse", "ART compile after update: ${out.take(300)}")
-                if (out.contains("Success", ignoreCase = true)) sp.edit().putInt(KEY, BuildConfig.VERSION_CODE).apply()
+        armed = true
+        val born = android.os.SystemClock.uptimeMillis()
+        val rx = object : android.content.BroadcastReceiver() {
+            override fun onReceive(c: Context, i: android.content.Intent) {
+                // the profile is written a few seconds after the first start: a screen off sooner than a minute after it waits for the next one
+                if (running || android.os.SystemClock.uptimeMillis() - born < 60_000L) return
+                running = true
+                val self = this
+                Thread({
+                    try {
+                        Thread.sleep(5_000L)
+                        val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                        if (pm.isInteractive) return@Thread
+                        val out = compile(app.packageName) ?: return@Thread
+                        android.util.Log.i("Pulse", "ART compile after update: ${out.take(300)}")
+                        if (out.contains("Success", ignoreCase = true)) {
+                            sp.edit().putInt(KEY, BuildConfig.VERSION_CODE).apply()
+                            runCatching { app.unregisterReceiver(self) }
+                        }
+                    } catch (_: Throwable) {
+                    } finally { running = false }
+                }, "pulse-art-compile").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
             }
-        }, "pulse-art-compile").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+        }
+        runCatching { androidx.core.content.ContextCompat.registerReceiver(app, rx, android.content.IntentFilter(android.content.Intent.ACTION_SCREEN_OFF), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
     }
 
     /** The compile's answer, or null when neither Shizuku nor root is there (nothing is asked: no root prompt is started from here). */

@@ -164,10 +164,12 @@ open class MainActivity : ComponentActivity() {
         }, d)
         // another launcher is the home app now: the wallpaper the phone had before Pulse comes back
         if (this !is FilesActivity) com.umutk.pulse.extras.launcher.PhoneWall.restoreIfLeft(this)
-        if (this !is FilesActivity) com.umutk.pulse.extras.gamehub.unhideTools(this)
+        // privileged pm calls: once per process, queued behind the start-up so they never land on top of an opening app
+        if (this !is FilesActivity) { val a = applicationContext; com.umutk.pulse.features.StartupQueue.laterOnce("unhide") { com.umutk.pulse.extras.gamehub.unhideTools(a, wait = true) } }
         // Folder tree and File types read the same walk of the storage: start it at launch so they open with the numbers ready
         com.umutk.pulse.features.StorageScan.dir = filesDir
-        if (com.umutk.pulse.Compat.isStorageManager()) com.umutk.pulse.features.StorageScan.ensure(android.os.Environment.getExternalStorageDirectory())
+        // Folder tree and File types still ask for it themselves when opened sooner
+        if (com.umutk.pulse.Compat.isStorageManager()) com.umutk.pulse.features.StartupQueue.laterOnce("storage-scan") { com.umutk.pulse.features.StorageScan.ensure(android.os.Environment.getExternalStorageDirectory()) }
         Shell.refreshShizuku()
         // with root the permissions Pulse needs (notifications first) are granted by Pulse itself, once root is known
         val app = applicationContext

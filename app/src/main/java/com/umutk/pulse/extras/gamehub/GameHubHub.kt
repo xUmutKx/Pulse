@@ -191,9 +191,15 @@ private fun readHiddenInfo(c: Context) {
  * Termux and its add-ons (Styling, API, Widget, Boot, X11) and Shizuku are tools, never games: when one of them is hidden (pm hide, by an older Game Hub
  * or from a shell) it is shown again and leaves Game Hub's records. Runs off the main thread; needs root or Shizuku to unhide.
  */
-fun unhideTools(c: Context) {
+@Volatile private var unhideAt = 0L
+
+fun unhideTools(c: Context, wait: Boolean = false) {
+    // App manager, Pulse's start and every opening screen asked for it: once a minute in a process is enough (each pass can loop for half a minute)
+    val now = android.os.SystemClock.uptimeMillis()
+    if (unhideAt != 0L && now - unhideAt < 60_000L) return
+    unhideAt = now
     val app = c.applicationContext
-    Thread {
+    val job = Runnable {
         runCatching {
             val p = prefs(app)
             p.edit().putStringSet("hidden", hiddenSet(app) - NEVER_HIDE).putStringSet("custom", customSet(app) - NEVER_HIDE).apply()
@@ -211,7 +217,9 @@ fun unhideTools(c: Context) {
             }
             p.edit().putStringSet("pendingHide", (p.getStringSet("pendingHide", emptySet()) ?: emptySet()) - NEVER_HIDE).apply()
         }
-    }.start()
+    }
+    // wait = the caller is already a background queue (StartupQueue), so the work runs there and nothing else starts beside it
+    if (wait) job.run() else Thread(job).start()
 }
 
 internal fun visibleTo(c: Context, pkg: String): Boolean = runCatching { c.packageManager.getApplicationInfo(pkg, 0) }.isSuccess
