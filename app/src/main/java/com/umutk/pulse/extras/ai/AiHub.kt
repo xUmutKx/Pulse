@@ -13,6 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -175,7 +176,7 @@ fun AiHub(onBack: () -> Unit) {
                     .graphicsLayer { scaleX = grow; scaleY = grow; alpha = if (jelly.out) 0f else 1f }.clip(CircleShape).background(Color(0xFF2A2A2A))
                     .pointerInput(Unit) { detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { if (!jelly.out) mascotOpen = true }) }
                     .pointerInput(Unit) {
-                        androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress(
+                        detectDragGesturesAfterLongPress(
                             onDragStart = { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); jelly.grab(mascotAt + it) },
                             onDrag = { ch, _ -> jelly.move(mascotAt + ch.position) },
                             onDragEnd = { held = false; jelly.release() },
