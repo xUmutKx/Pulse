@@ -25,6 +25,13 @@ internal object TermuxBridge {
         return runCatching { com.umutk.pulse.Shell.runRoot("stat -c %u /data/data/$PKG").trim().lines().last().trim().toInt() }.getOrNull()?.takeIf { it >= 10000 }
     }
 
+    /** The shell line that opens Termux's own bash (its user, its home, its packages) through root, for a real terminal to run; null without root or Termux. */
+    fun shellLine(): String? {
+        val uid = uid() ?: return null
+        return "su $uid -c 'cd $HOME 2>/dev/null; exec /system/bin/env -i HOME=$HOME PREFIX=$PREFIX PATH=$PREFIX/bin:/system/bin TMPDIR=$PREFIX/tmp LANG=en_US.UTF-8 TERM=xterm-256color COLORTERM=truecolor " +
+            "ANDROID_DATA=/data ANDROID_ROOT=/system LD_PRELOAD=$PREFIX/lib/libtermux-exec.so $PREFIX/bin/bash -l'"
+    }
+
     fun why(c: Context): String = when {
         !installed(c) -> "Termux is not installed: its packages (pkg, python, git …) come with it. Pulse's shell has the phone's own tools; 'pkg install busybox' adds 300+ commands."
         else -> "Termux did not take the command: open Termux once, put allow-external-apps = true in ~/.termux/termux.properties, and allow Pulse to run commands in Termux (app permissions). With root it runs directly."
@@ -48,6 +55,14 @@ internal object TermuxBridge {
 
     /** The termux-* helpers answered by Pulse; true when [line] was one of them. */
     fun builtin(c: Context, line: String, home: String): Boolean {
+        val out = builtinOut(c, line, home, TermSession.cwd.ifEmpty { home }) ?: return false
+        TermSession.text += "$ $line\n"
+        if (out.isNotEmpty()) TermSession.appendOut(out)
+        return true
+    }
+
+    /** The answer to one of the Termux commands Pulse answers itself (null when [line] is none of them); [cwd] is the folder it was run in. Called on the main thread. */
+    fun builtinOut(c: Context, line: String, home: String, cwd: String): String? {
         val w = line.trim().split(Regex("\\s+"))
         val rest = line.trim().substringAfter(' ', "").trim()
         val out: String = when (w[0]) {
@@ -64,7 +79,7 @@ internal object TermuxBridge {
             }
             "termux-open", "termux-open-url" -> {
                 if (rest.isEmpty()) "usage: ${w[0]} <file|url>" else {
-                    val f = File(rest).let { if (it.isAbsolute) it else File(TermSession.cwd.ifEmpty { home }, rest) }
+                    val f = File(rest).let { if (it.isAbsolute) it else File(cwd, rest) }
                     runCatching {
                         if (f.exists()) Downloads.openFile(c, f)
                         else c.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(rest)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -79,7 +94,7 @@ internal object TermuxBridge {
                 runCatching { (c.getSystemService(android.os.Vibrator::class.java)).vibrate(android.os.VibrationEffect.createOneShot(ms, android.os.VibrationEffect.DEFAULT_AMPLITUDE)) }; ""
             }
             "termux-share" -> {
-                val f = File(rest).let { if (it.isAbsolute) it else File(TermSession.cwd.ifEmpty { home }, rest) }
+                val f = File(rest).let { if (it.isAbsolute) it else File(cwd, rest) }
                 runCatching {
                     val send = if (f.isFile) Intent(Intent.ACTION_SEND).setType("*/*").putExtra(Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(c, c.packageName + ".files", f)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     else Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, rest)
@@ -97,11 +112,9 @@ internal object TermuxBridge {
                 @Suppress("DEPRECATION") val wi = (c.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager).connectionInfo
                 "{\n  \"ssid\": \"${wi?.ssid?.trim('"')}\",\n  \"rssi\": ${wi?.rssi},\n  \"link_speed_mbps\": ${wi?.linkSpeed}\n}"
             }
-            else -> return false
+            else -> return null
         }
-        TermSession.text += "$ $line\n"
-        if (out.isNotEmpty()) TermSession.appendOut(out)
-        return true
+        return out
     }
 }
 

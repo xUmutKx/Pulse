@@ -166,6 +166,13 @@ on every phone, also where the phone's own "monospace" is a proportional font.
 GPL-3.0, turned from SVG into 144 px PNG and renamed. The Linux launcher looks (Kali, Debian, Ubuntu, Linux Mint) and their Dolphin-style file manager draw their
 items, folders, places and menu groups with them.
 
+## Termux terminal (the terminal's engine)
+The terminal runs on Termux's own terminal emulator and view, taken from [termux-app](https://github.com/termux/termux-app) v0.118.3: the `terminal-emulator` and
+`terminal-view` libraries (`app/src/main/java/com/termux/terminal`, `app/src/main/java/com/termux/view`, Apache-2.0) and the pseudo terminal in
+`native/termux/termux.c` (Apache-2.0), built as `libtermux.so`. Pulse's changes: a colour scheme per terminal (`TerminalColors.setBase`), Pulse's own
+resources and translated menu labels. `native/termux/pulsecmd.c` (the bridge to Pulse's own commands) is Pulse's. Termux's packages are
+downloaded on demand by `pkg` / `apt` from Termux's repositories (each package under its own licence); none of them is inside the APK.
+
 ## Kali Linux artwork (kali-themes, kali-menu)
 
 - Source: https://gitlab.com/kalilinux/packages/kali-themes and https://gitlab.com/kalilinux/packages/kali-menu

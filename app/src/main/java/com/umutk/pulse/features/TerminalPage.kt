@@ -150,10 +150,10 @@ internal object TermSession {
  *  - `pm`, `am`, `settings`, `cmd`, `dumpsys`, `wm`, `appops`, `svc`, `input`, `content`, `logcat` ...: run through Shizuku (or root) when the shell itself is an ordinary app shell.
  *  - `shizuku`: opens the shell as the Shizuku shell user (what `adb shell` is), where every one of those works natively.
  */
-private object TermTools {
-    private val TOOLS = setOf("pm", "am", "settings", "cmd", "dumpsys", "wm", "appops", "svc", "input", "content", "monkey", "bmgr", "dpm", "logcat", "getprop", "setprop", "screencap", "screenrecord", "uiautomator")
-    private fun privileged() = com.umutk.pulse.Shell.shizukuOk() || com.umutk.pulse.Shell.root == true
-    private val NEEDS = "No privileged shell: start Shizuku (it is started once over wireless debugging) and allow Pulse in it, or use root."
+internal object TermTools {
+    val TOOLS = setOf("pm", "am", "settings", "cmd", "dumpsys", "wm", "appops", "svc", "input", "content", "monkey", "bmgr", "dpm", "logcat", "getprop", "setprop", "screencap", "screenrecord", "uiautomator")
+    fun privileged() = com.umutk.pulse.Shell.shizukuOk() || com.umutk.pulse.Shell.root == true
+    val NEEDS = "No privileged shell: start Shizuku (it is started once over wireless debugging) and allow Pulse in it, or use root."
 
     private fun runAsync(cmd: String) {
         Thread { TermSession.appendOut(runCatching { com.umutk.pulse.Shell.run(cmd).trimEnd('\n') }.getOrElse { "error: ${it.message}" }) }.start()
@@ -164,7 +164,7 @@ private object TermTools {
         val tokens = Regex("\\S+").findAll(c).toList()
         val first = tokens.firstOrNull()?.value ?: return false
         if (first == "shizuku") { TermSession.text += "$ $c\n"; openShizukuShell(home); return true }
-        if (first == "adb") { TermSession.text += "$ $c\n"; adb(c, tokens.map { it.value }, tokens.map { it.range }, home); return true }
+        if (first == "adb") { TermSession.text += "$ $c\n"; adb(c, tokens.map { it.value }, tokens.map { it.range }, { TermSession.appendOut(it) }, ::runAsync) { openShizukuShell(home) }; return true }
         if (first in TOOLS && !TermSession.asShizuku && !TermSession.asRoot && com.umutk.pulse.Shell.shizukuOk()) {
             TermSession.text += "$ $c\n"; runAsync(c); return true
         }
@@ -179,7 +179,13 @@ private object TermTools {
         }
     }
 
-    private fun adb(line: String, words: List<String>, ranges: List<IntRange>, home: String) {
+    /** adb as the terminal answers it, for a real terminal: lines go to [out], a command for the privileged shell to [run], and a shell of its own is opened by [shell]. */
+    fun adb(line: String, out: (String) -> Unit, run: (String) -> Unit, shell: () -> Unit) {
+        val tokens = Regex("\\S+").findAll(line).toList()
+        adb(line, tokens.map { it.value }, tokens.map { it.range }, out, run, shell)
+    }
+
+    private fun adb(line: String, words: List<String>, ranges: List<IntRange>, out: (String) -> Unit, run: (String) -> Unit, shell: () -> Unit) {
         // options before the command (-s serial, -d, -e) mean nothing for the one device that is this phone
         var i = 1
         while (i < words.size && words[i].startsWith("-")) { i += if (words[i] == "-s" || words[i] == "-t") 2 else 1 }
@@ -187,22 +193,22 @@ private object TermTools {
         val rest = if (i + 1 < words.size) line.substring(ranges[i + 1].first) else ""
         val who = if (com.umutk.pulse.Shell.shizukuOk()) "shizuku" else if (com.umutk.pulse.Shell.root == true) "root" else ""
         when (sub) {
-            null, "help", "--help", "-h" -> TermSession.appendOut("adb (Pulse): devices | shell [cmd] | install [-r] <apk> | uninstall <pkg> | logcat [opts] | push/pull <src> <dst> | reboot | version\nIt runs through Shizuku (or root) on this phone; no other device is reachable.")
-            "version" -> TermSession.appendOut("Android Debug Bridge (Pulse bridge) over " + (who.ifEmpty { "no privileged shell" }))
-            "devices" -> TermSession.appendOut("List of devices attached" + if (who.isEmpty()) "\n($NEEDS)" else "\nthis-phone\tdevice  ($who)")
-            "start-server", "kill-server", "wait-for-device", "get-state", "usb" -> TermSession.appendOut(if (who.isEmpty()) NEEDS else if (sub == "get-state") "device" else "")
-            "connect", "disconnect", "pair", "tcpip", "forward", "reverse" -> TermSession.appendOut("adb $sub: Pulse has no adb client of its own. Start wireless debugging in Shizuku once; this terminal then uses it for 'adb shell', 'adb install' and the rest.")
+            null, "help", "--help", "-h" -> out("adb (Pulse): devices | shell [cmd] | install [-r] <apk> | uninstall <pkg> | logcat [opts] | push/pull <src> <dst> | reboot | version\nIt runs through Shizuku (or root) on this phone; no other device is reachable.")
+            "version" -> out("Android Debug Bridge (Pulse bridge) over " + (who.ifEmpty { "no privileged shell" }))
+            "devices" -> out("List of devices attached" + if (who.isEmpty()) "\n($NEEDS)" else "\nthis-phone\tdevice  ($who)")
+            "start-server", "kill-server", "wait-for-device", "get-state", "usb" -> out(if (who.isEmpty()) NEEDS else if (sub == "get-state") "device" else "")
+            "connect", "disconnect", "pair", "tcpip", "forward", "reverse" -> out("adb $sub: Pulse has no adb client of its own. Start wireless debugging in Shizuku once; this terminal then uses it for 'adb shell', 'adb install' and the rest.")
             else -> {
-                if (who.isEmpty()) { TermSession.appendOut(NEEDS); return }
+                if (who.isEmpty()) { out(NEEDS); return }
                 when (sub) {
-                    "shell" -> if (rest.isBlank()) openShizukuShell(home) else runAsync(rest)
-                    "install", "install-multiple" -> runAsync("pm install $rest")
-                    "uninstall" -> runAsync("pm uninstall $rest")
-                    "logcat" -> runAsync("logcat " + if (rest.split(Regex("\\s+")).contains("-d")) rest else "-d $rest")
-                    "push", "pull" -> runAsync("cp -r $rest")
-                    "reboot" -> runAsync("reboot $rest")
-                    "root", "unroot", "remount" -> TermSession.appendOut("adb $sub: not possible here.")
-                    else -> TermSession.appendOut("adb: unknown command $sub")
+                    "shell" -> if (rest.isBlank()) shell() else run(rest)
+                    "install", "install-multiple" -> run("pm install $rest")
+                    "uninstall" -> run("pm uninstall $rest")
+                    "logcat" -> run("logcat " + if (rest.split(Regex("\\s+")).contains("-d")) rest else "-d $rest")
+                    "push", "pull" -> run("cp -r $rest")
+                    "reboot" -> run("reboot $rest")
+                    "root", "unroot", "remount" -> out("adb $sub: not possible here.")
+                    else -> out("adb: unknown command $sub")
                 }
             }
         }
@@ -248,7 +254,7 @@ private fun ansi(src: String, base: Color): androidx.compose.ui.text.AnnotatedSt
 
 /** The neofetch card as the terminal prints it: ANSI colour codes around each run. */
 /** The distribution neofetch draws: "neofetch --ascii_distro kali" names one, else the launcher's Linux look when one is on (Kali shows Kali's dragon, Debian its swirl). */
-private fun neofetchDistro(cmd: String): String? {
+internal fun neofetchDistro(cmd: String): String? {
     val want = Regex("--ascii_distro[ =]+(\\S+)").find(cmd)?.groupValues?.get(1)?.lowercase()?.let { if (it == "mint") "linuxmint" else it }
     if (want != null) return want.takeIf { it in com.umutk.pulse.extras.launcher.LINUX_LOOKS }
     return com.umutk.pulse.extras.launcher.LauncherPrefs.look.takeIf { it in com.umutk.pulse.extras.launcher.LINUX_LOOKS }
@@ -266,7 +272,7 @@ private fun termBg(d: String) = when (d) { "kali" -> Color(0xFF15181E); "debian"
 /** The cwd as the prompt shows it: the home folder as ~. */
 private fun shortCwd(cwd: String, home: String) = if (home.isNotEmpty() && cwd.startsWith(home)) "~" + cwd.removePrefix(home) else cwd.ifEmpty { "~" }
 
-private fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0, distro: String? = null): String = (if (distro != null) NeofetchText.linuxLines(ctx, distro, cols) else if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
+internal fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0, distro: String? = null): String = (if (distro != null) NeofetchText.linuxLines(ctx, distro, cols) else if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
     line.joinToString("") { s ->
         val c = s.color
         if (c == null && !s.bold) s.text
@@ -280,6 +286,14 @@ private fun neofetchOut(ctx: android.content.Context, windowsLook: String? = nul
  */
 @Composable
 fun TerminalPage(windows: Boolean = false) {
+    // the real terminal (Termux's emulator on a pseudo terminal) when this build has it; the classic one stays one tap away
+    val ctx = LocalContext.current
+    if (PtyTerm.on(ctx) && !TermSessionUi.classic) { PtyTerminalPage(windows); return }
+    ClassicTerminalPage(windows)
+}
+
+@Composable
+private fun ClassicTerminalPage(windows: Boolean) {
     val ctx = LocalContext.current
     val home = remember { ctx.filesDir.absolutePath }
     var cmd by remember { mutableStateOf("") }
@@ -470,6 +484,8 @@ fun TerminalPage(windows: Boolean = false) {
             Text("A+", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { size = (size + 1).coerceAtMost(24) }.padding(4.dp))
             Text("^C", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.interrupt() }.padding(4.dp))
             Text("clear", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.text = "" }.padding(4.dp))
+            // back to the real terminal
+            if (PtyTerm.engine) Text("pty", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { PtyTerm.setOn(ctx, true); TermSessionUi.classic = false }.padding(4.dp))
             // the Termux key rows under the output, shown or hidden
             Text(if (xkeys) "keys\u2713" else "keys", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { xkeys = !xkeys; tp.edit().putBoolean("xkeys", xkeys).apply() }.padding(4.dp))
             if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))
@@ -558,9 +574,9 @@ class TermService : android.app.Service() {
     private val check: Runnable = object : Runnable {
         override fun run() {
             when {
-                !TermSession.alive -> stopSelf()
+                !TermSession.alive && !PtyTerm.running -> stopSelf()
                 // ten minutes with nothing typed and no output: the session is ended (the service, its notification and the wake lock go with it)
-                android.os.SystemClock.elapsedRealtime() - TermSession.lastActive > IDLE_MS -> { TermSession.stop(); stopSelf() }
+                android.os.SystemClock.elapsedRealtime() - TermSession.lastActive > IDLE_MS -> { TermSession.stop(); PtyTerm.closeAll(); stopSelf() }
                 else -> { runCatching { wl?.acquire(LOCK_MS) }; h.postDelayed(this, 5000) }
             }
         }
@@ -568,7 +584,7 @@ class TermService : android.app.Service() {
     private companion object { const val IDLE_MS = 10 * 60 * 1000L; const val LOCK_MS = 60 * 1000L }
     override fun onBind(i: android.content.Intent?): android.os.IBinder? = null
     override fun onStartCommand(i: android.content.Intent?, f: Int, id: Int): Int {
-        if (i?.action == "stop") { TermSession.stop(); stopSelf(); return START_NOT_STICKY }
+        if (i?.action == "stop") { TermSession.stop(); PtyTerm.closeAll(); stopSelf(); return START_NOT_STICKY }
         val nm = getSystemService(android.app.NotificationManager::class.java)
         val channel = "terminal_silent"
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(channel, "Terminal", android.app.NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })

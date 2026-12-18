@@ -130,6 +130,21 @@ jobs:
           SDKMANAGER=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin | tail -1)/sdkmanager
           yes | "$SDKMANAGER" --licenses > /dev/null
           "$SDKMANAGER" "platforms;android-34" "platforms;android-36" "build-tools;34.0.0" "ndk;29.0.13113456" "cmake;3.31.6" > /dev/null
+      # The terminal's pseudo terminal (Termux's termux.c, Apache-2.0) and pulse-cmd, the bridge to Pulse's own commands (native/termux).
+      # Optional: without them the terminal is the classic line-by-line one.
+      - name: Terminal engine
+        if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
+        continue-on-error: true
+        shell: bash
+        run: |
+          BIN=$(ls -d "$ANDROID_HOME"/ndk/29.0.13113456)/toolchains/llvm/prebuilt/linux-x86_64/bin
+          for a in "arm64-v8a aarch64-linux-android21" "armeabi-v7a armv7a-linux-androideabi21"; do
+            set -- $a
+            mkdir -p app/src/main/jniLibs/$1
+            "$BIN/$2-clang" -O2 -shared -fPIC -Wall -o app/src/main/jniLibs/$1/libtermux.so native/termux/termux.c
+            "$BIN/$2-clang" -O2 -fPIE -pie -Wall -o app/src/main/jniLibs/$1/libpulse_cmd.so native/termux/pulsecmd.c
+            "$BIN/llvm-strip" app/src/main/jniLibs/$1/libtermux.so app/src/main/jniLibs/$1/libpulse_cmd.so
+          done
       # The keyboard's language model in Rust (native/kbdlm): about four times faster than the Java one. Optional: when this step fails the APK holds no libpulse_lm.so and the keyboard uses its Java code.
       - name: Rust keyboard model
         if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'

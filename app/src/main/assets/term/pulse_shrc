@@ -1,0 +1,42 @@
+# Pulse's terminal: read by every shell Pulse opens (ENV). Pulse writes this file again each time a terminal opens.
+[ -r /system/etc/mkshrc ] && . /system/etc/mkshrc
+set -U 2>/dev/null
+_uid=$(id -u 2>/dev/null)
+
+# the packages installed with pkg (Termux's, run through the system linker)
+[ -f "$HOME/.pkg_env.sh" ] && . "$HOME/.pkg_env.sh"
+# busybox set up for the root or Shizuku shell
+case "$_uid" in 0|2000) PATH=$PATH:/data/local/tmp/pulse-bin; export PATH ;; esac
+
+# pkg and apt are Pulse's (Termux's packages in Pulse's own folder); the new commands are on the PATH at once
+pkg() { "$PULSE_CMD" "$PULSE_LOOK" pkg "$@"; _r=$?; [ -f "$HOME/.pkg_env.sh" ] && . "$HOME/.pkg_env.sh"; return $_r; }
+apt() { "$PULSE_CMD" "$PULSE_LOOK" apt "$@"; _r=$?; [ -f "$HOME/.pkg_env.sh" ] && . "$HOME/.pkg_env.sh"; return $_r; }
+# termux: Termux's own bash, its user and its packages (through root); 'exit' comes back
+termux() { _l=$("$PULSE_CMD" "$PULSE_LOOK" termux-line) && eval "$_l"; }
+
+# the phone's tools that need the shell user (pm, am, settings ...) run through Shizuku or root when this shell is the app's own
+if [ "$_uid" != 0 ] && [ "$_uid" != 2000 ]; then
+  for _t in pm am settings cmd dumpsys wm appops svc input content monkey bmgr dpm screencap screenrecord uiautomator; do
+    eval "$_t() { \"\$PULSE_CMD\" \"\$PULSE_LOOK\" priv $_t \"\$@\"; _r=\$?; [ \$_r = 125 ] && { command $_t \"\$@\"; _r=\$?; }; return \$_r; }"
+  done
+fi
+
+# the prompt of the look the terminal has
+_pp() { case "$PWD" in "$HOME") echo '~' ;; "$HOME"/*) echo "~${PWD#"$HOME"}" ;; *) echo "$PWD" ;; esac; }
+_e=$(printf '\033'); _n=$(printf '\001'); _cr=$(printf '\r')
+if [ "$_uid" = 0 ]; then _u=root; _s='#'; else _u=user; _s='$'; fi
+case "$PULSE_LOOK" in
+  lx:kali)
+    if [ "$_uid" = 0 ]; then _c1=34; _c2=31; _u=root; else _c1=32; _c2=34; _u=kali; fi
+    PS1="$_n$_cr$_n$_e[0;${_c1}m$_n┌──($_n$_e[1;${_c2}m$_n$_u㉿kali$_n$_e[0;${_c1}m$_n)-[$_n$_e[0;1m$_n"'$(_pp)'"$_n$_e[0;${_c1}m$_n]
+└─$_n$_e[1;${_c2}m$_n$_s$_n$_e[0m$_n " ;;
+  lx:*)
+    _h=${PULSE_LOOK#lx:}
+    PS1="$_n$_cr$_n$_e[1;32m$_n$_u@$_h$_n$_e[0m$_n:$_n$_e[1;34m$_n"'$(_pp)'"$_n$_e[0m$_n$_s " ;;
+  win:*)
+    PS1='PS $PWD> ' ;;
+  *)
+    [ "$_uid" = 0 ] || _u=pulse
+    PS1="$_n$_cr$_n$_e[1;32m$_n$_u@phone$_n$_e[0m$_n:$_n$_e[1;34m$_n"'$(_pp)'"$_n$_e[0m$_n$_s " ;;
+esac
+unset _t _c1 _c2

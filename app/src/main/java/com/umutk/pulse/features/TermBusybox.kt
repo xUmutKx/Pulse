@@ -31,17 +31,19 @@ internal object TermBusybox {
     fun installed(home: String) = file(home).isFile
 
     /** Downloads, checks and sets busybox up; [out] gets each line for the screen. Runs off the main thread. */
-    fun install(c: Context, home: String, out: (String) -> Unit) = Thread {
-        val a = arch() ?: run { out("busybox: no build for this processor (${android.os.Build.SUPPORTED_ABIS.joinToString()})\n"); return@Thread }
+    fun install(c: Context, home: String, out: (String) -> Unit, done: () -> Unit = {}) = Thread { try { installNow(c, home, out) } finally { done() } }.start()
+
+    private fun installNow(c: Context, home: String, out: (String) -> Unit) {
+        val a = arch() ?: run { out("busybox: no build for this processor (${android.os.Build.SUPPORTED_ABIS.joinToString()})\n"); return }
         try {
             val f = file(home); f.parentFile?.mkdirs()
             if (!f.isFile || sha(f) != SHA[a]) {
                 out("Downloading busybox 1.36.1 ($a)…\n")
                 val tmp = java.io.File(f.parentFile, "busybox.part")
                 val con = (java.net.URL(BASE + "bb-$a.gz").openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 15000; readTimeout = 30000; instanceFollowRedirects = true }
-                if (con.responseCode !in 200..299) { out("busybox: download failed (HTTP ${con.responseCode})\n"); return@Thread }
+                if (con.responseCode !in 200..299) { out("busybox: download failed (HTTP ${con.responseCode})\n"); return }
                 java.util.zip.GZIPInputStream(con.inputStream).use { i -> tmp.outputStream().use { o -> i.copyTo(o) } }
-                if (sha(tmp) != SHA[a]) { tmp.delete(); out("busybox: the file did not match its checksum, not installed\n"); return@Thread }
+                if (sha(tmp) != SHA[a]) { tmp.delete(); out("busybox: the file did not match its checksum, not installed\n"); return }
                 f.delete(); tmp.renameTo(f)
             }
             f.setExecutable(true, false); f.setReadable(true, false)
@@ -53,7 +55,7 @@ internal object TermBusybox {
                     if (!java.io.File("/system/bin/$ap").exists()) runCatching { java.io.File(f.parentFile, ap).let { l -> if (!l.exists()) { android.system.Os.symlink(f.path, l.path); n++ } } }
                 }
                 out("busybox installed: ${list.lines().count { it.isNotBlank() }} commands, $n new ones added\n")
-                return@Thread
+                return
             }
             // Android keeps the app from running it: a copy the root / Shizuku shell can run (the shell reads it from the app's shared folder)
             val shared = c.getExternalFilesDir(null)?.let { java.io.File(it, "busybox") }
@@ -61,7 +63,13 @@ internal object TermBusybox {
             out("busybox downloaded. Android does not let apps run programs they download; it runs in the root or Shizuku shell (tap root / shizuku above), set up there by: busybox-setup\n")
             if (TermSession.asRoot || TermSession.asShizuku) setupPrivileged(c)
         } catch (e: Throwable) { out("busybox: ${e.message ?: e.javaClass.simpleName}\n") }
-    }.start()
+    }
+
+    /** The shell line that sets busybox up in a root or Shizuku shell (null when it was not downloaded yet). */
+    fun setupLine(c: Context): String? {
+        val src = c.getExternalFilesDir(null)?.let { java.io.File(it, "busybox") }?.takeIf { it.isFile }?.path ?: return null
+        return "mkdir -p $PRIV_DIR && cp '$src' $PRIV_DIR/busybox && chmod 755 $PRIV_DIR/busybox && $PRIV_DIR/busybox --install -s $PRIV_DIR 2>/dev/null; export PATH=\$PATH:$PRIV_DIR; echo busybox ready"
+    }
 
     /** In a root or Shizuku shell: copies busybox where that shell may run programs, links its commands and puts them on the PATH. */
     fun setupPrivileged(c: Context) {

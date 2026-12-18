@@ -1,5 +1,5 @@
 name: Kotlin check
-# a compile check without a release: the Kotlin of the lite app (no native code), with the errors as annotations
+# a compile check without a release: the Kotlin and Java of the lite app (no native code), with the errors as annotations
 on:
   workflow_dispatch:
   push:
@@ -28,11 +28,11 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
-          gradle :app:compileFossLiteReleaseKotlin -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx6g --no-daemon --continue 2>&1 | tee build.log
+          gradle :app:compileFossLiteReleaseJavaWithJavac -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx6g --no-daemon --continue 2>&1 | tee build.log
       - name: Errors
         if: always()
         run: |
-          grep -E '^e: ' build.log | sed 's|file:///home/runner/work/[^/]*/[^/]*/||' > errors.txt || true
+          grep -E '^e: |\.java:[0-9]+: error:' build.log | sed 's|file:///home/runner/work/[^/]*/[^/]*/||' > errors.txt || true
           wc -l errors.txt
           grep -E 'What went wrong|Could not|FAILED' -A4 build.log | head -40 || true
       - uses: actions/upload-artifact@v5
