@@ -6,7 +6,7 @@ import android.media.MediaPlayer
 import android.media.SoundPool
 import com.umutk.pulse.R
 
-/** The launcher's sound effects (played at the media volume, so they are heard when the ring and notification volumes are down): each Windows look plays its own start-up sound and its own menu click (res/raw/snd_*). */
+/** The launcher's sound effects (played at the media volume, so they are heard when the ring and notification volumes are down): each Windows look plays its own start-up sound and its own menu click, the Linux looks share one set (res/raw/snd_*). */
 object LauncherSounds {
     private var pool: SoundPool? = null
     private val clicks = HashMap<String, Int>()
@@ -18,10 +18,12 @@ object LauncherSounds {
     private fun key(lookId: String) = when (lookId) {
         "win95" -> "95"; "xp" -> "xp"; "win7" -> "7"; "win11" -> "11"; "win10", "win10black", "winphone", "winphoneamoled" -> "10"
         "material", "amoled", "oneui", "coloros" -> "11"
+        // the Linux looks (Kali, Debian, Ubuntu, Mint): a soft rising chime at sign-in and a quiet tick, as a desktop's sound theme plays them
+        "kali", "debian", "ubuntu", "linuxmint" -> "lx"
         else -> ""
     }
-    private fun startRes(k: String) = when (k) { "95" -> R.raw.snd_start_95; "xp" -> R.raw.snd_start_xp; "7" -> R.raw.snd_start_7; "10" -> R.raw.snd_start_10; "11" -> R.raw.snd_start_11; else -> 0 }
-    private fun clickRes(k: String) = when (k) { "95" -> R.raw.snd_click_95; "xp" -> R.raw.snd_click_xp; "7" -> R.raw.snd_click_7; "10" -> R.raw.snd_click_10; "11" -> R.raw.snd_click_11; else -> 0 }
+    private fun startRes(k: String) = when (k) { "95" -> R.raw.snd_start_95; "xp" -> R.raw.snd_start_xp; "7" -> R.raw.snd_start_7; "10" -> R.raw.snd_start_10; "11" -> R.raw.snd_start_11; "lx" -> R.raw.snd_start_lx; else -> 0 }
+    private fun clickRes(k: String) = when (k) { "95" -> R.raw.snd_click_95; "xp" -> R.raw.snd_click_xp; "7" -> R.raw.snd_click_7; "10" -> R.raw.snd_click_10; "11" -> R.raw.snd_click_11; "lx" -> R.raw.snd_click_lx; else -> 0 }
     private val attrs = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
 
     /** The look's start-up sound, when the launcher's sounds are on. */

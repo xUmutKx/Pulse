@@ -578,6 +578,8 @@ internal fun startApp(ctx: Context, intent: Intent, windowed: Boolean) {
 }
 
 internal fun startAppNow(ctx: Context, intent: Intent, windowed: Boolean) {
+    // the Windows and Linux desktops' cursor turns busy for a moment, as a program starts
+    DeskPointer.busy()
     // the app comes up from slightly smaller and the home screen fades back, like a phone launcher
     if (!windowed) {
         val anim = runCatching { android.app.ActivityOptions.makeCustomAnimation(ctx, com.umutk.pulse.R.anim.launcher_open, com.umutk.pulse.R.anim.launcher_hold).toBundle() }.getOrNull()

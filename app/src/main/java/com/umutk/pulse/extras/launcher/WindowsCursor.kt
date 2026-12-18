@@ -40,6 +40,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
@@ -53,7 +57,8 @@ import kotlin.math.hypot
 
 /**
  * The pointer of the Windows and Linux desktops. Two settings that don't depend on each other:
- *  - how the cursor looks: when it shows (on a touch, always, never), its theme (Windows Aero, Adwaita, Breeze, DMZ ...), its size, trails, a ring on a click;
+ *  - how the cursor looks: when it shows (on a touch, always, never), its theme (Windows Aero, Adwaita, Breeze, DMZ ...), its colour, its size, trails, a ring on a click,
+ *    and its shapes (the busy arrow while an app opens, the two-headed arrow while a window is resized); a real USB or Bluetooth mouse gets the same arrow;
  *  - how the mouse is worked: the screen touched directly, or the screen as a touchpad (a finger moves the cursor, a tap clicks under it, two fingers
  *    scroll, a two-finger tap is a right click, a tap and a held second touch drags), with its speed and scroll direction.
  * Saved in the Linux desktop's settings ("cur.*", "mouse.*"), shared by every Windows and Linux look.
@@ -74,6 +79,33 @@ internal object DeskPointer {
     fun speed() = LauncherPrefs.lxInt("mouse.speed", 3)
     fun tapClick() = LauncherPrefs.lxOn("mouse.tap", true)
     fun natural() = LauncherPrefs.lxOn("mouse.natural", true)
+    fun busyOn() = LauncherPrefs.lxOn("cur.busy", true)
+    fun colour() = LauncherPrefs.lxStr("cur.color", "theme")
+
+    val COLOURS = listOf("theme", "blue", "cyan", "red", "green", "yellow", "white", "black")
+    fun colourName(c: String) = when (c) {
+        "theme" -> tr("The theme's own", "Temanın kendi"); "blue" -> tr("Blue", "Mavi"); "cyan" -> tr("Cyan", "Camgöbeği"); "red" -> tr("Red", "Kırmızı")
+        "green" -> tr("Green", "Yeşil"); "yellow" -> tr("Yellow", "Sarı"); "white" -> tr("White", "Beyaz"); else -> tr("Black", "Siyah")
+    }
+    private fun colourOf(c: String): Color? = when (c) {
+        "blue" -> Color(0xFF2E9BD6); "cyan" -> Color(0xFF00D0E0); "red" -> Color(0xFFE53935); "green" -> Color(0xFF43A047)
+        "yellow" -> Color(0xFFFDD835); "white" -> Color.White; "black" -> Color.Black; else -> null
+    }
+
+    /** The cursor's shape now: "arrow", "busy" (an app is opening) or "resize" (a window's grip or edge is being dragged). */
+    var shape by mutableStateOf("arrow")
+    private var busyUntil = 0L
+    /** An app is opening: the arrow gets the busy ring for a moment (the cursor shows itself for it). */
+    fun busy() {
+        if (!busyOn() || !on(LauncherPrefs.look)) return
+        busyUntil = SystemClock.uptimeMillis() + 1600L
+        shape = "busy"; tick++
+        h.postDelayed({ if (SystemClock.uptimeMillis() >= busyUntil && shape == "busy") { shape = "arrow"; tick++ } }, 1650L)
+    }
+    /** A window's grip or edge is held (true) or let go (false). */
+    fun resizing(on: Boolean) {
+        if (on) { shape = "resize"; tick++ } else if (shape == "resize") { shape = "arrow"; tick++ }
+    }
 
     val THEMES = listOf("auto", "aero", "aero-black", "adwaita", "breeze", "dmz-white", "kali")
     fun themeName(t: String) = when (t) {
@@ -133,7 +165,23 @@ internal object DeskPointer {
         try { generic(e) } finally { e.recycle() }
     }
 
+    private var hovering = false
+    /** The cursor moved over the desktop without a press: what is under it gets a hover (the highlight a real mouse gives). */
+    private fun hover(generic: (MotionEvent) -> Boolean, at: Offset, action: Int) {
+        val t = SystemClock.uptimeMillis()
+        val pp = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
+        val pc = arrayOf(MotionEvent.PointerCoords().apply { x = at.x; y = at.y })
+        val e = MotionEvent.obtain(t, t, action, 1, pp, pc, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+        try { generic(e) } finally { e.recycle() }
+    }
+
     private fun flushUp() { pendingUp?.let { h.removeCallbacks(it); it.run() }; pendingUp = null }
+
+    private fun endHover(generic: (MotionEvent) -> Boolean, at: Offset) {
+        if (!hovering) return
+        hovering = false
+        runCatching { hover(generic, at, MotionEvent.ACTION_HOVER_EXIT) }
+    }
 
     /** A real touch while the screen is a touchpad: it moves the cursor, and what it means goes to the desktop at the cursor. */
     fun pad(ev: MotionEvent, w: Int, hgt: Int, touch: (MotionEvent) -> Boolean, generic: (MotionEvent) -> Boolean): Boolean {
@@ -146,7 +194,7 @@ internal object DeskPointer {
                 flushUp()
                 sx = ev.x; sy = ev.y; lx = ev.x; ly = ev.y; t0 = ev.eventTime; moved = false; fingers = 1; wheel = 0f; down = true; tick++; trailPts.clear()
                 // a touch soon after a tap holds the button: lifted at once it is a double click, moved it drags
-                if (ev.eventTime - lastTap < 260) { inject(touch, MotionEvent.ACTION_DOWN, p); pressing = true }
+                if (ev.eventTime - lastTap < 260) { endHover(generic, p); inject(touch, MotionEvent.ACTION_DOWN, p); pressing = true }
             }
             MotionEvent.ACTION_POINTER_DOWN -> { fingers = maxOf(fingers, ev.pointerCount); lx = avgX(); ly = avgY() }
             MotionEvent.ACTION_POINTER_UP -> { lx = avgX(); ly = avgY() }
@@ -169,6 +217,10 @@ internal object DeskPointer {
                         val n = Offset((p.x + dx * f).coerceIn(0f, w - 1f), (p.y + dy * f).coerceIn(0f, hgt - 1f))
                         moveTo(n)
                         if (pressing) inject(touch, MotionEvent.ACTION_MOVE, n)
+                        else runCatching {
+                            if (!hovering) { hover(generic, n, MotionEvent.ACTION_HOVER_ENTER); hovering = true }
+                            hover(generic, n, MotionEvent.ACTION_HOVER_MOVE)
+                        }
                     }
                 }
             }
@@ -179,12 +231,14 @@ internal object DeskPointer {
                     pressing -> { inject(touch, MotionEvent.ACTION_UP, p); pressing = false; lastTap = 0L; clickRing(p) }
                     !moved && fingers >= 2 && quick -> {
                         // two fingers tapped: a right click, which the desktops take as a held touch
+                        endHover(generic, p)
                         inject(touch, MotionEvent.ACTION_DOWN, p)
                         val up = Runnable { inject(touch, MotionEvent.ACTION_UP, p); pendingUp = null }
                         pendingUp = up; h.postDelayed(up, 650)
                         clickRing(p)
                     }
                     !moved && fingers == 1 && quick && tapClick() -> {
+                        endHover(generic, p)
                         inject(touch, MotionEvent.ACTION_DOWN, p); inject(touch, MotionEvent.ACTION_UP, p)
                         lastTap = ev.eventTime; clickRing(p)
                     }
@@ -205,21 +259,59 @@ internal object DeskPointer {
         }
     }
 
-    private fun colours(kind: String): Pair<Color, Color> = when (kind) {
-        "aero" -> Color.White to Color.Black
-        "dmz-white" -> Color.White to Color(0xFF4A4A4A)
-        "kali" -> Color(0xFF0B0F14) to Color(0xFF2E9BD6)
-        else -> Color.Black to Color.White
+    private fun colours(kind: String): Pair<Color, Color> {
+        // a colour of its own fills the arrow, with a dark or light outline that stands out against it
+        colourOf(colour())?.let { f -> return f to if (f.luminance() > .5f) Color.Black else Color.White }
+        return when (kind) {
+            "aero" -> Color.White to Color.Black
+            "dmz-white" -> Color.White to Color(0xFF4A4A4A)
+            "kali" -> Color(0xFF0B0F14) to Color(0xFF2E9BD6)
+            else -> Color.Black to Color.White
+        }
     }
 
-    fun DrawScope.drawCursor(kind: String, at: Offset, px: Float, a: Float) {
+    /** The two-headed diagonal arrow of a window's corner grip, its middle on the hot spot. */
+    private fun resizePath(): Path = Path().apply {
+        moveTo(-9f, -9f); lineTo(-1.5f, -9f); lineTo(-4.3f, -6.2f); lineTo(6.2f, 4.3f); lineTo(9f, 1.5f); lineTo(9f, 9f)
+        lineTo(1.5f, 9f); lineTo(4.3f, 6.2f); lineTo(-6.2f, -4.3f); lineTo(-9f, -1.5f); close()
+    }
+
+    /** The arrow as a picture, for a real mouse's own pointer (Android draws it, so it never lags). */
+    fun bitmap(kind: String, px: Int): android.graphics.Bitmap {
+        val pad = 2
+        val bmp = android.graphics.Bitmap.createBitmap(px + pad * 2, px + pad * 2, android.graphics.Bitmap.Config.ARGB_8888)
+        val cv = android.graphics.Canvas(bmp)
         val k = px / 24f
-        val path = arrow(kind)
+        cv.translate(pad.toFloat(), pad.toFloat()); cv.scale(k, k)
+        val path = arrow(kind).asAndroidPath()
+        val (fill, line) = colours(kind)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.style = android.graphics.Paint.Style.FILL; paint.color = fill.toArgb(); cv.drawPath(path, paint)
+        paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = 1.2f; paint.strokeJoin = android.graphics.Paint.Join.ROUND; paint.color = line.toArgb(); cv.drawPath(path, paint)
+        return bmp
+    }
+
+    fun DrawScope.drawCursor(kind: String, at: Offset, px: Float, a: Float, form: String = "arrow", spin: Float = 0f) {
+        val k = px / 24f
         val (fill, line) = colours(kind)
         translate(at.x, at.y) {
             scale(k, k, Offset.Zero) {
+                if (form == "resize") {
+                    val path = resizePath()
+                    drawPath(path, fill.copy(alpha = a))
+                    drawPath(path, line.copy(alpha = a), style = Stroke(width = 1.2f, join = StrokeJoin.Round))
+                    return@scale
+                }
+                val path = arrow(kind)
                 drawPath(path, fill.copy(alpha = a))
                 drawPath(path, line.copy(alpha = a), style = Stroke(width = 1.2f, join = StrokeJoin.Round))
+                if (form == "busy") {
+                    // the working ring beside the arrow, turning, as the desktops show while a program starts
+                    val c = Offset(15f, 17f)
+                    drawCircle(line.copy(alpha = a * .35f), radius = 4.2f, center = c, style = Stroke(width = 2.2f))
+                    drawArc(if (kind == "kali" || colour() != "theme") line.copy(alpha = a) else Color(0xFF2E9BD6).copy(alpha = a), startAngle = spin, sweepAngle = 110f, useCenter = false,
+                        topLeft = c - Offset(4.2f, 4.2f), size = androidx.compose.ui.geometry.Size(8.4f, 8.4f), style = Stroke(width = 2.2f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+                }
             }
         }
     }
@@ -238,10 +330,25 @@ fun WindowsCursor(look: String, content: @Composable () -> Unit) {
         when {
             pad -> alpha.snapTo(1f)
             DeskPointer.tick == 0 -> {}
+            DeskPointer.shape != "arrow" && show != "off" -> alpha.snapTo(1f)
             show == "always" -> alpha.snapTo(1f)
             show == "off" -> alpha.snapTo(0f)
             else -> { alpha.snapTo(1f); if (!DeskPointer.down) { delay(900); alpha.animateTo(0f, tween(400)) } }
         }
+    }
+    // the busy ring turns while an app opens
+    var spin by remember { mutableStateOf(0f) }
+    LaunchedEffect(DeskPointer.shape) {
+        if (DeskPointer.shape != "busy") return@LaunchedEffect
+        val t0 = SystemClock.uptimeMillis()
+        while (DeskPointer.shape == "busy") { withFrameMillis { }; spin = ((SystemClock.uptimeMillis() - t0) * .45f) % 360f }
+    }
+    // a real mouse's own pointer wears the same arrow (theme, colour, size); text fields keep their I-beam
+    val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val theme = DeskPointer.theme(look); val colourKey = DeskPointer.colour(); val sizeKey = DeskPointer.size()
+    val sysIcon = remember(enabled, theme, colourKey, sizeKey, density) {
+        if (!enabled || android.os.Build.VERSION.SDK_INT < 24) null
+        else runCatching { androidx.compose.ui.input.pointer.PointerIcon(android.view.PointerIcon.create(DeskPointer.bitmap(theme, (sizeKey * density).toInt()), 2f, 2f)) }.getOrNull()
     }
     // the rings of clicks grow and fade
     LaunchedEffect(DeskPointer.halos.size) {
@@ -251,12 +358,13 @@ fun WindowsCursor(look: String, content: @Composable () -> Unit) {
             DeskPointer.halos.removeAll { DeskPointer.now - it.second > 400 }
         }
     }
-    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }.then(if (sysIcon != null) Modifier.pointerHoverIcon(sysIcon) else Modifier)) {
         content()
         val p = DeskPointer.pos
         // a real mouse has the system's own pointer (unless the screen is a touchpad), so two arrows never show
         if (enabled && p != null && (pad || !mouseConnected())) Canvas(Modifier.fillMaxSize()) {
-            val a = if (pad) 1f else alpha.value
+            val form = DeskPointer.shape
+            val a = if (pad || form != "arrow") 1f else alpha.value
             val kind = DeskPointer.theme(look)
             val px = DeskPointer.size() * density
             DeskPointer.halos.forEach { (o, t) ->
@@ -265,7 +373,7 @@ fun WindowsCursor(look: String, content: @Composable () -> Unit) {
             }
             if (a > 0.01f) with(DeskPointer) {
                 trailPts.forEachIndexed { i, o -> drawCursor(kind, o - origin, px, a * (0.5f - i * 0.06f).coerceAtLeast(0.05f)) }
-                drawCursor(kind, p - origin, px, a)
+                drawCursor(kind, p - origin, px, a, form, spin)
             }
         }
     }
@@ -326,10 +434,13 @@ fun PointerSettingsPage() {
         Choice(DeskPointer.THEMES.map { it to DeskPointer.themeName(it) }, LauncherPrefs.lxStr("cur.theme", "auto")) { LauncherPrefs.setLx(ctx, "cur.theme", it) }
         Label(tr("Shown", "Görünme"))
         Choice(listOf("touch" to tr("While touching", "Dokunurken"), "always" to tr("Always", "Her zaman"), "off" to tr("Never", "Hiçbir zaman")), DeskPointer.show()) { LauncherPrefs.setLx(ctx, "cur.show", it) }
+        Label(tr("Colour", "Renk"))
+        Choice(DeskPointer.COLOURS.map { it to DeskPointer.colourName(it) }, DeskPointer.colour()) { LauncherPrefs.setLx(ctx, "cur.color", it) }
         Label(tr("Size", "Boyut"))
         Choice(listOf("24" to tr("Normal", "Normal"), "32" to tr("Large", "Büyük"), "48" to tr("Extra large", "Çok büyük")), DeskPointer.size().toString()) { LauncherPrefs.setLx(ctx, "cur.size", it) }
         Toggle(tr("Pointer trails", "İşaretçi izleri"), "cur.trail", false)
         Toggle(tr("Ring on a click", "Tıklamada halka"), "cur.click", false)
+        Toggle(tr("Busy ring while an app opens", "Uygulama açılırken meşgul halkası"), "cur.busy", true)
 
         Head(tr("Mouse and touchpad", "Fare ve dokunmatik yüzey"))
         Label(tr("The screen works as", "Ekran şöyle çalışır"))
