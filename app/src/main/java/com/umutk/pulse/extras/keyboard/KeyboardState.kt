@@ -209,6 +209,8 @@ interface KbActions {
     /** One of the extra words of a wide bar was picked. */
     fun pickMore(w: String) {}
     fun arrow(code: Int)
+    /** Whether the text has a line above the cursor ([down] false) or below it ([down] true); a single-line field has neither. */
+    fun hasLine(down: Boolean): Boolean = false
     fun edit(id: String)
     fun moveCursor(delta: Int)
     /** The cursor goes to the line above (negative) or the line below, at the same column. */

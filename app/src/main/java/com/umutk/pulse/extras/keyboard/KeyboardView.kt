@@ -1779,7 +1779,10 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     var curY = d.position.y
                     // the long press and the repeats fall due at a fixed time: the finger's small moves must not push them back
                     var due = android.os.SystemClock.uptimeMillis() + longMs
-                    // the number pad's digits never turn into arrow keys: a slide on 7, 8 or 9 still types the digit
+                    // the number pad's 7, 8 and 9 move the cursor: 7 slid left goes left, 9 slid right goes right, 8 slid up or down goes up or down
+                    // only when the text has a line there (otherwise the slide types 8); held out there it repeats
+                    var arrowCode = 0
+                    val arrowKey = key.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && key.label in setOf("7", "8", "9")
                     var glide = false
                     val seq = StringBuilder()
                     val startRoot = Offset(rect.left + d.position.x, rect.top + d.position.y)
@@ -1799,6 +1802,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         if (ev == null) {
                             // the long press (or the next repeat of the delete key)
                             val now = android.os.SystemClock.uptimeMillis()
+                            if (arrowCode != 0) { a.arrow(arrowCode); view.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); due = now + 70L; continue }
                             when (key.kind) {
                                 KeyKind.DELETE -> {
                                     // held long enough: a whole word per repeat instead of a letter, with a tick under the finger each time
@@ -1843,6 +1847,19 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                         curX = c.position.x
                         curY = c.position.y
                         curRoot = Offset(rect.left + c.position.x, rect.top + c.position.y)
+                        if (arrowKey) {
+                            val dv = curRoot - startRoot
+                            val far = 22.dp.toPx()
+                            val code = when (key.label) {
+                                "7" -> if (dv.x < -far) 21 else 0
+                                "9" -> if (dv.x > far) 22 else 0
+                                else -> if (dv.y < -far) 19 else if (dv.y > far) 20 else 0
+                            }.let { cd -> if ((cd == 19 || cd == 20) && arrowCode != cd && !a.hasLine(cd == 20)) 0 else cd }
+                            if (code != 0 && arrowCode == 0) { long = true; held = true; st.preview = null; a.arrow(code); a.feedback(); due = android.os.SystemClock.uptimeMillis() + 380L }
+                            else if (code == 0 && arrowCode != 0) due = Long.MAX_VALUE / 2
+                            arrowCode = code
+                            if ((arrowCode != 0 || long) && c.pressed) continue
+                        }
                         // the finger moved away before the hold fired (a swipe down to close the keyboard, most of all on the number row and the number pad):
                         // it is not a long press, so the hold never fires for it
                         if (!long && key.kind != KeyKind.DELETE && key.kind != KeyKind.SPACE && (curRoot - startRoot).y > 26.dp.toPx()) due = Long.MAX_VALUE / 2
@@ -2038,6 +2055,18 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     if (KeyboardPrefs.numPadTools && k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "1" || k.label == "2" || k.label == "3")) {
                         val hint = toolIcon(th, when (k.label) { "1" -> "clip"; "2" -> "auth"; else -> "vault" })
                         Icon(hint, null, tint = th.text.copy(alpha = .45f), modifier = Modifier.align(Alignment.BottomStart).padding(start = 7.dp, bottom = 5.dp).size(13.dp))
+                    }
+                    // 7, 8 and 9: small arrows say where a slide moves the cursor (7 left, 9 right, 8 up and down)
+                    if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && k.label in setOf("7", "8", "9")) {
+                        val tint = th.text.copy(alpha = .45f)
+                        when (k.label) {
+                            "7" -> Icon(kbIcon(th, "ArrowBack"), null, tint = tint, modifier = Modifier.align(Alignment.CenterStart).padding(start = 6.dp).size(13.dp))
+                            "9" -> Icon(kbIcon(th, "ArrowForward"), null, tint = tint, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp).size(13.dp))
+                            else -> {
+                                Icon(kbIcon(th, "ArrowUpward"), null, tint = tint, modifier = Modifier.align(Alignment.TopCenter).padding(top = 2.dp).size(11.dp))
+                                Icon(kbIcon(th, "ArrowDownward"), null, tint = tint, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp).size(11.dp))
+                            }
+                        }
                     }
                     // 4 and 5: what a hold types, small in the lower left (the comma and the decimal point, for amounts with cents)
                     if (k.kind == KeyKind.CHAR && (st.numpad || st.forceLayout == "numpad") && (k.label == "4" || k.label == "5")) {

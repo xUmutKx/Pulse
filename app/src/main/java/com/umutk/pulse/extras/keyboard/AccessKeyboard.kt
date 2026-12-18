@@ -497,6 +497,17 @@ class AccessKeyboardService : AccessibilityService() {
         } finally { runCatching { node.recycle() } }
     }
 
+    /** Whether the focused field's text has a line above the cursor ([down] false) or below it. */
+    fun hasLine(down: Boolean): Boolean {
+        val node = focusedField() ?: return false
+        try {
+            val cur = node.text?.toString().orEmpty()
+            val a = node.textSelectionStart.let { if (it < 0) cur.length else it.coerceAtMost(cur.length) }
+            val b = node.textSelectionEnd.let { if (it < 0) a else it.coerceIn(0, cur.length) }
+            return if (down) cur.indexOf('\n', maxOf(a, b)) >= 0 else cur.lastIndexOf('\n', (minOf(a, b) - 1).coerceAtLeast(0)) >= 0 && minOf(a, b) > 0
+        } finally { runCatching { node.recycle() } }
+    }
+
     /** Left and right (and the start and end of the line) of the arrows. */
     fun arrowKey(code: Int) {
         val node = focusedField() ?: return
@@ -814,6 +825,7 @@ private class OverlayActions(private val svc: AccessKeyboardService, private val
     override fun emoji(e: String) { svc.typeEmoji(e); refreshQuery() }
     override fun paste(s: String) { svc.typeText(s); refreshQuery() }
     override fun arrow(code: Int) = svc.arrowKey(code)
+    override fun hasLine(down: Boolean) = svc.hasLine(down)
     override fun moveCursor(delta: Int) = svc.moveCursor(delta)
     override fun edit(id: String) { if (id == "capslock") st.shift = if (st.shift == 2) 0 else 2 else svc.editAction(id) }
     override fun slot(i: Int) {
