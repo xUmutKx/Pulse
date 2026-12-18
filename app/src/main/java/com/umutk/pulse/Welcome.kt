@@ -362,6 +362,7 @@ private val WHATS_NEW = listOf(
     "layers" to tr("Maps: layers as small tiles, a rail on/off button, buses and pharmacies in the ⋮ menu, 3D off by default.", "Harita: küçük ikonlu katmanlar, raylı aç/kapa tuşu, otobüs ve eczane ⋮ menüsünde, 3D başta kapalı."),
     "location" to tr("Maps: what's near (food, fuel, cash, parking...), share a place, where I parked; offline areas keep names and route with no connection.", "Harita: yakındakiler (yemek, akaryakıt, ATM, otopark...), yer paylaşma, park yerim; çevrimdışı alanlar adları tutuyor, bağlantısız rota."),
     "keyboard" to tr("Keyboard: no more crashes while typing.", "Klavye: yazarken artık çökmüyor."),
+    "apps" to tr("Windows desktops with icons, a lock password and Task View; Linux Mint's Cinnamon desktop; Kali's real tools; Files in its own look.", "Windows masaüstlerinde ikonlar, kilit şifresi ve Görev Görünümü; Linux Mint'te Cinnamon masaüstü; Kali'nin gerçek araçları; Dosyalar kendi görünümünde."),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
