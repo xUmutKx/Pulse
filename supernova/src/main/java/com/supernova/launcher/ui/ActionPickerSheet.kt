@@ -60,11 +60,28 @@ class ActionPickerSheet private constructor(
         val icon: Drawable?,
         val label: CharSequence,
         val keys: List<String> = listOf(label.toString()),
+        // A remove button at the row's end (an added shortcut), or none.
+        val onRemove: (() -> Unit)? = null,
         val onClick: () -> Unit
     )
 
     private val sheet = Sheets.open(context)
-    private val adapter = RowAdapter(context.getColor(R.color.textPrimary))
+    private val adapter = RowAdapter(context.getColor(R.color.textPrimary)).apply {
+        material = viewModel.state.value.prefs.popupMaterialIcons
+    }
+
+    // The shortcuts put in the app list (the drawer's), kept here as the
+    // sheet changes them, since the stored set catches up a moment later.
+    private var added: Set<String> = viewModel.state.value.prefs.drawerShortcuts
+    private val built = arrayOfNulls<List<Row>>(TAB_COUNT)
+    private var reload: () -> Unit = {}
+
+    private fun saveAdded(next: Set<String>) {
+        added = next
+        viewModel.set(com.supernova.launcher.data.Pref.drawerShortcuts, next)
+        built[APPS_TAB] = null
+        reload()
+    }
 
     private fun picked(pick: ActionPick) {
         sheet.dismiss()
@@ -85,7 +102,7 @@ class ActionPickerSheet private constructor(
         val search = LayoutInflater.from(context).inflate(R.layout.sheet_picker_search, root, false) as EditText
         root.addView(search)
         if (appsOnly) {
-            showSearchable(root, search, list) { appRows() }
+            reload = showSearchable(root, search, list) { appRows() }
             return
         }
         // The search sits over the tabs and narrows whichever one is showing;
@@ -102,11 +119,11 @@ class ActionPickerSheet private constructor(
             addTab(newTab().setText(R.string.picker_tab_shortcuts))
         }
         root.addView(tabs)
-        val built = arrayOfNulls<List<Row>>(TAB_COUNT)
         val refilter = showSearchable(root, search, list) {
             val tab = tabs.selectedTabPosition.coerceAtLeast(0)
             built[tab] ?: rowsFor(tab).also { built[tab] = it }
         }
+        reload = refilter
         tabs.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) = refilter()
 
@@ -200,10 +217,51 @@ class ActionPickerSheet private constructor(
         }
     }
 
-    private fun appRows(): List<Row> =
-        com.supernova.launcher.data.LabelOrder.sorted(viewModel.appsForPicking()) { it.label }.map { app ->
-            Row(viewModel.appCatalog().iconFor(app), app.label) { pickAppOrShortcut(app) }
+    // The shortcuts added to the app list first, each with its remove
+    // button, then every app.
+    private fun appRows(): List<Row> {
+        val apps = viewModel.appsForPicking()
+        val shortcuts = com.supernova.launcher.data.DrawerShortcuts.apps(added).mapNotNull { sc ->
+            val owner = apps.firstOrNull { it.packageName == sc.packageName && it.userSerial == sc.userSerial }
+                ?: return@mapNotNull null
+            Row(
+                viewModel.appCatalog().iconFor(owner), sc.label, listOf(sc.label, owner.label),
+                onRemove = { saveAdded(com.supernova.launcher.data.DrawerShortcuts.without(added, sc)) }
+            ) {
+                picked(ActionPick.Shortcut(owner, com.supernova.launcher.data.DrawerShortcuts.idOf(sc), sc.label))
+            }
         }
+        return com.supernova.launcher.data.LabelOrder.sorted(shortcuts) { it.label.toString() } +
+            com.supernova.launcher.data.LabelOrder.sorted(apps) { it.label }.map { app ->
+                Row(viewModel.appCatalog().iconFor(app), app.label) { pickAppOrShortcut(app) }
+            }
+    }
+
+    // Which of an app's own shortcuts sit in the app list: ticking adds one,
+    // unticking takes it out (the app itself stays).
+    private fun editAdded(app: LaunchableApp, shortcuts: List<android.content.pm.ShortcutInfo>, names: List<String>) {
+        val drawer = com.supernova.launcher.data.DrawerShortcuts
+        fun isAdded(id: String) = drawer.apps(added).any {
+            it.packageName == app.packageName && it.userSerial == app.userSerial && drawer.idOf(it) == id
+        }
+        val checked = BooleanArray(shortcuts.size) { isAdded(shortcuts[it].id) }
+        MaterialAlertDialogBuilder(context)
+            .setTitle(app.label)
+            .setMultiChoiceItems(names.toTypedArray(), checked) { _, which, on -> checked[which] = on }
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                var next = added
+                shortcuts.forEachIndexed { i, sc ->
+                    val entry = drawer.apps(next).firstOrNull {
+                        it.packageName == app.packageName && it.userSerial == app.userSerial && drawer.idOf(it) == sc.id
+                    }
+                    if (checked[i] && entry == null) next = next + drawer.encode(app.userSerial, app.packageName, sc.id, names[i])
+                    if (!checked[i] && entry != null) next = drawer.without(next, entry)
+                }
+                if (next != added) saveAdded(next)
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .showTracked()
+    }
 
     // The app itself, or one of its own shortcuts when it has any.
     private fun pickAppOrShortcut(app: LaunchableApp) {
@@ -223,6 +281,7 @@ class ActionPickerSheet private constructor(
                     picked(ActionPick.Shortcut(app, shortcuts[which - 1].id, label))
                 }
             }
+            .setNeutralButton(R.string.picker_add_shortcuts) { _, _ -> editAdded(app, shortcuts, names) }
             .setNegativeButton(R.string.cancel, null)
             .showTracked()
     }
@@ -257,6 +316,9 @@ class ActionPickerSheet private constructor(
 
     private class RowAdapter(private val textColor: Int) : RecyclerView.Adapter<RowAdapter.Holder>() {
 
+        // Material Symbols or Fluent for the remove button, as the menus have.
+        var material = true
+
         // A tab switch replaces every row at once.
         @SuppressLint("NotifyDataSetChanged")
         var rows: List<Row> = emptyList()
@@ -265,7 +327,7 @@ class ActionPickerSheet private constructor(
                 notifyDataSetChanged()
             }
 
-        class Holder(val root: LinearLayout, val icon: ImageView, val label: TextView) : RecyclerView.ViewHolder(root)
+        class Holder(val root: LinearLayout, val icon: ImageView, val label: TextView, val remove: ImageView) : RecyclerView.ViewHolder(root)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val context = parent.context
@@ -275,6 +337,16 @@ class ActionPickerSheet private constructor(
                 setTextColor(textColor)
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
+            }
+            val remove = ImageView(context).apply {
+                val pad = context.dp(REMOVE_PAD_DP)
+                setPadding(pad, pad, pad, pad)
+                setColorFilter(context.getColor(R.color.textSecondary))
+                contentDescription = context.getString(R.string.remove)
+                context.withStyledAttributes(attrs = intArrayOf(android.R.attr.selectableItemBackgroundBorderless)) {
+                    background = getDrawable(0)
+                }
+                visibility = View.GONE
             }
             val root = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -297,12 +369,14 @@ class ActionPickerSheet private constructor(
                         marginStart = context.dp(LABEL_GAP_DP)
                     }
                 )
+                val tap = context.dp(REMOVE_DP)
+                addView(remove, LinearLayout.LayoutParams(tap, tap))
             }
             root.layoutParams = RecyclerView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
-            return Holder(root, icon, label)
+            return Holder(root, icon, label, remove)
         }
 
         override fun getItemCount(): Int = rows.size
@@ -312,6 +386,14 @@ class ActionPickerSheet private constructor(
             holder.label.text = row.label
             holder.icon.setImageDrawable(row.icon)
             holder.root.setOnClickListener { row.onClick() }
+            val onRemove = row.onRemove
+            holder.remove.visibility = if (onRemove != null) View.VISIBLE else View.GONE
+            if (onRemove != null) {
+                holder.remove.setImageResource(if (material) R.drawable.ic_menu_remove_m else R.drawable.ic_menu_remove)
+                holder.remove.setOnClickListener { onRemove() }
+            } else {
+                holder.remove.setOnClickListener(null)
+            }
         }
     }
 
@@ -327,6 +409,9 @@ class ActionPickerSheet private constructor(
         private const val KEYBOARD_GAP_DP = 24
         private const val MIN_TYPING_LIST_DP = 120
         private const val TAB_COUNT = 3
+        private const val APPS_TAB = 1
+        private const val REMOVE_DP = 44
+        private const val REMOVE_PAD_DP = 10
 
         fun show(
             context: Context,
