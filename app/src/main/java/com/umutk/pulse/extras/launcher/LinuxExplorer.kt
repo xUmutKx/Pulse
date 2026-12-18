@@ -102,6 +102,7 @@ private fun folderKey(f: File): String = when (f.name.lowercase()) {
  */
 @Composable
 fun LinuxExplorer() {
+    if (ubuntuGnome()) { UbuntuFiles(); return }
     val d = distro(LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali")
     if (d == Distro.MINT) { MintNemo(); return }
     val c = remember(d) { DolphinColors(d) }

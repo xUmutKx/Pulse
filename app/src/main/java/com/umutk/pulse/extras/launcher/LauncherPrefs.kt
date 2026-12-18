@@ -260,7 +260,7 @@ object LauncherPrefs {
     fun setLx(c: Context, k: String, v: Any) { lx = lx + (k to v.toString()); save(c) }
 
     // Mint's default is the one Mint 22 ships (the green tiles with the ring); the others start at their first
-    fun wallIndex(look: String): Int = walls[look] ?: if (look == "linuxmint") 2 else 0
+    fun wallIndex(look: String): Int = walls[look] ?: when (look) { "linuxmint" -> 2; "ubuntu" -> 1; else -> 0 }
     fun setWallIndex(look: String, i: Int) { walls = walls + (look to i); wallFile = "" }
 
     private const val FILE = "launcher.properties"

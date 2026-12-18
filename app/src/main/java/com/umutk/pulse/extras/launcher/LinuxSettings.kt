@@ -41,6 +41,7 @@ import com.umutk.pulse.tr
  */
 @Composable
 fun LinuxSettingsManager(start: String = "") {
+    if (ubuntuGnome()) { UbuntuSettings(start); return }
     val ctx = LocalContext.current
     val look = LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali"
     val d = distro(look)

@@ -66,6 +66,7 @@ import java.util.Locale
 /** The start of a Linux look: Kali's own Plymouth splash, the console boot lines for the others. */
 @Composable
 internal fun LinuxBoot(lookId: String, onDone: () -> Unit) {
+    if (ubuntuGnome(lookId)) { UbuntuPlymouth(onDone); return }
     val ctx = LocalContext.current
     when {
         lookId == "kali" && KaliArt.bitmap(ctx, "plymouth/kali-logo.png") != null -> KaliPlymouth(onDone)
@@ -147,6 +148,7 @@ private fun KaliPlymouth(onDone: () -> Unit) {
 @Composable
 internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
     if (lookId == "linuxmint") { MintGreeter(lock = LauncherSession.lockOpen && !MintSession.logout, onUnlock = onUnlock); return }
+    if (ubuntuGnome(lookId)) { UbuntuGreeter(onUnlock); return }
     val ctx = LocalContext.current
     val d = distro(lookId)
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE

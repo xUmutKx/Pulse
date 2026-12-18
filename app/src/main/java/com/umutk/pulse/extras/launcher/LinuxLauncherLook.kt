@@ -335,18 +335,8 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     Tray(d)
                     PanelClock(d.text, false, xfce = wide)
                 }
-                d == Distro.UBUNTU -> {
-                    // GNOME's top bar: Activities (the workspace pill on Ubuntu), the date and time in the middle, the system menu at the right
-                    Box(Modifier.weight(1f)) {
-                        Row(Modifier.clip(RoundedCornerShape(50)).background(if (LauncherSession.startOpen) Color(0x33FFFFFF) else Color.Transparent)
-                            .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }.padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(tr("Activities", "Etkinlikler"), color = d.text, fontSize = 13.sp)
-                        }
-                        Row(Modifier.align(Alignment.CenterEnd)) { LinuxWindowList(d, false) }
-                    }
-                    PanelClock(d.text, true)
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { Tray(d) }
-                }
+                // GNOME's top bar as Ubuntu draws it (UbuntuGnome.kt)
+                d == Distro.UBUNTU -> UbuntuTopBar(state)
                 // Cinnamon (Linux Mint): see MintCinnamon.kt
                 else -> MintPanel(state, d, wide)
             }
@@ -357,29 +347,14 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     @Composable
     override fun SideDock(state: LauncherState, modifier: Modifier) {
         if (d != Distro.UBUNTU || xfce || !LauncherPrefs.dockShown) return
-        Column(modifier.width(58.dp).background(Color(0xD91D1D1D)).padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            state.dock.forEach { app ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(width = 3.dp, height = 6.dp).clip(CircleShape).background(d.accent))
-                    Box(Modifier.padding(start = 3.dp, top = 3.dp, bottom = 3.dp).size(44.dp).clip(RoundedCornerShape(10.dp)).appTap(state, app) { state.open(app) }, contentAlignment = Alignment.Center) {
-                        LaunchAppPicture(app, 36.dp, d.accent, Color.White)
-                    }
-                }
-            }
-            Spacer(Modifier.weight(1f))
-            Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(if (LauncherSession.startOpen) Color(0x33FFFFFF) else Color.Transparent)
-                .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }, contentAlignment = Alignment.Center) {
-                // Show Apps: the grid of nine dots
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { repeat(3) { Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(3) { Box(Modifier.size(5.dp).clip(CircleShape).background(d.text)) } } } }
-            }
-        }
+        UbuntuDock(state, taskbarHeight, modifier)
     }
 
     @Composable
     override fun StartMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
         if (xfce) { KaliWhiskerMenu(state, onClose, modifier, taskbarHeight, d); return }
         when (d) {
-            Distro.UBUNTU -> GnomeOverview(state, onClose, modifier)
+            Distro.UBUNTU -> UbuntuOverview(state, onClose, modifier, if (LauncherPrefs.dockShown) taskbarHeight else 0.dp)
             Distro.KALI -> KdeMenu(state, onClose, modifier)
             Distro.DEBIAN -> XfceFinder(state, onClose, modifier)
             Distro.MINT -> MintMenu(state, onClose, modifier, taskbarHeight)
@@ -633,6 +608,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     /** An app on the desktop: its icon and its name in white with a soft shadow, as the Linux desktops draw them. */
     @Composable
     override fun IconCell(app: LaunchApp, iconDp: Int, modifier: Modifier) {
+        if (d == Distro.UBUNTU && !xfce) { UbuntuIconCell(app, iconDp, modifier); return }
         Column(modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             LaunchAppPicture(app, iconDp.dp, d.accent, Color.White)
             if (LauncherPrefs.labels) Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
