@@ -350,8 +350,10 @@ class LibraryData(scope: CoroutineScope) {
 
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 fun rememberScrollToTop(signal: Int): LazyListState {
-    val state = rememberLazyListState()
+    // the next cards are built ahead in the quiet part of earlier frames (see FeedAheadPrefetch): a slow scroll no longer jumps as each one comes in
+    val state = rememberLazyListState(prefetchStrategy = remember { FeedAheadPrefetch() })
     val initial = remember { signal }
     LaunchedEffect(signal) { if (signal != initial) state.animateScrollToItem(0) }
     return state

@@ -1177,6 +1177,12 @@ object StreamSelection {
 
 
 
+// built once: these run for every feed card as it scrolls in
+private val RX_W_NUM = Regex("=w(\\d+)")
+private val RX_S_NUM = Regex("=s(\\d+)")
+private val RX_S_ANY = Regex("=s\\d+")
+private val RX_WH_ANY = Regex("=w\\d+-h\\d+")
+
 private val YT_VIDEO_ID_IN_THUMB = Regex("""i\.ytimg\.com/vi/([\w-]{11})/""")
 
 fun ytVideoIdFromThumbUrl(url: String): String? = YT_VIDEO_ID_IN_THUMB.find(url)?.groupValues?.getOrNull(1)
@@ -1187,7 +1193,7 @@ fun isLowRungYtimgUrl(url: String): Boolean {
 }
 
 fun ytimgThumbnailWidth(url: String): Int {
-    Regex("=w(\\d+)").find(url)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
+    RX_W_NUM.find(url)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { return it }
     return when {
         "maxresdefault" in url -> 1280
         "sddefault" in url -> 640
@@ -1214,7 +1220,7 @@ fun sharpenFeedThumbnail(apiUrl: String?, videoId: String): String {
 
 
 fun channelAvatarEdgePx(url: String): Int =
-    Regex("=s(\\d+)").find(url)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
+    RX_S_NUM.find(url)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
 
 
 fun normalizeChannelAvatarUrl(url: String): String {
@@ -1226,16 +1232,16 @@ fun normalizeChannelAvatarUrl(url: String): String {
 
 fun sharpenChannelAvatarUrl(url: String, minEdgePx: Int): String {
     val normalized = normalizeChannelAvatarUrl(url)
-    val m = Regex("=s(\\d+)").find(normalized) ?: return normalized
+    val m = RX_S_NUM.find(normalized) ?: return normalized
     val current = m.groupValues[1].toIntOrNull() ?: return normalized
     if ("/ytc/" in normalized && current > 96 && "googleusercontent.com" !in normalized) {
-        return normalized.replace(Regex("=s\\d+"), "=s96")
+        return normalized.replace(RX_S_ANY, "=s96")
     }
     if (current >= minEdgePx) return normalized
 
     val ceiling = if ("/ytc/" in normalized && "googleusercontent.com" !in normalized) 96 else 800
     val edge = minOf(minEdgePx, ceiling).coerceAtLeast(current)
-    return normalized.replace(Regex("=s\\d+"), "=s$edge")
+    return normalized.replace(RX_S_ANY, "=s$edge")
 }
 
 internal fun upscaleGgphtThumbnail(url: String, targetWidth: Int): String {
@@ -1243,7 +1249,7 @@ internal fun upscaleGgphtThumbnail(url: String, targetWidth: Int): String {
     if (current >= targetWidth) return url
     val height = targetWidth * 9 / 16
     return if ("=w" in url) {
-        url.replace(Regex("=w\\d+-h\\d+"), "=w$targetWidth-h$height")
+        url.replace(RX_WH_ANY, "=w$targetWidth-h$height")
     } else {
         "$url=w$targetWidth-h$height"
     }

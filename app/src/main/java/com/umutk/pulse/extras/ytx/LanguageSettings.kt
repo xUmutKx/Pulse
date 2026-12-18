@@ -355,9 +355,12 @@ object I18n {
         }
     }
 
+    // built once: every feed card's date line goes through it
+    private val TIME_AGO_RX = Regex("^(\\d+)\\s+(second|minute|hour|day|week|month|year)s?\\s+ago", RegexOption.IGNORE_CASE)
+
     fun translateTimeAgo(textual: String): String {
         if (textual.equals("just now", ignoreCase = true)) return t("just_now", "just now")
-        val match = Regex("^(\\d+)\\s+(second|minute|hour|day|week|month|year)s?\\s+ago", RegexOption.IGNORE_CASE).find(textual)
+        val match = TIME_AGO_RX.find(textual)
         if (match != null) {
             val (numStr, unit) = match.destructured
             val num = numStr.toLongOrNull() ?: return textual
