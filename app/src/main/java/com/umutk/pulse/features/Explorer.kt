@@ -358,7 +358,7 @@ private fun FilesPageInner() {
                             onSettings = { ot("files_settings") })
                     }
                     "files" -> if (FilesLaunch.opening && FilesLaunch.archive == null && FilesLaunch.file == null) com.umutk.pulse.Center(tr("Opening…", "Açılıyor…"))
-                        else ExplorerTab(full || !standalone, { tab = it }) { full = !full }
+                        else ExplorerTab(full || !standalone, { if (it in setOf("tree", "types", "cache")) toolFrom = "files"; tab = it }) { full = !full }
                     "more" -> com.umutk.pulse.files.home.FilesMorePage(onTab = { if (it != "files") toolFrom = "more"; tab = it })
                     "tree" -> FolderTreeScreen(top, back)
                     "types" -> TypeBreakdownScreen(top, back)
@@ -369,7 +369,7 @@ private fun FilesPageInner() {
                     "bin" -> { androidx.activity.compose.BackHandler { back() }; RecycleBinPage() }
                     "share" -> com.umutk.pulse.files.home.FilesSharePage(onBack = { tab = "files" })
                     "connect" -> com.umutk.pulse.files.remote.RemotePage(onBack = back)
-                    else -> ExplorerTab(full || !standalone, { tab = it }) { full = !full }
+                    else -> ExplorerTab(full || !standalone, { if (it in setOf("tree", "types", "cache")) toolFrom = "files"; tab = it }) { full = !full }
                 }
                 }
             }
@@ -681,6 +681,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     // the size of each folder here, measured one after the other in the background (shown under the name; the size sort uses it)
     val dirSizes by produceState(emptyMap<String, Long>(), here, refresh, viaRoot) {
+        // folders the app cannot walk (other apps' Android/data and obb, /data): one du through root or Shizuku measures them all
+        if (canRoot && RootFs.needsRoot(dir.path) && dir.path != "/data") {
+            val list = viaRoot.orEmpty().filter { it.isDirectory }
+            if (list.isEmpty()) return@produceState
+            val byName = withContext(Dispatchers.IO) { runCatching { RootFs.sizes(dir) }.getOrDefault(emptyMap()) }
+            value = list.mapNotNull { f -> byName[f.name]?.let { f.path to it } }.toMap()
+            return@produceState
+        }
         // read off the main thread: a folder filling up from an extraction answered slowly and froze the screen (ANR)
         val dirs = withContext(Dispatchers.IO) { (viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { it.isDirectory && !it.path.startsWith("/data") && !it.path.contains("/Android/data") && !it.path.contains("/Android/obb") } }
         val acc = HashMap<String, Long>()
@@ -1458,7 +1466,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             LaunchedEffect(copyHint) { if (copyHint != null) { kotlinx.coroutines.delay(1600); copyHint = null } }
                             Text(copyHint ?: tr("Copy", "Kopyala"), color = if (copyHint != null) st.ink else st.sub, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                             Row(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                listOf<Triple<String, String, () -> Unit>>(
+                                // a file: its path or its name; a folder: its path or its tree
+                                if (!f.isDirectory) listOf<Triple<String, String, () -> Unit>>(
+                                    Triple("link", tr("Copy path", "Yolu kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }),
+                                    Triple("ext", tr("Copy name", "Adı kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.name); note = tr("Name copied", "Ad kopyalandı") }),
+                                ) else listOf<Triple<String, String, () -> Unit>>(
                                     Triple("link", tr("Copy path", "Yolu kopyala"), { menuOf = null; copyAsk = false; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") }),
                                     Triple("folder", tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTree(f) }); note = tr("Tree copied", "Ağaç kopyalandı") } }),
                                     Triple("copy", tr("Copy tree (paths)", "Ağacı kopyala (yollar)"), { menuOf = null; copyAsk = false; scope.launch { exCopy(ctx, withContext(Dispatchers.IO) { exTreePaths(f) }); note = tr("Paths copied", "Yollar kopyalandı") } }),
@@ -1475,8 +1487,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                                     val label = FilesPrefs.menuName(k)
                                     Box(Modifier.size(42.dp).clip(androidx.compose.foundation.shape.CircleShape)
                                         .combinedClickable(onLongClick = {
-                                            // Copy held: a file's path is copied at once; a folder asks: its path, or its tree (every folder and file name under it)
-                                            if (k == "copy") { if (f.isDirectory) copyAsk = true else { hintK = k; exCopy(ctx, f.path); note = tr("Path copied", "Yol kopyalandı") } }
+                                            // Copy held: the copy choices in this same menu (a file: its path or its name; a folder: its path or its tree, every folder and file name under it)
+                                            if (k == "copy") copyAsk = true
                                             else hintK = k
                                         }, onClick = { menuOf = null; act() }), contentAlignment = Alignment.Center) {
                                         if (k == "secure" || k == "moveLocked") Box(contentAlignment = Alignment.Center) {
@@ -1670,7 +1682,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 val hold = remember { arrayOf(listOf<Triple<String, String, () -> Unit>>()) }
                 val trail = if (hold[0].size >= cur.size && cur.indices.all { hold[0][it].first == cur[it].first }) hold[0] else cur
                 hold[0] = trail
-                // the whole path as text: a hold on a segment copies the path up to it, the copy button the folder on screen (inside an archive: the archive and the folder in it); both offer the ⋮ menu's copy choices for a folder
+                // the whole path as text: a hold on a segment copies the path up to it (inside an archive: the archive and the folder in it) and offers the ⋮ menu's copy choices for a folder
                 fun pathOf(key: String): String = when {
                     key.startsWith("d:") -> key.removePrefix("d:").ifEmpty { "/" }
                     key.startsWith("a:") -> key.removePrefix("a:")
@@ -1689,10 +1701,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     // five quick taps on the path: the hidden way into the locked folders (their own lock is still asked)
                     awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); if (FilesLock.secretTap()) FilesLock.locked.firstOrNull { File(it).isDirectory }?.let { go(it) } }
                 }, trail.map { it.first }) { copyAt(it) }
-                ExAct("copy", T.sub, size = 20.dp) { copyAt(cur.last().first) }
                 if (!standalone) {
                     Box {
-                        ExAct(listOf("sortName", "sortSize", "sortDate")[sort / 2], if (here in folderSort) Look.accent else T.sub, if (sort % 2 == 1) 180f else 0f) { sortMenu = true }
+                        // hold: the folder sizes tree, opened in the folder on screen
+                        ExAct(listOf("sortName", "sortSize", "sortDate")[sort / 2], if (here in folderSort) Look.accent else T.sub, if (sort % 2 == 1) 180f else 0f,
+                            onLong = { if (arcFile == null && !RootFs.needsRoot(dir.path)) { openTreeAt(dir); onTab("tree") } }) { sortMenu = true }
                         if (filt != "all") Box(Modifier.align(Alignment.TopEnd).padding(top = 1.dp, end = 3.dp).size(7.dp).background(Look.accent, CircleShape))
                         sortUi()
                     }
@@ -1836,8 +1849,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             !f.isDirectory && (showSizes || detailNow) -> (if (detailNow) f.extension.uppercase().takeIf { it.isNotEmpty() }?.let { "$it  ·  " } ?: "" else "") + exInfoParts(false, 0, f.length(), f.lastModified(), all = detailNow)
                             // the folder's own total size was already measured in the background either way (dirSizes above); it just was not shown
                             // outside the standalone app — now the embedded Files tab gets it too
-                            // a folder listed through root: the date (its size and its count are not read, so they are left out)
-                            f is RootFile && f.isDirectory && (showSizes || detailNow) -> exInfoParts(true, 0, null, f.lastModified(), false, all = detailNow)
+                            // a folder listed through root: the date and its size from du (the count is not read)
+                            f is RootFile && f.isDirectory && (showSizes || detailNow) -> exInfoParts(true, 0, dirSizes[f.path], f.lastModified(), false, all = detailNow)
                             f.isDirectory && (showSizes || detailNow) && !f.path.startsWith("/data") -> exInfoParts(true, dirCounts[f.path] ?: 0, dirSizes[f.path], f.lastModified(), (countNow || detailNow) && f.path in dirCounts, all = detailNow)
                             else -> ""
                         }
@@ -2522,8 +2535,9 @@ private fun exBump(ctx: Context, p: String): List<String> {
 
 /** One tappable icon in a row or bar; [rot] turns it (the sort icon turns for descending). */
 @Composable
-private fun ExAct(k: String, tint: Color, rot: Float = 0f, size: Dp = 23.dp, onClick: () -> Unit) {
-    Box(Modifier.padding(horizontal = 5.dp).clickable(onClick = onClick)) { ExIcon(k, tint, size, rot) }
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun ExAct(k: String, tint: Color, rot: Float = 0f, size: Dp = 23.dp, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+    Box(Modifier.padding(horizontal = 5.dp).then(if (onLong != null) Modifier.combinedClickable(onLongClick = onLong, onClick = onClick) else Modifier.clickable(onClick = onClick))) { ExIcon(k, tint, size, rot) }
 }
 
 /** One button of the selection bar: every action sits in the same rounded square, so all of them are the same size. */

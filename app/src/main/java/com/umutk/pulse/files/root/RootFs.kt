@@ -29,6 +29,29 @@ object RootFs {
 
     fun available() = Shell.root == true || Shell.shizuku == 2
 
+    /**
+     * The size in bytes of each folder in [dir] (by name), from one `du` run through root or Shizuku: the folders the app cannot walk
+     * by itself (other apps' Android/data and obb, /data) get their sizes too. Empty when neither can read the folder.
+     */
+    fun sizes(dir: File): Map<String, Long> {
+        if (!available()) return emptyMap()
+        var path = dir.path
+        var mode = -1
+        if (Shell.root == true && needsRoot(dir.path)) {
+            val alt = Regex("^/data/(?:data|user/0)/([^/]+)(/.*)?$").find(dir.path)?.let { m -> Shell.dataPaths(m.groupValues[1]).map { it + m.groupValues[2] } }
+                ?: if (dir.path == "/data/data" || dir.path == "/data/user/0") listOf("/data/user/0", "/data/data") else null
+            val seen = Shell.rootSee(alt ?: listOf(dir.path)) ?: return emptyMap()
+            mode = seen.first; path = seen.second
+        }
+        val q = path.replace("'", "'\\''")
+        val cmd = "cd -- '$q' 2>/dev/null || exit 0; for d in * .[!.]* ..?*; do [ -d \"\$d\" ] && [ ! -L \"\$d\" ] && du -sk -- \"\$d\" 2>/dev/null | tail -n 1; done"
+        val out = if (mode >= 0) Shell.runRoot(cmd, mode) else Shell.run(cmd)
+        val re = Regex("^(\\d+)\\s+(.+)$")
+        val res = HashMap<String, Long>()
+        out.lines().forEach { l -> re.find(l.trim())?.let { m -> res[m.groupValues[2].removePrefix("./").trimEnd('/')] = (m.groupValues[1].toLongOrNull() ?: 0L) * 1024L } }
+        return res
+    }
+
     fun list(dir: File): Result {
         if (!available()) return Result.NoRoot
         val q = dir.path.replace("'", "'\\''")
