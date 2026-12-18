@@ -88,6 +88,8 @@ class Store(app: Application) : AndroidViewModel(app) {
             if (FdroidRepo.cacheAgeMs(getApplication()) > 24 * 3600_000L) refresh()
             // the update check runs by itself only when Auto-check is switched on (off by default): otherwise only CHECK NOW does it
             if (autoCheck) checkUpdates()
+            // a list older than a day is checked again on opening (it showed "Update" for apps updated days before)
+            else if (lastCheck > 0 && System.currentTimeMillis() - lastCheck > 24 * 3600_000L) checkUpdates(force = true)
             val now = System.currentTimeMillis()
             if (now - lastForegroundRefresh < 15 * 60_000L) return@launch
             lastForegroundRefresh = now
@@ -244,7 +246,7 @@ class Store(app: Application) : AndroidViewModel(app) {
             ?: prefs.getString("wm_$pkg", null)?.split('\u0001')?.getOrNull(4)
 
     val updateItems: List<AppItem> get() {
-        val candidates = (apps + ghMap.values + orphanMap.values).distinctBy { "${it.source}:${it.pkg}" }
+        val candidates = (apps + ghMap.values + orphanMap.values.filter { it.source != "APTOIDE" || Mirrors.on("APTOIDE") }).distinctBy { "${it.source}:${it.pkg}" }
             .filter { isInstalled(it) && hasUpdate(it) }
         return candidates.groupBy { ghReal(it.pkg) }.mapNotNull { (pkg, sources) ->
             preferredUpdateSource(sources, installedSource(pkg))
@@ -964,7 +966,13 @@ class Store(app: Application) : AndroidViewModel(app) {
     /** An app found on an APK site by its package name (no version code there): newer when its version name is. */
     private fun siteUpdate(a: AppItem): Boolean {
         if (!Mirrors.isMirror(a.source) || a.versionCode > 0 || a.versionName.isBlank() || !installed.containsKey(a.pkg)) return false
-        return runCatching { Updater.isNewer(a.versionName, installedVersionNames[a.pkg].orEmpty()) }.getOrDefault(false)
+        // Aptoide switched off: what it found before is no update any more
+        if (a.source == "APTOIDE" && !Mirrors.on("APTOIDE")) return false
+        val mine = installedVersionNames[a.pkg].orEmpty()
+        // the same version written another way ("1.2.3" and "1.2.3 (456)", "v1.2.3-release") is no update
+        val norm = { v: String -> Regex("""\d+(?:\.\d+)*""").find(v.trimStart('v', 'V'))?.value.orEmpty().trimEnd('0', '.') }
+        if (mine.isNotBlank() && norm(mine) == norm(a.versionName)) return false
+        return runCatching { Updater.isNewer(a.versionName, mine) }.getOrDefault(false)
     }
 
     /**

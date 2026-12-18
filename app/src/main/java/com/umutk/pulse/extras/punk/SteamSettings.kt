@@ -108,6 +108,10 @@ fun SteamSettingsScreen(s: Store, onBack: () -> Unit, onGoogleLogin: () -> Unit,
             }
 
             SteamSection(t("APK siteleri", "APK sites"))
+            run {
+                var on by remember { mutableStateOf(Mirrors.on("APTOIDE")) }
+                SteamSwitchRow("Aptoide", t("Arama, güncelleme ve Play'de olmayan uygulamalar (kapalı: çoğu telefonda 403 veriyor)", "Search, updates and apps not on Play (off by default: it answers most phones with 403)"), on) { on = it; Mirrors.set("APTOIDE", it) }
+            }
             Mirrors.sites.forEach { site ->
                 var on by remember(site.id) { mutableStateOf(Mirrors.on(site.id)) }
                 SteamSwitchRow(site.name + if (site.mod) " · MOD" else "",

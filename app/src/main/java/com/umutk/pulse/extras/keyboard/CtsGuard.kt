@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import com.umutk.pulse.extras.blackout.Privilege
-import kotlin.concurrent.thread
 
 /**
  * "Block Circle to Search": while the keyboard is up, the phone's "hold the home bar to search" settings are turned off (with root or Shizuku,
@@ -13,6 +12,9 @@ import kotlin.concurrent.thread
  * Without root or Shizuku nothing is changed (the keys still keep clear of the home bar).
  */
 object CtsGuard {
+    /** Every job of this guard runs in its own thread; whatever goes wrong there (a setting Android refuses, root going away) never ends the app. */
+    private fun thread(name: String, block: () -> Unit): Thread = kotlin.concurrent.thread(name = name) { try { block() } catch (_: Throwable) {} }
+
     // Pixel (Android 14+), the older "long press home" one, Samsung's
     private val KEYS = listOf("search_press_hold_nav_handle_enabled", "search_long_press_home_enabled", "assist_long_press_home_enabled", "touch_and_hold_to_search", "assist_touch_gesture_enabled")
     private const val PREFS = "pulse_cts_guard"
@@ -43,7 +45,7 @@ object CtsGuard {
         for (part in script.split(";").map { it.trim() }.filter { it.isNotEmpty() }) {
             val w = part.split(Regex("\\s+"))
             when {
-                w.size == 4 && w[0] == "settings" && w[1] == "get" && w[2] == "secure" -> out.append(android.provider.Settings.Secure.getString(cr, w[3]) ?: "null").append('\n')
+                w.size == 4 && w[0] == "settings" && w[1] == "get" && w[2] == "secure" -> out.append(runCatching { android.provider.Settings.Secure.getString(cr, w[3]) }.getOrNull() ?: "null").append('\n')  // Android 12+ refuses hidden keys to apps: "null", never a crash
                 w.size == 5 && w[0] == "settings" && w[1] == "put" && w[2] == "secure" -> runCatching { android.provider.Settings.Secure.putString(cr, w[3], w[4]) }
                 else -> return Privilege.run(script)
             }

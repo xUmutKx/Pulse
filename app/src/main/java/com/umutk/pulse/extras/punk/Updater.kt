@@ -29,7 +29,9 @@ object Updater {
 
     /** Yeni sürüm varsa indirilecek APK'yı AppItem olarak döndürür. */
     suspend fun checkSelf(c: Context, installedCode: Long): AppItem? = if (PunkInfo.EMBEDDED) null else withContext(Dispatchers.IO) {
-        val cur = PunkInfo.VERSION
+        // the version really installed (the constant stayed behind once, and the store kept offering the version it already was)
+        val mine = runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName.orEmpty() }.getOrDefault("")
+        val cur = if (mine.isNotBlank() && newer(ver(mine), ver(PunkInfo.VERSION))) mine else PunkInfo.VERSION
         http.newCall(Request.Builder().url(RELEASES).header("Accept", "application/vnd.github+json").build()).execute().use { r ->
             if (!r.isSuccessful) return@withContext null
             val o = json.parseToJsonElement(r.body!!.string()).jsonObject

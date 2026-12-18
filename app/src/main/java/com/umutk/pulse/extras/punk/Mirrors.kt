@@ -64,7 +64,7 @@ object Mirrors {
     /** Which sites are on (all of them unless switched off in the settings). Set by the Store. */
     var prefs: android.content.SharedPreferences? = null
     /** Off until switched on in the settings. */
-    private val offByDefault = setOf("TAPTAP")
+    private val offByDefault = setOf("TAPTAP", "APTOIDE")  // Aptoide answers most phones with 403 now: off until switched on
     fun on(id: String) = prefs?.getBoolean("src_$id", id !in offByDefault) ?: (id !in offByDefault)
     fun set(id: String, v: Boolean) { prefs?.edit()?.putBoolean("src_$id", v)?.apply() }
 

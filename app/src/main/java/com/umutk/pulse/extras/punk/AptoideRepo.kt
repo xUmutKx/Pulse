@@ -49,6 +49,7 @@ object AptoideRepo {
 
     /** The apps a search finds on Aptoide (best first, as Aptoide orders them). */
     suspend fun search(q: String, limit: Int = 25): List<AppItem> = withContext(Dispatchers.IO) {
+        if (!Mirrors.on("APTOIDE")) return@withContext emptyList()
         val o = get("$API/apps/search?query=${URLEncoder.encode(q, "UTF-8")}&limit=$limit") ?: return@withContext emptyList()
         val l = o.optJSONObject("datalist")?.optJSONArray("list") ?: return@withContext emptyList()
         (0 until l.length()).mapNotNull { toItem(l.getJSONObject(it)) }
@@ -56,6 +57,7 @@ object AptoideRepo {
 
     /** The app with this package name on Aptoide, or null when Aptoide has none. */
     suspend fun byPackage(pkg: String): AppItem? = withContext(Dispatchers.IO) {
+        if (!Mirrors.on("APTOIDE")) return@withContext null
         get("$API/app/getMeta?package_name=${URLEncoder.encode(pkg, "UTF-8")}")?.optJSONObject("data")?.let { toItem(it) }
     }
 }
