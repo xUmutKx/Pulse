@@ -261,10 +261,10 @@ private fun walk(f: File, body: (AEntry, () -> InputStream) -> Unit) {
         return
     }
     when (kindOf(f)) {
-        "zip" -> if (ArchiveKeys.get(f) != null || isEncryptedZip(f)) zip4jWalk(f, body) else ZipFile(f).use { z ->
-            for (e in z.entries().toList()) {
-                val p = norm(e.name)
-                if (p.isNotEmpty()) body(AEntry(p, e.isDirectory, maxOf(e.size, 0), if (e.compressedSize >= 0) e.compressedSize else maxOf(e.size, 0), maxOf(e.time, 0))) { z.getInputStream(e) }
+        "zip" -> if (ArchiveKeys.get(f) != null || isEncryptedZip(f)) zip4jWalk(f, body) else ZipX.open(f).use { z ->
+            for (e in ZipX.entries(z)) {
+                val p = norm(ZipX.name(e))
+                if (p.isNotEmpty()) body(AEntry(p, e.isDirectory, maxOf(e.size, 0), if (e.compressedSize >= 0) e.compressedSize else maxOf(e.size, 0), maxOf(e.time, 0))) { ZipX.stream(z, e) }
             }
         }
         "tar" -> f.inputStream().buffered().use { tarWalk(it, body) }
@@ -305,43 +305,46 @@ internal data class ArchiveExtractOutcome(val message: String, val succeeded: Bo
  * inflating and the many small file creations on the phone's storage overlap), one reused buffer per thread, each folder made once, and
  * no path or date system call per file. A 100 MB APK of thousands of small files took half an hour one by one.
  */
-private fun zipExtractFast(f: File, dest: File, job: FileJob?): Int {
-    val entries = ZipFile(f).use { z -> z.entries().toList().map { it.name } }
+private fun zipExtractFast(f: File, dest: File, job: FileJob?): Pair<Int, Int> {
+    // the entries by their place in the zip's list: every thread opens the zip itself and finds the same list in the same order
+    val names = ZipX.open(f).use { z -> ZipX.entries(z).map { (ZipX.name(it) to it.isDirectory) } }
     val made = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     fun dir(d: File) { if (made.add(d.path)) d.mkdirs() }
     dir(dest)
-    val files = ArrayList<String>()
-    for (name in entries) {
+    val files = ArrayList<Int>()
+    names.forEachIndexed { ix, (name, isDir) ->
         val p = norm(name)
         // no way out of the destination: ".." parts and absolute paths are dropped
-        if (p.isEmpty() || p.split('/').any { it == ".." }) continue
-        if (name.endsWith("/")) dir(File(dest, p)) else files += p
+        if (p.isEmpty() || p.split('/').any { it == ".." }) return@forEachIndexed
+        if (isDir || name.endsWith("/")) dir(safeOut(dest, p)) else files += ix
     }
     val count = java.util.concurrent.atomic.AtomicInteger()
     val skipped = java.util.concurrent.atomic.AtomicInteger()
     val threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 6)
     val chunks = files.indices.groupBy { it % threads }.values.map { ix -> ix.map { files[it] } }
-    val byName = entries.associateBy { norm(it) }
     val errors = java.util.concurrent.atomic.AtomicReference<Throwable?>(null)
     val pool = chunks.map { part ->
         Thread {
             runCatching {
-                ZipFile(f).use { z ->
+                ZipX.open(f).use { z ->
+                    val all = ZipX.entries(z)
                     val buf = ByteArray(128 * 1024)
-                    for (p in part) {
+                    for (ix in part) {
                         if (job?.cancelled == true || errors.get() != null) break
                         while (job?.paused == true && !job.cancelled) Thread.sleep(150)
-                        val e = z.getEntry(byName[p] ?: continue) ?: continue
-                        // one entry that can not be written (a name the storage refuses, a file where a folder is) is skipped, not the whole archive
+                        val e = all.getOrNull(ix) ?: continue
+                        val p = norm(names[ix].first)
+                        // one entry that can not be read or written (a packing not known here, a name the storage refuses, a file where a folder is) is skipped, not the whole archive
                         try {
+                            if (!ZipX.canRead(z, e)) { skipped.incrementAndGet(); continue }
                             val out = safeOut(dest, p)
                             out.parentFile?.let { dir(it) }
-                            z.getInputStream(e).use { i -> java.io.FileOutputStream(out).use { o ->
+                            ZipX.stream(z, e).use { i -> java.io.FileOutputStream(out).use { o ->
                                 while (true) { val k = i.read(buf); if (k < 0) break; o.write(buf, 0, k); job?.done?.addAndGet(k.toLong()) }
                             } }
                             if (part.size < 400 && e.time > 0) out.setLastModified(e.time)
                             count.incrementAndGet()
-                        } catch (x: java.io.IOException) { skipped.incrementAndGet() }
+                        } catch (x: Exception) { skipped.incrementAndGet() }
                     }
                 }
             }.onFailure { errors.compareAndSet(null, it) }
@@ -350,7 +353,7 @@ private fun zipExtractFast(f: File, dest: File, job: FileJob?): Int {
     pool.forEach { it.join() }
     errors.get()?.let { throw it }
     if (count.get() == 0 && skipped.get() > 0) throw IOException("nothing written")
-    return count.get()
+    return count.get() to skipped.get()
 }
 
 /**
@@ -398,8 +401,9 @@ private fun zipExtractStream(f: File, dest: File, job: FileJob?): Int {
 
 internal fun archiveExtractOutcome(f: File, dest: File, job: FileJob? = null): ArchiveExtractOutcome = try {
     if (kindOf(f) == "zip" && !f.name.lowercase().endsWith(".001") && ArchiveKeys.get(f) == null && !isEncryptedZip(f)) {
-        val n = try { zipExtractFast(f, dest, job) } catch (x: Exception) { zipExtractStream(f, dest, job) }
-        ArchiveExtractOutcome(tr("Extracted $n files to ${dest.name}", "$n dosya ${dest.name} içine çıkarıldı"), job?.cancelled != true)
+        val (n, bad) = try { zipExtractFast(f, dest, job) } catch (x: Exception) { zipExtractStream(f, dest, job) to 0 }
+        val more = if (bad > 0) tr(" · $bad could not be read", " · $bad dosya okunamadı") else ""
+        ArchiveExtractOutcome(tr("Extracted $n files to ${dest.name}", "$n dosya ${dest.name} içine çıkarıldı") + more, job?.cancelled != true)
     } else archiveExtractSlow(f, dest, job)
 } catch (x: Exception) { ArchiveExtractOutcome(tr("Could not extract ${f.name}", "${f.name} çıkarılamadı"), false) }
 
@@ -993,7 +997,7 @@ private suspend fun arcThumb(ctx: android.content.Context, f: File, path: String
             if (!out.isFile || out.length() == 0L) {
                 out.parentFile?.mkdirs()
                 val fast = kindOf(f) == "zip" && !isEncryptedZip(f) && runCatching {
-                    java.util.zip.ZipFile(f).use { z -> val e = z.getEntry(path); if (e == null) false else { z.getInputStream(e).use { i -> out.outputStream().use { i.copyTo(it) } }; true } }
+                    ZipX.open(f).use { z -> val e = ZipX.entries(z).firstOrNull { norm(ZipX.name(it)) == path }; if (e == null) false else { ZipX.stream(z, e).use { i -> out.outputStream().use { i.copyTo(it) } }; true } }
                 }.getOrDefault(false)
                 if (!fast && !archiveExtractOne(f, path, out)) return@runCatching null
             }

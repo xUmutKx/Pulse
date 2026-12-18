@@ -357,11 +357,10 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW = listOf(
-    "globe" to tr("Maps: Google photos, reviews, hours and menu of a place inside the map; start from another place and add stops on the way.", "Haritalar: mekanın Google fotoğrafları, yorumları, saatleri ve menüsü harita içinde; başka bir yerden başlama ve yola durak ekleme."),
-    "globe" to tr("Maps: AMOLED black and Storybook maps (hills, flowers and bugs); a pinch let go keeps zooming; turn-by-turn steps.", "Haritalar: AMOLED siyah ve Masal haritaları (tepeler, çiçekler, böcekler); bırakılan yakınlaştırma kayarak sürüyor; adım adım yol tarifi."),
-    "apps" to tr("Launcher: Flat Remix icons and a Dolphin-style file manager in the Linux looks; Uninstall in the long-press menu.", "Launcher: Linux görünümlerinde Flat Remix simgeleri ve Dolphin tarzı dosya yöneticisi; basılı tutma menüsünde Kaldır."),
-    "keyboard" to tr("Keyboard: after Ctrl+A the bar shows copy, cut, paste, delete, translate, search and deselect; typing in the fancy-font box works again.", "Klavye: Ctrl+A sonrası çubukta kopyala, kes, yapıştır, sil, çevir, ara ve seçimi bırak; farklı yazı tipleri kutusuna yazma düzeldi."),
-    "mic" to tr("Voice recorder: share recordings, one or several; new ones go to the Recordings folder.", "Ses kaydedici: kayıtları tek tek ya da toplu paylaş; yenileri Recordings klasörüne gidiyor."),
+    "folder" to tr("Files: zips from Windows and the newer packings (Deflate64, LZMA, XZ) extract; APKs extract again, each into its own folder.", "Dosyalar: Windows'tan gelen ve yeni sıkıştırmalı (Deflate64, LZMA, XZ) zip'ler açılıyor; APK'lar yine çıkarılıyor, her biri kendi klasörüne."),
+    "folder" to tr("Files: a tap on an APK shows details, Browse and Install; Pulse's picker by default, with real previews, also inside archives.", "Dosyalar: APK'ya dokununca bilgi, Gözat ve Yükle; varsayılan olarak Pulse seçicisi, gerçek önizlemelerle, arşivlerin içinde de."),
+    "lock" to tr("App lock: Pulse's launchers ask for the lock before a locked app starts, even with accessibility off; no orange accent.", "Uygulama kilidi: Pulse launcher'ları kilitli uygulama açılmadan kilidi soruyor, erişilebilirlik kapalıyken bile; turuncu vurgu yok."),
+    "star" to tr("Pulse AI: hold the mascot to pop the chat out as a bubble; new models Qwen 2.5, DeepSeek R1 Distill and Phi-4 mini.", "Pulse AI: sohbeti balon olarak açmak için maskota basılı tut; yeni modeller Qwen 2.5, DeepSeek R1 Distill ve Phi-4 mini."),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
