@@ -55,6 +55,7 @@ private val KALI_FAVS = listOf(
     WhiskerFav("terminal", "Root Terminal Emulator", "Root Uçbirim Öykünücüsü") { com.umutk.pulse.features.TermSession.asRoot = true; openDesktopItem(it, "pulse:x:page:terminal", "kali") },
     WhiskerFav("filemanager", "File Manager", "Dosya Yöneticisi") { openDesktopItem(it, "pulse:x:page:filestabs", "kali") },
     WhiskerFav("editor", "Text Editor", "Metin Düzenleyici") { openDesktopItem(it, "pulse:x:win:notepad", "kali") },
+    WhiskerFav("packages", "Linux Programs", "Linux Programları") { openDesktopItem(it, "pulse:x:linux:apps", "kali") },
     WhiskerFav("browser", "Web Browser", "Web Tarayıcısı", web("https://www.kali.org/")),
     WhiskerFav("@menu/kali-offsec-links", "Kali Linux", "Kali Linux", web("https://www.kali.org/")),
     WhiskerFav("@menu/kali-offsec-links", "Kali Tools", "Kali Araçları", web("https://www.kali.org/tools/")),
@@ -73,6 +74,7 @@ private fun xfceFavs(d: Distro): List<WhiskerFav> {
         WhiskerFav("terminal", "Root Terminal Emulator", "Root Uçbirim Öykünücüsü") { com.umutk.pulse.features.TermSession.asRoot = true; openDesktopItem(it, "pulse:x:page:terminal", d.id) },
         WhiskerFav("filemanager", "File Manager", "Dosya Yöneticisi") { openDesktopItem(it, "pulse:x:page:filestabs", d.id) },
         WhiskerFav("editor", "Text Editor", "Metin Düzenleyici") { openDesktopItem(it, "pulse:x:win:notepad", d.id) },
+        WhiskerFav("packages", "Linux Programs", "Linux Programları") { openDesktopItem(it, "pulse:x:linux:apps", d.id) },
         WhiskerFav("browser", "Web Browser", "Web Tarayıcısı", web(site)),
     )
 }

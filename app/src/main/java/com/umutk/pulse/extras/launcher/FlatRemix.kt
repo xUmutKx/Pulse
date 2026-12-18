@@ -29,7 +29,7 @@ object FlatRemix {
         "pulse:perf" to "sysmon", "pulse:settings" to "settings", "pulse:winsettings" to "settings", "pulse:control" to "settings", "pulse:store" to "store",
         "pulse:games" to "games", "pulse:mines" to "games", "pulse:solitaire" to "games", "pulse:freecell" to "games",
         "pulse:x:linux:kali" to "kali", "pulse:x:page:terminal" to "terminal", "pulse:x:page:filestabs" to "filemanager", "pulse:x:win:notepad" to "editor",
-        "pulse:x:linux:sysmon" to "sysmon", "pulse:x:music" to "musicapp", "pulse:x:video" to "videoapp", "pulse:x:notes" to "notes", "pulse:x:weather" to "weather",
+        "pulse:x:linux:sysmon" to "sysmon", "pulse:x:linux:apps" to "packages", "pulse:x:linux:x" to "desktop", "pulse:x:music" to "musicapp", "pulse:x:video" to "videoapp", "pulse:x:notes" to "notes", "pulse:x:weather" to "weather",
         "pulse:x:calculator" to "calculator", "pulse:x:voice" to "recorder", "pulse:x:screenrec" to "recorder", "pulse:x:whitenoise" to "musicapp",
         "pulse:x:notifhist" to "bookmarks", "pulse:x:messages" to "chat", "pulse:x:toolkit" to "packages", "pulse:x:localsend" to "network",
     )

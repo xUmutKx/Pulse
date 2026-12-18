@@ -80,6 +80,7 @@ internal object LinuxApps {
             App("files", files, if (files == "Files") "Dosyalar" else files, "folder", "page:filestabs"),
             App("edit", edit, if (edit == "Text Editor") "Metin Düzenleyici" else edit, "notes", "win:notepad"),
             App("mon", mon, if (mon == "KSysGuard") mon else tr("System Monitor", "Sistem İzleyici"), "performance", "linux:sysmon"),
+            App("x", "Linux Programs", "Linux Programları", "apps", "linux:apps"),
         )
     }
 

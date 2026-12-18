@@ -216,6 +216,8 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "page:settings") && (BuildConfig.APP_CORE) -> SettingsPage()
         (id == "page:recycle") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.RecycleBinPage()
         (id == "page:terminal") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.TerminalPage()
+        (id == "linux:x") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.LinuxXApp()
+        (id == "linux:apps") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.LinuxXApp(apps = true)
         (id == "page:cmd") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.TerminalPage(windows = true)
         (id == "page:files") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.FilesPage()
     }

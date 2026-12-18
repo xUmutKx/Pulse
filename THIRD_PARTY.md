@@ -181,6 +181,9 @@ corresponding source) are put in the APK at build time as `libproot.so`, `libpro
 library names and run path (patchelf). The Linux environment's bootstrap (bash, coreutils, apt, dpkg …) is Termux's own bootstrap release, downloaded
 on the phone when the user sets the environment up; it is not inside the APK.
 
+The Linux programs (TigerVNC's Xvnc, Xfwm4, Xfce, Mousepad, GIMP, Firefox …) are Termux's packages, installed into that environment from Termux's
+repositories when the user asks for them; none of them is inside the APK. Pulse shows their screen with a VNC client of its own (RFB 3.8, written for Pulse).
+
 ## Kali Linux artwork (kali-themes, kali-menu)
 
 - Source: https://gitlab.com/kalilinux/packages/kali-themes and https://gitlab.com/kalilinux/packages/kali-menu
