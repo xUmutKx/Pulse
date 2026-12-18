@@ -133,7 +133,7 @@ android {
     // They are assets of pdfbox-android (not Java resources), so they are left out by name with the assets pattern
     // Boxshelf's web pages are a downloaded pack (extras/packs/boxshelf-web.zip): Game Hub's native shelf is the default
     if (pulseApp == null) android.androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~" + cjkMaps.joinToString("") { ":!$it" } + ":!boxshelf"
-    packaging { resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/versions/9/module-info.class", "org/bouncycastle/pqc/crypto/picnic/**") } // (Picnic: a post-quantum signature never used here, 1 MB of tables) // the last two: BouncyCastle ships them in several jars
+    packaging { resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/versions/*/OSGI-INF/MANIFEST.MF", "META-INF/versions/9/module-info.class", "org/bouncycastle/pqc/crypto/picnic/**") } // (Picnic: a post-quantum signature never used here, 1 MB of tables) // the last two: BouncyCastle ships them in several jars
 }
 
 dependencies {
