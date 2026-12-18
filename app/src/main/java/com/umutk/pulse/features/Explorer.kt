@@ -856,7 +856,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val picked = sel.map { File(it) }
 
     fun go(p: String) {
-        if (com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt != null && com.umutk.pulse.files.home.FilesHomeNav.pendingDir == null) com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt = null FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { go(p) }; return }; ExScroll.live?.let { ExScroll.memo[here] = it.value }; ExScroll.pages[here] = page; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
+        if (com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt != null && com.umutk.pulse.files.home.FilesHomeNav.pendingDir == null) com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt = null; FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { go(p) }; return }; ExScroll.live?.let { ExScroll.memo[here] = it.value }; ExScroll.pages[here] = page; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
     // Browse pressed again in the bottom bar: back to the top folder from wherever we went into
     // the three lines on the home page open this drawer (the Browse tab's side list)
     // a folder picked in the home page's folder list opens here
