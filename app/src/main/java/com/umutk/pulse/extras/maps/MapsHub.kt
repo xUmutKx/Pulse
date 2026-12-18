@@ -173,6 +173,8 @@ fun MapsHub(back: () -> Unit) {
     var lastReroute by remember { mutableStateOf(0L) }
     var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
     var showBus by remember { mutableStateOf(false) }         // the operator's live-bus page, over the map
+    var showPharm by remember { mutableStateOf(false) }       // tonight's pharmacies: their pins and the list, nearest first
+    var pharms by remember { mutableStateOf<List<Pharmacy.Duty>>(emptyList()) }
     var keysVer by remember { mutableIntStateOf(0) }          // a key was typed: the map and its traffic are loaded again a moment later
     var keysApplied by remember { mutableIntStateOf(0) }
     var leaveAt by remember { mutableStateOf<java.util.Calendar?>(null) }   // transit: when to leave (null: now)
@@ -258,7 +260,13 @@ fun MapsHub(back: () -> Unit) {
                 val proj = m.projection; val tap = proj.toScreenLocation(p)
                 val hit = Landmarks.all.minByOrNull { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) }
                     ?.takeIf { val s = proj.toScreenLocation(LatLng(it.lat, it.lon)); hypot((s.x - tap.x).toDouble(), (s.y - tap.y).toDouble()) < 48 * dens && m.cameraPosition.zoom >= 13 }
-                if (hit != null) {
+                // an on-duty pharmacy's pin: it opens as the place (its route, its phone)
+                val ph = if (showPharm) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 22 * dens, tap.y - 40 * dens, tap.x + 22 * dens, tap.y + 8 * dens), Pharmacy.LAYER) }.getOrNull()
+                    ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { pharms.getOrNull(it) } else null
+                if (ph != null) {
+                    place = Place(ph.name, listOf(ph.address, ph.district, ph.phone).filter { it.isNotBlank() }.joinToString(" · "), ph.lat, ph.lon); route = null; follow = false
+                    true
+                } else if (hit != null) {
                     egg = hit
                     m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(hit.lat, hit.lon))
                         .zoom(17.0).tilt(60.0).bearing(m.cameraPosition.bearing + 160).build()), 4000)
@@ -330,6 +338,7 @@ fun MapsHub(back: () -> Unit) {
                 PropertyFactory.textField(Expression.get("t")), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(13f), PropertyFactory.textColor("#FFFFFF"),
                 PropertyFactory.textHaloColor("#0B3D91"), PropertyFactory.textHaloWidth(2.5f), PropertyFactory.textOffset(arrayOf(0f, -1.6f)), PropertyFactory.textAllowOverlap(true)))
             TransitMap.install(s)
+            Pharmacy.install(s, dens, night || black || sourceId == "dark")
             // the landmarks glow softly from street level, so they can be found
             s.addLayer(CircleLayer("pulse-eggs-glow", "pulse-eggs").withProperties(
                 PropertyFactory.circleColor(Expression.get("c")), PropertyFactory.circleOpacity(0.35f),
@@ -655,6 +664,8 @@ fun MapsHub(back: () -> Unit) {
                 }
             // transit lines and live buses, on the map itself
             Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { showBus = !showBus }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
+            // tonight's pharmacies (nöbetçi eczaneler) as their own layer
+            Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (showPharm) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { showPharm = !showPharm; if (showPharm) { showBus = false; place = null; route = null } }, contentAlignment = Alignment.Center) { PharmGlyph(24.dp) }
             Fab("layers", null) { panel = "layers"; reloadSaved() }
             Fab(null, "3D", threeD) {
                 threeD = !threeD; save()
@@ -960,6 +971,9 @@ fun MapsHub(back: () -> Unit) {
                     var v by remember(id) { mutableStateOf(MapKeys.get(ctx, id)) }
                     PField(v, { v = it; MapKeys.set(ctx, id, it); keysVer++ }, MapKeys.name(id), Modifier.fillMaxWidth(), icon = "link")
                 }
+                // on-duty pharmacies with their exact places (CollectAPI); without it the public lists are read
+                if (keysOpen) { var ck by remember { mutableStateOf(MapKeys.get(ctx, Pharmacy.KEY_ID)) }
+                    PField(ck, { ck = it; MapKeys.set(ctx, Pharmacy.KEY_ID, it) }, tr("CollectAPI (pharmacies)", "CollectAPI (eczaneler)"), Modifier.fillMaxWidth(), icon = "key") }
 
                 // the person's own tile address (for example a service they have the right to use)
                 var custom by remember { mutableStateOf(MapSources.customUrl(ctx)) }
@@ -1038,6 +1052,9 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // transit: the lines (bus / minibus / dolmuş) and their buses drawn on this map, no web page
+        if (showPharm) PharmacySheet(style, amoled, me?.let { it.latitude to it.longitude }, map?.cameraPosition?.target?.let { it.latitude to it.longitude },
+            visible = place == null && route == null && !showBus, modifier = Modifier.align(Alignment.BottomCenter), onList = { pharms = it },
+            open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
         if (showBus) TransitSheet(map, style, amoled, me?.let { it.latitude to it.longitude }, Modifier.align(Alignment.BottomCenter)) { showBus = false }
     }
 }
