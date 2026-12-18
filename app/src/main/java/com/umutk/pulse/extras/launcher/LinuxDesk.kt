@@ -387,7 +387,7 @@ internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: La
     Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).background(if (dirs) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { dirs = true }, contentAlignment = Alignment.Center) { DockPicture("filemanager", "folder", 19.dp, d) }
     if (dirs) KaliDirectoryMenu(d) { dirs = false }
     if (wide) {
-        Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:win:notepad", d.id) }
+        Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:linux:edit", d.id) }
         Launch("browser", "globe") { if (com.umutk.pulse.BuildConfig.APP_BROWSER) openWebWindow(ctx, null, d.id) else browserOf(state)?.let { b -> state.open(b) } }
     }
     var rootMenu by remember { mutableStateOf(false) }
@@ -506,7 +506,7 @@ internal fun KaliXfceTray(d: Distro, wide: Boolean) {
         Text(vpn ?: "", color = d.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 3.dp))
     }
     Icon("panel/audio-volume-high.png", "volume") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
-    Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:notifhist", d.id) }
+    Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:linux:notify", d.id) }
     val batKey = when { bat >= 80 -> "full"; bat >= 40 -> "good"; bat >= 15 -> "low"; else -> "caution" }
     Icon("panel/battery-$batKey${if (charging && batKey != "caution") "-charging" else ""}.png", "battery") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
     val t = java.text.SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", java.util.Locale.getDefault()).format(java.util.Date(now))
