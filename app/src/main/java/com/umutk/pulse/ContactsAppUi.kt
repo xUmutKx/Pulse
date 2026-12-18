@@ -1217,12 +1217,15 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
     var dlg by remember { mutableStateOf("") }
     // WhatsApp pictures: null idle; running shows done/total; the result replaces it
     var waBusy by remember { mutableStateOf(false) }
-    var waDone by remember { mutableStateOf(0 to 0) }
+    var waDone by remember { mutableStateOf(CtWaStep(0, -1)) }
+    val waLog = remember { androidx.compose.runtime.mutableStateListOf<Pair<String, Int>>() }
     var waRes by remember { mutableStateOf<CtWaResult?>(null) }
     fun waRun(replace: Boolean) {
-        waBusy = true; waDone = 0 to 0; waRes = null
+        waBusy = true; waDone = CtWaStep(0, -1); waRes = null; waLog.clear()
         scope.launch {
-            val r = withContext(Dispatchers.IO) { ctWaPhotos(ctx, replace) { d, t -> waDone = d to t } }
+            val r = withContext(Dispatchers.IO) {
+                ctWaPhotos(ctx, replace) { st -> scope.launch { waDone = st; if (st.state >= 0) waLog.add(0, st.name to st.state) } }
+            }
             waRes = r; waBusy = false
             if (r.added + r.replaced > 0) onChanged()
         }
@@ -1294,7 +1297,7 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
             }
         }
     }
-    CtWaDialog(waBusy, waDone, waRes) { waRes = null }
+    CtWaDialog(waBusy, waDone, waLog, waRes) { waRes = null }
     when (dlg) {
         "look" -> SetLookDialog(ctr("Look", "Görünüm"), CtPrefs.looks, CtPrefs.look, { lookNames0[it] ?: it }, { CtPrefs.look = it; save() }) { dlg = "" }
         "accent" -> SetColorDialog(ctr("Accent", "Vurgu"), accentsFor(T.material), CtPrefs.accent, { CtPrefs.accent = it; save() }) { dlg = "" }
@@ -1312,13 +1315,28 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
 }
 
 @Composable
-private fun CtWaDialog(busy: Boolean, done: Pair<Int, Int>, res: CtWaResult?, onClose: () -> Unit) {
+private fun CtWaDialog(busy: Boolean, step: CtWaStep, log: List<Pair<String, Int>>, res: CtWaResult?, onClose: () -> Unit) {
     if (!busy && res == null) return
+    val stateName = { st: Int -> when (st) { 0 -> ctr("added", "eklendi"); 1 -> ctr("replaced", "değiştirildi"); 2 -> ctr("had a photo", "fotoğrafı vardı"); else -> ctr("failed", "yazılamadı") } }
+    val stateCol = { st: Int -> when (st) { 0, 1 -> ctAcc; 2 -> T.sub; else -> Color(0xFFE5534B) } }
     com.umutk.pulse.WinAlert({ if (!busy) onClose() }, containerColor = T.panel, title = { Text(ctr("WhatsApp photos", "WhatsApp fotoğrafları")) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                if (busy) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PLoader(); if (done.second > 0) Text("${done.first} / ${done.second}", color = T.text)
+                if (busy) {
+                    val frac = if (step.total > 0) step.done.toFloat() / step.total else -1f
+                    Text(if (step.total < 0) ctr("Reading pictures", "Resimler okunuyor") + if (step.done > 0) " · ${step.done}" else ""
+                        else "${step.done} / ${step.total}", color = T.text)
+                    // the bar: full width, filled to how far the run is (sliding while the pictures are read)
+                    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(T.sub.copy(alpha = .25f))) {
+                        if (frac >= 0f) Box(Modifier.fillMaxWidth(frac.coerceIn(0f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(ctAcc))
+                        else {
+                            val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "wa")
+                            val x by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1100)), label = "wa")
+                            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+                                Box(Modifier.padding(start = maxWidth * (x * .7f)).width(maxWidth * .3f).height(6.dp).clip(RoundedCornerShape(3.dp)).background(ctAcc))
+                            }
+                        }
+                    }
                 }
                 else if (res != null) when (res.error) {
                     "root" -> Text(ctr("Root access is needed to read WhatsApp's pictures.", "WhatsApp resimlerini okumak için root gerekli."), color = T.text)
@@ -1331,6 +1349,17 @@ private fun CtWaDialog(busy: Boolean, done: Pair<Int, Int>, res: CtWaResult?, on
                             res.unmatched to ctr("not in contacts", "kişilerde yok"))
                         Text("${res.found} " + ctr("pictures in WhatsApp", "WhatsApp resmi"), color = T.sub, fontSize = 13.sp)
                         lines.filter { it.first > 0 || it === lines[0] }.forEach { (n, l) -> Text("$n $l", color = T.text) }
+                    }
+                }
+                // every contact as it is done, newest on top
+                val rows = if (busy) log else res?.names.orEmpty()
+                if (rows.isNotEmpty()) LazyColumn(Modifier.fillMaxWidth().heightIn(max = 260.dp)) {
+                    items(rows.size) { i ->
+                        val (n, st) = rows[i]
+                        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(n, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(stateName(st), color = stateCol(st), fontSize = 12.sp)
+                        }
                     }
                 }
             }

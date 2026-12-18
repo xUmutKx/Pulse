@@ -189,7 +189,7 @@ fun RemotePage(onBack: (() -> Unit)? = null) {
                     FilesIc(c.k.icon, T.accent, 26.dp)
                     Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                         Text(c.name.ifBlank { c.host.ifBlank { c.k.label } }, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(c.k.label + when (c.k) { RKind.SAF, RKind.GPHOTOS, RKind.TG -> ""; else -> " · " + (if (c.user.isNotBlank()) c.user + "@" else "") + c.host },
+                        Text(c.k.label + when (c.k) { RKind.SAF, RKind.GPHOTOS, RKind.GDRIVE, RKind.TG -> ""; else -> " · " + (if (c.user.isNotBlank()) c.user + "@" else "") + c.host },
                             color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Box(Modifier.size(36.dp).clickable { rowMenu = c }, contentAlignment = Alignment.Center) { FilesIc("more", T.sub, 20.dp) }
@@ -259,10 +259,19 @@ private fun ConnEditor(start: Conn, onDismiss: () -> Unit, onSave: (Conn) -> Uni
                         "Açılan pencerede bir klasör seç. Google Drive, OneDrive, Dropbox, Nextcloud, Proton Drive gibi bulut uygulamaları kuruluysa orada görünür (yan listeyi aç)."), color = T.sub, fontSize = 12.sp)
                     PButton(if (c.path.isEmpty()) tr("Pick a folder", "Klasör seç") else tr("Folder picked · change", "Klasör seçildi · değiştir"), compact = true) { tree.launch(null) }
                 }
-                RKind.GPHOTOS -> {
-                    Text(tr("Sign in to photos.google.com once. Pulse keeps the sign-in on this phone and shows your library and albums, read-only. (The method comes from thecloud's Lumen.)",
-                        "photos.google.com'a bir kez giriş yap. Pulse girişi bu telefonda saklar; kitaplığını ve albümlerini salt okunur gösterir. (Yöntem thecloud'un Lumen'inden.)"), color = T.sub, fontSize = 12.sp)
-                    PButton(if (c.secret.isEmpty()) tr("Sign in to Google Photos", "Google Fotoğraflar'a giriş yap") else tr("Signed in · sign in again", "Giriş yapıldı · yeniden giriş"), compact = true) { signIn = true }
+                RKind.GPHOTOS, RKind.GDRIVE -> {
+                    // one Google sign-in for all of Pulse: one made in YTX, Photos or Drive is used again here
+                    val shared = remember { GoogleWeb.current() }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (shared != null && c.secret.isEmpty()) {
+                            PButton(tr("Use Pulse's Google account", "Pulse'un Google hesabını kullan"), compact = true) {
+                                c = c.copy(secret = shared, name = c.name.ifBlank { k.label.substringBefore(" (") }); note = tr("Signed in", "Giriş yapıldı")
+                            }
+                            Spacer(Modifier.width(8.dp))
+                        }
+                        PButton(if (c.secret.isEmpty()) tr("Sign in", "Giriş yap") else tr("Signed in · again", "Giriş yapıldı · yeniden"), compact = true) { signIn = true }
+                    }
+                    if (k == RKind.GDRIVE) PNameField(c.path, { c = c.copy(path = it.trim()) }, tr("Folder link (optional)", "Klasör bağlantısı (isteğe bağlı)"), Modifier.fillMaxWidth())
                 }
                 RKind.TG -> {
                     Text(tr("1. Make a bot with @BotFather and copy its token.\n2. Make a private channel and add the bot as an admin.\n3. Post anything in the channel, then tap Find.",
@@ -289,11 +298,11 @@ private fun ConnEditor(start: Conn, onDismiss: () -> Unit, onSave: (Conn) -> Uni
         }
     }, confirmButton = {
         val ready = when (k) {
-            RKind.SAF -> c.path.isNotEmpty(); RKind.GPHOTOS -> c.secret.isNotEmpty(); RKind.TG -> c.secret.isNotBlank() && c.path.isNotBlank(); else -> c.host.isNotBlank()
+            RKind.SAF -> c.path.isNotEmpty(); RKind.GPHOTOS, RKind.GDRIVE -> c.secret.isNotEmpty(); RKind.TG -> c.secret.isNotBlank() && c.path.isNotBlank(); else -> c.host.isNotBlank()
         }
         PButton(tr("Save", "Kaydet")) { if (ready) onSave(c.copy(port = portTxt.toIntOrNull() ?: 0)) else note = tr("Fill in the fields first", "Önce alanları doldur") }
     }, dismissButton = { PButton(tr("Cancel", "İptal")) { onDismiss() } })
-    if (signIn) GPhotosSignIn(onDismiss = { signIn = false }) { ck -> c = c.copy(secret = ck, name = c.name.ifBlank { tr("Google Photos", "Google Fotoğraflar") }); signIn = false; note = tr("Signed in", "Giriş yapıldı") }
+    if (signIn) GoogleSignIn(drive = k == RKind.GDRIVE, onDismiss = { signIn = false }) { ck -> c = c.copy(secret = ck, name = c.name.ifBlank { k.label.substringBefore(" (") }); signIn = false; note = tr("Signed in", "Giriş yapıldı") }
 }
 
 /** A password box: the characters are hidden until the eye is tapped. */
@@ -314,41 +323,53 @@ private fun SecretField(v: String, on: (String) -> Unit, label: String) {
     }
 }
 
-/** Google's sign-in page in a web view; when photos.google.com is open and signed in, its cookies are taken (to [onDone], as JSON). */
+/**
+ * Google's sign-in page in a web view, set up the way a phone browser looks to Google (no "wv" in the user agent, no app name in X-Requested-With:
+ * Google turns embedded sign-ins away otherwise). It opens the target site first, so a Google sign-in already made in Pulse finishes at once.
+ * When the site is open and signed in, the cookies are taken (to [onDone], as JSON per site).
+ */
 @Composable
-private fun GPhotosSignIn(onDismiss: () -> Unit, onDone: (String) -> Unit) {
+private fun GoogleSignIn(drive: Boolean, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    val target = if (drive) "https://drive.google.com/drive/my-drive" else "https://photos.google.com/"
+    val host = if (drive) "https://drive.google.com" else "https://photos.google.com"
     Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false)) {
         Column(Modifier.fillMaxSize().background(T.bg)) {
             Row(Modifier.fillMaxWidth().background(T.panel).padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clickable { onDismiss() }, contentAlignment = Alignment.Center) { FilesIc("close", T.text, 20.dp) }
-                Text(tr("Google Photos sign-in", "Google Fotoğraflar girişi"), color = T.text, fontSize = 15.sp)
+                Text(tr("Google sign-in", "Google girişi"), color = T.text, fontSize = 15.sp)
             }
             var done by remember { mutableStateOf(false) }
             AndroidView({ cx ->
                 val cm = android.webkit.CookieManager.getInstance(); cm.setAcceptCookie(true)
                 android.webkit.WebView(cx).apply {
                     cm.setAcceptThirdPartyCookies(this, true)
-                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true
-                    // Google turns away sign-ins from a web view that says it is one
-                    settings.userAgentString = android.webkit.WebSettings.getDefaultUserAgent(cx).replace("; wv", "")
+                    val s = settings
+                    s.javaScriptEnabled = true; s.domStorageEnabled = true
+                    s.javaScriptCanOpenWindowsAutomatically = true; s.useWideViewPort = true; s.loadWithOverviewMode = true
+                    val chrome = Regex("""Chrome/[\d.]+""").find(android.webkit.WebSettings.getDefaultUserAgent(cx))?.value ?: "Chrome/131.0.0.0"
+                    s.userAgentString = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) $chrome Mobile Safari/537.36"
+                    runCatching {
+                        if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST))
+                            androidx.webkit.WebSettingsCompat.setRequestedWithHeaderOriginAllowList(s, emptySet())
+                    }
+                    fun finish() {
+                        if (done) return
+                        cm.flush()
+                        val ck = GoogleWeb.current() ?: return
+                        done = true; onDone(ck)
+                    }
                     webViewClient = object : android.webkit.WebViewClient() {
                         override fun shouldOverrideUrlLoading(view: android.webkit.WebView?, request: android.webkit.WebResourceRequest?): Boolean {
                             val h = request?.url?.host?.lowercase() ?: return false
-                            return !(h.endsWith("google.com") || h.endsWith("googleusercontent.com") || h.endsWith("gstatic.com") || h.endsWith("youtube.com"))
+                            return !(h.endsWith("google.com") || h.endsWith("googleusercontent.com") || h.endsWith("gstatic.com") || h.endsWith("youtube.com") || h.endsWith("google.com.tr"))
                         }
                         override fun onPageFinished(view: android.webkit.WebView?, url: String?) {
-                            if (done || url?.startsWith("https://photos.google.com") != true) return
-                            view?.evaluateJavascript("(function(){return !!(window.WIZ_global_data && window.WIZ_global_data.SNlM0e);})();") { ok ->
-                                if (done || ok != "true") return@evaluateJavascript
-                                done = true
-                                val o = org.json.JSONObject()
-                                listOf("https://photos.google.com/", "https://lh3.googleusercontent.com/").forEach { u -> cm.getCookie(u)?.let { o.put(u, it) } }
-                                cm.flush()
-                                if (o.length() > 0) onDone(o.toString())
-                            }
+                            if (done || url?.startsWith(host) != true) return
+                            if (drive) { finish(); return }
+                            view?.evaluateJavascript("(function(){return !!(window.WIZ_global_data && window.WIZ_global_data.SNlM0e);})();") { ok -> if (ok == "true") finish() }
                         }
                     }
-                    loadUrl("https://accounts.google.com/ServiceLogin?continue=" + Uri.encode("https://photos.google.com/"))
+                    loadUrl(target)
                 }
             }, Modifier.fillMaxSize(), onRelease = { it.destroy() })
         }

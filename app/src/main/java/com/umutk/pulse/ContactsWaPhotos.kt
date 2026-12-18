@@ -23,7 +23,11 @@ class CtWaResult(
     val failed: Int = 0,         // matched, but the picture did not decode or the write was refused
     val unmatched: Int = 0,      // pictures of numbers that are not in the contacts
     val error: String? = null,   // "root", "whatsapp", "none" or a short reason
+    val names: List<Pair<String, Int>> = emptyList(), // contact name -> 0 added, 1 replaced, 2 kept, 3 failed
 )
+
+/** Where the WhatsApp run is: reading the pictures ([total] < 0, [done] pictures read) or writing ([done] of [total]); [name] the last contact. */
+class CtWaStep(val done: Int, val total: Int, val name: String = "", val state: Int = -1)
 
 private class WaPic(val user: String, val bytes: ByteArray)
 
@@ -41,7 +45,7 @@ private fun ctIntl(n: String): String { val d = digits(n); return if (d.startsWi
  * Streams every chat picture file of [dirs] out of su in one run: "F <size> <name>\n" + bytes, then "END".
  * Each file is read whole, groups (@g.us) and anything over 4 MB are skipped.
  */
-private fun waReadDir(mode: Int, dirs: List<String>, into: HashMap<String, WaPic>, lids: HashMap<String, WaPic>) {
+private fun waReadDir(mode: Int, dirs: List<String>, into: HashMap<String, WaPic>, lids: HashMap<String, WaPic>, onRead: () -> Unit = {}) {
     val q = dirs.joinToString(" ") { "'" + it.replace("'", "'\\''") + "'" }
     val script = "exec 2>/dev/null; for d in $q; do [ -d \"\$d\" ] || continue; cd \"\$d\" || continue; for f in *@*; do [ -f \"\$f\" ] || continue; " +
         "s=\$(stat -c %s \"\$f\" || wc -c < \"\$f\"); [ \"\$s\" -gt 0 ] && [ \"\$s\" -lt 4000000 ] || continue; echo \"F \$s \$f\"; cat \"\$f\"; done; done; echo END"
@@ -58,6 +62,7 @@ private fun waReadDir(mode: Int, dirs: List<String>, into: HashMap<String, WaPic
             val buf = ByteArray(size); var got = 0
             while (got < size) { val r = inp.read(buf, got, size - got); if (r < 0) break; got += r }
             if (got < size) break
+            onRead()
             val m = waJid.find(name.lowercase(Locale.ROOT)) ?: continue
             val user = m.groupValues[1]
             val map = if (m.groupValues[2] == "lid") lids else into
@@ -137,7 +142,7 @@ internal fun ctWaInstalled(ctx: Context): Boolean = waApps.any { runCatching { c
  * Puts WhatsApp profile pictures on the matching contacts. [replace] false: only contacts without a photo get one;
  * true: matched contacts get WhatsApp's picture even when they had a photo. [progress] gets (done, total) while writing.
  */
-internal fun ctWaPhotos(ctx: Context, replace: Boolean, progress: (Int, Int) -> Unit = { _, _ -> }): CtWaResult {
+internal fun ctWaPhotos(ctx: Context, replace: Boolean, progress: (CtWaStep) -> Unit = {}): CtWaResult {
     val apps = waApps.filter { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.isSuccess }
     if (apps.isEmpty()) return CtWaResult(error = "whatsapp")
     if (Shell.root != true && !Shell.detectRoot()) return CtWaResult(error = "root")
@@ -146,7 +151,8 @@ internal fun ctWaPhotos(ctx: Context, replace: Boolean, progress: (Int, Int) -> 
     val lidNumbers = HashMap<String, String>(); val waRaw = HashMap<String, Long>()
     for (pkg in apps) {
         val (mode, base) = Shell.rootSee(Shell.dataPaths(pkg)) ?: continue
-        waReadDir(mode, listOf("$base/files/Avatars", "$base/cache/Profile Pictures", "$base/files/Profile Pictures"), pics, lidPics)
+        var read = 0
+        waReadDir(mode, listOf("$base/files/Avatars", "$base/cache/Profile Pictures", "$base/files/Profile Pictures"), pics, lidPics) { read++; if (read % 5 == 0) progress(CtWaStep(read, -1)) }
         val (n, r) = waLinks(ctx, mode, base)
         lidNumbers.putAll(n); waRaw.putAll(r)
     }
@@ -202,16 +208,27 @@ internal fun ctWaPhotos(ctx: Context, replace: Boolean, progress: (Int, Int) -> 
     for ((rid, p) in lidRawPics) { val cid = rawToContact[rid] ?: continue; if (cid !in plan) { plan[cid] = p; used += p.user } }
     val unmatched = (pics.keys + lidPics.keys.filter { it !in lidNumbers }).count { it !in used }
 
-    var added = 0; var replaced = 0; var kept = 0; var failed = 0; var done = 0
-    for ((cid, pic) in plan) {
-        progress(done++, plan.size)
-        val had = hasPhoto[cid] == true
-        if (had && !replace) { kept++; continue }
-        val targets = raws[cid]?.sortedBy { rank(it.type) }?.map { it.id }
-        val jpeg = if (targets.isNullOrEmpty()) null else waPhotoJpeg(pic.bytes)
-        if (jpeg == null || !ctSetPhoto(ctx, targets!!, jpeg)) { failed++; continue }
-        if (had) replaced++ else added++
+    val names = HashMap<Long, String>()
+    r.query(CC.Contacts.CONTENT_URI, arrayOf(CC.Contacts._ID, CC.Contacts.DISPLAY_NAME_PRIMARY), null, null, null)?.use { c ->
+        while (c.moveToNext()) names[c.getLong(0)] = c.getString(1) ?: ""
     }
-    progress(plan.size, plan.size)
-    return CtWaResult(found, added, replaced, kept, failed, unmatched)
+    var added = 0; var replaced = 0; var kept = 0; var failed = 0; var done = 0
+    val log = ArrayList<Pair<String, Int>>()
+    progress(CtWaStep(0, plan.size))
+    for ((cid, pic) in plan) {
+        val had = hasPhoto[cid] == true
+        val st = when {
+            had && !replace -> 2
+            else -> {
+                val targets = raws[cid]?.sortedBy { rank(it.type) }?.map { it.id }
+                val jpeg = if (targets.isNullOrEmpty()) null else waPhotoJpeg(pic.bytes)
+                if (jpeg == null || !runCatching { ctSetPhoto(ctx, targets!!, jpeg) }.getOrDefault(false)) 3 else if (had) 1 else 0
+            }
+        }
+        when (st) { 0 -> added++; 1 -> replaced++; 2 -> kept++; else -> failed++ }
+        val n = names[cid].orEmpty().ifBlank { "+" + pic.user }
+        log += n to st
+        progress(CtWaStep(++done, plan.size, n, st))
+    }
+    return CtWaResult(found, added, replaced, kept, failed, unmatched, names = log)
 }

@@ -161,7 +161,7 @@ object PushNoGoogle {
     private val HEAVY = listOf(
         ".ads.", ".ads_", "AdRequest", "adid", ".analytics.", ".measurement.", ".location.", "Geofenc", "GeoFenc", ".places.", ".fitness.",
         ".wearable.", ".nearby.", ".cast.", ".cast_", "mdns", ".tapandpay.", ".pay.", ".wallet.", ".games.", ".update.", "SystemUpdate",
-        ".feedback.", ".romanesco.", ".backup.", ".instantapps.", ".droidguard.", ".icing.", ".appindexing.", ".photos.", ".fido.",
+        ".feedback.", ".romanesco.", ".backup.", ".instantapps.", ".icing.", ".appindexing.", ".photos.",
         ".smartdevice.", ".trustagent.", ".personalsafety.", ".thunderbird.", ".udc.", ".usagereporting.", ".stats.", ".clearcut.",
         ".matchstick.", ".car.", ".carsetup.", ".googlehelp.", ".mobiledataplan.", ".semanticlocation.", ".audiomodem.", ".beacon.",
         ".contextmanager.", ".awareness.", ".kids.", ".family.", ".gass.", ".dck.", ".nearbysharing.", ".exposurenotification.",
@@ -171,6 +171,9 @@ object PushNoGoogle {
         ".gcm.", "Gcm", ".chimera.", "Chimera", ".checkin.", "Checkin", ".auth.", "Auth", "Account", "Login", ".common.",
         "PersistentApi", "PersistentDirectBoot", "BootReceiver", "BootCompleted", "Container", "phenotype", "Phenotype", "firebase", "Firebase",
         "c2dm", "C2dm", "MessagingService", "PushMessaging", ".provision.", "SetupWizard",
+        // Google's "Is it you?" sign-in approvals, passkeys and the integrity check they need; SMS code reading (WhatsApp, banks)
+        "droidguard", "DroidGuard", ".fido.", "Fido", "integrity", "Integrity", ".phone.", "SmsRetriever", "SmsCode", ".constellation.", "Constellation",
+        ".security.", "Verif", "Notification",
     )
 
     fun slimmed(c: Context): Set<String> = c.getSharedPreferences(SP, 0).getStringSet("slim", emptySet()) ?: emptySet()
@@ -311,6 +314,34 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
                                 if (ok) awake = on else note = tr("Needs root or Shizuku", "Root veya Shizuku gerekli")
                             }
                         }, enabled = canShell)
+                    }
+                }
+            }
+        }
+        // Google's "Is it you?" sign-in approvals: they come through Play services' own account part, never through an app's push
+        item {
+            val openTool = com.umutk.pulse.LocalOpenTool.current
+            PCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("shieldOk", T.text, 22.dp)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        Text(tr("Google sign-in approvals", "Google giriş onayları"), color = T.text, fontSize = 15.sp)
+                        Text(when {
+                            micro -> tr("microG shows no \"Is it you?\" prompt: use a code", "microG \"Sen misin?\" istemi göstermez: kod kullan")
+                            !gms || !gmsOn -> tr("No Play services: no prompt. Use a code (Try another way)", "Play hizmetleri yok: istem gelmez. Kod kullan (Başka bir yol dene)")
+                            !gsf -> tr("Services Framework missing: prompts can't arrive", "Services Framework yok: istem gelemez")
+                            else -> tr("Prompts arrive when the account is added to the phone; slim mode keeps them", "Hesap telefona ekliyse istem gelir; inceltme bunu korur")
+                        }, color = T.sub, fontSize = 12.sp)
+                    }
+                }
+                Spacer(Modifier.padding(top = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PButton(tr("Codes", "Kodlar"), Modifier.weight(1f), compact = true) { openTool("authenticator") }
+                    PButton(tr("Accounts", "Hesaplar"), Modifier.weight(1f), compact = true) {
+                        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_SYNC_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    PButton(tr("2-Step", "2 Adım"), Modifier.weight(1f), compact = true) {
+                        runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://myaccount.google.com/signinoptions/two-step-verification")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                 }
             }

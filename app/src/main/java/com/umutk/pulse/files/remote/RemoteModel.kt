@@ -50,12 +50,13 @@ interface RemoteFs : Closeable {
 /** The kinds of connection, in the order of the "add" list. */
 enum class RKind(val id: String, val icon: String, val port: Int) {
     SFTP("sftp", "key", 22), SMB("smb", "wifi", 445), FTP("ftp", "upload", 21), FTPS("ftps", "lock", 21), DAV("dav", "globe", 443),
-    VNC("vnc", "screenshot", 5900), SAF("saf", "cloud", 0), GPHOTOS("gphotos", "photos", 0), TG("tg", "chat", 0);
+    VNC("vnc", "screenshot", 5900), SAF("saf", "cloud", 0), GDRIVE("gdrive", "cloud", 0), GPHOTOS("gphotos", "photos", 0), TG("tg", "chat", 0);
 
     val label: String get() = when (this) {
         SFTP -> "SFTP / SSH"; SMB -> tr("Windows share (SMB)", "Windows paylaşımı (SMB)"); FTP -> "FTP"; FTPS -> "FTPS"
         DAV -> tr("WebDAV (Nextcloud, ownCloud …)", "WebDAV (Nextcloud, ownCloud …)"); VNC -> tr("Remote desktop (VNC)", "Uzak masaüstü (VNC)")
         SAF -> tr("Cloud app folder (Drive, OneDrive, Dropbox …)", "Bulut uygulaması klasörü (Drive, OneDrive, Dropbox …)")
+        GDRIVE -> tr("Google Drive (no Google apps)", "Google Drive (Google uygulamasız)")
         GPHOTOS -> tr("Google Photos", "Google Fotoğraflar"); TG -> tr("Telegram channel (storage)", "Telegram kanalı (depolama)")
     }
 
@@ -143,6 +144,7 @@ fun openFs(ctx: Context, c: Conn, save: (Conn) -> Unit): RemoteFs = when (c.k) {
     RKind.DAV -> DavFs(c)
     RKind.SAF -> SafFs(ctx.applicationContext, c)
     RKind.GPHOTOS -> GPhotosFs(ctx.applicationContext, c)
+    RKind.GDRIVE -> GDriveFs(ctx.applicationContext, c)
     RKind.TG -> TgFs(ctx.applicationContext, c)
     RKind.VNC -> throw java.io.IOException("VNC")
 }
