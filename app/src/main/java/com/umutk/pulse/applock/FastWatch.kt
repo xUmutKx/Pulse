@@ -12,6 +12,9 @@ import rikka.shizuku.Shizuku
 class FastWatch(private val onResumed: (pkg: String, cls: String) -> Unit) {
     @Volatile private var run = false
     @Volatile private var proc: Process? = null
+    /** The stream is open and being read. While it is restarting (shell died, pause growing to 15 s) the service falls back to its slower paths. */
+    @Volatile var alive = false
+        private set
     private var thread: Thread? = null
 
     fun start() {
@@ -22,6 +25,7 @@ class FastWatch(private val onResumed: (pkg: String, cls: String) -> Unit) {
 
     fun stop() {
         run = false
+        alive = false
         runCatching { proc?.destroy() }
         thread?.interrupt()
         thread = null
@@ -42,10 +46,12 @@ class FastWatch(private val onResumed: (pkg: String, cls: String) -> Unit) {
                 val p = open() ?: break
                 proc = p
                 p.inputStream.bufferedReader().useLines { lines ->
-                    for (l in lines) { if (!run) break; parse(l) }
+                    // the first line is the last resumed activity (logcat -T 1), or "-------- beginning of events": either way the stream is running
+                    for (l in lines) { if (!run) break; alive = true; parse(l) }
                 }
                 p.destroy()
             } catch (e: Exception) { if (run) Log.e("AppLock", "fast watch died", e) }
+            alive = false
             if (!run) break
             if (System.nanoTime() - t0 > 10_000_000_000L) pause = 1000L
             try { Thread.sleep(pause) } catch (_: InterruptedException) { break }
