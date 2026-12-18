@@ -18,6 +18,8 @@ Windows 95 to 11, Material and AMOLED looks for Android, with its own launcher, 
 > **What's new in 2.8.0**
 > - **Maps**: stop arrivals, a home screen widget, on-duty pharmacy search, voice search, wheelchair and bike routes with climbs, speed warning and junction view.
 > - **Maps**: AFAD assembly areas, air quality and pollen, road reports, WhatsApp shared locations and Android Auto.
+> - **Maps**: other ways drawn on the map with their times (fastest, no tolls), toll roads as one icon, photos full screen.
+> - **Keyboard**: Shift on a word offers its other cases; İYİ no longer replaces iyi.
 > - **Transit cards**: sign in to your Kentkart account city by city and see your cards' balances, with a low-balance warning; NFC cards open with a key file.
 > - **Files**: connect to SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos and Telegram; fonts, SQLite and certificates open inside Files; hold Copy to copy a path or tree, hold sort for folder sizes.
 > - **Circle to Search**: works out what the picture is first; pick the AI (Google, Pulse AI, ChatGPT, DeepSeek) and your own instruction in Settings.
