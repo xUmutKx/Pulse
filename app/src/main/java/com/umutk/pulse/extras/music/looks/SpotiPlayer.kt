@@ -187,7 +187,10 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
             // the middle: the cover (none when the canvas plays), else the page asked for
             Box(Modifier.weight(1f).fillMaxWidth().then(if (page == 0) dragMod else Modifier)) {
                 when (page) {
-                    1 -> com.umutk.pulse.extras.lyrics.LyricsPanel(cur, pos, Modifier.fillMaxSize(), onSeek = { engine.seekTo(it) })
+                    1 -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                        com.umutk.pulse.extras.lyrics.LyricsPanel(cur, pos, Modifier.weight(1f).fillMaxWidth(), onSeek = { engine.seekTo(it) })
+                        com.umutk.pulse.extras.music.KaraokeBar(white, com.umutk.pulse.Look.accent)
+                    }
                     2 -> LazyColumn(Modifier.fillMaxSize()) { itemsIndexed(st.queue) { i, t -> SpotiRow(t, i == st.index) { engine.playAt(i) } } }
                     else -> if (canvas == null && !land) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         Box(Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(8.dp)).background(white.copy(alpha = .08f)), contentAlignment = Alignment.Center) {

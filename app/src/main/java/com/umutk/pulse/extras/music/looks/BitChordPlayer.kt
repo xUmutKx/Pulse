@@ -151,7 +151,10 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
         @Composable fun side(m: Modifier) {
             Box(m) {
                 when (page) {
-                    1 -> com.umutk.pulse.extras.lyrics.LyricsPanel(cur, pos, Modifier.fillMaxSize(), onSeek = { engine.seekTo(it) }, lineBlur = BitChordPrefs.ver.intValue.let { BitChordPrefs.lyricsBlur(ctx) })
+                    1 -> androidx.compose.foundation.layout.Column(Modifier.fillMaxSize()) {
+                        com.umutk.pulse.extras.lyrics.LyricsPanel(cur, pos, Modifier.weight(1f).fillMaxWidth(), onSeek = { engine.seekTo(it) }, lineBlur = BitChordPrefs.ver.intValue.let { BitChordPrefs.lyricsBlur(ctx) })
+                        com.umutk.pulse.extras.music.KaraokeBar(Color.White, com.umutk.pulse.Look.accent)
+                    }
                     2 -> LazyColumn(Modifier.fillMaxSize()) {
                         itemsIndexed(st.queue) { i, t -> TrackRow(t, i == st.index) { engine.playAt(i) } }
                     }
