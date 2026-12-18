@@ -217,6 +217,10 @@ fun VoiceHub(onBack: () -> Unit) {
     }
 
     fun share(r: Recording) { runCatching { ctx.startActivity(VoiceStore.shareIntent(r).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    fun shareSelected() {
+        val pick = list.filter { it.uri.toString() in selected }
+        if (pick.isNotEmpty()) runCatching { ctx.startActivity(VoiceStore.shareManyIntent(pick).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
     fun toggleFav(r: Recording) { VoicePrefs.toggleFav(ctx, r.uri.toString()); favs = VoicePrefs.favs(ctx) }
     fun toggleSel(r: Recording) { val k = r.uri.toString(); selected = if (k in selected) selected - k else selected + k }
     fun duplicate(r: Recording) {
@@ -297,6 +301,7 @@ fun VoiceHub(onBack: () -> Unit) {
                     PIcon("close", fg, 22.dp, Modifier.clickable { selected = emptySet() })
                     Text("${selected.size}", color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                     PIcon("selectAll", fg, 22.dp, Modifier.clickable { selected = list.map { it.uri.toString() }.toSet() })
+                    PIcon("share", fg, 22.dp, Modifier.clickable { shareSelected() })
                     PIcon("delete", fg, 22.dp, Modifier.clickable { bulkDel = true })
                 } else {
                     PIcon("back", fg, 22.dp, Modifier.clickable { leave() })
@@ -342,8 +347,8 @@ fun VoiceHub(onBack: () -> Unit) {
         }
         if (!granted) item {
             PCard(Modifier.fillMaxWidth()) {
-                Text(tr("Pulse records from the microphone only while a take runs. Files go to Music/Recordings.",
-                    "Pulse mikrofondan yalnızca kayıt sürerken ses alır. Dosyalar Music/Recordings klasörüne gider."), color = T.sub, fontSize = 13.sp)
+                Text(tr("Pulse records from the microphone only while a take runs. Files go to ${VoiceStore.FOLDER}.",
+                    "Pulse mikrofondan yalnızca kayıt sürerken ses alır. Dosyalar ${VoiceStore.FOLDER} klasörüne gider."), color = T.sub, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
                 PButton(tr("Allow microphone", "Mikrofona izin ver"), compact = true) { ask.launch(Manifest.permission.RECORD_AUDIO) }
             }
@@ -440,6 +445,7 @@ fun VoiceHub(onBack: () -> Unit) {
                             }
                             if (selected.isEmpty()) {
                                 Box(Modifier.size(40.dp).clickable { toggleFav(row) }, contentAlignment = Alignment.Center) { PIcon("bookmark", if (fav) acc else fg, 20.dp) }
+                                Box(Modifier.size(40.dp).clickable { share(row) }, contentAlignment = Alignment.Center) { PIcon("share", fg, 20.dp) }
                                 Box(Modifier.size(40.dp).clickable { playTake(row) }, contentAlignment = Alignment.Center) { PIcon(if (on && isPlaying) "pause" else "play", acc, 22.dp) }
                             }
                         }

@@ -45,16 +45,19 @@ object VoicePrefs {
 /** Sample rate and bit rate for quality 0 (low), 1 (standard) and 2 (high). */
 private val RATES = arrayOf(22_050 to 48_000, 44_100 to 128_000, 48_000 to 256_000)
 
-/** Recordings live in MediaStore under Music/Recordings, so the Music player and other apps see them too. */
+/** Recordings live in shared storage under Recordings/ (Android 12+, Music/Recordings before), so other apps see them too. */
 object VoiceStore {
-    const val FOLDER = "Music/Recordings"
+    const val OLD_FOLDER = "Music/Recordings"
+    /** The top-level Recordings folder is only accepted for audio from Android 12. */
+    val FOLDER: String get() = if (android.os.Build.VERSION.SDK_INT >= 31) "Recordings" else OLD_FOLDER
     private val collection get() = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
 
     fun list(c: Context): List<Recording> {
         val out = mutableListOf<Recording>()
         val proj = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DISPLAY_NAME, MediaStore.Audio.Media.DURATION,
             MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.SIZE)
-        c.contentResolver.query(collection, proj, "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?", arrayOf("$FOLDER%"),
+        c.contentResolver.query(collection, proj, "${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ? OR ${MediaStore.Audio.Media.RELATIVE_PATH} LIKE ?",
+            arrayOf("Recordings/%", "$OLD_FOLDER/%"),
             "${MediaStore.Audio.Media.DATE_ADDED} DESC")?.use { cur ->
             while (cur.moveToNext()) {
                 out += Recording(ContentUris.withAppendedId(collection, cur.getLong(0)), cur.getString(1).orEmpty(),
@@ -77,7 +80,8 @@ object VoiceStore {
     /** A second copy of the take in the same folder. */
     fun duplicate(c: Context, r: Recording): Boolean {
         val base = r.name.substringBeforeLast('.')
-        return copyTo(c, r.uri, collection, FOLDER, "${base}_copy.m4a", "audio/mp4")
+        return copyTo(c, r.uri, collection, FOLDER, "${base}_copy.m4a", "audio/mp4") ||
+            (FOLDER != OLD_FOLDER && copyTo(c, r.uri, collection, OLD_FOLDER, "${base}_copy.m4a", "audio/mp4"))
     }
 
     /** Saves a copy in Download/Pulse, where the file manager shows it. */
@@ -91,7 +95,7 @@ object VoiceStore {
             put(MediaStore.MediaColumns.RELATIVE_PATH, rel)
             put(MediaStore.MediaColumns.IS_PENDING, 1)
         }
-        val dst = c.contentResolver.insert(coll, v) ?: return false
+        val dst = runCatching { c.contentResolver.insert(coll, v) }.getOrNull() ?: return false
         val ok = runCatching {
             c.contentResolver.openInputStream(src)!!.use { input ->
                 c.contentResolver.openOutputStream(dst)!!.use { input.copyTo(it) }
@@ -107,6 +111,18 @@ object VoiceStore {
         val i = Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, r.uri)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         i.clipData = ClipData.newRawUri(r.name, r.uri)
+        return Intent.createChooser(i, null)
+    }
+
+    /** One share sheet for several takes. */
+    fun shareManyIntent(list: List<Recording>): Intent {
+        if (list.size == 1) return shareIntent(list[0])
+        val uris = ArrayList<Uri>(list.map { it.uri })
+        val i = Intent(Intent.ACTION_SEND_MULTIPLE).setType("audio/mp4").putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val clip = ClipData.newRawUri(list[0].name, list[0].uri)
+        list.drop(1).forEach { clip.addItem(ClipData.Item(it.uri)) }
+        i.clipData = clip
         return Intent.createChooser(i, null)
     }
 }
@@ -129,7 +145,10 @@ class VoiceEngine(private val c: Context) {
             put(MediaStore.Audio.Media.IS_PENDING, 1)
         }
         val coll = MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
-        val u = c.contentResolver.insert(coll, v) ?: return false
+        // a phone that refuses the top-level Recordings folder falls back to Music/Recordings
+        val u = runCatching { c.contentResolver.insert(coll, v) }.getOrNull()
+            ?: runCatching { c.contentResolver.insert(coll, v.apply { put(MediaStore.Audio.Media.RELATIVE_PATH, VoiceStore.OLD_FOLDER) }) }.getOrNull()
+            ?: return false
         val fd = runCatching { c.contentResolver.openFileDescriptor(u, "w") }.getOrNull()
         if (fd == null) { c.contentResolver.delete(u, null, null); return false }
         val q = VoicePrefs.quality(c).coerceIn(0, RATES.lastIndex)
