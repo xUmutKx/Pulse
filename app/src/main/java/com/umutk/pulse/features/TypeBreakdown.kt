@@ -132,19 +132,24 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { if (selected != null && !openedDirect) selected = null else onBack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = T.text)
+                com.umutk.pulse.PIcon("back", T.text, 22.dp)
             }
             androidx.activity.compose.BackHandler(selected != null && !openedDirect) { selected = null }
             Column(Modifier.weight(1f)) {
                 Text(selected?.let { kindLabel(it) } ?: com.umutk.pulse.tr("Storage by type", "Türe göre depolama"), color = T.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(root.path, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            // the whole open list picked at once (a second tap clears it)
+            if (selected != null) summaries?.firstOrNull { it.kind == selected }?.let { s ->
+                val all = s.largest.map { it.file.path }.toSet()
+                IconButton(onClick = { sel = if (all.isNotEmpty() && sel.containsAll(all)) sel - all else sel + all }) { com.umutk.pulse.PIcon("selectAll", if (all.isNotEmpty() && sel.containsAll(all)) T.accent else T.text, 22.dp) }
+            }
             if (sel.isNotEmpty()) {
                 Text("${sel.size}", color = T.sub, fontSize = 14.sp)
-                IconButton(onClick = { askBulk = true }) { Icon(Icons.Filled.Delete, com.umutk.pulse.tr("Delete", "Sil"), tint = Color(0xFFC42B1C)) }
-                IconButton(onClick = { sel = emptySet() }) { Icon(Icons.Filled.Close, com.umutk.pulse.tr("Cancel", "Vazgeç"), tint = T.text) }
+                IconButton(onClick = { askBulk = true }) { com.umutk.pulse.PIcon("delete", Color(0xFFC42B1C), 22.dp) }
+                IconButton(onClick = { sel = emptySet() }) { com.umutk.pulse.PIcon("close", T.text, 22.dp) }
             }
-            IconButton(onClick = { StorageScan.rescan(root) }) { Icon(Icons.Filled.Refresh, contentDescription = com.umutk.pulse.tr("Refresh", "Yenile"), tint = T.text) }
+            IconButton(onClick = { StorageScan.rescan(root) }) { com.umutk.pulse.PIcon("refresh", T.text, 22.dp) }
         }
 
         val data = summaries
@@ -326,28 +331,38 @@ private fun swipeColor(a: String): Color = when (a) { "delete" -> Color(0xFFC42B
 @Composable
 private fun TbThumb(f: File, picked: Boolean) {
     val ext = f.extension.lowercase()
-    val isImage = ext in setOf("jpg", "jpeg", "png", "webp", "gif", "bmp", "heic")
-    val isVideo = ext in setOf("mp4", "mkv", "webm", "3gp", "mov", "avi")
-    val bmp by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, f.path) {
-        value = if (!isImage && !isVideo) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                if (isImage) {
-                    val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                    android.graphics.BitmapFactory.decodeFile(f.path, o)
-                    var s = 1; while (o.outWidth / (s * 2) >= 160 && o.outHeight / (s * 2) >= 160) s *= 2
-                    android.graphics.BitmapFactory.decodeFile(f.path, android.graphics.BitmapFactory.Options().apply { inSampleSize = s })
-                } else {
-                    val r = android.media.MediaMetadataRetriever()
-                    try { r.setDataSource(f.path); r.getFrameAtTime(1_000_000L) } finally { runCatching { r.release() } }
-                }
-            }.getOrNull()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    // the same previews as the Files list: a picture, a frame of a video, a cover, a PDF page, an app's own icon (also inside .apks / .xapk bundles)
+    val bmp by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path) {
+        value = when {
+            com.umutk.pulse.features.canPreview(f) -> runCatching { com.umutk.pulse.features.Thumbs.load(ctx, f) }.getOrNull()
+            ext in setOf("apks", "xapk", "apkm") -> withContext(Dispatchers.IO) { runCatching { bundleIcon(ctx, f) }.getOrNull() }
+            else -> null
         }
     }
     Box(Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(T.panel), contentAlignment = Alignment.Center) {
         val b = bmp
-        if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else com.umutk.pulse.PIcon(if (ext in setOf("mp3", "m4a", "flac", "ogg", "wav", "opus", "aac")) "music" else if (ext == "apk") "apps" else "document", T.sub, 24.dp)
-        if (picked) Box(Modifier.fillMaxSize().background(T.accent.copy(alpha = .55f)), contentAlignment = Alignment.Center) { Icon(Icons.Filled.Check, null, tint = Color.White, modifier = Modifier.size(26.dp)) }
+        val isApp = ext in FileKind.APPS.exts
+        if (b != null) androidx.compose.foundation.Image(b, null, if (isApp) Modifier.size(40.dp) else Modifier.fillMaxSize(), contentScale = if (isApp) androidx.compose.ui.layout.ContentScale.Fit else androidx.compose.ui.layout.ContentScale.Crop)
+        else com.umutk.pulse.PIcon(com.umutk.pulse.features.fileTypeKey(f), T.sub, 24.dp)
+        if (picked) Box(Modifier.fillMaxSize().background(T.accent.copy(alpha = .72f)), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("check", Color.White, 26.dp) }
+    }
+}
+
+/** The icon of an app bundle: icon.png of an .xapk, else the base APK of an .apks / .apkm copied out once and read like a plain APK. */
+private fun bundleIcon(ctx: android.content.Context, f: File): androidx.compose.ui.graphics.ImageBitmap? {
+    java.util.zip.ZipFile(f).use { z ->
+        z.getEntry("icon.png")?.let { e -> z.getInputStream(e).use { i -> android.graphics.BitmapFactory.decodeStream(i) } }?.let { return it.asImageBitmap() }
+        val base = z.getEntry("base.apk") ?: z.entries().asSequence().firstOrNull { it.name.endsWith(".apk") && !it.name.contains("split_config") && !it.name.contains("config.") } ?: return null
+        val out = File(ctx.cacheDir, "bundle_icons").apply { mkdirs() }.let { File(it, "${f.path.hashCode()}_${f.lastModified()}.apk") }
+        if (!out.exists()) z.getInputStream(base).use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+        return try {
+            val pm = ctx.packageManager
+            val ai = pm.getPackageArchiveInfo(out.path, 0)?.applicationInfo ?: return null
+            ai.sourceDir = out.path; ai.publicSourceDir = out.path
+            val d = ai.loadIcon(pm)
+            android.graphics.Bitmap.createBitmap(144, 144, android.graphics.Bitmap.Config.ARGB_8888).also { bm -> val c = android.graphics.Canvas(bm); d.setBounds(0, 0, 144, 144); d.draw(c) }.asImageBitmap()
+        } finally { out.delete() }
     }
 }
 
