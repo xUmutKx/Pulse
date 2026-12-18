@@ -217,6 +217,8 @@ object TransitCards {
                     if (r.note.isNotBlank()) Text(r.note, color = ink.copy(alpha = .7f), fontSize = 12.sp)
                 }
             }
+            // the Kentkart cities: the person's own account, its registered cards and balances, read in the background
+            KentkartUi.Panel(ink, accent)
             Text(tr("Keep a card", "Kart ekle"), color = ink.copy(alpha = .6f), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
