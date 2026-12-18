@@ -2,6 +2,7 @@ package com.umutk.pulse.extras.maps
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -541,7 +542,7 @@ object TransitMap {
 @Composable
 fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
-    remember { Tekulas.init(ctx); Iett.init(ctx); 0 }
+    remember { Tekulas.init(ctx); Iett.init(ctx); MapNav.cityDir = java.io.File(ctx.filesDir, "transit"); 0 }
     val bg = if (amoled) Color.Black else T.panel
     val center = remember { map?.cameraPosition?.target }
     val inTekirdag = center == null || Tekulas.inArea(center.latitude, center.longitude)
@@ -770,18 +771,21 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
 
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // the city the map is over comes first; the others can always be picked
-            val ist = @Composable { PChip(tab == "ist", tr("Istanbul İETT", "İstanbul İETT") + (iLines?.size?.let { " $it" } ?: "")) { tab = "ist" } }
+            // İstanbul: İETT's buses and minibuses; Tekirdağ: its name; a city with its own picture (Adana's kebab, İzmir's clock tower): the picture alone
+            val ist = @Composable { CityChip(tab == "ist", amoled, { BusGlyph(size = 18.dp) }, "İETT") { tab = "ist" } }
             // every big city can be picked (Adana, Ankara, İzmir...): the one the map is over first
             val cityChip = @Composable { (listOfNotNull(here) + TransitCities.all.filter { it.id != here?.id }).forEach { cc ->
-                PChip(tab == "city" && cityPick?.id == cc.id, tr(cc.en, cc.tr) + (cLines?.takeIf { tab == "city" && cityPick?.id == cc.id }?.size?.let { " $it" } ?: "")) { cityPick = cc; tab = "city" } } }
-            val tek = @Composable { PChip(tab == "bus", tr("Tekirdağ bus · minibus · dolmuş", "Tekirdağ otobüs · minibüs · dolmuş") + " " + lines.size) { tab = "bus" } }
+                val on = tab == "city" && cityPick?.id == cc.id
+                if (cityPicture(cc.id)) CityChip(on, amoled, { CityGlyph(cc.id, 24.dp) }, null) { cityPick = cc; tab = "city" }
+                else CityChip(on, amoled, null, tr(cc.en, cc.tr)) { cityPick = cc; tab = "city" } } }
+            val tek = @Composable { CityChip(tab == "bus", amoled, null, "Tekirdağ") { tab = "bus" } }
             if (inIstanbul) ist()
             if (here != null) cityChip()
             if (inTekirdag) tek()
             if (!inIstanbul) ist()
             if (here == null) cityChip()
             if (!inTekirdag) tek()
-            PChip(tab == "osm", tr("Lines nearby", "Yakındaki hatlar")) { tab = "osm" }
+            CityChip(tab == "osm", amoled, { PIcon("location", T.text, 18.dp) }, tr("Nearby", "Yakın")) { tab = "osm" }
         }
         // starred lines, one city at a time: the cities that have some are small tabs above, the open city's lines under them
         val groups = favs.map { it.city }.distinct()
@@ -867,6 +871,21 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                     }
                 }
             }
+        }
+    }
+}
+
+/** One city in the transit sheet's row: its picture, its name, or both, on a small pill (the open one in the accent). */
+@Composable
+private fun CityChip(on: Boolean, amoled: Boolean, icon: (@Composable () -> Unit)?, label: String?, click: () -> Unit) {
+    val bg = if (on) T.accent.copy(alpha = .22f) else if (amoled) Color.White.copy(alpha = .08f) else T.text.copy(alpha = .07f)
+    Box(Modifier.heightIn(min = 40.dp).clickable(onClick = click), contentAlignment = Alignment.Center) {
+        Row(Modifier.clip(RoundedCornerShape(50)).background(bg)
+            .border(1.dp, if (on) T.accent else Color.Transparent, RoundedCornerShape(50))
+            .padding(horizontal = if (label == null) 10.dp else 12.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            icon?.invoke()
+            if (icon != null && label != null) Spacer(Modifier.size(6.dp))
+            if (label != null) Text(label, color = T.text, fontSize = 13.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
         }
     }
 }

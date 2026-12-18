@@ -83,6 +83,19 @@ object MapSources {
             con.requestMethod = "POST"; con.doOutput = true; con.setRequestProperty("Content-Type", "application/json")
             con.connectTimeout = 12000; con.readTimeout = 15000
             con.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (con.responseCode !in 200..299) {
+                // Google's own reason, short: most often the key's project has not turned on the "Map Tiles API"
+                val why = runCatching { JSONObject(con.errorStream.bufferedReader().use { it.readText() }).optJSONObject("error")?.optString("message") }.getOrNull().orEmpty()
+                googleWhy = when {
+                    why.contains("Map Tiles API", true) || why.contains("not been used", true) || why.contains("disabled", true) ->
+                        com.umutk.pulse.tr("turn on \"Map Tiles API\" for this key in Google Cloud", "bu anahtar için Google Cloud'da \"Map Tiles API\"yi aç")
+                    why.contains("billing", true) -> com.umutk.pulse.tr("the key's project needs billing turned on", "anahtarın projesinde faturalandırma açık olmalı")
+                    why.contains("API key not valid", true) || why.contains("invalid", true) -> com.umutk.pulse.tr("the key is not valid", "anahtar geçersiz")
+                    else -> why.take(90)
+                }
+                error("HTTP ${con.responseCode}")
+            }
+            googleWhy = ""
             val o = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
             val session = o.getString("session")
             val until = (o.optString("expiry").toLongOrNull()?.times(1000) ?: (System.currentTimeMillis() + 86_400_000L)) - 3_600_000L
@@ -91,6 +104,8 @@ object MapSources {
             url
         }.getOrNull()
     }
+    /** Why Google's map could not be opened the last time ("" when it opened or there is no reason). */
+    @Volatile var googleWhy: String = ""
     private val resolved = HashMap<String, String>()
     /** Gets a keyed source ready before its style is loaded (Google's session); false when it cannot be used now. */
     suspend fun prepare(c: Context, s: MapSource): Boolean {
@@ -111,13 +126,37 @@ object MapSources {
         val dir = File(c.filesDir, "maps/styles").apply { mkdirs() }
         val f = File(dir, "${s.id}${if (amoled) "_k" else ""}.json")
         val tiles = resolved[s.id] ?: s.tiles
+        // a photo map is asked one zoom level deeper than its size on screen (128 px tiles): every pixel of the photo stays sharp on a
+        // high-density phone instead of being stretched three times
+        val sharp = s.satellite && s.maxZoom >= 18 && s.needs != "google"   // Google's tiles already come at twice the size
         val sources = JSONObject().put("r", JSONObject().put("type", "raster").put("tiles", JSONArray().put(tiles))
-            .put("tileSize", 256).put("maxzoom", s.maxZoom).put("attribution", s.attribution))
+            .put("tileSize", if (sharp) 128 else 256).put("maxzoom", s.maxZoom).put("attribution", s.attribution))
         val layers = JSONArray()
             .put(JSONObject().put("id", "bg").put("type", "background").put("paint", JSONObject().put("background-color", if (amoled) "#000000" else "#e8e8e8")))
             .put(JSONObject().put("id", "r").put("type", "raster").put("source", "r")
                 .put("paint", JSONObject().put("raster-brightness-max", if (amoled && !s.satellite) 0.55 else 1.0)))
-        s.overlays.forEachIndexed { i, u ->
+        if (s.id == "hybrid") {
+            // the names over the photo are drawn, not pictures: crisp at every zoom and at a readable size (OpenFreeMap's vector data, the
+            // same as the other maps): thin road lines, road names, district, town and city names, Turkish names first
+            sources.put("v", JSONObject().put("type", "vector").put("url", "https://tiles.openfreemap.org/planet"))
+            val name = JSONArray("[\"coalesce\",[\"get\",\"name:tr\"],[\"get\",\"name\"]]")
+            fun halo(o: JSONObject) = o.put("text-color", "#FFFFFF").put("text-halo-color", "rgba(0,0,0,0.85)").put("text-halo-width", 1.6)
+            layers.put(JSONObject().put("id", "hy-roads").put("type", "line").put("source", "v").put("source-layer", "transportation").put("minzoom", 10)
+                .put("filter", JSONArray("[\"in\",[\"get\",\"class\"],[\"literal\",[\"motorway\",\"trunk\",\"primary\",\"secondary\",\"tertiary\",\"minor\",\"street\"]]]"))
+                .put("paint", JSONObject().put("line-color", "rgba(255,255,255,0.55)")
+                    .put("line-width", JSONArray("[\"interpolate\",[\"linear\"],[\"zoom\"],10,0.4,14,1,18,2.4]"))))
+            layers.put(JSONObject().put("id", "hy-road-names").put("type", "symbol").put("source", "v").put("source-layer", "transportation_name").put("minzoom", 13)
+                .put("layout", JSONObject().put("text-field", name).put("symbol-placement", "line").put("text-font", JSONArray().put("Noto Sans Bold"))
+                    .put("text-size", JSONArray("[\"interpolate\",[\"linear\"],[\"zoom\"],13,11,18,15]")))
+                .put("paint", halo(JSONObject())))
+            layers.put(JSONObject().put("id", "hy-places").put("type", "symbol").put("source", "v").put("source-layer", "place")
+                .put("layout", JSONObject().put("text-field", name).put("text-font", JSONArray().put("Noto Sans Bold"))
+                    .put("text-size", JSONArray("[\"match\",[\"get\",\"class\"],\"city\",17,\"town\",15,13]")))
+                .put("paint", halo(JSONObject())))
+            layers.put(JSONObject().put("id", "hy-pois").put("type", "symbol").put("source", "v").put("source-layer", "poi").put("minzoom", 16)
+                .put("layout", JSONObject().put("text-field", name).put("text-font", JSONArray().put("Noto Sans Regular")).put("text-size", 12).put("text-optional", true))
+                .put("paint", halo(JSONObject()).put("text-color", "#FFE8A3")))
+        } else s.overlays.forEachIndexed { i, u ->
             sources.put("o$i", JSONObject().put("type", "raster").put("tiles", JSONArray().put(u)).put("tileSize", 256).put("maxzoom", s.maxZoom))
             layers.put(JSONObject().put("id", "o$i").put("type", "raster").put("source", "o$i"))
         }

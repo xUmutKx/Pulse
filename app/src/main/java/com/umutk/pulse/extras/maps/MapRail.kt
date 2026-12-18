@@ -114,25 +114,20 @@ object IstRail {
         }
     }
 
-    private fun overpass(q: String): String {
-        val c = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true
-        c.setRequestProperty("User-Agent", UA); c.connectTimeout = 15000; c.readTimeout = 180000
-        try {
-            c.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
-            return c.inputStream.bufferedReader().use { it.readText() }
-        } finally { c.disconnect() }
-    }
+    private fun overpass(q: String): String = Overpass.query(q, 180000)
 
+    private const val BOX = "(40.70,28.30,41.45,29.60)"
+    /** The running lines: metro, tram, funiculars, Marmaray and the metrobüs, with their stops' names. */
     private const val QUERY = "[out:json][timeout:170];(" +
-        "rel[type=route][route~\"^(subway|light_rail|tram|monorail|funicular)$\"](40.70,28.30,41.45,29.60);" +
-        "rel[type=route][route=train][name~\"Marmaray\",i](40.70,28.30,41.45,29.60);" +
-        "rel[type=route][route=bus][name~\"Metrob\",i](40.70,28.30,41.45,29.60);" +
-        ")->.r;" +
-        // lines still being built: their route relations, and the tracks under construction
-        "rel[\"construction:route\"~\"^(subway|light_rail|tram|monorail)$\"](40.70,28.30,41.45,29.60)->.cr;" +
-        "way[railway=construction][construction~\"^(subway|light_rail|tram|monorail)$\"](40.70,28.30,41.45,29.60)->.w;" +
-        ".r out geom;.cr out geom;.w out tags geom;node(r.r);out body;"
+        "rel[type=route][route~\"^(subway|light_rail|tram|monorail|funicular)$\"]$BOX;" +
+        "rel[type=route][route=train][name~\"Marmaray\",i]$BOX;" +
+        "rel[type=route][route=bus][name~\"Metrob\",i]$BOX;" +
+        ")->.r;.r out geom;node(r.r);out body;"
+    /** Lines still being built (their route relations and the tracks under construction): a query of its own, so a slow answer here never costs the running lines. */
+    private const val SOON_QUERY = "[out:json][timeout:120];" +
+        "rel[\"construction:route\"~\"^(subway|light_rail|tram|monorail)$\"]$BOX->.cr;" +
+        "way[railway=construction][construction~\"^(subway|light_rail|tram|monorail)$\"]$BOX->.w;" +
+        ".cr out geom;.w out tags geom;"
 
     /** A line still being built ("opening soon"): its code and name and its track, in pieces; drawn dashed, not planned on. */
     class Soon(val ref: String, val name: String, val color: String, val parts: List<List<DoubleArray>>)
@@ -142,7 +137,7 @@ object IstRail {
     /** Whether a relation's tags say it is not running yet: still being built, or its opening date is ahead. */
     private fun notOpen(t: JSONObject): Boolean {
         if (t.has("construction:route") || t.optString("state") in SOON_STATES || t.optString("status") in SOON_STATES) return true
-        if (Regex("inşaat|yapım aşama|under construction", RegexOption.IGNORE_CASE).containsMatchIn(t.optString("name") + " " + t.optString("note"))) return true
+        if (Regex("inşaat|yapım aşama|under construction", RegexOption.IGNORE_CASE).containsMatchIn(t.optString("name"))) return true
         val od = t.optString("opening_date").take(10)
         if (od.length >= 4) {
             val now = Calendar.getInstance(TZ); val today = "%04d-%02d-%02d".format(Locale.US, now.get(Calendar.YEAR), now.get(Calendar.MONTH) + 1, now.get(Calendar.DAY_OF_MONTH))
@@ -158,13 +153,14 @@ object IstRail {
     /** OpenStreetMap's answer, reduced to what is drawn and planned on: one small file. */
     private fun fetchNetwork(): String? {
         val el = JSONObject(overpass(QUERY)).getJSONArray("elements")
+        runCatching { JSONObject(overpass(SOON_QUERY)).getJSONArray("elements") }.getOrNull()?.let { extra -> for (i in 0 until extra.length()) el.put(extra.get(i)) }
         val names = HashMap<Long, String>()
         for (i in 0 until el.length()) el.getJSONObject(i).let { if (it.optString("type") == "node") it.optJSONObject("tags")?.optString("name")?.takeIf { n -> n.isNotBlank() }?.let { n -> names[it.getLong("id")] = n } }
         val out = JSONArray()
-        for (i in 0 until el.length()) {
-            val e = el.getJSONObject(i); if (e.optString("type") != "relation") continue
+        for (i in 0 until el.length()) runCatching {
+            val e = el.getJSONObject(i); if (e.optString("type") != "relation") return@runCatching
             val t = e.optJSONObject("tags") ?: JSONObject()
-            val ms = e.optJSONArray("members") ?: continue
+            val ms = e.optJSONArray("members") ?: return@runCatching
             val ways = ArrayList<List<DoubleArray>>(); val stops = JSONArray()
             var lastLat = Double.NaN; var lastLon = Double.NaN
             for (k in 0 until ms.length()) {
@@ -187,9 +183,9 @@ object IstRail {
                 ways.filter { it.size >= 2 }.forEach { w -> parts.put(JSONArray().apply { w.forEach { put(JSONArray().put(round5(it[0])).put(round5(it[1]))) } }) }
                 if (parts.length() > 0) out.put(JSONObject().put("soon", true).put("ref", refFrom(t)).put("name", t.optString("name"))
                     .put("route", t.optString("route").ifBlank { t.optString("construction:route") }).put("colour", t.optString("colour")).put("parts", parts))
-                continue
+                return@runCatching
             }
-            if (stops.length() < 2) continue
+            if (stops.length() < 2) return@runCatching
             val path = chain(ways)
             val pa = JSONArray(); path.forEach { pa.put(JSONArray().put(round5(it[0])).put(round5(it[1]))) }
             out.put(JSONObject().put("ref", t.optString("ref")).put("name", t.optString("name")).put("route", t.optString("route"))
@@ -197,15 +193,15 @@ object IstRail {
         }
         // the tracks under construction, one entry per line (by its code, else its name)
         val built = HashMap<String, Pair<JSONObject, JSONArray>>()
-        for (i in 0 until el.length()) {
-            val e = el.getJSONObject(i); if (e.optString("type") != "way") continue
-            val t = e.optJSONObject("tags") ?: continue
-            val g = e.optJSONArray("geometry") ?: continue
-            if (g.length() < 2) continue
+        for (i in 0 until el.length()) runCatching {
+            val e = el.getJSONObject(i); if (e.optString("type") != "way") return@runCatching
+            val t = e.optJSONObject("tags") ?: return@runCatching
+            val g = e.optJSONArray("geometry") ?: return@runCatching
+            if (g.length() < 2) return@runCatching
             val key = refFrom(t).ifBlank { t.optString("name").ifBlank { "?" } }
             val slot = built.getOrPut(key) { JSONObject().put("soon", true).put("ref", refFrom(t)).put("name", t.optString("name"))
                 .put("route", t.optString("construction")).put("colour", t.optString("colour")) to JSONArray() }
-            slot.second.put(JSONArray().apply { for (j in 0 until g.length()) g.optJSONObject(j)?.let { p -> put(JSONArray().put(round5(p.optDouble("lon"))).put(round5(p.optDouble("lat")))) } })
+            slot.second.put(JSONArray().apply { for (j in 0 until g.length()) g.optJSONObject(j)?.takeIf { p -> !p.optDouble("lat").isNaN() }?.let { p -> put(JSONArray().put(round5(p.optDouble("lon"))).put(round5(p.optDouble("lat")))) } })
         }
         built.values.forEach { (o, parts) -> out.put(o.put("parts", parts)) }
         return if (out.length() == 0) null else out.toString()
@@ -228,6 +224,9 @@ object IstRail {
     }
 
     @Volatile private var mem: List<RLine>? = null
+    /** Whether the whole network came (not only the built-in Marmaray); until it has, a later load asks again. */
+    @Volatile private var full = false
+    @Volatile private var triedAt = 0L
     @Volatile private var soonMem: List<Soon> = emptyList()
 
     /** The lines being built. */
@@ -251,22 +250,25 @@ object IstRail {
 
     /** The network: kept a month on the phone; with no network the kept copy (or Marmaray alone) is used. */
     suspend fun load(): List<RLine> = withContext(Dispatchers.IO) {
-        mem?.let { return@withContext it }
-        // a fortnight on the phone (new lines open often); "network2" holds the lines being built too
+        mem?.let { m -> if (full || System.currentTimeMillis() - triedAt < 90_000) return@withContext m }
+        triedAt = System.currentTimeMillis()
+        // a fortnight on the phone (new lines open often); "network2" holds the lines being built too. A kept copy is never thrown away:
+        // when OpenStreetMap does not answer, the last good copy (or the older "network" file) is used, however old.
         val f = dir?.let { File(it, "network2.json") }
-        dir?.let { File(it, "network.json").delete() }
-        var raw = f?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 14 * DAY }?.let { runCatching { it.readText() }.getOrNull() }
+        val old = dir?.let { File(it, "network.json") }
+        fun usable(t: String?) = t != null && t.length > 2000
+        var raw = f?.takeIf { it.exists() && System.currentTimeMillis() - it.lastModified() < 14 * DAY }?.let { runCatching { it.readText() }.getOrNull() }?.takeIf { usable(it) }
         if (raw == null) {
-            raw = runCatching { fetchNetwork() }.getOrNull()
+            raw = runCatching { fetchNetwork() }.getOrNull()?.takeIf { usable(it) }
             if (raw != null && f != null) runCatching { f.writeText(raw) }
-            if (raw == null) raw = f?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }
+            if (raw == null) raw = listOfNotNull(f, old).firstNotNullOfOrNull { k -> k.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }?.takeIf { usable(it) } }
         }
         val lines = ArrayList<RLine>()
         val soon = ArrayList<Soon>()
         if (raw != null) runCatching {
             val a = JSONArray(raw)
             class Rel(val ref: String, val name: String, val kind: String, val color: String, val dir: Tekulas.TDir)
-            val rels = (0 until a.length()).mapNotNull { i ->
+            val rels = (0 until a.length()).mapNotNull { i -> runCatching {
                 val o = a.getJSONObject(i)
                 if (o.optBoolean("soon")) {
                     val ps = o.optJSONArray("parts") ?: return@mapNotNull null
@@ -282,7 +284,7 @@ object IstRail {
                 val path = trimmed((0 until pa.length()).map { k -> pa.getJSONArray(k).let { p -> doubleArrayOf(p.getDouble(0), p.getDouble(1)) } }, stops)
                 if (stops.size < 2) null else Rel(if (kind == "marmaray") "Marmaray" else ref, name, kind, colorOf(o.optString("colour"), ref, kind),
                     Tekulas.TDir(stops.first().name + " → " + stops.last().name, stops, if (path.size > 1) path else stops.map { doubleArrayOf(it.lon, it.lat) }))
-            }
+            }.getOrNull() }
             rels.groupBy { it.kind + "|" + it.ref.ifBlank { it.name } }.forEach { (k, g) ->
                 val r0 = g.first()
                 lines += RLine(k, r0.ref, cleanName(r0.name, r0.ref), r0.kind, r0.color, g.map { it.dir })
@@ -317,12 +319,16 @@ object IstRail {
         if (lines.none { it.kind == "marmaray" }) lines += builtInMarmaray()
         val sorted = lines.sortedWith(compareBy({ order(it.kind) }, { it.ref.filter { c -> c.isDigit() }.toIntOrNull() ?: 99 }, { it.ref }))
         mem = sorted
+        full = sorted.any { it.kind == "subway" }
         stationsMem = buildStations(sorted)
         sorted
     }
 
     /** Whether the network is on the phone already (then the map shows at once, without a download). */
     fun ready() = mem != null
+
+    /** Whether the whole network is on the phone (metro lines too), not only the built-in Marmaray. */
+    fun full() = full
 
     private fun order(kind: String) = when (kind) { "subway" -> 0; "marmaray" -> 1; "tram" -> 2; "funicular" -> 3; "metrobus" -> 4; else -> 5 }
 
@@ -367,13 +373,24 @@ object IstRail {
         s.addSource(GeoJsonSource("pulse-rail", EMPTY)); s.addSource(GeoJsonSource("pulse-rail-sts", EMPTY))
         val w = Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 1.2f), Expression.stop(12, 2.6f), Expression.stop(15, 4.5f), Expression.stop(18, 7f))
         val wc = Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 2.4f), Expression.stop(12, 4.6f), Expression.stop(15, 7.5f), Expression.stop(18, 11f))
+        // a soft glow of the line's own colour under it, then a thin edge, then the line: it reads like a transit map over any style
+        s.addLayer(LineLayer("pulse-rail-glow", "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))),
+            PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 5f), Expression.stop(12, 10f), Expression.stop(15, 16f), Expression.stop(18, 24f))),
+            PropertyFactory.lineBlur(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 2f), Expression.stop(12, 4f), Expression.stop(15, 7f), Expression.stop(18, 10f))),
+            PropertyFactory.lineOpacity(if (dark) 0.32f else 0.2f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
         s.addLayer(LineLayer("pulse-rail-casing", "pulse-rail").withProperties(PropertyFactory.lineColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.lineWidth(wc),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineOpacity(0.9f)))
         s.addLayer(LineLayer(LINE_LAYER, "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
         // the metrobüs runs on the road: drawn dashed over its own colour, so it reads apart from the metro
-        s.addLayer(LineLayer("pulse-rail-bus", "pulse-rail").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(Expression.product(w, Expression.literal(0.35f))),
+        s.addLayer(LineLayer("pulse-rail-bus", "pulse-rail").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0.45f), Expression.stop(12, 0.9f), Expression.stop(15, 1.6f), Expression.stop(18, 2.5f))),
             PropertyFactory.lineDasharray(arrayOf(2f, 2f)), PropertyFactory.lineOpacity(0.8f)).apply { setFilter(Expression.eq(Expression.get("k"), "metrobus")) })
+        // the line's name along it now and then (M4, T1, B1): white letters on its own colour
+        s.addLayer(SymbolLayer("pulse-rail-ref", "pulse-rail").withProperties(PropertyFactory.textField(Expression.get("r")),
+            PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.symbolSpacing(320f), PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
+            PropertyFactory.textSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(11, 9.5f), Expression.stop(16, 12f))),
+            PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textHaloColor(Expression.toColor(Expression.get("c"))), PropertyFactory.textHaloWidth(2.6f),
+            PropertyFactory.textKeepUpright(true), PropertyFactory.textOptional(true)).apply { minZoom = 11f })
         // lines being built: dashed, faint, with "M12 · opening soon" along them
         s.addSource(GeoJsonSource("pulse-rail-soon", EMPTY))
         s.addLayer(LineLayer("pulse-rail-soon-line", "pulse-rail-soon").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
@@ -382,9 +399,14 @@ object IstRail {
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(11f),
             PropertyFactory.textColor(Expression.toColor(Expression.get("c"))), PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.8f),
             PropertyFactory.textOffset(arrayOf(0f, -0.9f))).apply { minZoom = 11f })
+        // a station: a white dot in its line's colour; a change between lines: bigger, with a dark ring
+        val xr = Expression.toBool(Expression.get("x"))
         s.addLayer(CircleLayer(ST_LAYER, "pulse-rail-sts").withProperties(PropertyFactory.circleColor("#FFFFFF"),
-            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 2f), Expression.stop(13, 4.5f), Expression.stop(17, 7f))),
-            PropertyFactory.circleStrokeColor(Expression.toColor(Expression.get("c"))),
+            PropertyFactory.circleRadius(Expression.interpolate(Expression.linear(), Expression.zoom(),
+                Expression.stop(10, Expression.switchCase(xr, Expression.literal(3f), Expression.literal(2f))),
+                Expression.stop(13, Expression.switchCase(xr, Expression.literal(6f), Expression.literal(4.5f))),
+                Expression.stop(17, Expression.switchCase(xr, Expression.literal(9f), Expression.literal(7f))))),
+            PropertyFactory.circleStrokeColor(Expression.switchCase(xr, Expression.toColor(Expression.literal(if (dark) "#E6E6E6" else "#1B1B1F")), Expression.toColor(Expression.get("c")))),
             PropertyFactory.circleStrokeWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(10, 1f), Expression.stop(14, 2.5f)))).apply { minZoom = 10.5f })
         s.addLayer(SymbolLayer("pulse-rail-name", "pulse-rail-sts").withProperties(PropertyFactory.textField(Expression.get("n")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(11.5f),
@@ -401,7 +423,7 @@ object IstRail {
             // both directions run on the same track: one is drawn (the longest)
             val d = l.dirs.maxByOrNull { it.path.size } ?: continue
             if (d.path.size < 2) continue
-            fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", l.color).put("id", l.id).put("k", l.kind))
+            fs.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", l.color).put("id", l.id).put("k", l.kind).put("r", l.ref))
                 .put("geometry", JSONObject().put("type", "LineString").put("coordinates", JSONArray().apply { d.path.forEach { put(JSONArray().put(it[0]).put(it[1])) } })))
         }
         (s.getSource("pulse-rail") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", fs).toString())
@@ -415,10 +437,10 @@ object IstRail {
         (s.getSource("pulse-rail-soon") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", sf).toString())
         val ss = JSONArray()
         if (on) stationsMem.forEachIndexed { i, st ->
-            ss.put(MapNav.pointJson(st.lat, st.lon, JSONObject().put("n", st.name).put("i", i).put("c", st.lines.first().color)))
+            ss.put(MapNav.pointJson(st.lat, st.lon, JSONObject().put("n", st.name).put("i", i).put("c", st.lines.first().color).put("x", st.lines.map { it.ref }.distinct().size > 1)))
         }
         (s.getSource("pulse-rail-sts") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", ss).toString())
-        listOf("pulse-rail-casing", LINE_LAYER, "pulse-rail-bus", "pulse-rail-soon-line", "pulse-rail-soon-name", ST_LAYER, "pulse-rail-name").forEach { id ->
+        listOf("pulse-rail-glow", "pulse-rail-casing", LINE_LAYER, "pulse-rail-ref", "pulse-rail-bus", "pulse-rail-soon-line", "pulse-rail-soon-name", ST_LAYER, "pulse-rail-name").forEach { id ->
             s.getLayer(id)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
         }
     }

@@ -96,6 +96,8 @@ object MapNav {
             // transit: where the server has no timetables it is the walk to and between the stops
             ?: (if (profile == "transit") valhalla(fromLat, fromLon, toLat, toLon, "foot", heading) else null)
             ?: osrm(fromLat, fromLon, toLat, toLon, if (profile == "transit") "foot" else profile, heading)
+            // no connection: the roads kept with a saved area, on the phone
+            ?: withContext(Dispatchers.IO) { runCatching { OfflineRoads.route(fromLat, fromLon, toLat, toLon, if (profile == "transit") "foot" else profile) }.getOrNull() }
 
     /**
      * A route through stops: each stretch is planned on its own and the stretches are joined. The arrivals at the stops in between
@@ -185,16 +187,7 @@ object MapNav {
         }.getOrNull()
     }
 
-    private fun overpass(q: String): String {
-        val c = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true
-        c.setRequestProperty("User-Agent", UA)
-        c.connectTimeout = 12000; c.readTimeout = 30000
-        try {
-            c.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
-            return c.inputStream.bufferedReader().use { it.readText() }
-        } finally { c.disconnect() }
-    }
+    private fun overpass(q: String): String = Overpass.query(q, 30000)
 
     private fun dist(aLat: Double, aLon: Double, bLat: Double, bLon: Double): Double {
         val r = 6371000.0; val dLat = Math.toRadians(bLat - aLat); val dLon = Math.toRadians(bLon - aLon)
@@ -217,13 +210,28 @@ object MapNav {
     }
 
     private val cityCache = HashMap<String, List<Line>>()
-    /** Every bus, metro, tram and dolmuş line of a city (OpenStreetMap route relations in its box), fetched once a session. */
+    /** Where a city's whole network is kept on the phone (set by the transit sheet): a big city's lines come once, then open at once. */
+    @Volatile var cityDir: java.io.File? = null
     suspend fun linesIn(id: String, s: Double, w: Double, n: Double, e: Double): List<Line> = withContext(Dispatchers.IO) {
-        cityCache[id]?.let { return@withContext it }
-        runCatching {
-            val q = "[out:json][timeout:60];rel[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]($s,$w,$n,$e)->.r;.r out body;node(r.r);out body;"
-            linesOf(JSONObject(overpass(q)).getJSONArray("elements"))
-        }.getOrNull()?.also { if (it.isNotEmpty()) cityCache[id] = it } ?: emptyList()
+        synchronized(cityCache) { cityCache[id] }?.let { return@withContext it }
+        val f = cityDir?.let { java.io.File(it, "city_$id.json") }
+        val kept = f?.takeIf { it.isFile && it.length() > 200 }
+        // a kept copy younger than ten days is used as it is
+        if (kept != null && System.currentTimeMillis() - kept.lastModified() < 10 * 86_400_000L)
+            runCatching { linesOf(JSONObject(kept.readText()).getJSONArray("elements")) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
+                synchronized(cityCache) { cityCache[id] = l }; return@withContext l }
+        // a whole city is big: the server gets two minutes, and the stops come with their names only
+        val q = "[out:json][timeout:150];rel[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]($s,$w,$n,$e)->.r;" +
+            ".r out body;node(r.r);out body qt;"
+        val fresh = runCatching { Overpass.query(q, 170000) }.getOrNull()
+        val l = fresh?.let { txt -> runCatching { linesOf(JSONObject(txt).getJSONArray("elements")) }.getOrNull() }?.takeIf { it.isNotEmpty() }
+        if (l != null) {
+            runCatching { f?.parentFile?.mkdirs(); f?.writeText(fresh) }
+            synchronized(cityCache) { cityCache[id] = l }
+            return@withContext l
+        }
+        // no answer now: an older kept copy is still better than nothing
+        kept?.let { k -> runCatching { linesOf(JSONObject(k.readText()).getJSONArray("elements")) }.getOrNull() } ?: emptyList()
     }
 
     private fun linesOf(el: JSONArray): List<Line> {

@@ -20,16 +20,7 @@ class PlaceInfo(val kind: String, val hours: String, val phone: String, val web:
 object MapPlaceInfo {
     private val cache = HashMap<String, PlaceInfo>()
 
-    private fun post(q: String): String {
-        val c = URL("https://overpass-api.de/api/interpreter").openConnection() as HttpURLConnection
-        c.requestMethod = "POST"; c.doOutput = true
-        c.setRequestProperty("User-Agent", "Pulse-Maps/1.0 (Android)")
-        c.connectTimeout = 12000; c.readTimeout = 25000
-        try {
-            c.outputStream.use { it.write(("data=" + URLEncoder.encode(q, "UTF-8")).toByteArray()) }
-            return c.inputStream.bufferedReader().use { it.readText() }
-        } finally { c.disconnect() }
-    }
+    private fun post(q: String): String = Overpass.query(q, 25000)
 
     suspend fun load(p: Place): PlaceInfo? = withContext(Dispatchers.IO) {
         val key = "%.5f,%.5f".format(p.lat, p.lon)
