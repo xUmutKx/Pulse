@@ -157,6 +157,8 @@ fun WinampScreen(
             if (showLib) WinampLibraryWindow(skin, engine, { showLib = false }, sEff)
             WinampTextButton(skin, tr("MEDIA LIBRARY", "MEDYA KÜTÜPHANESİ"), showLib, sEff) { showLib = !showLib }
             if (lyricsOn) WinampLyricsPane(skin, st.current, pos, { engine.seekTo(it) }, sEff)
+            // Sing (karaoke) under the lyrics window: the voice down or the music down, and the key
+            if (lyricsOn) com.umutk.pulse.extras.music.KaraokeBar(Color.White, com.umutk.pulse.Look.accent, Modifier.width((com.umutk.pulse.extras.music.skin.WINAMP_W * sEff).dp))
             if (showEq) WinampEqWindow(
                 skin = skin, enabled = eqEnabled, bandHz = eq.centerFrequenciesHz, range = eq.levelRange, levels = bands,
                 presets = eq.presetNames,

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.IconButton
@@ -195,8 +196,13 @@ fun PlayerLyrics(
                         }
                     }
                     LyricsView(res, positionMs, onSeek, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), onDark = true)
+                    // Sing (karaoke): the voice down or the music down, and the key, under the lyrics in every look
+                    com.umutk.pulse.extras.music.KaraokeBar(Color.White, com.umutk.pulse.Look.accent, Modifier.navigationBarsPadding())
                 }
-                res != null -> LyricsView(res, positionMs, onSeek, Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 48.dp), onDark = true)
+                res != null -> Column(Modifier.fillMaxSize()) {
+                    LyricsView(res, positionMs, onSeek, Modifier.weight(1f).fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 48.dp, bottom = 8.dp), onDark = true)
+                    com.umutk.pulse.extras.music.KaraokeBar(Color.White, com.umutk.pulse.Look.accent, Modifier.navigationBarsPadding())
+                }
                 // a find tried against the song that plays: its lines follow the position; "Use these" keeps it beside the song
                 preview != null && res == null -> Column(Modifier.fillMaxSize()) {
                     val rec = preview!!
