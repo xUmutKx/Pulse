@@ -74,7 +74,7 @@ internal fun MascotView(look: MascotStyle.Look, modifier: Modifier, closedEyes: 
 
 /** Idle: still (no blinking, no move). [working]: the model is answering, it dances. [pose] is a one-off move (none is used now). */
 @Composable
-internal fun AiMascot(look: MascotStyle.Look, working: Boolean, pose: String?, modifier: Modifier) {
+internal fun AiMascot(look: MascotStyle.Look, working: Boolean, pose: String?, modifier: Modifier, closedEyes: Boolean = false) {
     if (pose != null) {
         val k by rememberInfiniteTransition(label = "pose").animateFloat(0f, 1f, infiniteRepeatable(tween(poseMs(pose), easing = LinearEasing), RepeatMode.Restart), label = "k")
         MascotView(look, modifier.graphicsLayer { applyPose(this, pose, k) })
@@ -83,8 +83,8 @@ internal fun AiMascot(look: MascotStyle.Look, working: Boolean, pose: String?, m
     if (working) {
         var frame by remember { mutableStateOf(0) }
         LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(280L); frame = (frame + 1) % DANCE_ROT.size } }
-        MascotView(look, modifier.graphicsLayer { rotationZ = DANCE_ROT[frame]; translationY = -DANCE_UP[frame] * 3.dp.toPx() })
+        MascotView(look, modifier.graphicsLayer { rotationZ = DANCE_ROT[frame]; translationY = -DANCE_UP[frame] * 3.dp.toPx() }, closedEyes)
         return
     }
-    MascotView(look, modifier)
+    MascotView(look, modifier, closedEyes)
 }

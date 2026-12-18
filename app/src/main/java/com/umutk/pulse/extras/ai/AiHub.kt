@@ -12,6 +12,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
@@ -157,24 +159,35 @@ fun AiHub(onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().background(if (inBubble) Color.Transparent else AiBg).statusBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clickable { scope.launch { drawer.open() } }, contentAlignment = Alignment.Center) { PIcon("menu", AiInk, 22.dp) }
-                // the mascot: a tap opens its sheet (the look, the scene); it dances only while the model works
-                Box(Modifier.padding(start = 2.dp).size(44.dp).clip(CircleShape).background(Color(0xFF2A2A2A))
-                    .clickable { mascotOpen = true }, contentAlignment = Alignment.Center) {
+                // the mascot: a tap opens its sheet (the look, the scene); it dances only while the model works.
+                // Held, it grows and shuts its eyes, and this chat pops out as a bubble over the other apps
+                var held by remember { mutableStateOf(false) }
+                val grow by androidx.compose.animation.core.animateFloatAsState(if (held) 1.18f else 1f, androidx.compose.animation.core.spring(dampingRatio = .45f, stiffness = 500f), label = "mascotHold")
+                val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                Box(Modifier.padding(start = 2.dp).size(44.dp).graphicsLayer { scaleX = grow; scaleY = grow }.clip(CircleShape).background(Color(0xFF2A2A2A))
+                    .pointerInput(chat.id, models, inBubble) {
+                        detectTapGestures(
+                            onPress = { held = true; tryAwaitRelease(); held = false },
+                            onTap = { mascotOpen = true },
+                            onLongPress = {
+                                haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                                if (!models && !inBubble && com.umutk.pulse.ChatBubbles.supported) {
+                                    saveChats(c, chats)
+                                    val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
+                                    com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" },
+                                        mascotBubbleIcon(c), i, chat.msgs.lastOrNull()?.text)
+                                } else mascotOpen = true
+                            },
+                        )
+                    }, contentAlignment = Alignment.Center) {
                     // the scene only behind the mascot: the mascot keeps its size with or without a scene
                     MascotStyle.sceneRes(c, look.scene).takeIf { it != 0 }?.let { Image(painterResource(it), null, Modifier.matchParentSize(), contentScale = ContentScale.Crop) }
-                    AiMascot(look, working, null, Modifier.size(32.dp, 29.dp))
+                    AiMascot(look, working, null, Modifier.size(32.dp, 29.dp), closedEyes = held)
                 }
                 Column(Modifier.weight(1f).padding(start = 10.dp)) {
                     Text(if (models) tr("Models", "Modeller") else chat.title.ifEmpty { "Pulse AI" }, color = AiInk, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (working) tr("Working…", "Çalışıyor…") else tr("Idle", "Boşta"), color = AiSub, fontSize = 12.sp, maxLines = 1)
                 }
-                // this chat as its own bubble over other apps
-                if (!models && !inBubble && com.umutk.pulse.ChatBubbles.supported) Box(Modifier.size(40.dp).clip(CircleShape).clickable {
-                    saveChats(c, chats)
-                    val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
-                    com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" },
-                        com.umutk.pulse.ChatBubbles.drawableBitmap(c, com.umutk.pulse.R.drawable.launch_ai), i, chat.msgs.lastOrNull()?.text)
-                }, contentAlignment = Alignment.Center) { PIcon("open", AiInk, 22.dp) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (models) AiModelsPage()
@@ -182,6 +195,15 @@ fun AiHub(onBack: () -> Unit) {
             }
         }
     }
+}
+
+/** The bubble's picture: the mascot on the dark round of the chat's corner (the bubble crops it to a circle). */
+private fun mascotBubbleIcon(c: android.content.Context): android.graphics.Bitmap {
+    val m = AiLive.mascotBitmap(c)
+    val b = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+    val cv = android.graphics.Canvas(b); cv.drawColor(0xFF2A2A2A.toInt())
+    cv.drawBitmap(m, null, android.graphics.RectF(36f, 41f, 156f, 149f), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    return b
 }
 
 internal val AiBg = Color.Black

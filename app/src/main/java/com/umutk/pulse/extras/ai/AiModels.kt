@@ -55,6 +55,13 @@ val LITERT_MODELS = listOf(
         note = "Sees, hears · LiteRT-LM", seesItself = true, hears = true, context = 4096),
     AiModel("gemma3-1b-lrt", "chat", "Gemma 3 1B (LiteRT)", "gemma3-1b-it-int4.litertlm", hfAt("litert-community/Gemma3-1B-IT", "42d538a932e8d5b12e6b3b455f5572560bd60b2c", "gemma3-1b-it-int4.litertlm"), 584_417_280, "Gemma terms",
         note = "Small, quick on the GPU · LiteRT-LM", context = 1024),
+    // the other chat models of the Gallery's lists (1.0.9 and later), at the same pinned files
+    AiModel("qwen25-15b-lrt", "chat", "Qwen 2.5 1.5B", "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm", hfAt("litert-community/Qwen2.5-1.5B-Instruct", "19edb84c69a0212f29a6ef17ba0d6f278b6a1614", "Qwen2.5-1.5B-Instruct_multi-prefill-seq_q8_ekv4096.litertlm"), 1_597_931_520, "Apache 2.0",
+        note = "Quick, many languages · LiteRT-LM", context = 4096),
+    AiModel("deepseek-r1-15b-lrt", "chat", "DeepSeek R1 Distill 1.5B", "DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm", hfAt("litert-community/DeepSeek-R1-Distill-Qwen-1.5B", "e34bb88632342d1f9640bad579a45134eb1cf988", "DeepSeek-R1-Distill-Qwen-1.5B_multi-prefill-seq_q8_ekv4096.litertlm"), 1_833_451_520, "MIT",
+        note = "Thinks before it answers · LiteRT-LM", context = 4096),
+    AiModel("phi4-mini-lrt", "chat", "Phi-4 mini", "Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm", hfAt("litert-community/Phi-4-mini-instruct", "054f4e2694a86f81a129a40596e08b8d74770a9d", "Phi-4-mini-instruct_multi-prefill-seq_q8_ekv4096.litertlm"), 3_910_090_752, "MIT",
+        note = "Strong at reasoning and code · LiteRT-LM", context = 4096),
 )
 
 /** The catalog: only LiteRT-LM models (llama.cpp and its GGUF models were taken out: one engine, the faster one). */
@@ -73,7 +80,9 @@ object Device {
         return when { need <= ram * .28 -> 2; need <= ram * .45 -> 1; else -> 0 }
     }
     /** The best model this phone runs well. */
-    fun recommended(c: Context, list: List<AiModel>): AiModel? = list.filter { !it.uncensored && fit(c, it) == 2 && (!it.litert || Lrt.available) }.maxByOrNull { it.bytes } ?: list.minByOrNull { it.bytes }
+    fun recommended(c: Context, list: List<AiModel>): AiModel? = list.filter { !it.uncensored && fit(c, it) == 2 && (!it.litert || Lrt.available) }
+        // the Gemma models that see and hear come first; the larger text-only ones (Phi-4 mini) only when none of them fits
+        .let { ok -> ok.filter { it.seesItself }.maxByOrNull { it.bytes } ?: ok.maxByOrNull { it.bytes } } ?: list.minByOrNull { it.bytes }
 }
 
 /** Where the models live: Download/PulseAI (shared, they survive a reinstall and other apps can use them). */
