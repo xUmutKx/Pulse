@@ -232,7 +232,11 @@ object MapNav {
         val kept = f?.takeIf { it.isFile && it.length() > 200 }
         // a kept copy younger than ten days is used as it is
         if (kept != null && System.currentTimeMillis() - kept.lastModified() < 10 * 86_400_000L)
-            runCatching { linesOf(JSONObject(kept.readText()).getJSONArray("elements")) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
+            runCatching {
+                var t = Kept.read(kept)!!
+                // a copy kept before it was cut down: cut it now, keeping its age
+                if (!t.startsWith("{\"elements\"")) { val at = kept.lastModified(); t = slim(t); Kept.write(kept, t); kept.setLastModified(at) }
+                linesOf(JSONObject(t).getJSONArray("elements")) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
                 synchronized(cityCache) { cityCache[id] = l }; return@withContext l }
         // a whole city is big: the server gets two minutes, and the stops come with their names only
         val q = "[out:json][timeout:150];rel[type=route][route~\"^($routes)$\"]($s,$w,$n,$e)->.r;" +
@@ -240,13 +244,40 @@ object MapNav {
         val fresh = runCatching { Overpass.query(q, 170000) }.getOrNull()
         val l = fresh?.let { txt -> runCatching { linesOf(JSONObject(txt).getJSONArray("elements")) }.getOrNull() }?.takeIf { it.isNotEmpty() }
         if (l != null) {
-            runCatching { f?.parentFile?.mkdirs(); f?.writeText(fresh) }
+            f?.let { Kept.write(it, slim(fresh)) }
             synchronized(cityCache) { cityCache[id] = l }
             return@withContext l
         }
         // no answer now: an older kept copy is still better than nothing
-        kept?.let { k -> runCatching { linesOf(JSONObject(k.readText()).getJSONArray("elements")) }.getOrNull() } ?: emptyList()
+        kept?.let { k -> runCatching { linesOf(JSONObject(Kept.read(k)!!).getJSONArray("elements")) }.getOrNull() } ?: emptyList()
     }
+
+    /**
+     * A city's answer cut to what its lines need before it is kept: each line's number, name, operator and kind with its stops, and
+     * each stop's name and place (five decimals, about a metre). The roads' ways and every other tag are left out (Ankara: 6 MB to a few hundred KB).
+     */
+    private fun slim(raw: String): String = runCatching {
+        val el = JSONObject(raw).getJSONArray("elements")
+        val used = HashSet<Long>(); val out = JSONArray()
+        for (i in 0 until el.length()) {
+            val e = el.getJSONObject(i); if (e.optString("type") != "relation") continue
+            val t = e.optJSONObject("tags") ?: JSONObject(); val ms = e.optJSONArray("members") ?: continue
+            val keep = JSONArray()
+            for (k in 0 until ms.length()) { val m = ms.getJSONObject(k); val role = m.optString("role")
+                if (m.optString("type") == "node" && (role.startsWith("stop") || role.startsWith("platform"))) { keep.put(JSONObject().put("type", "node").put("ref", m.getLong("ref")).put("role", role.take(8))); used += m.getLong("ref") } }
+            if (keep.length() < 2) continue
+            val tg = JSONObject(); listOf("ref", "name", "operator", "route").forEach { k -> t.optString(k).takeIf { it.isNotBlank() }?.let { tg.put(k, it) } }
+            out.put(JSONObject().put("type", "relation").put("tags", tg).put("members", keep))
+        }
+        for (i in 0 until el.length()) {
+            val e = el.getJSONObject(i); if (e.optString("type") != "node" || e.optLong("id") !in used) continue
+            val n = JSONObject().put("type", "node").put("id", e.getLong("id"))
+                .put("lat", Math.round(e.getDouble("lat") * 1e5) / 1e5).put("lon", Math.round(e.getDouble("lon") * 1e5) / 1e5)
+            e.optJSONObject("tags")?.optString("name")?.takeIf { it.isNotBlank() }?.let { n.put("tags", JSONObject().put("name", it)) }
+            out.put(n)
+        }
+        JSONObject().put("elements", out).toString()
+    }.getOrDefault(raw)
 
     private fun linesOf(el: JSONArray): List<Line> {
         val nodes = HashMap<Long, JSONObject>()

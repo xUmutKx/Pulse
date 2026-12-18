@@ -67,10 +67,10 @@ object Iett {
 
     private fun cached(name: String, maxAge: Long, fetch: () -> String?): String? {
         val f = dir?.let { File(it, name) }
-        if (f != null && f.exists() && System.currentTimeMillis() - f.lastModified() < maxAge) return runCatching { f.readText() }.getOrNull()
+        if (f != null && f.exists() && System.currentTimeMillis() - f.lastModified() < maxAge) return Kept.read(f)
         val s = runCatching { fetch() }.getOrNull()
-        if (s != null && f != null) runCatching { f.writeText(s) }
-        return s ?: f?.takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() }
+        if (s != null && f != null) Kept.write(f, s)
+        return s ?: f?.takeIf { it.exists() }?.let { Kept.read(it) }
     }
     private fun safe(code: String) = code.replace(Regex("[^A-Za-z0-9ÇĞİÖŞÜçğıöşü]"), "_")
 
