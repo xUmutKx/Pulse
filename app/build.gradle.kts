@@ -164,6 +164,7 @@ dependencies {
     }
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.0") // Maps (extras/maps): vector 3D map and saved areas, BSD-2; the OpenGL build (the default one needs Vulkan), about 4 MB in the APK
+    implementation("androidx.car.app:app:1.4.0") // Maps on Android Auto (extras/maps/MapCar.kt): turn-by-turn on the car screen, Apache-2.0
     implementation("com.google.zxing:core:3.5.3") // reads the QR code of an authenticator from a picture
     // Punk Store (extras/punk, GPL-3.0, tools/port_punkstore.py): Google Play through Aurora's gplayapi (Apache-2.0, it needs its protobuf classes on the compile path),
     // the APK sites read as HTML with jsoup (MIT)

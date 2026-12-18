@@ -769,5 +769,8 @@
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.BlackOutLauncher" android:label="BlackOut" android:enabled="true" tools:replace="android:enabled,android:label" />
+        <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.maps.MapsWidgetProvider" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" tools:node="remove" />
     </application>
 </manifest>
