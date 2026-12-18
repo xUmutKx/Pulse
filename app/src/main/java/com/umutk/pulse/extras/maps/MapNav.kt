@@ -91,6 +91,7 @@ object MapNav {
             ?: (if (profile == "transit") google(fromLat, fromLon, toLat, toLon, at) else null)
             ?: (if (profile == "transit") istanbul(fromLat, fromLon, toLat, toLon, at) else null)
             ?: (if (profile == "transit") tekirdag(fromLat, fromLon, toLat, toLon, at) else null)
+            ?: (if (profile == "transit") intercity(fromLat, fromLon, toLat, toLon, heading) else null)
             ?: (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading) else null)
             ?: valhalla(fromLat, fromLon, toLat, toLon, profile, heading)
             // transit: where the server has no timetables it is the walk to and between the stops
@@ -340,6 +341,83 @@ object MapNav {
             transitChoices = routes
             routes.firstOrNull()
         }.getOrNull()
+    }
+
+    /**
+     * Going to another city (over 35 km): trains, long-distance coaches and ferries of OpenStreetMap that stop near both ends
+     * (a station up to 6 km away), and the intercity bus from the bus station (otogar) nearest the start to the one nearest the end.
+     * All of them become the transit choices, quickest first.
+     */
+    private suspend fun intercity(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route? = withContext(Dispatchers.IO) {
+        if (dist(fromLat, fromLon, toLat, toLon) < 35_000) return@withContext null
+        val out = ArrayList<Route>()
+        runCatching {
+            val q = "[out:json][timeout:40];" +
+                "node(around:6000,$fromLat,$fromLon)[~\"^(public_transport|railway|amenity)$\"~\"^(station|halt|stop_position|platform|ferry_terminal|bus_station)$\"]->.a;" +
+                "node(around:6000,$toLat,$toLon)[~\"^(public_transport|railway|amenity)$\"~\"^(station|halt|stop_position|platform|ferry_terminal|bus_station)$\"]->.b;" +
+                "rel(bn.a)[type=route][route~\"^(train|coach|ferry|bus)$\"]->.ra;rel(bn.b)[type=route][route~\"^(train|coach|ferry|bus)$\"]->.rb;" +
+                "rel.ra.rb->.r;.r out body;node(r.r);out body;"
+            val lines = linesOf(JSONObject(overpass(q)).getJSONArray("elements"))
+            class Cand(val l: Line, val ia: Int, val ib: Int, val cost: Double)
+            val cands = ArrayList<Cand>()
+            for (l in lines) {
+                val ia = l.stops.indices.minByOrNull { dist(fromLat, fromLon, l.stops[it].lat, l.stops[it].lon) } ?: continue
+                val ib = l.stops.indices.filter { it > ia }.minByOrNull { dist(toLat, toLon, l.stops[it].lat, l.stops[it].lon) } ?: continue
+                val wa = dist(fromLat, fromLon, l.stops[ia].lat, l.stops[ia].lon); val wb = dist(toLat, toLon, l.stops[ib].lat, l.stops[ib].lon)
+                if (wa > 6000 || wb > 6000) continue
+                // a city bus that happens to run far is not an intercity trip: its ride must cover most of the way
+                val ride = dist(l.stops[ia].lat, l.stops[ia].lon, l.stops[ib].lat, l.stops[ib].lon)
+                if (ride < dist(fromLat, fromLon, toLat, toLon) * 0.6) continue
+                cands += Cand(l, ia, ib, wa + wb + (ib - ia) * 200.0)
+            }
+            cands.sortedBy { it.cost }.distinctBy { it.l.ref.ifBlank { it.l.name } }.take(3)
+                .mapNotNullTo(out) { c -> runCatching { ride(c.l, c.ia, c.ib, fromLat, fromLon, toLat, toLon, heading) }.getOrNull() }
+        }
+        runCatching { otogar(fromLat, fromLon, toLat, toLon, heading)?.let { out += it } }
+        if (out.isEmpty()) return@withContext null
+        val sorted = out.sortedBy { it.seconds }
+        transitChoices = sorted
+        sorted.first()
+    }
+
+    /** The intercity bus: to the nearest bus station, the coach on the roads (about 1.25x a car), and on from the bus station at the end. */
+    private suspend fun otogar(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route? {
+        fun near(lat: Double, lon: Double): Triple<Double, Double, String>? {
+            val q = "[out:json][timeout:25];nwr(around:20000,$lat,$lon)[amenity=bus_station];out center tags;"
+            val el = JSONObject(overpass(q)).getJSONArray("elements")
+            return (0 until el.length()).map { el.getJSONObject(it) }.mapNotNull { o ->
+                val la = o.optDouble("lat", o.optJSONObject("center")?.optDouble("lat") ?: Double.NaN)
+                val lo = o.optDouble("lon", o.optJSONObject("center")?.optDouble("lon") ?: Double.NaN)
+                if (la.isNaN() || lo.isNaN()) null else Triple(la, lo, o.optJSONObject("tags")?.optString("name").orEmpty())
+            }.sortedWith(compareBy({ t -> if (t.third.contains("otogar", true) || t.third.contains("terminal", true)) 0 else 1 }, { t -> dist(lat, lon, t.first, t.second) })).firstOrNull()
+        }
+        val a = near(fromLat, fromLon) ?: return null
+        val b = near(toLat, toLon) ?: return null
+        if (dist(a.first, a.second, b.first, b.second) < 20_000) return null
+        val aName = a.third.ifBlank { tr("Bus station", "Otogar") }; val bName = b.third.ifBlank { tr("Bus station", "Otogar") }
+        // to and from the stations: on foot when close, else by car (taxi or the city's own lines)
+        suspend fun reach(la: Double, lo: Double, lb: Double, ob: Double, h: Float?): Leg {
+            val far = dist(la, lo, lb, ob) > 1500
+            val r = valhalla(la, lo, lb, ob, if (far) "car" else "foot", h)
+            return Leg(if (far) "car" else "walk", r?.coords ?: listOf(doubleArrayOf(lo, la), doubleArrayOf(ob, lb)), seconds = (r?.seconds ?: 0.0) * (if (far) 1.4 else 1.0))
+        }
+        val l1 = reach(fromLat, fromLon, a.first, a.second, heading)
+        val coach = valhalla(a.first, a.second, b.first, b.second, "car", null) ?: return null
+        val l3 = reach(b.first, b.second, toLat, toLon, null)
+        val name = tr("Intercity bus", "Şehirlerarası otobüs")
+        val legs = listOf(
+            Leg(l1.mode, l1.coords, to = aName, seconds = l1.seconds),
+            Leg("coach", coach.coords, name, aName, bName, coach.seconds * 1.25),
+            Leg(l3.mode, l3.coords, from = bName, seconds = l3.seconds))
+        val coords = ArrayList<DoubleArray>(); legs.forEach { coords += it.coords }
+        val i1 = legs[0].coords.size; val i2 = i1 + legs[1].coords.size
+        val steps = listOf(
+            RouteStep(tr("Go to ", "Şuraya git: ") + aName, fromLat, fromLon, "depart", "", 0),
+            RouteStep(tr("Take the intercity bus to ", "Şehirlerarası otobüse bin: ") + bName, a.first, a.second, "turn", "", i1.coerceAtMost(coords.size - 1)),
+            RouteStep(tr("Get off at ", "İn: ") + bName, b.first, b.second, "turn", "", i2.coerceAtMost(coords.size - 1)),
+            RouteStep(tr("You have arrived", "Vardınız"), toLat, toLon, "arrive", "", coords.size - 1))
+        val meters = legs.sumOf { lg -> lg.coords.zipWithNext { p, q -> dist(p[1], p[0], q[1], q[0]) }.sum() }
+        return Route(coords, meters, legs.sumOf { it.seconds } + 1800, steps, "transit", legs)
     }
 
     /** The other transit choices of the last transit route (the first is the route itself); each a different line. */

@@ -502,7 +502,7 @@ fun MapsHub(back: () -> Unit) {
         (st?.getSource("pulse-walk") as? GeoJsonSource)?.setGeoJson(if (walks.isEmpty()) EMPTY else MapNav.multiLineJson(walks.map { it.coords }))
         (st?.getSource("pulse-stops") as? GeoJsonSource)?.setGeoJson(if (rides.isEmpty()) EMPTY else org.json.JSONObject().put("type", "FeatureCollection").put("features", org.json.JSONArray().apply {
             rides.forEach { l ->
-                l.coords.firstOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", (when (l.mode) { "minibus" -> tr("Minibus ", "Minibüs "); "share_taxi" -> "Dolmuş "; "tram" -> tr("Tram ", "Tramvay "); "train" -> tr("Train ", "Tren "); "ferry" -> tr("Ferry ", "Vapur "); "subway", "light_rail", "monorail" -> "Metro "; else -> tr("Bus ", "Otobüs ") }) + l.line))) }
+                l.coords.firstOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", (when (l.mode) { "minibus" -> tr("Minibus ", "Minibüs "); "share_taxi" -> "Dolmuş "; "tram" -> tr("Tram ", "Tramvay "); "train" -> tr("Train ", "Tren "); "ferry" -> tr("Ferry ", "Vapur "); "subway", "light_rail", "monorail" -> "Metro "; "coach" -> ""; "car" -> tr("Taxi", "Taksi"); else -> tr("Bus ", "Otobüs ") }) + l.line))) }
                 l.coords.lastOrNull()?.let { c -> put(MapNav.pointJson(c[1], c[0], org.json.JSONObject().put("t", l.to))) }
             }
         }).toString())

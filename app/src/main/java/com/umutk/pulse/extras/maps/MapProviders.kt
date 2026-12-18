@@ -354,6 +354,7 @@ object MapProviders {
     fun kindName(k: String): String = when (k) {
         "subway", "light_rail", "monorail" -> "Metro"; "tram" -> tr("Tram", "Tramvay"); "train" -> tr("Train", "Tren"); "ferry" -> tr("Ferry", "Vapur")
         "funicular" -> tr("Funicular", "Füniküler"); "metrobus" -> "Metrobüs"; "minibus" -> tr("Minibus", "Minibüs"); "share_taxi" -> "Dolmuş"
+        "coach" -> tr("Intercity bus", "Şehirlerarası otobüs"); "car" -> tr("Taxi", "Taksi")
         else -> tr("Bus", "Otobüs")
     }
 
