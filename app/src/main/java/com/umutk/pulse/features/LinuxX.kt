@@ -314,7 +314,8 @@ fun LinuxXApp(apps: Boolean = false) {
         if (busy) return
         busy = true; log = ""
         Thread {
-            val code = LinuxX.install(ctx.applicationContext, pkgs) { l -> main.post { log = (log + l).takeLast(4000) } }
+            val code = try { LinuxX.install(ctx.applicationContext, pkgs) { l -> main.post { log = (log + l).takeLast(4000) } } }
+                catch (e: Throwable) { main.post { log += (e.message ?: e.javaClass.simpleName) + "\n" }; 1 }
             main.post { busy = false; tick++; if (code == 0) then() }
         }.start()
     }
@@ -421,11 +422,15 @@ private fun XScreen(full: Boolean) {
             val sw = (constraints.maxWidth / density.density * 1.5f).toInt().coerceIn(800, 2560) and 0x7ffe
             val sh = (constraints.maxHeight / density.density * 1.5f).toInt().coerceIn(600, 1600) and 0x7ffe
             LaunchedEffect(Unit) {
-                withContext(Dispatchers.IO) {
-                    LinuxX.start(ctx.applicationContext, sw, sh, full)
-                    pendingLaunch?.let { cmd -> pendingLaunch = null; Thread { Thread.sleep(2500); LinuxX.launch(ctx.applicationContext, cmd) }.start() }
-                    if (!rfb.run(25_000)) failed = true
+                // nothing here may take Pulse down: a server that doesn't start shows as failed
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching {
+                        LinuxX.start(ctx.applicationContext, sw, sh, full)
+                        pendingLaunch?.let { cmd -> pendingLaunch = null; Thread { Thread.sleep(2500); runCatching { LinuxX.launch(ctx.applicationContext, cmd) } }.start() }
+                        rfb.run(25_000)
+                    }.getOrDefault(false)
                 }
+                if (!ok) failed = true
             }
             val cw = constraints.maxWidth.toFloat(); val ch = constraints.maxHeight.toFloat()
             fun scale() = if (rfb.w == 0) 1f else minOf(cw / rfb.w, ch / rfb.h)
