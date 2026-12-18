@@ -88,7 +88,7 @@ import kotlin.math.sin
 
 /*
  * The desktop assistant of the Windows and Linux desktops: a small animated character (Pulse's own: Pip the dog, Miso the cat, Bolt the robot,
- * Hoot the owl) that lives on the desktop. Off until it is turned on (Mouse and Touchpad's neighbour page, "Desktop assistant").
+ * Hoot the owl, Ember the dragon: Kali's default, it walks and flies) that lives on the desktop. Off until it is turned on (Mouse and Touchpad's neighbour page, "Desktop assistant").
  *  - it idles, walks along the desktop now and then, sits, and falls asleep when left alone; drag it anywhere, the place is kept;
  *  - a tap opens its conversation window (a terminal on the Linux desktops, a yellow balloon on the Windows ones): it understands
  *    commands in English and Turkish (open the terminal, files, task manager, system monitor, settings, an app by its name; the time,
@@ -97,12 +97,14 @@ import kotlin.math.sin
  *  - a long press: hide it, its settings.
  */
 object DeskBuddy {
-    val KINDS = listOf("dog", "cat", "robot", "owl")
-    fun kindName(k: String) = when (k) { "dog" -> tr("Pip the dog", "Köpek Pip"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
-    private fun short(k: String) = when (k) { "dog" -> "Pip"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
+    val KINDS = listOf("dog", "dragon", "cat", "robot", "owl")
+    fun kindName(k: String) = when (k) { "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
+    private fun short(k: String) = when (k) { "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
 
     fun on() = LauncherPrefs.lxOn("buddy.on", false)
-    fun kind() = LauncherPrefs.lxStr("buddy.kind", "dog").takeIf { it in KINDS } ?: "dog"
+    // Kali's own character is the dragon; the other desktops start with the dog
+    fun kind() = LauncherPrefs.lxStr("buddy.kind", if (LauncherPrefs.look == "kali") "dragon" else "dog").takeIf { it in KINDS } ?: "dog"
+    fun flies() = kind() == "dragon" || kind() == "owl"
     fun walks() = LauncherPrefs.lxOn("buddy.walk", true)
     fun speaks() = LauncherPrefs.lxOn("buddy.speak", false)
     fun useAi() = LauncherPrefs.lxOn("buddy.ai", true)
@@ -134,8 +136,8 @@ object DeskBuddy {
         return when {
             t.isEmpty() -> null
             has(t, "help", "yardım", "neler yapabil", "what can you") -> tr(
-                "Try: open terminal, files, task manager, system monitor, settings, mouse, open <app>, time, date, battery, sit, walk, sleep, hide. Anything else I ask Pulse AI.",
-                "Deneyin: terminal aç, dosyalar, görev yöneticisi, sistem izleyici, ayarlar, fare, <uygulama> aç, saat, tarih, pil, otur, yürü, uyu, gizlen. Gerisini Pulse AI'a sorarım.")
+                "Try: open terminal, files, task manager, system monitor, settings, mouse, open <app>, time, date, battery, sit, walk, fly, sleep, hide. Anything else I ask Pulse AI.",
+                "Deneyin: terminal aç, dosyalar, görev yöneticisi, sistem izleyici, ayarlar, fare, <uygulama> aç, saat, tarih, pil, otur, yürü, uç, uyu, gizlen. Gerisini Pulse AI'a sorarım.")
             has(t, "terminal", "uçbirim", "konsol", "console", "shell", "kabuk") -> open("page:terminal", lx("term")?.let { tr(it.en, it.trName) } ?: "Terminal")
             has(t, "task manager", "görev yönet", "processes", "işlemler") -> open("page:taskmgr", tr("Task Manager", "Görev Yöneticisi"))
             has(t, "system monitor", "sistem izle", "monitor", "performans", "performance", "cpu", "ram ") ->
@@ -157,6 +159,7 @@ object DeskBuddy {
                 val ch = bm?.isCharging == true
                 if (p < 0) tr("I can't read the battery.", "Pili okuyamıyorum.") else tr("The battery is at $p%", "Pil %$p") + (if (ch) tr(", charging.", ", şarj oluyor.") else ".")
             }
+            has(t, "fly", "uç") && flies() -> { pose = "fly"; tr("Up I go!", "Uçuyorum!") }
             has(t, "sit", "otur") -> { pose = "sit"; tr("Sitting.", "Oturdum.") }
             has(t, "walk", "yürü", "gez") -> { pose = "walk"; tr("Off for a walk!", "Biraz geziniyorum!") }
             has(t, "sleep", "uyu") -> { pose = "sleep"; tr("Good night… zzz", "İyi geceler… zzz") }
@@ -245,6 +248,8 @@ object DeskBuddy {
         return when (kind) {
             "dog" -> if (kali) Pal(Color(0xFF3A3F4B), Color(0xFF1C1F26), Color(0xFF5C6474), Color(0xFF367BF0), Color(0xFF9CC3FF))
                 else Pal(Color(0xFFD9A066), Color(0xFF8A5A2B), Color(0xFFF3D6AE), acc, Color(0xFF2A1A0E))
+            "dragon" -> if (kali) Pal(Color(0xFF2B3342), Color(0xFF151A23), Color(0xFF3D6FC9), Color(0xFF367BF0), Color(0xFF8FD3FF))
+                else Pal(Color(0xFF3F8F4F), Color(0xFF24563A), Color(0xFFE8D58A), Color(0xFFE0553A), Color(0xFFFFC233))
             "cat" -> if (kali) Pal(Color(0xFF2C3038), Color(0xFF15171C), Color(0xFF4A505C), Color(0xFF367BF0), Color(0xFF7FE0A8))
                 else Pal(Color(0xFF9AA4B0), Color(0xFF5A6370), Color(0xFFE6EAEE), acc, Color(0xFF3B7A2E))
             "robot" -> if (kali) Pal(Color(0xFF4A5160), Color(0xFF23272F), Color(0xFF0B0E13), Color(0xFF367BF0), Color(0xFF59A8FF))
@@ -266,7 +271,8 @@ object DeskBuddy {
         val bob = when { walk -> abs(sin(s)) * 3f; sleep -> sin(s / 2f) * 1.2f; else -> sin(s) * 1.0f }
         withTransform({ if (!right) scale(-1f, 1f, Offset(size.width / 2f, size.height / 2f)) }) {
             // shadow
-            drawOval(Color.Black.copy(alpha = .18f), Offset(20 * u, 90 * u), Size(60 * u, 7 * u))
+            if (pose == "fly") drawOval(Color.Black.copy(alpha = .10f), Offset(32 * u, 91 * u), Size(36 * u, 5 * u))
+            else drawOval(Color.Black.copy(alpha = .18f), Offset(20 * u, 90 * u), Size(60 * u, 7 * u))
             when (kind) {
                 "dog", "cat" -> {
                     val cat = kind == "cat"
@@ -317,6 +323,57 @@ object DeskBuddy {
                     drawRoundRect(p.accent, Offset((hx + 1) * u, (hy + 20) * u), Size(18 * u, 4 * u), CornerRadius(2 * u))
                     drawCircle(Color(0xFFFFD34D), 2.2f * u, Offset((hx + 10) * u, (hy + 26) * u))
                 }
+                "dragon" -> {
+                    val fly = pose == "fly"
+                    val flap = sin(s * (if (fly) 2f else 1f)) * (if (fly) 26f else if (walk) 8f else 4f)
+                    val bY = (if (fly) 38f - sin(s) * 5f else if (sit) 56f else if (sleep) 64f else 50f) - (if (fly) 0f else bob)
+                    // the far wing
+                    rotate(-flap - 8f, Offset(44 * u, (bY + 4) * u)) {
+                        drawPath(Path().apply { moveTo(44 * u, (bY + 4) * u); lineTo(30 * u, (bY - 26) * u); lineTo(36 * u, (bY - 14) * u); lineTo(24 * u, (bY - 16) * u)
+                            lineTo(30 * u, (bY - 6) * u); lineTo(20 * u, (bY - 4) * u); close() }, p.dark)
+                    }
+                    // tail with a spade tip
+                    val sw = sin(s * 1.3f) * (if (sleep) 2f else 6f)
+                    drawPath(Path().apply { moveTo(30 * u, (bY + 12) * u); cubicTo(18 * u, (bY + 16 + sw) * u, 10 * u, (bY + 22 - sw) * u, 4 * u, (bY + 14 + sw) * u) }, p.body, style = Stroke(5 * u, cap = StrokeCap.Round))
+                    drawPath(Path().apply { moveTo(4 * u, (bY + 8 + sw) * u); lineTo(-2 * u, (bY + 15 + sw) * u); lineTo(5 * u, (bY + 20 + sw) * u); close() }, p.accent)
+                    // legs (tucked while flying)
+                    fun leg(x: Float, phase: Float, front: Boolean) {
+                        val swing = if (walk) sin(s + phase) * 5f else 0f
+                        val h = if (fly) 6f else if (sit && !front) 6f else if (sleep) 4f else 88f - (bY + 14)
+                        drawRoundRect(if (front) p.body else p.dark, Offset((x + swing) * u, (bY + 14) * u), Size(7 * u, h * u), CornerRadius(3 * u))
+                        if (!sleep && !fly) for (k in 0..2) drawCircle(Color(0xFFF2EBDD), 1f * u, Offset((x + swing + 1.5f + k * 2) * u, (bY + 14 + h) * u))
+                    }
+                    leg(32f, 0f, false); leg(56f, Math.PI.toFloat(), false)
+                    // body, belly scales, back spikes
+                    drawOval(p.body, Offset(24 * u, bY * u), Size(44 * u, 24 * u))
+                    drawOval(p.belly, Offset(36 * u, (bY + 10) * u), Size(26 * u, 12 * u))
+                    for (k in 0..2) drawLine(p.dark.copy(alpha = .35f), Offset((40 + k * 7) * u, (bY + 12) * u), Offset((40 + k * 7) * u, (bY + 21) * u), .8f * u)
+                    for (k in 0..3) drawPath(Path().apply { val sx = 30f + k * 8f; moveTo(sx * u, (bY + 3) * u); lineTo((sx + 3) * u, (bY - 4) * u); lineTo((sx + 6) * u, (bY + 2) * u); close() }, p.accent)
+                    leg(40f, Math.PI.toFloat(), true); leg(60f, 0f, true)
+                    // neck and head
+                    val hx = 60f; val hy = if (sleep) bY + 2 else bY - 20
+                    drawPath(Path().apply { moveTo(58 * u, (bY + 6) * u); quadraticBezierTo(64 * u, (bY - 6) * u, (hx + 6) * u, (hy + 12) * u) }, p.body, style = Stroke(9 * u, cap = StrokeCap.Round))
+                    // horns
+                    drawPath(Path().apply { moveTo((hx + 4) * u, (hy + 4) * u); lineTo((hx - 2) * u, (hy - 8) * u); lineTo((hx + 9) * u, (hy + 2) * u); close() }, Color(0xFFF2EBDD))
+                    drawPath(Path().apply { moveTo((hx + 10) * u, (hy + 3) * u); lineTo((hx + 8) * u, (hy - 9) * u); lineTo((hx + 15) * u, (hy + 2) * u); close() }, Color(0xFFF2EBDD))
+                    drawOval(p.body, Offset(hx * u, hy * u), Size(24 * u, 18 * u))
+                    // snout, nostril, mouth
+                    drawRoundRect(p.body, Offset((hx + 14) * u, (hy + 7) * u), Size(18 * u, 10 * u), CornerRadius(5 * u))
+                    drawCircle(p.dark, 1.1f * u, Offset((hx + 29) * u, (hy + 10) * u))
+                    if (talking) {
+                        drawOval(Color(0xFF7A1F2B), Offset((hx + 20) * u, (hy + 14) * u), Size(10 * u, 5 * u))
+                        // a little puff of flame (or blue fire on Kali) while it talks
+                        for (k in 0..2) drawCircle((if (look == "kali") Color(0xFF59A8FF) else Color(0xFFFF9A2E)).copy(alpha = .8f - k * .22f), (2.6f - k * .5f) * u, Offset((hx + 34 + k * 4 + ph * 3) * u, (hy + 16 - k) * u))
+                    }
+                    if (sleep || blink) drawLine(Color(0xFF1A1414), Offset((hx + 10) * u, (hy + 7) * u), Offset((hx + 16) * u, (hy + 7) * u), 1.6f * u, StrokeCap.Round)
+                    else { drawCircle(p.eye, 3f * u, Offset((hx + 13) * u, (hy + 7) * u)); drawCircle(Color(0xFF1A1414), 1.4f * u, Offset((hx + 13.6f) * u, (hy + 7) * u)) }
+                    // the near wing
+                    rotate(flap, Offset(46 * u, (bY + 4) * u)) {
+                        drawPath(Path().apply { moveTo(46 * u, (bY + 4) * u); lineTo(36 * u, (bY - 30) * u); lineTo(42 * u, (bY - 18) * u); lineTo(30 * u, (bY - 20) * u)
+                            lineTo(36 * u, (bY - 8) * u); lineTo(26 * u, (bY - 6) * u); close() }, p.body)
+                        drawLine(p.dark, Offset(46 * u, (bY + 4) * u), Offset(36 * u, (bY - 30) * u), 1.4f * u)
+                    }
+                }
                 "robot" -> {
                     val bY = 34f - bob
                     // wheels
@@ -350,7 +407,7 @@ object DeskBuddy {
                     drawOval(p.body, Offset(28 * u, bY * u), Size(44 * u, 58 * u))
                     drawOval(p.belly, Offset(38 * u, (bY + 26) * u), Size(24 * u, 28 * u))
                     // wings
-                    val flap = if (walk || talking) sin(s * 2f) * 15f else 0f
+                    val flap = if (pose == "fly") sin(s * 2f) * 30f else if (walk || talking) sin(s * 2f) * 15f else 0f
                     rotate(flap, Offset(30 * u, (bY + 20) * u)) { drawOval(p.dark, Offset(22 * u, (bY + 18) * u), Size(12 * u, 28 * u)) }
                     rotate(-flap, Offset(70 * u, (bY + 20) * u)) { drawOval(p.dark, Offset(66 * u, (bY + 18) * u), Size(12 * u, 28 * u)) }
                     // ear tufts
@@ -396,7 +453,7 @@ fun DeskBuddyLayer(look: String) {
         var menu by remember { mutableStateOf(false) }
         var talking by remember { mutableStateOf(false) }
         val inf = rememberInfiniteTransition(label = "buddy")
-        val ph by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(if (DeskBuddy.pose == "walk") 520 else 1400, easing = LinearEasing), RepeatMode.Restart), label = "ph")
+        val ph by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(if (DeskBuddy.pose == "walk") 520 else if (DeskBuddy.pose == "fly") 380 else 1400, easing = LinearEasing), RepeatMode.Restart), label = "ph")
         fun keep() = LauncherPrefs.setLx(ctx, "buddy.x", (x.value / wPx).coerceIn(0f, 1f)).also { LauncherPrefs.setLx(ctx, "buddy.y", (y.value / hPx).coerceIn(0f, 1f)) }
         // blinking
         LaunchedEffect(Unit) { while (true) { delay(2600L + (Math.random() * 3000).toLong()); blink = true; delay(140); blink = false } }
@@ -407,7 +464,17 @@ fun DeskBuddyLayer(look: String) {
                 if (DeskBuddy.chat || DeskBuddy.thinking || menu) continue
                 if (System.currentTimeMillis() - DeskBuddy.lastTouch > 60_000 && DeskBuddy.walks()) { DeskBuddy.pose = "sleep"; continue }
                 if (DeskBuddy.pose == "sleep") continue
-                if (DeskBuddy.walks() && (DeskBuddy.pose != "walk") && Math.random() < .55) {
+                if (DeskBuddy.walks() && DeskBuddy.flies() && DeskBuddy.pose != "walk" && Math.random() < .3) {
+                    // the dragon and the owl fly to another spot, then land
+                    val tx = (Math.random().toFloat() * (wPx - szPx)).coerceIn(0f, wPx - szPx)
+                    val ty = (hPx * .15f + Math.random().toFloat() * hPx * .6f).coerceIn(0f, hPx - szPx)
+                    right = tx > x.value
+                    DeskBuddy.pose = "fly"
+                    val ms = (kotlin.math.hypot((tx - x.value).toDouble(), (ty - y.value).toDouble()).toFloat() / with(dens) { 110.dp.toPx() } * 1000).toInt().coerceIn(800, 7000)
+                    launch { y.animateTo(ty, tween(ms)) }
+                    x.animateTo(tx, tween(ms))
+                    DeskBuddy.pose = "idle"; keep()
+                } else if (DeskBuddy.walks() && (DeskBuddy.pose != "walk") && (DeskBuddy.pose != "fly") && Math.random() < .55) {
                     val to = (szPx / 2 + Math.random().toFloat() * (wPx - szPx * 2)).coerceIn(0f, wPx - szPx)
                     right = to > x.value
                     DeskBuddy.pose = "walk"
@@ -415,6 +482,10 @@ fun DeskBuddyLayer(look: String) {
                     x.animateTo(to, tween(ms, easing = LinearEasing))
                     DeskBuddy.pose = if (Math.random() < .5) "sit" else "idle"
                     keep()
+                } else if (DeskBuddy.pose == "fly") {
+                    // asked to fly: a loop up and back down
+                    val y0 = y.value
+                    y.animateTo((y0 - hPx * .25f).coerceAtLeast(0f), tween(1400)); y.animateTo(y0, tween(1400)); DeskBuddy.pose = "idle"
                 } else if (DeskBuddy.pose == "walk") {
                     // asked to walk: a little stroll to the other side
                     val to = if (right) (x.value + wPx / 4).coerceAtMost(wPx - szPx) else (x.value - wPx / 4).coerceAtLeast(0f)
@@ -449,6 +520,7 @@ fun DeskBuddyLayer(look: String) {
                 Item(tr("Talk", "Konuş")) { DeskBuddy.chat = true }
                 Item(if (DeskBuddy.pose == "sit") tr("Stand up", "Kalk") else tr("Sit", "Otur")) { DeskBuddy.pose = if (DeskBuddy.pose == "sit") "idle" else "sit" }
                 Item(tr("Go for a walk", "Gezin")) { DeskBuddy.pose = "walk" }
+                if (DeskBuddy.flies()) Item(tr("Fly", "Uç")) { DeskBuddy.pose = "fly" }
                 Item(tr("Settings…", "Ayarlar…")) { DesktopWindows.open("page:buddy", tr("Desktop assistant", "Masaüstü asistanı")) }
                 Item(tr("Hide", "Gizle")) { DeskBuddy.chat = false; DeskBuddy.hidden = true }
             }
