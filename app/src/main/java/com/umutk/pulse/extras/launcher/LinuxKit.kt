@@ -101,8 +101,8 @@ internal fun LxLog(k: LxKit, log: String, modifier: Modifier = Modifier) {
 
 /** The window body of the shared Linux apps. */
 @Composable
-internal fun LxBody(k: LxKit, content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxSize().background(k.body)) { content() }
+internal fun LxBody(k: LxKit, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxSize().background(k.body), content = content)
 }
 
 /** A size in the units Linux tools show (KB, MB, GB). */
