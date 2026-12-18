@@ -68,11 +68,12 @@ internal object LinuxApps {
     data class App(val id: String, val en: String, val trName: String, val icon: String, val route: String)
 
     fun of(look: String): List<App> {
-        val kali = look == "kali"; val xfce = look == "debian"; val mint = look == "linuxmint"
+        // Kali on Xfce (its default) has Xfce's apps with QTerminal; Kali on Plasma has KDE's
+        val kali = look == "kali"; val plasma = kali && !kaliXfce(); val xfce = look == "debian" || (kali && !plasma); val mint = look == "linuxmint"
         val term = when { kali -> "QTerminal"; xfce -> "Xfce Terminal"; else -> "Terminal" }
-        val files = when { kali -> "Dolphin"; xfce -> "Thunar"; mint -> "Nemo"; else -> "Files" }
-        val edit = when { kali -> "KWrite"; xfce -> "Mousepad"; mint -> "Xed"; else -> "Text Editor" }
-        val mon = when { kali -> "KSysGuard"; xfce -> "Task Manager"; else -> "System Monitor" }
+        val files = when { plasma -> "Dolphin"; xfce -> "Thunar"; mint -> "Nemo"; else -> "Files" }
+        val edit = when { plasma -> "KWrite"; xfce -> "Mousepad"; mint -> "Xed"; else -> "Text Editor" }
+        val mon = when { plasma -> "KSysGuard"; xfce -> "Task Manager"; else -> "System Monitor" }
         return listOfNotNull(
             if (kali) App("kali", "Kali Tools", "Kali Araçları", "lock", "linux:kali") else null,
             App("term", term, if (term == "Terminal") "Uçbirim" else term, "terminal", "page:terminal"),

@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -264,9 +266,11 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     private val d = distro(id)
     override val nameEn = d.en
     override val nameTr = d.en
-    override val taskbarHeight: Dp = if (d.top) 32.dp else 44.dp
-    override val taskbarTop = d.top
-    override val navFill: Color? get() = if (d.top) null else d.panel.copy(alpha = 1f)
+    /** Kali on Xfce has its panel at the top, as GNOME does; on Plasma at the foot. */
+    private val top get() = d.top || (d == Distro.KALI && kaliXfce())
+    override val taskbarHeight: Dp get() = if (d == Distro.KALI && kaliXfce()) 30.dp else if (d.top) 32.dp else 44.dp
+    override val taskbarTop get() = top
+    override val navFill: Color? get() = if (top) null else d.panel.copy(alpha = 1f)
     override val ownSearch = true
 
     @Composable
@@ -278,8 +282,13 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         val wide = LocalConfiguration.current.screenWidthDp >= 600
         // solid grey by default; the see-through setting lets the wallpaper show through the panel
         Row(modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else 1f)).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
-            when (d) {
-                Distro.KALI -> {
+            when {
+                d == Distro.KALI && kaliXfce() -> {
+                    KaliXfcePanel(state, d, wide)
+                    Tray(d)
+                    PanelClock(d.text, false, xfce = wide)
+                }
+                d == Distro.KALI -> {
                     // KDE Plasma's panel: the application launcher (the dragon's blue button), the pinned apps as task buttons, the pager, the tray and the clock
                     Box(Modifier.size(34.dp).clip(RoundedCornerShape(4.dp)).background(if (LauncherSession.startOpen) d.accent.copy(alpha = .45f) else Color.Transparent)
                         .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }, contentAlignment = Alignment.Center) {
@@ -296,23 +305,22 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     }
                     LinuxWindowList(d, wide)
                     Spacer(Modifier.weight(1f))
-                    var ws by remember { mutableIntStateOf(0) }
-                    (0 until 2).forEach { i ->
-                        Box(Modifier.padding(horizontal = 1.dp).size(width = 22.dp, height = 18.dp).clip(RoundedCornerShape(2.dp)).border(1.dp, if (i == ws) d.accent else Color(0xFF3A4458), RoundedCornerShape(2.dp))
-                            .background(if (i == ws) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { ws = i })
-                    }
+                    // Plasma's pager: the workspaces, with the windows on each drawn small
+                    LinuxPager(d, numbers = false)
                     Spacer(Modifier.width(6.dp))
                     Tray(d)
                     PanelClock(d.text, false)
                 }
-                Distro.DEBIAN -> {
+                d == Distro.DEBIAN -> {
                     // Xfce's panel: the app finder, the workspaces, the window list, the tray and the long date
                     Box(Modifier.size(30.dp).clip(RoundedCornerShape(4.dp)).background(if (LauncherSession.startOpen) Color(0x33FFFFFF) else Color.Transparent)
                         .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }, contentAlignment = Alignment.Center) { PIcon("search", d.text, 17.dp) }
-                    var ws by remember { mutableIntStateOf(1) }
-                    (0 until 2).forEach { i ->
-                        Text("${i + 1}", color = if (i == ws) d.text else d.sub, fontSize = 12.sp, modifier = Modifier.fillMaxHeight().background(if (i == ws) Color(0xFF3A4352) else Color.Transparent)
-                            .clickable { ws = i }.padding(horizontal = 9.dp).wrapContentHeight())
+                    Row(Modifier.fillMaxHeight().wheelWorkspaces()) {
+                        (0 until LinuxDesk.count()).forEach { i ->
+                            val on = i == LinuxDesk.ws
+                            Text("${i + 1}", color = if (on) d.text else d.sub, fontSize = 12.sp, modifier = Modifier.fillMaxHeight().background(if (on) Color(0xFF3A4352) else Color.Transparent)
+                                .clickable { LinuxDesk.go(i) }.padding(horizontal = 9.dp).wrapContentHeight())
+                        }
                     }
                     Spacer(Modifier.width(4.dp))
                     state.dock.take(3).forEach { app ->
@@ -326,7 +334,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     Tray(d)
                     PanelClock(d.text, false, xfce = wide)
                 }
-                Distro.UBUNTU -> {
+                d == Distro.UBUNTU -> {
                     // GNOME's top bar: Activities (the workspace pill on Ubuntu), the date and time in the middle, the system menu at the right
                     Box(Modifier.weight(1f)) {
                         Row(Modifier.clip(RoundedCornerShape(50)).background(if (LauncherSession.startOpen) Color(0x33FFFFFF) else Color.Transparent)
@@ -338,7 +346,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     PanelClock(d.text, true)
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) { Tray(d) }
                 }
-                Distro.MINT -> {
+                else -> {
                     // Cinnamon: the menu, the pinned apps, the window list space, the tray and the clock
                     Row(Modifier.fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(if (LauncherSession.startOpen) d.accent.copy(alpha = .35f) else Color.Transparent)
                         .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -349,6 +357,9 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     state.dock.take(5).forEach { PanelApp(state, it, d, 24.dp) }
                     LinuxWindowList(d, wide)
                     Spacer(Modifier.weight(1f))
+                    // Cinnamon's workspace switcher applet
+                    LinuxPager(d, numbers = true, cellW = 20.dp, cellH = 20.dp)
+                    Spacer(Modifier.width(4.dp))
                     Tray(d)
                     PanelClock(d.text, false)
                 }
@@ -382,7 +393,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     override fun StartMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
         when (d) {
             Distro.UBUNTU -> GnomeOverview(state, onClose, modifier)
-            Distro.KALI -> KdeMenu(state, onClose, modifier)
+            Distro.KALI -> if (kaliXfce()) PanelMenu(state, onClose, modifier) else KdeMenu(state, onClose, modifier)
             Distro.DEBIAN -> XfceFinder(state, onClose, modifier)
             Distro.MINT -> PanelMenu(state, onClose, modifier)
         }
@@ -436,7 +447,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         val mono = if (kali) com.umutk.pulse.features.TermMono else FontFamily.Default
         val menuBg = if (kali) Color(0xF5141820) else Color(0xF5353535)
         Box(modifier.fillMaxSize().background(Color(0x55000000)).clickable(onClick = onClose).statusBarsPadding().navigationBarsPadding()
-            .padding(top = if (d.top) taskbarHeight else 0.dp, bottom = if (d.top) 0.dp else taskbarHeight), contentAlignment = if (d.top) Alignment.TopStart else Alignment.BottomStart) {
+            .padding(top = if (top) taskbarHeight else 0.dp, bottom = if (top) 0.dp else taskbarHeight), contentAlignment = if (top) Alignment.TopStart else Alignment.BottomStart) {
             Column(Modifier.padding(4.dp).widthIn(max = 460.dp).fillMaxWidth(.96f).fillMaxHeight(.82f).clip(RoundedCornerShape(if (kali) 4.dp else 6.dp))
                 .background(menuBg).border(1.dp, if (kali) d.accent.copy(alpha = .5f) else Color(0xFF4A4A4A), RoundedCornerShape(if (kali) 4.dp else 6.dp)).clickable(enabled = false) {}.padding(8.dp)) {
                 // the head: the user, and Settings / Lock / power (Kali's Whisker menu; Cinnamon has these in its left column)
@@ -704,11 +715,12 @@ internal fun LinuxWallDialog(id: String, onDismiss: () -> Unit, onPick: (Int) ->
 
 /** The open windows on a Linux panel: a button each (the name when there is room, else its first letter), the front one underlined in the accent; a tap brings it up, minimises it when it is already in front. */
 @Composable
-private fun LinuxWindowList(d: Distro, wide: Boolean) {
-    val list = DesktopWindows.list
-    if (list.isEmpty()) return
+internal fun LinuxWindowList(d: Distro, wide: Boolean, modifier: Modifier = Modifier) {
+    // Xfce and the others list the windows of the workspace in view
+    val list = DesktopWindows.list.filter { it.ws == LinuxDesk.ws }
+    if (list.isEmpty()) { Spacer(modifier); return }
     val topZ = list.filter { !it.min }.maxOfOrNull { it.z }
-    Row(Modifier.fillMaxHeight().padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxHeight().padding(start = 4.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         list.forEach { w ->
             val front = !w.min && w.z == topZ
             Box(Modifier.fillMaxHeight().padding(horizontal = 2.dp).clip(RoundedCornerShape(3.dp))

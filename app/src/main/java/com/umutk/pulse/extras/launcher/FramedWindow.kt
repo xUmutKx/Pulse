@@ -56,7 +56,10 @@ internal fun frameSkin(look: String): WinSkin = when (look) {
     "ubuntu" -> WinSkin("gnome", SolidColor(Color(0xFF303030)), Color(0xFFF2F2F2), Color(0xFF303030), 0.dp, 12.dp,
         Color(0xFF242424), Color(0xFF2C2C2C), Color(0xFF383838), Color(0xFFF2F2F2), Color(0xFFAAAAAA), Color(0xFFE95420), Color.White, Color(0xFFE95420))
     // Kali, KDE Plasma's Breeze dark: the title in the middle, minimise / maximise as chevrons, close as a cross in a ring
-    "kali" -> WinSkin("kde", SolidColor(Color(0xFF1F2530)), Color(0xFFE6E8EE), Color(0xFF1F2530), 1.dp, 5.dp,
+    // Kali on Xfce: xfwm4's Kali-Dark, a slim near-black bar, the window menu button at the left, the title and the glyph buttons, Kali's blue for the picked row
+    "kali" -> if (kaliXfce()) WinSkin("xfce", SolidColor(Color(0xFF1B1D24)), Color(0xFFE6E8EE), Color(0xFF1B1D24), 1.dp, 4.dp,
+        Color(0xFF111318), Color(0xFF181A20), Color(0xFF23262E), Color(0xFFE6E8EE), Color(0xFF8A93A6), Color(0xFF1F3A66), Color.White, Color(0xFF367BF0))
+    else WinSkin("kde", SolidColor(Color(0xFF1F2530)), Color(0xFFE6E8EE), Color(0xFF1F2530), 1.dp, 5.dp,
         Color(0xFF14181F), Color(0xFF1A1F28), Color(0xFF232A36), Color(0xFFE6E8EE), Color(0xFF8A93A6), Color(0xFF243A5E), Color.White, Color(0xFF367BF0))
     // Debian, Xfce's Greybird dark: a slim bar, the title at the left, small square glyph buttons
     "debian" -> WinSkin("xfce", SolidColor(Color(0xFF2E3440)), Color(0xFFE8ECF2), Color(0xFF2E3440), 1.dp, 4.dp,

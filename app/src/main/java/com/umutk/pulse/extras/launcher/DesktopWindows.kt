@@ -38,6 +38,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -84,6 +86,10 @@ class DWin(val id: Long, val title: String, val start: String, x0: Float, y0: Fl
     /** The progress of what the window is doing, shown on its taskbar button: 0..1, -1 while it is not known, null when nothing is going on. */
     var progress by mutableStateOf<Float?>(null)
     var pstate by mutableStateOf(com.umutk.pulse.ProgressState.Normal)
+    /** The workspace of the Linux desktops the window is on (the Windows looks have one). */
+    var ws by mutableIntStateOf(LinuxDesk.ws)
+    /** Always on top (the Linux window menu): drawn over the other windows. */
+    var above by mutableStateOf(false)
 }
 
 /** The window the page is in (null outside the desktop's windows). */
@@ -107,7 +113,11 @@ object DesktopWindows {
     }
     fun open(route: String, title: String, extraLook: String?) {
         if (route == "messages") LauncherSession.msnTray = true
-        list.filter { it.start == route }.maxByOrNull { it.z }?.let { it.min = false; it.extraLook = extraLook; front(it); return }
+        list.filter { it.start == route }.maxByOrNull { it.z }?.let {
+            // on a Linux desktop the window's own workspace comes into view, as when a window is picked on Xfce
+            if (LauncherPrefs.look in LINUX_LOOKS && it.ws != LinuxDesk.ws) LinuxDesk.ws = it.ws
+            it.min = false; it.extraLook = extraLook; front(it); return
+        }
         val n = list.size % 6
         list += DWin(++seq, title, route, 14f + n * 22f, 20f + n * 26f, ++top).apply { this.extraLook = extraLook }
     }
@@ -159,16 +169,16 @@ object DesktopWindows {
 /** Draws every open window over the desktop, the newest on top. [bottom] keeps them above the taskbar. */
 @Composable
 fun DesktopWindowLayer(lookId: String, bottom: Dp) {
-    val skin = remember(lookId) { frameSkin(lookId) }
+    val skin = remember(lookId, kaliXfce()) { frameSkin(lookId) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottom)) {
         // the windows keep their place in the layout and are stacked by zIndex: moving a window's node to the end while a finger was on it
         // cancelled that touch, so a tap on a window behind did not always bring it up
-        DesktopWindows.list.filter { !it.min }.forEach { w -> key(w.id) { DesktopWindowFrame(w, skin, lookId, maxWidth, maxHeight) } }
+        DesktopWindows.list.filter { !it.min && LinuxDesk.shows(it, lookId) }.forEach { w -> key(w.id) { DesktopWindowFrame(w, skin, lookId, maxWidth, maxHeight) } }
         // the minimised windows wait on the taskbar (TaskbarWindows); with the taskbar hidden they wait as small chips along the bottom
         TaskView()
         // the snap layouts panel and the snap assist (Windows looks)
         WinSnapLayer(lookId, maxWidth, maxHeight)
-        val mins = DesktopWindows.list.filter { it.min }
+        val mins = DesktopWindows.list.filter { it.min && LinuxDesk.shows(it, lookId) }
         if (!LauncherPrefs.dockShown && mins.isNotEmpty()) Row(Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 4.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             mins.forEach { w ->
                 Row(Modifier.clip(RoundedCornerShape(skin.corner.coerceAtMost(8.dp))).background(skin.frame).clickable { w.min = false; DesktopWindows.front(w) }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -199,12 +209,14 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
     val blurred = skin.kind == "11" || skin.kind == "7"
+    val linux = skin.kind in LINUX_KINDS
+    var titleAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
     // the real blur: the desktop picture, blurred, sits behind the see-through frame at the spot where the window is (Mica / Aero)
     val wall = remember(lookId, land, LauncherPrefs.wallFile, LauncherPrefs.wallFileLand, LauncherPrefs.wallIndex(lookId)) {
         if (blurred) launcherWallpaperBitmap(ctx, lookId, land) else null
     }
     Box(
-        Modifier.zIndex(w.z.toFloat()).offset(if (w.max) 0.dp else w.x.dp, if (w.max) 0.dp else w.y.dp).size(fw, fh)
+        Modifier.zIndex(w.z.toFloat() + if (w.above) 100_000f else 0f).offset(if (w.max) 0.dp else w.x.dp, if (w.max) 0.dp else w.y.dp).size(fw, fh)
             // a touch anywhere on the window brings it to the front, without taking the touch from what is inside
             .pointerInput(w.id, areaW, areaH) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); DesktopWindows.front(w) } }
             .clip(shape).clipToBounds(),
@@ -219,7 +231,10 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
         Row(
             Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp") 30.dp else 36.dp).then(Modifier.background(skin.title, alpha = when { skin.kind == "11" -> 0f; skin.kind == "7" -> .34f; skin.kind in LINUX_KINDS && LauncherPrefs.linuxGlass -> .72f; else -> 1f })).padding(start = 8.dp)
                 // a double tap or a long press on the title bar switches between the window and the full screen, as on Windows
-                .pointerInput(w.id) { detectTapGestures(onPress = { DesktopWindows.front(w) }, onDoubleTap = { w.max = !w.max }, onLongPress = { w.max = !w.max }) }
+                .onGloballyPositioned { titleAt = it.positionInRoot() }
+                // Linux: a long press or a right click opens xfwm's window menu (a double tap still maximises)
+                .pointerInput(w.id) { detectTapGestures(onPress = { DesktopWindows.front(w) }, onDoubleTap = { w.max = !w.max }, onLongPress = { at -> if (linux) { LauncherSession.pressAt = titleAt + at; LinuxDesk.winMenu = w } else w.max = !w.max }) }
+                .then(if (linux) Modifier.rightClick({ titleAt }) { LinuxDesk.winMenu = w } else Modifier)
                 .pointerInput(w.id, areaW, areaH) {
                     // a snapped window dragged by its title comes off the side at the size it had before
                     detectDragGestures(onDragStart = { if (!w.max && w.restore != null) { val r = w.restore!!; w.wDp = r[2]; w.hDp = r[3]; w.restore = null } }, onDragEnd = {
@@ -236,6 +251,11 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
                 },
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            // Xfce's window menu button at the left of the title (Kali's and Debian's xfwm themes)
+            if (skin.kind == "xfce") Box(Modifier.size(26.dp).clickable { LauncherSession.pressAt = titleAt + androidx.compose.ui.geometry.Offset(0f, 30f * d); LinuxDesk.winMenu = w }, contentAlignment = Alignment.Center) {
+                val key = FlatRemix.keyOf("pulse:x:" + w.start)
+                if (key != null) FlatRemixIcon(key, 16.dp) else PIcon("apps", skin.titleInk, 14.dp)
+            }
             if (w.route != w.start) Box(Modifier.size(28.dp).clickable { w.route = w.start }, contentAlignment = Alignment.Center) { PIcon("back", skin.titleInk, 16.dp) }
             Text(w.title, color = skin.titleInk, fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), textAlign = linuxTitleAlign(skin))

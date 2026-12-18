@@ -208,6 +208,7 @@ class LauncherActivity : ComponentActivity() {
     // the desktop; the Windows key alone opens and closes the Start menu. Windows 10 and 11 only (the older looks keep to what they were).
     private var metaUsed = false
     override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
+        if (LauncherPrefs.look in LINUX_LOOKS && linuxKey(e)) return true
         val modern = LauncherPrefs.look == "win11" || LauncherPrefs.look == "win10" || LauncherPrefs.look == "win10black"
         if (modern) {
             val metaKey = e.keyCode == android.view.KeyEvent.KEYCODE_META_LEFT || e.keyCode == android.view.KeyEvent.KEYCODE_META_RIGHT
@@ -258,6 +259,47 @@ class LauncherActivity : ComponentActivity() {
             }
         }
         return super.dispatchKeyEvent(e)
+    }
+    /**
+     * The Linux desktops' keys (Xfce's defaults, the same on every distribution here): the Super key or Alt+F1 the menu, Ctrl+Alt+arrows or Ctrl+F1..F8 the
+     * workspaces (with Shift the front window goes along), Ctrl+Alt+T a terminal, Ctrl+Alt+D the desktop, Ctrl+Alt+L lock, Alt+F4 close, Alt+F9 minimise,
+     * Alt+F10 maximise, Alt+Tab the next window, Esc closes the menu.
+     */
+    private fun linuxKey(e: android.view.KeyEvent): Boolean {
+        val look = LauncherPrefs.look
+        val metaKey = e.keyCode == android.view.KeyEvent.KEYCODE_META_LEFT || e.keyCode == android.view.KeyEvent.KEYCODE_META_RIGHT
+        if (metaKey) {
+            if (e.action == android.view.KeyEvent.ACTION_DOWN && e.repeatCount == 0) metaUsed = false
+            if (e.action == android.view.KeyEvent.ACTION_UP) { if (!metaUsed) LauncherSession.startOpen = !LauncherSession.startOpen; metaUsed = false }
+            return true
+        }
+        if (e.action == android.view.KeyEvent.ACTION_UP && (e.keyCode == android.view.KeyEvent.KEYCODE_ALT_LEFT || e.keyCode == android.view.KeyEvent.KEYCODE_ALT_RIGHT) && LauncherSession.altTabIdx >= 0) { DesktopWindows.altTabCommit(); return false }
+        if (e.action != android.view.KeyEvent.ACTION_DOWN) return false
+        if (e.isMetaPressed) metaUsed = true
+        val front = LinuxDesk.front(look)
+        val code = e.keyCode
+        val ctrlAlt = e.isCtrlPressed && e.isAltPressed
+        val fkeys = listOf(android.view.KeyEvent.KEYCODE_F1, android.view.KeyEvent.KEYCODE_F2, android.view.KeyEvent.KEYCODE_F3, android.view.KeyEvent.KEYCODE_F4, android.view.KeyEvent.KEYCODE_F5, android.view.KeyEvent.KEYCODE_F6, android.view.KeyEvent.KEYCODE_F7, android.view.KeyEvent.KEYCODE_F8)
+        when {
+            ctrlAlt && (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT || code == android.view.KeyEvent.KEYCODE_DPAD_RIGHT) -> {
+                val to = LinuxDesk.ws + if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1
+                if (e.isShiftPressed && front != null) LinuxDesk.moveTo(front, ((to % LinuxDesk.count()) + LinuxDesk.count()) % LinuxDesk.count())
+                LinuxDesk.go(to); return true
+            }
+            e.isCtrlPressed && !e.isAltPressed && code in fkeys && fkeys.indexOf(code) < LinuxDesk.count() -> { LinuxDesk.go(fkeys.indexOf(code)); return true }
+            ctrlAlt && code == android.view.KeyEvent.KEYCODE_T -> { openDesktopItem(this, "pulse:x:page:terminal", look); return true }
+            ctrlAlt && code == android.view.KeyEvent.KEYCODE_D -> { LinuxDesk.showDesktop(look); return true }
+            ctrlAlt && code == android.view.KeyEvent.KEYCODE_L -> { LauncherSession.lockOpen = true; return true }
+            ctrlAlt && code == android.view.KeyEvent.KEYCODE_ESCAPE -> { LauncherSession.startOpen = false; return true }
+            e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F1 -> { LauncherSession.startOpen = !LauncherSession.startOpen; return true }
+            e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F2 -> { LauncherSession.startOpen = true; return true }
+            e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F4 && front != null -> { DesktopWindows.close(front); return true }
+            e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F9 && front != null -> { DesktopWindows.minimize(front); return true }
+            e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F10 && front != null -> { front.max = !front.max; return true }
+            e.isAltPressed && code == android.view.KeyEvent.KEYCODE_TAB && LauncherPrefs.blockAltTab -> { if (e.repeatCount == 0) DesktopWindows.altTabStep(); return true }
+            code == android.view.KeyEvent.KEYCODE_ESCAPE && (LauncherSession.startOpen || LinuxDesk.deskMenu || LinuxDesk.winMenu != null) -> { LauncherSession.startOpen = false; LinuxDesk.deskMenu = false; LinuxDesk.winMenu = null; return true }
+        }
+        return false
     }
     private fun winCombo(code: Int, look: String, front: DWin?, shift: Boolean = false): Boolean = when (code) {
                     android.view.KeyEvent.KEYCODE_L -> { powerAction(this, "lock"); true }
@@ -717,7 +759,9 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                 else Box(Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.taskbarPeek = true }, onLongPress = { HomeSheetState.taskbar = true }) }.pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d > 4f) LauncherSession.taskbarPeek = true } })
             }
             // a long press on an empty part of the home opens the Settings / Widgets sheet
-            Box(Modifier.weight(1f).fillMaxWidth().homeLongPress { HomeSheetState.sheet = true }) {
+            // (a Linux desktop opens its own desktop menu there, and a swipe across it goes to the next workspace)
+            val linuxDesk = look.id in LINUX_LOOKS && !LauncherPrefs.homeApps
+            Box(Modifier.weight(1f).fillMaxWidth().homeLongPress { if (linuxDesk) LinuxDesk.deskMenu = true else HomeSheetState.sheet = true }.then(if (linuxDesk) Modifier.workspaceSwipe() else Modifier)) {
                 if (desktop && !LauncherPrefs.homeApps) {
                     LabelScale { DesktopIcons(look, state, shortcuts + linkItems, iconDp, edge, open) }
                     // the clock gadget of the desktop, in the look's own style, top right
@@ -762,8 +806,11 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         }
         // the Linux looks open windows too (with their own decorations); a top bar (GNOME) keeps the windows under it
         if (desktop || (look.id in WINDOWED_LOOKS && LauncherPrefs.windowedApps)) Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(top = if (!desktop && LauncherPrefs.dockShown && look.taskbarTop) look.taskbarHeight else 0.dp)) {
-            DesktopWindowLayer(look.id, if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp)
+            DesktopWindowLayer(look.id, (if (LauncherPrefs.dockShown && !look.taskbarTop) look.taskbarHeight else 0.dp) + linuxDockH(look.id))
         }
+        // Kali Xfce's bottom dock stays over the windows, as an Xfce panel does
+        if (linuxDockOn(look.id) && !LauncherSession.startOpen) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) { KaliXfceDock(state, Modifier) }
+        if (look.id in LINUX_LOOKS) LinuxDeskOverlays(look.id)
         // the Office Assistant keeps the old Windows desktops company, at the bottom right above the taskbar
         if (desktop && LauncherPrefs.clippy && look.id in setOf("win95", "xp")) {
             LaunchedEffect(Unit) { com.umutk.pulse.ClippyPrefs.load(ctx) }

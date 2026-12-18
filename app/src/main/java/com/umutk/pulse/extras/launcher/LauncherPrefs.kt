@@ -249,6 +249,16 @@ object LauncherPrefs {
     /** The free places (dp, "x,y") of the icons while [snapIcons] is off. */
     var iconFree by mutableStateOf<Map<String, String>>(emptyMap())
 
+    /**
+     * The Linux desktop's own settings (and the pointer's, shared with the Windows looks), as "key" -> text: the Kali desktop (xfce/kde), the workspaces,
+     * the bottom dock, the boot and login screens, the terminal, the cursor and the mouse. Saved as "lx.key".
+     */
+    var lx by mutableStateOf<Map<String, String>>(emptyMap())
+    fun lxStr(k: String, def: String): String = lx[k] ?: def
+    fun lxInt(k: String, def: Int): Int = lx[k]?.toIntOrNull() ?: def
+    fun lxOn(k: String, def: Boolean): Boolean = lx[k]?.let { it == "true" } ?: def
+    fun setLx(c: Context, k: String, v: Any) { lx = lx + (k to v.toString()); save(c) }
+
     fun wallIndex(look: String): Int = walls[look] ?: 0
     fun setWallIndex(look: String, i: Int) { walls = walls + (look to i); wallFile = "" }
 
@@ -355,6 +365,7 @@ object LauncherPrefs {
             .associate { it.removePrefix(USE) to (p.getProperty(it).toLongOrNull() ?: 0L) }
         widgets = p.getProperty("widgets").orEmpty().split(';').filter { it.isNotBlank() }
         widgetPos = p.stringPropertyNames().filter { it.startsWith("wpos.") }.mapNotNull { k -> k.removePrefix("wpos.").toIntOrNull()?.let { it to p.getProperty(k) } }.toMap()
+        lx = p.stringPropertyNames().filter { it.startsWith("lx.") }.associate { it.removePrefix("lx.") to p.getProperty(it) }
         walls = p.stringPropertyNames().filter { it.startsWith(WALL) }
             .associate { it.removePrefix(WALL) to (p.getProperty(it).toIntOrNull() ?: 0) }
     }
@@ -393,6 +404,7 @@ object LauncherPrefs {
         usage.forEach { (pkg, t) -> p.setProperty(USE + pkg, t.toString()) }
         widgetPos.forEach { (id, v) -> p.setProperty("wpos.$id", v) }
         walls.forEach { (lookId, i) -> p.setProperty(WALL + lookId, i.toString()) }
+        lx.forEach { (k, v) -> p.setProperty("lx.$k", v) }
         p.setProperty("widgets", widgets.joinToString(";"))
         val f = file(c); val tmp = File(f.path + ".tmp")
         synchronized(this) {
