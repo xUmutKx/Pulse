@@ -3045,6 +3045,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         afterText()
     }
 
+    override fun hasLine(down: Boolean): Boolean {
+        val c = currentInputConnection ?: return false
+        val t = (if (down) c.getTextAfterCursor(4000, 0) else c.getTextBeforeCursor(4000, 0))?.toString() ?: return false
+        return '\n' in t
+    }
+
     override fun arrow(code: Int) {
         endFlash()
         finishWord("", false); lastWasSpace = false
