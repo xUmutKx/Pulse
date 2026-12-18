@@ -1112,7 +1112,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 if (!android.os.Environment.isExternalStorageManager()) return@runCatching null
                 val dl = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS)
                 val now = System.currentTimeMillis()
-                (listOf(dl) + (dl.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") } ?: emptyList())).asSequence()
+                (listOf(dl) + (dl.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") } ?: emptyList()).flatMap { d -> listOf(d) + (d.listFiles()?.filter { it.isDirectory && !it.name.startsWith(".") } ?: emptyList()) }).asSequence()
                     .flatMap { (it.listFiles() ?: emptyArray()).asSequence() }
                     .filter { f -> f.isFile && f.length() > 0 && !partialName(f.name) && (now - f.lastModified()) in 0..maxAge * 1000L }
                     .map { f -> f to (android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(f.extension.lowercase()) ?: if (f.extension.equals("apk", true)) "application/vnd.android.package-archive" else "application/octet-stream") }
