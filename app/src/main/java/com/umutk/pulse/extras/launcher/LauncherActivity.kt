@@ -125,7 +125,7 @@ class LauncherActivity : ComponentActivity() {
             BackHandler(enabled = LauncherSession.startOpen) { LauncherSession.startOpen = false }
             val edge = with(LocalDensity.current) { sideInsetPx.toDp() }
             LookHost(lookId = if (look.id == "terminal" || look.id in LINUX_LOOKS) "amoled" else look.id) { th ->
-                WindowsCursor(th.id in com.umutk.pulse.loginLooks) {
+                WindowsCursor(look.id) {
                 key(look.id) { CompositionLocalProvider(LocalLauncherEdge provides edge) { LauncherRoot(look, apps) } }
                 }
                 // the looks that boot start like what they imitate (once per launcher process): a Windows desktop with its boot screen and sign-in screen, the Terminal like a Linux
@@ -209,6 +209,19 @@ class LauncherActivity : ComponentActivity() {
     // Windows keyboard shortcuts (a physical keyboard, or Pulse's keyboard with its Win key): Win+X the menu, Win+R Run, Win+E Explorer, Win+I Settings, Win+S or Win+Q search, Win+D
     // the desktop; the Windows key alone opens and closes the Start menu. Windows 10 and 11 only (the older looks keep to what they were).
     private var metaUsed = false
+
+    // the pointer of the Windows and Linux desktops: a touch moves the cursor too, and with the touchpad setting the screen works as a touchpad
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        val lk = LauncherPrefs.look
+        if (!DeskPointer.on(lk)) return super.dispatchTouchEvent(ev)
+        if (DeskPointer.pad()) {
+            val dv = window.decorView
+            return DeskPointer.pad(ev, dv.width, dv.height, { super.dispatchTouchEvent(it) }, { super.dispatchGenericMotionEvent(it) })
+        }
+        DeskPointer.track(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
     override fun dispatchKeyEvent(e: android.view.KeyEvent): Boolean {
         if (LauncherPrefs.look in LINUX_LOOKS && linuxKey(e)) return true
         val modern = LauncherPrefs.look == "win11" || LauncherPrefs.look == "win10" || LauncherPrefs.look == "win10black"

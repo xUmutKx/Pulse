@@ -186,6 +186,8 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "win:regedit") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.MiniRegistry()
         (id == "linux:kali") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.KaliToolsApp()
         (id == "linux:sysmon") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxSystemMonitor()
+        (id == "linux:settings") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxSettingsManager()
+        (id == "page:pointer") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.PointerSettingsPage()
         (id == "win:devmgmt") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DeviceManagerWindow()
         (id == "win:eventvwr") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.EventViewerWindow()
         (id == "win:diskmgmt") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.DiskManagementWindow()

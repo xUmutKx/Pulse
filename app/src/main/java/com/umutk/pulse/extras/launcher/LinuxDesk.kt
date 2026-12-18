@@ -267,6 +267,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         LxItem("image", tr("Desktop Settings…", "Masaüstü ayarları…"), flat = "pictures") { onClose(); LinuxDesk.wallPick = true }
         LxItem("tune", tr("Widgets…", "Pencere öğeleri…")) { onClose(); HomeSheetState.sheet = true }
         LxItem("settings", tr("Settings Manager", "Ayarlar yöneticisi"), flat = "settings") { onClose(); openLinuxSettings(ctx, lookId) }
+        LxItem("pointer", tr("Mouse and Touchpad…", "Fare ve dokunmatik yüzey…")) { onClose(); DesktopWindows.open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey")) }
         LxSep()
         LxItem("sort", tr("Distribution", "Dağıtım"), more = true, open = sub == "distro") { toggle("distro") }
         if (sub == "distro") LxSub {
@@ -312,8 +313,8 @@ internal fun LinuxDeskOverlays(lookId: String) {
 }
 
 /** The Linux settings: Pulse's launcher settings until the Linux settings manager has its own window. */
-internal fun openLinuxSettings(ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") lookId: String) {
-    openLauncherSettings(ctx)
+internal fun openLinuxSettings(@Suppress("UNUSED_PARAMETER") ctx: android.content.Context, @Suppress("UNUSED_PARAMETER") lookId: String) {
+    DesktopWindows.open("linux:settings", tr("Settings Manager", "Ayarlar yöneticisi"))
 }
 
 // ---------------------------------------------------------------- Xfce (Kali's, and the other distributions' Xfce desktops)

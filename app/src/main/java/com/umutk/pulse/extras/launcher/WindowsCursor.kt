@@ -1,80 +1,342 @@
 package com.umutk.pulse.extras.launcher
 
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.umutk.pulse.tr
 import kotlinx.coroutines.delay
+import kotlin.math.abs
+import kotlin.math.hypot
 
 /**
- * The Windows looks are a PC: where a finger touches, a mouse arrow shows for a moment and fades. It only draws; the touch goes on to what is under it.
+ * The pointer of the Windows and Linux desktops. Two settings that don't depend on each other:
+ *  - how the cursor looks: when it shows (on a touch, always, never), its theme (Windows Aero, Adwaita, Breeze, DMZ ...), its size, trails, a ring on a click;
+ *  - how the mouse is worked: the screen touched directly, or the screen as a touchpad (a finger moves the cursor, a tap clicks under it, two fingers
+ *    scroll, a two-finger tap is a right click, a tap and a held second touch drags), with its speed and scroll direction.
+ * Saved in the Linux desktop's settings ("cur.*", "mouse.*"), shared by every Windows and Linux look.
  */
-@Composable
-fun WindowsCursor(enabled: Boolean, content: @Composable () -> Unit) {
-    var pos by remember { mutableStateOf<Offset?>(null) }
-    var tick by remember { mutableIntStateOf(0) }
-    var held by remember { mutableStateOf(false) }
-    val alpha = remember { Animatable(0f) }
-    LaunchedEffect(tick) { if (tick > 0) { alpha.snapTo(1f); if (!held) { delay(900); alpha.animateTo(0f, tween(400)) } } }
-    Box(Modifier.fillMaxSize().pointerInput(enabled) {
-        if (!enabled) return@pointerInput
-        awaitEachGesture {
-            val d = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            // a real mouse (or a pen) has the system's own pointer: the drawn arrow is only for a finger, so two arrows never show
-            // (a real mouse that is connected, or a touchpad that sends touches, also has the system's pointer: the arrow is not drawn then either)
-            if (d.type != androidx.compose.ui.input.pointer.PointerType.Touch || mouseConnected()) {
-                while (true) { val ev = awaitPointerEvent(PointerEventPass.Initial); if (ev.changes.none { it.pressed }) break }
-                return@awaitEachGesture
-            }
-            pos = d.position; held = true; tick++
-            // the arrow goes with the finger while it is down (a drag of an icon, a window, a scroll)
-            while (true) {
-                val ev = awaitPointerEvent(PointerEventPass.Initial)
-                val c = ev.changes.firstOrNull { it.id == d.id } ?: break
-                if (!c.pressed) break
-                pos = c.position
-            }
-            held = false; tick++
+internal object DeskPointer {
+    fun on(look: String) = look in com.umutk.pulse.loginLooks || look in LINUX_LOOKS
+
+    fun show() = LauncherPrefs.lxStr("cur.show", "touch")
+    fun theme(look: String): String {
+        val t = LauncherPrefs.lxStr("cur.theme", "auto")
+        if (t != "auto") return t
+        return when { look == "kali" && !kaliXfce() -> "breeze"; look in LINUX_LOOKS -> "adwaita"; else -> "aero" }
+    }
+    fun size() = LauncherPrefs.lxInt("cur.size", 24)
+    fun trail() = LauncherPrefs.lxOn("cur.trail", false)
+    fun halo() = LauncherPrefs.lxOn("cur.click", false)
+    fun pad() = LauncherPrefs.lxStr("mouse.mode", "touch") == "pad"
+    fun speed() = LauncherPrefs.lxInt("mouse.speed", 3)
+    fun tapClick() = LauncherPrefs.lxOn("mouse.tap", true)
+    fun natural() = LauncherPrefs.lxOn("mouse.natural", true)
+
+    val THEMES = listOf("auto", "aero", "aero-black", "adwaita", "breeze", "dmz-white", "kali")
+    fun themeName(t: String) = when (t) {
+        "auto" -> tr("The desktop's own", "Masaüstünün kendi"); "aero" -> "Windows Aero"; "aero-black" -> tr("Windows Black", "Windows Siyah")
+        "adwaita" -> "Adwaita"; "breeze" -> "Breeze"; "dmz-white" -> "DMZ-White"; else -> tr("Kali blue", "Kali mavisi")
+    }
+
+    /** Where the cursor is, in the window's own coordinates. */
+    var pos by mutableStateOf<Offset?>(null)
+    var down by mutableStateOf(false)
+    var tick by mutableIntStateOf(0)
+    val trailPts = mutableStateListOf<Offset>()
+    val halos = mutableStateListOf<Pair<Offset, Long>>()
+    var now by mutableLongStateOf(0L)
+
+    private fun moveTo(o: Offset) {
+        val old = pos
+        pos = o
+        if (old != null && trail()) { trailPts.add(0, old); while (trailPts.size > 7) trailPts.removeAt(trailPts.size - 1) }
+    }
+
+    private fun clickRing(o: Offset) { if (halo()) halos.add(o to SystemClock.uptimeMillis()) }
+
+    private var tx = 0f; private var ty = 0f
+
+    /** A touch that goes on to the desktop as it is: only the cursor follows it. */
+    fun track(ev: MotionEvent) {
+        if (ev.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER) return
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { trailPts.clear(); tx = ev.x; ty = ev.y; pos = Offset(ev.x, ev.y); down = true; tick++ }
+            MotionEvent.ACTION_MOVE -> moveTo(Offset(ev.x, ev.y))
+            MotionEvent.ACTION_UP -> { down = false; tick++; if (hypot(ev.x - tx, ev.y - ty) < 24) clickRing(Offset(ev.x, ev.y)); trailPts.clear() }
+            MotionEvent.ACTION_CANCEL -> { down = false; tick++; trailPts.clear() }
         }
-    }) {
-        content()
-        val p = pos
-        if (enabled && p != null && alpha.value > 0.01f) Canvas(Modifier.fillMaxSize()) {
-            val k = density * 1.25f
-            val arrow = Path().apply {
-                moveTo(0f, 0f); lineTo(0f, 17f * k); lineTo(4.2f * k, 13.2f * k); lineTo(7.2f * k, 20f * k); lineTo(9.8f * k, 18.9f * k); lineTo(6.9f * k, 12.3f * k); lineTo(12f * k, 12.3f * k); close()
+    }
+
+    // ---------------------------------------------------------------- the screen as a touchpad
+    private val h = android.os.Handler(android.os.Looper.getMainLooper())
+    private var sx = 0f; private var sy = 0f; private var lx = 0f; private var ly = 0f
+    private var t0 = 0L; private var moved = false; private var fingers = 0
+    private var pressing = false; private var lastTap = 0L; private var injDown = 0L; private var wheel = 0f
+    private var pendingUp: Runnable? = null
+
+    private fun inject(touch: (MotionEvent) -> Boolean, action: Int, at: Offset) {
+        val t = SystemClock.uptimeMillis()
+        if (action == MotionEvent.ACTION_DOWN) injDown = t
+        val e = MotionEvent.obtain(injDown, t, action, at.x, at.y, 0)
+        e.source = InputDevice.SOURCE_TOUCHSCREEN
+        try { touch(e) } finally { e.recycle() }
+    }
+
+    private fun scroll(generic: (MotionEvent) -> Boolean, at: Offset, v: Float) {
+        val t = SystemClock.uptimeMillis()
+        val pp = arrayOf(MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE })
+        val pc = arrayOf(MotionEvent.PointerCoords().apply { x = at.x; y = at.y; setAxisValue(MotionEvent.AXIS_VSCROLL, v) })
+        val e = MotionEvent.obtain(t, t, MotionEvent.ACTION_SCROLL, 1, pp, pc, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+        try { generic(e) } finally { e.recycle() }
+    }
+
+    private fun flushUp() { pendingUp?.let { h.removeCallbacks(it); it.run() }; pendingUp = null }
+
+    /** A real touch while the screen is a touchpad: it moves the cursor, and what it means goes to the desktop at the cursor. */
+    fun pad(ev: MotionEvent, w: Int, hgt: Int, touch: (MotionEvent) -> Boolean, generic: (MotionEvent) -> Boolean): Boolean {
+        if (ev.getToolType(0) != MotionEvent.TOOL_TYPE_FINGER) return touch(ev)
+        val p = pos ?: Offset(w / 2f, hgt / 2f).also { pos = it }
+        fun avgX() = (0 until ev.pointerCount).sumOf { ev.getX(it).toDouble() }.toFloat() / ev.pointerCount
+        fun avgY() = (0 until ev.pointerCount).sumOf { ev.getY(it).toDouble() }.toFloat() / ev.pointerCount
+        when (ev.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                flushUp()
+                sx = ev.x; sy = ev.y; lx = ev.x; ly = ev.y; t0 = ev.eventTime; moved = false; fingers = 1; wheel = 0f; down = true; tick++; trailPts.clear()
+                // a touch soon after a tap holds the button: lifted at once it is a double click, moved it drags
+                if (ev.eventTime - lastTap < 260) { inject(touch, MotionEvent.ACTION_DOWN, p); pressing = true }
             }
-            val a = alpha.value
-            translate(p.x, p.y) {
-                drawPath(arrow, Color.White.copy(alpha = a))
-                drawPath(arrow, Color.Black.copy(alpha = a), style = Stroke(width = 1.3f * density))
+            MotionEvent.ACTION_POINTER_DOWN -> { fingers = maxOf(fingers, ev.pointerCount); lx = avgX(); ly = avgY() }
+            MotionEvent.ACTION_POINTER_UP -> { lx = avgX(); ly = avgY() }
+            MotionEvent.ACTION_MOVE -> {
+                if (ev.pointerCount >= 2) {
+                    val y = avgY(); val dy = y - ly; ly = y; lx = avgX()
+                    if (abs(dy) > 0.5f) moved = true
+                    wheel += dy
+                    val step = 28f
+                    while (abs(wheel) >= step) {
+                        val sgn = if (wheel > 0) 1f else -1f
+                        wheel -= sgn * step
+                        scroll(generic, p, if (natural()) sgn else -sgn)
+                    }
+                } else {
+                    val dx = ev.x - lx; val dy = ev.y - ly; lx = ev.x; ly = ev.y
+                    if (!moved && hypot(ev.x - sx, ev.y - sy) > 12f) moved = true
+                    if (moved) {
+                        val f = 0.55f + speed() * 0.3f
+                        val n = Offset((p.x + dx * f).coerceIn(0f, w - 1f), (p.y + dy * f).coerceIn(0f, hgt - 1f))
+                        moveTo(n)
+                        if (pressing) inject(touch, MotionEvent.ACTION_MOVE, n)
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP -> {
+                down = false; tick++
+                val quick = ev.eventTime - t0 < 300
+                when {
+                    pressing -> { inject(touch, MotionEvent.ACTION_UP, p); pressing = false; lastTap = 0L; clickRing(p) }
+                    !moved && fingers >= 2 && quick -> {
+                        // two fingers tapped: a right click, which the desktops take as a held touch
+                        inject(touch, MotionEvent.ACTION_DOWN, p)
+                        val up = Runnable { inject(touch, MotionEvent.ACTION_UP, p); pendingUp = null }
+                        pendingUp = up; h.postDelayed(up, 650)
+                        clickRing(p)
+                    }
+                    !moved && fingers == 1 && quick && tapClick() -> {
+                        inject(touch, MotionEvent.ACTION_DOWN, p); inject(touch, MotionEvent.ACTION_UP, p)
+                        lastTap = ev.eventTime; clickRing(p)
+                    }
+                }
+                trailPts.clear()
+            }
+            MotionEvent.ACTION_CANCEL -> { down = false; tick++; if (pressing) { inject(touch, MotionEvent.ACTION_CANCEL, p); pressing = false } }
+        }
+        return true
+    }
+
+    // ---------------------------------------------------------------- the cursor pictures (24 px, the hot spot at the tip)
+    private fun arrow(kind: String): Path = Path().apply {
+        when (kind) {
+            "breeze" -> { moveTo(0f, 0f); lineTo(0f, 17.5f); lineTo(4.6f, 13.3f); lineTo(7.6f, 19.8f); lineTo(10.2f, 18.6f); lineTo(7.3f, 12.4f); lineTo(12.8f, 12.4f); close() }
+            "adwaita", "dmz-white", "kali" -> { moveTo(0f, 0f); lineTo(0f, 16f); lineTo(3.8f, 12.6f); lineTo(6.5f, 18.6f); lineTo(8.9f, 17.6f); lineTo(6.3f, 11.7f); lineTo(11.3f, 11.7f); close() }
+            else -> { moveTo(0f, 0f); lineTo(0f, 17f); lineTo(4.2f, 13.2f); lineTo(7.2f, 20f); lineTo(9.8f, 18.9f); lineTo(6.9f, 12.3f); lineTo(12f, 12.3f); close() }
+        }
+    }
+
+    private fun colours(kind: String): Pair<Color, Color> = when (kind) {
+        "aero" -> Color.White to Color.Black
+        "dmz-white" -> Color.White to Color(0xFF4A4A4A)
+        "kali" -> Color(0xFF0B0F14) to Color(0xFF2E9BD6)
+        else -> Color.Black to Color.White
+    }
+
+    fun DrawScope.drawCursor(kind: String, at: Offset, px: Float, a: Float) {
+        val k = px / 24f
+        val path = arrow(kind)
+        val (fill, line) = colours(kind)
+        translate(at.x, at.y) {
+            scale(k, k, Offset.Zero) {
+                drawPath(path, fill.copy(alpha = a))
+                drawPath(path, line.copy(alpha = a), style = Stroke(width = 1.2f, join = StrokeJoin.Round))
             }
         }
     }
 }
 
+/** The desktops' pointer drawn over [content]; the touches themselves are handled by the launcher (see [DeskPointer.pad] and [DeskPointer.track]). */
+@Composable
+fun WindowsCursor(look: String, content: @Composable () -> Unit) {
+    val enabled = DeskPointer.on(look)
+    val alpha = remember { Animatable(0f) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val pad = enabled && DeskPointer.pad()
+    val show = DeskPointer.show()
+    LaunchedEffect(DeskPointer.tick, pad, show) {
+        if (!enabled) return@LaunchedEffect
+        when {
+            pad -> alpha.snapTo(1f)
+            DeskPointer.tick == 0 -> {}
+            show == "always" -> alpha.snapTo(1f)
+            show == "off" -> alpha.snapTo(0f)
+            else -> { alpha.snapTo(1f); if (!DeskPointer.down) { delay(900); alpha.animateTo(0f, tween(400)) } }
+        }
+    }
+    // the rings of clicks grow and fade
+    LaunchedEffect(DeskPointer.halos.size) {
+        while (DeskPointer.halos.isNotEmpty()) {
+            withFrameMillis { }
+            DeskPointer.now = SystemClock.uptimeMillis()
+            DeskPointer.halos.removeAll { DeskPointer.now - it.second > 400 }
+        }
+    }
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
+        content()
+        val p = DeskPointer.pos
+        // a real mouse has the system's own pointer (unless the screen is a touchpad), so two arrows never show
+        if (enabled && p != null && (pad || !mouseConnected())) Canvas(Modifier.fillMaxSize()) {
+            val a = if (pad) 1f else alpha.value
+            val kind = DeskPointer.theme(look)
+            val px = DeskPointer.size() * density
+            DeskPointer.halos.forEach { (o, t) ->
+                val f = ((DeskPointer.now - t) / 400f).coerceIn(0f, 1f)
+                drawCircle(Color(0xFF2E9BD6).copy(alpha = (1f - f) * .7f), radius = (8f + 22f * f) * density, center = o - origin, style = Stroke(2f * density))
+            }
+            if (a > 0.01f) with(DeskPointer) {
+                trailPts.forEachIndexed { i, o -> drawCursor(kind, o - origin, px, a * (0.5f - i * 0.06f).coerceAtLeast(0.05f)) }
+                drawCursor(kind, p - origin, px, a)
+            }
+        }
+    }
+}
 
 /** True while a mouse (not a virtual one) is connected: the system then draws its own pointer, and a second arrow would be drawn beside it. */
 private fun mouseConnected(): Boolean = runCatching {
-    android.view.InputDevice.getDeviceIds().any { id ->
-        android.view.InputDevice.getDevice(id)?.let { dev -> !dev.isVirtual && (dev.sources and android.view.InputDevice.SOURCE_MOUSE) == android.view.InputDevice.SOURCE_MOUSE } == true
+    InputDevice.getDeviceIds().any { id ->
+        InputDevice.getDevice(id)?.let { dev -> !dev.isVirtual && (dev.sources and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE } == true
     }
 }.getOrDefault(false)
+
+/**
+ * Mouse and cursor settings, the same for every Windows and Linux look: the cursor's look on one side, the mouse's working on the other, each changed alone.
+ */
+@Composable
+fun PointerSettingsPage() {
+    val ctx = LocalContext.current
+    val look = LauncherPrefs.look
+    val linux = look in LINUX_LOOKS
+    val accent = if (linux) distro(look).accent else Color(0xFF0078D4)
+    val bg = if (linux) Color(0xFF1B1E24) else Color(0xFF202020)
+    val ink = Color(0xFFEDEDED); val dim = Color(0xFF9A9A9A)
+    @Composable fun Head(s: String) = Text(s, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp, bottom = 6.dp))
+    @Composable fun Label(s: String) = Text(s, color = dim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp, bottom = 4.dp))
+    @Composable fun Choice(opts: List<Pair<String, String>>, cur: String, set: (String) -> Unit) {
+        Column {
+            opts.chunked(3).forEach { row ->
+                Row {
+                    row.forEach { (k, n) ->
+                        Box(Modifier.padding(end = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (k == cur) accent else Color(0xFF2E3138))
+                            .clickable { set(k) }.padding(horizontal = 12.dp, vertical = 7.dp)) { Text(n, color = ink, fontSize = 13.sp) }
+                    }
+                }
+            }
+        }
+    }
+    @Composable fun Toggle(name: String, key: String, def: Boolean) {
+        val on = LauncherPrefs.lxOn(key, def)
+        Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.setLx(ctx, key, !on) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(name, color = ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Box(Modifier.size(38.dp, 20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) accent else Color(0xFF4A4D55)), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
+                Box(Modifier.padding(3.dp).size(14.dp).clip(RoundedCornerShape(7.dp)).background(Color.White))
+            }
+        }
+    }
+    Column(Modifier.fillMaxSize().background(bg).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Head(tr("Cursor", "İmleç"))
+        Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E3138)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            DeskPointer.THEMES.drop(1).forEach { t ->
+                Canvas(Modifier.size(36.dp).clickable { LauncherPrefs.setLx(ctx, "cur.theme", t) }) {
+                    if (DeskPointer.theme(look) == t) drawCircle(accent.copy(alpha = .35f))
+                    with(DeskPointer) { drawCursor(t, Offset(size.width * .3f, size.height * .15f), 24 * density, 1f) }
+                }
+            }
+        }
+        Label(tr("Theme", "Tema"))
+        Choice(DeskPointer.THEMES.map { it to DeskPointer.themeName(it) }, LauncherPrefs.lxStr("cur.theme", "auto")) { LauncherPrefs.setLx(ctx, "cur.theme", it) }
+        Label(tr("Shown", "Görünme"))
+        Choice(listOf("touch" to tr("While touching", "Dokunurken"), "always" to tr("Always", "Her zaman"), "off" to tr("Never", "Hiçbir zaman")), DeskPointer.show()) { LauncherPrefs.setLx(ctx, "cur.show", it) }
+        Label(tr("Size", "Boyut"))
+        Choice(listOf("24" to tr("Normal", "Normal"), "32" to tr("Large", "Büyük"), "48" to tr("Extra large", "Çok büyük")), DeskPointer.size().toString()) { LauncherPrefs.setLx(ctx, "cur.size", it) }
+        Toggle(tr("Pointer trails", "İşaretçi izleri"), "cur.trail", false)
+        Toggle(tr("Ring on a click", "Tıklamada halka"), "cur.click", false)
+
+        Head(tr("Mouse and touchpad", "Fare ve dokunmatik yüzey"))
+        Label(tr("The screen works as", "Ekran şöyle çalışır"))
+        Choice(listOf("touch" to tr("Touch screen", "Dokunmatik ekran"), "pad" to tr("Touchpad", "Dokunmatik yüzey")), if (DeskPointer.pad()) "pad" else "touch") { LauncherPrefs.setLx(ctx, "mouse.mode", it) }
+        Label(tr("Pointer speed", "İşaretçi hızı"))
+        Choice((1..5).map { it.toString() to it.toString() }, DeskPointer.speed().toString()) { LauncherPrefs.setLx(ctx, "mouse.speed", it) }
+        Toggle(tr("Tap to click", "Dokunarak tıkla"), "mouse.tap", true)
+        Toggle(tr("Natural scrolling", "Doğal kaydırma"), "mouse.natural", true)
+    }
+}

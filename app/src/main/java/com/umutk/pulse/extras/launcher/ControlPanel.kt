@@ -63,6 +63,7 @@ internal val CONTROL_PANEL = listOf(
         CpItem("palette", "Themes", "Temalar", "Windows looks: 95, XP, 7, 10, 11, Material", "Windows görünümleri: 95, XP, 7, 10, 11, Material", "win:lsettings:looks"),
         CpItem("menu", "Context menu", "Sağ tık menüsü", "Choose and order the actions of an app's menu", "Uygulama menüsündeki eylemleri seç ve sırala", "win:lsettings:menu"),
         CpItem("details", "Fonts", "Yazı tipleri", "Change the system font", "Sistem yazı tipini değiştir", "fonts"),
+        CpItem("pointer", "Mouse", "Fare", "Cursor theme and size, touchpad", "İmleç teması ve boyutu, dokunmatik yüzey", "page:pointer"),
         CpItem("run", "Command Prompt", "Komut İstemi", "Run commands", "Komut çalıştır", "page:cmd"),
     )),
 )
