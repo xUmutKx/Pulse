@@ -34,8 +34,14 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 import com.umutk.pulse.LaunchedVisible
 
+/** The looks Supernova draws (and Pulse's own Material look where Supernova cannot run): they show the phone's wallpaper. */
+fun isSupernovaLook(lookId: String): Boolean = lookId == "material" || lookId == "amoled"
+
 /** The stock picture this look's wallpaper shows: the launcher's pick for the look, else its first picture. */
 fun wallpaperRes(lookId: String, landscape: Boolean = false): Int? {
+    // Supernova (Material / AMOLED): the dark mountain under the stars is the default; a wallpaper the person sets (in the phone's settings, in Supernova
+    // or as Look > Custom wallpaper) takes its place (PhoneWall)
+    if (isSupernovaLook(lookId)) return com.umutk.pulse.R.drawable.wall_supernova_mountain
     val all = wallsFor(lookId)
     if (all.isEmpty()) return null
     // "a different wallpaper every day": the day of the year picks the picture

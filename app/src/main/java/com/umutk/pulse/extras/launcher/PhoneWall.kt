@@ -24,6 +24,19 @@ object PhoneWall {
     fun setEnabled(c: Context, on: Boolean) { prefs(c).edit().putBoolean("sync", on).apply(); if (!on) restore(c) }
     fun hasBackup(c: Context): Boolean = backup(c).isFile
 
+    /** The phone's wallpaper is one the person chose (changed outside Pulse, or brought back): Supernova keeps it instead of its default picture. */
+    fun ownPicked(c: Context): Boolean = prefs(c).getBoolean("own", false)
+
+    /** Supernova's default picture again (Look > Default wallpaper, or Supernova's Wallpapers menu): the person's own picture is let go. */
+    fun useDefault(c: Context, lookId: String) {
+        val app = c.applicationContext
+        prefs(app).edit().putBoolean("own", false).remove("key").apply()
+        if (LauncherPrefs.wallFile.isNotEmpty()) { LauncherPrefs.wallFile = ""; LauncherPrefs.save(app) }
+        if (enabled(app) && isDefaultHome(app)) { sync(app, lookId, forceDefault = true); return }
+        // the phone's wallpaper does not follow the launcher here: the picture is put on once, as asked
+        Thread { setPhoneWallpaper(app, lookId) }.start()
+    }
+
     fun isDefaultHome(c: Context): Boolean = runCatching {
         c.packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == c.packageName
     }.getOrDefault(false)
@@ -33,8 +46,12 @@ object PhoneWall {
         fun dec(f: File?) = f?.takeIf { it.isFile }?.let { com.umutk.pulse.extras.store.HdWalls.decodeFit(c, it.path) }
         val own = (LauncherPrefs.wallFile.ifEmpty { LauncherPrefs.wallFileLand }).takeIf { it.isNotEmpty() }?.let { File(it) }?.takeIf { it.isFile }
         if (own != null) return ("own|" + own.path + "|" + own.lastModified()) to { dec(own) }
-        // Supernova shows the phone's own wallpaper: the one the phone had before any look changed it comes back (never the last look's picture)
-        if (SupernovaHome.on(lookId)) return if (backup(c).isFile) ("backup|" + backup(c).lastModified()) to { BitmapFactory.decodeFile(backup(c).path) } else null
+        // Supernova shows the phone's wallpaper: one the person picked (in the phone's settings, in Supernova, or brought back) stays; otherwise the
+        // default mountain picture goes on (wallpaperRes, below), never the last look's picture
+        if (SupernovaHome.on(lookId) || isSupernovaLook(lookId)) {
+            if (ownPicked(c) && backup(c).isFile) return ("backup|" + backup(c).lastModified()) to { BitmapFactory.decodeFile(backup(c).path) }
+            if (ownPicked(c)) return null
+        }
         if (LinuxWalls.has(lookId)) {
             // the tall picture of the distribution, else its wide one; not fetched yet: nothing now (the next return home tries again)
             val f = LinuxWalls.file(c, lookId, false).takeIf { it.isFile } ?: LinuxWalls.file(c, lookId, true).takeIf { it.isFile } ?: return null
@@ -53,7 +70,7 @@ object PhoneWall {
      * shows, cut to the screen's shape, so the recent apps and the lock screen show what the desktop shows (the wide desktop picture went in before, and phones
      * zoomed it into a different, blurry picture behind the recent apps).
      */
-    fun sync(c: Context, lookId: String) {
+    fun sync(c: Context, lookId: String, forceDefault: Boolean = false) {
         val app = c.applicationContext
         if (!enabled(app) || !isDefaultHome(app)) return
         Thread {
@@ -66,10 +83,20 @@ object PhoneWall {
                     // that one is the person's own, kept so that Supernova and leaving Pulse bring it back
                     val mine = p.getInt("setId", Int.MIN_VALUE)
                     var fresh = false
-                    if (!backup(app).isFile || (now != -1 && mine != Int.MIN_VALUE && now != mine)) {
+                    val changed = now != -1 && mine != Int.MIN_VALUE && now != mine
+                    if (!backup(app).isFile || changed) {
                         fresh = keep(app, wm)
-                        if (fresh) p.edit().remove("key").putInt("setId", now).apply()
+                        // a wallpaper set after Pulse's own (in the phone's settings, Supernova's picker, another app) is the person's choice: Supernova keeps it
+                        if (fresh) {
+                            val e = p.edit().remove("key").putInt("setId", now)
+                            if (changed) e.putBoolean("own", true)
+                            e.apply()
+                        }
                     }
+                    // a live wallpaper the person runs is theirs too (it cannot be saved as a picture): Supernova leaves it on
+                    if (wm.wallpaperInfo != null && (changed || mine == Int.MIN_VALUE)) p.edit().putBoolean("own", true).apply()
+                    // asked for Supernova's default picture: whatever the phone had is saved above, then the default goes on
+                    if (forceDefault) p.edit().putBoolean("own", false).remove("key").apply()
                     val (id, load) = source(app, lookId) ?: return@runCatching
                     val k = "w4|$lookId|$id"
                     // Supernova and the person's own wallpaper is already on the phone (a live one too): it stays as it is
@@ -100,7 +127,7 @@ object PhoneWall {
     }.getOrDefault(false)
 
     /** Puts the phone's own wallpaper back (and forgets the saved copy). */
-    fun restore(c: Context) {
+    fun restore(c: Context, chosen: Boolean = true) {
         val app = c.applicationContext
         val f = backup(app)
         if (!f.isFile) return
@@ -109,13 +136,14 @@ object PhoneWall {
                 val bmp = BitmapFactory.decodeFile(f.path) ?: return@runCatching
                 WallpaperManager.getInstance(app).setBitmap(bmp, null, true, WallpaperManager.FLAG_SYSTEM)
                 f.delete()
-                prefs(app).edit().remove("key").remove("setId").apply()
+                // brought back on purpose: it is the person's own from now on, Supernova does not cover it with its default (not when Pulse only left the home role)
+                prefs(app).edit().remove("key").remove("setId").also { if (chosen) it.putBoolean("own", true) }.apply()
             }
         }.start()
     }
 
     /** Pulse's own app opens: when another launcher has become the home app, the phone's wallpaper returns. */
-    fun restoreIfLeft(c: Context) { if (hasBackup(c) && !isDefaultHome(c)) restore(c) }
+    fun restoreIfLeft(c: Context) { if (hasBackup(c) && !isDefaultHome(c)) restore(c, chosen = false) }
 
     /**
      * A wide picture is cut to the shape of the screen straight from its middle (no zoom, no stretching: what the phone would show of it anyway, but at its real size);
