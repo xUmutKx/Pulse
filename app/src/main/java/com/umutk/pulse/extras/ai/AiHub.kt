@@ -256,6 +256,8 @@ private fun AiModelsPage() {
     var found by remember { mutableStateOf<List<AiModel>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var scanDir by remember { mutableStateOf(Store.scanDir(c)) }
+    // more models: litert-community's LiteRT-LM chat models on Hugging Face, read once when the page opens
+    val more by produceState(emptyList<AiModel>(), Unit) { value = withContext(Dispatchers.IO) { runCatching { communityModels() }.getOrDefault(emptyList()) } }
     val onPhone by produceState(emptyList<AiModel>(), tick / 60, scanDir) { value = withContext(Dispatchers.IO) { runCatching { phoneModels(c) }.getOrDefault(emptyList()) } }
     // Pulse's own folder picker (the system one opened in Music); the path comes back as text
     val pickDir = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.PickFolder()) { path: String? ->
@@ -278,7 +280,7 @@ private fun AiModelsPage() {
                 Text(tr("Allow file access: models already on the phone are found", "Dosya erişimine izin ver: telefondaki modeller bulunur"), color = AiAccent, fontSize = 13.sp)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                PField(query, { query = it }, tr("Search every GGUF on Hugging Face", "Hugging Face'teki tüm GGUF'larda ara"), Modifier.weight(1f), onDone = {
+                PField(query, { query = it }, tr("Search LiteRT-LM models on Hugging Face", "Hugging Face'te LiteRT-LM modeli ara"), Modifier.weight(1f), onDone = {
                     if (query.isNotBlank()) { searching = true; scope.launch { found = withContext(Dispatchers.IO) { runCatching { searchHf(query) }.getOrDefault(emptyList()) }; searching = false } }
                 })
                 Box(Modifier.size(44.dp).clickable { if (query.isNotBlank()) { searching = true; scope.launch { found = withContext(Dispatchers.IO) { runCatching { searchHf(query) }.getOrDefault(emptyList()) }; searching = false } } }, contentAlignment = Alignment.Center) { PIcon("search", AiInk, 22.dp) }
@@ -295,10 +297,16 @@ private fun AiModelsPage() {
         }
         item { Section(tr("Chat", "Sohbet")) }
         items((CHAT_MODELS.filter { it.projector == null } + extras.filter { it.kind == "chat" && it.path == null && it.projector == null }).distinctBy { it.id }.sortedBy { it.bytes }, key = { "c" + it.id }) { m -> ModelRow(m, tick, m == rec) { tick++ } }
+        // the ones already downloaded or picked are in Chat above
+        val moreLeft = more.filter { m -> extras.none { it.id == m.id || it.file == m.file } }
+        if (moreLeft.isNotEmpty()) {
+            item { Section(tr("More models", "Daha fazla model")) }
+            items(moreLeft.distinctBy { it.id }.sortedBy { it.bytes }, key = { "m" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
+        }
         item { Section(tr("Vision (sees pictures)", "Görsel (resim görür)")) }
         items(CHAT_MODELS.filter { it.projector != null }, key = { "v" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
         item {
-            TextButton({ pick.launch(arrayOf("*/*")) }) { Text(tr("Use a model file from the phone (.gguf / .bin)", "Telefondaki bir model dosyasını kullan (.gguf / .bin)"), color = AiAccent, fontSize = 13.sp) }
+            TextButton({ pick.launch(arrayOf("*/*")) }) { Text(tr("Use a model file from the phone (.litertlm)", "Telefondaki bir model dosyasını kullan (.litertlm)"), color = AiAccent, fontSize = 13.sp) }
             Text(tr("Each model keeps its own licence (on its row). Abliterated models answer without the usual refusals; you are responsible for how you use them.",
                 "Her model kendi lisansını taşır (satırında). Abliterated modeller olağan retler olmadan yanıt verir; nasıl kullandığından sen sorumlusun."), color = AiSub, fontSize = 11.sp, modifier = Modifier.padding(vertical = 14.dp))
         }

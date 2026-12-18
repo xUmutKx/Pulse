@@ -55,6 +55,11 @@
 # the torrent engine: JNI (swig) classes are called from native code
 -keep class org.libtorrent4j.** { *; }
 -dontwarn org.libtorrent4j.**
+# Pulse AI (LiteRT-LM): its native library finds LiteRtLmJni's functions by the class name (Java_com_google_ai_edge_litertlm_LiteRtLmJni_*)
+# and looks up its Java classes, fields and callbacks by name; renamed, the engine never loads ("NoClassDefFoundError: ...LiteRtLmJni" on every model)
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keep interface com.google.ai.edge.litertlm.** { *; }
+-dontwarn com.google.ai.edge.litertlm.**
 # TensorFlow Lite (the gallery search): its optional GPU delegate is not used
 -dontwarn org.tensorflow.lite.gpu.GpuDelegateFactory$Options
 -dontwarn org.tensorflow.lite.gpu.**
