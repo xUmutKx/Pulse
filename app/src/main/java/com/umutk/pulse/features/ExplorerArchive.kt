@@ -936,7 +936,7 @@ private val arcThumbGate = kotlinx.coroutines.sync.Semaphore(2)
 
 /** A small picture of one image inside an archive: a plain zip is read straight at that entry, other kinds (7z, rar, tar, a locked zip) are walked to it. */
 private suspend fun arcThumb(ctx: android.content.Context, f: File, path: String, size: Long): androidx.compose.ui.graphics.ImageBitmap? = withContext(Dispatchers.IO) {
-    if (size > (25L shl 20)) return@withContext null
+    if (size > (60L shl 20)) return@withContext null
     arcThumbGate.acquire()
     try {
         runCatching {
@@ -948,6 +948,8 @@ private suspend fun arcThumb(ctx: android.content.Context, f: File, path: String
                 }.getOrDefault(false)
                 if (!fast && !archiveExtractOne(f, path, out)) return@runCatching null
             }
+            // not a picture: the preview Files makes for that kind of file
+            if (out.extension.lowercase() !in ARC_IMG) return@runCatching Thumbs.load(ctx, out)
             val o = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
             android.graphics.BitmapFactory.decodeFile(out.path, o)
             var k = 1; while (o.outWidth / (k * 2) >= 96 && o.outHeight / (k * 2) >= 96) k *= 2
@@ -965,13 +967,15 @@ private suspend fun arcThumb(ctx: android.content.Context, f: File, path: String
 private fun ArcFileRow(f: File, path: String, size: Long, name: String, sub: String, onClick: () -> Unit, onLong: () -> Unit) {
     val ctx = LocalContext.current
     val img = name.substringAfterLast('.', "").lowercase() in ARC_IMG
+    // a PDF, a document, an app, a song or code inside the archive gets its preview too, as outside it
+    val prev = img || (canPreview(File(name)) && size in 1..(60L shl 20))
     // keyed on the entry: a row reused for another entry (a folder opened, or back out of one) drops the last entry's picture at once
-    val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f, path) { value = null; if (img && FilesPrefs.thumbs) value = arcThumb(ctx, f, path, size) }
+    val thumb by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f, path) { value = null; if (prev && FilesPrefs.thumbs) value = arcThumb(ctx, f, path, size) }
     Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(34.dp), contentAlignment = Alignment.Center) {
             val t = thumb
             if (t != null) Image(t, null, Modifier.size(34.dp).clip(RoundedCornerShape(6.dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-            else PIcon(if (img) "image" else "filetypes", Look.accent, 20.dp)
+            else PIcon(if (img) "image" else exKindIcon(File(name)), Look.accent, 20.dp)
         }
         Spacer(Modifier.width(10.dp))
         Text(name, Modifier.weight(1f), color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -1602,6 +1606,7 @@ fun FilesSettings() {
                 // the phone's picker stays off while this is on: it is turned back on here, before Pulse is removed
                 SwRow(tr("Replace the system file picker (root)", "Sistem dosya seçicisinin yerine geç (root)"), "folder", take,
                     why.ifEmpty { if (take) tr("Turn off before removing Pulse", "Pulse'u kaldırmadan önce kapat") else null }) { v ->
+                    PickerTakeover.chosen(ctx)
                     sc.launch { val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { com.umutk.pulse.files.root.RootFs.ensureChecked(); PickerTakeover.set(ctx, v) }; why = r; if (r.isEmpty()) take = v }
                 } }
             SwRow(tr("Size, type and cleanup icons in the header", "Başlıkta boyut, tür ve temizlik simgeleri"), "disk", fp.analysis) { fp.analysis = it }

@@ -21,6 +21,8 @@ class FilePickActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Cfg.load(this); Opt.load(this)
+        // Pulse's picker in place of the phone's own one is on by default (root); the Files settings switch turns it off
+        if (BuildConfig.ROOT_ALLOWED) com.umutk.pulse.features.PickerTakeover.autoOnce(this)
         // the picker is Pulse Files: it wears the Files look (AMOLED pure black included), set before the first frame
         com.umutk.pulse.features.FilesLook.load(this)
         val look = com.umutk.pulse.features.FilesLook.theme

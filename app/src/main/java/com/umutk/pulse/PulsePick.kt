@@ -232,12 +232,15 @@ private fun RowIcon(f: File, box: androidx.compose.ui.unit.Dp = 44.dp, px: Int =
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val key = f.path + "@" + px
     val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(PickThumbs.cache.get(key), key) {
-        if (value == null && f.isFile) value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PickThumbs.make(ctx, f, px) }?.also { PickThumbs.cache.put(key, it) }
+        if (value == null && f.isFile) value = (kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { PickThumbs.make(ctx, f, px) }
+            // the rest gets the same preview as in Files: a PDF's first page, a document's page, an app's icon, a song's cover, code
+            ?: if (com.umutk.pulse.features.canPreview(f)) runCatching { com.umutk.pulse.features.Thumbs.load(ctx, f) }.getOrNull() else null)?.also { PickThumbs.cache.put(key, it) }
     }
     Box(modifier.size(box).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(T.panel), contentAlignment = Alignment.Center) {
         val b = img
         if (b != null) androidx.compose.foundation.Image(b, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else PIcon(if (f.isDirectory) "folder" else "details", if (f.isDirectory) T.accent else T.sub, if (box > 60.dp) 40.dp else 26.dp)
+        // no preview: the icon of its kind (music, document, archive …), not one sign for every file
+        else PIcon(if (f.isDirectory) "folder" else com.umutk.pulse.features.exKindIcon(f), T.accent, if (box > 60.dp) 40.dp else 26.dp)
     }
 }
 
@@ -547,8 +550,12 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
             }
             if (featured.isNotEmpty()) {
                 Text(tr("Latest files", "En yeni dosyalar"), color = T.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 14.dp, top = 7.dp, bottom = 2.dp))
+                // the row starts at the newest file: a file added while it was open would leave it scrolled one along, the first card cut at the edge
+                val featState = androidx.compose.foundation.lazy.rememberLazyListState()
+                LaunchedEffect(featured.firstOrNull()?.path) { featState.scrollToItem(0) }
                 androidx.compose.foundation.lazy.LazyRow(
                     Modifier.fillMaxWidth().height(126.dp),
+                    state = featState,
                     contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {

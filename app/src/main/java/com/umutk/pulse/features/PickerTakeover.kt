@@ -35,16 +35,25 @@ object PickerTakeover {
     fun autoOnce(c: Context) {
         val app = c.applicationContext
         val prefs = com.umutk.pulse.filesPrefs(app)
-        if (prefs.contains(KEY) || prefs.getBoolean("picker_takeover_auto_tried", false)) return
+        // on by default: turned on once (also for those who had it off before 2.7.5); after that only the switch changes it
+        if (prefs.getBoolean(DEFAULT_DONE, false) || (prefs.getBoolean(KEY, false) && saved(app).isNotEmpty())) return
+        if (busy) return
+        busy = true
         Thread {
             runCatching {
                 if (com.umutk.pulse.Shell.root == null) com.umutk.pulse.Shell.detectRoot()
                 if (com.umutk.pulse.Shell.root != true) return@runCatching
-                prefs.edit().putBoolean("picker_takeover_auto_tried", true).apply()
-                set(app, true)
+                if (set(app, true).isEmpty()) prefs.edit().putBoolean(DEFAULT_DONE, true).apply()
             }
+            busy = false
         }.start()
     }
+
+    @Volatile private var busy = false
+    private const val DEFAULT_DONE = "picker_takeover_default2"
+
+    /** The switch was used: from now on it alone decides (the default is not put back). */
+    fun chosen(c: Context) { com.umutk.pulse.filesPrefs(c).edit().putBoolean(DEFAULT_DONE, true).apply() }
 
     private fun requests(): List<Intent> = listOf(
         Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"),

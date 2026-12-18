@@ -34,7 +34,8 @@ internal object ArcThumbs {
 
     fun wants(name: String, size: Long): Boolean {
         val e = name.substringAfterLast('.', "").lowercase()
-        return (e in img && size in 1..40_000_000L) || (e in EX_VIDEO && size in 1..400_000_000L)
+        // pictures and videos, and the rest Files shows a preview for (PDF, documents, apps, songs, code), as files outside an archive
+        return (e in img && size in 1..40_000_000L) || (e in EX_VIDEO && size in 1..400_000_000L) || (canPreview(File(name)) && size in 1..60_000_000L)
     }
 
     suspend fun load(ctx: android.content.Context, arc: File, path: String, px: Int): ImageBitmap? {
@@ -47,6 +48,7 @@ internal object ArcThumbs {
                     val out = File(dir, Integer.toHexString(key.hashCode()) + "." + path.substringAfterLast('.', "bin"))
                     if (!out.isFile || out.length() == 0L) { if (!archiveExtractOne(arc, path, out)) return@runCatching null }
                     val e = out.extension.lowercase()
+                    if (e !in img && e !in EX_VIDEO) return@runCatching Thumbs.load(ctx, out)
                     val bmp = if (e in EX_VIDEO) {
                         val r = android.media.MediaMetadataRetriever()
                         try { r.setDataSource(out.path); r.getScaledFrameAtTime(1_000_000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, px, px) } finally { r.release() }

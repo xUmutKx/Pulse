@@ -102,6 +102,8 @@ object Cfg {
 open class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Pulse Files as every app's file picker: on by default with root (Files settings turns it off)
+        if (BuildConfig.ROOT_ALLOWED) com.umutk.pulse.features.PickerTakeover.autoOnce(this)
         if (com.umutk.pulse.StandaloneSetup.gate(this)) return
         // the system's own start screen stays until Pulse has composed its first frame (up to 2.5 s): the first draw waits, so there is no blank window in between
         if (this !is FilesActivity) run {
