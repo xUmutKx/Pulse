@@ -273,6 +273,8 @@ private fun Sidebar(root: File, dir: File, recent: Boolean, onRecent: () -> Unit
         Item("delete", tr("Trash", "Çöp"), false) { DesktopWindows.open("page:recycle", tr("Trash", "Çöp")) }
         Box(Modifier.padding(vertical = 6.dp).fillMaxWidth().height(1.dp).background(Color(0x1FFFFFFF)))
         Item("add", tr("Other Locations", "Diğer Konumlar"), false) { DesktopWindows.open("localsend", "LocalSend") }
+        // Nautilus' "Connect to Server": Files' Connect (SFTP, SMB, FTP, WebDAV, VNC, cloud folders, Google Photos, Telegram)
+        Item("globe", tr("Connect to Server", "Sunucuya Bağlan"), false) { DesktopWindows.open("page:connect", tr("Connect to Server", "Sunucuya Bağlan")) }
     }
 }
 
