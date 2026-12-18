@@ -56,6 +56,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -587,11 +589,13 @@ private fun CameraHubBody(back: () -> Unit) {
         }
     }
 
-    // the modes of the strip, in order, all of them on it; a swipe on the preview moves one step, the strip itself scrolls freely
+    // the modes of the strip (Pro, Photo, Video); a swipe on the preview moves one step, from a More mode it comes back to Photo
     fun stripModes(): List<CamMode> = CamMode.strip
     fun stepMode(dir: Int) {
         if (running || capture != null || busy != null) return
-        val order = stripModes(); val i = order.indexOf(mode).coerceAtLeast(0) + dir
+        val order = stripModes(); val at = order.indexOf(mode)
+        if (at < 0) { mode = CamMode.PHOTO; doubleFirst = null; return }
+        val i = at + dir
         if (i in order.indices) { mode = order[i]; doubleFirst = null }
     }
     fun volumeKey(up: Boolean) {
@@ -748,43 +752,31 @@ private fun CameraHubBody(back: () -> Unit) {
                 hyperSpeed, { hyperSpeed = it }, doubleMix, { doubleMix = it }, cam,
                 portraitFx, { portraitFx = it; prefs.edit().putInt("portrait_fx", it).apply() }, portraitLevel, { portraitLevel = it; prefs.edit().putInt("portrait_level", it).apply() })
 
-            // zoom stops (0.6×, 1×, 3×, 10× on a Galaxy, by what the camera offers)
+            // zoom stops (0.6×, 1×, 3×, 10× on a Galaxy, by what the camera offers); between or past the stops, the nearest lower stop shows the real zoom
             cam?.let { c ->
                 val stops = listOf(0.6f, 1f, 2f, 3f, 5f, 10f).filter { it >= c.zoom.lower - .05f && it <= c.zoom.upper + .05f }
                 if (stops.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center) {
-                    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).padding(3.dp)) {
-                        stops.forEach { z ->
-                            val on = abs(manual.zoom - z) < .05f
-                            Box(Modifier.size(38.dp).clip(CircleShape).background(if (on) Color(0x66000000) else Color.Transparent)
-                                .clickable { zoomTo(z.coerceIn(c.zoom.lower, c.zoom.upper)) }, contentAlignment = Alignment.Center) {
-                                Text(if (on) "${"%.1f".format(z).removeSuffix(".0")}×" else "%.1f".format(z).removeSuffix(".0"), color = if (on) Yellow else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    val z = manual.zoom
+                    val at = stops.indexOfLast { it <= z + .05f }.coerceAtLeast(0)
+                    fun fmt(v: Float) = String.format(java.util.Locale.US, "%.1f", v).removeSuffix(".0")
+                    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).padding(3.dp).animateContentSize()) {
+                        stops.forEachIndexed { i, s ->
+                            val on = i == at
+                            val label = if (on) (if (abs(z - s) < .05f) fmt(s) else fmt(z)) + "×" else fmt(s)
+                            Box(Modifier.height(38.dp).widthIn(min = 38.dp).clip(CircleShape).background(if (on) Color(0x66000000) else Color.Transparent)
+                                .clickable { zoomTo(s.coerceIn(c.zoom.lower, c.zoom.upper)) }.padding(horizontal = if (on) 6.dp else 0.dp), contentAlignment = Alignment.Center) {
+                                Text(label, color = if (on) Yellow else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             }
                         }
                     }
                 }
             }
 
-            // the mode strip
-            val strip = if (capture != null) emptyList() else listOf(CamMode.NIGHT, CamMode.PRO, CamMode.PHOTO, CamMode.VIDEO)
-            // Samsung-like: the chosen mode sits in the middle, a finger swipe on the strip (or the preview) moves to the next one
+            // the mode strip: Pro, Photo, Video, and More (the rest, in a popup); a More mode in use takes More's place, highlighted
             if (capture == null) {
-                val stripScroll = rememberScrollState()
-                val centers = remember { mutableStateMapOf<String, Float>() }
-                var stripW by remember { mutableIntStateOf(0) }
-                val half = with(LocalDensity.current) { (stripW / 2).toDp() }
-                LaunchedEffect(mode, stripW, centers[mode.name]) {
-                    val cx = centers[mode.name] ?: return@LaunchedEffect
-                    stripScroll.animateScrollTo((cx - stripW / 2f).roundToInt().coerceAtLeast(0))
-                }
-                Row(Modifier.fillMaxWidth().onSizeChanged { stripW = it.width }
-                    .horizontalScroll(stripScroll).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(half))
-                    stripModes().forEach { m ->
-                        Box(Modifier.onGloballyPositioned { centers[m.name] = it.positionInParent().x + it.size.width / 2f }) {
-                            ModeTab(m.label, mode == m) { if (!running) { mode = m; doubleFirst = null } }
-                        }
-                    }
-                    Spacer(Modifier.width(half))
+                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    stripModes().forEach { m -> ModeTab(m.label, mode == m) { if (!running) { mode = m; doubleFirst = null } } }
+                    ModeTab(if (mode.more) mode.label else tr("More", "Daha fazla"), mode.more) { if (!running) sheet = "more" }
                 }
             }
 
@@ -883,6 +875,25 @@ private fun CameraHubBody(back: () -> Unit) {
                     )),
                 )
                 CameraSettingsPage(tr("Camera settings", "Kamera ayarları"), sections) { sheet = null }
+            }
+            "more" -> Sheet({ sheet = null }) {
+                Text(tr("More", "Daha fazla"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 10.dp))
+                CamMode.moreModes.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+                        row.forEach { m ->
+                            val on = mode == m
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { mode = m; doubleFirst = null; sheet = null }.padding(vertical = 6.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally) {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(if (on) Yellow else Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
+                                    PIcon(m.icon, if (on) Color.Black else Color.White, 24.dp)
+                                }
+                                Text(m.label, color = if (on) Yellow else Color.White, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    modifier = Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp))
+                            }
+                        }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
             }
             "filters" -> Sheet({ sheet = null }) {
                 Text(tr("Filters", "Filtreler"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
