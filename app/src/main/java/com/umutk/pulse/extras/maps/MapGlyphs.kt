@@ -76,6 +76,8 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "market" -> { line(3f, 5f, 6f, 5f, 8f, 16f, 18f, 16f, 20f, 8f, 7f, 8f); circle(9f, 19.5f, 1.3f, true); circle(17f, 19.5f, 1.3f, true) }
             "atm" -> { rect(3f, 6f, 21f, 18f, 2f); circle(12f, 12f, 2.6f); line(6f, 9f, 6f, 9f); line(18f, 15f, 18f, 15f) }
             "parking" -> { rect(4f, 3f, 20f, 21f, 3f); line(9.5f, 17f, 9.5f, 7f, 13.5f, 7f); val path = Path(); path.moveTo(13.5f * u, 7f * u); path.cubicTo(17.5f * u, 7f * u, 17.5f * u, 13f * u, 13.5f * u, 13f * u); path.lineTo(9.5f * u, 13f * u); drawPath(path, tint, style = st) }
+            "home" -> { line(3f, 11.5f, 12f, 3.5f, 21f, 11.5f); line(5.5f, 9.5f, 5.5f, 20.5f, 18.5f, 20.5f, 18.5f, 9.5f); line(10f, 20.5f, 10f, 14.5f, 14f, 14.5f, 14f, 20.5f) }
+            "work" -> { rect(3f, 7.5f, 21f, 20f, 2f); line(9f, 7.5f, 9f, 4.5f, 15f, 4.5f, 15f, 7.5f); line(3f, 13f, 21f, 13f); line(12f, 12f, 12f, 14.5f) }
             "charge" -> { line(13f, 3f, 6f, 13f, 11.5f, 13f, 10f, 21f, 18f, 10f, 12.5f, 10f, 13f, 3f) }
             "hospital" -> { rect(4f, 4f, 20f, 20f, 3f); line(12f, 8f, 12f, 16f); line(8f, 12f, 16f, 12f) }
             "hotel" -> { line(3f, 6f, 3f, 19f); line(3f, 15f, 21f, 15f, 21f, 19f); line(3f, 12f, 21f, 12f, 21f, 15f); circle(7f, 9.5f, 1.6f, true); line(10f, 12f, 10f, 9f, 18f, 9f, 21f, 12f) }

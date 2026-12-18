@@ -757,6 +757,17 @@ fun MapsHub(back: () -> Unit) {
                 // what is near, as Google Maps has it: food, coffee, fuel, groceries, cash, parking, charging, hospital, hotels; a tap lists them nearest first
                 if (results.isEmpty() && place == null && route == null && !navigating && !searchFocused && !menu)
                     Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // home and work, as in Google Maps: one tap and the route is there; not set yet, a tap says how
+                        listOf("home" to tr("Home", "Ev"), "work" to tr("Work", "İş")).forEach { (id, n) ->
+                            val at = MapHomeWork.get(ctx, id)
+                            Row(Modifier.clip(RoundedCornerShape(50)).background(glass).clickable {
+                                if (at == null) saveMsg = tr("Open a place and tap the house or the bag on its card", "Bir yeri açıp kartındaki ev ya da çanta tuşuna dokun")
+                                else { place = at; routeTo(at) }
+                            }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                MapGlyph(id, if (at != null) T.accent else ink.copy(alpha = .85f), 16.dp)
+                                Text(n, color = ink, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
+                            }
+                        }
                         MapNearby.kinds.forEach { k ->
                             Row(Modifier.clip(RoundedCornerShape(50)).background(glass).clickable {
                                 val c = map?.cameraPosition?.target ?: return@clickable
@@ -876,6 +887,14 @@ fun MapsHub(back: () -> Unit) {
                             runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, p.name + "\n" + link), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, contentAlignment = Alignment.Center) { PIcon("share", ink, 20.dp) }
+                        // this place as home or work (a second tap takes it off)
+                        listOf("home", "work").forEach { id ->
+                            var isIt by remember(p) { mutableStateOf(MapHomeWork.isIt(ctx, id, p)) }
+                            Box(Modifier.size(36.dp).clickable {
+                                isIt = MapHomeWork.toggle(ctx, id, p)
+                                saveMsg = if (isIt) (if (id == "home") tr("Set as home", "Ev olarak kaydedildi") else tr("Set as work", "İş olarak kaydedildi")) else tr("Taken off", "Kaldırıldı")
+                            }, contentAlignment = Alignment.Center) { MapGlyph(id, if (isIt) T.accent else ink, 20.dp) }
+                        }
                         // gone, moved or wrong? an OpenStreetMap note at this spot: the map's data is OpenStreetMap's, so the fix is made there and every map gets it
                         Box(Modifier.size(36.dp).clickable {
                             runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}&layers=N")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
