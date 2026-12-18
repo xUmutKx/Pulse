@@ -1,6 +1,7 @@
 package com.umutk.pulse.extras.launcher
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,11 +40,11 @@ import com.umutk.pulse.tr
  * Linux Programs, About this system), each opening its own page in the same window, in the distribution's colours.
  */
 @Composable
-fun LinuxSettingsManager() {
+fun LinuxSettingsManager(start: String = "") {
     val ctx = LocalContext.current
     val look = LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali"
     val d = distro(look)
-    var page by remember { mutableStateOf("") }
+    var page by remember { mutableStateOf(start) }
     val bg = Color(0xFF1B1E24); val ink = Color(0xFFEDEDED); val dim = Color(0xFF9A9A9A); val tile = Color(0xFF262A32)
 
     @Composable fun Toggle(name: String, on: Boolean, set: (Boolean) -> Unit) {
@@ -62,7 +63,7 @@ fun LinuxSettingsManager() {
 
     class Tile(val id: String, val flat: String, val en: String, val trName: String, val enDesc: String, val trDesc: String)
     val tiles = listOf(
-        Tile("look", "settings", "Appearance", "Görünüm", "Style, icons, fonts", "Biçem, simgeler, yazı tipleri"),
+        Tile("look", "settings", "Appearance", "Görünüm", "Distribution, desktop, clock", "Dağıtım, masaüstü, saat"),
         Tile("desk", "pictures", "Desktop", "Masaüstü", "Wallpaper and icons", "Duvar kâğıdı ve simgeler"),
         Tile("panel", "desktop", "Panel", "Panel", "Desktop environment, panel and dock", "Masaüstü ortamı, panel ve dok"),
         Tile("ws", "apps", "Workspaces", "Çalışma alanları", "How many desktops", "Kaç masaüstü olacağı"),
@@ -86,8 +87,6 @@ fun LinuxSettingsManager() {
                             row.forEach { t ->
                                 Column(Modifier.weight(1f).padding(bottom = 8.dp).clip(RoundedCornerShape(8.dp)).background(tile).clickable {
                                     when (t.id) {
-                                        "look" -> openLinuxLauncherSettings(ctx)
-                                        "desk" -> LinuxDesk.wallPick = true
                                         "mouse" -> open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey"))
                                         "apps" -> open("linux:apps", tr("Linux Programs", "Linux Programları"))
                                         else -> page = t.id
@@ -102,6 +101,21 @@ fun LinuxSettingsManager() {
                         }
                     }
                 }
+                "look" -> {
+                    Text(tr("Distribution", "Dağıtım"), color = dim, fontSize = 13.sp)
+                    Row(Modifier.padding(top = 6.dp)) {
+                        listOf("kali" to "Kali", "debian" to "Debian", "ubuntu" to "Ubuntu", "linuxmint" to "Mint").forEach { (id, n) -> Btn(n, on = look == id) { switchLauncherLook(ctx, id) } }
+                    }
+                    Text(tr("Desktop environment", "Masaüstü ortamı"), color = dim, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
+                    Row(Modifier.padding(top = 6.dp)) { lxDesks(d).forEach { (k, n) -> Btn(n, on = lxDesk(d) == k) { setLxDesk(ctx, d, k) } } }
+                    Toggle(tr("24-hour clock", "24 saatlik saat"), LauncherPrefs.clock24) { LauncherPrefs.clock24 = it; LauncherPrefs.save(ctx) }
+                    Toggle(tr("Apps in windows", "Uygulamalar pencerede"), LauncherPrefs.windowedApps) { LauncherPrefs.windowedApps = it; LauncherPrefs.save(ctx) }
+                    Row(Modifier.padding(top = 8.dp)) {
+                        Btn(tr("Desktop and wallpaper", "Masaüstü ve duvar kağıdı")) { page = "desk" }
+                        Btn(tr("All launcher settings", "Tüm başlatıcı ayarları")) { openLinuxLauncherSettings(ctx) }
+                    }
+                }
+                "desk" -> LinuxDeskPage(look, d, ink, dim)
                 "panel" -> {
                     Text(tr("Desktop environment", "Masaüstü ortamı"), color = dim, fontSize = 13.sp)
                     Row(Modifier.padding(top = 6.dp)) { lxDesks(d).forEach { (k, n) -> Btn(n, on = lxDesk(d) == k) { setLxDesk(ctx, d, k) } } }
@@ -167,5 +181,58 @@ fun LinuxSettingsManager() {
     }
 }
 
-/** The launcher's own settings, from the Linux Settings Manager's Appearance tile. */
-private fun openLinuxLauncherSettings(ctx: android.content.Context) = openLauncherSettings(ctx)
+/** All of the launcher's settings, as a screen of their own (the windowed one is drawn as Windows' Personalization). */
+private fun openLinuxLauncherSettings(ctx: android.content.Context) {
+    runCatching { ctx.startActivity(android.content.Intent(ctx, LauncherSettingsActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+/**
+ * Xfce's Desktop settings, Background tab: the distribution's own wallpapers to pick from (Kali's dragons and the rest), a picture of the person's own,
+ * and how dark the wallpaper is. Each look keeps its own choice.
+ */
+@Composable
+private fun LinuxDeskPage(look: String, d: Distro, ink: Color, dim: Color) {
+    val ctx = LocalContext.current
+    val sel = LauncherPrefs.wallIndex(look)
+    val own = LauncherPrefs.wallFile.isNotEmpty() || LauncherPrefs.wallFileLand.isNotEmpty()
+    androidx.compose.runtime.LaunchedEffect(look) { for (i in 0 until LinuxWalls.count(look)) LinuxWalls.ensure(ctx, look, i, wide = false) }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) Thread {
+            runCatching {
+                val out = java.io.File(ctx.filesDir, "launcher_custom_wall_" + System.currentTimeMillis() + ".img")
+                ctx.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                val prev = LauncherPrefs.wallFile
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    LauncherPrefs.wallFile = out.path; LauncherPrefs.wallFileLand = ""; LauncherPrefs.save(ctx); PhoneWall.sync(ctx, look)
+                    if (prev.contains("launcher_custom_wall_") && prev != out.path) runCatching { java.io.File(prev).delete() }
+                }
+            }
+        }.start()
+    }
+    fun choose(i: Int) { LauncherPrefs.setWallIndex(look, i); LauncherPrefs.wallFileLand = ""; LauncherPrefs.save(ctx); PhoneWall.sync(ctx, look) }
+
+    Text(tr("Background", "Arka plan"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    Text(d.en, color = dim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+    (0 until LinuxWalls.count(look)).chunked(3).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { i ->
+                val bmp = remember(look, i, LinuxWalls.rev) { LinuxWalls.bitmap(ctx, look, false, 300, i) }
+                val on = !own && i == sel
+                Box(Modifier.weight(1f).height(150.dp).clip(RoundedCornerShape(6.dp)).background(d.fallback)
+                    .then(if (on) Modifier.border(3.dp, d.accent, RoundedCornerShape(6.dp)) else Modifier).clickable { choose(i) }) {
+                    if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                }
+            }
+            repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+    Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (own) d.accent else Color(0xFF2E3138)).clickable { pick.launch("image/*") }
+            .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(tr("Own picture…", "Kendi resmin…"), color = ink, fontSize = 13.sp) }
+        if (own) Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E3138)).clickable { choose(sel) }
+            .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(tr("Back to the distribution's", "Dağıtımınkine dön"), color = ink, fontSize = 13.sp) }
+    }
+    Text("${tr("Darken", "Karart")}: ${LauncherPrefs.wallDim}%", color = dim, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
+    androidx.compose.material3.Slider(LauncherPrefs.wallDim / 70f, { LauncherPrefs.wallDim = (it * 70).toInt() }, onValueChangeFinished = { LauncherPrefs.save(ctx) },
+        colors = androidx.compose.material3.SliderDefaults.colors(thumbColor = d.accent, activeTrackColor = d.accent))
+}

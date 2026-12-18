@@ -264,7 +264,10 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         }
         LxItem("home", tr("Show Desktop", "Masaüstünü göster"), "Ctrl+Alt+D") { onClose(); LinuxDesk.showDesktop(lookId) }
         LxSep()
-        LxItem("image", tr("Desktop Settings…", "Masaüstü ayarları…"), flat = "pictures") { onClose(); LinuxDesk.wallPick = true }
+        LxItem("image", tr("Desktop Settings…", "Masaüstü ayarları…"), flat = "pictures") {
+            onClose()
+            if (LauncherPrefs.windowedApps) DesktopWindows.open("linux:settings:desk", tr("Desktop", "Masaüstü")) else LinuxDesk.wallPick = true
+        }
         LxItem("tune", tr("Widgets…", "Pencere öğeleri…")) { onClose(); HomeSheetState.sheet = true }
         LxItem("settings", tr("Settings Manager", "Ayarlar yöneticisi"), flat = "settings") { onClose(); openLinuxSettings(ctx, lookId) }
         LxItem("pointer", tr("Mouse and Touchpad…", "Fare ve dokunmatik yüzey…")) { onClose(); DesktopWindows.open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey")) }
