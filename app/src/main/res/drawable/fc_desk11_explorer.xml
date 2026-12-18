@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- File Explorer: a yellow folder with a blue band (drawn for Pulse) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M4,11 A3,3 0 0 1 7,8 H18 L22,12 H41 A3,3 0 0 1 44,15 V37 A3,3 0 0 1 41,40 H7 A3,3 0 0 1 4,37 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="4" android:startY="8" android:endX="44" android:endY="40"><item android:offset="0.00" android:color="#FFFFC94D" /><item android:offset="1.00" android:color="#FFF2A20C" /></gradient></aapt:attr></path>
+    <path android:pathData="M7,16 H41 A3,3 0 0 1 44,19 V37 A3,3 0 0 1 41,40 H7 A3,3 0 0 1 4,37 V19 A3,3 0 0 1 7,16 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="4" android:startY="16" android:endX="44" android:endY="40"><item android:offset="0.00" android:color="#FFFFE07A" /><item android:offset="1.00" android:color="#FFFFB91F" /></gradient></aapt:attr></path>
+    <path android:pathData="M4,27 H44 V33 H4 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="4" android:startY="27" android:endX="44" android:endY="33"><item android:offset="0.00" android:color="#FF2B9BFF" /><item android:offset="1.00" android:color="#FF0B5FD8" /></gradient></aapt:attr></path>
+</vector>

@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.launcher
 
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.layout.layout
 import com.umutk.pulse.Look
 import com.umutk.pulse.tr
@@ -356,8 +357,14 @@ private fun TaskView() {
     val wins = DesktopWindows.list.toList().sortedByDescending { it.z }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { LauncherSession.taskViewOpen = false; LauncherSession.altTabIdx = -1 },
         contentAlignment = Alignment.Center) {
-        if (wins.isEmpty()) Text(tr("No open windows", "Açık pencere yok"), color = Color.White, fontSize = 16.sp)
-        else androidx.compose.foundation.layout.FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        // the phone's apps used last, under the desktop's own windows: Task View stands in for the phone's recent apps screen too
+        val phone by androidx.compose.runtime.produceState(emptyList<PhoneRecent>(), LauncherSession.taskViewOpen) {
+            value = if (LauncherSession.taskViewOpen) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { recentPhoneApps(ctx) } else emptyList()
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        if (wins.isEmpty() && phone.isEmpty()) Text(tr("No open windows", "Açık pencere yok"), color = Color.White, fontSize = 16.sp)
+        if (wins.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             wins.forEachIndexed { wi, w ->
                 Column(Modifier.width(150.dp).height(100.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2B2B2B)).border(if (wi == alt) 3.dp else 1.dp, if (wi == alt) Look.accent else Color.White.copy(alpha = .25f), RoundedCornerShape(8.dp))
                     .clickable { w.min = false; DesktopWindows.front(w); LauncherSession.taskViewOpen = false }.padding(10.dp), verticalArrangement = Arrangement.SpaceBetween) {
@@ -369,5 +376,45 @@ private fun TaskView() {
                 }
             }
         }
+        if (phone.isNotEmpty() && alt < 0) {
+            Text(tr("Recent apps", "Son uygulamalar"), color = Color.White.copy(alpha = .8f), fontSize = 13.sp, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+            Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                phone.forEach { r ->
+                    Column(Modifier.width(84.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF2B2B2B)).border(1.dp, Color.White.copy(alpha = .25f), RoundedCornerShape(8.dp))
+                        .clickable {
+                            LauncherSession.taskViewOpen = false
+                            ctx.packageManager.getLaunchIntentForPackage(r.pkg)?.let { i -> runCatching { ctx.startActivity(i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                        }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        if (r.icon != null) androidx.compose.foundation.Image(r.icon, null, Modifier.size(40.dp)) else Box(Modifier.size(40.dp))
+                        Text(r.label, color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                    }
+                }
+            }
+        }
+        }
     }
 }
+
+internal class PhoneRecent(val pkg: String, val label: String, val icon: androidx.compose.ui.graphics.ImageBitmap?)
+
+/** The phone's apps used in the last hours, newest first (needs the usage access; without it, none). The system's own recent apps list is closed to other apps. */
+internal fun recentPhoneApps(ctx: android.content.Context): List<PhoneRecent> = runCatching {
+    val ops = ctx.getSystemService(android.content.Context.APP_OPS_SERVICE) as android.app.AppOpsManager
+    val mode = if (android.os.Build.VERSION.SDK_INT >= 29) ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), ctx.packageName)
+        else @Suppress("DEPRECATION") ops.checkOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), ctx.packageName)
+    if (mode != android.app.AppOpsManager.MODE_ALLOWED) return@runCatching emptyList()
+    val usm = ctx.getSystemService(android.content.Context.USAGE_STATS_SERVICE) as android.app.usage.UsageStatsManager
+    val now = System.currentTimeMillis(); val from = now - 6 * 3600_000L
+    val pm = ctx.packageManager
+    val homes = pm.queryIntentActivities(android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName }.toSet()
+    usm.queryUsageStats(android.app.usage.UsageStatsManager.INTERVAL_BEST, from, now)
+        .filter { it.lastTimeUsed >= from && it.totalTimeInForeground > 0 && it.packageName != ctx.packageName && it.packageName !in homes && !it.packageName.contains("systemui") }
+        .groupBy { it.packageName }.map { (k, v) -> k to v.maxOf { it.lastTimeUsed } }
+        .sortedByDescending { it.second }
+        .filter { pm.getLaunchIntentForPackage(it.first) != null }
+        .take(12)
+        .map { (pkg, _) ->
+            val ai = pm.getApplicationInfo(pkg, 0)
+            PhoneRecent(pkg, pm.getApplicationLabel(ai).toString(), runCatching { pm.getApplicationIcon(ai).toBitmap(96, 96).asImageBitmap() }.getOrNull())
+        }
+}.getOrDefault(emptyList())

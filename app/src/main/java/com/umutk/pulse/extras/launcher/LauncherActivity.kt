@@ -103,6 +103,7 @@ class LauncherActivity : ComponentActivity() {
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
         setContent {
             PcModeKeeper(this@LauncherActivity)
+            PhoneWallKeeper(this@LauncherActivity)
             // the Material and AMOLED looks are Supernova's home: Pulse's window stays black behind it
             // Supernova picked while this screen shows (from the launcher's own settings): it opens now, not only on the next return home
             if (SupernovaHome.on(LauncherPrefs.look)) { androidx.compose.runtime.LaunchedEffect(LauncherPrefs.look) { SupernovaHome.open(this@LauncherActivity) }
@@ -139,13 +140,13 @@ class LauncherActivity : ComponentActivity() {
                     val win = th.id in com.umutk.pulse.loginLooks
                     // now and then a surprise first on a Windows desktop: the BIOS screen of an old PC, very rarely a fake blue screen (stage -1)
                     val egg = remember { if (force == 1 && win) 1 else if (force == 2) 0 else if (win && LauncherPrefs.bootScreen && LauncherPrefs.bootEggs) BootEggs.roll() else 0 }
-                    fun afterBoot() = if ((win || look.id in LINUX_LOOKS) && LauncherPrefs.loginScreen) 1 else 2
+                    fun afterBoot() = if ((win || look.id in LINUX_LOOKS) && (LauncherPrefs.loginScreen || com.umutk.pulse.LoginPass.isSet(this@LauncherActivity))) 1 else 2
                     var stage by remember { mutableIntStateOf(if (force == 2 && win) 1 else if (egg != 0) -1 else if (LauncherPrefs.bootScreen) 0 else afterBoot()) }
                     when (stage) {
                         -1 -> if (egg == 2) BsodScreen(th.id) { stage = if (LauncherPrefs.bootScreen) 0 else afterBoot() }
                             else BiosScreen { stage = if (LauncherPrefs.bootScreen) 0 else afterBoot() }
                         0 -> if (win) com.umutk.pulse.Splash(th) { stage = afterBoot() } else if (look.id in LINUX_LOOKS) LinuxBoot(look.id) { stage = afterBoot() } else if (look.id == "terminal") TerminalBoot { stage = 2 } else WinPhoneBoot { stage = 2 }
-                        1 -> if (look.id in LINUX_LOOKS) LinuxGreeter(look.id) { stage = 2 } else com.umutk.pulse.LoginScreen(th) { stage = 2 }
+                        1 -> if (look.id in LINUX_LOOKS) LinuxGreeter(look.id) { stage = 2 } else com.umutk.pulse.LoginScreen(th, rememberLookBackdrop(look.id)) { stage = 2 }
                         else -> LaunchedEffect(Unit) { LauncherSession.booted = true; LauncherSounds.startup(this@LauncherActivity, th.id) }
                     }
                 } else LaunchedEffect(Unit) { if (!LauncherSession.booted) LauncherSounds.startup(this@LauncherActivity, th.id); LauncherSession.booted = true }
@@ -181,6 +182,8 @@ class LauncherActivity : ComponentActivity() {
         // the Windows key taken by the accessibility service (before the phone's own launcher could answer it): -1 the key alone (Start), else a letter with it
         // PC mode: the screen went off, the desktop comes back locked
         if (intent.getBooleanExtra("pclock", false)) { intent.removeExtra("pclock"); PcMode.load(this); PcMode.onIntent(LauncherPrefs.look); return }
+        // the phone's recent apps screen came up (PcMode.onWindow): the look's Task View takes its place
+        if (intent.getBooleanExtra("taskview", false)) { intent.removeExtra("taskview"); LauncherSession.startOpen = false; LauncherSession.taskViewOpen = true; return }
         if (intent.hasExtra("winkey")) { winKey(intent.getIntExtra("winkey", -1)); intent.removeExtra("winkey"); return }
         // the Windows key of a keyboard makes the phone send the home intent: when Pulse is the home app, that is the Start menu (not "go home"), as on a PC
         val modern = LauncherPrefs.look == "win11" || LauncherPrefs.look == "win10" || LauncherPrefs.look == "win10black"

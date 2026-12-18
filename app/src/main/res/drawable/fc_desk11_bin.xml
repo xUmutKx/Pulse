@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Recycle Bin: a see-through grey-blue bin with its lid (drawn for Pulse) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:pathData="M10,14 H38 L35.2,42.2 A2.4,2.4 0 0 1 32.8,44.4 H15.2 A2.4,2.4 0 0 1 12.8,42.2 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="10" android:startY="14" android:endX="38" android:endY="44"><item android:offset="0.00" android:color="#E6E8F1FA" /><item android:offset="1.00" android:color="#D9AFC3D6" /></gradient></aapt:attr></path>
+    <path android:fillColor="#40000000" android:pathData="M10,14 H38 L37.6,18 H10.4 Z" />
+    <path android:fillColor="#9978909F" android:pathData="M17.2,19 H18.8 L19.6,39.5 H18 Z M23.2,19 H24.8 V39.5 H23.2 Z M29.2,19 H30.8 L30,39.5 H28.4 Z" />
+    <path android:pathData="M9,9 H39 A2,2 0 0 1 41,11 V12.4 A2,2 0 0 1 39,14.4 H9 A2,2 0 0 1 7,12.4 V11 A2,2 0 0 1 9,9 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="7" android:startY="9" android:endX="41" android:endY="14"><item android:offset="0.00" android:color="#FFDCE5EE" /><item android:offset="1.00" android:color="#FF9DB0C2" /></gradient></aapt:attr></path>
+    <path android:pathData="M20.6,5.6 H27.4 A1.6,1.6 0 0 1 29,7.199999999999999 V8.0 A1.6,1.6 0 0 1 27.4,9.6 H20.6 A1.6,1.6 0 0 1 19,8.0 V7.199999999999999 A1.6,1.6 0 0 1 20.6,5.6 Z"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="19" android:startY="5.6" android:endX="29" android:endY="9.6"><item android:offset="0.00" android:color="#FFC4D1DD" /><item android:offset="1.00" android:color="#FF8EA1B3" /></gradient></aapt:attr></path>
+</vector>
