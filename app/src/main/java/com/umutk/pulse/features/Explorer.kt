@@ -1819,6 +1819,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         zipJobs.forEach { ZipProgressLine(it) }
         FileJobLines()
         if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp)
+        if (rootErr == StorageFuse.message() && Shell.root == true) Text(tr("Repair", "Onar"), color = T.accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 6.dp).clip(RoundedCornerShape(8.dp)).clickable { scope.launch(Dispatchers.IO) { StorageFuse.repair(ctx) } }.padding(horizontal = 12.dp, vertical = 6.dp))
         if (shown.isEmpty() && listingReady && arcFile == null) Text(if (recentView) "No recent files" else if (RootFs.needsRoot(here) && (!canRoot || Shell.root != true)) tr("Root is needed to list this folder", "Bu klasörü listelemek için root gerekir") else if (rootErr.isNotEmpty()) rootErr else "No files here", color = T.sub, fontSize = 13.sp)
         val item: @Composable (File) -> Unit = { f ->
             val grid = gridNow
@@ -2569,8 +2570,35 @@ private class RootFile(path: String, private val dir: Boolean, private val size:
 
 private fun exRootList(dir: File, onError: (String) -> Unit = {}): List<File> = when (val r = RootFs.list(dir)) {
     is RootFs.Result.Ok -> r.entries.map { RootFile(File(dir, it.name).path, it.dir, it.size, it.mtime) }
-    is RootFs.Result.Failed -> { onError(r.msg); emptyList() }
+    is RootFs.Result.Failed -> {
+        // "Transport endpoint is not connected": the storage service (FUSE) behind /storage/emulated died; root still reads the same folder from /data/media
+        val back = StorageFuse.backing(dir.path)
+        val alt = if (back != null && Shell.root == true) RootFs.list(File(back)) as? RootFs.Result.Ok else null
+        if (alt != null) alt.entries.map { RootFile(File(dir, it.name).path, it.dir, it.size, it.mtime) }
+        else { onError(if (StorageFuse.isBroken(r.msg)) StorageFuse.message() else r.msg); emptyList() }
+    }
     RootFs.Result.NoRoot -> emptyList()
+}
+
+/** The storage service of Android (MediaProvider's FUSE) serves /storage/emulated; when it dies every read there fails with ENOTCONN. */
+internal object StorageFuse {
+    fun isBroken(msg: String) = msg.contains("Transport endpoint", true) || msg.contains("ENOTCONN", true)
+    fun message() = tr("Storage connection lost (Android's media service stopped)", "Depolama bağlantısı koptu (Android medya servisi durdu)")
+    /** /storage/emulated/N/... and /sdcard/... as the real folder under /data/media, readable through root. */
+    fun backing(p: String): String? {
+        Regex("^/storage/emulated/(\\d+)(/.*)?$").find(p)?.let { return "/data/media/" + it.groupValues[1] + it.groupValues[2] }
+        Regex("^/(?:sdcard|storage/self/primary)(/.*)?$").find(p)?.let { return "/data/media/0" + it.groupValues[1] }
+        return null
+    }
+    /** True when Pulse itself cannot read the storage root any more. */
+    fun brokenNow(): Boolean = runCatching { android.system.Os.stat("/storage/emulated/0"); false }.getOrElse { e -> (e as? android.system.ErrnoException)?.errno == android.system.OsConstants.ENOTCONN || isBroken(e.message.orEmpty()) }
+    /** Root: restart the media service so the storage mounts again, then restart Pulse so its view of the storage is fresh. */
+    fun repair(ctx: Context) {
+        Shell.runRoot("for p in com.google.android.providers.media.module com.android.providers.media.module com.android.providers.media; do pm path \$p >/dev/null 2>&1 && am force-stop \$p; done; sleep 1; content query --uri content://media/external/file --projection _id --where \"_id=0\" >/dev/null 2>&1")
+        val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        if (i != null) ctx.startActivity(i)
+        android.os.Process.killProcess(android.os.Process.myPid())
+    }
 }
 
 /** Counts one more visit to [p] ("path|count" lines) and returns the list. */
