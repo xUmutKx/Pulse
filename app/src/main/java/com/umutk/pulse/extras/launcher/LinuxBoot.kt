@@ -69,6 +69,7 @@ internal fun LinuxBoot(lookId: String, onDone: () -> Unit) {
     if (ubuntuGnome(lookId)) { UbuntuPlymouth(onDone); return }
     val ctx = LocalContext.current
     when {
+        isDebGnome(lookId) -> DebianPlymouth(onDone)
         lookId == "kali" && KaliArt.bitmap(ctx, "plymouth/kali-logo.png") != null -> KaliPlymouth(onDone)
         lookId in LINUX_LOOKS && FlatRemix.bitmap(ctx, lookId) != null -> DistroPlymouth(distro(lookId), onDone)
         else -> TerminalBoot(onDone)
@@ -146,9 +147,10 @@ private fun KaliPlymouth(onDone: () -> Unit) {
  * the light top bar with the host, the clock as "18 Dec, 13:58" and power, the user picture and the password box in the middle). Also the lock screen.
  */
 @Composable
-internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
+internal fun LinuxGreeter(lookId: String, lock: Boolean = false, onUnlock: () -> Unit) {
     if (lookId == "linuxmint") { MintGreeter(lock = LauncherSession.lockOpen && !MintSession.logout, onUnlock = onUnlock); return }
     if (ubuntuGnome(lookId)) { UbuntuGreeter(onUnlock); return }
+    if (isDebGnome(lookId)) { DebianGdm(lock, onUnlock); return }
     val ctx = LocalContext.current
     val d = distro(lookId)
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE

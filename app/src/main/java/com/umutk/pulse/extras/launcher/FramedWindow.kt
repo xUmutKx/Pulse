@@ -61,8 +61,11 @@ internal fun frameSkin(look: String): WinSkin = when (look) {
         Color(0xFF111318), Color(0xFF181A20), Color(0xFF23262E), Color(0xFFE6E8EE), Color(0xFF8A93A6), Color(0xFF1F3A66), Color.White, Color(0xFF367BF0))
     else WinSkin("kde", SolidColor(Color(0xFF1F2530)), Color(0xFFE6E8EE), Color(0xFF1F2530), 1.dp, 5.dp,
         Color(0xFF14181F), Color(0xFF1A1F28), Color(0xFF232A36), Color(0xFFE6E8EE), Color(0xFF8A93A6), Color(0xFF243A5E), Color.White, Color(0xFF367BF0))
-    // Debian, Xfce's Greybird dark: a slim bar, the title at the left, small square glyph buttons
-    "debian" -> WinSkin("xfce", SolidColor(Color(0xFF2E3440)), Color(0xFFE8ECF2), Color(0xFF2E3440), 1.dp, 4.dp,
+    // Debian on GNOME (its default): libadwaita's dark headerbar, the title in the middle, round grey buttons
+    "debian" -> if (debGnome()) WinSkin("gnome", SolidColor(Adw.headerbar), Adw.ink, Adw.headerbar, 0.dp, 12.dp,
+        Adw.view, Adw.headerbar, Adw.button, Adw.ink, Color(0xFFAAAAAA), Color(0xFF26456E), Color.White, Adw.accent)
+    // Debian on Xfce, Greybird dark: a slim bar, the title at the left, small square glyph buttons
+    else WinSkin("xfce", SolidColor(Color(0xFF2E3440)), Color(0xFFE8ECF2), Color(0xFF2E3440), 1.dp, 4.dp,
         Color(0xFF1E232C), Color(0xFF242A34), Color(0xFF2C333F), Color(0xFFE8ECF2), Color(0xFF8E98A8), Color(0xFF2E4A66), Color.White, Color(0xFF4AA3F0))
     // Linux Mint, Cinnamon's Mint-Y dark: the title at the left, plain glyphs, the close button a mint-green disc
     "linuxmint" -> WinSkin("mint", SolidColor(Color(0xFF2F2F2F)), Color(0xFFEDEDED), Color(0xFF2F2F2F), 1.dp, 6.dp,
