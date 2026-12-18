@@ -146,6 +146,7 @@ private fun KaliPlymouth(onDone: () -> Unit) {
  */
 @Composable
 internal fun LinuxGreeter(lookId: String, onUnlock: () -> Unit) {
+    if (lookId == "linuxmint") { MintGreeter(lock = LauncherSession.lockOpen && !MintSession.logout, onUnlock = onUnlock); return }
     val ctx = LocalContext.current
     val d = distro(lookId)
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
