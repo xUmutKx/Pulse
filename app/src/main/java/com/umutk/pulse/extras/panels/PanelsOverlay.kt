@@ -139,11 +139,18 @@ private fun rememberShow(closing: MutableState<Boolean>, onGone: () -> Unit): An
     }
     LaunchedEffect(Unit) {
         if (PanelsCfg.anim == "none") return@LaunchedEffect
-        val pulled = PanelsDrag.following
-        if (pulled) androidx.compose.runtime.snapshotFlow { PanelsDrag.following }.first { !it }
+        // a pull let go before this window drew its first frame still counts as a pull (it opened fully after being pushed back shut)
+        val pulled = PanelsDrag.following || (!PanelsDrag.open && android.os.SystemClock.uptimeMillis() - PanelsDrag.startedAt < 2000)
+        if (PanelsDrag.following) androidx.compose.runtime.snapshotFlow { PanelsDrag.following }.first { !it }
         if (!pulled || PanelsDrag.open) p.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 380f)) else closing.value = true
     }
-    LaunchedEffect(closing.value) { if (closing.value) { p.animateTo(0f, tween((ms * .8f).toInt(), easing = FastOutSlowInEasing)); onGone() } }
+    // the window always goes once it is closing: a drag that touched the panel during the slide stopped the animation, onGone never came, and the
+    // invisible window kept every touch on the screen until the panel was opened and shut again
+    LaunchedEffect(closing.value) {
+        if (!closing.value) return@LaunchedEffect
+        kotlinx.coroutines.withTimeoutOrNull(ms + 400L) { runCatching { p.animateTo(0f, tween((ms * .8f).toInt(), easing = FastOutSlowInEasing)) } }
+        onGone()
+    }
     return p
 }
 
@@ -165,11 +172,12 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
     val outSign = if (side == "left") -1f else 1f
     val pushBack = remember(side) { object : androidx.compose.ui.input.nestedscroll.NestedScrollConnection {
         override fun onPostScroll(consumed: androidx.compose.ui.geometry.Offset, available: androidx.compose.ui.geometry.Offset, source: androidx.compose.ui.input.nestedscroll.NestedScrollSource): androidx.compose.ui.geometry.Offset {
-            if (side == "bottom" || available.x * outSign <= 0f && show.value >= 1f) return androidx.compose.ui.geometry.Offset.Zero
+            if (closing.value || side == "bottom" || available.x * outSign <= 0f && show.value >= 1f) return androidx.compose.ui.geometry.Offset.Zero
             dragScope.launch { show.snapTo((show.value - available.x * outSign / wPx).coerceIn(0f, 1f)) }
             return androidx.compose.ui.geometry.Offset(available.x, 0f)
         }
         override suspend fun onPreFling(available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            if (closing.value) return available
             if (show.value < 1f) { if (show.value < .7f || available.x * outSign > 1200f) close() else show.animateTo(1f); return available }
             return androidx.compose.ui.unit.Velocity.Zero
         }
@@ -181,15 +189,15 @@ internal fun PanelsUi(c: Context, side: String, closing: MutableState<Boolean>, 
             // the bottom panel closes when pulled down past a third of its height
             val hPx = size.height * .45f
             detectVerticalDragGestures(
-                onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
-                onDragCancel = { dragScope.launch { show.animateTo(1f) } },
-            ) { ch, d -> ch.consume(); dragScope.launch { show.snapTo((show.value - d / hPx).coerceIn(0f, 1f)) } }
+                onDragEnd = { if (!closing.value) dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
+                onDragCancel = { if (!closing.value) dragScope.launch { show.animateTo(1f) } },
+            ) { ch, d -> ch.consume(); if (!closing.value) dragScope.launch { show.snapTo((show.value - d / hPx).coerceIn(0f, 1f)) } }
         } else Modifier.pointerInput(side) {
             val out = if (side == "left") -1f else 1f
             detectHorizontalDragGestures(
-                onDragEnd = { dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
-                onDragCancel = { dragScope.launch { show.animateTo(1f) } },
-            ) { ch, d -> ch.consume(); dragScope.launch { show.snapTo((show.value - d * out / wPx).coerceIn(0f, 1f)) } }
+                onDragEnd = { if (!closing.value) dragScope.launch { if (show.value < .7f) close() else show.animateTo(1f) } },
+                onDragCancel = { if (!closing.value) dragScope.launch { show.animateTo(1f) } },
+            ) { ch, d -> ch.consume(); if (!closing.value) dragScope.launch { show.snapTo((show.value - d * out / wPx).coerceIn(0f, 1f)) } }
         })
         .clickable(remember { MutableInteractionSource() }, null) { close() }) {
         if (panels.isEmpty()) return@Box
@@ -708,7 +716,8 @@ internal object PanelsDrag {
     var following by androidx.compose.runtime.mutableStateOf(false)
     var progress by androidx.compose.runtime.mutableFloatStateOf(0f)
     var open by androidx.compose.runtime.mutableStateOf(true)
-    fun start() { progress = 0f; open = true; following = true }
+    var startedAt = 0L
+    fun start() { progress = 0f; open = true; following = true; startedAt = android.os.SystemClock.uptimeMillis() }
     fun release(stay: Boolean) { open = stay; following = false }
 }
 

@@ -334,8 +334,9 @@ class PanelsService : AccessibilityService() {
             setOnKeyListener { _, code, ev -> if (code == KeyEvent.KEYCODE_BACK) { if (ev.action == KeyEvent.ACTION_UP) closeOverlay(true); true } else false }
             setContent {
                 androidx.compose.runtime.CompositionLocalProvider(androidx.activity.compose.LocalOnBackPressedDispatcherOwner provides o) {
-                    if (kind == "recents") RecentsUi(this@PanelsService, closing) { removeOverlay() }
-                    else PanelsUi(this@PanelsService, side, closing) { removeOverlay() }
+                    // only this window: a late "gone" from an old window must not take away the one opened after it
+                    if (kind == "recents") RecentsUi(this@PanelsService, closing) { if (overlay === this@apply) removeOverlay() }
+                    else PanelsUi(this@PanelsService, side, closing) { if (overlay === this@apply) removeOverlay() }
                 }
             }
         }
