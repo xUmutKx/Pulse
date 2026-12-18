@@ -311,7 +311,7 @@ class SupernovaPopupMenu(
         pendingRows.clear()
         rows.forEach { (label, icon, onClick) ->
             val hold = holds[onClick]
-            if (actionIcons) addActionIcon(label, icon, onClick)
+            if (actionIcons) addActionIcon(label, icon, onClick, hold)
             else content.addView(buildRow(label, iconView(icon, context.dp(20)), sub = false, onClick).also { v ->
                 if (hold != null) v.setOnLongClickListener { dismiss(); hold(); true }
             })
@@ -346,7 +346,7 @@ class SupernovaPopupMenu(
 
     // An action as an icon alone: its name is its tooltip (held) and what a
     // screen reader says.
-    private fun addActionIcon(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit) {
+    private fun addActionIcon(label: CharSequence, @DrawableRes icon: Int, onClick: () -> Unit, hold: (() -> Unit)? = null) {
         val strip = actionStrip?.takeIf { it.childCount < ACTION_ICONS_PER_ROW } ?: LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -377,6 +377,13 @@ class SupernovaPopupMenu(
             setOnClickListener {
                 dismiss()
                 onClick()
+            }
+            // Pulse: a held icon does its second thing (Remove held: uninstall), in place of the tooltip
+            if (hold != null) setOnLongClickListener { v ->
+                v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                dismiss()
+                hold()
+                true
             }
             layoutParams = LinearLayout.LayoutParams(context.dp(ACTION_ICON_DP), context.dp(ACTION_ICON_DP))
         }
