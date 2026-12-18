@@ -55,6 +55,9 @@ object PulseBridge {
 
     fun openLauncherSettings(c: Context): Boolean = call("openLauncherSettings", arrayOf(CTX), c) as? Boolean ?: false
 
+    /** Pulse's default wallpaper back on the phone. False without Pulse. */
+    fun useDefaultWallpaper(c: Context): Boolean = call("useDefaultWallpaper", arrayOf(CTX), c) as? Boolean ?: false
+
     // The games Game Hub holds, which the drawer leaves out. Read off the main thread and kept; the set object changes only when
     // its contents do, so the drawer's memo (compared by identity) re-sorts only then.
     @Volatile var games: Set<String> = emptySet()

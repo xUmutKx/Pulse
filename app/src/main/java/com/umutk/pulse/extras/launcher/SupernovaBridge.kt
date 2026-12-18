@@ -91,6 +91,9 @@ object SupernovaBridge {
         c.startActivity(Intent(c, LauncherSettingsActivity::class.java).putExtra("looks", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
     }.getOrDefault(false)
 
+    /** Supernova's Wallpapers menu: Pulse's default picture (the dark mountain) goes back on the phone. */
+    fun useDefaultWallpaper(c: Context): Boolean = runCatching { LauncherPrefs.load(c); PhoneWall.useDefault(c, LauncherPrefs.look); true }.getOrDefault(false)
+
     fun openLauncherSettings(c: Context): Boolean = runCatching {
         c.startActivity(Intent(c, LauncherSettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
     }.getOrDefault(false)

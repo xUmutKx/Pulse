@@ -133,9 +133,13 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
         // the looks themselves, as pictures of their home screens, at the top: one tap switches the launcher (no dialog to find first)
         if (cat.isEmpty()) {
             var curLook by remember { mutableStateOf(LauncherPrefs.look) }
+            val inWindow = LocalDesktopWin.current != null
             LookGroups(curLook) { pick ->
                 if (pick != LauncherPrefs.look) switchLauncherLook(ctx, pick) else PhoneWall.sync(ctx, pick)
                 curLook = LauncherPrefs.look
+                // the whole look shows at once: the launcher opens with it (only the phone's wallpaper changed before, and the launcher had to be opened by hand);
+                // inside the launcher's own desktop window the screen behind already redraws in the new look
+                if (!inWindow) runCatching { ctx.startActivity(Intent(ctx, LauncherActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) }
             }
         }
         // to try the launcher as it is: starts its own screen (the home screen itself is only ever the default home app)
@@ -190,6 +194,8 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             ValueRow("image", tr("Custom wallpaper (turned phone)", "Kendi duvar kağıdın (yatay)"), if (LauncherPrefs.wallFileLand.isNotEmpty()) tr("On", "Açık") else "") { pickOwnLand.launch("image/*") }
             if (LauncherPrefs.wallFileLand.isNotEmpty()) ValueRow("close", tr("Remove the turned-phone picture", "Yatay resmi kaldır"), "") { LauncherPrefs.wallFileLand = ""; save() }
             if (LauncherPrefs.wallFile.isNotEmpty()) ValueRow("close", tr("Use the look's own wallpaper", "Görünümün kendi duvar kağıdını kullan"), "") { LauncherPrefs.wallFile = ""; save() }
+            // Supernova's default picture (the dark mountain): back on the phone at once, over a picture the person had chosen
+            if (isSupernovaLook(cur.id)) ValueRow("image", tr("Default wallpaper", "Varsayılan duvar kağıdı"), "") { PhoneWall.useDefault(ctx, cur.id) }
             // while Pulse is the home app its picture is the phone's wallpaper too (the recent apps show it); the phone's own comes back when Pulse is not the home app
             var phoneSync by remember { mutableStateOf(PhoneWall.enabled(ctx)) }
             SwitchLine("image", tr("Phone wallpaper follows the launcher", "Telefon duvar kağıdı launcher'ı izlesin"), phoneSync) { phoneSync = it; PhoneWall.setEnabled(ctx, it) }

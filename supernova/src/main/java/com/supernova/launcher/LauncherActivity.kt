@@ -5430,14 +5430,17 @@ class LauncherActivity :
         if (label.maxLines != wanted) label.maxLines = wanted
     }
 
-    // Wallpapers: the installed wallpaper apps, or an image from any folder.
+    // Wallpapers: the installed wallpaper apps, an image from any folder, or (inside Pulse) Pulse's default picture.
     private fun showWallpaperSources() {
-        val sources = arrayOf(getString(R.string.wallpaper_apps), getString(R.string.wallpaper_from_files))
+        val sources = listOfNotNull(getString(R.string.wallpaper_apps), getString(R.string.wallpaper_from_files),
+            getString(R.string.wallpaper_pulse_default).takeIf { PulseBridge.present }).toTypedArray()
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.home_action_wallpaper)
             .setItems(sources) { _, which ->
                 if (which == 0) {
                     runLogged("open wallpaper picker") { startActivity(Intent(Intent.ACTION_SET_WALLPAPER)) }
+                } else if (which == 2) {
+                    runLogged("pulse default wallpaper") { PulseBridge.useDefaultWallpaper(this) }
                 } else {
                     runLogged("open wallpaper file picker") { pickWallpaperFileLauncher.launch(arrayOf("image/*")) }
                         .onFailure { Toast.makeText(this, R.string.launch_failed, Toast.LENGTH_SHORT).show() }
