@@ -229,9 +229,28 @@ private val KALI_GROUPS: List<Pair<String, List<KTool>>> by lazy { listOf(
     ),
 ) }
 
-/** Kali's tools menu as an app: the numbered groups on the left, the tools of a group, and a terminal that runs the picked one. */
+/**
+ * Kali's tools as an app: the real tools of Kali's menu (each put in the Linux environment the first time and run in a terminal window), or the
+ * quick tools that run at once without setting anything up.
+ */
 @Composable
 fun KaliToolsApp() {
+    val d = dcol()
+    var quick by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
+        Row(Modifier.fillMaxWidth().background(Color(0xFF151A22)).padding(horizontal = 6.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            listOf(false to tr("Kali tools", "Kali araçları"), true to tr("Quick tools", "Hızlı araçlar")).forEach { (q, label) ->
+                Text(label, color = if (q == quick) Color.White else d.sub, fontSize = 12.sp,
+                    modifier = Modifier.clip(RoundedCornerShape(3.dp)).background(if (q == quick) d.accent.copy(alpha = .4f) else Color.Transparent).clickable { quick = q }.padding(horizontal = 10.dp, vertical = 5.dp))
+            }
+        }
+        Box(Modifier.weight(1f).fillMaxWidth()) { if (quick) KaliQuickTools() else KaliMenuTools(d) }
+    }
+}
+
+/** The quick tools: the numbered groups on the left, the tools of a group, and a terminal that runs the picked one. */
+@Composable
+private fun KaliQuickTools() {
     val d = dcol()
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
