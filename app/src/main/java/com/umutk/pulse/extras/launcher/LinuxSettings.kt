@@ -128,6 +128,7 @@ fun LinuxSettingsManager() {
                     Row(Modifier.padding(top = 8.dp)) { Btn(tr("Open the terminal", "Uçbirimi aç")) { open("page:terminal", "Terminal") } }
                 }
                 "session" -> {
+                    PcModeSettings()
                     Toggle(tr("Boot splash", "Açılış ekranı"), LauncherPrefs.bootScreen) { LauncherPrefs.bootScreen = it; LauncherPrefs.save(ctx) }
                     Toggle(tr("Boot splash on every start", "Her başlangıçta açılış ekranı"), LauncherPrefs.bootEvery) { LauncherPrefs.bootEvery = it; LauncherPrefs.save(ctx) }
                     Toggle(tr("Sign-in screen", "Oturum açma ekranı"), LauncherPrefs.loginScreen) { LauncherPrefs.loginScreen = it; LauncherPrefs.save(ctx) }
