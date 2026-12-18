@@ -368,6 +368,11 @@ jobs:
           PY
           )
           PREV=$(gh release list --limit 20 --exclude-drafts --json tagName -q '[.[] | select(.tagName | test("^v[0-9]"))][0].tagName' 2>/dev/null | sed 's/^v//')
+          # a Play-only run (only: play): the Google Play bundle goes to this version's release that is already there, nothing else changes
+          if [ ! -f "files/Pulse-$VER.apk" ] && [ -f "files/Pulse-$VER-play.aab" ] && gh release view "v$VER" >/dev/null 2>&1; then
+            gh release upload "v$VER" "files/Pulse-$VER-play.aab" --clobber
+            exit 0
+          fi
           # a run of the standalone apps: each goes to its own repository (with APPS_TOKEN), and all of them to one release here as well
           if [ ! -f "files/Pulse-$VER.apk" ] && ls files/Pulse-*-"$APP_VER".apk >/dev/null 2>&1; then
             W=(); [ -f files/PulseWatch.apk ] && W=(files/PulseWatch.apk)
@@ -388,10 +393,11 @@ jobs:
           ASSETS=("files/Pulse-$VER.apk")
           [ -f "files/Pulse-$VER-lite.apk" ] && ASSETS+=("files/Pulse-$VER-lite.apk")
           # the Google Play bundle when it was built (it is only for the Play Console, not for installing)
+          [ -f "files/Pulse-$VER-play.aab" ] && ASSETS+=("files/Pulse-$VER-play.aab")
           [ -f "files/Pulse-$VER-mini.apk" ] && ASSETS+=("files/Pulse-$VER-mini.apk")
           [ -f "files/Pulse-$VER-nosms.apk" ] && ASSETS+=("files/Pulse-$VER-nosms.apk")
           [ -f "files/Pulse-$VER-32bit.apk" ] && ASSETS+=("files/Pulse-$VER-32bit.apk")
-          # each app on its own (Pulse-<app>-<version>.apk) and the watch app; the Play bundle stays out (it is in the run's files, for the Play Console)
+          # each app on its own (Pulse-<app>-<version>.apk) and the watch app
           for f in files/Pulse-*-"$APP_VER".apk; do [ -f "$f" ] && ASSETS+=("$f"); done
           [ -f "files/PulseWatch.apk" ] && ASSETS+=("files/PulseWatch.apk")
           # a run of the same version again (a rebuild after a fix): the release that is there gets the new files and notes instead of the run failing
