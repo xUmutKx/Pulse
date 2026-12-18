@@ -218,6 +218,9 @@ fun MapsHub(back: () -> Unit) {
     // offline
     val saved = remember { mutableStateListOf<SavedArea>() }
     var saving by remember { mutableStateOf<Float?>(null) }
+    var areaPick by remember { mutableStateOf(false) }   // choosing the area to save offline (nothing downloads until Download)
+    var dlRegion by remember { mutableStateOf<org.maplibre.android.offline.OfflineRegion?>(null) }
+    var dlPaused by remember { mutableStateOf(false) }
     var saveMsg by remember { mutableStateOf("") }
     fun reloadSaved() = MapOffline.list(ctx) { l -> saved.clear(); saved.addAll(l) }
 
@@ -275,6 +278,8 @@ fun MapsHub(back: () -> Unit) {
             m.uiSettings.isTiltGesturesEnabled = true; m.uiSettings.isRotateGesturesEnabled = true; runCatching { m.setMaxPitchPreference(85.0) }
             // the tilt starts after a shorter two-finger drag and allows a less straight one, so it answers at once
             runCatching { m.gesturesManager.shoveGestureDetector.apply { pixelDeltaThreshold = 6f * dens; maxShoveAngle = 38f } }
+            // turning the map waits for a clearer twist (MapLibre starts it after 3°): a two-finger drag up or down was read as a turn, and a turn blocks the tilt
+            runCatching { m.gesturesManager.rotateGestureDetector.angleThreshold = 14f }
             zoomGlide(m)
             m.uiSettings.setAttributionTintColor(android.graphics.Color.GRAY)
             val last = sp.getString("cam", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
@@ -307,6 +312,9 @@ fun MapsHub(back: () -> Unit) {
                 val qk = if (quakes) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 16 * dens, tap.y - 16 * dens, tap.x + 16 * dens, tap.y + 16 * dens), MapQuake.LAYER) }.getOrNull()
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapQuake.last.getOrNull(it) } else null
                 if (route != null && !navigating) RouteAlts.hit(m, tap.x, tap.y, dens)?.let { route = it; return@addOnMapClickListener true }
+                // a search's place pin: it opens as the place
+                if (results.isNotEmpty()) ResultPins.at(m, tap.x, tap.y, 18 * dens)?.let { results.getOrNull(it) }?.let { r ->
+                    place = r; route = null; follow = false; results.clear(); MapRecents.add(ctx, r); return@addOnMapClickListener true }
                 val ovHit = MapOverlays.KINDS.filter { ovOn[it] == true }.firstNotNullOfOrNull { k ->
                     runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 18 * dens, tap.y - 18 * dens, tap.x + 18 * dens, tap.y + 18 * dens), MapOverlays.layer(k)) }.getOrNull()
                         ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapOverlays.last[k]?.getOrNull(it) }
@@ -527,6 +535,11 @@ fun MapsHub(back: () -> Unit) {
             val d = if (c.zoom >= 12.5) MapOverlays.load(k, t.latitude, t.longitude) else null
             runCatching { if (st.isFullyLoaded) MapOverlays.show(st, k, true, d, extra, dark) }
         }
+    }
+    // a search's places as pins on the map, and the camera takes in the nearest of them
+    LaunchedEffect(style, results.size) {
+        ResultPins.show(style, results.toList(), T.accent.toArgb())
+        if (results.size > 1) ResultPins.fit(map, results.toList(), (70 * dens).toInt())
     }
     // the measured line and its points
     LaunchedEffect(style, measure.size, measuring) {
@@ -783,7 +796,9 @@ fun MapsHub(back: () -> Unit) {
                                     return@launch
                                 }
                             }
-                            val l = MapProviders.search(q, nLat, nLon)
+                            // a kind of place ("kahve", "en yakın benzinlik", "market"): the nearest ones, nearest first; anything else: a normal search
+                            val kind = MapNearby.kindFor(q)
+                            val l = if (kind != null && nLat != null && nLon != null) MapNearby.find(kind, nLat, nLon).ifEmpty { MapProviders.search(q, nLat, nLon) } else MapProviders.search(q, nLat, nLon)
                             results.clear(); results.addAll(l); busy = false
                             if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")
                         }
@@ -846,10 +861,12 @@ fun MapsHub(back: () -> Unit) {
                     Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
                 }
                 // one row for a found place, a recent place or a starred place — tapping it opens the place
-                @Composable fun PlaceRow(p: Place, iconKey: String, tint: Color) =
+                @Composable fun PlaceRow(p: Place, iconKey: String, tint: Color, go: Boolean = false) =
                     Row(Modifier.fillMaxWidth().clickable {
                         place = p; route = null; results.clear(); follow = false; searchFocused = false; query = ""
                         MapRecents.add(ctx, p)
+                        // a recent or often place: straight to its route, as the arrow beside it says
+                        if (go) { routeTo(p); return@clickable }
                         map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(16.0).tilt(if (threeD) 50.0 else 0.0).build()), 900)
                     }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon(iconKey, tint, 20.dp)
@@ -871,7 +888,7 @@ fun MapsHub(back: () -> Unit) {
                         Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
                             if (often.isNotEmpty()) {
                                 Text(tr("Where you go often", "Sık gittiğin yerler"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
-                                often.take(4).forEach { p -> PlaceRow(p, "history", T.accent) }
+                                often.take(4).forEach { p -> PlaceRow(p, "history", T.accent, go = true) }
                             }
                             if (stars.isNotEmpty()) {
                                 Text(tr("Starred", "Yıldızlı"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
@@ -884,36 +901,20 @@ fun MapsHub(back: () -> Unit) {
                                         Text(tr("Clear", "Temizle"), color = T.accent, fontSize = 12.sp)
                                     }
                                 }
-                                recents.forEach { p -> PlaceRow(p, "navigation", ink.copy(alpha = .7f)) }
+                                recents.forEach { p -> PlaceRow(p, "navigation", ink.copy(alpha = .7f), go = true) }
                             }
                         }
                 }
-                // what is near, as Google Maps has it: food, coffee, fuel, groceries, cash, parking, charging, hospital, hotels; a tap lists them nearest first
-                if (results.isEmpty() && place == null && route == null && !navigating && !searchFocused && !menu)
-                    Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        // home and work, as in Google Maps: one tap and the route is there; not set yet, a tap says how
-                        listOf("home" to tr("Home", "Ev"), "work" to tr("Work", "İş")).forEach { (id, n) ->
-                            val at = MapHomeWork.get(ctx, id)
-                            Row(Modifier.clip(RoundedCornerShape(50)).background(glass).clickable {
-                                if (at == null) saveMsg = tr("Open a place and tap the house or the bag on its card", "Bir yeri açıp kartındaki ev ya da çanta tuşuna dokun")
-                                else { place = at; routeTo(at) }
-                            }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                MapGlyph(id, if (at != null) T.accent else ink.copy(alpha = .85f), 16.dp)
+                // home and work, once they are set: one tap and the route is there (the food, coffee... shortcuts are gone: typing
+                // "kahve" or "en yakın market" finds the nearest ones and puts them on the map as pins)
+                val hw = remember(place, searchFocused) { listOf("home" to tr("Home", "Ev"), "work" to tr("Work", "İş")).mapNotNull { (id, n) -> MapHomeWork.get(ctx, id)?.let { Triple(id, n, it) } } }
+                if (hw.isNotEmpty() && results.isEmpty() && place == null && route == null && !navigating && !searchFocused && !menu)
+                    Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        hw.forEach { (id, n, at) ->
+                            Row(Modifier.clip(RoundedCornerShape(50)).background(glass).clickable { place = at; routeTo(at) }
+                                .padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                MapGlyph(id, T.accent, 16.dp)
                                 Text(n, color = ink, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
-                            }
-                        }
-                        MapNearby.kinds.forEach { k ->
-                            Row(Modifier.clip(RoundedCornerShape(50)).background(glass).clickable {
-                                val c = map?.cameraPosition?.target ?: return@clickable
-                                busy = true
-                                scope.launch {
-                                    val l = MapNearby.find(k, c.latitude, c.longitude)
-                                    busy = false
-                                    if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı") else { results.clear(); results.addAll(l) }
-                                }
-                            }.padding(horizontal = 11.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                MapGlyph(k.id, ink.copy(alpha = .85f), 16.dp)
-                                Text(tr(k.en, k.tr), color = ink, fontSize = 13.sp, modifier = Modifier.padding(start = 6.dp))
                             }
                         }
                     }
@@ -938,31 +939,34 @@ fun MapsHub(back: () -> Unit) {
         }
 
         // right: layers, 3D, north, my location
-        Column(Modifier.align(Alignment.CenterEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.align(Alignment.CenterEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.End) {
             @Composable fun Fab(key: String?, label: String?, on: Boolean = false, click: () -> Unit) =
                 // black like the rest of the map's controls; a switch that is on shows in the accent colour
                 Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (on) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { click() }, contentAlignment = Alignment.Center) {
                     if (key != null) PIcon(key, if (on) T.accent else ink, 22.dp) else Text(label ?: "", color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                 }
-            // one button holds the map's tools (layers, rail, 3D, street view, measuring), so the map stays clear; it opens upwards
+            // the tools (layers, rail, 3D, street view, measuring) sit behind one small button, so the map stays clear; they open upwards
+            @Composable fun Mini(on: Boolean, click: () -> Unit, mark: @Composable () -> Unit) =
+                Box(Modifier.size(40.dp).clip(shape).background(glass).then(if (on) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { click() },
+                    contentAlignment = Alignment.Center) { mark() }
             if (tools) {
-                Fab("layers", null) { tools = false; panel = "layers"; reloadSaved() }
-                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (rail) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { rail = !rail; save() },
-                    contentAlignment = Alignment.Center) { MapGlyph("rail", if (rail) T.accent else ink, 22.dp) }
-                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (threeD) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { threeD = !threeD; save() },
-                    contentAlignment = Alignment.Center) { MapGlyph("cube", if (threeD) T.accent else ink, 22.dp) }
-                // the person: the street as it looks from the ground, where the map is (or the chosen place)
-                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (street != null) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable {
+                Mini(false, { tools = false; panel = "layers"; reloadSaved() }) { PIcon("layers", ink, 20.dp) }
+                Mini(rail, { rail = !rail; save() }) { MapGlyph("rail", if (rail) T.accent else ink, 20.dp) }
+                Mini(threeD, { threeD = !threeD; save() }) { MapGlyph("cube", if (threeD) T.accent else ink, 20.dp) }
+                // the street as it looks from the ground, where the map is (or the chosen place): Google Maps' own Street View
+                Mini(street != null, {
                     val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
-                    street = if (street != null) null else t; tools = false
-                }, contentAlignment = Alignment.Center) { MapGlyph("street", if (street != null) T.accent else ink, 22.dp) }
-                Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (measuring) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable {
-                    measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null }
-                }, contentAlignment = Alignment.Center) { MapGlyph("ruler", if (measuring) T.accent else ink, 22.dp) }
+                    tools = false
+                    if (street != null) street = null else if (t != null && !MapStreet.openApp(ctx, t.first, t.second)) street = t
+                }) { MapGlyph("street", if (street != null) T.accent else ink, 20.dp) }
+                Mini(measuring, { measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null } }) { MapGlyph("ruler", if (measuring) T.accent else ink, 20.dp) }
             }
-            Box(Modifier.size(46.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
-                if (tools) PIcon("close", Color.White, 20.dp) else MapGlyph("stack", ink, 22.dp)
+            Box(Modifier.align(Alignment.End).size(40.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
+                if (tools) PIcon("close", com.umutk.pulse.onAccent(T.accent), 18.dp) else MapGlyph("stack", ink, 20.dp)
             }
+            // the lines and buses: their own button again, as before
+            Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
+                .clickable { showBus = !showBus; tools = false }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
             // north up: only while the map is turned
             if (bearing != 0f) Fab("compass", null, true) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
             Fab("myLocation", null, follow) {
@@ -1033,7 +1037,7 @@ fun MapsHub(back: () -> Unit) {
                 val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
                 // three heights: a peek, half the screen and almost all of it; the bar's drag (or a tap) moves between them
                 var tall by remember(p) { mutableStateOf(0) }
-                Column(Modifier.fillMaxWidth().heightIn(max = (screenH * when (tall) { 0 -> 0.42f; 1 -> 0.62f; else -> 0.86f }).dp).clip(shape).background(glass).padding(horizontal = 14.dp).padding(bottom = 14.dp),
+                Column(Modifier.fillMaxWidth().heightIn(max = (screenH * when (tall) { 0 -> 0.47f; 1 -> 0.66f; else -> 0.86f }).dp).clip(shape).background(glass).padding(horizontal = 14.dp).padding(bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = (tall + 1) % 3 }.pointerInput(p) {
                         var dy = 0f
@@ -1079,13 +1083,15 @@ fun MapsHub(back: () -> Unit) {
                             }
                         }
                     }
+                    // the plan: a different start, stops on the way, when to leave, step-free or bike lanes; kept behind one button so the sheet stays simple
+                    var planning by remember(p) { mutableStateOf(startPlace != null || stops.isNotEmpty() || leaveAt != null) }
                     // how to go: one row of icons, always in view (never cut off under the buttons); the chosen one filled
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = .07f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                         listOf("car" to tr("Car", "Araba"), "transit" to tr("Transit", "Toplu taşıma"), "foot" to tr("Walk", "Yürüyüş"), "bike" to tr("Bike", "Bisiklet")).forEach { (id, n) ->
                             val on = profile == id
                             Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp)).background(if (on) T.accent else Color.Transparent)
                                 .clickable { profile = id; sp.edit().putString("profile", id).apply(); if (route != null) routeTo(p) }, contentAlignment = Alignment.Center) {
-                                MapGlyph(id, if (on) Color.White else ink.copy(alpha = .8f), 22.dp)
+                                MapGlyph(id, if (on) com.umutk.pulse.onAccent(T.accent) else ink.copy(alpha = .8f), 22.dp)
                             }
                         }
                         // car: toll roads on or off in the same row, the ferries and motorways one tap further
@@ -1094,13 +1100,15 @@ fun MapsHub(back: () -> Unit) {
                                 avoidTolls = !avoidTolls; RouteAvoid.tolls = avoidTolls; sp.edit().putBoolean("avoid_tolls", avoidTolls).apply()
                                 saveMsg = if (avoidTolls) tr("Avoiding toll roads", "Paralı yollardan kaçılıyor") else tr("Toll roads allowed", "Paralı yollar serbest")
                                 if (route != null) routeTo(p)
-                            }, contentAlignment = Alignment.Center) { RouteAlts.TollIcon(avoidTolls, if (avoidTolls) Color.White else ink.copy(alpha = .8f)) }
+                            }, contentAlignment = Alignment.Center) { RouteAlts.TollIcon(avoidTolls, if (avoidTolls) com.umutk.pulse.onAccent(T.accent) else ink.copy(alpha = .8f)) }
                             Box(Modifier.size(width = 34.dp, height = 38.dp).clip(RoundedCornerShape(11.dp)).background(if (avoidFerry || avoidHwy) ink.copy(alpha = .12f) else Color.Transparent)
                                 .clickable { RouteAlts.moreAvoid = !RouteAlts.moreAvoid }, contentAlignment = Alignment.Center) { MapGlyph("more", ink.copy(alpha = .8f), 20.dp) }
                         }
+                        Box(Modifier.size(width = 38.dp, height = 38.dp).clip(RoundedCornerShape(11.dp)).background(if (planning) ink.copy(alpha = .12f) else Color.Transparent)
+                            .clickable { planning = !planning }, contentAlignment = Alignment.Center) { PIcon("stopwatch", if (planning) T.accent else ink.copy(alpha = .8f), 20.dp) }
                     }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RouteEnds(startPlace, stops, ink, pickStart = { pick("start", p) }, addStop = { pick("stop", p) },
+                    if (planning) RouteEnds(startPlace, stops, ink, pickStart = { pick("start", p) }, addStop = { pick("stop", p) },
                         resetStart = { startPlace = null; if (route != null) routeTo(p) }, removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) })
                     // car: keep off the toll roads (with a keyed map service)
                     // car: keep off toll roads (and the toll bridges), ferries and motorways; the free route follows these too
@@ -1109,14 +1117,14 @@ fun MapsHub(back: () -> Unit) {
                         PChip(avoidHwy, tr("Avoid motorways", "Otoyoldan kaçın")) { avoidHwy = !avoidHwy; RouteAvoid.highways = avoidHwy; sp.edit().putBoolean("avoid_highways", avoidHwy).apply(); if (route != null) routeTo(p) }
                     }
                     // on foot: the step-free way for a wheelchair or a pram; by bike: the bike lanes and quiet streets first
-                    if (profile == "foot" || profile == "bike") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (planning && (profile == "foot" || profile == "bike")) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (profile == "foot") { var wc by remember { mutableStateOf(RouteAvoid.wheelchair) }
                             PChip(wc, tr("Step-free (wheelchair)", "Engelsiz (tekerlekli sandalye)")) { wc = !wc; RouteAvoid.wheelchair = wc; sp.edit().putBoolean("wheelchair", wc).apply(); if (route != null) routeTo(p) } }
                         if (profile == "bike") { var bl by remember { mutableStateOf(RouteAvoid.bikeLanes) }
                             PChip(bl, tr("Prefer bike lanes", "Bisiklet yolu öncelikli")) { bl = !bl; RouteAvoid.bikeLanes = bl; sp.edit().putBoolean("bike_lanes", bl).apply(); if (route != null) routeTo(p) } }
                     }
                     // transit: when to leave (now, a little later, or any day and hour); late at night the next bus of the next day is found
-                    if (profile == "transit") {
+                    if (planning && profile == "transit") {
                         val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()) }
                         fun setLeave(c: java.util.Calendar?) { leaveAt = c; if (route != null) routeTo(p) }
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1443,16 +1451,8 @@ fun MapsHub(back: () -> Unit) {
                 val pr = saving
                 if (pr != null) Text("${(pr * 100).toInt()}%", color = T.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 else if (!src.offline) Text(tr("This source can't be saved offline.", "Bu kaynak çevrimdışı kaydedilemez."), color = T.sub, fontSize = 13.sp)
-                else PButton(tr("Save this area", "Bu alanı kaydet"), Modifier.fillMaxWidth(), icon = null) {
-                    val m = map ?: return@PButton
-                    val b = m.projection.visibleRegion.latLngBounds
-                    // a vector map's data ends at zoom 14 (deeper is drawn from it): saving to 14 keeps every street name and place; a photo map goes deeper
-                    val z = MapOffline.fitZoom(b, 0, if (src.vectorUrl != null) 14 else minOf(src.maxZoom, 16))
-                    saving = 0f
-                    val name = "${tr(src.en, src.trName)} · ${"%.3f".format(b.center.latitude)}, ${"%.3f".format(b.center.longitude)}"
-                    MapOffline.save(ctx, MapSources.styleUri(ctx, src, amoled), b, z, name, src.id, ctx.resources.displayMetrics.density,
-                        { saving = it }, { ok, err -> saving = null; saveMsg = if (ok) tr("Saved up to zoom $z", "Yakınlaştırma $z'e kadar kaydedildi") else (err ?: tr("Couldn't save", "Kaydedilemedi")); reloadSaved() })
-                }
+                // first the area is chosen on the map (with its size), then it downloads; it can be paused or cancelled
+                else PButton(tr("Save an area", "Bir alan kaydet"), Modifier.fillMaxWidth(), icon = null) { panel = null; areaPick = true }
                 saved.forEach { a ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon("download", if (a.done) T.accent else T.sub, 18.dp)
@@ -1467,6 +1467,27 @@ fun MapsHub(back: () -> Unit) {
         }
         }
 
+        // saving an area offline: choose it, then download with pause and cancel
+        if (areaPick || saving != null) {
+            val src = MapSources.byId(ctx, sourceId)
+            OfflineBar(map, idleTick, if (src.vectorUrl != null) 14 else minOf(src.maxZoom, 16), glass, ink, saving, dlPaused,
+                start = { b, z ->
+                    areaPick = false; saving = 0f; dlPaused = false
+                    val name = "${tr(src.en, src.trName)} · ${"%.3f".format(b.center.latitude)}, ${"%.3f".format(b.center.longitude)}"
+                    MapOffline.save(ctx, MapSources.styleUri(ctx, src, amoled), b, z, name, src.id, ctx.resources.displayMetrics.density,
+                        { if (saving != null) saving = it },
+                        { ok, err -> if (saving != null || dlRegion != null) { saving = null; dlRegion = null; saveMsg = if (ok) tr("Saved down to zoom $z", "Yakınlaştırma $z'e kadar kaydedildi") else (err ?: tr("Couldn't save", "Kaydedilemedi")) }; reloadSaved() },
+                        onRegion = { dlRegion = it })
+                },
+                pause = { dlRegion?.let { r -> dlPaused = !dlPaused; r.setDownloadState(if (dlPaused) org.maplibre.android.offline.OfflineRegion.STATE_INACTIVE else org.maplibre.android.offline.OfflineRegion.STATE_ACTIVE) } },
+                cancel = {
+                    if (areaPick) areaPick = false
+                    else { val r = dlRegion; saving = null; dlRegion = null; dlPaused = false
+                        r?.let { it.setDownloadState(org.maplibre.android.offline.OfflineRegion.STATE_INACTIVE); MapOffline.delete(it) { reloadSaved() } }
+                        saveMsg = tr("Download cancelled", "İndirme iptal edildi") }
+                },
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+        }
         // transit: the lines (bus / minibus / dolmuş) and their buses drawn on this map, no web page
         // the air where the map is: quality index, fine dust, pollen
         if (airOn && place == null && route == null && !navigating) map?.cameraPosition?.target?.let { t ->

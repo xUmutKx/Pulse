@@ -36,6 +36,12 @@ import com.umutk.pulse.PIcon
  */
 object MapStreet {
     fun google(lat: Double, lon: Double) = "https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=%.6f,%.6f".format(java.util.Locale.US, lat, lon)
+    /** Google Maps' own Street View at the point (the app, no web page): false when the phone has no Google Maps, then the view below stands in. */
+    fun openApp(c: android.content.Context, lat: Double, lon: Double): Boolean = runCatching {
+        val i = android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("google.streetview:cbll=%.6f,%.6f".format(java.util.Locale.US, lat, lon)))
+            .setPackage("com.google.android.apps.maps").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        c.startActivity(i); true
+    }.getOrDefault(false)
     fun mapillary(lat: Double, lon: Double) = "https://www.mapillary.com/app/?lat=%.6f&lng=%.6f&z=18&focus=photo".format(java.util.Locale.US, lat, lon)
 
     @SuppressLint("SetJavaScriptEnabled")

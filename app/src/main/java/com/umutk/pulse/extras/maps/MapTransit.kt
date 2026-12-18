@@ -543,7 +543,8 @@ object TransitMap {
 fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
     remember { Tekulas.init(ctx); Iett.init(ctx); MapNav.cityDir = java.io.File(ctx.filesDir, "transit"); 0 }
-    val bg = if (amoled) Color.Black else T.panel
+    // on the black look the sheet is a shade lighter than the map, so it stands apart from it
+    val bg = if (amoled) Color(0xFF1A1A1A) else T.panel
     val center = remember { map?.cameraPosition?.target }
     val inTekirdag = center == null || Tekulas.inArea(center.latitude, center.longitude)
     val inIstanbul = center != null && Iett.inArea(center.latitude, center.longitude)
@@ -558,6 +559,8 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     var favGroup by remember { mutableStateOf(center?.let { TransitCities.group(it.latitude, it.longitude) } ?: "tek") }
     var pendO by remember { mutableStateOf<String?>(null) }
     var iLines by remember { mutableStateOf<List<Iett.ILine>?>(null) }
+    // Istanbul's metro, Marmaray, tram, funicular and suburban rail (OpenStreetMap), listed above İETT's buses
+    var iRail by remember { mutableStateOf<List<MapNav.Line>?>(null) }
     var selI by remember { mutableStateOf<Iett.ILine?>(null) }
     var q by remember { mutableStateOf("") }
     var lines by remember { mutableStateOf<List<Tekulas.TLine>>(emptyList()) }
@@ -575,7 +578,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             favGroup = f.city
             when (f.src) {
                 "i" -> { tab = "ist"; selI = Iett.ILine(f.key, f.name) }
-                "o" -> { val cc = TransitCities.all.firstOrNull { it.id == f.city }; if (cc != null) { cityPick = cc; tab = "city" } else tab = "osm"; pendO = f.key }
+                "o" -> { val cc = TransitCities.all.firstOrNull { it.id == f.city }; if (cc != null) { cityPick = cc; tab = "city" } else tab = if (f.city == "ist") "ist" else "osm"; pendO = f.key }
                 else -> { tab = "bus"; selT = Tekulas.TLine(f.key.toIntOrNull() ?: 0, f.name) }
             } }
         lines = Tekulas.lines(); loaded = true
@@ -583,6 +586,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     }
     LaunchedEffect(tab) {
         if (tab == "ist" && iLines == null) iLines = Iett.lines()
+        if (tab == "ist" && iRail == null) iRail = MapNav.linesIn("ist_rail", 40.78, 27.95, 41.62, 29.95, "subway|light_rail|tram|train|monorail|funicular")
         if ((tab == "bus" || tab == "osm") && osm == null && center != null)
             osm = MapNav.linesNear(center.latitude, center.longitude, 3000)
     }
@@ -591,9 +595,9 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         if (tab == "city") { cLines = null; cLines = MapNav.linesIn(cc.id, cc.s, cc.w, cc.n, cc.e) }
     }
     // a starred OpenStreetMap line opens once its city's lines are in
-    LaunchedEffect(pendO, cLines, osm) {
+    LaunchedEffect(pendO, cLines, osm, iRail) {
         val k = pendO ?: return@LaunchedEffect
-        (cLines.orEmpty() + osm.orEmpty()).firstOrNull { it.ref + "|" + it.name == k }?.let { selO = it; pendO = null }
+        (cLines.orEmpty() + osm.orEmpty() + iRail.orEmpty()).firstOrNull { it.ref + "|" + it.name == k }?.let { selO = it; pendO = null }
     }
     DisposableEffect(style) { onDispose { TransitMap.clear(style); Operators.showOnStops(style, null, 1f) } }
 
@@ -669,7 +673,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     val open = selT != null || selO != null || selI != null
     LaunchedEffect(open, selT, selO, selI) { grow = 0f }
     val tall = grow > screenH * 0.12f
-    val maxH = ((if (open) 0.22f else 0.30f) * screenH + grow).coerceIn(screenH * 0.16f, screenH * 0.82f)
+    val maxH = ((if (open) 0.22f else 0.42f) * screenH + grow).coerceIn(screenH * 0.16f, screenH * 0.82f)
     val dragH = androidx.compose.foundation.gestures.rememberDraggableState { d -> grow = (grow - d / dens).coerceIn(-screenH * 0.1f, screenH * 0.6f) }
     Column(modifier.fillMaxWidth().heightIn(max = maxH.dp)
         .clip(RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).background(bg)
@@ -685,7 +689,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             t != null -> TransitFavs.Fav("t", t.id.toString(), t.short, t.name, t.kind)
             il != null -> TransitFavs.Fav("i", il.code, il.code, il.name, il.kind)
             o != null -> TransitFavs.Fav("o", o.ref + "|" + o.name, o.ref.ifBlank { "•" }, o.name.ifBlank { o.ref }, o.kind,
-                if (tab == "city") cityPick?.id ?: "" else o.stops.firstOrNull()?.let { TransitCities.group(it.lat, it.lon) } ?: "")
+                if (tab == "city") cityPick?.id ?: "" else if (tab == "ist") "ist" else o.stops.firstOrNull()?.let { TransitCities.group(it.lat, it.lon) } ?: "")
             else -> null
         }
         // the open line's operator: its mark beside the line's number and on each of its stops on the map
@@ -695,7 +699,6 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             o != null -> Operators.of(o.operator, o.kind, if (tab == "city") cityPick?.id.orEmpty() else o.stops.firstOrNull()?.let { TransitCities.group(it.lat, it.lon) }.orEmpty())
             else -> null
         }
-        LaunchedEffect(lineOp?.id, style) { Operators.showOnStops(style, lineOp, dens) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (t != null || o != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { selT = null; selO = null; selI = null; dirN = 0; buses = emptyList(); TransitMap.clear(style) }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 20.dp) }
             else BusGlyph(size = 24.dp)
@@ -772,13 +775,14 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // the city the map is over comes first; the others can always be picked
             // İstanbul: İETT's buses and minibuses; Tekirdağ: its name; a city with its own picture (Adana's kebab, İzmir's clock tower): the picture alone
-            val ist = @Composable { CityChip(tab == "ist", amoled, { BusGlyph(size = 18.dp) }, "İETT") { tab = "ist" } }
+            // each city with its transit operator's mark (a name on its colour) and the city's name
+            val ist = @Composable { CityChip(tab == "ist", amoled, { Operators.Mark(Operators.byId("iett")) }, tr("Istanbul", "İstanbul")) { tab = "ist" } }
             // every big city can be picked (Adana, Ankara, İzmir...): the one the map is over first
             val cityChip = @Composable { (listOfNotNull(here) + TransitCities.all.filter { it.id != here?.id }).forEach { cc ->
                 val on = tab == "city" && cityPick?.id == cc.id
-                if (cityPicture(cc.id)) CityChip(on, amoled, { CityGlyph(cc.id, 24.dp) }, null) { cityPick = cc; tab = "city" }
-                else CityChip(on, amoled, null, tr(cc.en, cc.tr)) { cityPick = cc; tab = "city" } } }
-            val tek = @Composable { CityChip(tab == "bus", amoled, null, "Tekirdağ") { tab = "bus" } }
+                val op = Operators.of("", "bus", cc.id)
+                CityChip(on, amoled, { Operators.Mark(op) }, tr(cc.en, cc.tr)) { cityPick = cc; tab = "city" } } }
+            val tek = @Composable { CityChip(tab == "bus", amoled, { Operators.Mark(Operators.byId("tekulas")) }, "Tekirdağ") { tab = "bus" } }
             if (inIstanbul) ist()
             if (here != null) cityChip()
             if (inTekirdag) tek()
@@ -787,24 +791,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             if (!inTekirdag) tek()
             CityChip(tab == "osm", amoled, { PIcon("location", T.text, 18.dp) }, tr("Nearby", "Yakın")) { tab = "osm" }
         }
-        // starred lines, one city at a time: the cities that have some are small tabs above, the open city's lines under them
-        val groups = favs.map { it.city }.distinct()
-        if (groups.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            PIcon("star", Color(0xFFF5B301), 14.dp)
-            groups.forEach { g -> PChip(favGroup == g, TransitCities.name(g) + " " + favs.count { it.city == g }) { favGroup = g } }
-        }
-        val shownFavs = favs.filter { it.city == favGroup }.ifEmpty { if (groups.size == 1) favs else emptyList() }
-        if (shownFavs.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (groups.size <= 1) PIcon("star", Color(0xFFF5B301), 16.dp)
-            shownFavs.forEach { f -> LineBadge(f.short, f.kind, Modifier.clickable {
-                dirN = 0
-                when (f.src) {
-                    "i" -> { tab = "ist"; selI = Iett.ILine(f.key, f.name) }
-                    "o" -> { val cc = TransitCities.all.firstOrNull { it.id == f.city }; if (cc != null) { if (cityPick?.id != cc.id) cityPick = cc; tab = "city" } else tab = "osm"; pendO = f.key }
-                    else -> selT = lines.firstOrNull { it.id.toString() == f.key } ?: Tekulas.TLine(f.key.toIntOrNull() ?: 0, f.name)
-                }
-            }) }
-        }
+        // the starred lines are under the search box at the top; the sheet keeps its room for the list (they still come first in it)
         PField(q, { q = it }, tr("Line or stop", "Hat veya durak"), Modifier.fillMaxWidth())
         prog?.let { (d, n) -> Text(tr("Getting the lines $d/$n", "Hatlar alınıyor $d/$n"), color = T.sub, fontSize = 12.sp) }
         val ql = q.trim().lowercase(Locale("tr", "TR"))
@@ -816,7 +803,17 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 all == null -> Text("…", color = T.sub, fontSize = 13.sp)
                 all.isEmpty() -> Text(tr("İETT's lines could not be fetched.", "İETT hatları alınamadı."), color = T.sub, fontSize = 13.sp)
             }
+            val railShown = iRail.orEmpty().filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) || it.stops.any { s -> s.name.lowercase(Locale("tr", "TR")).contains(ql) } }
+                .distinctBy { it.ref + "|" + it.name }
+                .sortedWith(compareBy({ listOf("subway", "light_rail", "monorail", "train", "tram", "funicular").indexOf(it.kind).let { i -> if (i < 0) 99 else i } }, { it.ref.filter(Char::isDigit).toIntOrNull() ?: 9999 }, { it.ref }))
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                items(railShown) { l ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(l.ref.ifBlank { "•" }, l.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.of(l.operator, l.kind, "ist")); Spacer(Modifier.size(8.dp))
+                        Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (favs.any { it.src == "o" && it.key == l.ref + "|" + l.name }) PIcon("star", Color(0xFFF5B301), 14.dp)
+                    }
+                }
                 items(shown, key = { it.code }) { l ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 0; selI = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         LineBadge(l.code, l.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.of("", l.kind, "ist")); Spacer(Modifier.size(8.dp))

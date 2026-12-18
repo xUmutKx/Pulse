@@ -225,7 +225,8 @@ object MapNav {
     private val cityCache = HashMap<String, List<Line>>()
     /** Where a city's whole network is kept on the phone (set by the transit sheet): a big city's lines come once, then open at once. */
     @Volatile var cityDir: java.io.File? = null
-    suspend fun linesIn(id: String, s: Double, w: Double, n: Double, e: Double): List<Line> = withContext(Dispatchers.IO) {
+    suspend fun linesIn(id: String, s: Double, w: Double, n: Double, e: Double,
+                        routes: String = "bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular"): List<Line> = withContext(Dispatchers.IO) {
         synchronized(cityCache) { cityCache[id] }?.let { return@withContext it }
         val f = cityDir?.let { java.io.File(it, "city_$id.json") }
         val kept = f?.takeIf { it.isFile && it.length() > 200 }
@@ -234,7 +235,7 @@ object MapNav {
             runCatching { linesOf(JSONObject(kept.readText()).getJSONArray("elements")) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { l ->
                 synchronized(cityCache) { cityCache[id] = l }; return@withContext l }
         // a whole city is big: the server gets two minutes, and the stops come with their names only
-        val q = "[out:json][timeout:150];rel[type=route][route~\"^(bus|minibus|trolleybus|tram|share_taxi|subway|light_rail|train|monorail|ferry|funicular)$\"]($s,$w,$n,$e)->.r;" +
+        val q = "[out:json][timeout:150];rel[type=route][route~\"^($routes)$\"]($s,$w,$n,$e)->.r;" +
             ".r out body;node(r.r);out body qt;"
         val fresh = runCatching { Overpass.query(q, 170000) }.getOrNull()
         val l = fresh?.let { txt -> runCatching { linesOf(JSONObject(txt).getJSONArray("elements")) }.getOrNull() }?.takeIf { it.isNotEmpty() }

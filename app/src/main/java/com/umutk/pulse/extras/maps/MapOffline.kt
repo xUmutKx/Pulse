@@ -64,7 +64,7 @@ object MapOffline {
 
     /** Saves the area [b] of [styleUri]; [progress] gets 0..1, then [finished] true (or false with the error). */
     fun save(c: Context, styleUri: String, b: LatLngBounds, maxZ: Int, name: String, source: String, ratio: Float,
-             progress: (Float) -> Unit, finished: (Boolean, String?) -> Unit) {
+             progress: (Float) -> Unit, finished: (Boolean, String?) -> Unit, onRegion: (OfflineRegion) -> Unit = {}) {
         val z = fitZoom(b, 0, maxZ)
         val def = OfflineTilePyramidRegionDefinition(styleUri, b, 0.0, z.toDouble(), ratio)
         // the area's roads and paths are kept beside it, so a route can be found on the phone with no connection
@@ -83,6 +83,7 @@ object MapOffline {
                     override fun mapboxTileCountLimitExceeded(limit: Long) { r.setDownloadState(OfflineRegion.STATE_INACTIVE); finished(false, "limit $limit") }
                 })
                 r.setDownloadState(OfflineRegion.STATE_ACTIVE)
+                onRegion(r)
             }
             override fun onError(error: String) = finished(false, error)
         })

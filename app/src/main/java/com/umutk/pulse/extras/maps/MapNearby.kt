@@ -20,6 +20,26 @@ object MapNearby {
         Kind("hotel", "Hotels", "Otel", "[tourism~\"^(hotel|motel|hostel|guest_house)$\"]"),
     )
 
+    // the words a search uses for each kind (folded: no Turkish letters, lower case)
+    private val words = mapOf(
+        "food" to listOf("yemek", "restoran", "restaurant", "lokanta", "food", "yemek yeri", "kebapci", "doner", "burger", "pizza"),
+        "cafe" to listOf("kafe", "cafe", "kahve", "kahveci", "coffee", "kahvalti"),
+        "fuel" to listOf("benzin", "benzinlik", "akaryakit", "fuel", "petrol", "benzin istasyonu", "lpg"),
+        "market" to listOf("market", "bakkal", "supermarket", "manav", "grocery", "groceries"),
+        "atm" to listOf("atm", "bankamatik", "banka", "bank"),
+        "parking" to listOf("otopark", "park yeri", "parking"),
+        "charge" to listOf("sarj", "sarj istasyonu", "charging", "charger"),
+        "hospital" to listOf("hastane", "hospital", "klinik", "clinic", "acil"),
+        "hotel" to listOf("otel", "hotel", "pansiyon", "motel", "hostel"),
+    )
+    /** A search that asks for a kind of place ("kahve", "en yakın market", "benzinlikler"): that kind; any other search: null. */
+    fun kindFor(q: String): Kind? {
+        var t = Pharmacy.fold(q).trim().replace(Regex("\\s+"), " ")
+        t = t.replace(Regex("^(en yakin|yakindaki|yakinimdaki|yakinda|yakin|nearest|nearby|near me)\\s+"), "").replace(Regex("\\s+(nerede|near me|nearby|yakinda|yakinimda)$"), "")
+        val id = words.entries.firstOrNull { (_, ws) -> ws.any { w -> t == w || (t.startsWith(w) && t.length - w.length <= 4 && Regex("^(ler|lar|ci|cu|si|leri|lari)?$").matches(t.substring(w.length))) } }?.key
+        return kinds.firstOrNull { it.id == id }
+    }
+
     private fun m(aLat: Double, aLon: Double, bLat: Double, bLon: Double) = Pharmacy.meters(aLat, aLon, bLat, bLon)
 
     suspend fun find(k: Kind, lat: Double, lon: Double): List<Place> = withContext(Dispatchers.IO) {
