@@ -722,13 +722,12 @@ fun MapsHub(back: () -> Unit) {
                     SpeedLimit.Sign(lim, if (here.hasSpeed()) (here.speed * 3.6f).toInt() else 0, Modifier.padding(top = 6.dp))
                 }
             } else {
-                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
-                    PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = {
-                        val q = query.trim(); if (q.isEmpty()) return@PField
+                val search: () -> Unit = search@{
+                        val q = query.trim(); if (q.isEmpty()) return@search
                         // "eczane" when the pharmacies are shut (evenings, nights, Sundays): tonight's on-duty list instead of the closed ones
                         if (Pharmacy.isPharmacyWord(q) && !Pharmacy.normalHours()) {
                             showPharm = true; showBus = false; place = null; route = null; results.clear(); query = ""; searchFocused = false
-                            return@PField
+                            return@search
                         }
                         busy = true
                         scope.launch {
@@ -752,7 +751,20 @@ fun MapsHub(back: () -> Unit) {
                             results.clear(); results.addAll(l); busy = false
                             if (l.isEmpty()) saveMsg = tr("Nothing found", "Bir şey bulunamadı")
                         }
-                    })
+                }
+                // a spoken search: "en yakın eczane", "Kadıköy'e otobüsle nasıl giderim"
+                val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+                    val said = res.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+                    if (!said.isNullOrBlank()) { query = said; search() }
+                }
+                Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(4.dp).onFocusChanged { searchFocused = it.hasFocus }, verticalAlignment = Alignment.CenterVertically) {
+                    PField(query, { query = it }, tr("Search places", "Yer ara"), Modifier.weight(1f), icon = "search", onDone = search)
+                    Box(Modifier.size(40.dp).clickable {
+                        runCatching { voice.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, tr("Where to?", "Nereye?"))) }
+                            .onFailure { saveMsg = tr("No speech recognition on this phone", "Bu telefonda konuşma tanıma yok") }
+                    }, contentAlignment = Alignment.Center) { PIcon("mic", ink, 20.dp) }
                     // ⋮: saved places, my places and offline areas (the layers panel), no back arrow (the back gesture leaves)
                     Box(Modifier.size(40.dp).clickable { menu = !menu }, contentAlignment = Alignment.Center) { PIcon("more", ink, 20.dp) }
                 }
@@ -1092,7 +1104,7 @@ fun MapsHub(back: () -> Unit) {
                     }
                     if (r != null) RouteSteps(r, ink)
                     // a station in İzmir: its next trains, metros and trams from the operators' own timetables
-                    if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink) }
+                    if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink); PlaceNotes.Card(p, ink) }
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
                     var info by remember(p) { mutableStateOf<PlaceInfo?>(null) }
                     LaunchedEffect(p) { info = MapPlaceInfo.load(p) }

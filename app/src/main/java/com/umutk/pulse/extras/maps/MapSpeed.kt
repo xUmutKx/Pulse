@@ -73,6 +73,13 @@ object SpeedLimit {
     @Composable
     fun Sign(limit: Int, kmh: Int, modifier: Modifier = Modifier) {
         val over = limit > 0 && kmh > limit + 4
+        // going over the limit: two short beeps and a buzz once, again only after slowing down under it
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.runtime.LaunchedEffect(over) {
+            if (!over || !ctx.getSharedPreferences("maps", android.content.Context.MODE_PRIVATE).getBoolean("speed_warn", true)) return@LaunchedEffect
+            runCatching { android.media.ToneGenerator(android.media.AudioManager.STREAM_NOTIFICATION, 80).apply { startTone(android.media.ToneGenerator.TONE_PROP_BEEP2, 400); kotlinx.coroutines.delay(600); release() } }
+            if (android.os.Build.VERSION.SDK_INT >= 26) runCatching { (ctx.getSystemService(android.os.Vibrator::class.java))?.vibrate(android.os.VibrationEffect.createWaveform(longArrayOf(0, 120, 90, 120), -1)) }
+        }
         Row(modifier.clip(RoundedCornerShape(16.dp)).background(Color(0xE6141414)).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             if (limit > 0) Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).border(5.dp, Color(0xFFD32F2F), CircleShape), contentAlignment = Alignment.Center) {
                 Text("$limit", color = Color(0xFF111111), fontSize = 15.sp, fontWeight = FontWeight.Bold)
