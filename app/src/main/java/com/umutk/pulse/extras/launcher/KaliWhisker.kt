@@ -131,6 +131,9 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
                             items(favs) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
                             items(state.dock, key = { "dock:" + it.pkg }) { app -> Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() } }
                         }
+                        cat.startsWith("k:") -> KALI_MENU.firstOrNull { "k:" + it.num == cat }?.let { g ->
+                            items(g.tools) { t -> Item({ WhiskerPicture("@menu/" + g.pic, 28.dp, d) }, t.name + "  ·  " + tr(t.en, t.trName)) { onClose(); openKaliTool(ctx, t) } }
+                        }
                         cat == "links" -> items(KALI_FAVS.drop(5)) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
                         cat == "all" -> items(state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") }, key = { it.pkg }) { app ->
                             Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
@@ -144,7 +147,7 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
                 // the categories, on the right (position-categories-alternate)
                 LazyColumn(Modifier.width(170.dp).fillMaxHeight()) {
                     val rows = listOf(Triple("fav", "@menu/usual-applications", tr("Favorites", "Sık Kullanılanlar")), Triple("all", "@menu/usual-applications", tr("All Applications", "Tüm Uygulamalar"))) +
-                        (if (kali) listOf(Triple("tools", "kali", tr("Kali Tools", "Kali Araçları"))) else emptyList()) +
+                        (if (kali) listOf(Triple("tools", "kali", tr("Kali Tools", "Kali Araçları"))) + KALI_MENU.map { Triple("k:" + it.num, "@menu/" + it.pic, it.num + " - " + tr(it.en, it.trName)) } else emptyList()) +
                         groups.map { Triple(it.first.name, FlatRemix.groupKey(it.first), tr(it.first.en, it.first.tr)) } +
                         (if (kali) listOf(Triple("links", "@menu/kali-offsec-links", "Kali & OffSec Links")) else emptyList())
                     items(rows) { (k, pic, label) ->
