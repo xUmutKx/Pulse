@@ -229,8 +229,23 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a very long copy can fail to come over at the first try: once more half a second later
             ?: run { if (!clipRetry) { clipRetry = true; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ clipRetry = false; takeClip(onOpen) }, 500L) }; return }
         if (st.incognito || st.plain) return
-        if (android.os.Build.VERSION.SDK_INT >= 24 && clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return
+        val sensitive = android.os.Build.VERSION.SDK_INT >= 24 && clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
         val stamp = if (android.os.Build.VERSION.SDK_INT >= 26) clip.description.timestamp else 0L
+        // a one-time code copied by another app (Messages' "Copy code", a bank app, the system's code copy): it comes to the bar as a word, a tap types it;
+        // it is not offered as a quick paste. A sensitive copy is offered too (it is never kept in the clipboard list)
+        if (KeyboardPrefs.otpOn && clip.itemCount == 1 && clip.getItemAt(0).uri == null) {
+            val code = KbOtp.copied(runCatching { clip.getItemAt(0).text?.toString() }.getOrNull().orEmpty(), clip.description.label?.toString().orEmpty())
+            val sig0 = clipSignature(clip)
+            if (code != null && sig0 != lastClipSig) {
+                lastClipSig = sig0
+                val age = if (stamp != 0L) (android.os.SystemClock.elapsedRealtime() - stamp).coerceAtLeast(0L) else 0L
+                KbOtp.take(code, System.currentTimeMillis() - age, "clip")
+                if (KbOtp.fresh() == code) { quickClip = null; quickDeadline = 0L }
+                if (!sensitive) scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, code) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
+                updateSuggestions(); return
+            }
+        }
+        if (sensitive) return
         val sig = clipSignature(clip)
         if (sig == lastClipSig) return
         // a copy the keyboard had not seen yet comes to the bar at once (a phone that gives no time stamp, or a copy made a few minutes before the keyboard came up, used to go to the list only)
@@ -2755,7 +2770,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // the copied item in the right slot: held, a preview opens above the bar (the text in full, the picture bigger, the video playing)
         val sl = st.slots.getOrNull(i).orEmpty()
         if (sl.startsWith("\u0002")) { st.previewList = if (shotGroup.size > 1) shotGroup.map { it.path } else emptyList(); st.previewPath = shotItem?.image ?: shotVideo?.path ?: ""; st.previewShot = true; return }
-        if (sl.startsWith("\u0001") && !sl.startsWith("\u0001🔑")) { quickClip?.let { st.previewText = it; return } }
+        if (sl.startsWith("\u0001")) { quickClip?.let { st.previewText = it; return } }
+        // the one-time code is no word to block or look up
+        if (i == 1 && otpShown != null && w == otpShown) return
         if (KeyboardPrefs.emojiPredictions && EmojiData.isSymbolSuggestion(w)) {
             val query = word.toString().ifBlank { prevWord.orEmpty() }
             if (query.isNotBlank()) {
@@ -2891,6 +2908,16 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             termWord.setLength(0); termNote(w); termLineStart = false
             updateSuggestions(); return
         }
+        // the one-time code in the middle: written as it is (no space after it, the digits already typed for it are taken over), then gone
+        otpShown?.let { otp ->
+            if (i == 1 && slotWords.getOrNull(1) == otp && st.slots.getOrNull(1) == otp) {
+                val c = currentInputConnection ?: return
+                finishWord("", false)
+                val typed = typedDigits().takeIf { it.isNotEmpty() && otp.startsWith(it) }
+                c.beginBatchEdit(); if (typed != null) c.deleteSurroundingText(typed.length, 0); c.commitText(otp, 1); c.endBatchEdit()
+                KbOtp.code = null; otpShown = null; afterText(); return
+            }
+        }
         // a login of the vault: its user name or password is written as it is
         if (vaultTexts.isNotEmpty()) { vaultTexts.getOrNull(i)?.let { fillField(it) }; return }
         val qc = quickClip
@@ -2945,12 +2972,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 // the slot empties in this same frame (the bar is worked out a moment later)
                 slotWords = arrayOf(slotWords.getOrElse(0) { "" }, slotWords.getOrElse(1) { "" }, ""); st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "") }
             updateSuggestions(); return
-        }
-        // the one-time code of a notification: typed as it is (no space after it), then gone
-        if (i == 2 && st.slots.getOrNull(2)?.startsWith("\u0001🔑") == true) {
-            val otp = slotWords.getOrNull(2).orEmpty()
-            if (otp.isNotEmpty()) { finishWord("", false); currentInputConnection?.commitText(otp, 1); KbOtp.code = null; afterText() }
-            return
         }
         if (i == 2 && qc != null && st.slots.getOrNull(2)?.startsWith("\u0001") == true) {
             // a word being typed is kept as it is, then the copied text follows it
@@ -4165,12 +4186,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "\u0002")
             return
         }
-        // a one-time code that just came in a notification (a setting): it waits at the right, a tap types it
-        if (KeyboardPrefs.otpOn && word.isEmpty()) KbOtp.fresh()?.let { otp ->
-            slotWords = arrayOf(slotWords[0], slotWords[1], otp)
-            st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "\u0001🔑$otp")
-            return
-        }
+        // a one-time code that just came: it stands in the middle as a word, a tap types it
+        if (showOtp()) return
         val q = quickClip ?: return
         // the copied text stays in the bar for two minutes; after that it is only in the clipboard (a newer copy replaces it)
         if (!quickPinned && quickDeadline > 0L && SystemClock.uptimeMillis() >= quickDeadline) { quickClip = null; quickDeadline = 0L; return }
@@ -4266,19 +4283,38 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return true
     }
 
+    /** The one-time code the bar shows in its middle place now (null: none). */
+    private var otpShown: String? = null
+
+    /** The digits typed at the end of the text before the cursor (the start of a code typed by hand). */
+    private fun typedDigits(): String = currentInputConnection?.getTextBeforeCursor(12, 0)?.toString().orEmpty().takeLastWhile(Char::isDigit)
+
+    /**
+     * A fresh one-time code goes into the middle place of the bar as a plain word (the way words and e-mail addresses are offered), not as a clipboard chip.
+     * Offered while no word is being typed, or while the digits typed so far are its start; not once it is written in full.
+     */
+    private fun showOtp(): Boolean {
+        if (currentInputConnection == null || !KeyboardPrefs.otpOn || word.isNotEmpty() || st.plain) return false
+        val otp = KbOtp.fresh() ?: return false
+        val typed = typedDigits()
+        if (typed == otp || (typed.isNotEmpty() && !otp.startsWith(typed))) return false
+        val n = maxOf(3, slotWords.size)
+        val w = Array(n) { slotWords.getOrElse(it) { "" } }
+        val sl = MutableList(n) { st.slots.getOrElse(it) { "" } }
+        // the word in the middle gives way (the chips at the sides keep their own text and place)
+        w[1] = otp; sl[1] = otp
+        slotWords = w; st.slots = sl
+        otpShown = otp
+        return true
+    }
+
     private fun updateSuggestions() {
 
         KbPerf.time(this, "bar") { updateSuggestions0() }
 
-        // a one-time code that just came (SMS or a notification) is first in line, in the number pad too: a tap types it
-        if (currentInputConnection != null && KeyboardPrefs.otpOn && word.isEmpty()) KbOtp.fresh()?.let { otp ->
-            val typed = currentInputConnection?.getTextBeforeCursor(12, 0)?.toString().orEmpty()
-            if (!otp.startsWith(typed) || typed == otp) return@let
-            if (slotWords.size < 3) slotWords = (slotWords.toList() + listOf("", "", "")).take(3).toTypedArray()
-            slotWords = arrayOf(slotWords[0], slotWords[1], otp) + slotWords.drop(3)
-            st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "\u0001🔑$otp") + st.slots.drop(3)
-            return
-        }
+        // a one-time code that just came (SMS, a notification or a copy) is first in line, in the number pad too: it stands in the middle like a word, a tap types it
+        otpShown = null
+        if (showOtp()) return
 
         // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
 

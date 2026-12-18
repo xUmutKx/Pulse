@@ -753,7 +753,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Hybrid correction", "Hibrit düzeltme"), tr("Adds WM Keyboard's rules: acronyms and codes are left alone, a held-down letter (helllo) and a missed space (twowords) are mended", "WM Keyboard'ın kurallarını ekler: kısaltmalara ve kodlara dokunmaz, basılı kalan harfi (merhabaaa) ve unutulan boşluğu (ikikelime) düzeltir"), KeyboardPrefs.hybridFix) { KeyboardPrefs.hybridFix = it; save() }
             // one-time codes: the bar shows a fresh SMS code by itself; the keyboard reads the newest SMS for it (the SMS permission)
             val smsAsk = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { }
-            Switch(tr("SMS codes in the bar", "SMS kodları çubukta"), tr("A code that came in the last two minutes waits at the right of the bar", "Son iki dakikada gelen kod çubuğun sağında bekler"), KeyboardPrefs.otpOn) {
+            Switch(tr("SMS codes in the bar", "SMS kodları çubukta"), tr("A code from the last two minutes (an SMS, a notification or a copied code) stands in the middle of the bar like a word", "Son iki dakikada gelen kod (SMS, bildirim ya da kopyalanan kod) çubuğun ortasında kelime gibi durur"), KeyboardPrefs.otpOn) {
                 KeyboardPrefs.otpOn = it; save()
                 if (it && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
                     runCatching { smsAsk.launch(arrayOf(android.Manifest.permission.READ_SMS, android.Manifest.permission.RECEIVE_SMS)) }
