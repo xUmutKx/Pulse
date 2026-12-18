@@ -736,7 +736,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     // the folder is read and sorted off the main thread, once, with each file's kind kept (no stat while sorting or filtering): a folder of thousands of pictures opens without a freeze
     val prevHere = remember { arrayOf<String?>(null) }
-    val listing by produceState<ExListing?>(null, here, refresh, showHidden, sort, viaRoot, rootFor, if (sort / 2 == 1) dirSizes else null, if (sort / 2 == 1) sizesFor else null) {
+    val listing by produceState<ExListing?>(null, here, refresh, showHidden, com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt, sort, viaRoot, rootFor, if (sort / 2 == 1) dirSizes else null, if (sort / 2 == 1) sizesFor else null) {
         val forDir = here
         if (prevHere[0] != forDir) value = null
         prevHere[0] = forDir
@@ -746,9 +746,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             // the folder is read in one native pass (Rust) when the library is there: kind, size and time come with the names, no stat for each file
             // what was hidden in Pulse only (its name unchanged) is left out too, unless the hidden files are shown
             val appHid = FilesPrefs.appHidden
-            val fast = if (viaRoot == null) FileSearch.list(dir, showHidden)?.filter { showHidden || it.file.path !in appHid } else null
+            // "Hidden" from the home page: the storage shows only what starts with a dot
+            val onlyHid = com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt == here
+            val fast = if (viaRoot == null) FileSearch.list(dir, showHidden || onlyHid)?.filter { (showHidden || onlyHid || it.file.path !in appHid) && (!onlyHid || it.file.name.startsWith(".")) } else null
             if (fast != null) exSortEntries(fast.filter { FilesLock.listed(it.file.path) }, sort, dirSizes)
-            else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { (showHidden || (!it.name.startsWith(".") && it.path !in appHid)) && FilesLock.listed(it.path) }, sort, dirSizes)
+            else exSortList((viaRoot ?: dir.listFiles()?.toList()).orEmpty().filter { (showHidden || onlyHid || (!it.name.startsWith(".") && it.path !in appHid)) && FilesLock.listed(it.path) && (!onlyHid || it.name.startsWith(".")) }, sort, dirSizes)
         }
         value = l; listedFor = forDir
     }
@@ -853,7 +855,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val bookmarks = marks.filter { File(it).isDirectory }
     val picked = sel.map { File(it) }
 
-    fun go(p: String) { FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { go(p) }; return }; ExScroll.live?.let { ExScroll.memo[here] = it.value }; ExScroll.pages[here] = page; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
+    fun go(p: String) {
+        if (com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt != null && com.umutk.pulse.files.home.FilesHomeNav.pendingDir == null) com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt = null FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { go(p) }; return }; ExScroll.live?.let { ExScroll.memo[here] = it.value }; ExScroll.pages[here] = page; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
     // Browse pressed again in the bottom bar: back to the top folder from wherever we went into
     // the three lines on the home page open this drawer (the Browse tab's side list)
     // a folder picked in the home page's folder list opens here
@@ -2108,11 +2111,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     // inside an archive the same button writes into the archive (the bar's paste can be pushed out of view by its other buttons)
     if (arcFile != null && resultsFor == null) clip?.let { c -> ExPasteFab(c.files.size, c.move, { arcPasteNow() }) { clip = null } }
     // the + steps out of the way: gone while the list moves down and while something is picked (it covered the ⋮ of the rows under it), back on the way up
-    var fabShown by remember { mutableStateOf(true) }
-    LaunchedEffect(exScroll) {
-        var last = exScroll.value
-        snapshotFlow { exScroll.value }.collect { v -> if (v > last + 6) fabShown = false else if (v < last - 6 || v == 0) fabShown = true; last = v }
-    }
+    // the + stays in its corner while the list moves (it went away on the way down and was missed); it steps aside only while something is picked
+    val fabShown = true
     if (arcFile == null && resultsFor == null && sel.isEmpty()) androidx.compose.animation.AnimatedVisibility(fabShown, Modifier.fillMaxSize(),
         enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = .6f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = .6f)) {
         Box(Modifier.fillMaxSize()) { ExNewFab { k -> name = ""; if (k == "folder") dialog = "newfolder" to dir else { newExt = k; dialog = "newfile" to dir } } }

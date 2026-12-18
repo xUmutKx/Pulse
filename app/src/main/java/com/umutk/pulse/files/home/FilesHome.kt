@@ -73,6 +73,8 @@ object FilesHomeNav {
     var pickHome by mutableStateOf(false)
     /** A folder picked in the home page's folder list: the Browse tab opens it (the home page stays put until then). */
     var pendingDir by mutableStateOf<String?>(null)
+    /** "Hidden" picked on the home page: the Browse tab opens the storage with only its hidden files and folders (not the storage analysis). */
+    var onlyHiddenAt by mutableStateOf<String?>(null)
     /** A file held on the home page's Recent row: the Browse tab opens its folder with that file picked. */
     var pendingSelect by mutableStateOf<String?>(null)
     /** Set by the bottom bar's Search: the explorer opens its search field when it appears. */
@@ -381,7 +383,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
                 legend.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                         row.forEach { x ->
-                            Row(Modifier.weight(1f).clickable(enabled = x.key.isNotEmpty()) { if (x.key == "apps") onTab("apps") else { FilesHomeNav.kind = x.key; onTab("types") } }, verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).clickable(enabled = x.key.isNotEmpty()) { if (x.key == "apps") onTab("apps") else if (x.key == "hidden") { val t = android.os.Environment.getExternalStorageDirectory().path; FilesHomeNav.onlyHiddenAt = t; FilesHomeNav.pendingDir = t; onOpenDir(t) } else { FilesHomeNav.kind = x.key; onTab("types") } }, verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(x.c))
                                 Text(" ${x.n}", color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 Text(" ${exSize(x.b)}", color = sub, fontSize = 12.sp, fontFamily = mono, maxLines = 1)
@@ -439,7 +441,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         }
         item { Caption(tr("Types", "Türler")) }
         items(stats?.parts.orEmpty().filter { it.bytes > 0 || it.count > 0 }, key = { it.key }) { p ->
-            Row(Modifier.fillMaxWidth().clickable { if (p.key == "apps") onTab("apps") else { FilesHomeNav.kind = p.key; onTab("types") } }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { if (p.key == "apps") onTab("apps") else if (p.key == "hidden") { val t = android.os.Environment.getExternalStorageDirectory().path; FilesHomeNav.onlyHiddenAt = t; FilesHomeNav.pendingDir = t; onOpenDir(t) } else { FilesHomeNav.kind = p.key; onTab("types") } }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (mat) 14.dp else 4.dp)).background(p.color), contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc(p.icon, Color.White, 28.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(tr(p.en, p.tr), color = fg, fontSize = 18.sp)
