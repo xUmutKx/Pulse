@@ -195,6 +195,14 @@ open class ExtraToolActivity : ComponentActivity() {
             if (l0 == "win11") { glass = true; setTheme(R.style.Theme_Pulse_Files_Glass) }
         }
         super.onCreate(savedInstanceState)
+        // App info is one card in the recent apps: opening it for another app closes the earlier App info window
+        if (savedInstanceState == null && intent.getStringExtra("route").orEmpty().startsWith("app:")) runCatching {
+            getSystemService(android.app.ActivityManager::class.java).appTasks.forEach { t ->
+                val info = runCatching { t.taskInfo }.getOrNull() ?: return@forEach
+                val id = if (android.os.Build.VERSION.SDK_INT >= 29) info.taskId else @Suppress("DEPRECATION") info.persistentId
+                if (id != taskId && info.baseIntent.component?.className == ExtraToolActivity::class.java.name && info.baseIntent.getStringExtra("route").orEmpty().startsWith("app:")) runCatching { t.finishAndRemoveTask() }
+            }
+        }
         // the clock's status bar is the same black as the screen behind it, with light icons
         if (intent.getStringExtra("route") == "clock") {
             window.statusBarColor = 0xFF020205.toInt()

@@ -18,7 +18,8 @@ internal object TermBusybox {
     private const val PRIV_DIR = "/data/local/tmp/pulse-bin"
 
     private fun arch(): String? {
-        val abis = android.os.Build.SUPPORTED_ABIS.toList()
+        // match the app's own process: the 32-bit build needs the armv7 busybox even on a 64-bit phone
+        val abis = (if (android.os.Process.is64Bit()) android.os.Build.SUPPORTED_64_BIT_ABIS else android.os.Build.SUPPORTED_32_BIT_ABIS).toList()
         return when {
             "arm64-v8a" in abis -> "aarch64"
             "x86_64" in abis -> "x86_64"
