@@ -524,7 +524,7 @@ internal fun MintGreeter(lock: Boolean, onUnlock: () -> Unit) {
 }
 
 /** Nemo's desktop icons on Mint: Computer, Home and the Trash, with white names over the wallpaper. Mint keeps its apps in the menu, not on the desktop. */
-@Composable
+@Composable @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun MintDesktopIcons(iconDp: Int) {
     val root = remember { Environment.getExternalStorageDirectory() }
     val items: List<Triple<String, String, () -> Unit>> = listOf(

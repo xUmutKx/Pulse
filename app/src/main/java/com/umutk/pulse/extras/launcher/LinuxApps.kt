@@ -492,7 +492,7 @@ private fun Graph(series: List<List<Float>>, colors: List<Color>, top: Float) {
 }
 
 /** The icons of a Linux desktop, down its left side: Home, the Trash and the distribution's own apps; each opens in a window of that desktop. */
-@Composable
+@Composable @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
     if (look.id == "linuxmint") { MintDesktopIcons(iconDp); return }
     val ctx = LocalContext.current
