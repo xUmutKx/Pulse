@@ -613,8 +613,8 @@ object IstRail {
             val color = p.line.color
             legs += Leg(p.kind, p.dir.slice(i, j), p.line.label, a.name, b.name, ride, color, "~$dep", "", towards, j - i)
             add(ride)
-            say("~$dep · " + tr("Take $name towards $towards; ${j - i} stops, ${MapNav.timeText(ride)}, get off at ${b.name}",
-                "$name'a bin ($towards yönü); ${j - i} durak, ${MapNav.timeText(ride)} sonra ${b.name}'de in"), a.lat, a.lon, legs.size - 1)
+            say("~$dep · " + tr("Take $name towards $towards; ${MapNav.timeText(ride)}, get off at ${b.name}",
+                "$name'a bin ($towards yönü); ${MapNav.timeText(ride)} sonra ${b.name}'de in"), a.lat, a.lon, legs.size - 1)
         }
         val lastStop = rides.last().let { it.first.dir.stops[it.third] }
         val wz = walkLeg(rides.size, lastStop.name, "")
@@ -719,8 +719,8 @@ object Transitous {
                 val label = if (kd == "marmaray") "Marmaray" else line
                 legs += Leg(kd, coords, label, fromN, toN, dur, col, hm(st), hm(en), head, stops)
                 val name = IstRail.lineText(kd, label)
-                said += (legs.size - 1) to RouteStep(hm(st) + " · " + tr("Take $name" + (if (head.isNotBlank()) " towards $head" else "") + "; $stops stops, get off at $toN",
-                    "$name'a bin" + (if (head.isNotBlank()) " ($head yönü)" else "") + "; $stops durak sonra $toN'de in"), coords.first()[1], coords.first()[0], "turn", "", 0, "", legs.size - 1)
+                said += (legs.size - 1) to RouteStep(hm(st) + " · " + tr("Take $name" + (if (head.isNotBlank()) " towards $head" else "") + "; get off at $toN",
+                    "$name'a bin" + (if (head.isNotBlank()) " ($head yönü)" else "") + "; $toN'de in"), coords.first()[1], coords.first()[0], "turn", "", 0, "", legs.size - 1)
             }
             if (legs.none { it.mode != "walk" }) continue
             val end = parse(it.optString("endTime"))

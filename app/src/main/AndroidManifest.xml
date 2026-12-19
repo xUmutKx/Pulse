@@ -2720,7 +2720,7 @@
         </activity-alias>
 
         <!-- Maps as the phone's map app: geo:, navigation and map links -->
-        <activity android:name=".MapsActivity" android:exported="true" android:theme="@style/Theme.Pulse.Tool" android:label="Maps" android:icon="@drawable/launch_maps" android:taskAffinity="com.umutk.pulse.tools"
+        <activity android:name=".MapsActivity" android:exported="true" android:supportsPictureInPicture="true" android:launchMode="singleTop" android:theme="@style/Theme.Pulse.Tool" android:label="Maps" android:icon="@drawable/launch_maps" android:taskAffinity="com.umutk.pulse.tools"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

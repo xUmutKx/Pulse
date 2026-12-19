@@ -391,8 +391,8 @@ object MapProviders {
             val c = pts.ifEmpty { listOf(doubleArrayOf(fromLon, fromLat), doubleArrayOf(toLon, toLat)) }
             legs += Leg(kind, c, short, depName, arrName, secs(s.optString("staticDuration")), tl.optString("color"), depT, arrT, headsign, n)
             steps += RouteStep((if (depT.isNotBlank()) "$depT · " else "") +
-                tr("${kindName(kind)} $short towards $headsign; $n stops, get off at $arrName" + (if (arrT.isNotBlank()) " ($arrT)" else ""),
-                    "${kindName(kind)} $short ($headsign yönü); $n durak, $arrName durağında in" + (if (arrT.isNotBlank()) " ($arrT)" else "")),
+                tr("${kindName(kind)} $short towards $headsign; get off at $arrName" + (if (arrT.isNotBlank()) " ($arrT)" else ""),
+                    "${kindName(kind)} $short ($headsign yönü); $arrName durağında in" + (if (arrT.isNotBlank()) " ($arrT)" else "")),
                 c.first()[1], c.first()[0], "turn", "", leg = legs.size - 1)
         }
         if (legs.none { it.mode != "walk" }) return null

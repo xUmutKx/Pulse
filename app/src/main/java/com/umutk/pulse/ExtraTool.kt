@@ -454,7 +454,15 @@ class YtxSeriesActivity : ExtraToolActivity() {
 class CameraActivity : ExtraToolActivity()
 
 /** Maps as the phone's map app: geo:, navigation and map links open here on their place or route. */
-class MapsActivity : ExtraToolActivity()
+class MapsActivity : ExtraToolActivity() {
+    // a navigation in progress goes on in a small floating window when the person leaves, like Google Maps
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (com.umutk.pulse.extras.maps.MapNavNotif.active && android.os.Build.VERSION.SDK_INT >= 26) runCatching {
+            enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(3, 4)).build())
+        }
+    }
+}
 
 /** The tool activity in a see-through window: the launcher's framed Pulse windows (see FramedWindow). */
 class FramedToolActivity : ExtraToolActivity()

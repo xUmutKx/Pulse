@@ -751,6 +751,25 @@ fun MapsHub(back: () -> Unit) {
         }
     }
 
+    // the buses of a route's bus rides, live on their own line (every 15 s), for as long as the route is shown or driven
+    LaunchedEffect(route, style) {
+        val st = style ?: return@LaunchedEffect
+        val ride = route?.legs?.filter { it.mode == "bus" || it.mode == "minibus" || it.mode == "share_taxi" }.orEmpty()
+        if (ride.isEmpty()) { runCatching { TransitMap.clear(st) }; return@LaunchedEffect }
+        runCatching { if (st.getSource("pulse-tbus") == null) TransitMap.install(st) }
+        val lines = runCatching { Tekulas.init(ctx); Tekulas.lines() }.getOrDefault(emptyList())
+        while (true) {
+            val found = ride.mapNotNull { lg ->
+                val l = lines.firstOrNull { it.short.equals(lg.line, true) } ?: return@mapNotNull null
+                val b = runCatching { Tekulas.live(Tekulas.detail(l)?.code.orEmpty()) }.getOrDefault(emptyList())
+                if (b.isEmpty()) null else Triple(l, b, lg)
+            }
+            val first = found.firstOrNull()
+            if (first != null) runCatching { TransitMap.vehicles(st, found.flatMap { it.second }, transitColor(first.first.kind), first.first.short, found.map { it.third.coords }) }
+            delay(15_000L)
+        }
+    }
+
     // the navigation notification: the step now and the next one (the stop to get off at on a bus), gone when the navigation ends
     LaunchedEffect(navigating, stepIdx, route) {
         val r = route
