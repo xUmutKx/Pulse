@@ -317,7 +317,7 @@ fun MapsHub(back: () -> Unit) {
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { pharms.getOrNull(it) } else null
                 val qk = if (quakes) runCatching { m.queryRenderedFeatures(android.graphics.RectF(tap.x - 16 * dens, tap.y - 16 * dens, tap.x + 16 * dens, tap.y + 16 * dens), MapQuake.LAYER) }.getOrNull()
                     ?.firstOrNull()?.getNumberProperty("i")?.toInt()?.let { MapQuake.last.getOrNull(it) } else null
-                if (route != null && !navigating) RouteAlts.hit(m, tap.x, tap.y, dens)?.let { route = it; return@addOnMapClickListener true }
+                if (route != null) RouteAlts.hit(m, tap.x, tap.y, dens)?.let { route = it; if (navigating) { stepIdx = 0; spoken = 0 }; return@addOnMapClickListener true }
                 // a search's place pin: it opens as the place
                 if (results.isNotEmpty()) ResultPins.at(m, tap.x, tap.y, 18 * dens)?.let { results.getOrNull(it) }?.let { r ->
                     place = r; route = null; follow = false; results.clear(); MapRecents.add(ctx, r); return@addOnMapClickListener true }
@@ -740,6 +740,12 @@ fun MapsHub(back: () -> Unit) {
         }
     }
 
+    // the navigation notification: the step now and the next one (the stop to get off at on a bus), gone when the navigation ends
+    LaunchedEffect(navigating, stepIdx, route) {
+        val r = route
+        if (navigating && r != null) MapNavNotif.show(ctx, r, stepIdx, place?.name.orEmpty()) else MapNavNotif.cancel(ctx)
+    }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MapNavNotif.cancel(ctx) } }
     // Pulse Watch: the turn being navigated to is kept for the watch; a navigation the watch asked for starts once its route is there
     WatchNavBridge(navigating, stepIdx, me, route, place) { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; r.steps.firstOrNull()?.let { say(it.text) } }
 

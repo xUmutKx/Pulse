@@ -357,24 +357,16 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("performance", tr("Pulse", "Pulse"), listOf(
-        tr("Pulse no longer takes the Windows desktop picture as its backdrop: apps open faster.", "Pulse artık arka plan için Windows masaüstü resmini almıyor: uygulamalar daha hızlı açılıyor."),
-    )),
-    Triple("terminal", tr("Linux", "Linux"), listOf(
-        tr("The terminal starts again.", "Terminal yine açılıyor."),
-        tr("Properties opens as its own window; Delete and Rename use the distribution's colours.", "Özellikler kendi penceresinde açılıyor; Sil ve Yeniden adlandır dağıtımın renklerinde."),
+    Triple("image", tr("Pulse", "Pulse"), listOf(
+        tr("Live wallpaper from a video, a GIF, a picture or a Wallpaper Engine folder.", "Video, GIF, resim veya Wallpaper Engine klasöründen canlı duvar kağıdı."),
+        tr("Notifications without Google: Pulse delivers UnifiedPush itself, nothing else to install.", "Google'sız bildirimler: UnifiedPush'u Pulse kendisi ulaştırıyor, başka uygulama kurmak gerekmiyor."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Google Drive and Photos sign-in works like YTX's.", "Google Drive ve Fotoğraflar girişi YTX'inki gibi çalışıyor."),
+        tr("Split into parts asks a typed size only, with the number of parts shown.", "Parçalara böl yalnız yazılan boyutu soruyor, parça sayısı görünüyor."),
     )),
-    Triple("bell", tr("Notifications without Google", "Google'sız bildirimler"), listOf(
-        tr("ntfy is installed from the screen, once on its own when no distributor is on the phone.", "ntfy ekrandan kuruluyor; telefonda dağıtıcı yoksa bir kez kendiliğinden."),
-    )),
-    Triple("search", tr("CTS", "CTS"), listOf(
-        tr("The rectangle and scroll tools are gone; two fingers zoom every capture.", "Dikdörtgen ve kaydırma araçları kalktı; iki parmak her görüntüyü yakınlaştırıyor."),
-    )),
-    Triple("bell", tr("Notification log", "Bildirim kaydı"), listOf(
-        tr("Keep for 7/30/90 days, star important ones, stop saving an app.", "7/30/90 gün saklama, önemlileri yıldızlama, bir uygulamayı kaydetmeyi durdurma."),
+    Triple("location", tr("Maps", "Harita"), listOf(
+        tr("A navigation notification shows this step and the next one.", "Navigasyon bildirimi bu adımı ve sonrakini gösteriyor."),
+        tr("Picking another route while navigating switches to it at once.", "Navigasyon sırasında başka rota seçince hemen ona geçiyor."),
     )),
 )
 
