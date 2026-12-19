@@ -49,7 +49,10 @@ object PhoneWall {
         // Supernova shows the phone's wallpaper: one the person picked (in the phone's settings, in Supernova, or brought back) stays; otherwise the
         // default mountain picture goes on (wallpaperRes, below), never the last look's picture
         if (SupernovaHome.on(lookId) || isSupernovaLook(lookId)) {
-            if (ownPicked(c) && backup(c).isFile) return ("backup|" + backup(c).lastModified()) to { BitmapFactory.decodeFile(backup(c).path) }
+            // the "person's own" copy is one of Pulse's own pictures (an older Pulse put the Windows 11 bloom on the phone, then kept it as the
+            // person's): it is let go, and Supernova's mountain goes on
+            if (ownPicked(c) && backup(c).isFile && isPulsePicture(c, backup(c))) { prefs(c).edit().putBoolean("own", false).remove("key").apply(); backup(c).delete() }
+            else if (ownPicked(c) && backup(c).isFile) return ("backup|" + backup(c).lastModified()) to { BitmapFactory.decodeFile(backup(c).path) }
             if (ownPicked(c)) return null
         }
         if (LinuxWalls.has(lookId)) {
@@ -89,12 +92,14 @@ object PhoneWall {
                         // a wallpaper set after Pulse's own (in the phone's settings, Supernova's picker, another app) is the person's choice: Supernova keeps it
                         if (fresh) {
                             val e = p.edit().remove("key").putInt("setId", now)
-                            if (changed) e.putBoolean("own", true)
+                            if (changed && !isPulsePicture(app, backup(app))) e.putBoolean("own", true)
                             e.apply()
                         }
                     }
                     // a live wallpaper the person runs is theirs too (it cannot be saved as a picture): Supernova leaves it on
                     if (wm.wallpaperInfo != null && (changed || mine == Int.MIN_VALUE)) p.edit().putBoolean("own", true).apply()
+                    // marked as the person's own but no copy kept: the phone's picture is copied now, so it can be checked against Pulse's own pictures
+                    if (p.getBoolean("own", false) && !backup(app).isFile && wm.wallpaperInfo == null) keep(app, wm)
                     // asked for Supernova's default picture: whatever the phone had is saved above, then the default goes on
                     if (forceDefault) p.edit().putBoolean("own", false).remove("key").apply()
                     val (id, load) = source(app, lookId) ?: return@runCatching
@@ -124,6 +129,48 @@ object PhoneWall {
             tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         tmp.renameTo(f)
+    }.getOrDefault(false)
+
+    /** A small picture print (8x8 brightness above or below the mean): the same picture, cropped or scaled a little, prints nearly the same. */
+    private fun print(b: Bitmap): Long {
+        val s = Bitmap.createScaledBitmap(b, 8, 8, true)
+        val px = IntArray(64); s.getPixels(px, 0, 8, 0, 0, 8, 8); if (s !== b) s.recycle()
+        val g = px.map { ((it shr 16 and 255) * 30 + (it shr 8 and 255) * 59 + (it and 255) * 11) / 100 }
+        val avg = g.average()
+        var h = 0L; g.forEachIndexed { i, v -> if (v > avg) h = h or (1L shl i) }
+        return h
+    }
+    private fun small(path: String): Bitmap? {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(path, o)
+        var ss = 1; while (maxOf(o.outWidth, o.outHeight) / ss > 256) ss *= 2
+        return BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = ss })
+    }
+    private fun smallRes(c: Context, r: Int): Bitmap? = runCatching {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeResource(c.resources, r, o)
+        var ss = 1; while (maxOf(o.outWidth, o.outHeight) / ss > 256) ss *= 2
+        BitmapFactory.decodeResource(c.resources, r, BitmapFactory.Options().apply { inSampleSize = ss })
+    }.getOrNull()
+    @Volatile private var known: LongArray? = null
+    /** The prints of every stock picture of the Windows looks (worked out once, kept). */
+    private fun knownPrints(c: Context): LongArray {
+        known?.let { return it }
+        val p = prefs(c)
+        val v = com.umutk.pulse.BuildConfig.VERSION_CODE
+        p.getString("prints", null)?.takeIf { p.getInt("printsV", 0) == v }?.split(',')?.mapNotNull { it.toLongOrNull() }?.toLongArray()?.let { known = it; return it }
+        val res = (listOf("win11", "win10", "win7", "xp", "win95").flatMap { com.umutk.pulse.features.wallsFor(it) } + com.umutk.pulse.R.drawable.splash_win11_wallpaper).distinct()
+        val out = res.mapNotNull { r -> smallRes(c, r)?.let { b -> print(b).also { b.recycle() } } }
+        // a cut to the screen's shape (upright) prints differently: the middle of each wide picture too
+        val mids = res.mapNotNull { r -> smallRes(c, r)?.let { b -> (if (b.width > b.height) upright(c, b) else null)?.let { m -> print(m).also { if (m !== b) m.recycle(); b.recycle() } } } }
+        val all = (out + mids).toLongArray()
+        p.edit().putString("prints", all.joinToString(",")).putInt("printsV", v).apply()
+        known = all
+        return all
+    }
+    /** True when [f] is one of Pulse's own stock pictures (as the phone keeps it: cut to the screen, a little scaled). */
+    fun isPulsePicture(c: Context, f: File): Boolean = runCatching {
+        val b = small(f.path) ?: return@runCatching false
+        val h = print(b); b.recycle()
+        knownPrints(c.applicationContext).any { java.lang.Long.bitCount(it xor h) <= 6 }
     }.getOrDefault(false)
 
     /** Puts the phone's own wallpaper back (and forgets the saved copy). */

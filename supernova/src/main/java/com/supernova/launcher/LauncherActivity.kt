@@ -930,10 +930,10 @@ class LauncherActivity :
                 if (predates || viewModel.homePromptShown()) {
                     viewModel.markOnboardingDone()
                 } else {
-                    startActivity(
-                        Intent(this@LauncherActivity, com.supernova.launcher.onboarding.OnboardingActivity::class.java)
-                    )
-                    return@launch
+                    // no set-up wizard over a fresh install (in Pulse the home opens ready): the default layout is planted and the
+                    // wizard counts as done; it can still be run again from the settings
+                    viewModel.seedDefaultLayout()
+                    viewModel.markOnboardingComplete()
                 }
             }
             maybePromptDefaultHome()
