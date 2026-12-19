@@ -358,29 +358,23 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("performance", tr("Pulse", "Pulse"), listOf(
-        tr("Pulse no longer closes itself when a file picker opens.", "Dosya seçici açılınca Pulse artık kendini kapatmıyor."),
+        tr("Pulse no longer takes the Windows desktop picture as its backdrop: apps open faster.", "Pulse artık arka plan için Windows masaüstü resmini almıyor: uygulamalar daha hızlı açılıyor."),
     )),
-    Triple("location", tr("Maps", "Harita"), listOf(
-        tr("Transit: short banner, spoken stop names, volume slider, Turkish voice by default (English optional).", "Toplu taşıma: kısa başlık, söylenen durak adları, ses ayarı, varsayılan Türkçe ses (İngilizce seçilebilir)."),
-        tr("All buses live at once, operator logos, stars under the place name; nearby lines and stop chains shut by default.", "Tüm otobüsler aynı anda canlı, işletme logoları, yer adının altında yıldız; yakın hatlar ve durak zincirleri kapalı başlıyor."),
+    Triple("terminal", tr("Linux", "Linux"), listOf(
+        tr("The terminal starts again.", "Terminal yine açılıyor."),
+        tr("Properties opens as its own window; Delete and Rename use the distribution's colours.", "Özellikler kendi penceresinde açılıyor; Sil ve Yeniden adlandır dağıtımın renklerinde."),
     )),
-    Triple("edit", tr("Keyboard", "Klavye"), listOf(
-        tr("A third symbols page; suggestions and capitals refresh after deleting everything; gamepad dead zone 30% smaller.", "Üçüncü sembol sayfası; her şey silinince öneriler ve büyük harf yenileniyor; oyun kolu ölü bölgesi %30 küçük."),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Google Drive and Photos sign-in works like YTX's.", "Google Drive ve Fotoğraflar girişi YTX'inki gibi çalışıyor."),
     )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Karaoke removes the vocal fully, also when it sits on one side.", "Karaoke vokali tamamen kapatıyor, tek yana kayıksa bile."),
+    Triple("bell", tr("Notifications without Google", "Google'sız bildirimler"), listOf(
+        tr("ntfy is installed from the screen, once on its own when no distributor is on the phone.", "ntfy ekrandan kuruluyor; telefonda dağıtıcı yoksa bir kez kendiliğinden."),
     )),
-    Triple("calc", tr("Calculator", "Hesap Makinesi"), listOf(
-        tr("Loan, tip, date, equation, matrix, derivative and integral tools.", "Kredi, bahşiş, tarih, denklem, matris, türev ve integral araçları."),
-    )),
-    Triple("apps", tr("Palette", "Palet"), listOf(
-        tr("CSS, XML and gradient export; contrast check.", "CSS, XML ve gradyan dışa aktarma; kontrast denetimi."),
-    )),
-    Triple("notes", tr("TempMail", "TempMail"), listOf(
-        tr("The inbox refreshes by itself; one tap copies a mail's code.", "Gelen kutusu kendiliğinden yenileniyor; tek dokunuşla maildeki kod kopyalanıyor."),
+    Triple("search", tr("CTS", "CTS"), listOf(
+        tr("The rectangle and scroll tools are gone; two fingers zoom every capture.", "Dikdörtgen ve kaydırma araçları kalktı; iki parmak her görüntüyü yakınlaştırıyor."),
     )),
     Triple("bell", tr("Notification log", "Bildirim kaydı"), listOf(
-        tr("Filter by app, keep for 7/30/90 days, star important ones, stop saving an app.", "Uygulamaya göre filtre, 7/30/90 gün saklama, önemlileri yıldızlama, bir uygulamayı kaydetmeyi durdurma."),
+        tr("Keep for 7/30/90 days, star important ones, stop saving an app.", "7/30/90 gün saklama, önemlileri yıldızlama, bir uygulamayı kaydetmeyi durdurma."),
     )),
 )
 
