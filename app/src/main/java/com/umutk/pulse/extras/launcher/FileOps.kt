@@ -125,7 +125,11 @@ fun FileMenu(target: File?, dir: File, onClose: () -> Unit, open: (File) -> Unit
         }
         ActionRow("edit", tr("Rename", "Yeniden adlandır"), ink) { text = target.name; rename = target; onClose() }
         ActionRow("delete", tr("Delete", "Sil"), ink) { ask = target; onClose() }
-        ActionRow("info", tr("Properties", "Özellikler"), ink) { props = target; onClose() }
+        ActionRow("info", tr("Properties", "Özellikler"), ink) {
+            // its own window of the desktop (not a pop-up over the page): a Linux or Windows Properties window
+            DesktopWindows.propsChanged = changed
+            DesktopWindows.open("props:" + target.path, tr("${target.name} Properties", "${target.name} Özellikleri")); onClose()
+        }
     }
     LinuxDialogLook {
     props?.let { f -> FilePropertiesDialog(f, { props = null }) { changed(it) } }

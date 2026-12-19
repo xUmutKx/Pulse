@@ -106,6 +106,8 @@ fun TaskbarProgress(frac: Float?, state: com.umutk.pulse.ProgressState = com.umu
 /** The windows of the Windows desktops: several at once, dragged by their title bars, the launcher behind them. */
 object DesktopWindows {
     val list = mutableStateListOf<DWin>()
+    /** Who to tell when a Properties window renamed or changed its file (the file window that opened it). */
+    var propsChanged: ((String?) -> Unit)? = null
     private var seq = 0L
     private var top = 0
 
@@ -287,7 +289,8 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
                     layout(c.maxWidth, c.maxHeight) { p.placeWithLayer(0, 0) { scaleX = fit; scaleY = fit; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) } }
                 } else Modifier)) {
                     CompositionLocalProvider(LocalOpenTool provides { id -> w.route = if (id.isNotEmpty()) id else w.start }, LocalDesktopWin provides w) {
-                        if (w.extraLook != null) {
+                        if (w.route.startsWith("props:")) LinuxDialogLook { FilePropertiesDialog(java.io.File(w.route.removePrefix("props:")), { DesktopWindows.close(w) }, { propsChanged?.invoke(it) }, asPage = true) }
+                        else if (w.extraLook != null) {
                             LookHost(lookId = w.extraLook) { _ ->
                                 SubScreen(w.route) { if (w.route != w.start) w.route = w.start else DesktopWindows.close(w) }
                             }

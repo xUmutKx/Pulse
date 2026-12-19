@@ -7,7 +7,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -139,7 +141,7 @@ private fun details(ctx: android.content.Context, f: File, mime: String): List<P
  * dates, Read-only and Hidden), Security (the owner and the real read / write / run rights of the file) and Details (picture, media or package facts).
  */
 @Composable
-fun FilePropertiesDialog(f: File, onClose: () -> Unit, changed: (String?) -> Unit) {
+fun FilePropertiesDialog(f: File, onClose: () -> Unit, changed: (String?) -> Unit, asPage: Boolean = false) {
     val ctx = LocalContext.current
     val w = LocalWindowLook.current
     var tab by remember(f.path) { mutableIntStateOf(0) }
@@ -161,10 +163,7 @@ fun FilePropertiesDialog(f: File, onClose: () -> Unit, changed: (String?) -> Uni
     val extra by produceState(emptyList<Pair<String, String>>(), f.path) { if (f.isFile) value = withContext(Dispatchers.IO) { details(ctx, f, mime) } }
     val type = if (f.isDirectory) tr("File folder", "Dosya klasörü") else if (ext.isEmpty()) tr("File", "Dosya") else "${ext.uppercase()} " + tr("File", "Dosyası") + " ($mime)"
 
-    WinAlert(
-        onDismissRequest = onClose,
-        title = { Text(tr("${f.name} Properties", "${f.name} Özellikleri"), maxLines = 1) },
-        text = {
+    val body: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth()) {
                     listOf(tr("General", "Genel"), tr("Security", "Güvenlik"), tr("Details", "Ayrıntılar")).forEachIndexed { i, t ->
@@ -256,8 +255,8 @@ fun FilePropertiesDialog(f: File, onClose: () -> Unit, changed: (String?) -> Uni
                     }
                 }
             }
-        },
-        confirmButton = { PButton("OK") {
+    }
+    val ok: () -> Unit = {
             var cur = f
             // a new name, and Hidden as Android has it: a dot at the start of the name
             var n = name.trim().ifEmpty { f.name }
@@ -265,7 +264,22 @@ fun FilePropertiesDialog(f: File, onClose: () -> Unit, changed: (String?) -> Uni
             if (n != f.name && !n.contains('/')) { val t = File(f.parentFile, n); if (!t.exists() && f.renameTo(t)) cur = t }
             if (ro != wasRo) runCatching { cur.setWritable(!ro) }
             onClose(); changed(cur.path)
-        } },
+    }
+    if (asPage) {
+        // its own window of the desktop: the facts above, the buttons at the foot
+        Column(Modifier.fillMaxSize().background(w.panel).padding(12.dp)) {
+            Box(Modifier.weight(1f)) { body() }
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                PButton(tr("Cancel", "Vazgeç")) { onClose() }; Spacer(Modifier.width(8.dp)); PButton("OK") { ok() }
+            }
+        }
+        return
+    }
+    WinAlert(
+        onDismissRequest = onClose,
+        title = { Text(tr("${f.name} Properties", "${f.name} Özellikleri"), maxLines = 1) },
+        text = body,
+        confirmButton = { PButton("OK") { ok() } },
         dismissButton = { PButton(tr("Cancel", "Vazgeç")) { onClose() } },
     )
 }
