@@ -14,7 +14,7 @@ import okhttp3.Request
 import java.io.File
 import java.security.MessageDigest
 
-enum class InstallMethod { SESSION, NATIVE, ROOT }
+enum class InstallMethod { SESSION, NATIVE, ROOT, SHIZUKU }
 
 /** Aurora Store tarzı ayarlar (SharedPreferences "punk"). */
 object Cfg {
@@ -58,6 +58,10 @@ object Installer {
             InstallMethod.ROOT -> {
                 // Root başarısız olursa kurulum elle (sistem kurucusu) devam eder; APK silinmez
                 try { installRoot(c, apks) } catch (e: Throwable) { sessionInstall(c, apks, pkg) }
+            }
+            InstallMethod.SHIZUKU -> {
+                // Shizuku's shell installs with no question; if Shizuku is not ready the session installer takes over
+                try { installShizuku(c, apks) } catch (e: Throwable) { sessionInstall(c, apks, pkg) }
             }
             InstallMethod.NATIVE -> {
                 val apk = apks.firstOrNull() ?: return
@@ -114,6 +118,23 @@ object Installer {
         apks.forEachIndexed { n, f -> su("pm install-write -S ${f.length()} $id $n.apk '${f.absolutePath}'") }
         val res = su("pm install-commit $id")
         check(res.contains("Success", true)) { res.trim() }
+    }
+
+    /** Silent install through Shizuku: the files are copied where the shell can read them, then pm writes and commits a session. */
+    private fun installShizuku(c: Context, apks: List<File>) {
+        val priv = com.umutk.pulse.extras.blackout.Privilege
+        if (priv.detect("shizuku") != com.umutk.pulse.extras.blackout.Privilege.Mode.Shizuku) error(t("Shizuku hazır değil", "Shizuku is not ready"))
+        val dir = File(c.externalCacheDir ?: c.cacheDir, "shz").apply { deleteRecursively(); mkdirs() }
+        try {
+            val copies = apks.mapIndexed { n, f -> File(dir, "$n.apk").also { f.copyTo(it, true); it.setReadable(true, false) } }
+            dir.setReadable(true, false); dir.setExecutable(true, false)
+            val total = copies.sumOf { it.length() }
+            val out = priv.run("pm install-create -r -d -S $total").text
+            val id = Regex("\\[(\\d+)]").find(out)?.groupValues?.get(1) ?: error(out.trim())
+            copies.forEachIndexed { n, f -> priv.run("pm install-write -S ${f.length()} $id $n.apk '${f.absolutePath}'") }
+            val res = priv.run("pm install-commit $id").text
+            check(res.contains("Success", true)) { res.trim() }
+        } finally { dir.deleteRecursively() }
     }
 
     fun uninstall(c: Context, pkg: String) {

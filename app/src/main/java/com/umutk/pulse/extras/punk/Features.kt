@@ -62,6 +62,9 @@ private val FEATS = listOf(
     Feat("presets", Icons.Filled.Tune, "Filtre hazırları", "Filter presets", "Tek dokunuşla hazır filtreler", "One-tap filter presets"),
     Feat("open", Icons.Filled.ContentPaste, "Paket adıyla aç", "Open by package", "com.örnek.uygulama yaz → aç", "Type com.example.app → open"),
     Feat("steamsearch", Icons.Filled.Search, "Steam'de ara", "Search Steam", "Steam mağazasında oyun ara", "Search the Steam store"),
+    Feat("replace", Icons.Filled.SwapHoriz, "Yerine ne kullanayım", "Replace planner", "Kurulu uygulamalarının açık kaynak karşılıkları", "Open-source stand-ins for your installed apps"),
+    Feat("inspect", Icons.Filled.Search, "APK denetçisi", "APK inspector", "İzleyiciler, ABI, izinler, imza SHA-256, VirusTotal", "Trackers, ABIs, permissions, signer SHA-256, VirusTotal"),
+    Feat("radar", Icons.Filled.Radar, "Repo Radar", "Repo Radar", "GitHub, GitLab, Codeberg sürümlerini izle", "Follow GitHub, GitLab and Codeberg releases"),
     Feat("achv", Icons.Filled.EmojiEvents, "Başarımlar", "Achievements", "${ACHIEVEMENTS.size} başarım", "${ACHIEVEMENTS.size} achievements"),
 )
 
@@ -180,6 +183,9 @@ fun FeatureScreen(s: Store, kind: String, onOpen: (String) -> Unit, onBack: () -
                     if (msg.isNotBlank()) Text(msg, color = MaterialTheme.colorScheme.error)
                 }
             }
+            "replace" -> ReplacePlannerPage(s, onOpen)
+            "inspect" -> InspectorPage()
+            "radar" -> RepoRadarPage(s, onOpen)
             "steamsearch" -> {
                 var q by remember { mutableStateOf("") }; var res by remember { mutableStateOf<List<AppItem>>(emptyList()) }
                 LaunchedEffect(q) { if (q.length >= 2) { kotlinx.coroutines.delay(400); res = s.searchSteamStore(q) } else res = emptyList() }

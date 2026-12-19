@@ -138,7 +138,7 @@ object AutoUpdate {
             dest
         }
         check(DownloadQueue.abiOk(out))
-        if (Cfg.method(c) == InstallMethod.ROOT) Installer.installMany(c, out, a.pkg)
+        if (Cfg.method(c) == InstallMethod.ROOT || Cfg.method(c) == InstallMethod.SHIZUKU) Installer.installMany(c, out, a.pkg)
         else {
             // Android 12+: kurucu biz isek kullanıcı onayı gerekmeden güncellenir; değilse sistem onay ister
             val pi = c.packageManager.packageInstaller

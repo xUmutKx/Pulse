@@ -84,6 +84,7 @@ fun SteamSettingsScreen(s: Store, onBack: () -> Unit, onGoogleLogin: () -> Unit,
             if (s.method == InstallMethod.ROOT) SteamRow(when (s.rootOk) { true -> t("✓ Root erişimi var", "✓ Root access granted"); false -> t("✗ Root erişimi yok", "✗ No root access"); null -> t("Root denetleniyor…", "Checking root…") },
                 t("Yeniden denemek için dokun", "Tap to retry"), titleColor = if (s.rootOk == true) Steam.greenA else Color(0xFFE07B53), onClick = { s.testRoot() }, chevron = false)
 
+            SteamChoiceRow("Shizuku", t("Onaysız sessiz kurulum; Shizuku çalışıyor olmalı", "Silent install with no question; Shizuku must be running"), s.method == InstallMethod.SHIZUKU) { s.changeMethod(InstallMethod.SHIZUKU); com.umutk.pulse.extras.blackout.Privilege.requestShizuku() }
             SteamChoiceRow(t("Oturum kurucusu", "Session installer"), t("Önerilen · Android PackageInstaller, her kurulumda onay ister", "Recommended · Android PackageInstaller, asks each time"), s.method == InstallMethod.SESSION) { s.changeMethod(InstallMethod.SESSION) }
             SteamChoiceRow(t("Sistem kurucusu", "Native installer"), t("Sistemin kendi kurulum ekranı", "The system install screen"), s.method == InstallMethod.NATIVE) { s.changeMethod(InstallMethod.NATIVE) }
             SteamSection(t("İndirmeler", "Downloads"))

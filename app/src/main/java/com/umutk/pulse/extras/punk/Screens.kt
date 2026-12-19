@@ -344,6 +344,7 @@ fun SettingsScreen(s: Store, onGoogleLogin: () -> Unit = {}, onAbout: () -> Unit
         listOf(
             Triple(InstallMethod.SESSION, t("Oturum kurucusu (önerilen)", "Session installer (recommended)"), t("Android PackageInstaller; her kurulumda onay ister", "Android PackageInstaller; asks to confirm each install")),
             Triple(InstallMethod.NATIVE, t("Sistem kurucusu", "Native installer"), t("Sistemin kendi kurulum ekranını açar", "Opens the system install screen")),
+            Triple(InstallMethod.SHIZUKU, "Shizuku", t("Onaysız sessiz kurulum (Shizuku çalışıyor olmalı)", "Silent install with no question (Shizuku must be running)")),
         ).forEach { (m, title, hint) ->
             Row(Modifier.fillMaxWidth().clickable { s.changeMethod(m) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 RadioButton(s.method == m, { s.changeMethod(m) }); Column { Text(title); Text(hint, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
