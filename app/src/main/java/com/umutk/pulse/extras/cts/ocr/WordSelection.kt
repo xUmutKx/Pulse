@@ -258,7 +258,7 @@ fun WordSelectionOverlay(
         contentRect = android.graphics.Rect(a.x.toInt(), a.y.toInt(), b.x.toInt(), b.y.toInt())
     }
 
-    // Pulse: text picked by a drag is searched at once (Google on top); the copy menu stays over the words
+    // text picked by a drag or a handle stays picked, with its bar (Copy, Select all, Search) and handles to adjust; only a circle drawn over text searches at once
     var autoSearch by remember { mutableStateOf(0) }
     LaunchedEffect(pendingSelectRegion) {
         val r = pendingSelectRegion ?: return@LaunchedEffect
@@ -330,7 +330,6 @@ fun WordSelectionOverlay(
                     loupe(ch.position)
                 }
                 dragging = false
-                autoSearch++
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss()
             } else {
                 val tt0 = t()
@@ -371,7 +370,7 @@ fun WordSelectionOverlay(
                     nearest(ch.position)?.let { setSel(downWord!!, it) }
                     loupe(ch.position)
                 }
-                if (anchored) { dragging = false; autoSearch++; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
+                if (anchored) { dragging = false; if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) magnifier?.dismiss() }
                 else if (!moved) {
                     // a tap on text picks that word at once (no drag needed), a second tap its whole line; a tap off the text clears the pick
                     if (downWord == null) { selStart = null; selEnd = null }
