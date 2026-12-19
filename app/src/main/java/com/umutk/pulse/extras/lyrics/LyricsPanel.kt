@@ -143,6 +143,7 @@ fun LyricsPanel(track: Track?, positionMs: Int, modifier: Modifier = Modifier, o
     LaunchedEffect(path, LiveLyrics.forgetRev) {
         rec = null; saved = false; status = null; searching = false; results = emptyList(); query = listOf(artist, title).filter { it.isNotBlank() }.joinToString(" ")
         if (track == null) return@LaunchedEffect
+        if (Lyrics.isHidden(ctx, title)) return@LaunchedEffect
         val local = withContext(Dispatchers.IO) { store.load(path, artist, title) }
         if (local != null) { rec = local; saved = true; return@LaunchedEffect }
         // embedded tag, then .lrc / .txt beside the file, before anything is downloaded

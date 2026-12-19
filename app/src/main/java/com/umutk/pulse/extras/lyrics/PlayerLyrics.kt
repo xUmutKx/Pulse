@@ -87,6 +87,7 @@ fun PlayerLyrics(
         val state by produceState(true to (null as LyricsResult?), title, artist, localPath, attempt, pickRev) {
             value = true to null
             // a new search or a picked find: what was kept for the song in memory is dropped first
+            if (attempt > 0) Lyrics.unhide(ctx, title)
             if (attempt > 0 || pickRev > 0) Lyrics.forget(title, durationMs, localPath)
             val r = runCatching {
                 if (attempt == 0 || pickRev > 0) Lyrics.forTrack(ctx, title, artist, album, durationMs, localPath) ?: Lyrics.forTrack(ctx, title.substringAfter(" - "), "", album, durationMs, localPath)
@@ -211,7 +212,7 @@ fun PlayerLyrics(
                     Lyrics.toResult(rec, "lrclib")?.let { pr -> LyricsView(pr, positionMs, onSeek, Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp), onDark = true) }
                     Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text(tr("Use these", "Bunu kullan"), color = Color.Black, fontSize = 14.sp, modifier = Modifier.background(Color.White, androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-                            .clickable { scope.launch { Lyrics.choose(ctx, rec, localPath); preview = null; pickRev++ } }.padding(horizontal = 20.dp, vertical = 9.dp))
+                            .clickable { scope.launch { Lyrics.unhide(ctx, title); Lyrics.choose(ctx, rec, localPath); preview = null; pickRev++ } }.padding(horizontal = 20.dp, vertical = 9.dp))
                         Text(tr("Back", "Geri"), color = Color.White, fontSize = 14.sp, modifier = Modifier.background(Color.White.copy(alpha = .14f), androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
                             .clickable { preview = null }.padding(horizontal = 20.dp, vertical = 9.dp))
                     }

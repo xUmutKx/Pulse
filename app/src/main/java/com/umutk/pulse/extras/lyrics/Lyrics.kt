@@ -40,6 +40,12 @@ object Lyrics {
     private val memo = android.util.LruCache<String, LyricsResult>(64)
     private fun core(t: String) = t.substringAfter(" - ").lowercase().replace(Regex("""\(.*?\)|\[.*?]|official|video|audio|lyrics?|hd|4k"""), " ").replace(Regex("[^\\p{L}\\p{N}]+"), "")
     private fun memoKeys(title: String, durationMs: Long, localPath: String?) = listOfNotNull(localPath?.let { "p|$it" }, core(title).takeIf { it.length >= 2 }?.let { "c|$it|${(durationMs + 1500) / 3000}" })
+    // songs whose lyrics the person deleted: no screen (player, notification, lock screen, island, widget) shows or finds lyrics for them again,
+    // not even ones inside the file's tag, until the person picks or edits lyrics for the song by hand
+    private fun hidPrefs(c: Context) = c.applicationContext.getSharedPreferences("lyrics_hidden", Context.MODE_PRIVATE)
+    private fun hidKey(title: String) = core(title).take(60).ifEmpty { title.trim().lowercase() }
+    fun isHidden(c: Context, title: String): Boolean = hidPrefs(c).getBoolean(hidKey(title), false)
+    fun unhide(c: Context, title: String) { if (isHidden(c, title)) hidPrefs(c).edit().remove(hidKey(title)).apply() }
     /** Forgets the found lyrics of a song (the person picked or deleted lyrics). */
     fun forget(title: String, durationMs: Long, localPath: String?) { memoKeys(title, durationMs, localPath).forEach { memo.remove(it) }; changed() }
     /** Goes up whenever lyrics were picked, edited or deleted: every screen that keeps found lyrics looks again (the player, the notification, the lock screen, the island). */
@@ -64,6 +70,7 @@ object Lyrics {
     }.getOrNull()
 
     suspend fun forTrack(ctx: Context, title: String, artist: String, album: String?, durationMs: Long, localPath: String?): LyricsResult? {
+        if (isHidden(ctx, title)) return null
         val keys = memoKeys(title, durationMs, localPath)
         keys.firstNotNullOfOrNull { memo.get(it) }?.let { return it }
         return forTrackFresh(ctx, title, artist, album, durationMs, localPath)?.also { r -> keys.forEach { memo.put(it, r) } }
@@ -239,6 +246,7 @@ object Lyrics {
     /** The lyrics the person chose from the finds: kept beside the song like any lyrics found online. */
     suspend fun choose(ctx: Context, r: LyricsRecord, localPath: String?): LyricsResult? = withContext(Dispatchers.IO) {
         val res = toResult(r, "lrclib") ?: return@withContext null
+        unhide(ctx, r.title)
         // the person's own choice: it takes the place of what the song had (an older .lrc is written over, and the app keeps it too, so it is what shows)
         localPath?.takeIf { !it.contains("://") }?.let { saveEdited(it, res, ctx) }
         changed()
@@ -583,6 +591,7 @@ object Lyrics {
     /** The lyrics of a song that were wrong: the downloaded copy, the saved one and the .lrc / .txt beside the file go, and it is not looked up again for a while. */
     fun forget(ctx: Context, path: String?, title: String, artist: String) {
         val app = ctx.applicationContext
+        hidPrefs(app).edit().putBoolean(hidKey(title), true).apply()
         val key = "t|${artist.trim().lowercase()}|${title.trim().lowercase()}"
         // these lyrics are remembered as refused, wherever they came from (beside the file, or the copy kept in the app for a stream): a new search does not give them back
         val st = LyricsStore(app)
