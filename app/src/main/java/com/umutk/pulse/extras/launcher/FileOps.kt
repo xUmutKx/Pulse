@@ -127,9 +127,10 @@ fun FileMenu(target: File?, dir: File, onClose: () -> Unit, open: (File) -> Unit
         ActionRow("delete", tr("Delete", "Sil"), ink) { ask = target; onClose() }
         ActionRow("info", tr("Properties", "Özellikler"), ink) { props = target; onClose() }
     }
+    LinuxDialogLook {
     props?.let { f -> FilePropertiesDialog(f, { props = null }) { changed(it) } }
     rename?.let { f ->
-        AlertDialog(onDismissRequest = { rename = null }, title = { Text(tr("Rename", "Yeniden adlandır")) },
+        com.umutk.pulse.WinAlert(onDismissRequest = { rename = null }, title = { Text(tr("Rename", "Yeniden adlandır")) },
             text = { BasicTextField(text, { text = it }, singleLine = true) },
             confirmButton = { TextButton({
                 val n = File(f.parentFile, text.trim()); rename = null
@@ -138,10 +139,24 @@ fun FileMenu(target: File?, dir: File, onClose: () -> Unit, open: (File) -> Unit
             dismissButton = { TextButton({ rename = null }) { Text(tr("Cancel", "İptal")) } })
     }
     ask?.let { f ->
-        AlertDialog(onDismissRequest = { ask = null }, title = { Text(tr("Delete", "Sil")) }, text = { Text(tr("Move ${f.name} to the Recycle Bin?", "${f.name} Geri Dönüşüm Kutusu'na taşınsın mı?")) },
+        com.umutk.pulse.WinAlert(onDismissRequest = { ask = null }, title = { Text(tr("Delete", "Sil")) }, text = { Text(tr("Move ${f.name} to the Recycle Bin?", "${f.name} Geri Dönüşüm Kutusu'na taşınsın mı?")) },
             confirmButton = { TextButton({ ask = null; if (com.umutk.pulse.features.FilesKeep.blocked(listOf(f)).isEmpty() && !com.umutk.pulse.features.RecycleBin.trash(f)) f.deleteRecursively(); changed(null) }) { Text(tr("Delete", "Sil")) } },
             dismissButton = { TextButton({ ask = null }) { Text(tr("Cancel", "İptal")) } })
     }
+    }
+}
+
+/** The questions and the Properties window of a file window on a Linux look: drawn in that distribution's own window colours, not the black Material card. */
+@Composable
+internal fun LinuxDialogLook(content: @Composable () -> Unit) {
+    val look = LauncherPrefs.look
+    if (look !in LINUX_LOOKS) { content(); return }
+    val s = frameSkin(look)
+    val pt = remember(look) {
+        com.umutk.pulse.PTheme(id = "linux-$look", name = look, dark = true, bg = s.nav, panel = s.body, text = s.ink, sub = s.sub, accent = s.selEdge, line = s.address,
+            radius = s.corner.coerceAtMost(12.dp), title = s.title, titleText = s.titleInk)
+    }
+    androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalWindowLook provides pt, content = content)
 }
 
 

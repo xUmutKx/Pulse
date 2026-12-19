@@ -72,7 +72,7 @@ internal object LinuxEnv {
             "-b", "${prefix(c).path}:$T_PREFIX", "-b", "${home(c).path}:$T_HOME", "-b", "${pulseBin.path}:/pulse/bin", "-b", "/proc/self/fd:/dev/fd",
             "-w", wd ?: T_HOME, "$T_PREFIX/bin/env", "-i") + vars.map { "${it.key}=${it.value}" } +
             (if (cmd == null) listOf("$T_PREFIX/bin/bash", "-l") else listOf("$T_PREFIX/bin/sh", "-c", cmd))
-        return "exec " + prootVars(c).entries.joinToString(" ") { "${it.key}=${q(it.value)}" } + " " + p.joinToString(" ") { q(it) }
+        return "exec /system/bin/env " + prootVars(c).entries.joinToString(" ") { "${it.key}=${q(it.value)}" } + " " + p.joinToString(" ") { q(it) }
     }
 
     /** A process running [cmd] in the environment, out of sight (the X server, a window manager, an app). */
