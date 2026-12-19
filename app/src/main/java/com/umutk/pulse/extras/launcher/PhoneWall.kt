@@ -94,7 +94,11 @@ object PhoneWall {
                     var fresh = false
                     val changed = now != -1 && mine != Int.MIN_VALUE && now != mine
                     if (!backup(app).isFile || changed) {
+                        // the person's earlier wallpaper is not lost to a Pulse picture: when the "new" wallpaper turns out to be one of Pulse's own
+                        // (the phone gives it a new id after it was set), the saved copy of the person's own stays as it was
+                        val old = backup(app).takeIf { it.isFile }?.readBytes()
                         fresh = keep(app, wm)
+                        if (fresh && old != null && isPulsePicture(app, backup(app))) { backup(app).writeBytes(old); fresh = false; p.edit().putInt("setId", now).apply() }
                         // a wallpaper set after Pulse's own (in the phone's settings, Supernova's picker, another app) is the person's choice: Supernova keeps it
                         if (fresh) {
                             val e = p.edit().remove("key").putInt("setId", now)
@@ -161,9 +165,9 @@ object PhoneWall {
     private fun knownPrints(c: Context): LongArray {
         known?.let { return it }
         val p = prefs(c)
-        val v = com.umutk.pulse.BuildConfig.VERSION_CODE
+        val v = com.umutk.pulse.BuildConfig.VERSION_CODE + 1000
         p.getString("prints", null)?.takeIf { p.getInt("printsV", 0) == v }?.split(',')?.mapNotNull { it.toLongOrNull() }?.toLongArray()?.let { known = it; return it }
-        val res = (listOf("win11", "win10", "win7", "xp", "win95").flatMap { com.umutk.pulse.features.wallsFor(it) } + com.umutk.pulse.R.drawable.splash_win11_wallpaper).distinct()
+        val res = (listOf("win11", "win10", "win7", "xp", "win95").flatMap { com.umutk.pulse.features.wallsFor(it) } + com.umutk.pulse.R.drawable.splash_win11_wallpaper + com.umutk.pulse.R.drawable.wall_supernova_mountain).distinct()
         val out = res.mapNotNull { r -> smallRes(c, r)?.let { b -> print(b).also { b.recycle() } } }
         // a cut to the screen's shape (upright) prints differently: the middle of each wide picture too
         val mids = res.mapNotNull { r -> smallRes(c, r)?.let { b -> (if (b.width > b.height) upright(c, b) else null)?.let { m -> print(m).also { if (m !== b) m.recycle(); b.recycle() } } } }
