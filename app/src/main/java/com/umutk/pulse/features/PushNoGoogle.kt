@@ -205,6 +205,7 @@ object PushNoGoogle {
 fun PushNoGoogleScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    var ntfyBusy by remember { mutableStateOf(false) }
     var apps by remember { mutableStateOf<List<PushNoGoogle.AppPush>?>(null) }
     var note by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -352,7 +353,9 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
                 Text(tr("Get Google push back", "Google bildirimlerini geri getir"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PButton("ntfy", Modifier.weight(1f), compact = true) { openStore(ctx, "io.heckel.ntfy") }
+                    PButton(if (ntfyBusy) "…" else "ntfy", Modifier.weight(1f), compact = true) {
+                        if (!ntfyBusy) { ntfyBusy = true; scope.launch { val ok = installNtfy(ctx); ntfyBusy = false; if (!ok) openStore(ctx, "io.heckel.ntfy") } }
+                    }
                     PButton("microG", Modifier.weight(1f), compact = true) { openStore(ctx, "com.google.android.gms") }
                     PButton(tr("Battery", "Pil"), Modifier.weight(1f), compact = true) { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 }
@@ -360,6 +363,22 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
         }
         item { Spacer(Modifier.padding(bottom = 24.dp)) }
     }
+}
+
+/** Downloads ntfy (the UnifiedPush distributor) from F-Droid and hands it to Pulse's installer; false when it could not (the store page opens then). */
+private suspend fun installNtfy(ctx: Context): Boolean = withContext(Dispatchers.IO) {
+    runCatching {
+        val j = org.json.JSONObject(java.net.URL("https://f-droid.org/api/v1/packages/io.heckel.ntfy").readText())
+        val code = j.getInt("suggestedVersionCode")
+        val f = java.io.File(ctx.cacheDir, "ntfy.apk")
+        java.net.URL("https://f-droid.org/repo/io.heckel.ntfy_$code.apk").openStream().use { i -> f.outputStream().use { o -> i.copyTo(o) } }
+        if (f.length() < 1_000_000) return@runCatching false
+        withContext(Dispatchers.Main) {
+            if (!com.umutk.pulse.extras.punk.Installer.canInstall(ctx)) com.umutk.pulse.extras.punk.Installer.askPermission(ctx)
+            else com.umutk.pulse.extras.punk.Installer.install(ctx, f)
+        }
+        true
+    }.getOrDefault(false)
 }
 
 /** Opens an app's page in Pulse's own store (Punk Store) when it is there, else F-Droid's web page. */
