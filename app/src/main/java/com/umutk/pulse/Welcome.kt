@@ -358,21 +358,14 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Harita"), listOf(
-        tr("The camera stays where you put it while navigating, with a button to come back to you.", "Navigasyonda kamera bıraktığın yerde kalıyor, sana dönmek için bir düğme var."),
-        tr("Pick the place a route starts from; live buses drawn on the route's own lines.", "Rotanın başlayacağı yeri seç; rotadaki hatların canlı otobüsleri çiziliyor."),
-        tr("One Maps window, and a floating window while navigating.", "Tek Harita penceresi, navigasyonda yüzen küçük pencere."),
-        tr("Transit steps in Turkish by default; operator logos; satellite crash fixed.", "Toplu taşıma adımları varsayılan Türkçe; işletmeci logoları; uydu çökmesi düzeltildi."),
+        tr("Each recent search has its own remove button.", "Her son aramanın kendi kaldır düğmesi var."),
     )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Play and shuffle for online search results.", "Çevrimiçi arama sonuçlarında oynat ve karıştır."),
-        tr("Deleted lyrics disappear everywhere.", "Silinen sözler her yerden kalkıyor."),
-    )),
-    Triple("memory", tr("Pulse AI", "Pulse AI"), listOf(
-        tr("Models open again.", "Modeller yeniden açılıyor."),
+    Triple("camera", tr("Circle to Search", "Aramak için daire çiz"), listOf(
+        tr("Picked text stays picked with its handles and bar; the results open from Search.", "Seçilen metin tutamaçları ve çubuğuyla kalıyor; sonuçlar Ara ile açılıyor."),
     )),
     Triple("image", tr("Launcher", "Launcher"), listOf(
-        tr("Linux desktops: 30+ apps, Lite mode, icon menus, Rover the retriever.", "Linux masaüstleri: 30'dan fazla uygulama, Hafif mod, simge menüleri, Rover köpeği."),
-        tr("Supernova keeps the phone's wallpaper; the CPU temperature is the cores' average.", "Supernova telefonun duvar kağıdını koruyor; işlemci sıcaklığı çekirdek ortalaması."),
+        tr("Kali: the Xfce log-out window, the dragon splash on shut down, Undercover mode.", "Kali: Xfce çıkış penceresi, kapatırken ejderha ekranı, Undercover modu."),
+        tr("Linux desktops: movable and renamable icons, shortcuts, your name and picture, Matrix rain.", "Linux masaüstleri: taşınan ve adı değişen simgeler, kısayollar, adın ve fotoğrafın, Matrix yağmuru."),
     )),
 )
 
