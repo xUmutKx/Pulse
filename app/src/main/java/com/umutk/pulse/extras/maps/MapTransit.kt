@@ -569,8 +569,8 @@ object TransitMap {
 fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
     remember { Tekulas.init(ctx); Iett.init(ctx); MapNav.cityDir = com.umutk.pulse.BigFiles.dir(ctx, "transit"); 0 }
-    // on the black look the sheet is a shade lighter than the map, so it stands apart from it
-    val bg = if (amoled) Color(0xFF1A1A1A) else T.panel
+    // pure black on the AMOLED look
+    val bg = if (amoled) Color.Black else T.panel
     val center = remember { map?.cameraPosition?.target }
     val inTekirdag = center == null || Tekulas.inArea(center.latitude, center.longitude)
     val inIstanbul = center != null && Iett.inArea(center.latitude, center.longitude)
