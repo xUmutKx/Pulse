@@ -934,7 +934,7 @@ fun MapsHub(back: () -> Unit) {
                     Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
                 }
                 // one row for a found place, a recent place or a starred place — tapping it opens the place
-                @Composable fun PlaceRow(p: Place, iconKey: String, tint: Color, go: Boolean = false) =
+                @Composable fun PlaceRow(p: Place, iconKey: String, tint: Color, go: Boolean = false, onRemove: (() -> Unit)? = null) =
                     Row(Modifier.fillMaxWidth().clickable {
                         place = p; route = null; results.clear(); follow = false; searchFocused = false; query = ""
                         MapRecents.add(ctx, p)
@@ -943,10 +943,12 @@ fun MapsHub(back: () -> Unit) {
                         map?.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(p.lat, p.lon)).zoom(16.0).tilt(if (threeD) 50.0 else 0.0).build()), 900)
                     }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon(iconKey, tint, 20.dp)
-                        Column(Modifier.padding(start = 10.dp)) {
+                        Column(Modifier.padding(start = 10.dp).weight(1f)) {
                             Text(p.name, color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
+                        // this one place off the list
+                        if (onRemove != null) Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { onRemove() }, contentAlignment = Alignment.Center) { PIcon("close", ink.copy(alpha = .6f), 16.dp) }
                     }
                 if (results.isNotEmpty()) Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
                     results.forEach { p -> PlaceRow(p, "location", T.accent) }
@@ -956,13 +958,8 @@ fun MapsHub(back: () -> Unit) {
                     var placesTick by remember { mutableStateOf(0) }
                     val recents = remember(searchFocused, placesTick) { MapRecents.all(ctx) }
                     val stars = remember(searchFocused, placesTick) { MapBookmarks.all(ctx) }
-                    val often = remember(searchFocused, placesTick) { MapTrips.often(ctx) }
-                    if (recents.isNotEmpty() || stars.isNotEmpty() || often.isNotEmpty())
+                                    if (recents.isNotEmpty() || stars.isNotEmpty())
                         Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-                            if (often.isNotEmpty()) {
-                                Text(tr("Where you go often", "Sık gittiğin yerler"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
-                                often.take(4).forEach { p -> PlaceRow(p, "history", T.accent, go = true) }
-                            }
                             if (stars.isNotEmpty()) {
                                 Text(tr("Starred", "Yıldızlı"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
                                 stars.take(6).forEach { p -> PlaceRow(p, "star", Color(0xFFF2B705)) }
@@ -974,7 +971,7 @@ fun MapsHub(back: () -> Unit) {
                                         Text(tr("Clear", "Temizle"), color = T.accent, fontSize = 12.sp)
                                     }
                                 }
-                                recents.forEach { p -> PlaceRow(p, "navigation", ink.copy(alpha = .7f), go = true) }
+                                recents.forEach { p -> PlaceRow(p, "navigation", ink.copy(alpha = .7f), go = true, onRemove = { MapRecents.remove(ctx, p); placesTick++ }) }
                             }
                         }
                 }

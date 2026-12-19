@@ -90,6 +90,12 @@ object MapRecents {
         sp(c).edit().putString("recents", a.toString()).apply()
     }
     fun clear(c: Context) = sp(c).edit().remove("recents").apply()
+    /** One place off the list. */
+    fun remove(c: Context, p: Place) {
+        val l = all(c).filterNot { MapNav.meters(it.lat, it.lon, p.lat, p.lon) < 15 }
+        val a = JSONArray(); l.forEach { a.put(JSONObject().put("n", it.name).put("d", it.detail).put("lat", it.lat).put("lon", it.lon)) }
+        sp(c).edit().putString("recents", a.toString()).apply()
+    }
 }
 
 /**
