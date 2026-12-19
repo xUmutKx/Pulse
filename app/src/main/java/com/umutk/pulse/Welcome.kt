@@ -363,6 +363,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("camera", tr("Circle to Search", "Aramak için daire çiz"), listOf(
         tr("Picked text stays picked with its handles and bar; the results open from Search.", "Seçilen metin tutamaçları ve çubuğuyla kalıyor; sonuçlar Ara ile açılıyor."),
     )),
+    Triple("edit", tr("Keyboard", "Klavye"), listOf(
+        tr("No arrow emoji or fractions on the symbols page and number keys.", "Simge sayfasında ve sayı tuşlarında ok emojisi ve kesirler yok."),
+    )),
     Triple("image", tr("Launcher", "Launcher"), listOf(
         tr("Kali: the Xfce log-out window, the dragon splash on shut down, Undercover mode.", "Kali: Xfce çıkış penceresi, kapatırken ejderha ekranı, Undercover modu."),
         tr("Linux desktops: movable and renamable icons, shortcuts, your name and picture, Matrix rain.", "Linux masaüstleri: taşınan ve adı değişen simgeler, kısayollar, adın ve fotoğrafın, Matrix yağmuru."),
