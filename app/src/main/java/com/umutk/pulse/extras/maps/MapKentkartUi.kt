@@ -166,7 +166,7 @@ object KentkartUi {
     @Composable
     private fun Btn(label: String, bg: Color, enabled: Boolean = true, on: () -> Unit) {
         Box(Modifier.clip(RoundedCornerShape(14.dp)).background(if (enabled) bg else bg.copy(alpha = .35f)).clickable(enabled = enabled) { on() }.padding(horizontal = 16.dp, vertical = 8.dp)) {
-            Text(label, color = Color.White, fontSize = 14.sp)
+            Text(label, color = com.umutk.pulse.onAccent(bg), fontSize = 14.sp)
         }
     }
 }

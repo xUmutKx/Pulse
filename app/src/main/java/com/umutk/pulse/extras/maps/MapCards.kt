@@ -229,7 +229,7 @@ object TransitCards {
             PField(number, { number = it.filter { ch -> ch.isDigit() } }, tr("Card number (printed on the card)", "Kart numarası (kartın üstünde yazan)"), Modifier.fillMaxWidth(), icon = null)
             Box(Modifier.clip(RoundedCornerShape(14.dp)).background(accent).clickable {
                 if (number.isNotBlank()) { put(ctx, Card(name.ifBlank { tr(sys(sysId).en, sys(sysId).tr) }, sysId, number, last?.chip.orEmpty())); cards = all(ctx); name = ""; number = ""; last = null }
-            }.padding(horizontal = 16.dp, vertical = 8.dp)) { Text(tr("Keep", "Kaydet"), color = Color.White, fontSize = 14.sp) }
+            }.padding(horizontal = 16.dp, vertical = 8.dp)) { Text(tr("Keep", "Kaydet"), color = com.umutk.pulse.onAccent(accent), fontSize = 14.sp) }
             cards.forEach { k ->
                 val s = sys(k.sys)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = .06f)).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
