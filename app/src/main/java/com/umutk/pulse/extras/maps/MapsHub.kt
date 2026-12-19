@@ -699,6 +699,8 @@ fun MapsHub(back: () -> Unit) {
 
     // following the person, and the navigation's turns, voice and re-routing
     LaunchedEffect(navigating) { navFree = false }
+    // a bus line picked from the top chips or the transit page while navigating: the map stays on that line, it does not jump back to the person
+    LaunchedEffect(showBus) { if (showBus && navigating) navFree = true }
     LaunchedEffect(me, follow, navigating) {
         val loc = me ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
