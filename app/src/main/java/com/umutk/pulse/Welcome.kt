@@ -369,8 +369,12 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("apps", tr("Terminal", "Terminal"), listOf(
         tr("Ctrl+A selects and copies all the text.", "Ctrl+A tüm metni seçip kopyalar."),
     )),
+    Triple("apps", tr("Pulse AI", "Pulse AI"), listOf(
+        tr("The top right button opens the chat in a window over every app.", "Sağ üst düğme sohbeti tüm uygulamaların üstünde bir pencerede açar."),
+    )),
     Triple("apps", tr("Maps", "Haritalar"), listOf(
         tr("Each recent search has its own remove button.", "Her son aramanın kendi silme düğmesi var."),
+        tr("The ⋮ menu opens over the side buttons; they can be switched off one by one; card buttons read in AMOLED.", "⋮ menüsü yan düğmelerin üstünde açılır; düğmeler tek tek kapatılabilir; kart düğmeleri AMOLED'de okunur."),
     )),
     Triple("image", tr("Camera", "Kamera"), listOf(
         tr("Text picked on a screenshot stays picked, with its bar and handles; results open only from Search.", "Ekran görüntüsünde seçilen metin seçili kalır; sonuçlar yalnızca Ara'dan açılır."),
