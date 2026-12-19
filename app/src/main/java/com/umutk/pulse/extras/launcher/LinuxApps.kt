@@ -88,6 +88,48 @@ internal object LinuxApps {
             App("shot", if (xfce || kali) "Screenshooter" else "Screenshot", "Ekran Görüntüsü", "camera", "linux:shot", desk = false),
             App("clip", if (xfce || kali) "Clipman" else "Clipboard", if (xfce || kali) "Clipman" else "Pano", "clipboard", "linux:clip", desk = false),
             App("notify", "Notifications", "Bildirimler", "bell", "linux:notify", desk = false),
+        ) + more(look, kali, xfce, mint)
+    }
+
+    /**
+     * The rest of a Linux desktop's programs, each one a real Pulse app in a window of the desktop (named as that desktop names the program). They are in the
+     * menus and in "Linux Programs"; only the browser is among the desktop's own icons. [route] is a page of Pulse (the ones the launcher's windows can open).
+     */
+    private fun more(look: String, kali: Boolean, xfce: Boolean, mint: Boolean): List<App> {
+        val gnome = !xfce && !kali && !mint
+        fun a(id: String, en: String, tr: String, icon: String, route: String, desk: Boolean = false) = App(id, en, tr, icon, route, desk)
+        return listOf(
+            a("web", if (kali || xfce) "Firefox ESR" else "Web", if (kali || xfce) "Firefox ESR" else "Web", "globe", "browser", desk = true),
+            a("calc", if (gnome) "Calculator" else if (kali) "Qalculate!" else "Calculator", "Hesap Makinesi", "calc", "calculator"),
+            a("img", if (xfce || kali) "Ristretto" else if (mint) "Image Viewer" else "Image Viewer", if (xfce || kali) "Ristretto" else "Resim Görüntüleyici", "image", "win:gallery"),
+            a("music", if (gnome) "Rhythmbox" else "Parole", if (gnome) "Rhythmbox" else "Parole", "music", "music"),
+            a("video", if (mint) "Celluloid" else "VLC", if (mint) "Celluloid" else "VLC", "play", "video"),
+            a("code", "Geany", "Geany", "code", "code"),
+            a("office", "LibreOffice", "LibreOffice", "document", "office"),
+            a("draw", "Drawing", "Çizim", "edit", "paint"),
+            a("gimp", "GIMP", "GIMP", "image", "studio:photo"),
+            a("cheese", "Cheese", "Cheese", "camera", "camera"),
+            a("book", "Document Viewer", "Belge Görüntüleyici", "document", "ebook"),
+            a("rec", "SimpleScreenRecorder", "Ekran Kaydedici", "play", "screenrec"),
+            a("clock", "Clocks", "Saatler", "stopwatch", "clock"),
+            a("maps", "Maps", "Haritalar", "location", "maps"),
+            a("chat", "Pidgin", "Pidgin", "notes", "messages"),
+            a("mail", "Thunderbird", "Thunderbird", "bell", "tempmail"),
+            a("bleach", "BleachBit", "BleachBit", "delete", "cache"),
+            a("psensor", "Psensor", "Psensor", "performance", "tempgraph"),
+            a("power", "Power Statistics", "Güç İstatistikleri", "power", "battery"),
+            a("qr", "ZBar QR", "ZBar QR", "selectAll", "qr"),
+            a("hw", "HardInfo", "HardInfo", "memory", "toolkit"),
+            a("dl", "Transmission", "Transmission", "download", "downloads"),
+            a("game", "GNOME Games", "Oyunlar", "play", "gamehub"),
+            a("warp", "Warpinator", "Warpinator", "share", "localsend"),
+            a("noise", "Noise Player", "Gürültü Çalar", "volume", "whitenoise"),
+            a("assist", if (kali) "Dragon Assistant" else "Assistant", if (kali) "Ejderha Asistan" else "Asistan", "voice", "ai"),
+            a("health", "Health", "Sağlık", "touch", "health"),
+            a("services", "Services", "Hizmetler", "settings", "page:services"),
+            a("startup", "Session and Startup", "Oturum ve Başlangıç", "power", "page:startup"),
+            a("htop", "Process Viewer", "İşlem Görüntüleyici", "terminal", "page:processes"),
+            a("notifs", "Notification History", "Bildirim Geçmişi", "history", "notifhist"),
         )
     }
 

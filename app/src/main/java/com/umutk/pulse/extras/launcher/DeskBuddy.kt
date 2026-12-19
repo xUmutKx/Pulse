@@ -165,13 +165,37 @@ object DeskBuddy {
             has(t, "sleep", "uyu") -> { pose = "sleep"; tr("Good night… zzz", "İyi geceler… zzz") }
             has(t, "hide", "gizlen", "kaybol", "go away", "git") -> { chat = false; hidden = true; tr("Bye! Turn me on again in the desktop assistant settings.", "Görüşürüz! Beni masaüstü asistanı ayarlarından geri açabilirsiniz.") }
             has(t, "hello", "hi ", "merhaba", "selam", "hey") && t.length < 24 -> tr("Hi! I'm ${name()}. What shall we do?", "Merhaba! Ben ${name()}. Ne yapalım?")
+            // the Kali tools, in a few words, without any model (32-bit phones have none)
+            has(t, "what is", "nedir", "ne işe yarar", "what does", "explain", "anlat") && TOOLS.keys.any { t.contains(it) } ->
+                TOOLS.entries.first { t.contains(it.key) }.value.let { tr(it.first, it.second) }
             t.startsWith("open ") || t.endsWith(" aç") || t.endsWith(" ac") || t.startsWith("aç ") -> {
                 val q = t.removePrefix("open ").removePrefix("aç ").removeSuffix(" aç").removeSuffix(" ac").trim()
+                // a program of the Linux desktop first (by its name on this desktop or its Turkish one), then a phone app
+                val own = if (q.length >= 3) apps.firstOrNull { it.en.lowercase().contains(q) || it.trName.lowercase().contains(q) } else null
+                if (own != null) return open(own.route, tr(own.en, own.trName))
                 openApp(ctx, q) ?: tr("I couldn't find an app called \"$q\".", "\"$q\" adında bir uygulama bulamadım.")
             }
             else -> null
         }
     }
+
+    /** What the well-known tools are, in a sentence (English, Turkish). */
+    private val TOOLS = mapOf(
+        "nmap" to ("Nmap scans a network for live hosts, open ports and the services behind them.", "Nmap bir ağdaki açık makineleri, portları ve arkalarındaki hizmetleri tarar."),
+        "metasploit" to ("Metasploit is a framework to test known weaknesses of a system you are allowed to test.", "Metasploit, test etme iznin olan bir sistemin bilinen açıklarını denemek için bir çatıdır."),
+        "wireshark" to ("Wireshark shows the packets going over a network, one by one.", "Wireshark bir ağdan geçen paketleri tek tek gösterir."),
+        "aircrack" to ("Aircrack-ng checks the security of Wi-Fi networks you own.", "Aircrack-ng kendi Wi-Fi ağlarının güvenliğini denetler."),
+        "john" to ("John the Ripper tests how strong password hashes are.", "John the Ripper parola özetlerinin ne kadar güçlü olduğunu sınar."),
+        "hydra" to ("Hydra tries many logins against a service, to test weak passwords.", "Hydra zayıf parolaları sınamak için bir hizmete çok sayıda giriş dener."),
+        "sqlmap" to ("sqlmap finds and tests SQL injection holes in a web site.", "sqlmap bir web sitesindeki SQL enjeksiyon açıklarını bulur ve dener."),
+        "burp" to ("Burp Suite sits between the browser and a site to inspect and change the requests.", "Burp Suite tarayıcı ile site arasına girip istekleri inceler ve değiştirir."),
+        "nikto" to ("Nikto scans a web server for old software and risky files.", "Nikto bir web sunucusunu eski yazılım ve riskli dosyalar için tarar."),
+        "kali" to ("Kali Linux is a Debian-based system with security testing tools in it.", "Kali Linux, güvenlik testi araçları olan Debian tabanlı bir sistemdir."),
+        "xfce" to ("Xfce is a light desktop for Linux, the one Kali uses by default.", "Xfce, Linux için hafif bir masaüstüdür; Kali varsayılan olarak onu kullanır."),
+        "proot" to ("PRoot runs a Linux system inside Android without root; it is what the terminal here runs on.", "PRoot, root olmadan Android içinde Linux çalıştırır; buradaki terminal onun üstünde."),
+        "tcpdump" to ("tcpdump prints the packets that pass a network interface.", "tcpdump bir ağ arayüzünden geçen paketleri yazdırır."),
+        "netcat" to ("Netcat reads and writes data over a network connection, a Swiss knife for ports.", "Netcat bir ağ bağlantısı üzerinden veri okur ve yazar; portlar için çakı gibidir."),
+    )
 
     /** Starts the phone app whose name matches [q]; the reply, or null when none matches. */
     private fun openApp(ctx: Context, q: String): String? {

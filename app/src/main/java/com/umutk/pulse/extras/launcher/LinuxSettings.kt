@@ -146,6 +146,14 @@ fun LinuxSettingsManager(start: String = "") {
                 }
                 "session" -> {
                     PcModeSettings()
+                    Toggle(tr("Lite mode", "Hafif mod"), LauncherPrefs.lxOn("lite", false)) {
+                        LauncherPrefs.setLx(ctx, "lite", it)
+                        if (it) {
+                            LauncherPrefs.linuxGlass = false; LauncherPrefs.bootScreen = false; LauncherPrefs.bootEvery = false; LauncherPrefs.loginScreen = false
+                            LauncherPrefs.save(ctx)
+                            LauncherPrefs.setLx(ctx, "buddy.on", false)
+                        }
+                    }
                     Toggle(tr("Boot splash", "Açılış ekranı"), LauncherPrefs.bootScreen) { LauncherPrefs.bootScreen = it; LauncherPrefs.save(ctx) }
                     Toggle(tr("Boot splash on every start", "Her başlangıçta açılış ekranı"), LauncherPrefs.bootEvery) { LauncherPrefs.bootEvery = it; LauncherPrefs.save(ctx) }
                     Toggle(tr("Sign-in screen", "Oturum açma ekranı"), LauncherPrefs.loginScreen) { LauncherPrefs.loginScreen = it; LauncherPrefs.save(ctx) }
