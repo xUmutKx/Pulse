@@ -97,9 +97,9 @@ import kotlin.math.sin
  *  - a long press: hide it, its settings.
  */
 object DeskBuddy {
-    val KINDS = listOf("dog", "dragon", "cat", "robot", "owl")
-    fun kindName(k: String) = when (k) { "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
-    private fun short(k: String) = when (k) { "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
+    val KINDS = listOf("dog", "dragon", "cat", "robot", "owl", "rover")
+    fun kindName(k: String) = when (k) { "rover" -> tr("Rover the retriever", "Av köpeği Rover"); "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
+    private fun short(k: String) = when (k) { "rover" -> "Rover"; "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
 
     fun on() = LauncherPrefs.lxOn("buddy.on", false)
     // Kali's own character is the dragon; the other desktops start with the dog
@@ -270,6 +270,8 @@ object DeskBuddy {
         val kali = look == "kali"
         val acc = if (look in LINUX_LOOKS) distro(look).accent else Color(0xFF2E7D32)
         return when (kind) {
+            // Rover, the golden retriever of the Windows XP search pane
+            "rover" -> Pal(Color(0xFFE8B04A), Color(0xFF9A6A1E), Color(0xFFF7DE9C), acc, Color(0xFF2A1A0E))
             "dog" -> if (kali) Pal(Color(0xFF3A3F4B), Color(0xFF1C1F26), Color(0xFF5C6474), Color(0xFF367BF0), Color(0xFF9CC3FF))
                 else Pal(Color(0xFFD9A066), Color(0xFF8A5A2B), Color(0xFFF3D6AE), acc, Color(0xFF2A1A0E))
             "dragon" -> if (kali) Pal(Color(0xFF2B3342), Color(0xFF151A23), Color(0xFF3D6FC9), Color(0xFF367BF0), Color(0xFF8FD3FF))
@@ -298,7 +300,7 @@ object DeskBuddy {
             if (pose == "fly") drawOval(Color.Black.copy(alpha = .10f), Offset(32 * u, 91 * u), Size(36 * u, 5 * u))
             else drawOval(Color.Black.copy(alpha = .18f), Offset(20 * u, 90 * u), Size(60 * u, 7 * u))
             when (kind) {
-                "dog", "cat" -> {
+                "dog", "cat", "rover" -> {
                     val cat = kind == "cat"
                     val bY = (if (sit) 56f else if (sleep) 68f else 52f) - bob
                     // tail
