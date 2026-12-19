@@ -6,6 +6,8 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -66,6 +68,7 @@ fun NotifHistoryScreen(back: () -> Unit) {
     var on by remember { mutableStateOf(NotifHist.enabled(ctx)) }
     var query by rememberSaveable { mutableStateOf("") }
     var askClear by remember { mutableStateOf(false) }
+    var onlyApp by rememberSaveable { mutableStateOf("") }
 
     // the user grants access in system settings, so look again when the screen comes back
     DisposableEffect(owner) {
@@ -78,9 +81,12 @@ fun NotifHistoryScreen(back: () -> Unit) {
     LaunchedEffect(Unit) { NotifHist.load(ctx) }
 
     val all by NotifHist.entries.collectAsState()
-    val shown = remember(all, query) {
+    // the apps that sent something, the busiest first: a tap on one shows only its notifications
+    val apps = remember(all) { all.groupingBy { it.app }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(12) }
+    val shown = remember(all, query, onlyApp) {
         val q = query.trim()
-        if (q.isEmpty()) all else all.filter { it.app.contains(q, true) || it.title.contains(q, true) || it.text.contains(q, true) }
+        val base = if (onlyApp.isEmpty()) all else all.filter { it.app == onlyApp }
+        if (q.isEmpty()) base else base.filter { it.app.contains(q, true) || it.title.contains(q, true) || it.text.contains(q, true) }
     }
     val days = remember(shown) { shown.withIndex().groupBy { dayOf(it.value.time) } }
 
@@ -130,6 +136,14 @@ fun NotifHistoryScreen(back: () -> Unit) {
         }
 
         PField(query, { query = it }, tr("Search", "Ara"), Modifier.fillMaxWidth().padding(vertical = 8.dp))
+
+        if (apps.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 6.dp)) {
+            apps.forEach { a ->
+                Text(a, color = if (onlyApp == a) T.accent else T.sub, fontSize = 13.sp, maxLines = 1,
+                    fontWeight = if (onlyApp == a) FontWeight.SemiBold else FontWeight.Normal,
+                    modifier = Modifier.clickable { onlyApp = if (onlyApp == a) "" else a }.padding(end = 16.dp, top = 6.dp, bottom = 6.dp))
+            }
+        }
 
         if (all.isEmpty()) Center(tr("No notifications yet", "Henüz bildirim yok"), Modifier.padding(top = 24.dp))
         else if (shown.isEmpty()) Center(tr("Nothing found", "Sonuç yok"), Modifier.padding(top = 24.dp))

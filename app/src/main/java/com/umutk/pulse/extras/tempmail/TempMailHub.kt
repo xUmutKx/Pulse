@@ -114,6 +114,12 @@ fun TempMailHub(onBack: () -> Unit) {
         if (list == null) note = tr("Could not reach the mail service (no network?)", "Posta servisine ulaşılamadı (ağ yok mu?)")
     }
 
+    // the inbox refreshes itself every 10 seconds while no mail is open
+    LaunchedEffect(addr, open) {
+        if (addr.isEmpty() || open != null) return@LaunchedEffect
+        while (true) { kotlinx.coroutines.delay(10_000); reload++ }
+    }
+
     Column(Modifier.fillMaxSize().background(T.panel).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { onBack() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 24.dp) }
@@ -142,6 +148,12 @@ fun TempMailHub(onBack: () -> Unit) {
             when {
                 open != null -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
                     PButton(tr("Back to the inbox", "Gelen kutusuna dön")) { open = null }
+                    // a verification code in the mail: one button copies it
+                    val code = remember(text) { Regex("(?<![\\d.])\\d{4,8}(?![\\d.])").find(text)?.value }
+                    if (code != null) PButton(tr("Copy code $code", "Kodu kopyala $code")) {
+                        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("", code))
+                        note = tr("Copied", "Kopyalandı")
+                    }
                     Text(text.ifEmpty { tr("Loading…", "Yükleniyor…") }, color = T.text, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
                 }
                 list == null -> Text(tr("Loading…", "Yükleniyor…"), color = T.sub, fontSize = 13.sp)
