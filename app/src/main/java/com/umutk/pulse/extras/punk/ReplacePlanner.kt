@@ -73,8 +73,8 @@ internal object ReplacePlanner {
     fun receipt(c: Context, picked: List<Match>): android.graphics.Bitmap {
         val w = 1080; val rowH = 96; val h = 420 + rowH * picked.size.coerceAtLeast(1) + 200
         val bmp = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888)
-        val cv = android.graphics.Canvas(bmp); cv.drawColor(android.graphics.Color.WHITE)
-        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.MONOSPACE; color = android.graphics.Color.BLACK }
+        val cv = android.graphics.Canvas(bmp); cv.drawColor(0xFFF4F1EA.toInt())
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.MONOSPACE; color = 0xFF171614.toInt() }
         fun line(txt: String, y: Float, size: Float, bold: Boolean = false, right: String? = null) {
             p.textSize = size; p.isFakeBoldText = bold; cv.drawText(txt, 60f, y, p)
             if (right != null) { p.textAlign = android.graphics.Paint.Align.RIGHT; cv.drawText(right, w - 60f, y, p); p.textAlign = android.graphics.Paint.Align.LEFT }

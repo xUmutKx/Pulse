@@ -35,7 +35,7 @@ import androidx.compose.ui.window.DialogProperties
 private val GROUPS = listOf(
     "Steam" to listOf(Design.STEAM, Design.STEAM2013, Design.STEAM2006),
     "Windows" to listOf(Design.WIN11, Design.WIN10, Design.WIN7, Design.WINXP, Design.WIN95),
-    "Android" to listOf(Design.MATERIAL),
+    "Android" to listOf(Design.HANDSET, Design.MATERIAL),
 )
 
 /** Colours of the picker itself: the current look's, so the window sits inside the app. */

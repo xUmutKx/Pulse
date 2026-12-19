@@ -68,6 +68,13 @@ val PAL_WIN95 = Pal(Color(0xFF006A6A), Color(0xFF404040), Color(0xFF505050), Col
     pGrad = listOf(Color(0xFF404040), Color(0xFF404040)), edgeHi = Color(0xFFDFDFDF), edgeLo = Color(0xFF000000),
     detailBg = Color(0xFF005858), box = Color(0xFF404040), buy = listOf(Color(0xFF505050), Color(0xFF505050)), wish = Color(0xFF000060))
 
+/** Handset Store's look (its Tokens.kt): pure black OLED chassis, #1C1C1E cards, hairline borders, the iOS blue accent, 20 dp rounded cards. */
+val PAL_HANDSET = Pal(Color(0xFF000000), Color(0xFF1C1C1E), Color(0xFF2C2C2E), Color(0xFF1C1C1E), Color(0xFF0A84FF), Color(0xFFFFFFFF), Color(0xFF98989D),
+    Color(0xFF30D158), Color(0xFF248A3D), Color(0xFF000000), Color(0xFF000000), Color(0xFF1C1C1E), Color(0xFF0A84FF), Color(0xFF64D2FF),
+    listOf(Color(0xFF000000), Color(0xFF0A2A4D), Color(0xFF0A84FF)), 20,
+    pGrad = listOf(Color(0xFF1C1C1E), Color(0xFF1C1C1E)), edgeHi = Color(0x14FFFFFF), edgeLo = Color(0x14FFFFFF),
+    detailBg = Color(0xFF000000), box = Color(0xFF121214), buy = listOf(Color(0xFF0A84FF), Color(0xFF0A84FF)), wish = Color(0xFF2C2C2E))
+
 /** Anlık temaya göre değişen Steam renkleri (Compose durumu: tema değişince arayüz kendiliğinden yenilenir). */
 object Steam {
     var pal by mutableStateOf(PAL_MODERN)
@@ -132,6 +139,7 @@ fun PunkTheme(design: Design, dark: Boolean, amoled: Boolean, content: @Composab
 fun palFor(d: Design) = when (d) {
     Design.STEAM2013 -> PAL_2013; Design.STEAM2006 -> PAL_2006
     Design.WIN11 -> PAL_WIN11; Design.WIN10 -> PAL_WIN10; Design.WIN7 -> PAL_WIN7; Design.WINXP -> PAL_WINXP; Design.WIN95 -> PAL_WIN95
+    Design.HANDSET -> PAL_HANDSET
     else -> PAL_MODERN
 }
 
@@ -145,5 +153,6 @@ fun designTitle(d: Design): Pair<String, String> = when (d) {
     Design.WIN7 -> "Windows 7" to t("Aero camı, parlak çubuklar", "Aero glass, glossy bars")
     Design.WINXP -> "Windows XP" to t("Luna mavisi, yeşil düğmeler", "Luna blue, green buttons")
     Design.WIN95 -> "Windows 95" to t("Turkuaz masaüstü, kabartmalı kenarlar", "Teal desktop, raised edges")
+    Design.HANDSET -> "Handset" to t("Saf siyah OLED, yuvarlak kartlar, mavi vurgu", "Pure black OLED, rounded cards, blue accent")
     Design.MATERIAL -> "Material You" to t("Android'in kendi renkleri", "Android's own colours")
 }
