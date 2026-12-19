@@ -619,6 +619,8 @@ fun SettingsPage() {
                     }
                     }
                 }
+                // Material / AMOLED see-through: the picture behind the app is chosen here, with big previews
+                if ((T.id == "material" || T.id == "amoled") && Look.seeThrough) com.umutk.pulse.extras.ui.FlatSection(tr("Picture behind app", "Uygulama arkası resim")) { BackdropSettings() }
                 // the picture behind the Windows 11 windows: phone wallpaper, the bundled A-D packs, or your own
                 if (T.id == "win11") com.umutk.pulse.extras.ui.FlatSection(tr("Picture behind windows", "Pencere arkası resim")) { BackdropSettings() }
             }

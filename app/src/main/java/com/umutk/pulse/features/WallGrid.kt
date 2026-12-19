@@ -47,10 +47,10 @@ fun WallThumb(resId: Int, selected: Boolean, modifier: Modifier = Modifier, aspe
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             if (hd != null) BitmapFactory.decodeFile(hd.path, bounds) else BitmapFactory.decodeResource(ctx.resources, resId, bounds)
             var sample = 1
-            while (maxOf(bounds.outWidth / (sample * 2), bounds.outHeight / (sample * 2)) > 400) sample *= 2
+            while (maxOf(bounds.outWidth / (sample * 2), bounds.outHeight / (sample * 2)) > 1100) sample *= 2
             val options = BitmapFactory.Options().apply {
                 inSampleSize = sample
-                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
             }
             (if (hd != null) BitmapFactory.decodeFile(hd.path, options) else BitmapFactory.decodeResource(ctx.resources, resId, options))?.asImageBitmap()
         }.getOrNull()
@@ -60,7 +60,7 @@ fun WallThumb(resId: Int, selected: Boolean, modifier: Modifier = Modifier, aspe
         Box(Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).background(T.panel)
             .then(if (T.bevel) Modifier else Modifier.border(if (selected) 3.dp else 1.dp, if (selected) Look.accent else T.line, shape))
             .clickable(onClick = onClick)) {
-            if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         }
     }
 }
