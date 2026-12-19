@@ -36,31 +36,16 @@ import com.umutk.pulse.T
 import com.umutk.pulse.bevel
 import com.umutk.pulse.tr
 
-/** One stock picture as a thumbnail tile: sampled down once, sunken (95) or accent-edged when [selected]. */
+/** One stock picture as a thumbnail tile: a small preview decoded off the main thread, sunken (95) or accent-edged when [selected]. */
 @Composable
 fun WallThumb(resId: Int, selected: Boolean, modifier: Modifier = Modifier, aspect: Float = 16f / 10f, onClick: () -> Unit) {
-    val ctx = LocalContext.current
-    val packs by com.umutk.pulse.extras.store.StoreInstaller.rev.collectAsState()
-    val img = remember(resId, packs) {
-        runCatching {
-            val hd = com.umutk.pulse.extras.store.HdWalls.file(ctx, resId)
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            if (hd != null) BitmapFactory.decodeFile(hd.path, bounds) else BitmapFactory.decodeResource(ctx.resources, resId, bounds)
-            var sample = 1
-            while (maxOf(bounds.outWidth / (sample * 2), bounds.outHeight / (sample * 2)) > 1100) sample *= 2
-            val options = BitmapFactory.Options().apply {
-                inSampleSize = sample
-                inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
-            }
-            (if (hd != null) BitmapFactory.decodeFile(hd.path, options) else BitmapFactory.decodeResource(ctx.resources, resId, options))?.asImageBitmap()
-        }.getOrNull()
-    }
     val shape = RoundedCornerShape(if (T.bevel) 0.dp else 6.dp)
     Box(modifier.then(if (T.bevel) Modifier.background(T.bg).bevel(!selected).padding(3.dp) else Modifier)) {
         Box(Modifier.fillMaxWidth().aspectRatio(aspect).clip(shape).background(T.panel)
             .then(if (T.bevel) Modifier else Modifier.border(if (selected) 3.dp else 1.dp, if (selected) Look.accent else T.line, shape))
             .clickable(onClick = onClick)) {
-            if (img != null) Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+            // decoded in the background at the tile's size, sharp, and kept in memory
+            WallResThumb(resId, Modifier.fillMaxSize())
         }
     }
 }

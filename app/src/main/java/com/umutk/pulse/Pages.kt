@@ -684,7 +684,8 @@ fun ThemePreview(thRaw: PTheme) {
     // AMOLED is black on a black dialog: a visible grey edge so its preview does not vanish
     Box(Modifier.fillMaxWidth().aspectRatio(1.3f).background(winBg).border(1.dp, if (thRaw.id == "amoled") Color(0xFF5A5A5A) else th.line)) {
         // the look's own wallpaper behind the little window, so the choice is seen before picking anything
-        ThemeWallPicture(thRaw.id, Modifier.fillMaxSize())
+        // a small preview decoded in the background at the card's size (the full picture is read only for the look in use)
+        com.umutk.pulse.features.ThemeWallThumb(thRaw.id, Modifier.fillMaxSize())
         Column {
             if (th.id == "oneui") Spacer(Modifier.height(14.dp))
             if (th.title != null) Box(Modifier.fillMaxWidth().height(12.dp).background(th.title)) else if (th.tabs) Box(Modifier.fillMaxWidth().height(10.dp).background(th.bg).border(1.dp, th.line))
