@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
  * while it runs. What can be done, from small to big:
  *  - apps with their own connection (Telegram, Signal, WhatsApp, mail apps over IMAP) only need to stay awake:
  *    Doze exemption, background allowed, standby bucket "active" (root or Shizuku);
- *  - apps that speak UnifiedPush get pushes through a small distributor app (ntfy, ~6 MB) instead of Google;
+ *  - apps that speak UnifiedPush get pushes through Pulse itself (PulseUp: its own distributor, no other app) instead of Google;
  *  - FCM-only apps need Play services or microG. Play services can be kept "slim": every heavy part (location, ads, wear,
  *    nearby, fitness, cast, pay, games, updates ...) is switched off by root and only the push, account and check-in parts stay.
  *    Everything Pulse switches off is remembered and can be switched back on with one button.
@@ -205,14 +205,6 @@ object PushNoGoogle {
 fun PushNoGoogleScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var ntfyBusy by remember { mutableStateOf(false) }
-    // no UnifiedPush distributor on the phone: ntfy (small, downloaded here, not bundled) is fetched and offered for install once
-    LaunchedEffect(Unit) {
-        val pr = ctx.getSharedPreferences("p", Context.MODE_PRIVATE)
-        if (PushNoGoogle.distributors(ctx).isEmpty() && !PushNoGoogle.installed(ctx, "io.heckel.ntfy") && !pr.getBoolean("ntfy_auto", false)) {
-            pr.edit().putBoolean("ntfy_auto", true).apply(); ntfyBusy = true; installNtfy(ctx); ntfyBusy = false
-        }
-    }
     var apps by remember { mutableStateOf<List<PushNoGoogle.AppPush>?>(null) }
     var note by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -297,7 +289,7 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
             val groups = list.groupBy { it.way }
             listOf(
                 PushNoGoogle.Way.OWN to tr("Own connection: works when kept awake", "Kendi bağlantısı: uyanık tutulunca çalışır"),
-                PushNoGoogle.Way.UNIFIED to tr("UnifiedPush: works with a distributor (ntfy)", "UnifiedPush: dağıtıcıyla çalışır (ntfy)"),
+                PushNoGoogle.Way.UNIFIED to tr("UnifiedPush: Pulse delivers it itself", "UnifiedPush: Pulse kendisi ulaştırır"),
                 PushNoGoogle.Way.FCM to (if (gms && gmsOn || micro) tr("Google push", "Google bildirimi") else tr("Google push only: needs Play services or microG", "Yalnız Google bildirimi: Play hizmetleri veya microG gerekir")),
                 PushNoGoogle.Way.NONE to tr("Only while open", "Yalnız açıkken"),
             ).forEach { (w, head) ->
@@ -360,9 +352,6 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
                 Text(tr("Get Google push back", "Google bildirimlerini geri getir"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.padding(top = 4.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PButton(if (ntfyBusy) "…" else "ntfy", Modifier.weight(1f), compact = true) {
-                        if (!ntfyBusy) { ntfyBusy = true; scope.launch { val ok = installNtfy(ctx); ntfyBusy = false; if (!ok) openStore(ctx, "io.heckel.ntfy") } }
-                    }
                     PButton("microG", Modifier.weight(1f), compact = true) { openStore(ctx, "com.google.android.gms") }
                     PButton(tr("Battery", "Pil"), Modifier.weight(1f), compact = true) { runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 }
@@ -370,22 +359,6 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
         }
         item { Spacer(Modifier.padding(bottom = 24.dp)) }
     }
-}
-
-/** Downloads ntfy (the UnifiedPush distributor) from F-Droid and hands it to Pulse's installer; false when it could not (the store page opens then). */
-private suspend fun installNtfy(ctx: Context): Boolean = withContext(Dispatchers.IO) {
-    runCatching {
-        val j = org.json.JSONObject(java.net.URL("https://f-droid.org/api/v1/packages/io.heckel.ntfy").readText())
-        val code = j.getInt("suggestedVersionCode")
-        val f = java.io.File(ctx.cacheDir, "ntfy.apk")
-        java.net.URL("https://f-droid.org/repo/io.heckel.ntfy_$code.apk").openStream().use { i -> f.outputStream().use { o -> i.copyTo(o) } }
-        if (f.length() < 1_000_000) return@runCatching false
-        withContext(Dispatchers.Main) {
-            if (!com.umutk.pulse.extras.punk.Installer.canInstall(ctx)) com.umutk.pulse.extras.punk.Installer.askPermission(ctx)
-            else com.umutk.pulse.extras.punk.Installer.install(ctx, f)
-        }
-        true
-    }.getOrDefault(false)
 }
 
 /** Opens an app's page in Pulse's own store (Punk Store) when it is there, else F-Droid's web page. */

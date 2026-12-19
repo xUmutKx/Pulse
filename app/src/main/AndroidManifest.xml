@@ -1426,6 +1426,20 @@
         <service android:name="com.umutk.pulse.extras.relay.RelayService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="local network file transfer, listens for paired devices" />
         </service>
+        <!-- Pulse as its own UnifiedPush distributor (features/PulseUp.kt): apps ask it for an address, one connection to a ntfy server serves them all -->
+        <receiver android:name="com.umutk.pulse.features.PulseUpReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.distributor.REGISTER" />
+                <action android:name="org.unifiedpush.android.distributor.UNREGISTER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+        <service android:name="com.umutk.pulse.features.PulseUpService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="push messages for apps that use UnifiedPush, one open connection to a ntfy server" />
+        </service>
         <service android:name="com.umutk.pulse.features.TermService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="a terminal shell session the user opened that keeps running in the background" />
         </service>

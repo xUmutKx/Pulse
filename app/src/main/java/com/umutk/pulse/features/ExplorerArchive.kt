@@ -1879,45 +1879,31 @@ internal fun splitFile(f: File, part: Long, ctx: android.content.Context? = null
 internal fun SplitAskDialog(f: File, onDismiss: () -> Unit, onStart: (Long) -> Unit) {
     val len = f.length()
     val mb = 1024L * 1024
-    // by count: the part is the size divided, rounded up so the last part is the smallest
-    val counts = listOf(2, 3, 4, 5).filter { len / it >= 1024 }
-    val sizes = listOf(25L * mb, 50L * mb, 100L * mb, 500L * mb, 1024L * mb, 2048L * mb).filter { it < len }
-    val choices: List<Pair<String, Long>> = counts.map { n -> tr("$n parts", "$n parça") + "  ·  " + exSizeText((len + n - 1) / n) to (len + n - 1) / n } +
-        sizes.map { s -> exSizeText(s) + "  ·  " + tr("${(len + s - 1) / s} parts", "${(len + s - 1) / s} parça") to s }
-    var picked by remember(f) { mutableStateOf(choices.firstOrNull()?.second ?: -1L) }
-    var custom by remember(f) { mutableStateOf(choices.isEmpty()) }
+    // no presets: the size of a part is typed straight away (the keyboard comes up with the dialog)
+    val choices = emptyList<Pair<String, Long>>()
+    var picked by remember(f) { mutableStateOf(-1L) }
+    var custom by remember(f) { mutableStateOf(true) }
     var amount by remember(f) { mutableStateOf("") }
     var unit by remember(f) { mutableStateOf("MB") }
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
     val fm = androidx.compose.ui.platform.LocalFocusManager.current
     // the dialog never opens with the keyboard up: whatever had the focus before gives it back
-    LaunchedEffect(f) { fm.clearFocus(); kb?.hide() }
-    LaunchedEffect(custom) { if (custom && choices.isNotEmpty()) { kotlinx.coroutines.delay(80); runCatching { focus.requestFocus() } } }
+    LaunchedEffect(f) { kotlinx.coroutines.delay(120); runCatching { focus.requestFocus() } }
     com.umutk.pulse.WinAlert(onDismissRequest = onDismiss, title = { Text(tr("Split into parts", "Parçalara böl")) },
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
             Text(f.name + "  ·  " + exSizeText(len), color = T.sub, fontSize = 12.sp, maxLines = 1)
-            choices.forEach { (label, bytes) ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { picked = bytes; custom = false }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    com.umutk.pulse.PRadio(!custom && picked == bytes) { picked = bytes; custom = false }
-                    Text(label, color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
-                }
-            }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { custom = true }.padding(vertical = 2.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                com.umutk.pulse.PRadio(custom) { custom = true }
-                Text(tr("Own size", "Kendi boyutum"), color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 6.dp))
-            }
             if (custom) Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                 com.umutk.pulse.PField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' }.take(7) }, tr("Size of a part (100)", "Parça boyutu (100)"), Modifier.weight(1f).focusRequester(focus), icon = null)
                 listOf("MB", "GB").forEach { u -> com.umutk.pulse.PChip(unit == u, u) { unit = u } }
             }
+            // how many parts that makes, as it is typed
+            val partBytes = ((amount.toDoubleOrNull() ?: 0.0) * (if (unit == "GB") 1024.0 * 1024 * 1024 else 1024.0 * 1024)).toLong()
+            if (partBytes > 0) Text(tr("${(len + partBytes - 1) / partBytes} parts", "${(len + partBytes - 1) / partBytes} parça"), color = T.sub, fontSize = 12.sp)
         } },
         confirmButton = { androidx.compose.material3.TextButton({
-            if (!custom && picked > 0) onStart(picked)
-            else {
-                val v = (amount.toDoubleOrNull() ?: 100.0).coerceAtLeast(0.01)
-                onStart((v * (if (unit == "GB") 1024.0 * 1024 * 1024 else 1024.0 * 1024)).toLong())
-            }
+            val v = (amount.toDoubleOrNull() ?: 100.0).coerceAtLeast(0.01)
+            onStart((v * (if (unit == "GB") 1024.0 * 1024 * 1024 else 1024.0 * 1024)).toLong())
         }) { Text(tr("Split", "Böl")) } },
         dismissButton = { androidx.compose.material3.TextButton(onDismiss) { Text(tr("Cancel", "İptal")) } })
 }
