@@ -154,6 +154,7 @@ class LauncherActivity : ComponentActivity() {
                 } else LaunchedEffect(Unit) { if (!LauncherSession.booted) LauncherSounds.startup(this@LauncherActivity, th.id); LauncherSession.booted = true }
                 // the Linux looks lock to their greeter (Ctrl+Alt+L, the panel's Lock Screen)
                 if (look.id in LINUX_LOOKS && LauncherSession.lockOpen) LinuxGreeter(look.id, lock = true) { LauncherSession.lockOpen = false }
+                if (look.id in LINUX_LOOKS && LauncherSession.powerScreen.isNotEmpty()) LinuxPowerScreen(look.id, LauncherSession.powerScreen)
                 if (th.id in com.umutk.pulse.loginLooks) {
                     if (LauncherSession.clipOpen) WinClipPanel()
                     WinOsd()
@@ -797,6 +798,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                 }
                 else if (look.id in LINUX_LOOKS && !LauncherPrefs.homeApps) {
                     // a Linux desktop: its icons down the left, and the widgets placed freely, moved and resized like on the Windows desktops
+                    if (LauncherPrefs.lxOn("matrix", false) && !LauncherPrefs.lxOn("lite", false)) MatrixRain(distro(look.id).accent.takeIf { look.id != "kali" } ?: Color(0xFF00FF66))
                     LabelScale { LinuxDesktopIcons(look, iconDp) }
                     DesktopWidgetLayer()
                 }

@@ -185,9 +185,11 @@ internal fun LinuxGreeter(lookId: String, lock: Boolean = false, onUnlock: () ->
         Column(Modifier.align(Alignment.Center).padding(24.dp).widthIn(max = 360.dp).fillMaxWidth().shadow(18.dp, RoundedCornerShape(6.dp)).clip(RoundedCornerShape(6.dp))
             .background(light.copy(alpha = if (dark) .94f else 1f)).border(if (dark) 1.dp else 0.dp, if (dark) Color(0xFF34373F) else Color.Transparent, RoundedCornerShape(6.dp)).padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(84.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF23252E)), contentAlignment = Alignment.Center) {
-                if (lookId == "kali") KaliPicture("panel-menu.png", 64.dp) { FlatRemixIcon("kali", 64.dp) } else if (FlatRemix.bitmap(ctx, lookId) != null) FlatRemixIcon(lookId, 64.dp) else PIcon("person", Color.White, 48.dp)
+                if (LinuxUser.photo(ctx) != null) LinuxUser.Avatar(84.dp)
+                else if (lookId == "kali") KaliPicture("panel-menu.png", 64.dp) { FlatRemixIcon("kali", 64.dp) } else if (FlatRemix.bitmap(ctx, lookId) != null) FlatRemixIcon(lookId, 64.dp) else PIcon("person", Color.White, 48.dp)
             }
-            Text(host, color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(LinuxUser.name(lookId), color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            Text(host, color = ink.copy(alpha = .6f), fontSize = 12.sp)
             Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).background(field).border(1.dp, if (pass.isEmpty()) fieldLine else d.accent, RoundedCornerShape(4.dp))
                 .padding(horizontal = 10.dp, vertical = 9.dp)) {
                 if (pass.isEmpty()) Text(tr("Password", "Parola"), color = if (dark) Color(0xFF8D919C) else Color(0xFF8A8D96), fontSize = 14.sp)

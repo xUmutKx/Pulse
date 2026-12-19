@@ -1,6 +1,10 @@
 package com.umutk.pulse.extras.launcher
 
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -491,24 +495,93 @@ private fun Graph(series: List<List<Float>>, colors: List<Color>, top: Float) {
     }
 }
 
-/** The icons of a Linux desktop, down its left side: Home, the Trash and the distribution's own apps; each opens in a window of that desktop. */
+/**
+ * The icons of a Linux desktop: Home, the Trash, the distribution's own apps and the shortcuts the person added. Each can be dragged anywhere
+ * (its place is kept), renamed, taken off the desktop; press and hold gives its menu, a tap opens it in a window of that desktop.
+ */
 @Composable @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
     if (look.id == "linuxmint") { MintDesktopIcons(iconDp); return }
     val ctx = LocalContext.current
-    val items = remember(look.id) {
-        listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) + LinuxApps.entries(look.id, deskOnly = true)
+    val lx = LauncherPrefs.lx
+    val hidden = LauncherPrefs.lxStr("icon.hide." + look.id, "").split(',').filter { it.isNotBlank() }.toSet()
+    val added = LauncherPrefs.lxStr("desk.add." + look.id, "").split(',').filter { it.isNotBlank() }
+    val all = remember(look.id) { LinuxApps.entries(look.id) }
+    val items = remember(look.id, lx) {
+        (listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) +
+            LinuxApps.entries(look.id, deskOnly = true) + added.mapNotNull { k -> all.firstOrNull { it.pkg == k } })
+            .distinctBy { it.pkg }.filter { it.pkg !in hidden }
+            .map { a -> LauncherPrefs.lxStr("icon.name." + a.pkg, "").takeIf { it.isNotBlank() }?.let { a.copy(label = it) } ?: a }
     }
-    Column(Modifier.padding(top = 8.dp, start = 4.dp).width((iconDp + 40).dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        items.forEach { a ->
+    var renaming by remember { mutableStateOf<LaunchApp?>(null) }
+    var adding by remember { mutableStateOf(false) }
+    val cellW = iconDp + 40; val cellH = iconDp + 50
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val perCol = ((maxHeight.value - 16) / cellH).toInt().coerceAtLeast(1)
+        items.forEachIndexed { i, a ->
+            val key = "icon.pos." + look.id + "." + a.pkg
+            val saved = LauncherPrefs.lxStr(key, "").split(',').mapNotNull { it.toFloatOrNull() }.takeIf { it.size == 2 }
+            var x by remember(a.pkg, saved) { mutableStateOf(saved?.get(0) ?: (4f + (i / perCol) * (cellW + 4))) }
+            var y by remember(a.pkg, saved) { mutableStateOf(saved?.get(1) ?: (8f + (i % perCol) * cellH)) }
             var menu by remember { mutableStateOf(false) }
-            // a press and hold gives the icon's right-click menu (as a right click would), a tap opens it
-            look.IconCell(a, iconDp, Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).combinedClickable(onLongClick = { menu = true }) { openDesktopItem(ctx, a.pkg, look.id) })
-            if (menu) LinuxMenu({ menu = false }, 220.dp) {
-                LxItem("run", tr("Open", "Aç")) { menu = false; openDesktopItem(ctx, a.pkg, look.id) }
-                if (a.pkg.startsWith("pulse:x:")) LxItem("apps", tr("Open in a new window", "Yeni pencerede aç")) { menu = false; DesktopWindows.open(a.pkg.removePrefix("pulse:x:"), a.label) }
+            val dens = androidx.compose.ui.platform.LocalDensity.current.density
+            Box(Modifier.offset(x.dp, y.dp).width(cellW.dp)
+                .pointerInput(a.pkg) {
+                    detectDragGestures(onDragEnd = {
+                        // the icon stays where it was let go, inside the desktop
+                        x = x.coerceIn(0f, maxWidth.value - cellW); y = y.coerceIn(0f, maxHeight.value - cellH)
+                        LauncherPrefs.setLx(ctx, key, "${x.toInt()},${y.toInt()}")
+                    }) { c, d -> c.consume(); x += d.x / dens; y += d.y / dens }
+                }) {
+                // a press and hold gives the icon's right-click menu (as a right click would), a tap opens it
+                look.IconCell(a, iconDp, Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).combinedClickable(onLongClick = { menu = true }) { openDesktopItem(ctx, a.pkg, look.id) })
+                if (menu) LinuxMenu({ menu = false }, 230.dp) {
+                    LxItem("run", tr("Open", "Aç")) { menu = false; openDesktopItem(ctx, a.pkg, look.id) }
+                    if (a.pkg.startsWith("pulse:x:")) LxItem("apps", tr("Open in a new window", "Yeni pencerede aç")) { menu = false; DesktopWindows.open(a.pkg.removePrefix("pulse:x:"), a.label) }
+                    LxSep()
+                    LxItem("rename", tr("Rename…", "Yeniden adlandır…")) { menu = false; renaming = a }
+                    LxItem("plus", tr("Add a shortcut…", "Kısayol ekle…")) { menu = false; adding = true }
+                    LxItem("refresh", tr("Arrange icons", "Simgeleri düzenle")) {
+                        menu = false
+                        LauncherPrefs.lx = LauncherPrefs.lx.filterKeys { !it.startsWith("icon.pos." + look.id + ".") }; LauncherPrefs.save(ctx)
+                    }
+                    if (a.pkg != "pulse:recycle") LxItem("delete", tr("Remove from desktop", "Masaüstünden kaldır")) {
+                        menu = false; LauncherPrefs.setLx(ctx, "icon.hide." + look.id, (hidden + a.pkg).joinToString(","))
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(4.dp))
+    }
+    renaming?.let { a ->
+        var name by remember(a.pkg) { mutableStateOf(a.label) }
+        LinuxDialogLook {
+            com.umutk.pulse.WinAlert(onDismissRequest = { renaming = null },
+                title = { Text(tr("Rename", "Yeniden adlandır")) },
+                text = { com.umutk.pulse.PField(name, { name = it }, a.label, icon = "rename") },
+                confirmButton = { com.umutk.pulse.PButton(tr("Rename", "Yeniden adlandır")) { LauncherPrefs.setLx(ctx, "icon.name." + a.pkg, name.trim()); renaming = null } },
+                dismissButton = { com.umutk.pulse.PButton(tr("Cancel", "Vazgeç")) { renaming = null } })
+        }
+    }
+    if (adding) LinuxDialogLook {
+        com.umutk.pulse.WinAlert(onDismissRequest = { adding = false },
+            title = { Text(tr("Add a shortcut", "Kısayol ekle")) },
+            text = {
+                Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                    // every program of this desktop (and one that was taken off the desktop) can come back as an icon
+                    all.filter { e -> items.none { it.pkg == e.pkg } }.forEach { e ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable {
+                            LauncherPrefs.setLx(ctx, "desk.add." + look.id, (added + e.pkg).distinct().joinToString(","))
+                            if (e.pkg in hidden) LauncherPrefs.setLx(ctx, "icon.hide." + look.id, (hidden - e.pkg).joinToString(","))
+                            adding = false
+                        }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(e.label, fontSize = 14.sp, maxLines = 1)
+                        }
+                    }
+                    if (hidden.isNotEmpty()) com.umutk.pulse.PButton(tr("Bring back Home and the removed icons", "Ev ve kaldırılan simgeleri geri getir"), Modifier.padding(top = 8.dp)) {
+                        LauncherPrefs.setLx(ctx, "icon.hide." + look.id, ""); adding = false
+                    }
+                }
+            },
+            confirmButton = { com.umutk.pulse.PButton(tr("Close", "Kapat")) { adding = false } })
     }
 }

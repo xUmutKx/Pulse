@@ -164,8 +164,8 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
             // the user at the foot (position-profile-alternate), with Settings Manager and Log Out
             Box(Modifier.fillMaxWidth().height(1.dp).background(line))
             Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(32.dp).clip(CircleShape), contentAlignment = Alignment.Center) { FlatRemixIcon("person", 32.dp) }
-                Text(if (kali) "kali" else "user", color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
+                Box(Modifier.size(32.dp).clip(CircleShape), contentAlignment = Alignment.Center) { LinuxUser.Avatar(32.dp) }
+                Text(LinuxUser.name(if (kali) "kali" else ""), color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp).weight(1f))
                 Box(Modifier.size(34.dp).clip(RoundedCornerShape(3.dp)).clickable { onClose(); openLinuxSettings(ctx, d.id) }, contentAlignment = Alignment.Center) { DockPictureOrIcon("settings", "settings", d) }
                 PowerClick(onDone = onClose, modifier = Modifier.size(34.dp)) { KaliPicture("panel/system-log-out.png", 20.dp) { PIcon("power", d.text, 18.dp) } }
             }

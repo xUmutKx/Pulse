@@ -145,6 +145,22 @@ fun LinuxSettingsManager(start: String = "") {
                     Row(Modifier.padding(top = 8.dp)) { Btn(tr("Open the terminal", "Uçbirimi aç")) { open("page:terminal", "Terminal") } }
                 }
                 "session" -> {
+                    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u -> if (u != null) LinuxUser.setPhoto(ctx, u) }
+                    var uname by remember { mutableStateOf(LauncherPrefs.lxStr("user.name", "")) }
+                    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.clickable { pick.launch("image/*") }) { LinuxUser.Avatar(56.dp) }
+                        Column(Modifier.padding(start = 12.dp).weight(1f)) {
+                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E3138)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                                if (uname.isEmpty()) Text(LinuxUser.name(look), color = dim, fontSize = 14.sp)
+                                androidx.compose.foundation.text.BasicTextField(uname, { uname = it.take(32); LinuxUser.setName(ctx, uname) }, singleLine = true,
+                                    textStyle = androidx.compose.ui.text.TextStyle(color = ink, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(d.accent), modifier = Modifier.fillMaxWidth())
+                            }
+                            Row(Modifier.padding(top = 6.dp)) {
+                                Btn(tr("Picture", "Fotoğraf")) { pick.launch("image/*") }
+                                if (LinuxUser.photo(ctx) != null) Btn(tr("Remove", "Kaldır")) { LinuxUser.clearPhoto(ctx) }
+                            }
+                        }
+                    }
                     PcModeSettings()
                     Toggle(tr("Lite mode", "Hafif mod"), LauncherPrefs.lxOn("lite", false)) {
                         LauncherPrefs.setLx(ctx, "lite", it)
@@ -154,6 +170,7 @@ fun LinuxSettingsManager(start: String = "") {
                             LauncherPrefs.setLx(ctx, "buddy.on", false)
                         }
                     }
+                    Toggle(tr("Matrix rain on the desktop", "Masaüstünde Matrix yağmuru"), LauncherPrefs.lxOn("matrix", false)) { LauncherPrefs.setLx(ctx, "matrix", it) }
                     Toggle(tr("Boot splash", "Açılış ekranı"), LauncherPrefs.bootScreen) { LauncherPrefs.bootScreen = it; LauncherPrefs.save(ctx) }
                     Toggle(tr("Boot splash on every start", "Her başlangıçta açılış ekranı"), LauncherPrefs.bootEvery) { LauncherPrefs.bootEvery = it; LauncherPrefs.save(ctx) }
                     Toggle(tr("Sign-in screen", "Oturum açma ekranı"), LauncherPrefs.loginScreen) { LauncherPrefs.loginScreen = it; LauncherPrefs.save(ctx) }

@@ -418,8 +418,8 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                 .background(menuBg).border(1.dp, if (kali) d.accent.copy(alpha = .5f) else Color(0xFF4A4A4A), RoundedCornerShape(if (kali) 4.dp else 6.dp)).clickable(enabled = false) {}.padding(8.dp)) {
                 // the head: the user, and Settings / Lock / power (Kali's Whisker menu; Cinnamon has these in its left column)
                 if (kali) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(30.dp).clip(CircleShape).background(d.accent.copy(alpha = .3f)), contentAlignment = Alignment.Center) { PIcon("person", d.text, 18.dp) }
-                    Text(if (kali) "kali" else tr("User", "Kullanıcı"), color = d.text, fontSize = 14.sp, fontFamily = mono, modifier = Modifier.padding(start = 8.dp).weight(1f))
+                    Box(Modifier.size(30.dp).clip(CircleShape).background(d.accent.copy(alpha = .3f)), contentAlignment = Alignment.Center) { if (LinuxUser.photo(ctx) != null) LinuxUser.Avatar(30.dp) else PIcon("person", d.text, 18.dp) }
+                    Text(LinuxUser.name(if (kali) "kali" else ""), color = d.text, fontSize = 14.sp, fontFamily = mono, modifier = Modifier.padding(start = 8.dp).weight(1f))
                     Box(Modifier.size(32.dp).clip(CircleShape).clickable { onClose(); openLauncherSettings(ctx) }, contentAlignment = Alignment.Center) { PIcon("settings", d.text, 18.dp) }
                     Box(Modifier.size(32.dp).clip(CircleShape).clickable { onClose(); LauncherSession.lockOpen = true }, contentAlignment = Alignment.Center) { PIcon("lock", d.text, 18.dp) }
                     PowerClick(onDone = onClose, modifier = Modifier.size(32.dp)) { PIcon("power", d.text, 18.dp) }
@@ -498,9 +498,9 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         Box(modifier.fillMaxSize().clickable(onClick = onClose).statusBarsPadding().navigationBarsPadding().padding(bottom = taskbarHeight), contentAlignment = Alignment.BottomStart) {
             Column(Modifier.widthIn(max = 470.dp).fillMaxWidth(.97f).fillMaxHeight(.84f).background(bg).border(1.dp, Color(0xFF39445A)).clickable(enabled = false) {}) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FlatRemixIcon("person", 48.dp)
+                    LinuxUser.Avatar(48.dp)
                     Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text("kali", color = d.text, fontSize = 15.sp)
+                        Text(LinuxUser.name("kali"), color = d.text, fontSize = 15.sp)
                         Box(Modifier.padding(top = 4.dp).fillMaxWidth().border(1.dp, d.accent, RoundedCornerShape(2.dp)).background(Color(0xFF151A24)).padding(horizontal = 6.dp, vertical = 5.dp)) {
                             if (q.isEmpty()) Text(tr("Search...", "Ara..."), color = d.sub, fontSize = 13.sp)
                             BasicTextField(q, { q = it; group = null }, singleLine = true, textStyle = TextStyle(color = d.text, fontSize = 13.sp), cursorBrush = SolidColor(d.accent), modifier = Modifier.fillMaxWidth())
