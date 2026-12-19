@@ -82,6 +82,8 @@ object Karaoke {
         // two biquads on the middle: a low-pass (the bass stays) and a high-pass (the air stays); the voice is what lies between
         private val lp = DoubleArray(5); private val hp = DoubleArray(5)
         private val lpS = DoubleArray(4); private val hpS = DoubleArray(4)
+        // the same split on the sides: a voice panned to one side (or its stereo echo) lives there too and was left behind, loud in one channel only
+        private val lpT = DoubleArray(4); private val hpT = DoubleArray(4)
         private var seen = -1
         // the voice level follows the slider smoothly, so a drag never clicks
         private var gV = 1.0; private var gM = 1.0
@@ -114,7 +116,8 @@ object Karaoke {
             if (seen != version) { biquad(lp, 140.0, false); biquad(hp, 7000.0, true); seen = version }
             val m = mixA.toDouble()
             // voice gain and music gain from the two-way slider
-            val tV = if (m <= .5) (m * 2).pow(1.5) else 1.0
+            // the end of the slider is a full stop: no voice at all
+            val tV = if (m < .04) 0.0 else if (m <= .5) (m * 2).pow(1.5) else 1.0
             val tM = if (m >= .5) ((1 - m) * 2).pow(1.5) else 1.0
             val float = inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT
             val step = if (float) 4 else 2
@@ -128,7 +131,9 @@ object Karaoke {
                     val low = run(lp, lpS, mid); val high = run(hp, hpS, mid)
                     val voice = mid - low - high
                     val mid2 = (low + high) * gM + voice * gV
-                    val side2 = side * gM
+                    // the sides lose their voice band too, as far as the voice is turned down; the bass and the air at the sides stay
+                    val sLow = run(lp, lpT, side); val sHigh = run(hp, hpT, side)
+                    val side2 = (sLow + sHigh) * gM + (side - sLow - sHigh) * gM * gV
                     put(out, mid2 + side2, float); put(out, mid2 - side2, float)
                     // channels past the first two pass as they are (read and written one by one: an array made for every sample, even an empty one
                     // for stereo, was 44 100 allocations a second and the garbage collector made the sound stutter)
@@ -150,7 +155,7 @@ object Karaoke {
             if (float) out.putFloat(c.toFloat()) else out.putShort((c * 32767).toInt().toShort())
         }
 
-        override fun onReset() { lpS.fill(0.0); hpS.fill(0.0); gV = 1.0; gM = 1.0 }
+        override fun onReset() { lpS.fill(0.0); hpS.fill(0.0); lpT.fill(0.0); hpT.fill(0.0); gV = 1.0; gM = 1.0 }
     }
 }
 
