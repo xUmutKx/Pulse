@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.launcher
 
+import androidx.compose.foundation.combinedClickable
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.os.Environment
@@ -533,7 +534,9 @@ internal fun MintDesktopIcons(iconDp: Int) {
     )
     Column(Modifier.padding(top = 8.dp, start = 4.dp).width((iconDp + 40).dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items.forEach { (icon, label, go) ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).clickable { go() }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            var menu by remember { mutableStateOf(false) }
+            if (menu) LinuxMenu({ menu = false }, 220.dp) { LxItem("run", tr("Open", "Aç")) { menu = false; go() } }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).combinedClickable(onLongClick = { menu = true }) { go() }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 MintIcon(icon, iconDp.dp)
                 if (LauncherPrefs.labels) Text(label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                     style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f)), modifier = Modifier.padding(top = 4.dp))

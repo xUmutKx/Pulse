@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.launcher
 
+import androidx.compose.foundation.combinedClickable
 import android.content.Context
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -500,7 +501,15 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
         listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) + LinuxApps.entries(look.id, deskOnly = true)
     }
     Column(Modifier.padding(top = 8.dp, start = 4.dp).width((iconDp + 40).dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        items.forEach { a -> look.IconCell(a, iconDp, Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable { openDesktopItem(ctx, a.pkg, look.id) }) }
+        items.forEach { a ->
+            var menu by remember { mutableStateOf(false) }
+            // a press and hold gives the icon's right-click menu (as a right click would), a tap opens it
+            look.IconCell(a, iconDp, Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).combinedClickable(onLongClick = { menu = true }) { openDesktopItem(ctx, a.pkg, look.id) })
+            if (menu) LinuxMenu({ menu = false }, 220.dp) {
+                LxItem("run", tr("Open", "Aç")) { menu = false; openDesktopItem(ctx, a.pkg, look.id) }
+                if (a.pkg.startsWith("pulse:x:")) LxItem("apps", tr("Open in a new window", "Yeni pencerede aç")) { menu = false; DesktopWindows.open(a.pkg.removePrefix("pulse:x:"), a.label) }
+            }
+        }
         Spacer(Modifier.height(4.dp))
     }
 }
