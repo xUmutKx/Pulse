@@ -222,11 +222,8 @@ object Backdrop {
         "opening" -> decodeRes(c, R.drawable.splash_win11_wallpaper)
         // the launcher's glass over the phone's own wallpaper (not a fixed stock picture); the launcher's Windows 11 desktop picture only when the
         // phone wallpaper cannot be read (a live wallpaper)
-        "launcher" -> phoneWallpaper(c) ?: runCatching {
-            com.umutk.pulse.extras.launcher.LauncherPrefs.load(c)
-            val land = c.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            com.umutk.pulse.extras.launcher.launcherWallpaperBitmap(c, "win11", land)?.asAndroidBitmap()
-        }.getOrNull()
+        // never the Windows 11 desktop picture: with a live wallpaper the app keeps plain Material colours (the decode and the 4K pack download made apps open slowly)
+        "launcher" -> phoneWallpaper(c)
         "custom" -> custom?.let { u -> runCatching {
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             c.contentResolver.openInputStream(Uri.parse(u))?.use { BitmapFactory.decodeStream(it, null, o) }
