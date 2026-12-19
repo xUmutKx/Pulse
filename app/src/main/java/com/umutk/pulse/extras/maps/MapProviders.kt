@@ -352,10 +352,10 @@ object MapProviders {
             else if (name.contains("minib", true) || name.contains("dolmu", true)) "minibus" else "bus"
     }
     fun kindName(k: String): String = when (k) {
-        "subway", "light_rail", "monorail" -> "Metro"; "tram" -> tr("Tram", "Tramvay"); "train" -> tr("Train", "Tren"); "ferry" -> tr("Ferry", "Vapur")
-        "funicular" -> tr("Funicular", "Füniküler"); "metrobus" -> "Metrobüs"; "minibus" -> tr("Minibus", "Minibüs"); "share_taxi" -> "Dolmuş"
-        "coach" -> tr("Intercity bus", "Şehirlerarası otobüs"); "car" -> tr("Taxi", "Taksi")
-        else -> tr("Bus", "Otobüs")
+        "subway", "light_rail", "monorail" -> "Metro"; "tram" -> NavVoice.t("Tram", "Tramvay"); "train" -> NavVoice.t("Train", "Tren"); "ferry" -> NavVoice.t("Ferry", "Vapur")
+        "funicular" -> NavVoice.t("Funicular", "Füniküler"); "metrobus" -> "Metrobüs"; "minibus" -> NavVoice.t("Minibus", "Minibüs"); "share_taxi" -> "Dolmuş"
+        "coach" -> NavVoice.t("Intercity bus", "Şehirlerarası otobüs"); "car" -> NavVoice.t("Taxi", "Taksi")
+        else -> NavVoice.t("Bus", "Otobüs")
     }
 
     private fun googleTransit(r: JSONObject, fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): Route? {
@@ -391,7 +391,7 @@ object MapProviders {
             val c = pts.ifEmpty { listOf(doubleArrayOf(fromLon, fromLat), doubleArrayOf(toLon, toLat)) }
             legs += Leg(kind, c, short, depName, arrName, secs(s.optString("staticDuration")), tl.optString("color"), depT, arrT, headsign, n)
             steps += RouteStep((if (depT.isNotBlank()) "$depT · " else "") +
-                tr("${kindName(kind)} $short towards $headsign; get off at $arrName" + (if (arrT.isNotBlank()) " ($arrT)" else ""),
+                NavVoice.t("${kindName(kind)} $short towards $headsign; get off at $arrName" + (if (arrT.isNotBlank()) " ($arrT)" else ""),
                     "${kindName(kind)} $short ($headsign yönü); $arrName durağında in" + (if (arrT.isNotBlank()) " ($arrT)" else "")),
                 c.first()[1], c.first()[0], "turn", "", leg = legs.size - 1)
         }
