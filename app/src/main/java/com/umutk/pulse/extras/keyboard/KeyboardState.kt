@@ -89,6 +89,8 @@ class KbState {
     var previewPath by mutableStateOf("")
     /** Held on a stack of files: every file of the stack, listed in the preview (its name, kind and size). */
     var previewList by mutableStateOf<List<String>>(emptyList())
+    /** Set by the keyboard: sends one file of a held stack into the field on its own. */
+    var sendFile: ((String) -> Unit)? = null
     var clips by mutableStateOf(listOf<String>())
     /** The kept clipboard: texts and pictures, pinned first. */
     var clipItems by mutableStateOf(listOf<ClipItem>())

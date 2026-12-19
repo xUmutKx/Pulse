@@ -650,6 +650,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onCreate() {
         super.onCreate()
+        // a file tapped in the held stack's list goes into the field alone
+        st.sendFile = { path -> java.io.File(path).takeIf { it.isFile }?.let { if (word.isNotEmpty()) finishWord("", false); pasteFiles(listOf(it)) } }
         // a one-time code that Pulse Messages (an app of its own) or Pulse received comes to the bar here too
         runCatching { androidx.core.content.ContextCompat.registerReceiver(this, KbOtp.receiver, android.content.IntentFilter(KbOtp.ACTION), KbOtp.PERM, null, androidx.core.content.ContextCompat.RECEIVER_EXPORTED) }
         CtsGuard.restore(this)

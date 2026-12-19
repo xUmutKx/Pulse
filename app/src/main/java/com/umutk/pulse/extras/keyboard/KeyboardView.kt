@@ -3643,7 +3643,8 @@ private fun SlotPreview(st: KbState, th: KbTheme) {
                     val ext = f.extension.uppercase().take(4).ifEmpty { "FILE" }
                     val b = com.umutk.pulse.features.exBadgeOf(ext)
                     val tn = b?.first ?: th.sub
-                    Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // a tap on a row sends that file alone
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { close(); st.sendFile?.invoke(p) }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)).background(Color.Black).border(1.dp, tn.copy(alpha = .6f), RoundedCornerShape(7.dp)), contentAlignment = Alignment.Center) {
                             if (b != null) Icon(b.second, null, tint = tn, modifier = Modifier.size(16.dp))
                             else Text(ext.take(3), color = tn, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
