@@ -367,7 +367,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Play and shuffle for online search results.", "Çevrimiçi arama sonuçlarında oynat ve karıştır."),
         tr("Deleted lyrics disappear everywhere.", "Silinen sözler her yerden kalkıyor."),
     )),
-    Triple("ai", tr("Pulse AI", "Pulse AI"), listOf(
+    Triple("memory", tr("Pulse AI", "Pulse AI"), listOf(
         tr("Models open again.", "Modeller yeniden açılıyor."),
     )),
     Triple("image", tr("Launcher", "Launcher"), listOf(
