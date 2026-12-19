@@ -357,47 +357,17 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Google Drive without Google apps, with Shared with me and Docs as Office files.", "Google uygulamasız Google Drive; Benimle paylaşılanlar ve Dokümanlar Office dosyası olarak."),
-        tr("One Google sign-in for all of Pulse; the sign-in page opens again.", "Tüm Pulse için tek Google girişi; giriş sayfası yine açılıyor."),
-        tr("Pin a connection to the side menu and the home page.", "Bir bağlantıyı yan menüye ve ana sayfaya sabitle."),
-        tr("Broken storage folders are read through root, with a Repair button.", "Bozuk depolama klasörleri root ile okunuyor, Onar düğmesiyle."),
-        tr("App icons and previews in storage lists, select all.", "Depolama listelerinde uygulama simgeleri ve önizlemeler, tümünü seç."),
-        tr("The recycle bin is off by default.", "Çöp kutusu varsayılan olarak kapalı."),
+    Triple("performance", tr("Pulse", "Pulse"), listOf(
+        tr("Pulse no longer closes as soon as it opens on newer Android versions.", "Pulse yeni Android sürümlerinde açılır açılmaz kapanmıyor."),
     )),
-    Triple("person", tr("Contacts", "Kişiler"), listOf(
-        tr("WhatsApp photos: progress bar and each contact as it is done.", "WhatsApp fotoğrafları: ilerleme çubuğu ve her kişi tek tek."),
+    Triple("apps", tr("Punk Store", "Punk Store"), listOf(
+        tr("Aptoide is off by default, with a switch under APK sites.", "Aptoide varsayılan olarak kapalı, APK siteleri altında anahtarı var."),
+        tr("No update offered for an app that is already the latest; checks again once a day.", "Zaten son sürüm olan uygulamaya güncelleme gösterilmiyor; günde bir kez yeniden bakıyor."),
     )),
-    Triple("edit", tr("Keyboard", "Klavye"), listOf(
-        tr("One-time codes come on their own as a paste chip, in every field.", "Tek kullanımlık kodlar kendiliğinden yapıştırma çipi olarak geliyor, her alanda."),
-        tr("Quick paste covers every folder and file type; typing is lighter.", "Hızlı yapıştırma tüm klasör ve dosya türlerinde; yazmak daha hafif."),
-    )),
-    Triple("globe", tr("Maps", "Harita"), listOf(
-        tr("Real operator logos; Istanbul ferries; intercity trains, coaches and ferries.", "Gerçek işletme logoları; İstanbul vapurları; şehirlerarası tren, otobüs ve feribot."),
-        tr("Style previews and pure black AMOLED.", "Stil önizlemeleri ve saf siyah AMOLED."),
-    )),
-    Triple("camera", tr("Camera", "Kamera"), listOf(
-        tr("Expert RAW saves DNG and JPEG apart; the thumbnail opens Pulse's viewer.", "Expert RAW, DNG ve JPEG'i ayrı kaydediyor; küçük resim Pulse görüntüleyicisini açıyor."),
-    )),
-    Triple("image", tr("Photos", "Fotoğraflar"), listOf(
-        tr("Years, Months, Days and All, pinch between them.", "Yıllar, Aylar, Günler ve Tümü; parmakla geçiş."),
-    )),
-    Triple("play", tr("Game Hub", "Oyun Merkezi"), listOf(
-        tr("No black flash at boot; covers come after the opening.", "Açılışta siyah yanıp sönme yok; kapaklar açılıştan sonra iniyor."),
-    )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Karaoke no longer stutters.", "Karaoke artık takılmıyor."),
-    )),
-    Triple("bell", tr("Notifications without Google", "Google'sız bildirimler"), listOf(
-        tr("New page: push status, keep apps awake, slim Play services.", "Yeni sayfa: bildirim durumu, uygulamaları uyanık tut, Play hizmetlerini incelt."),
-        tr("Google sign-in approvals: codes, accounts and 2-Step shortcuts.", "Google giriş onayları: kodlar, hesaplar ve 2 Adım kısayolları."),
-    )),
-    Triple("apps", tr("More", "Diğer"), listOf(
-        tr("Panels: an unseen handle never lights up.", "Paneller: görünmeyen tutamaç yanmıyor."),
-        tr("Downloaded data lives in Download/Pulse/Data.", "İndirilen veriler Download/Pulse/Data'da."),
-        tr("Voice recorder lists only its own recordings.", "Ses kaydedici yalnız kendi kayıtlarını listeliyor."),
-        tr("VoxelCraft: a small top-down window under trees.", "VoxelCraft: ağaç altında küçük üstten pencere."),
-        tr("Diagnostics are off by default and switch on after a crash.", "Tanılama varsayılan kapalı, çökmeden sonra açılıyor."),
+    Triple("touch", tr("Panels", "Paneller"), listOf(
+        tr("The panel comes with the finger at once, with no wait (a switch can turn it off).", "Panel parmakla hemen geliyor, bekleme yok (anahtarla kapatılabilir)."),
+        tr("A pull from the edge opens the panel, not Android's back arrow.", "Kenardan çekince Android'in geri oku değil panel açılıyor."),
+        tr("A resting finger no longer opens and shuts the panel; moving a handle by holding is a switch.", "Duran parmak paneli açıp kapatmıyor; tutamacı basılı tutup taşıma bir anahtar."),
     )),
 )
 
