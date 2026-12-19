@@ -357,16 +357,22 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("image", tr("Pulse", "Pulse"), listOf(
-        tr("Live wallpaper from a video, a GIF, a picture or a Wallpaper Engine folder.", "Video, GIF, resim veya Wallpaper Engine klasöründen canlı duvar kağıdı."),
-        tr("Notifications without Google: Pulse delivers UnifiedPush itself, nothing else to install.", "Google'sız bildirimler: UnifiedPush'u Pulse kendisi ulaştırıyor, başka uygulama kurmak gerekmiyor."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Split into parts asks a typed size only, with the number of parts shown.", "Parçalara böl yalnız yazılan boyutu soruyor, parça sayısı görünüyor."),
-    )),
     Triple("location", tr("Maps", "Harita"), listOf(
-        tr("A navigation notification shows this step and the next one.", "Navigasyon bildirimi bu adımı ve sonrakini gösteriyor."),
-        tr("Picking another route while navigating switches to it at once.", "Navigasyon sırasında başka rota seçince hemen ona geçiyor."),
+        tr("The camera stays where you put it while navigating, with a button to come back to you.", "Navigasyonda kamera bıraktığın yerde kalıyor, sana dönmek için bir düğme var."),
+        tr("Pick the place a route starts from; live buses drawn on the route's own lines.", "Rotanın başlayacağı yeri seç; rotadaki hatların canlı otobüsleri çiziliyor."),
+        tr("One Maps window, and a floating window while navigating.", "Tek Harita penceresi, navigasyonda yüzen küçük pencere."),
+        tr("Transit steps in Turkish by default; operator logos; satellite crash fixed.", "Toplu taşıma adımları varsayılan Türkçe; işletmeci logoları; uydu çökmesi düzeltildi."),
+    )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Play and shuffle for online search results.", "Çevrimiçi arama sonuçlarında oynat ve karıştır."),
+        tr("Deleted lyrics disappear everywhere.", "Silinen sözler her yerden kalkıyor."),
+    )),
+    Triple("ai", tr("Pulse AI", "Pulse AI"), listOf(
+        tr("Models open again.", "Modeller yeniden açılıyor."),
+    )),
+    Triple("image", tr("Launcher", "Launcher"), listOf(
+        tr("Linux desktops: 30+ apps, Lite mode, icon menus, Rover the retriever.", "Linux masaüstleri: 30'dan fazla uygulama, Hafif mod, simge menüleri, Rover köpeği."),
+        tr("Supernova keeps the phone's wallpaper; the CPU temperature is the cores' average.", "Supernova telefonun duvar kağıdını koruyor; işlemci sıcaklığı çekirdek ortalaması."),
     )),
 )
 
