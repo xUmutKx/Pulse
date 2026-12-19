@@ -73,6 +73,7 @@ object KeyboardLayouts {
     // the degree sign and the semicolon on the first page too (they were only on the second), the dollar beside the degree
     val symbols1 = listOf("1234567890", "@#°$&_-()=%", "\"*';:/!?+")
     val symbols2 = listOf("~`|•√π÷×¶∆", "£¢€¥^°={}\\", "%©®™✓[]<>")
+    val symbols3 = listOf("←↑→↓↔≈≠≤≥±", "¼½¾‰µ§†‡¤¦", "«»‹›¿¡№∞∑")
 
     val popupPeriod = listOf(",", "?", "!", ":", ";", "-", "'", "\"", "@", "/", "…")
     val popupComma = listOf(";", ":", "'", "\"")

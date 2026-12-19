@@ -1416,11 +1416,11 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
             Key(th, st, act, KbKey("", KeyKind.DELETE, side), keyH)
         }
     } else {
-        val src = if (st.page == 1) KeyboardLayouts.symbols1 else KeyboardLayouts.symbols2
+        val src = when (st.page) { 1 -> KeyboardLayouts.symbols1; 2 -> KeyboardLayouts.symbols2; else -> KeyboardLayouts.symbols3 }
         src.forEachIndexed { r, line ->
             Row(Modifier.fillMaxWidth()) {
                 val side = if (st.page == 1) 1f else 1.5f
-                if (r == 2) Key(th, st, act, KbKey(if (st.page == 1) "{&=" else "1/2", KeyKind.SYMBOLS2, side), keyH)
+                if (r == 2) Key(th, st, act, KbKey(when (st.page) { 1 -> "{&="; 2 -> "2/3"; else -> "3/3" }, KeyKind.SYMBOLS2, side), keyH)
                 val w = if (r == 2) (n1 - 2 * side) / line.length else n1 / line.length
                 line.forEach { ch -> Key(th, st, act, KbKey(ch.toString(), KeyKind.CHAR, w, KeyboardLayouts.symbolAlts[ch].orEmpty()), keyH) }
                 if (r == 2) Key(th, st, act, KbKey("", KeyKind.DELETE, side), keyH)
@@ -1933,7 +1933,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                     KeyKind.SHIFT -> if (!st.shiftUsed) a.shift()
                                     KeyKind.ENTER -> a.enter()
                                     KeyKind.MODE -> a.page(if (st.page == 0) 1 else 0)
-                                    KeyKind.SYMBOLS2 -> a.page(if (st.page == 1) 2 else 1)
+                                    KeyKind.SYMBOLS2 -> a.page(if (st.page >= 3) 1 else st.page + 1)
                                     KeyKind.EMOJI -> a.emojiPanel()
                                     KeyKind.MENU -> a.menu("menu")
                                     KeyKind.LANG -> a.lang()
