@@ -358,27 +358,29 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("performance", tr("Pulse", "Pulse"), listOf(
-        tr("Pulse no longer closes as soon as it opens on newer Android versions.", "Pulse yeni Android sürümlerinde açılır açılmaz kapanmıyor."),
+        tr("Pulse no longer closes itself when a file picker opens.", "Dosya seçici açılınca Pulse artık kendini kapatmıyor."),
     )),
-    Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Supernova is the default look, with a new dark mountain wallpaper; no Windows wallpaper after installing.", "Varsayılan görünüm Supernova, yeni karanlık dağ duvar kağıdıyla; kurulumdan sonra Windows duvar kağıdı gelmiyor."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Storage no longer shows 0 KB when the storage mount fails for a moment.", "Depolama bağlantısı bir an koptuğunda depolama artık 0 KB görünmüyor."),
-        tr("Save as and the folder picker list the folders again.", "Farklı kaydet ve klasör seçici klasörleri yine listeliyor."),
+    Triple("location", tr("Maps", "Harita"), listOf(
+        tr("Transit: short banner, spoken stop names, volume slider, Turkish voice by default (English optional).", "Toplu taşıma: kısa başlık, söylenen durak adları, ses ayarı, varsayılan Türkçe ses (İngilizce seçilebilir)."),
+        tr("All buses live at once, operator logos, stars under the place name; nearby lines and stop chains shut by default.", "Tüm otobüsler aynı anda canlı, işletme logoları, yer adının altında yıldız; yakın hatlar ve durak zincirleri kapalı başlıyor."),
     )),
     Triple("edit", tr("Keyboard", "Klavye"), listOf(
-        tr("Quick paste: tap one file of a stack to send it alone.", "Hızlı yapıştırma: yığındaki bir dosyaya dokununca yalnız o gönderiliyor."),
+        tr("A third symbols page; suggestions and capitals refresh after deleting everything; gamepad dead zone 30% smaller.", "Üçüncü sembol sayfası; her şey silinince öneriler ve büyük harf yenileniyor; oyun kolu ölü bölgesi %30 küçük."),
     )),
-    Triple("apps", tr("Punk Store", "Punk Store"), listOf(
-        tr("Aptoide is off by default, with a switch under APK sites.", "Aptoide varsayılan olarak kapalı, APK siteleri altında anahtarı var."),
-        tr("No update offered for an app that is already the latest; checks again once a day.", "Zaten son sürüm olan uygulamaya güncelleme gösterilmiyor; günde bir kez yeniden bakıyor."),
-        tr("ObtainX and Obtainium from GitHub.", "GitHub'dan ObtainX ve Obtainium."),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Karaoke removes the vocal fully, also when it sits on one side.", "Karaoke vokali tamamen kapatıyor, tek yana kayıksa bile."),
     )),
-    Triple("touch", tr("Panels", "Paneller"), listOf(
-        tr("The panel comes with the finger at once, with no wait (a switch can turn it off).", "Panel parmakla hemen geliyor, bekleme yok (anahtarla kapatılabilir)."),
-        tr("A pull from the edge opens the panel, not Android's back arrow.", "Kenardan çekince Android'in geri oku değil panel açılıyor."),
-        tr("A resting finger no longer opens and shuts the panel; moving a handle by holding is a switch.", "Duran parmak paneli açıp kapatmıyor; tutamacı basılı tutup taşıma bir anahtar."),
+    Triple("calc", tr("Calculator", "Hesap Makinesi"), listOf(
+        tr("Loan, tip, date, equation, matrix, derivative and integral tools.", "Kredi, bahşiş, tarih, denklem, matris, türev ve integral araçları."),
+    )),
+    Triple("apps", tr("Palette", "Palet"), listOf(
+        tr("CSS, XML and gradient export; contrast check.", "CSS, XML ve gradyan dışa aktarma; kontrast denetimi."),
+    )),
+    Triple("notes", tr("TempMail", "TempMail"), listOf(
+        tr("The inbox refreshes by itself; one tap copies a mail's code.", "Gelen kutusu kendiliğinden yenileniyor; tek dokunuşla maildeki kod kopyalanıyor."),
+    )),
+    Triple("bell", tr("Notification log", "Bildirim kaydı"), listOf(
+        tr("Filter by app, keep for 7/30/90 days, star important ones, stop saving an app.", "Uygulamaya göre filtre, 7/30/90 gün saklama, önemlileri yıldızlama, bir uygulamayı kaydetmeyi durdurma."),
     )),
 )
 
