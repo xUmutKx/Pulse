@@ -357,18 +357,18 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("location", tr("Maps", "Harita"), listOf(
-        tr("Each recent search has its own remove button.", "Her son aramanın kendi kaldır düğmesi var."),
+    Triple("apps", tr("Punk Store", "Punk Store"), listOf(
+        tr("Replace planner with a savings receipt PNG; APK inspector with VirusTotal; Repo Radar.", "Yerine ne kullanayım ve tasarruf fişi (PNG); VirusTotal'lı APK denetçisi; Repo Radar."),
+        tr("Silent install with Shizuku; the Handset look.", "Shizuku ile sessiz kurulum; Handset teması."),
     )),
-    Triple("camera", tr("Circle to Search", "Aramak için daire çiz"), listOf(
-        tr("Picked text stays picked with its handles and bar; the results open from Search.", "Seçilen metin tutamaçları ve çubuğuyla kalıyor; sonuçlar Ara ile açılıyor."),
+    Triple("person", tr("Contacts", "Kişiler"), listOf(
+        tr("WhatsApp photos no longer closes the app.", "WhatsApp fotoğrafları artık uygulamayı kapatmıyor."),
     )),
-    Triple("edit", tr("Keyboard", "Klavye"), listOf(
-        tr("No arrow emoji or fractions on the symbols page and number keys.", "Simge sayfasında ve sayı tuşlarında ok emojisi ve kesirler yok."),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("The picker's provider no longer crashes the phone's own picker.", "Seçicinin sağlayıcısı telefonun kendi seçicisini çökertmiyor."),
     )),
     Triple("image", tr("Launcher", "Launcher"), listOf(
-        tr("Kali: the Xfce log-out window, the dragon splash on shut down, Undercover mode.", "Kali: Xfce çıkış penceresi, kapatırken ejderha ekranı, Undercover modu."),
-        tr("Linux desktops: movable and renamable icons, shortcuts, your name and picture, Matrix rain.", "Linux masaüstleri: taşınan ve adı değişen simgeler, kısayollar, adın ve fotoğrafın, Matrix yağmuru."),
+        tr("The picked accent colour stays right in every look (it turned white); the theme list is lighter.", "Seçilen vurgu rengi her temada doğru (beyaza dönüyordu); tema listesi daha hafif."),
     )),
 )
 
