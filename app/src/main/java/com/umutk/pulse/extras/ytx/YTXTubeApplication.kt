@@ -62,6 +62,7 @@ object YTXTubeApplication {
         SponsorBlock.init(self)
         SearchHistory.init(self)
         Downloads.init(self)
+        HotThreadLog.start()
 
         self.getSystemService(android.net.ConnectivityManager::class.java)?.registerDefaultNetworkCallback(
             object : android.net.ConnectivityManager.NetworkCallback() {
