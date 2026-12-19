@@ -140,7 +140,7 @@ fun PerfLogCard() {
         @Composable fun one(title: String, unit: String, v: List<Float>, col: Color, max: Float) {
             Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 Text(title, color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                Text("%.0f – %.0f$unit".format(v.minOrNull() ?: 0f, v.maxOrNull() ?: 0f), color = T.text, fontSize = 12.sp)
+                Text("%.0f – %.0f".format(v.minOrNull() ?: 0f, v.maxOrNull() ?: 0f) + unit, color = T.text, fontSize = 12.sp)
             }
             Graph(listOf(v), listOf(col), max, height = 56.dp, n = n)
         }

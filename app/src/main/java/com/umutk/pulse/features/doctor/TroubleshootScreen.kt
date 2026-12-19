@@ -80,19 +80,34 @@ fun TroubleshootScreen(back: () -> Unit) {
                     }
                     if (openId == p.id) {
                         Text(tx(p.whyEn, p.whyTr), color = T.sub, fontSize = 13.sp)
-                        Text(p.check, color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                        Cmd(p.check)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             PButton(tx("Check", "Kontrol et")) { runCheck(p) }
                         }
                         output[p.id]?.let { Text(it, color = T.sub, fontSize = 12.sp, fontFamily = FontFamily.Monospace) }
                         p.fix?.let { fix ->
                             Text(tx("Fix (not run here): ", "Düzeltme (burada çalıştırılmaz): ") + tx(p.fixEn, p.fixTr), color = T.sub, fontSize = 13.sp)
-                            Text(fix, color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                            Cmd(fix)
                         }
                     }
                 }
             }
         }
+    }
+}
+
+/** A command in a box with a copy button (a tap on the icon puts it on the clipboard). */
+@Composable
+private fun Cmd(text: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.text.selection.SelectionContainer(Modifier.weight(1f)) {
+            Text(text, color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+        }
+        Box(Modifier.size(36.dp).clickable {
+            (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("command", text))
+            android.widget.Toast.makeText(ctx, tx("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+        }, contentAlignment = Alignment.Center) { PIcon("copy", T.sub, 18.dp) }
     }
 }
 
