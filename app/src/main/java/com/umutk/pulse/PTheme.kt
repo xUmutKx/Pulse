@@ -165,7 +165,11 @@ object Look {
     var winIconLine by mutableStateOf(false) // Windows 11 icons: false = Fluent (default), true = thin line glyphs like Windows 10
     var blurDp by mutableStateOf(8f)        // "Blur" material: blur radius 0..40
     var blurTint by mutableStateOf(.1f)      // "Blur" material: darkness 0..1
-    var accentIdx by mutableStateOf(-1)      // -1: the theme's own accent
+    var accentIdx by mutableStateOf(-1)      // -1: the theme's own accent; 0..99 a Material swatch, 100+ a Windows swatch (the two lists are different, one index used to mean two colours)
+    /** The picked Material swatch (-1: none, also when a Windows swatch is the pick). */
+    val matIdx get() = if (accentIdx in 0..99) accentIdx else -1
+    /** The picked Windows swatch (-1: none, also when a Material swatch is the pick). */
+    val winIdx get() = if (accentIdx >= 100) accentIdx - 100 else -1
     var windowTheme by mutableStateOf("win") // win (default: each look draws its own dialogs) / material / amoled: pop-up windows, dialogs, menus
     var dynamic by mutableStateOf(true)      // Material You: the wallpaper colours on Android 12+ (on by default)
     var seeThrough by mutableStateOf(false)  // Material / AMOLED: the wallpaper shows through the app's background (see-through, like Win11's glass but sharp)
@@ -176,7 +180,7 @@ object Look {
     // Material: the resolved look's accent (the wallpaper's with Material You, the picked swatch, or the default orange)
     /** A page that draws in one colour (App info, App Lock on a dark page): set while it shows, read by every control through [accent]. */
     var accentOverride by mutableStateOf<Color?>(null)
-    val accent get() = accentOverride ?: if (current.id == "amoled") Color.White else if (current.id == "material" || current.id == "oneui" || current.id == "coloros") current.accent else (if (current.material || !current.tabs || current.id == "win10" || current.id == "win11") accentsFor(current.material).getOrNull(accentIdx) ?: current.accent else current.accent)
+    val accent get() = accentOverride ?: if (current.id == "amoled") (MaterialAccents.getOrNull(matIdx) ?: Color.White) else if (current.id == "material" || current.id == "oneui" || current.id == "coloros") current.accent else (if (current.material || !current.tabs || current.id == "win10" || current.id == "win11") accentsFor(current.material).getOrNull(if (current.material) matIdx else winIdx) ?: current.accent else current.accent)
         // Windows 11: the accent is drawn half see-through
         .let { if (current.id == "win11" && it != Color.White) it.copy(alpha = .5f) else it }
 }

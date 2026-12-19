@@ -301,11 +301,11 @@ fun effective(t: PTheme): PTheme {
     }
     val amoled = t.id == "amoled"
     val dynamic = materialYou(t, dark)
-    // AMOLED has one fixed accent, white. Material: a picked swatch wins (the colours stay the person's to set), then the wallpaper's
+    // AMOLED is white until a swatch is picked (the picked one then applies on every page). Material: a picked swatch wins (the colours stay the person's to set), then the wallpaper's
     // colour (Material You, when turned on), then one accent: white on black, black on light; never two accents at once.
     val accent = when {
+        Look.matIdx >= 0 -> MaterialAccents.getOrNull(Look.matIdx) ?: MaterialDefaultAccent
         amoled -> Color.White
-        Look.accentIdx >= 0 -> MaterialAccents.getOrNull(Look.accentIdx) ?: MaterialDefaultAccent
         dynamic != null -> dynamic.primary
         t.id == "material" -> if (dark) MaterialDefaultAccent else Color(0xFF111111)
         else -> t.accent
@@ -539,7 +539,7 @@ fun LookHost(transparent: Boolean = false, lookId: String? = null, content: @Com
     val wl = if (files) (com.umutk.pulse.features.filesLook() ?: th) else when (Look.windowTheme) { "material" -> monoWindow(effective(Themes.first { it.id == "material" })); "amoled" -> amoledWindow(); else -> th }
     val acc = Look.accent
     // Material You on and no swatch picked: the wallpaper's whole scheme; otherwise every role from the one accent (no baseline lilac)
-    val cs = lookScheme(th, acc, if (Look.accentIdx == -1) materialYou(th, th.dark) else null)
+    val cs = lookScheme(th, acc, if (Look.accentIdx == -1 || (th.material && Look.matIdx == -1)) materialYou(th, th.dark) else null)
     val view = androidx.compose.ui.platform.LocalView.current
     SideEffect { WindowCompat.getInsetsController((view.context as android.app.Activity).window, view).apply { isAppearanceLightStatusBars = !th.dark; isAppearanceLightNavigationBars = !th.dark } }
     SideEffect { val w = (view.context as android.app.Activity).window; if (Opt.keepOn) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }

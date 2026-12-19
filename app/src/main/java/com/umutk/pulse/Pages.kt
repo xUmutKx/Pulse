@@ -569,7 +569,7 @@ fun SettingsPage() {
                 // theme locks: a look other than the one in use is locked until one ad opens them all for 2 minutes
                 val themeGate = com.umutk.pulse.ads.rememberAdGate(tr("Unlock themes", "Temaları aç"), tr("Watch a short ad to pick any theme for 2 minutes.", "2 dakika boyunca istediğin temayı seçmek için kısa bir reklam izle."), key = com.umutk.pulse.ads.ThemeLock.KEY, minutes = com.umutk.pulse.ads.ThemeLock.MINUTES, pass = false)
                 // the lock state is read again every few seconds, so the padlocks close when the 2 minutes run out
-                val lockTick by produceStateVisible(0L) { while (true) { value = System.currentTimeMillis(); kotlinx.coroutines.delay(5000) } }
+                val lockTick by produceStateVisible("") { while (true) { value = Themes.joinToString("") { if (com.umutk.pulse.ads.ThemeLock.isLocked(ctx, it.id)) "1" else "0" }; kotlinx.coroutines.delay(5000) } }
                 @Composable fun ThemeRow(pair: List<PTheme>, center: Boolean = false) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, if (center) Alignment.CenterHorizontally else Alignment.Start)) {
                         pair.forEach { th ->
@@ -612,9 +612,9 @@ fun SettingsPage() {
                     val lockedByYou = false
                     val autoAcc = if (T.id == "material") materialYou(T, T.dark)?.primary ?: (if (T.dark) MaterialDefaultAccent else Color(0xFF111111)) else Themes.firstOrNull { it.id == T.id }?.accent ?: T.accent
                     Row(Modifier.alpha(if (lockedByYou) .38f else 1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(34.dp).background(autoAcc, androidx.compose.foundation.shape.CircleShape).then(if (Look.accentIdx == -1) Modifier.border(3.dp, T.text, androidx.compose.foundation.shape.CircleShape) else Modifier).clickable(enabled = !lockedByYou) { Cfg.setAccent(ctx, -1) })
+                        Box(Modifier.size(34.dp).background(autoAcc, androidx.compose.foundation.shape.CircleShape).then(if ((if (T.material) Look.matIdx else Look.winIdx) == -1) Modifier.border(3.dp, T.text, androidx.compose.foundation.shape.CircleShape) else Modifier).clickable(enabled = !lockedByYou) { Cfg.setAccent(ctx, -1) })
                         accentsFor(T.material).forEachIndexed { i, c ->
-                            Box(Modifier.size(34.dp).background(c, androidx.compose.foundation.shape.CircleShape).then(if (Look.accentIdx == i) Modifier.border(3.dp, T.text, androidx.compose.foundation.shape.CircleShape) else Modifier).clickable(enabled = !lockedByYou) { Cfg.setAccent(ctx, i) })
+                            Box(Modifier.size(34.dp).background(c, androidx.compose.foundation.shape.CircleShape).then(if ((if (T.material) Look.matIdx else Look.winIdx) == i) Modifier.border(3.dp, T.text, androidx.compose.foundation.shape.CircleShape) else Modifier).clickable(enabled = !lockedByYou) { Cfg.setAccent(ctx, if (T.material) i else 100 + i) })
                         }
                     }
                     }
