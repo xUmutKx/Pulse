@@ -161,6 +161,7 @@ dependencies {
     "fullImplementation"("com.google.ai.edge.litertlm:litertlm-android:0.20.1") { // Pulse AI: LiteRT-LM, the engine of Google AI Edge Gallery (Gemma 4 E2B/E4B .litertlm, GPU/CPU/NPU), Apache 2.0; full builds only
         // LiteRT 2.x carries the same org.tensorflow.lite classes as tensorflow-lite below (the gallery's picture search): two copies fail the build, so the one already here is kept
         exclude(group = "com.google.ai.edge.litert", module = "litert"); exclude(group = "com.google.ai.edge.litert", module = "litert-api")
+        // (the excluded litert AAR also carried libLiteRt.so, which liblitertlm_jni.so needs: it is kept by hand in src/full/jniLibs, from litert 2.4.1; without it every model failed with "LiteRtLmJni")
     }
     implementation("org.tensorflow:tensorflow-lite:2.16.1") // the gallery search names what is in a picture (EfficientNet-Lite0, assets/photoai), on the phone; Apache 2.0
     implementation("org.maplibre.gl:android-sdk-opengl:13.8.0") // Maps (extras/maps): vector 3D map and saved areas, BSD-2; the OpenGL build (the default one needs Vulkan), about 4 MB in the APK
