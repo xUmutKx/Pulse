@@ -477,7 +477,17 @@ fun MapsHub(back: () -> Unit) {
     LaunchedEffect(hasLoc) {
         if (!hasLoc || android.os.Build.VERSION.SDK_INT < 28) return@LaunchedEffect
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        if (!lm.isLocationEnabled && locationOnWithPrivilege(ctx)) locOn++
+        if (!lm.isLocationEnabled && locationOnWithPrivilege(ctx)) { sp.edit().putBoolean("loc_by_maps", true).apply(); locOn++ }
+    }
+    // Maps switched the phone's location on (root or Shizuku): closing Maps switches it off again
+    DisposableEffect(Unit) {
+        onDispose {
+            val finishing = (ctx as? android.app.Activity)?.isFinishing != false
+            if (finishing && sp.getBoolean("loc_by_maps", false)) {
+                sp.edit().putBoolean("loc_by_maps", false).apply()
+                Thread { runCatching { com.umutk.pulse.extras.blackout.Privilege.run("cmd location set-location-enabled false") } }.start()
+            }
+        }
     }
     // the first time Maps opens without the location permission, it asks (so it can open where the person is)
     LaunchedEffect(Unit) {
@@ -586,7 +596,8 @@ fun MapsHub(back: () -> Unit) {
     @SuppressLint("MissingPermission")
     // the GPS runs while Maps is in front, or while a route is being followed
     val front = com.umutk.pulse.rememberInFront()
-    val live = front || route != null
+    // a route only drawn on the map (not followed) does not keep the GPS running once Maps is left
+    val live = front || navigating
     DisposableEffect(hasLoc, locOn, live) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
