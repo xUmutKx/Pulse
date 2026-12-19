@@ -541,8 +541,8 @@ fun LookHost(transparent: Boolean = false, lookId: String? = null, content: @Com
     // Material You on and no swatch picked: the wallpaper's whole scheme; otherwise every role from the one accent (no baseline lilac)
     val cs = lookScheme(th, acc, if (Look.accentIdx == -1 || (th.material && Look.matIdx == -1)) materialYou(th, th.dark) else null)
     val view = androidx.compose.ui.platform.LocalView.current
-    SideEffect { WindowCompat.getInsetsController((view.context as android.app.Activity).window, view).apply { isAppearanceLightStatusBars = !th.dark; isAppearanceLightNavigationBars = !th.dark } }
-    SideEffect { val w = (view.context as android.app.Activity).window; if (Opt.keepOn) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
+    SideEffect { (view.context as? android.app.Activity)?.let { act -> WindowCompat.getInsetsController(act.window, view).apply { isAppearanceLightStatusBars = !th.dark; isAppearanceLightNavigationBars = !th.dark } } }
+    SideEffect { val w = (view.context as? android.app.Activity)?.window ?: return@SideEffect; if (Opt.keepOn) w.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) else w.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
     val dens = androidx.compose.ui.platform.LocalDensity.current
     // a text field asks the clipboard if it can paste while the accessibility service reads the screen; a phone that denies the app the clipboard (Samsung, Android 17) threw
     // SecurityException there and ended the app: the clipboard the fields see answers "nothing to paste" instead

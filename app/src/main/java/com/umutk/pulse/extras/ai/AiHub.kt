@@ -192,10 +192,15 @@ fun AiHub(onBack: () -> Unit) {
                     Text(if (working) tr("Working…", "Çalışıyor…") else tr("Idle", "Boşta"), color = AiSub, fontSize = 12.sp, maxLines = 1)
                 }
                 // this chat as its own Android bubble over the other apps
-                if (!models && !inBubble && com.umutk.pulse.ChatBubbles.supported) Box(Modifier.size(40.dp).clip(CircleShape).clickable {
+                // over every app (a window of its own); the Android bubble is the way when "display over other apps" cannot be had
+                if (!models && !inBubble && (com.umutk.pulse.ChatBubbles.supported || com.umutk.pulse.Compat.canOverlay(c))) Box(Modifier.size(40.dp).clip(CircleShape).clickable {
                     saveChats(c, chats)
-                    val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
-                    com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" }, mascotBubbleIcon(c), i, chat.msgs.lastOrNull()?.text)
+                    if (com.umutk.pulse.Compat.canOverlay(c)) { if (AiOverlayChat.show(c)) (c as? android.app.Activity)?.moveTaskToBack(true) }
+                    else if (!com.umutk.pulse.ChatBubbles.supported) AiOverlayChat.show(c)
+                    else {
+                        val i = Intent(c, AiBubbleActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra("aiChat", chat.id).setData(Uri.parse("pulse-ai://chat/" + chat.id))
+                        com.umutk.pulse.ChatBubbles.pop(c, "ai_" + chat.id, chat.title.ifEmpty { "Pulse AI" }, mascotBubbleIcon(c), i, chat.msgs.lastOrNull()?.text)
+                    }
                 }, contentAlignment = Alignment.Center) { PIcon("open", AiInk, 22.dp) }
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
