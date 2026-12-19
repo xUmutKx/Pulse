@@ -826,7 +826,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
             if (kind == 0 || kind == 1) { if (query.isNotBlank()) itemsIndexed(songHits) { pos, t -> TrackRow(t, t == current, style, onClick = { onPlayList(songHits, pos) }) }
             else itemsIndexed(hits) { _, (i, t) -> TrackRow(t, t == current, style, onClick = { onPlay(i) }) } }
             if (online.isNotEmpty() && (kind == 0 || kind == 1)) {
-                item { Text(tr("Online", "Çevrimiçi"), color = style.textDim, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 6.dp, top = 10.dp, bottom = 4.dp)) }
+                item { SearchHeader(tr("Online", "Çevrimiçi"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, 0, similar = true) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online.shuffled(), 0, similar = true) }) }
                 itemsIndexed(online) { oi, h ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, oi, similar = true) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(SearchGlass)) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
