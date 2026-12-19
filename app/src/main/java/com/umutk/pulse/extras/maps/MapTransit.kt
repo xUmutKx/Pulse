@@ -557,7 +557,8 @@ object TransitMap {
     }
 
     fun clear(s: Style?) {
-        listOf("pulse-tline", "pulse-tstops", "pulse-tveh", "pulse-tbus").forEach { (s?.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) }
+        // a newer style may already be loading (satellite picked): the old Style throws on getSource, so each one is guarded
+        listOf("pulse-tline", "pulse-tstops", "pulse-tveh", "pulse-tbus").forEach { runCatching { (s?.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) } }
     }
 }
 

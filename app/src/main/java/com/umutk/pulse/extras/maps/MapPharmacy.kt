@@ -397,7 +397,7 @@ object Pharmacy {
                 PropertyFactory.textColor(if (dark) "#FFFFFF" else "#7A0610"), PropertyFactory.textHaloColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.textHaloWidth(1.6f)))
         }
     }
-    fun show(s: Style?, list: List<Duty>) { (s?.getSource(SRC) as? GeoJsonSource)?.setGeoJson(geoJson(list)) }
+    fun show(s: Style?, list: List<Duty>) { runCatching { (s?.getSource(SRC) as? GeoJsonSource)?.setGeoJson(geoJson(list)) } }
     fun clear(s: Style?) = show(s, emptyList())
 }
 
