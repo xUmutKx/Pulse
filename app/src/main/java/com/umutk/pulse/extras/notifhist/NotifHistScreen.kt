@@ -69,6 +69,8 @@ fun NotifHistoryScreen(back: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var askClear by remember { mutableStateOf(false) }
     var onlyApp by rememberSaveable { mutableStateOf("") }
+    var onlyStar by rememberSaveable { mutableStateOf(false) }
+    var keepDays by remember { mutableStateOf(NotifHist.keepDays(ctx)) }
 
     // the user grants access in system settings, so look again when the screen comes back
     DisposableEffect(owner) {
@@ -83,9 +85,9 @@ fun NotifHistoryScreen(back: () -> Unit) {
     val all by NotifHist.entries.collectAsState()
     // the apps that sent something, the busiest first: a tap on one shows only its notifications
     val apps = remember(all) { all.groupingBy { it.app }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(12) }
-    val shown = remember(all, query, onlyApp) {
+    val shown = remember(all, query, onlyApp, onlyStar) {
         val q = query.trim()
-        val base = if (onlyApp.isEmpty()) all else all.filter { it.app == onlyApp }
+        val base = all.filter { (onlyApp.isEmpty() || it.app == onlyApp) && (!onlyStar || it.starred) }
         if (q.isEmpty()) base else base.filter { it.app.contains(q, true) || it.title.contains(q, true) || it.text.contains(q, true) }
     }
     val days = remember(shown) { shown.withIndex().groupBy { dayOf(it.value.time) } }
@@ -109,6 +111,20 @@ fun NotifHistoryScreen(back: () -> Unit) {
                 Spacer(Modifier.width(12.dp))
                 Text(tr("Save notifications", "Bildirimleri kaydet"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
                 PSwitch(on, { on = it; NotifHist.setEnabled(ctx, it) })
+            }
+        }
+
+        // how long they are kept, and only the starred ones
+        PCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PIcon("history", T.text, 22.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(tr("Keep for", "Saklama süresi"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text(if (keepDays == 0) tr("for ever", "süresiz") else "$keepDays " + tr("days", "gün"), color = T.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { keepDays = when (keepDays) { 7 -> 30; 30 -> 90; 90 -> 0; else -> 7 }; NotifHist.setKeepDays(ctx, keepDays) }.padding(8.dp))
+                Box(Modifier.size(36.dp).clickable { onlyStar = !onlyStar }, contentAlignment = Alignment.Center) {
+                    PIcon("star", if (onlyStar) androidx.compose.ui.graphics.Color(0xFFF2B705) else T.sub, 20.dp)
+                }
             }
         }
 
@@ -142,6 +158,14 @@ fun NotifHistoryScreen(back: () -> Unit) {
                 Text(a, color = if (onlyApp == a) T.accent else T.sub, fontSize = 13.sp, maxLines = 1,
                     fontWeight = if (onlyApp == a) FontWeight.SemiBold else FontWeight.Normal,
                     modifier = Modifier.clickable { onlyApp = if (onlyApp == a) "" else a }.padding(end = 16.dp, top = 6.dp, bottom = 6.dp))
+            }
+        }
+
+        // one app picked: stop saving its notifications
+        if (onlyApp.isNotEmpty()) all.firstOrNull { it.app == onlyApp }?.let { first ->
+            Row(Modifier.clickable { NotifHist.ignore(ctx, first.pkg); onlyApp = "" }.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("close", T.sub, 16.dp); Spacer(Modifier.width(6.dp))
+                Text(tr("Do not save this app", "Bu uygulamayı kaydetme"), color = T.sub, fontSize = 13.sp)
             }
         }
 
@@ -189,6 +213,9 @@ private fun LazyListScope.dayGroup(ctx: Context, day: LocalDate, rows: List<Inde
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(e.app, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Text(TIME.format(Instant.ofEpochMilli(e.time)), color = T.sub, fontSize = 12.sp)
+                        Box(Modifier.size(30.dp).clickable { NotifHist.toggleStar(ctx, e) }, contentAlignment = Alignment.Center) {
+                            PIcon("star", if (e.starred) androidx.compose.ui.graphics.Color(0xFFF2B705) else T.sub.copy(alpha = .5f), 16.dp)
+                        }
                     }
                     if (e.title.isNotEmpty()) Text(e.title, color = T.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (e.text.isNotEmpty()) Text(e.text, color = T.sub, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)

@@ -18,7 +18,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-data class NotifHistEntry(val pkg: String, val app: String, val title: String, val text: String, val time: Long)
+data class NotifHistEntry(val pkg: String, val app: String, val title: String, val text: String, val time: Long, val starred: Boolean = false)
 
 /** Saved notification list: newest first, capped at [MAX], one JSON file in app files. Disk work runs on [io], in order. */
 object NotifHist {
@@ -41,16 +41,40 @@ object NotifHist {
         if (android.os.Build.VERSION.SDK_INT >= 24 && on && hasAccess(ctx)) runCatching { NotificationListenerService.requestRebind(ComponentName(ctx, NotifHistListener::class.java)) }
     }
 
+    private fun prefs(ctx: Context) = ctx.getSharedPreferences("notifhist", Context.MODE_PRIVATE)
+    /** How many days a notification is kept (0: for ever); starred ones stay. */
+    fun keepDays(ctx: Context): Int = prefs(ctx).getInt("keepDays", 30)
+    fun setKeepDays(ctx: Context, d: Int) { prefs(ctx).edit().putInt("keepDays", d).apply(); prune(ctx) }
+    /** The apps whose notifications are not saved. */
+    fun ignored(ctx: Context): Set<String> = prefs(ctx).getStringSet("ignored", emptySet()) ?: emptySet()
+    fun ignore(ctx: Context, pkg: String) {
+        prefs(ctx).edit().putStringSet("ignored", ignored(ctx) + pkg).apply()
+        val app = ctx.applicationContext
+        io.launch { ensureLoaded(app); val l = _entries.value.filter { it.pkg != pkg || it.starred }; _entries.value = l; save(app, l) }
+    }
+    fun unignore(ctx: Context, pkg: String) { prefs(ctx).edit().putStringSet("ignored", ignored(ctx) - pkg).apply() }
+    fun toggleStar(ctx: Context, e: NotifHistEntry) {
+        val app = ctx.applicationContext
+        io.launch { ensureLoaded(app); val l = _entries.value.map { if (it.pkg == e.pkg && it.time == e.time && it.title == e.title) it.copy(starred = !it.starred) else it }; _entries.value = l; save(app, l) }
+    }
+    /** Takes out what is older than the keeping time (starred ones stay). */
+    fun prune(ctx: Context) {
+        val app = ctx.applicationContext; val d = keepDays(app)
+        if (d <= 0) return
+        val limit = System.currentTimeMillis() - d * 86_400_000L
+        io.launch { ensureLoaded(app); val l = _entries.value.filter { it.starred || it.time >= limit }; if (l.size != _entries.value.size) { _entries.value = l; save(app, l) } }
+    }
+
     /** True when the user has allowed Pulse to read notifications (Settings > Notification access). */
     fun hasAccess(ctx: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
 
     /** Reads the saved list once, in the background. Every job calls it first, so nothing runs before the load. */
-    fun load(ctx: Context) = io.launch { ensureLoaded(ctx.applicationContext) }
+    fun load(ctx: Context) = io.launch { ensureLoaded(ctx.applicationContext); prune(ctx) }
 
     /** Called by the listener on the main thread. Skips Pulse's own and ongoing (media, progress) notifications. */
     fun onPosted(ctx: Context, sbn: StatusBarNotification) {
         val app = ctx.applicationContext
-        if (!enabled(app) || sbn.packageName == app.packageName) return
+        if (!enabled(app) || sbn.packageName == app.packageName || sbn.packageName in ignored(app)) return
         if ((sbn.notification.flags and Notification.FLAG_ONGOING_EVENT) != 0) return
         val extras = sbn.notification.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty().trim()
@@ -64,7 +88,8 @@ object NotifHist {
         val entry = NotifHistEntry(sbn.packageName, label, title.take(MAX_TEXT), text.take(MAX_TEXT), sbn.postTime)
         io.launch {
             ensureLoaded(app)
-            val list = (listOf(entry) + _entries.value).take(MAX)
+            val limit = keepDays(app).let { d -> if (d <= 0) 0L else System.currentTimeMillis() - d * 86_400_000L }
+            val list = (listOf(entry) + _entries.value).filter { it.starred || it.time >= limit }.take(MAX)
             _entries.value = list
             save(app, list)
         }
@@ -97,13 +122,13 @@ object NotifHist {
     }
 
     private fun toJson(e: NotifHistEntry): JSONObject = JSONObject()
-        .put("pkg", e.pkg).put("app", e.app).put("title", e.title).put("text", e.text).put("time", e.time)
+        .put("pkg", e.pkg).put("app", e.app).put("title", e.title).put("text", e.text).put("time", e.time).put("star", e.starred)
 
     private fun parse(s: String): List<NotifHistEntry> {
         val a = JSONArray(s)
         return List(a.length()) { i ->
             val o = a.getJSONObject(i)
-            NotifHistEntry(o.optString("pkg"), o.optString("app"), o.optString("title"), o.optString("text"), o.optLong("time"))
+            NotifHistEntry(o.optString("pkg"), o.optString("app"), o.optString("title"), o.optString("text"), o.optLong("time"), o.optBoolean("star"))
         }
     }
 }
