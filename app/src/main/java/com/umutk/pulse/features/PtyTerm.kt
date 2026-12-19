@@ -478,7 +478,16 @@ private fun PtyPane(tab: PtyTerm.Tab, textPx: Int, scheme: IntArray, keys: PtyKe
                 override fun readAltKey(): Boolean { val r = keys.alt; if (r) keys.alt = false; return r }
                 override fun readShiftKey() = false
                 override fun readFnKey() = false
-                override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?) = false
+                override fun onCodePoint(codePoint: Int, ctrlDown: Boolean, session: TerminalSession?): Boolean {
+                    // Ctrl+A: the whole terminal text is selected and copied at once (not the line start of the shell)
+                    if (ctrlDown && (codePoint == 'a'.code || codePoint == 'A'.code)) {
+                        val all = session?.emulator?.screen?.transcriptText.orEmpty()
+                        (c.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("terminal", all))
+                        android.widget.Toast.makeText(c, tr("All text copied", "Tüm metin kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+                        return true
+                    }
+                    return false
+                }
                 override fun onEmulatorSet() {
                     v.mEmulator?.mColors?.setBase(colours)
                     v.setTerminalCursorBlinkerRate(0)
