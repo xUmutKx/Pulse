@@ -169,7 +169,7 @@ internal object PtyTerm {
                     Kind.ROOT -> arrayOf("sh", "-c", "exec su -c " + q("cd ${q(work ?: home)} 2>/dev/null; exec /system/bin/env $vars /system/bin/sh -i"))
                     Kind.SHIZUKU -> arrayOf("sh", "-c", "exec \"\$PULSE_CMD\" \"\$PULSE_LOOK\" shizuku")
                     Kind.TERMUX -> TermuxBridge.shellLine()?.let { arrayOf("sh", "-c", "exec $it") }
-                    Kind.LINUX -> if (LinuxEnv.ready(app)) arrayOf("sh", "-c", LinuxEnv.line(app, look, cmd, wd = work)) else null
+                    Kind.LINUX -> if (LinuxEnv.ready(app) && LinuxEnv.supported(app)) arrayOf("sh", "-c", LinuxEnv.line(app, look, cmd, wd = work)) else null
                 }
                 main.post {
                     try {
