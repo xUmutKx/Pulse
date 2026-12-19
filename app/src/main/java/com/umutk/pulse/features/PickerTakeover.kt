@@ -59,6 +59,10 @@ object PickerTakeover {
      * without root the photo alias goes off, so Pulse Files is listed in the phone's picker once more.
      */
     private fun heal(c: Context) {
+        val hp = c.getSharedPreferences("picker_takeover_heal", 0)
+        val now = System.currentTimeMillis()
+        if (now - hp.getLong("healAt", 0L) < 24 * 3600_000L) return
+        hp.edit().putLong("healAt", now).apply()
         val pm = c.packageManager
         val photosOn = runCatching { pm.getComponentEnabledSetting(ComponentName(c, PHOTOS)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }.getOrDefault(false)
         if (!on(c)) {
@@ -111,7 +115,9 @@ object PickerTakeover {
             // a copy whose screens Pulse cannot see by request: the screen every Android version names so
             if (out.none { it.packageName == p }) KNOWN.forEach { out += ComponentName(p, it) }
         }
-        for (p in MEDIA_PKGS.filter(have)) {
+        // the media provider's package is never touched: turning one of its screens off restarts the media service, the storage mount (FUSE)
+        // drops and Android kills every app that has a file open on it, Pulse first. Done at each start, that closed Pulse again and again
+        if (TOUCH_MEDIA) for (p in MEDIA_PKGS.filter(have)) {
             val gc = listOf("image/*", "video/*").flatMap { t -> matching(pm, Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(t), p) }.toSet()
             val own = matching(pm, Intent("android.provider.action.PICK_IMAGES").setType("image/*"), p).toSet() + matching(pm, Intent("android.provider.action.PICK_IMAGES"), p)
             // the photo picker's own screen too: apps that ask for "a picture" (PICK_IMAGES) get Pulse Files with the photos, as GET_CONTENT does
@@ -134,6 +140,8 @@ object PickerTakeover {
     }
 
     private fun saved(c: Context) = com.umutk.pulse.filesPrefs(c).getStringSet(OFF_LIST, emptySet()).orEmpty().mapNotNull { ComponentName.unflattenFromString(it) }
+        .filter { TOUCH_MEDIA || it.packageName !in MEDIA_PKGS }
+    private const val TOUCH_MEDIA = false
 
     /** Runs the root commands; returns "" on success or the reason it failed. Call off the main thread. */
     fun set(c: Context, enable: Boolean): String {
