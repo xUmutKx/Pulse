@@ -130,6 +130,8 @@ internal fun AdvancedPane() {
     val tabs = listOf(
         "number" to ("calc" to tr("Number", "Sayı")), "two" to ("function" to tr("Two numbers", "İki sayı")), "list" to ("performance" to tr("Statistics", "İstatistik")),
         "complex" to ("rotate" to tr("Complex", "Karmaşık")), "graph" to ("performance" to tr("Graph", "Grafik")), "3d" to ("globe" to tr("3D graph", "3B grafik")),
+        "loan" to ("disk" to tr("Loan", "Kredi")), "tip" to ("star" to tr("Tip and split", "Bahşiş")), "date" to ("history" to tr("Dates", "Tarih")),
+        "solve" to ("function" to tr("Equation", "Denklem")), "matrix" to ("grid" to tr("Matrix", "Matris")), "calculus" to ("performance" to tr("Calculus", "Türev")),
     )
     Column(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
         // the tabs in two rows of three, so every name reads whole
@@ -257,6 +259,12 @@ internal fun AdvancedPane() {
                         if (ints.size == n && n > 1) { Fact(tr("GCD", "EBOB"), ints.reduce { p, q -> NumberMath.gcd(p, q) }.toString()); Fact(tr("LCM", "EKOK"), ints.fold(BigInteger.ONE) { p, q -> if (q == 0L) BigInteger.ZERO else p.multiply(BigInteger.valueOf(q)).abs().divide(p.gcd(BigInteger.valueOf(q)).max(BigInteger.ONE)) }.toString()) }
                     }
                 }
+                "loan" -> LoanTool()
+                "tip" -> TipTool()
+                "date" -> DateTool()
+                "solve" -> SolveTool()
+                "matrix" -> MatrixTool()
+                "calculus" -> CalculusTool()
                 else -> {
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         com.umutk.pulse.PField(z1, { z1 = it }, "z₁ (3+4i)", Modifier.weight(1f))
@@ -292,11 +300,11 @@ internal fun AdvancedPane() {
 
 /** A short heading over a group of facts. */
 @Composable
-private fun Sec(title: String) = Text(title, color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp))
+internal fun Sec(title: String) = Text(title, color = Look.accent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp, start = 4.dp))
 
 /** One fact: its name on the left, the value on the right (a tap copies the value). */
 @Composable
-private fun Fact(name: String, value: String, mono: Boolean = false) {
+internal fun Fact(name: String, value: String, mono: Boolean = false) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(T.panel)
