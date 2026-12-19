@@ -1243,7 +1243,7 @@ fun CircleToSearchScreen(
     // Drawing State
     val currentPathPoints = remember { mutableStateListOf<Offset>() }
     // Pulse: a drag draws a rectangle instead of a free circle (kept between searches)
-    var rectDraw by remember { mutableStateOf(context.getSharedPreferences("cts_opt", android.content.Context.MODE_PRIVATE).getBoolean("rect_draw", false)) }
+    val rectDraw = false
     // Glow is motion-bound: it stays lit while the finger moves, then on pause
     // drains away starting from the TAIL (oldest glow) toward the fingertip —
     // each tail segment starts dying first, every newer segment 60ms later, so
@@ -2778,9 +2778,9 @@ fun CircleToSearchScreen(
             // words go together (the same layer), so the text is still picked where it is shown
             var photoZ by remember(uploadedImage) { androidx.compose.runtime.mutableFloatStateOf(1f) }
             var photoOff by remember(uploadedImage) { mutableStateOf(Offset.Zero) }
-            val photoZoom = if (uploadedImage != null) Modifier.graphicsLayer {
+            val photoZoom = Modifier.graphicsLayer {
                 scaleX = photoZ; scaleY = photoZ; translationX = photoOff.x; translationY = photoOff.y
-            } else Modifier
+            }
             // a double tap held and dragged up or down scrolls the app behind (the screen closes, scrolls and opens again on the new view);
             // a still photo has nothing behind it, so there it is left to the zoom
             var lastTapUp by remember { androidx.compose.runtime.mutableLongStateOf(0L) }
@@ -2805,7 +2805,7 @@ fun CircleToSearchScreen(
                     }
                 }
             } else Modifier
-            val photoPinch = if (uploadedImage != null) Modifier.pointerInput(uploadedImage) {
+            val photoPinch = Modifier.pointerInput(uploadedImage) {
                 awaitEachGesture {
                     awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                     do {
@@ -2820,7 +2820,7 @@ fun CircleToSearchScreen(
                         }
                     } while (ev.changes.any { it.pressed })
                 }
-            } else Modifier
+            }
             // 1. Screenshot Layer
             if (screenshot != null) {
                 Box(
@@ -3300,16 +3300,6 @@ fun CircleToSearchScreen(
                                 .clickable { haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove); act() },
                             contentAlignment = Alignment.Center,
                         ) { CIc(key, Color.White, 19.dp) }
-                        tool("rect", rectDraw) {
-                            rectDraw = !rectDraw
-                            context.getSharedPreferences("cts_opt", android.content.Context.MODE_PRIVATE).edit().putBoolean("rect_draw", rectDraw).apply()
-                        }
-                        val svc = com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService.instance
-                        if (uploadedImage == null && svc != null && !ctsLand) {
-                            val h = context.resources.displayMetrics.heightPixels.toFloat()
-                            tool("scrollUp") { onClose(); svc.scrollBehindAndReopen(h * .6f) }
-                            tool("scrollDown") { onClose(); svc.scrollBehindAndReopen(-h * .6f) }
-                        }
                         val words = instantWords?.sourceWords.orEmpty()
                         if (words.isNotEmpty()) tool("copyAll") {
                             val text = words.groupBy { it.lineIndex }.toSortedMap().values.joinToString("\n") { line -> line.sortedBy { it.bounds.cx }.joinToString(" ") { it.text } }
