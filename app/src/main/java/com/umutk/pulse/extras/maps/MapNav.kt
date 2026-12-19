@@ -168,7 +168,7 @@ object MapNav {
                 .apply { if (profile == "foot" && RouteAvoid.wheelchair) put("costing_options", JSONObject().put("pedestrian", JSONObject().put("type", "wheelchair").put("step_penalty", 600).put("max_grade", 8))) }
                 // by bike: keep to the bike lanes and the quiet streets
                 .apply { if (profile == "bike" && RouteAvoid.bikeLanes) put("costing_options", JSONObject().put("bicycle", JSONObject().put("use_roads", 0.15).put("avoid_bad_surfaces", 0.4))) }
-                .put("directions_options", JSONObject().put("language", tr("en-US", "tr-TR")).put("units", "kilometers"))
+                .put("directions_options", JSONObject().put("language", NavVoice.t("en-US", "tr-TR")).put("units", "kilometers"))
             val o = JSONObject(get("https://valhalla1.openstreetmap.de/route?json=" + URLEncoder.encode(req.toString(), "UTF-8")))
             tripRoute(o.getJSONObject("trip"), profile)
         }.getOrNull()

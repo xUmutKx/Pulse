@@ -225,10 +225,12 @@ fun MapsHub(back: () -> Unit) {
     var saveMsg by remember { mutableStateOf("") }
     fun reloadSaved() = MapOffline.list(ctx) { l -> saved.clear(); saved.addAll(l) }
 
+    remember { NavVoice.load(ctx); 0 }
+    var voiceLang by remember { mutableStateOf(NavVoice.lang) }
     val tts = remember { arrayOfNulls<TextToSpeech>(1) }
     val stopsSaid = remember(route) { mutableSetOf<String>() }   // the bus stops already named on this trip
     DisposableEffect(Unit) {
-        tts[0] = com.umutk.pulse.Voice.make(ctx) { ok -> if (ok == TextToSpeech.SUCCESS) tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()) } }
+        tts[0] = com.umutk.pulse.Voice.make(ctx) { ok -> if (ok == TextToSpeech.SUCCESS) tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) } }
         onDispose { tts[0]?.shutdown() }
     }
     // what is spoken is short (MapVoice), and the same words are never said twice within a few seconds (no stutter when the fix jumps)
@@ -709,7 +711,7 @@ fun MapsHub(back: () -> Unit) {
         val d = MapNav.meters(loc.latitude, loc.longitude, st.lat, st.lon)
         if (st.type == "arrive" && d < 25) { say(st.text); navigating = false; route = null; return@LaunchedEffect }
         val near = if (profile == "car" || profile == "transit") 300 else 120; val now0 = if (profile == "car") 80 else 30
-        if (spoken < 1 && d < near && d > now0 + 20) { say(tr("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); spoken = 1 }
+        if (spoken < 1 && d < near && d > now0 + 20) { say(NavVoice.t("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); spoken = 1 }
         if (spoken < 2 && d <= now0) { say(st.voice); spoken = 2 }
         // on a bus: each stop is named as it is reached, with the next one (the last one says to get off)
         if (profile == "transit") {
@@ -720,7 +722,7 @@ fun MapsHub(back: () -> Unit) {
                 for (j in 0..k) stopsSaid += "$li:$j"
                 if (k < pts.size - 1) {
                     val nx = pts[k + 1].first
-                    say(if (k + 1 == pts.size - 1) tr("Next stop $nx, get off there", "Sonraki durak $nx, orada in") else tr("Next stop $nx", "Sonraki durak $nx"))
+                    say(if (k + 1 == pts.size - 1) NavVoice.t("Next stop $nx, get off there", "Sonraki durak $nx, orada in") else NavVoice.t("Next stop $nx", "Sonraki durak $nx"))
                 }
             }
         }
@@ -734,7 +736,7 @@ fun MapsHub(back: () -> Unit) {
         val slack = 45 + minOf(loc.accuracy.toDouble(), 40.0)
         if (MapNav.offRoute(loc.latitude, loc.longitude, r.coords) > slack && now - lastReroute > 8_000) {
             lastReroute = now
-            place?.let { p -> say(tr("Rerouting", "Rota yeniden hesaplanıyor")); routeTo(p) }
+            place?.let { p -> say(NavVoice.t("Rerouting", "Rota yeniden hesaplanıyor")); routeTo(p) }
         }
     }
 
@@ -877,8 +879,13 @@ fun MapsHub(back: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon("volume", ink, 22.dp)
                         PSlider(navVol, { navVol = it; sp.edit().putFloat("nav_vol", it).apply() }, 0.05f..1f, modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                            tts[0]?.speak(tr("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol")
+                            tts[0]?.speak(NavVoice.t("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol")
                         }
+                    }
+                    Item({ PIcon("voice", ink, 20.dp) }, if (voiceLang == "tr") "Ses: Türkçe" else "Voice: English") {
+                        voiceLang = if (voiceLang == "tr") "en" else "tr"; NavVoice.set(ctx, voiceLang)
+                        tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) }
+                        saveMsg = if (voiceLang == "tr") "Ses: Türkçe" else "Voice: English"
                     }
                     Item({ MapGlyph("cone", ink, 20.dp) }, tr("Report on the road", "Yolda bildir"), reporting) { reporting = !reporting }
                     Item({ MapGlyph("card", ink, 20.dp) }, tr("Transit cards", "Ulaşım kartları"), cardsOpen) { cardsOpen = !cardsOpen; if (cardsOpen) { place = null; route = null } }
@@ -1075,6 +1082,7 @@ fun MapsHub(back: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            PlaceRating(p, ink)
                             if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         // share the place: its name and a link any phone opens
@@ -1249,10 +1257,20 @@ fun MapsHub(back: () -> Unit) {
                     // the Tekirdağ lines that stop here; a tap draws that line with its buses
                     var here by remember(p) { mutableStateOf<List<Pair<Tekulas.TLine, Double>>>(emptyList()) }
                     LaunchedEffect(p) { if (Tekulas.inArea(p.lat, p.lon)) here = Tekulas.linesAt(p.lat, p.lon) }
-                    if (here.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BusGlyph(size = 18.dp)
-                        here.distinctBy { it.first.short + it.first.kind }.take(14).forEach { (l, _) ->
-                            LineBadge(l.short, l.kind, Modifier.clickable { Tekulas.pending = l; showBus = false; scope.launch { delay(50); showBus = true } })
+                    var hereOpen by remember(p) { mutableStateOf(false) }
+                    if (here.isNotEmpty() && r?.profile != "transit") {
+                        val uniq = here.distinctBy { it.first.short + it.first.kind }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                BusGlyph(size = 18.dp)
+                                // shut: the three nearest lines; open: all of them
+                                uniq.take(if (hereOpen) 30 else 3).forEach { (l, _) ->
+                                    LineBadge(l.short, l.kind, Modifier.clickable { Tekulas.pending = l; showBus = false; scope.launch { delay(50); showBus = true } })
+                                }
+                            }
+                            if (uniq.size > 3) Box(Modifier.size(32.dp).clickable { hereOpen = !hereOpen }, contentAlignment = Alignment.Center) {
+                                if (hereOpen) PIcon("up", ink.copy(alpha = .7f), 16.dp) else Text("+${uniq.size - 3}", color = ink.copy(alpha = .7f), fontSize = 12.sp)
+                            }
                         }
                     }
                     // my own review of the place: stars, a few words and photos
@@ -1688,6 +1706,22 @@ private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
     }
 }
 
+/** The stars, how many rated it and whether it is open: under the place's name, no source named. */
+@Composable
+private fun PlaceRating(p: Place, ink: Color) {
+    var det by remember(p) { mutableStateOf<MapProviders.Details?>(null) }
+    LaunchedEffect(p) { det = MapProviders.details(p) ?: MapGoogleFree.details(p) }
+    val d = det ?: return
+    if (d.rating <= 0) return
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("★ " + "%.1f".format(d.rating), color = Color(0xFFF2B705), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+        val bits = listOfNotNull(
+            d.count.takeIf { it > 0 }?.let { "($it)" },
+            d.status.ifBlank { null } ?: d.openNow?.let { if (it) tr("Open now", "Şu an açık") else tr("Closed now", "Şu an kapalı") })
+        if (bits.isNotEmpty()) Text("  " + bits.joinToString("  ·  "), color = ink.copy(alpha = .75f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
 /** The place's Google side: stars and status, photos (a tap shows them large), reviews (all on a tap), hours, menu and the Google Maps page. */
 @Composable
 private fun PlaceGoogle(p: Place, ink: Color) {
@@ -1701,14 +1735,9 @@ private fun PlaceGoogle(p: Place, ink: Color) {
     var allReviews by remember(p) { mutableStateOf(false) }
     var showHours by remember(p) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (d.rating > 0 || d.status.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
-            if (d.rating > 0) Text("★ " + "%.1f".format(d.rating), color = Color(0xFFF2B705), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-            val bits = listOfNotNull(
-                d.count.takeIf { it > 0 }?.let { "($it)" },
-                d.price.ifBlank { null },
-                d.status.ifBlank { null } ?: d.openNow?.let { if (it) tr("Open now", "Şu an açık") else tr("Closed now", "Şu an kapalı") },
-                d.via)
-            Text("  " + bits.joinToString("  ·  "), color = small, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        if (d.hours.isNotEmpty() || d.price.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically) {
+            val bits = listOfNotNull(d.price.ifBlank { null }, if (d.hours.isNotEmpty()) tr("Hours", "Saatler") else null)
+            Text(bits.joinToString("  ·  "), color = small, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false).let { m -> if (d.hours.isNotEmpty()) m.clickable { showHours = !showHours } else m })
             if (d.hours.isNotEmpty()) Box(Modifier.size(28.dp).clickable { showHours = !showHours }, contentAlignment = Alignment.Center) {
                 PIcon(if (showHours) "up" else "down", small, 16.dp)
@@ -1729,7 +1758,7 @@ private fun PlaceGoogle(p: Place, ink: Color) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (d.reviews.size > 3) PChip(allReviews, tr("Reviews", "Yorumlar") + " (${d.reviews.size})") { allReviews = !allReviews }
             // Google gave the count but not the words: its own reviews page, in Google Maps
-            if (d.reviews.isEmpty() && d.count > 0) PChip(false, tr("Reviews on Google", "Google yorumları") + " (${d.count})") {
+            if (d.reviews.isEmpty() && d.count > 0) PChip(false, tr("Reviews", "Yorumlar") + " (${d.count})") {
                 open("https://www.google.com/maps/search/?api=1&query=" + java.net.URLEncoder.encode(p.name + " " + "%.5f,%.5f".format(Locale.US, p.lat, p.lon), "UTF-8"))
             }
             if (d.menu.isNotBlank()) PChip(false, tr("Menu", "Menü")) { open(d.menu) }

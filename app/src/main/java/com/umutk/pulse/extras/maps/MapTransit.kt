@@ -378,32 +378,36 @@ object Tekulas {
             return Leg("walk", w?.coords ?: listOf(doubleArrayOf(aLon, aLat), doubleArrayOf(bLon, bLat)), from = from, to = to,
                 seconds = w?.seconds ?: walkS(m(aLat, aLon, bLat, bLon))).also { legs += it }
         }
-        fun say(text: String, lat: Double, lon: Double, type: String = "turn") { said += legs.size - 1 to RouteStep(text, lat, lon, type, "", 0) }
+        fun say(text: String, lat: Double, lon: Double, type: String = "turn", voice: String = text) { said += legs.size - 1 to RouteStep(text, lat, lon, type, "", 0, voice) }
         val first = p.rides.first(); val fs = first.r.dir(first.d).stops[first.i]
         val w0 = walk(fromLat, fromLon, fs.lat, fs.lon, "", fs.name)
-        say(hm(maxOf(t0, (board.firstOrNull() ?: t0) - w0.seconds)) + " · " + tr("Walk ${MapNav.timeText(w0.seconds)} to ${fs.name}", "${fs.name} durağına ${MapNav.timeText(w0.seconds)} yürü"), fromLat, fromLon, "depart")
+        say(hm(maxOf(t0, (board.firstOrNull() ?: t0) - w0.seconds)) + " · " + tr("Walk ${MapNav.timeText(w0.seconds)}", "${MapNav.timeText(w0.seconds)} yürü"), fromLat, fromLon, "depart",
+            voice = NavVoice.t("Walk ${NavVoice.time(w0.seconds)} to ${fs.name}", "${fs.name} durağına ${NavVoice.time(w0.seconds)} yürü"))
         var t = t0
         for ((n, rd) in p.rides.withIndex()) {
             val dir = rd.r.dir(rd.d); val a = dir.stops[rd.i]; val b = dir.stops[rd.j]
             if (n > 0) {
                 val prev = p.rides[n - 1]; val ps = prev.r.dir(prev.d).stops[prev.j]
                 val w = walk(ps.lat, ps.lon, a.lat, a.lon, ps.name, a.name)
-                say(tr("Get off at ${ps.name}, walk ${MapNav.timeText(w.seconds)} to ${a.name}", "${ps.name} durağında in, ${a.name} durağına ${MapNav.timeText(w.seconds)} yürü"), ps.lat, ps.lon)
+                say(tr("Walk ${MapNav.timeText(w.seconds)}", "${MapNav.timeText(w.seconds)} yürü"), ps.lat, ps.lon,
+                    voice = NavVoice.t("Get off at ${ps.name}, walk ${NavVoice.time(w.seconds)} to ${a.name}", "${ps.name} durağında in, ${a.name} durağına ${NavVoice.time(w.seconds)} yürü"))
             }
             val l = rd.r.line; val ride = rideS(dir, rd.i, rd.j)
             legs += Leg(l.kind, dir.slice(rd.i, rd.j), l.short, a.name, b.name, ride, stopPts = (rd.i..rd.j).map { k -> dir.stops[k].let { Triple(it.name, it.lat, it.lon) } })
             val at = (if (known[n]) "" else "~") + hm(board[n])
             val towards = dir.label.substringAfterLast('→').trim().ifBlank { dir.stops.last().name }
-            say(at + " · " + tr("Take ${kindName(l.kind)} ${l.short} towards $towards (${l.name}); get off at ${b.name} after ${rd.j - rd.i} stops, ${MapNav.timeText(ride)}",
-                "${kindName(l.kind)} ${l.short} hattına bin ($towards yönü, ${l.name}); ${rd.j - rd.i} durak, ${MapNav.timeText(ride)} sonra ${b.name} durağında in"), a.lat, a.lon)
+            say(at + " · " + tr("${kindName(l.kind)} ${l.short}", "${kindName(l.kind)} ${l.short}"), a.lat, a.lon,
+                voice = NavVoice.t("Take ${NavVoice.kind(l.kind)} ${l.short} towards $towards; ${rd.j - rd.i} stops, get off at ${b.name}",
+                    "${NavVoice.kind(l.kind)} ${l.short} hattına bin, $towards yönü; ${rd.j - rd.i} durak, ${b.name} durağında in"))
             t = board[n] + ride
         }
         val last = p.rides.last(); val ls = last.r.dir(last.d).stops[last.j]
         val wz = walk(ls.lat, ls.lon, toLat, toLon, ls.name, "")
-        say(hm(t) + " · " + tr("Get off at ${ls.name}, walk ${MapNav.timeText(wz.seconds)}", "${ls.name} durağında in, ${MapNav.timeText(wz.seconds)} yürü"), ls.lat, ls.lon)
+        say(hm(t) + " · " + tr("Walk ${MapNav.timeText(wz.seconds)}", "${MapNav.timeText(wz.seconds)} yürü"), ls.lat, ls.lon,
+            voice = NavVoice.t("Get off at ${ls.name}, walk ${NavVoice.time(wz.seconds)}", "${ls.name} durağında in, ${NavVoice.time(wz.seconds)} yürü"))
         val coords = ArrayList<DoubleArray>(); val start = IntArray(legs.size)
         legs.forEachIndexed { i, lg -> start[i] = coords.size; coords += lg.coords }
-        val steps = said.map { (li, st) -> RouteStep(st.text, st.lat, st.lon, st.type, "", start[li.coerceIn(0, legs.size - 1)].coerceIn(0, maxOf(0, coords.size - 1)),
+        val steps = said.map { (li, st) -> RouteStep(st.text, st.lat, st.lon, st.type, "", start[li.coerceIn(0, legs.size - 1)].coerceIn(0, maxOf(0, coords.size - 1)), voice = st.voice,
             leg = if (legs.getOrNull(li)?.let { it.mode != "walk" } == true) li else -1) } +
             RouteStep(hm(arrive) + " · " + tr("You arrive", "Varış"), toLat, toLon, "arrive", "", maxOf(0, coords.size - 1))
         val metres = legs.sumOf { lg -> lg.coords.zipWithNext { u, v -> m(u[1], u[0], v[1], v[0]) }.sum() }
@@ -417,6 +421,19 @@ object Tekulas {
 }
 
 /** The colour of each kind of line on the map and in the lists. */
+/** The stops of an open line, shut: the first and the last; a tap on the arrow opens the whole chain. */
+@Composable
+private fun StopsChain(names: List<String>, modifier: Modifier = Modifier) {
+    if (names.isEmpty()) return
+    var open by remember(names.firstOrNull(), names.size) { mutableStateOf(false) }
+    Row(modifier.fillMaxWidth().clickable { open = !open }, verticalAlignment = Alignment.Top) {
+        val txt = if (open || names.size < 3) names.joinToString("  ›  ") else names.first() + "  ›  …" + names.size + "  ›  " + names.last()
+        Text(txt, color = T.sub, fontSize = 11.sp, maxLines = if (open) 60 else 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f).let { if (open) it.verticalScroll(rememberScrollState()) else it })
+        if (names.size >= 3) PIcon(if (open) "up" else "down", T.sub, 16.dp)
+    }
+}
+
 fun transitColor(kind: String): Color = when (kind) {
     "minibus", "share_taxi", "dolmus" -> Color(0xFFF59E0B)
     "subway", "light_rail", "monorail" -> Color(0xFFD7263D)
@@ -774,8 +791,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 Text(if (buses.isEmpty()) tr("No bus on the line now", "Şu an hatta araç yok") else tr("${buses.size} live", "${buses.size} araç canlı") + "  ·  ${tick} s",
                     color = T.sub, fontSize = 12.sp)
             }
-            if (d != null) Text(d.stops.joinToString("  ›  ") { it.name }, color = T.sub, fontSize = 11.sp, maxLines = if (tall) 40 else 3, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+            if (d != null) StopsChain(d.stops.map { it.name }, Modifier.weight(1f, fill = false))
             else if (info == null) Text("…", color = T.sub, fontSize = 12.sp)
             return@Column
         }
@@ -797,8 +813,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 Text(if (buses.isEmpty()) tr("No bus on the line now", "Şu an hatta araç yok") else tr("${buses.size} live", "${buses.size} araç canlı") + "  ·  ${tick} s",
                     color = T.sub, fontSize = 12.sp)
             }
-            if (d != null) Text(d.stops.joinToString("  ›  ") { it.name }, color = T.sub, fontSize = 11.sp, maxLines = if (tall) 40 else 3, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+            if (d != null) StopsChain(d.stops.map { it.name }, Modifier.weight(1f, fill = false))
             return@Column
         }
         if (o != null) {
