@@ -51,6 +51,12 @@ object PhoneWall {
         if (SupernovaHome.on(lookId) || isSupernovaLook(lookId)) {
             // the "person's own" copy is one of Pulse's own pictures (an older Pulse put the Windows 11 bloom on the phone, then kept it as the
             // person's): it is let go, and Supernova's mountain goes on
+            // once: a saved "own" picture from before (the blue bloom Pulse had put on the phone, which the picture check did not recognise) is deleted, so
+            // the next sync saves the phone's wallpaper afresh and Supernova starts clean
+            if (!prefs(c).getBoolean("bloom_fix_1", false)) {
+                prefs(c).edit().putBoolean("bloom_fix_1", true).putBoolean("own", false).remove("key").apply()
+                backup(c).delete()
+            }
             if (ownPicked(c) && backup(c).isFile && isPulsePicture(c, backup(c))) { prefs(c).edit().putBoolean("own", false).remove("key").apply(); backup(c).delete() }
             else if (ownPicked(c) && backup(c).isFile) return ("backup|" + backup(c).lastModified()) to { BitmapFactory.decodeFile(backup(c).path) }
             if (ownPicked(c)) return null
