@@ -361,6 +361,19 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Replace planner with a savings receipt PNG; APK inspector with VirusTotal; Repo Radar.", "Yerine ne kullanayım ve tasarruf fişi (PNG); VirusTotal'lı APK denetçisi; Repo Radar."),
         tr("Silent install with Shizuku; the Handset look.", "Shizuku ile sessiz kurulum; Handset teması."),
     )),
+    Triple("apps", tr("YTX", "YTX"), listOf(
+        tr("The small player drags smoothly and keeps its momentum; pulling the video down to it is easier.", "Küçük oynatıcı akıcı sürükleniyor ve momentum koruyor; videoyu ona çekmek daha kolay."),
+        tr("Zoom resets on leaving full screen, can be moved sideways and made smaller.", "Tam ekrandan çıkınca zoom sıfırlanır, yana kaydırılır ve küçültülebilir."),
+    )),
+    Triple("apps", tr("Terminal", "Terminal"), listOf(
+        tr("Ctrl+A selects and copies all the text.", "Ctrl+A tüm metni seçip kopyalar."),
+    )),
+    Triple("apps", tr("Maps", "Haritalar"), listOf(
+        tr("Each recent search has its own remove button.", "Her son aramanın kendi silme düğmesi var."),
+    )),
+    Triple("image", tr("Camera", "Kamera"), listOf(
+        tr("Text picked on a screenshot stays picked, with its bar and handles; results open only from Search.", "Ekran görüntüsünde seçilen metin seçili kalır; sonuçlar yalnızca Ara'dan açılır."),
+    )),
     Triple("person", tr("Contacts", "Kişiler"), listOf(
         tr("WhatsApp photos no longer closes the app.", "WhatsApp fotoğrafları artık uygulamayı kapatmıyor."),
     )),
@@ -368,7 +381,11 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("The picker's provider no longer crashes the phone's own picker.", "Seçicinin sağlayıcısı telefonun kendi seçicisini çökertmiyor."),
     )),
     Triple("image", tr("Launcher", "Launcher"), listOf(
-        tr("The picked accent colour stays right in every look (it turned white); the theme list is lighter.", "Seçilen vurgu rengi her temada doğru (beyaza dönüyordu); tema listesi daha hafif."),
+        tr("The picked accent colour stays right in every look; the theme list is lighter.", "Seçilen vurgu rengi her temada doğru; tema listesi daha hafif."),
+        tr("Kali log-out window, Undercover mode; movable, renamable Linux desktop icons.", "Kali oturum kapatma penceresi, Undercover modu; taşınır, adı değişir Linux masaüstü simgeleri."),
+    )),
+    Triple("apps", tr("Keyboard", "Klavye"), listOf(
+        tr("No arrow emoji on the symbols page; fractions removed.", "Simge sayfasında ok emojisi yok; kesirler kaldırıldı."),
     )),
 )
 
