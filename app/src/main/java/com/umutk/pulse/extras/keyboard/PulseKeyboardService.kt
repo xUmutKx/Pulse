@@ -2539,6 +2539,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     private fun afterText() { updateCaps(); updateSuggestions() }
+    /** A delete key event reaches the app's field a moment later: the bar and the capital are drawn again once it has, so an emptied field is not left with the old words. */
+    private val refreshRun = Runnable { updateCaps(); updateSuggestions() }
+    private fun refreshSoon() { quickExpiry.removeCallbacks(refreshRun); quickExpiry.postDelayed(refreshRun, 80L) }
 
     override fun space() {
         endFlash()
@@ -2671,7 +2674,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         // text was deleted that the remembered words may have belonged to: they are forgotten, so no old prediction is written back
         prevWord = null; prevWord2 = null; lastCorrection = null; lastGlide = null
-        updateCaps(); updateSuggestions()
+        updateCaps(); updateSuggestions(); refreshSoon()
     }
 
     // ---- keys of the keyboard ----------------------------------------------------------------------------------------------------------------------
@@ -3235,7 +3238,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // the word that was deleted is remembered: if a different but alike word is typed in its place, the first was a slip of the second
         before.takeLast(n).trim().takeIf { it.length >= 3 && it.all { ch -> ch.isLetter() || ch == '\'' } }?.let { deletedWord = it.lowercase(lang.locale); deletedAt = SystemClock.uptimeMillis(); KeyboardDictionary.unlearn(deletedWord!!) }
         c.deleteSurroundingText(n, 0)
-        afterText()
+        afterText(); refreshSoon()
     }
 
     override fun quickDeleteStart() { if (artTyping()) return; finishWord("", false); anchor = selEnd; st.selecting = true }
@@ -3255,7 +3258,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             c.getSelectedText(0)?.toString()?.takeIf { it.length in 3..30 && it.all { ch -> ch.isLetter() || ch == '\'' } }?.let { if (peak == null) peak = it }
             c.commitText("", 1)
         }
-        st.selecting = false; afterText()
+        st.selecting = false; afterText(); refreshSoon()
     }
 
     /**

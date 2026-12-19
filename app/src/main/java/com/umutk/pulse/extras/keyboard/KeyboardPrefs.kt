@@ -329,7 +329,7 @@ object KeyboardPrefs {
     /** The long-press action of the comma, the period and the key beside ?123 (ExtraKeys.hold ids). */
     var commaHold by mutableStateOf("voice")
     /** The gamepad sticks: the dead zone (percent of a stick's reach before it sends a key) and how far up the sticks sit (dp at 1 percent of the panel). */
-    var padDead by mutableStateOf(28)
+    var padDead by mutableStateOf(20)
     var padLift by mutableStateOf(14)
     /** Quick auth asks for the fingerprint before it shows the codes (off: it shows them at once). */
     var authLock by mutableStateOf(false)
@@ -465,7 +465,10 @@ object KeyboardPrefs {
             p.edit().putInt("menuVer", 8).putString("toolbarItems", toolbarItems).apply()
         }
         barSlots = p.getInt("barSlots", 7).coerceIn(3, 9)
-        padScale = p.getInt("padScale", 130); padDead = p.getInt("padDead", 28); padLift = p.getInt("padLift", 14); authLock = p.getBoolean("authLock", false)
+        padScale = p.getInt("padScale", 130); padDead = p.getInt("padDead", 20)
+        // one time: a dead zone kept before is made 30% smaller
+        if (!p.getBoolean("padDead70", false)) { if (p.contains("padDead")) padDead = (padDead * 0.7f).toInt().coerceAtLeast(5); p.edit().putInt("padDead", padDead).putBoolean("padDead70", true).apply() }
+         padLift = p.getInt("padLift", 14); authLock = p.getBoolean("authLock", false)
         commaHold = p.getString("commaHold", "voice") ?: "voice"; periodHold = p.getString("periodHold", "none") ?: "none"; bottomHold = p.getString("bottomHold", "none") ?: "none"
         // the clipboard and the gamepad trade places in the bar: the gamepad is the first key now
         if (p.getInt("menuVer", 0) < 8) {
