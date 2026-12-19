@@ -219,7 +219,8 @@ class PanelsService : AccessibilityService() {
         val (sw, sh) = screenSize()
         for (h in PanelsCfg.handles) {
             if (!h.on) continue
-            val len = dp(h.length).toInt(); val touch = dp(h.touch).toInt()
+            // a strip narrower than the phone's back-gesture edge lost the pulls that landed just inside it (the back arrow came): with the guard on it is at least 24 dp
+            val len = dp(h.length).toInt(); val touch = dp(if (PanelsCfg.edgeGuard && h.side != "bottom") h.touch.coerceAtLeast(24) else h.touch).toInt()
             val lp = when (h.side) {
                 "left" -> baseLp(touch, len).apply { x = 0; y = (h.pos * sh - len / 2f).toInt().coerceIn(0, (sh - len).coerceAtLeast(0)) }
                 "bottom" -> baseLp(len, touch).apply { gravity = Gravity.BOTTOM or Gravity.START; x = (h.pos * sw - len / 2f).toInt().coerceIn(0, (sw - len).coerceAtLeast(0)); y = 0 }
@@ -460,7 +461,11 @@ class PanelsService : AccessibilityService() {
         // the phone's own back gesture shares the edge: kept off the handle, so a pull opens the panel and never shows the back arrow
         override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
             super.onLayout(changed, l, t, r, b)
-            if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height))
+            // the phone honours at most 200 dp of an edge: a longer handle asked for all of it and got none on some phones, so it asks for its middle 200 dp
+            if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = if (!PanelsCfg.edgeGuard) emptyList() else if (h.side == "bottom") listOf(android.graphics.Rect(0, 0, width, height)) else {
+                val cap = dp(199).toInt().coerceAtMost(height); val top = (height - cap) / 2
+                listOf(android.graphics.Rect(0, top, width, top + cap))
+            }
         }
 
         override fun onDraw(c: Canvas) {
@@ -477,7 +482,7 @@ class PanelsService : AccessibilityService() {
             val min = dp(PanelsCfg.minSwipe)
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY; moved = false; done = false; dragging = false; vt?.clear(); track(e)
-                    if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) else if (h.alpha > .05f) postDelayed(dragRun, 900) }
+                    if (h.hold != "none") postDelayed(holdRun, PanelsCfg.holdMs.toLong()) else if (PanelsCfg.holdMove && h.alpha > .05f) postDelayed(dragRun, 900) }
                     // an unseen handle never comes loose under a resting finger (it lit up as a white strip and moved); its place is set in the settings
                 MotionEvent.ACTION_MOVE -> {
                     if (dragging) { moveTo(e); return true }
@@ -487,7 +492,8 @@ class PanelsService : AccessibilityService() {
                     val inwardNow = when (h.side) { "left" -> dx; "bottom" -> -dy; else -> -dx }
                     val alongNow = if (h.side == "bottom") abs(dx) else abs(dy)
                     // like One UI: a pull straight in starts moving the panel almost at once (8 dp), a pull along the edge still needs the full swipe
-                    val early = h.inward == "panel" && inwardNow >= dp(8) && inwardNow * 1.8f >= alongNow
+                    // 12 dp: a resting finger's wobble (about 8 dp) no longer opens the panel and shuts it again on lift
+                    val early = PanelsCfg.instantPull && h.inward == "panel" && inwardNow >= dp(12) && inwardNow * 1.8f >= alongNow
                     if (!done && (hypot(dx, dy) >= min || early)) {
                         done = true
                         val a = when (h.side) {
@@ -524,7 +530,8 @@ class PanelsService : AccessibilityService() {
                         val prog = ((inward + dp(30)) / sp).coerceIn(0f, 1f)
                         val vel = vIn / sp
                         PanelsDrag.progress = prog
-                        PanelsDrag.release(when { vel > 1.5f -> true; vel < -1.5f -> false; else -> prog >= .33f }, vel)
+                        // a short quick flick in opens it (it shut again before: the panel only peeked out and slid back)
+                        PanelsDrag.release(when { vel > .8f -> true; vel < -1.2f -> false; !up -> prog >= .2f; else -> prog >= .3f }, vel)
                         // the handle stayed under the finger while the panel was pulled (hiding it cancelled the touch and the panel could not be pushed back); now it hides as usual
                         refreshVisibility()
                     }

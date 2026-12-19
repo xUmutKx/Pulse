@@ -480,6 +480,9 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
         ButtonRow("block", tr("Hidden in these apps", "Bu uygulamalarda gizli"), "${PanelsCfg.blacklist.size}") { go("blacklist") }
         Switch("vibrate", tr("Vibrate on a gesture", "Harekette titreşim"), PanelsCfg.haptic) { PanelsCfg.haptic = it }
         NumRow(tr("Shortest swipe", "En kısa kaydırma"), PanelsCfg.minSwipe.toFloat(), 8f..80f, { "${it.toInt()} dp" }) { PanelsCfg.minSwipe = it.toInt() }
+        Switch("touch", tr("Panel follows the finger at once", "Panel parmakla hemen gelsin"), PanelsCfg.instantPull) { PanelsCfg.instantPull = it; PanelsService.instance?.rebuild() }
+        Switch("back", tr("Keep the edge from the back gesture", "Kenarı geri hareketinden ayır"), PanelsCfg.edgeGuard) { PanelsCfg.edgeGuard = it; PanelsService.instance?.rebuild() }
+        Switch("move", tr("Hold a handle to move it", "Tutamacı basılı tutup taşı"), PanelsCfg.holdMove) { PanelsCfg.holdMove = it }
         NumRow(tr("Hold for", "Basılı tutma süresi"), PanelsCfg.holdMs.toFloat(), 200f..1200f, { "${it.toInt()} ms" }) { PanelsCfg.holdMs = it.toInt() }
     }
 
