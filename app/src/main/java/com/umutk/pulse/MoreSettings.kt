@@ -371,6 +371,14 @@ fun ReportSettings() {
             PIcon("share", T.sub, 20.dp)
         }
     }
+    // live wallpaper from a video, a GIF or a Wallpaper Engine / Workshop folder
+    PCard(Modifier.fillMaxWidth().clickable { openTool("livewall") }) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PIcon("image", T.text, 22.dp)
+            Text(tr("Live wallpaper", "Canlı duvar kağıdı"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
+            PIcon("chevron", T.sub, 18.dp)
+        }
+    }
     // notifications on a phone without Google Play services: keep apps awake, slim Play services, UnifiedPush
     PCard(Modifier.fillMaxWidth().clickable { openTool("pushnogoogle") }) {
         Row(verticalAlignment = Alignment.CenterVertically) {

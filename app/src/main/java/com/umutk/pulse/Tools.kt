@@ -171,6 +171,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "keyboard") && (BuildConfig.APP_KEYBOARD) -> com.umutk.pulse.extras.keyboard.KeyboardSettings(back)
         (id == "notifhist") && (BuildConfig.APP_NOTIFHIST) -> com.umutk.pulse.extras.notifhist.NotifHistoryScreen(back)
         (id == "crashlog") && (BuildConfig.APP_CORE) -> CrashLogScreen(back)
+        (id == "livewall") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.livewall.LiveWallScreen(back)
         (id == "pushnogoogle") && (BuildConfig.APP_CORE) -> com.umutk.pulse.features.PushNoGoogleScreen(back)
         (id == "screenrec") && (BuildConfig.APP_SCREENREC) -> com.umutk.pulse.extras.screenrec.ScreenRecHub(back)
         (id == "launcher") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LauncherSettings(back)
