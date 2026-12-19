@@ -37,7 +37,7 @@ object CtsSystem {
     }
 
     /** Pulse is the phone's assistant now (the hold of the home bar comes here). */
-    fun isAssistant(c: Context): Boolean = Settings.Secure.getString(c.contentResolver, "voice_interaction_service") == voice(c)
+    fun isAssistant(c: Context): Boolean = runCatching { Settings.Secure.getString(c.contentResolver, "voice_interaction_service") }.getOrNull() == voice(c)
 
     fun isA11yOn(c: Context): Boolean =
         Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').any { it.equals(a11y(c), true) }
