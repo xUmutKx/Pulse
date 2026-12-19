@@ -112,11 +112,20 @@ fun StudioTab(st: PaletteState) {
                 ActionChip(tr("Add colour", "Renk ekle")) { st.addColor(spec.palette.lightest) }
                 ActionChip(tr("Save palette", "Paleti kaydet")) { st.savePalette(spec.palette.copy(id = java.util.UUID.randomUUID().toString(), name = spec.palette.name)) }
             }
+            // out of Pulse: CSS, Android colours.xml, a CSS gradient
+            val pctx = androidx.compose.ui.platform.LocalContext.current
+            ChipRow {
+                ActionChip("CSS") { PaletteTools.copy(pctx, "CSS", PaletteTools.css(spec.palette.colors)) }
+                ActionChip("XML") { PaletteTools.copy(pctx, "XML", PaletteTools.xml(spec.palette.colors)) }
+                ActionChip(tr("Gradient", "Gradyan")) { PaletteTools.copy(pctx, "Gradient", PaletteTools.gradient(spec.palette.colors)) }
+            }
             if (st.note == "no-wallpaper") HintText(tr("The wallpaper could not be read.", "Duvar kağıdı okunamadı."))
             if (st.note == "no-you") HintText(tr("Material You colours need Android 12 or newer.", "Material You renkleri Android 12 ve üstü ister."))
             if (selected in spec.palette.colors.indices) {
                 Box(Modifier.size(12.dp))
                 ColorPicker(spec.palette.colors[selected]) { c -> st.setColor(selected, c) }
+                Box(Modifier.size(6.dp))
+                ContrastRow(spec.palette.colors[selected])
                 Box(Modifier.size(8.dp))
                 ChipRow {
                     ActionChip(tr("Remove", "Kaldır")) { st.removeColor(selected); selected = -1 }
