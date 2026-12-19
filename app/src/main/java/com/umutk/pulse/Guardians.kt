@@ -92,7 +92,14 @@ object Guard {
     }
 
     /** CPU temperature: the hottest processor zone only. Battery, modem, skin and GPU zones are left out. shortcut: a phone whose zone names match no processor keyword reads 0 (shown as —). */
-    fun cpuTemp(): Float = zones().let { z -> z.filter { it.group == "Processor" }.maxOfOrNull { it.c } ?: z.filter { it.group != "Battery" && it.group != "Radio" }.maxOfOrNull { it.c } ?: 0f }
+    fun cpuTemp(): Float = zones().let { z ->
+        // the cores' own zones (their average), not the hottest of every "processor" zone (the memory and modem-side ones run much hotter and read as a fake 67 °C);
+        // a phone with no such name takes the middle of its processor zones
+        val cores = z.filter { it.group == "Processor" && ("cpu" in it.name.lowercase() || "core" in it.name.lowercase() || "big" in it.name.lowercase() || "little" in it.name.lowercase()) }
+        if (cores.isNotEmpty()) cores.map { it.c }.average().toFloat()
+        else z.filter { it.group == "Processor" }.map { it.c }.sorted().let { if (it.isEmpty()) null else it[it.size / 2] }
+            ?: z.filter { it.group != "Battery" && it.group != "Radio" }.map { it.c }.sorted().let { if (it.isEmpty()) 0f else it[it.size / 2] }
+    }
 
     class Bat(val plug: String, val health: String, val cycles: Int, val tech: String, val remMah: Int, val fullMah: Int, val designMah: Int)
 
