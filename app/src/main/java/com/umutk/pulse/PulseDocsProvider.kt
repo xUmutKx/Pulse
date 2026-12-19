@@ -29,6 +29,12 @@ class PulseDocsProvider : DocumentsProvider() {
 
     override fun onCreate(): Boolean = true
 
+    /** A provider that throws takes the system's picker down with it (it showed as "Files has stopped" next to a Secure Folder copy): anything but a missing file answers with an empty list instead. */
+    private inline fun guarded(projection: Array<out String>?, block: () -> Cursor): Cursor = try { block() }
+        catch (e: FileNotFoundException) { throw e }
+        catch (e: Throwable) { MatrixCursor(projection ?: DOC_COLS) }
+
+
     private fun fileOf(id: String): File {
         if (!id.startsWith(PREFIX)) throw FileNotFoundException(id)
         val f = File(id.removePrefix(PREFIX))
@@ -38,7 +44,8 @@ class PulseDocsProvider : DocumentsProvider() {
         return f
     }
 
-    override fun queryRoots(projection: Array<out String>?): Cursor {
+    override fun queryRoots(projection: Array<out String>?): Cursor = guarded(projection) { rawQueryRoots(projection) }
+    private fun rawQueryRoots(projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: ROOT_COLS)
         val ctx = context ?: return c
         val vols = PulseDocs.volumes()
@@ -104,10 +111,12 @@ class PulseDocsProvider : DocumentsProvider() {
         return out
     }
 
-    override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor =
+    override fun queryDocument(documentId: String, projection: Array<out String>?): Cursor = guarded(projection) { rawQueryDocument(documentId, projection) }
+    private fun rawQueryDocument(documentId: String, projection: Array<out String>?): Cursor =
         MatrixCursor(projection ?: DOC_COLS).also { c -> virtualName(documentId)?.let { virtualRow(c, documentId, it) } ?: row(c, fileOf(documentId)) }
 
-    override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
+    override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor = guarded(projection) { rawQueryChildDocuments(parentDocumentId, projection, sortOrder) }
+    private fun rawQueryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor {
         val c = MatrixCursor(projection ?: DOC_COLS)
         when {
             parentDocumentId == HOME -> {
@@ -124,13 +133,15 @@ class PulseDocsProvider : DocumentsProvider() {
         return c
     }
 
-    override fun queryRecentDocuments(rootId: String, projection: Array<out String>?): Cursor {
+    override fun queryRecentDocuments(rootId: String, projection: Array<out String>?): Cursor = guarded(projection) { rawQueryRecentDocuments(rootId, projection) }
+    private fun rawQueryRecentDocuments(rootId: String, projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: DOC_COLS)
         mediaFiles("recent", 64, System.currentTimeMillis() - 30L * 86_400_000L).forEach { row(c, it) }
         return c
     }
 
-    override fun querySearchDocuments(rootId: String, query: String, projection: Array<out String>?): Cursor {
+    override fun querySearchDocuments(rootId: String, query: String, projection: Array<out String>?): Cursor = guarded(projection) { rawQuerySearchDocuments(rootId, query, projection) }
+    private fun rawQuerySearchDocuments(rootId: String, query: String, projection: Array<out String>?): Cursor {
         val c = MatrixCursor(projection ?: DOC_COLS)
         val vols = PulseDocs.volumes()
         val base = if (rootId == "primary") vols.firstOrNull() else vols.firstOrNull { it.name == rootId }
