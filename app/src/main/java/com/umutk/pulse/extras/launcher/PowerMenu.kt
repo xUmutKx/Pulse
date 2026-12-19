@@ -41,6 +41,7 @@ internal fun powerAction(ctx: Context, what: String) {
         // the launcher is the computer here: Shut down closes it, Restart starts it again with its boot screens, Sign out shows the sign-in screen (the phone itself is not touched)
         "off" -> if (LauncherPrefs.look in com.umutk.pulse.loginLooks || LauncherPrefs.look in LINUX_LOOKS) LauncherSession.powerScreen = "off" else (ctx as? android.app.Activity)?.finishAndRemoveTask()
         "restart" -> if (LauncherPrefs.look in com.umutk.pulse.loginLooks || LauncherPrefs.look in LINUX_LOOKS) LauncherSession.powerScreen = "restart" else (ctx as? android.app.Activity)?.let { LauncherSession.forceBoot = 1; LauncherSession.booted = false; it.recreate() }
+        "undercover" -> Undercover.toggle(ctx)
         "signout" -> (ctx as? android.app.Activity)?.let { LauncherSession.forceBoot = 2; LauncherSession.booted = false; it.recreate() } ?: logOff(ctx)
     }
 }
@@ -87,12 +88,12 @@ internal fun PowerClick(onDone: () -> Unit, modifier: Modifier = Modifier, conte
             Column(Modifier.width(200.dp)
                 .graphicsLayer { alpha = grow.value; scaleY = .85f + .15f * grow.value; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 1f) }
                 .clip(shape).background(t.panel.copy(alpha = if (w11) .80f else 1f)).border(1.dp, t.sub.copy(alpha = if (w11) .25f else .4f), shape).padding(4.dp)) {
-                listOf("sleep" to tr("Sleep", "Uyku"), "lock" to tr("Lock", "Kilitle"), "power" to tr("Shut down", "Kapat"), "restart" to tr("Restart", "Yeniden başlat"), "signout" to tr("Sign out", "Oturumu kapat"))
+                (listOf("sleep" to tr("Sleep", "Uyku"), "lock" to tr("Lock", "Kilitle"), "power" to tr("Shut down", "Kapat"), "restart" to tr("Restart", "Yeniden başlat"), "signout" to tr("Sign out", "Oturumu kapat")) + (if (Undercover.offered()) listOf("undercover" to (if (Undercover.active()) "Kali Linux" else "Kali Undercover")) else emptyList()))
                     .forEach { (k, label) ->
                         Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(if (w11) 5.dp else 0.dp))
                             .clickable { open = false; onDone(); powerAction(ctx, if (k == "power") "off" else k) }.padding(horizontal = 10.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            com.umutk.pulse.PIcon(if (k == "restart") "refresh" else k, t.text, 18.dp)
+                            com.umutk.pulse.PIcon(when (k) { "restart" -> "refresh"; "undercover" -> "shieldOk"; else -> k }, t.text, 18.dp)
                             Text(label, color = t.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
                         }
                     }

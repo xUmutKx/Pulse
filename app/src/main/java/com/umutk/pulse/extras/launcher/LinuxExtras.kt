@@ -140,3 +140,20 @@ internal fun MatrixRain(color: Color = Color(0xFF00FF66)) {
 }
 
 private fun Color.toArgbInt(): Int = android.graphics.Color.argb((alpha * 255).toInt(), (red * 255).toInt(), (green * 255).toInt(), (blue * 255).toInt())
+
+/** Kali Undercover: the Kali desktop turns into a Windows 10 one in a moment, and the same entry brings Kali back. */
+internal object Undercover {
+    fun active(): Boolean = LauncherPrefs.lxStr("undercover.from", "").isNotEmpty() && LauncherPrefs.look !in LINUX_LOOKS
+    fun offered(): Boolean = LauncherPrefs.look == "kali" || active()
+    fun toggle(c: Context) {
+        if (active()) {
+            val back = LauncherPrefs.lxStr("undercover.from", "kali")
+            LauncherPrefs.setLx(c, "undercover.from", "")
+            LauncherPrefs.look = back
+        } else {
+            LauncherPrefs.setLx(c, "undercover.from", LauncherPrefs.look)
+            LauncherPrefs.look = "win10"
+        }
+        LauncherPrefs.save(c)
+    }
+}
