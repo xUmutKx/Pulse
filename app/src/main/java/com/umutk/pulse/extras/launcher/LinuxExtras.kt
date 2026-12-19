@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -82,7 +84,16 @@ internal object LinuxUser {
  */
 @Composable
 internal fun LinuxPowerScreen(lookId: String, mode: String) {
-    val activity = LocalContext.current as? android.app.Activity
+    val ctx = LocalContext.current
+    val activity = ctx as? android.app.Activity
+    fun finish() {
+        LauncherSession.powerScreen = ""
+        if (mode == "off") activity?.finishAndRemoveTask()
+        else if (activity != null) { LauncherSession.forceBoot = 1; LauncherSession.booted = false; activity.recreate() }
+    }
+    // as on the real system, Plymouth shows the distribution's splash while it goes down (Kali's dragon); the console lines only where there is none
+    val splash = remember(lookId) { (lookId == "kali" && KaliArt.bitmap(ctx, "plymouth/kali-logo.png") != null) || ubuntuGnome(lookId) || isDebGnome(lookId) || FlatRemix.bitmap(ctx, lookId) != null }
+    if (splash) { Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) { LinuxBoot(lookId) { finish() } }; return }
     val lines = remember { mutableStateListOf<String>() }
     val d = distro(lookId)
     LaunchedEffect(Unit) {
@@ -91,9 +102,7 @@ internal fun LinuxPowerScreen(lookId: String, mode: String) {
         for (u in units) { lines += "         Stopping $u..."; delay(110); lines += "[  OK  ] Stopped $u."; delay(70) }
         lines += "[  OK  ] Reached target System " + (if (mode == "off") "Power Off" else "Reboot") + "."
         delay(500)
-        LauncherSession.powerScreen = ""
-        if (mode == "off") activity?.finishAndRemoveTask()
-        else if (activity != null) { LauncherSession.forceBoot = 1; LauncherSession.booted = false; activity.recreate() }
+        finish()
     }
     Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { detectTapGestures { } }) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -144,7 +153,7 @@ private fun Color.toArgbInt(): Int = android.graphics.Color.argb((alpha * 255).t
 /** Kali Undercover: the Kali desktop turns into a Windows 10 one in a moment, and the same entry brings Kali back. */
 internal object Undercover {
     fun active(): Boolean = LauncherPrefs.lxStr("undercover.from", "").isNotEmpty() && LauncherPrefs.look !in LINUX_LOOKS
-    fun offered(): Boolean = LauncherPrefs.look == "kali" || active()
+    fun offered(): Boolean = active()
     fun toggle(c: Context) {
         if (active()) {
             val back = LauncherPrefs.lxStr("undercover.from", "kali")
@@ -155,5 +164,55 @@ internal object Undercover {
             LauncherPrefs.look = "win10"
         }
         LauncherPrefs.save(c)
+    }
+}
+
+/**
+ * Xfce's log-out window as Kali has it (xfce4-session-logout): "Log out <user>", a row of big buttons (Log Out, Restart, Shut Down, Suspend,
+ * Hibernate, Hybrid Sleep, Switch User), "Save session for future logins" and Cancel, in the Kali-Dark colours.
+ */
+internal object LinuxLogout { var open by androidx.compose.runtime.mutableStateOf(false) }
+
+@Composable @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+internal fun LinuxLogoutDialog(lookId: String) {
+    val ctx = LocalContext.current
+    val d = distro(lookId)
+    var save by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LauncherPrefs.lxOn("logout.save", true)) }
+    val ink = Color(0xFFE6E8EE); val win = Color(0xFF23262E); val btn = Color(0xFF2E323B); val line = Color(0xFF3A3F4B)
+    fun go(k: String) { LinuxLogout.open = false; if (k == "switch") LauncherSession.lockOpen = true else powerAction(ctx, k) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = { LinuxLogout.open = false }) {
+        Column(Modifier.background(win, androidx.compose.foundation.shape.RoundedCornerShape(6.dp))
+            .then(Modifier.padding(18.dp)), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Text(tr("Log out ", "Oturumu kapat: ") + LinuxUser.name(lookId), color = ink, fontSize = 17.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+            val items = listOf(
+                Triple("signout", tr("Log Out", "Oturumu Kapat"), "panel/system-log-out.png"),
+                Triple("restart", tr("Restart", "Yeniden Başlat"), ""),
+                Triple("off", tr("Shut Down", "Kapat"), ""),
+                Triple("sleep", tr("Suspend", "Askıya Al"), ""),
+                Triple("sleep", tr("Hibernate", "Hazırda Beklet"), ""),
+                Triple("sleep", tr("Hybrid Sleep", "Karma Uyku"), ""),
+                Triple("switch", tr("Switch User", "Kullanıcı Değiştir"), ""))
+            androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items.forEach { (k, label, pic) ->
+                    Column(Modifier.size(width = 92.dp, height = 84.dp).background(btn, androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+                        .clickable { go(k) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        val icon = when (label) { tr("Restart", "Yeniden Başlat") -> "refresh"; tr("Shut Down", "Kapat") -> "power"; tr("Suspend", "Askıya Al") -> "sleep"
+                            tr("Hibernate", "Hazırda Beklet") -> "disk"; tr("Hybrid Sleep", "Karma Uyku") -> "battery"; tr("Switch User", "Kullanıcı Değiştir") -> "person"; else -> "power" }
+                        if (pic.isNotEmpty()) KaliPicture(pic, 36.dp) { com.umutk.pulse.PIcon(icon, d.accent, 34.dp) } else com.umutk.pulse.PIcon(icon, d.accent, 34.dp)
+                        Text(label, color = ink, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 6.dp))
+                    }
+                }
+            }
+            androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                androidx.compose.foundation.layout.Row(Modifier.weight(1f).clickable { save = !save; LauncherPrefs.setLx(ctx, "logout.save", save) }, verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(16.dp).background(if (save) d.accent else Color.Transparent, androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+                        .border(1.dp, line, androidx.compose.foundation.shape.RoundedCornerShape(3.dp)), contentAlignment = Alignment.Center) { if (save) com.umutk.pulse.PIcon("check", Color.White, 12.dp) }
+                    Text(tr("Save session for future logins", "Oturumu sonraki girişler için kaydet"), color = ink, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp))
+                }
+                Box(Modifier.background(btn, androidx.compose.foundation.shape.RoundedCornerShape(4.dp)).clickable { LinuxLogout.open = false }.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(tr("Cancel", "İptal"), color = ink, fontSize = 13.sp)
+                }
+            }
+        }
     }
 }

@@ -104,6 +104,7 @@ internal object LinuxApps {
         val gnome = !xfce && !kali && !mint
         fun a(id: String, en: String, tr: String, icon: String, route: String, desk: Boolean = false) = App(id, en, tr, icon, route, desk)
         return listOf(
+            *(if (kali) arrayOf(a("undercover", "Kali Undercover Mode", "Kali Gizli Mod", "shieldOk", "undercover")) else emptyArray<App>()),
             a("web", if (kali || xfce) "Firefox ESR" else "Web", if (kali || xfce) "Firefox ESR" else "Web", "globe", "browser", desk = true),
             a("calc", if (gnome) "Calculator" else if (kali) "Qalculate!" else "Calculator", "Hesap Makinesi", "calc", "calculator"),
             a("img", if (xfce || kali) "Ristretto" else if (mint) "Image Viewer" else "Image Viewer", if (xfce || kali) "Ristretto" else "Resim Görüntüleyici", "image", "win:gallery"),

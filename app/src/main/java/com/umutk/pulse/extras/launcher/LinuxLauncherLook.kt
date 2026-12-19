@@ -422,7 +422,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     Text(LinuxUser.name(if (kali) "kali" else ""), color = d.text, fontSize = 14.sp, fontFamily = mono, modifier = Modifier.padding(start = 8.dp).weight(1f))
                     Box(Modifier.size(32.dp).clip(CircleShape).clickable { onClose(); openLauncherSettings(ctx) }, contentAlignment = Alignment.Center) { PIcon("settings", d.text, 18.dp) }
                     Box(Modifier.size(32.dp).clip(CircleShape).clickable { onClose(); LauncherSession.lockOpen = true }, contentAlignment = Alignment.Center) { PIcon("lock", d.text, 18.dp) }
-                    PowerClick(onDone = onClose, modifier = Modifier.size(32.dp)) { PIcon("power", d.text, 18.dp) }
+                    Box(Modifier.size(32.dp).clip(CircleShape).clickable { onClose(); LinuxLogout.open = true }, contentAlignment = Alignment.Center) { PIcon("power", d.text, 18.dp) }
                 }
                 Spacer(Modifier.height(6.dp))
                 if (kali) {

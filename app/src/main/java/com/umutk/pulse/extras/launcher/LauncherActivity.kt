@@ -154,6 +154,7 @@ class LauncherActivity : ComponentActivity() {
                 } else LaunchedEffect(Unit) { if (!LauncherSession.booted) LauncherSounds.startup(this@LauncherActivity, th.id); LauncherSession.booted = true }
                 // the Linux looks lock to their greeter (Ctrl+Alt+L, the panel's Lock Screen)
                 if (look.id in LINUX_LOOKS && LauncherSession.lockOpen) LinuxGreeter(look.id, lock = true) { LauncherSession.lockOpen = false }
+                if (look.id in LINUX_LOOKS && LinuxLogout.open) LinuxLogoutDialog(look.id)
                 if (look.id in LINUX_LOOKS && LauncherSession.powerScreen.isNotEmpty()) LinuxPowerScreen(look.id, LauncherSession.powerScreen)
                 if (th.id in com.umutk.pulse.loginLooks) {
                     if (LauncherSession.clipOpen) WinClipPanel()
@@ -606,6 +607,7 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
     // Windows looks show Pulse's own pages in a window of that Windows
     if (id.startsWith("pulse:x:")) {
         val route = id.removePrefix("pulse:x:")
+        if (route == "undercover") { Undercover.toggle(ctx); return }
         val title = (desktopItems() + LinuxApps.entries(lookId)).firstOrNull { it.pkg == id }?.label ?: route
         if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, title)
         // the app opens in the look that is on in the launcher (when it has that look)
