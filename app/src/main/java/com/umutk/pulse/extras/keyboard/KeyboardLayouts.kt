@@ -73,14 +73,14 @@ object KeyboardLayouts {
     // the degree sign and the semicolon on the first page too (they were only on the second), the dollar beside the degree
     val symbols1 = listOf("1234567890", "@#°$&_-()=%", "\"*';:/!?+")
     val symbols2 = listOf("~`|•√π÷×¶∆", "£¢€¥^°={}\\", "%©®™✓[]<>")
-    val symbols3 = listOf("←↑→↓↔≈≠≤≥±", "¼½¾‰µ§†‡¤¦", "«»‹›¿¡№∞∑")
+    val symbols3 = listOf("←↑→↓°≈≠≤≥±", "©®™‰µ§†‡¤¦", "«»‹›¿¡№∞∑")
 
     val popupPeriod = listOf(",", "?", "!", ":", ";", "-", "'", "\"", "@", "/", "…")
     val popupComma = listOf(";", ":", "'", "\"")
     val symbolAlts = mapOf(
         '-' to listOf("–", "—", "•"), '\'' to listOf("‘", "’"), '"' to listOf("“", "”", "«", "»"), '?' to listOf("¿"), '!' to listOf("¡"),
         '$' to listOf("€", "£", "¥", "₺"), '€' to listOf("$", "£", "¥"), '0' to listOf("°", "⁰", ")"), '(' to listOf("[", "{", "<"), ')' to listOf("]", "}", ">"),
-        '1' to listOf("¹", "!", "½"), '2' to listOf("²", "@", "⅔"), '3' to listOf("³", "#", "¾"), '4' to listOf(".", "⁴", "$", "¼"), '5' to listOf(",", "⁵", "%"), '6' to listOf(",", ".", "⁶", "^"), '7' to listOf("⁷", "&"), '8' to listOf("⁸", "*"), '9' to listOf("⁹", "("),
+        '1' to listOf("¹", "!"), '2' to listOf("²", "@"), '3' to listOf("³", "#"), '4' to listOf(".", "⁴", "$"), '5' to listOf(",", "⁵", "%"), '6' to listOf(",", ".", "⁶", "^"), '7' to listOf("⁷", "&"), '8' to listOf("⁸", "*"), '9' to listOf("⁹", "("),
         '&' to listOf("§"), '°' to listOf("℃", "℉", "′", "″"), '%' to listOf("‰", "€", "$", "£", "¥"), '=' to listOf("≠", "≈"), '+' to listOf("±"), '/' to listOf("\\"), '*' to listOf("†", "‡"),
     )
 
