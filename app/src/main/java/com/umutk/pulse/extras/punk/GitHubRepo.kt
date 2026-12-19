@@ -42,6 +42,7 @@ object GitHubRepo {
         "tiann/KernelSU" to "Root", "topjohnwu/Magisk" to "Root", "LSPosed/LSPosed" to "Root", "bmax121/APatch" to "Root",
         "Aliucord/Aliucord" to "Mods", "NewPipe/NewPipe" to "Open source", "TeamNewPipe/NewPipe" to "Open source",
         "AntennaPod/AntennaPod" to "Open source", "Kotatsu/Kotatsu" to "Open source", "termux/termux-app" to "Open source",
+        "bikram-agarwal/ObtainX" to "Open source", "ImranR98/Obtainium" to "Open source",
         "aurora-oss/AuroraStore" to "Open source", "Droid-ify/Droid-ify" to "Open source", "Neo-Store/Neo-Store" to "Open source",
         "gl:AuroraOSS/AuroraStore" to "Open source",
         "libre-tube/LibreTube" to "Open source", "mihonapp/mihon" to "Open source", "JunkFood02/Seal" to "Open source", "zhanghai/MaterialFiles" to "Open source",
