@@ -289,7 +289,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
                     layout(c.maxWidth, c.maxHeight) { p.placeWithLayer(0, 0) { scaleX = fit; scaleY = fit; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) } }
                 } else Modifier)) {
                     CompositionLocalProvider(LocalOpenTool provides { id -> w.route = if (id.isNotEmpty()) id else w.start }, LocalDesktopWin provides w) {
-                        if (w.route.startsWith("props:")) LinuxDialogLook { FilePropertiesDialog(java.io.File(w.route.removePrefix("props:")), { DesktopWindows.close(w) }, { propsChanged?.invoke(it) }, asPage = true) }
+                        if (w.route.startsWith("props:")) LinuxDialogLook { FilePropertiesDialog(java.io.File(w.route.removePrefix("props:")), { DesktopWindows.close(w) }, asPage = true) { DesktopWindows.propsChanged?.invoke(it) } }
                         else if (w.extraLook != null) {
                             LookHost(lookId = w.extraLook) { _ ->
                                 SubScreen(w.route) { if (w.route != w.start) w.route = w.start else DesktopWindows.close(w) }

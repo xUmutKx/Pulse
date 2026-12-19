@@ -141,7 +141,7 @@ private fun details(ctx: android.content.Context, f: File, mime: String): List<P
  * dates, Read-only and Hidden), Security (the owner and the real read / write / run rights of the file) and Details (picture, media or package facts).
  */
 @Composable
-fun FilePropertiesDialog(f: File, onClose: () -> Unit, changed: (String?) -> Unit, asPage: Boolean = false) {
+fun FilePropertiesDialog(f: File, onClose: () -> Unit, asPage: Boolean = false, changed: (String?) -> Unit) {
     val ctx = LocalContext.current
     val w = LocalWindowLook.current
     var tab by remember(f.path) { mutableIntStateOf(0) }
