@@ -131,6 +131,9 @@ object OpLogos {
 
     fun cached(c: android.content.Context, op: Operators.Op): Bitmap? {
         mem[op.id]?.let { return it }
+        // a logo that comes with the app (res/drawable-nodpi/oplogo_<id>) is used first: no download, the same on every phone
+        val own = c.resources.getIdentifier("oplogo_" + op.id, "drawable", c.packageName)
+        if (own != 0) runCatching { android.graphics.BitmapFactory.decodeResource(c.resources, own) }.getOrNull()?.let { mem[op.id] = it; return it }
         val f = java.io.File(dir(c), key(op) + ".png")
         if (!f.exists()) return null
         return runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull()?.also { mem[op.id] = it }
