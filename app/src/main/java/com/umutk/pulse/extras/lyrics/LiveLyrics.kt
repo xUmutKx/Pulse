@@ -166,7 +166,7 @@ object LiveLyrics {
         // a song that has lyrics keeps them; one that had none (the network was not up yet, the search came back empty) is looked up again after a minute
         slot?.takeIf { it.first == t.path && slotRev == Lyrics.rev && (it.second != null || android.os.SystemClock.uptimeMillis() - slotAt < 60_000L) }?.let { return it.second }
         val (artist, title) = guessArtistTitle(t)
-        if (Lyrics.isHidden(ctx, title) || Lyrics.isHidden(ctx, t.name())) { slot = t.path to null; slotAt = android.os.SystemClock.uptimeMillis(); slotRev = Lyrics.rev; return null }
+        if (Lyrics.isHidden(ctx, title) || Lyrics.isHidden(ctx, t.title.orEmpty())) { slot = t.path to null; slotAt = android.os.SystemClock.uptimeMillis(); slotRev = Lyrics.rev; return null }
         val r = withContext(Dispatchers.IO) {
             // the same lookup as the player's (an edit or a picked find first, then the song's own), so the notification and the lock screen never show other lyrics
             Lyrics.forTrack(ctx, title, artist, t.album, t.durationSec * 1000L, t.path)

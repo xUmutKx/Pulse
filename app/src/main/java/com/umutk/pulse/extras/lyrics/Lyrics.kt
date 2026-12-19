@@ -246,7 +246,7 @@ object Lyrics {
     /** The lyrics the person chose from the finds: kept beside the song like any lyrics found online. */
     suspend fun choose(ctx: Context, r: LyricsRecord, localPath: String?): LyricsResult? = withContext(Dispatchers.IO) {
         val res = toResult(r, "lrclib") ?: return@withContext null
-        unhide(ctx, r.title)
+        unhide(ctx, r.trackName)
         // the person's own choice: it takes the place of what the song had (an older .lrc is written over, and the app keeps it too, so it is what shows)
         localPath?.takeIf { !it.contains("://") }?.let { saveEdited(it, res, ctx) }
         changed()
