@@ -386,7 +386,12 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
         if (!resolved) return@produceState
         value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (recents) return@withContext recentFiles(ctx, mimes)
-            cur.listFiles().orEmpty().filter { !it.name.startsWith(".") }
+            // the storage mount can fail for a moment (a new process, or "Transport endpoint is not connected"): asked again, then through root,
+            // so Save as and the folder pick no longer open on an empty storage (Recent comes from the media list and never had this)
+            val l = cur.listFiles() ?: run { kotlinx.coroutines.delay(350); cur.listFiles() }
+                ?: run { kotlinx.coroutines.delay(700); cur.listFiles() }
+                ?: if (com.umutk.pulse.Shell.root != false) com.umutk.pulse.features.exRootList(cur) else null
+            l.orEmpty().filter { !it.name.startsWith(".") }
         }
     }
     val q = search?.trim().orEmpty()

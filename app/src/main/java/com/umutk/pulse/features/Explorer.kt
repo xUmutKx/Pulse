@@ -2575,7 +2575,7 @@ private class RootFile(path: String, private val dir: Boolean, private val size:
     override fun lastModified() = mtime
 }
 
-private fun exRootList(dir: File, onError: (String) -> Unit = {}): List<File> = when (val r = RootFs.list(dir)) {
+internal fun exRootList(dir: File, onError: (String) -> Unit = {}): List<File> = when (val r = RootFs.list(dir)) {
     is RootFs.Result.Ok -> r.entries.map { RootFile(File(dir, it.name).path, it.dir, it.size, it.mtime) }
     is RootFs.Result.Failed -> {
         // "Transport endpoint is not connected": the storage service (FUSE) behind /storage/emulated died; root still reads the same folder from /data/media
