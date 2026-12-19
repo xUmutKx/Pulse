@@ -185,6 +185,8 @@ private object StatsCache {
         Stats(p.getLong("total", 0L), p.getLong("free", 0L), parts, p.getLong("other", 0L))
     }.getOrNull().also { mem = it }
     fun put(c: Context, s: Stats) {
+        // a failed read (no size at all) never replaces good numbers
+        if (s.total <= 0L && (mem ?: get(c))?.total?.let { it > 0L } == true) return
         mem = s
         sp(c).edit().apply { putLong("total", s.total); putLong("free", s.free); putLong("other", s.other); s.parts.forEach { putLong("b_" + it.key, it.bytes); putInt("n_" + it.key, it.count) } }.apply()
     }
@@ -213,9 +215,19 @@ private fun hiddenBytes(top: File): Pair<Long, Int> {
 
 private fun loadStats(ctx: Context): Stats {
     val top = Environment.getExternalStorageDirectory()
-    val st = runCatching { StatFs(top.path) }.getOrNull()
-    val total = st?.totalBytes ?: 0L; val free = st?.availableBytes ?: 0L
+    // the phone's own storage numbers first (they do not go through the shared-storage mount, which can drop: "Transport endpoint is not connected"
+    // gave 0 of 0 KB and that stayed on the page), then the mount, then the data partition it sits on
+    var total = 0L; var free = 0L
+    if (android.os.Build.VERSION.SDK_INT >= 26) runCatching {
+        val ssm = ctx.getSystemService(android.app.usage.StorageStatsManager::class.java)
+        total = ssm.getTotalBytes(android.os.storage.StorageManager.UUID_DEFAULT); free = ssm.getFreeBytes(android.os.storage.StorageManager.UUID_DEFAULT)
+    }
+    if (total <= 0L) for (path in listOf(top.path, "/storage/emulated/0", "/data/media", Environment.getDataDirectory().path, ctx.filesDir.path)) {
+        val st = runCatching { StatFs(path) }.getOrNull() ?: continue
+        if (st.totalBytes > 0L) { total = st.totalBytes; free = st.availableBytes; break }
+    }
     val parts = PARTS.map { Part(it.key, it.en, it.tr, it.icon, it.color) }
+    var mediaOk = false
     if (RecentStore.canListAll(ctx)) runCatching {
         ctx.contentResolver.query(MediaStore.Files.getContentUri("external"),
             arrayOf(MediaStore.Files.FileColumns.SIZE, MediaStore.Files.FileColumns.MEDIA_TYPE, MediaStore.Files.FileColumns.MIME_TYPE, MediaStore.Files.FileColumns.DISPLAY_NAME), null, null, null)?.use { c ->
@@ -225,12 +237,19 @@ private fun loadStats(ctx: Context): Stats {
                 val p = parts.first { it.key == k }
                 p.bytes += c.getLong(0); p.count++
             }
+            mediaOk = true
         }
     }
+    // the media list could not be read this time: the last good numbers stay instead of an empty page
+    if (!mediaOk) StatsCache.get(ctx)?.let { old -> parts.forEach { p -> old.parts.firstOrNull { it.key == p.key }?.let { o -> p.bytes = o.bytes; p.count = o.count } } }
     // Apps: every installed app's size (its program, and its data when the usage access is on); the APK files are not apps
     val apps = installedApps(ctx)
     parts.first { it.key == "apps" }.also { it.bytes = apps.first; it.count = apps.second }
-    hiddenBytes(top).let { (hb, hc) -> parts.first { it.key == "hidden" }.also { it.bytes = hb; it.count = hc } }
+    hiddenBytes(top).let { (hb, hc) ->
+        val old = StatsCache.get(ctx)?.parts?.firstOrNull { it.key == "hidden" }
+        // an unreadable mount reads as no hidden files: the last good count stays
+        parts.first { it.key == "hidden" }.also { if (hc == 0 && old != null && old.count > 0) { it.bytes = old.bytes; it.count = old.count } else { it.bytes = hb; it.count = hc } }
+    }
     val other = (total - free - parts.sumOf { it.bytes }).coerceAtLeast(0L)
     return Stats(total, free, parts, other)
 }
@@ -275,7 +294,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         life.lifecycle.addObserver(obs); onDispose { life.lifecycle.removeObserver(obs) }
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { withContext(Dispatchers.IO) { FilesStatsWorker.schedule(ctx.applicationContext) } }
-    androidx.compose.runtime.LaunchedEffect(tick) { val n = withContext(Dispatchers.IO) { loadStats(ctx) }; StatsCache.put(ctx, n); stats = n; refreshing = false }
+    androidx.compose.runtime.LaunchedEffect(tick) { val n = withContext(Dispatchers.IO) { loadStats(ctx) }; StatsCache.put(ctx, n); stats = StatsCache.get(ctx) ?: n; refreshing = false }
     // the newest files on the phone first (a download shows at once), then the app's own recent list
     val recentFiles by produceState(remember { (RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).take(12) }, tick) {
         value = withContext(Dispatchers.IO) { (newestFiles(ctx) + RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).distinctBy { it.path }.take(12) }
