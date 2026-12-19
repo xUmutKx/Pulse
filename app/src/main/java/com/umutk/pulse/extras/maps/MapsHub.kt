@@ -58,6 +58,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -198,6 +200,9 @@ fun MapsHub(back: () -> Unit) {
     var leaveAt by remember { mutableStateOf<java.util.Calendar?>(null) }   // transit: when to leave (null: now)
     var avoidTolls by remember { mutableStateOf(sp.getBoolean("avoid_tolls", false)) }   // car: keep off toll roads
     var tools by remember { mutableStateOf(false) }   // the right side's tools button is open
+    // the buttons of the right side the person switched off (layers, rail, 3D, street, ruler, lines): kept on the phone
+    var hiddenBtns by remember { mutableStateOf(ctx.getSharedPreferences("maps", 0).getString("hidden_btns", "").orEmpty().split(',').filter { it.isNotBlank() }.toSet()) }
+    var btnDialog by remember { mutableStateOf(false) }
     val ovOn = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { MapOverlays.KINDS.forEach { put(it, sp.getBoolean("ov_$it", false)) } } }
     var airOn by remember { mutableStateOf(sp.getBoolean("air", false)) }   // air quality and pollen where the map is
     var reportTick by remember { mutableIntStateOf(0) }   // a mark of the person's own was added: the works layer is drawn again
@@ -809,7 +814,8 @@ fun MapsHub(back: () -> Unit) {
         // top: back, search and the results
         // its own method (MapsHub alone is over the JVM method size)
         Split {
-        Column(Modifier.fillMaxWidth().statusBarsPadding().padding(10.dp)) {
+        // above the controls on the right: the ⋮ menu opens over them, not under
+        Column(Modifier.fillMaxWidth().zIndex(5f).statusBarsPadding().padding(10.dp)) {
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
                 key(lanesTick) {
@@ -881,7 +887,10 @@ fun MapsHub(back: () -> Unit) {
                     Box(Modifier.size(40.dp).clickable { menu = !menu }, contentAlignment = Alignment.Center) { PIcon("more", ink, 20.dp) }
                 }
                 // ⋮: lines and buses, tonight's pharmacies, walking in 3D, the map's settings
-                if (menu) Column(Modifier.padding(top = 6.dp).align(Alignment.End).width(250.dp).clip(shape).background(glass).padding(vertical = 4.dp)) {
+                if (menu) Column(Modifier
+                    // it takes no room of its own (the line chips below the search stay where they are) and is drawn over them
+                    .layout { m, c -> val pl = m.measure(c); layout(pl.width, 0) { pl.place(0, 0) } }.zIndex(10f)
+                    .padding(top = 6.dp).align(Alignment.End).width(250.dp).clip(shape).background(Color(if (T.dark || amoled) 0xFF0B0B0C else 0xFFFFFFFF)).padding(vertical = 4.dp)) {
                     @Composable fun Item(glyph: @Composable () -> Unit, n: String, on: Boolean = false, click: () -> Unit) =
                         Row(Modifier.fillMaxWidth().clickable { menu = false; click() }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { glyph() }
@@ -932,6 +941,7 @@ fun MapsHub(back: () -> Unit) {
                     Item({ MapGlyph("card", ink, 20.dp) }, tr("Transit cards", "Ulaşım kartları"), cardsOpen) { cardsOpen = !cardsOpen; if (cardsOpen) { place = null; route = null } }
                     Item({ MapGlyph("ruler", ink, 20.dp) }, tr("Measure distance", "Mesafe ölç"), measuring) { measuring = !measuring; measure.clear(); if (measuring) { place = null; route = null; saveMsg = tr("Tap the map to add points", "Noktaları eklemek için haritaya dokun") } }
                     Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
+                    Item({ PIcon("settings", ink, 20.dp) }, tr("Map buttons", "Harita düğmeleri")) { btnDialog = true }
                 }
                 // one row for a found place, a recent place or a starred place — tapping it opens the place
                 @Composable fun PlaceRow(p: Place, iconKey: String, tint: Color, go: Boolean = false, onRemove: (() -> Unit)? = null) =
@@ -1020,22 +1030,22 @@ fun MapsHub(back: () -> Unit) {
                 Box(Modifier.size(40.dp).clip(shape).background(glass).then(if (on) Modifier.border(1.5.dp, T.accent, shape) else Modifier).clickable { click() },
                     contentAlignment = Alignment.Center) { mark() }
             if (tools) {
-                Mini(false, { tools = false; panel = "layers"; reloadSaved() }) { PIcon("layers", ink, 20.dp) }
-                Mini(rail, { rail = !rail; save() }) { MapGlyph("rail", if (rail) T.accent else ink, 20.dp) }
-                Mini(threeD, { threeD = !threeD; save() }) { MapGlyph("cube", if (threeD) T.accent else ink, 20.dp) }
+                if ("layers" !in hiddenBtns) Mini(false, { tools = false; panel = "layers"; reloadSaved() }) { PIcon("layers", ink, 20.dp) }
+                if ("rail" !in hiddenBtns) Mini(rail, { rail = !rail; save() }) { MapGlyph("rail", if (rail) T.accent else ink, 20.dp) }
+                if ("3d" !in hiddenBtns) Mini(threeD, { threeD = !threeD; save() }) { MapGlyph("cube", if (threeD) T.accent else ink, 20.dp) }
                 // the street as it looks from the ground, where the map is (or the chosen place): Google Maps' own Street View
-                Mini(street != null, {
+                if ("street" !in hiddenBtns) Mini(street != null, {
                     val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
                     tools = false
                     if (street != null) street = null else if (t != null && !MapStreet.openApp(ctx, t.first, t.second)) street = t
                 }) { MapGlyph("street", if (street != null) T.accent else ink, 20.dp) }
-                Mini(measuring, { measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null } }) { MapGlyph("ruler", if (measuring) T.accent else ink, 20.dp) }
+                if ("ruler" !in hiddenBtns) Mini(measuring, { measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null } }) { MapGlyph("ruler", if (measuring) T.accent else ink, 20.dp) }
             }
             Box(Modifier.align(Alignment.End).size(40.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
                 if (tools) PIcon("close", com.umutk.pulse.onAccent(T.accent), 18.dp) else MapGlyph("stack", ink, 20.dp)
             }
             // the lines and buses: their own button again, as before
-            Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
+            if ("bus" !in hiddenBtns) Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
                 .clickable { showBus = !showBus; tools = false }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
             // north up: only while the map is turned
             if (bearing != 0f) Fab("compass", null, true) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
@@ -1063,6 +1073,26 @@ fun MapsHub(back: () -> Unit) {
             Text(if (measure.size < 2) tr("Tap to add points", "Nokta eklemek için dokun") else MapNav.distText(total), color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 10.dp))
             if (measure.isNotEmpty()) Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measure.removeAt(measure.size - 1) }, contentAlignment = Alignment.Center) { PIcon("undo", ink, 20.dp) }
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measuring = false; measure.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+        }
+        if (btnDialog) androidx.compose.ui.window.Dialog({ btnDialog = false }) {
+            Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(vertical = 8.dp)) {
+                listOf(
+                    Triple("layers", tr("Layers", "Katmanlar"), "layers"), Triple("rail", tr("Rail", "Raylı sistem"), "rail"), Triple("3d", "3D", "cube"),
+                    Triple("street", tr("Street view", "Sokak görünümü"), "street"), Triple("ruler", tr("Measure", "Mesafe ölç"), "ruler"), Triple("bus", tr("Lines and buses", "Hatlar ve otobüsler"), "bus"),
+                ).forEach { (k, name, ic) ->
+                    Row(Modifier.fillMaxWidth().clickable {
+                        hiddenBtns = if (k in hiddenBtns) hiddenBtns - k else hiddenBtns + k
+                        ctx.getSharedPreferences("maps", 0).edit().putString("hidden_btns", hiddenBtns.joinToString(",")).apply()
+                    }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { when (ic) { "layers" -> PIcon("layers", ink, 20.dp); "bus" -> BusGlyph(size = 20.dp); else -> MapGlyph(ic, ink, 20.dp) } }
+                        Text(name, color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                        PSwitch(k !in hiddenBtns, { on ->
+                            hiddenBtns = if (on) hiddenBtns - k else hiddenBtns + k
+                            ctx.getSharedPreferences("maps", 0).edit().putString("hidden_btns", hiddenBtns.joinToString(",")).apply()
+                        })
+                    }
+                }
+            }
         }
         if (walking) WalkStick(map, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = if (place != null) 210.dp else 28.dp))
 
