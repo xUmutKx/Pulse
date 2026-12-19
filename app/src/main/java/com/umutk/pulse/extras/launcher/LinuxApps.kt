@@ -495,7 +495,6 @@ private fun Graph(series: List<List<Float>>, colors: List<Color>, top: Float) {
 @Composable
 internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
     if (look.id == "linuxmint") { MintDesktopIcons(iconDp); return }
-    if (isDebGnome(look.id)) return // GNOME as Debian ships it keeps the desktop empty
     val ctx = LocalContext.current
     val items = remember(look.id) {
         listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) + LinuxApps.entries(look.id, deskOnly = true)
