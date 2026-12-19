@@ -79,7 +79,7 @@ object WidgetAccent {
         if (t.id == "material" && p.getBoolean("dynamic", true) && android.os.Build.VERSION.SDK_INT >= 31) return androidx.core.content.ContextCompat.getColor(c, android.R.color.system_accent1_200)
         // same rule as Look.accent: only Material, tab-less and the two Windows 10/11 themes take the picked swatch
         val swatch = t.material || !t.tabs || t.id == "win10" || t.id == "win11"
-        return (if (swatch) accentsFor(t.material).getOrNull(p.getInt("accent2", -1)) ?: t.accent else t.accent).toArgb()
+        return (if (swatch) accentsFor(t.material).getOrNull(p.getInt("accent2", -1).let { i -> if (t.material) (if (i in 0..99) i else -1) else (if (i >= 100) i - 100 else -1) }) ?: t.accent else t.accent).toArgb()
     }
 
     /** The widget's own accent, or 0 when it follows the app. */
