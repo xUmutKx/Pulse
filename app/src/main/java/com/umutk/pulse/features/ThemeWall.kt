@@ -121,7 +121,8 @@ fun themeWallBitmap(lookId: String): androidx.compose.ui.graphics.ImageBitmap? {
     // a downloaded pack of higher-quality wallpapers takes the place of the small stock picture (the picture is decoded again when one is installed)
     val packs by com.umutk.pulse.extras.store.StoreInstaller.rev.collectAsState()
     return remember(uri, res, packs) {
-        runCatching {
+        val key = "$uri|$res|$packs|$orient"
+        FullWalls.get(key) ?: runCatching {
             // decoded at its own size: only a picture at least twice the screen's long side is made smaller (a fixed half-size decode left it blurry and
             // stretched on a tablet in landscape, where the screen is wider than the phone's)
             val hd = res?.let { r -> com.umutk.pulse.extras.store.HdWalls.file(ctx, r) }
@@ -135,9 +136,12 @@ fun themeWallBitmap(lookId: String): androidx.compose.ui.graphics.ImageBitmap? {
             val opts = BitmapFactory.Options().apply { inSampleSize = step }
             if (uri != null) ctx.contentResolver.openInputStream(Uri.parse(uri))?.use { BitmapFactory.decodeStream(it, null, opts) }
             else if (hd != null) BitmapFactory.decodeFile(hd.path, opts) else res?.let { r -> BitmapFactory.decodeResource(ctx.resources, r, opts) }
-        }.getOrNull()?.asImageBitmap()
+        }.getOrNull()?.asImageBitmap()?.also { FullWalls.put(key, it) }
     }
 }
+
+/** The last full-size look pictures, so switching looks back and forth or reopening a screen does not read the picture again. */
+private object FullWalls : android.util.LruCache<String, androidx.compose.ui.graphics.ImageBitmap>(2)
 
 /** A look's wallpaper, drawn with the position and zoom from the editor. Draws nothing for looks without a picture. */
 @Composable
