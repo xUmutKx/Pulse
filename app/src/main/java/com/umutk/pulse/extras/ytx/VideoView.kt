@@ -257,11 +257,15 @@ fun VideoContent(
     val fullscreenControlsScrub = fullscreen && !portraitEdgeScrub
     val scrubbing = state.scrubDragging
     val scrubPreviewMs = state.scrubPreviewMs
-    val zoomState = rememberTransformableState { zoomChange, _, _ ->
+    val zoomState = rememberTransformableState { zoomChange, panChange, _ ->
         if (interactive) {
-            state.videoZoom = (state.videoZoom * zoomChange).coerceIn(1f, MAX_VIDEO_ZOOM)
+            state.videoZoom = (state.videoZoom * zoomChange).coerceIn(MIN_VIDEO_ZOOM, MAX_VIDEO_ZOOM)
+            // moving the picture sideways while zoomed in (zoomed out it sits in the middle)
+            if (state.videoZoom > 1.02f) { state.videoPanX += panChange.x; state.videoPanY += panChange.y } else { state.videoPanX = 0f; state.videoPanY = 0f }
         }
     }
+    // the zoom never stays after leaving full screen / the open player (it used to come back broken on the next open)
+    LaunchedEffect(fullscreen, interactive) { state.videoZoom = 1f; state.videoPanX = 0f; state.videoPanY = 0f }
     LaunchedEffect(state.current?.id) {
         state.current?.id?.let { ScrubStoryboards.preload(it) }
     }
@@ -500,7 +504,7 @@ fun VideoContent(
                 val inSeekWindow = seekWindow?.isActive == true
                 seekWindow?.cancel()
                 if (side == 0) {
-                    if (state.videoZoom > 1.05f) {
+                    if (kotlin.math.abs(state.videoZoom - 1f) > 0.05f) {
                         state.resetZoom()
                     } else {
                         toggleControls()
@@ -535,6 +539,9 @@ fun VideoContent(
                         val n = nudge.value
                         translationX = burstSide * 5.dp.toPx() * n
                         val z = state.videoZoom
+                        val lim = z.coerceAtLeast(1f)
+                        val mx = size.width * (lim - 1f) / 2f; val my = size.height * (lim - 1f) / 2f
+                        translationX += state.videoPanX.coerceIn(-mx, mx); translationY = state.videoPanY.coerceIn(-my, my)
                         scaleX = (1f + 0.03f * n) * z
                         scaleY = (1f + 0.03f * n) * z
                     },
@@ -558,7 +565,7 @@ fun VideoContent(
         }
         var showZoomPill by remember { mutableStateOf(false) }
         LaunchedEffect(state.videoZoom) {
-            if (state.videoZoom > 1.05f) {
+            if (kotlin.math.abs(state.videoZoom - 1f) > 0.05f) {
                 showZoomPill = true
                 delay(2_000)
                 showZoomPill = false
@@ -571,7 +578,7 @@ fun VideoContent(
             animationSpec = tween(300),
             label = "zoomPillAlpha"
         )
-        if (state.videoZoom > 1.05f && zoomAlpha > 0f) {
+        if (kotlin.math.abs(state.videoZoom - 1f) > 0.05f && zoomAlpha > 0f) {
             Box(
                 Modifier
                     .align(Alignment.TopCenter)
@@ -1165,6 +1172,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FullscreenSuggestions(st
 }
 
 internal const val MAX_VIDEO_ZOOM = 5f
+internal const val MIN_VIDEO_ZOOM = 0.4f
 
 internal fun videoZoomAfterSwipe(startZoom: Float, upwardPixels: Float, heightPx: Float): Float {
     if (heightPx <= 0f) return startZoom.coerceIn(1f, MAX_VIDEO_ZOOM)

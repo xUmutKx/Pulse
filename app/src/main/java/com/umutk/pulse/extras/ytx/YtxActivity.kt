@@ -712,7 +712,7 @@ fun YtxTubeApp() {
         val stageTopPx = with(density) {
             WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx()
         }
-        val isLiquidMini = player.isMusicMode || MiniPlayerSettings.useLiquidMiniPlayer
+        val isLiquidMini = true
         val geometry = remember(constraints.maxWidth, constraints.maxHeight, stackBottom, density, stageAspect, stageTopPx, miniOffsetX, miniOffsetY, isLiquidMini) {
             with(density) {
                 val w = constraints.maxWidth.toFloat()
@@ -978,7 +978,7 @@ fun YtxTubeApp() {
             LaunchedEffect(player.current?.id) { dismiss.snapTo(0f) }
             val dismissDistance = with(density) { 56.dp.toPx() }
 
-            if (player.isMusicMode || MiniPlayerSettings.useLiquidMiniPlayer) {
+            run {
                 LiquidMiniPlayer(
                     player,
                     onExpand = { player.expanded = true },
@@ -1016,65 +1016,6 @@ fun YtxTubeApp() {
                                 }
                             },
                         ),
-                )
-            } else {
-                val cardWidthPx = with(density) { 200.dp.toPx() }
-                val screenW = constraints.maxWidth.toFloat()
-                val screenH = constraints.maxHeight.toFloat()
-                MiniPlayer(
-                    state = player,
-                    onExpand = { player.expanded = true },
-                    showVideo = !showPlayer && !showFullscreen,
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset { IntOffset(miniOffsetX.roundToInt(), miniOffsetY.roundToInt()) }
-                        .padding(start = 16.dp, end = 16.dp, bottom = navTop + MiniGap)
-                        .widthIn(max = 200.dp)
-                        .pointerInput(Unit) {
-                            // the small window moves freely and elastically: it follows the finger (a little past the edges, with resistance), and on release it springs to
-                            // the nearest side of the screen and back inside the top and bottom (it was held rigidly between hard limits)
-                            val minX = -(screenW - cardWidthPx - 32.dp.toPx()); val maxX = 0f
-                            val minY = -(screenH - 240.dp.toPx()); val maxY = 80.dp.toPx()
-                            fun rub(v: Float, lo: Float, hi: Float): Float = if (v < lo) lo + (v - lo) * .35f else if (v > hi) hi + (v - hi) * .35f else v
-                            // thrown, it goes on with the finger's speed and slows down by friction (momentum), then comes back inside the screen if it went past an edge
-                            val vt = androidx.compose.ui.input.pointer.util.VelocityTracker()
-                            var sum = androidx.compose.ui.geometry.Offset.Zero
-                            detectDragGestures(
-                                onDragStart = { vt.resetTracking(); sum = androidx.compose.ui.geometry.Offset.Zero },
-                                onDragEnd = {
-                                    val vel = vt.calculateVelocity()
-                                    scope.launch {
-                                        val decay = androidx.compose.animation.core.exponentialDecay<Float>(frictionMultiplier = 1.6f)
-                                        val jx = launch {
-                                            androidx.compose.animation.core.AnimationState(miniOffsetX, vel.x.coerceIn(-8000f, 8000f)).animateDecay(decay) {
-                                                miniOffsetX = value.coerceIn(minX, maxX); if (value < minX || value > maxX) cancelAnimation()
-                                            }
-                                        }
-                                        val jy = launch {
-                                            androidx.compose.animation.core.AnimationState(miniOffsetY, vel.y.coerceIn(-8000f, 8000f)).animateDecay(decay) {
-                                                miniOffsetY = value.coerceIn(minY, 0f); if (value < minY || value > 0f) cancelAnimation()
-                                            }
-                                        }
-                                        jx.join(); jy.join()
-                                        launch { androidx.compose.animation.core.animate(miniOffsetX, miniOffsetX.coerceIn(minX, maxX), animationSpec = androidx.compose.animation.core.spring(.62f, androidx.compose.animation.core.Spring.StiffnessMediumLow)) { v, _ -> miniOffsetX = v } }
-                                        launch { androidx.compose.animation.core.animate(miniOffsetY, miniOffsetY.coerceIn(minY, 0f), animationSpec = androidx.compose.animation.core.spring(.62f, androidx.compose.animation.core.Spring.StiffnessMediumLow)) { v, _ -> miniOffsetY = v } }
-                                    }
-                                },
-                            ) { change, dragAmount ->
-                                change.consume()
-                                sum += dragAmount
-                                vt.addPosition(change.uptimeMillis, sum)
-                                // past an edge only part of the finger's move counts, so the window stretches away from it
-                                val dx = if ((miniOffsetX <= minX && dragAmount.x < 0) || (miniOffsetX >= maxX && dragAmount.x > 0)) dragAmount.x * .35f else dragAmount.x
-                                val dy = if ((miniOffsetY <= minY && dragAmount.y < 0) || (miniOffsetY >= maxY && dragAmount.y > 0)) dragAmount.y * .35f else dragAmount.y
-                                miniOffsetX = rub(miniOffsetX + dx, minX - 60.dp.toPx(), maxX + 60.dp.toPx())
-                                miniOffsetY = rub(miniOffsetY + dy, minY - 60.dp.toPx(), maxY + 40.dp.toPx())
-                            }
-                        }
-                        .graphicsLayer {
-                            translationY = dismiss.value
-                            alpha = (if (showPlayer) 0f else 1f) * (1f - (dismiss.value / (dismissDistance * 1.6f)).coerceIn(0f, 1f))
-                        },
                 )
             }
         }

@@ -893,32 +893,7 @@ private fun GeneralModificationContent(context: Context) {
 
         HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
 
-        SettingsSwitchRow(
-            title = I18n.t("enable_liquid_mini_player", "Enable Liquid Mini Player"),
-            subtitle = I18n.t("enable_liquid_mini_player_sub", "Use classic bottom bar miniplayer instead of floating draggable player"),
-            checked = MiniPlayerSettings.useLiquidMiniPlayer,
-            onCheckedChange = { MiniPlayerSettings.set(it) },
-        )
-
         HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
-
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = I18n.t("sponsorblock", "SponsorBlock"),
-            fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp,
-            color = c.onSurface,
-        )
-        Spacer(Modifier.height(1.dp))
-        SettingsSwitchRow(
-            title = I18n.t("auto_skip_segments", "Automatically skip segments"),
-            subtitle = I18n.t("auto_skip_sub", "Choose what happens for each type"),
-            checked = SponsorBlock.enabled,
-            onCheckedChange = SponsorBlock::updateEnabled,
-        )
-
-        if (SponsorBlock.enabled) {
-            HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
             Column(modifier = Modifier.padding(vertical = 6.dp)) {
                 SponsorBlock.Category.entries.forEach { category ->
                     val current = SponsorBlock.actionFor(category)

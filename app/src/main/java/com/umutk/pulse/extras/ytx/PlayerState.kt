@@ -114,7 +114,9 @@ class PlayerState(private val scope: CoroutineScope) {
     var videoZoom by mutableFloatStateOf(1f)
     var zoomToFill by mutableStateOf(false)
 
-    fun resetZoom() { videoZoom = 1f; zoomToFill = false }
+    var videoPanX by mutableFloatStateOf(0f)
+    var videoPanY by mutableFloatStateOf(0f)
+    fun resetZoom() { videoZoom = 1f; videoPanX = 0f; videoPanY = 0f; zoomToFill = false }
 
     fun toggleZoomToFill() {
         zoomToFill = !zoomToFill
@@ -429,7 +431,7 @@ class PlayerState(private val scope: CoroutineScope) {
         audioOptions = emptyList()
         captionText = null
         speedPanelOpen = false
-        videoZoom = 1f
+        videoZoom = 1f; videoPanX = 0f; videoPanY = 0f
         portraitFullscreen = false
         if (item.localUri != null) {
 
