@@ -158,6 +158,8 @@ fun MapsHub(back: () -> Unit) {
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
     var follow by remember { mutableStateOf(false) }
+    // while navigating, a hand on the map lets go of the camera: it stays where the person put it until the centre button is pressed
+    var navFree by remember { mutableStateOf(false) }
     var locOn by remember { mutableStateOf(0) } // bumped when location is switched on here, so the listeners start again
     var hasLoc by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
     val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> hasLoc = r.values.any { it }; if (hasLoc) follow = true }
@@ -299,7 +301,7 @@ fun MapsHub(back: () -> Unit) {
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
                 .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size >= 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
                 .zoom(if (here != null) 16.5 else last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 50.0 else 0.0).build()))
-            m.addOnCameraMoveStartedListener { reason -> moving[0] = true; if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) follow = false }
+            m.addOnCameraMoveStartedListener { reason -> moving[0] = true; if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) { follow = false; navFree = true } }
             m.addOnCameraIdleListener {
                 moving[0] = false
                 val c = m.cameraPosition; bearing = c.bearing.toFloat()
@@ -696,10 +698,11 @@ fun MapsHub(back: () -> Unit) {
     }
 
     // following the person, and the navigation's turns, voice and re-routing
+    LaunchedEffect(navigating) { navFree = false }
     LaunchedEffect(me, follow, navigating) {
         val loc = me ?: return@LaunchedEffect
         val m = map ?: return@LaunchedEffect
-        if (follow || navigating) {
+        if (follow || (navigating && !navFree)) {
             val cp = CameraPosition.Builder()
                 .target(LatLng(loc.latitude, loc.longitude))
                 .zoom(if (navigating) 17.5 else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
@@ -1040,7 +1043,7 @@ fun MapsHub(back: () -> Unit) {
             Fab("myLocation", null, follow) {
                 if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
-                    follow = true
+                    follow = true; navFree = false
                     // location switched off on the phone: with root it is turned on here, otherwise the phone's location page opens
                     val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
                     if (android.os.Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled) scope.launch {
@@ -1340,6 +1343,9 @@ fun MapsHub(back: () -> Unit) {
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { routeTo(p) }
+                        // the route starts at the person by default; this one picks another place on the map to start from
+                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (startPlace != null) T.accent.copy(alpha = .22f) else ink.copy(alpha = .08f)).clickable { pick("start", p) },
+                            contentAlignment = Alignment.Center) { PIcon("location", if (startPlace != null) T.accent else ink.copy(alpha = .85f), 22.dp) }
                         if (r != null) PButton(tr("Start", "Başlat"), Modifier.weight(1f)) {
                             navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) }
                             r.steps.firstOrNull()?.let { say(it.text) }
@@ -1576,6 +1582,9 @@ fun MapsHub(back: () -> Unit) {
         if (ovOn["assembly"] == true && place == null && route == null && !showPharm && !showBus) {
             val from = me?.let { it.latitude to it.longitude } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
             val near = remember(idleTick, from?.first?.times(2000)?.toInt()) { from?.let { MapOverlays.nearest("assembly", it.first, it.second) } }
+            // navigating with the map let go: one button, bottom left, brings the camera back to the person
+            if (navigating && navFree) Box(Modifier.align(Alignment.BottomStart).padding(start = 16.dp, bottom = 170.dp).size(48.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color(0xFF12A150))
+                .clickable { navFree = false; follow = true }, contentAlignment = Alignment.Center) { PIcon("location", Color.White, 24.dp) }
             if (near != null) Row(Modifier.align(Alignment.BottomCenter).padding(bottom = 28.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xFF12A150))
                 .clickable { val t = Place(near.first.name, tr("Assembly area", "Toplanma alanı"), near.first.lat, near.first.lon); profile = "foot"; place = t; route = null; follow = false; routeTo(t) }
                 .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
