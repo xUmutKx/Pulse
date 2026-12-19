@@ -206,6 +206,13 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var ntfyBusy by remember { mutableStateOf(false) }
+    // no UnifiedPush distributor on the phone: ntfy (small, downloaded here, not bundled) is fetched and offered for install once
+    LaunchedEffect(Unit) {
+        val pr = ctx.getSharedPreferences("p", Context.MODE_PRIVATE)
+        if (PushNoGoogle.distributors(ctx).isEmpty() && !PushNoGoogle.installed(ctx, "io.heckel.ntfy") && !pr.getBoolean("ntfy_auto", false)) {
+            pr.edit().putBoolean("ntfy_auto", true).apply(); ntfyBusy = true; installNtfy(ctx); ntfyBusy = false
+        }
+    }
     var apps by remember { mutableStateOf<List<PushNoGoogle.AppPush>?>(null) }
     var note by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }

@@ -351,8 +351,8 @@ private fun GoogleSignIn(drive: Boolean, onDismiss: () -> Unit, onDone: (String)
                     val s = settings
                     s.javaScriptEnabled = true; s.domStorageEnabled = true
                     s.javaScriptCanOpenWindowsAutomatically = true; s.useWideViewPort = true; s.loadWithOverviewMode = true
-                    val chrome = Regex("""Chrome/[\d.]+""").find(android.webkit.WebSettings.getDefaultUserAgent(cx))?.value ?: "Chrome/131.0.0.0"
-                    s.userAgentString = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) $chrome Mobile Safari/537.36"
+                    // the phone's own web view agent with only the "; wv" taken out (as YTX's sign-in, which Google accepts): an invented device name did not match the web view's real client hints
+                    s.userAgentString = android.webkit.WebSettings.getDefaultUserAgent(cx).replace("; wv", "")
                     runCatching {
                         if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST))
                             androidx.webkit.WebSettingsCompat.setRequestedWithHeaderOriginAllowList(s, emptySet())
@@ -374,7 +374,8 @@ private fun GoogleSignIn(drive: Boolean, onDismiss: () -> Unit, onDone: (String)
                             view?.evaluateJavascript("(function(){return !!(window.WIZ_global_data && window.WIZ_global_data.SNlM0e);})();") { ok -> if (ok == "true") finish() }
                         }
                     }
-                    loadUrl(target)
+                    // through Google's own sign-in page, which sends on to the site once signed in (a signed-in Pulse goes straight through)
+                    loadUrl("https://accounts.google.com/ServiceLogin?hl=en&prompt=select_account&continue=" + java.net.URLEncoder.encode(target, "UTF-8"))
                 }
             }, Modifier.fillMaxSize(), onRelease = { it.destroy() })
         }
