@@ -2,6 +2,7 @@ package com.umutk.pulse.extras.launcher
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.setValue
@@ -67,7 +68,21 @@ fun ClockHeader(modifier: Modifier) {
     val now by produceStateVisible(System.currentTimeMillis()) { while (true) { delay(1000); value = System.currentTimeMillis() } }
     val d = Date(now)
     val edge = LocalLauncherEdge.current
-    Column(modifier.padding(horizontal = maxOf(20.dp, edge), vertical = 12.dp)) {
+    val gctx = androidx.compose.ui.platform.LocalContext.current
+    Column(modifier.pointerInput(Unit) {
+        // a drag on the clock: up, down, left or right (each a setting)
+        var sx = 0f; var sy = 0f
+        detectDragGestures(onDragStart = { sx = 0f; sy = 0f }, onDragEnd = {
+            val key = when {
+                sy < -80f && kotlin.math.abs(sy) > kotlin.math.abs(sx) -> "clock_up"
+                sy > 80f && kotlin.math.abs(sy) > kotlin.math.abs(sx) -> "clock_down"
+                sx < -80f -> "clock_left"
+                sx > 80f -> "clock_right"
+                else -> null
+            }
+            if (key != null) runGesture(gctx, gxAction(key))
+        }) { _, d -> sx += d.x; sy += d.y }
+    }.padding(horizontal = maxOf(20.dp, edge), vertical = 12.dp)) {
         Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(d), color = T.text, fontSize = 44.sp, fontWeight = FontWeight.Light)
         Text(SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(d), color = T.text, fontSize = 14.sp)
         // "At a glance": the next alarm, the next event of the calendar and the battery, in one quiet line
@@ -168,6 +183,32 @@ fun Modifier.homeLongPress(onLong: () -> Unit): Modifier = composed {
             }
         }
         .pointerInput(Unit) {
+            // three fingers moving the same way: a swipe up, down, left or right (each a setting)
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                var m0: androidx.compose.ui.geometry.Offset? = null; var done = false
+                do {
+                    val ev = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    val ps = ev.changes.filter { it.pressed }
+                    if (ps.size >= 3 && !done) {
+                        val mid = ps.map { it.position }.reduce { a, b -> a + b } / ps.size.toFloat()
+                        val s = m0
+                        if (s == null) m0 = mid else {
+                            val dx = mid.x - s.x; val dy = mid.y - s.y
+                            val key = when {
+                                dy < -140f && kotlin.math.abs(dy) > kotlin.math.abs(dx) -> "tri_up"
+                                dy > 140f && kotlin.math.abs(dy) > kotlin.math.abs(dx) -> "tri_down"
+                                dx < -140f -> "tri_left"
+                                dx > 140f -> "tri_right"
+                                else -> null
+                            }
+                            if (key != null && gxAction(key) != "none") { done = true; ps.forEach { it.consume() }; runGesture(ctx, gxAction(key)) }
+                        }
+                    }
+                } while (ev.changes.any { it.pressed })
+            }
+        }
+        .pointerInput(Unit) {
             // a long swipe on the home: down opens the notification shade, up opens the apps list (each is a setting)
             var total = 0f
             detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = {
@@ -188,6 +229,8 @@ fun runGesture(ctx: Context, key: String) {
         "news" -> LauncherSession.newsOpen = true
         "search" -> LauncherSession.searchOpen = true
         "settings" -> openLauncherSettings(ctx)
+        "bigger" -> { LauncherPrefs.drawerColumns = (LauncherPrefs.drawerColumns - 1).coerceAtLeast(3); LauncherPrefs.save(ctx) }
+        "smaller" -> { LauncherPrefs.drawerColumns = (LauncherPrefs.drawerColumns + 1).coerceAtMost(8); LauncherPrefs.save(ctx) }
     }
 }
 

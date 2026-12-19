@@ -1081,6 +1081,21 @@ class PlayerState(private val scope: CoroutineScope) {
     }
 
 
+    private var autoRetries = 0
+    private var autoRetryId: String? = null
+    private fun autoRetry(id: String?): Boolean {
+        if (id == null) return false
+        if (autoRetryId != id) { autoRetryId = id; autoRetries = 0 }
+        if (autoRetries >= 4) return false
+        autoRetries++
+        val n = autoRetries
+        isBuffering = true
+        scope.launch {
+            delay(900L * n)
+            if (current?.id == id) retry()
+        }
+        return true
+    }
     fun retry() = current?.let { item -> StreamCache.invalidate(item.id); SourceFallback.reset(item.id); current = null; open(item) }
 
     fun togglePlay() {
@@ -1382,6 +1397,9 @@ class PlayerState(private val scope: CoroutineScope) {
         override fun onRenderedFirstFrame() {
             Log.i("YTXTubeTime", "first frame +${android.os.SystemClock.elapsedRealtime() - openedAt}ms")
             firstFrameRendered = true
+            // it plays: an error shown a moment ago goes, and the next trouble starts its tries again
+            autoRetries = 0
+            if (error != null) error = null
         }
 
         override fun onPlayerError(e: PlaybackException) {
@@ -1391,6 +1409,11 @@ class PlayerState(private val scope: CoroutineScope) {
             if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS && StreamRecovery.recovering == current?.id) return
             // first another source; the error only when every one failed
             if (current?.id != null && controller?.currentMediaItem?.mediaId == current?.id && trySwitchSource("player error ${e.errorCodeName}")) return
+            // a refused stream or a lost connection: tried again by itself a few times (a pause longer each time) before the message is shown
+            if (e.errorCode == PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS || e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED ||
+                e.errorCode == PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT || e.errorCode == PlaybackException.ERROR_CODE_IO_UNSPECIFIED) {
+                if (autoRetry(current?.id)) return
+            }
             error = when (e.errorCode) {
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED,
                 PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT -> "Lost the connection. Check your network and try again."

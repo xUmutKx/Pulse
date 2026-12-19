@@ -364,6 +364,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("apps", tr("YTX", "YTX"), listOf(
         tr("The small player drags smoothly and keeps its momentum; pulling the video down to it is easier.", "Küçük oynatıcı akıcı sürükleniyor ve momentum koruyor; videoyu ona çekmek daha kolay."),
         tr("Zoom resets on leaving full screen, can be moved sideways and made smaller.", "Tam ekrandan çıkınca zoom sıfırlanır, yana kaydırılır ve küçültülebilir."),
+        tr("A refused stream or a dropped connection is tried again by itself; the message goes when the video plays.", "Reddedilen akış ya da kopan bağlantı kendiliğinden yeniden denenir; video oynayınca mesaj kalkar."),
     )),
     Triple("apps", tr("Terminal", "Terminal"), listOf(
         tr("Ctrl+A selects and copies all the text.", "Ctrl+A tüm metni seçip kopyalar."),
@@ -382,6 +383,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("image", tr("Launcher", "Launcher"), listOf(
         tr("The picked accent colour stays right in every look; the theme list is lighter.", "Seçilen vurgu rengi her temada doğru; tema listesi daha hafif."),
+        tr("New gestures: three fingers, dragging the clock; pinch can make icons bigger or smaller.", "Yeni hareketler: üç parmak, saati sürükleme; kıstırma ikonları büyütüp küçültebilir."),
         tr("Kali log-out window, Undercover mode; movable, renamable Linux desktop icons.", "Kali oturum kapatma penceresi, Undercover modu; taşınır, adı değişir Linux masaüstü simgeleri."),
     )),
     Triple("apps", tr("Keyboard", "Klavye"), listOf(
