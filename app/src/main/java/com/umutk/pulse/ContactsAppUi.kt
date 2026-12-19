@@ -1343,6 +1343,7 @@ private fun CtWaDialog(busy: Boolean, step: CtWaStep, log: List<Pair<String, Int
                     "root" -> Text(ctr("Root access is needed to read WhatsApp's pictures.", "WhatsApp resimlerini okumak için root gerekli."), color = T.text)
                     "whatsapp" -> Text(ctr("WhatsApp is not installed.", "WhatsApp yüklü değil."), color = T.text)
                     "none" -> Text(ctr("No profile pictures found in WhatsApp.", "WhatsApp'ta profil resmi bulunamadı."), color = T.text)
+                    "fail" -> Text(ctr("The contacts could not be read. Try again.", "Kişiler okunamadı. Tekrar dene."), color = T.text)
                     else -> {
                         val lines = listOf(
                             res.added to ctr("added", "eklendi"), res.replaced to ctr("replaced", "değiştirildi"),

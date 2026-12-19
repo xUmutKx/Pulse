@@ -142,7 +142,11 @@ internal fun ctWaInstalled(ctx: Context): Boolean = waApps.any { runCatching { c
  * Puts WhatsApp profile pictures on the matching contacts. [replace] false: only contacts without a photo get one;
  * true: matched contacts get WhatsApp's picture even when they had a photo. [progress] gets (done, total) while writing.
  */
-internal fun ctWaPhotos(ctx: Context, replace: Boolean, progress: (CtWaStep) -> Unit = {}): CtWaResult {
+/** A query that fails on some phone must show an error, not close the app. */
+internal fun ctWaPhotos(ctx: Context, replace: Boolean, progress: (CtWaStep) -> Unit = {}): CtWaResult =
+    try { ctWaPhotosRun(ctx, replace, progress) } catch (e: Throwable) { CtWaResult(error = "fail") }
+
+private fun ctWaPhotosRun(ctx: Context, replace: Boolean, progress: (CtWaStep) -> Unit): CtWaResult {
     val apps = waApps.filter { runCatching { ctx.packageManager.getPackageInfo(it, 0) }.isSuccess }
     if (apps.isEmpty()) return CtWaResult(error = "whatsapp")
     if (Shell.root != true && !Shell.detectRoot()) return CtWaResult(error = "root")
@@ -179,12 +183,13 @@ internal fun ctWaPhotos(ctx: Context, replace: Boolean, progress: (CtWaStep) -> 
     // raw contacts a photo may go into: not another app's copy, not read-only; the phone's own account first, a SIM last
     class Raw(val id: Long, val type: String)
     val raws = HashMap<Long, MutableList<Raw>>(); val rawToContact = HashMap<Long, Long>()
-    r.query(CC.RawContacts.CONTENT_URI, arrayOf(CC.RawContacts._ID, CC.RawContacts.CONTACT_ID, CC.RawContacts.ACCOUNT_TYPE, CC.RawContacts.RAW_CONTACT_IS_READ_ONLY),
+    r.query(CC.RawContacts.CONTENT_URI, arrayOf(CC.RawContacts._ID, CC.RawContacts.CONTACT_ID, CC.RawContacts.ACCOUNT_TYPE),
         "${CC.RawContacts.DELETED}=0", null, null)?.use { c ->
         while (c.moveToNext()) {
             val id = c.getLong(0); val cid = c.getLong(1); val t = (c.getString(2) ?: "").lowercase(Locale.ROOT)
             rawToContact[id] = cid
-            if (ctMessengerAccounts.any { t.contains(it) } || (!c.isNull(3) && c.getInt(3) == 1)) continue
+            // (RAW_CONTACT_IS_READ_ONLY is a column of the data view, not of raw contacts: asking raw contacts for it crashed with "Invalid column")
+            if (ctMessengerAccounts.any { t.contains(it) }) continue
             raws.getOrPut(cid) { ArrayList() }.add(Raw(id, t))
         }
     }
