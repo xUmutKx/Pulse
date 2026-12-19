@@ -6,7 +6,7 @@ package com.umutk.pulse.extras.maps
  * end stop, nothing in brackets, long stop names cut to their first words, and never more than about a dozen words.
  */
 object MapVoice {
-    private const val MAX_WORDS = 13
+    private const val MAX_WORDS = 18
 
     fun short(text: String): String {
         var t = text.trim()
@@ -19,10 +19,10 @@ object MapVoice {
         t = t.replace(Regex("\\s+[^;,]*\\s+yönü(nde)?([;,])", RegexOption.IGNORE_CASE), "$2")
         t = t.replace(";", ",")
         // stop names cut to their first two words ("Tekirdağ Namık Kemal Üniversitesi Veteriner Fakültesi" → "Tekirdağ Namık")
-        t = t.replace(Regex("(get off at|to|at)\\s+([^,]+)", RegexOption.IGNORE_CASE)) { m -> m.groupValues[1] + " " + firstWords(m.groupValues[2], 3) }
+        t = t.replace(Regex("(get off at|to|at)\\s+([^,]+)", RegexOption.IGNORE_CASE)) { m -> m.groupValues[1] + " " + firstWords(m.groupValues[2], 6) }
         t = t.replace(Regex("([^,]+?)\\s+(durağında in|durağına|'de in|'da in)", RegexOption.IGNORE_CASE)) { m ->
             val lead = m.groupValues[1]; val head = lead.substringBeforeLast(", ", ""); val name = lead.substringAfterLast(", ")
-            (if (head.isNotEmpty()) "$head, " else "") + firstWords(name, 3) + " " + m.groupValues[2]
+            (if (head.isNotEmpty()) "$head, " else "") + firstWords(name, 6) + " " + m.groupValues[2]
         }
         t = t.replace(Regex("\\s{2,}"), " ").replace(Regex("\\s+,"), ",").trim().trimEnd(',', ';')
         val words = t.split(' ')

@@ -127,7 +127,7 @@ object Operators {
 object OpLogos {
     private val mem = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
     private fun dir(c: android.content.Context) = java.io.File(c.filesDir, "op_logos").apply { mkdirs() }
-    private fun key(op: Operators.Op) = op.id.replace(Regex("[^A-Za-z0-9_]"), "_")
+    private fun key(op: Operators.Op) = op.id.replace(Regex("[^A-Za-z0-9_]"), "_") + "_v2"
 
     fun cached(c: android.content.Context, op: Operators.Op): Bitmap? {
         mem[op.id]?.let { return it }
@@ -156,13 +156,26 @@ object OpLogos {
         return try { con.inputStream.bufferedReader().readText() } finally { con.disconnect() }
     }
 
-    private fun logoFor(title: String): Bitmap? {
+    /** A title on Turkish Wikipedia, else on English Wikipedia, else a Wikidata search by name: the item's id, or null. */
+    private fun itemOf(title: String): String? {
         val enc = java.net.URLEncoder.encode(title, "UTF-8")
-        val wp = org.json.JSONObject(get("https://tr.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageprops&ppprop=wikibase_item&titles=$enc"))
-        val pages = wp.optJSONObject("query")?.optJSONObject("pages") ?: return null
-        val qid = pages.keys().asSequence().mapNotNull { pages.optJSONObject(it)?.optJSONObject("pageprops")?.optString("wikibase_item") }.firstOrNull { it.isNotBlank() } ?: return null
-        val wd = org.json.JSONObject(get("https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&property=P154&entity=$qid"))
-        val file = wd.optJSONObject("claims")?.optJSONArray("P154")?.optJSONObject(0)?.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.optString("value")
+        for (lang in listOf("tr", "en")) {
+            val wp = runCatching { org.json.JSONObject(get("https://$lang.wikipedia.org/w/api.php?action=query&format=json&redirects=1&prop=pageprops&ppprop=wikibase_item&titles=$enc")) }.getOrNull() ?: continue
+            val pages = wp.optJSONObject("query")?.optJSONObject("pages") ?: continue
+            pages.keys().asSequence().mapNotNull { pages.optJSONObject(it)?.optJSONObject("pageprops")?.optString("wikibase_item") }.firstOrNull { it.isNotBlank() }?.let { return it }
+        }
+        val se = runCatching { org.json.JSONObject(get("https://www.wikidata.org/w/api.php?action=wbsearchentities&format=json&language=tr&limit=1&search=$enc")) }.getOrNull()
+        return se?.optJSONArray("search")?.optJSONObject(0)?.optString("id")?.takeIf { it.isNotBlank() }
+    }
+
+    private fun logoFor(title: String): Bitmap? {
+        val qid = itemOf(title) ?: return null
+        val wd = org.json.JSONObject(get("https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json&entity=$qid"))
+        // the logo image, else the small logo, the emblem, the seal or the icon: whichever the item has first
+        val claims = wd.optJSONObject("claims")
+        val file = listOf("P154", "P8972", "P94", "P158", "P2910").firstNotNullOfOrNull { pr ->
+            claims?.optJSONArray(pr)?.optJSONObject(0)?.optJSONObject("mainsnak")?.optJSONObject("datavalue")?.optString("value")?.takeIf { it.isNotBlank() }
+        }
         if (file.isNullOrBlank()) return null
         val url = "https://commons.wikimedia.org/wiki/Special:FilePath/" + java.net.URLEncoder.encode(file.replace(' ', '_'), "UTF-8").replace("+", "%20") + "?width=160"
         val con = java.net.URL(url).openConnection() as java.net.HttpURLConnection

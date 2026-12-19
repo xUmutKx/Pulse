@@ -78,6 +78,7 @@ import com.umutk.pulse.PButton
 import com.umutk.pulse.PChip
 import com.umutk.pulse.PField
 import com.umutk.pulse.PIcon
+import com.umutk.pulse.PSlider
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.T
 import com.umutk.pulse.tr
@@ -225,18 +226,21 @@ fun MapsHub(back: () -> Unit) {
     fun reloadSaved() = MapOffline.list(ctx) { l -> saved.clear(); saved.addAll(l) }
 
     val tts = remember { arrayOfNulls<TextToSpeech>(1) }
+    val stopsSaid = remember(route) { mutableSetOf<String>() }   // the bus stops already named on this trip
     DisposableEffect(Unit) {
         tts[0] = com.umutk.pulse.Voice.make(ctx) { ok -> if (ok == TextToSpeech.SUCCESS) tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()) } }
         onDispose { tts[0]?.shutdown() }
     }
     // what is spoken is short (MapVoice), and the same words are never said twice within a few seconds (no stutter when the fix jumps)
     val lastText = remember { arrayOf("") }; val lastAt = remember { longArrayOf(0L) }
+    var navVol by remember { mutableFloatStateOf(sp.getFloat("nav_vol", 1f)) }     // how loud the voice is (the menu's slider)
+    fun volBundle() = android.os.Bundle().apply { putFloat(TextToSpeech.Engine.KEY_PARAM_VOLUME, navVol.coerceIn(0.05f, 1f)) }
     fun say(s0: String) {
         if (muted) return
         val s = MapVoice.short(s0); val now = System.currentTimeMillis()
         if (s == lastText[0] && now - lastAt[0] < 8000) return
         lastText[0] = s; lastAt[0] = now
-        tts[0]?.speak(s, TextToSpeech.QUEUE_FLUSH, null, "pulse-nav")
+        tts[0]?.speak(s, TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-nav")
     }
 
     // the map view and its lifecycle
@@ -707,6 +711,19 @@ fun MapsHub(back: () -> Unit) {
         val near = if (profile == "car" || profile == "transit") 300 else 120; val now0 = if (profile == "car") 80 else 30
         if (spoken < 1 && d < near && d > now0 + 20) { say(tr("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); spoken = 1 }
         if (spoken < 2 && d <= now0) { say(st.voice); spoken = 2 }
+        // on a bus: each stop is named as it is reached, with the next one (the last one says to get off)
+        if (profile == "transit") {
+            val li = r.steps.getOrNull(stepIdx - 1)?.leg ?: -1
+            val pts = r.legs.getOrNull(li)?.stopPts.orEmpty()
+            val k = pts.indices.firstOrNull { MapNav.meters(loc.latitude, loc.longitude, pts[it].second, pts[it].third) < 70 && "$li:$it" !in stopsSaid }
+            if (k != null && li >= 0) {
+                for (j in 0..k) stopsSaid += "$li:$j"
+                if (k < pts.size - 1) {
+                    val nx = pts[k + 1].first
+                    say(if (k + 1 == pts.size - 1) tr("Next stop $nx, get off there", "Sonraki durak $nx, orada in") else tr("Next stop $nx", "Sonraki durak $nx"))
+                }
+            }
+        }
         // a speed camera ahead within 400 m: said once
         cams.firstOrNull { it.idx > progress && it.idx !in camWarned }?.let { c ->
             val dc = MapNav.meters(loc.latitude, loc.longitude, c.lat, c.lon)
@@ -855,6 +872,13 @@ fun MapsHub(back: () -> Unit) {
                             Item({ MapGlyph("clock", T.accent, 20.dp) }, tr("Reminder at $dt · cancel", "$dt hatırlatma · iptal")) { ParkReminder.cancel(ctx) }
                         }
                         Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply(); ParkReminder.cancel(ctx) }
+                    }
+                    // how loud the navigation voice is
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon("volume", ink, 22.dp)
+                        PSlider(navVol, { navVol = it; sp.edit().putFloat("nav_vol", it).apply() }, 0.05f..1f, modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                            tts[0]?.speak(tr("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol")
+                        }
                     }
                     Item({ MapGlyph("cone", ink, 20.dp) }, tr("Report on the road", "Yolda bildir"), reporting) { reporting = !reporting }
                     Item({ MapGlyph("card", ink, 20.dp) }, tr("Transit cards", "Ulaşım kartları"), cardsOpen) { cardsOpen = !cardsOpen; if (cardsOpen) { place = null; route = null } }

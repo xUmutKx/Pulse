@@ -37,7 +37,9 @@ class Route(val coords: List<DoubleArray>, val meters: Double, val seconds: Doub
  * the kind's colour); [dep]/[arr]: the times it leaves and arrives as shown ("" when unknown); [headsign]: where it goes; [stops]: stops ridden.
  */
 class Leg(val mode: String, val coords: List<DoubleArray>, val line: String = "", val from: String = "", val to: String = "", val seconds: Double = 0.0,
-          val color: String = "", val dep: String = "", val arr: String = "", val headsign: String = "", val stops: Int = 0)
+          val color: String = "", val dep: String = "", val arr: String = "", val headsign: String = "", val stops: Int = 0,
+          /** the stops ridden, in order (name, lat, lon): the voice says each one as the bus reaches it */
+          val stopPts: List<Triple<String, Double, Double>> = emptyList())
 
 /**
  * Search (OpenStreetMap's Nominatim) and routing: Valhalla on valhalla1.openstreetmap.de first (it picks the right side of the road

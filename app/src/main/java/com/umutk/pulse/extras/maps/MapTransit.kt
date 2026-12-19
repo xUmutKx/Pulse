@@ -388,10 +388,10 @@ object Tekulas {
             if (n > 0) {
                 val prev = p.rides[n - 1]; val ps = prev.r.dir(prev.d).stops[prev.j]
                 val w = walk(ps.lat, ps.lon, a.lat, a.lon, ps.name, a.name)
-                say(tr("Change: walk ${MapNav.timeText(w.seconds)} to ${a.name}", "Aktarma: ${a.name} durağına ${MapNav.timeText(w.seconds)} yürü"), ps.lat, ps.lon)
+                say(tr("Get off at ${ps.name}, walk ${MapNav.timeText(w.seconds)} to ${a.name}", "${ps.name} durağında in, ${a.name} durağına ${MapNav.timeText(w.seconds)} yürü"), ps.lat, ps.lon)
             }
             val l = rd.r.line; val ride = rideS(dir, rd.i, rd.j)
-            legs += Leg(l.kind, dir.slice(rd.i, rd.j), l.short, a.name, b.name, ride)
+            legs += Leg(l.kind, dir.slice(rd.i, rd.j), l.short, a.name, b.name, ride, stopPts = (rd.i..rd.j).map { k -> dir.stops[k].let { Triple(it.name, it.lat, it.lon) } })
             val at = (if (known[n]) "" else "~") + hm(board[n])
             val towards = dir.label.substringAfterLast('→').trim().ifBlank { dir.stops.last().name }
             say(at + " · " + tr("Take ${kindName(l.kind)} ${l.short} towards $towards (${l.name}); get off at ${b.name} after ${rd.j - rd.i} stops, ${MapNav.timeText(ride)}",
@@ -400,7 +400,7 @@ object Tekulas {
         }
         val last = p.rides.last(); val ls = last.r.dir(last.d).stops[last.j]
         val wz = walk(ls.lat, ls.lon, toLat, toLon, ls.name, "")
-        say(hm(t) + " · " + tr("Get off and walk ${MapNav.timeText(wz.seconds)}", "İn ve ${MapNav.timeText(wz.seconds)} yürü"), ls.lat, ls.lon)
+        say(hm(t) + " · " + tr("Get off at ${ls.name}, walk ${MapNav.timeText(wz.seconds)}", "${ls.name} durağında in, ${MapNav.timeText(wz.seconds)} yürü"), ls.lat, ls.lon)
         val coords = ArrayList<DoubleArray>(); val start = IntArray(legs.size)
         legs.forEachIndexed { i, lg -> start[i] = coords.size; coords += lg.coords }
         val steps = said.map { (li, st) -> RouteStep(st.text, st.lat, st.lon, st.type, "", start[li.coerceIn(0, legs.size - 1)].coerceIn(0, maxOf(0, coords.size - 1)),
@@ -530,6 +530,15 @@ object TransitMap {
         }))
     }
 
+    /** Every bus of every line at once: one marker each, in its line's colour with the line's number (the 3D bus models stay off: there are too many). */
+    fun allVehicles(s: Style?, v: List<Pair<Tekulas.TLine, Tekulas.Vehicle>>) {
+        val now = System.currentTimeMillis()
+        (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(EMPTY)
+        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map { (l, b) ->
+            MapNav.pointJson(b.lat, b.lon, JSONObject().put("c", hex(transitColor(l.kind))).put("t", l.short).put("h", b.heading.toDouble()).put("o", if (b.at > 0 && now - b.at > 15 * 60_000L) 0.4 else 1.0))
+        }))
+    }
+
     fun clear(s: Style?) {
         listOf("pulse-tline", "pulse-tstops", "pulse-tveh", "pulse-tbus").forEach { (s?.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) }
     }
@@ -619,6 +628,8 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     var tick by remember { mutableIntStateOf(0) }
     var refreshN by remember { mutableIntStateOf(0) }   // the refresh button: the buses are fetched again at once
     var tracking by remember { mutableStateOf(true) }   // live tracking on or off (off: the buses are not fetched and are taken off the map)
+    var allLive by remember { mutableStateOf(false) }   // every bus of every line, live, together
+    var allCount by remember { mutableIntStateOf(0) }
     var fitted by remember { mutableIntStateOf(-1) }   // the line the camera was fitted to: a direction change or a refresh does not zoom again
     LaunchedEffect(selT, dirN, style, tracking) {
         val l = selT ?: return@LaunchedEffect
@@ -636,6 +647,21 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path))
             val until = System.currentTimeMillis() + 5_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
+        }
+    }
+    // all the buses at once: each line's code is asked for, six at a time, every 20 s; opening a line turns this off
+    LaunchedEffect(selT, selI, selO) { if (selT != null || selI != null || selO != null) allLive = false }
+    LaunchedEffect(allLive, style) {
+        if (!allLive) { allCount = 0; if (selT == null && selI == null && selO == null) TransitMap.clear(style); return@LaunchedEffect }
+        TransitMap.clear(style)
+        val ls = Tekulas.lines()
+        while (true) {
+            val sem = Semaphore(6)
+            val all = coroutineScope {
+                ls.map { l -> async(Dispatchers.IO) { sem.withPermit { Tekulas.live(Tekulas.detail(l)?.code.orEmpty()).map { l to it } } } }.awaitAll().flatten()
+            }
+            TransitMap.allVehicles(style, all); allCount = all.size
+            delay(20_000)
         }
     }
     // an Istanbul (İETT) line: its stops both ways, the planned departures and its buses live. İETT updates a bus about every
@@ -715,6 +741,15 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             // a line is open: refresh its buses now (in place of the location button); the list: back to where the person is
             if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { if (!tracking) tracking = true; refreshN++ }, contentAlignment = Alignment.Center) { PIcon("refresh", T.accent, 20.dp) }
             else Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { home() }, contentAlignment = Alignment.Center) { PIcon("location", T.accent, 20.dp) }
+            // every bus of every line, live at once (Tekirdağ)
+            if (t == null && o == null && il == null && inTekirdag) {
+                Box(Modifier.height(36.dp).clip(RoundedCornerShape(18.dp)).background(if (allLive) T.accent.copy(alpha = .2f) else Color.Transparent).clickable { allLive = !allLive }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        BusGlyph(size = 20.dp)
+                        if (allLive && allCount > 0) Text("$allCount", color = T.text, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+            }
             if (t != null || il != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { tracking = !tracking }, contentAlignment = Alignment.Center) { PIcon(if (tracking) "pause" else "play", if (tracking) T.text else T.sub, 20.dp) }
             if (t != null) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable {
                 runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.tekulas.com.tr/ulasim/${t.id}/")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
