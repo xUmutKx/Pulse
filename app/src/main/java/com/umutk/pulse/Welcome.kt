@@ -360,9 +360,20 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("performance", tr("Pulse", "Pulse"), listOf(
         tr("Pulse no longer closes as soon as it opens on newer Android versions.", "Pulse yeni Android sürümlerinde açılır açılmaz kapanmıyor."),
     )),
+    Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
+        tr("Supernova is the default look, with a new dark mountain wallpaper; no Windows wallpaper after installing.", "Varsayılan görünüm Supernova, yeni karanlık dağ duvar kağıdıyla; kurulumdan sonra Windows duvar kağıdı gelmiyor."),
+    )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Storage no longer shows 0 KB when the storage mount fails for a moment.", "Depolama bağlantısı bir an koptuğunda depolama artık 0 KB görünmüyor."),
+        tr("Save as and the folder picker list the folders again.", "Farklı kaydet ve klasör seçici klasörleri yine listeliyor."),
+    )),
+    Triple("edit", tr("Keyboard", "Klavye"), listOf(
+        tr("Quick paste: tap one file of a stack to send it alone.", "Hızlı yapıştırma: yığındaki bir dosyaya dokununca yalnız o gönderiliyor."),
+    )),
     Triple("apps", tr("Punk Store", "Punk Store"), listOf(
         tr("Aptoide is off by default, with a switch under APK sites.", "Aptoide varsayılan olarak kapalı, APK siteleri altında anahtarı var."),
         tr("No update offered for an app that is already the latest; checks again once a day.", "Zaten son sürüm olan uygulamaya güncelleme gösterilmiyor; günde bir kez yeniden bakıyor."),
+        tr("ObtainX and Obtainium from GitHub.", "GitHub'dan ObtainX ve Obtainium."),
     )),
     Triple("touch", tr("Panels", "Paneller"), listOf(
         tr("The panel comes with the finger at once, with no wait (a switch can turn it off).", "Panel parmakla hemen geliyor, bekleme yok (anahtarla kapatılabilir)."),
