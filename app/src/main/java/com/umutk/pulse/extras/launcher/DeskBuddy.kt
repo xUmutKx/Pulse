@@ -181,20 +181,20 @@ object DeskBuddy {
 
     /** What the well-known tools are, in a sentence (English, Turkish). */
     private val TOOLS = mapOf(
-        "nmap" to ("Nmap scans a network for live hosts, open ports and the services behind them.", "Nmap bir ağdaki açık makineleri, portları ve arkalarındaki hizmetleri tarar."),
-        "metasploit" to ("Metasploit is a framework to test known weaknesses of a system you are allowed to test.", "Metasploit, test etme iznin olan bir sistemin bilinen açıklarını denemek için bir çatıdır."),
-        "wireshark" to ("Wireshark shows the packets going over a network, one by one.", "Wireshark bir ağdan geçen paketleri tek tek gösterir."),
-        "aircrack" to ("Aircrack-ng checks the security of Wi-Fi networks you own.", "Aircrack-ng kendi Wi-Fi ağlarının güvenliğini denetler."),
-        "john" to ("John the Ripper tests how strong password hashes are.", "John the Ripper parola özetlerinin ne kadar güçlü olduğunu sınar."),
-        "hydra" to ("Hydra tries many logins against a service, to test weak passwords.", "Hydra zayıf parolaları sınamak için bir hizmete çok sayıda giriş dener."),
-        "sqlmap" to ("sqlmap finds and tests SQL injection holes in a web site.", "sqlmap bir web sitesindeki SQL enjeksiyon açıklarını bulur ve dener."),
-        "burp" to ("Burp Suite sits between the browser and a site to inspect and change the requests.", "Burp Suite tarayıcı ile site arasına girip istekleri inceler ve değiştirir."),
-        "nikto" to ("Nikto scans a web server for old software and risky files.", "Nikto bir web sunucusunu eski yazılım ve riskli dosyalar için tarar."),
-        "kali" to ("Kali Linux is a Debian-based system with security testing tools in it.", "Kali Linux, güvenlik testi araçları olan Debian tabanlı bir sistemdir."),
-        "xfce" to ("Xfce is a light desktop for Linux, the one Kali uses by default.", "Xfce, Linux için hafif bir masaüstüdür; Kali varsayılan olarak onu kullanır."),
-        "proot" to ("PRoot runs a Linux system inside Android without root; it is what the terminal here runs on.", "PRoot, root olmadan Android içinde Linux çalıştırır; buradaki terminal onun üstünde."),
-        "tcpdump" to ("tcpdump prints the packets that pass a network interface.", "tcpdump bir ağ arayüzünden geçen paketleri yazdırır."),
-        "netcat" to ("Netcat reads and writes data over a network connection, a Swiss knife for ports.", "Netcat bir ağ bağlantısı üzerinden veri okur ve yazar; portlar için çakı gibidir."),
+        "nmap" to Pair("Nmap scans a network for live hosts, open ports and the services behind them.", "Nmap bir ağdaki açık makineleri, portları ve arkalarındaki hizmetleri tarar."),
+        "metasploit" to Pair("Metasploit is a framework to test known weaknesses of a system you are allowed to test.", "Metasploit, test etme iznin olan bir sistemin bilinen açıklarını denemek için bir çatıdır."),
+        "wireshark" to Pair("Wireshark shows the packets going over a network, one by one.", "Wireshark bir ağdan geçen paketleri tek tek gösterir."),
+        "aircrack" to Pair("Aircrack-ng checks the security of Wi-Fi networks you own.", "Aircrack-ng kendi Wi-Fi ağlarının güvenliğini denetler."),
+        "john" to Pair("John the Ripper tests how strong password hashes are.", "John the Ripper parola özetlerinin ne kadar güçlü olduğunu sınar."),
+        "hydra" to Pair("Hydra tries many logins against a service, to test weak passwords.", "Hydra zayıf parolaları sınamak için bir hizmete çok sayıda giriş dener."),
+        "sqlmap" to Pair("sqlmap finds and tests SQL injection holes in a web site.", "sqlmap bir web sitesindeki SQL enjeksiyon açıklarını bulur ve dener."),
+        "burp" to Pair("Burp Suite sits between the browser and a site to inspect and change the requests.", "Burp Suite tarayıcı ile site arasına girip istekleri inceler ve değiştirir."),
+        "nikto" to Pair("Nikto scans a web server for old software and risky files.", "Nikto bir web sunucusunu eski yazılım ve riskli dosyalar için tarar."),
+        "kali" to Pair("Kali Linux is a Debian-based system with security testing tools in it.", "Kali Linux, güvenlik testi araçları olan Debian tabanlı bir sistemdir."),
+        "xfce" to Pair("Xfce is a light desktop for Linux, the one Kali uses by default.", "Xfce, Linux için hafif bir masaüstüdür; Kali varsayılan olarak onu kullanır."),
+        "proot" to Pair("PRoot runs a Linux system inside Android without root; it is what the terminal here runs on.", "PRoot, root olmadan Android içinde Linux çalıştırır; buradaki terminal onun üstünde."),
+        "tcpdump" to Pair("tcpdump prints the packets that pass a network interface.", "tcpdump bir ağ arayüzünden geçen paketleri yazdırır."),
+        "netcat" to Pair("Netcat reads and writes data over a network connection, a Swiss knife for ports.", "Netcat bir ağ bağlantısı üzerinden veri okur ve yazar; portlar için çakı gibidir."),
     )
 
     /** Starts the phone app whose name matches [q]; the reply, or null when none matches. */
