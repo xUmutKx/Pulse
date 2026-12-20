@@ -167,6 +167,8 @@ private fun CameraHubBody(back: () -> Unit) {
     var histo by remember { mutableStateOf(prefs.getBoolean("histo", true)) }
     var shutterSound by remember { mutableStateOf(prefs.getBoolean("sound", true)) }
     var watermark by remember { mutableStateOf(prefs.getBoolean("watermark", false)) }
+    // enhance: a light automatic touch-up of every saved picture (a little contrast, colour and clarity, like the phone camera's own); it can be turned off
+    var enhance by remember { mutableStateOf(prefs.getBoolean("enhance", true)) }
     var rawToo by remember { mutableStateOf(prefs.getBoolean("rawtoo", false)) }
     var video4k by remember { mutableStateOf(prefs.getBoolean("v4k", false)) }
     var video60 by remember { mutableStateOf(prefs.getBoolean("v60", false)) }
@@ -191,7 +193,7 @@ private fun CameraHubBody(back: () -> Unit) {
     var aiLoad by remember { mutableStateOf<Float?>(null) }
     fun saveSettings() = prefs.edit().putString("ratio", ratio).putBoolean("hires", highRes).putInt("flash", flash).putBoolean("motion", motionOn)
         .putBoolean("grid", grid).putBoolean("level", level).putBoolean("peaking", peaking).putBoolean("histo", histo).putBoolean("sound", shutterSound)
-        .putBoolean("watermark", watermark).putBoolean("rawtoo", rawToo).putBoolean("v4k", video4k).putBoolean("v60", video60).putBoolean("stab", stabilise)
+        .putBoolean("watermark", watermark).putBoolean("enhance", enhance).putBoolean("rawtoo", rawToo).putBoolean("v4k", video4k).putBoolean("v60", video60).putBoolean("stab", stabilise)
         .putBoolean("keepmode", keepMode).putInt("volkey", volKey).putBoolean("mirror", mirror).putBoolean("geotag", geotag).putInt("motionlen", motionLen)
         .putInt("quality", quality).putBoolean("hevc", hevc).apply()
 
@@ -311,6 +313,7 @@ private fun CameraHubBody(back: () -> Unit) {
         if (cam?.front == true && mirror) out = mirrored(out)
         if (ratio == "1:1") { val s = minOf(out.width, out.height); out = Bitmap.createBitmap(out, (out.width - s) / 2, (out.height - s) / 2, s, s) }
         out = Merge.filter(out, extraFilter ?: CamFilters.all[filter].m)
+        if (enhance && extraFilter == null && mode != CamMode.RAW) out = Merge.enhance(out)
         if (watermark) {
             if (!out.isMutable) out = out.copy(Bitmap.Config.ARGB_8888, true)
             val c = android.graphics.Canvas(out); val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = out.width / 32f; setShadowLayer(4f, 0f, 0f, android.graphics.Color.BLACK) }
@@ -360,7 +363,7 @@ private fun CameraHubBody(back: () -> Unit) {
                         if (capture == "image") { busy = tr("Saving", "Kaydediliyor"); withContext(Dispatchers.IO) { handBackPicture(act, j, captureOut) }; return@launch }
                         val ring = engine.motion
                         if (mode == CamMode.PRO && rawToo) withContext(Dispatchers.IO) { saveDng(ctx, engine, 1, deviceDeg) }
-                        if ((mode == CamMode.PHOTO || (mode == CamMode.PRO && ring != null)) && filter == 0 && !watermark && ratio != "1:1") {
+                        if ((mode == CamMode.PHOTO || (mode == CamMode.PRO && ring != null)) && filter == 0 && !watermark && !enhance && ratio != "1:1") {
                             // the thumbnail at once and the shutter free again: the clip (it waits for the frames after the press) and the file are made in the background
                             lastThumb = withContext(Dispatchers.Default) { Merge.decode(j, 200_000).let { t -> if (c.front && mirror) mirrored(t) else t } }
                             val orient = engine.jpegOrientation(deviceDeg); val before = engine.motionBeforeUs; val after = engine.motionAfterMs
@@ -823,6 +826,7 @@ private fun CameraHubBody(back: () -> Unit) {
                         CamSet.Choice(tr("Picture quality", "Fotoğraf kalitesi"), listOf(tr("Maximum", "En yüksek"), tr("High", "Yüksek"), tr("Standard", "Standart")), quality) { quality = it; saveSettings() },
                         CamSet.Toggle(tr("Save selfies as previewed", "Özçekimleri önizlendiği gibi kaydet"), null, mirror) { mirror = it; saveSettings() },
                         CamSet.Toggle(tr("Save RAW copies (Pro)", "RAW kopyaları kaydet (Pro)"), null, rawToo) { rawToo = it; saveSettings() },
+                        CamSet.Toggle(tr("Enhance", "İyileştirme"), null, enhance) { enhance = it; saveSettings() },
                         CamSet.Toggle(tr("Watermark", "Filigran"), null, watermark) { watermark = it; saveSettings() },
                     )),
                     CamSection(tr("Videos", "Videolar"), listOf(
