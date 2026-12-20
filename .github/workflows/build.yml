@@ -326,6 +326,22 @@ jobs:
             gh release create ocr-lib-17 ocr-*.so.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "OCR library (ML Kit 17.0.0)" --notes "The text recognition library Pulse downloads on first use (ML Kit bundled text recognition 17.0.0, native part). Not an app." || echo "::warning::library release not created"
             rm -rf bc bc.aar ocr-*.so.gz
           fi
+      # the two big native libraries of Pulse AI's engine (LiteRT-LM), left out of the APK: Pulse downloads them from this release on the first use of a model (made once)
+      - name: AI engine library release (once)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view litertlm-lib-0.20.1 >/dev/null 2>&1; then
+            curl -sfLo lm.aar https://dl.google.com/android/maven2/com/google/ai/edge/litertlm/litertlm-android/0.20.1/litertlm-android-0.20.1.aar
+            curl -sfLo lr.aar https://dl.google.com/android/maven2/com/google/ai/edge/litert/litert/2.4.1/litert-2.4.1.aar
+            unzip -q lm.aar 'jni/arm64-v8a/liblitertlm_jni.so' -d lm
+            unzip -q lr.aar 'jni/arm64-v8a/libLiteRt.so' -d lr
+            gzip -9 -n -c lm/jni/arm64-v8a/liblitertlm_jni.so > litertlm-arm64-v8a.so.gz
+            gzip -9 -n -c lr/jni/arm64-v8a/libLiteRt.so > litert-arm64-v8a.so.gz
+            gh release create litertlm-lib-0.20.1 litertlm-arm64-v8a.so.gz litert-arm64-v8a.so.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "AI engine library (LiteRT-LM 0.20.1)" --notes "The native part of Pulse AI's engine, downloaded on the first use of a model. Not an app." || echo "::warning::library release not created"
+            rm -rf lm lr lm.aar lr.aar litertlm-arm64-v8a.so.gz litert-arm64-v8a.so.gz
+          fi
       # ML Kit Translate's native part, left out of the free APKs: downloaded from this release on first use (made once)
       - name: Translate library release (once)
         continue-on-error: true

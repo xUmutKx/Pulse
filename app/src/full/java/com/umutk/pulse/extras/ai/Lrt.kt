@@ -25,6 +25,85 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
+/**
+ * The engine's two big native libraries (liblitertlm_jni.so, libLiteRt.so: about 7 MB packed) are not in the APK. They are downloaded once, on the
+ * first use of a model, from Pulse's own release (litertlm-lib-0.20.1), checked by their SHA-256, then loaded by path (the same way as ML Kit's text library).
+ */
+private object LrtNative {
+    private const val BASE = "https://github.com/xUmutKx/Pulse/releases/download/litertlm-lib-0.20.1/"
+    // (file in the release, the name it is loaded as, SHA-256 of the unpacked library); libLiteRt first: the jni library needs it
+    private val LIBS = listOf(
+        Triple("litert-arm64-v8a.so.gz", "libLiteRt.so", "5ec8af1570c2e9e150e0489f3bcdd15e1398ffa73999c3daa2eb5959dd5e5e88"),
+        Triple("litertlm-arm64-v8a.so.gz", "liblitertlm_jni.so", "eea384a7433931094053a2a7c62d53c074e5caf25a5036e41c94e37e50f8860b"),
+    )
+    @Volatile var ready = false
+    @Volatile private var failedAt = 0L
+    /** 0..1 while the libraries come in (for a screen that wants to show it), else -1. */
+    @Volatile var progress = -1f
+
+    private fun sha256(f: File): String {
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        f.inputStream().use { i -> val b = ByteArray(64 * 1024); while (true) { val n = i.read(b); if (n <= 0) break; md.update(b, 0, n) } }
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Null when the libraries are loaded, else why not. Blocking: the first time it downloads. */
+    @Synchronized fun ensure(c: Context): String? {
+        if (ready) return null
+        // a build or an older install that still carries them in its own library folder needs nothing
+        if (runCatching { System.loadLibrary("LiteRt"); System.loadLibrary("litertlm_jni") }.isSuccess) { ready = true; return null }
+        if (android.os.Build.SUPPORTED_ABIS.none { it == "arm64-v8a" }) return "The AI engine needs a 64-bit phone"
+        if (System.currentTimeMillis() - failedAt < 60_000L) return "The AI engine could not be downloaded. Check the connection and try again."
+        val dir = File(c.filesDir, "litertlm").apply { mkdirs() }
+        return runCatching {
+            var i = 0
+            for ((asset, name, sha) in LIBS) {
+                val so = File(dir, name)
+                if (!so.isFile || sha256(so) != sha) {
+                    val tmp = File(dir, "lib.part")
+                    val conn = java.net.URL(BASE + asset).openConnection() as java.net.HttpURLConnection
+                    conn.connectTimeout = 15_000; conn.readTimeout = 30_000; conn.instanceFollowRedirects = true
+                    try {
+                        if (conn.responseCode !in 200..299) error("HTTP ${conn.responseCode}")
+                        val total = conn.contentLengthLong
+                        var got = 0L
+                        java.util.zip.GZIPInputStream(object : java.io.FilterInputStream(conn.inputStream.buffered()) {
+                            override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) { got += it; if (total > 0) progress = (i + got.toFloat() / total) / LIBS.size } }
+                        }).use { z -> tmp.outputStream().use { o -> z.copyTo(o) } }
+                    } finally { conn.disconnect() }
+                    if (sha256(tmp) != sha) { tmp.delete(); error("not the expected library") }
+                    so.delete(); if (!tmp.renameTo(so)) { tmp.copyTo(so, true); tmp.delete() }
+                }
+                so.setReadOnly()
+                i++
+            }
+            addLibraryDir(LrtNative::class.java.classLoader!!, dir)
+            for ((_, name, _) in LIBS) System.load(File(dir, name).absolutePath)
+            ready = true; progress = -1f
+            null
+        }.getOrElse { android.util.Log.w("Lrt", "engine libraries", it); failedAt = System.currentTimeMillis(); progress = -1f; "The AI engine could not be loaded: ${it.message}" }
+    }
+
+    /** Puts [dir] first in the class loader's library folders, so the engine's own System.loadLibrary finds the downloaded library. */
+    private fun addLibraryDir(cl: ClassLoader, dir: File) {
+        val plField = dalvik.system.BaseDexClassLoader::class.java.getDeclaredField("pathList").apply { isAccessible = true }
+        val pl = plField.get(cl)
+        val cls = pl.javaClass
+        val dirsF = cls.getDeclaredField("nativeLibraryDirectories").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST") val dirs = (dirsF.get(pl) as List<File>).toMutableList()
+        if (dirs.none { it == dir }) dirs.add(0, dir)
+        dirsF.set(pl, dirs)
+        val sysF = cls.getDeclaredField("systemNativeLibraryDirectories").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST") val all = ArrayList(dirs).apply { addAll(sysF.get(pl) as List<File>) }
+        val elements = if (android.os.Build.VERSION.SDK_INT >= 26) {
+            cls.getDeclaredMethod("makePathElements", List::class.java).apply { isAccessible = true }.invoke(null, all)
+        } else {
+            cls.getDeclaredMethod("makePathElements", List::class.java, File::class.java, List::class.java).apply { isAccessible = true }.invoke(null, all, null, ArrayList<java.io.IOException>())
+        }
+        cls.getDeclaredField("nativeLibraryPathElements").apply { isAccessible = true }.set(pl, elements)
+    }
+}
+
 /** LiteRT-LM (".litertlm" models: Gemma 4, Gemma 3n…): one engine and one conversation at a time. */
 object Lrt {
     const val available = true
@@ -55,6 +134,8 @@ object Lrt {
     /** Opens [path] (the vision and audio parts too when asked). Returns null when it opened, else the last error. */
     fun load(c: Context, path: String, pick: String, wantVision: Boolean, wantAudio: Boolean, tokens: Int): String? = synchronized(lock) {
         if (loadedPath == path && engine != null && vision == wantVision && audio == wantAudio && maxTokens == tokens) return null
+        // the engine's libraries come first (downloaded once, the first time)
+        LrtNative.ensure(c)?.let { return it }
         closeLocked()
         val cache = File(c.cacheDir, "litertlm").apply { mkdirs() }.absolutePath
         var err: String? = null
