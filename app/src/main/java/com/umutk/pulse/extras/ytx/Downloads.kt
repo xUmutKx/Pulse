@@ -560,9 +560,21 @@ object Downloads {
             runCatching {
                 if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(androidx.core.app.NotificationChannelCompat.Builder(NOTE_CH, androidx.core.app.NotificationManagerCompat.IMPORTANCE_LOW).setName("Downloads").setShowBadge(false).build())
             }
+            var shownTitle: String? = null; var shownCount = 0
             while (true) {
                 val act = tasks.filter { it.status == DownloadStatus.Downloading || it.status == DownloadStatus.Queued || it.status == DownloadStatus.Processing }
-                if (act.isEmpty()) { runCatching { nm.cancel(NOTE_ID) }; break }
+                if (act.isEmpty()) {
+                    runCatching { nm.cancel(NOTE_ID) }
+                    // done: a short notification that goes away by itself
+                    shownTitle?.let { t -> runCatching {
+                        val n = androidx.core.app.NotificationCompat.Builder(ctx, NOTE_CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
+                            .setContentTitle(if (shownCount > 1) "$shownCount downloaded" else "Downloaded").setContentText(t)
+                            .setAutoCancel(true).setTimeoutAfter(4000L).setSilent(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW).build()
+                        @Suppress("MissingPermission") nm.notify(NOTE_ID + 1, n)
+                    } }
+                    break
+                }
+                shownTitle = act.first().title; shownCount = maxOf(shownCount, act.size)
                 val pct = (progress * 100).toInt().coerceIn(0, 100)
                 val first = act.first()
                 runCatching {
