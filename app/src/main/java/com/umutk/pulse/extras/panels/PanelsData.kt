@@ -81,7 +81,7 @@ object PanelsCfg {
 
     // ---- behaviour ----
     var hideLandscape by mutableStateOf(false)
-    var hideKeyboard by mutableStateOf(true)
+    var hideKeyboard by mutableStateOf(false)
     var hideLock by mutableStateOf(true)
     var blacklist by mutableStateOf<Set<String>>(emptySet())
     var haptic by mutableStateOf(true)
@@ -173,7 +173,7 @@ object PanelsCfg {
             val a = JSONArray(p.getString("handles", "") ?: "")
             Handle.DEFAULTS.map { d -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("side") == d.side }?.let { Handle.of(it, d) } ?: d }
         }.getOrDefault(Handle.DEFAULTS)
-        hideLandscape = p.getBoolean("hideLandscape", false); hideKeyboard = p.getBoolean("hideKeyboard", true); hideLock = p.getBoolean("hideLock", true)
+        hideLandscape = p.getBoolean("hideLandscape", false); hideKeyboard = p.getBoolean("hideKeyboard", false) && p.getBoolean("hideKbChosen", false); hideLock = p.getBoolean("hideLock", true)
         blacklist = p.getStringSet("blacklist", emptySet()).orEmpty().toSet(); haptic = p.getBoolean("haptic", true)
         minSwipe = p.getInt("minSwipe", 14); holdMs = p.getInt("holdMs", 450); instantPull = p.getBoolean("instantPull", true); edgeGuard = p.getBoolean("edgeGuard", true); holdMove = p.getBoolean("holdMove", false); autoClose = p.getBoolean("autoClose", true)
         rememberLast = p.getBoolean("rememberLast", true); lastPanel = p.getInt("lastPanel", 0); showName = p.getBoolean("showName", true)
@@ -225,7 +225,7 @@ object PanelsCfg {
         prefs(c).edit().putString("panels", JSONArray().apply { panels.forEach { put(it.json()) } }.toString())
             .putString("handles", JSONArray().apply { handles.forEach { put(it.json()) } }.toString())
             .putBoolean("enabled", enabled)
-            .putBoolean("hideLandscape", hideLandscape).putBoolean("hideKeyboard", hideKeyboard).putBoolean("hideLock", hideLock)
+            .putBoolean("hideLandscape", hideLandscape).putBoolean("hideKeyboard", hideKeyboard).putBoolean("hideKbChosen", true).putBoolean("hideLock", hideLock)
             .putStringSet("blacklist", blacklist).putBoolean("haptic", haptic).putInt("minSwipe", minSwipe).putInt("holdMs", holdMs).putBoolean("instantPull", instantPull).putBoolean("edgeGuard", edgeGuard).putBoolean("holdMove", holdMove).putBoolean("autoClose", autoClose)
             .putBoolean("rememberLast", rememberLast).putInt("lastPanel", lastPanel).putBoolean("showName", showName).putBoolean("showEdit", showEdit)
             .putBoolean("lockItems", lockItems).putString("appSort", appSort).putStringSet("hiddenApps", hiddenApps).putBoolean("quickSearch", quickSearch)

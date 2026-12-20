@@ -306,11 +306,14 @@ class PanelsService : AccessibilityService() {
         else main.post { showOverlay("recents", "bottom") }
     }
 
+    /** The keyboard is on screen: the panel then opens over it without taking the focus, so the keyboard stays and the panel can be shut with a tap beside it. */
+    private fun keyboardUp() = keyboard || runCatching { windows.any { it.type == AccessibilityWindowInfo.TYPE_INPUT_METHOD } }.getOrDefault(false)
+
     private fun showOverlay(kind: String, side: String) {
         if (overlay != null) { if (overlayKind == kind) return; closeOverlay(false) }
         val (sw, sh) = screenSize()
         // the whole screen, bars included: nothing under the open panel can be tapped (a size from the metrics could leave a strip uncovered)
-        val lp = baseLp(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, focus = true).apply {
+        val lp = baseLp(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, focus = !keyboardUp()).apply {
             flags = flags or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING
             val st = panelStyle(this@PanelsService)
@@ -424,7 +427,7 @@ class PanelsService : AccessibilityService() {
         private var moved = false; private var done = false
         private var lastTap = 0L
         // the panel follows the finger after it opened from this swipe: how far in, and whether the last move went in
-        var following = false; private var lastIn = 0f
+        var following = false; private var lastIn = 0f; private var over = 0f
         // the finger's speed (screen coordinates), so a flick opens or shuts the panel and it settles on at that speed
         private var vt: android.view.VelocityTracker? = null
         private fun track(e: MotionEvent) {
@@ -502,14 +505,16 @@ class PanelsService : AccessibilityService() {
                             "bottom" -> if (dy < 0 && abs(dy) * 1.8f >= abs(dx)) h.inward else if (abs(dy) >= abs(dx)) "none" else if (dx < 0) h.along1 else h.along2
                             else -> if (dx < 0 && abs(dx) * 1.8f >= abs(dy)) h.inward else if (abs(dx) >= abs(dy)) "none" else if (dy < 0) h.along1 else h.along2
                         }
-                        if (a == "panel" && PanelsCfg.anim != "none" && overlay == null) { following = true; lastIn = 0f; PanelsDrag.start() }
+                        if (a == "panel" && PanelsCfg.anim != "none" && overlay == null) { following = true; lastIn = 0f; over = 0f; PanelsDrag.start() }
                         fire(this, a, h.side)
                     }
                     if (following) {
                         val inward = when (h.side) { "left" -> dx; "bottom" -> -dy; else -> -dx }
                         // the panel's inner edge stays under the finger, in and back out (the panel slides its own width plus its 30 dp gap)
-                        PanelsDrag.progress = ((inward + dp(30)) / span()).coerceIn(0f, 1f)
-                        lastIn = inward
+                        // pulled past the full width, the panel's edge stays under the finger: pushing back shuts it at once, no need to lift first
+                        over = maxOf(over, inward + dp(30) - span())
+                        PanelsDrag.progress = ((inward - over + dp(30)) / span()).coerceIn(0f, 1f)
+                        lastIn = inward - over
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -520,7 +525,7 @@ class PanelsService : AccessibilityService() {
                     if (following) {
                         following = false
                         val up = e.actionMasked == MotionEvent.ACTION_UP
-                        val inward = if (up) when (h.side) { "left" -> e.rawX - x0; "bottom" -> y0 - e.rawY; else -> x0 - e.rawX } else lastIn
+                        val inward = if (up) (when (h.side) { "left" -> e.rawX - x0; "bottom" -> y0 - e.rawY; else -> x0 - e.rawX }) - over else lastIn
                         var vIn = 0f
                         if (up) vt?.let { t ->
                             track(e); t.computeCurrentVelocity(1000)
