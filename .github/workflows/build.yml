@@ -342,6 +342,19 @@ jobs:
             gh release create litertlm-lib-0.20.1 litertlm-arm64-v8a.so.gz litert-arm64-v8a.so.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "AI engine library (LiteRT-LM 0.20.1)" --notes "The native part of Pulse AI's engine, downloaded on the first use of a model. Not an app." || echo "::warning::library release not created"
             rm -rf lm lr lm.aar lr.aar litertlm-arm64-v8a.so.gz litert-arm64-v8a.so.gz
           fi
+      # the map engine's native library, left out of the 64-bit APKs: Pulse downloads it from this release the first time Maps opens (made once)
+      - name: Map library release (once)
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view maplibre-lib-13.8.0 >/dev/null 2>&1; then
+            curl -sfLo ml.aar https://repo1.maven.org/maven2/org/maplibre/gl/android-sdk-opengl/13.8.0/android-sdk-opengl-13.8.0.aar
+            unzip -q ml.aar 'jni/arm64-v8a/libmaplibre.so' -d ml
+            gzip -9 -n -c ml/jni/arm64-v8a/libmaplibre.so > maplibre-arm64-v8a.so.gz
+            gh release create maplibre-lib-13.8.0 maplibre-arm64-v8a.so.gz --target "$GITHUB_SHA" --prerelease --latest=false --title "Map library (MapLibre 13.8.0)" --notes "The native part of Pulse Maps, downloaded the first time Maps opens. Not an app." || echo "::warning::library release not created"
+            rm -rf ml ml.aar maplibre-arm64-v8a.so.gz
+          fi
       # ML Kit Translate's native part, left out of the free APKs: downloaded from this release on first use (made once)
       - name: Translate library release (once)
         continue-on-error: true

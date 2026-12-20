@@ -111,6 +111,29 @@ private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
 /** Pulse Maps: a 3D map with search, routes, spoken turn-by-turn navigation, saved (offline) areas, satellite views and a few secrets. */
 @Composable
 fun MapsHub(back: () -> Unit) {
+    // the map engine's library comes first (downloaded once, the first time Maps opens)
+    val nctx = LocalContext.current
+    var engine by remember { mutableStateOf(if (MapNative.ready) null else "…") }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (!MapNative.ready) engine = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MapNative.ensure(nctx.applicationContext) }
+    }
+    if (engine != null) {
+        var tick by remember { mutableStateOf(0) }
+        androidx.compose.runtime.LaunchedEffect(engine, tick) { if (engine == "…") { kotlinx.coroutines.delay(300); tick++ } }
+        Box(Modifier.fillMaxSize().background(Color.Black).clickable(enabled = engine != "…") { back() }, contentAlignment = Alignment.Center) {
+            if (engine == "…") Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val p = MapNative.progress
+                if (p in 0f..1f) androidx.compose.material3.CircularProgressIndicator(progress = { p }, color = Color.White) else androidx.compose.material3.CircularProgressIndicator(color = Color.White)
+                Text(tr("Getting the map engine", "Harita motoru indiriliyor"), color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp))
+            } else Text(engine ?: "", color = Color.White, fontSize = 14.sp, modifier = Modifier.padding(24.dp))
+        }
+        return
+    }
+    MapsHubBody(back)
+}
+
+@Composable
+private fun MapsHubBody(back: () -> Unit) {
     if (Build.VERSION.SDK_INT < 23) {
         BackHandler { back() }
         Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

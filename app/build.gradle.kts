@@ -125,7 +125,7 @@ android {
     // (the "armv8.2_1" build of Pulse AI's maths is left out: every phone that can run it also runs the fuller "armv8.2_2" one, which is the one chosen;
     // older processors still have the "armv8.0" build)
     // the ML Kit text library's native part (10 MB) is not in the APK: Pulse downloads it from its own release (ocr-lib-17) on first use, see MlKitOcr
-    packaging { jniLibs { useLegacyPackaging = true; pickFirsts += "**/liblitertlm_jni.so"; excludes += listOf("**/liblitertlm_jni.so", "**/libLiteRt.so", "**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
+    packaging { jniLibs { useLegacyPackaging = true; pickFirsts += "**/liblitertlm_jni.so"; excludes += listOf("**/liblitertlm_jni.so", "**/libLiteRt.so", "**/arm64-v8a/libmaplibre.so", "**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
     // ML Kit Translate's native part (6.8 MB packed) is left out of the free builds and downloaded on first use from Pulse's release (CtsLocalTr.Native);
     // the Google Play build keeps it inside (Play does not allow downloaded code)
     androidComponents { onVariants { v -> if (v.productFlavors.any { it.second == "foss" }) v.packaging.jniLibs.excludes.add("**/libtranslate_jni.so") } }
