@@ -357,6 +357,7 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+<<<<<<< HEAD
     Triple("apps", tr("Punk Store", "Punk Store"), listOf(
         tr("Replace planner with a savings receipt PNG; APK inspector with VirusTotal; Repo Radar.", "Yerine ne kullanayım ve tasarruf fişi (PNG); VirusTotal'lı APK denetçisi; Repo Radar."),
         tr("Silent install with Shizuku; the Handset look.", "Shizuku ile sessiz kurulum; Handset teması."),
@@ -398,6 +399,12 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("apps", tr("Keyboard", "Klavye"), listOf(
         tr("No arrow emoji on the symbols page; fractions removed.", "Simge sayfasında ok emojisi yok; kesirler kaldırıldı."),
+=======
+    Triple("apps", tr("Pulse", "Pulse"), listOf(
+        tr("Appearance scrolls smoothly: themes and wallpapers show small, sharp previews.", "Görünüm akıcı kayıyor: temalar ve duvar kağıtları küçük, net önizlemeyle geliyor."),
+        tr("Material and AMOLED see-through: pick the picture behind the app, with a big preview.", "Material ve AMOLED şeffaf: uygulamanın arkasındaki resmi büyük önizlemeyle seç."),
+        tr("The performance history card no longer crashes; troubleshoot commands can be copied.", "Performans geçmişi kartı artık çökmüyor; sorun giderme komutları kopyalanabiliyor."),
+>>>>>>> e21c04df399d2959761c13c43d0fe89da2c4b3fa
     )),
 )
 

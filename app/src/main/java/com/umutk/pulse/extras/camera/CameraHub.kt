@@ -25,6 +25,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -592,7 +593,10 @@ private fun CameraHubBody(back: () -> Unit) {
     }
 
     // the modes of the strip (Pro, Photo, Video); a swipe on the preview moves one step, from a More mode it comes back to Photo
-    fun stripModes(): List<CamMode> = CamMode.strip
+    // the bar's modes are the person's own list (held on a More mode to add it, held on a tab to take it off); Pro, Photo and Video at first
+    var stripIds by remember { mutableStateOf(prefs.getString("strip", null)?.split(',')?.mapNotNull { id -> CamMode.values().firstOrNull { it.name == id } }?.takeIf { it.isNotEmpty() } ?: CamMode.strip) }
+    fun saveStrip(l: List<CamMode>) { stripIds = l; prefs.edit().putString("strip", l.joinToString(",") { it.name }).apply() }
+    fun stripModes(): List<CamMode> = stripIds
     fun stepMode(dir: Int) {
         if (running || capture != null || busy != null) return
         val order = stripModes(); val at = order.indexOf(mode)
@@ -777,8 +781,8 @@ private fun CameraHubBody(back: () -> Unit) {
             // the mode strip: Pro, Photo, Video, and More (the rest, in a popup); a More mode in use takes More's place, highlighted
             if (capture == null) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    stripModes().forEach { m -> ModeTab(m.label, mode == m) { if (!running) { mode = m; doubleFirst = null } } }
-                    ModeTab(if (mode.more) mode.label else tr("More", "Daha fazla"), mode.more) { if (!running) sheet = "more" }
+                    stripModes().forEach { m -> ModeTab(m.label, mode == m, hold = { if (!running && stripIds.size > 1) { saveStrip(stripIds - m); if (mode == m) mode = stripIds.first() } }) { if (!running) { mode = m; doubleFirst = null } } }
+                    ModeTab(if (mode.more && mode !in stripIds) mode.label else tr("More", "Daha fazla"), mode.more && mode !in stripIds) { if (!running) sheet = "more" }
                 }
             }
 
@@ -890,9 +894,9 @@ private fun CameraHubBody(back: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         row.forEach { m ->
                             val on = mode == m
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable { mode = m; doubleFirst = null; sheet = null }.padding(vertical = 6.dp),
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).combinedClickable(onLongClick = { saveStrip(if (m in stripIds) stripIds - m else stripIds + m) }) { mode = m; doubleFirst = null; sheet = null }.padding(vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(Modifier.size(52.dp).clip(CircleShape).background(if (on) Yellow else Color(0x33FFFFFF)), contentAlignment = Alignment.Center) {
+                                Box(Modifier.size(52.dp).clip(CircleShape).background(if (on) Yellow else Color(0x33FFFFFF)).then(if (m in stripIds) Modifier.border(2.dp, Yellow, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
                                     PIcon(m.icon, if (on) Color.Black else Color.White, 24.dp)
                                 }
                                 Text(m.label, color = if (on) Yellow else Color.White, fontSize = 11.sp, maxLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -923,12 +927,13 @@ private fun CameraHubBody(back: () -> Unit) {
 }
 
 @Composable
-private fun ModeTab(label: String, on: Boolean, click: () -> Unit) {
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun ModeTab(label: String, on: Boolean, hold: (() -> Unit)? = null, click: () -> Unit) {
     // the chosen mode brightens and grows a little, smoothly
     val k by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.tween(220), label = "mode")
     Text(label.uppercase(), color = Color.White.copy(alpha = .55f + .45f * k), fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
         modifier = Modifier.graphicsLayer { scaleX = 1f + .08f * k; scaleY = 1f + .08f * k }
-            .clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { click() }.padding(horizontal = 12.dp, vertical = 6.dp))
+            .combinedClickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onLongClick = hold) { click() }.padding(horizontal = 12.dp, vertical = 6.dp))
 }
 
 @Composable

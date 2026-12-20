@@ -477,19 +477,12 @@ fun BackdropSettings() {
     }
 }
 
-/** A low-quality preview of a bundled picture: decoded at 1/16 size on a background thread, so the page scrolls smoothly. */
+/** A preview of a bundled picture: decoded off the main thread at the size it is drawn, scaled down sharply and kept in memory. */
 @Composable
 private fun BackdropThumb(name: String, aspect: Float, picked: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val ctx = LocalContext.current
-    val img by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, name) {
-        value = withContext(Dispatchers.IO) {
-            val res = ctx.resources.getIdentifier(name, "drawable", ctx.packageName)
-            if (res == 0) null else runCatching { android.graphics.BitmapFactory.decodeResource(ctx.resources, res, android.graphics.BitmapFactory.Options().apply { inSampleSize = 1; inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888 })?.asImageBitmap() }.getOrNull()
-        }
-    }
     Box(modifier.aspectRatio(aspect).clip(RoundedCornerShape(8.dp)).background(T.panel)
         .border(if (picked) 3.dp else 1.dp, if (picked) Look.accent else T.line, RoundedCornerShape(8.dp)).clickable(onClick = onClick)) {
-        img?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High) }
+        com.umutk.pulse.features.WallNameThumb(name, Modifier.fillMaxSize())
     }
 }
 
@@ -622,7 +615,7 @@ fun ThemeWallpaperRow(lookId: String) {
     val walls = com.umutk.pulse.features.wallsFor(lookId)
     if (walls.isNotEmpty() && lookId != "win11") {
         val sel = com.umutk.pulse.features.wallSel(lookId)
-        if (uri == null) com.umutk.pulse.features.ThemeWallPicture(lookId, Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(10.dp)).border(1.dp, T.line, RoundedCornerShape(10.dp)))
+        if (uri == null) com.umutk.pulse.features.ThemeWallThumb(lookId, Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(10.dp)).border(1.dp, T.line, RoundedCornerShape(10.dp)))
         Box(Modifier.padding(vertical = 6.dp)) {
             com.umutk.pulse.features.WallGrid(lookId, if (uri == null) sel else -1) { i ->
                 com.umutk.pulse.features.setWallSel(ctx, lookId, i); setThemeWallpaper(ctx, lookId, null); uri = null
