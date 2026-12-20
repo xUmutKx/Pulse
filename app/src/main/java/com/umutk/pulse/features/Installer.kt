@@ -739,9 +739,11 @@ object Installer {
     /** The result, silent; a success clears itself 3 seconds later. */
     private fun notify(c: Context, title: String, text: String, ok: Boolean = false) {
         quietChannel(c)
-        val b = NotificationCompat.Builder(c, CH_QUIET).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
-            .setContentTitle(title).setContentText(text).setAutoCancel(true).setSilent(true)
-        if (ok) b.setTimeoutAfter(3000)
+        // a success drops in from the top (a high-importance channel with no sound or vibration), says "Installed <app>" and goes by itself; a failure stays quietly
+        if (ok && android.os.Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel("installer_done", "Installed", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
+        val b = NotificationCompat.Builder(c, if (ok) "installer_done" else CH_QUIET).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
+            .setContentTitle(title).setContentText(text).setAutoCancel(true).setSilent(true).setPriority(if (ok) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
+        if (ok) b.setTimeoutAfter(4000)
         NotificationManagerCompat.from(c).notify(NOTE_ID, b.build())
     }
 }
