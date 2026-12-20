@@ -364,10 +364,27 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Hold a mode in More to put it on the bottom bar; hold a tab on the bar to take it off.", "Daha fazla'daki bir moda basılı tut: alt şeride eklenir; şeritteki sekmeye basılı tut: kaldırılır."),
         tr("Enhance: a light automatic touch-up of saved pictures, with a switch to turn it off.", "İyileştirme: kaydedilen fotoğraflara hafif otomatik düzeltme; kapatılabilir."),
     )),
+    Triple("apps", tr("Music", "Müzik"), listOf(
+        tr("A song opened from a search is followed by songs of its own kind; the Spotify look of YouTube Music scrolls its first row with the page.", "Aramadan açılan şarkının ardından benzer şarkılar gelir; YouTube Music'in Spotify görünümünde ilk satır sayfayla kayar."),
+    )),
+    Triple("apps", tr("YTX", "YTX"), listOf(
+        tr("A short \"Downloaded\" notification when downloads finish.", "İndirmeler bitince kısa bir \"İndirildi\" bildirimi."),
+    )),
+    Triple("apps", tr("Terminal", "Terminal"), listOf(
+        tr("neofetch colours show on 32-bit and older phones; the grey menu bar is gone.", "neofetch renkleri 32 bit ve eski telefonlarda görünür; gri menü çubuğu kalktı."),
+    )),
+    Triple("apps", tr("Pulse AI", "Pulse AI"), listOf(
+        tr("A microphone button in the chat (Google's own speech recognition).", "Sohbette mikrofon düğmesi (Google'ın kendi ses tanıması)."),
+        tr("The engine's libraries are downloaded the first time a model opens: a smaller app.", "Motorun kütüphaneleri ilk model açılışında indirilir: daha küçük uygulama."),
+    )),
+    Triple("apps", tr("Maps", "Haritalar"), listOf(
+        tr("The map engine is downloaded the first time Maps opens: a smaller app.", "Harita motoru Haritalar ilk açılırken indirilir: daha küçük uygulama."),
+    )),
+    Triple("image", tr("Launcher", "Launcher"), listOf(
+        tr("Live wallpaper from a video or a GIF.", "Video veya GIF'ten canlı duvar kağıdı."),
+    )),
     Triple("apps", tr("Pulse", "Pulse"), listOf(
-        tr("Appearance scrolls smoothly: themes and wallpapers show small, sharp previews.", "Görünüm akıcı kayıyor: temalar ve duvar kağıtları küçük, net önizlemeyle geliyor."),
-        tr("Material and AMOLED see-through: pick the picture behind the app, with a big preview.", "Material ve AMOLED şeffaf: uygulamanın arkasındaki resmi büyük önizlemeyle seç."),
-        tr("The performance history card no longer crashes; troubleshoot commands can be copied.", "Performans geçmişi kartı artık çökmüyor; sorun giderme komutları kopyalanabiliyor."),
+        tr("A finished install drops in from the top as \"Installed\" and goes by itself; finished downloads clear themselves.", "Biten kurulum üstten \"Kuruldu\" diye gelir ve kendiliğinden gider; biten indirmeler kendini temizler."),
     )),
 )
 
