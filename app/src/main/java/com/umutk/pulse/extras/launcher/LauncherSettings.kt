@@ -190,6 +190,22 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                     }
                 }.start()
             }
+            // a moving wallpaper: a video or a GIF
+            val pickLive = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) Thread {
+                    runCatching {
+                        val gif = (ctx.contentResolver.getType(uri) ?: "").contains("gif")
+                        val out = java.io.File(ctx.filesDir, "launcher_live_wall_" + System.currentTimeMillis() + if (gif) ".gif" else ".mp4")
+                        ctx.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                        ctx.filesDir.listFiles { f -> f.name.startsWith("launcher_live_wall_") && f != out }?.forEach { it.delete() }
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { LauncherPrefs.wallLive = out.path; save() }
+                    }
+                }.start()
+            }
+            ValueRow("video", tr("Live wallpaper (video or GIF)", "Canlı duvar kağıdı (video veya GIF)"), if (LauncherPrefs.wallLive.isNotEmpty()) tr("On", "Açık") else "") { pickLive.launch(arrayOf("video/*", "image/gif")) }
+            if (LauncherPrefs.wallLive.isNotEmpty()) ValueRow("close", tr("Remove the live wallpaper", "Canlı duvar kağıdını kaldır"), "") {
+                runCatching { java.io.File(LauncherPrefs.wallLive).delete() }; LauncherPrefs.wallLive = ""; save()
+            }
             ValueRow("image", tr("Custom wallpaper (upright)", "Kendi duvar kağıdın (dikey)"), if (LauncherPrefs.wallFile.isNotEmpty()) tr("On", "Açık") else "") { pickOwn.launch("image/*") }
             ValueRow("image", tr("Custom wallpaper (turned phone)", "Kendi duvar kağıdın (yatay)"), if (LauncherPrefs.wallFileLand.isNotEmpty()) tr("On", "Açık") else "") { pickOwnLand.launch("image/*") }
             if (LauncherPrefs.wallFileLand.isNotEmpty()) ValueRow("close", tr("Remove the turned-phone picture", "Yatay resmi kaldır"), "") { LauncherPrefs.wallFileLand = ""; save() }

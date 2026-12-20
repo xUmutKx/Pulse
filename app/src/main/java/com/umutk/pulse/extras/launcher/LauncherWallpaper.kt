@@ -109,7 +109,9 @@ fun LauncherWallpaper(lookId: String, fallback: Brush, modifier: Modifier = Modi
         }
     }
     Box(modifier.fillMaxSize()) {
-        if (bmp != null) Image(bmp, null, Modifier.fillMaxSize().then(if (LauncherPrefs.wallBlur > 0) Modifier.blur(LauncherPrefs.wallBlur.dp) else Modifier), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+        val live = LauncherPrefs.wallLive.takeIf { it.isNotEmpty() && java.io.File(it).isFile }
+        if (live != null) LiveWallpaper(live, Modifier.fillMaxSize())
+        else if (bmp != null) Image(bmp, null, Modifier.fillMaxSize().then(if (LauncherPrefs.wallBlur > 0) Modifier.blur(LauncherPrefs.wallBlur.dp) else Modifier), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         else Box(Modifier.fillMaxSize().background(fallback))
         if (LauncherPrefs.wallDim > 0) Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = LauncherPrefs.wallDim / 100f)))
         content()
