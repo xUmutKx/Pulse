@@ -366,6 +366,12 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Zoom resets on leaving full screen, can be moved sideways and made smaller.", "Tam ekrandan çıkınca zoom sıfırlanır, yana kaydırılır ve küçültülebilir."),
         tr("A refused stream or a dropped connection is tried again by itself; the message goes when the video plays.", "Reddedilen akış ya da kopan bağlantı kendiliğinden yeniden denenir; video oynayınca mesaj kalkar."),
     )),
+    Triple("apps", tr("Keyboard", "Klavye"), listOf(
+        tr("A run of screenshots waits as one stack and one tap sends them all; a file is offered once and never again.", "Art arda ekran görüntüleri tek yığın olarak bekler ve tek dokunuşla hepsi gider; bir dosya bir kez önerilir, bir daha gelmez."),
+    )),
+    Triple("apps", tr("Settings", "Ayarlar"), listOf(
+        tr("Sharp, whole wallpaper previews; a picture picker for the Material and AMOLED see-through background; troubleshoot commands can be copied; a crash in the performance history is fixed.", "Net ve tam duvar kağıdı önizlemeleri; Material ve AMOLED şeffaf arka plan için resim seçici; sorun giderme komutları kopyalanır; performans geçmişi çökmesi düzeldi."),
+    )),
     Triple("apps", tr("Terminal", "Terminal"), listOf(
         tr("Ctrl+A selects and copies all the text.", "Ctrl+A tüm metni seçip kopyalar."),
     )),

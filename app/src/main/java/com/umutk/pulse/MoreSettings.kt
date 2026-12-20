@@ -437,7 +437,7 @@ fun BackdropSettings() {
     PCard {
         Text("Background behind windows", color = Look.accent, fontSize = 15.sp)
         // the picked picture, whole and sharp (not cropped): what sits behind the app
-        bd.image?.let { im -> Box(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(10.dp)).background(Color.Black).border(1.dp, T.line, RoundedCornerShape(10.dp))) {
+        bd.image?.let { im -> Box(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black).border(1.dp, T.line, RoundedCornerShape(10.dp))) {
             Image(im, null, Modifier.fillMaxWidth().heightIn(max = 320.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
         } }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

@@ -810,6 +810,18 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** The pictures already taken in (their numbers in the phone's picture list), so none is taken twice and none is skipped when two come close together. */
     private val shotsTaken = LinkedHashSet<Long>()
     private val shotLock = kotlinx.coroutines.sync.Mutex()
+    /** The files already offered in the bar (their path and size), kept across restarts: a file is offered once, never again after its minute has gone. */
+    private val offered = LinkedHashSet<String>()
+    private fun offerKey(path: String) = path + "|" + runCatching { java.io.File(path).length() }.getOrDefault(0L)
+    @Synchronized private fun offeredBefore(path: String): Boolean {
+        if (offered.isEmpty()) getSharedPreferences("pulse_kb_shots", MODE_PRIVATE).getString("offered", "").orEmpty().split('\n').filter { it.isNotEmpty() }.forEach { offered += it }
+        return offerKey(path) in offered
+    }
+    @Synchronized private fun markOffered(path: String) {
+        offeredBefore(path); offered += offerKey(path)
+        while (offered.size > 300) offered.remove(offered.first())
+        getSharedPreferences("pulse_kb_shots", MODE_PRIVATE).edit().putString("offered", offered.joinToString("\n")).apply()
+    }
 
     /**
      * The new screenshots, camera photos and downloaded pictures: only those made in the last moments, each of them once. The newest waits in the right slot of the bar and is
@@ -871,13 +883,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     if (plainIds.size > 2) out.removeAll { it.first in plainIds }
                     out
                 }.getOrNull()
-            }.orEmpty().filter { it.first !in shotsTaken }
+            }.orEmpty().filter { it.first !in shotsTaken && !offeredBefore(it.third) }
             if (found.isEmpty()) return
             // each is marked as seen; a file that cannot be read yet (still being written) is not, so the next look takes it
             for (t in found) {
                 val f = java.io.File(t.third)
                 if (!f.isFile || f.length() <= 0) continue
                 shotsTaken += t.first
+                markOffered(t.third)
                 batchPaths += t.third
                 if (newest == null || t.second < newest!!.second) newest = t
             }
@@ -893,7 +906,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // many pictures at once that are not from the camera or a screenshot (a zip opened, a folder copied) are not a thing to paste: nothing shows in the bar
         if (kind(hit.third) == 2 && same.size > 5) return
         // each newly detected batch replaces the previous one; an earlier screenshot is never carried into the new stack
-        shotGroup = same.take(12)
+        // pictures that come one by one (a run of screenshots, a few seconds apart) join the stack still waiting in the bar instead of replacing it
+        val imgExt = setOf("png", "jpg", "jpeg", "webp", "gif", "heic", "heif")
+        val prevStack = if (shotVideo != null && !st.shotVideo && st.shotFile.isEmpty() && SystemClock.uptimeMillis() - shotAt < 60_000L)
+            (if (shotGroup.isNotEmpty()) shotGroup else listOfNotNull(shotVideo)).filter { it.isFile && it.length() > 0 && it.extension.lowercase() in imgExt && kind(it.path) == kind(hit.third) } else emptyList()
+        shotGroup = (same + prevStack).distinctBy { it.path }.take(12)
         st.shotCount = shotGroup.size
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic", "heif" -> "image/heic"; else -> "image/jpeg" }
         // the newest copy wins the slot: a screenshot takes it from a copied text
@@ -1055,14 +1072,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         val id = c.getLong(0); val path = c.getString(1).orEmpty()
                         // finished in the last minute (a download is written for a long time: its last change is when it was done), in a Download folder, not offered before
                         val age = System.currentTimeMillis() / 1000 - c.getLong(2)
-                        if (id !in videosTaken && age in 0..maxAge && (path.contains("/download", true) || path.contains("/dcim/", true) || path.contains("/camera/", true)) && java.io.File(path).length() > 0) out = Triple(id, path, c.getString(3) ?: "video/mp4")
+                        if (id !in videosTaken && !offeredBefore(path) && age in 0..maxAge && (path.contains("/download", true) || path.contains("/dcim/", true) || path.contains("/camera/", true)) && java.io.File(path).length() > 0) out = Triple(id, path, c.getString(3) ?: "video/mp4")
                     }
                 }
                 out
             }.getOrNull()
         } ?: return
         val (id, path, mime) = hit
-        videosTaken += id
+        videosTaken += id; markOffered(path)
         while (videosTaken.size > 20) videosTaken.remove(videosTaken.first())
         val thumb = withContext(Dispatchers.IO) { runCatching {
             val uri = android.content.ContentUris.withAppendedId(V, id)
@@ -1105,7 +1122,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         // a download keeps the server's date as its "modified" time: the time it reached the phone counts
                         val age = System.currentTimeMillis() / 1000 - maxOf(c.getLong(2), c.getLong(6))
                         // pictures and videos have their own lookups; half-written downloads and Pulse's own temporary files are left alone
-                        if (id !in filesTaken && age in 0..maxAge && !partialName(name) && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile) out += Triple(id, path, mime)
+                        if (id !in filesTaken && age in 0..maxAge && !partialName(name) && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile && !offeredBefore(path)) out += Triple(id, path, mime)
                     }
                 }
                 out.takeIf { it.isNotEmpty() }
@@ -1121,11 +1138,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     .filter { (_, m) -> !m.startsWith("image/") && !m.startsWith("video/") }
                     .sortedByDescending { it.first.lastModified() }.take(12)
                     .map { (f, m) -> Triple(-(f.path.hashCode().toLong() xor f.lastModified()), f.path, m) }
-                    .filter { it.first !in filesTaken }.toList()
+                    .filter { it.first !in filesTaken && !offeredBefore(it.second) }.toList()
             }.getOrNull()
         }.orEmpty()
         if (hits.isEmpty()) return
-        hits.forEach { filesTaken += it.first }
+        hits.forEach { filesTaken += it.first; markOffered(it.second) }
         while (filesTaken.size > 40) filesTaken.remove(filesTaken.first())
         val now = SystemClock.uptimeMillis()
         // files still waiting in the slot from the last look (not pasted, not a picture) are kept: the new ones join them, so a set that lands over a few seconds is one stack
