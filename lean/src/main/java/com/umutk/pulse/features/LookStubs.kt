@@ -12,6 +12,10 @@ object ThemeIcons {
 object Backdrop {
     val mode: String get() = "off"
     val image: ImageBitmap? get() = null
+    val blurred: ImageBitmap? get() = null
+    val launcherDark: Boolean get() = false
+    val area: FloatArray get() = floatArrayOf(0f, 0f, 0f, 0f)
+    fun crop(img: ImageBitmap, w: Float, h: Float): FloatArray = floatArrayOf(0f, 0f, img.width.toFloat(), img.height.toFloat())
 }
 
 object BlurBackdrop {

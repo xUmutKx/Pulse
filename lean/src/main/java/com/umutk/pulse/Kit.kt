@@ -44,6 +44,10 @@ object Opt {
     val authentic: Boolean get() = true
     val oldPopups: Boolean get() = true
     var lang by mutableStateOf("auto")
+    /** The glass amount (0..70) and the frosted switch of Windows 11 (as in Pulse's defaults). */
+    var glass by mutableStateOf(40)
+    var frosted by mutableStateOf(true)
+    fun glassAlpha(): Float = 1f - glass.coerceIn(0, 70) / 100f
 }
 
 /** English or Turkish by the phone's language (Pulse's own tr also reads its language setting). */
