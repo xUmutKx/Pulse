@@ -738,6 +738,8 @@ object Downloads {
             val open = runCatching { PendingIntent.getActivity(c, t.nid + 1, openIntent(c, t.file), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }.getOrNull() ?: page
             b.setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done).setContentText("Download finished · ${Guard.gb(t.done.value)}")
                 .setContentIntent(open).addAction(0, "Open", open)
+                // a finished download tells it once and goes away by itself (it was left in the shade for good)
+                .setTimeoutAfter(5000L).setOnlyAlertOnce(true)
         } else {
             b.setSmallIcon(android.R.drawable.stat_notify_error).setContentText("Download failed: ${t.error.value}")
                 .setContentIntent(page).addAction(0, "Retry", action(c, t, ACT_RESUME))
