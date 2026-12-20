@@ -292,7 +292,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
     val bg = Color(bgInt).copy(alpha = when { see > 0 -> 1f - see / 100f; glass -> .7f; else -> 1f })
     val lx = look.removePrefix("lx:").takeIf { look.startsWith("lx:") }
     val fg = Color(0xFFE6E6E6)
-    val bar = if (lx == "kali") Color(0xFF2B2E39) else Color(0x22FFFFFF)
+    val bar = if (lx == "kali") Color(0xFF2B2E39) else Color.Transparent
 
     fun closeTab(t: PtyTerm.Tab) { t.session.finishIfRunning(); tabs.remove(t) }
     fun copyAll() {

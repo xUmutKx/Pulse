@@ -45,8 +45,8 @@ object MusicSettings {
     fun aiLyrics(c: Context) = sp(c).getBoolean("aiLyrics", true)
     /** YouTube Music and Spotify songs in the search, after the ones on the phone (off by default). */
     /** After a tapped online song: songs of the same kind (YouTube Music's radio of it, the same genre and mood) instead of the rest of the list it was tapped in. On by default. */
-    fun similarNext(c: Context) = sp(c).getBoolean("similarNext2", false)
-    fun setSimilarNext(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarNext2", on).apply()
+    fun similarNext(c: Context) = sp(c).getBoolean("similarNext3", true)
+    fun setSimilarNext(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarNext3", on).apply()
     /** Those similar songs come in a shuffled order (off: the order YouTube Music put them in). */
     fun similarShuffle(c: Context) = sp(c).getBoolean("similarShuffle", false)
     fun setSimilarShuffle(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarShuffle", on).apply()

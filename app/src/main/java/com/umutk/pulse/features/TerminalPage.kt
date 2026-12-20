@@ -272,11 +272,19 @@ private fun termBg(d: String) = when (d) { "kali" -> Color(0xFF15181E); "debian"
 /** The cwd as the prompt shows it: the home folder as ~. */
 private fun shortCwd(cwd: String, home: String) = if (home.isNotEmpty() && cwd.startsWith(home)) "~" + cwd.removePrefix(home) else cwd.ifEmpty { "~" }
 
+/** The nearest of the 256-colour terminal palette (the 6x6x6 cube, or the grey ramp for greys). */
+internal fun ansi256(r: Int, g: Int, b: Int): Int {
+    if (kotlin.math.abs(r - g) < 10 && kotlin.math.abs(g - b) < 10) { val v = (r + g + b) / 3; return if (v < 8) 16 else if (v > 247) 231 else 232 + (v - 8) * 24 / 247 }
+    fun q(v: Int) = ((v.coerceIn(0, 255) * 5f / 255f) + .5f).toInt()
+    return 16 + 36 * q(r) + 6 * q(g) + q(b)
+}
+
 internal fun neofetchOut(ctx: android.content.Context, windowsLook: String? = null, cols: Int = 0, distro: String? = null): String = (if (distro != null) NeofetchText.linuxLines(ctx, distro, cols) else if (windowsLook != null) NeofetchText.windowsLines(ctx, windowsLook, cols) else NeofetchText.lines(ctx, cols)).joinToString("\n") { line ->
     line.joinToString("") { s ->
         val c = s.color
         if (c == null && !s.bold) s.text
-        else "\u001B[" + (if (s.bold) "1;" else "") + (if (c != null) "38;2;${(c.red * 255).toInt()};${(c.green * 255).toInt()};${(c.blue * 255).toInt()}" else "0") + "m" + s.text + "\u001B[0m"
+        // the 256-colour code (38;5;n), which every terminal draws, 32-bit phones and old ones too (the 24-bit code came out black and white there)
+        else "\u001B[" + (if (s.bold) "1;" else "") + (if (c != null) "38;5;${ansi256((c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt())}" else "0") + "m" + s.text + "\u001B[0m"
     }
 } + "\n"
 

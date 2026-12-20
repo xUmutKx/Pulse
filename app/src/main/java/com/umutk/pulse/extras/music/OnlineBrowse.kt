@@ -234,9 +234,11 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
             return@Column
         }
         // your YouTube Music: liked, recent, popular, then your playlists as covers
+        // (in the Spotify look the row is the first item of the scrolling page, so nothing slides under it; elsewhere it stays on top)
+        var chipsUi: (@Composable () -> Unit)? = null
         if (tab == 0 && query.isBlank() && !album) {
             // one row of equal tiles (an icon over a short word) that always fits the width: the row used to run off the edge and look cut
-            Row(sp.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            chipsUi = { Row(sp.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 @Composable fun chip(t: String, icon: String, on: () -> Unit) = Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(T.panel).clickable { on() }.padding(horizontal = 4.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     PIcon(icon, T.text, 20.dp)
                     Text(t, color = T.text, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
@@ -247,7 +249,8 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 // (the online songs only: what was played from the phone is not in this history)
                 chip(tr("History", "Geçmiş"), "history") { played = true; playedKind = 1; title = tr("Played online", "Çevrimiçi dinlediklerin") }
                 chip(tr("Popular", "Popüler"), "flash") { openAlbum(tr("Popular now", "Şu an popüler"), null) { OnlineMusic.youtube(ctx, "top hits this week") } }
-            }
+            } }
+            if (!spotiPage) chipsUi?.invoke()
             if (!ytIn) Text(tr("Sign in to YouTube in YTXTube to see your own songs here.", "Kendi şarkıların burada görünsün diye YTXTube'da YouTube'a giriş yap."), color = T.sub, fontSize = 12.sp, modifier = sp.padding(top = 6.dp))
             // in the Spotify look your playlists are the last shelf of the page (they stood still on top)
             if (ytLists.isNotEmpty() && !MusicSettings.spotiOnline(ctx)) androidx.compose.foundation.lazy.LazyRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -345,6 +348,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                 @Composable fun head(t: String, top: Int = 14) = Text(t, color = T.sub, fontSize = 13.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = top.dp, bottom = 6.dp))
                 val spoti = MusicSettings.spotiOnline(ctx)
                 if (spoti) {
+                    chipsUi?.let { cu -> item(key = "chips") { cu() } }
                     // the Spotify look: quick tiles of the first songs, then shelves of covers
                     if (dial.isNotEmpty()) item(key = "sdial") {
                         Spacer(Modifier.height(14.dp))
