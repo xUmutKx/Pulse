@@ -180,7 +180,7 @@ object PhoneWall {
     fun isPulsePicture(c: Context, f: File): Boolean = runCatching {
         val b = small(f.path) ?: return@runCatching false
         val h = print(b); b.recycle()
-        knownPrints(c.applicationContext).any { java.lang.Long.bitCount(it xor h) <= 6 }
+        knownPrints(c.applicationContext).any { java.lang.Long.bitCount(it xor h) <= 12 }
     }.getOrDefault(false)
 
     /** Puts the phone's own wallpaper back (and forgets the saved copy). */
