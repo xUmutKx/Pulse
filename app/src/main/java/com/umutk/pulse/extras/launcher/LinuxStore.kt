@@ -54,7 +54,7 @@ import kotlinx.coroutines.withContext
  */
 internal object LinuxPkgs {
     /** A package offered in the store: [x] a program with windows (from the x11 repository, opened on the Linux screen), else one for the terminal. */
-    class Pkg(val name: String, val en: String, val trName: String, val run: String = name, val x: Boolean = false)
+    class Pkg(val name: String, val en: String, val trName: String, val run: String = name, val x: Boolean = false, val repo: String? = null)
     class Cat(val en: String, val trName: String, val icon: String, val pkgs: List<Pkg>)
 
     val CATS = listOf(
@@ -75,10 +75,25 @@ internal object LinuxPkgs {
             Pkg("ffmpeg", "FFmpeg", "FFmpeg", "ffmpeg -hide_banner"), Pkg("imagemagick", "ImageMagick", "ImageMagick", "magick -version"), Pkg("mpv", "mpv player", "mpv oynatıcı", "mpv"),
             Pkg("sox", "SoX", "SoX", "sox --version"), Pkg("cmus", "cmus music player", "cmus müzik çalar", "cmus"))),
         Cat("Utilities", "Araçlar", "settings", listOf(
-            Pkg("htop", "htop", "htop"), Pkg("btop", "btop", "btop"), Pkg("fastfetch", "fastfetch", "fastfetch"), Pkg("neofetch", "neofetch", "neofetch"), Pkg("tmux", "tmux", "tmux"),
+            Pkg("htop", "htop", "htop"), Pkg("fastfetch", "fastfetch", "fastfetch"), Pkg("neofetch", "neofetch", "neofetch"), Pkg("tmux", "tmux", "tmux"),
             Pkg("ranger", "ranger file manager", "ranger dosya yöneticisi", "ranger"), Pkg("mc", "Midnight Commander", "Midnight Commander", "mc"), Pkg("tree", "tree", "tree"),
             Pkg("zip", "zip", "zip", "zip -h"), Pkg("unzip", "unzip", "unzip", "unzip -h"), Pkg("7zip", "7-Zip", "7-Zip", "7z"), Pkg("jq", "jq (JSON)", "jq (JSON)", "jq --help"),
             Pkg("fzf", "fzf", "fzf"), Pkg("ripgrep", "ripgrep", "ripgrep", "rg --help"), Pkg("fd", "fd", "fd", "fd --help"), Pkg("bat", "bat", "bat", "bat --help"), Pkg("eza", "eza", "eza", "eza -l"))),
+        // the Kali tools that Termux's repositories carry (root-repo ones need root to capture or send raw packets)
+        Cat("Kali tools", "Kali araçları", "lock", listOf(
+            Pkg("nmap", "Nmap network scanner", "Nmap ağ tarayıcı", "nmap"), Pkg("netcat-openbsd", "Netcat", "Netcat", "nc -h"), Pkg("socat", "socat", "socat", "socat -h"),
+            Pkg("dnsutils", "dig, nslookup", "dig, nslookup", "dig kali.org"), Pkg("whois", "whois", "whois", "whois kali.org"), Pkg("traceroute", "traceroute", "traceroute", "traceroute kali.org"),
+            Pkg("sslscan", "sslscan (TLS)", "sslscan (TLS)", "sslscan kali.org"), Pkg("openssl-tool", "OpenSSL", "OpenSSL", "openssl version"), Pkg("dirb", "DIRB web content scanner", "DIRB web içerik tarayıcı", "dirb"),
+            Pkg("httrack", "HTTrack website copier", "HTTrack site kopyalayıcı", "httrack --help"), Pkg("iperf3", "iperf3 network speed", "iperf3 ağ hızı", "iperf3 --help"),
+            Pkg("tor", "Tor", "Tor", "tor --version"), Pkg("torsocks", "torsocks", "torsocks", "torsocks --help"), Pkg("proxychains-ng", "ProxyChains-NG", "ProxyChains-NG", "proxychains4"),
+            Pkg("crunch", "crunch wordlist generator", "crunch kelime listesi üretici", "crunch"), Pkg("steghide", "steghide (hide data in pictures)", "steghide (resme veri gizleme)", "steghide --help"),
+            Pkg("exiftool", "ExifTool (file metadata)", "ExifTool (dosya üst verisi)", "exiftool"), Pkg("binwalk", "binwalk (firmware analysis)", "binwalk (yazılım çözümleme)", "binwalk"),
+            Pkg("radare2", "radare2 reverse engineering", "radare2 tersine mühendislik", "r2 -h"), Pkg("rizin", "Rizin reverse engineering", "Rizin tersine mühendislik", "rizin -h"),
+            Pkg("gdb", "GDB debugger", "GDB hata ayıklayıcı", "gdb"), Pkg("strace", "strace", "strace", "strace -h"), Pkg("ltrace", "ltrace", "ltrace", "ltrace -h"),
+            Pkg("apktool", "Apktool", "Apktool", "apktool"), Pkg("jadx", "JADX (APK to Java)", "JADX (APK'dan Java'ya)", "jadx --help"), Pkg("dex2jar", "dex2jar", "dex2jar", "d2j-dex2jar.sh"),
+            Pkg("tcpdump", "tcpdump (root)", "tcpdump (root)", "tcpdump --help", repo = "root-repo"), Pkg("tshark", "TShark / Wireshark CLI (root)", "TShark / Wireshark CLI (root)", "tshark -h", repo = "root-repo"),
+            Pkg("mtr", "mtr (root)", "mtr (root)", "mtr --help", repo = "root-repo"), Pkg("hping3", "hping3 (root)", "hping3 (root)", "hping3 -h", repo = "root-repo"),
+            Pkg("arp-scan", "arp-scan (root)", "arp-scan (root)", "arp-scan -h", repo = "root-repo"), Pkg("macchanger", "macchanger (root)", "macchanger (root)", "macchanger -h", repo = "root-repo"))),
         Cat("Games", "Oyunlar", "games", listOf(
             Pkg("nethack", "NetHack", "NetHack"), Pkg("moon-buggy", "Moon Buggy", "Moon Buggy"), Pkg("ninvaders", "nInvaders", "nInvaders"), Pkg("nsnake", "nSnake", "nSnake"),
             Pkg("bastet", "Bastet (blocks)", "Bastet (bloklar)"), Pkg("cmatrix", "cmatrix", "cmatrix"), Pkg("sl", "sl", "sl"), Pkg("cowsay", "cowsay", "cowsay", "cowsay Pulse"))),
@@ -115,8 +130,12 @@ internal object LinuxPkgs {
     }
 
     fun install(c: Context, p: String, out: (String) -> Unit): Int = runCatching {
-        val x = find(p)?.x == true
-        LinuxEnv.exec(c, "linux", (if (x) "yes | pkg install -y x11-repo >/dev/null 2>&1; " else "") + "yes | pkg install -y $p 2>&1", out)
+        val pk = find(p)
+        val x = pk?.x == true
+        val repo = if (x) "x11-repo" else pk?.repo
+        // a program with windows needs the X screen as well, so Open works right after Install
+        val more = if (x && !LinuxX.serverInstalled(c)) " tigervnc xfwm4" else ""
+        LinuxEnv.exec(c, "linux", (if (repo != null) "yes | pkg install -y $repo >/dev/null 2>&1; " else "") + "yes | pkg install -y $p$more 2>&1", out)
     }.getOrDefault(1)
 
     fun remove(c: Context, p: String, out: (String) -> Unit): Int = runCatching { LinuxEnv.exec(c, "linux", "yes | apt remove -y $p 2>&1", out) }.getOrDefault(1)
@@ -228,15 +247,13 @@ fun LinuxStore(start: Int = 0) {
                 }
                 tab == 0 -> Column(Modifier.fillMaxSize()) {
                     LazyRow(Modifier.fillMaxWidth().padding(horizontal = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        val cats = LinuxPkgs.CATS.size + (if (LauncherPrefs.look == "kali") 1 else 0)
-                        items(cats) { i ->
-                            val kali = i == LinuxPkgs.CATS.size
+                        items(LinuxPkgs.CATS.size) { i ->
                             val on = i == cat
                             Row(Modifier.clip(k.shape).background(if (on) k.accent.copy(alpha = .45f) else k.panel)
-                                .clickable { if (kali) openDesktopItem(ctx, "pulse:x:linux:kali", "kali") else cat = i }.padding(horizontal = 10.dp, vertical = 7.dp),
+                                .clickable { cat = i }.padding(horizontal = 10.dp, vertical = 7.dp),
                                 verticalAlignment = Alignment.CenterVertically) {
-                                PIcon(if (kali) "lock" else LinuxPkgs.CATS[i].icon, k.text, 15.dp)
-                                Text(if (kali) tr("Kali tools", "Kali araçları") else tr(LinuxPkgs.CATS[i].en, LinuxPkgs.CATS[i].trName), color = k.text, fontSize = 13.sp,
+                                PIcon(LinuxPkgs.CATS[i].icon, k.text, 15.dp)
+                                Text(tr(LinuxPkgs.CATS[i].en, LinuxPkgs.CATS[i].trName), color = k.text, fontSize = 13.sp,
                                     modifier = Modifier.padding(start = 6.dp))
                             }
                         }

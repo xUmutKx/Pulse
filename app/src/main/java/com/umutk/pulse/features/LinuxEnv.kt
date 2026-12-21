@@ -27,7 +27,8 @@ internal object LinuxEnv {
     fun proot(c: Context) = lib(c, "libproot.so")
 
     /** Whether this build has PRoot (the APK's native part was built). */
-    fun supported(c: Context) = proot(c).isFile && lib(c, "libproot_loader.so").isFile
+    // Termux's PRoot links libandroid-shmem too: a build without it can't start PRoot at all (the old builds' "terminal error")
+    fun supported(c: Context) = proot(c).isFile && lib(c, "libproot_loader.so").isFile && lib(c, "libandroid-shmem.so").isFile
     // a system set up by the other build (64-bit vs 32-bit) can't run here, so it counts as not set up and is installed again
     fun ready(c: Context) = File(base(c), ".ready").let { it.isFile && it.readText().trim().let { a -> a.isEmpty() || a == TermPkg.arch() } } && File(prefix(c), "bin/bash").isFile
 
@@ -144,7 +145,9 @@ internal object LinuxEnv {
         setBusy(true)
         try {
             out(tr("Looking for Termux's bootstrap …\n", "Termux bootstrap'ı aranıyor …\n"))
-            val (url, size, sha) = bootstrapAsset(arch) ?: run { out(tr("The bootstrap could not be found.\n", "Bootstrap bulunamadı.\n")); return false }
+            // GitHub's API allows 60 calls an hour without an account; past that the newest release's own download address is used (no checksum then)
+            val (url, size, sha) = runCatching { bootstrapAsset(arch) }.getOrNull()
+                ?: Triple("https://github.com/termux/termux-packages/releases/latest/download/bootstrap-$arch.zip", 0L, null)
             val zip = File(c.cacheDir, "bootstrap-$arch.zip")
             val con = get(url)
             try {

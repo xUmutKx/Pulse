@@ -146,7 +146,7 @@ jobs:
             "$BIN/llvm-strip" app/src/main/jniLibs/$1/libtermux.so app/src/main/jniLibs/$1/libpulse_cmd.so
           done
       # The Linux environment's PRoot (GPL-2.0+), its loader and talloc (LGPL-3.0), from Termux's own packages: Android runs only programs that came
-      # in the APK, so they ship as libproot.so, libproot_loader.so and libtalloc.so; the bootstrap and every other package download on the phone.
+      # in the APK, so they ship as libproot.so, libproot_loader.so, libtalloc.so and libandroid-shmem.so; the bootstrap and every other package download on the phone.
       - name: PRoot
         if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
         continue-on-error: true
@@ -159,7 +159,7 @@ jobs:
           for a in "arm64-v8a aarch64" "armeabi-v7a arm"; do
             set -- $a
             curl -fsSL "$R/dists/stable/main/binary-$2/Packages" -o /tmp/Packages-$2
-            for p in proot libtalloc; do
+            for p in proot libtalloc libandroid-shmem; do
               f=$(awk -v P="$p" '$1=="Package:"{x=($2==P)} x&&$1=="Filename:"{print $2; exit}' /tmp/Packages-$2)
               curl -fsSL -o /tmp/$p-$2.deb "$R/$f"
               rm -rf /tmp/x-$p-$2 && dpkg-deb -x /tmp/$p-$2.deb /tmp/x-$p-$2
@@ -168,9 +168,12 @@ jobs:
             cp /tmp/x-proot-$2/$U/bin/proot $d/libproot.so
             cp /tmp/x-proot-$2/$U/libexec/proot/loader $d/libproot_loader.so
             cp "$(readlink -f /tmp/x-libtalloc-$2/$U/lib/libtalloc.so.2)" $d/libtalloc.so
+            # PRoot also links libandroid-shmem (System V shared memory on Android); without it the linker refuses to start PRoot at all
+            cp /tmp/x-libandroid-shmem-$2/$U/lib/libandroid-shmem.so $d/libandroid-shmem.so
+            patchelf --remove-rpath $d/libandroid-shmem.so
             patchelf --set-soname libtalloc.so $d/libtalloc.so
             patchelf --replace-needed libtalloc.so.2 libtalloc.so --set-rpath '$ORIGIN' $d/libproot.so
-            ls -la $d/libproot.so $d/libproot_loader.so $d/libtalloc.so
+            ls -la $d/libproot.so $d/libproot_loader.so $d/libtalloc.so $d/libandroid-shmem.so
           done
       # The keyboard's language model in Rust (native/kbdlm): about four times faster than the Java one. Optional: when this step fails the APK holds no libpulse_lm.so and the keyboard uses its Java code.
       - name: Rust keyboard model

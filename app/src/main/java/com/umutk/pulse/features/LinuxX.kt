@@ -126,8 +126,18 @@ object LinuxX {
         XApp("inkscape", "inkscape", "inkscape", "Inkscape (vector drawing)", "Inkscape (vektör çizim)", "paint"),
         XApp("libreoffice", "libreoffice", "libreoffice", "LibreOffice", "LibreOffice", "documents"),
         XApp("mpv-x", "mpv", "mpv --player-operation-mode=pseudo-gui", "mpv (video player)", "mpv (video oynatıcı)", "videoapp"),
-        XApp("wireshark-qt", "wireshark", "wireshark", "Wireshark (network analyzer)", "Wireshark (ağ çözümleyici)", "network"),
-        XApp("hexchat", "hexchat", "hexchat", "HexChat (IRC)", "HexChat (IRC)", "chat"),
+        // (Termux's x11 repository has no Wireshark or HexChat; these are all in it)
+        XApp("chromium", "chromium-browser", "chromium-browser --no-sandbox", "Chromium", "Chromium", "chrome"),
+        XApp("vlc-qt", "vlc", "vlc", "VLC media player", "VLC medya oynatıcı", "videoapp"),
+        XApp("audacious", "audacious", "audacious", "Audacious (music player)", "Audacious (müzik çalar)", "musicapp"),
+        XApp("audacity", "audacity", "audacity", "Audacity (sound editor)", "Audacity (ses düzenleyici)", "recorder"),
+        XApp("krita", "krita", "krita", "Krita (painting)", "Krita (resim çizme)", "paint"),
+        XApp("code-oss", "code-oss", "code-oss --no-sandbox", "Code - OSS (VS Code)", "Code - OSS (VS Code)", "code"),
+        XApp("evince", "evince", "evince", "Document Viewer (PDF)", "Belge Görüntüleyici (PDF)", "reader"),
+        XApp("qbittorrent", "qbittorrent", "qbittorrent", "qBittorrent", "qBittorrent", "downloads"),
+        XApp("xfce4-taskmanager", "xfce4-taskmanager", "xfce4-taskmanager", "Task Manager", "Görev Yöneticisi", "sysmon"),
+        XApp("galculator", "galculator", "galculator", "Galculator", "Galculator", "calculator"),
+        XApp("qterminal", "qterminal", "qterminal", "QTerminal", "QTerminal", "terminal"),
     )
 }
 
