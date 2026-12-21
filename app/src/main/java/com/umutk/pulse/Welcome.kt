@@ -376,6 +376,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Album shelf: the albums as covers on a dark stage, with their reflections; a tap plays the album.", "Albüm rafı: albümler karanlık bir sahnede kapaklarıyla ve yansımalarıyla; dokununca albüm çalıyor."),
         tr("The lyrics page has the cover blurred and blended behind the words.", "Şarkı sözü sayfasında kapak, sözlerin arkasında bulanık ve kaynaşmış."),
         tr("Lyrics share has two-colour gradient backgrounds.", "Şarkı sözü paylaşımında iki renkli geçişli arka planlar var."),
+        tr("A song paused by turning the volume to zero can be turned up again with the volume keys while the screen is off.", "Sesi sıfıra indirip duran şarkı, ekran kapalıyken ses tuşlarıyla yeniden açılabiliyor."),
     )),
     Triple("video", tr("Video player", "Video oynatıcı"), listOf(
         tr("The picture-in-picture and lock buttons follow the look.", "Resim içinde resim ve kilit tuşları temaya uyuyor."),
