@@ -207,6 +207,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var route by remember { mutableStateOf<Route?>(null) }
     var busy by remember { mutableStateOf(false) }
     var navigating by remember { mutableStateOf(false) }
+    var arrived by remember { mutableStateOf(false) }
     var stepIdx by remember { mutableIntStateOf(0) }
     var walking by remember { mutableStateOf(false) }     // the street-level walk with a stick
     var spoken by remember { mutableIntStateOf(0) }          // 0: nothing said for this step, 1: said at 300 m, 2: said at 80 m
@@ -323,6 +324,31 @@ private fun MapsHubBody(back: () -> Unit) {
             runCatching { m.gesturesManager.shoveGestureDetector.apply { pixelDeltaThreshold = 6f * dens; maxShoveAngle = 38f } }
             // turning the map waits for a clearer twist (MapLibre starts it after 3°): a two-finger drag up or down was read as a turn, and a turn blocks the tilt
             runCatching { m.gesturesManager.rotateGestureDetector.angleThreshold = 14f }
+            // two fingers: moving the same way up/down = tilt only; opposite/circular motion = turn only
+            runCatching {
+                var sx = floatArrayOf(0f, 0f); var sy = floatArrayOf(0f, 0f); var decided = false
+                view.setOnTouchListener { _, e ->
+                    when (e.actionMasked) {
+                        android.view.MotionEvent.ACTION_POINTER_DOWN -> if (e.pointerCount == 2) {
+                            sx = floatArrayOf(e.getX(0), e.getX(1)); sy = floatArrayOf(e.getY(0), e.getY(1)); decided = false
+                        }
+                        android.view.MotionEvent.ACTION_MOVE -> if (e.pointerCount == 2 && !decided) {
+                            val d0x = e.getX(0) - sx[0]; val d0y = e.getY(0) - sy[0]; val d1x = e.getX(1) - sx[1]; val d1y = e.getY(1) - sy[1]
+                            val mv = maxOf(Math.hypot(d0x.toDouble(), d0y.toDouble()), Math.hypot(d1x.toDouble(), d1y.toDouble()))
+                            if (mv > 10f * dens) {
+                                decided = true
+                                val sameVert = d0y * d1y > 0 && Math.abs(d0y + d1y) > 1.6f * (Math.abs(d0x) + Math.abs(d1x))
+                                m.uiSettings.isTiltGesturesEnabled = sameVert
+                                m.uiSettings.isRotateGesturesEnabled = !sameVert
+                            }
+                        }
+                        android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                            decided = false; m.uiSettings.isTiltGesturesEnabled = true; m.uiSettings.isRotateGesturesEnabled = true
+                        }
+                    }
+                    false
+                }
+            }
             zoomGlide(m)
             m.uiSettings.setAttributionTintColor(android.graphics.Color.GRAY)
             val last = sp.getString("cam", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }
@@ -764,7 +790,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (next > stepIdx) { stepIdx = next; spoken = 0 }
         val st = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
         val d = MapNav.meters(loc.latitude, loc.longitude, st.lat, st.lon)
-        if (st.type == "arrive" && d < 25) { say(st.text); navigating = false; route = null; return@LaunchedEffect }
+        if (st.type == "arrive" && d < 25) { say(st.text); arrived = true; navigating = false; route = null; return@LaunchedEffect }
         val near = if (profile == "car" || profile == "transit") 300 else 120; val now0 = if (profile == "car") 80 else 30
         if (spoken < 1 && d < near && d > now0 + 20) { say(NavVoice.t("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); spoken = 1 }
         if (spoken < 2 && d <= now0) { say(st.voice); spoken = 2 }
@@ -852,6 +878,11 @@ private fun MapsHubBody(back: () -> Unit) {
         Split {
         // above the controls on the right: the ⋮ menu opens over them, not under
         Column(Modifier.fillMaxWidth().zIndex(5f).statusBarsPadding().padding(10.dp)) {
+            if (arrived) Row(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF1E6FE0)).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("location", Color.White, 22.dp)
+                Text(tr("You have arrived", "Vardınız"), color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f).padding(start = 10.dp))
+                Text(tr("OK", "Tamam"), color = Color.Black, fontSize = 15.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(50)).background(Color.White).clickable { arrived = false }.padding(horizontal = 18.dp, vertical = 8.dp))
+            }
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
                 key(lanesTick) {
