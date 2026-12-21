@@ -219,6 +219,15 @@ internal object TermTools {
 private val ANSI16 = listOf(0xFF2E3436, 0xFFCC0000, 0xFF4E9A06, 0xFFC4A000, 0xFF3465A4, 0xFF75507B, 0xFF06989A, 0xFFD3D7CF,
     0xFF555753, 0xFFEF2929, 0xFF8AE234, 0xFFFCE94F, 0xFF729FCF, 0xFFAD7FA8, 0xFF34E2E2, 0xFFEEEEEC).map { Color(it) }
 
+/** The colour of a 256-colour code: 0-15 the ANSI colours, 16-231 the 6x6x6 cube, 232-255 the greys. */
+internal fun ansi256Color(n: Int): Color = when {
+    n < 0 -> ANSI16[7]
+    n < 16 -> ANSI16[n]
+    n < 232 -> { val v = n - 16; fun l(x: Int) = if (x == 0) 0 else 55 + x * 40; Color(l(v / 36), l(v / 6 % 6), l(v % 6)) }
+    n < 256 -> { val g = 8 + (n - 232) * 10; Color(g, g, g) }
+    else -> ANSI16[7]
+}
+
 /** The output with its colour codes (ESC [ ... m: the 16 colours, bold, reset, and 38;2;r;g;b) drawn as colours; any other escape code is dropped. */
 private fun ansi(src: String, base: Color): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
     var color = base; var bold = false
@@ -243,7 +252,13 @@ private fun ansi(src: String, base: Color): androidx.compose.ui.text.AnnotatedSt
                     c in 30..37 -> color = ANSI16[c - 30]
                     c in 90..97 -> color = ANSI16[c - 90 + 8]
                     c == 39 -> color = base
-                    c == 38 && ps.getOrNull(k + 1) == 2 && k + 4 < ps.size + 0 -> { color = Color(ps[k + 2], ps[k + 3].coerceIn(0, 255), ps[k + 4].coerceIn(0, 255)); k += 4 }
+                    c == 22 -> bold = false
+                    // 256-colour code (38;5;n): what Pulse's own neofetch and most programs print on phones with no true colour (32-bit ARM, old Android)
+                    c == 38 && ps.getOrNull(k + 1) == 5 && k + 2 < ps.size -> { color = ansi256Color(ps[k + 2]); k += 2 }
+                    c == 38 && ps.getOrNull(k + 1) == 2 && k + 4 < ps.size -> { color = Color(ps[k + 2].coerceIn(0, 255), ps[k + 3].coerceIn(0, 255), ps[k + 4].coerceIn(0, 255)); k += 4 }
+                    // a background code is skipped with its own numbers (they must not be read as colours)
+                    c == 48 && ps.getOrNull(k + 1) == 5 -> k += 2
+                    c == 48 && ps.getOrNull(k + 1) == 2 -> k += 4
                 }
                 k++
             }
