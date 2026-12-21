@@ -94,7 +94,7 @@ fun ExtraActsDialog() {
     val w = LocalWindowLook.current
     val rows = remember(pkg) { androidx.compose.runtime.mutableStateListOf<Pair<String, String>>().apply { addAll(ExtraActs.of(ctx, pkg)); add("" to "") } }
     com.umutk.pulse.WinAlert({ ExtraActs.editing = null }, title = { Text(tr("Extra actions", "Ek eylemler")) },
-        confirmButton = { Text("OK", Modifier.clickable { ExtraActs.set(ctx, pkg, rows.toList()); ExtraActs.editing = null }) },
+        confirmButton = { Text(tr("OK", "Tamam"), Modifier.clickable { ExtraActs.set(ctx, pkg, rows.toList()); ExtraActs.editing = null }) },
         dismissButton = { Text(tr("Cancel", "İptal"), Modifier.clickable { ExtraActs.editing = null }) },
         text = {
             Column(Modifier.heightIn(max = 360.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {

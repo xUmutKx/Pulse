@@ -1900,7 +1900,7 @@ private fun RenameDialog(th: Theme, initial: String, onOk: (String) -> Unit, onD
             OutlinedField(name, th, tr("Name", "Ad")) { name = it }
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
                 Text(tr("Cancel", "Vazgeç"), color = th.sub, fontSize = 15.sp, modifier = Modifier.clip(CircleShape).clickable { onDismiss() }.padding(horizontal = 16.dp, vertical = 10.dp))
-                Text("OK", color = LIB_DARK, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).background(LIB_YELLOW).clickable { if (name.isNotBlank()) onOk(name.trim()) }.padding(horizontal = 18.dp, vertical = 10.dp))
+                Text(tr("OK", "Tamam"), color = LIB_DARK, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(CircleShape).background(LIB_YELLOW).clickable { if (name.isNotBlank()) onOk(name.trim()) }.padding(horizontal = 18.dp, vertical = 10.dp))
             }
         }
     }

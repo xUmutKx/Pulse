@@ -79,13 +79,14 @@ private fun Stat(label: String, value: String, modifier: Modifier) {
 /** The Health page: goal rings, step history, streak and averages, activity totals, BMI and heart-rate history. [rev] changes when goals or body numbers did. */
 @Composable
 fun HealthOverview(p: SharedPreferences, log: List<ActRecord>, steps: Long, bpm: Int, rev: Int, onGoals: () -> Unit) {
+    val cards = mutableListOf<@Composable () -> Unit>()
     val today = LocalDate.now()
     val d = log.filter { day(it.start) == today }
     val w = log.filter { !day(it.start).isBefore(today.minusDays(6)) }
     val gs = HealthStore.goalSteps(p); val gm = HealthStore.goalMinutes(p); val gk = HealthStore.goalKcal(p)
     val minutes = (d.sumOf { it.dur } / 60_000L).toInt()
     val kcal = HealthStore.kcal(p, steps)
-    PCard {
+    cards.add { PCard {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Today", "Bugün"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Icon(Icons.Filled.Edit, tr("Goals", "Hedefler"), Modifier.size(22.dp).clickable { onGoals() }, tint = T.sub)
@@ -96,13 +97,13 @@ fun HealthOverview(p: SharedPreferences, log: List<ActRecord>, steps: Long, bpm:
             Ring(kcal.toFloat() / gk, Color(0xFFFF7043), tr("Calories", "Kalori"), "$kcal / $gk kcal"),
         ))
         Text("%.2f km".format(HealthStore.km(p, steps)) + " · " + tr("calories are an estimate", "kalori tahmindir"), color = T.sub, fontSize = 12.sp)
-    }
+    } }
     // history: recomputed when today's steps or the goal change
     var span by remember { mutableStateOf(7) }
     val hist = remember(steps, rev, span) { HealthStore.days(p, span) }
     val h30 = remember(steps, rev) { HealthStore.days(p, 30) }
     val best = remember(steps, rev) { HealthStore.best(p) }
-    PCard {
+    cards.add { PCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(tr("Steps", "Adımlar"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             PChip(span == 7, tr("7 days", "7 gün")) { span = 7 }
@@ -117,8 +118,8 @@ fun HealthOverview(p: SharedPreferences, log: List<ActRecord>, steps: Long, bpm:
             Stat(tr("Average, 7 days", "Ortalama, 7 gün"), "%,d".format(h30.takeLast(7).map { it.second }.average().toLong()), Modifier.weight(1f))
             Stat(tr("Average, 30 days", "Ortalama, 30 gün"), "%,d".format(h30.map { it.second }.average().toLong()), Modifier.weight(1f))
         }
-    }
-    PCard {
+    } }
+    cards.add { PCard {
         Text(tr("Activity log", "Aktivite günlüğü"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(Modifier.fillMaxWidth()) {
             Stat(tr("Today", "Bugün"), "${fmtDur(d.sumOf { it.dur })} · ${fmtDist(d.sumOf { it.dist.toDouble() }.toFloat())}", Modifier.weight(1f))
@@ -133,9 +134,9 @@ fun HealthOverview(p: SharedPreferences, log: List<ActRecord>, steps: Long, bpm:
                 Text("${fmtDur(v.sumOf { it.dur })} · ${fmtDist(v.sumOf { it.dist.toDouble() }.toFloat())}", color = T.sub, fontSize = 13.sp)
             }
         }
-    }
+    } }
     val bmi = remember(rev) { HealthStore.bmi(p) }
-    if (bmi > 0f) PCard {
+    cards.add { if (bmi > 0f) PCard {
         Text("BMI", color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("%.1f".format(bmi), color = T.text, fontSize = 32.sp, fontWeight = FontWeight.SemiBold)
@@ -144,9 +145,9 @@ fun HealthOverview(p: SharedPreferences, log: List<ActRecord>, steps: Long, bpm:
         BmiBar(bmi)
         val gw = HealthStore.goalWeight(p); val wt = HealthStore.weight(p)
         if (gw > 0f) Text(tr("Weight %.1f kg, goal %.1f kg (%+.1f kg to go)", "Kilo %.1f kg, hedef %.1f kg (%+.1f kg kaldı)").format(wt, gw, gw - wt), color = T.sub, fontSize = 12.sp)
-    }
+    } }
     val hr = remember(bpm) { HealthStore.hrLog(p).reversed() }
-    if (hr.isNotEmpty()) PCard {
+    cards.add { if (hr.isNotEmpty()) PCard {
         Text(tr("Heart rate", "Nabız"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val f = remember { DateTimeFormatter.ofPattern("d MMM HH:mm") }
         hr.take(8).forEach { (t, b) ->
@@ -155,8 +156,8 @@ fun HealthOverview(p: SharedPreferences, log: List<ActRecord>, steps: Long, bpm:
                 Text("$b bpm", color = T.text, fontSize = 13.sp)
             }
         }
-    }
-    PCard {
+    } }
+    cards.add { PCard {
         Text(tr("Latest activities", "Son aktiviteler"), color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         if (log.isEmpty()) Text(tr("No activities yet.", "Henüz aktivite yok."), color = T.sub, fontSize = 13.sp)
         val f = remember { DateTimeFormatter.ofPattern("d MMM HH:mm") }
@@ -169,6 +170,12 @@ fun HealthOverview(p: SharedPreferences, log: List<ActRecord>, steps: Long, bpm:
                 }
                 Text("${fmtDur(r.dur)} · ${fmtDist(r.dist)}", color = T.text, fontSize = 13.sp)
             }
+        }
+    } }
+    val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+    if (!land) cards.forEach { it() } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        listOf(cards.filterIndexed { i, _ -> i % 2 == 0 }, cards.filterIndexed { i, _ -> i % 2 == 1 }).forEach { col ->
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) { col.forEach { it() } }
         }
     }
 }

@@ -625,13 +625,13 @@ private fun WordBody(doc: OfDoc, theme: OfTheme, w: WDoc) {
                     }
                 }
             },
-            confirmButton = { TextButton({ pick = 0 }) { Text("OK") } })
+            confirmButton = { TextButton({ pick = 0 }) { Text(tr("OK", "Tamam")) } })
     }
     if (countDlg) {
         val chars = flat.ps.sumOf { paraText(it).length }
         WinAlert(onDismissRequest = { countDlg = false }, title = { Text(tr("Word count", "Sözcük sayısı")) },
             text = { Column { Text("${tr("Pages", "Sayfa")}: $pages"); Text("${tr("Words", "Sözcük")}: $words"); Text("${tr("Characters", "Karakter")}: $chars"); Text("${tr("Paragraphs", "Paragraf")}: ${flat.ps.size}") } },
-            confirmButton = { TextButton({ countDlg = false }) { Text("OK") } })
+            confirmButton = { TextButton({ countDlg = false }) { Text(tr("OK", "Tamam")) } })
     }
 }
 

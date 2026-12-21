@@ -391,7 +391,7 @@ fun AlarmEditSheet(
                                     selectedDays = emptySet()
                                 }
                                 showDatePick = false
-                            }) { Text("OK") }
+                            }) { Text(tr("OK", "Tamam")) }
                         },
                         dismissButton = { TextButton(onClick = { showDatePick = false }) { Text("Cancel") } }
                     ) {

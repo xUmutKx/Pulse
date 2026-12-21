@@ -548,11 +548,11 @@ private fun ClassicTerminalPage(windows: Boolean) {
             }
         }
         if (xkeys) Column(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-            listOf(listOf("ESC", "/", "-", "HOME", "↑", "END", "PGUP"), listOf("TAB", "CTRL", "ALT", "←", "↓", "→", "PGDN")).forEach { row ->
-                Row(Modifier.fillMaxWidth()) {
+            listOf(listOf("ESC", "TAB", "CTRL", "ALT", "/", "-", "HOME", "↑", "END", "PGUP", "←", "↓", "→", "PGDN")).forEach { row ->
+                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
                     row.forEach { k ->
                         val on = (k == "CTRL" && tCtrl) || (k == "ALT" && tAlt)
-                        Box(Modifier.weight(1f).height(34.dp).padding(1.dp).clip(RoundedCornerShape(4.dp)).background(if (on) green.copy(alpha = .35f) else Color(0x22FFFFFF)).clickable { xKey(k) }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(46.dp).height(30.dp).padding(1.dp).clip(RoundedCornerShape(4.dp)).background(if (on) green.copy(alpha = .35f) else Color(0x22FFFFFF)).clickable { xKey(k) }, contentAlignment = Alignment.Center) {
                             Text(k, color = if (on) green else fg, fontSize = if (k.length > 2) 11.sp else 15.sp, fontFamily = TermMono, maxLines = 1)
                         }
                     }

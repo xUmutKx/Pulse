@@ -2420,7 +2420,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 }
                 note = tr("Renamed $ok", "$ok öğe yeniden adlandırıldı") + if (bad > 0) tr(", $bad not renamed", ", $bad adlandırılamadı") else ""
                 bulkRen = null; sel = emptySet(); refresh++
-            }) { Text("OK") } },
+            }) { Text(tr("OK", "Tamam")) } },
             dismissButton = { TextButton({ bulkRen = null }) { Text("Cancel") } })
     }
     dialog?.let { (kind, f) ->
@@ -2473,7 +2473,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     }
                 }
             } },
-            confirmButton = { TextButton({ commit() }) { Text("OK") } },
+            confirmButton = { TextButton({ commit() }) { Text(tr("OK", "Tamam")) } },
             dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } })
     }
 }

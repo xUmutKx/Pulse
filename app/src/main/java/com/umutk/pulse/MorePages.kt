@@ -99,6 +99,8 @@ fun DashboardPage(onOpen: (String) -> Unit = {}) {
         val openGated: (String) -> Unit = { k -> detailGate { onOpen(k) } }
         PHead("Overview", if (s.root) "root" else "")
         com.umutk.pulse.features.DeviceHeader()
+        val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val colA: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Tile("Processor", "%${s.cpu}", resColor("cpu"), s.cpu / 100f, Modifier.weight(1f)) { openGated("cpu") }
             Tile("Memory", "%$ramPct", resColor("memory"), ramPct / 100f, Modifier.weight(1f)) { openGated("memory") }
@@ -116,6 +118,8 @@ fun DashboardPage(onOpen: (String) -> Unit = {}) {
             Row { Text("↓ ${rate(s.down.toFloat())}", color = resColor("net"), fontSize = 16.sp, modifier = Modifier.weight(1f)); Text("↑ ${rate(s.up.toFloat())}", color = resColor("net"), fontSize = 16.sp) }
             Graph(listOf(h["down"].orEmpty(), h["up"].orEmpty()), listOf(resColor("net"), resColor("gpu")), maxOf(1024f, (h["down"].orEmpty() + h["up"].orEmpty()).maxOrNull() ?: 1f) * 1.2f, height = 70.dp)
         }
+        } }
+        val colB: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Security: a card like the others, with its main facts; a tap opens the full page (root gives the protected ones too)
         val secRows by androidx.compose.runtime.produceState<List<Pair<String, String>>?>(null) {
             value = withContext(Dispatchers.IO) { runCatching { Hw.system(ctx).firstOrNull { it.title == "Security" }?.rows.orEmpty() }.getOrDefault(emptyList()) }
@@ -166,6 +170,9 @@ fun DashboardPage(onOpen: (String) -> Unit = {}) {
             BarMeter(if (total > 0) 1f - free.toFloat() / total else 0f, resColor("disk"), h = 10.dp)
             Text("${Guard.gb(total - free)} of ${Guard.gb(total)} used · ${Guard.gb(free)} free", color = T.sub, fontSize = 12.sp)
         }
+        } }
+        if (land) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) { Column(Modifier.weight(1f)) { colA() }; Column(Modifier.weight(1f)) { colB() } }
+        else { colA(); colB() }
         Spacer(Modifier.height(12.dp))
     }
 }

@@ -264,8 +264,25 @@ internal fun ArtCover(path: String?, size: Dp, page: Int, shape: Shape = Rounded
     Box(modifier.size(size).graphicsLayer { rotationZ = tilt * pop.value; scaleX = .7f + .3f * pop.value; scaleY = scaleX; alpha = pop.value }
         .clip(shape).background(Color(0xFF2A2A2A)), contentAlignment = Alignment.Center) {
         val i = img
-        if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else PIcon("music", Color.White, size / 2)
+        if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else OwnCover(path ?: "", size)
     }
+}
+
+/**
+ * A song with no picture anywhere: a cover drawn here from the song's own name (the same name always gives the same colours), so the page never shows a bare note.
+ */
+@Composable
+internal fun OwnCover(key: String, size: Dp) {
+    val h = key.hashCode()
+    fun col(n: Int, l: Float) = Color.hsv(((h ushr n) % 360).toFloat(), .62f, l)
+    val a = col(0, .85f); val b = col(9, .55f); val c = col(17, .95f)
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(a, b), androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(this.size.width, this.size.height)))
+        val w = this.size.width
+        drawCircle(c.copy(alpha = .35f), w * (.25f + ((h ushr 5) % 20) / 100f), androidx.compose.ui.geometry.Offset(w * (.2f + ((h ushr 3) % 60) / 100f), w * .3f))
+        drawCircle(Color.White.copy(alpha = .14f), w * .38f, androidx.compose.ui.geometry.Offset(w * .75f, w * .8f))
+    }
+    PIcon("music", Color.White.copy(alpha = .9f), size / 3)
 }
 
 /** The small mark at the foot of every page (the app's own, not a borrowed logo). */

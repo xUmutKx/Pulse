@@ -303,7 +303,7 @@ private fun PptEditor(m: PptModel, doc: OfDoc, theme: OfTheme) {
         var txt by remember(t) { mutableStateOf(t) }
         WinAlert(onDismissRequest = { editText = null }, title = { Text(tr("Edit text", "Metni düzenle")) },
             text = { OutlinedTextField(txt, { txt = it }, Modifier.fillMaxWidth()) },
-            confirmButton = { TextButton({ editText = null; val s = selShape; if (s != null) edit { m.setText(cur, s.el, txt) } }) { Text("OK") } },
+            confirmButton = { TextButton({ editText = null; val s = selShape; if (s != null) edit { m.setText(cur, s.el, txt) } }) { Text(tr("OK", "Tamam")) } },
             dismissButton = { TextButton({ editText = null }) { Text(tr("Cancel", "İptal")) } })
     }
     if (colorMode != 0) WinAlert(onDismissRequest = { colorMode = 0 }, title = { Text(when (colorMode) { 1 -> tr("Shape fill", "Dolgu"); 3 -> tr("Text colour", "Yazı rengi"); 4 -> tr("Highlight", "Vurgu"); else -> tr("Background", "Arka plan") }) },

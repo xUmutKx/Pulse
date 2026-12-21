@@ -139,7 +139,7 @@ fun FileMenu(target: File?, dir: File, onClose: () -> Unit, open: (File) -> Unit
             confirmButton = { TextButton({
                 val n = File(f.parentFile, text.trim()); rename = null
                 if (text.isNotBlank() && !n.exists() && f.renameTo(n)) changed(n.path)
-            }) { Text("OK") } },
+            }) { Text(tr("OK", "Tamam")) } },
             dismissButton = { TextButton({ rename = null }) { Text(tr("Cancel", "İptal")) } })
     }
     ask?.let { f ->

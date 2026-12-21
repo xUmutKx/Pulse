@@ -865,7 +865,7 @@ private fun OfFileLayer(t: OfTheme, items: List<OAct>, backstage: Boolean, onClo
     }
     if (info) WinAlert(onDismissRequest = onInfoClose, title = { Text(tr("Info", "Bilgi")) },
         text = { Column { ops.info().forEach { (k, v) -> Row(Modifier.padding(vertical = 3.dp)) { Text(k, fontSize = 12.sp, modifier = Modifier.width(84.dp)); Text(v, fontSize = 13.sp) } } } },
-        confirmButton = { androidx.compose.material3.TextButton(onInfoClose) { Text("OK") } })
+        confirmButton = { androidx.compose.material3.TextButton(onInfoClose) { Text(tr("OK", "Tamam")) } })
 }
 
 @Composable

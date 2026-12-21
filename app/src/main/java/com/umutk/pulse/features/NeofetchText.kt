@@ -34,8 +34,9 @@ object NeofetchText {
     val GREEN = Color(0xFF3DDC84)
     // as the real neofetch (ZeroTermux): the labels green, the values white, the logo green, the colour blocks at the foot
     private val KEY = Color(0xFF3DDC84)
-    private val PALETTE = listOf(0xFF000000, 0xFFCD3131, 0xFF0DBC79, 0xFFE5E510, 0xFF2472C8, 0xFFBC3FBC, 0xFF11A8CD, 0xFFE5E5E5,
-        0xFF666666, 0xFFF14C4C, 0xFF23D18B, 0xFFF5F543, 0xFF3B8EEA, 0xFFD670D6, 0xFF29B8DB, 0xFFFFFFFF).map { Color(it) }
+    // xterm's own 16 colours (what the real neofetch prints), the second row the bright ones
+    private val PALETTE = listOf(0xFF000000, 0xFFCD0000, 0xFF00CD00, 0xFFCDCD00, 0xFF0000EE, 0xFFCD00CD, 0xFF00CDCD, 0xFFE5E5E5,
+        0xFF7F7F7F, 0xFFFF0000, 0xFF00FF00, 0xFFFFFF00, 0xFF5C5CFF, 0xFFFF00FF, 0xFF00FFFF, 0xFFFFFFFF).map { Color(it) }
 
     /** The Android logo of the real neofetch (the same characters, every line as wide, so the column beside it stays level). */
     @Suppress("UNUSED_PARAMETER")
@@ -313,8 +314,8 @@ object NeofetchText {
         right.add(listOf(NfSeg("-".repeat("pulse@$host".length), Color(0xFFFFFFFF))))
         info.take(rows).forEach { (k, v) -> right.add(listOf(NfSeg(k, KEY, true), NfSeg(": "), NfSeg(v))) }
         right.add(emptyList())
-        right.add(PALETTE.take(8).map { NfSeg("###", it) })
-        right.add(PALETTE.drop(8).map { NfSeg("###", it) })
+        right.add(PALETTE.take(8).map { NfSeg("███", it) })
+        right.add(PALETTE.drop(8).map { NfSeg("███", it) })
         return art to right
     }
 }

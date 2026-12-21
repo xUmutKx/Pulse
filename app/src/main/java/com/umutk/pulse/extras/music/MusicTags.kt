@@ -144,7 +144,7 @@ fun TagEditDialog(track: Track, onDone: (Track) -> Unit, onClose: () -> Unit, pa
                     Text(if (busy) "…" else tr("Find online", "İnternetten bul"), color = ac, fontSize = 14.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).clickable { find() }.padding(horizontal = 12.dp, vertical = 8.dp))
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                     Text(tr("Cancel", "Vazgeç"), color = fg.copy(alpha = .7f), fontSize = 14.sp, modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).clickable { onClose() }.padding(horizontal = 12.dp, vertical = 8.dp))
-                    Text("OK", color = if (ac.luminance() > .5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                    Text(tr("OK", "Tamam"), color = if (ac.luminance() > .5f) androidx.compose.ui.graphics.Color.Black else androidx.compose.ui.graphics.Color.White, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                         modifier = Modifier.padding(start = 6.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(18.dp)).background(ac).clickable { save() }.padding(horizontal = 18.dp, vertical = 8.dp))
                 }
             }

@@ -99,7 +99,7 @@ fun SpotifyAccountBox(c: Context) {
     if (paste) {
         var t by remember { mutableStateOf("") }
         WinAlert({ paste = false }, title = { Text(tr("Spotify token", "Spotify jetonu")) },
-            confirmButton = { Text("OK", Modifier.clickable { if (t.isNotBlank()) ArtCanvas.setSpDc(c, t.trim()); paste = false }) },
+            confirmButton = { Text(tr("OK", "Tamam"), Modifier.clickable { if (t.isNotBlank()) ArtCanvas.setSpDc(c, t.trim()); paste = false }) },
             dismissButton = { Text(tr("Cancel", "İptal"), Modifier.clickable { paste = false }) }, text = { Column {
                 Text(tr("The sp_dc cookie of open.spotify.com", "open.spotify.com'un sp_dc çerezi"), color = T.sub, fontSize = 12.sp)
                 BasicTextField(t, { t = it }, singleLine = true, textStyle = TextStyle(color = T.text, fontSize = 14.sp), cursorBrush = SolidColor(T.text),

@@ -553,6 +553,7 @@ fun OfficePage() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Open file", "Dosya aç"), Modifier.weight(1f), icon = Icons.Outlined.FolderOpen) { browse = true }
             PButton(tr("Office tools", "Office araçları"), Modifier.weight(1f), icon = Icons.Outlined.Build) { tools = true }
+            Box(Modifier.size(44.dp).clickable { settings = true }, contentAlignment = Alignment.Center) { PIcon("settings", T.text, 22.dp) }
         }
     }
     val recentList: @Composable () -> Unit = {
@@ -604,16 +605,10 @@ fun OfficePage() {
             }
         }
         Column(Modifier.weight(.52f).fillMaxHeight().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Box(Modifier.size(40.dp).clickable { settings = true }, contentAlignment = Alignment.Center) { PIcon("settings", T.text, 22.dp) }
-            }
             recentList()
             if (OfficePrefs.recent.isEmpty()) Text(tr("Documents you open show here.", "Açtığın belgeler burada görünür."), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(8.dp))
         }
     } else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(Modifier.size(40.dp).clickable { settings = true }, contentAlignment = Alignment.Center) { PIcon("settings", T.text, 22.dp) }
-        }
         tilesRow()
         buttonsRow()
         recentList()

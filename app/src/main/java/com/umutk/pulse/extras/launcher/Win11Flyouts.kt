@@ -371,7 +371,7 @@ private fun RunBox(taskbar: Dp) {
             if (error) Text(tr("Windows cannot find '$text'. Make sure you typed the name correctly.", "'$text' bulunamadı. Adı doğru yazdığından emin ol."), color = Color(0xFFFFB4AB), fontSize = 12.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.align(Alignment.End)) {
                 Box(Modifier.clip(RoundedCornerShape(4.dp)).background(Color(0x33FFFFFF)).clickable { close() }.padding(horizontal = 16.dp, vertical = 7.dp)) { Text(tr("Cancel", "İptal"), color = Color.White, fontSize = 13.sp) }
-                Box(Modifier.clip(RoundedCornerShape(4.dp)).background(launcherAccent()).clickable { go() }.padding(horizontal = 20.dp, vertical = 7.dp)) { Text("OK", color = Color.White, fontSize = 13.sp) }
+                Box(Modifier.clip(RoundedCornerShape(4.dp)).background(launcherAccent()).clickable { go() }.padding(horizontal = 20.dp, vertical = 7.dp)) { Text(tr("OK", "Tamam"), color = Color.White, fontSize = 13.sp) }
             }
         }
     }

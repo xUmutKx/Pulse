@@ -203,7 +203,7 @@ private fun Cover(path: String?, size: androidx.compose.ui.unit.Dp, page: Int) {
     LaunchedEffect(page) { spin.animateTo(0f, tween(900, easing = FastOutSlowInEasing)) }
     Box(Modifier.size(size).graphicsLayer { rotationZ = spin.value }.clip(RoundedCornerShape(size / 10)).background(Color.White.copy(alpha = .15f)), contentAlignment = Alignment.Center) {
         val i = img
-        if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else PIcon("music", Color.White, size / 2)
+        if (i != null) Image(i, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else OwnCover(path ?: "", size)
     }
 }
 

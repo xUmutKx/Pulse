@@ -827,13 +827,13 @@ fun OfPdfScreen(doc: OfDoc, theme: OfTheme) {
     if (!inPip && !inlineEdit) textAt?.let { (pg, x, y) ->
         WinAlert(onDismissRequest = { textAt = null }, title = { Text(if (tool == 4 || editing != null) tr("Edit text", "Metni düzenle") else tr("Add text", "Yazı ekle")) },
             text = { PField(textVal, { textVal = it }, "") },
-            confirmButton = { TextButton({ commitText() }) { Text("OK") } },
+            confirmButton = { TextButton({ commitText() }) { Text(tr("OK", "Tamam")) } },
             dismissButton = { TextButton({ textAt = null; editing = null }) { Text(tr("Cancel", "İptal")) } })
     }
     if (penSetup) PenCustomize(theme, penActs) { penSetup = false }
     if (jump) WinAlert(onDismissRequest = { jump = false }, title = { Text(tr("Go to page", "Sayfaya git") + " (1-${p.count})") },
         text = { PField(jumpText, { jumpText = it.filter(Char::isDigit).take(6) }, "1-${p.count}") },
-        confirmButton = { TextButton({ jump = false; jumpText.toIntOrNull()?.let { n -> scope.launch { list.scrollToItem((n - 1).coerceIn(0, p.count - 1)) } } }) { Text("OK") } },
+        confirmButton = { TextButton({ jump = false; jumpText.toIntOrNull()?.let { n -> scope.launch { list.scrollToItem((n - 1).coerceIn(0, p.count - 1)) } } }) { Text(tr("OK", "Tamam")) } },
         dismissButton = { TextButton({ jump = false }) { Text(tr("Cancel", "İptal")) } })
 }
 

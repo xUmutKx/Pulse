@@ -300,7 +300,7 @@ fun PenCustomize(theme: OfTheme, all: List<PenAct>, onClose: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton({ OfPen.barItems = all.map { it.id }.filter { it in chosen }; OfPen.save(ctx); onClose() }) { Text("OK") } },
+        confirmButton = { TextButton({ OfPen.barItems = all.map { it.id }.filter { it in chosen }; OfPen.save(ctx); onClose() }) { Text(tr("OK", "Tamam")) } },
         dismissButton = { TextButton(onClose) { Text(tr("Cancel", "İptal")) } })
 }
 
