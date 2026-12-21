@@ -357,23 +357,22 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("The Linux terminal and the Linux desktop programs start again (the \"--kill-on-exit: No such file\" error is gone).", "Linux terminali ve Linux masaüstü programları yeniden açılıyor (\"--kill-on-exit: No such file\" hatası gitti)."),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("3D models: your own skyscraper, block, house, car and person models, a live preview with a density slider, and a ready prompt for an AI.", "3D modeller: kendi gökdelen, apartman, ev, araba ve insan modellerin, yoğunluk kaydırıcılı canlı önizleme ve yapay zekâ için hazır istem."),
+        tr("Navigation shows a live notification: the route as a bar with traffic in red, and the minutes left in the status bar on Android 16.", "Navigasyon canlı bildirim gösteriyor: trafik kırmızı olan rota çubuğu ve Android 16'da durum çubuğunda kalan dakika."),
+        tr("The turn card is smaller, the steps below are one card you swipe, the mark is an arrow while moving and the camera comes back to you.", "Dönüş kartı küçüldü, alttaki adımlar kaydırılan tek kart, hareket halinde işaret ok ve kamera sana dönüyor."),
     )),
-    Triple("search", tr("Circle to Search", "Aramak için daire çiz"), listOf(
-        tr("A copy button on every history entry.", "Geçmişteki her kaydın yanında kopyala düğmesi."),
+    Triple("terminal", tr("Terminal", "Terminal"), listOf(
+        tr("neofetch, adb and the termux-* commands run again in the Linux terminal.", "neofetch, adb ve termux-* komutları Linux terminalinde yeniden çalışıyor."),
+    )),
+    Triple("apps", tr("Widgets", "Widget'lar"), listOf(
+        tr("The clock widgets open Pulse Clock when the phone has no clock app.", "Saat widget'ları telefonda saat uygulaması yoksa Pulse Saat'i açıyor."),
+    )),
+    Triple("music", tr("White noise", "Beyaz gürültü"), listOf(
+        tr("Add your own sound files to the mix.", "Kendi ses dosyalarını karışıma ekle."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("In e-mail fields the bar offers saved and contact addresses that begin with what you type.", "E-posta alanlarında çubuk, yazdığınla başlayan kayıtlı ve rehber adreslerini öneriyor."),
-        tr("Voice typing uses Google's recogniser and the model on the phone together: the model takes over when Google cannot answer.", "Sesle yazma Google tanıyıcısını ve telefondaki modeli birlikte kullanıyor: Google cevap veremezse model devralıyor."),
         tr("The microphone is released as soon as voice typing ends, the keyboard closes or an error comes.", "Sesle yazma bitince, klavye kapanınca ya da hata gelince mikrofon hemen bırakılıyor."),
-    )),
-    Triple("music", tr("Voice recorder", "Ses kaydedici"), listOf(
-        tr("An ongoing notification shows while a recording runs.", "Kayıt sürerken sürekli bir bildirim görünüyor."),
-    )),
-    Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Game Hub's games stay out of the launcher's list; the in-game handle follows the launcher and Game Hub.", "Game Hub'ın oyunları başlatıcının listesinde görünmüyor; oyun içi kol başlatıcıyı ve Game Hub'ı izliyor."),
-        tr("The Wallpaper row picks your own picture in Supernova; gallery photos are no longer drawn on their side.", "Supernova'da Duvar kağıdı satırı kendi resmini seçtiriyor; galeri fotoğrafları artık yan durmuyor."),
     )),
 )
 

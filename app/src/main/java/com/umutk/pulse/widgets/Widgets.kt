@@ -478,6 +478,8 @@ object WidgetTap {
         }?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // no such app on the phone: fall back to Pulse itself
         val i = if (system != null && system.resolveActivity(ctx.packageManager) != null) system
+        // no clock app answers (or Pulse Clock is the clock): Pulse's own Clock opens, not the empty start page
+        else if (kind == "clock") Intent().setClassName(ctx.packageName, "com.umutk.pulse.extras.lucid.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         else Intent(ctx, MainActivity::class.java).putExtra("start", page).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         return PendingIntent.getActivity(ctx, req, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
