@@ -357,20 +357,26 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("camera", tr("Camera", "Kamera"), listOf(
-        tr("The camera fills the whole screen by default, with the controls over it, on every screen size. The shape button goes Full, 3:4, 1:1.", "Kamera varsayılan olarak tüm ekranı kaplıyor, tuşlar üstünde; her ekran boyutunda. Şekil tuşu Tam, 3:4, 1:1 sırasıyla değişiyor."),
-        tr("Expert RAW is gone from More.", "Expert RAW, Daha fazla listesinden kaldırıldı."),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Opening a .so or another binary shows a tabbed viewer: Info, Needs, Exports, Imports, Text and Hex.", "Bir .so ya da başka bir ikili dosya açınca sekmeli görüntüleyici çıkıyor: Bilgi, Gerekenler, Dışa verilenler, İçe alınanlar, Metin ve Hex."),
+    )),
+    Triple("terminal", tr("Terminal", "Terminal"), listOf(
+        tr("The classic terminal reads 256-colour and 24-bit colour codes, so the green Android robot in neofetch keeps its colours.", "Klasik terminal 256 ve 24 bit renk kodlarını okuyor; neofetch'teki yeşil Android robotu renklerini koruyor."),
+    )),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("When the phone is upside down, the camera strip at the bottom is black.", "Telefon ters tutulunca alttaki kamera şeridi siyah."),
+    )),
+    Triple("search", tr("Circle to Search", "Aramak için çevir"), listOf(
+        tr("The web panel opens straight away for every pick: a tap, a drag or a handle move.", "Web paneli her seçimde hemen açılıyor: dokunma, sürükleme ya da tutamak oynatma."),
+    )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Lyrics share has two-colour gradient backgrounds beside the flat colours.", "Şarkı sözü paylaşımında düz renklerin yanında iki renkli geçişli arka planlar var."),
+    )),
+    Triple("games", tr("Game Hub", "Oyun Merkezi"), listOf(
+        tr("Details show the app's version.", "Ayrıntılarda uygulamanın sürümü görünüyor."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Buses on the map are drawn in their city's colour (Tekirdağ blue, İstanbul yellow); a minibus is a short box, a city bus is long.", "Haritadaki otobüsler şehrinin renginde (Tekirdağ mavi, İstanbul sarı); dolmuş kısa bir kutu, şehir otobüsü uzun."),
-        tr("Live bus positions are asked again another way when the operator refuses, and keep their last place instead of freezing or vanishing.", "Canlı otobüs konumları işletmeci reddedince başka yoldan tekrar isteniyor; donmak ya da kaybolmak yerine son yerinde kalıyor."),
-        tr("Trip steps are short: \"At the stop\" or \"Walk 300 m\" instead of a long text; operator marks have no white plate on the black map.", "Rota adımları kısa: uzun yazı yerine \"Durakta\" ya da \"300 m yürü\"; siyah haritada operatör işaretlerinin beyaz zemini yok."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Files you picked stay picked for 10 seconds while Files is in the background (after sending them to another app), then the pick is dropped.", "Seçtiğin dosyalar, başka uygulamaya gönderdikten sonra Dosyalar arkadayken 10 saniye seçili kalıyor, sonra seçim siliniyor."),
-    )),
-    Triple("info", tr("Build", "Derleme"), listOf(
-        tr("Fixes the build error that stopped 2.8.14 and 2.8.15 from being built.", "2.8.14 ve 2.8.15'in derlenmesini durduran hata düzeltildi."),
+        tr("Ankara's EGO mark keeps only its last letter, so it fits the small round mark.", "Ankara'nın EGO işareti yalnızca son harfini tutuyor; küçük yuvarlak işarete sığıyor."),
     )),
 )
 
