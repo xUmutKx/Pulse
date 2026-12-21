@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -280,7 +281,7 @@ fun LyricsSelect(res: LyricsResult, selected: Set<Int>, onToggle: (Int) -> Unit,
 
 /** The card's backgrounds, in the order of the circles: the blurred cover (the first, chosen when the page opens), black, the cover photo, the cover's colours blended. */
 /** The card backgrounds: the blurred cover, or one of five flat colours of the cover (FLAT + 0..4). BLACK, PHOTO and BLEND are kept for older saved picks and fall back to the flat ones. */
-object ShareLook { const val BLUR = 0; const val BLACK = 1; const val PHOTO = 2; const val BLEND = 3; const val FLAT = 10 }
+object ShareLook { const val BLUR = 0; const val BLACK = 1; const val PHOTO = 2; const val BLEND = 3; const val FLAT = 10; const val GRAD = 30 }
 
 /** Step two: the card alone, its background (the blurred cover, black, the cover photo, the blend), and Share. */
 @Composable
@@ -290,11 +291,13 @@ fun LyricsSharePage(title: String, artist: String, art: androidx.compose.ui.grap
     val colors = remember(artBmp) { LyricsShare.palette(artBmp) }
     // the blurred cover, or one of five flat colours: the cover's two strongest, a dark and a light one of it, and black
     val flats = remember(colors) { listOf(colors[0], colors.getOrElse(1) { colors[0] }, androidx.core.graphics.ColorUtils.blendARGB(colors[0], 0xFF000000.toInt(), .62f), androidx.core.graphics.ColorUtils.blendARGB(colors[0], 0xFFFFFFFF.toInt(), .55f), 0xFF000000.toInt()) }
-    val look = when (style) { ShareLook.BLUR -> ShareLook.BLUR; in ShareLook.FLAT until ShareLook.FLAT + 5 -> style; ShareLook.BLACK -> ShareLook.FLAT + 4; else -> ShareLook.FLAT }
+    // two-colour runs: the cover's colours into each other, or into black
+    val grads = remember(colors) { val c1 = colors.getOrElse(1) { colors[0] }; val c2 = colors.getOrElse(2) { c1 }; listOf(listOf(colors[0], c1), listOf(colors[0], c2), listOf(c1, c2), listOf(colors[0], 0xFF000000.toInt())) }
+    val look = when (style) { ShareLook.BLUR -> ShareLook.BLUR; in ShareLook.FLAT until ShareLook.FLAT + 5 -> style; in ShareLook.GRAD until ShareLook.GRAD + 4 -> style; ShareLook.BLACK -> ShareLook.FLAT + 4; else -> ShareLook.FLAT }
     val blur = look == ShareLook.BLUR
     val photo = false
-    val blend: List<Int>? = null
-    val card = if (blur) LyricsShare.baseColor(artBmp) else flats[look - ShareLook.FLAT]
+    val blend: List<Int>? = if (look >= ShareLook.GRAD) grads[look - ShareLook.GRAD] else null
+    val card = if (blur) LyricsShare.baseColor(artBmp) else if (blend != null) blend[0] else flats[look - ShareLook.FLAT]
     val bmp = remember(title, artist, artBmp, lines, look) { LyricsShare.render(title, artist, artBmp, lines, card, 720, photo, blend, blur) }
     val img = remember(bmp) { bmp.asImageBitmap() }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -303,12 +306,13 @@ fun LyricsSharePage(title: String, artist: String, art: androidx.compose.ui.grap
         }
         val thumb = remember(artBmp) { artBmp?.let { LyricsShare.blurred(it, 96, 96).asImageBitmap() } }
         @Composable fun circle(s: Int, content: @Composable () -> Unit) = Box(Modifier.size(40.dp).clip(CircleShape).border(if (s == look) 3.dp else 1.dp, if (s == look) Color.White else Color.White.copy(alpha = .4f), CircleShape).clickable { onStyle(s) }) { content() }
-        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()).padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             circle(ShareLook.BLUR) {
                 if (thumb != null) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else Box(Modifier.fillMaxSize().background(Color(LyricsShare.baseColor(null))))
             }
             flats.forEachIndexed { i, c -> circle(ShareLook.FLAT + i) { Box(Modifier.fillMaxSize().background(Color(c))) } }
+            grads.forEachIndexed { i, g -> circle(ShareLook.GRAD + i) { Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(g[0]), Color(g[1]))))) } }
         }
         Row(Modifier.padding(vertical = 18.dp).clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = if (busy) .6f else 1f)).clickable(enabled = !busy) { onShare(LyricsShare.render(title, artist, artBmp, lines, card, photo = photo, blend = blend, blur = blur)) }.padding(horizontal = 34.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("share", Color.Black, 20.dp)
