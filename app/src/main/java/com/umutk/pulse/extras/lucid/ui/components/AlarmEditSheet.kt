@@ -391,7 +391,7 @@ fun AlarmEditSheet(
                                     selectedDays = emptySet()
                                 }
                                 showDatePick = false
-                            }) { Text(tr("OK", "Tamam")) }
+                            }) { Text(if (java.util.Locale.getDefault().language == "tr") "Tamam" else "OK") }
                         },
                         dismissButton = { TextButton(onClick = { showDatePick = false }) { Text("Cancel") } }
                     ) {

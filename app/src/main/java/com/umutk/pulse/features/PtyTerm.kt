@@ -405,11 +405,11 @@ fun PtyTerminalPage(windows: Boolean = false) {
             })
         // Termux's extra keys
         if (xkeys) Column(Modifier.fillMaxWidth().padding(horizontal = 2.dp, vertical = 2.dp)) {
-            listOf(listOf("ESC", "TAB", "CTRL", "ALT", "/", "-", "HOME", "↑", "END", "PGUP", "←", "↓", "→", "PGDN")).forEach { row ->
-                Row(Modifier.fillMaxWidth().horizontalScroll(androidx.compose.foundation.rememberScrollState())) {
+            listOf(listOf("ESC", "/", "-", "HOME", "↑", "END", "PGUP"), listOf("TAB", "CTRL", "ALT", "←", "↓", "→", "PGDN")).forEach { row ->
+                Row(Modifier.fillMaxWidth()) {
                     row.forEach { k ->
                         val on = (k == "CTRL" && keys.ctrl) || (k == "ALT" && keys.alt)
-                        Box(Modifier.width(46.dp).height(30.dp).padding(1.dp).clip(RoundedCornerShape(4.dp)).background(if (on) Color(0x553DDC84) else Color(0x22FFFFFF)).clickable { extraKey(k, keys, focused) }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).height(30.dp).padding(1.dp).clip(RoundedCornerShape(4.dp)).background(if (on) Color(0x553DDC84) else Color(0x22FFFFFF)).clickable { extraKey(k, keys, focused) }, contentAlignment = Alignment.Center) {
                             Text(k, color = if (on) Color(0xFF3DDC84) else fg, fontSize = if (k.length > 2) 11.sp else 15.sp, fontFamily = TermMono, maxLines = 1)
                         }
                     }
