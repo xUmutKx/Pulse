@@ -919,6 +919,10 @@ internal fun CtsHistoryPage(onPick: (String) -> Unit, onClose: () -> Unit) {
                         Text(e.text, color = ink, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(fmt.format(java.util.Date(e.at)), color = sub, fontSize = 12.sp)
                     }
+                    Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable {
+                        runCatching { (c.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("CTS", e.text)) }
+                        android.widget.Toast.makeText(c, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+                    }, contentAlignment = Alignment.Center) { CIc("copy", sub, 16.dp) }
                     Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).clickable { CtsHistory.remove(c, e.text); list = CtsHistory.all(c) }, contentAlignment = Alignment.Center) { CIc("close", sub, 16.dp) }
                 }
             }

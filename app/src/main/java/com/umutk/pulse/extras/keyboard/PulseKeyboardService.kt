@@ -3685,9 +3685,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (st.panel == "voice") { stopListening(); st.panel = "keys"; return }
         val granted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
         if (granted && KeyboardPrefs.voiceWhisper && com.umutk.pulse.extras.ai.Transcriber.ready(this)) { whisperDictation(); return }
-        if (!granted || !android.speech.SpeechRecognizer.isRecognitionAvailable(this)) { switchToVoiceKeyboard(); return }
+        // Google's own recogniser first (the phone's default may be another one, or Pulse's own service for Circle to Search); else the default
+        val google = android.content.ComponentName("com.google.android.googlequicksearchbox", "com.google.android.voicesearch.serviceapi.GoogleRecognitionService")
+        val googleOk = runCatching { packageManager.getServiceInfo(google, 0); true }.getOrDefault(false)
+        if (!granted || !(googleOk || android.speech.SpeechRecognizer.isRecognitionAvailable(this))) { switchToVoiceKeyboard(); return }
         val tag = if (lang.code == "tr") "tr-TR" else "en-US"
-        val rec = recognizer ?: android.speech.SpeechRecognizer.createSpeechRecognizer(this).also { recognizer = it }
+        val rec = recognizer ?: ((if (googleOk) runCatching { android.speech.SpeechRecognizer.createSpeechRecognizer(this, google) }.getOrNull() else null) ?: android.speech.SpeechRecognizer.createSpeechRecognizer(this)).also { recognizer = it }
         // the keyboard's own listening panel covers the keys; the words are written into the field as they are recognised
         st.voiceText = ""
         st.panel = "voice"

@@ -104,6 +104,7 @@
     <permission android:name="com.umutk.pulse.permission.SHARE_DATA" android:protectionLevel="signature" />
     <uses-permission android:name="com.umutk.pulse.permission.SHARE_DATA" />
     <queries>
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
         <package android:name="com.umutk.pulse" />
         <package android:name="com.termux" />
         <package android:name="moe.shizuku.privileged.api" />
