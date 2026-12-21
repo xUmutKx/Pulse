@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -321,7 +322,9 @@ internal fun ExTreeViewer(f: File, kind: String, onClose: () -> Unit, onCode: ()
                         }.padding(horizontal = 16.dp, vertical = 10.dp))
                     }
                 }
-                tab == 0 && d.root != null -> LazyColumn(Modifier.fillMaxSize(), state = list) {
+                tab == 0 && d.root != null -> Box(Modifier.fillMaxSize()) {
+                  FastScroller(list, Look.accent, Modifier.align(Alignment.CenterEnd).zIndex(1f))
+                  LazyColumn(Modifier.fillMaxSize(), state = list) {
                     itemsIndexed(rows, key = { _, r -> r.path }) { _, r ->
                         val n = r.n
                         val isOpen = r.path in open
@@ -352,11 +355,14 @@ internal fun ExTreeViewer(f: File, kind: String, onClose: () -> Unit, onCode: ()
                             Text(line, fontSize = 14.sp, maxLines = if (branch) 1 else 4, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 2.dp))
                         }
                     }
+                  }
                 }
                 else -> Column(Modifier.fillMaxSize()) {
                     d.error?.let { Text(tr("Could not read it as ", "Şu olarak okunamadı: ") + (if (kind == "json") "JSON" else "XML") + " · " + it, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp), maxLines = 3) }
                     val ext = if (kind == "json") "json" else "xml"
                     val digits = lines.size.toString().length
+                    Box(Modifier.fillMaxSize()) {
+                    FastScroller(textList, Look.accent, Modifier.align(Alignment.CenterEnd).zIndex(1f))
                     LazyColumn(Modifier.fillMaxSize(), state = textList) {
                         itemsIndexed(lines) { i, l ->
                             Row(Modifier.fillMaxWidth().padding(end = 8.dp)) {
@@ -364,6 +370,7 @@ internal fun ExTreeViewer(f: File, kind: String, onClose: () -> Unit, onCode: ()
                                 Text(if (l.length > 4000) AnnotatedString(l) else com.umutk.pulse.SyntaxColor.color(l, ext, dark), color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
                             }
                         }
+                    }
                     }
                 }
             }

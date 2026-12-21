@@ -3522,7 +3522,7 @@ fun CircleToSearchScreen(
 
             // 5. Bottom Bar — Material 3 Expressive two-row card
             // the bar can be pulled up or down so the words under it can be picked: it glides on with the finger's speed and settles at
-            // the bottom, the middle or the top; where it settled is kept for the next time
+            // the bottom, the middle or the top; it starts at the bottom each time it opens
             val barPrefs = remember { context.getSharedPreferences("cts_bar", android.content.Context.MODE_PRIVATE) }
             val barScreenH = with(density) { androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp.dp.toPx() }
             val barTopGap = with(density) { 56.dp.toPx() }
@@ -3531,7 +3531,8 @@ fun CircleToSearchScreen(
             val barStops = remember(barRange) { listOf(0f, -barRange / 2f, -barRange) }
             val barY = remember { androidx.compose.animation.core.Animatable(0f) }
             LaunchedEffect(barRange) {
-                if (barH > 0 && !barY.isRunning) barY.snapTo(barStops[barPrefs.getInt("stop", 0).coerceIn(0, 2)])
+                // every opening starts at the bottom (a middle stop kept from before left it in the middle of the screen)
+                if (barH > 0 && !barY.isRunning) barY.snapTo(barStops[0])
             }
             val barDrag = Modifier
                 .offset { androidx.compose.ui.unit.IntOffset(0, barY.value.toInt()) }
@@ -3549,7 +3550,6 @@ fun CircleToSearchScreen(
                             val v = vt.calculateVelocity().y
                             val aim = barY.value + v * 0.2f
                             val i = barStops.indices.minByOrNull { kotlin.math.abs(barStops[it] - aim) } ?: 0
-                            barPrefs.edit().putInt("stop", i).apply()
                             scope.launch {
                                 barY.animateTo(barStops[i], androidx.compose.animation.core.spring(dampingRatio = 0.78f, stiffness = 260f), initialVelocity = v)
                             }

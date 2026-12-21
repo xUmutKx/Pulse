@@ -229,7 +229,8 @@ private val DESK_PIC = mapOf("pulse:pc" to "pc", "pulse:recycle" to "bin", "puls
 fun LaunchAppPicture(app: LaunchApp, size: Dp, tile: Color, letter: Color, modifier: Modifier = Modifier) {
     // the Windows 7 look draws the desktop's own items (This PC, Recycle Bin, Explorer, Paint, the players ...) with the pictures of the Windows 7 pack
     // Windows 95 and XP do the same with their own packs (Bevel95's My Computer, Recycle Bin, Explorer, Notepad, Paint, Minesweeper ...)
-    val lookPack = com.umutk.pulse.T.id.takeIf { it == "win7" || it == "xp" || it == "win95" }
+    // (by the launcher's own look: the app's theme can be another one)
+    val lookPack = LauncherPrefs.look.takeIf { it == "win7" || it == "xp" || it == "win95" }
     val w7pic = if (app.icon == null && lookPack != null) LAUNCH7[app.pkg]?.let { com.umutk.pulse.features.ThemeIcons.bitmap(androidx.compose.ui.platform.LocalContext.current, lookPack, it) } else null
     val shape = when (LauncherPrefs.iconShape) { "circle" -> androidx.compose.foundation.shape.CircleShape; "square" -> RoundedCornerShape(size * .06f); "rounded" -> RoundedCornerShape(size * .16f); "oneui" -> RoundedCornerShape(size * .34f); else -> RoundedCornerShape(size * .28f) }
     // One UI's frame: every app sits on a soft rounded plate, so an icon with see-through edges looks like the rest (Samsung does the same)

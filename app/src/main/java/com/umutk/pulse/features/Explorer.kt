@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.isAltPressed
@@ -3308,9 +3309,15 @@ private fun FileViewer(f: File, onOpen: (File) -> Unit, onDismiss: () -> Unit) {
                             textStyle = TextStyle(color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace),
                             cursorBrush = SolidColor(Look.accent))
                     }
-                    text != null -> LazyColumn(Modifier.heightIn(max = 420.dp)) {
-                        items(textRows.size) { index ->
-                            Text(textRows[index], color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                    text != null -> {
+                        val tl = rememberLazyListState()
+                        Box(Modifier.heightIn(max = 420.dp)) {
+                            LazyColumn(Modifier.fillMaxWidth(), state = tl) {
+                                items(textRows.size) { index ->
+                                    Text(textRows[index], color = T.text, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+                                }
+                            }
+                            FastScroller(tl, Look.accent, Modifier.align(Alignment.CenterEnd))
                         }
                     }
                     else -> Text("No preview for this file", color = T.sub, fontSize = 13.sp)
