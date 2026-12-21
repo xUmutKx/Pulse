@@ -365,6 +365,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("The name of the thing is written above them, with prices from the web when there are any.", "Üstlerinde bulunan şeyin adı ve varsa web'deki fiyatları yazıyor."),
         tr("The picture is sent smaller, so the search and the AI answer start sooner.", "Resim küçültülerek gönderiliyor; arama ve yapay zekâ yanıtı daha çabuk başlıyor."),
     )),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("What waits in the bar is gone a minute after it arrived, also while the keyboard is closed.", "Çubukta bekleyen şey, geldikten bir dakika sonra gidiyor; klavye kapalıyken de."),
+    )),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
