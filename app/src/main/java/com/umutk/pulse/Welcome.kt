@@ -357,44 +357,23 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Opening a .so or another binary shows a tabbed viewer: Info, Needs, Exports, Imports, Text and Hex.", "Bir .so ya da başka bir ikili dosya açınca sekmeli görüntüleyici çıkıyor: Bilgi, Gerekenler, Dışa verilenler, İçe alınanlar, Metin ve Hex."),
-        tr("APKS and APKM files show their base APK's icon; text files show their first lines as a preview.", "APKS ve APKM dosyaları base APK'nın ikonunu gösteriyor; metin dosyaları önizlemede ilk satırlarını gösteriyor."),
-    )),
     Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("The classic terminal reads 256-colour and 24-bit colour codes, so the green Android robot in neofetch keeps its colours.", "Klasik terminal 256 ve 24 bit renk kodlarını okuyor; neofetch'teki yeşil Android robotu renklerini koruyor."),
+        tr("The Linux environment starts again: Linux tabs, the store and the Linux programs open instead of failing.", "Linux ortamı yeniden başlıyor: Linux sekmeleri, mağaza ve Linux programları hata vermeden açılıyor."),
+        tr("Linux setup still finds its download when GitHub's limit is reached.", "Linux kurulumu GitHub sınırına takılınca da indirmesini buluyor."),
     )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("When the phone is upside down, the camera strip at the bottom is black.", "Telefon ters tutulunca alttaki kamera şeridi siyah."),
-        tr("After Ctrl+A the copy bar goes away once nothing is selected, so paste is back.", "Ctrl+A sonrası seçim kalkınca kopyalama çubuğu kapanıyor, yapıştır geri geliyor."),
-    )),
-    Triple("search", tr("Circle to Search", "Aramak için çevir"), listOf(
-        tr("The first hold of the home bar opens it.", "Alt çubuğa ilk basılı tutuşta açılıyor."),
-        tr("The web panel opens straight away for every pick: a tap, a drag or a handle move.", "Web paneli her seçimde hemen açılıyor: dokunma, sürükleme ya da tutamak oynatma."),
-    )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Album shelf: the albums as covers on a dark stage, with their reflections; a tap plays the album.", "Albüm rafı: albümler karanlık bir sahnede kapaklarıyla ve yansımalarıyla; dokununca albüm çalıyor."),
-        tr("The lyrics page has the cover blurred and blended behind the words.", "Şarkı sözü sayfasında kapak, sözlerin arkasında bulanık ve kaynaşmış."),
-        tr("Lyrics share has two-colour gradient backgrounds.", "Şarkı sözü paylaşımında iki renkli geçişli arka planlar var."),
-        tr("A song paused by turning the volume to zero can be turned up again with the volume keys while the screen is off.", "Sesi sıfıra indirip duran şarkı, ekran kapalıyken ses tuşlarıyla yeniden açılabiliyor."),
-    )),
-    Triple("video", tr("Video player", "Video oynatıcı"), listOf(
-        tr("The picture-in-picture and lock buttons follow the look.", "Resim içinde resim ve kilit tuşları temaya uyuyor."),
-    )),
-    Triple("games", tr("Game Hub", "Oyun Merkezi"), listOf(
-        tr("Details: a green Play button by the name, Achievements and Screenshots tabs, and the app's version.", "Ayrıntılar: adın yanında yeşil Oyna tuşu, Başarımlar ve Ekran görüntüleri sekmeleri ve uygulama sürümü."),
-    )),
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Routes start in public transport by default; Tekirdağ's 100+ lines are dolmuş rides.", "Rotalar varsayılan olarak toplu taşımayla başlıyor; Tekirdağ'ın 100 ve üstü hatları dolmuş olarak görünüyor."),
-        tr("Ankara's EGO mark keeps only its last letter.", "Ankara'nın EGO işareti yalnızca son harfini tutuyor."),
-        tr("Closing a layer after the map changed its style no longer crashes.", "Harita stili değişince katman kapatmak artık çökmüyor."),
+    Triple("apps", tr("Linux desktops", "Linux masaüstleri"), listOf(
+        tr("Software: a Kali tools section with real packages (Nmap, Netcat, DIRB, Tor, radare2, Apktool, tcpdump, TShark and more).", "Yazılımlar: gerçek paketlerle Kali araçları bölümü (Nmap, Netcat, DIRB, Tor, radare2, Apktool, tcpdump, TShark ve dahası)."),
+        tr("Programs with windows open right after install; Chromium, VLC, Krita, Code - OSS and more are in the list.", "Pencereli programlar kurulunca hemen açılıyor; listede Chromium, VLC, Krita, Code - OSS ve dahası var."),
     )),
     Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Drawer search shows the matching apps when the search window has no results.", "Çekmece araması, arama penceresi boş kalınca eşleşen uygulamaları gösteriyor."),
-        tr("Glass icons: a free-standing logo sits on glass of its own colour, not a white plate.", "Cam ikonlar: serbest duran logo beyaz zemin yerine kendi renginde camın üstünde."),
+        tr("Windows XP windows wear Luna's real caption bar and buttons (Bevel95).", "Windows XP pencereleri Luna'nın gerçek başlık çubuğu ve düğmeleriyle (Bevel95)."),
+        tr("Windows 95 and XP: My Computer, Recycle Bin, Explorer, Notepad, Paint, Minesweeper, file and drive icons from Bevel95.", "Windows 95 ve XP: Bilgisayarım, Geri Dönüşüm Kutusu, Gezgin, Not Defteri, Paint, Mayın Tarlası, dosya ve sürücü ikonları Bevel95'ten."),
     )),
-    Triple("info", tr("Widgets", "Widget'lar"), listOf(
-        tr("Weather and clock: a tap on the time opens the clock.", "Hava durumu ve saat: saate dokununca saat açılıyor."),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("Buses wear their city's colour: İstanbul yellow, Tekirdağ blue, Ankara red, Adana green, İzmir white.", "Otobüsler bulundukları ilin renginde: İstanbul sarı, Tekirdağ mavi, Ankara kırmızı, Adana yeşil, İzmir beyaz."),
+    )),
+    Triple("info", tr("Notifications without Google", "Google'sız bildirimler"), listOf(
+        tr("ReVanced microG is recognised; with root, Google sign-in can be brought back.", "ReVanced microG tanınıyor; root ile Google girişi geri getirilebiliyor."),
     )),
 )
 
