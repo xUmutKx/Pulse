@@ -162,9 +162,11 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
             ValueRow("palette", tr("Look", "Görünüm"), tr(cur.nameEn, cur.nameTr)) { pickLook = true }
             // the same stock pictures as Pulse's settings for this look; the choice is kept in the launcher
             val walls = wallsFor(cur.id)
+            var wantOwn by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
             if (cur.id in LINUX_LOOKS) ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), "${LauncherPrefs.wallIndex(cur.id) + 1}/${LinuxWalls.count(cur.id)}") { pickLinuxWall = true }
             else ValueRow("image", tr("Wallpaper", "Duvar kağıdı"), if (walls.isEmpty()) "-" else "${(LauncherPrefs.wallIndex(cur.id) + 1).coerceAtMost(walls.size)}/${walls.size}") {
-                if (walls.isNotEmpty()) pickWall = true
+                // a look with no stock pictures (Supernova): the row picks a picture of the person's own
+                if (walls.isNotEmpty()) pickWall = true else wantOwn++
             }
             // a picture of the person's own, for every look (also those with no stock wallpaper)
             val pickOwn = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
@@ -172,6 +174,7 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                     runCatching {
                         val out = java.io.File(ctx.filesDir, "launcher_custom_wall_" + System.currentTimeMillis() + ".img")
                         ctx.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                        uprightPhoto(out)
                         // only the picture this look had is replaced: the other looks keep theirs (each look remembers its own)
                         val prev = LauncherPrefs.wallFile
                         android.os.Handler(android.os.Looper.getMainLooper()).post { LauncherPrefs.wallFile = out.path; save(); PhoneWall.sync(ctx, LauncherPrefs.look)
@@ -179,12 +182,14 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
                     }
                 }.start()
             }
+            androidx.compose.runtime.LaunchedEffect(wantOwn) { if (wantOwn > 0) pickOwn.launch("image/*") }
             // a picture for the turned phone as well (with only one chosen, it serves both ways)
             val pickOwnLand = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
                 if (uri != null) Thread {
                     runCatching {
                         val out = java.io.File(ctx.filesDir, "launcher_wall_land_" + System.currentTimeMillis() + ".img")
                         ctx.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                        uprightPhoto(out)
                         ctx.filesDir.listFiles { f -> f.name.startsWith("launcher_wall_land_") && f != out }?.forEach { it.delete() }
                         android.os.Handler(android.os.Looper.getMainLooper()).post { LauncherPrefs.wallFileLand = out.path; save() }
                     }
@@ -813,4 +818,19 @@ fun LauncherLookRow() {
     val cur = LauncherLooks.byId(LauncherPrefs.look)
     ValueRow("palette", tr("Launcher look", "Ana ekran görünümü"), if (cur.id == "material" || cur.id == "amoled") "Supernova" else tr(cur.nameEn, cur.nameTr)) { open = true }
     if (open) LauncherLookDialog(openHome = true) { open = false }
+}
+
+
+/** A photo picked from the gallery keeps its turn (EXIF): it is turned upright and saved again, so it is never drawn on its side. */
+internal fun uprightPhoto(f: java.io.File) {
+    runCatching {
+        val o = android.media.ExifInterface(f.path).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, android.media.ExifInterface.ORIENTATION_NORMAL)
+        val deg = when (o) { android.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90f; android.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180f; android.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270f; else -> 0f }
+        val flip = o == android.media.ExifInterface.ORIENTATION_FLIP_HORIZONTAL
+        if (deg == 0f && !flip) return
+        val b = android.graphics.BitmapFactory.decodeFile(f.path) ?: return
+        val m = android.graphics.Matrix().apply { if (deg != 0f) postRotate(deg); if (flip) postScale(-1f, 1f) }
+        val t = android.graphics.Bitmap.createBitmap(b, 0, 0, b.width, b.height, m, true)
+        f.outputStream().use { t.compress(android.graphics.Bitmap.CompressFormat.JPEG, 95, it) }
+    }
 }
