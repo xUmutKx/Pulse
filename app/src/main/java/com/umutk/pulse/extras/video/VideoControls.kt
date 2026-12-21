@@ -72,8 +72,8 @@ internal fun ControlGlyph(id: String, tint: Color, sk: VSkin, on: Boolean) {
         "scale" -> PIcon("scale", c, 22.dp)
         "speed" -> PIcon("speed", c, 22.dp)
         "sleep" -> PIcon("timer", c, 22.dp)
-        "pip" -> Icon(Icons.Outlined.PictureInPictureAlt, null, Modifier.size(22.dp), tint = c)
-        "lock" -> Icon(Icons.Outlined.Lock, null, Modifier.size(22.dp), tint = c)
+        "pip" -> PIcon("pip", c, 22.dp)
+        "lock" -> PIcon("lock", c, 22.dp)
         "settings" -> PIcon("settings", c, 22.dp)
     }
 }

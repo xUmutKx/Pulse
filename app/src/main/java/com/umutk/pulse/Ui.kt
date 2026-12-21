@@ -49,7 +49,7 @@ val pageGutter get() = if (T.material) 16.dp else 12.dp
 private fun material(k: String): ImageVector = when (k) {
     "camera" -> Icons.Outlined.PhotoCamera; "location", "myLocation" -> if (k == "myLocation") Icons.Outlined.MyLocation else Icons.Outlined.Place; "layers" -> Icons.Outlined.Layers; "navigation" -> Icons.Outlined.Navigation
     "sleep" -> Icons.Outlined.Bedtime; "bolt" -> Icons.Outlined.Bolt; "star" -> Icons.Outlined.StarOutline; "fullscreen" -> Icons.Outlined.Fullscreen; "panorama" -> Icons.Outlined.Panorama; "document" -> Icons.Outlined.Description; "hyperlapse" -> Icons.Outlined.FastForward
-    "meal" -> Icons.Outlined.Restaurant; "add" -> Icons.Outlined.Add; "pin" -> Icons.Outlined.PushPin; "bookmark" -> Icons.Outlined.Bookmark; "lock" -> Icons.Outlined.Lock; "unlock" -> Icons.Outlined.LockOpen
+    "meal" -> Icons.Outlined.Restaurant; "add" -> Icons.Outlined.Add; "pin" -> Icons.Outlined.PushPin; "bookmark" -> Icons.Outlined.Bookmark; "lock" -> Icons.Outlined.Lock; "pip" -> Icons.Outlined.PictureInPictureAlt; "unlock" -> Icons.Outlined.LockOpen
     "undo" -> Icons.Outlined.Undo; "redo" -> Icons.Outlined.Redo; "restore" -> Icons.Outlined.Restore; "share" -> Icons.Outlined.Share; "newfile" -> Icons.Outlined.NoteAdd
     "image" -> Icons.Outlined.Image; "bell" -> Icons.Outlined.Notifications; "calendar" -> Icons.Outlined.CalendarMonth; "save" -> Icons.Outlined.Save
     "edit" -> Icons.Outlined.Edit; "record" -> Icons.Outlined.FiberManualRecord; "mic" -> Icons.Outlined.Mic; "speak" -> Icons.Outlined.VolumeUp

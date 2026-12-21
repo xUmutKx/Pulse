@@ -1147,7 +1147,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         "more" -> {
             // only what the bottom bar does not already do (speed, repeat and the sleep timer have their own buttons there)
             val moreItems = CONTROL_IDS.filter { it !in barList(prefs.barButtons) }.map { MoreItem("ctl_$it", "", controlName(it), "") } + listOf(
-                MoreItem("mini", "video", tr("Mini window", "Mini pencere"), "", androidx.compose.material.icons.Icons.Outlined.PictureInPictureAlt),
+                MoreItem("mini", "pip", tr("Mini window", "Mini pencere"), "", androidx.compose.material.icons.Icons.Outlined.PictureInPictureAlt),
             ) + (if (com.umutk.pulse.BuildConfig.APP_CORE) listOf(MoreItem("studio", "edit", tr("Edit in Studio", "Studio'da düzenle"), "")) else emptyList()) + (if (ytHeights.isNotEmpty()) listOf(MoreItem("quality", "", tr("Quality", "Kalite"), "${ytH ?: 720}p", androidx.compose.material.icons.Icons.Outlined.HighQuality)) else emptyList()) + listOf(
                 MoreItem("shuffle", "sort", tr("Shuffle", "Karıştır"), if (shuffle) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Shuffle),
                 MoreItem("bg", "volume", tr("Background audio", "Arka plan sesi"), if (bg) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Headphones),
@@ -1287,7 +1287,7 @@ private fun MoreSheet(items: List<MoreItem>, onDismiss: () -> Unit, sk: VSkin, b
                 Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).clickable { onPick(item.key) }.padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (item.key.startsWith("ctl_")) ControlGlyph(item.key.removePrefix("ctl_"), Color.White, sk, false)
-                    else if (item.vec != null) androidx.compose.material3.Icon(item.vec, null, Modifier.size(22.dp), tint = Color.White)
+                    else if (item.vec != null && com.umutk.pulse.T.material) androidx.compose.material3.Icon(item.vec, null, Modifier.size(22.dp), tint = Color.White)
                     else PIcon(item.icon, Color.White, 22.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(item.name, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
