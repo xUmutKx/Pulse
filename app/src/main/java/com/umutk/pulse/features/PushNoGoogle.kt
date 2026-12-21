@@ -93,6 +93,22 @@ object PushNoGoogle {
         c.packageManager.getPackageInfo(GMS, 0).applicationInfo?.loadLabel(c.packageManager)?.toString().orEmpty().contains("microG", true)
     }.getOrDefault(false)
 
+    /** microG builds under another package name (ReVanced GmsCore, Vanced microG, Morphe): only apps patched for them can use them. */
+    val ALT_MICROG = listOf("app.revanced.android.gms", "com.mgoogle.android.gms", "app.morphe.android.gms")
+    fun altMicroG(c: Context): String? = ALT_MICROG.firstOrNull { installed(c, it) }
+
+    /**
+     * Root, without flashing anything: brings back Play services, the framework and the Play Store when they were removed for this user or
+     * switched off (pm install-existing / enable), and every part the slim mode switched off. Google sign-in works again in every app.
+     */
+    fun restoreGoogle(c: Context): Boolean {
+        if (Shell.root != true && !Shell.detectRoot()) return false
+        Shell.runRoot(listOf(GMS, GSF, "com.android.vending", "com.google.android.gsf.login").joinToString("; ") { "pm install-existing --user 0 $it >/dev/null 2>&1; pm enable --user 0 $it >/dev/null 2>&1; pm unsuspend --user 0 $it >/dev/null 2>&1" })
+        slim(c, false)
+        Shell.runRoot("cmd appops set $GMS RUN_ANY_IN_BACKGROUND allow; cmd deviceidle whitelist +$GMS")
+        return installed(c, GMS) && enabled(c, GMS)
+    }
+
     /** UnifiedPush distributors (ntfy, NextPush, Sunup ...) on the phone. */
     fun distributors(c: Context): List<String> = runCatching {
         c.packageManager.queryBroadcastReceivers(Intent("org.unifiedpush.android.distributor.REGISTER"), 0).map { it.activityInfo.packageName }.distinct()
@@ -212,6 +228,7 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
     var gmsOn by remember { mutableStateOf(false) }
     var gsf by remember { mutableStateOf(false) }
     var micro by remember { mutableStateOf(false) }
+    var alt by remember { mutableStateOf<String?>(null) }
     var gmsMb by remember { mutableStateOf(0L) }
     var dist by remember { mutableStateOf<List<String>>(emptyList()) }
     var slim by remember { mutableStateOf(0) }
@@ -222,7 +239,7 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
             if (Shell.root == null) Shell.detectRoot()
             canShell = Shell.root == true || Shell.shizuku == 2
             gms = PushNoGoogle.installed(ctx, PushNoGoogle.GMS); gmsOn = PushNoGoogle.enabled(ctx, PushNoGoogle.GMS)
-            gsf = PushNoGoogle.installed(ctx, PushNoGoogle.GSF); micro = PushNoGoogle.microG(ctx)
+            gsf = PushNoGoogle.installed(ctx, PushNoGoogle.GSF); micro = PushNoGoogle.microG(ctx); alt = PushNoGoogle.altMicroG(ctx)
             gmsMb = PushNoGoogle.sizeMb(ctx, PushNoGoogle.GMS)
             dist = PushNoGoogle.distributors(ctx)
             slim = PushNoGoogle.slimmed(ctx).size
@@ -258,6 +275,36 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
                 StatusRow("settings", "Services Framework", if (gsf) tr("Present", "Var") else tr("Missing", "Yok"), gsf || micro)
                 StatusRow("globe", "UnifiedPush", if (dist.isEmpty()) tr("No distributor", "Dağıtıcı yok") else dist.joinToString { it.substringAfterLast('.') }, dist.isNotEmpty())
                 StatusRow("lock", "Root / Shizuku", if (Shell.root == true) "Root" else if (Shell.shizuku == 2) "Shizuku" else tr("None", "Yok"), canShell)
+            }
+        }
+        // a microG under another name (ReVanced's GmsCore): it serves only the apps patched for it; Google sign-in in the other apps needs
+        // com.google.android.gms, which root can bring back without flashing anything
+        if (alt != null || !gms || !gmsOn) item {
+            PCard {
+                if (alt != null) {
+                    StatusRow("apps", "microG", alt!!, null)
+                    Text(tr("This microG has its own package name: only apps made for it (ReVanced YouTube, YouTube Music) sign in with it. Other apps look for com.google.android.gms.",
+                        "Bu microG'nin paket adı farklı: yalnız ona göre yapılmış uygulamalar (ReVanced YouTube, YouTube Music) onunla giriş yapar. Diğer uygulamalar com.google.android.gms arar."), color = T.sub, fontSize = 12.sp)
+                }
+                Spacer(Modifier.padding(top = 6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (alt != null) PButton(tr("Its accounts", "Hesapları"), Modifier.weight(1f), compact = true) {
+                        runCatching { ctx.packageManager.getLaunchIntentForPackage(alt!!)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { ctx.startActivity(it) } }
+                    }
+                    PButton(tr("Bring Google back", "Google'ı geri getir"), Modifier.weight(1f), compact = true) {
+                        if (busy) return@PButton
+                        busy = true
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { PushNoGoogle.restoreGoogle(ctx) }
+                            note = if (ok) tr("Play services are back: sign in again", "Play hizmetleri geri geldi: yeniden giriş yap") else if (Shell.root != true) tr("Root is needed", "Root gerekli") else tr("Play services are not on this phone's system: install microG as com.google.android.gms", "Play hizmetleri bu telefonun sisteminde yok: microG'yi com.google.android.gms olarak kur")
+                            busy = false; reload()
+                        }
+                    }
+                }
+                // real microG under Google's own name, for every app: the Magisk module installs it as a system app with signature spoofing
+                PButton(tr("microG for every app (Magisk)", "Her uygulama için microG (Magisk)"), Modifier.fillMaxWidth().padding(top = 6.dp), compact = true) {
+                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/nift4/microg_installer_revived/releases")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                }
             }
         }
         // slim Play services: only while the real one is installed and root is there
