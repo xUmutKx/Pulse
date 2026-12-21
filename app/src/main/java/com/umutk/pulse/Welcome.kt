@@ -364,7 +364,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("A copy button on every history entry.", "Geçmişteki her kaydın yanında kopyala düğmesi."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("Voice typing asks Google's recogniser first.", "Sesle yazma önce Google'ın tanıyıcısını deniyor."),
+        tr("Voice typing uses Google's recogniser and the model on the phone together: the model takes over when Google cannot answer.", "Sesle yazma Google tanıyıcısını ve telefondaki modeli birlikte kullanıyor: Google cevap veremezse model devralıyor."),
     )),
     Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
         tr("The Wallpaper row picks your own picture in Supernova; gallery photos are no longer drawn on their side.", "Supernova'da Duvar kağıdı satırı kendi resmini seçtiriyor; galeri fotoğrafları artık yan durmuyor."),
