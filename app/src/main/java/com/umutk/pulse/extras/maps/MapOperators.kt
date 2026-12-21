@@ -132,6 +132,24 @@ object OpLogos {
     private fun dir(c: android.content.Context) = java.io.File(c.filesDir, "op_logos").apply { mkdirs() }
     private fun key(op: Operators.Op) = op.id.replace(Regex("[^A-Za-z0-9_]"), "_") + "_v2"
 
+    /** Ankara's EGO logo is a long word: only its last letter (the O with the emblem) stays, so it is a mark as short as the other cities'. A wide picture only (the cut one is not cut twice). */
+    private fun shorten(op: Operators.Op, b: Bitmap): Bitmap {
+        if (op.id != "ego" || b.width < b.height * 1.3f) return b
+        return runCatching {
+            val w = (b.width * .36f).toInt().coerceAtLeast(8)
+            val part = Bitmap.createBitmap(b, b.width - w, 0, w, b.height)
+            // the empty margin round the letter goes (clear or white pixels)
+            var l = part.width; var t = part.height; var r = 0; var bt = 0
+            val px = IntArray(part.width * part.height); part.getPixels(px, 0, part.width, 0, 0, part.width, part.height)
+            for (y in 0 until part.height) for (x in 0 until part.width) {
+                val p = px[y * part.width + x]; val a = p ushr 24
+                val white = (p shr 16 and 0xff) > 240 && (p shr 8 and 0xff) > 240 && (p and 0xff) > 240
+                if (a > 24 && !white) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > bt) bt = y }
+            }
+            if (r > l && bt > t) Bitmap.createBitmap(part, l, t, r - l + 1, bt - t + 1) else part
+        }.getOrDefault(b)
+    }
+
     fun cached(c: android.content.Context, op: Operators.Op): Bitmap? {
         mem[op.id]?.let { return it }
         // a logo that comes with the app (res/drawable-nodpi/oplogo_<id>) is used first: no download, the same on every phone
@@ -139,7 +157,7 @@ object OpLogos {
         if (own != 0) runCatching { android.graphics.BitmapFactory.decodeResource(c.resources, own) }.getOrNull()?.let { mem[op.id] = it; return it }
         val f = java.io.File(dir(c), key(op) + ".png")
         if (!f.exists()) return null
-        return runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull()?.also { mem[op.id] = it }
+        return runCatching { android.graphics.BitmapFactory.decodeFile(f.path) }.getOrNull()?.let { shorten(op, it) }?.also { mem[op.id] = it }
     }
 
     suspend fun fetch(c: android.content.Context, op: Operators.Op): Bitmap? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
@@ -147,7 +165,7 @@ object OpLogos {
         val miss = java.io.File(dir(c), key(op) + ".miss")
         if (miss.exists() && System.currentTimeMillis() - miss.lastModified() < 7L * 86_400_000L) return@withContext null
         for (t in op.wiki) {
-            val b = runCatching { logoFor(t) }.getOrNull() ?: continue
+            val b = runCatching { logoFor(t) }.getOrNull()?.let { shorten(op, it) } ?: continue
             runCatching { java.io.File(dir(c), key(op) + ".png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }
             miss.delete(); mem[op.id] = b
             return@withContext b
