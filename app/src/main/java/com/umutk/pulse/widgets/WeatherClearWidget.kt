@@ -37,12 +37,12 @@ class WeatherClearWidget : PulseWidget() {
         val dens = ctx.resources.displayMetrics.density
         val sz = WidgetSize.dp(ctx, id) ?: (250 to 130)
         val w = (sz.first * dens).toInt().coerceIn(200, 1400); val h = (sz.second * dens).toInt().coerceIn(100, 1400)
-        return RemoteViews(ctx.packageName, R.layout.widget_usage).apply {
+        return RemoteViews(ctx.packageName, R.layout.widget_weather_clear).apply {
             setImageViewBitmap(R.id.tile, draw(ctx, f, pl, w, h))
-            setViewVisibility(R.id.tile, View.VISIBLE)
             setContentDescription(R.id.tile, tr("Weather", "Hava durumu") + " " + (f?.let { WeatherFmt.temp(it.temp, WeatherFmt.imperial(ctx)) } ?: ""))
-            setViewVisibility(R.id.icon, View.GONE); setViewVisibility(R.id.title, View.GONE); setViewVisibility(R.id.value, View.GONE)
-            setInt(R.id.root, "setBackgroundResource", 0)
+            // the time at the bottom right opens the clock
+            val alarms = Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            setOnClickPendingIntent(R.id.clock_hit, PendingIntent.getActivity(ctx, 9500 + (id and 0xFF), alarms, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             val next = Intent(ctx, WeatherClearWidget::class.java).setAction(ACTION_NEXT).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             setOnClickPendingIntent(R.id.tile, PendingIntent.getBroadcast(ctx, 9300 + (id and 0xFF), next, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             val open = Intent().setComponent(ComponentName(ctx, "com.umutk.pulse.ExtraToolActivity")).putExtra("route", "weather").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
