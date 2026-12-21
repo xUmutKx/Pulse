@@ -48,6 +48,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.tr
@@ -107,10 +110,25 @@ internal object DeskPointer {
         if (on) { shape = "resize"; tick++ } else if (shape == "resize") { shape = "arrow"; tick++ }
     }
 
-    val THEMES = listOf("auto", "aero", "aero-black", "adwaita", "breeze", "dmz-white", "kali")
+    val THEMES = listOf("auto", "aero", "win10", "win11", "classic", "aero-black", "adwaita", "breeze", "dmz-white", "kali", "custom")
+
+    /** The picture the person imported as the cursor (PNG with see-through edges; its top-left corner is the tip). */
+    var custom: android.graphics.Bitmap? = null
+    var customRev by mutableIntStateOf(0)
+    fun customFile(c: android.content.Context) = java.io.File(c.filesDir, "cursor_custom.png")
+    fun loadCustom(c: android.content.Context) { custom = runCatching { android.graphics.BitmapFactory.decodeFile(customFile(c).path) }.getOrNull() }
+    /** Saves the picked picture, scaled so its long side is 128 px, and uses it. */
+    fun importCustom(c: android.content.Context, uri: android.net.Uri): Boolean = runCatching {
+        val src = c.contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it) } ?: return false
+        val k = 128f / maxOf(src.width, src.height)
+        val b = if (k < 1f) android.graphics.Bitmap.createScaledBitmap(src, (src.width * k).toInt().coerceAtLeast(1), (src.height * k).toInt().coerceAtLeast(1), true) else src
+        customFile(c).outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        custom = b; customRev++; true
+    }.getOrDefault(false)
     fun themeName(t: String) = when (t) {
-        "auto" -> tr("The desktop's own", "Masaüstünün kendi"); "aero" -> "Windows Aero"; "aero-black" -> tr("Windows Black", "Windows Siyah")
-        "adwaita" -> "Adwaita"; "breeze" -> "Breeze"; "dmz-white" -> "DMZ-White"; else -> tr("Kali blue", "Kali mavisi")
+        "auto" -> tr("The desktop's own", "Masaüstünün kendi"); "aero" -> "Windows 7 (Aero)"; "aero-black" -> tr("Windows Black", "Windows Siyah")
+        "adwaita" -> "Adwaita"; "breeze" -> "Breeze"; "dmz-white" -> "DMZ-White"; "win10" -> "Windows 10"; "win11" -> "Windows 11"
+        "classic" -> tr("Classic (Windows 95)", "Klasik (Windows 95)"); "custom" -> tr("My own picture", "Kendi resmim"); else -> tr("Kali blue", "Kali mavisi")
     }
 
     /** Where the cursor is, in the window's own coordinates. */
@@ -253,6 +271,12 @@ internal object DeskPointer {
     // ---------------------------------------------------------------- the cursor pictures (24 px, the hot spot at the tip)
     private fun arrow(kind: String): Path = Path().apply {
         when (kind) {
+            // Windows 95: the square, stepped arrow
+            "classic" -> { moveTo(0f, 0f); lineTo(0f, 16f); lineTo(3.6f, 12.4f); lineTo(6f, 18f); lineTo(8.2f, 17f); lineTo(5.8f, 11.6f); lineTo(10.8f, 11.6f); close() }
+            // Windows 10: slim arrow, straight edges
+            "win10" -> { moveTo(0f, 0f); lineTo(0f, 18f); lineTo(4.4f, 14f); lineTo(7.4f, 20.6f); lineTo(10f, 19.4f); lineTo(7.1f, 12.9f); lineTo(12.6f, 12.9f); close() }
+            // Windows 11: the same arrow with softened corners
+            "win11" -> { moveTo(.6f, .2f); quadTo(0f, 0f, 0f, .8f); lineTo(0f, 16.6f); quadTo(0f, 17.6f, .8f, 16.8f); lineTo(4.4f, 13.4f); lineTo(7.2f, 19.4f); quadTo(7.5f, 20f, 8.2f, 19.7f); lineTo(9.6f, 19f); quadTo(10.3f, 18.7f, 10f, 18f); lineTo(7.2f, 12.2f); lineTo(11.6f, 12.2f); quadTo(12.6f, 12.2f, 11.9f, 11.5f); lineTo(.9f, .3f); close() }
             "breeze" -> { moveTo(0f, 0f); lineTo(0f, 17.5f); lineTo(4.6f, 13.3f); lineTo(7.6f, 19.8f); lineTo(10.2f, 18.6f); lineTo(7.3f, 12.4f); lineTo(12.8f, 12.4f); close() }
             "adwaita", "dmz-white", "kali" -> { moveTo(0f, 0f); lineTo(0f, 16f); lineTo(3.8f, 12.6f); lineTo(6.5f, 18.6f); lineTo(8.9f, 17.6f); lineTo(6.3f, 11.7f); lineTo(11.3f, 11.7f); close() }
             else -> { moveTo(0f, 0f); lineTo(0f, 17f); lineTo(4.2f, 13.2f); lineTo(7.2f, 20f); lineTo(9.8f, 18.9f); lineTo(6.9f, 12.3f); lineTo(12f, 12.3f); close() }
@@ -263,7 +287,7 @@ internal object DeskPointer {
         // a colour of its own fills the arrow, with a dark or light outline that stands out against it
         colourOf(colour())?.let { f -> return f to if (f.luminance() > .5f) Color.Black else Color.White }
         return when (kind) {
-            "aero" -> Color.White to Color.Black
+            "aero", "win10", "win11", "classic" -> Color.White to Color.Black
             "dmz-white" -> Color.White to Color(0xFF4A4A4A)
             "kali" -> Color(0xFF0B0F14) to Color(0xFF2E9BD6)
             else -> Color.Black to Color.White
@@ -278,6 +302,7 @@ internal object DeskPointer {
 
     /** The arrow as a picture, for a real mouse's own pointer (Android draws it, so it never lags). */
     fun bitmap(kind: String, px: Int): android.graphics.Bitmap {
+        custom?.takeIf { kind == "custom" }?.let { c -> val k = px / maxOf(c.width, c.height).toFloat(); return android.graphics.Bitmap.createScaledBitmap(c, (c.width * k).toInt().coerceAtLeast(1), (c.height * k).toInt().coerceAtLeast(1), true) }
         val pad = 2
         val bmp = android.graphics.Bitmap.createBitmap(px + pad * 2, px + pad * 2, android.graphics.Bitmap.Config.ARGB_8888)
         val cv = android.graphics.Canvas(bmp)
@@ -294,6 +319,11 @@ internal object DeskPointer {
     fun DrawScope.drawCursor(kind: String, at: Offset, px: Float, a: Float, form: String = "arrow", spin: Float = 0f) {
         val k = px / 24f
         val (fill, line) = colours(kind)
+        custom?.takeIf { kind == "custom" }?.let { c ->
+            val s = px / maxOf(c.width, c.height).toFloat()
+            drawImage(c.asImageBitmap(), IntOffset.Zero, IntSize(c.width, c.height), IntOffset(at.x.toInt(), at.y.toInt()), IntSize((c.width * s).toInt().coerceAtLeast(1), (c.height * s).toInt().coerceAtLeast(1)), alpha = a)
+            return
+        }
         translate(at.x, at.y) {
             scale(k, k, Offset.Zero) {
                 if (form == "resize") {
@@ -345,8 +375,10 @@ fun WindowsCursor(look: String, content: @Composable () -> Unit) {
     }
     // a real mouse's own pointer wears the same arrow (theme, colour, size); text fields keep their I-beam
     val density = androidx.compose.ui.platform.LocalDensity.current.density
+    val cctx = LocalContext.current
+    LaunchedEffect(Unit) { if (DeskPointer.custom == null) DeskPointer.loadCustom(cctx) }
     val theme = DeskPointer.theme(look); val colourKey = DeskPointer.colour(); val sizeKey = DeskPointer.size()
-    val sysIcon = remember(enabled, theme, colourKey, sizeKey, density) {
+    val sysIcon = remember(enabled, theme, colourKey, sizeKey, density, DeskPointer.customRev) {
         if (!enabled || android.os.Build.VERSION.SDK_INT < 24) null
         else runCatching { androidx.compose.ui.input.pointer.PointerIcon(android.view.PointerIcon.create(DeskPointer.bitmap(theme, (sizeKey * density).toInt()), 2f, 2f)) }.getOrNull()
     }
@@ -432,6 +464,12 @@ fun PointerSettingsPage() {
         }
         Label(tr("Theme", "Tema"))
         Choice(DeskPointer.THEMES.map { it to DeskPointer.themeName(it) }, LauncherPrefs.lxStr("cur.theme", "auto")) { LauncherPrefs.setLx(ctx, "cur.theme", it) }
+        val pickCursor = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
+            if (uri != null && DeskPointer.importCustom(ctx, uri)) LauncherPrefs.setLx(ctx, "cur.theme", "custom")
+        }
+        Box(Modifier.padding(bottom = 6.dp).clip(RoundedCornerShape(6.dp)).background(accent).clickable { pickCursor.launch("image/*") }.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(tr("Use my own picture (PNG)", "Kendi resmimi kullan (PNG)"), color = ink, fontSize = 13.sp)
+        }
         Label(tr("Shown", "Görünme"))
         Choice(listOf("touch" to tr("While touching", "Dokunurken"), "always" to tr("Always", "Her zaman"), "off" to tr("Never", "Hiçbir zaman")), DeskPointer.show()) { LauncherPrefs.setLx(ctx, "cur.show", it) }
         Label(tr("Colour", "Renk"))
