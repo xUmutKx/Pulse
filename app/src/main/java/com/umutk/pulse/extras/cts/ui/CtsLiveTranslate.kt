@@ -34,6 +34,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.platform.LocalContext
@@ -283,7 +285,7 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
         // the picture itself, with each line painted over by its translation
         Canvas(Modifier.fillMaxSize()
             .pointerInput(Unit) {
-                androidx.compose.foundation.gestures.detectTransformGestures { _, pan, z, _ ->
+                detectTransformGestures { _, pan, z, _ ->
                     zoom = (zoom * z).coerceIn(1f, 6f)
                     val mx = size.width * (zoom - 1f) / 2f; val my = size.height * (zoom - 1f) / 2f
                     zx = (zx + pan.x).coerceIn(-mx, mx); zy = (zy + pan.y).coerceIn(-my, my)
@@ -324,7 +326,7 @@ internal fun CtsLiveTranslate(bmp: Bitmap, onClose: () -> Unit) {
         // a thin line of light runs while it reads and translates
         if (done == null && !failed) androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter), color = Color.White, trackColor = Color.Transparent)
         // the small bar at the bottom: detected language ➜ target, original on/off, copy, close
-        Column(Modifier.align(Alignment.BottomCenter).offset { androidx.compose.ui.unit.IntOffset(barX.toInt(), barY.toInt()) }.pointerInput(Unit) { androidx.compose.foundation.gestures.detectDragGestures { ch, d -> ch.consume(); barX += d.x; barY += d.y } }.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.10f).dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).offset { androidx.compose.ui.unit.IntOffset(barX.toInt(), barY.toInt()) }.pointerInput(Unit) { detectDragGestures { ch, d -> ch.consume(); barX += d.x; barY += d.y } }.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.10f).dp)) {
             if (pick) Column(Modifier.fillMaxWidth().heightIn(max = 320.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black).border(1.dp, Color(0xFF2A2A2A), RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 6.dp)) {
                 CtsTranslate.LANGS.forEach { (code, name) ->
                     Row(Modifier.fillMaxWidth().clickable { to = code; CtsLive.setTarget(ctx, code); pick = false; done = null; failed = false }.padding(horizontal = 18.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {

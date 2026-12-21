@@ -376,7 +376,13 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("info", tr("Health", "Sağlık"), listOf(
         tr("Health and the Device overview use two columns on a phone in landscape.", "Sağlık ve Cihaz genel bakış telefon yatayken iki sütunlu."),
-    ))
+    )),
+    Triple("apps", tr("Pulse", "Pulse"), listOf(
+        tr("Fixed: Pulse closed at start on phones older than Android 9 (for example Galaxy J7).", "Düzeltildi: Pulse, Android 9'dan eski telefonlarda (örneğin Galaxy J7) açılışta kapanıyordu."),
+    )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("The file picker's Latest files cards show which ones are picked, and hold to pick several works there too.", "Dosya seçicideki En yeni dosyalar kartlarında seçilenler görünüyor; basılı tutarak çoklu seçim orada da çalışıyor."),
+    )),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

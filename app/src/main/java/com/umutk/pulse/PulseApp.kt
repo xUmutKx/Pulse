@@ -7,15 +7,22 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
+/** This process's name. Application.getProcessName() exists only from Android 9; calling it on an older phone crashed the start. */
+private val ownProcess: String? by lazy {
+    if (android.os.Build.VERSION.SDK_INT >= 28) Application.getProcessName()
+    else runCatching { java.io.File("/proc/self/cmdline").readText().substringBefore('\u0000').trim().ifEmpty { null } }.getOrNull()
+}
+
 /** Frees the picture caches when no Pulse screen is in front. Services (Motion cues, overlays, alerts) are not touched. */
 class PulseApp : Application(), androidx.work.Configuration.Provider, coil.ImageLoaderFactory {
+    private fun procName(): String = ownProcess ?: packageName
     /**
      * Every picture of the app (covers, artist photos, thumbnails of YTXTube and YouTube Music) is fetched once and kept on the disk until the cache is cleared,
      * whatever the server says about keeping it (its headers asked for a new download each time, so an artist page loaded its pictures again on every visit).
      * Each process keeps its own folder (the disk cache cannot be shared between processes).
      */
     override fun newImageLoader(): coil.ImageLoader {
-        val proc = runCatching { if (android.os.Build.VERSION.SDK_INT >= 28) getProcessName() else packageName }.getOrDefault(packageName).substringAfter(':', "main")
+        val proc = runCatching { procName() }.getOrDefault(packageName).substringAfter(':', "main")
         loaderMade = true
         return coil.ImageLoader.Builder(this)
             .respectCacheHeaders(false)
@@ -59,7 +66,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             override fun onActivityDestroyed(a: android.app.Activity) {}
         })
         // a screen angle held from the quick tile is held again after the process restarts (main process only: one overlay)
-        if (android.os.Build.VERSION.SDK_INT < 28 || runCatching { android.app.Application.getProcessName() == packageName }.getOrDefault(true)) { runCatching { com.umutk.pulse.features.RotationHold.restore(this) }; com.umutk.pulse.features.StartupQueue.later("dirsizes") { com.umutk.pulse.features.ExDirSizes.warmIfOld(this) } }
+        if (procName() == packageName) { runCatching { com.umutk.pulse.features.RotationHold.restore(this) }; com.umutk.pulse.features.StartupQueue.later("dirsizes") { com.umutk.pulse.features.ExDirSizes.warmIfOld(this) } }
         // the decorative fonts fetched on first use are kept here (BundledFonts.kt)
         OnDemandFonts.dir = java.io.File(filesDir, "fonts")
         // the keyboard's "Block Circle to Search" left the phone's search off (the app was stopped while the keyboard was up): it goes back now
@@ -67,7 +74,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // once: the keyboard's old "Block Circle to Search" left the phone's search off; it is turned back on (Pulse's own take-over of the home bar is kept)
         runCatching {
             val fx = getSharedPreferences("pulse_cts_system", MODE_PRIVATE)
-            if (!fx.getBoolean("root_fix_1", false) && runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) {
+            if (!fx.getBoolean("root_fix_1", false) && runCatching { procName() == packageName }.getOrDefault(true)) {
                 Thread {
                     runCatching {
                         // tried again at the next start while root / Shizuku is not there yet
@@ -80,19 +87,19 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         }
         // Pulse's accessibility services that Android switched off go back on (root / secure settings)
         // the home screen's process lives on when the main one is gone: it puts App Lock (and the other Pulse services) back on too
-        if (runCatching { Application.getProcessName().let { it == packageName || it == "$packageName:launcher" } }.getOrDefault(true)) runCatching { A11yKeeper.start(this) }
+        if (runCatching { procName().let { it == packageName || it == "$packageName:launcher" } }.getOrDefault(true)) runCatching { A11yKeeper.start(this) }
         // before the first unlock only the keyboard runs (its data comes from the device storage, see PulseKeyboardService): the rest waits for the unlock
         if (android.os.Build.VERSION.SDK_INT >= 24 && runCatching { !(getSystemService(USER_SERVICE) as android.os.UserManager).isUserUnlocked }.getOrDefault(false)) return
         // Android lets only one process use a WebView data folder: a second process that opens a WebView while another holds it crashes ("Using WebView from more than one
         // process at once", seen when Game Hub opened while YTXTube ran). Every extra process gets a data folder of its own; the main process keeps the default one.
         if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
-            val pn = Application.getProcessName()
+            val pn = procName()
             if (pn != packageName) android.webkit.WebView.setDataDirectorySuffix(pn.substringAfter(':').ifBlank { "x" })
         }
         // a crash is written to Download/Pulse/crash.txt, so it can be read on the phone
         CrashSaver.install(this)
         // Termux and the other tools are shown again at every start of Pulse (after a reboot too, once the shell is up): they are never hidden
-        if (runCatching { android.os.Build.VERSION.SDK_INT < 28 || android.app.Application.getProcessName() == packageName }.getOrDefault(true)) com.umutk.pulse.features.StartupQueue.laterOnce("unhide") { com.umutk.pulse.extras.gamehub.unhideTools(this, wait = true) }
+        if (procName() == packageName) com.umutk.pulse.features.StartupQueue.laterOnce("unhide") { com.umutk.pulse.extras.gamehub.unhideTools(this, wait = true) }
         // the analyzer counts the frames of every Pulse screen while it is in front (only when it is on)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private val stops = java.util.WeakHashMap<android.app.Activity, () -> Unit>()
@@ -106,13 +113,13 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             override fun onActivityDestroyed(a: android.app.Activity) { stops.remove(a)?.invoke() }
         })
         // after an update Pulse's code is compiled ahead of time at once (root or Shizuku), not only at the phone's night-time compile (ArtCompile)
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ArtCompile.afterUpdate(this) }
+        if (runCatching { procName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ArtCompile.afterUpdate(this) }
         // the player widgets (Poweramp, Winamp, music) redraw when any Pulse app starts, the screen comes on or the phone unlocks, so they never stay blank
-        if ((!BuildConfig.SOLO || BuildConfig.STANDALONE == "music") && runCatching { Application.getProcessName() == packageName }.getOrDefault(true))
+        if ((!BuildConfig.SOLO || BuildConfig.STANDALONE == "music") && runCatching { procName() == packageName }.getOrDefault(true))
             runCatching { com.umutk.pulse.extras.music.widgets.WidgetWake.install(this) }
         // an app on its own has none of Pulse Core's background work (DNS watching, the App manager list, packs, ads, the update folder ...): a constant, so none of that code is in the app
         if (BuildConfig.SOLO) {
-            val main = runCatching { Application.getProcessName() == packageName }.getOrDefault(true)
+            val main = runCatching { procName() == packageName }.getOrDefault(true)
             // the apps that run services Android may mark "Not working" repair them, and Nearby sharing stays visible for LocalSend
             if (main && BuildConfig.STANDALONE in setOf("keyboard", "blackout", "launcher")) runCatching { com.umutk.pulse.features.A11yRepair.schedule(this) }
             if (main && BuildConfig.STANDALONE == "localsend") runCatching { com.umutk.pulse.extras.localsend.LocalSendEngine.keepAlive(this) }
@@ -120,11 +127,11 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             PerfLog.init(this)
             return
         }
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) {
+        if (runCatching { procName() == packageName }.getOrDefault(true)) {
             runCatching { Updates.schedule(this) }
         }
         // the APKs of Pulse's own updates that stayed in Download/Pulse/Updates and are not newer than this version are deleted (an old one was left there); nothing is downloaded by itself
-        if (Application.getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("old-updates") {
+        if (procName() == packageName) com.umutk.pulse.features.StartupQueue.later("old-updates") {
             runCatching {
                 val cur = BuildConfig.VERSION_NAME.split('.').mapNotNull { it.toIntOrNull() }
                 PulseDirs.updates().listFiles()?.filter { it.isFile && it.name.endsWith(".apk", true) }?.forEach { f ->
@@ -137,7 +144,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // once for each version, in the main process: the notification channels an older version made with the icon badge on are removed, and made again (without it) by the code that posts to them:
         // Android does not let an app turn the badge off of a channel that exists, and every extra app of Pulse wore the dot. (Alarm channels and a channel that holds a running
         // foreground service are left alone.)
-        if (android.os.Build.VERSION.SDK_INT >= 26 && Application.getProcessName() == packageName) runCatching {
+        if (android.os.Build.VERSION.SDK_INT >= 26 && procName() == packageName) runCatching {
             val sp = getSharedPreferences("p", MODE_PRIVATE)
             if (sp.getInt("badge_sweep", 0) < BuildConfig.VERSION_CODE) {
                 val nm = getSystemService(android.app.NotificationManager::class.java)
@@ -149,27 +156,27 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // the performance record (a setting, see PerfLog): in every process
         PerfLog.init(this)
         // an own Private DNS for Wi-Fi and for mobile data (a setting): watched in the main process only
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.DnsPerNet.start(this) }
+        if (runCatching { procName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.DnsPerNet.start(this) }
         // accessibility services Android marked "Not working" are switched off and on again (with root, Shizuku or the secure-settings grant), and are on by default
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.A11yRepair.schedule(this) }
+        if (runCatching { procName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.A11yRepair.schedule(this) }
         // unused background services stop (01, 06, 12, 18 o'clock, and after 10 unused minutes); Settings > Battery
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ServiceJanitor.schedule(this) }
+        if (runCatching { procName() == packageName }.getOrDefault(true)) runCatching { com.umutk.pulse.features.ServiceJanitor.schedule(this) }
         // the lyrics kept in the app's data and cache move beside their songs, once, in the background
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(true))
+        if (runCatching { procName() == packageName }.getOrDefault(true))
             com.umutk.pulse.features.StartupQueue.later("lyrics-move") { kotlinx.coroutines.runBlocking { LyricsMigrate.run(this@PulseApp) } }
         // the folders Pulse made in Downloads before are moved under Download/Pulse (once the storage permission is there; nothing happens without it)
-        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("dirs-move") { PulseDirs.migrateAll() }
+        if (procName() == packageName) com.umutk.pulse.features.StartupQueue.later("dirs-move") { PulseDirs.migrateAll() }
         // music extras (Canvas clips, artist pictures, covers) and Game Hub pictures and games go outside app data (Download/Pulse/Data), once
-        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("big-files") { BigFiles.moveAll(this); com.umutk.pulse.extras.music.poweramp.PowerampCovers.tidy(this); com.umutk.pulse.extras.store.StoreInstaller.moveToDefault(this) }
+        if (procName() == packageName) com.umutk.pulse.features.StartupQueue.later("big-files") { BigFiles.moveAll(this); com.umutk.pulse.extras.music.poweramp.PowerampCovers.tidy(this); com.umutk.pulse.extras.store.StoreInstaller.moveToDefault(this) }
         // the older-look icons and full-size Windows wallpapers download automatically at first start, from the main process only
-        if (android.os.Build.VERSION.SDK_INT < 28 || getProcessName() == packageName) com.umutk.pulse.features.StartupQueue.later("packs") { com.umutk.pulse.extras.store.PackAuto.firstRun(this) }
+        if (procName() == packageName) com.umutk.pulse.features.StartupQueue.later("packs") { com.umutk.pulse.extras.store.PackAuto.firstRun(this) }
         // the ads start (play build) and Premium is checked with Google Play, so a reinstall gets it back
         com.umutk.pulse.ads.PulseAds.init(this)
         com.umutk.pulse.ads.PulseAds.restorePremium(this)
         // nearby sharing stays visible while Pulse runs (the keyboard keeps this process alive), so a phone whose LocalSend page is closed is still found
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(false)) runCatching { com.umutk.pulse.extras.localsend.LocalSendEngine.keepAlive(this) }
+        if (runCatching { procName() == packageName }.getOrDefault(false)) runCatching { com.umutk.pulse.extras.localsend.LocalSendEngine.keepAlive(this) }
         // the main process only: the list of the App manager is read in the background, so that page opens already filled
-        if (runCatching { Application.getProcessName() == packageName }.getOrDefault(false))
+        if (runCatching { procName() == packageName }.getOrDefault(false))
             com.umutk.pulse.features.StartupQueue.later("app-list") { com.umutk.pulse.features.prewarmAppManager(this@PulseApp) }
     }
 

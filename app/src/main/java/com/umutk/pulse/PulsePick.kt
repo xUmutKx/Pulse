@@ -15,6 +15,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -565,12 +566,20 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(featured, key = { "featured:${it.path}" }) { f ->
+                        // a picked card shows it here too: the files of this row are not repeated in the list under it
+                        val on = f in ticked
+                        val round = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
                         Column(
-                            Modifier.width(104.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(10.dp))
-                                .background(T.panel).clickable { open(f) }.padding(5.dp),
+                            Modifier.width(104.dp).alpha(if (takes(f)) 1f else .38f).clip(round)
+                                .background(T.panel).background(if (on) T.accent.copy(alpha = .28f) else androidx.compose.ui.graphics.Color.Transparent)
+                                .then(if (on) Modifier.border(2.dp, T.accent, round) else Modifier)
+                                .combinedClickable(onClick = { tap(f, on) }, onLongClick = { hold(f, on) }).padding(5.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            RowIcon(f, box = 82.dp, px = 256)
+                            Box(Modifier.size(82.dp), contentAlignment = Alignment.Center) {
+                                RowIcon(f, box = 82.dp, px = 256)
+                                if (on) Box(Modifier.align(Alignment.TopEnd).size(22.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.accent), contentAlignment = Alignment.Center) { PIcon("check", androidx.compose.ui.graphics.Color.White, 14.dp) }
+                            }
                             Text(f.name, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                         }
                     }
