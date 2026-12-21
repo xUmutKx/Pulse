@@ -73,7 +73,9 @@ internal object LinuxEnv {
             "-b", "${prefix(c).path}:$T_PREFIX", "-b", "${home(c).path}:$T_HOME", "-b", "${pulseBin.path}:/pulse/bin", "-b", "/proc/self/fd:/dev/fd",
             "-w", wd ?: T_HOME, "$T_PREFIX/bin/env", "-i") + vars.map { "${it.key}=${it.value}" } +
             (if (cmd == null) listOf("$T_PREFIX/bin/bash", "-l") else listOf("$T_PREFIX/bin/sh", "-c", cmd))
-        return "exec /system/bin/env " + prootVars(c).entries.joinToString(" ") { "${it.key}=${q(it.value)}" } + " " + p.joinToString(" ") { q(it) }
+        // the variables are exported by the shell, not given to env: the app's folder names carry "==" (/data/app/~~abc==/...), and env takes
+        // any word with an "=" for an assignment, so PRoot's own path was eaten and "--kill-on-exit" was run as a command ("env: --kill-on-exit: No such file")
+        return "export " + prootVars(c).entries.joinToString(" ") { "${it.key}=${q(it.value)}" } + "; exec " + p.joinToString(" ") { q(it) }
     }
 
     /** A process running [cmd] in the environment, out of sight (the X server, a window manager, an app). */
