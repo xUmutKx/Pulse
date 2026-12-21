@@ -182,7 +182,7 @@ object AppWindowFrames {
         val icon = remember(w.id) { AppWindows.icon(ctx, AppWindows.pkgOf(w)) }
         val align = linuxTitleAlign(skin)
         val drag = remember(w.id) { TitleDrag(w) }
-        Row(Modifier.fillMaxSize().background(skin.title).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxSize().skinTitle(skin).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (icon != null) Image(icon, null, Modifier.size(18.dp)) else Spacer(Modifier.size(18.dp))
             Box(Modifier.weight(1f).fillMaxHeight().padding(start = 8.dp, end = 4.dp).touches(drag::touch), contentAlignment = if (align == TextAlign.Center) Alignment.Center else Alignment.CenterStart) {
                 Text(w.title, color = skin.titleInk, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,

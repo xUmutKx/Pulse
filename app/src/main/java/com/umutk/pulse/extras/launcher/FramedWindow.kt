@@ -92,7 +92,7 @@ fun FramedWindow(look: String, title: String, onClose: () -> Unit, onBack: (() -
                 .clip(RoundedCornerShape(skin.corner)).background(skin.frame).then(if (skin.kind == "95") Modifier.bevel(true) else Modifier)
                 .padding(skin.frameWidth).clickable(interactionSource = none, indication = null) {},
         ) {
-            Row(Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp") 30.dp else 36.dp).background(skin.title).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp") 30.dp else 36.dp).skinTitle(skin).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 // inside a page of the window (a Control Panel item) a back arrow leads to where it came from
                 if (onBack != null) Box(Modifier.size(28.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", skin.titleInk, 16.dp) }
                 Text(title, color = skin.titleInk, fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,

@@ -234,7 +234,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
         Modifier.fillMaxSize().background(glass(skin, skin.frame)).then(if (skin.kind == "95") Modifier.bevel(true) else Modifier).padding(skin.frameWidth),
     ) {
         Row(
-            Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp" || skin.kind == "xfce") 30.dp else 36.dp).then(Modifier.background(skin.title, alpha = when { skin.kind == "11" -> 0f; skin.kind == "7" -> .34f; skin.kind in LINUX_KINDS && LauncherPrefs.linuxGlass -> .72f; else -> 1f })).padding(start = 8.dp)
+            Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else if (skin.kind == "7" || skin.kind == "xp" || skin.kind == "xfce") 30.dp else 36.dp).skinTitle(skin, alpha = when { skin.kind == "11" -> 0f; skin.kind == "7" -> .34f; skin.kind in LINUX_KINDS && LauncherPrefs.linuxGlass -> .72f; else -> 1f }).padding(start = 8.dp)
                 // a double tap or a long press on the title bar switches between the window and the full screen, as on Windows
                 .onGloballyPositioned { titleAt = it.positionInRoot() }
                 // Linux: a long press or a right click opens xfwm's window menu (a double tap still maximises)

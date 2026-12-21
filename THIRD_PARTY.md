@@ -205,3 +205,6 @@ draw the Kali look and is not made or endorsed by OffSec.
 - JSch, the maintained fork by Matthias Wiedemann (github.com/mwiede/jsch): SFTP and the SSH terminal. BSD-3-Clause.
 - smbj and asn-one by Jeroen van Erp / Hierynomus (github.com/hierynomus/smbj): Windows shares (SMB 2/3). Apache-2.0. Its event bus, mbassador (github.com/bennidi/mbassador), MIT.
 - thecloud (github.com/ra-rear/thecloud), Apache-2.0: the Google Photos source follows its Lumen web client (the photos.google.com session tokens and the batchexecute calls for the library, albums and album items), rewritten in Pulse; the Telegram channel as storage is the idea of its TeleDrive, done here with a bot (Bot API) instead of TDLib.
+
+## Bevel95 (Windows 95 / XP pictures)
+- Bevel95 by its authors (github.com/bevel95/bevel95), GPL-3.0: Windows XP's Luna caption bar and caption buttons (assets/bevel), and the extra pictures of the Windows 95 and XP icon packs (extras/packs/icons-win95.zip, icons-xp.zip, small.zip: My Computer, Recycle Bin, Explorer, Notepad, Paint, Minesweeper, Solitaire, the file types, drives and folders). Converted from its art/assets and art/src with scripts/bevelicons.py; only keys a pack did not have were added. Bevel95 is an art project not affiliated with Microsoft.

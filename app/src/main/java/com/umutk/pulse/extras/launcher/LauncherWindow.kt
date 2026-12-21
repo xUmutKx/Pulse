@@ -82,7 +82,7 @@ fun LauncherWindow(skin: WinSkin, state: LauncherState, onClose: () -> Unit, tas
                 .padding(skin.frameWidth).clickable(interactionSource = none, indication = null) {},
         ) {
             // title bar
-            Row(Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else 30.dp).background(skin.title).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().height(if (skin.kind == "95") 20.dp else 30.dp).skinTitle(skin).padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Canvas(Modifier.size(16.dp)) { // a little folder
                     drawRect(Color(0xFFE8B84A), Offset(0f, size.height * .2f), androidx.compose.ui.geometry.Size(size.width, size.height * .7f))
                     drawRect(Color(0xFFFBDF7C), Offset(0f, size.height * .4f), androidx.compose.ui.geometry.Size(size.width, size.height * .5f))
@@ -163,6 +163,8 @@ internal fun Caption(skin: WinSkin, i: Int, onClick: () -> Unit) {
         return
     }
     if (skin.kind == "7") { W7Caption(i, onClick); return }
+    // XP: Luna's own button pictures (Bevel95); the drawn ones below only when the pictures can't be read
+    if (skin.kind == "xp" && LunaCaptionButton(i, onClick = onClick)) return
     val xp = skin.kind == "xp"; val w95 = skin.kind == "95"
     val w = if (w95) 16.dp else if (xp) 22.dp else if (i == 2) 42.dp else 26.dp
     val h = if (w95) 14.dp else if (xp) 22.dp else 20.dp
