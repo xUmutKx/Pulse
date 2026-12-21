@@ -276,7 +276,7 @@ internal object DeskPointer {
             // Windows 10: slim arrow, straight edges
             "win10" -> { moveTo(0f, 0f); lineTo(0f, 18f); lineTo(4.4f, 14f); lineTo(7.4f, 20.6f); lineTo(10f, 19.4f); lineTo(7.1f, 12.9f); lineTo(12.6f, 12.9f); close() }
             // Windows 11: the same arrow with softened corners
-            "win11" -> { moveTo(.6f, .2f); quadTo(0f, 0f, 0f, .8f); lineTo(0f, 16.6f); quadTo(0f, 17.6f, .8f, 16.8f); lineTo(4.4f, 13.4f); lineTo(7.2f, 19.4f); quadTo(7.5f, 20f, 8.2f, 19.7f); lineTo(9.6f, 19f); quadTo(10.3f, 18.7f, 10f, 18f); lineTo(7.2f, 12.2f); lineTo(11.6f, 12.2f); quadTo(12.6f, 12.2f, 11.9f, 11.5f); lineTo(.9f, .3f); close() }
+            "win11" -> { moveTo(.6f, .2f); quadraticBezierTo(0f, 0f, 0f, .8f); lineTo(0f, 16.6f); quadraticBezierTo(0f, 17.6f, .8f, 16.8f); lineTo(4.4f, 13.4f); lineTo(7.2f, 19.4f); quadraticBezierTo(7.5f, 20f, 8.2f, 19.7f); lineTo(9.6f, 19f); quadraticBezierTo(10.3f, 18.7f, 10f, 18f); lineTo(7.2f, 12.2f); lineTo(11.6f, 12.2f); quadraticBezierTo(12.6f, 12.2f, 11.9f, 11.5f); lineTo(.9f, .3f); close() }
             "breeze" -> { moveTo(0f, 0f); lineTo(0f, 17.5f); lineTo(4.6f, 13.3f); lineTo(7.6f, 19.8f); lineTo(10.2f, 18.6f); lineTo(7.3f, 12.4f); lineTo(12.8f, 12.4f); close() }
             "adwaita", "dmz-white", "kali" -> { moveTo(0f, 0f); lineTo(0f, 16f); lineTo(3.8f, 12.6f); lineTo(6.5f, 18.6f); lineTo(8.9f, 17.6f); lineTo(6.3f, 11.7f); lineTo(11.3f, 11.7f); close() }
             else -> { moveTo(0f, 0f); lineTo(0f, 17f); lineTo(4.2f, 13.2f); lineTo(7.2f, 20f); lineTo(9.8f, 18.9f); lineTo(6.9f, 12.3f); lineTo(12f, 12.3f); close() }
