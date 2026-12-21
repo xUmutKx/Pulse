@@ -270,18 +270,21 @@ fun WordSelectionOverlay(
     }
 
     // the panel slides up the moment the finger lifts (a short beat lets a handle grabbed right after still move the pick)
+    // every pick opens the panel (a tap on a word, a drag, a handle moved), once per text; the bar above (Copy, Select all) stays, and the panel pulls shut with a finger
+    var lastAutoQ by remember { mutableStateOf("") }
+    LaunchedEffect(has) { if (!has) lastAutoQ = "" }
     LaunchedEffect(autoSearch, selStart, selEnd, dragging) {
-        if (autoSearch == 0 || dragging || selStart == null) return@LaunchedEffect
-        kotlinx.coroutines.delay(120)
+        if (dragging || selStart == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(if (autoSearch == 0) 220 else 120)
         val q = textNow.value
-        if (q.isNotBlank() && !dragging) onWebSearch?.invoke(q)
+        if (q.isNotBlank() && !dragging && q != lastAutoQ) { lastAutoQ = q; onWebSearch?.invoke(q) }
     }
     var mode by remember { mutableStateOf<ActionMode?>(null) }
     LaunchedEffect(has, dragging, selStart, selEnd, showMenu) {
         if (has && !dragging && showMenu) {
             if (mode == null) mode = view.startActionMode(SelectionCallback(context, { textNow.value }, { rectNow.value },
                 { if (words.isNotEmpty()) { selStart = 0; selEnd = words.size - 1; recompute() } },
-                { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }, { autoSearch = 0; onCopied() }), ActionMode.TYPE_FLOATING)
+                { words.isNotEmpty() && !(selStart == 0 && selEnd == words.size - 1) }, onWebSearch, { mode = null }, { autoSearch = 0; lastAutoQ = textNow.value; onCopied() }), ActionMode.TYPE_FLOATING)
             else mode?.invalidate()
         } else { mode?.finish(); mode = null }
     }
