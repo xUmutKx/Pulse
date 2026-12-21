@@ -86,6 +86,8 @@ import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import androidx.compose.foundation.horizontalScroll
 
 /*
  * The shelf look of Game Hub. The idea (a shelf of game boxes you can turn in your hands, open, and take the disc out of) comes from Boxshelf
@@ -489,6 +491,13 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
                                 Text(tr("Hidden on the phone", "Telefonda gizli"), color = pal.sub, fontSize = 12.sp)
                             }
                         }
+                        // Play sits by the name, as on Steam: green, with its triangle
+                        Row(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(6.dp)).background(Brush.horizontalGradient(listOf(Color(0xFF75B022), Color(0xFF588A1B)))).clickable(onClick = onPlay)
+                            .padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            FluentIcon("play", Color.White, 18.dp); Spacer(Modifier.width(8.dp))
+                            Text(tr("PLAY", "OYNA"), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        }
+                        if (total > 0) Text(tr("Played", "Oynandı") + " " + hm(total), color = pal.sub, fontSize = 12.sp)
                     }
                 }
             }
@@ -496,10 +505,7 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
         Box(Modifier.fillMaxWidth().height(1.dp).background(pal.sub.copy(alpha = .15f)))
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(Modifier.weight(1f).clip(CircleShape).background(pal.text).clickable(onClick = onPlay).padding(vertical = 15.dp), contentAlignment = Alignment.Center) {
-                    Text(tr("Open", "Aç"), color = pal.bg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                }
-                Box(Modifier.clip(CircleShape).border(1.dp, pal.sub.copy(alpha = .35f), CircleShape).clickable { more = !more }.padding(horizontal = 22.dp, vertical = 15.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.weight(1f).clip(CircleShape).border(1.dp, pal.sub.copy(alpha = .35f), CircleShape).clickable { more = !more }.padding(horizontal = 22.dp, vertical = 15.dp), contentAlignment = Alignment.Center) {
                     Text("··· " + tr("More", "Daha fazla"), color = pal.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
@@ -534,8 +540,8 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
                 }
             }
             Column(Modifier.padding(top = 18.dp, bottom = 12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                    listOf(tr("Overview", "Genel bakış"), tr("Settings", "Ayarlar")).forEachIndexed { i, label ->
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    listOf(tr("Overview", "Genel bakış"), tr("Achievements", "Başarımlar"), tr("Screenshots", "Ekran görüntüleri"), tr("Settings", "Ayarlar")).forEachIndexed { i, label ->
                         Column(Modifier.width(IntrinsicSize.Max).clickable { tab = i }) {
                             Text(label, color = if (tab == i) pal.text else pal.sub, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(vertical = 8.dp))
                             Box(Modifier.fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(if (tab == i) pal.accent else Color.Transparent))
@@ -556,8 +562,56 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
                 InfoRow(pal, tr("Last played", "Son oynama"), if (lastUsed > 0) java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(lastUsed)) else "-")
                 InfoRow(pal, tr("Size", "Boyut"), if (size > 0) "%.1f MB".format(size / 1_048_576.0) else "-")
                 InfoRow(pal, tr("On the phone", "Telefonda"), if (hidden) tr("Hidden from the home screen and app list", "Ana ekrandan ve uygulama listesinden gizli") else tr("Shown", "Görünür"))
-            } else settings()
+            } else if (tab == 1) {
+                GameMilestones(pal, g.pkg, total)
+                GameHistory(pal, g.pkg)
+            } else if (tab == 2) GameShots(pal, g) else settings()
             Spacer(Modifier.height(28.dp))
+        }
+    }
+}
+
+/** The screenshots of this game on the phone: the Game Hub menu's own (Game_<package>_…), and the system's when their name has the game's name or package. */
+private fun gameShotsOnPhone(c: android.content.Context, g: GameRow): List<java.io.File> {
+    val name = g.name.lowercase().filter { it.isLetterOrDigit() }
+    val dirs = listOf("/sdcard/Pictures/Screenshots", "/sdcard/DCIM/Screenshots", "/sdcard/Pictures", c.getExternalFilesDir("shots_${g.pkg}")?.path).filterNotNull().map(::File)
+    return dirs.flatMap { d -> d.listFiles()?.filter { f ->
+        f.isFile && f.extension.lowercase() in setOf("png", "jpg", "jpeg", "webp") && f.name.lowercase().let { n -> g.pkg.lowercase() in n || (name.length >= 3 && name in n.filter { it.isLetterOrDigit() }) || d.name.startsWith("shots_") }
+    }.orEmpty() }.distinctBy { it.path }.sortedByDescending { it.lastModified() }.take(60)
+}
+
+/** Screenshots: a grid of the game's pictures (newest first); a tap shares one (to upload it anywhere), the + adds one from the gallery. */
+@Composable
+private fun GameShots(pal: Pal, g: GameRow) {
+    val ctx = LocalContext.current
+    var ver by remember(g.pkg) { mutableStateOf(0) }
+    val shots by produceState(emptyList<File>(), g.pkg, ver) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { gameShotsOnPhone(ctx, g) } }
+    val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetMultipleContents()) { uris ->
+        kotlin.concurrent.thread {
+            val dir = ctx.getExternalFilesDir("shots_${g.pkg}") ?: return@thread
+            uris.forEachIndexed { i, u -> runCatching { ctx.contentResolver.openInputStream(u)?.use { inp -> File(dir, "Game_${g.pkg}_${System.currentTimeMillis()}_$i.jpg").outputStream().use { inp.copyTo(it) } } } }
+            android.os.Handler(android.os.Looper.getMainLooper()).post { ver++ }
+        }
+    }
+    fun share(f: File) = runCatching {
+        val uri = androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/*").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), g.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("${shots.size}", color = pal.sub, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Box(Modifier.size(40.dp).clip(CircleShape).background(pal.card).clickable { pick.launch("image/*") }, contentAlignment = Alignment.Center) { FluentIcon("add", pal.text, 20.dp) }
+    }
+    if (shots.isEmpty()) Box(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(12.dp)).background(pal.card), contentAlignment = Alignment.Center) { FluentIcon("image", pal.sub, 36.dp) }
+    shots.chunked(2).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            row.forEach { f ->
+                val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, f.path) { value = withContext(kotlinx.coroutines.Dispatchers.IO) { readArt(f, 480) } }
+                Box(Modifier.weight(1f).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp)).background(pal.card).clickable { share(f) }) {
+                    bmp?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                    Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(28.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)), contentAlignment = Alignment.Center) { FluentIcon("share", Color.White, 15.dp) }
+                }
+            }
+            if (row.size == 1) Spacer(Modifier.weight(1f))
         }
     }
 }

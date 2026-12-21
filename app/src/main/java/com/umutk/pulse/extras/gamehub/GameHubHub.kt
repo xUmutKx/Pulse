@@ -1675,7 +1675,7 @@ private fun dailyUsage(c: Context, pkg: String, days: Int): List<Long> = runCatc
 
 /** The last 30 days as bars, and the goal for the week: a number of hours the person sets, with how far this week has got. */
 @Composable
-private fun GameHistory(pal: Pal, pkg: String) {
+internal fun GameHistory(pal: Pal, pkg: String) {
     val ctx = LocalContext.current
     val daily by produceState(List(30) { 0L }, pkg) { value = withContext(Dispatchers.IO) { dailyUsage(ctx, pkg, 30) } }
     var goal by remember(pkg) { mutableStateOf(prefs(ctx).getInt("gw_$pkg", 0)) }
@@ -1705,7 +1705,7 @@ private fun GameHistory(pal: Pal, pkg: String) {
 
 /** Marks for the time played (Pulse's own, since the game reports none), and the days played in the last 30. */
 @Composable
-private fun GameMilestones(pal: Pal, pkg: String, total: Long) {
+internal fun GameMilestones(pal: Pal, pkg: String, total: Long) {
     val ctx = LocalContext.current
     val days by produceState(0, pkg) { value = withContext(Dispatchers.IO) { daysPlayed(ctx, pkg, 30) } }
     val marks = listOf(1, 5, 10, 25, 50, 100, 250, 500)
@@ -2161,7 +2161,7 @@ class GameMenuService : android.app.Service() {
         val shot = tile("screenshot", tr("Screenshot", "Ekran görüntüsü")) {
             closePanel(); handle?.visibility = android.view.View.INVISIBLE
             h.postDelayed({
-                val f = "/sdcard/Pictures/Screenshots/Game_" + System.currentTimeMillis() + ".png"
+                val f = "/sdcard/Pictures/Screenshots/Game_" + (fg?.let { "${it}_" } ?: "") + System.currentTimeMillis() + ".png"
                 sh("mkdir -p /sdcard/Pictures/Screenshots && screencap -p $f") { o ->
                     handle?.visibility = android.view.View.VISIBLE
                     toast(this, if (o.code == 0 || o.text.isBlank()) tr("Saved", "Kaydedildi") else o.text.take(80))
