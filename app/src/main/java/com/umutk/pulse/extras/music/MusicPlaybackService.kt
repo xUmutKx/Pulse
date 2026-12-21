@@ -59,8 +59,9 @@ class MusicPlaybackService : MediaSessionService() {
             }
             if (!MusicSettings.pauseAtZeroVolume(c)) return
             // the volume turned to zero stops the song, and turned up again it carries on (only when it was stopped by this)
-            if (v == 0 && engine.player.playWhenReady) { pausedByZero = true; engine.pause() }
-            else if (v > 0 && pausedByZero) { pausedByZero = false; engine.play() }
+            if (v == 0 && engine.player.playWhenReady) { pausedByZero = true; engine.pause(); SilentKeep.start() }
+            else if (v > 0 && pausedByZero) { pausedByZero = false; SilentKeep.stop(); engine.play() }
+            else if (v > 0) SilentKeep.stop()
         }
     }
 
@@ -222,6 +223,7 @@ class MusicPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        SilentKeep.stop()
         live = null
         if (android.os.Build.VERSION.SDK_INT >= 23) (devCb as? AudioDeviceCallback)?.let { devices.unregisterAudioDeviceCallback(it) }
         runCatching { unregisterReceiver(btAutoplay) }
