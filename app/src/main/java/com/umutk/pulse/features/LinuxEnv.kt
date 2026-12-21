@@ -112,6 +112,10 @@ internal object LinuxEnv {
             |  win:*) PS1='PS \w> ' ;;
             |esac
             |alias ls='ls --color=auto'
+            |# Pulse's own commands as functions: a script with a #! line in the app's folder may not be run by the kernel ("bad interpreter: Operation not permitted"); a real package of the same name wins
+            |for _t in neofetch adb shizuku launcher termux-setup-storage termux-open termux-open-url termux-clipboard-get termux-clipboard-set termux-toast termux-vibrate termux-share termux-battery-status termux-wifi-connectioninfo; do
+            |  [ -x "${'$'}PREFIX/bin/${'$'}_t" ] || eval "${'$'}_t() { \"\${'$'}PULSE_CMD\" \"\${'$'}PULSE_LOOK\" ${'$'}_t \"\${'$'}@\"; }"
+            |done
             |""".trimMargin()
         if (!rc.isFile || rc.readText() != body) rc.writeText(body)
         val b = File(h, ".bashrc")

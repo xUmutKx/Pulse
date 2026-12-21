@@ -188,6 +188,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var follow by remember { mutableStateOf(false) }
     // while navigating, a hand on the map lets go of the camera: it stays where the person put it until the centre button is pressed
     var navFree by remember { mutableStateOf(false) }
+    var navGest by remember { mutableIntStateOf(0) }
     var locOn by remember { mutableStateOf(0) } // bumped when location is switched on here, so the listeners start again
     var hasLoc by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
     val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> hasLoc = r.values.any { it }; if (hasLoc) follow = true }
@@ -335,7 +336,7 @@ private fun MapsHubBody(back: () -> Unit) {
             m.moveCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder()
                 .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size >= 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
                 .zoom(if (here != null) 16.5 else last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 50.0 else 0.0).build()))
-            m.addOnCameraMoveStartedListener { reason -> moving[0] = true; if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) { follow = false; navFree = true } }
+            m.addOnCameraMoveStartedListener { reason -> moving[0] = true; if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) { follow = false; navFree = true; navGest++ } }
             m.addOnCameraIdleListener {
                 moving[0] = false
                 val c = m.cameraPosition; bearing = c.bearing.toFloat()
@@ -627,7 +628,6 @@ private fun MapsHubBody(back: () -> Unit) {
         me?.let { if (it.hasBearing() && (!it.hasSpeed() || it.speed > 0.7f)) meHeading[0] = it.bearing }
         (style?.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(me?.let { MapNav.pointJson(it.latitude, it.longitude, org.json.JSONObject().put("b", meHeading[0].toDouble())).toString() } ?: EMPTY)
     }
-    LaunchedEffect(style, meModel) { MeMarker.choose(style, meModel) }
 
     // location updates
     @SuppressLint("MissingPermission")
@@ -734,6 +734,10 @@ private fun MapsHubBody(back: () -> Unit) {
 
     // following the person, and the navigation's turns, voice and re-routing
     LaunchedEffect(navigating) { navFree = false }
+    // the hand that moved the map lets go: ten quiet seconds later the camera is back on the person (a bus line chosen on purpose stays)
+    LaunchedEffect(navGest, navigating) { if (navigating && navFree && !showBus) { delay(10_000); if (!showBus) navFree = false } }
+    // moving along a route the person's mark is the arrow (their own pick - a car, a bike - stays)
+    LaunchedEffect(style, meModel, navigating) { MeMarker.choose(style, if (navigating && (meModel == "blob" || meModel == "dot")) "arrow" else meModel) }
     // a bus line picked from the top chips or the transit page while navigating: the map stays on that line, it does not jump back to the person
     LaunchedEffect(showBus) { if (showBus && navigating) navFree = true }
     LaunchedEffect(me, follow, navigating) {
@@ -812,9 +816,10 @@ private fun MapsHubBody(back: () -> Unit) {
     }
 
     // the navigation notification: the step now and the next one (the stop to get off at on a bus), gone when the navigation ends
-    LaunchedEffect(navigating, stepIdx, route) {
+    val meKey = me?.let { (it.latitude * 2000).toInt() * 31 + (it.longitude * 2000).toInt() }
+    LaunchedEffect(navigating, stepIdx, route, meKey) {
         val r = route
-        if (navigating && r != null) MapNavNotif.show(ctx, r, stepIdx, place?.name.orEmpty()) else MapNavNotif.cancel(ctx)
+        if (navigating && r != null) MapNavNotif.show(ctx, r, stepIdx, place?.name.orEmpty(), me) else MapNavNotif.cancel(ctx)
     }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { MapNavNotif.cancel(ctx) } }
     // Pulse Watch: the turn being navigated to is kept for the watch; a navigation the watch asked for starts once its route is there
@@ -1749,10 +1754,7 @@ private fun NavBanner(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, s
             val d = me?.let { st?.let { s -> MapNav.meters(it.latitude, it.longitude, s.lat, s.lon) } }
             if (d != null) Text(MapNav.distText(d), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
             // the whole instruction, never cut short
-            Text(st?.text.orEmpty(), color = Color.White, fontSize = 16.sp)
-            r?.steps?.getOrNull(stepIdx + 1)?.let { nx ->
-                Text(tr("Then: ", "Sonra: ") + nx.text, color = Color.White.copy(alpha = .7f), fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp))
-            }
+            Text(st?.text.orEmpty(), color = Color.White, fontSize = 15.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         }
         // step through the instructions by hand
         val last = (r?.steps?.size ?: 1) - 1
@@ -1769,9 +1771,12 @@ private fun NavBanner(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, s
 @androidx.compose.runtime.Composable
 private fun NavStepsLeft(r: Route, stepIdx: Int, ink: Color, glass: Color, shape: androidx.compose.ui.graphics.Shape, screenH: Int) {
     if (stepIdx + 1 >= r.steps.size) return
-    Column(Modifier.fillMaxWidth().heightIn(max = (screenH * 0.26f).dp).clip(shape).background(glass)
-        .verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (i in stepIdx + 1 until r.steps.size) RouteStepRow(r, i, ink)
+    // one step at a time, the next ones come with a swipe sideways
+    val n = r.steps.size - stepIdx - 1
+    val pager = androidx.compose.foundation.pager.rememberPagerState { n }
+    androidx.compose.runtime.LaunchedEffect(stepIdx) { pager.scrollToPage(0) }
+    androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.fillMaxWidth().clip(shape).background(glass)) { pg ->
+        Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp)) { RouteStepRow(r, stepIdx + 1 + pg, ink, 2) }
     }
     Spacer(Modifier.size(8.dp))
 }
@@ -1785,13 +1790,13 @@ private fun RouteSteps(r: Route, ink: Color) {
 
 /** One step of a route: which way it turns, what to do and how far it goes until the next one. */
 @androidx.compose.runtime.Composable
-private fun RouteStepRow(r: Route, i: Int, ink: Color) {
+private fun RouteStepRow(r: Route, i: Int, ink: Color, lines: Int = Int.MAX_VALUE) {
     val st = r.steps[i]
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
             if (st.type == "arrive") PIcon("location", ink, 20.dp) else PIcon("back", ink, 20.dp, Modifier.rotate(MapNav.turnAngle(st)))
         }
-        Text(st.text, color = ink, fontSize = 13.sp, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
+        Text(st.text, color = ink, fontSize = 13.sp, maxLines = lines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
         val m = MapNav.stepMeters(r, i)
         if (m >= 1) Text(MapNav.distText(m), color = ink.copy(alpha = .6f), fontSize = 12.sp)
     }
