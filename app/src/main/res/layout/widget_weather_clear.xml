@@ -17,7 +17,7 @@
         android:layout_height="match_parent"
         android:orientation="vertical">
 
-        <View
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="0.55" />
@@ -28,12 +28,12 @@
             android:layout_weight="0.45"
             android:orientation="horizontal">
 
-            <View
+            <FrameLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1" />
 
-            <View
+            <FrameLayout
                 android:id="@+id/clock_hit"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
