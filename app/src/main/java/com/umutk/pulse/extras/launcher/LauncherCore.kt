@@ -237,7 +237,7 @@ fun LaunchAppPicture(app: LaunchApp, size: Dp, tile: Color, letter: Color, modif
     val plate = if (LauncherPrefs.iconShape == "oneui") (if (com.umutk.pulse.T.dark) Color(0xFF2A2A2E) else Color.White) else Color.Transparent
     // a picture the person chose for this app wins over its own icon and the icon pack's
     val lctx = androidx.compose.ui.platform.LocalContext.current
-    val own = remember(app.pkg, AppIcons.rev) { AppIcons.bitmap(lctx, app.pkg) }
+    val own = rememberOwnIcon(lctx, app.pkg)
     // the Linux looks draw every item with the Flat Remix icon theme, on its own with nothing behind it
     val fr = if (own == null && LauncherPrefs.look in LINUX_LOOKS && !ubuntuGnome()) remember(app.pkg, FlatRemix.theme()) { FlatRemix.keyOf(app.pkg)?.let { FlatRemix.bitmap(lctx, it) } } else null
     val bmp = own ?: app.icon

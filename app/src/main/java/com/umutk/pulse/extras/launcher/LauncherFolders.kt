@@ -161,11 +161,12 @@ fun FolderDialogs(apps: List<LaunchApp>, onOpenApp: (LaunchApp) -> Unit, onLong:
     val ctx = LocalContext.current
     val w = LocalWindowLook.current
     // the picture picker of "Change icon": it lives here, which stays on screen after the menu has closed
-    val iconPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { u ->
+    val iconPicker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
         val a = AppIcons.pick; AppIcons.pick = null
-        if (u != null && a != null) AppIcons.set(ctx, a.pkg, u)
+        if (u != null && a != null) AppIcons.edit = a to u
     }
-    androidx.compose.runtime.LaunchedEffect(AppIcons.pick) { if (AppIcons.pick != null) iconPicker.launch("image/*") }
+    androidx.compose.runtime.LaunchedEffect(AppIcons.pick) { if (AppIcons.pick != null) runCatching { iconPicker.launch(arrayOf("image/*", "video/*")) } }
+    AppIcons.edit?.let { (app, uri) -> IconEditor(app, uri) { AppIcons.edit = null } }
     if (LauncherSession.newsOpen) NewsDialog { LauncherSession.newsOpen = false }
     FolderUi.pick?.let { app ->
         var nm by remember { mutableStateOf("") }
