@@ -52,7 +52,7 @@ object MapNavNotif {
                 val style = Notification.ProgressStyle().setStyledByProgress(false).setProgressSegments(segs).setProgress(prog)
                     .setProgressStartIcon(android.graphics.drawable.Icon.createWithResource(c, android.R.drawable.ic_menu_mylocation))
                     .setProgressEndIcon(android.graphics.drawable.Icon.createWithResource(c, android.R.drawable.ic_menu_myplaces))
-                b.setStyle(style).setShortCriticalText(short).setRequestPromotedOngoing(true)
+                b.setStyle(style).setShortCriticalText(short).addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
             } else {
                 b.setProgress(1000, prog, false)
             }
