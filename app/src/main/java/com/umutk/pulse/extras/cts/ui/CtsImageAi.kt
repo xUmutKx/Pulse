@@ -262,7 +262,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     LaunchedEffect(bmp, again) {
         yx = null; yFailed = false; yPage = 0; yEnd = false
         val r = withContext(Dispatchers.IO) { CtsYandexMatches.page(bmp, 0, turkish) }
-        if (r == null) { yFailed = true; yx = emptyList() } else { yx = r; yEnd = r.size < 10 }
+        if (r == null) { yFailed = true; yx = emptyList() } else { yx = r; yEnd = r.isEmpty() }
     }
     fun nextPage() {
         if (yBusy || yEnd) return
@@ -276,7 +276,8 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             yBusy = false
         }
     }
-    val useWeb = yFailed || yx?.isEmpty() == true
+    // Yandex alone often gives only a few sites: Lens and Bing are read too then and woven in
+    val useWeb = yFailed || (yx?.size ?: 99) < 12
     LaunchedEffect(bmp) {
         if (!turkish) {
             val read = kotlinx.coroutines.withTimeoutOrNull(2500) { runCatching { com.umutk.pulse.ai.Ocr.read(ctx, bmp) }.getOrNull() }.orEmpty()
@@ -312,7 +313,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     }
     val lensMatches = rememberLensMatches(if (useWeb) lensView else null, key = again)
     val bingMatches = rememberLensMatches(if (useWeb) bingView else null, BING_JS, again)
-    val matchesNow = if (!useWeb) yx else weaveMatches(lensMatches, if (bingPage == null) emptyList() else bingMatches)
+    val matchesNow = if (!useWeb) yx else weaveMatches(yx?.takeIf { it.isNotEmpty() }, weaveMatches(lensMatches, if (bingPage == null) emptyList() else bingMatches))
     fun open(u: String) { onOpen?.invoke(u) ?: ctsOpenInBrowser(ctx, u) }
     val matches = matchesNow
     fun send() { if (ask.isNotBlank()) { q = CtsImageAsk.prompt(ask, turkish || CtsOwnData.isTurkish(ask)); aiTall = true; tab = 0 } }
@@ -483,7 +484,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
         else {
             // six at first (the visual matches tab shows all); the rest under More
-            val shownM = if (tab == 1 || moreMatches) matches else matches.take(6)
+            val shownM = if (tab == 1 || moreMatches) matches else matches.take(12)
             val rows = shownM.chunked(2)
             items(rows.size, key = { i -> "vm:" + i + ":" + rows[i].first().href }) { i ->
                 val row = rows[i]
@@ -493,7 +494,11 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                             val img = remember(m) { m.bmp?.asImageBitmap() }
                             if (img != null) Image(img, null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
                             else coil.compose.AsyncImage(remember(m.img) { coil.request.ImageRequest.Builder(ctx).data(m.img).size(360).crossfade(false).build() }, null, Modifier.fillMaxWidth().height(150.dp), contentScale = ContentScale.Crop)
-                            Text(m.host, color = sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp))
+                            Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                coil.compose.AsyncImage("https://icons.duckduckgo.com/ip3/${m.host.removePrefix("www.")}.ico", null, Modifier.size(14.dp).clip(RoundedCornerShape(3.dp)))
+                                Spacer(Modifier.width(6.dp))
+                                Text(m.host, color = sub, fontSize = 11.sp, maxLines = 1)
+                            }
                             // the page's own title: from the match when it gives one, else read from the page itself (never the bare address)
                             val title = rememberPageTitle(m.href, m.title)
                             Text(title.ifBlank { m.host }, color = ink, fontSize = 13.sp, maxLines = 2, lineHeight = 17.sp, modifier = Modifier.padding(start = 10.dp, end = 10.dp, top = 2.dp, bottom = 10.dp))
@@ -502,13 +507,13 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            if (tab != 1 && !moreMatches && matches.size > 6) item(key = "vmmore") {
+            if (tab != 1 && !moreMatches && matches.size > 12) item(key = "vmmore") {
                 Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { moreMatches = true }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("More", "Daha fazla"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("down", ink, 16.dp)
                 }
             }
             // the next page of matches, added under these
-            if ((tab == 1 || moreMatches || matches.size <= 6) && !useWeb && !yEnd) item(key = "vmnext") {
+            if ((tab == 1 || moreMatches || matches.size <= 12) && yx?.isNotEmpty() == true && !yEnd) item(key = "vmnext") {
                 Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { nextPage() }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     if (yBusy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
                     else { Text(tr("Continue", "Devam et"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("next", ink, 16.dp) }
