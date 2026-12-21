@@ -357,30 +357,17 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("info", tr("Widgets", "Widget'lar"), listOf(
-        tr("Weather and clock can be added to the home screen again; the Maps widget works on every phone.", "Hava durumu ve saat yeniden ana ekrana eklenebiliyor; Haritalar widget'ı her telefonda çalışıyor."),
+    Triple("terminal", tr("Terminal", "Terminal"), listOf(
+        tr("The Linux terminal and the Linux desktop programs start again (the \"--kill-on-exit: No such file\" error is gone).", "Linux terminali ve Linux masaüstü programları yeniden açılıyor (\"--kill-on-exit: No such file\" hatası gitti)."),
     )),
     Triple("search", tr("Circle to Search", "Aramak için daire çiz"), listOf(
-        tr("Visual matches show many more sites (Yandex, Lens and Bing together), each with its favicon.", "Görsel eşleşmeler çok daha fazla site gösteriyor (Yandex, Lens ve Bing birlikte), her biri favicon'uyla."),
-        tr("The bottom bar always opens at the bottom.", "Alt çubuk her zaman altta açılıyor."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Scroll bars in the text preview and in the JSON/tree viewer.", "Metin önizlemesinde ve JSON/ağaç görüntüleyicide kaydırma çubuğu."),
-    )),
-    Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Windows 95, XP and 7 desktops use their own icon sets (Bevel95), with the Luna title bar for XP.", "Windows 95, XP ve 7 masaüstleri kendi simge setlerini kullanıyor (Bevel95), XP'de Luna başlık çubuğu."),
-        tr("Mouse cursors: Windows 7, 10, 11, classic, or your own picture.", "Fare imleçleri: Windows 7, 10, 11, klasik veya kendi resmin."),
-        tr("Supernova drops the leftover Windows wallpaper for its sharp mountain picture.", "Supernova, kalan Windows duvar kağıdını bırakıp keskin dağ resmine dönüyor."),
-    )),
-    Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("The Linux terminal starts again; more window programs and Kali tools in the store.", "Linux terminali yeniden açılıyor; mağazada daha fazla pencere programı ve Kali aracı."),
+        tr("A copy button on every history entry.", "Geçmişteki her kaydın yanında kopyala düğmesi."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("The number pad shows the bar with the copied text or a code (not in password boxes).", "Sayı klavyesi, kopyalanan metni veya kodu çubukta gösteriyor (şifre kutularında değil)."),
+        tr("Voice typing asks Google's recogniser first.", "Sesle yazma önce Google'ın tanıyıcısını deniyor."),
     )),
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Tekirdağ buses are blue; Ankara uses the EGO logo.", "Tekirdağ otobüsleri mavi; Ankara EGO logosunu kullanıyor."),
-        tr("Favourite lines can be reordered; a line in another city no longer moves the map.", "Favori hatların sırası değiştirilebiliyor; başka şehirdeki hat haritayı oynatmıyor."),
+    Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
+        tr("The Wallpaper row picks your own picture in Supernova; gallery photos are no longer drawn on their side.", "Supernova'da Duvar kağıdı satırı kendi resmini seçtiriyor; galeri fotoğrafları artık yan durmuyor."),
     )),
 )
 
