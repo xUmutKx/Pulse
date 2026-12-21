@@ -65,6 +65,11 @@ object AmbientMixer {
                 }
             }
         }
+        // the person's own sounds (added on the White noise page)
+        File(ctx.filesDir, "extras/own_sounds").listFiles()?.filter { it.isFile && it.length() > 0 }?.sortedBy { it.name }?.forEach { f ->
+            val nm = f.nameWithoutExtension
+            if (out.none { it.id == "own_" + f.name }) out += Snd("own_" + f.name, nm, nm, "nature", f.path)
+        }
         // raw WAV loops stay as the fallback for ids the packs do not have
         val missing = WhiteNoiseSounds.filter { s -> out.none { it.id == s.id } }
         if (missing.isNotEmpty()) {

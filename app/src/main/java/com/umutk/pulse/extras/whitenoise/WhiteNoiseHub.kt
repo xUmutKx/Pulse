@@ -233,6 +233,30 @@ fun WhiteNoiseHub(onBack: () -> Unit) {
                 }
             }
             item {
+                // the person's own sound: any audio file becomes a loop in the mix
+                val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
+                    if (u != null) dlScope.launch {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val dir = java.io.File(ctx.filesDir, "extras/own_sounds").apply { mkdirs() }
+                                var nm = "sound"
+                                ctx.contentResolver.query(u, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) nm = c.getString(0) ?: nm }
+                                val out = java.io.File(dir, nm.replace(Regex("[^A-Za-z0-9._ -]"), "_").take(60))
+                                ctx.contentResolver.openInputStream(u)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+                            }
+                        }
+                        val found = withContext(Dispatchers.IO) { AmbientMixer.scan(ctx) }
+                        AmbientMixer.ensure(ctx, found)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(1.dp, fg.copy(alpha = .25f), RoundedCornerShape(14.dp))
+                    .clickable { pick.launch(arrayOf("audio/*")) }.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PIcon("add", ac, 22.dp)
+                    Text(tr("Add your own sound", "Kendi sesini ekle"), color = fg, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                }
+            }
+            item {
                 // presets first, built-in then the user's; horizontal scroll keeps one row on a phone
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     (BuiltInPresets + user).forEach { p -> NChip(selected == p.name, if (p.user) p.name else tr(p.en, p.tr), look) { apply(p) } }
