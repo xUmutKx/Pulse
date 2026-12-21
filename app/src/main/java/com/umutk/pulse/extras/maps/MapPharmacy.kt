@@ -434,7 +434,7 @@ fun PharmacySheet(style: Style?, amoled: Boolean, me: Pair<Double, Double>?, cen
         list = r.orEmpty()
         Pharmacy.show(style, list.orEmpty()); onList(list.orEmpty())
     }
-    DisposableEffect(style) { onDispose { Pharmacy.clear(style) } }
+    DisposableEffect(style) { onDispose { runCatching { Pharmacy.clear(style) } } }
     // the list is asked again every 20 minutes while it is open (the duty changes in the morning)
     LaunchedEffect(Unit) { while (true) { delay(20 * 60_000L); tick++ } }
     // a pharmacy opened as the place: its pins stay on the map, the list waits under the place card

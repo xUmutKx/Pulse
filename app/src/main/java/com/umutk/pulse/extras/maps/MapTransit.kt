@@ -653,7 +653,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         val k = pendO ?: return@LaunchedEffect
         (cLines.orEmpty() + osm.orEmpty() + iRail.orEmpty()).firstOrNull { it.ref + "|" + it.name == k }?.let { selO = it; pendO = null }
     }
-    DisposableEffect(style) { onDispose { TransitMap.clear(style); Operators.showOnStops(style, null, 1f) } }
+    DisposableEffect(style) { onDispose { runCatching { TransitMap.clear(style) }; runCatching { Operators.showOnStops(style, null, 1f) } } }
 
     val near = remember(routes, center) {
         if (center == null) emptyMap() else routes.mapValues { (_, r) -> (r.go.stops + r.back.stops).minOfOrNull { Tekulas.m(center.latitude, center.longitude, it.lat, it.lon) } ?: 1e9 }
