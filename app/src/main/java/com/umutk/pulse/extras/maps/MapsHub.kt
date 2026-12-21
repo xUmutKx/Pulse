@@ -788,6 +788,7 @@ private fun MapsHubBody(back: () -> Unit) {
     // the buses of a route's bus rides, live on their own line (every 15 s), for as long as the route is shown or driven
     LaunchedEffect(route, style) {
         val st = style ?: return@LaunchedEffect
+        route?.coords?.firstOrNull()?.let { CityBus.at(it[1], it[0]) }
         val ride = route?.legs?.filter { it.mode == "bus" || it.mode == "minibus" || it.mode == "share_taxi" }.orEmpty()
         if (ride.isEmpty()) { runCatching { TransitMap.clear(st) }; return@LaunchedEffect }
         runCatching { if (st.getSource("pulse-tbus") == null) TransitMap.install(st) }

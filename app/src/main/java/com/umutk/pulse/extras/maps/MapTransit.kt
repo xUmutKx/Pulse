@@ -475,10 +475,30 @@ private fun hex(c: Color) = String.format("#%06X", 0xFFFFFF and android.graphics
 /** The line's number on its own colour. */
 @Composable
 fun LineBadge(short: String, kind: String, modifier: Modifier = Modifier, color: String = "") {
-    val bg = remember(color, kind) { runCatching { Color(android.graphics.Color.parseColor(if (color.startsWith("#")) color else "#$color")) }.getOrNull()?.takeIf { color.isNotBlank() } ?: transitColor(kind) }
-    Box(modifier.widthIn(min = 34.dp).clip(RoundedCornerShape(7.dp)).background(bg).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
-        Text(short, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+    val city = CityBus.here
+    val bg = remember(color, kind, city) { runCatching { Color(android.graphics.Color.parseColor(if (color.startsWith("#")) color else "#$color")) }.getOrNull()?.takeIf { color.isNotBlank() }
+        ?: (if (kind == "bus") city?.let { Color(android.graphics.Color.parseColor(it)) } else null) ?: transitColor(kind) }
+    val ink = if (bg.red * .3f + bg.green * .59f + bg.blue * .11f > .7f) Color(0xFF111111) else Color.White
+    Box(modifier.widthIn(min = 34.dp).clip(RoundedCornerShape(7.dp)).background(bg).border(if (ink != Color.White) 1.dp else 0.dp, Color(0x33000000), RoundedCornerShape(7.dp)).padding(horizontal = 6.dp, vertical = 3.dp), contentAlignment = Alignment.Center) {
+        Text(short, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
+}
+
+/**
+ * The colour of a city's buses, by where they are (the province, roughly): Tekirdağ turquoise-blue, İstanbul yellow, Ankara red, Adana green,
+ * İzmir white. [here] is the city of the place being looked at (set from the person's place or the map), used by the line badges.
+ */
+object CityBus {
+    var here: String? by androidx.compose.runtime.mutableStateOf(null)
+    fun bodyAt(lat: Double, lon: Double): String? = when {
+        lat in 40.80..41.60 && lon in 28.05..29.95 -> "#F5C518"      // İstanbul
+        lat in 40.45..41.65 && lon in 26.50..28.35 -> "#19B4D6"      // Tekirdağ
+        lat in 38.70..40.75 && lon in 31.00..33.90 -> "#D7263D"      // Ankara
+        lat in 36.55..38.45 && lon in 34.75..36.35 -> "#2E9E44"      // Adana
+        lat in 37.80..39.40 && lon in 26.20..28.50 -> "#F4F4F4"      // İzmir
+        else -> null
+    }
+    fun at(lat: Double?, lon: Double?) { if (lat != null && lon != null) here = bodyAt(lat, lon) }
 }
 
 /** The transit layers of the map: a picked line, its stops and its buses (drawn under Pulse's pins). */
@@ -547,6 +567,8 @@ object TransitMap {
         // a bus not heard from for a quarter of an hour is drawn faint; its arrow shows where it is heading
         // a Tekirdağ city bus: wheels, a turquoise lower body, a black band of windows with a chamfered front, a white roof
         (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(fc(v.flatMap { b ->
+            // each bus in its own city's colour (a dolmuş keeps the colour it was given)
+            val body = (if (!mini) CityBus.bodyAt(b.lat, b.lon) else null) ?: body
             val p = snap(b.lat, b.lon, paths); val a = Math.toRadians(b.heading.toDouble())
             val kx = cos(Math.toRadians(p[0])) * 111320.0; val ky = 110540.0
             val fx = Math.sin(a); val fy = Math.cos(a); val rx = fy; val ry = -fx
@@ -596,6 +618,8 @@ object TransitMap {
 fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Double, Double>? = null, modifier: Modifier = Modifier, onClose: () -> Unit) {
     val ctx = LocalContext.current
     remember { Tekulas.init(ctx); Iett.init(ctx); MapNav.cityDir = com.umutk.pulse.BigFiles.dir(ctx, "transit"); 0 }
+    // the city whose bus colour the line badges wear: where the person is, else where the map looks
+    LaunchedEffect(me) { val t = runCatching { map?.cameraPosition?.target }.getOrNull(); CityBus.at(me?.first ?: t?.latitude, me?.second ?: t?.longitude) }
     // pure black on the AMOLED look
     val bg = if (amoled) Color.Black else T.panel
     Operators.dark = amoled
