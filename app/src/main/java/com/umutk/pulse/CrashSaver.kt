@@ -30,8 +30,8 @@ object CrashSaver {
     fun readNow(app: Context): String {
         if (processName(app) == app.packageName) runCatching { recordExits(app) }
         val pub = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Pulse/Crash/crash-log.txt")
-        val own = File(app.filesDir, "crash-log.txt")
-        return listOf(pub, own).filter { runCatching { it.isFile }.getOrDefault(false) }.joinToString("\n") { runCatching { it.readText() }.getOrDefault("") }
+        val own = File(app.filesDir, "crash-log.txt"); val ext = File(app.getExternalFilesDir(null) ?: app.filesDir, "crash-log.txt")
+        return listOf(pub, own, ext).distinct().filter { runCatching { it.isFile }.getOrDefault(false) }.joinToString("\n") { runCatching { it.readText() }.getOrDefault("") }
     }
 
     /** The log's entries, newest first by the time on each ("=====" headers; the version lines left out). */
@@ -51,7 +51,7 @@ object CrashSaver {
     private fun logFile(app: Context): File {
         val pub = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Pulse/Crash/crash-log.txt")
         val ok = runCatching { pub.parentFile?.mkdirs(); pub.appendText(""); true }.getOrDefault(false)
-        return if (ok) pub else File(app.filesDir, "crash-log.txt")
+        return if (ok) pub else File(app.getExternalFilesDir(null) ?: app.filesDir, "crash-log.txt")
     }
 
     @Synchronized
@@ -133,6 +133,6 @@ object CrashSaver {
         runCatching { appendLog(app, "===== " + SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date()) + "  JAVA CRASH  " + processName(app) + "  thread " + t.name + "\n" + sw.toString().lines().take(40).joinToString("\n") + "\n\n") }
         val pub = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Pulse/Crash/crash.txt")
         val ok = runCatching { pub.parentFile?.mkdirs(); pub.writeText(text); true }.getOrDefault(false)
-        if (!ok) File(app.filesDir, "crash.txt").writeText(text)
+        if (!ok) { runCatching { File(app.getExternalFilesDir(null) ?: app.filesDir, "crash.txt").writeText(text) }; File(app.filesDir, "crash.txt").writeText(text) }
     }
 }
