@@ -4209,11 +4209,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
 
     /** With nothing being typed, the right slot of the bar holds the text copied last (two taps paste it, then it goes). */
+    /** The copied text / screenshot slot is off in password boxes and the like; a number box (a code, an amount) that is no password gets it too. */
+    private fun clipBlocked(): Boolean = if (st.numpad) passwordField else st.plain
+
     private fun showClipSlot() {
         // a screenshot that was just taken takes the right slot for two minutes
         if ((shotItem != null || shotVideo != null) && !shotPinned && shotLeftMs() <= 0L) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null }
         // it stays at the right while a word is typed too (no space needed): until it is pasted once or its time runs out
-        if ((shotItem != null || shotVideo != null) && !emailField && !st.plain) {
+        if ((shotItem != null || shotVideo != null) && !emailField && !clipBlocked()) {
             slotWords = arrayOf(slotWords[0], slotWords[1], "")
             st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "\u0002")
             return
@@ -4224,7 +4227,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // the copied text stays in the bar for two minutes; after that it is only in the clipboard (a newer copy replaces it)
         if (!quickPinned && quickDeadline > 0L && SystemClock.uptimeMillis() >= quickDeadline) { quickClip = null; quickDeadline = 0L; return }
         // it stays at the right while a word is being typed too (until it is pasted twice, a newer copy comes, or the two minutes pass)
-        if (emailField || st.plain) return
+        if (emailField || clipBlocked()) return
         val label = "\u0001" + q.replace('\n', ' ').take(14) + if (q.length > 14) "…" else ""
         slotWords = arrayOf(slotWords[0], slotWords[1], q)
         st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, label)

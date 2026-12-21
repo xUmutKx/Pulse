@@ -439,8 +439,8 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
                     }
                 }
             }
-            // the number pad has no bar, except while the password manager has a saved login or password to offer for the field
-            if (!st.numpad || st.emailBar || st.inline.isNotEmpty()) Box { TopBar(th, st, act, onPull = { dy -> scope.launch { pull.snapTo((pull.value + dy).coerceAtLeast(0f)) } }, onRelease = {
+            // the number pad has no bar, except while there is something to offer for the field: a saved login, a code, the copied text
+            if (!st.numpad || st.emailBar || st.inline.isNotEmpty() || st.slots.any { it.isNotBlank() }) Box { TopBar(th, st, act, onPull = { dy -> scope.launch { pull.snapTo((pull.value + dy).coerceAtLeast(0f)) } }, onRelease = {
                 // a pull down on the bar closes the keyboard at once (nothing slides: the window behind it stayed black while it moved)
                 if (pull.value > 56 * dens) act.hide()
                 scope.launch { pull.snapTo(0f) }
