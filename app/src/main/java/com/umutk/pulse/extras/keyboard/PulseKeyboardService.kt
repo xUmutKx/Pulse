@@ -3688,7 +3688,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // Google's own recogniser first (the phone's default may be another one, or Pulse's own service for Circle to Search); else the default
         val google = android.content.ComponentName("com.google.android.googlequicksearchbox", "com.google.android.voicesearch.serviceapi.GoogleRecognitionService")
         val googleOk = runCatching { packageManager.getServiceInfo(google, 0); true }.getOrDefault(false)
-        if (!granted || !(googleOk || android.speech.SpeechRecognizer.isRecognitionAvailable(this))) { switchToVoiceKeyboard(); return }
+        val localOk = granted && com.umutk.pulse.extras.ai.Transcriber.ready(this)
+        // Google's recogniser is not there (or the microphone is not allowed): the model on the phone, when there is one, hears instead of the phone's voice keyboard
+        if (!granted || !(googleOk || android.speech.SpeechRecognizer.isRecognitionAvailable(this))) { if (localOk) whisperDictation() else switchToVoiceKeyboard(); return }
         val tag = if (lang.code == "tr") "tr-TR" else "en-US"
         val rec = recognizer ?: ((if (googleOk) runCatching { android.speech.SpeechRecognizer.createSpeechRecognizer(this, google) }.getOrNull() else null) ?: android.speech.SpeechRecognizer.createSpeechRecognizer(this)).also { recognizer = it }
         // the keyboard's own listening panel covers the keys; the words are written into the field as they are recognised
@@ -3703,6 +3705,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             override fun onError(error: Int) {
                 st.listening = false
                 st.panel = "keys"
+                // Google could not answer (no line, the service is busy or gone): the model on the phone takes over, nothing is lost
+                val gone = error in setOf(android.speech.SpeechRecognizer.ERROR_NETWORK, android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT, android.speech.SpeechRecognizer.ERROR_SERVER, android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY, android.speech.SpeechRecognizer.ERROR_CLIENT)
+                if (gone && com.umutk.pulse.extras.ai.Transcriber.ready(this@PulseKeyboardService)) { whisperDictation(); return }
                 if (!voiceFallbackDone && error == android.speech.SpeechRecognizer.ERROR_CLIENT) { voiceFallbackDone = true; switchToVoiceKeyboard() }
             }
             override fun onResults(results: android.os.Bundle?) {

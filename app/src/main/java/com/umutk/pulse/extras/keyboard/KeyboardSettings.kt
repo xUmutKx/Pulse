@@ -743,7 +743,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 KeyboardPrefs.toolbarItems = tb.joinToString(","); KeyboardPrefs.menuItems = mn.joinToString(","); save()
             }
             Switch(tr("Quick auth: fingerprint first", "Hızlı kimlik: önce parmak izi"), tr("Off: the codes show at once", "Kapalı: kodlar hemen görünür"), KeyboardPrefs.authLock) { KeyboardPrefs.authLock = it; save() }
-            Switch(tr("Offline voice typing (Gemma)", "Çevrimdışı sesle yazma (Gemma)"), tr("Pulse AI's Gemma on the phone. Off: Google's recogniser", "Telefondaki Pulse AI Gemma. Kapalı: Google tanıyıcısı"), KeyboardPrefs.voiceWhisper) { KeyboardPrefs.voiceWhisper = it; save() }
+            Switch(tr("Offline voice typing (Gemma)", "Çevrimdışı sesle yazma (Gemma)"), tr("Pulse AI's Gemma on the phone. Off: Google's recogniser (the phone's model takes over when Google cannot answer)", "Telefondaki Pulse AI Gemma. Kapalı: Google tanıyıcısı (Google cevap veremezse telefondaki model devralır)"), KeyboardPrefs.voiceWhisper) { KeyboardPrefs.voiceWhisper = it; save() }
             if (KeyboardPrefs.voiceWhisper && com.umutk.pulse.extras.ai.aiSupported && !com.umutk.pulse.extras.ai.Transcriber.ready(ctx)) {
                 // no model that hears yet: Pulse AI's model page (Gemma 4 E2B hears)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.sub.copy(alpha = .12f)).clickable { com.umutk.pulse.launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "ai") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
