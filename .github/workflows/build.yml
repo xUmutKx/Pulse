@@ -220,7 +220,7 @@ jobs:
           VARIANT: ${{ matrix.variant }}
         run: |
           set -o pipefail
-          G() { gradle "$@" -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx6g -Porg.gradle.workers.max=4 --no-daemon 2>&1 | tee -a build.log; }
+          G() { gradle "$@" -Dorg.gradle.jvmargs='-Xmx6g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx7g -Porg.gradle.workers.max=4 --no-daemon 2>&1 | tee -a build.log; }
           VER=$(grep -oP 'versionName = standaloneVersionName \?: "\K[^"]+' app/build.gradle.kts)
           APP_VER="$VER.$GITHUB_RUN_NUMBER"
           APP_CODE=$(($(grep -oP 'versionCode = standaloneVersionCode \?: \K\d+' app/build.gradle.kts) + GITHUB_RUN_NUMBER))

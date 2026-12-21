@@ -357,9 +357,9 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("A touch outside the ⋮ menu closes it.", "⋮ menüsünün dışına dokununca menü kapanır."),
-        tr("3D models: the AI prompt stands right under the model kinds, seen without scrolling to the bottom.", "3D modeller: yapay zekâ istemi model türlerinin hemen altında, en alta kaydırmadan görünür."),
+    Triple("apps", tr("Keyboard", "Klavye"), listOf(
+        tr("A tap on the picture in the bar sends what is shown there; an older stack of pictures no longer goes in its place.", "Çubuktaki resme dokununca orada görünen gider; eski bir resim yığını artık onun yerine gönderilmez."),
+        tr("Lighter typing: the clipboard is no longer read at every key.", "Daha hafif yazma: pano artık her tuşta okunmuyor."),
     )),
 )
 
