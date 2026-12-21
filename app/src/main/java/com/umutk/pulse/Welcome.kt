@@ -357,23 +357,9 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("The Linux environment starts again: Linux tabs, the store and the Linux programs open instead of failing.", "Linux ortamı yeniden başlıyor: Linux sekmeleri, mağaza ve Linux programları hata vermeden açılıyor."),
-        tr("Linux setup still finds its download when GitHub's limit is reached.", "Linux kurulumu GitHub sınırına takılınca da indirmesini buluyor."),
-    )),
-    Triple("apps", tr("Linux desktops", "Linux masaüstleri"), listOf(
-        tr("Software: a Kali tools section with real packages (Nmap, Netcat, DIRB, Tor, radare2, Apktool, tcpdump, TShark and more).", "Yazılımlar: gerçek paketlerle Kali araçları bölümü (Nmap, Netcat, DIRB, Tor, radare2, Apktool, tcpdump, TShark ve dahası)."),
-        tr("Programs with windows open right after install; Chromium, VLC, Krita, Code - OSS and more are in the list.", "Pencereli programlar kurulunca hemen açılıyor; listede Chromium, VLC, Krita, Code - OSS ve dahası var."),
-    )),
-    Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Windows XP windows wear Luna's real caption bar and buttons (Bevel95).", "Windows XP pencereleri Luna'nın gerçek başlık çubuğu ve düğmeleriyle (Bevel95)."),
-        tr("Windows 95 and XP: My Computer, Recycle Bin, Explorer, Notepad, Paint, Minesweeper, file and drive icons from Bevel95.", "Windows 95 ve XP: Bilgisayarım, Geri Dönüşüm Kutusu, Gezgin, Not Defteri, Paint, Mayın Tarlası, dosya ve sürücü ikonları Bevel95'ten."),
-    )),
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Buses wear their city's colour: İstanbul yellow, Tekirdağ blue, Ankara red, Adana green, İzmir white.", "Otobüsler bulundukları ilin renginde: İstanbul sarı, Tekirdağ mavi, Ankara kırmızı, Adana yeşil, İzmir beyaz."),
-    )),
-    Triple("info", tr("Notifications without Google", "Google'sız bildirimler"), listOf(
-        tr("ReVanced microG is recognised; with root, Google sign-in can be brought back.", "ReVanced microG tanınıyor; root ile Google girişi geri getirilebiliyor."),
+    Triple("info", tr("Widgets", "Widget'lar"), listOf(
+        tr("Weather and clock can be added to the home screen again; a tap on the time opens the clock.", "Hava durumu ve saat yeniden ana ekrana eklenebiliyor; saate dokununca saat açılıyor."),
+        tr("The Maps widget can be added on every phone too.", "Haritalar widget'ı da her telefona eklenebiliyor."),
     )),
 )
 
