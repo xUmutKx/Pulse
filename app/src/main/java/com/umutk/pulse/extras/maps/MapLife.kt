@@ -164,6 +164,13 @@ object MapLife {
             val lon = p.ax + x / kx; val lat = p.ay + y / my
             val head = kotlin.math.atan2(uy, ux) + (if (p.dir < 0) PI else 0.0)
             val stride = sin(t * p.speed * 5 + p.phase) * 0.18
+            // the person's own model (3D models page) walks instead of the plain figure, for as many of them as the slider says
+            val own = if (Map3d.has("person") && (p.phase * 16).toInt() % 100 < (Map3d.density["person"] ?: 50)) Map3d.of("person").let { it[(p.phase * 7).toInt() % it.size] } else null
+            if (own != null) {
+                val k = p.tall / 1.75
+                for (sh in Map3d.shapes(own, 0.6, 0.4, 0.0, 0.0, if (nightNow) .6f else 1f)) poly(sh.pts, lon, lat, head, sh.b * k, sh.h * k, String.format("#%06X", 0xFFFFFF and sh.color))
+                continue
+            }
             // two legs that step, a body, and a round head
             poly(listOf(stride + 0.09 to 0.12, stride - 0.09 to 0.12, stride - 0.09 to 0.02, stride + 0.09 to 0.02), lon, lat, head, 0.0, p.tall * 0.5, p.legs)
             poly(listOf(-stride + 0.09 to -0.02, -stride - 0.09 to -0.02, -stride - 0.09 to -0.12, -stride + 0.09 to -0.12), lon, lat, head, 0.0, p.tall * 0.5, p.legs)

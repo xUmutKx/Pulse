@@ -113,6 +113,8 @@ object MapRoofs {
             val id = f.opt("id")?.toString() ?: (pr.optString("osm_id").ifBlank { ring.optJSONArray(0)?.toString().orEmpty() })
             if (!seen.add(id)) continue
             val hash = (id.hashCode() and 0x7fffffff)
+            // the person's own model stands on this building: no stock roof over it
+            if (Map3d.takes(hash, h)) continue
             val lon0 = ring.getJSONArray(0).getDouble(0); val lat0 = ring.getJSONArray(0).getDouble(1)
             if (lat0 !in area.latitudeSouth..area.latitudeNorth || lon0 !in area.longitudeWest..area.longitudeEast) continue
             val kx = cos(Math.toRadians(lat0)) * 111320.0; val ky = 110540.0

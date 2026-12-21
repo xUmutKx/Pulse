@@ -229,6 +229,9 @@ private fun MapsHubBody(back: () -> Unit) {
     // the buttons of the right side the person switched off (layers, rail, 3D, street, ruler, lines): kept on the phone
     var hiddenBtns by remember { mutableStateOf(ctx.getSharedPreferences("maps", 0).getString("hidden_btns", "").orEmpty().split(',').filter { it.isNotBlank() }.toSet()) }
     var btnDialog by remember { mutableStateOf(false) }
+    var m3Rev by remember { mutableIntStateOf(0) }
+    var m3Studio by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { Map3d.load(ctx) }
     val ovOn = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { MapOverlays.KINDS.forEach { put(it, sp.getBoolean("ov_$it", false)) } } }
     var airOn by remember { mutableStateOf(sp.getBoolean("air", false)) }   // air quality and pollen where the map is
     var reportTick by remember { mutableIntStateOf(0) }   // a mark of the person's own was added: the works layer is drawn again
@@ -410,7 +413,7 @@ private fun MapsHubBody(back: () -> Unit) {
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night || black)
-            MapRoofs.install(s)
+            Map3d.load(ctx); MapRoofs.install(s); MapCustom3d.install(s)
             MapLife.install(s)
             MapLayers.install(s, ctx, night || black || sourceId == "dark")
             MapLayers.city(s, cityLayer, night || black || sourceId == "dark")
@@ -475,14 +478,14 @@ private fun MapsHubBody(back: () -> Unit) {
         val t = c.target ?: return@LaunchedEffect
         skyNow = if (c.zoom < 9.5) null else MapSky.at(t.latitude, t.longitude)
     }
-    LaunchedEffect(style, idleTick, threeD, life) {
+    LaunchedEffect(style, idleTick, threeD, life, m3Rev) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         // the map rests a moment before the buildings and the street things are read (in İstanbul's dense tiles that read is long,
         // and starting it while the map still settles made it stutter); a frame is drawn between the two reads
         delay(450)
         if (moving[0]) return@LaunchedEffect
         val cam = m.cameraPosition
-        if (!threeD || cam.zoom < 15.5) { MapProps.clear(s); MapRoofs.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
+        if (!threeD || cam.zoom < 15.5) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
         val bounds = m.projection.visibleRegion.latLngBounds
         val t = cam.target
         // a small nudge (less than a fifth of the screen, or a little zoom) keeps what is already there
@@ -493,6 +496,7 @@ private fun MapsHubBody(back: () -> Unit) {
             delay(16)
             if (moving[0]) return@LaunchedEffect
             runCatching { MapRoofs.update(s, bounds, night || black) }
+            runCatching { MapCustom3d.update(s, bounds, night || black) }
             if (t != null) { built[0] = t.latitude; built[1] = t.longitude; built[2] = cam.zoom; builtOn[0] = s }
         }
         if (!life) { MapLife.clear(s); return@LaunchedEffect }
@@ -1127,6 +1131,7 @@ private fun MapsHubBody(back: () -> Unit) {
             if (measure.isNotEmpty()) Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measure.removeAt(measure.size - 1) }, contentAlignment = Alignment.Center) { PIcon("undo", ink, 20.dp) }
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measuring = false; measure.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
         }
+        if (m3Studio) Map3dStudio(onChange = { m3Rev++; built[2] = -1.0 }, onClose = { m3Studio = false })
         if (btnDialog) androidx.compose.ui.window.Dialog({ btnDialog = false }) {
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(vertical = 8.dp)) {
                 listOf(
@@ -1515,6 +1520,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("city", tr("Borders", "Sınırlar"), cityLayer, T.accent, T.text, T.sub, m) { cityLayer = !cityLayer; save() } },
                     { m -> MapTile("lights", tr("City lights", "Işıklar"), night, T.accent, T.text, T.sub, m) { night = !night; save() } },
                     { m -> MapTile("life", tr("Life", "Canlılar"), life, T.accent, T.text, T.sub, m) { life = !life; save() } },
+                    { m -> MapTile("cube", tr("3D models", "3D modeller"), Map3d.models.isNotEmpty(), T.accent, T.text, T.sub, m) { m3Studio = true } },
                     { m -> MapTile("brick", tr("Textures", "Dokular"), facades, T.accent, T.text, T.sub, m) { facades = !facades; save() } },
                     { m -> MapTile("amoled", tr("Black ground", "Siyah zemin"), amoled, T.accent, T.text, T.sub, m) { amoled = !amoled; save() } },
                     { m -> MapTile("flat", tr("Hills", "Tepeler"), terrain, T.accent, T.text, T.sub, m) { terrain = !terrain; save() } },

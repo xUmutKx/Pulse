@@ -18,16 +18,16 @@ import org.maplibre.android.style.layers.SymbolLayer
  * bicycle. Each is drawn seen from above with its front up, so it turns with the way the person moves and lies flat on a tilted 3D map.
  */
 object MeMarker {
-    val ids = listOf("blob", "arrow", "dot", "car", "moto", "bike")
+    val ids = listOf("blob", "arrow", "dot", "car", "moto", "bike", "own")
     fun name(id: String) = when (id) {
         "blob" -> tr("Blob", "Pıtı"); "arrow" -> tr("Arrow", "Ok"); "dot" -> tr("Dot", "Nokta"); "car" -> tr("Car", "Araba")
-        "moto" -> tr("Motorbike", "Motor"); else -> tr("Bicycle", "Bisiklet")
+        "moto" -> tr("Motorbike", "Motor"); "own" -> tr("My model", "Modelim"); else -> tr("Bicycle", "Bisiklet")
     }
     fun get(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE).getString("me_model", "blob")?.takeIf { it in ids } ?: "blob"
     fun set(c: Context, id: String) = c.getSharedPreferences("maps", Context.MODE_PRIVATE).edit().putString("me_model", id).apply()
 
     private val cache = HashMap<String, Bitmap>()
-    fun bitmap(id: String, dens: Float): Bitmap = synchronized(cache) { cache.getOrPut("$id@$dens") { draw(id, dens) } }
+    fun bitmap(id: String, dens: Float): Bitmap = if (id == "own") draw(id, dens) else synchronized(cache) { cache.getOrPut("$id@$dens") { draw(id, dens) } }
 
     private fun draw(id: String, dens: Float): Bitmap {
         val s = (if (id == "dot") 28 else 46) * dens
@@ -53,6 +53,25 @@ object MeMarker {
                 col(0xFFB3261E); rr(.33f, .45f, .67f, .65f, .05f)
                 col(0xFFFFF4B0); c.drawCircle(s * .34f, s * .14f, s * .035f, p); c.drawCircle(s * .66f, s * .14f, s * .035f, p)
                 col(0xFF1B1B1F); rr(.22f, .2f, .27f, .32f, .02f); rr(.73f, .2f, .78f, .32f, .02f); rr(.22f, .66f, .27f, .78f, .02f); rr(.73f, .66f, .78f, .78f, .02f)
+            }
+            "own" -> {
+                // the person's own car model (3D models page) seen from above, its front up; the blob when there is none
+                val m = Map3d.of("car").firstOrNull() ?: Map3d.of("person").firstOrNull()
+                val (l, w) = if (m != null) Map3d.footprint(m.kind) else (4.5 to 1.9)
+                if (m == null) { col(0xFFA05CE8); c.drawCircle(s / 2, s / 2, s * .3f, p) }
+                else {
+                    val k = (s * if (m.kind == "car") .8f else .5f) / l.toFloat()
+                    val hMax = Map3d.shapes(m, l, w, 0.0).maxOf { it.h }.coerceAtLeast(.1)
+                    for (sh in Map3d.shapes(m, l, w, 0.0).sortedBy { it.h }) {
+                        val path = Path()
+                        sh.pts.forEachIndexed { i, q -> val x = s / 2 + (q.second * k).toFloat(); val y = s / 2 - (q.first * k).toFloat(); if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+                        path.close()
+                        val lift = (.78 + .3 * sh.h / hMax).toFloat()
+                        p.style = Paint.Style.FILL
+                        p.color = android.graphics.Color.rgb(((sh.color shr 16 and 255) * lift).toInt().coerceAtMost(255), ((sh.color shr 8 and 255) * lift).toInt().coerceAtMost(255), ((sh.color and 255) * lift).toInt().coerceAtMost(255))
+                        c.drawPath(path, p)
+                    }
+                }
             }
             "moto" -> {
                 // tyres front and back, the long body, the handlebar and the rider's helmet
