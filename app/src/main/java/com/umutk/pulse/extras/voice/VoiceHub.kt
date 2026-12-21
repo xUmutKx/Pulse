@@ -189,7 +189,7 @@ fun VoiceHub(onBack: () -> Unit) {
 
     fun begin() {
         stopPlayer()
-        if (engine.start()) { banked = 0L; startedAt = SystemClock.elapsedRealtime(); rec = Rec.RUN; message = ""; levels.clear() }
+        if (engine.start()) { VoiceRecService.on(ctx); banked = 0L; startedAt = SystemClock.elapsedRealtime(); rec = Rec.RUN; message = ""; levels.clear() }
         else message = tr("The microphone is busy or unavailable.", "Mikrofon meşgul ya da kullanılamıyor.")
     }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
@@ -203,7 +203,7 @@ fun VoiceHub(onBack: () -> Unit) {
         else begin()
     }
     fun finishRecording() {
-        banked = elapsed(); rec = Rec.IDLE
+        banked = elapsed(); rec = Rec.IDLE; VoiceRecService.off(ctx)
         if (engine.stop() == null) message = tr("Recording was too short.", "Kayıt çok kısaydı.")
         reload()
     }

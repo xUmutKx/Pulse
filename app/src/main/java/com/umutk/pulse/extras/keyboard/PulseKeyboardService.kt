@@ -1670,7 +1670,16 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.ctrl = 0; st.alt = 0; st.win = 0; st.shiftMod = 0; st.fnOpen = false; st.copyAsk = false
         heldMods.clear(); heldPrev.clear(); heldUsed.clear()
     }
+    /** Ends any listening at once (the microphone is open only while the voice panel is up and the keyboard is visible). */
+    private fun killMic() {
+        whisperStop = true
+        runCatching { recognizer?.cancel() }; runCatching { recognizer?.destroy() }; recognizer = null
+        st.listening = false
+        if (st.panel == "voice") st.panel = "keys"
+    }
+
     override fun onFinishInputView(finishingInput: Boolean) {
+        killMic()
         CtsGuard.restore(this)
         super.onFinishInputView(finishingInput)
         backToKeys()
@@ -1678,6 +1687,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }
     private var frameStop: (() -> Unit)? = null
     override fun onWindowHidden() {
+        killMic()
         kbUp = false; quickExpiry.removeCallbacks(quickExpire)
         stopShotWatch()
         CtsGuard.restore(this)
@@ -3705,6 +3715,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             override fun onError(error: Int) {
                 st.listening = false
                 st.panel = "keys"
+                android.os.Handler(mainLooper).post { runCatching { recognizer?.destroy() }; recognizer = null }
                 // Google could not answer (no line, the service is busy or gone): the model on the phone takes over, nothing is lost
                 val gone = error in setOf(android.speech.SpeechRecognizer.ERROR_NETWORK, android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT, android.speech.SpeechRecognizer.ERROR_SERVER, android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY, android.speech.SpeechRecognizer.ERROR_CLIENT)
                 if (gone && com.umutk.pulse.extras.ai.Transcriber.ready(this@PulseKeyboardService)) { whisperDictation(); return }
@@ -3713,6 +3724,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             override fun onResults(results: android.os.Bundle?) {
                 st.listening = false
                 st.panel = "keys"
+                android.os.Handler(mainLooper).post { runCatching { recognizer?.destroy() }; recognizer = null }
                 val text = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                 if (text.isNotBlank()) { currentInputConnection?.commitText(text.trim() + " ", 1); afterText() }
             }
@@ -3771,6 +3783,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (whisperRec != null) { whisperStop = true; return }
         st.listening = false
         runCatching { recognizer?.stopListening() }
+        android.os.Handler(mainLooper).postDelayed({ runCatching { recognizer?.destroy() }; recognizer = null }, 1500)
     }
 
     /** The device's own voice keyboard, when speech typing in Pulse is not possible. */
