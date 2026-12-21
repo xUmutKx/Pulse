@@ -4180,6 +4180,19 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return '@' in tok
     }
 
+    /** Addresses from the contacts that begin with what is typed ("dep" -> depo@..., deprem@...), when the contacts permission is there. */
+    private fun contactEmails(prefix: String): List<String> {
+        if (prefix.length < 2 || checkSelfPermission(android.Manifest.permission.READ_CONTACTS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyList()
+        return runCatching {
+            val out = ArrayList<String>()
+            contentResolver.query(android.provider.ContactsContract.CommonDataKinds.Email.CONTENT_URI, arrayOf(android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS),
+                android.provider.ContactsContract.CommonDataKinds.Email.ADDRESS + " LIKE ?", arrayOf(prefix.replace("%", "").replace("_", "") + "%"), null)?.use { c ->
+                while (c.moveToNext() && out.size < 10) c.getString(0)?.trim()?.takeIf { it.isNotEmpty() }?.let { out += it }
+            }
+            out
+        }.getOrDefault(emptyList())
+    }
+
     private fun emailSuggestions() {
         val before = currentInputConnection?.getTextBeforeCursor(100, 0)?.toString().orEmpty()
         if (emailRe.matches(before)) lastEmail = before
@@ -4202,7 +4215,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 (mine.take(2) + dom.take(8)).distinct()
             }
             // the first letters of an address typed before ("umut"): in an e-mail field its saved addresses that begin so are offered whole, a tap writes one
-            emailField -> saved.filter { it.startsWith(tok, true) && !it.equals(tok, true) }.take(2)
+            emailField -> (saved.filter { it.startsWith(tok, true) && !it.equals(tok, true) } + contactEmails(tok)).distinct().filter { !it.equals(tok, true) }.take(10)
             // the domains (@gmail.com ...) only after an "@" is typed; otherwise they would replace words that have nothing to do with e-mail
             else -> emptyList()
         }

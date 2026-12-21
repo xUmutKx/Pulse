@@ -1895,6 +1895,9 @@ class GameMenuService : android.app.Service() {
             // only another app coming to the front ends the game: a pause of the game alone (the notification shade, a system
             // dialog, an ad, the game's own activities) sent "background" and the button came and went
             if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND && e.packageName != packageName && e.packageName != "com.android.systemui") fg = e.packageName
+            // Pulse's own screens: the launcher or Game Hub in front ends the game (the home screen, a game swiped out of the recents); Circle to Search and the like
+            // opened over the game do not (the handle stays, the game is only paused behind them)
+            else if (e.eventType == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND && e.packageName == packageName && e.className.orEmpty().let { it.contains("Launcher") || it.contains("GameHub") }) fg = packageName
             if (e.eventType == android.app.usage.UsageEvents.Event.SCREEN_NON_INTERACTIVE) fg = null
         }
         if (now - gamesAt > 60_000L) {

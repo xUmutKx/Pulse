@@ -705,10 +705,13 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
     val homeHidden = LauncherPrefs.homeHidden
     val sort = LauncherPrefs.sort
     val usage = LauncherPrefs.usage
-    val visible = remember(apps, hidden, sort, usage) {
+    // the games Game Hub holds (also those shown again there) stay out of the launcher's own list: the two share what is a game
+    val gameCtx = LocalContext.current
+    val gameSet = remember(apps) { runCatching { SupernovaBridge.games(gameCtx) }.getOrDefault(emptySet()) }
+    val visible = remember(apps, hidden, sort, usage, gameSet) {
         // apps not opened for a number of days (a setting) are left out of the list; one installed lately is not counted as unused
         val limit = if (LauncherPrefs.hideUnusedDays > 0) System.currentTimeMillis() - LauncherPrefs.hideUnusedDays * 86_400_000L else 0L
-        val list = apps.filter { it.pkg !in hidden && (limit == 0L || it.pkg.startsWith("pulse:") || (usage[it.pkg] ?: it.installed) >= limit) }
+        val list = apps.filter { it.pkg !in hidden && it.pkg !in gameSet && (limit == 0L || it.pkg.startsWith("pulse:") || (usage[it.pkg] ?: it.installed) >= limit) }
         when (sort) {
             "installed" -> list.sortedWith(compareByDescending<LaunchApp> { it.installed }.thenBy { it.label.lowercase() })
             "opened" -> list.sortedWith(compareByDescending<LaunchApp> { usage[it.pkg] ?: 0L }.thenBy { it.label.lowercase() })
