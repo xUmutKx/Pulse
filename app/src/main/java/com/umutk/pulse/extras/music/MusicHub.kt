@@ -164,6 +164,7 @@ private fun MusicHubBody(onBack: () -> Unit) {
     var noiseOpen by remember { mutableStateOf(false) }
     var radioOpen by remember { mutableStateOf(false) }
     var recapOpen by remember { mutableStateOf(false) }
+    var shelfOpen by remember { mutableStateOf(false) }
     val recapGate = com.umutk.pulse.ads.rememberAdGate(tr("Music recap", "Müzik özeti"), tr("Watch a short ad to open the recap.", "Özeti açmak için kısa bir reklam izle."), key = "recap", minutes = 30)
     var onlineOpen by remember { mutableStateOf(false) }
     var spotifyOpen by remember { mutableStateOf(false) }
@@ -235,7 +236,7 @@ private fun MusicHubBody(onBack: () -> Unit) {
                         KaraokeBar(T.text, com.umutk.pulse.Look.accent, Modifier.navigationBarsPadding())
                       }
                     }
-                    look == MusicLook.MATERIAL -> MaterialPlayer(engine, library, Modifier.fillMaxSize(), artBackground = artBg, onNowPlaying = { nowPlaying = it }, onNoise = { noiseOpen = true }, onRadio = { radioOpen = true }, onRecap = { recapGate { recapOpen = true } }, onSettings = { settingsOpen = true })
+                    look == MusicLook.MATERIAL -> MaterialPlayer(engine, library, Modifier.fillMaxSize(), artBackground = artBg, onNowPlaying = { nowPlaying = it }, onNoise = { noiseOpen = true }, onRadio = { radioOpen = true }, onRecap = { recapGate { recapOpen = true } }, onSettings = { settingsOpen = true }, onShelf = { shelfOpen = true })
                     look == MusicLook.BITCHORD -> com.umutk.pulse.extras.music.looks.BitChordPlayer(engine, library, Modifier.fillMaxSize(), onSettings = { settingsOpen = true })
                     look == MusicLook.SPOTIFY -> com.umutk.pulse.extras.music.looks.SpotiPlayer(engine, library, Modifier.fillMaxSize(), onSettings = { settingsOpen = true }, onRecap = { MusicNav.yearRecap = true })
                     look == MusicLook.POWERAMP -> PowerampPage(engine, library, artBg, ctx, onSettings = { settingsOpen = true })
@@ -257,6 +258,7 @@ private fun MusicHubBody(onBack: () -> Unit) {
         if (noiseOpen) Box(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg)) { com.umutk.pulse.extras.whitenoise.WhiteNoiseHub { noiseOpen = false } }
         // radio and the music recap open from the player, in its own dark look
         if (radioOpen) Box(Modifier.fillMaxSize().background(Color.Black)) { com.umutk.pulse.extras.radio.RadioScreen({ radioOpen = false }, ink = Color.White, sub = Color.White.copy(alpha = .6f), accent = Color(0xFFC6FF3D)) }
+        if (shelfOpen) AlbumShelf(engine, library) { shelfOpen = false }
         if (recapOpen) Box(Modifier.fillMaxSize()) { com.umutk.pulse.extras.music.stats.RecapScreen { recapOpen = false } }
         // the year in music: story pages over every look of the player
         if (MusicNav.yearRecap) Box(Modifier.fillMaxSize()) { com.umutk.pulse.extras.music.stats.YearRecapStory { MusicNav.yearRecap = false } }

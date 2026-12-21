@@ -214,7 +214,7 @@ private fun LevelBars(playing: Boolean, color: Color, modifier: Modifier = Modif
 
 @Composable
 fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modifier = Modifier, artBackground: Boolean = false, onNowPlaying: (Boolean) -> Unit = {},
-                   onNoise: () -> Unit = {}, onRadio: () -> Unit = {}, onRecap: () -> Unit = {}, onSettings: () -> Unit = {}) {
+                   onNoise: () -> Unit = {}, onRadio: () -> Unit = {}, onRecap: () -> Unit = {}, onSettings: () -> Unit = {}, onShelf: () -> Unit = {}) {
     val ctx = LocalContext.current
     val st by engine.state.collectAsState()
     val cur = st.current
@@ -334,6 +334,8 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
             }
             // the white noise, the radio and the music recap (they were in the top bar)
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Album, null, tint = SUB, modifier = Modifier.size(24.dp).clickable { onShelf() })
+                Spacer(Modifier.width(14.dp))
                 Icon(Icons.Rounded.VolumeUp, null, tint = SUB, modifier = Modifier.size(24.dp).clickable { onNoise() })
                 Spacer(Modifier.width(14.dp))
                 Icon(Icons.Rounded.Radio, null, tint = SUB, modifier = Modifier.size(24.dp).clickable { onRadio() })
