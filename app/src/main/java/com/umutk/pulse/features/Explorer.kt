@@ -3389,59 +3389,6 @@ private fun ExToolbar(onTab: (String) -> Unit, onLong: (String) -> Unit) {
 /** Program and binary files the Files app opens in its own viewer (not in another app). */
 internal val EX_BIN = setOf("dex", "odex", "vdex", "oat", "so", "class", "bin", "elf")
 
-/** Dalvik (.dex) header counts and the text inside any binary file, with a hex view of its start. */
-@Composable
-private fun ExBinViewer(f: File, onClose: () -> Unit) {
-    val info by produceState<List<String>?>(null, f) { value = withContext(Dispatchers.IO) { binInfo(f) } }
-    androidx.compose.ui.window.Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.fillMaxSize().background(T.bg)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(f.name, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("✕", Modifier.clickable { onClose() }.padding(horizontal = 12.dp, vertical = 8.dp), color = T.text, fontSize = 18.sp)
-            }
-            val lines = info
-            if (lines == null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(tr("Reading…", "Okunuyor…"), color = T.sub) }
-            else LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                items(lines) { l -> Text(l, color = if (l.startsWith("#")) Look.accent else T.text, fontSize = 13.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.padding(vertical = 1.dp)) }
-            }
-        }
-    }
-}
-
-/** The lines of the binary view: the header (for a .dex: its version and the counts), the readable text inside (up to 3000), the hex of the first 4 KB. */
-private fun binInfo(f: File): List<String> {
-    val out = ArrayList<String>()
-    val bytes = runCatching { f.inputStream().use { it.readUpTo(8 * 1024 * 1024) } }.getOrDefault(ByteArray(0))
-    fun le(o: Int): Long = if (o + 4 <= bytes.size) ((bytes[o].toLong() and 0xff) or ((bytes[o + 1].toLong() and 0xff) shl 8) or ((bytes[o + 2].toLong() and 0xff) shl 16) or ((bytes[o + 3].toLong() and 0xff) shl 24)) else 0L
-    out += "# " + tr("File", "Dosya") + ": " + f.name + "  ·  " + exSize(f.length())
-    if (bytes.size >= 8 && String(bytes, 0, 4, Charsets.US_ASCII) == "dex\n") {
-        out += "# " + tr("Dalvik (dex) file, version ", "Dalvik (dex) dosyası, sürüm ") + String(bytes, 4, 3, Charsets.US_ASCII)
-        out += tr("Strings: ", "Metin: ") + le(56) + "   " + tr("Types: ", "Tür: ") + le(64) + "   " + tr("Prototypes: ", "Prototip: ") + le(72)
-        out += tr("Fields: ", "Alan: ") + le(80) + "   " + tr("Methods: ", "Metot: ") + le(88) + "   " + tr("Classes: ", "Sınıf: ") + le(96)
-        out += tr("File size in header: ", "Başlıktaki boyut: ") + exSize(le(32))
-    } else if (bytes.size >= 4 && bytes[0] == 0x7f.toByte() && bytes[1] == 'E'.code.toByte()) {
-        out += "# " + tr("ELF program (a native library or program)", "ELF programı (yerel kütüphane ya da program)")
-    }
-    out += "# " + tr("Text inside the file", "Dosyanın içindeki metin")
-    val run = StringBuilder(); var count = 0
-    for (b in bytes) {
-        val c = b.toInt() and 0xff
-        if (c in 0x20..0x7e) run.append(c.toChar())
-        else { if (run.length >= 4 && count < 3000) { out += run.toString(); count++ }; run.setLength(0) }
-    }
-    out += "# " + tr("Hex (first 4 KB)", "Hex (ilk 4 KB)")
-    val n = minOf(bytes.size, 4096)
-    var i = 0
-    while (i < n) {
-        val end = minOf(i + 16, n)
-        val hex = (i until end).joinToString(" ") { "%02x".format(bytes[it].toInt() and 0xff) }
-        val asc = (i until end).joinToString("") { val c = bytes[it].toInt() and 0xff; if (c in 0x20..0x7e) c.toChar().toString() else "." }
-        out += "%08x  %-47s %s".format(i, hex, asc)
-        i = end
-    }
-    return out
-}
-
 /** The first bytes are valid UTF-8 text with no NUL and no stray control characters. */
 private fun exLooksText(f: File): Boolean = runCatching {
     f.inputStream().use { i ->
