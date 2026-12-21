@@ -179,8 +179,7 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
         val info = serviceInfo
         info.flags = info.flags or 
             android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS or
-            android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_ENHANCED_WEB_ACCESSIBILITY or
-            android.accessibilityservice.AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS or
+            // (no enhanced web accessibility and no not-important views here: they make every browser, YouTube and app build its full accessibility tree all day and lag the phone)
             // Route volume/power keys through onKeyEvent so hardware triggers work
             android.accessibilityservice.AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS or
             // Pulse: the accessibility button / shortcut (both volume keys held) opens the search too: a way in when the home-bar hold is taken (Samsung)

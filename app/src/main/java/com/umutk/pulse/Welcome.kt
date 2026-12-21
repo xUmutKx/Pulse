@@ -364,6 +364,10 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("terminal", tr("Terminal", "Terminal"), listOf(
         tr("The ESC / CTRL key rows are one slim scrolling row. neofetch uses solid colour blocks in the original terminal colours.", "ESC / CTRL tuş satırları tek ince kaydırmalı satır. neofetch özgün terminal renkleriyle dolu bloklar kullanıyor."),
     )),
+    Triple("search", tr("Circle to Search", "Aramaya Çevir"), listOf(
+        tr("Live translate: pinch to zoom the picture, and the Detect language bar can be dragged anywhere.", "Canlı çeviri: resmi iki parmakla büyüt, Dili algıla çubuğunu istediğin yere sürükle."),
+        tr("Lighter on the phone: the always-on accessibility service no longer asks apps for their full accessibility trees (browsers, YouTube and others were slower).", "Telefonu daha az yoruyor: sürekli açık erişilebilirlik servisi artık uygulamalardan tam erişilebilirlik ağacı istemiyor (tarayıcılar, YouTube ve diğerleri yavaşlıyordu)."),
+    )),
     Triple("music", tr("Music", "Müzik"), listOf(
         tr("Songs without an album cover get their own generated cover in the year recap.", "Albüm kapağı olmayan şarkılar yıllık özette kendi üretilen kapağını alıyor."),
     )),
