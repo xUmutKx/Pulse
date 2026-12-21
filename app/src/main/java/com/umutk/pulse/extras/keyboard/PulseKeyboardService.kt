@@ -1797,6 +1797,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         currentInputEditorInfo?.let { if (it.inputType != kindType || st.numpad != (it.inputType.and(InputType.TYPE_MASK_CLASS).let { c -> c == InputType.TYPE_CLASS_NUMBER || c == InputType.TYPE_CLASS_PHONE || c == InputType.TYPE_CLASS_DATETIME })) syncKind(it) }
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         selStart = newSelStart; selEnd = newSelEnd
+        // Ctrl+A put the copy bar up; once nothing is selected any more (an arrow, a tap, a paste) the normal bar comes back
+        if (st.copyAsk && newSelStart == newSelEnd) st.copyAsk = false
         // the field was emptied by the app (its own send button, not the keyboard's Enter): nothing that was being mended may be written into the empty field afterwards,
         // or the sent message's last word would come back alone. The open word and every correction still on its way are dropped, the text stays as it was sent.
         if (newSelStart == 0 && newSelEnd == 0 && (oldSelStart > 0 || word.isNotEmpty())) {
