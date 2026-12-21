@@ -211,6 +211,14 @@ object TransitFavs {
         sp(c).edit().putString("transit_favs", a.toString()).apply()
         return on
     }
+    /** The order of one city's favourites changed: they take their places among the others in the new order. */
+    fun reorder(c: Context, ordered: List<Fav>) {
+        val keys = ordered.map { it.src + "|" + it.key }.toSet()
+        val it2 = ordered.iterator()
+        val n = all(c).map { f -> if (f.src + "|" + f.key in keys && it2.hasNext()) it2.next() else f }
+        val a = JSONArray(); n.forEach { a.put(JSONObject().put("s", it.src).put("k", it.key).put("sh", it.short).put("n", it.name).put("kd", it.kind).put("c", it.city)) }
+        sp(c).edit().putString("transit_favs", a.toString()).apply()
+    }
     /** A favourite tapped under the search box: the transit panel opens on it. */
     @Volatile var pending: Fav? = null
 }

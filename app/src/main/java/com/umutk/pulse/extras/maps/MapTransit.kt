@@ -474,8 +474,8 @@ private fun hex(c: Color) = String.format("#%06X", 0xFFFFFF and android.graphics
 
 /** The line's number on its own colour. */
 @Composable
-fun LineBadge(short: String, kind: String, modifier: Modifier = Modifier, color: String = "") {
-    val city = CityBus.here
+fun LineBadge(short: String, kind: String, modifier: Modifier = Modifier, color: String = "", tekirdag: Boolean = false) {
+    val city = if (tekirdag) CityBus.TEK_BLUE else CityBus.here
     val bg = remember(color, kind, city) { runCatching { Color(android.graphics.Color.parseColor(if (color.startsWith("#")) color else "#$color")) }.getOrNull()?.takeIf { color.isNotBlank() }
         ?: (if (kind == "bus") city?.let { Color(android.graphics.Color.parseColor(it)) } else null) ?: transitColor(kind) }
     val ink = if (bg.red * .3f + bg.green * .59f + bg.blue * .11f > .7f) Color(0xFF111111) else Color.White
@@ -489,10 +489,11 @@ fun LineBadge(short: String, kind: String, modifier: Modifier = Modifier, color:
  * İzmir white. [here] is the city of the place being looked at (set from the person's place or the map), used by the line badges.
  */
 object CityBus {
+    const val TEK_BLUE = "#1F6FD6"
     var here: String? by androidx.compose.runtime.mutableStateOf(null)
     fun bodyAt(lat: Double, lon: Double): String? = when {
         lat in 40.80..41.60 && lon in 28.05..29.95 -> "#F5C518"      // İstanbul
-        lat in 40.45..41.65 && lon in 26.50..28.35 -> "#19B4D6"      // Tekirdağ
+        lat in 40.45..41.65 && lon in 26.50..28.35 -> TEK_BLUE      // Tekirdağ
         lat in 38.70..40.75 && lon in 31.00..33.90 -> "#D7263D"      // Ankara
         lat in 36.55..38.45 && lon in 34.75..36.35 -> "#2E9E44"      // Adana
         lat in 37.80..39.40 && lon in 26.20..28.50 -> "#F4F4F4"      // İzmir
@@ -562,7 +563,7 @@ object TransitMap {
         return best
     }
 
-    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>, body: String = "#19B4D6", mini: Boolean = false) {
+    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>, body: String = CityBus.TEK_BLUE, mini: Boolean = false) {
         val c = hex(color); val now = System.currentTimeMillis()
         // a bus not heard from for a quarter of an hour is drawn faint; its arrow shows where it is heading
         // a Tekirdağ city bus: wheels, a turquoise lower body, a black band of windows with a chamfered front, a white roof
@@ -688,7 +689,9 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         val c = me?.let { LatLng(it.first, it.second) } ?: m.cameraPosition.target ?: return
         runCatching { m.animateCamera(CameraUpdateFactory.newLatLngZoom(c, maxOf(zoom, m.cameraPosition.zoom.coerceAtMost(16.5))), 700) }
     }
-    fun fit(@Suppress("UNUSED_PARAMETER") pts: List<DoubleArray>) = home()
+    // a line far from where the map is looking (a Tekirdağ line picked over İstanbul): the map stays where it is
+    fun farFrom(pts: List<DoubleArray>): Boolean { val c = center ?: return false; val p = pts.firstOrNull() ?: return false; return Tekulas.m(c.latitude, c.longitude, p[1], p[0]) > 60_000.0 }
+    fun fit(pts: List<DoubleArray>) { if (!farFrom(pts)) home() }
 
     // a Tekulaş line: drawn, then its buses every 30 s
     var info by remember { mutableStateOf<Tekulas.TRoute?>(null) }
@@ -765,7 +768,8 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     val dens = androidx.compose.ui.platform.LocalDensity.current.density
     // small at first, also once a line is picked; only dragging the handle up (or a tap on it) makes it taller
     var grow by remember { mutableStateOf(0f) }
-    val open = selT != null || selO != null || selI != null
+    val farT = selT != null && center != null && !Tekulas.inArea(center.latitude, center.longitude)
+    val open = (selT != null || selO != null || selI != null) && !farT
     LaunchedEffect(open, selT, selO, selI) { grow = 0f }
     val tall = grow > screenH * 0.12f
     val maxH = ((if (open) 0.22f else 0.42f) * screenH + grow).coerceIn(screenH * 0.16f, screenH * 0.82f)
@@ -799,7 +803,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             else BusGlyph(size = 24.dp)
             Spacer(Modifier.size(8.dp))
             when {
-                t != null -> { LineBadge(t.short, t.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(lineOp); Spacer(Modifier.size(8.dp)); Text(t.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
+                t != null -> { LineBadge(t.short, t.kind, tekirdag = true); Spacer(Modifier.size(6.dp)); Operators.Mark(lineOp); Spacer(Modifier.size(8.dp)); Text(t.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                 o != null -> { LineBadge(o.ref.ifBlank { "•" }, o.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(lineOp); Spacer(Modifier.size(8.dp)); Text(o.name.ifBlank { o.ref }, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                 il != null -> { LineBadge(il.code, il.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(lineOp); Spacer(Modifier.size(8.dp)); Text(il.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                 else -> Text(tr("Transit", "Toplu taşıma"), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -942,7 +946,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
                 }
                 items(shown, key = { it.id }) { l ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 0; selT = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LineBadge(l.short, l.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.byId("tekulas")); Spacer(Modifier.size(8.dp))
+                        LineBadge(l.short, l.kind, tekirdag = true); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.byId("tekulas")); Spacer(Modifier.size(8.dp))
                         Text(l.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         near[l.id]?.takeIf { it < 1e8 }?.let { Text(MapNav.distText(it), color = T.sub, fontSize = 12.sp) }
                     }

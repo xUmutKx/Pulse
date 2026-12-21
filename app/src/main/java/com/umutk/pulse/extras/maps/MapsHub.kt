@@ -60,6 +60,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.zIndex
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
@@ -1025,12 +1027,39 @@ private fun MapsHubBody(back: () -> Unit) {
                 // the starred bus and metrobüs lines, right under the search box: one tap opens the line with its buses live
                 if (results.isEmpty() && !searchFocused) {
                     // only the city the map is over: Istanbul's lines are not shown over Adana
-                    val tf = remember(showBus) { val c = map?.cameraPosition?.target; val all = TransitFavs.all(ctx); if (c == null) all else TransitFavs.of(ctx, TransitCities.group(c.latitude, c.longitude)) }
+                    var tf by remember(showBus) { mutableStateOf(run { val c = map?.cameraPosition?.target; val all = TransitFavs.all(ctx); if (c == null) all else TransitFavs.of(ctx, TransitCities.group(c.latitude, c.longitude))  }) }
+    val favW = remember { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+    var dragFav by remember { mutableStateOf<String?>(null) }
+    var favDx by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val favDens = androidx.compose.ui.platform.LocalDensity.current.density
                     if (tf.isNotEmpty()) Row(Modifier.padding(top = 6.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        tf.forEach { f ->
-                            Box(Modifier.clip(shape).background(glass).clickable { TransitFavs.pending = f; showBus = false; scope.launch { delay(50); showBus = true } }
-                                .padding(horizontal = 6.dp, vertical = 5.dp)) { LineBadge(f.short, f.kind) }
-                        }
+                        tf.forEach { f -> androidx.compose.runtime.key(f.src + "|" + f.key) {
+                            val k = f.src + "|" + f.key
+                            val drag = dragFav == k
+                            Box(Modifier.onSizeChanged { favW[k] = it.width }.zIndex(if (drag) 1f else 0f)
+                                .graphicsLayer { translationX = if (drag) favDx else 0f; scaleX = if (drag) 1.1f else 1f; scaleY = if (drag) 1.1f else 1f }
+                                .clip(shape).background(glass)
+                                .pointerInput(k) {
+                                    // held and dragged sideways: the line moves along the row; the order is kept
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { dragFav = k; favDx = 0f },
+                                        onDrag = { ch, d ->
+                                            ch.consume(); favDx += d.x
+                                            val i = tf.indexOfFirst { it.src + "|" + it.key == k }
+                                            val nb = (if (favDx > 0) tf.getOrNull(i + 1) else tf.getOrNull(i - 1)) ?: return@detectDragGesturesAfterLongPress
+                                            val w = (favW[nb.src + "|" + nb.key] ?: 0).toFloat()
+                                            if (w > 0 && kotlin.math.abs(favDx) > w * .6f) {
+                                                val l = tf.toMutableList(); val j = if (favDx > 0) i + 1 else i - 1
+                                                l[i] = l[j].also { l[j] = l[i] }; tf = l
+                                                favDx -= if (favDx > 0) w + 6 * favDens else -(w + 6 * favDens)
+                                            }
+                                        },
+                                        onDragEnd = { dragFav = null; favDx = 0f; TransitFavs.reorder(ctx, tf) },
+                                        onDragCancel = { dragFav = null; favDx = 0f; TransitFavs.reorder(ctx, tf) })
+                                }
+                                .clickable { TransitFavs.pending = f; showBus = false; scope.launch { delay(50); showBus = true } }
+                                .padding(horizontal = 6.dp, vertical = 5.dp)) { LineBadge(f.short, f.kind, tekirdag = f.src == "t") }
+                        } }
                     }
                 }
             }
