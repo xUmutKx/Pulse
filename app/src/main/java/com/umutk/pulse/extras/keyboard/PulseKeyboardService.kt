@@ -1359,7 +1359,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val r = kbRoot ?: return
         sideWindow()
         sidePads(r, cutoutSide(), r.paddingBottom)
+        // turned upside down (180°) the phone's camera is at the bottom of the screen: that strip is pure black, held under the keys, instead of showing the app through
+        val want = bottomCutPx()
+        if (want != bottomBlack) { r.setPadding(r.paddingLeft, 0, r.paddingRight, (r.paddingBottom - bottomBlack + want).coerceAtLeast(0)); bottomBlack = want; r.background?.invalidateSelf() }
     }
+    internal var bottomBlack = 0
+    private fun bottomCutPx(): Int = runCatching {
+        @Suppress("DEPRECATION") val d = (getSystemService(WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
+        if (d.rotation != android.view.Surface.ROTATION_180 || android.os.Build.VERSION.SDK_INT < 29) 0 else (d.cutout?.safeInsetBottom ?: 0)
+    }.getOrDefault(0)
 
     /**
      * The room at each side so the keys sit in the middle of the SCREEN: when the system keeps the window out of the camera's cut-out (the window starts after it),
@@ -1388,7 +1396,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** Sideways the window is let past the screen's limits, so it reaches under the camera's cut-out and paints it in the keyboard's colour; upright as usual. */
     private fun sideWindow() {
         val w = window.window ?: return
-        val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val land = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE || bottomCutPx() > 0
         val f = android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         runCatching { if (land) w.addFlags(f) else w.clearFlags(f) }
     }
@@ -1401,7 +1409,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** The room left at the sides (the camera's cut-out sideways) and under the keys takes the keyboard's own colour instead of showing through. */
     internal fun paintRoot(bg: Int?) {
         // sideways, the camera's strips at the left and the right are pure black (the same width at both sides), the rest the keyboard's colour
-        kbRoot?.let { r -> val col = bg ?: android.graphics.Color.TRANSPARENT; if ((r.background as? SideStripes)?.color != col) r.background = SideStripes(col, r) }
+        kbRoot?.let { r -> val col = bg ?: android.graphics.Color.TRANSPARENT; if ((r.background as? SideStripes)?.color != col) r.background = SideStripes(col, r) { bottomBlack } }
         // the system's own strip under the keys (the navigation bar of the keyboard's window) takes the board's colour too, fully opaque: in AMOLED it is pure black,
         // not the grey scrim the system lays over a see-through bar
         if (bg != null && bg != lastNavPaint) runCatching {
@@ -5040,12 +5048,14 @@ private val TERM_ARGS: Map<String, List<String>> = mapOf(
 private fun <T> List<T>.sortedByKeyOnce(key: (T) -> Float): List<T> = map { it to key(it).let { k -> if (k.isNaN()) -1e9f else k } }.sortedByDescending { it.second }.map { it.first }
 
 /** The keyboard root's background: its own colour, with the side room of the camera's cut-out (the view's left and right padding) painted black. */
-private class SideStripes(val color: Int, private val v: android.view.View) : android.graphics.drawable.Drawable() {
+private class SideStripes(val color: Int, private val v: android.view.View, private val bottomBlack: () -> Int = { 0 }) : android.graphics.drawable.Drawable() {
     private val p = android.graphics.Paint()
     override fun draw(canvas: android.graphics.Canvas) {
         val b = bounds
         if (android.graphics.Color.alpha(color) > 0) { p.color = color; canvas.drawRect(b, p) }
         val l = v.paddingLeft; val r = v.paddingRight
+        val bb = bottomBlack()
+        if (bb > 0) { p.color = android.graphics.Color.BLACK; canvas.drawRect(b.left.toFloat(), (b.bottom - bb).toFloat(), b.right.toFloat(), b.bottom.toFloat(), p) }
         if (l > 0 || r > 0) {
             p.color = android.graphics.Color.BLACK
             if (l > 0) canvas.drawRect(b.left.toFloat(), b.top.toFloat(), (b.left + l).toFloat(), b.bottom.toFloat(), p)
