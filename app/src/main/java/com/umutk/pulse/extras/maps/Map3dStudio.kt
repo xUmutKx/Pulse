@@ -195,6 +195,15 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                     }
                 }
             }
+            // models that come with Pulse: a tap adds one, no AI needed
+            val ready = remember(rev, kind) { Map3dReady.of(kind).filter { r -> list.none { it.name == r.name } } }
+            if (ready.isNotEmpty()) PCard {
+                ready.forEach { m ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { Map3d.add(ctx, m); pick = Map3d.of(m.kind).lastIndex; rev++; onChange() }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text0(m.name, 15, modifier = Modifier.weight(1f)); PIcon("add", T.accent, 20.dp)
+                    }
+                }
+            }
             if (list.isNotEmpty()) PCard {
                 list.forEachIndexed { i, m ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (i == pick) T.accent.copy(alpha = .14f) else Color.Transparent).clickable { pick = i }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

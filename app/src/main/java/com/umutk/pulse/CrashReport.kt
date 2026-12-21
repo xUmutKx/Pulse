@@ -26,12 +26,12 @@ import java.io.File
 
 /**
  * After a crash, the next start of Pulse offers to send a bug report: it opens a new issue on GitHub with the error already filled in (the Pulse and
- * Android version, the phone model, the error lines). Nothing is sent by itself: the person presses Submit there. Can be switched off in Settings.
+ * Android version, the phone model, the error lines). Nothing is sent by itself: the person presses Submit there. Off unless switched on in Settings.
  * The question is a window of Pulse's own (in the look that is on), see [CrashReportPrompt].
  */
 object CrashReport {
     private const val ASK = "crash_ask"
-    fun enabled(c: Context) = c.getSharedPreferences("p", Context.MODE_PRIVATE).getBoolean(ASK, true)
+    fun enabled(c: Context) = c.getSharedPreferences("p", Context.MODE_PRIVATE).getBoolean(ASK, false)
     fun setEnabled(c: Context, on: Boolean) { c.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putBoolean(ASK, on).apply() }
 
     /** The report of the last crash, once: it is taken out of the way as it is read; null when there is none or the question is switched off. */
