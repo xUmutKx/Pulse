@@ -549,6 +549,8 @@ internal fun ShelfDetails(g: GameRow, pal: Pal, total: Long, lastUsed: Long, siz
                 Text(tr("GAME INFO", "OYUN BİLGİSİ"), color = pal.sub, fontSize = 11.sp, letterSpacing = 3.sp, modifier = Modifier.padding(top = 18.dp, bottom = 4.dp))
                 InfoRow(pal, tr("Type", "Tür"), tr("Game", "Oyun"))
                 InfoRow(pal, tr("Program", "Program"), g.pkg)
+                val ver = remember(g.pkg) { runCatching { ctx.packageManager.getPackageInfo(g.pkg, 0).let { pi -> (pi.versionName ?: "?") + " (" + (if (android.os.Build.VERSION.SDK_INT >= 28) pi.longVersionCode else @Suppress("DEPRECATION") pi.versionCode.toLong()) + ")" } }.getOrDefault("-") }
+                InfoRow(pal, tr("App version", "Uygulama sürümü"), ver)
                 InfoRow(pal, tr("Returns", "Dönüş"), tr("When you close the app", "Uygulamayı kapatınca"))
                 InfoRow(pal, tr("Total played", "Toplam oynama"), if (total > 0) hm(total) else "-")
                 InfoRow(pal, tr("Last played", "Son oynama"), if (lastUsed > 0) java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM).format(java.util.Date(lastUsed)) else "-")
