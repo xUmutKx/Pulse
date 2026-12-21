@@ -156,7 +156,7 @@ class AssistSessionService : VoiceInteractionSessionService() {
             // system screenshot requested via SHOW_WITH_SCREENSHOT.
             captureLaunched = false
             val a11yAvailable = CircleToSearchAccessibilityService.instance != null
-            val fallbackDelayMs = if (a11yAvailable) 250L else 1200L
+            val fallbackDelayMs = if (a11yAvailable) 200L else 650L
             sessionHandler.postDelayed({
                 if (captureLaunched) return@postDelayed
                 captureLaunched = true
@@ -210,12 +210,16 @@ class AssistSessionService : VoiceInteractionSessionService() {
                 android.util.Log.e("AssistSessionService", "startAssistantActivity failed", it)
                 runCatching { context.startActivity(intent); true }.getOrDefault(false)
             }
-            sessionHandler.postDelayed({
+            // the first hold sometimes only vibrates (the start was swallowed silently): try again on every path until it is up
+            fun retry(left: Int) { sessionHandler.postDelayed({
                 if (OverlayActivity.alive) return@postDelayed
+                runCatching { startAssistantActivity(intent) }.onFailure { runCatching { context.startActivity(intent) } }
                 if (!ok || com.umutk.pulse.extras.cts.CtsSystem.privileged()) kotlin.concurrent.thread {
                     runCatching { com.umutk.pulse.extras.blackout.Privilege.run("am start -n ${context.packageName}/${OverlayActivity::class.java.name} --es triggered_by assistant -f 0x10010000") }
                 }
-            }, 700L)
+                if (left > 1) retry(left - 1)
+            }, if (left == 3) 450L else 500L) }
+            retry(3)
         }
     }
 }
