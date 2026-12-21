@@ -364,9 +364,11 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("A copy button on every history entry.", "Geçmişteki her kaydın yanında kopyala düğmesi."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("In e-mail fields the bar offers saved and contact addresses that begin with what you type.", "E-posta alanlarında çubuk, yazdığınla başlayan kayıtlı ve rehber adreslerini öneriyor."),
         tr("Voice typing uses Google's recogniser and the model on the phone together: the model takes over when Google cannot answer.", "Sesle yazma Google tanıyıcısını ve telefondaki modeli birlikte kullanıyor: Google cevap veremezse model devralıyor."),
     )),
     Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
+        tr("Game Hub's games stay out of the launcher's list; the in-game handle follows the launcher and Game Hub.", "Game Hub'ın oyunları başlatıcının listesinde görünmüyor; oyun içi kol başlatıcıyı ve Game Hub'ı izliyor."),
         tr("The Wallpaper row picks your own picture in Supernova; gallery photos are no longer drawn on their side.", "Supernova'da Duvar kağıdı satırı kendi resmini seçtiriyor; galeri fotoğrafları artık yan durmuyor."),
     )),
 )
