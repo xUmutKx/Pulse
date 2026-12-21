@@ -219,11 +219,13 @@ internal object TermTools {
 private val ANSI16 = listOf(0xFF2E3436, 0xFFCC0000, 0xFF4E9A06, 0xFFC4A000, 0xFF3465A4, 0xFF75507B, 0xFF06989A, 0xFFD3D7CF,
     0xFF555753, 0xFFEF2929, 0xFF8AE234, 0xFFFCE94F, 0xFF729FCF, 0xFFAD7FA8, 0xFF34E2E2, 0xFFEEEEEC).map { Color(it) }
 
+private fun cube6(x: Int): Int = if (x == 0) 0 else 55 + x * 40
+
 /** The colour of a 256-colour code: 0-15 the ANSI colours, 16-231 the 6x6x6 cube, 232-255 the greys. */
 internal fun ansi256Color(n: Int): Color = when {
     n < 0 -> ANSI16[7]
     n < 16 -> ANSI16[n]
-    n < 232 -> { val v = n - 16; fun l(x: Int) = if (x == 0) 0 else 55 + x * 40; Color(l(v / 36), l(v / 6 % 6), l(v % 6)) }
+    n < 232 -> { val v = n - 16; Color(cube6(v / 36), cube6(v / 6 % 6), cube6(v % 6)) }
     n < 256 -> { val g = 8 + (n - 232) * 10; Color(g, g, g) }
     else -> ANSI16[7]
 }
