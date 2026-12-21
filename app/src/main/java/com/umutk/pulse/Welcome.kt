@@ -357,9 +357,13 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("apps", tr("Keyboard", "Klavye"), listOf(
-        tr("A tap on the picture in the bar sends what is shown there; an older stack of pictures no longer goes in its place.", "Çubuktaki resme dokununca orada görünen gider; eski bir resim yığını artık onun yerine gönderilmez."),
-        tr("Lighter typing: the clipboard is no longer read at every key.", "Daha hafif yazma: pano artık her tuşta okunmuyor."),
+    Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
+        tr("An app's icon can be a photo, a GIF or a video, placed in the frame; GIF and video icons move.", "Uygulama simgesi foto, GIF veya video olabilir; çerçeveye yerleştirirsin, GIF ve video simgeler oynar."),
+    )),
+    Triple("search", tr("Circle to Search", "Aramaya Çevir"), listOf(
+        tr("Picture search shows many more matches.", "Görsel arama çok daha fazla eşleşme gösteriyor."),
+        tr("The name of the thing is written above them, with prices from the web when there are any.", "Üstlerinde bulunan şeyin adı ve varsa web'deki fiyatları yazıyor."),
+        tr("The picture is sent smaller, so the search and the AI answer start sooner.", "Resim küçültülerek gönderiliyor; arama ve yapay zekâ yanıtı daha çabuk başlıyor."),
     )),
 )
 

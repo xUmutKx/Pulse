@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.cts.ui
 
+import androidx.compose.foundation.horizontalScroll
 import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.WebView
@@ -150,8 +151,9 @@ internal object CtsYandexMatches {
 
     private fun upload(bmp: Bitmap): Pair<String, String>? {
         synchronized(ids) { ids[bmp] }?.let { return it }
-        val small = com.umutk.pulse.extras.cts.utils.ImageUtils.resizeBitmap(bmp, 900)
-        val out = java.io.ByteArrayOutputStream(); small.compress(Bitmap.CompressFormat.JPEG, 85, out)
+        // enough to tell what is in it; a bigger one only made the upload slow
+        val small = com.umutk.pulse.extras.cts.utils.ImageUtils.resizeBitmap(bmp, 640)
+        val out = java.io.ByteArrayOutputStream(); small.compress(Bitmap.CompressFormat.JPEG, 78, out)
         val body = out.toByteArray().toRequestBody("image/jpeg".toMediaType())
         val req = okhttp3.Request.Builder().url("https://yandex.com/images-apphost/image-download?cbird=111&images_avatars_size=preview&images_avatars_namespace=images-cbir")
             .header("User-Agent", UA).post(body).build()
@@ -160,6 +162,48 @@ internal object CtsYandexMatches {
         if (id.isEmpty() || path.isEmpty()) return null
         return (id to path).also { synchronized(ids) { ids[bmp] = it } }
     }
+
+    /** What the picture search knows at once: the name of the thing (null when it has none) and every match. */
+    class Found(val name: String?, val matches: List<LensMatch>)
+
+    private fun https(u: String) = if (u.startsWith("//")) "https:$u" else u
+
+    /**
+     * The search's overview page holds all of it as data: every site showing the picture (far more than the twenty its list draws),
+     * pictures that look like it, and the names of what is in it. Null when it could not be read.
+     */
+    fun about(bmp: Bitmap, turkish: Boolean): Found? = runCatching {
+        val (id, path) = upload(bmp) ?: return null
+        val url = "https://yandex.com/images/touch/search?rpt=imageview&cbir_page=about&url=" + Uri.encode(path) + "&cbir_id=" + Uri.encode(id) + (if (turkish) "&lang=tr" else "&lang=en")
+        val html = http.newCall(okhttp3.Request.Builder().url(url).header("User-Agent", UA).header("Accept-Language", if (turkish) "tr-TR,tr;q=0.9" else "en-US,en;q=0.9").build())
+            .execute().use { it.body?.string().orEmpty() }
+        val state = Regex("data-state=\"([^\"]{2000,})\"").findAll(html).map { it.groupValues[1] }.firstOrNull { it.contains("cbirSites") } ?: return null
+        val j = org.json.JSONObject(state.replace("&quot;", "\"").replace("&amp;", "&")).getJSONObject("initialState")
+        // the first name in Latin letters (a Russian one says nothing here and finds Russian shops only)
+        val tags = j.optJSONObject("cbirTags")?.optJSONArray("tags")
+        val name = (0 until (tags?.length() ?: 0)).mapNotNull { tags?.optJSONObject(it)?.optString("text") }
+            .firstOrNull { t -> t.isNotBlank() && t.none { it in '\u0400'..'\u04FF' } }
+        val seen = HashSet<String>(); val out = ArrayList<LensMatch>()
+        val sites = j.optJSONObject("cbirSites")?.optJSONArray("sites")
+        for (i in 0 until (sites?.length() ?: 0)) {
+            val o = sites?.optJSONObject(i) ?: continue
+            val href = untrack(o.optString("url")); val img = https(o.optJSONObject("thumb")?.optString("url").orEmpty())
+            if (!href.startsWith("http") || img.isEmpty() || !seen.add(href)) continue
+            out += LensMatch(img, href, clean(o.optString("title")), o.optString("domain").removePrefix("www."), null)
+        }
+        // few pages show this very picture (a photo just taken of a thing): the ones that look like it follow
+        if (out.size < 30) {
+            val like = j.optJSONObject("cbirSimilar")?.optJSONArray("thumbs")
+            for (i in 0 until (like?.length() ?: 0)) {
+                val o = like?.optJSONObject(i) ?: continue
+                val img = https(o.optString("imageUrl")); val link = o.optString("linkUrl"); val title = clean(o.optString("title"))
+                if (img.isEmpty() || link.isEmpty() || title.isEmpty() || !seen.add(img)) continue
+                val host = runCatching { Uri.parse(Uri.parse("https://yandex.com$link").getQueryParameter("img_url")).host.orEmpty().removePrefix("www.") }.getOrDefault("")
+                out += LensMatch(img, "https://yandex.com$link", title, host, null)
+            }
+        }
+        Found(name, out)
+    }.getOrNull()
 
     /** One page (0, 1, ...) of the sites showing the picture; null when the search could not be made. */
     fun page(bmp: Bitmap, n: Int, turkish: Boolean): List<LensMatch>? = runCatching {
@@ -259,9 +303,12 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     var yEnd by remember(bmp) { mutableStateOf(false) }
     var yBusy by remember(bmp) { mutableStateOf(false) }
     val scopeY = androidx.compose.runtime.rememberCoroutineScope()
+    var thing by remember(bmp) { mutableStateOf<String?>(null) }
     LaunchedEffect(bmp, again) {
         yx = null; yFailed = false; yPage = 0; yEnd = false
-        val r = withContext(Dispatchers.IO) { CtsYandexMatches.page(bmp, 0, turkish) }
+        val all = withContext(Dispatchers.IO) { CtsYandexMatches.about(bmp, turkish) }
+        thing = all?.name
+        val r = all?.matches?.takeIf { it.isNotEmpty() } ?: withContext(Dispatchers.IO) { CtsYandexMatches.page(bmp, 0, turkish) }
         if (r == null) { yFailed = true; yx = emptyList() } else { yx = r; yEnd = r.isEmpty() }
     }
     fun nextPage() {
@@ -366,9 +413,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
     }
     // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together
-    val about = matches?.firstOrNull { it.title.length > 3 }?.title
+    // the thing's own name when the search knows it (searched with "price", so shops come up), else the best match's title
+    val about = thing ?: matches?.firstOrNull { it.title.length > 3 }?.title
     var web by remember(about) { mutableStateOf<CtsOwnData.Page?>(null) }
-    LaunchedEffect(about) { if (about != null) web = runCatching { CtsOwnData.load(about) }.getOrNull() }
+    LaunchedEffect(about) { if (about != null) web = runCatching { CtsOwnData.load(if (thing != null) about + (if (turkish) " fiyat" else " price") else about) }.getOrNull() }
     val thumbBmp = remember(bmp) { bmp.asImageBitmap() }
 
     // a quick flick back to the top stops there: what is left of the fling never pulls the sheet down (it closed while the options were looked for);
@@ -465,6 +513,21 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             CtsAiBody(ans, q, "", aiTall, thumbBmp) { retry++; if (CtsOpt.googleAi()) aiView?.url?.let { u -> aiView?.loadUrl(u) } }
         }
         }
+        // the thing found, with the prices the web names for it
+        if (tab == 0 && thing != null) item(key = "thing") {
+            val prices = web?.hits.orEmpty().mapNotNull { h -> ctsPrice(h.title + " " + h.snippet)?.let { it to h } }.distinctBy { it.second.host }.take(6)
+            Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
+                Text(thing.orEmpty(), color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 4.dp))
+                if (prices.isNotEmpty()) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                    prices.forEach { (price, h) ->
+                        Column(Modifier.clip(RoundedCornerShape(16.dp)).background(card).clickable { open(h.url) }.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                            Text(price, color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                            Text(h.host, color = sub, fontSize = 11.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
         // what the picture search finds for the same picture
         if (tab != 2) item(key = "vmhead") {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -484,7 +547,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
         else {
             // six at first (the visual matches tab shows all); the rest under More
-            val shownM = if (tab == 1 || moreMatches) matches else matches.take(12)
+            val shownM = if (tab == 1 || moreMatches) matches else matches.take(24)
             val rows = shownM.chunked(2)
             items(rows.size, key = { i -> "vm:" + i + ":" + rows[i].first().href }) { i ->
                 val row = rows[i]
@@ -507,13 +570,13 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                     if (row.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
-            if (tab != 1 && !moreMatches && matches.size > 12) item(key = "vmmore") {
+            if (tab != 1 && !moreMatches && matches.size > 24) item(key = "vmmore") {
                 Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { moreMatches = true }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("More", "Daha fazla"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("down", ink, 16.dp)
                 }
             }
             // the next page of matches, added under these
-            if ((tab == 1 || moreMatches || matches.size <= 12) && yx?.isNotEmpty() == true && !yEnd) item(key = "vmnext") {
+            if ((tab == 1 || moreMatches || matches.size <= 24) && yx?.isNotEmpty() == true && !yEnd) item(key = "vmnext") {
                 Row(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(card).clickable { nextPage() }.padding(vertical = 10.dp), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     if (yBusy) androidx.compose.material3.CircularProgressIndicator(Modifier.size(16.dp), color = ink, strokeWidth = 2.dp)
                     else { Text(tr("Continue", "Devam et"), color = ink, fontSize = 14.sp); Spacer(Modifier.width(6.dp)); CIc("next", ink, 16.dp) }
@@ -546,6 +609,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         }
     }
 }
+
+/** The first price written in [s] (₺ / TL, $, €, £), or null. */
+internal fun ctsPrice(s: String): String? =
+    Regex("""(?:[₺$€£]\s?\d[\d.,]*\d|\d[\d.,]*\s?(?:TL\b|₺|€)|\d[\d.,]*\s?(?:USD|EUR)\b)""").find(s)?.value
 
 private val ctsTitles = java.util.concurrent.ConcurrentHashMap<String, String>()
 
