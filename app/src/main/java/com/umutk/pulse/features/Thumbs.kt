@@ -140,13 +140,7 @@ private fun previewOf(ctx: Context, f: File): Bitmap? {
             val m = android.media.MediaMetadataRetriever()
             try { m.setDataSource(f.path); m.embeddedPicture?.let { BitmapFactory.decodeByteArray(it, 0, it.size) } } finally { m.release() }
         }.getOrNull()
-        e == "apk" -> runCatching {
-            val pm = ctx.packageManager
-            val info = pm.getPackageArchiveInfo(f.path, 0)?.applicationInfo ?: return@runCatching null
-            info.sourceDir = f.path; info.publicSourceDir = f.path
-            val d = info.loadIcon(pm)
-            Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); d.setBounds(0, 0, 192, 192); d.draw(c) }
-        }.getOrNull()
+        e == "apk" -> runCatching { FilePreviews.apkIcon(ctx, f.path) }.getOrNull()
         e in PV_ZIPDOC -> runCatching {
             java.util.zip.ZipFile(f).use { z ->
                 val en = listOf("docProps/thumbnail.jpeg", "docProps/thumbnail.png", "Thumbnails/thumbnail.png").firstNotNullOfOrNull { z.getEntry(it) }

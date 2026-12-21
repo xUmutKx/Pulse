@@ -45,7 +45,9 @@ object FilePreviews {
     val BUNDLES = setOf("xapk", "apkm", "apks")
     /** Comic archives: their first picture. */
     val COMICS = setOf("cbz")
-    fun supports(e: String) = e == "pdf" || e in OFFICE || e == "apk" || e in BUNDLES || e in VIDEO || e in AUDIO || e == "epub" || e in COMICS
+    /** Plain text kinds: their first lines drawn on a small page. */
+    val TEXTS = setOf("txt", "md", "markdown", "log", "csv", "tsv", "rtf", "srt", "vtt", "ass", "lrc", "ini", "conf", "cfg", "properties", "nfo", "tex", "rst", "adoc", "org")
+    fun supports(e: String) = e == "pdf" || e in OFFICE || e == "apk" || e in BUNDLES || e in VIDEO || e in AUDIO || e == "epub" || e in COMICS || e in TEXTS
     val VIDEO = setOf("mp4", "mkv", "webm", "avi", "mov", "3gp", "3g2", "m4v", "mts", "m2ts", "flv", "wmv", "mpg", "mpeg", "ogv")
     val AUDIO = setOf("mp3", "m4a", "m4b", "aac", "flac", "ogg", "oga", "opus", "wav", "wma", "alac", "aiff", "aif", "ape", "wv", "dsf", "mka")
 
@@ -54,7 +56,7 @@ object FilePreviews {
     /** The same picture as [load], waited for (the documents provider answers the phone's picker from a worker thread). */
     fun loadNow(ctx: Context, f: File): Bitmap? = if (f.isDirectory || !supports(f.extension.lowercase())) null else kotlinx.coroutines.runBlocking { load(ctx, f) }
 
-    private fun key(f: File) = MessageDigest.getInstance("MD5").digest("v2|${f.path}|${f.lastModified()}|${f.length()}".toByteArray()).joinToString("") { "%02x".format(it) }
+    private fun key(f: File) = MessageDigest.getInstance("MD5").digest("v3|${f.path}|${f.lastModified()}|${f.length()}".toByteArray()).joinToString("") { "%02x".format(it) }
     fun cached(f: File): Bitmap? = mem.get(key(f))
 
     suspend fun load(ctx: Context, f: File): Bitmap? = withContext(io) {
@@ -90,24 +92,26 @@ object FilePreviews {
                 val en = listOf("docProps/thumbnail.jpeg", "docProps/thumbnail.jpg", "docProps/thumbnail.png", "Thumbnails/thumbnail.png").firstNotNullOfOrNull { z.getEntry(it) } ?: return null
                 z.getInputStream(en).use { android.graphics.BitmapFactory.decodeStream(it) }?.let { scaled(it) }
             }
+            // a bundle's own icon picture (XAPK), else the icon of its base APK (APKS / APKM have only the APKs inside)
             e in BUNDLES -> java.util.zip.ZipFile(f).use { z ->
-                val en = listOf("icon.png", "icon.webp", "icon.jpg").firstNotNullOfOrNull { z.getEntry(it) } ?: return null
-                z.getInputStream(en).use { android.graphics.BitmapFactory.decodeStream(it) }?.let { scaled(it) }
+                listOf("icon.png", "icon.webp", "icon.jpg").firstNotNullOfOrNull { z.getEntry(it) }?.let { en -> z.getInputStream(en).use { android.graphics.BitmapFactory.decodeStream(it) }?.let { return scaled(it) } }
+                val apks = z.entries().asSequence().filter { !it.isDirectory && it.name.endsWith(".apk", true) }.toList()
+                val base = apks.firstOrNull { it.name.substringAfterLast('/').equals("base.apk", true) }
+                    ?: apks.filterNot { val n = it.name.substringAfterLast('/').lowercase(); n.startsWith("split_") || n.startsWith("config.") || ".config." in n }.maxByOrNull { it.size }
+                    ?: apks.maxByOrNull { it.size } ?: return null
+                val tmp = File(File(ctx.cacheDir, "prev_apk").apply { mkdirs() }, "b_" + System.nanoTime() + ".apk")
+                try {
+                    z.getInputStream(base).use { i -> tmp.outputStream().use { i.copyTo(it) } }
+                    apkIcon(ctx, tmp.path)
+                } finally { tmp.delete() }
             }
+            e in TEXTS -> textPage(f)
             e == "epub" -> java.util.zip.ZipFile(f).use { z -> epubCover(z)?.let { en -> z.getInputStream(en).use { small(it.readBytes()) } } }
             e in COMICS -> java.util.zip.ZipFile(f).use { z ->
                 val en = z.entries().asSequence().filter { !it.isDirectory && PIC.containsMatchIn(it.name) && !it.name.substringAfterLast('/').startsWith(".") }.minByOrNull { it.name.lowercase() } ?: return null
                 z.getInputStream(en).use { small(it.readBytes()) }
             }
-            e == "apk" -> {
-                val pm = ctx.packageManager
-                val pi = pm.getPackageArchiveInfo(f.path, 0) ?: return null
-                val ai = pi.applicationInfo ?: return null
-                ai.sourceDir = f.path; ai.publicSourceDir = f.path
-                val d = ai.loadIcon(pm)
-                val b = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
-                d.setBounds(0, 0, 256, 256); d.draw(Canvas(b)); b
-            }
+            e == "apk" -> apkIcon(ctx, f.path)
             e in VIDEO || e in AUDIO -> {
                 val m = android.media.MediaMetadataRetriever()
                 try {
@@ -117,6 +121,33 @@ object FilePreviews {
             }
             else -> null
         }
+    }
+
+    /** The icon of the APK at [path]: its own icon resource read at a high density (loadIcon gave the grey default for some), else loadIcon. */
+    fun apkIcon(ctx: Context, path: String): Bitmap? {
+        val pm = ctx.packageManager
+        val pi = pm.getPackageArchiveInfo(path, 0) ?: return null
+        val ai = pi.applicationInfo ?: return null
+        ai.sourceDir = path; ai.publicSourceDir = path
+        val d = runCatching { if (ai.icon != 0) pm.getResourcesForApplication(ai).getDrawableForDensity(ai.icon, android.util.DisplayMetrics.DENSITY_XXXHIGH, null) else null }.getOrNull()
+            ?: runCatching { ai.loadIcon(pm) }.getOrNull() ?: return null
+        val b = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, 256, 256); d.draw(Canvas(b)); return b
+    }
+
+    /** The first lines of a text file on a small white page (RTF without its control words). */
+    private fun textPage(f: File): Bitmap? {
+        if (f.length() <= 0) return null
+        var raw = f.inputStream().use { i -> val buf = ByteArray(6000); val n = i.read(buf); if (n <= 0) "" else String(buf, 0, n, Charsets.UTF_8) }
+        if (f.extension.equals("rtf", true)) raw = raw.replace(Regex("""\\[a-z]+-?\d* ?|[{}]"""), "")
+        val lines = raw.lines().map { it.replace("\t", "  ").trimEnd() }.filter { it.isNotEmpty() }.take(22)
+        if (lines.isEmpty()) return null
+        val w = 300; val h = 400
+        val b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); b.eraseColor(AColor.WHITE)
+        val c = Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF333333.toInt(); textSize = 13f }
+        lines.forEachIndexed { i, l -> c.drawText(l.take(48), 14f, 26f + i * 17f, p) }
+        return b
     }
 
     /** A picture read at about the preview's size (a book cover or a comic page can be many megapixels). */
