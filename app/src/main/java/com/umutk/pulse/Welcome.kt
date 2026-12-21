@@ -369,7 +369,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("folder", tr("Files", "Dosyalar"), listOf(
         tr("Files you picked stay picked for 10 seconds while Files is in the background (after sending them to another app), then the pick is dropped.", "Seçtiğin dosyalar, başka uygulamaya gönderdikten sonra Dosyalar arkadayken 10 saniye seçili kalıyor, sonra seçim siliniyor."),
     )),
-    Triple("build", tr("Build", "Derleme"), listOf(
+    Triple("info", tr("Build", "Derleme"), listOf(
         tr("Fixes the build error that stopped 2.8.14 and 2.8.15 from being built.", "2.8.14 ve 2.8.15'in derlenmesini durduran hata düzeltildi."),
     )),
 )
