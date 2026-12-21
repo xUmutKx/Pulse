@@ -358,22 +358,21 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("3D models: your own skyscraper, block, house, car and person models, a live preview with a density slider, and a ready prompt for an AI.", "3D modeller: kendi gökdelen, apartman, ev, araba ve insan modellerin, yoğunluk kaydırıcılı canlı önizleme ve yapay zekâ için hazır istem."),
-        tr("Navigation shows a live notification: the route as a bar with traffic in red, and the minutes left in the status bar on Android 16.", "Navigasyon canlı bildirim gösteriyor: trafik kırmızı olan rota çubuğu ve Android 16'da durum çubuğunda kalan dakika."),
-        tr("The turn card is smaller, the steps below are one card you swipe, the mark is an arrow while moving and the camera comes back to you.", "Dönüş kartı küçüldü, alttaki adımlar kaydırılan tek kart, hareket halinde işaret ok ve kamera sana dönüyor."),
+        tr("Navigation: two fingers moving up or down tilt the map, a circular twist turns it, never both at once.", "Navigasyon: iki parmak yukarı/aşağı haritayı yatırır, dairesel hareket döndürür, ikisi aynı anda olmaz."),
+        tr("When you arrive, a card with an OK button stays until you close it.", "Vardığında Tamam düğmeli bir kart sen kapatana kadar kalır."),
     )),
     Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("neofetch, adb and the termux-* commands run again in the Linux terminal.", "neofetch, adb ve termux-* komutları Linux terminalinde yeniden çalışıyor."),
+        tr("The ESC / CTRL key rows are one slim scrolling row. neofetch uses solid colour blocks in the original terminal colours.", "ESC / CTRL tuş satırları tek ince kaydırmalı satır. neofetch özgün terminal renkleriyle dolu bloklar kullanıyor."),
     )),
-    Triple("apps", tr("Widgets", "Widget'lar"), listOf(
-        tr("The clock widgets open Pulse Clock when the phone has no clock app.", "Saat widget'ları telefonda saat uygulaması yoksa Pulse Saat'i açıyor."),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Songs without an album cover get their own generated cover in the year recap.", "Albüm kapağı olmayan şarkılar yıllık özette kendi üretilen kapağını alıyor."),
     )),
-    Triple("music", tr("White noise", "Beyaz gürültü"), listOf(
-        tr("Add your own sound files to the mix.", "Kendi ses dosyalarını karışıma ekle."),
+    Triple("folder", tr("Office", "Office"), listOf(
+        tr("The settings button moved next to Open file and Office tools. Missing Turkish texts added.", "Ayar düğmesi Dosya aç ve Office araçlarının yanına taşındı. Eksik Türkçe metinler eklendi."),
     )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("The microphone is released as soon as voice typing ends, the keyboard closes or an error comes.", "Sesle yazma bitince, klavye kapanınca ya da hata gelince mikrofon hemen bırakılıyor."),
-    )),
+    Triple("info", tr("Health", "Sağlık"), listOf(
+        tr("Health and the Device overview use two columns on a phone in landscape.", "Sağlık ve Cihaz genel bakış telefon yatayken iki sütunlu."),
+    ))
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */
