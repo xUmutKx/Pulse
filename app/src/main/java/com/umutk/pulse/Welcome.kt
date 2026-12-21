@@ -357,16 +357,19 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("apps", tr("Launcher", "Başlatıcı"), listOf(
-        tr("An app's icon can be a photo, a GIF or a video, placed in the frame; GIF and video icons move.", "Uygulama simgesi foto, GIF veya video olabilir; çerçeveye yerleştirirsin, GIF ve video simgeler oynar."),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("Your location is found with the approximate permission too; the my-location button goes to you at once.", "Konumun yaklaşık izinle de bulunuyor; konumum tuşu hemen sana gidiyor."),
+        tr("The arrow glides while you move.", "Ok, sen ilerlerken akıcı kayıyor."),
+        tr("Ready 3D models can be added with a tap.", "Hazır 3D modeller tek dokunuşla ekleniyor."),
     )),
-    Triple("search", tr("Circle to Search", "Aramaya Çevir"), listOf(
-        tr("Picture search shows many more matches.", "Görsel arama çok daha fazla eşleşme gösteriyor."),
-        tr("The name of the thing is written above them, with prices from the web when there are any.", "Üstlerinde bulunan şeyin adı ve varsa web'deki fiyatları yazıyor."),
-        tr("The picture is sent smaller, so the search and the AI answer start sooner.", "Resim küçültülerek gönderiliyor; arama ve yapay zekâ yanıtı daha çabuk başlıyor."),
+    Triple("volume", tr("White noise", "Beyaz gürültü"), listOf(
+        tr("Animal sounds: cat, wolf, lion, rooster, sheep, elephant.", "Hayvan sesleri: kedi, kurt, aslan, horoz, koyun, fil."),
     )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("What waits in the bar is gone a minute after it arrived, also while the keyboard is closed.", "Çubukta bekleyen şey, geldikten bir dakika sonra gidiyor; klavye kapalıyken de."),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Fixed: opening your recap could crash.", "Düzeltildi: özetini açmak çökertebiliyordu."),
+    )),
+    Triple("apps", "Pulse", listOf(
+        tr("The bug report question after a crash is off unless you switch it on.", "Çökme sonrası hata raporu sorusu, sen açmadıkça kapalı."),
     )),
 )
 

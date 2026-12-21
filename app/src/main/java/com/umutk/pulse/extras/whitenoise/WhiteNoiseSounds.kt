@@ -57,7 +57,7 @@ fun installBundledPacks(context: Context): List<Pair<String, File>> {
 /** Some of the ambient loops are not on the phone yet (they are fetched only when asked for: [fetchAmbient]). */
 fun ambientMissing(context: Context): Boolean {
     val dir = File(context.filesDir, "extras/bundled/ambient")
-    return AMBIENT_FILES.any { (f, _) -> File(dir, f).let { !it.isFile || it.length() == 0L } }
+    return (AMBIENT_FILES + ANIMAL_FILES).any { (f, _) -> File(dir, f).let { !it.isFile || it.length() == 0L } }
 }
 
 /**
@@ -67,12 +67,12 @@ fun ambientMissing(context: Context): Boolean {
 fun fetchAmbient(context: Context): Boolean {
     installBundledPacks(context)
     val dir = File(context.filesDir, "extras/bundled/ambient").apply { mkdirs() }
-    for ((f, sha) in AMBIENT_FILES) {
+    for ((f, sha, base) in AMBIENT_FILES.map { Triple(it.first, it.second, AMBIENT_BASE) } + ANIMAL_FILES.map { Triple(it.first, it.second, ANIMAL_BASE) }) {
         val out = File(dir, f)
         if (out.isFile && out.length() > 0) continue
         val ok = runCatching {
             val tmp = File(dir, "$f.part")
-            val c = java.net.URL(AMBIENT_BASE + f).openConnection() as java.net.HttpURLConnection
+            val c = java.net.URL(base + f).openConnection() as java.net.HttpURLConnection
             c.connectTimeout = 10_000; c.readTimeout = 20_000
             try { if (c.responseCode in 200..299) tmp.outputStream().use { o -> c.inputStream.use { it.copyTo(o) } } } finally { c.disconnect() }
             val got = java.security.MessageDigest.getInstance("SHA-256").digest(tmp.readBytes()).joinToString("") { "%02x".format(it) }
@@ -85,6 +85,19 @@ fun fetchAmbient(context: Context): Boolean {
 
 /** Where the ambient loops are fetched from: this project's repository at the commit they were last in the app (it never changes). */
 private const val AMBIENT_BASE = "https://raw.githubusercontent.com/xUmutKx/Pulse/0804cb1f71e2ee08941e81e107120e3cc97383a5/app/src/main/assets/ambient/"
+
+/** The animal loops (sounds/animals in this project's repository, public domain and CC0 recordings), at the commit that added them. */
+private const val ANIMAL_BASE = "https://raw.githubusercontent.com/xUmutKx/Pulse/bea2859ed6d0c3d6a5b525ff755d3c2d7757d39d/sounds/animals/"
+
+private val ANIMAL_FILES = listOf(
+    "cat.ogg" to "8438516bd270048463242e5dcd675871f2790b9f80ad62d01cdfcbd948d052bc",
+    "purr.ogg" to "8b4deef6c76ed5fc8ebbcf855245fe591d960cce670aa435d667b3287dbf9cad",
+    "wolf.ogg" to "e60acb15ba2d1860da2cf7721c35f1becef414e87100fb4e9d4301fca4b52819",
+    "lion.ogg" to "3e865c51a2eb85e9c3ff865778655b9518a9ae02046634d5508abefcc4c2d49a",
+    "rooster.ogg" to "58c118af69891d7464618fb23232436cbf1035ddbff7fcaff0ca6de6b8bf27da",
+    "sheep.ogg" to "fd8f5679a1b8e7ccf1187e13636632e02bd9595db2e1021852f7058456414247",
+    "elephant.ogg" to "63a5e752559126ff13f176cf7c1651750c4354966f7a83403ce2c9b110064864",
+)
 
 /** Each ambient loop and its SHA-256: a file that does not match is not kept. */
 private val AMBIENT_FILES = listOf(
