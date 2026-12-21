@@ -362,7 +362,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("When you arrive, a card with an OK button stays until you close it.", "Vardığında Tamam düğmeli bir kart sen kapatana kadar kalır."),
     )),
     Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("The ESC / CTRL key rows are one slim scrolling row. neofetch uses solid colour blocks in the original terminal colours.", "ESC / CTRL tuş satırları tek ince kaydırmalı satır. neofetch özgün terminal renkleriyle dolu bloklar kullanıyor."),
+        tr("The ESC / CTRL keys are two slim rows that fit the width. neofetch uses solid colour blocks in the original terminal colours.", "ESC / CTRL tuşları ekrana sığan iki ince satır. neofetch özgün terminal renkleriyle dolu bloklar kullanıyor."),
     )),
     Triple("search", tr("Circle to Search", "Aramaya Çevir"), listOf(
         tr("Live translate: pinch to zoom the picture, and the Detect language bar can be dragged anywhere.", "Canlı çeviri: resmi iki parmakla büyüt, Dili algıla çubuğunu istediğin yere sürükle."),
