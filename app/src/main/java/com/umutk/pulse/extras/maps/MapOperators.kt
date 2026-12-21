@@ -54,6 +54,9 @@ object Operators {
     private val cityOp = mapOf("adana" to "adana", "ankara" to "ego", "izmir" to "izmir", "bursa" to "burulas", "antalya" to "antalya", "konya" to "konya",
         "mersin" to "mersin", "gaziantep" to "gaziantep", "kayseri" to "kayseri", "eskisehir" to "eskisehir", "ist" to "iett", "tek" to "tekulas")
 
+    /** The AMOLED / dark map: operator marks have no white plate behind them. */
+    @Volatile var dark = false
+
     fun byId(id: String) = known.firstOrNull { it.second.id == id }?.second
 
     /** The operator of a line: from its operator's name, else from its kind and the city it runs in. */
@@ -78,7 +81,7 @@ object Operators {
         val logo by androidx.compose.runtime.produceState(OpLogos.cached(ctx, op), op.id) { if (value == null) value = OpLogos.fetch(ctx, op) }
         val l = logo
         if (l != null) {
-            Box(modifier.height(20.dp).clip(RoundedCornerShape(5.dp)).background(Color.White).padding(horizontal = 2.dp, vertical = 1.dp), contentAlignment = Alignment.Center) {
+            Box(modifier.height(20.dp).clip(RoundedCornerShape(5.dp)).background(if (dark) Color.Transparent else Color.White).padding(horizontal = 2.dp, vertical = 1.dp), contentAlignment = Alignment.Center) {
                 androidx.compose.foundation.Image(l.asImageBitmap(), op.short, Modifier.height(18.dp).widthIn(max = 54.dp), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
             }
             return
@@ -93,7 +96,7 @@ object Operators {
             val h = 18 * dens; val w = (h * l.width / l.height.coerceAtLeast(1)).coerceIn(h, h * 3)
             val b = Bitmap.createBitmap(w.toInt() + 4, h.toInt() + 4, Bitmap.Config.ARGB_8888); val c = Canvas(b)
             val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG); p.color = 0xFFFFFFFF.toInt()
-            c.drawRoundRect(RectF(0f, 0f, w + 4, h + 4), 5 * dens, 5 * dens, p)
+            if (!dark) c.drawRoundRect(RectF(0f, 0f, w + 4, h + 4), 5 * dens, 5 * dens, p)
             c.drawBitmap(l, null, RectF(2f, 2f, w + 2, h + 2), p)
             return b
         }

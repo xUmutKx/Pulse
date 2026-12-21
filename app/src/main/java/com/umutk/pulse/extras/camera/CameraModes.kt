@@ -34,7 +34,7 @@ enum class CamMode(val en: String, val trName: String, val video: Boolean, val m
         /** The strip: only Pro, Photo and Video, then More (Samsung's order). */
         val strip = listOf(PRO, PHOTO, VIDEO)
         /** The More popup, in Samsung's order. */
-        val moreModes = listOf(NIGHT, PORTRAIT, PANORAMA, FOOD, RAW, PROVIDEO, HDRX, UNLIMITED, SLOWMO, SUPERSLOW, HYPERLAPSE,
+        val moreModes = listOf(NIGHT, PORTRAIT, PANORAMA, FOOD, PROVIDEO, HDRX, UNLIMITED, SLOWMO, SUPERSLOW, HYPERLAPSE,
             ASTRO, STARTRAILS, TRAILS, DOUBLE, SINGLETAKE, DIRECTOR)
     }
 }

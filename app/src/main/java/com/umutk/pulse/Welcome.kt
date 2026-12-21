@@ -357,9 +357,20 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("apps", tr("Panels", "Paneller"), listOf(
-        tr("The side panel opens over the keyboard and the keyboard stays; handles are no longer hidden while typing unless you turn that on.", "Yan panel klavyenin üstünde açılır, klavye kapanmaz; tutamaçlar yazarken artık gizlenmez (istersen ayarlardan açarsın)."),
-        tr("Pulled all the way out, the panel follows the finger back in at once; no need to lift the finger first.", "Sonuna kadar çekilen panel, parmakla geri itilince hemen kapanır; önce parmağı kaldırmak gerekmez."),
+    Triple("camera", tr("Camera", "Kamera"), listOf(
+        tr("The camera fills the whole screen by default, with the controls over it, on every screen size. The shape button goes Full, 3:4, 1:1.", "Kamera varsayılan olarak tüm ekranı kaplıyor, tuşlar üstünde; her ekran boyutunda. Şekil tuşu Tam, 3:4, 1:1 sırasıyla değişiyor."),
+        tr("Expert RAW is gone from More.", "Expert RAW, Daha fazla listesinden kaldırıldı."),
+    )),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("Buses on the map are drawn in their city's colour (Tekirdağ blue, İstanbul yellow); a minibus is a short box, a city bus is long.", "Haritadaki otobüsler şehrinin renginde (Tekirdağ mavi, İstanbul sarı); dolmuş kısa bir kutu, şehir otobüsü uzun."),
+        tr("Live bus positions are asked again another way when the operator refuses, and keep their last place instead of freezing or vanishing.", "Canlı otobüs konumları işletmeci reddedince başka yoldan tekrar isteniyor; donmak ya da kaybolmak yerine son yerinde kalıyor."),
+        tr("Trip steps are short: \"At the stop\" or \"Walk 300 m\" instead of a long text; operator marks have no white plate on the black map.", "Rota adımları kısa: uzun yazı yerine \"Durakta\" ya da \"300 m yürü\"; siyah haritada operatör işaretlerinin beyaz zemini yok."),
+    )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Files you picked stay picked for 10 seconds while Files is in the background (after sending them to another app), then the pick is dropped.", "Seçtiğin dosyalar, başka uygulamaya gönderdikten sonra Dosyalar arkadayken 10 saniye seçili kalıyor, sonra seçim siliniyor."),
+    )),
+    Triple("build", tr("Build", "Derleme"), listOf(
+        tr("Fixes the build error that stopped 2.8.14 and 2.8.15 from being built.", "2.8.14 ve 2.8.15'in derlenmesini durduran hata düzeltildi."),
     )),
 )
 

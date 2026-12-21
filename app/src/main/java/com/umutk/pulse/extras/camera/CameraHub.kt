@@ -54,6 +54,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -77,6 +78,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -120,6 +122,7 @@ fun CameraHub(back: () -> Unit) {
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun CameraHubBody(back: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("camera", Context.MODE_PRIVATE) }
@@ -156,7 +159,7 @@ private fun CameraHubBody(back: () -> Unit) {
         capture == null && prefs.getBoolean("keepmode", false) -> CamMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: CamMode.PHOTO
         else -> CamMode.PHOTO
     }) }
-    var ratio by remember { mutableStateOf(prefs.getString("ratio", "3:4") ?: "3:4") }      // 3:4, 9:16, 1:1, Full
+    var ratio by remember { mutableStateOf((prefs.getString("ratio_v2", "Full") ?: "Full").let { if (it == "9:16") "Full" else it }) }      // Full (the whole screen), 3:4, 1:1
     var highRes by remember { mutableStateOf(prefs.getBoolean("hires", false)) }
     var flash by remember { mutableIntStateOf(prefs.getInt("flash", 0)) }
     var timer by remember { mutableIntStateOf(0) }
@@ -191,7 +194,7 @@ private fun CameraHubBody(back: () -> Unit) {
     var aiAlign by remember { mutableStateOf(prefs.getBoolean("aialign", true)) }
     var aiHave by remember { mutableStateOf(FlowPack.installed(ctx)) }
     var aiLoad by remember { mutableStateOf<Float?>(null) }
-    fun saveSettings() = prefs.edit().putString("ratio", ratio).putBoolean("hires", highRes).putInt("flash", flash).putBoolean("motion", motionOn)
+    fun saveSettings() = prefs.edit().putString("ratio_v2", ratio).putBoolean("hires", highRes).putInt("flash", flash).putBoolean("motion", motionOn)
         .putBoolean("grid", grid).putBoolean("level", level).putBoolean("peaking", peaking).putBoolean("histo", histo).putBoolean("sound", shutterSound)
         .putBoolean("watermark", watermark).putBoolean("enhance", enhance).putBoolean("rawtoo", rawToo).putBoolean("v4k", video4k).putBoolean("v60", video60).putBoolean("stab", stabilise)
         .putBoolean("keepmode", keepMode).putInt("volkey", volKey).putBoolean("mirror", mirror).putBoolean("geotag", geotag).putInt("motionlen", motionLen)
@@ -244,7 +247,8 @@ private fun CameraHubBody(back: () -> Unit) {
         onDispose { o.disable(); sm.unregisterListener(l) }
     }
 
-    val wide = ratio == "9:16" || ratio == "Full" || mode.video
+    val wide = ratio == "Full" || mode.video
+    val full = ratio == "Full"
     val aspect = if (wide) 16f / 9f else 4f / 3f
     fun pictureSize(c: CamInfo): Size {
         val fit = c.jpegSizes.filter { abs(it.width.toFloat() / it.height - aspect) < .03f }.ifEmpty { c.jpegSizes }
@@ -637,39 +641,8 @@ private fun CameraHubBody(back: () -> Unit) {
         return
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(keys).focusable().onPreviewKeyEvent { e ->
-        // the volume keys: take a picture (or start / stop a video), zoom, or stay the volume (Settings > Volume keys)
-        val code = e.nativeKeyEvent.keyCode
-        if (volKey == 2 || sheet != null || (code != android.view.KeyEvent.KEYCODE_VOLUME_UP && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) return@onPreviewKeyEvent false
-        val ne = e.nativeKeyEvent
-        if (ne.action == android.view.KeyEvent.ACTION_DOWN && (ne.repeatCount == 0 || volKey == 1)) volumeKey(code == android.view.KeyEvent.KEYCODE_VOLUME_UP)
-        true
-    }) {
-        Column(Modifier.fillMaxSize()) {
-            // top: the quick-settings icons (flash, timer, shape, size, motion photo, settings), like Samsung's
-            Row(Modifier.fillMaxWidth().statusBarsPadding().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.size(44.dp).clickable { sheet = "settings" }, contentAlignment = Alignment.Center) { PIcon("settings", Color.White, 22.dp) }
-                if (cam?.flash == true || cam?.front == true) Box(Modifier.size(44.dp).clickable { flash = if (cam?.front == true) (flash.coerceAtMost(2) + 1) % 3 else (flash + 1) % 4; saveSettings() }, contentAlignment = Alignment.Center) {
-                    PIcon("flash", if (flash == 0) Color.White.copy(alpha = .6f) else Yellow, 22.dp)
-                    if (flash == 1) Text("A", color = Yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))
-                }
-                Box(Modifier.size(44.dp).clickable { timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 } }, contentAlignment = Alignment.Center) {
-                    PIcon("timer", if (timer > 0) Yellow else Color.White, 22.dp)
-                    if (timer > 0) Text("$timer", color = Yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
-                }
-                if (!mode.video) Text(if (ratio == "Full") tr("Full", "Tam") else ratio, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { ratio = when (ratio) { "3:4" -> "9:16"; "9:16" -> "1:1"; "1:1" -> "Full"; else -> "3:4" }; saveSettings() }.padding(8.dp))
-                if (!mode.video) Text(mpLabel(cam), color = if (highRes) Yellow else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { highRes = !highRes; saveSettings() }.padding(8.dp))
-                Box(Modifier.size(44.dp).clickable { sheet = "filters" }, contentAlignment = Alignment.Center) { PIcon("palette", if (filter != 0) Yellow else Color.White, 22.dp) }
-                if (mode == CamMode.PHOTO || mode == CamMode.PRO) Box(Modifier.size(44.dp).clickable { motionOn = !motionOn; saveSettings() }, contentAlignment = Alignment.Center) {
-                    PIcon("play", if (motionOn) Yellow else Color.White.copy(alpha = .6f), 22.dp)
-                }
-            }
-
-            // the preview
-            Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxWidth().aspectRatio(if (ratio == "1:1" && !mode.video) 1f else 1f / aspect)
+    val previewUi: @Composable (Modifier) -> Unit = { pm ->
+                Box(pm
                     .pointerInput(cam?.id) {
                         // one finger: a tap focuses there, a sideways swipe changes the mode; two fingers zoom
                         awaitEachGesture {
@@ -702,6 +675,8 @@ private fun CameraHubBody(back: () -> Unit) {
                             }
                         }
                     }) {
+                    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.Center) {
+                    val cw = if (full) maxOf(maxWidth, maxHeight * (1f / aspect)) else maxWidth
                     AndroidView({ c -> TextureView(c).also { tv ->
                         texView[0] = tv
                         tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
@@ -710,10 +685,11 @@ private fun CameraHubBody(back: () -> Unit) {
                             override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean { tex = null; engine.close(); return true }
                             override fun onSurfaceTextureUpdated(s: SurfaceTexture) {}
                         }
-                    } }, Modifier.fillMaxSize(), update = { tv ->
+                    } }, if (full) Modifier.requiredSize(cw, cw * aspect) else Modifier.fillMaxSize(), update = { tv ->
                         val m = if (mode == CamMode.FOOD) CamFilters.food else CamFilters.all[filter].m
                         tv.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, m?.let { Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(it) } })
                     })
+                    }
                     // dual exposure: the first picture over the preview
                     doubleFirst?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().alpha(doubleMix * .8f), contentScale = ContentScale.Crop) }
                     peak?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) }
@@ -750,6 +726,42 @@ private fun CameraHubBody(back: () -> Unit) {
                             modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 12.dp, vertical = 4.dp))
                     }
                 }
+    }
+
+    Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(keys).focusable().onPreviewKeyEvent { e ->
+        // the volume keys: take a picture (or start / stop a video), zoom, or stay the volume (Settings > Volume keys)
+        val code = e.nativeKeyEvent.keyCode
+        if (volKey == 2 || sheet != null || (code != android.view.KeyEvent.KEYCODE_VOLUME_UP && code != android.view.KeyEvent.KEYCODE_VOLUME_DOWN)) return@onPreviewKeyEvent false
+        val ne = e.nativeKeyEvent
+        if (ne.action == android.view.KeyEvent.ACTION_DOWN && (ne.repeatCount == 0 || volKey == 1)) volumeKey(code == android.view.KeyEvent.KEYCODE_VOLUME_UP)
+        true
+    }) {
+        if (full) previewUi(Modifier.fillMaxSize())
+        Column(Modifier.fillMaxSize()) {
+            // top: the quick-settings icons (flash, timer, shape, size, motion photo, settings), like Samsung's
+            Row(Modifier.fillMaxWidth().then(if (full) Modifier.background(Color(0x55000000)) else Modifier).statusBarsPadding().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Box(Modifier.size(44.dp).clickable { sheet = "settings" }, contentAlignment = Alignment.Center) { PIcon("settings", Color.White, 22.dp) }
+                if (cam?.flash == true || cam?.front == true) Box(Modifier.size(44.dp).clickable { flash = if (cam?.front == true) (flash.coerceAtMost(2) + 1) % 3 else (flash + 1) % 4; saveSettings() }, contentAlignment = Alignment.Center) {
+                    PIcon("flash", if (flash == 0) Color.White.copy(alpha = .6f) else Yellow, 22.dp)
+                    if (flash == 1) Text("A", color = Yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))
+                }
+                Box(Modifier.size(44.dp).clickable { timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 } }, contentAlignment = Alignment.Center) {
+                    PIcon("timer", if (timer > 0) Yellow else Color.White, 22.dp)
+                    if (timer > 0) Text("$timer", color = Yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
+                }
+                if (!mode.video) Text(if (ratio == "Full") tr("Full", "Tam") else ratio, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { ratio = when (ratio) { "Full" -> "3:4"; "3:4" -> "1:1"; else -> "Full" }; saveSettings() }.padding(8.dp))
+                if (!mode.video) Text(mpLabel(cam), color = if (highRes) Yellow else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.clickable { highRes = !highRes; saveSettings() }.padding(8.dp))
+                Box(Modifier.size(44.dp).clickable { sheet = "filters" }, contentAlignment = Alignment.Center) { PIcon("palette", if (filter != 0) Yellow else Color.White, 22.dp) }
+                if (mode == CamMode.PHOTO || mode == CamMode.PRO) Box(Modifier.size(44.dp).clickable { motionOn = !motionOn; saveSettings() }, contentAlignment = Alignment.Center) {
+                    PIcon("play", if (motionOn) Yellow else Color.White.copy(alpha = .6f), 22.dp)
+                }
+            }
+
+            // the preview: the whole screen behind the controls in Full, else a box of the chosen shape
+            if (full) Spacer(Modifier.weight(1f)) else Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+                previewUi(Modifier.fillMaxWidth().aspectRatio(if (ratio == "1:1" && !mode.video) 1f else 1f / aspect))
             }
 
             // Pro: ISO, speed, EV, focus, white balance

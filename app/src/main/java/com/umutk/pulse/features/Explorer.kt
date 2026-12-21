@@ -758,12 +758,16 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val lifeOwner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(lifeOwner) {
         var paused = false
+        // files picked and sent to another app: the pick is dropped after 10 s in the background (back sooner, it stays)
+        val drop = Runnable { sel = emptySet() }
+        val hd = android.os.Handler(android.os.Looper.getMainLooper())
         val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
-            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) { paused = true; FilesLock.relock() }
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) { paused = true; FilesLock.relock(); hd.removeCallbacks(drop); hd.postDelayed(drop, 10_000L) }
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START) hd.removeCallbacks(drop)
             if (e == androidx.lifecycle.Lifecycle.Event.ON_START && paused) { paused = false; if (FilesLock.gate(here) != null) here = top.path; AppDataFolders.forget(); refresh++ }
         }
         lifeOwner.lifecycle.addObserver(obs)
-        onDispose { lifeOwner.lifecycle.removeObserver(obs) }
+        onDispose { lifeOwner.lifecycle.removeObserver(obs); hd.removeCallbacks(drop) }
     }
     // a file that came into the folder from another app (a download, a picture taken) shows without leaving the page: the folder's own time is looked at every two seconds (one cheap stat)
     LaunchedEffect(here, arcFile) {

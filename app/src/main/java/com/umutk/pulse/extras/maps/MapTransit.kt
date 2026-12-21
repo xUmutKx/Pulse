@@ -211,18 +211,35 @@ object Tekulas {
     }
 
     /** Where the line's buses are now (the operator refreshes them about every 30 s). */
+    private val lastLive = HashMap<String, List<Vehicle>>()
     suspend fun live(code: String): List<Vehicle> = withContext(Dispatchers.IO) {
         if (code.isBlank()) return@withContext emptyList()
+        // the operator limits how many asks it answers: a refused or empty answer is asked again another way (a plain GET with a fresh stamp, then the POST once more
+        // after a pause); when every try fails the buses stay where they were last seen (drawn faint by their age) instead of freezing or vanishing
+        val tries = listOf<() -> String>(
+            { http(AJAX, mapOf("action" to "tekulas_get_bus_locations", "line_code" to code)) },
+            { http(AJAX + "?action=tekulas_get_bus_locations&line_code=" + URLEncoder.encode(code, "UTF-8") + "&_=" + System.currentTimeMillis()) },
+            { Thread.sleep(900); http(AJAX, mapOf("action" to "tekulas_get_bus_locations", "line_code" to code, "_" to System.currentTimeMillis().toString())) },
+        )
+        for (t in tries) {
+            val got = runCatching { parseLive(t()) }.getOrNull()
+            if (got != null && (got.isNotEmpty() || t === tries.last())) { synchronized(lastLive) { lastLive[code] = got }; return@withContext got }
+        }
+        synchronized(lastLive) { lastLive[code] }.orEmpty()
+    }
+
+    private fun parseLive(text: String): List<Vehicle>? {
         runCatching {
-            val o = JSONObject(http(AJAX, mapOf("action" to "tekulas_get_bus_locations", "line_code" to code))).optJSONObject("data")
-            val a = o?.optJSONArray("data") ?: return@runCatching emptyList<Vehicle>()
-            (0 until a.length()).mapNotNull { i ->
+            val o = JSONObject(text).optJSONObject("data")
+            val a = o?.optJSONArray("data") ?: return null
+            return (0 until a.length()).mapNotNull { i ->
                 val b = a.getJSONObject(i); val lat = b.optDouble("latitude"); val lon = b.optDouble("longitude")
                 if (lat.isNaN() || lon.isNaN() || lat == 0.0) null
                 // only where the bus is: the driver, passengers and takings the service also sends are not read
                 else Vehicle(b.optString("plate"), lat, lon, b.optDouble("direction", 0.0).toFloat(), b.optInt("speed"), parseTime(b.optString("date")))
             }
-        }.getOrDefault(emptyList())
+        }
+        return null
     }
 
     private fun parseTime(s: String): Long = runCatching {
@@ -296,6 +313,11 @@ object Tekulas {
 
     // ---------- the trip planner: walk, take a line (at a time from its timetable), maybe change once, walk ----------
 
+    /** The walk as a short line: its metres (nothing to walk: "at the stop"). */
+    private fun wtxt(w: Leg): String {
+        val d = w.coords.zipWithNext { u, v -> m(u[1], u[0], v[1], v[0]) }.sum()
+        return if (d < 40) tr("At the stop", "Durakta") else if (d < 1000) tr("Walk ${(d / 10).toInt() * 10} m", "${(d / 10).toInt() * 10} m yürü") else tr("Walk ${"%.1f".format(Locale.US, d / 1000)} km", "${"%.1f".format(Locale.US, d / 1000)} km yürü")
+    }
     private fun walkS(metres: Double) = metres * 1.3 / 1.3          // straight metres with the street detours, at 1.3 m/s
     private fun rideS(d: TDir, i: Int, j: Int) = d.metres(i, j) / 5.0 + (j - i) * 12.0   // about 18 km/h with the stops
 
@@ -381,7 +403,7 @@ object Tekulas {
         fun say(text: String, lat: Double, lon: Double, type: String = "turn", voice: String = text) { said += legs.size - 1 to RouteStep(text, lat, lon, type, "", 0, voice) }
         val first = p.rides.first(); val fs = first.r.dir(first.d).stops[first.i]
         val w0 = walk(fromLat, fromLon, fs.lat, fs.lon, "", fs.name)
-        say(hm(maxOf(t0, (board.firstOrNull() ?: t0) - w0.seconds)) + " · " + tr("Walk ${MapNav.timeText(w0.seconds)}", "${MapNav.timeText(w0.seconds)} yürü"), fromLat, fromLon, "depart",
+        say(hm(maxOf(t0, (board.firstOrNull() ?: t0) - w0.seconds)) + " · " + wtxt(w0), fromLat, fromLon, "depart",
             voice = NavVoice.t("Walk ${NavVoice.time(w0.seconds)} to ${fs.name}", "${fs.name} durağına ${NavVoice.time(w0.seconds)} yürü"))
         var t = t0
         for ((n, rd) in p.rides.withIndex()) {
@@ -389,7 +411,7 @@ object Tekulas {
             if (n > 0) {
                 val prev = p.rides[n - 1]; val ps = prev.r.dir(prev.d).stops[prev.j]
                 val w = walk(ps.lat, ps.lon, a.lat, a.lon, ps.name, a.name)
-                say(tr("Walk ${MapNav.timeText(w.seconds)}", "${MapNav.timeText(w.seconds)} yürü"), ps.lat, ps.lon,
+                say(wtxt(w), ps.lat, ps.lon,
                     voice = NavVoice.t("Get off at ${ps.name}, walk ${NavVoice.time(w.seconds)} to ${a.name}", "${ps.name} durağında in, ${a.name} durağına ${NavVoice.time(w.seconds)} yürü"))
             }
             val l = rd.r.line; val ride = rideS(dir, rd.i, rd.j)
@@ -403,7 +425,7 @@ object Tekulas {
         }
         val last = p.rides.last(); val ls = last.r.dir(last.d).stops[last.j]
         val wz = walk(ls.lat, ls.lon, toLat, toLon, ls.name, "")
-        say(hm(t) + " · " + tr("Walk ${MapNav.timeText(wz.seconds)}", "${MapNav.timeText(wz.seconds)} yürü"), ls.lat, ls.lon,
+        say(hm(t) + " · " + wtxt(wz), ls.lat, ls.lon,
             voice = NavVoice.t("Get off at ${ls.name}, walk ${NavVoice.time(wz.seconds)}", "${ls.name} durağında in, ${NavVoice.time(wz.seconds)} yürü"))
         val coords = ArrayList<DoubleArray>(); val start = IntArray(legs.size)
         legs.forEachIndexed { i, lg -> start[i] = coords.size; coords += lg.coords }
@@ -518,7 +540,7 @@ object TransitMap {
         return best
     }
 
-    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>) {
+    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>, body: String = "#19B4D6", mini: Boolean = false) {
         val c = hex(color); val now = System.currentTimeMillis()
         // a bus not heard from for a quarter of an hour is drawn faint; its arrow shows where it is heading
         // a Tekirdağ city bus: wheels, a turquoise lower body, a black band of windows with a chamfered front, a white roof
@@ -526,19 +548,21 @@ object TransitMap {
             val p = snap(b.lat, b.lon, paths); val a = Math.toRadians(b.heading.toDouble())
             val kx = cos(Math.toRadians(p[0])) * 111320.0; val ky = 110540.0
             val fx = Math.sin(a); val fy = Math.cos(a); val rx = fy; val ry = -fx
+            val hl = if (mini) 2.9 else 4.5; val sc = hl / 4.5       // a minibus is a short box, a city bus is long
             fun pt(f: Double, r: Double) = JSONArray().put(p[1] + (fx * f + rx * r) / kx).put(p[0] + (fy * f + ry * r) / ky)
             fun box(poly: List<Pair<Double, Double>>, base: Double, top: Double, col: String) = JSONObject().put("type", "Feature")
                 .put("properties", JSONObject().put("b", base).put("h", top).put("c", col))
                 .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().apply { (poly + poly.first()).forEach { put(pt(it.first, it.second)) } })))
             // the body outline, the front (+f) cut at its corners like a real bus nose; [i] insets it
-            fun body(i: Double, cut: Double) = listOf(4.5 - i - cut to -1.05 + i, 4.5 - i to -1.05 + i + cut, 4.5 - i to 1.05 - i - cut, 4.5 - i - cut to 1.05 - i, -4.5 + i to 1.05 - i, -4.5 + i to -1.05 + i)
+            fun body(i: Double, cut: Double) = listOf(hl - i - cut to -1.05 + i, hl - i to -1.05 + i + cut, hl - i to 1.05 - i - cut, hl - i - cut to 1.05 - i, -hl + i to 1.05 - i, -hl + i to -1.05 + i)
             val out = ArrayList<JSONObject>()
-            for (wf in listOf(2.9, -2.7)) for (wr in listOf(-0.95, 0.95)) out += box(listOf(wf - .5 to wr - .2, wf + .5 to wr - .2, wf + .5 to wr + .2, wf - .5 to wr + .2), 0.0, 0.8, "#15181B")
-            out += box(body(0.0, 0.6), 0.4, 1.3, "#19B4D6")           // the turquoise lower body
-            out += box(body(0.05, 0.8), 1.3, 2.4, "#0F1418")          // the black band: windows and windscreen
-            out += box(body(0.2, 0.8), 2.4, 2.75, "#E9EEF1")          // the pale roof with its air units
+            for (wf in listOf(2.9 * sc, -2.7 * sc)) for (wr in listOf(-0.95, 0.95)) out += box(listOf(wf - .5 to wr - .2, wf + .5 to wr - .2, wf + .5 to wr + .2, wf - .5 to wr + .2), 0.0, 0.8, "#15181B")
+            out += box(body(0.0, 0.6), 0.4, 1.3, body)           // the turquoise lower body
+            out += box(body(0.05, 0.8), 1.3, if (mini) 2.1 else 2.4, "#0F1418")          // the black band: windows and windscreen
+            out += box(body(0.2, 0.8), if (mini) 2.1 else 2.4, if (mini) 2.4 else 2.75, "#E9EEF1")          // the pale roof with its air units
             // the heading arrow lying on the road just ahead of the bus, so where it goes shows at a glance
-            out += box(listOf(8.6 to 0.0, 6.0 to 1.1, 6.0 to 0.35, 5.2 to 0.35, 5.2 to -0.35, 6.0 to -0.35, 6.0 to -1.1), 0.0, 0.25, "#FFFFFF")
+            val ad = hl - 4.5
+            out += box(listOf(8.6 + ad to 0.0, 6.0 + ad to 1.1, 6.0 + ad to 0.35, 5.2 + ad to 0.35, 5.2 + ad to -0.35, 6.0 + ad to -0.35, 6.0 + ad to -1.1), 0.0, 0.25, "#FFFFFF")
             out
         }))
         (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map {
@@ -572,6 +596,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     remember { Tekulas.init(ctx); Iett.init(ctx); MapNav.cityDir = com.umutk.pulse.BigFiles.dir(ctx, "transit"); 0 }
     // pure black on the AMOLED look
     val bg = if (amoled) Color.Black else T.panel
+    Operators.dark = amoled
     val center = remember { map?.cameraPosition?.target }
     val inTekirdag = center == null || Tekulas.inArea(center.latitude, center.longitude)
     val inIstanbul = center != null && Iett.inArea(center.latitude, center.longitude)
@@ -662,7 +687,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         while (true) {
             val seen = refreshN
             buses = Tekulas.live(det?.code.orEmpty())
-            TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path))
+            TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path), mini = l.kind != "bus")
             val until = System.currentTimeMillis() + 5_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
         }
@@ -696,7 +721,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         while (true) {
             val seen = refreshN
             buses = Iett.live(l)
-            TransitMap.vehicles(style, buses, transitColor(l.kind), l.code, listOfNotNull(r?.go?.path, r?.back?.path))
+            TransitMap.vehicles(style, buses, transitColor(l.kind), l.code, listOfNotNull(r?.go?.path, r?.back?.path), body = "#F5C518", mini = l.kind in setOf("minibus", "share_taxi", "dolmus"))
             val until = System.currentTimeMillis() + 15_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
         }

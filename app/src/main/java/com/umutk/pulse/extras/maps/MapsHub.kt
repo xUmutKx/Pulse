@@ -178,6 +178,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
+    Operators.dark = black
     fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putString("start", startAt).apply()
 
     // where the person is
@@ -798,7 +799,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 if (b.isEmpty()) null else Triple(l, b, lg)
             }
             val first = found.firstOrNull()
-            if (first != null) runCatching { TransitMap.vehicles(st, found.flatMap { it.second }, transitColor(first.first.kind), first.first.short, found.map { it.third.coords }) }
+            if (first != null) runCatching { TransitMap.vehicles(st, found.flatMap { it.second }, transitColor(first.first.kind), first.first.short, found.map { it.third.coords }, mini = first.first.kind != "bus") }
             delay(15_000L)
         }
     }
