@@ -28,7 +28,8 @@ internal class LegacyGlass(private val painter: GlassPainter) {
         val size = canvas.width
         val tile = tiled(icon, mask, size)
         if (tile == null) {
-            canvas.withClip(mask) { painter.drawPane(this, glass, Color.WHITE, size, size) }
+            // a logo standing free gets a pane of its own colour (it was a white plate: no glass, and white behind Pulse's own green icons)
+            canvas.withClip(mask) { painter.drawPane(this, glass, ownColor(picture(icon, size)), size, size) }
             drawFreeStanding(canvas, icon, size)
             return
         }
@@ -87,6 +88,21 @@ internal class LegacyGlass(private val painter: GlassPainter) {
             icon.setBounds(0, 0, size, size)
             icon.draw(this)
         }
+    }
+
+    // The mean colour of the picture's opaque, coloured pixels (greys count less), darkened a little so a light logo still shows on it.
+    private fun ownColor(pixels: IntArray): Int {
+        var r = 0.0; var g = 0.0; var b = 0.0; var w = 0.0
+        for (p in pixels) {
+            val a = Color.alpha(p); if (a < 160) continue
+            val pr = Color.red(p); val pg = Color.green(p); val pb = Color.blue(p)
+            val sat = (maxOf(pr, pg, pb) - minOf(pr, pg, pb)) / 255.0
+            val k = 0.15 + sat
+            r += pr * k; g += pg * k; b += pb * k; w += k
+        }
+        if (w <= 0.0) return Color.DKGRAY
+        val f = 0.7
+        return Color.rgb((r / w * f).toInt().coerceIn(0, 255), (g / w * f).toInt().coerceIn(0, 255), (b / w * f).toInt().coerceIn(0, 255))
     }
 
     // The icon drawn at the size, read back.
