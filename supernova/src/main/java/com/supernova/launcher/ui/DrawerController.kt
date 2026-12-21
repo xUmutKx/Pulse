@@ -347,6 +347,10 @@ class DrawerController(
     // field completes inline; an empty field brings the list back. Without
     // it the drawer falls back to filtering its own list.
     var externalSearch: SearchController.DrawerSearch? = null
+
+    private val emptyResultsCheck = Runnable {
+        if (searchingExternally && !binding.drawerSearch.text.isNullOrBlank() && (binding.drawerSearchResults.adapter?.itemCount ?: 0) == 0) showSearchResults(false)
+    }
     private var searchingExternally = false
     private var tabsHiddenForSearch = false
     // searchBarConfig.drawer: field visibility and the global-on-tap reroute.
@@ -1073,6 +1077,12 @@ class DrawerController(
             if (external != null) {
                 showSearchResults(query.isNotBlank())
                 external.query(query)
+                // the grid is filtered too: when the search window gives nothing (seen on a first start, before its index was
+                // ready), the filtered apps are shown instead of an empty page
+                adapter.filter(query)
+                syncPages()
+                binding.drawerSearchResults.removeCallbacks(emptyResultsCheck)
+                if (query.isNotBlank()) binding.drawerSearchResults.postDelayed(emptyResultsCheck, 700L)
             } else {
                 adapter.filter(query)
                 syncPages()
