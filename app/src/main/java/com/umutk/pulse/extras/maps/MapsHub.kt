@@ -199,8 +199,8 @@ private fun MapsHubBody(back: () -> Unit) {
     val stops = remember { mutableStateListOf<Place>() }            // stops on the way, in order
     var picking by remember { mutableStateOf<String?>(null) }       // "start" / "stop": the next place opened (search or map) fills it
     var target by remember { mutableStateOf<Place?>(null) }         // the destination, kept while a start or a stop is picked
-    // a route starts by car, bike or on foot (the last of these); transit only when it is picked or said ("otobüsle...")
-    var profile by remember { mutableStateOf((sp.getString("profile", "car") ?: "car").let { if (it == "transit") "car" else it }) }
+    // a route starts by public transport unless another way was picked last time (the last pick is kept, transit too)
+    var profile by remember { mutableStateOf(sp.getString("profile_v2", null) ?: "transit") }
     var route by remember { mutableStateOf<Route?>(null) }
     var busy by remember { mutableStateOf(false) }
     var navigating by remember { mutableStateOf(false) }
@@ -880,8 +880,7 @@ private fun MapsHubBody(back: () -> Unit) {
                                     ?: MapProviders.search(q, nLat, nLon).firstOrNull()
                                 busy = false
                                 if (hit != null) {
-                                    profile = ask.profile ?: profile.takeIf { it != "transit" } ?: "car"
-                                    if (profile != "transit") sp.edit().putString("profile", profile).apply()
+                                    profile = ask.profile ?: profile
                                     place = hit; route = null; results.clear(); follow = false; searchFocused = false; query = ""
                                     MapRecents.add(ctx, hit); routeTo(hit)
                                     return@launch
@@ -1215,7 +1214,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         listOf("car" to tr("Car", "Araba"), "transit" to tr("Transit", "Toplu taşıma"), "foot" to tr("Walk", "Yürüyüş"), "bike" to tr("Bike", "Bisiklet")).forEach { (id, n) ->
                             val on = profile == id
                             Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp)).background(if (on) T.accent else Color.Transparent)
-                                .clickable { profile = id; sp.edit().putString("profile", id).apply(); if (route != null) routeTo(p) }, contentAlignment = Alignment.Center) {
+                                .clickable { profile = id; sp.edit().putString("profile_v2", id).apply(); if (route != null) routeTo(p) }, contentAlignment = Alignment.Center) {
                                 MapGlyph(id, if (on) com.umutk.pulse.onAccent(T.accent) else ink.copy(alpha = .8f), 22.dp)
                             }
                         }

@@ -124,7 +124,9 @@ object Tekulas {
         // a numbered line is one of the operator's buses (32 and others were shown as minibuses when their name did not end
         // with a town); only lines named rural, minibus or dolmuş are minibuses
         val numbered = Regex("^\\d+[A-ZÇĞİÖŞÜ]?\\s*([/-]|\\s|$)").containsMatchIn(u)
-        return if (numbered) "bus" else "minibus"
+        // a three-digit number (100 and up) is a dolmuş line between towns, as the map shows it: the route said "bus 101" for them
+        val n = Regex("^\\d+").find(u)?.value?.toIntOrNull() ?: 0
+        return if (numbered && n < 100) "bus" else "minibus"
     }
     fun shortOf(n: String): String = Regex("^\\d+[A-ZÇĞİÖŞÜa-z]?(/\\d+)?").find(n.trim())?.value
         ?: n.trim().substringBefore('-').substringBefore('/').trim().take(10)
