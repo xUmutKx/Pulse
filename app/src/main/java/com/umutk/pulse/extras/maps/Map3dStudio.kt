@@ -143,7 +143,7 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                 Text0(tr("3D models", "3D modeller"), 20)
             }
             // the live picture
-            Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(16.dp)).background(if (T.dark) Color(0xFF15171B) else Color(0xFFE9EDF2))) {
+            Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)).background(if (T.dark) Color(0xFF15171B) else Color(0xFFE9EDF2))) {
                 Canvas(Modifier.fillMaxSize()) {
                     val extent = sc.second.toFloat()
                     val scale = size.minDimension / extent * 0.95f
@@ -159,6 +159,26 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                         Text0(Map3d.kindName(k), 12, if (k == kind) T.accent else T.text)
                     }
                 }
+            }
+            val prompt = remember(kind, notes) { Map3d.prompt(kind, notes) }
+            PCard {
+                PField(notes, { notes = it }, tr("Style, details", "Stil, ayrıntı"), icon = null)
+                Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(10.dp)).background(T.sub.copy(alpha = .10f)).verticalScroll(rememberScrollState()).padding(10.dp)) {
+                    Text0(prompt, 11, T.sub, mono = true)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PButton(tr("Copy prompt", "İstemi kopyala"), Modifier.weight(1f), icon = null) {
+                        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Pulse 3D prompt", prompt))
+                        Toast.makeText(ctx, tr("Copied", "Kopyalandı"), Toast.LENGTH_SHORT).show()
+                    }
+                    PButton(tr("Paste model", "Modeli yapıştır"), Modifier.weight(1f), icon = null) {
+                        val t = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
+                        val m = Map3d.parse(t)
+                        if (m == null) msg = tr("That is not a Pulse 3D model.", "Bu bir Pulse 3D modeli değil.")
+                        else { Map3d.add(ctx, m); kind = m.kind; pick = Map3d.of(m.kind).lastIndex; rev++; msg = tr("Added: ", "Eklendi: ") + m.name; onChange() }
+                    }
+                }
+                if (msg.isNotBlank()) Text0(msg, 13, T.sub)
             }
             PCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -182,26 +202,6 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                         Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).clickable { Map3d.remove(ctx, m); pick = 0; rev++; onChange() }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
                     }
                 }
-            }
-            val prompt = remember(kind, notes) { Map3d.prompt(kind, notes) }
-            PCard {
-                PField(notes, { notes = it }, tr("Style, details", "Stil, ayrıntı"), icon = null)
-                Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(10.dp)).background(T.sub.copy(alpha = .10f)).verticalScroll(rememberScrollState()).padding(10.dp)) {
-                    Text0(prompt, 11, T.sub, mono = true)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PButton(tr("Copy prompt", "İstemi kopyala"), Modifier.weight(1f), icon = null) {
-                        (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Pulse 3D prompt", prompt))
-                        Toast.makeText(ctx, tr("Copied", "Kopyalandı"), Toast.LENGTH_SHORT).show()
-                    }
-                    PButton(tr("Paste model", "Modeli yapıştır"), Modifier.weight(1f), icon = null) {
-                        val t = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
-                        val m = Map3d.parse(t)
-                        if (m == null) msg = tr("That is not a Pulse 3D model.", "Bu bir Pulse 3D modeli değil.")
-                        else { Map3d.add(ctx, m); kind = m.kind; pick = Map3d.of(m.kind).lastIndex; rev++; msg = tr("Added: ", "Eklendi: ") + m.name; onChange() }
-                    }
-                }
-                if (msg.isNotBlank()) Text0(msg, 13, T.sub)
             }
         }
     }

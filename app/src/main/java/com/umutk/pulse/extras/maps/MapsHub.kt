@@ -873,6 +873,9 @@ private fun MapsHubBody(back: () -> Unit) {
         AndroidView({ view }, Modifier.fillMaxSize())
         if (skyFx) MapSky.Overlay(skyNow, T.dark || amoled || night)
 
+        // under the open ⋮ menu: a touch anywhere outside closes it, and does nothing else
+        Split { if (menu) Box(Modifier.fillMaxSize().zIndex(4.9f).clickable(remember { MutableInteractionSource() }, null) { menu = false }) }
+
         // top: back, search and the results
         // its own method (MapsHub alone is over the JVM method size)
         Split {
@@ -956,7 +959,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 if (menu) Column(Modifier
                     // it takes no room of its own (the line chips below the search stay where they are) and is drawn over them
                     .layout { m, c -> val pl = m.measure(c); layout(pl.width, 0) { pl.place(0, 0) } }.zIndex(10f)
-                    .padding(top = 6.dp).align(Alignment.End).width(250.dp).clip(shape).background(Color(if (T.dark || amoled) 0xFF0B0B0C else 0xFFFFFFFF)).padding(vertical = 4.dp)) {
+                    .padding(top = 6.dp).align(Alignment.End).width(250.dp).clip(shape).background(Color(if (T.dark || amoled) 0xFF0B0B0C else 0xFFFFFFFF)).clickable(remember { MutableInteractionSource() }, null) {}.padding(vertical = 4.dp)) {
                     @Composable fun Item(glyph: @Composable () -> Unit, n: String, on: Boolean = false, click: () -> Unit) =
                         Row(Modifier.fillMaxWidth().clickable { menu = false; click() }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { glyph() }

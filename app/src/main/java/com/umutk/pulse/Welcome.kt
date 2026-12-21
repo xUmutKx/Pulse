@@ -358,30 +358,8 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Navigation: two fingers moving up or down tilt the map, a circular twist turns it, never both at once.", "Navigasyon: iki parmak yukarı/aşağı haritayı yatırır, dairesel hareket döndürür, ikisi aynı anda olmaz."),
-        tr("When you arrive, a card with an OK button stays until you close it.", "Vardığında Tamam düğmeli bir kart sen kapatana kadar kalır."),
-    )),
-    Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("The ESC / CTRL keys are two slim rows that fit the width. neofetch uses solid colour blocks in the original terminal colours.", "ESC / CTRL tuşları ekrana sığan iki ince satır. neofetch özgün terminal renkleriyle dolu bloklar kullanıyor."),
-    )),
-    Triple("search", tr("Circle to Search", "Aramaya Çevir"), listOf(
-        tr("Live translate: pinch to zoom the picture, and the Detect language bar can be dragged anywhere.", "Canlı çeviri: resmi iki parmakla büyüt, Dili algıla çubuğunu istediğin yere sürükle."),
-        tr("Lighter on the phone: the always-on accessibility service no longer asks apps for their full accessibility trees (browsers, YouTube and others were slower).", "Telefonu daha az yoruyor: sürekli açık erişilebilirlik servisi artık uygulamalardan tam erişilebilirlik ağacı istemiyor (tarayıcılar, YouTube ve diğerleri yavaşlıyordu)."),
-    )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Songs without an album cover get their own generated cover in the year recap.", "Albüm kapağı olmayan şarkılar yıllık özette kendi üretilen kapağını alıyor."),
-    )),
-    Triple("folder", tr("Office", "Office"), listOf(
-        tr("The settings button moved next to Open file and Office tools. Missing Turkish texts added.", "Ayar düğmesi Dosya aç ve Office araçlarının yanına taşındı. Eksik Türkçe metinler eklendi."),
-    )),
-    Triple("info", tr("Health", "Sağlık"), listOf(
-        tr("Health and the Device overview use two columns on a phone in landscape.", "Sağlık ve Cihaz genel bakış telefon yatayken iki sütunlu."),
-    )),
-    Triple("apps", tr("Pulse", "Pulse"), listOf(
-        tr("Fixed: Pulse closed at start on phones older than Android 9 (for example Galaxy J7).", "Düzeltildi: Pulse, Android 9'dan eski telefonlarda (örneğin Galaxy J7) açılışta kapanıyordu."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("The file picker's Latest files cards show which ones are picked, and hold to pick several works there too.", "Dosya seçicideki En yeni dosyalar kartlarında seçilenler görünüyor; basılı tutarak çoklu seçim orada da çalışıyor."),
+        tr("A touch outside the ⋮ menu closes it.", "⋮ menüsünün dışına dokununca menü kapanır."),
+        tr("3D models: the AI prompt stands right under the model kinds, seen without scrolling to the bottom.", "3D modeller: yapay zekâ istemi model türlerinin hemen altında, en alta kaydırmadan görünür."),
     )),
 )
 
