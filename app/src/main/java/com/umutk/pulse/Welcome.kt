@@ -378,7 +378,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("clean", tr("Cleaner", "Temizleyici"), listOf(
         tr("App caches are really cleared (with root, or one by one with the accessibility service), and the freed size is shown.", "Uygulama önbellekleri gerçekten temizleniyor (root ile ya da erişilebilirlik servisiyle tek tek) ve açılan yer gösteriliyor."),
     )),
-    Triple("maps", tr("Maps", "Haritalar"), listOf(
+    Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("A new Game map: bright ground, coloured buildings, roads with sidewalks, lane lines, footpaths and rails.", "Yeni Oyun haritası: canlı zemin, renkli binalar, kaldırımlı yollar, şerit çizgileri, yaya yolları ve raylar."),
         tr("Street view shows the panorama itself; its buttons no longer lie over the address.", "Sokak görünümü doğrudan panoramayı gösteriyor; düğmeler artık adresin üstüne binmiyor."),
     )),
