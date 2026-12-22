@@ -109,6 +109,10 @@ object KbOtp {
 
     fun fresh(): String? = code?.takeIf { System.currentTimeMillis() - at < 120_000L }
 
+    /** The code just written into a box: the same SMS does not bring it back. */
+    @Volatile private var used = ""; @Volatile private var usedAt = 0L
+    fun spent() { used = code.orEmpty(); usedAt = System.currentTimeMillis(); code = null }
+
     @Volatile private var readUpTo = 0L
     /**
      * The newest SMS in the phone's inbox (the last two minutes) read by the keyboard itself, so the code comes to the bar on its own
@@ -124,6 +128,7 @@ object KbOtp {
                 while (cur.moveToNext() && !hit) {
                     val date = cur.getLong(2)
                     val m = extract(cur.getString(1).orEmpty()) ?: continue
+                    if (m == used && date <= usedAt) continue   // written already
                     if (m == code && date <= at) { hit = true; continue }
                     take(m, date, cur.getString(0).orEmpty()); hit = true
                     readUpTo = maxOf(readUpTo, date)

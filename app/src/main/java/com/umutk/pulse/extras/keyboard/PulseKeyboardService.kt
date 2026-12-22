@@ -2961,13 +2961,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             updateSuggestions(); return
         }
         // the one-time code in the middle: written as it is (no space after it, the digits already typed for it are taken over), then gone
+        if (st.slots.getOrNull(i) == "\u0005") { askSms(); return }
         otpShown?.let { otp ->
             if (i == OTP_SLOT && slotWords.getOrNull(OTP_SLOT) == otp) {
                 val c = currentInputConnection ?: return
                 finishWord("", false)
                 val typed = typedDigits().takeIf { it.isNotEmpty() && otp.startsWith(it) }
                 c.beginBatchEdit(); if (typed != null) c.deleteSurroundingText(typed.length, 0); c.commitText(otp, 1); c.endBatchEdit()
-                KbOtp.code = null; otpShown = null; afterText(); return
+                KbOtp.spent(); st.clipItems = st.clipItems.filterNot { it.id < 0 && it.text == otp }; otpShown = null; afterText(); return
             }
         }
         // a login of the vault: its user name or password is written as it is
@@ -4255,7 +4256,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a screenshot that was just taken takes the right slot for two minutes
         if ((shotItem != null || shotVideo != null) && !shotPinned && shotLeftMs() <= 0L) { shotItem = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null }
         // it stays at the right while a word is typed too (no space needed): until it is pasted once or its time runs out
-        if ((shotItem != null || shotVideo != null) && !emailField && !clipBlocked()) {
+        // (not in a number box: a code, a phone number or an amount takes no picture)
+        if (!st.numpad && (shotItem != null || shotVideo != null) && !emailField && !clipBlocked()) {
             slotWords = arrayOf(slotWords[0], slotWords[1], "")
             st.slots = listOf(st.slots.getOrElse(0) { "" }, st.slots.getOrElse(1) { "" }, "\u0002")
             return
@@ -4372,16 +4374,39 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (currentInputConnection == null || !KeyboardPrefs.otpOn || st.incognito) return false
         val otp = KbOtp.fresh() ?: return false
         val typed = typedDigits()
-        if (typed == otp || (typed.isNotEmpty() && word.isEmpty() && !otp.startsWith(typed))) return false
+        if (typed == otp || emailField || (typed.isNotEmpty() && word.isEmpty() && !otp.startsWith(typed))) return false
         val n = maxOf(3, slotWords.size)
         val w = Array(n) { slotWords.getOrElse(it) { "" } }
         val sl = MutableList(n) { st.slots.getOrElse(it) { "" } }
         // a word at the right end moves to the left one when that is free; the code takes the right end
         if (sl[2].isNotBlank() && !sl[2].startsWith("\u0001") && sl[0].isBlank()) { w[0] = w[2]; sl[0] = sl[2] }
-        w[OTP_SLOT] = otp; sl[OTP_SLOT] = "\u0001$otp"
+        w[OTP_SLOT] = otp; sl[OTP_SLOT] = "\u0005$otp"
         slotWords = w; st.slots = sl
         otpShown = otp
+        // it stands in the clipboard list too for as long as it is good, on top
+        if (st.clipItems.none { it.text == otp }) st.clipItems = listOf(ClipItem(-System.nanoTime(), otp, null, System.currentTimeMillis(), false, null)) + st.clipItems
         return true
+    }
+
+    private val smsDeclared by lazy { runCatching { packageManager.getPackageInfo(packageName, android.content.pm.PackageManager.GET_PERMISSIONS).requestedPermissions?.contains(android.Manifest.permission.READ_SMS) }.getOrNull() == true }
+    private fun maySms() = checkSelfPermission(android.Manifest.permission.READ_SMS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    /** A box for a code while Pulse may not read SMS (Android hides codes in notifications from other apps): a chip that asks for it, until it was turned away twice. */
+    private fun showCodeAsk(): Boolean {
+        if (!st.numpad || !KeyboardPrefs.otpOn || st.incognito || !smsDeclared || maySms()) return false
+        if (getSharedPreferences("pulse_kb_shots", MODE_PRIVATE).getInt("smsAsked", 0) >= 2 || typedDigits().isNotEmpty()) return false
+        val info = currentInputEditorInfo ?: return false
+        val label = (info.hintText?.toString().orEmpty() + " " + info.label?.toString().orEmpty() + " " + info.privateImeOptions.orEmpty() + " " + currentInputConnection?.getTextBeforeCursor(4, 0)?.toString().orEmpty()).lowercase()
+        if (listOf("code", "kod", "otp", "sms", "verif", "doğrulama", "dogrulama", "onay", "one-time", "g-").none { it in label }) return false
+        val n = maxOf(3, slotWords.size); slotWords = Array(n) { if (it == OTP_SLOT) "" else slotWords.getOrElse(it) { "" } }; st.slots = List(n) { if (it == OTP_SLOT) "\u0005" else st.slots.getOrElse(it) { "" } }
+        return true
+    }
+    private fun askSms() {
+        getSharedPreferences("pulse_kb_shots", MODE_PRIVATE).let { it.edit().putInt("smsAsked", it.getInt("smsAsked", 0) + 1).apply() }
+        scope.launch {
+            withContext(Dispatchers.IO) { runCatching { if (com.umutk.pulse.Shell.root == true) for (p in listOf("READ_SMS", "RECEIVE_SMS")) com.umutk.pulse.Shell.runRoot("pm grant $packageName android.permission.$p") } }
+            if (maySms()) { KbOtp.watchInbox(this@PulseKeyboardService, true); withContext(Dispatchers.IO) { KbOtp.fromInbox(applicationContext) }; updateSuggestions() }
+            else runCatching { startActivity(android.content.Intent(this@PulseKeyboardService, MicAskActivity::class.java).putExtra("sms", true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
     }
 
     private fun updateSuggestions() {
@@ -4390,7 +4415,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
         // a one-time code that just came (SMS, a notification or a copy) is first in line, in the number pad too: it stands in the middle like a word, a tap types it
         otpShown = null
-        if (showOtp()) return
+        if (showOtp() || showCodeAsk()) return
 
         // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
 

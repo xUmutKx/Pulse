@@ -110,15 +110,17 @@ class SpeechRun(private val c: Context, private val engines: List<ComponentName?
     }
 }
 
-/** Asks for the microphone on behalf of the keyboard (a keyboard cannot ask by itself); refused for good, it opens Pulse's page in the settings. */
+/** Asks for the microphone (or for reading SMS codes) on behalf of the keyboard (a keyboard cannot ask by itself); refused for good, it opens Pulse's page in the settings. */
 class MicAskActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        if (Build.VERSION.SDK_INT < 23) finish() else if (b == null) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1)
+        if (Build.VERSION.SDK_INT < 23) finish() else if (b == null) requestPermissions(if (sms) arrayOf(Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS) else arrayOf(Manifest.permission.RECORD_AUDIO), 1)
     }
+    /** Asked for the codes in new SMS instead of the microphone. */
+    private val sms get() = intent?.getBooleanExtra("sms", false) == true
     override fun onRequestPermissionsResult(code: Int, names: Array<out String>, got: IntArray) {
         super.onRequestPermissionsResult(code, names, got)
-        if (got.firstOrNull() == PackageManager.PERMISSION_DENIED && !shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))
+        if (got.firstOrNull() == PackageManager.PERMISSION_DENIED && !shouldShowRequestPermissionRationale(if (sms) Manifest.permission.READ_SMS else Manifest.permission.RECORD_AUDIO))
             runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) }
         finish()
     }

@@ -873,7 +873,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
             Row(Modifier.weight(1f).fillMaxSize().onSizeChanged { barW = it.width }, verticalAlignment = Alignment.CenterVertically) {
                 // a suggestion too long for its third of the bar: first only two are shown, then only the best one (the middle), and only then
                 // does its text get smaller, down to two lines at the worst
-                fun plain(x: String) = x.isNotEmpty() && x[0] !in "\u0001\u0002\u0003" && !x.startsWith(EmojiData.EMOJI_PACK)
+                fun plain(x: String) = x.isNotEmpty() && x[0] !in "\u0001\u0002\u0003\u0005" && !x.startsWith(EmojiData.EMOJI_PACK)
                 val barAll = with(dens) { barW.toDp().value }
                 // a wide bar shows more words after the three: four in all on a phone in landscape, eight on a tablet (about one per 100 dp)
                 val cfgB = androidx.compose.ui.platform.LocalConfiguration.current
@@ -986,6 +986,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                             }
                             Text(fname, color = th.sub, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 6.dp))
                         }
+                        else if (s.startsWith("\u0005")) CodeChip(s.drop(1), th)
                         else if (s.startsWith("\u0001")) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                             Icon(kbIcon(th, "ContentPaste"), null, tint = th.sub, modifier = Modifier.size(16.dp))
                             Text(s.drop(1).replace('\n', ' ').take(14) + if (s.length > 15) "…" else "", color = th.sub, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp))
@@ -3596,6 +3597,26 @@ private fun emojiTh(th: KbTheme): KbTheme {
     return remember(id, dark, KeyboardPrefs.keyRadius, KeyboardPrefs.keyIcons, KeyboardPrefs.gbTone, KeyboardPrefs.gbBorders, KeyboardPrefs.lightKeys) { KeyboardThemes.of(id, dark).tuned() }
 }
 
+
+/** A one-time code that just came: a small pill with a soft light breathing round it. With no code it only asks to read the codes of new SMS. */
+@Composable
+private fun CodeChip(code: String, th: KbTheme) {
+    val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "code")
+    val glow by t.animateFloat(0f, 1f, androidx.compose.animation.core.infiniteRepeatable(androidx.compose.animation.core.tween(1300, easing = androidx.compose.animation.core.FastOutSlowInEasing), androidx.compose.animation.core.RepeatMode.Reverse), label = "glow")
+    val come = remember(code) { androidx.compose.animation.core.Animatable(.6f) }
+    LaunchedEffect(code) { come.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .55f, stiffness = 420f)) }
+    val light = if (code.isEmpty()) th.sub else th.accent
+    Row(Modifier.graphicsLayer { scaleX = come.value; scaleY = come.value }.drawBehind {
+        if (code.isEmpty()) return@drawBehind
+        // the light: a few round rects round the pill, each wider and fainter
+        for (i in 5 downTo 1) { val g = i * (2.2f + 1.6f * glow) * density
+            drawRoundRect(light.copy(alpha = (.05f + .05f * glow)), androidx.compose.ui.geometry.Offset(-g, -g), androidx.compose.ui.geometry.Size(size.width + 2 * g, size.height + 2 * g), androidx.compose.ui.geometry.CornerRadius(size.height / 2 + g)) }
+    }.clip(CircleShape).background(th.key).border(1.dp, light.copy(alpha = if (code.isEmpty()) .35f else .5f + .5f * glow), CircleShape).padding(horizontal = 11.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        com.umutk.pulse.PIcon("message", light, 15.dp)
+        Text(code.ifEmpty { "SMS" }, color = th.text, fontSize = if (code.isEmpty()) 13.sp else 17.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
 
 /** The preview of the copied item held in the bar's right slot: the whole text (scrolls), the picture large, a video with a small playing animation. */
 @Composable
