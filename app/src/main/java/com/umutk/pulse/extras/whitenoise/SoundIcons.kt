@@ -69,6 +69,7 @@ private val SHAPES = mapOf(
     "heartbeat" to "M2 12 H7 L9 8 L12 17 L14 10 L15 12 H22",
     "vinyl" to "M12 3 a9 9 0 1 0 .01 0 Z M12 10 a2 2 0 1 0 .01 0 Z",
     "traffic" to "M3 13 L5 9 H17 L20 13 V17 H3 Z M6 17 V19 M17 17 V19",
+    "paw" to "M7 13 C9 10.5 15 10.5 17 13 C19 16 17 20 14.5 19 C13 18.4 11 18.4 9.5 19 C7 20 5 16 7 13 Z M5 10 a1.6 1.9 0 1 0 .01 0 Z M9 5 a1.6 1.9 0 1 0 .01 0 Z M15 5 a1.6 1.9 0 1 0 .01 0 Z M19 10 a1.6 1.9 0 1 0 .01 0 Z",
 )
 
 private val CACHE = HashMap<String, List<Pair<Path, Boolean>>>()
@@ -76,6 +77,7 @@ private val CACHE = HashMap<String, List<Pair<Path, Boolean>>>()
 private fun shapeFor(id: String, cat: String): String {
     val key = when {
         id in SHAPES -> id
+        id in setOf("cat", "purr", "wolf", "lion", "rooster", "sheep", "elephant") -> "paw"
         id.contains("owl") || id.contains("baykus") || id.contains("kukumav") -> "owl"
         cat == "birds" -> "bird"
         id.contains("rain") || id.contains("yagmur") -> "rain"

@@ -274,7 +274,7 @@ internal fun ArtCover(path: String?, size: Dp, page: Int, shape: Shape = Rounded
 @Composable
 internal fun OwnCover(key: String, size: Dp) {
     val h = key.hashCode()
-    fun col(n: Int, l: Float) = Color.hsv(((h ushr n) % 360).toFloat(), .62f, l)
+    fun col(n: Int, l: Float) = Color.hsv(Math.floorMod(h ushr n, 360).toFloat(), .62f, l)
     val a = col(0, .85f); val b = col(9, .55f); val c = col(17, .95f)
     androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
         drawRect(androidx.compose.ui.graphics.Brush.linearGradient(listOf(a, b), androidx.compose.ui.geometry.Offset.Zero, androidx.compose.ui.geometry.Offset(this.size.width, this.size.height)))

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The mini build keeps root and Shizuku, but omits optional SMS, contact, call-log, camera, microphone,
-     overlay, boot-start, APK-install and secure-settings permissions. -->
+<!-- The mini build leaves out what banking apps and Play Protect take for malware (accessibility services, device admin, SMS and call log, drawing over
+     other apps, installing APKs, secure settings, root and Shizuku) and also contacts, camera, microphone and boot start. No screen capture, notification listener or PRoot (app/build.gradle.kts). Files stay. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.CALL_PHONE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_CONTACTS" tools:node="remove" />
@@ -18,7 +18,25 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" tools:node="remove" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
+    <uses-permission android:name="android.permission.ACCESS_HIDDEN_PROFILES" tools:node="remove" />
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" tools:node="remove" />
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" tools:node="remove" />
     <application>
+        <!-- no screen capture and no notification listener (they read one-time codes) -->
+        <service android:name="com.umutk.pulse.extras.screenrec.ScreenRecService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.screenrec.ScreenRecTile" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.island.IslandListenerService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.features.NoteCounter" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.lyrics.LyricsListenerService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.notifhist.NotifHistListener" tools:node="remove" />
+        <service android:name="com.supernova.launcher.notification.SupernovaNotificationListener" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.panels.PanelsService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService" tools:node="remove" />
+        <service android:name="com.supernova.launcher.SupernovaAccessibilityService" tools:node="remove" />
+        <receiver android:name="com.supernova.launcher.SupernovaDeviceAdmin" tools:node="remove" />
+        <provider android:name="rikka.shizuku.ShizukuProvider" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.messages.SmsDeliverReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.messages.SmsReceivedReceiver" tools:node="remove" />
         <receiver android:name="com.android.mms.transaction.PushReceiver" tools:node="remove" />

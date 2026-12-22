@@ -42,8 +42,8 @@ internal fun rememberPulseAiAnswer(on: Boolean, prompt: String, bmp: Bitmap?, fo
                 if (found.isNotBlank()) append("\n\n").append(found)
             }
             val jpeg = if (bmp != null && AiEngine.vision) withContext(Dispatchers.Default) {
-                val small = com.umutk.pulse.extras.cts.utils.ImageUtils.resizeBitmap(bmp, 1024)
-                java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 88, it) }.toByteArray()
+                val small = com.umutk.pulse.extras.cts.utils.ImageUtils.resizeBitmap(bmp, 768)
+                java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
             } else null
             val room = AiEngine.answerRoom().coerceAtMost(2048)
             val flow = if (jpeg != null) AiEngine.askPicture(c, full, jpeg, room) else AiEngine.ask(c, full, room)

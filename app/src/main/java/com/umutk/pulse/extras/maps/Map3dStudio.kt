@@ -143,7 +143,7 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                 Text0(tr("3D models", "3D modeller"), 20)
             }
             // the live picture
-            Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(16.dp)).background(if (T.dark) Color(0xFF15171B) else Color(0xFFE9EDF2))) {
+            Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(16.dp)).background(if (T.dark) Color(0xFF15171B) else Color(0xFFE9EDF2))) {
                 Canvas(Modifier.fillMaxSize()) {
                     val extent = sc.second.toFloat()
                     val scale = size.minDimension / extent * 0.95f
@@ -160,33 +160,10 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                     }
                 }
             }
-            PCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text0(tr("On the map", "Haritada"), 15, modifier = Modifier.weight(1f))
-                    PSwitch(Map3d.enabled[kind] != false, { Map3d.setOn(ctx, kind, it); rev++; onChange() })
-                }
-                if (kind != "car") {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        PIcon("cube", T.sub, 18.dp)
-                        Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                            PSlider(dens.toFloat(), { Map3d.setDensity(ctx, kind, it.toInt()); rev++ }, 0f..100f, onDone = { onChange() })
-                        }
-                        Text0("$dens%", 14)
-                    }
-                }
-            }
-            if (list.isNotEmpty()) PCard {
-                list.forEachIndexed { i, m ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (i == pick) T.accent.copy(alpha = .14f) else Color.Transparent).clickable { pick = i }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text0(m.name, 15, modifier = Modifier.weight(1f)); Text0("${m.parts.size}", 12, T.sub)
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).clickable { Map3d.remove(ctx, m); pick = 0; rev++; onChange() }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
-                    }
-                }
-            }
             val prompt = remember(kind, notes) { Map3d.prompt(kind, notes) }
             PCard {
                 PField(notes, { notes = it }, tr("Style, details", "Stil, ayrıntı"), icon = null)
-                Box(Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(10.dp)).background(T.sub.copy(alpha = .10f)).verticalScroll(rememberScrollState()).padding(10.dp)) {
+                Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(10.dp)).background(T.sub.copy(alpha = .10f)).verticalScroll(rememberScrollState()).padding(10.dp)) {
                     Text0(prompt, 11, T.sub, mono = true)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -202,6 +179,38 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                     }
                 }
                 if (msg.isNotBlank()) Text0(msg, 13, T.sub)
+            }
+            PCard {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text0(tr("On the map", "Haritada"), 15, modifier = Modifier.weight(1f))
+                    PSwitch(Map3d.enabled[kind] != false, { Map3d.setOn(ctx, kind, it); rev++; onChange() })
+                }
+                if (kind != "car") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        PIcon("cube", T.sub, 18.dp)
+                        Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            PSlider(dens.toFloat(), { Map3d.setDensity(ctx, kind, it.toInt()); rev++ }, 0f..100f, onDone = { onChange() })
+                        }
+                        Text0("$dens%", 14)
+                    }
+                }
+            }
+            // models that come with Pulse: a tap adds one, no AI needed
+            val ready = remember(rev, kind) { Map3dReady.of(kind).filter { r -> list.none { it.name == r.name } } }
+            if (ready.isNotEmpty()) PCard {
+                ready.forEach { m ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { Map3d.add(ctx, m); pick = Map3d.of(m.kind).lastIndex; rev++; onChange() }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text0(m.name, 15, modifier = Modifier.weight(1f)); PIcon("add", T.accent, 20.dp)
+                    }
+                }
+            }
+            if (list.isNotEmpty()) PCard {
+                list.forEachIndexed { i, m ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (i == pick) T.accent.copy(alpha = .14f) else Color.Transparent).clickable { pick = i }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text0(m.name, 15, modifier = Modifier.weight(1f)); Text0("${m.parts.size}", 12, T.sub)
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).clickable { Map3d.remove(ctx, m); pick = 0; rev++; onChange() }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
+                    }
+                }
             }
         }
     }

@@ -139,6 +139,55 @@
    "tr": "Uzak trafik",
    "file": "traffic.ogg",
    "cat": "city"
+  },
+  {
+   "id": "cat",
+   "en": "Cat meowing",
+   "tr": "Kedi miyavlaması",
+   "file": "cat.ogg",
+   "cat": "nature"
+  },
+  {
+   "id": "purr",
+   "en": "Cat purring",
+   "tr": "Kedi mırıltısı",
+   "file": "purr.ogg",
+   "cat": "nature"
+  },
+  {
+   "id": "wolf",
+   "en": "Wolf howling",
+   "tr": "Kurt uluması",
+   "file": "wolf.ogg",
+   "cat": "nature"
+  },
+  {
+   "id": "lion",
+   "en": "Lion roaring",
+   "tr": "Aslan kükremesi",
+   "file": "lion.ogg",
+   "cat": "nature"
+  },
+  {
+   "id": "rooster",
+   "en": "Rooster",
+   "tr": "Horoz",
+   "file": "rooster.ogg",
+   "cat": "nature"
+  },
+  {
+   "id": "sheep",
+   "en": "Sheep",
+   "tr": "Koyun",
+   "file": "sheep.ogg",
+   "cat": "nature"
+  },
+  {
+   "id": "elephant",
+   "en": "Elephant",
+   "tr": "Fil",
+   "file": "elephant.ogg",
+   "cat": "nature"
   }
  ]
 }

@@ -190,7 +190,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var navFree by remember { mutableStateOf(false) }
     var navGest by remember { mutableIntStateOf(0) }
     var locOn by remember { mutableStateOf(0) } // bumped when location is switched on here, so the listeners start again
-    var hasLoc by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) }
+    var hasLoc by remember { mutableStateOf(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }) }
     val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> hasLoc = r.values.any { it }; if (hasLoc) follow = true }
 
     // search, place, route, navigation
@@ -650,9 +650,32 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(style, place) { (style?.getSource("pulse-pin") as? GeoJsonSource)?.setGeoJson(place?.let { MapNav.pointJson(it.lat, it.lon).toString() } ?: EMPTY) }
     // the marker turns with the way the person moves (the last heading is kept while they stand)
     val meHeading = remember { floatArrayOf(0f) }
+    // where the mark is drawn now (latitude, longitude, heading): between two fixes it glides, it does not hop once a second
+    val meShown = remember { doubleArrayOf(Double.NaN, 0.0, 0.0) }
     LaunchedEffect(style, me) {
-        me?.let { if (it.hasBearing() && (!it.hasSpeed() || it.speed > 0.7f)) meHeading[0] = it.bearing }
-        (style?.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(me?.let { MapNav.pointJson(it.latitude, it.longitude, org.json.JSONObject().put("b", meHeading[0].toDouble())).toString() } ?: EMPTY)
+        val st = style ?: return@LaunchedEffect
+        val fix = me
+        if (fix == null) { runCatching { (st.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(EMPTY) }; return@LaunchedEffect }
+        if (fix.hasBearing() && (!fix.hasSpeed() || fix.speed > 0.7f)) meHeading[0] = fix.bearing
+        fun draw(lat: Double, lon: Double, b: Double) {
+            meShown[0] = lat; meShown[1] = lon; meShown[2] = b
+            runCatching { (st.getSource("pulse-me") as? GeoJsonSource)?.setGeoJson(MapNav.pointJson(lat, lon, org.json.JSONObject().put("b", b)).toString()) }
+        }
+        val lat0 = meShown[0]; val lon0 = meShown[1]; val b0 = meShown[2]
+        val turn = ((meHeading[0] - b0 + 540.0) % 360.0) - 180.0
+        // the first fix, or a jump across town: straight there
+        if (lat0.isNaN() || MapNav.meters(lat0, lon0, fix.latitude, fix.longitude) > 300) { draw(fix.latitude, fix.longitude, meHeading[0].toDouble()); return@LaunchedEffect }
+        val began = androidx.compose.runtime.withFrameMillis { it }
+        var drawn = began
+        while (true) {
+            val now = androidx.compose.runtime.withFrameMillis { it }
+            val k = ((now - began) / 1000.0).coerceAtMost(1.0)
+            // thirty times a second is smooth enough and leaves the map its frames
+            if (now - drawn < 32 && k < 1.0) continue
+            drawn = now
+            draw(lat0 + (fix.latitude - lat0) * k, lon0 + (fix.longitude - lon0) * k, (b0 + turn * k + 360.0) % 360.0)
+            if (k >= 1.0) break
+        }
     }
 
     // location updates
@@ -664,18 +687,29 @@ private fun MapsHubBody(back: () -> Unit) {
     DisposableEffect(hasLoc, locOn, live) {
         val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = object : LocationListener {
-            override fun onLocationChanged(loc: Location) { if (me == null || loc.provider == LocationManager.GPS_PROVIDER || me?.provider != LocationManager.GPS_PROVIDER) me = loc }
+            override fun onLocationChanged(loc: Location) { if (betterFix(loc, me)) me = loc }
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
             override fun onProviderEnabled(provider: String) {}
             override fun onProviderDisabled(provider: String) {}
         }
-        if (hasLoc && live) runCatching {
-            listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { lm.isProviderEnabled(it) }.forEach { p ->
-                lm.getLastKnownLocation(p)?.let { if (me == null) me = it }
-                lm.requestLocationUpdates(p, 1000L, 2f, l, Looper.getMainLooper())
+        val stop = android.os.CancellationSignal()
+        if (hasLoc && live) {
+            // each provider on its own: with only the approximate permission GPS refuses, and that used to stop the others too.
+            // A provider that is off now is asked as well: it delivers once the location is switched on (from the quick settings).
+            fixProviders(lm).forEach { p ->
+                runCatching { lm.getLastKnownLocation(p)?.let { if (betterFix(it, me)) me = it } }
+                runCatching { lm.requestLocationUpdates(p, 1000L, 0f, l, Looper.getMainLooper()) }
+                // a fix now, not at the provider's next turn
+                if (android.os.Build.VERSION.SDK_INT >= 30) runCatching { lm.getCurrentLocation(p, stop, ctx.mainExecutor) { got -> if (got != null && betterFix(got, me)) me = got } }
             }
         }
-        onDispose { runCatching { lm.removeUpdates(l) } }
+        onDispose { runCatching { stop.cancel() }; runCatching { lm.removeUpdates(l) } }
+    }
+    // permission given and location on, yet nothing after a few seconds: with root or Shizuku the phone's own last fix is read
+    LaunchedEffect(hasLoc, locOn, live) {
+        if (!hasLoc || !live) return@LaunchedEffect
+        delay(6000)
+        if (me == null) rootFix(ctx)?.let { if (me == null) me = it }
     }
 
     fun routeTo(p: Place) {
@@ -777,6 +811,8 @@ private fun MapsHubBody(back: () -> Unit) {
                 .bearing(if (navigating && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing).build()
             // the first fix on a map still showing the whole country jumps straight to the person (it flew in from far away before)
             if (!navigating && m.cameraPosition.zoom < 10) m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
+            // while driving the camera moves at one speed with the mark (no speeding up and braking at every fix)
+            else if (navigating) m.easeCamera(CameraUpdateFactory.newCameraPosition(cp), 1000, false)
             else m.animateCamera(CameraUpdateFactory.newCameraPosition(cp), 800)
         }
         val r = route ?: return@LaunchedEffect
@@ -873,6 +909,9 @@ private fun MapsHubBody(back: () -> Unit) {
         AndroidView({ view }, Modifier.fillMaxSize())
         if (skyFx) MapSky.Overlay(skyNow, T.dark || amoled || night)
 
+        // under the open ⋮ menu: a touch anywhere outside closes it, and does nothing else
+        Split { if (menu) Box(Modifier.fillMaxSize().zIndex(4.9f).clickable(remember { MutableInteractionSource() }, null) { menu = false }) }
+
         // top: back, search and the results
         // its own method (MapsHub alone is over the JVM method size)
         Split {
@@ -956,7 +995,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 if (menu) Column(Modifier
                     // it takes no room of its own (the line chips below the search stay where they are) and is drawn over them
                     .layout { m, c -> val pl = m.measure(c); layout(pl.width, 0) { pl.place(0, 0) } }.zIndex(10f)
-                    .padding(top = 6.dp).align(Alignment.End).width(250.dp).clip(shape).background(Color(if (T.dark || amoled) 0xFF0B0B0C else 0xFFFFFFFF)).padding(vertical = 4.dp)) {
+                    .padding(top = 6.dp).align(Alignment.End).width(250.dp).clip(shape).background(Color(if (T.dark || amoled) 0xFF0B0B0C else 0xFFFFFFFF)).clickable(remember { MutableInteractionSource() }, null) {}.padding(vertical = 4.dp)) {
                     @Composable fun Item(glyph: @Composable () -> Unit, n: String, on: Boolean = false, click: () -> Unit) =
                         Row(Modifier.fillMaxWidth().clickable { menu = false; click() }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { glyph() }
@@ -1146,6 +1185,16 @@ private fun MapsHubBody(back: () -> Unit) {
                 if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
                 else {
                     follow = true; navFree = false
+                    val at = me ?: lastFix(ctx)
+                    if (at == null) {
+                        saveMsg = tr("Looking for your location", "Konumun aranıyor")
+                        // still nothing: say what the phone answers, so the cause can be seen
+                        scope.launch { delay(8000); if (me == null) saveMsg = locationState(ctx) }
+                    } else {
+                        if (me == null) me = at
+                        map?.let { m -> runCatching { m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(at.latitude, at.longitude), maxOf(m.cameraPosition.zoom, 16.5)), 700) } }
+                    }
+                    locOn++
                     // location switched off on the phone: with root it is turned on here, otherwise the phone's location page opens
                     val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
                     if (android.os.Build.VERSION.SDK_INT >= 28 && !lm.isLocationEnabled) scope.launch {
@@ -1743,6 +1792,22 @@ private fun MapsHubBody(back: () -> Unit) {
 /** Runs [content] as its own composable lambda, so its code is a method of its own and MapsHub stays under the JVM's method size. */
 @Composable
 private fun androidx.compose.foundation.layout.BoxScope.Split(content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit) = content()
+
+/** The location providers Maps listens to (the phone's own mix of GPS, Wi-Fi and cells first, where it has one). */
+private fun fixProviders(lm: LocationManager): List<String> =
+    listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).filter { it in lm.allProviders }
+
+/**
+ * Whether [new] should replace [old]: clearly newer wins; at about the same moment the more exact one. (A remembered GPS fix from hours ago used to stay
+ * for good, every later Wi-Fi fix being turned down for not being GPS.)
+ */
+private fun betterFix(new: Location, old: Location?): Boolean {
+    if (old == null) return true
+    val dt = (new.elapsedRealtimeNanos - old.elapsedRealtimeNanos) / 1_000_000L
+    if (dt > 8_000L) return true
+    if (dt < -2_000L) return false
+    return new.accuracy <= old.accuracy * 1.5f
+}
 
 private fun lastFix(c: Context): Location? = runCatching {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager

@@ -249,7 +249,7 @@ internal fun YaruIcon(key: String, size: Dp, modifier: Modifier = Modifier) {
 @Composable
 internal fun UbuntuAppPicture(app: LaunchApp, size: Dp) {
     val ctx = LocalContext.current
-    val own = remember(app.pkg, AppIcons.rev) { AppIcons.bitmap(ctx, app.pkg) }
+    val own = rememberOwnIcon(ctx, app.pkg)
     val k = yaruKey(app.pkg)
     when {
         own == null && k != null -> YaruIcon(k, size)

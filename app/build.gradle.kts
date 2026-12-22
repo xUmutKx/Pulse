@@ -18,8 +18,8 @@ android {
         applicationId = "com.umutk.pulse"
         minSdk = (project.findProperty("pulseMinSdk") as String?)?.toIntOrNull() ?: 21 // -PpulseMinSdk=31 builds the Android 12+ flavour of the same code
         targetSdk = 34
-        versionCode = standaloneVersionCode ?: 999
-        versionName = standaloneVersionName ?: "2.8.23"
+        versionCode = standaloneVersionCode ?: 1004
+        versionName = standaloneVersionName ?: "2.8.28"
         // the Spotify app of Pulse (developer.spotify.com, redirect pulse-spotify://callback): its Client ID is public (PKCE sign-in has no secret); given with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID variable of the build, so the person only presses Log in
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"" + (((project.findProperty("spotifyClientId") as String?) ?: System.getenv("SPOTIFY_CLIENT_ID"))?.trim()?.filter { it.isLetterOrDigit() }.orEmpty().ifEmpty { "YOUR_SPOTIFY_CLIENT_ID" }) + "\"")
         // the processors in the APK: 64-bit only by default (a 32-bit phone gets its own APK, -PpulseAbi=armeabi-v7a, built as the "32bit" variant of the workflow;
@@ -45,9 +45,8 @@ android {
         // ai: "full" has Pulse AI inside (LiteRT-LM: chat, pictures and speech in one engine); "lite" has neither (the same app, the AI pages say it is not in this build; src/lite has the empty stand-ins)
         create("full") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "true"); buildConfigField("boolean", "SAFE", "false"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
         create("lite") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "false"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
-        // mini: lite without high-risk optional permissions, but root and Shizuku remain available (src/mini/AndroidManifest.xml).
-        // It shares lite's code, including the AI stand-ins in src/lite.
-        create("mini") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "true"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
+        // mini: lite without what banking apps take for malware: accessibility, device admin, SMS, overlay, installing APKs, root and Shizuku (src/mini/AndroidManifest.xml).
+        create("mini") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "true"); buildConfigField("boolean", "ROOT_ALLOWED", "false") }
     }
     // -PnoSms: the lite app without any SMS/MMS permission or receiver (src/nosms overlays the lite manifest)
     if (project.hasProperty("noSms")) sourceSets.getByName("lite").manifest.srcFile("src/nosms/AndroidManifest.xml")
@@ -128,6 +127,8 @@ android {
     packaging { jniLibs { useLegacyPackaging = true; pickFirsts += "**/liblitertlm_jni.so"; excludes += listOf("**/liblitertlm_jni.so", "**/libLiteRt.so", "**/arm64-v8a/libmaplibre.so", "**/libggml-cpu-android_armv8.2_1.so", "**/libmlkit_google_ocr_pipeline.so", "**/libonnxruntime.so", "**/libonnxruntime4j_jni.so") } }
     // ML Kit Translate's native part (6.8 MB packed) is left out of the free builds and downloaded on first use from Pulse's release (CtsLocalTr.Native);
     // the Google Play build keeps it inside (Play does not allow downloaded code)
+    // mini carries no PRoot (a user-space root, which banking scanners look for)
+    androidComponents { onVariants { v -> if (v.productFlavors.any { it.second == "mini" }) listOf("libproot.so", "libproot_loader.so", "libtalloc.so", "libandroid-shmem.so").forEach { v.packaging.jniLibs.excludes.add("**/$it") } } }
     androidComponents { onVariants { v -> if (v.productFlavors.any { it.second == "foss" }) v.packaging.jniLibs.excludes.add("**/libtranslate_jni.so") } }
     // PDFBox's character maps for Chinese, Japanese and Korean fonts (about 2.5 MB): a PDF that uses one of those fonts shows no text from that font in the book reader; every other PDF reads as before.
     // They are assets of pdfbox-android (not Java resources), so they are left out by name with the assets pattern

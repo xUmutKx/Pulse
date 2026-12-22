@@ -13,6 +13,8 @@ private fun p(en: String, tr: String, vararg l: Pair<String, Int>) = AmbientPres
 
 val BuiltInPresets = listOf(
     p("Calm", "Sakin", "rain" to 25, "waves" to 30, "wind" to 15),
+    p("Cat by the fire", "Ateş başında kedi", "purr" to 55, "fire" to 35, "rain" to 20),
+    p("Farm morning", "Çiftlik sabahı", "rooster" to 25, "sheep" to 30, "wind" to 15),
     p("Gentle rain", "Hafif yağmur", "rain" to 40, "damlama" to 20, "wind" to 10),
     p("Seaside", "Sahil", "waves" to 55, "wind" to 20),
     p("Waterfall", "Şelale", "selale" to 40, "orman" to 20, "wind" to 10),

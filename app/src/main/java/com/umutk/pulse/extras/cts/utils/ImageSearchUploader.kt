@@ -53,10 +53,10 @@ object ImageSearchUploader {
      * background dispatcher or accept the small encode cost.
      */
     fun encode(bitmap: Bitmap): EncodedImage {
-        // 1280 px at q85 is plenty for every engine and about half the page the tab has to build (the big page held up the switch between sources)
-        val resized = ImageUtils.resizeBitmap(bitmap, 1280)
+        // 800 px at q78 is enough to read and recognise; anything bigger only made the upload slow
+        val resized = ImageUtils.resizeBitmap(bitmap, 800)
         val outputStream = ByteArrayOutputStream()
-        resized.compress(Bitmap.CompressFormat.JPEG, 85, outputStream)
+        resized.compress(Bitmap.CompressFormat.JPEG, 78, outputStream)
         return EncodedImage(Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP))
     }
 

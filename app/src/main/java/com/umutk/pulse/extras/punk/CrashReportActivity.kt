@@ -96,6 +96,7 @@ class CrashReportActivity : Activity() {
         /** Opens the report screen now; it is also kept on disk, so when Android does not let it open (the store was in the background)
          *  it opens on the next start. */
         fun show(c: Context, label: String, text: String) {
+            if (!com.umutk.pulse.CrashReport.enabled(c)) return
             val now = System.currentTimeMillis()
             if (now - lastShown < 10_000) return // one screen for a burst of errors
             lastShown = now
@@ -106,6 +107,7 @@ class CrashReportActivity : Activity() {
         }
 
         fun showPending(c: Context) {
+            if (!com.umutk.pulse.CrashReport.enabled(c)) return
             val p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val label = p.getString(KEY_LABEL, null) ?: return
             val text = p.getString(KEY_TEXT, null).orEmpty()
