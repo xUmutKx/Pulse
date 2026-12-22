@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.umutk.pulse.extras.aone
 
 import com.umutk.pulse.PCheck

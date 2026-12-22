@@ -211,7 +211,7 @@ internal fun AllScreen() {
                             }
                             if (loading && best == null) RSpin(20.dp) else Tx(money(best?.total ?: 0.0), size = 20, bold = true)
                         }
-                        if (st != null && loading) PProgress(st.progress)
+                        if (st != null && loading) PProgress(null)
                     }
                 }
             }

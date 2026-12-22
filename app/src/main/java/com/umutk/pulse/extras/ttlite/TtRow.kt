@@ -9,7 +9,7 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.rint
+import kotlin.math.round
 import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
@@ -64,7 +64,7 @@ internal class TtRow(val key: String, var name: String) {
             return t.toDoubleOrNull() ?: Double.NaN
         }
 
-        private fun fmt(v: Double) = if (v.isNaN()) "" else if (v == rint(v)) v.toLong().toString() else String.format(Locale.US, "%.2f", v)
+        private fun fmt(v: Double) = if (v.isNaN()) "" else if (v == round(v)) v.toLong().toString() else String.format(Locale.US, "%.2f", v)
         private fun num2(v: Double) = fmt((v * 100).roundToLong() / 100.0)
 
         /** A bare number with its unit: 1 minutes, 2 bytes (or MB), 3 SMS. */

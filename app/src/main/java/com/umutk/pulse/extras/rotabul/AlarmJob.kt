@@ -54,7 +54,7 @@ class AlarmJob : JobService() {
             if (js.allPendingJobs.any { it.id == ID && it.isPeriodic && it.intervalMillis == every }) return
             runCatching {
                 js.schedule(JobInfo.Builder(ID, ComponentName(ctx, AlarmJob::class.java))
-                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(every).setPersisted(c.checkCallingOrSelfPermission(android.Manifest.permission.RECEIVE_BOOT_COMPLETED) == android.content.pm.PackageManager.PERMISSION_GRANTED).build())
+                    .setRequiredNetworkType(JobInfo.NETWORK_TYPE_ANY).setPeriodic(every).setPersisted(ctx.checkCallingOrSelfPermission(android.Manifest.permission.RECEIVE_BOOT_COMPLETED) == android.content.pm.PackageManager.PERMISSION_GRANTED).build())
             }
         }
 
