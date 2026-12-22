@@ -866,6 +866,232 @@
                 <data android:pathPattern=".*\\.pot" />
                 <data android:pathPattern=".*\\.txt" />
             </intent-filter>
+            <!-- text files of any kind, from any app: they open in the text editor -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="text/*" />
+                <data android:scheme="content" android:mimeType="application/json" />
+                <data android:scheme="content" android:mimeType="application/xml" />
+                <data android:scheme="content" android:mimeType="application/x-yaml" />
+                <data android:scheme="content" android:mimeType="application/yaml" />
+                <data android:scheme="content" android:mimeType="application/toml" />
+                <data android:scheme="content" android:mimeType="application/x-sh" />
+                <data android:scheme="content" android:mimeType="application/javascript" />
+                <data android:scheme="content" android:mimeType="application/sql" />
+                <data android:scheme="content" android:mimeType="application/x-subrip" />
+                <data android:scheme="file" android:mimeType="text/*" />
+                <data android:scheme="file" android:mimeType="application/json" />
+                <data android:scheme="file" android:mimeType="application/xml" />
+                <data android:scheme="file" android:mimeType="application/x-yaml" />
+                <data android:scheme="file" android:mimeType="application/yaml" />
+                <data android:scheme="file" android:mimeType="application/toml" />
+                <data android:scheme="file" android:mimeType="application/x-sh" />
+                <data android:scheme="file" android:mimeType="application/javascript" />
+                <data android:scheme="file" android:mimeType="application/sql" />
+                <data android:scheme="file" android:mimeType="application/x-subrip" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.txt" />
+                <data android:pathPattern=".*\\..*\\.txt" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\.markdown" />
+                <data android:pathPattern=".*\\.json" />
+                <data android:pathPattern=".*\\..*\\.json" />
+                <data android:pathPattern=".*\\.jsonc" />
+                <data android:pathPattern=".*\\..*\\.jsonc" />
+                <data android:pathPattern=".*\\.xml" />
+                <data android:pathPattern=".*\\..*\\.xml" />
+                <data android:pathPattern=".*\\.yaml" />
+                <data android:pathPattern=".*\\..*\\.yaml" />
+                <data android:pathPattern=".*\\.yml" />
+                <data android:pathPattern=".*\\..*\\.yml" />
+                <data android:pathPattern=".*\\.toml" />
+                <data android:pathPattern=".*\\..*\\.toml" />
+                <data android:pathPattern=".*\\.ini" />
+                <data android:pathPattern=".*\\..*\\.ini" />
+                <data android:pathPattern=".*\\.cfg" />
+                <data android:pathPattern=".*\\..*\\.cfg" />
+                <data android:pathPattern=".*\\.conf" />
+                <data android:pathPattern=".*\\..*\\.conf" />
+                <data android:pathPattern=".*\\.log" />
+                <data android:pathPattern=".*\\..*\\.log" />
+                <data android:pathPattern=".*\\.csv" />
+                <data android:pathPattern=".*\\..*\\.csv" />
+                <data android:pathPattern=".*\\.tsv" />
+                <data android:pathPattern=".*\\..*\\.tsv" />
+                <data android:pathPattern=".*\\.srt" />
+                <data android:pathPattern=".*\\..*\\.srt" />
+                <data android:pathPattern=".*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\.ass" />
+                <data android:pathPattern=".*\\..*\\.ass" />
+                <data android:pathPattern=".*\\.lrc" />
+                <data android:pathPattern=".*\\..*\\.lrc" />
+                <data android:pathPattern=".*\\.sh" />
+                <data android:pathPattern=".*\\..*\\.sh" />
+                <data android:pathPattern=".*\\.py" />
+                <data android:pathPattern=".*\\..*\\.py" />
+                <data android:pathPattern=".*\\.js" />
+                <data android:pathPattern=".*\\..*\\.js" />
+                <data android:pathPattern=".*\\.ts" />
+                <data android:pathPattern=".*\\..*\\.ts" />
+                <data android:pathPattern=".*\\.kt" />
+                <data android:pathPattern=".*\\..*\\.kt" />
+                <data android:pathPattern=".*\\.kts" />
+                <data android:pathPattern=".*\\..*\\.kts" />
+                <data android:pathPattern=".*\\.java" />
+                <data android:pathPattern=".*\\..*\\.java" />
+                <data android:pathPattern=".*\\.c" />
+                <data android:pathPattern=".*\\..*\\.c" />
+                <data android:pathPattern=".*\\.h" />
+                <data android:pathPattern=".*\\..*\\.h" />
+                <data android:pathPattern=".*\\.cpp" />
+                <data android:pathPattern=".*\\..*\\.cpp" />
+                <data android:pathPattern=".*\\.hpp" />
+                <data android:pathPattern=".*\\..*\\.hpp" />
+                <data android:pathPattern=".*\\.cs" />
+                <data android:pathPattern=".*\\..*\\.cs" />
+                <data android:pathPattern=".*\\.go" />
+                <data android:pathPattern=".*\\..*\\.go" />
+                <data android:pathPattern=".*\\.rs" />
+                <data android:pathPattern=".*\\..*\\.rs" />
+                <data android:pathPattern=".*\\.rb" />
+                <data android:pathPattern=".*\\..*\\.rb" />
+                <data android:pathPattern=".*\\.php" />
+                <data android:pathPattern=".*\\..*\\.php" />
+                <data android:pathPattern=".*\\.lua" />
+                <data android:pathPattern=".*\\..*\\.lua" />
+                <data android:pathPattern=".*\\.sql" />
+                <data android:pathPattern=".*\\..*\\.sql" />
+                <data android:pathPattern=".*\\.css" />
+                <data android:pathPattern=".*\\..*\\.css" />
+                <data android:pathPattern=".*\\.scss" />
+                <data android:pathPattern=".*\\..*\\.scss" />
+                <data android:pathPattern=".*\\.properties" />
+                <data android:pathPattern=".*\\..*\\.properties" />
+                <data android:pathPattern=".*\\.gradle" />
+                <data android:pathPattern=".*\\..*\\.gradle" />
+                <data android:pathPattern=".*\\.env" />
+                <data android:pathPattern=".*\\..*\\.env" />
+                <data android:pathPattern=".*\\.bat" />
+                <data android:pathPattern=".*\\..*\\.bat" />
+                <data android:pathPattern=".*\\.ps1" />
+                <data android:pathPattern=".*\\..*\\.ps1" />
+                <data android:pathPattern=".*\\.nfo" />
+                <data android:pathPattern=".*\\..*\\.nfo" />
+                <data android:pathPattern=".*\\.rst" />
+                <data android:pathPattern=".*\\..*\\.rst" />
+                <data android:pathPattern=".*\\.tex" />
+                <data android:pathPattern=".*\\..*\\.tex" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="file" android:host="*" android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.txt" />
+                <data android:pathPattern=".*\\..*\\.txt" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\.markdown" />
+                <data android:pathPattern=".*\\.json" />
+                <data android:pathPattern=".*\\..*\\.json" />
+                <data android:pathPattern=".*\\.jsonc" />
+                <data android:pathPattern=".*\\..*\\.jsonc" />
+                <data android:pathPattern=".*\\.xml" />
+                <data android:pathPattern=".*\\..*\\.xml" />
+                <data android:pathPattern=".*\\.yaml" />
+                <data android:pathPattern=".*\\..*\\.yaml" />
+                <data android:pathPattern=".*\\.yml" />
+                <data android:pathPattern=".*\\..*\\.yml" />
+                <data android:pathPattern=".*\\.toml" />
+                <data android:pathPattern=".*\\..*\\.toml" />
+                <data android:pathPattern=".*\\.ini" />
+                <data android:pathPattern=".*\\..*\\.ini" />
+                <data android:pathPattern=".*\\.cfg" />
+                <data android:pathPattern=".*\\..*\\.cfg" />
+                <data android:pathPattern=".*\\.conf" />
+                <data android:pathPattern=".*\\..*\\.conf" />
+                <data android:pathPattern=".*\\.log" />
+                <data android:pathPattern=".*\\..*\\.log" />
+                <data android:pathPattern=".*\\.csv" />
+                <data android:pathPattern=".*\\..*\\.csv" />
+                <data android:pathPattern=".*\\.tsv" />
+                <data android:pathPattern=".*\\..*\\.tsv" />
+                <data android:pathPattern=".*\\.srt" />
+                <data android:pathPattern=".*\\..*\\.srt" />
+                <data android:pathPattern=".*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\.ass" />
+                <data android:pathPattern=".*\\..*\\.ass" />
+                <data android:pathPattern=".*\\.lrc" />
+                <data android:pathPattern=".*\\..*\\.lrc" />
+                <data android:pathPattern=".*\\.sh" />
+                <data android:pathPattern=".*\\..*\\.sh" />
+                <data android:pathPattern=".*\\.py" />
+                <data android:pathPattern=".*\\..*\\.py" />
+                <data android:pathPattern=".*\\.js" />
+                <data android:pathPattern=".*\\..*\\.js" />
+                <data android:pathPattern=".*\\.ts" />
+                <data android:pathPattern=".*\\..*\\.ts" />
+                <data android:pathPattern=".*\\.kt" />
+                <data android:pathPattern=".*\\..*\\.kt" />
+                <data android:pathPattern=".*\\.kts" />
+                <data android:pathPattern=".*\\..*\\.kts" />
+                <data android:pathPattern=".*\\.java" />
+                <data android:pathPattern=".*\\..*\\.java" />
+                <data android:pathPattern=".*\\.c" />
+                <data android:pathPattern=".*\\..*\\.c" />
+                <data android:pathPattern=".*\\.h" />
+                <data android:pathPattern=".*\\..*\\.h" />
+                <data android:pathPattern=".*\\.cpp" />
+                <data android:pathPattern=".*\\..*\\.cpp" />
+                <data android:pathPattern=".*\\.hpp" />
+                <data android:pathPattern=".*\\..*\\.hpp" />
+                <data android:pathPattern=".*\\.cs" />
+                <data android:pathPattern=".*\\..*\\.cs" />
+                <data android:pathPattern=".*\\.go" />
+                <data android:pathPattern=".*\\..*\\.go" />
+                <data android:pathPattern=".*\\.rs" />
+                <data android:pathPattern=".*\\..*\\.rs" />
+                <data android:pathPattern=".*\\.rb" />
+                <data android:pathPattern=".*\\..*\\.rb" />
+                <data android:pathPattern=".*\\.php" />
+                <data android:pathPattern=".*\\..*\\.php" />
+                <data android:pathPattern=".*\\.lua" />
+                <data android:pathPattern=".*\\..*\\.lua" />
+                <data android:pathPattern=".*\\.sql" />
+                <data android:pathPattern=".*\\..*\\.sql" />
+                <data android:pathPattern=".*\\.css" />
+                <data android:pathPattern=".*\\..*\\.css" />
+                <data android:pathPattern=".*\\.scss" />
+                <data android:pathPattern=".*\\..*\\.scss" />
+                <data android:pathPattern=".*\\.properties" />
+                <data android:pathPattern=".*\\..*\\.properties" />
+                <data android:pathPattern=".*\\.gradle" />
+                <data android:pathPattern=".*\\..*\\.gradle" />
+                <data android:pathPattern=".*\\.env" />
+                <data android:pathPattern=".*\\..*\\.env" />
+                <data android:pathPattern=".*\\.bat" />
+                <data android:pathPattern=".*\\..*\\.bat" />
+                <data android:pathPattern=".*\\.ps1" />
+                <data android:pathPattern=".*\\..*\\.ps1" />
+                <data android:pathPattern=".*\\.nfo" />
+                <data android:pathPattern=".*\\..*\\.nfo" />
+                <data android:pathPattern=".*\\.rst" />
+                <data android:pathPattern=".*\\..*\\.rst" />
+                <data android:pathPattern=".*\\.tex" />
+                <data android:pathPattern=".*\\..*\\.tex" />
+            </intent-filter>
         </activity>
         <!-- lets a finished download be opened or installed from its notification and the Downloads page -->
         <provider android:name=".OfficeRecentProvider" android:authorities="${applicationId}.office.recent" android:exported="false" />

@@ -49,6 +49,10 @@ fun ofWriteText(f: File, text: String, read: com.umutk.pulse.features.FileDecode
 
 fun ofIsText(f: File) = f.extension.lowercase() in OF_TEXT_EXTS || f.extension.lowercase() in setOf("kt", "kts", "java", "py", "sh", "properties", "yaml", "cfg", "gradle", "htm", "xhtml", "vcf", "ics", "eml", "gpx", "kml", "sql", "css", "scss", "tsv", "conf", "bat", "cmd", "js", "mjs", "ts", "tsx", "jsx", "c", "h", "cpp", "hpp", "cs", "go", "rs", "rb", "php", "lua", "swift", "toml", "env", "gitignore", "csv", "svg", "rst", "tex", "pro", "cfg", "inf", "reg", "ps1", "vbs", "smali", "wgsl", "glsl")
 
+/** The types that are text whatever the file is called. */
+fun ofTextMime(m: String) = (m.startsWith("text/") && m != "text/csv" && m != "text/comma-separated-values" && m != "text/rtf") ||
+    m in setOf("application/json", "application/xml", "application/x-yaml", "application/yaml", "application/toml", "application/x-sh", "application/javascript", "application/sql", "application/x-subrip")
+
 fun ofCreateText(ext: String, base: String): File {
     val dir = OfficePrefs.folder.apply { mkdirs() }
     val clean = base.trim().ifEmpty { "Note" }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
@@ -73,8 +77,10 @@ class OfficeTextActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         Cfg.load(this); Opt.load(this); OfficePrefs.load(this)
         val f = intent.getStringExtra("path")?.let { File(it) }
-        if (f == null || !f.exists()) { finish(); return }
-        OfficePrefs.addRecent(this, Uri.fromFile(f).toString(), f.name, OfKind.WORD)
+        if (f == null || !f.exists()) { Toast.makeText(this, tr("Could not open the file", "Dosya açılamadı"), Toast.LENGTH_LONG).show(); finish(); return }
+        // where the text came from, when this is a copy of another app's file
+        val source = intent.data
+        if (source == null) OfficePrefs.addRecent(this, Uri.fromFile(f).toString(), f.name, OfKind.WORD)
         val read = com.umutk.pulse.features.FileDecode.read(f, Long.MAX_VALUE)
         val first = read?.text ?: ""
         setContent {
@@ -83,7 +89,13 @@ class OfficeTextActivity : ComponentActivity() {
                 var saved by remember { mutableStateOf(first) }
                 var saveAs by remember { mutableStateOf(false) }
                 var txtSave by remember { mutableStateOf(false) }
-                fun save() { runCatching { ofWriteText(f, text, read) }.onSuccess { out -> saved = text; Toast.makeText(this, if (out != f) tr("Saved as ${out.name}", "${out.name} olarak kaydedildi") else tr("Saved", "Kaydedildi"), Toast.LENGTH_SHORT).show() }.onFailure { Toast.makeText(this, "Could not save: ${it.message}", Toast.LENGTH_LONG).show() } }
+                // the copy is written back to the other app's file; one that may only be read is kept in Pulse's documents folder instead
+                fun giveBack(out: File) {
+                    val src = source ?: return
+                    if (runCatching { contentResolver.openOutputStream(src, "wt")!!.use { o -> out.inputStream().use { it.copyTo(o) } } }.isSuccess) return
+                    runCatching { val keep = File(OfficePrefs.folder.apply { mkdirs() }, out.name); out.copyTo(keep, true); Toast.makeText(this, tr("Read only there: saved to ${keep.path}", "Orada salt okunur: ${keep.path} konumuna kaydedildi"), Toast.LENGTH_LONG).show() }
+                }
+                fun save() { runCatching { ofWriteText(f, text, read).also { giveBack(it) } }.onSuccess { out -> saved = text; Toast.makeText(this, if (out != f) tr("Saved as ${out.name}", "${out.name} olarak kaydedildi") else tr("Saved", "Kaydedildi"), Toast.LENGTH_SHORT).show() }.onFailure { Toast.makeText(this, "Could not save: ${it.message}", Toast.LENGTH_LONG).show() } }
                 BackHandler { if (text != saved) save(); finish() }
                 val base = ofResolveId("app").removeSuffix("d")
                 // AMOLED black for the text editor, kept for every file (View > Black in Notepad, the moon button in the plain editor)

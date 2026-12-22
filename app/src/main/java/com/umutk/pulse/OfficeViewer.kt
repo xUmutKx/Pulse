@@ -109,6 +109,23 @@ class OfficeViewActivity : ComponentActivity() {
         }
     }
 
+    /** Opens [uri] in the text editor: a file that can be read is edited where it is; anything else is edited in a copy that is written back to where it came from. */
+    private fun openAsText(uri: Uri) {
+        val own = uri.takeIf { it.scheme == "file" }?.path?.let { File(it) }?.takeIf { it.canRead() }
+        val f = own ?: runCatching {
+            val dir = File(cacheDir, "opened/" + System.currentTimeMillis()).apply { mkdirs() }
+            File(dir, name.replace('/', '_').ifBlank { "text.txt" }).also { out ->
+                contentResolver.openInputStream(uri)!!.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
+            }
+        }.getOrNull()
+        if (f == null || f.length() > 8_000_000L) {
+            Toast.makeText(this, tr("Could not open $name", "$name açılamadı"), Toast.LENGTH_LONG).show(); finish(); return
+        }
+        val i = Intent(this, OfficeTextActivity::class.java).putExtra("path", f.path).putExtra("look", "material")
+        if (own == null) i.setData(uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or (intent.flags and Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
+        runCatching { startActivity(i) }; finish()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -129,6 +146,10 @@ class OfficeViewActivity : ComponentActivity() {
         srcUri = uri
         if (uri.scheme == "file") srcFile = uri.path?.let { File(it) }
         name = nameOf(uri)
+        // a text file (from another app too) goes to the text editor, not the page viewer
+        val type = (intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull()).orEmpty()
+        val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext != "csv" && ext != "tsv" && ext !in OF_EXTS && (ofIsText(File(name)) || ofTextMime(type))) { openAsText(uri); return }
         kind = ofKindOf(name, intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull())
         val k = kind
         if (k == null) { err = "Unsupported file type: $name"; kind = OfKind.WORD }
