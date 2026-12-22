@@ -73,7 +73,7 @@ android {
         // what an app does not use stays out of its APK: the assets and the native libraries of the other apps (the packs a look or an app needs are downloaded when it is used)
         val assetOwners = mapOf("boxshelf" to listOf<String>(), "cases" to listOf("gamehub"), "mega" to listOf("gamehub"), "megacovers" to listOf("gamehub"), "kb" to listOf("keyboard"), "kbd" to listOf("keyboard"),
             "artcraft" to listOf<String>(), "textmate" to listOf("code", "files"), "wmskins" to listOf("music"), "skins" to listOf("music"), "photoai" to listOf("photos"),
-            "debloat" to listOf("core", "launcher"), "guide" to listOf("core", "launcher"))
+            "debloat" to listOf("core", "launcher"), "guide" to listOf("core", "launcher"), "map3d" to listOf("maps", "core"))
         // (tom_roush: PDFBox's fonts and character maps, 4.6 MB, only for the apps that read PDFs)
         val skipAssets = assetOwners.filter { pulseApp !in it.value }.keys + (if (pulseApp in setOf("ebook", "office", "files", "core", "launcher")) emptySet() else setOf("tom_roush"))
             // BlackOut's LSPosed / Vector entry: only Pulse itself and the BlackOut app are modules (the xposed meta-data is removed in src/standalone/<id>, see scripts/gen_standalone.py)

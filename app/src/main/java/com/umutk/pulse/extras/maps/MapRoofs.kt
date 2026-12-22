@@ -46,7 +46,24 @@ object MapRoofs {
     /** A place of worship on the map: where it is and what it is ("mosque" or "church"). */
     private class Holy(val lon: Double, val lat: Double, val kind: String, val name: String = "") { var used = false }
 
-    suspend fun update(s: Style, area: LatLngBounds, night: Boolean) {
+    /** Places of worship (14 m round) and castles (40 m) in view as lon, lat, metres: their buildings keep their own look. */
+    @Volatile var sacred: List<DoubleArray> = emptyList(); private set
+
+    /** The polygons of the buildings within 80 m of a place in [holy], each on its own (the tiles put all buildings of a height in one shape). */
+    private fun beside(feats: List<org.maplibre.geojson.Feature>, holy: List<Holy>): List<String> {
+        val out = ArrayList<String>()
+        for (f in feats) for (poly in MapCustom3d.polygons(f)) {
+            val p0 = poly.firstOrNull()?.firstOrNull() ?: continue
+            val kx = cos(Math.toRadians(p0.latitude())) * 111320.0
+            if (holy.none { abs(it.lat - p0.latitude()) * 110540 < 80 && abs(it.lon - p0.longitude()) * kx < 80 }) continue
+            out += JSONObject().put("properties", JSONObject().put("render_height", MapCustom3d.metres(f, "render_height", 5.0).let { if (it <= 0) 5.0 else it }).put("render_min_height", MapCustom3d.metres(f, "render_min_height", 0.0)))
+                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().apply { poly.forEach { r -> put(JSONArray().apply { r.forEach { put(JSONArray().put(it.longitude()).put(it.latitude())) } }) } })).toString()
+        }
+        return out
+    }
+
+    /** [city]: Pulse draws all the buildings itself (see [MapCustom3d]), only the mosques, churches and castles are left for here. */
+    suspend fun update(s: Style, area: LatLngBounds, night: Boolean, city: Boolean) {
         val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
         val feats = runCatching { vs.querySourceFeatures(arrayOf("building"), null) }.getOrDefault(emptyList())
         // the mosques and churches among the places (by name: "Camii", "Mescit", "Kilise", "Church"...), to give their buildings domes,
@@ -75,14 +92,16 @@ object MapRoofs {
                 }
                 Holy(pt.longitude(), pt.latitude(), kind, n)
             }
-            build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night, holy + castles)
+            val places = holy + castles
+            sacred = places.map { doubleArrayOf(it.lon, it.lat, if (it.kind == "castle") 40.0 else 14.0) }
+            if (city) build(beside(feats, places), area, night, places, true) else build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night, places)
         }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json)
     }
 
     private fun hex(c: Int) = String.format("#%06X", 0xFFFFFF and c)
 
-    private fun build(raw: List<String>, area: LatLngBounds, night: Boolean, holy: List<Holy> = emptyList()): String {
+    private fun build(raw: List<String>, area: LatLngBounds, night: Boolean, holy: List<Holy> = emptyList(), only: Boolean = false): String {
         val out = JSONArray(); val seen = HashSet<String>()
         // nearest the middle of the view first, and the mosques and churches before all: the roof budget was used up by the first
         // buildings the tiles happened to list, so most of the street (and the mosque's dome) had no roof at all
@@ -113,8 +132,6 @@ object MapRoofs {
             val id = f.opt("id")?.toString() ?: (pr.optString("osm_id").ifBlank { ring.optJSONArray(0)?.toString().orEmpty() })
             if (!seen.add(id)) continue
             val hash = (id.hashCode() and 0x7fffffff)
-            // the person's own model stands on this building: no stock roof over it
-            if (Map3d.takes(hash, h)) continue
             val lon0 = ring.getJSONArray(0).getDouble(0); val lat0 = ring.getJSONArray(0).getDouble(1)
             if (lat0 !in area.latitudeSouth..area.latitudeNorth || lon0 !in area.longitudeWest..area.longitudeEast) continue
             val kx = cos(Math.toRadians(lat0)) * 111320.0; val ky = 110540.0
@@ -127,6 +144,7 @@ object MapRoofs {
             done++
             if (sacred != null && sacred.kind == "castle") { castleBuilding(out, pts, lon0, lat0, kx, ky, h, night); continue }
             if (sacred != null) { sacred.used = true; holyBuilding(out, sacred.kind, pts, lon0, lat0, kx, ky, h, night, hash, sacred.name); continue }
+            if (only) continue
             // a fifth keep their flat roof (offices, shops and flat-roof blocks): an apartment block's roof gets its stair and lift
             // house, water tanks and a parapet; a low one stays bare
             val flat = hash % 8 == 0

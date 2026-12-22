@@ -522,8 +522,9 @@ private fun MapsHubBody(back: () -> Unit) {
             runCatching { MapProps.update(s, bounds, night || black) }
             delay(16)
             if (moving[0]) return@LaunchedEffect
-            runCatching { MapRoofs.update(s, bounds, night || black) }
-            runCatching { MapCustom3d.update(s, bounds, night || black) }
+            val city = cam.zoom >= 16.0
+            runCatching { MapRoofs.update(s, bounds, night || black, city) }
+            if (city) runCatching { MapCustom3d.update(s, ctx, t ?: bounds.center, night || black) } else MapCustom3d.clear(s)
             if (t != null) { built[0] = t.latitude; built[1] = t.longitude; built[2] = cam.zoom; builtOn[0] = s }
         }
         if (!life) { MapLife.clear(s); return@LaunchedEffect }
@@ -1612,7 +1613,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("city", tr("Borders", "Sınırlar"), cityLayer, T.accent, T.text, T.sub, m) { cityLayer = !cityLayer; save() } },
                     { m -> MapTile("lights", tr("City lights", "Işıklar"), night, T.accent, T.text, T.sub, m) { night = !night; save() } },
                     { m -> MapTile("life", tr("Life", "Canlılar"), life, T.accent, T.text, T.sub, m) { life = !life; save() } },
-                    { m -> MapTile("cube", tr("3D models", "3D modeller"), Map3d.models.isNotEmpty(), T.accent, T.text, T.sub, m) { m3Studio = true } },
+                    { m -> MapTile("cube", tr("3D models", "3D modeller"), true, T.accent, T.text, T.sub, m) { m3Studio = true } },
                     { m -> MapTile("brick", tr("Textures", "Dokular"), facades, T.accent, T.text, T.sub, m) { facades = !facades; save() } },
                     { m -> MapTile("amoled", tr("Black ground", "Siyah zemin"), amoled, T.accent, T.text, T.sub, m) { amoled = !amoled; save() } },
                     { m -> MapTile("flat", tr("Hills", "Tepeler"), terrain, T.accent, T.text, T.sub, m) { terrain = !terrain; save() } },

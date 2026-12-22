@@ -1,0 +1,551 @@
+package com.umutk.pulse.extras.maps
+
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+import kotlin.math.roundToLong
+import kotlin.math.sin
+
+/** One building as the map gives it: its outline (and yards) as lon, lat, lon, lat..., and its heights. [outline] marks one whose parts are given too. */
+internal class RawBuilding(val ring: DoubleArray, val holes: List<DoubleArray>, val height: Double, val min: Double, val outline: Boolean)
+
+/** A building in metres round the middle of the view, with what the plan found out about it. */
+internal class CityBuilding(val pts: Array<DoubleArray>, val holes: List<Array<DoubleArray>>, val h0: Double, val min: Double, val hash: Int) {
+    var h = h0
+    val known = abs(h0 - 5.0) > .01
+    val area = abs(ringArea(pts))
+    val cx: Double; val cy: Double
+    val ang: Double; val ca: Double; val sa: Double
+    val u0: Double; val u1: Double; val v0: Double; val v1: Double
+    /** Sides of its box that touch a neighbour: 1 the v0 side, 2 u1, 4 v1, 8 u0. */
+    var touch = 0
+    var part = false
+    var holy = false
+    var kind = ""
+    var taken = false
+    val len get() = u1 - u0
+    val wid get() = v1 - v0
+    val fill get() = if (len * wid > 1) area / (len * wid) else 0.0
+    val dist get() = hypot(cx, cy)
+
+    init {
+        var a2 = 0.0; var sx = 0.0; var sy = 0.0
+        for (i in pts.indices) { val p = pts[i]; val q = pts[(i + 1) % pts.size]; val k = p[0] * q[1] - q[0] * p[1]; a2 += k; sx += (p[0] + q[0]) * k; sy += (p[1] + q[1]) * k }
+        if (abs(a2) > 1e-6) { cx = sx / (3 * a2); cy = sy / (3 * a2) } else { cx = pts.sumOf { it[0] } / pts.size; cy = pts.sumOf { it[1] } / pts.size }
+        // the box that fits tightest, turned along one of the building's own walls
+        var best = Double.MAX_VALUE; var bAng = 0.0; val box = DoubleArray(4)
+        for (i in pts.indices) {
+            val p = pts[i]; val q = pts[(i + 1) % pts.size]
+            if (hypot(q[0] - p[0], q[1] - p[1]) < 1.0) continue
+            val a = atan2(q[1] - p[1], q[0] - p[0]); val c = cos(a); val s = sin(a)
+            var ua = 1e9; var ub = -1e9; var va = 1e9; var vb = -1e9
+            for (r in pts) { val u = r[0] * c + r[1] * s; val v = -r[0] * s + r[1] * c; if (u < ua) ua = u; if (u > ub) ub = u; if (v < va) va = v; if (v > vb) vb = v }
+            val ar = (ub - ua) * (vb - va)
+            if (ar < best - .01) { best = ar; bAng = a; box[0] = ua; box[1] = ub; box[2] = va; box[3] = vb }
+        }
+        ang = bAng; ca = cos(bAng); sa = sin(bAng); u0 = box[0]; u1 = box[1]; v0 = box[2]; v1 = box[3]
+    }
+
+    fun has(x: Double, y: Double) = inRing(x, y, pts) && holes.none { inRing(x, y, it) }
+    fun x(u: Double, v: Double) = u * ca - v * sa
+    fun y(u: Double, v: Double) = u * sa + v * ca
+
+    companion object {
+        fun ringArea(p: Array<DoubleArray>): Double { var a = 0.0; for (i in p.indices) { val q = p[(i + 1) % p.size]; a += p[i][0] * q[1] - q[0] * p[i][1] }; return a / 2 }
+        fun inRing(x: Double, y: Double, p: Array<DoubleArray>): Boolean {
+            var c = false; var j = p.size - 1
+            for (i in p.indices) { val a = p[i]; val b = p[j]; if ((a[1] > y) != (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; j = i }
+            return c
+        }
+    }
+}
+
+/**
+ * What stands where in the 3D city close up. The map's data groups all buildings of one height into a single shape and, in Türkiye, knows the
+ * height of about one in ten; here every building is taken on its own, and
+ * - a quarter keeps one style: each model is chosen from the few of its neighbourhood, and close neighbours are often alike;
+ * - a building that touches its neighbours gets a front made for a row, turned to the street, with blind walls between;
+ * - a height nobody recorded is guessed from the known ones around and how tightly the place is built; single houses only stand where it is open;
+ * - a shopping centre or a hall keeps its own outline and gets a life on its roof: pitches, parked cars, a pool, gardens, a café, people;
+ * - cars are parked along the small streets.
+ * No Android in here, so it can be tried on real map data on a computer.
+ */
+internal class CityPlan(private val lon0: Double, private val lat0: Double, private val night: Boolean, private val patterns: Boolean) {
+    private val kx = cos(Math.toRadians(lat0)) * 111320.0
+    private val ky = 110540.0
+    val all = ArrayList<CityBuilding>()
+    private val grid = HashMap<Long, ArrayList<CityBuilding>>()
+    private val main = StringBuilder(); private val walls = StringBuilder()
+    var shapes = 0; private set
+    var models = 0; private set
+    var cars = 0; private set
+
+    fun xOf(lon: Double) = (lon - lon0) * kx
+    fun yOf(lat: Double) = (lat - lat0) * ky
+    fun lonOf(x: Double) = lon0 + x / kx
+    fun latOf(y: Double) = lat0 + y / ky
+    private fun key(x: Double, y: Double) = (floor(x / CELL).toLong() shl 32) xor (floor(y / CELL).toLong() and 0xffffffffL)
+    private fun at(x: Double, y: Double): CityBuilding? = grid[key(x, y)]?.firstOrNull { it.has(x, y) }
+
+    // ---------------------------------------------------------------- the buildings
+
+    /** Takes the buildings within [reach] metres, nearest first, [most] of them; [holy] are places of worship and castles (x, y, radius), which keep their own look. */
+    fun read(raw: List<RawBuilding>, reach: Double, most: Int, holy: List<DoubleArray>) {
+        val outlines = ArrayList<CityBuilding>(); val list = ArrayList<CityBuilding>()
+        for (r in raw) {
+            val n = r.ring.size / 2
+            if (n < 4) continue
+            val fx = xOf(r.ring[0]); val fy = yOf(r.ring[1])
+            if (abs(fx) > reach + 200 || abs(fy) > reach + 200) continue
+            val b = CityBuilding(metres(r.ring) ?: continue, r.holes.mapNotNull { metres(it) }, if (r.height <= 0) 5.0 else r.height, maxOf(0.0, r.min), hashOf(r.ring))
+            if (b.area < 6 || b.dist > reach) continue
+            if (r.outline) outlines += b else list += b
+        }
+        // tiles overlap at their edges: the same building comes twice, sometimes cut; the largest piece stays
+        list.sortByDescending { it.area }
+        val seen = HashSet<String>()
+        for (b in list) {
+            b.part = b.min > .5 || outlines.any { it.has(b.cx, b.cy) }
+            // a part that stands wholly inside another shape only flickers through its walls
+            if (grid[key(b.cx, b.cy)]?.any { it.min <= b.min + .1 && it.h0 >= b.h0 - .1 && it.has(b.cx, b.cy) } == true) continue
+            if (b.part) { if (!seen.add("${(b.cx / 2).roundToInt()} ${(b.cy / 2).roundToInt()} ${(b.area / 5).roundToInt()} ${b.h0} ${b.min}")) continue }
+            else if (grid[key(b.cx, b.cy)]?.any { !it.part && it.has(b.cx, b.cy) } == true) continue
+            all += b; put(b)
+        }
+        all.sortBy { it.dist }
+        while (all.size > most) all.removeAt(all.size - 1)
+        grid.clear(); all.forEach { put(it) }
+        for (b in all) b.holy = holy.any { hypot(it[0] - b.cx, it[1] - b.cy) < it[2] || b.has(it[0], it[1]) }
+        study()
+    }
+
+    private fun put(b: CityBuilding) {
+        val xs = b.pts.minOf { it[0] }..b.pts.maxOf { it[0] }; val ys = b.pts.minOf { it[1] }..b.pts.maxOf { it[1] }
+        var x = floor(xs.start / CELL)
+        while (x * CELL <= xs.endInclusive) {
+            var y = floor(ys.start / CELL)
+            while (y * CELL <= ys.endInclusive) { grid.getOrPut(key(x * CELL + 1, y * CELL + 1)) { ArrayList(6) }.add(b); y++ }
+            x++
+        }
+    }
+
+    private fun metres(r: DoubleArray): Array<DoubleArray>? {
+        val out = ArrayList<DoubleArray>(r.size / 2)
+        for (i in 0 until r.size / 2) {
+            val x = xOf(r[i * 2]); val y = yOf(r[i * 2 + 1])
+            if (out.isEmpty() || abs(out.last()[0] - x) > .05 || abs(out.last()[1] - y) > .05) out += doubleArrayOf(x, y)
+        }
+        if (out.size > 1 && abs(out.first()[0] - out.last()[0]) < .05 && abs(out.first()[1] - out.last()[1]) < .05) out.removeAt(out.size - 1)
+        return if (out.size < 3) null else out.toTypedArray()
+    }
+
+    /** The same building has the same number at every visit (its place, to about two metres). */
+    private fun hashOf(r: DoubleArray): Int {
+        var x = 0.0; var y = 0.0; val n = r.size / 2
+        for (i in 0 until n) { x += r[i * 2]; y += r[i * 2 + 1] }
+        return mix((x / n * 5e4).roundToLong().toInt(), (y / n * 5e4).roundToLong().toInt())
+    }
+
+    private fun study() {
+        // how much of the ground is built on, and the heights that are known, by squares of 100 and 300 metres
+        val built = HashMap<Long, Double>(); val tall = HashMap<Long, ArrayList<Double>>()
+        fun k(x: Double, y: Double, s: Double, i: Int = 0, j: Int = 0) = ((floor(x / s).toLong() + i) shl 32) xor ((floor(y / s).toLong() + j) and 0xffffffffL)
+        for (b in all) if (!b.part) {
+            built[k(b.cx, b.cy, 100.0)] = (built[k(b.cx, b.cy, 100.0)] ?: 0.0) + b.area
+            if (b.known && b.h0 >= 7 && b.h0 < 40) tall.getOrPut(k(b.cx, b.cy, 300.0)) { ArrayList() }.add(b.h0)
+        }
+        for (b in all) {
+            if (b.part || b.holy) continue
+            // the neighbours: a side is shared when two of three points just outside it lie in another building
+            val n = 3
+            for (side in 0 until 4) {
+                var hit = 0
+                for (i in 1..n) {
+                    val t = i / (n + 1.0); val o = 1.0
+                    val u = when (side) { 0, 2 -> b.u0 + b.len * t; 1 -> b.u1 + o; else -> b.u0 - o }
+                    val v = when (side) { 1, 3 -> b.v0 + b.wid * t; 0 -> b.v0 - o; else -> b.v1 + o }
+                    val o2 = at(b.x(u, v), b.y(u, v)); if (o2 != null && o2 !== b) hit++
+                }
+                if (hit >= 2) b.touch = b.touch or (1 shl side)
+            }
+            var sum = 0.0; val near = ArrayList<Double>()
+            for (i in -1..1) for (j in -1..1) { sum += built[k(b.cx, b.cy, 100.0, i, j)] ?: 0.0; tall[k(b.cx, b.cy, 300.0, i, j)]?.let { near += it } }
+            val share = sum / 90000.0
+            val small = b.area < 45 || minOf(b.len, b.wid) < 6.0
+            val alone = b.touch == 0 && share < .16
+            val house = alone && !small && b.area < 230 && b.h0 <= 8.5 && b.len / b.wid < 2.6
+            if (!b.known) b.h = when {
+                small -> 3.2
+                house -> 5.8 + (b.hash % 3) * .4
+                b.area > 1400 -> 9.0 + b.hash % 4
+                else -> {
+                    val mid = if (near.size >= 4) near.sorted()[near.size / 2] / 3.4 else 2.6 + share * 6
+                    val floors = (mid.roundToInt() + intArrayOf(-1, 0, 0, 0, 1)[(b.hash / 5) % 5]).coerceIn(3, if (b.area < 90) 5 else 7)
+                    floors * 3.1 + .5
+                }
+            }
+            val front = minOf(b.len, b.wid)
+            b.kind = when {
+                small -> ""
+                b.h >= 34 && front >= 9 && b.fill > .6 -> "tower"
+                b.area > 1400 && b.h < 40 || b.area > 700 && b.fill < .7 && b.h < 14 -> "big"
+                b.fill < (if (b.touch != 0) .84 else .74) -> ""
+                house -> "house"
+                else -> "flat"      // the front decides between a small block, a big one and a row, see [place]
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- the models
+
+    private fun mix(a: Int, b: Int): Int { var h = a * 73856093 xor b * 19349663; h = h xor (h ushr 13); h *= 1274126177; return (h xor (h ushr 16)) and 0x7fffffff }
+
+    /** The quarter a place belongs to: patches of about 250 m with uneven borders, the same at every visit. */
+    private fun quarter(x: Double, y: Double): Int {
+        val gx = lonOf(x) / .003; val gy = latOf(y) / .0023
+        val ix = floor(gx).toInt(); val iy = floor(gy).toInt(); var best = 1e9; var id = 0
+        for (i in -1..1) for (j in -1..1) {
+            val h = mix(ix + i, iy + j)
+            val d = hypot(ix + i + (h % 97) / 97.0 - gx, iy + j + (h / 97 % 89) / 89.0 - gy)
+            if (d < best) { best = d; id = h }
+        }
+        return id
+    }
+
+    /** The model for [b]: a few of the quarter's style, and most often the same one as next door. */
+    private fun choose(b: CityBuilding, kind: String, stock: Map<String, Map<String, List<Map3d.Model>>>, own: List<Map3d.Model>, inRow: Boolean): Map3d.Model? {
+        if (own.isNotEmpty() && ((b.hash / 11) % 100 < 35 || stock[kind].isNullOrEmpty())) return own[(b.hash / 1103) % own.size]
+        val groups = stock[kind] ?: return null
+        val q = quarter(b.cx, b.cy)
+        val want = when (kind) {
+            "house" -> HOUSES[q % HOUSES.size].let { if (b.hash % 23 == 0) "odd" else it }
+            "tower" -> if (inRow) listOf("home", "glass", "dark")[(q + b.hash % 2) % 3] else listOf("glass", "classic", "dark", "home", "icon")[(q + b.hash % 3) % 5]
+            "block" -> if (b.touch == 0 && b.area > 450 && b.hash % 5 == 0) "shape" else STYLES[q % STYLES.size]
+            else -> STYLES[q % STYLES.size]
+        }.let { w -> if (kind != "tower" && w != "shape" && b.hash % 9 == 4) STYLES[(q / 5 + b.hash / 9) % STYLES.size] else w }   // now and then one of another time
+        val l = groups[want] ?: groups.values.firstOrNull() ?: return null
+        val few = if (kind == "tower" || want == "shape") l.size else minOf(5, l.size)
+        val pocket = mix(floor(lonOf(b.cx) / .0006).toInt(), floor(latOf(b.cy) / .00046).toInt())
+        val i = if (b.hash % 10 < 4) pocket % few else b.hash / 10 % few
+        return l[(q / 7 + i) % l.size]
+    }
+
+    /**
+     * Puts the models down, nearest first, until [budget] pieces are drawn. [roads] are street pieces (x, y, x, y) the fronts look at;
+     * [density] says for how many of a kind in a hundred.
+     */
+    fun place(stock: Map<String, Map<String, List<Map3d.Model>>>, own: (String) -> List<Map3d.Model>, density: (String) -> Int, roads: List<DoubleArray>, budget: Int) {
+        for (b in all) {
+            if (shapes > budget) break
+            if (b.kind == "" || b.kind == "big") continue
+            // the street side: the open side of the box that lies nearest a street
+            var turn = 0; var bd = 1e9
+            for (s in 0 until 4) {
+                if (b.touch and (1 shl s) != 0) continue
+                val u = when (s) { 1 -> b.u1 + 3; 3 -> b.u0 - 3; else -> (b.u0 + b.u1) / 2 }; val v = when (s) { 0 -> b.v0 - 3; 2 -> b.v1 + 3; else -> (b.v0 + b.v1) / 2 }
+                val x = b.x(u, v); val y = b.y(u, v)
+                var d = 60.0; for (r in roads) { if (abs(r[0] - x) > 90 || abs(r[1] - y) > 90) continue; d = minOf(d, away(x, y, r)) }
+                // a free long side is the likelier front where no street tells
+                val w = d + (if ((s % 2 == 0) == (b.len >= b.wid)) 0.0 else 4.0)
+                if (w < bd) { bd = w; turn = s }
+            }
+            val front = if (turn % 2 == 0) b.len else b.wid; val deep = if (turn % 2 == 0) b.wid else b.len
+            val left = b.touch and (1 shl ((turn + 3) % 4)) != 0; val right = b.touch and (1 shl ((turn + 1) % 4)) != 0
+            val kind = when {
+                b.kind != "flat" -> b.kind
+                (left || right) && front < 13.5 -> "row"
+                b.h >= 15 && front >= 13 && deep >= 9 || b.area > 380 -> "block"
+                else -> "flat"
+            }
+            if (Map3d.enabled[kind] == false || (b.hash / 7) % 100 >= density(kind)) continue
+            // a long building is several doors side by side, not one stretched picture
+            val ideal = when (kind) { "tower" -> if (front > deep * 1.9) maxOf(deep * 1.2, 20.0) else 1e9; "row" -> 8.0; "flat" -> 15.0; "block" -> 25.0; else -> 1e9 }
+            val doors = if (front > ideal * 1.55) (front / ideal).roundToInt().coerceIn(1, 6) else 1
+            val m = choose(b, kind, stock, own(kind), doors > 1) ?: continue
+            b.taken = true; models++
+            val tint = .95 + (b.hash / 31 % 12) / 100.0; val lit = b.hash / 13 % 100 < 55
+            val uc = (b.u0 + b.u1) / 2; val vc = (b.v0 + b.v1) / 2; val w = front / doors
+            for (sh in Map3d.shapes(m.at(b.dist), w, deep, b.h, tiers = if (b.dist < 90) 6 else 4, round = if (b.dist < 90) 14 else 8)) {
+                val c = tone(sh.color, tint, lit)
+                for (k in 0 until doors) {
+                    val off = (k - (doors - 1) / 2.0) * w
+                    open(sh.b, sh.h, c)
+                    for (i in 0..sh.pts.size) {
+                        val p = sh.pts[i % sh.pts.size]; val x = p.first + off; val y = p.second
+                        val (u, v) = when (turn) { 0 -> x to y; 1 -> -y to x; 2 -> -x to -y; else -> y to -x }
+                        point(b.x(uc + u, vc + v), b.y(uc + u, vc + v), i == 0)
+                    }
+                    close()
+                }
+            }
+        }
+    }
+
+    private fun away(x: Double, y: Double, r: DoubleArray): Double {
+        val dx = r[2] - r[0]; val dy = r[3] - r[1]; val l = dx * dx + dy * dy
+        val t = if (l < 1e-6) 0.0 else (((x - r[0]) * dx + (y - r[1]) * dy) / l).coerceIn(0.0, 1.0)
+        return hypot(x - r[0] - dx * t, y - r[1] - dy * t)
+    }
+
+    /** A model's colour on this building: a shade of its own, and in the dark dimmed, with some windows lit. */
+    private fun tone(c: Int, tint: Double, lit: Boolean): Int {
+        val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255
+        if (!night) return rgb(r * tint, g * tint, b * tint)
+        val glass = b > r + 14 && r + g + b < 480 && b >= g
+        if (glass) return if (lit) 0xC39A55 else 0x1B2430
+        return rgb(r * .5 * tint, g * .5 * tint, b * .52 * tint)
+    }
+    private fun rgb(r: Double, g: Double, b: Double) = (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
+    private fun day(c: Int) = if (night) rgb((c shr 16 and 255) * .5, (c shr 8 and 255) * .5, (c and 255) * .52) else c
+
+    // ---------------------------------------------------------------- the plain buildings
+
+    /** Every building without a model, on its own outline: walls with one of the [fronts] pictures (or a plain colour), and a roof slab. */
+    fun plain(wallCount: Int, fronts: Int) {
+        for (b in all) {
+            if (b.taken) continue
+            val q = quarter(b.cx, b.cy)
+            // the quarter's walls: five neighbouring colours of the palette
+            val w = (q % wallCount + b.hash % 5) % wallCount
+            val f = when { b.h < 8 -> intArrayOf(0, 1, 2, 3)[(q + b.hash % 2) % 4]; b.h < 14 -> intArrayOf(3, 4, 5, 7)[(q + b.hash % 2) % 4]; b.h < 26 -> intArrayOf(4, 5, 6, 7)[(q + b.hash % 2) % 4]; b.h < 55 -> intArrayOf(5, 6, 8)[(q + b.hash % 2) % 3]; else -> 8 + b.hash % 2 }
+            walls.append(if (walls.isEmpty()) "" else ",").append("{\"type\":\"Feature\",\"properties\":{\"b\":"); num(walls, b.min, 2); walls.append(",\"h\":"); num(walls, b.h, 2)
+            walls.append(",\"w\":").append(w)
+            if (patterns) walls.append(",\"p\":\"pv").append(w).append('_').append(minOf(f, fronts - 1)).append(if (night) "_n" else "").append('"')
+            walls.append("},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":["); ring(walls, b.pts); b.holes.forEach { walls.append(','); ring(walls, it) }; walls.append("]}}")
+            if (b.kind != "big") slab(b, b.h + .02, b.h + .4 + b.hash % 9 * .03, day((if (b.h < 14) ROOFS_LOW else ROOFS_HIGH)[(q + b.hash % 3) % 8]))
+        }
+    }
+
+    private fun ring(sb: StringBuilder, p: Array<DoubleArray>) {
+        sb.append('[')
+        for (i in 0..p.size) { val q = p[i % p.size]; if (i > 0) sb.append(','); sb.append('['); num(sb, lonOf(q[0]), 7); sb.append(','); num(sb, latOf(q[1]), 7); sb.append(']') }
+        sb.append(']')
+    }
+    private fun slab(b: CityBuilding, lo: Double, hi: Double, c: Int, p: Array<DoubleArray> = b.pts) {
+        head(lo, hi, c); ring(main, p); if (p === b.pts) b.holes.forEach { main.append(','); ring(main, it) }; main.append("]}}"); shapes++
+    }
+
+    // ---------------------------------------------------------------- shopping centres, halls, schools: the big roofs
+
+    /** Glass along the ground and a coloured band under the roof on the building's own outline, then the roof and what is on it. */
+    fun bigRoofs(people: List<Map3d.Model>, cars: List<Map3d.Model>, budget: Int) {
+        for (b in all) {
+            if (b.kind != "big" || b.holy || shapes > budget) continue
+            val h = b.h; val sign = intArrayOf(0xC8372D, 0x2F6FB5, 0x2E8B57, 0xE08A1E, 0x7A3E8E)[b.hash % 5]
+            if (h > 6) grown(b, .18)?.let { p -> slab(b, .2, 3.6, if (night) 0xC39A55 else 0x6E9DB8, p); slab(b, h - 1.5, h - .5, day(sign), p) }
+            val deck = h + .3
+            slab(b, h, deck, day(intArrayOf(0xB9B6AF, 0xA7A9AC, 0xC4C2BC, 0x9DA3A8)[b.hash / 3 % 4]))
+            // a low wall round the edge
+            for (i in b.pts.indices) {
+                val p = b.pts[i]; val q = b.pts[(i + 1) % b.pts.size]; val l = hypot(q[0] - p[0], q[1] - p[1]); if (l < 1.5) continue
+                val inn = if (CityBuilding.ringArea(b.pts) > 0) 1 else -1; val nx = -(q[1] - p[1]) / l * .35 * inn; val ny = (q[0] - p[0]) / l * .35 * inn
+                quad(p[0], p[1], q[0], q[1], q[0] + nx, q[1] + ny, p[0] + nx, p[1] + ny, deck, deck + .9, day(0xE4DFD4))
+            }
+            furnish(b, deck, people, cars)
+        }
+    }
+
+    /** The outline pushed out by [d] metres, or null when that would fold it over itself. */
+    private fun grown(b: CityBuilding, d: Double): Array<DoubleArray>? {
+        val p = b.pts; val n = p.size; val s = if (CityBuilding.ringArea(p) > 0) 1.0 else -1.0
+        val out = Array(n) { i ->
+            val a = p[(i + n - 1) % n]; val c = p[i]; val e = p[(i + 1) % n]
+            val l1 = hypot(c[0] - a[0], c[1] - a[1]); val l2 = hypot(e[0] - c[0], e[1] - c[1])
+            val n1x = (c[1] - a[1]) / l1 * s; val n1y = -(c[0] - a[0]) / l1 * s; val n2x = (e[1] - c[1]) / l2 * s; val n2y = -(e[0] - c[0]) / l2 * s
+            val k = 1 + n1x * n2x + n1y * n2y; if (k < .3) return null
+            doubleArrayOf(c[0] + (n1x + n2x) / k * d, c[1] + (n1y + n2y) / k * d)
+        }
+        return out
+    }
+
+    private fun furnish(b: CityBuilding, z: Double, people: List<Map3d.Model>, cars: List<Map3d.Model>) {
+        val g = 2.0; val nu = (b.len / g).toInt().coerceAtMost(150); val nv = (b.wid / g).toInt().coerceAtMost(150)
+        if (nu < 4 || nv < 4) return
+        val pu = (b.len - nu * g) / 2; val pv = (b.wid - nv * g) / 2
+        // where the roof really is, one square in from its edge
+        val open = Array(nu) { i -> BooleanArray(nv) { j -> b.has(b.x(b.u0 + pu + (i + .5) * g, b.v0 + pv + (j + .5) * g), b.y(b.u0 + pu + (i + .5) * g, b.v0 + pv + (j + .5) * g)) } }
+        val free = Array(nu) { i -> BooleanArray(nv) { j -> i > 0 && j > 0 && i < nu - 1 && j < nv - 1 && open[i][j] && open[i - 1][j] && open[i + 1][j] && open[i][j - 1] && open[i][j + 1] } }
+        var seed = b.hash
+        fun roll(n: Int): Int { seed = mix(seed, 77); return seed % n }
+        /** A free spot of [w] × [d] metres (either way round) as centre and turn, taken with a square of space round it. */
+        fun spot(w: Double, d: Double): DoubleArray? {
+            for (way in 0..1) {
+                val a = (((if (way == 0) w else d) / g) + .99).toInt(); val c = (((if (way == 0) d else w) / g) + .99).toInt()
+                if (a > nu - 2 || c > nv - 2) continue
+                val si = roll(nu - a); val sj = roll(nv - c)
+                for (ii in 0 until nu - a) for (jj in 0 until nv - c) {
+                    val i = (ii + si) % (nu - a); val j = (jj + sj) % (nv - c)
+                    var ok = true
+                    look@ for (x in i until i + a) for (y in j until j + c) if (!free[x][y]) { ok = false; break@look }
+                    if (!ok) continue
+                    for (x in maxOf(0, i - 1)..minOf(nu - 1, i + a)) for (y in maxOf(0, j - 1)..minOf(nv - 1, j + c)) free[x][y] = false
+                    return doubleArrayOf(b.u0 + pu + (i + a / 2.0) * g, b.v0 + pv + (j + c / 2.0) * g, way.toDouble())
+                }
+            }
+            return null
+        }
+        /** Draws in the spot's own axes: x along its long way, y across, metres from its centre. */
+        class On(val s: DoubleArray) {
+            fun p(x: Double, y: Double): DoubleArray { val u = s[0] + (if (s[2] == 0.0) x else -y); val v = s[1] + (if (s[2] == 0.0) y else x); return doubleArrayOf(b.x(u, v), b.y(u, v)) }
+            fun box(x0: Double, x1: Double, y0: Double, y1: Double, lo: Double, hi: Double, c: Int) {
+                val a = p(x0, y0); val e = p(x1, y0); val f = p(x1, y1); val h = p(x0, y1); quad(a[0], a[1], e[0], e[1], f[0], f[1], h[0], h[1], z + lo, z + hi, day(c))
+            }
+            fun disc(x: Double, y: Double, r: Double, lo: Double, hi: Double, c: Int, n: Int = 12) { val o = p(x, y); round(o[0], o[1], r, z + lo, z + hi, day(c), n) }
+            fun man(x: Double, y: Double, shirt: Int? = null) { val o = p(x, y); person(o[0], o[1], roll(63) / 10.0, z, people.getOrNull(roll(maxOf(1, people.size))), shirt, false) }
+            fun tree(x: Double, y: Double) { disc(x, y, .9, .1, .6, 0x8A6A4A, 8); disc(x, y, 1.3, .9, 2.6, 0x3E7F3A, 8); disc(x, y, .8, 2.6, 3.4, 0x4C8F42, 8) }
+        }
+        fun field(big: Boolean): Boolean {
+            val l = if (big) 34.0 else 22.0; val w = if (big) 20.0 else 13.0; val o = On(spot(l + 2, w + 2) ?: return false)
+            val x = l / 2; val y = w / 2; val line = 0xF7F7F2
+            o.box(-x - .8, x + .8, -y - .8, y + .8, 0.0, .1, 0x2F7D3F)
+            val n = 6; for (i in 0 until n) if (i % 2 == 0) o.box(-x + l * i / n, -x + l * (i + 1) / n, -y, y, .1, .13, 0x46A757)
+            for (s in listOf(-1.0, 1.0)) {
+                o.box(-x, x, s * y - .12, s * y + .12, .1, .17, line); o.box(s * x - .12, s * x + .12, -y, y, .1, .17, line)
+                // the goal and its box
+                o.box(s * x - .1, s * x + .1, -1.6, -1.45, .1, 2.0, line); o.box(s * x - .1, s * x + .1, 1.45, 1.6, .1, 2.0, line); o.box(s * x - .1, s * x + .1, -1.6, 1.6, 1.9, 2.05, line)
+                val bx = s * (x - l * .13); o.box(bx - .1, bx + .1, -w * .28, w * .28, .1, .17, line)
+                for (e in listOf(-1.0, 1.0)) { val a = minOf(s * x, bx); val c = maxOf(s * x, bx); o.box(a, c, e * w * .28 - .1, e * w * .28 + .1, .1, .17, line); o.box(s * x + s * .5 - .12, s * x + s * .5 + .12, e * (y + .5) - .12, e * (y + .5) + .12, 0.0, 6.5, 0x59606A); o.box(s * x + s * .5 - .7, s * x + s * .5 + .7, e * (y + .5) - .2, e * (y + .5) + .2, 6.3, 6.9, 0xF4F1DC) }
+            }
+            o.box(-.12, .12, -y, y, .1, .17, line); o.disc(0.0, 0.0, w * .16, .1, .18, line, 16); o.disc(0.0, 0.0, w * .16 - .25, .1, .19, 0x46A757, 16); o.disc(2.0, 1.0, .18, .13, .45, 0xFFFFFF, 6)
+            for (i in 0 until (if (big) 10 else 6)) o.man((roll(100) / 100.0 - .5) * l * .85, (roll(100) / 100.0 - .5) * w * .8, if (i % 2 == 0) 0xD8322A else 0x2F6FD0)
+            return true
+        }
+        fun parking(): Boolean {
+            val o = On(spot(30.0, 16.0) ?: return false)
+            o.box(-15.0, 15.0, -8.0, 8.0, 0.0, .08, 0x4A4F57)
+            for (r in listOf(-1.0, 1.0)) for (i in 0..10) o.box(-14.0 + i * 2.8 - .06, -14.0 + i * 2.8 + .06, minOf(r * 3, r * 7.7), maxOf(r * 3, r * 7.7), .08, .12, 0xF2F2F2)
+            for (r in listOf(-1.0, 1.0)) for (i in 0 until 10) if (roll(100) < 65) { val q = o.p(-12.6 + i * 2.8, r * 5.3); car(q[0], q[1], b.ang + (if (o.s[2] == 0.0) PI / 2 else 0.0) + (if (roll(2) == 0) PI else 0.0), z + .08, cars.getOrNull(roll(maxOf(1, cars.size))), false) }
+            o.man(roll(20) - 10.0, 0.0); return true
+        }
+        fun pool(): Boolean {
+            val o = On(spot(18.0, 12.0) ?: return false)
+            o.box(-9.0, 9.0, -6.0, 6.0, 0.0, .3, 0xE9DFC9); o.box(-6.5, 6.5, -2.8, 2.8, .3, .4, 0xF7F7F2); o.box(-6.1, 6.1, -2.4, 2.4, .3, .46, 0x34B3E0)
+            for (i in 0 until 6) { val x = -6.0 + i * 2.4; o.box(x - .4, x + .4, 3.6, 5.4, .3, .65, if (i % 2 == 0) 0xF7F3EA else 0x3FA7C9); if (i % 2 == 0) { o.disc(x + 1.2, 4.6, .06, .3, 2.3, 0xDDDDDD, 6); o.disc(x + 1.2, 4.6, 1.3, 2.2, 2.4, intArrayOf(0xE5484D, 0xF2C94C, 0xF2F2F2)[i / 2], 10) } }
+            o.man(-3.0, -4.2); o.man(4.0, -4.0); o.man(1.0, 3.4); return true
+        }
+        fun garden(): Boolean {
+            val o = On(spot(16.0, 10.0) ?: return false)
+            o.box(-8.0, 8.0, -5.0, 5.0, 0.0, .3, 0x6BA84F); o.box(-8.0, 8.0, -.7, .7, .3, .36, 0xDCCBA0)
+            for (x in listOf(-6.0, -2.0, 2.0, 6.0)) { o.tree(x, 3.0); if (roll(2) == 0) o.tree(x, -3.0) }
+            o.box(-4.6, -3.4, 1.0, 1.4, .3, .8, 0x8B6A4A); o.man(-1.0, 0.0); o.man(4.0, .2); return true
+        }
+        fun cafe(): Boolean {
+            val o = On(spot(14.0, 10.0) ?: return false)
+            o.box(-7.0, 7.0, -5.0, 5.0, 0.0, .15, 0xB98F62); o.box(-7.0, -3.0, 2.0, 5.0, .15, 3.0, 0xE8E0D0); o.box(-7.2, -2.8, 1.4, 5.2, 3.0, 3.2, 0x2B2F3A); o.box(-6.6, -3.4, 1.9, 2.05, 1.0, 2.4, 0x6E9DB8)
+            for ((i, t) in listOf(-5.0 to -2.5, -1.0 to -2.5, 3.0 to -2.5, 1.0 to 2.0, 5.0 to 2.0).withIndex()) {
+                o.disc(t.first, t.second, .5, .8, .9, 0xF2EDE4, 8); o.disc(t.first, t.second, .06, .15, 2.4, 0xDDDDDD, 6); o.disc(t.first, t.second, 1.5, 2.2, 2.4, intArrayOf(0xC8372D, 0xF2EDE4, 0x2F6B4A)[i % 3], 10); o.disc(t.first, t.second, .8, 2.4, 2.6, intArrayOf(0xC8372D, 0xF2EDE4, 0x2F6B4A)[i % 3], 10)
+                if (roll(3) > 0) o.man(t.first + 1.0, t.second + .3); if (roll(3) == 0) o.man(t.first - 1.0, t.second)
+            }
+            return true
+        }
+        fun court(): Boolean {
+            val o = On(spot(18.0, 11.0) ?: return false)
+            o.box(-9.0, 9.0, -5.5, 5.5, 0.0, .1, 0x2F6F9F); o.box(-7.5, 7.5, -4.2, 4.2, .1, .13, 0xC96A3C); o.box(-.08, .08, -4.2, 4.2, .1, .17, 0xF7F7F2); o.disc(0.0, 0.0, 1.4, .1, .16, 0xF7F7F2, 12); o.disc(0.0, 0.0, 1.2, .1, .18, 0xC96A3C, 12)
+            for (s in listOf(-1.0, 1.0)) { o.box(s * 7.9 - .1, s * 7.9 + .1, -.1, .1, .1, 3.4, 0x59606A); o.box(s * 7.4 - .06, s * 7.4 + .06, -.9, .9, 2.6, 3.7, 0xF7F7F2); o.disc(s * 7.0, 0.0, .3, 2.9, 3.0, 0xE07020, 8) }
+            repeat(4) { i -> o.man(roll(13) - 6.0, roll(7) - 3.0, if (i % 2 == 0) 0xF2C94C else 0x7A3E8E) }; return true
+        }
+        fun panels(): Boolean { val o = On(spot(12.0, 8.0) ?: return false); for (r in 0 until 3) { val y = -2.7 + r * 2.7; o.box(-5.5, 5.5, y - .8, y, .2, .5, 0x23385A); o.box(-5.5, 5.5, y, y + .7, .5, .9, 0x2B4670) }; return true }
+        fun light(): Boolean { val o = On(spot(12.0, 6.0) ?: return false); o.box(-6.0, 6.0, -3.0, 3.0, 0.0, .5, 0xE4E5E2); for (i in 0 until 3) o.box(-5.6, 5.6, -2.6 + i * .7, 2.6 - i * .7, .5 + i * .5, 1.0 + i * .5, if (night) 0xF0D59A else 0x8FC0DC); return true }
+        fun air(): Boolean { val o = On(spot(4.0, 4.0) ?: return false); o.box(-1.3, 1.3, -.9, .9, 0.0, 1.5, 0xDDDFDC); o.disc(-.6, 0.0, .45, 1.5, 1.62, 0x4A4D52, 8); o.disc(.6, 0.0, .45, 1.5, 1.62, 0x4A4D52, 8); return true }
+        fun pad(): Boolean { val o = On(spot(14.0, 14.0) ?: return false); o.disc(0.0, 0.0, 6.5, 0.0, .2, 0x3F444C, 18); o.disc(0.0, 0.0, 5.6, .2, .24, 0xF2C94C, 18); o.disc(0.0, 0.0, 5.2, .2, .27, 0x3F444C, 18); for (s in listOf(-1.0, 1.0)) o.box(s * 1.6 - .35, s * 1.6 + .35, -2.2, 2.2, .2, .32, 0xFFFFFF); o.box(-1.6, 1.6, -.35, .35, .2, .32, 0xFFFFFF); return true }
+        // the large things first, in an order of this building's own
+        // most roofs are working roofs (skylights, panels, air conditioning); one in a dozen has a pitch, and so on
+        when (b.hash / 9 % 12) {
+            0 -> field(true) || field(false); 1 -> { parking(); if (b.area > 5000) parking() }; 2 -> { pool(); garden() }; 3 -> court()
+            4 -> { cafe(); garden() }; 5 -> if (b.h > 18) pad() else light(); 6 -> { garden(); garden() }; 7 -> { light(); cafe() }; else -> light()
+        }
+        if (b.area > 3500) { light(); panels(); if (b.hash % 3 == 0) garden() }
+        if (b.area > 9000) { light(); parking(); if (b.hash % 2 == 0) cafe() }
+        panels(); var n = 0; while (n < 6 && air()) n++
+    }
+
+    // ---------------------------------------------------------------- cars and people
+
+    /** A person at (x, y) looking along [dir]; [full] draws the whole model, otherwise a small figure in its colours. */
+    private fun person(x: Double, y: Double, dir: Double, z: Double, m: Map3d.Model?, shirt: Int?, full: Boolean) {
+        val c = cos(dir); val s = sin(dir)
+        fun box(x0: Double, x1: Double, y0: Double, y1: Double, lo: Double, hi: Double, col: Int) = quad(x + x0 * c - y0 * s, y + x0 * s + y0 * c, x + x1 * c - y0 * s, y + x1 * s + y0 * c, x + x1 * c - y1 * s, y + x1 * s + y1 * c, x + x0 * c - y1 * s, y + x0 * s + y1 * c, z + lo, z + hi, col)
+        if (full && m != null) { for (sh in Map3d.shapes(m, .6, .4, 0.0, round = 8, tiers = 3)) poly(sh.pts.map { -it.second to it.first }, x, y, c, s, z + sh.b, z + sh.h, day(sh.color)); return }
+        val t = m?.tones ?: intArrayOf(0x2C3E50, 0x2F80ED, 0xE0B48C)
+        val sh = shirt ?: t[1]
+        box(-.12, .12, -.18, .18, 0.0, .85, day(t[0])); box(-.14, .14, -.25, .25, .85, 1.45, day(sh)); box(-.12, .12, -.12, .12, 1.45, 1.78, day(t[2]))
+    }
+
+    /** A car in the middle of (x, y) with its nose along [dir]. */
+    private fun car(x: Double, y: Double, dir: Double, z: Double, m: Map3d.Model?, full: Boolean) {
+        val c = cos(dir); val s = sin(dir); cars++
+        if (full && m != null) { for (sh in Map3d.shapes(m, 4.5, 1.9, 0.0)) poly(sh.pts, x, y, c, s, z + sh.b, z + sh.h, day(sh.color)); return }
+        val paint = day(m?.tones?.get(1) ?: 0xD9DCDF); val top = (m?.parts?.maxOf { it.h } ?: 1.45).coerceIn(1.2, 2.1)
+        fun box(x0: Double, x1: Double, y0: Double, y1: Double, lo: Double, hi: Double, col: Int) = poly(listOf(x0 to y0, x1 to y0, x1 to y1, x0 to y1), x, y, c, s, z + lo, z + hi, col)
+        box(-1.75, 1.75, -.93, .93, .02, .5, day(0x1B1D1F)); box(-2.2, 2.2, -.9, .9, .3, .85, paint); box(-1.6, .9, -.78, .78, .85, top - .08, day(0x2F4350)); box(-1.4, .55, -.72, .72, top - .08, top, paint)
+    }
+
+    /** Parked cars along the small streets ([roads]: x, y, x, y, the pavement's distance), [share] in a hundred of the places, the nearest [near] in full. */
+    fun parked(roads: List<DoubleArray>, models: List<Map3d.Model>, share: Int, most: Int, near: Int) {
+        if (models.isEmpty() || share <= 0) return
+        class Spot(val x: Double, val y: Double, val dir: Double, val h: Int)
+        val spots = ArrayList<Spot>(); val seen = HashSet<Long>()
+        for (r in roads) {
+            val off = r[4]; if (off < 3.5 || off > 7) continue   // not on the main roads
+            val dx = r[2] - r[0]; val dy = r[3] - r[1]; val l = hypot(dx, dy); if (l < 16) continue
+            val a = atan2(dy, dx); var t = 7.0
+            while (t < l - 7) {
+                for (side in listOf(-1, 1)) {
+                    val x = r[0] + dx / l * t - dy / l * (off - 1.25) * side; val y = r[1] + dy / l * t + dx / l * (off - 1.25) * side
+                    val h = mix((lonOf(x) * 3e4).toInt(), (latOf(y) * 3e4).toInt())
+                    if (h % 100 >= share || at(x, y) != null || at(x + 1.5, y) != null || at(x - 1.5, y) != null || at(x, y + 1.5) != null || at(x, y - 1.5) != null) continue
+                    // none on a crossing street or on another car
+                    if (roads.any { o -> o !== r && abs(o[0] - x) < 80 && abs(o[1] - y) < 80 && away(x, y, o) < 3.4 }) continue
+                    var ok = true; for (i in -1..1) for (j in -1..1) if (((floor(x / 3).toLong() + i shl 32) xor (floor(y / 3).toLong() + j and 0xffffffffL)) in seen) ok = false
+                    if (!ok) continue
+                    seen += (floor(x / 3).toLong() shl 32) xor (floor(y / 3).toLong() and 0xffffffffL)
+                    spots += Spot(x, y, if (side < 0) a else a + PI, h)
+                }
+                t += 6.4
+            }
+        }
+        spots.sortBy { hypot(it.x, it.y) }
+        for ((i, p) in spots.withIndex()) { if (i >= most) break; car(p.x, p.y, p.dir, 0.0, models[p.h / 100 % models.size], i < near) }
+    }
+
+    // ---------------------------------------------------------------- writing it down
+
+    private fun head(b: Double, h: Double, c: Int) {
+        main.append(if (main.isEmpty()) "" else ",").append("{\"type\":\"Feature\",\"properties\":{\"b\":"); num(main, b, 2); main.append(",\"h\":"); num(main, h, 2); main.append(",\"c\":\"#")
+        for (i in 20 downTo 0 step 4) main.append("0123456789ABCDEF"[c shr i and 15]); main.append("\"},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[")
+    }
+    private fun open(b: Double, h: Double, c: Int) { head(b, h, c); main.append('[') }
+    private fun point(x: Double, y: Double, first: Boolean) { if (!first) main.append(','); main.append('['); num(main, lonOf(x), 7); main.append(','); num(main, latOf(y), 7); main.append(']') }
+    private fun close() { main.append("]]}}"); shapes++ }
+    private fun quad(ax: Double, ay: Double, bx: Double, by: Double, cx: Double, cy: Double, dx: Double, dy: Double, b: Double, h: Double, c: Int) {
+        open(b, h, c); point(ax, ay, true); point(bx, by, false); point(cx, cy, false); point(dx, dy, false); point(ax, ay, false); close()
+    }
+    private fun round(x: Double, y: Double, r: Double, b: Double, h: Double, c: Int, n: Int) {
+        open(b, h, c); for (i in 0..n) { val a = 2 * PI * (i % n) / n; point(x + r * cos(a), y + r * sin(a), i == 0) }; close()
+    }
+    private fun poly(p: List<Pair<Double, Double>>, x: Double, y: Double, c: Double, s: Double, b: Double, h: Double, col: Int) {
+        open(b, h, col); for (i in 0..p.size) { val (px, py) = p[i % p.size]; point(x + px * c - py * s, y + px * s + py * c, i == 0) }; close()
+    }
+    /** A number with [dec] places, much quicker than String.format. */
+    private fun num(sb: StringBuilder, v: Double, dec: Int) {
+        var k = 1L; repeat(dec) { k *= 10 }
+        var n = (v * k).roundToLong(); if (n < 0) { sb.append('-'); n = -n }
+        sb.append(n / k).append('.'); var f = n % k; k /= 10; while (k > 0) { sb.append('0' + (f / k).toInt()); f %= k; k /= 10 }
+    }
+
+    fun mainJson() = "{\"type\":\"FeatureCollection\",\"features\":[$main]}"
+    fun wallsJson() = "{\"type\":\"FeatureCollection\",\"features\":[$walls]}"
+
+    private companion object {
+        const val CELL = 40.0
+        // the architectures come up more often than the plain styles
+        val STYLES = listOf("baroque", "city", "ottoman", "vivid", "stone", "rococo", "old", "nouveau", "classic", "timber", "sea", "vivid", "baroque", "modern", "ottoman", "stone", "brick", "rococo", "nouveau", "estate", "timber")
+        val HOUSES = listOf("south", "stone", "vivid", "villa", "ottoman", "rococo", "country", "timber", "baroque", "north", "classic", "nouveau")
+        val ROOFS_LOW = intArrayOf(0xC0583C, 0xB5543A, 0x9E4A33, 0xC9774F, 0x8E9298, 0xA9774B, 0xB86B45, 0x7E93A6)
+        val ROOFS_HIGH = intArrayOf(0x9A9B9F, 0xA88E6E, 0x8794A0, 0xA45A3F, 0x849088, 0x8E8F94, 0xB3ABA0, 0x9DA3A8)
+    }
+}
