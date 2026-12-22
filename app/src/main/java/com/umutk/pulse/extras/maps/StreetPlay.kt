@@ -1,0 +1,245 @@
+package com.umutk.pulse.extras.maps
+
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.opengl.GLES20.*
+import android.opengl.GLSurfaceView
+import android.opengl.GLUtils
+import android.opengl.Matrix
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.ConcurrentLinkedQueue
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+import kotlin.math.PI
+import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.tan
+
+/** What the player chose; kept on the phone. */
+internal class StreetSet(private val sp: android.content.SharedPreferences) {
+    @Volatile var speed = sp.getFloat("sg_speed", 1f); @Volatile var look = sp.getFloat("sg_look", 1f); @Volatile var eye = sp.getFloat("sg_eye", 1.7f); @Volatile var fov = sp.getFloat("sg_fov", 62f)
+    /** The hour, or -1 for the clock's; the sky (0 clear, 1 cloud, 2 rain, 3 snow, 4 fog, 5 storm), or -1 for the weather there now. */
+    @Volatile var hour = sp.getFloat("sg_hour", -1f); @Volatile var sky = sp.getInt("sg_sky", -1); @Volatile var first = sp.getBoolean("sg_first", false); @Volatile var crowd = sp.getFloat("sg_crowd", 1f)
+    /** 0 by itself, 1 light, 2 full. */
+    @Volatile var quality = sp.getInt("sg_quality", 0); @Volatile var who = sp.getInt("sg_who", 0)
+    fun keep() = sp.edit().putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_hour", hour).putInt("sg_sky", sky).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).apply()
+}
+
+/** The street being played: who the player is and where, what moves round them, and the drawing of it all. */
+internal class StreetPlay(private val dir: File?, private val models: () -> String, val lat0: Double, val lon0: Double, val set: StreetSet) : GLSurfaceView.Renderer {
+    val kx = 111320.0 * cos(Math.toRadians(lat0)); val ky = 110540.0
+    // ---- what the screen shows
+    var loading by mutableStateOf(true); var failed by mutableStateOf(false); var place by mutableStateOf(""); var kind by mutableStateOf("")
+    /** What the round button does now: "", "in", "out", "car", "leave", "stop", "sit", "stand". */
+    var act by mutableStateOf(""); var lift by mutableIntStateOf(0); var kmh by mutableIntStateOf(0); var tick by mutableIntStateOf(0); var stop by mutableStateOf<SStop?>(null); var driving by mutableStateOf(false); var indoors by mutableStateOf(false); var hourNow by mutableStateOf(12f)
+    @Volatile var world: SWorld? = null; val life = StreetLife()
+    // ---- what the fingers ask
+    @Volatile var stickX = 0f; @Volatile var stickY = 0f; @Volatile var turnX = 0f; @Volatile var turnY = 0f; @Volatile var brake = false; private val asks = ConcurrentLinkedQueue<() -> Unit>()
+    /** The weather there now, as told from outside. */
+    @Volatile var skyNow = 0; @Volatile var skyPower = .5f; @Volatile var live: List<Triple<String, Float, Float>>? = null
+    // ---- the player
+    var x = 0f; var y = 0f; var z = 0f; var yaw = 0f; private var pitch = -4f; var head = 0f; private var vx = 0f; private var vy = 0f; private var vz = 0f; private var phase = 0f; private var pose = 0; private var yawV = 0f; private var idle = 0f; private var shake = 0f; private var sat: SSpot? = null
+    private var room: SRoom? = null; private var door: SDoor? = null; private var floor = 0; private var fade = 0f; private var fadeTo = 1f; private var then: (() -> Unit)? = null; private var goal: FloatArray? = null; private var after: (() -> Unit)? = null; private var goalAge = 0f; private var fresh = true; private var luck = 0
+    private var cam = 3.4f; private val eye = FloatArray(3); private val at = FloatArray(2); private var time = (System.nanoTime() / 1_000_000L % 100000L) / 1000f; private var last = 0L; private var said = 0f
+    // ---- loading
+    @Volatile private var came: SWorld? = null; @Volatile private var board: Bitmap? = null; @Volatile private var busy = false; @Volatile private var closed = false; private var again = 0f
+
+    fun close() { closed = true }
+    fun ask(f: () -> Unit) { asks += f }
+    fun retry() { failed = false; loading = true; load(x, y) }
+    private fun load(cx: Float, cy: Float) { if (busy || closed) return; busy = true
+        Thread({ try { if (StreetRoofs.all.isEmpty()) runCatching { StreetRoofs.read(models()) }; val w = StreetWorld.load(dir, lat0, lon0, cx, cy); if (!closed) { board = boards(w.signs); came = w } } catch (e: Throwable) { if (world == null) { loading = false; failed = true } else again = 20f } finally { busy = false } }, "street").apply { priority = Thread.MIN_PRIORITY + 1 }.start() }
+    private fun boards(l: List<SSign>): Bitmap { val b = Bitmap.createBitmap(2048, 1024, Bitmap.Config.RGB_565); val c = android.graphics.Canvas(b); val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD); letterSpacing = .045f }
+        l.take(64).forEachIndexed { i, s -> val px = i % 4 * 512f; val py = i / 4 * 64f; p.color = s.bg or (0xFF shl 24); c.drawRect(px, py, px + 512, py + 64, p); p.color = s.fg or (0xFF shl 24); p.textSize = 46f; while (p.measureText(s.text) > 512 * s.part - 24 && p.textSize > 15f) p.textSize -= 1f; c.drawText(s.text, px + 256, py + 32 - (p.ascent() + p.descent()) / 2, p) }
+        return b }
+
+    // ================================================================ playing
+
+    private fun wrap(a: Float): Float { var d = a % 360f; if (d > 180) d -= 360f; if (d < -180) d += 360f; return d }
+    private fun sn(d: Float) = sin(d * PI.toFloat() / 180f); private fun cs(d: Float) = cos(d * PI.toFloat() / 180f)
+    private fun through(f: () -> Unit) { if (then == null) { then = f; fadeTo = 0f } }
+
+    fun goIn(d: SDoor, level: Int = 0) = through { luck = kotlin.random.Random.nextInt(1000); door = d; enterRoom(level); x = room!!.w / 2; y = .8f; yaw = 0f; head = 0f; pitch = -4f }
+    private fun enterRoom(level: Int) { val r = StreetRooms.make(door!!, level, light.night, luck); floor = level; room = r; roomNew = true; vx = 0f; vy = 0f; sat = null; pose = 0; goal = null; indoors = true; life.inside = true }
+    fun ride(up: Boolean) { val d = door ?: return; val r = room ?: return; val n = (floor + if (up) 1 else -1); if (n !in 0 until r.floors) return; through { luck = kotlin.random.Random.nextInt(1000); enterRoom(n); x = room!!.lx; y = .8f; yaw = 0f; head = 0f } }
+    fun goOut() { val d = door ?: return; through { room = null; door = null; indoors = false; life.inside = false; at[0] = d.x + d.nx * .9f; at[1] = d.y + d.ny * .9f; life.body(at, .3f); x = at[0]; y = at[1]; yaw = Math.toDegrees(atan2(d.nx, d.ny).toDouble()).toFloat(); head = yaw; vx = 0f; vy = 0f; sat = null; pose = 0 } }
+    fun jump() { if (sat != null) { stand(); return }; if (z <= .001f && life.drive == null) vz = 4.1f }
+    private fun stand() { sat = null; pose = 0 }
+    private fun sit(s: SSpot) { sat = s; pose = 1; x = s.x; y = s.y; head = s.head; vx = 0f; vy = 0f }
+    fun getIn(c: SCar) { c.parked = false; c.road = null; c.tag = "mine"; c.mine = true; c.v = 0f; life.drive = c; driving = true; goal = null; vx = 0f; vy = 0f; yaw = c.head; z = 0f }
+    fun getOut() { val c = life.drive ?: return; if (abs(c.v) > 4f) { c.v *= .5f; return }; val p = life.leave(c); c.v = 0f; c.parked = true; life.drive = null; driving = false; x = p[0]; y = p[1]; head = c.head }
+    /** The round button. */
+    fun use() { when (act) { "in" -> nearDoor()?.let { goIn(it) }; "out" -> goOut(); "car" -> life.near(x, y)?.let { getIn(it) }; "leave" -> getOut(); "stop" -> stop = nearStop(); "sit" -> nearSeat()?.let { sit(it) }; "stand" -> stand() } }
+    private fun nearDoor() = world?.doors?.filter { hypot(it.x - x, it.y - y) < 2.4f }?.minByOrNull { hypot(it.x - x, it.y - y) }
+    private fun nearStop() = world?.stops?.filter { hypot(it.x - x, it.y - y) < 4.5f }?.minByOrNull { hypot(it.x - x, it.y - y) }
+    private fun nearSeat() = world?.seats?.firstOrNull { s -> hypot(s.x - x, s.y - y) < 1.3f && life.men.none { it.seated && hypot(it.x - s.x, it.y - s.y) < .5f } }
+
+    /** A tap at [u],[v] (0 to 1 from the top left): goes there, opens the door there, gets into that car, asks that stop, greets that person. */
+    fun tap(u: Float, v: Float) { val inv = FloatArray(16); if (!Matrix.invertM(inv, 0, full, 0)) return; val a = FloatArray(4); Matrix.multiplyMV(a, 0, inv, 0, floatArrayOf(u * 2 - 1, 1 - v * 2, 1f, 1f), 0); val dx = a[0] / a[3] - eye[0]; val dy = a[1] / a[3] - eye[1]; val dz = a[2] / a[3] - eye[2]; val l = kotlin.math.sqrt(dx * dx + dy * dy + dz * dz); val ux = dx / l; val uy = dy / l; val uz = dz / l
+        val r = room; var t = if (set.first) .3f else cam * .8f
+        if (life.drive != null) return; stand()
+        while (t < 70f) { t += if (t < 20) .12f else .3f; val px = eye[0] + ux * t; val py = eye[1] + uy * t; val pz = eye[2] + uz * t
+            if (r != null) { if (pz < .02f || px < .1f || px > r.w - .1f || py < .05f || py > r.d - .1f) { if (py < .3f && abs(px - r.w / 2) < .8f) walk(r.w / 2, .7f) { goOut() } else if (py < .3f && r.floors > 1 && abs(px - r.lx) < .7f) walk(r.lx, .7f) { ride(floor == 0 || floor < r.floors - 1) } else walk(px.coerceIn(.4f, r.w - .4f), py.coerceIn(.4f, r.d - .4f), null); return }; continue }
+            val w = world ?: return
+            if (pz < 2.1f) { life.men.firstOrNull { hypot(it.x - px, it.y - py) < .38f }?.let { m -> greet(m); return }
+                life.cars.firstOrNull { hypot(it.x - px, it.y - py) < it.hl + .3f && pz < (if (it.type in 6..7) 3f else 1.7f) && inside(it, px, py) }?.let { c -> if (c.tag != "live") { if (!c.parked) c.stuck = 0f; val p = life.leave(c); walk(p[0], p[1]) { if (hypot(c.x - x, c.y - y) < c.hl + 2.5f) getIn(c) } }; return } }
+            if (pz < 3f) w.stops.firstOrNull { hypot(it.x - px, it.y - py) < 1.7f }?.let { stop = it; return }
+            val b = if (pz < 60f) w.buildings.firstOrNull { pz < it.height + 2f && it.has(px, py) } else null
+            if (b != null) { val d = w.doors.filter { it.b === b }.minByOrNull { hypot(it.x - px, it.y - py) }; if (d != null) walk(d.x + d.nx * .7f, d.y + d.ny * .7f) { goIn(d) }; return }
+            if (pz < .03f) { w.seats.firstOrNull { hypot(it.x - px, it.y - py) < .8f }?.let { s -> walk(s.x, s.y) { if (life.men.none { it.seated && hypot(it.x - s.x, it.y - s.y) < .5f }) sit(s) }; return }; walk(px, py, null); return } } }
+    private fun inside(c: SCar, px: Float, py: Float): Boolean { val dx = px - c.x; val dy = py - c.y; val s = sn(c.head); val k = cs(c.head); return abs(dx * s + dy * k) < c.hl + .1f && abs(dx * k - dy * s) < c.hw + .1f }
+    private fun greet(m: SWalker) { m.hail = 3f; if (!m.seated) { m.wait = 3.2f; m.head = Math.toDegrees(atan2(x - m.x, y - m.y).toDouble()).toFloat() } }
+    private fun walk(px: Float, py: Float, then: (() -> Unit)?) { goal = floatArrayOf(px, py); after = then; goalAge = 0f }
+
+    private fun step(dt: Float) { while (true) (asks.poll() ?: break)()
+        time += dt; again = max(0f, again - dt); shake *= 1 - min(1f, dt * 6); fade += (fadeTo - fade).coerceIn(-dt * 4.5f, dt * 3.2f); if (fade <= .001f && then != null) { val f = then!!; then = null; fadeTo = 1f; f() }
+        // looking about, eased so a finger's small jumps do not show
+        val tx = turnX; turnX = 0f; turnY.let { turnY = 0f; pitch = (pitch + it * set.look).coerceIn(-62f, 58f) }; yawV += (tx * set.look - yawV) * min(1f, dt * 28f); yaw = wrap(yaw + yawV); idle = if (abs(tx) > .01f) 0f else idle + dt
+        val car = life.drive; val r = room; var run = 0f
+        if (car != null) { val hit = life.drive(car, stickY, stickX, brake, dt); if (hit > 2.5f) shake = min(.5f, hit * .04f); x = car.x; y = car.y; head = car.head; if (idle > .7f) yaw = wrap(yaw + wrap(car.head - yaw) * min(1f, dt * 3.2f)) }
+        else { val m = min(1f, hypot(stickX, stickY)); var wx = 0f; var wy = 0f
+            if (m > .06f) { goal = null; if (sat != null) stand(); val sp = (if (m < .72f) m / .72f * 1.9f else 1.9f + (m - .72f) / .28f * 3.5f) * set.speed * (if (r != null) .72f else 1f); val a = yaw * PI.toFloat() / 180f; val nx = stickX / hypot(stickX, stickY); val ny = stickY / hypot(stickX, stickY); wx = (sin(a) * ny + cos(a) * nx) * sp; wy = (cos(a) * ny - sin(a) * nx) * sp }
+            else goal?.let { g -> goalAge += dt; val dx = g[0] - x; val dy = g[1] - y; val d = hypot(dx, dy); val f = after; if (d < .25f || f != null && d < .5f || goalAge > 1f && hypot(vx, vy) < .25f || goalAge > 40f) { goal = null; after = null; if (f != null && d < 7f) f() } else { val sp = min(if (d > 9) 3.6f else 2f, d * 3f + .4f) * set.speed; wx = dx / d * sp; wy = dy / d * sp } }
+            if (sat == null) { val e = min(1f, dt * (if (z > .01f) 2f else 9f)); vx += (wx - vx) * e; vy += (wy - vy) * e; vz -= 11.5f * dt; z += vz * dt; if (z <= 0f) { z = 0f; vz = 0f }
+                val ox = x; val oy = y; val n = max(1, (hypot(vx, vy) * dt / .2f).toInt() + 1); at[0] = x; at[1] = y
+                for (i in 0 until n) { at[0] += vx * dt / n; at[1] += vy * dt / n; if (r != null) { r.walls.push(at, .27f); at[0] = at[0].coerceIn(.25f, r.w - .25f); at[1] = at[1].coerceIn(.22f, r.d - .25f); for (q in r.actors) { val dx = at[0] - q.x; val dy = at[1] - q.y; val d = hypot(dx, dy); if (d < .5f && d > .001f) { at[0] += dx / d * (.5f - d); at[1] += dy / d * (.5f - d) } }; r.walls.push(at, .27f) } else life.body(at, .3f) }
+                x = at[0]; y = at[1]; run = if (dt > 0) hypot(x - ox, y - oy) / dt else 0f; if (run < hypot(vx, vy) * .6f) { vx *= .8f; vy *= .8f }; phase += run * dt * (if (run > 2.6f) 2.9f else 4.3f); if (hypot(wx, wy) > .1f) head = wrap(head + wrap(Math.toDegrees(atan2(wx, wy).toDouble()).toFloat() - head) * min(1f, dt * 11f)) else if (set.first) head = yaw } }
+        life.px = x; life.py = y; if (r == null) life.step(dt) else actors(r, dt)
+        if (r != null && r.actors.isEmpty().not() && goal == null && y < .34f && abs(x - r.w / 2) < .6f && stickY != 0f && vy < -.2f) goOut()
+        live?.let { life.live(it); live = null }
+        // a new piece of town once the edge comes near
+        val w = world; if (w != null && r == null && came == null && !busy && stage.isEmpty() && again <= 0f && hypot(x - w.cx, y - w.cy) > (if (car != null) 62f else 75f)) { again = 3f; val h = car?.head ?: head; val f = if (car != null) min(45f, abs(car.v) * 3f) else 12f; load(x + sn(h) * f, y + cs(h) * f) }
+        said -= dt; if (said <= 0f) { said = .1f; tell(run) } }
+
+    private fun tell(run: Float) { tick++; hourNow = hour(); val r = room; val w = world; val c = life.drive; kmh = if (c != null) (abs(c.v) * 3.6f).toInt() else 0
+        if (r != null) { val d = door!!; act = if (y < 2.2f && abs(x - r.w / 2) < 1.2f) "out" else ""; lift = if (r.floors > 1 && hypot(x - r.lx, y) < 2f) (if (floor < r.floors - 1) 1 else 0) or (if (floor > 0) 2 else 0) else 0; place = d.name.ifBlank { StreetWorld.kindName(if (floor > 0 && d.kind in setOf("shop", "cafe", "restaurant", "market", "pharmacy")) "home" else d.kind) } + (if (r.floors > 1) "  ${if (floor == 0) com.umutk.pulse.tr("G", "Z") else floor}" else ""); kind = d.kind; return }
+        lift = 0; if (w == null) return; act = if (c != null) "leave" else if (sat != null) "stand" else if (nearDoor() != null) "in" else if (nearStop() != null) "stop" else if (life.near(x, y) != null) "car" else if (nearSeat() != null) "sit" else ""
+        var bd = 22f; var n = ""; for (q in w.roads) if (q.name.isNotBlank()) { val d = StreetShapes.near(q.p, x, y); if (d < bd) { bd = d; n = q.name } }; place = n; kind = "" }
+
+    /** Those in the room: each goes to one of their places, stays a while, and goes on. */
+    private fun actors(r: SRoom, dt: Float) { for (q in r.actors) { if (!q.walking) { q.wait -= dt; q.phase += dt * 1.3f; if (q.wait <= 0f && q.spots.size > 1) { q.at = (q.at + 1 + kotlin.random.Random.nextInt(q.spots.size - 1)) % q.spots.size; q.walking = true; q.pose = 0; q.z = 0f; q.stuck = 0f } else if (q.spots.size == 1) q.wait = 9f; continue }
+            val s = q.spots[q.at]; val dx = s.x - q.x; val dy = s.y - q.y; val d = hypot(dx, dy); if (d < .12f || d < .8f && q.stuck > .5f && s.pose == 1) { q.x = s.x; q.y = s.y; q.head = s.head; q.pose = s.pose; q.z = s.z; q.walking = false; q.wait = 5f + kotlin.random.Random.nextFloat() * 14f; continue }
+            val v = min(1.15f, d * 2f + .2f); at[0] = q.x + dx / d * v * dt; at[1] = q.y + dy / d * v * dt; if (d > .7f || s.pose != 1) r.walls.push(at, .22f); val px = at[0] - x; val py = at[1] - y; val pd = hypot(px, py); if (pd < .5f && pd > .001f) { at[0] += px / pd * (.5f - pd); at[1] += py / pd * (.5f - pd) }
+            val g = hypot(at[0] - q.x, at[1] - q.y); if (g < v * dt * .4f) { q.stuck += dt; if (q.stuck > 1.6f) { q.walking = false; q.wait = .5f } }; q.head += wrap(Math.toDegrees(atan2(dx, dy).toDouble()).toFloat() - q.head) * min(1f, dt * 7); q.x = at[0]; q.y = at[1]; q.phase += g * (if (q.who >= 20) 9f else 4.6f) } }
+
+    /** Where the point is set down: on the pavement of the nearest street, looking at it. */
+    private fun begin(w: SWorld) { var bd = 1e9f; var bx = 0f; var by = 0f; for (pass in 0..1) { for (r in w.roads) if (r.walk || pass == 1) for (i in 0 until r.p.size / 2 - 1) { val x0 = r.p[i * 2]; val y0 = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - x0; val dy = r.p[i * 2 + 3] - y0; val l = hypot(dx, dy); if (l < .5f) continue; val t = (-(x0 * dx + y0 * dy) / l / l).coerceIn(0f, 1f); val qx = x0 + dx * t; val qy = y0 + dy * t; val s = if (dx * -qy + dy * qx > 0) 1f else -1f; val o = if (r.rank >= 2) r.w / 2 + 1.3f else .3f
+                for (e in floatArrayOf(-s, s)) { val ax = qx + dy / l * o * e; val ay = qy - dx / l * o * e; val d = hypot(ax, ay) + if (e == s) .5f else 0f; if (d < bd && w.free(ax, ay)) { bd = d; bx = ax; by = ay } } }; if (bd < 1e8f) break }
+        at[0] = bx; at[1] = by; life.body(at, .3f); x = at[0]; y = at[1]; yaw = if (hypot(x, y) > 1.5f) Math.toDegrees(atan2(-x, -y).toDouble()).toFloat() else 0f
+        // a wall right in front is not a view: the street is
+        if (!w.free(x + sn(yaw) * 9, y + cs(yaw) * 9)) { val best = (0 until 12).map { it * 30f }.maxByOrNull { a -> var g = 0f; while (g < 45f && w.free(x + sn(a) * g, y + cs(a) * g)) g += 2f; g - abs(wrap(a - yaw)) * .08f } ?: yaw; yaw = best }
+        head = yaw }
+
+    // ================================================================ drawing
+
+    private fun hour(): Float = if (set.hour >= 0) set.hour else { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); ((c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f + lon0.toFloat() / 15f) + 24f) % 24f }
+    private var light = SLight.of(12f, 150, 41f, 0, 0f); private var lightKey = ""
+    private class Buf(val id: Int, val n: Int)
+    private class Up(val m: SMesh, val id: Int) { var at = 0 }
+    private class Prog(val id: Int) { private val m = HashMap<String, Int>(); operator fun get(n: String) = m.getOrPut(n) { glGetUniformLocation(id, n) } }
+    private val copy = ByteBuffer.allocateDirect(1 shl 21).order(ByteOrder.nativeOrder()); private val one = IntArray(1)
+    private var ps: Prog? = null; private var pd: Prog? = null; private var pk: Prog? = null; private var pf: Prog? = null; private var pp: Prog? = null
+    private var people = emptyArray<Buf>(); private var rides = emptyArray<Buf>(); private var birds = emptyArray<Buf>(); private var cat: Buf? = null; private var dog: Buf? = null; private var blob: Buf? = null; private var tri = 0
+    private var ground: Buf? = null; private var pools: Buf? = null; private var solid: Buf? = null; private var far: Buf? = null; private var chunks: List<SChunk> = emptyList(); private var signs = 0; private val stage = ArrayList<Up>(); private var staged: SWorld? = null; private var stagedBoard: Bitmap? = null; private var roomBuf: Buf? = null; private var roomNew = false
+    private var shadowTex = 0; private var shadowFb = 0; private var shadowRb = 0; private var shX = 1e9f; private var shY = 0f; private var shKey = ""; private var picTex = 0; private var picFb = 0; private var picRb = 0; private var picW = 0; private var picH = 0; private var vw = 1; private var vh = 1
+    private val proj = FloatArray(16); private val view = FloatArray(16); private val full = FloatArray(16); private val lm = FloatArray(16); private val m1 = FloatArray(16); private val m2 = FloatArray(16); private val inv = FloatArray(16); private val planes = FloatArray(16); private var deep = 0x81A6
+    private var scale = .8f; private var spent = 0f; private var frames = 0; private var ceil = 1.0f; private var calm = 0
+
+    private fun prog(v: String, f: String): Prog { val p = glCreateProgram(); for ((t, s) in listOf(GL_VERTEX_SHADER to v, GL_FRAGMENT_SHADER to f)) { val h = glCreateShader(t); glShaderSource(h, s); glCompileShader(h); glAttachShader(p, h); glDeleteShader(h) }; listOf("aP", "aN", "aC", "aT").forEachIndexed { i, n -> glBindAttribLocation(p, i, n) }; if (v.contains("aQ")) glBindAttribLocation(p, 0, "aQ"); glLinkProgram(p); return Prog(p) }
+    private fun buf(m: SMesh): Buf { glGenBuffers(1, one, 0); val id = one[0]; glBindBuffer(GL_ARRAY_BUFFER, id); val b = ByteBuffer.allocateDirect(m.n * 4).order(ByteOrder.nativeOrder()); b.asIntBuffer().put(m.a, 0, m.n); glBufferData(GL_ARRAY_BUFFER, m.n * 4, b, GL_STATIC_DRAW); return Buf(id, m.corners) }
+    private fun drop(b: Buf?) { if (b != null) { one[0] = b.id; glDeleteBuffers(1, one, 0) } }
+
+    override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) { ps = prog(StreetShader.VS, StreetShader.FS); pd = prog(StreetShader.VS, StreetShader.DEPTH_FS); pk = prog(StreetShader.SKY_VS, StreetShader.SKY_FS); pf = prog(StreetShader.SKY_VS, StreetShader.FALL_FS); pp = prog(StreetShader.POST_VS, StreetShader.POST_FS)
+        people = Array(StreetShapes.PEOPLE) { buf(StreetShapes.person(it)) }; rides = Array(StreetShapes.RIDES) { buf(StreetShapes.ride(it)) }
+        birds = arrayOf(buf(StreetShapes.bird(0xF2F2F0, 0xC9CDD2, 0x3A3D42, 0xE8B23A)), buf(StreetShapes.bird(0x8A8F98, 0x9AA0A8, 0x3A3D42, 0x6A5A4A)), buf(StreetShapes.bird(0x2B2D33, 0x35383F, 0x1C1D21, 0x3A3A3A))); cat = buf(StreetShapes.pet(false, 0xC98A4A, 0xF0E4D2)); dog = buf(StreetShapes.pet(true, 0xB59468, 0xE8DCC8))
+        blob = buf(SMesh(64).apply { quad(-1f, -1f, .03f, 1f, -1f, .03f, 1f, 1f, .03f, -1f, 1f, .03f, 0, K.SHADE, 0f, 0f, 1f, 1f) })
+        glGenBuffers(1, one, 0); tri = one[0]; glBindBuffer(GL_ARRAY_BUFFER, tri); val q = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()); q.asFloatBuffer().put(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)); glBufferData(GL_ARRAY_BUFFER, 24, q, GL_STATIC_DRAW)
+        ground = null; pools = null; solid = null; far = null; roomBuf = null; roomNew = room != null; stage.clear(); staged = null; signs = 0; picTex = 0; shadowTex = 0; picW = 0; shX = 1e9f; last = 0L
+        // the drawing surface was lost with the town in it (its corners are let go once drawn): built again from the phone's copy
+        if (world != null || !busy) load(world?.cx ?: x, world?.cy ?: y) }
+    override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { vw = w; vh = h; picW = 0 }
+
+    private fun tex(w: Int, h: Int, f: Int): Int { glGenTextures(1, one, 0); val t = one[0]; glBindTexture(GL_TEXTURE_2D, t); glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, null); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); return t }
+    private fun frame(t: Int, w: Int, h: Int): IntArray { val o = IntArray(2); glGenFramebuffers(1, o, 0); glBindFramebuffer(GL_FRAMEBUFFER, o[0]); glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, t, 0); glGenRenderbuffers(1, o, 1); glBindRenderbuffer(GL_RENDERBUFFER, o[1]); glRenderbufferStorage(GL_RENDERBUFFER, deep, w, h); glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, o[1])
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE && deep != GL_DEPTH_COMPONENT16) { deep = GL_DEPTH_COMPONENT16; glRenderbufferStorage(GL_RENDERBUFFER, deep, w, h) }; return o }
+    private fun size() { val s = min(1f, 1080f / min(vw, vh)) * scale; val w = max(64, (vw * s).toInt()); val h = max(64, (vh * s).toInt()); if (w == picW && h == picH && picTex != 0) return; if (picTex != 0) { one[0] = picTex; glDeleteTextures(1, one, 0); one[0] = picFb; glDeleteFramebuffers(1, one, 0); one[0] = picRb; glDeleteRenderbuffers(1, one, 0) }; picW = w; picH = h; picTex = tex(w, h, GL_LINEAR); val o = frame(picTex, w, h); picFb = o[0]; picRb = o[1] }
+
+    /** A piece of town goes to the graphics chip two megabytes a frame, so walking on does not stop for it. */
+    private fun take() { val w = came; if (w != null && staged == null) { came = null; staged = w; stagedBoard = board; board = null; for (m in listOf(w.ground, w.pools, w.solid, w.far)) { glGenBuffers(1, one, 0); glBindBuffer(GL_ARRAY_BUFFER, one[0]); glBufferData(GL_ARRAY_BUFFER, max(32, m.n * 4), null, GL_STATIC_DRAW); stage += Up(m, one[0]) } }
+        val s = staged ?: return; for (pass in 0 until (if (ground == null) 6 else 1)) { val u = stage.firstOrNull { it.at < it.m.n } ?: break; val n = min(copy.capacity() / 4, u.m.n - u.at); copy.clear(); copy.asIntBuffer().put(u.m.a, u.at, n); copy.limit(n * 4); glBindBuffer(GL_ARRAY_BUFFER, u.id); glBufferSubData(GL_ARRAY_BUFFER, u.at * 4, n * 4, copy); u.at += n; if (u.at >= u.m.n) u.m.a = IntArray(0) }
+        if (stage.any { it.at < it.m.n }) return; if (room != null && world != null && ground != null) return   // swapped once back in the street
+        listOf(ground, pools, solid, far).forEach { drop(it) }; ground = Buf(stage[0].id, s.ground.corners); pools = Buf(stage[1].id, s.pools.corners); solid = Buf(stage[2].id, s.solid.corners); far = Buf(stage[3].id, s.far.corners); chunks = s.chunks; stage.clear(); staged = null
+        stagedBoard?.let { b -> if (signs != 0) { one[0] = signs; glDeleteTextures(1, one, 0) }; glGenTextures(1, one, 0); signs = one[0]; glBindTexture(GL_TEXTURE_2D, signs); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D); b.recycle() }; stagedBoard = null
+        val low = set.quality == 1; world = s; life.enter(s, ((if (low) 8 else 14) * set.crowd).toInt(), ((if (low) 22 else 42) * set.crowd).toInt()); shX = 1e9f; if (fresh) { fresh = false; begin(s) }; loading = false; failed = false }
+
+    private fun bind(b: Buf) { glBindBuffer(GL_ARRAY_BUFFER, b.id); glVertexAttribPointer(0, 3, GL_FLOAT, false, 32, 0); glVertexAttribPointer(1, 4, GL_BYTE, false, 32, 12); glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, false, 32, 16); glVertexAttribPointer(3, 3, GL_FLOAT, false, 32, 20) }
+    private fun draw(b: Buf?) { if (b == null || b.n == 0) return; bind(b); glDrawArrays(GL_TRIANGLES, 0, b.n) }
+    private fun put(p: Prog, x: Float, y: Float, h: Float, z: Float = 0f, swing: Float = 0f, knee: Float = 0f, pose: Float = 0f, size: Float = 1f) { glUniform4f(p["uAt"], x, y, sn(h), cs(h)); glUniform4f(p["uMove"], swing, knee, pose, size); glUniform1f(p["uZ"], z) }
+    private fun col(p: Prog, n: String, c: Int) = glUniform3f(p[n], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
+    private fun seen(x: Float, y: Float, z: Float, r: Float): Boolean { for (i in 0 until 4) { val o = i * 4; if (planes[o] * x + planes[o + 1] * y + planes[o + 2] * z + planes[o + 3] < -r) return false }; return true }
+    private fun cull() { for (i in 0 until 4) { val s = if (i % 2 == 0) 1f else -1f; val r = i / 2; val a = full[3] + s * full[r]; val b = full[7] + s * full[4 + r]; val c = full[11] + s * full[8 + r]; val d = full[15] + s * full[12 + r]; val l = kotlin.math.sqrt(a * a + b * b + c * c).coerceAtLeast(1e-6f); planes[i * 4] = a / l; planes[i * 4 + 1] = b / l; planes[i * 4 + 2] = c / l; planes[i * 4 + 3] = d / l } }
+    private fun person(p: Prog, who: Int, c: Int, c2: Int, x: Float, y: Float, h: Float, z: Float, phase: Float, pace: Float, pose: Int, size: Float) { col(p, "uTint", c); col(p, "uTint2", c2); val a = min(1.25f, pace * .62f); if (who >= 20) { put(p, x, y, h, z, sin(phase) * min(1f, pace), 0f, 0f, 1f); draw(if (who == 20) cat else dog) } else { val s = if (pose >= 2) sin(phase * 3) * .5f else sin(phase) * a; put(p, x, y, h, z - (if (pose == 1) .42f * size else 0f), s, if (pose == 0) cos(phase) * a else s, pose.toFloat(), size); draw(people[who.coerceIn(0, people.size - 1)]) } }
+
+    private fun shadows(l: SLight) { val key = "%.2f %.2f %.2f".format(l.sun[0], l.sun[1], l.sun[2]); if (hypot(x - shX, y - shY) < 8f && key == shKey) return; shX = x; shY = y; shKey = key; val n = if (set.quality == 1) 1024 else 2048
+        if (shadowTex == 0) { shadowTex = tex(n, n, GL_NEAREST); val o = frame(shadowTex, n, n); shadowFb = o[0]; shadowRb = o[1] }
+        val s = if (l.night > .9f) l.moon else l.sun; val h = max(.25f, s[2]); Matrix.orthoM(m1, 0, -62f, 62f, -62f, 62f, 10f, 330f); Matrix.setLookAtM(m2, 0, x + s[0] * 170, y + s[1] * 170, h * 170, x, y, 0f, 0f, .01f, 1f); Matrix.multiplyMM(lm, 0, m1, 0, m2, 0)
+        val p = pd!!; glBindFramebuffer(GL_FRAMEBUFFER, shadowFb); glViewport(0, 0, n, n); glClearColor(1f, 1f, 1f, 1f); glDepthMask(true); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); glEnable(GL_DEPTH_TEST); glUseProgram(p.id); glUniformMatrix4fv(p["uM"], 1, false, lm, 0); glUniformMatrix4fv(p["uLight"], 1, false, lm, 0); glUniform1f(p["uTime"], time); put(p, 0f, 0f, 0f)
+        solid?.let { b -> bind(b); for (c in chunks) if (hypot(c.x - x, c.y - y) < 105f) glDrawArrays(GL_TRIANGLES, c.first, c.count) }; for (c in life.cars) if (c.parked && c !== life.drive && hypot(c.x - x, c.y - y) < 60f) { put(p, c.x, c.y, c.head); draw(rides[c.type]) } }
+
+    override fun onDrawFrame(g: GL10?) { val now = System.nanoTime(); val raw = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val dt = raw.coerceIn(.001f, .05f); take(); val r0 = world; if (r0 == null || ground == null) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(.62f, .76f, .9f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
+        step(dt); pace(raw); size(); if (roomNew) { roomNew = false; drop(roomBuf); roomBuf = room?.let { b -> buf(b.mesh).also { b.mesh.a = IntArray(0) } } }
+        val h = hour(); val sky = if (set.sky >= 0) set.sky else skyNow; val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR); val lk = "${(h * 20).toInt()} $sky ${set.hour < 0}"; if (lk != lightKey) { lightKey = lk; light = SLight.of(h, if (set.hour >= 0) 150 else day, lat0.toFloat(), sky, if (set.sky >= 0) .7f else skyPower) }
+        val l = light; val r = room; val shade = l.night < .97f && r == null; for (i in 0..3) glEnableVertexAttribArray(i); glDisable(GL_BLEND); if (shade) shadows(l); camera(r)
+        glBindFramebuffer(GL_FRAMEBUFFER, picFb); glViewport(0, 0, picW, picH); glDepthMask(true); val flash = if (sky == 5 && sin(time * .73f) * sin(time * 1.31f) > .9f && sin(time * 47f) > 0f) 1.6f else 1f
+        glClearColor(l.low[0], l.low[1], l.low[2], 0f); glClear(GL_COLOR_BUFFER_BIT or GL_DEPTH_BUFFER_BIT); glDisable(GL_DEPTH_TEST); if (r == null) screen(pk!!, l, l.moon, l.cloud)
+        val p = ps!!; glUseProgram(p.id); glUniformMatrix4fv(p["uM"], 1, false, full, 0); glUniformMatrix4fv(p["uLight"], 1, false, lm, 0); glUniform3fv(p["uEye"], 1, eye, 0); glUniform3fv(p["uSun"], 1, if (l.night > .9f) l.moon else l.sun, 0); glUniform3fv(p["uSunC"], 1, l.sunC, 0); glUniform3f(p["uAmb"], l.amb[0] * flash, l.amb[1] * flash, l.amb[2] * flash); glUniform3fv(p["uLow"], 1, l.low, 0); glUniform3fv(p["uHigh"], 1, l.high, 0)
+        glUniform1f(p["uNight"], if (r != null) 0f else l.night); glUniform1f(p["uFog"], l.fog); glUniform1f(p["uTime"], time); glUniform1f(p["uWet"], if (r != null) l.night else l.wet); glUniform1f(p["uSnow"], if (r != null) 0f else l.snow); glUniform1f(p["uIn"], if (r != null) 1f else 0f); glUniform1f(p["uShade"], if (shade) 1f else 0f); glUniform1f(p["uPanes"], 0f); glUniform1i(p["uTex"], 0); glUniform1i(p["uMap"], 1)
+        glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, shadowTex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, signs); col(p, "uTint", 0xFFFFFF); col(p, "uTint2", 0x33404F); put(p, 0f, 0f, 0f)
+        if (r != null) inRoom(p, r, l) else inStreet(p, l)
+        // the player, unless seen through their own eyes or sitting in a car
+        if (life.drive == null && !set.first && cam > .75f) { val v = hypot(vx, vy); person(p, set.who, 0x2F5D9E, 0x2A2E38, x, y, head, z, phase, if (sat != null) 0f else v, if (z > .05f && sat == null) 0 else pose, 1f) }
+        if (r == null && l.fall > 0) { glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); screen(pf!!, l, floatArrayOf(l.fall - 1f, .2f, 0f), l.power); glDisable(GL_BLEND) }
+        finish(l, r != null) }
+
+    private fun screen(p: Prog, l: SLight, moon: FloatArray, cloud: Float) { glUseProgram(p.id); glUniformMatrix4fv(p["uInv"], 1, false, inv, 0); glUniform3fv(p["uSun"], 1, l.sun, 0); glUniform3fv(p["uSunC"], 1, l.sunC, 0); glUniform3fv(p["uLow"], 1, l.low, 0); glUniform3fv(p["uHigh"], 1, l.high, 0); glUniform3fv(p["uMoon"], 1, moon, 0); glUniform1f(p["uNight"], l.night); glUniform1f(p["uTime"], time); glUniform1f(p["uCloud"], cloud); triangle(); for (i in 0..3) glEnableVertexAttribArray(i) }
+    private fun triangle() { for (i in 1..3) glDisableVertexAttribArray(i); glEnableVertexAttribArray(0); glBindBuffer(GL_ARRAY_BUFFER, tri); glVertexAttribPointer(0, 2, GL_FLOAT, false, 0, 0); glDrawArrays(GL_TRIANGLES, 0, 3) }
+
+    private fun inStreet(p: Prog, l: SLight) { val low = set.quality == 1; val reach = min(if (low) 130f else 230f, l.fog * 1.1f); draw(ground); glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); draw(pools)
+        fun blot(x: Float, y: Float, h: Float, w: Float, d: Float) { glUniform4f(p["uAt"], x, y, sn(h) , cs(h)); glUniform4f(p["uMove"], 0f, 0f, 0f, max(w, d)); glUniform1f(p["uZ"], .012f); draw(blob) }
+        for (c in life.cars) { if (hypot(c.x - x, c.y - y) > 70f || !seen(c.x, c.y, .5f, c.hl)) continue; val n = if (c.hl > 3f) 3 else 2; if (c.type < 8) for (i in 0 until n) { val o = (i - (n - 1) / 2f) * (c.hl * 2 / n); blot(c.x + sn(c.head) * o, c.y + cs(c.head) * o, c.head, c.hw * 1.25f, c.hw * 1.25f) } else blot(c.x, c.y, c.head, .5f, .5f) }
+        for (m in life.men) if (hypot(m.x - x, m.y - y) < 45f && !m.seated && seen(m.x, m.y, .1f, 1f)) blot(m.x, m.y, 0f, .42f, .42f); if (life.drive == null) blot(x, y, 0f, .45f - min(.2f, z * .2f), .45f)
+        glDisable(GL_BLEND); glEnable(GL_DEPTH_TEST); put(p, 0f, 0f, 0f); draw(far); solid?.let { b -> bind(b); var a = -1; var n = 0; for (c in chunks) { val ok = hypot(c.x - x, c.y - y) < reach + 28f && seen(c.x, c.y, 12f, 38f); if (ok && a >= 0 && a + n == c.first) n += c.count else { if (a >= 0) glDrawArrays(GL_TRIANGLES, a, n); if (ok) { a = c.first; n = c.count } else a = -1 } }; if (a >= 0) glDrawArrays(GL_TRIANGLES, a, n) }
+        for (c in life.cars) { val d = hypot(c.x - x, c.y - y); if (c === life.drive && set.first || d > reach || !seen(c.x, c.y, 1f, c.hl + .5f)) continue; col(p, "uTint", if (c.tag == "live") 0x2C6FB5 else c.tint); val sway = if (c === life.drive) shake * sin(time * 60) else 0f; put(p, c.x, c.y, c.head, abs(sway) * .1f); draw(rides[c.type]) }
+        for (m in life.men) { val d = hypot(m.x - x, m.y - y); if (d > (if (low) 60f else 105f) || !seen(m.x, m.y, 1f, 1.2f)) continue; person(p, m.who, m.tint, m.tint2, m.x, m.y, m.head, m.z, m.phase, m.pace, if (m.hail > 0f) (if (m.seated) 1 else 3) else m.pose, m.size) }
+        for (b in life.birds) if (seen(b.x, b.y, b.z, .8f)) { put(p, b.x, b.y, b.head, b.z, if (b.ground) -1.2f else sin(b.flap), 0f, 0f, if (b.kind == 0) 1f else .62f); draw(birds[b.kind]) } }
+
+    private fun inRoom(p: Prog, r: SRoom, l: SLight) { val d = door!!; val n = min(8, r.panes.size / 6); val a = FloatArray(32); val zs = FloatArray(16); for (i in 0 until n) { for (j in 0..3) a[i * 4 + j] = r.panes[i * 6 + j]; zs[i * 2] = r.panes[i * 6 + 4]; zs[i * 2 + 1] = r.panes[i * 6 + 5] }
+        val fx = -d.nx; val fy = -d.ny; var u = l.sun[0] * fy - l.sun[1] * fx; var v = l.sun[0] * fx + l.sun[1] * fy; if (abs(u) < .02f) u = .02f; if (abs(v) < .02f) v = .02f
+        glUniform4fv(p["uPane"], 8, a, 0); glUniform2fv(p["uPaneZ"], 8, zs, 0); glUniform1f(p["uPanes"], n.toFloat()); glUniform3f(p["uRay"], u, v, max(.18f, l.sun[2])); glEnable(GL_DEPTH_TEST); draw(roomBuf)
+        for (q in r.actors) person(p, q.who, q.tint, q.tint2, q.x, q.y, q.head, q.z, q.phase, if (q.walking) 1.1f else 0f, q.pose, q.size) }
+
+    private fun camera(r: SRoom?) { val car = life.drive; val f = set.first; val hold = if (car != null) (if (f) 0f else car.hl * 1.5f + 3f) else if (f) 0f else if (r != null) 2.1f else 3.3f; val a = yaw; val e = pitch.coerceIn(-70f, 70f); val ce = cs(e); val se = sn(e)
+        val tz = if (car != null) (if (f) (if (car.type in 6..7) 2.3f else 1.35f) else if (car.type in 6..7) 3f else 1.75f) else set.eye + z - (if (sat != null) .42f else 0f) + (if (f && r == null) sin(phase * 2) * .02f * min(1f, hypot(vx, vy)) else 0f) + (if (f) 0f else .12f)
+        var bx = x; var by = y; if (car != null && f) { bx += sn(car.head) * car.hl * .35f; by += cs(car.head) * car.hl * .35f } else if (!f && car == null) { val o = if (r != null) .25f else .38f; bx += cs(a) * o; by -= sn(a) * o; at[0] = bx; at[1] = by; (r?.walls ?: world!!.walls).push(at, .14f); bx = at[0]; by = at[1] }
+        // the camera is pulled in by whatever stands between it and the head
+        var d = 0f; val ws = r?.walls ?: world!!.walls; while (d < hold) { val q = d + .2f; at[0] = bx - sn(a) * ce * q; at[1] = by - cs(a) * ce * q; val qz = tz - se * q; if (qz < .25f || r != null && (qz > StreetRooms.HIGH - .15f || at[0] < .15f || at[0] > r.w - .15f || at[1] < .12f || at[1] > r.d - .15f)) break; if (r == null && (qz < 6f && !world!!.free(at[0], at[1]) || qz < 1f && ws.push(at, .1f)) || r != null && qz < 1.9f && ws.push(at, .1f)) break; d = q }
+        d = min(d, hold); cam = if (d < cam) d else cam + (d - cam) * .12f; val k = if (f) 0f else cam; eye[0] = bx - sn(a) * ce * k; eye[1] = by - cs(a) * ce * k; eye[2] = tz - se * k + shake * .06f * sin(time * 70)
+        val fx = sn(a) * ce; val fy = cs(a) * ce; val asp = vw / vh.toFloat(); val fv = if (asp < 1f) set.fov * 1.12f else set.fov * .82f; Matrix.perspectiveM(proj, 0, fv, asp, if (r != null) .06f else .13f, 1300f); Matrix.setLookAtM(view, 0, 0f, 0f, 0f, fx, fy, se, 0f, 0f, 1f); Matrix.multiplyMM(m1, 0, proj, 0, view, 0); Matrix.invertM(inv, 0, m1, 0); Matrix.setLookAtM(view, 0, eye[0], eye[1], eye[2], eye[0] + fx, eye[1] + fy, eye[2] + se, 0f, 0f, 1f); Matrix.multiplyMM(full, 0, proj, 0, view, 0); cull() }
+
+    private fun finish(l: SLight, inside: Boolean) { val p = pp!!; val s = FloatArray(3); if (!inside && l.night < .9f) { val q = FloatArray(4); Matrix.multiplyMV(q, 0, full, 0, floatArrayOf(eye[0] + l.sun[0] * 900, eye[1] + l.sun[1] * 900, eye[2] + l.sun[2] * 900, 1f), 0); if (q[3] > 0f) { s[0] = q[0] / q[3] * .5f + .5f; s[1] = q[1] / q[3] * .5f + .5f; s[2] = ((1.3f - max(abs(s[0] - .5f), abs(s[1] - .5f))) / .5f).coerceIn(0f, 1f) } }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glUseProgram(p.id); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, picTex); glUniform1i(p["uTex"], 0); glUniform2f(p["uPx"], 1f / picW, 1f / picH); glUniform3fv(p["uSunAt"], 1, s, 0); glUniform3fv(p["uSunC"], 1, l.sunC, 0); glUniform1f(p["uFade"], fade); triangle() }
+
+    /** Keeps the picture moving: fewer dots when the phone falls behind, more again when it has room. */
+    private fun pace(dt: Float) { if (set.quality == 2) { scale = 1f; return }; if (dt > .2f || stage.isNotEmpty()) return; spent += dt; frames++; if (spent < 1.2f) return; val a = spent / frames; spent = 0f; frames = 0; if (a > .0235f && scale > .5f) { ceil = max(.55f, scale - .05f); scale = max(.5f, scale - .1f); calm = 0 } else if (a < .0185f) { calm++; if (calm > 4 && scale + .05f <= ceil) { scale += .05f; calm = 0 } } else calm = 0; if (set.quality == 1) scale = min(scale, .7f) }
+}
