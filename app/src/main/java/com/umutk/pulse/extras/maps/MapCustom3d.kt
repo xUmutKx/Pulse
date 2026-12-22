@@ -3,15 +3,14 @@ package com.umutk.pulse.extras.maps
 import android.app.ActivityManager
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.maplibre.android.geometry.LatLng
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
 import org.maplibre.android.style.layers.FillExtrusionLayer
 import org.maplibre.android.style.layers.PropertyFactory
+import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
-import org.maplibre.android.style.sources.VectorSource
 import org.maplibre.geojson.Feature
 import org.maplibre.geojson.MultiPolygon
 import org.maplibre.geojson.Point
@@ -19,7 +18,7 @@ import org.maplibre.geojson.Polygon
 
 /**
  * The 3D city close up: every building round the middle of the view drawn by Pulse from [CityPlan] (its own and the person's 3D models,
- * the big roofs, parked cars), in place of the map's plain boxes; rebuilt when the camera stops.
+ * the big roofs, parked cars), in place of the map's plain boxes. It stands the same at every zoom and is rebuilt only when the view has moved on.
  */
 object MapCustom3d {
     private const val SRC = "pulse-custom3d"
@@ -33,24 +32,34 @@ object MapCustom3d {
         fun layer(id: String) = FillExtrusionLayer(id, id).withProperties(
             PropertyFactory.fillExtrusionHeight(Expression.toNumber(Expression.get("h"))),
             PropertyFactory.fillExtrusionBase(Expression.toNumber(Expression.get("b"))),
-            PropertyFactory.fillExtrusionOpacity(1f))
+            PropertyFactory.fillExtrusionOpacity(1f)).apply { minZoom = FROM }
         // under the names on the map
         fun put(l: FillExtrusionLayer) = when { s.getLayer("pulse-3d-roof") != null -> s.addLayerAbove(l, "pulse-3d-roof"); else -> s.addLayer(l) }
-        if (s.getSource(SRC) == null) s.addSource(GeoJsonSource(SRC, EMPTY))
-        if (s.getSource(WALLS) == null) s.addSource(GeoJsonSource(WALLS, EMPTY))
+        // cut once at a fixed level and never thinned out: the shapes are not made anew (or simplified) at every zoom step
+        fun options(z: Int) = GeoJsonOptions().withMaxZoom(z).withTolerance(0f).withBuffer(16)
+        if (s.getSource(SRC) == null) s.addSource(GeoJsonSource(SRC, EMPTY, options(17)))
+        if (s.getSource(WALLS) == null) s.addSource(GeoJsonSource(WALLS, EMPTY, options(16)))
         if (s.getLayer(SRC) == null) put(layer(SRC).withProperties(PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c")))))
         if (s.getLayer(WALLS) == null) put(layer(WALLS))
     }
+    /** The city stands from this zoom on; farther out one looks at the plain map. */
+    const val FROM = 14.4f
 
-    private var flat: Style? = null
     private var empty: Style? = null
-    private fun boxes(s: Style, on: Boolean) { if (on == (flat === s)) { MapSources.boxes(s, on); flat = if (on) null else s } }
 
     fun clear(s: Style) {
-        boxes(s, true)
+        MapSources.boxes(s, false)
         if (empty === s) return
         empty = s
         listOf(SRC, WALLS).forEach { (s.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) }
+    }
+
+    /** How far the city is drawn round the middle of the view, in metres. */
+    private fun small(ctx: Context) = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).let { it.isLowRamDevice || it.memoryClass < 192 }
+
+    /** The map's data round the view, the same at every zoom; null without a network where nothing is kept yet. */
+    internal suspend fun city(ctx: Context, at: LatLng): CityTiles.City? = withContext(Dispatchers.IO) {
+        runCatching { CityTiles.around(java.io.File(ctx.cacheDir, "city14"), at.latitude, at.longitude, if (small(ctx)) 700.0 else 1500.0) }.getOrNull()
     }
 
     /** Every polygon of a building shape as its rings. */
@@ -59,37 +68,20 @@ object MapCustom3d {
     }
     internal fun metres(f: Feature, key: String, or: Double): Double = runCatching { f.getNumberProperty(key)?.toDouble() }.getOrNull()?.takeIf { !it.isNaN() } ?: or
 
-    suspend fun update(s: Style, ctx: Context, at: LatLng, night: Boolean) {
-        val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
-        val feats = runCatching { vs.querySourceFeatures(arrayOf("building"), null) }.getOrDefault(emptyList())
-        if (feats.isEmpty()) { clear(s); return }
-        val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val small = am.isLowRamDevice || am.memoryClass < 192
+    internal suspend fun update(s: Style, ctx: Context, at: LatLng, night: Boolean, city: CityTiles.City) {
+        val small = small(ctx)
         val sfx = if (night) "_n" else ""
         val pictures = s.getImage("pv0_0$sfx") != null
-        val walks = MapProps.lastWalks; val holy = MapRoofs.sacred
+        val holy = MapRoofs.sacred
         val plan = withContext(Dispatchers.Default) {
             Map3d.loadStock(ctx)
-            val reach = if (small) 450.0 else 900.0
-            val la = reach / 110540.0; val lo = la / kotlin.math.cos(Math.toRadians(at.latitude))
-            val raw = ArrayList<RawBuilding>()
-            for (f in feats) {
-                val h = metres(f, "render_height", 5.0); val b = metres(f, "render_min_height", 0.0)
-                val hide = runCatching { f.getBooleanProperty("hide_3d") }.getOrNull() == true
-                for (p in polygons(f)) {
-                    val o = p.firstOrNull() ?: continue; val c = o.firstOrNull() ?: continue
-                    if (kotlin.math.abs(c.latitude() - at.latitude) > la || kotlin.math.abs(c.longitude() - at.longitude) > lo) continue
-                    fun flat(r: List<Point>) = DoubleArray(r.size * 2) { if (it % 2 == 0) r[it / 2].longitude() else r[it / 2].latitude() }
-                    raw += RawBuilding(flat(o), p.drop(1).map { flat(it) }, h, b, hide)
-                }
-            }
             val c = CityPlan(at.longitude, at.latitude, night, pictures)
-            c.read(raw, reach, if (small) 900 else 3200, holy.map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2]) })
-            val roads = walks.map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), c.xOf(it[2]), c.yOf(it[3]), it[4]) }
+            c.read(city.buildings, if (small) 700.0 else 1500.0, if (small) 1100 else 4200, holy.map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2]) })
+            val roads = CityRoads.lines(city).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), c.xOf(it[2]), c.yOf(it[3]), it[4]) }
             val people = Map3d.of("person") + Map3d.stockOf("person")
             val cars = Map3d.of("car") + Map3d.stockOf("car")
             val budget = if (small) 4000 else 13000
-            if (Map3d.enabled["car"] != false) c.parked(roads, cars, (Map3d.density["car"] ?: 45) * 6 / 10, if (small) 24 else 70, if (small) 4 else 14)
+            if (Map3d.enabled["car"] != false) c.parked(roads.filter { kotlin.math.hypot(it[0], it[1]) < 420 }, cars, (Map3d.density["car"] ?: 45) * 6 / 10, if (small) 24 else 70, if (small) 4 else 14)
             c.bigRoofs(people, cars, budget / 3)
             c.place(Map3d.stock, { Map3d.of(it) }, { Map3d.density[it] ?: 85 }, roads, budget)
             c.plain(WALL_COLOURS, WALL_FRONTS)
@@ -102,8 +94,6 @@ object MapCustom3d {
         empty = null
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(plan.first)
         (s.getSource(WALLS) as? GeoJsonSource)?.setGeoJson(plan.second)
-        // the plain boxes go once the new city is on the screen
-        delay(500)
-        boxes(s, false)
+        MapSources.boxes(s, false)
     }
 }

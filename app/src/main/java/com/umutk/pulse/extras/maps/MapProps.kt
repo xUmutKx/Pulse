@@ -59,14 +59,36 @@ object MapProps {
                 PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))),
                 PropertyFactory.fillExtrusionHeight(Expression.get("h")),
                 PropertyFactory.fillExtrusionBase(Expression.get("b")),
-                PropertyFactory.fillExtrusionOpacity(1f))
+                PropertyFactory.fillExtrusionOpacity(1f)).apply { minZoom = 15f }   // too small to see from farther
             if (s.getLayer("pulse-3d") != null) s.addLayerBelow(layer, "pulse-3d") else s.addLayer(layer)
         }
     }
 
     fun clear(s: Style) {
+        lastWalks = emptyList()
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(EMPTY)
         (s.getSource(LIGHT_SRC) as? GeoJsonSource)?.setGeoJson(EMPTY)
+    }
+
+    /** The lamps, trees and terraces of a city Pulse draws itself, in [area]; none of them stands in or on a building. */
+    internal suspend fun update(s: Style, area: LatLngBounds, night: Boolean, city: CityTiles.City) {
+        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (night) 0.68f else 0f))
+        val (props, lights) = withContext(Dispatchers.Default) {
+            fun near(r: DoubleArray): Boolean { var w = 999.0; var e = -999.0; var so = 999.0; var n = -999.0
+                for (i in 0 until r.size / 2) { val x = r[i * 2]; val y = r[i * 2 + 1]; if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y }
+                return e > area.longitudeWest && w < area.longitudeEast && n > area.latitudeSouth && so < area.latitudeNorth }
+            fun ring(r: DoubleArray) = JSONArray().apply { for (i in 0 until r.size / 2) put(JSONArray().put(r[i * 2]).put(r[i * 2 + 1])) }
+            fun text(l: String, keep: (CityTiles.Shape) -> Boolean = { true }) = city.layer(l).filter(keep).mapNotNull { f ->
+                val ps = f.parts.filter { near(it[0]) }; if (ps.isEmpty() || f.kind == 1) return@mapNotNull null
+                val g = JSONArray(); ps.forEach { p -> if (f.kind == 2) g.put(ring(p[0])) else g.put(JSONArray().apply { p.forEach { put(ring(it)) } }) }
+                JSONObject().put("properties", JSONObject().put("class", f.text("class")).put("brunnel", f.text("brunnel")))
+                    .put("geometry", JSONObject().put("type", if (f.kind == 2) "MultiLineString" else "MultiPolygon").put("coordinates", g)).toString() }
+            val eats = setOf("cafe", "restaurant", "fast_food", "bar", "pub", "beer", "ice_cream", "bakery")
+            build(text("transportation"), text("park") + text("landcover") { it.text("class").let { c -> c == "wood" || c == "forest" } }, area, night, text("water"),
+                city.layer("poi").filter { it.kind == 1 && it.text("class") in eats }.map { it.parts[0][0] }) { x, y, pad -> city.built(x, y, pad) }
+        }
+        (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(props)
+        (s.getSource(LIGHT_SRC) as? GeoJsonSource)?.setGeoJson(lights)
     }
 
     /** Rebuild the lamps and trees for what is on screen (call on the main thread, when the camera stops). */
@@ -98,7 +120,7 @@ object MapProps {
     }
 
     private fun build(roads: List<String>, green: List<String>, area: LatLngBounds, night: Boolean, water: List<String> = emptyList(),
-                      eat: List<DoubleArray> = emptyList()): Pair<String, String> {
+                      eat: List<DoubleArray> = emptyList(), built: (Double, Double, Double) -> Boolean = { _, _, _ -> false }): Pair<String, String> {
         val out = JSONArray(); val lights = JSONArray()
         // the water areas on screen with their bounding boxes (a quick test first, the polygon only when inside the box)
         val wet = ArrayList<Wet>()
@@ -148,7 +170,7 @@ object MapProps {
                 .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring))))
         }
         fun tree(lon: Double, lat: Double, seed: Int) {
-            if (trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || !fresh(lon, lat)) return
+            if (trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || built(lon, lat, 1.8) || !fresh(lon, lat)) return
             trees++
             val big = 1.0 + (seed and 3) * 0.18
             val crown = listOf("#2F6B34", "#3B7A3A", "#285E2E", "#4C8A3F")[seed and 3].let { if (night) "#1C3A20" else it }
@@ -157,7 +179,7 @@ object MapProps {
             disc(lon, lat, 1.5 * big, 7.5 * big, 9.2 * big, crown)
         }
         fun sign(lon: Double, lat: Double, rot: Double, seed: Int) {
-            if (!inside(lon, lat) || inWater(lon, lat) || !fresh(lon, lat)) return
+            if (!inside(lon, lat) || inWater(lon, lat) || built(lon, lat, .8) || !fresh(lon, lat)) return
             val (base, glow) = signPalette[((seed % signPalette.size) + signPalette.size) % signPalette.size]
             val board = String.format("#%06X", 0xFFFFFF and base)
             val lit = if (night) String.format("#%06X", 0xFFFFFF and glow) else board
@@ -220,7 +242,7 @@ object MapProps {
                         val px = ax + dx * t / len / mx; val py = ay + dy * t / len / my
                         if (lamps < MAX_LAMPS) {
                             val lx = px + nx * half * side / mx; val ly = py + ny * half * side / my
-                            if (inside(lx, ly) && fresh(lx, ly)) {
+                            if (inside(lx, ly) && !built(lx, ly, .5) && fresh(lx, ly)) {
                                 lamps++
                                 box(lx, ly, 0.45, 0.45, rot, 0.0, 6.5, pole)
                                 // the arm and the lamp head reach over the street
@@ -298,7 +320,7 @@ object MapProps {
             if (((px - fx) * mx) * nx + ((py - fy) * my) * ny < 0) { nx = -nx; ny = -ny }
             val off = minOf(sg[4] + 2.2, maxOf(bd - 1.5, sg[4] + 0.8))
             val cx = fx + nx * off / mx; val cy = fy + ny * off / my
-            if (!fresh(cx, cy) || inWater(cx, cy)) continue
+            if (built(cx, cy, 1.6) || !fresh(cx, cy) || inWater(cx, cy)) continue
             terraces++
             val rot = kotlin.math.atan2(dy, dx); val ux = dx / len; val uy = dy / len
             val seed = (abs(px * 1e6).toLong() xor abs(py * 1e6).toLong()).toInt() and 0x7fffffff

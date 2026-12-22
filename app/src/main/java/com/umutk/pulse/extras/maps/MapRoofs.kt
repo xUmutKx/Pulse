@@ -34,7 +34,7 @@ object MapRoofs {
             PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))),
             PropertyFactory.fillExtrusionHeight(Expression.toNumber(Expression.get("h"))),
             PropertyFactory.fillExtrusionBase(Expression.toNumber(Expression.get("b"))),
-            PropertyFactory.fillExtrusionOpacity(1f)))
+            PropertyFactory.fillExtrusionOpacity(1f)).apply { minZoom = 14.4f })
     }
 
     fun clear(s: Style) { (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(EMPTY) }
@@ -49,21 +49,34 @@ object MapRoofs {
     /** Places of worship (14 m round) and castles (40 m) in view as lon, lat, metres: their buildings keep their own look. */
     @Volatile var sacred: List<DoubleArray> = emptyList(); private set
 
-    /** The polygons of the buildings within 80 m of a place in [holy], each on its own (the tiles put all buildings of a height in one shape). */
-    private fun beside(feats: List<org.maplibre.geojson.Feature>, holy: List<Holy>): List<String> {
-        val out = ArrayList<String>()
-        for (f in feats) for (poly in MapCustom3d.polygons(f)) {
-            val p0 = poly.firstOrNull()?.firstOrNull() ?: continue
-            val kx = cos(Math.toRadians(p0.latitude())) * 111320.0
-            if (holy.none { abs(it.lat - p0.latitude()) * 110540 < 80 && abs(it.lon - p0.longitude()) * kx < 80 }) continue
-            out += JSONObject().put("properties", JSONObject().put("render_height", MapCustom3d.metres(f, "render_height", 5.0).let { if (it <= 0) 5.0 else it }).put("render_min_height", MapCustom3d.metres(f, "render_min_height", 0.0)))
-                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().apply { poly.forEach { r -> put(JSONArray().apply { r.forEach { put(JSONArray().put(it.longitude()).put(it.latitude())) } }) } })).toString()
+    /** The mosques, churches and castles of a city Pulse draws itself (see [MapCustom3d]). */
+    internal suspend fun update(s: Style, area: LatLngBounds, night: Boolean, city: CityTiles.City) {
+        val json = withContext(Dispatchers.Default) {
+            val pois = city.layer("poi").filter { it.kind == 1 }
+            fun at(f: CityTiles.Shape) = f.parts[0][0]
+            val places = pois.filter { it.text("class") == "place_of_worship" }.map { f -> val n = f.text("name"); Holy(at(f)[0], at(f)[1], worship(n.lowercase(java.util.Locale("tr", "TR")), at(f)[1], at(f)[0]), n.lowercase(java.util.Locale("tr", "TR"))) } +
+                pois.filter { it.text("class") == "castle" || it.text("subclass") in setOf("castle", "fort", "city_walls") }.map { Holy(at(it)[0], at(it)[1], "castle") }
+            sacred = places.map { doubleArrayOf(it.lon, it.lat, if (it.kind == "castle") 40.0 else 14.0) }
+            val kx = cos(Math.toRadians(area.center.latitude)) * 111320.0
+            val near = city.buildings.filter { b -> !b.outline && places.any { abs(it.lat - b.ring[1]) * 110540 < 80 && abs(it.lon - b.ring[0]) * kx < 80 } }.map { b ->
+                fun ring(r: DoubleArray) = JSONArray().apply { for (i in 0 until r.size / 2) put(JSONArray().put(r[i * 2]).put(r[i * 2 + 1])) }
+                JSONObject().put("properties", JSONObject().put("render_height", if (b.height <= 0) 5.0 else b.height).put("render_min_height", b.min))
+                    .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring(b.ring)).apply { b.holes.forEach { put(ring(it)) } })).toString()
+            }
+            build(near, area, night, places, true)
         }
-        return out
+        (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json)
+    }
+    private fun worship(n: String, lat: Double, lon: Double) = when {
+        Regex("cami|mescid|mescit|mosque|cem ?evi").containsMatchIn(n) -> "mosque"
+        Regex("kilise|church|katedral|cathedral|şapel|chapel|bazilika|basilica|manastır").containsMatchIn(n) -> "church"
+        // a place of worship with no telling name: in Turkey most are mosques
+        lat in 35.8..42.2 && lon in 25.6..44.9 -> "mosque"
+        else -> "church"
     }
 
-    /** [city]: Pulse draws all the buildings itself (see [MapCustom3d]), only the mosques, churches and castles are left for here. */
-    suspend fun update(s: Style, area: LatLngBounds, night: Boolean, city: Boolean) {
+    /** From what the map has loaded, where [CityTiles] has nothing. */
+    suspend fun update(s: Style, area: LatLngBounds, night: Boolean) {
         val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
         val feats = runCatching { vs.querySourceFeatures(arrayOf("building"), null) }.getOrDefault(emptyList())
         // the mosques and churches among the places (by name: "Camii", "Mescit", "Kilise", "Church"...), to give their buildings domes,
@@ -83,18 +96,11 @@ object MapRoofs {
             val holy = pois.mapNotNull { f ->
                 val pt = runCatching { f.geometry() as? org.maplibre.geojson.Point }.getOrNull() ?: return@mapNotNull null
                 val n = (runCatching { f.getStringProperty("name") }.getOrNull() ?: "").lowercase(java.util.Locale("tr", "TR"))
-                val kind = when {
-                    Regex("cami|mescid|mescit|mosque|cem ?evi").containsMatchIn(n) -> "mosque"
-                    Regex("kilise|church|katedral|cathedral|şapel|chapel|bazilika|basilica|manastır").containsMatchIn(n) -> "church"
-                    // a place of worship with no telling name: in Turkey most are mosques
-                    pt.latitude() in 35.8..42.2 && pt.longitude() in 25.6..44.9 -> "mosque"
-                    else -> "church"
-                }
-                Holy(pt.longitude(), pt.latitude(), kind, n)
+                Holy(pt.longitude(), pt.latitude(), worship(n, pt.latitude(), pt.longitude()), n)
             }
             val places = holy + castles
             sacred = places.map { doubleArrayOf(it.lon, it.lat, if (it.kind == "castle") 40.0 else 14.0) }
-            if (city) build(beside(feats, places), area, night, places, true) else build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night, places)
+            build(feats.mapNotNull { runCatching { it.toJson() }.getOrNull() }, area, night, places)
         }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json)
     }

@@ -27,6 +27,8 @@ internal class CityBuilding(val pts: Array<DoubleArray>, val holes: List<Array<D
     var holy = false
     var kind = ""
     var taken = false
+    /** Too far for its model: the model's wall and roof colours, so it is the same building from afar. */
+    var plainWall = -1; var plainRoof = 0
     val len get() = u1 - u0
     val wid get() = v1 - v0
     val fill get() = if (len * wid > 1) area / (len * wid) else 0.0
@@ -107,6 +109,13 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         }
         // tiles overlap at their edges: the same building comes twice, sometimes cut; the largest piece stays
         list.sortByDescending { it.area }
+        // a shape that several others stand in is an outline drawn round a group (or a whole quarter): the buildings stay, not the shape round them
+        for (b in list) put(b)
+        val round = list.filter { b -> b.area > 900 && run {
+            var n = 0; var sum = 0.0; val met = HashSet<CityBuilding>()
+            for (o in inside(b)) if (o !== b && o.area < b.area * .6 && met.add(o) && b.has(o.cx, o.cy)) { n++; sum += o.area }
+            n >= 4 && sum > b.area * .35 } }.toHashSet()
+        grid.clear(); list.removeAll(round)
         val seen = HashSet<String>()
         for (b in list) {
             b.part = b.min > .5 || outlines.any { it.has(b.cx, b.cy) }
@@ -123,6 +132,12 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         study()
     }
 
+    /** The buildings in the squares [b] covers. */
+    private fun inside(b: CityBuilding): List<CityBuilding> {
+        val x0 = b.pts.minOf { it[0] }; val x1 = b.pts.maxOf { it[0] }; val y0 = b.pts.minOf { it[1] }; val y1 = b.pts.maxOf { it[1] }; val out = ArrayList<CityBuilding>()
+        var x = floor(x0 / CELL) * CELL; while (x <= x1) { var y = floor(y0 / CELL) * CELL; while (y <= y1) { grid[key(x + 1, y + 1)]?.let { out += it }; y += CELL }; x += CELL }
+        return out
+    }
     private fun put(b: CityBuilding) {
         val xs = b.pts.minOf { it[0] }..b.pts.maxOf { it[0] }; val ys = b.pts.minOf { it[1] }..b.pts.maxOf { it[1] }
         var x = floor(xs.start / CELL)
@@ -153,7 +168,8 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
     private fun study() {
         // how much of the ground is built on, and the heights that are known, by squares of 100 and 300 metres
         val built = HashMap<Long, Double>(); val tall = HashMap<Long, ArrayList<Double>>()
-        fun k(x: Double, y: Double, s: Double, i: Int = 0, j: Int = 0) = ((floor(x / s).toLong() + i) shl 32) xor ((floor(y / s).toLong() + j) and 0xffffffffL)
+        // the squares lie fixed on the ground, not round the view: a guessed height stays the same wherever one looks from
+        fun k(x: Double, y: Double, s: Double, i: Int = 0, j: Int = 0) = ((floor(lonOf(x) / (s * 1.2e-5)).toLong() + i) shl 32) xor ((floor(latOf(y) / (s * 9e-6)).toLong() + j) and 0xffffffffL)
         for (b in all) if (!b.part) {
             built[k(b.cx, b.cy, 100.0)] = (built[k(b.cx, b.cy, 100.0)] ?: 0.0) + b.area
             if (b.known && b.h0 >= 7 && b.h0 < 40) tall.getOrPut(k(b.cx, b.cy, 300.0)) { ArrayList() }.add(b.h0)
@@ -241,16 +257,18 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
      * [density] says for how many of a kind in a hundred.
      */
     fun place(stock: Map<String, Map<String, List<Map3d.Model>>>, own: (String) -> List<Map3d.Model>, density: (String) -> Int, roads: List<DoubleArray>, budget: Int) {
+        val near = HashMap<Long, ArrayList<DoubleArray>>()
+        for (r in roads) { val n = maxOf(1, (hypot(r[2] - r[0], r[3] - r[1]) / 30).toInt()); var was = 0L
+            for (i in 0..n) { val q = key(r[0] + (r[2] - r[0]) * i / n, r[1] + (r[3] - r[1]) * i / n); if (i == 0 || q != was) near.getOrPut(q) { ArrayList() }.add(r); was = q } }
         for (b in all) {
-            if (shapes > budget) break
-            if (b.kind == "" || b.kind == "big") continue
+            if (b.kind == "" || b.kind == "big" || b.holy) continue
             // the street side: the open side of the box that lies nearest a street
             var turn = 0; var bd = 1e9
             for (s in 0 until 4) {
                 if (b.touch and (1 shl s) != 0) continue
                 val u = when (s) { 1 -> b.u1 + 3; 3 -> b.u0 - 3; else -> (b.u0 + b.u1) / 2 }; val v = when (s) { 0 -> b.v0 - 3; 2 -> b.v1 + 3; else -> (b.v0 + b.v1) / 2 }
                 val x = b.x(u, v); val y = b.y(u, v)
-                var d = 60.0; for (r in roads) { if (abs(r[0] - x) > 90 || abs(r[1] - y) > 90) continue; d = minOf(d, away(x, y, r)) }
+                var d = 45.0; for (i in -1..1) for (j in -1..1) near[key(x + i * CELL, y + j * CELL)]?.forEach { r -> d = minOf(d, away(x, y, r)) }
                 // a free long side is the likelier front where no street tells
                 val w = d + (if ((s % 2 == 0) == (b.len >= b.wid)) 0.0 else 4.0)
                 if (w < bd) { bd = w; turn = s }
@@ -269,11 +287,14 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             val ideal = when (kind) { "tower" -> if (front > deep * 1.9) maxOf(deep * 1.2, 20.0) else 1e9; "row" -> 8.0; "flat" -> 15.0; "block" -> 25.0; else -> 1e9 }
             val doors = if (front > ideal * 1.55) (front / ideal).roundToInt().coerceIn(1, 6) else 1
             val m = choose(b, kind, stock, own(kind), doors > 1) ?: continue
+            if (shapes > budget || b.dist > 650) { b.plainWall = tone(m.wall, .95 + (b.hash / 31 % 12) / 100.0, false, false); b.plainRoof = tone(m.roof, .95 + (b.hash / 31 % 12) / 100.0, false, false); continue }
             b.taken = true; models++
             val tint = .95 + (b.hash / 31 % 12) / 100.0; val lit = b.hash / 13 % 100 < 58
             val uc = (b.u0 + b.u1) / 2; val vc = (b.v0 + b.v1) / 2; val w = front / doors
             for (sh in Map3d.shapes(m.at(b.dist), w, deep, b.h, tiers = if (b.dist < 90) 6 else 4, round = if (b.dist < 90) 14 else 8)) {
-                val c = tone(sh.color, tint, lit)
+                // only a pane set in a wall lights up; a glass or slate-blue roof stays a roof
+                val x0 = sh.pts.minOf { it.first }; val x1 = sh.pts.maxOf { it.first }; val y0 = sh.pts.minOf { it.second }; val y1 = sh.pts.maxOf { it.second }
+                val c = tone(sh.color, tint, lit, sh.h < b.h * .97 && (minOf(x1 - x0, y1 - y0) < 1.3 || sh.h - sh.b < 2.2 && sh.h < b.h * .9))
                 for (k in 0 until doors) {
                     val off = (k - (doors - 1) / 2.0) * w
                     open(sh.b, sh.h, c)
@@ -297,12 +318,12 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
     }
 
     /** A model's colour on this building: a shade of its own, and in the dark dimmed, with some windows lit. */
-    private fun tone(c: Int, tint: Double, lit: Boolean): Int {
+    private fun tone(c: Int, tint: Double, lit: Boolean, pane: Boolean): Int {
         val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255
         if (!night) return rgb(r * tint, g * tint, b * tint)
-        val glass = b > r + 14 && r + g + b < 480 && b >= g
+        val glass = pane && b > r + 14 && r + g + b < 480 && b >= g
         // lit windows stand out more clearly at night, a dark one stays properly dark beside them
-        if (glass) return if (lit) 0xFFC25A else 0x141B24
+        if (glass) return if (lit) 0xE8B45C else 0x141B24
         return rgb(r * .5 * tint, g * .5 * tint, b * .52 * tint)
     }
     private fun rgb(r: Double, g: Double, b: Double) = (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
@@ -314,6 +335,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
     fun plain(wallCount: Int, fronts: Int) {
         for (b in all) {
             if (b.taken) continue
+            if (b.plainWall >= 0) { slab(b, b.min, b.h, b.plainWall); slab(b, b.h, b.h + .45, b.plainRoof); continue }
             val q = quarter(b.cx, b.cy)
             // the quarter's walls: five neighbouring colours of the palette
             val w = (q % wallCount + b.hash % 5) % wallCount
@@ -328,7 +350,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
 
     /** A flat roof is rarely bare in a Turkish street: a chimney, a shed, a satellite dish, a terrace rail or washing on a line. One in three roofs stays plain. */
     private fun roofBits(b: CityBuilding) {
-        if (b.holy || b.len < 5 || b.wid < 5) return
+        if (b.holy || b.len < 5 || b.wid < 5 || b.dist > 320) return
         val z = b.h
         fun at(u: Double, v: Double): DoubleArray = doubleArrayOf(b.x(u, v), b.y(u, v))
         fun box(u0: Double, u1: Double, v0: Double, v1: Double, lo: Double, hi: Double, c: Int) {
@@ -383,9 +405,11 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         for (b in all) {
             if (b.kind != "big" || b.holy || shapes > budget) continue
             val h = b.h; val sign = intArrayOf(0xC8372D, 0x2F6FB5, 0x2E8B57, 0xE08A1E, 0x7A3E8E)[b.hash % 5]
-            if (h > 6) grown(b, .18)?.let { p -> slab(b, .2, 3.6, if (night) 0xC39A55 else 0x6E9DB8, p); slab(b, h - 1.5, h - .5, day(sign), p) }
+            if (h > 6) grown(b, .1)?.let { p -> slab(b, h - 1.3, h - .6, day(sign), p) }
+            if (h > 6 && b.dist < 420) shopWindows(b)
             val deck = h + .3
             slab(b, h, deck, day(intArrayOf(0xB9B6AF, 0xA7A9AC, 0xC4C2BC, 0x9DA3A8)[b.hash / 3 % 4]))
+            if (b.dist > 520) continue
             // a low wall round the edge
             for (i in b.pts.indices) {
                 val p = b.pts[i]; val q = b.pts[(i + 1) % b.pts.size]; val l = hypot(q[0] - p[0], q[1] - p[1]); if (l < 1.5) continue
@@ -393,6 +417,19 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
                 quad(p[0], p[1], q[0], q[1], q[0] + nx, q[1] + ny, p[0] + nx, p[1] + ny, deck, deck + .9, day(0xE4DFD4))
             }
             furnish(b, deck, people, cars)
+        }
+    }
+
+    /** Shop windows along the ground, each in its own piece of wall: at night some are lit. */
+    private fun shopWindows(b: CityBuilding) {
+        val out = if (CityBuilding.ringArea(b.pts) > 0) 1 else -1; var n = 0
+        for (i in b.pts.indices) {
+            val p = b.pts[i]; val q = b.pts[(i + 1) % b.pts.size]; val l = hypot(q[0] - p[0], q[1] - p[1]); if (l < 4.5) continue
+            val ux = (q[0] - p[0]) / l; val uy = (q[1] - p[1]) / l; val nx = uy * out * .12; val ny = -ux * out * .12
+            val c = ((l - .8) / 3.6).toInt(); val o = (l - c * 3.6) / 2
+            for (k in 0 until c) { if (n++ > 150) return
+                val a = o + k * 3.6 + .45; val e = a + 2.7; val lit = mix(b.hash, i * 64 + k) % 100 < 55
+                quad(p[0] + ux * a, p[1] + uy * a, p[0] + ux * e, p[1] + uy * e, p[0] + ux * e + nx, p[1] + uy * e + ny, p[0] + ux * a + nx, p[1] + uy * a + ny, .5, 2.9, if (!night) 0x6E9DB8 else if (lit) 0xD9A85A else 0x18202A) }
         }
     }
 

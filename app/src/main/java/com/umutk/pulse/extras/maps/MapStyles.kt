@@ -202,6 +202,7 @@ object MapSources {
                 l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#17171B"))
             }
         }
+        squares(style, amoled || night)
         // the style's own 3D layer is replaced by Pulse's, so the colour follows the night and AMOLED switches
         style.layers.filter { it is FillExtrusionLayer }.forEach { style.removeLayer(it) }
         if (!threeD) return
@@ -237,7 +238,9 @@ object MapSources {
             // a touch see-through over a satellite photo so its roofs still read; solid over the drawn styles
             PropertyFactory.fillExtrusionOpacity(if (overRaster) 0.80f else 0.95f),
             PropertyFactory.fillExtrusionVerticalGradient(true),
+            PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE),
         )
+        layer.minZoom = 14.4f   // farther out the data glues a whole quarter into one block
         // under the labels, so names stay readable over the buildings
         val firstLabel = style.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
         if (firstLabel != null) style.addLayerBelow(layer, firstLabel) else style.addLayer(layer)
@@ -256,17 +259,28 @@ object MapSources {
             // height that flickered through each other (Topkapı's wings)
             PropertyFactory.fillExtrusionBase(Expression.sum(h, Expression.literal(0.02), Expression.product(Expression.mod(Expression.floor(id), Expression.literal(9)), Expression.literal(0.03)))),
             PropertyFactory.fillExtrusionHeight(Expression.sum(h, Expression.literal(0.4), Expression.product(Expression.mod(Expression.floor(id), Expression.literal(9)), Expression.literal(0.03)))),
-            PropertyFactory.fillExtrusionOpacity(0.97f))
+            PropertyFactory.fillExtrusionOpacity(0.97f),
+            PropertyFactory.visibility(org.maplibre.android.style.layers.Property.NONE))
+        top.minZoom = 14.4f
         if (firstLabel != null) style.addLayerBelow(top, firstLabel) else style.addLayer(top)
     }
 
-    /** The map's own building boxes: standing, or laid flat on the ground while Pulse draws the city itself (hidden for good, their tiles would be let go). */
+    /** Squares and pedestrian streets: a plain paving instead of the styles' black and white pattern, which flickers when the map is tilted. */
+    private fun squares(style: Style, dark: Boolean) {
+        style.layers.filterIsInstance<org.maplibre.android.style.layers.FillLayer>().filter { it.id.contains("area_pattern") || it.id.contains("pedestrian") }.forEach { l ->
+            runCatching {
+                val n = org.maplibre.android.style.layers.FillLayer(l.id + "-plain", l.sourceId).withSourceLayer(l.sourceLayer)
+                    .withProperties(PropertyFactory.fillColor(if (dark) "#1E2025" else "#E6E0D6"), PropertyFactory.fillAntialias(true))
+                l.filter?.let { n.setFilter(it) }; n.minZoom = l.minZoom; n.maxZoom = l.maxZoom
+                style.addLayerAbove(n, l.id); style.removeLayer(l)
+            }
+        }
+    }
+
+    /** The map's own building boxes: only for places whose data Pulse cannot read itself (no network, nothing kept). */
     fun boxes(style: Style, on: Boolean) {
-        val h = Expression.coalesce(Expression.toNumber(Expression.get("render_height")), Expression.literal(5))
-        val base = Expression.coalesce(Expression.toNumber(Expression.get("render_min_height")), Expression.literal(0))
-        val box = style.getLayer("pulse-3d") ?: return
-        if (on) box.setProperties(PropertyFactory.fillExtrusionHeight(h), PropertyFactory.fillExtrusionBase(base)) else box.setProperties(PropertyFactory.fillExtrusionHeight(0f), PropertyFactory.fillExtrusionBase(0f))
-        style.getLayer("pulse-3d-roof")?.setProperties(PropertyFactory.visibility(if (on) org.maplibre.android.style.layers.Property.VISIBLE else org.maplibre.android.style.layers.Property.NONE))
+        val v = PropertyFactory.visibility(if (on) org.maplibre.android.style.layers.Property.VISIBLE else org.maplibre.android.style.layers.Property.NONE)
+        listOf("pulse-3d", "pulse-3d-roof").forEach { style.getLayer(it)?.setProperties(v) }
     }
 
     /** The plain wall colour for a wall number, by day or in the dark. */

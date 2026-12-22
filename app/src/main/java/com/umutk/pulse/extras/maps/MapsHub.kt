@@ -510,25 +510,37 @@ private fun MapsHubBody(back: () -> Unit) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         // the map rests a moment before the buildings and the street things are read (in İstanbul's dense tiles that read is long,
         // and starting it while the map still settles made it stutter); a frame is drawn between the two reads
-        delay(450)
+        delay(350)
         if (moving[0]) return@LaunchedEffect
         val cam = m.cameraPosition
-        if (!threeD || cam.zoom < 15.5) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
+        if (!threeD) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
+        // zoomed out the city only goes out of sight: back in, the very same one stands there at once
+        if (cam.zoom < MapCustom3d.FROM) { MapLife.clear(s); return@LaunchedEffect }
         val bounds = m.projection.visibleRegion.latLngBounds
         val t = cam.target
-        // a small nudge (less than a fifth of the screen, or a little zoom) keeps what is already there
-        val far = t == null || built[2] < 0 || builtOn[0] !== s || kotlin.math.abs(cam.zoom - built[2]) > 0.6 ||
-            kotlin.math.abs(t.latitude - built[0]) > bounds.latitudeSpan * 0.2 || kotlin.math.abs(t.longitude - built[1]) > bounds.longitudeSpan * 0.2
+        // zooming never builds anew, and neither does a short move: only a view that went on some way (metres on the ground)
+        val gone = if (t == null) 0.0 else kotlin.math.hypot((t.latitude - built[0]) * 110540.0, (t.longitude - built[1]) * 111320.0 * kotlin.math.cos(Math.toRadians(t.latitude)))
+        val far = built[2] < 0 || builtOn[0] !== s || gone > (if (cam.zoom >= 16.3) 130.0 else 260.0)
         if (far) {
-            runCatching { MapProps.update(s, bounds, night || black) }
-            delay(16)
-            if (moving[0]) return@LaunchedEffect
-            val city = cam.zoom >= 16.0
-            runCatching { MapRoofs.update(s, bounds, night || black, city) }
-            if (city) runCatching { MapCustom3d.update(s, ctx, t ?: bounds.center, night || black) } else MapCustom3d.clear(s)
-            if (t != null) { built[0] = t.latitude; built[1] = t.longitude; built[2] = cam.zoom; builtOn[0] = s }
+            val mid = t ?: bounds.center
+            val city = MapCustom3d.city(ctx, mid)
+            if (city != null) {
+                // a fixed square round the middle, whatever the zoom
+                val la = 420 / 110540.0; val lo = la / kotlin.math.cos(Math.toRadians(mid.latitude))
+                val area = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la, mid.longitude + lo, mid.latitude - la, mid.longitude - lo)
+                val wide = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la * 3, mid.longitude + lo * 3, mid.latitude - la * 3, mid.longitude - lo * 3)
+                runCatching { MapRoofs.update(s, wide, night || black, city) }
+                runCatching { MapCustom3d.update(s, ctx, mid, night || black, city) }
+                runCatching { MapProps.update(s, area, night || black, city) }
+            } else {
+                // no data of its own (no network, never been here): what the map itself has
+                runCatching { MapProps.update(s, bounds, night || black) }
+                runCatching { MapRoofs.update(s, bounds, night || black) }
+                MapCustom3d.clear(s); MapSources.boxes(s, true)
+            }
+            built[0] = mid.latitude; built[1] = mid.longitude; built[2] = if (city == null || !city.whole) -1.0 else cam.zoom; builtOn[0] = s
         }
-        if (!life) { MapLife.clear(s); return@LaunchedEffect }
+        if (!life || cam.zoom < 15.5) { MapLife.clear(s); return@LaunchedEffect }
         runCatching { MapLife.seed(bounds, night || black) }
         // fish and birds move about 12 times a second, and stand still while the map is being moved
         var last = System.nanoTime()

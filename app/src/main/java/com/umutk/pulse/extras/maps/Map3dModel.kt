@@ -27,9 +27,13 @@ object Map3d {
     class Model(val name: String, val kind: String, val parts: List<Part>, val group: String = "own") {
         private fun size(p: Part) = maxOf(p.w, p.d) * maxOf(p.h - p.z, minOf(p.w, p.d))
         private val mid by lazy { Model(name, kind, parts.filter { size(it) >= .04 }.ifEmpty { parts }, group) }
+        private val least by lazy { Model(name, kind, parts.sortedByDescending { size(it) }.take(6), group) }
+        /** The main wall's colour and the roof's, for a building drawn as a plain box. */
+        val wall: Int by lazy { parts.filter { it.z <= .5 && it.h >= .5 }.maxByOrNull { it.w * it.d }?.color ?: parts.maxByOrNull { size(it) }!!.color }
+        val roof: Int by lazy { val t = parts.maxOf { it.h }; parts.filter { it.h >= minOf(.96, t - .01) }.maxByOrNull { it.w * it.d }?.color ?: wall }
         private val far by lazy { Model(name, kind, parts.sortedByDescending { size(it) }.take(13), group) }
         /** The model for a building [dist] metres away: the small things (crates, sills, tables) only close by. */
-        fun at(dist: Double) = if (!isBuilding(kind) || dist < 90) this else if (dist < 230) mid else far
+        fun at(dist: Double) = if (!isBuilding(kind) || dist < 90) this else if (dist < 200) mid else if (dist < 340) far else least
         /** The colours seen from far away: low down, in the middle and on top (a person's trousers, shirt and face; a car's paint is the middle one). */
         val tones: IntArray by lazy {
             fun big(z: Double) = parts.filter { it.z <= z && it.h >= z }.maxByOrNull { it.w * it.d }?.color ?: parts.maxByOrNull { it.w * it.d * (it.h - it.z) }!!.color
