@@ -24,6 +24,19 @@ object SpeechEngines {
 
     private fun samsung(p: String) = p.startsWith("com.samsung.") || p.startsWith("com.sec.")
 
+    /** Samsung's dictation engine of the phone, or null. */
+    fun samsungEngine(c: Context): ComponentName? = pick(runCatching { c.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0) }.getOrDefault(emptyList())
+        .mapNotNull { it.serviceInfo }.filter { it.exported && samsung(it.packageName) }.map { ComponentName(it.packageName, it.name) })
+    private fun pick(list: List<ComponentName>) = list.filterNot { it.className.contains("wake", true) }
+        .minByOrNull { if (it.className.contains("dictation", true) || it.className.contains("voiceinput", true) || it.packageName.contains("voiceinput", true)) 0 else 1 } ?: list.firstOrNull()
+
+    /** Root: Samsung's engine becomes the phone's own default, so every other app that listens uses it too. */
+    private fun makeDefault(c: Context, found: List<ComponentName>) {
+        val best = pick(found) ?: return
+        val now = runCatching { android.provider.Settings.Secure.getString(c.contentResolver, "voice_recognition_service") }.getOrNull()
+        if (now?.let { ComponentName.unflattenFromString(it) } != best) Shell.runRoot("settings put secure voice_recognition_service '${best.flattenToString()}'")
+    }
+
     /** Not on the main thread: root is asked once. A null entry stands for Android's own on-device recogniser (Android 12+). */
     fun order(c: Context): List<ComponentName?> {
         val root = rooted ?: runCatching { Shell.root == true || Shell.runRoot("id").contains("uid=0") }.getOrDefault(false).also { rooted = it }
@@ -45,6 +58,7 @@ object SpeechEngines {
             n.packageName.startsWith("com.google.") -> 2
             else -> 4
         }
+        if (root) makeDefault(c, all.filter { samsung(it.packageName) })
         val out = ArrayList<ComponentName?>(all.sortedBy { rank(it) })
         if (Build.VERSION.SDK_INT >= 31 && runCatching { SpeechRecognizer.isOnDeviceRecognitionAvailable(c) }.getOrDefault(false)) out.add(null)
         return out
