@@ -1,5 +1,7 @@
 package com.umutk.pulse.extras.ai
 
+import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.flow.onStart
 import android.content.Context
 import android.os.ParcelFileDescriptor
 import com.arm.aichat.AiChat
@@ -24,8 +26,20 @@ object AiEngine {
     /** What the model runs on, for the chat's header: "GPU", "CPU", "NPU" (LiteRT-LM) or "" (llama.cpp, the CPU). */
     val runsOn: String get() = if (onLrt) Lrt.backend else ""
     private val lock = Mutex()
+    private val answering = java.util.concurrent.atomic.AtomicInteger()
+    private fun <T> Flow<T>.counted(): Flow<T> = onStart { answering.incrementAndGet() }.onCompletion { answering.decrementAndGet() }
 
-    fun engine(c: Context): InferenceEngine = AiChat.getInferenceEngine(c.applicationContext)
+    /** A loaded model holds hundreds of megabytes to gigabytes: a while after Pulse leaves the screen it is closed (the next question opens it again). */
+    fun rest() {
+        if (answering.get() > 0 || !lock.tryLock()) return
+        try {
+            if (onLrt) { Lrt.close(); onLrt = false; loadedId = null }
+            else if (loadedId != null) runCatching { llama?.let { if (it.state.value.isModelLoaded) it.cleanUp() }; loadedId = null; vision = false }
+        } finally { lock.unlock() }
+    }
+
+    private var llama: InferenceEngine? = null
+    fun engine(c: Context): InferenceEngine = AiChat.getInferenceEngine(c.applicationContext).also { llama = it }
 
     /** The chat model picked in the Models tab, as a model (its files), or null when none is there. */
     fun chosenModel(c: Context): AiModel? = chosenId(c)?.let { id -> Store.known(c, "chat").firstOrNull { it.id == id } }
@@ -108,11 +122,11 @@ object AiEngine {
      * is the model's own, thinking included (the chat shows it folded); without it whatever the model thinks never reaches the caller.
      */
     fun ask(c: Context, text: String, max: Int = 2048, think: Boolean = false, raw: Boolean = think): Flow<String> =
-        (if (onLrt) Lrt.ask(text, max = max) else engine(c).sendUserPrompt(question(c, text, think), max)).let { if (raw) it else answerOnly(it) }
+        (if (onLrt) Lrt.ask(text, max = max) else engine(c).sendUserPrompt(question(c, text, think), max)).let { if (raw) it else answerOnly(it) }.counted()
 
     /** A question with pictures (JPEG/PNG bytes: a photo or a video's frames) and audio clips (WAV): LiteRT-LM models only. */
     fun askMedia(c: Context, text: String, pictures: List<ByteArray>, clips: List<ByteArray>, max: Int = 4096): Flow<String> =
-        if (onLrt) answerOnly(Lrt.ask(text, pictures.filter { Lrt.vision }, clips.filter { Lrt.audio }, max)) else ask(c, text, max)
+        if (onLrt) answerOnly(Lrt.ask(text, pictures.filter { Lrt.vision }, clips.filter { Lrt.audio }, max)).counted() else ask(c, text, max)
 
     /** The loaded model hears audio clips. */
     val hears: Boolean get() = onLrt && Lrt.audio
@@ -125,7 +139,7 @@ object AiEngine {
 
     /** A question about a picture (JPEG bytes): only for a model that can see (see [vision]). */
     fun askPicture(c: Context, text: String, picture: ByteArray, max: Int = 2048, think: Boolean = false, raw: Boolean = think): Flow<String> =
-        (if (onLrt) Lrt.ask(text, listOf(picture), max = max) else engine(c).sendUserPromptWithImage(question(c, text, think), picture, max)).let { if (raw) it else answerOnly(it) }
+        (if (onLrt) Lrt.ask(text, listOf(picture), max = max) else engine(c).sendUserPromptWithImage(question(c, text, think), picture, max)).let { if (raw) it else answerOnly(it) }.counted()
 
     /** One answer to one question in a fresh conversation (the text tools): the answer only, never the thinking. */
     suspend fun once(c: Context, system: String, text: String, max: Int = 512): String? {

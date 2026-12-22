@@ -133,17 +133,18 @@ fun VideoCanvasLayer(path: String?, playing: Boolean, positionMs: () -> Int, fro
     }
     DisposableEffect(player) { onDispose { player.release() } }
     val pos by rememberUpdatedState(positionMs)
+    val seen = com.umutk.pulse.rememberVisible()
     LaunchedEffect(u) {
         player.stop(); player.clearMediaItems()
         player.setMediaItem(MediaItem.fromUri(u))
         player.prepare()
         player.seekTo(pos().toLong())
-        player.playWhenReady = playing
+        player.playWhenReady = playing && seen
     }
-    LaunchedEffect(playing) { player.playWhenReady = playing }
+    LaunchedEffect(playing, seen) { player.playWhenReady = playing && seen }
     // kept in step with the music: a drift of more than a second is put right
-    LaunchedEffect(u, playing) {
-        while (playing) {
+    LaunchedEffect(u, playing, seen) {
+        while (playing && seen) {
             delay(4000)
             val want = pos().toLong()
             val d = player.duration

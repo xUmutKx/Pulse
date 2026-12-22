@@ -74,6 +74,9 @@ object Opt {
     fun temp(c: Float) = if (tempF) "%.1f°F".format(c * 9f / 5f + 32f) else "%.1f°C".format(c)
 }
 
+/** A percentage as the language writes it: 91% in English, %91 in Turkish. */
+fun pct(n: Number): String = tr("$n%", "%$n")
+
 /** Turkish or English text: the Language setting decides, "auto" follows the phone. Reads Opt.lang, so screens redraw when it changes. */
 fun tr(en: String, turkish: String): String =
     if (Opt.lang == "tr" || (Opt.lang == "auto" && java.util.Locale.getDefault().language == "tr")) turkish else en

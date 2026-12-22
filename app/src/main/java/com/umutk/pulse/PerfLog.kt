@@ -140,6 +140,7 @@ object PerfLog {
         val am = app.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
         val pm = app.getSystemService(Context.POWER_SERVICE) as PowerManager
         var lastHotDump = 0L
+        var lastCensus = -600_000L
         while (running) {
             // the main thread's heartbeat: a message to it that should come back in a moment
             // with the screen off the main thread is not checked (nobody sees a freeze) and the loop sleeps 5 s, so the record wakes the process rarely
@@ -177,7 +178,7 @@ object PerfLog {
                 write(app, "${stamp()}  [$proc] cpu ${(total / dt).toInt()}%  top: " + byName.joinToString(", ") { "${it.key} ${(it.value / dt).toInt()}%" } +
                     "  |  threads ${cur.size}  heap ${(rt.totalMemory() - rt.freeMemory()) shr 20}/${rt.maxMemory() shr 20} MB  native ${Debug.getNativeHeapAllocatedSize() shr 20} MB  gc $gc" +
                     "  |  free ${mi.availMem shr 20} MB${if (mi.lowMemory) " LOW" else ""}  thermal $thermal" +
-                    "  |  frames $frames slow $slow worst ${worst} ms" + (if (dl >= 0) "  |  downloads running $dl" else ""))
+                    (if (visible > 0) "  |  frames $frames slow $slow worst ${worst} ms" else "  |  no screen of this process open") + (if (dl >= 0) "  |  downloads running $dl" else ""))
                 // a thread that takes more than 60% of a core for the window: the code it is running (the stacks of the running threads of that name) goes to the log too, so a hot loop
                 // in the background (a process at 100% with the screen idle) shows where it is, at most every 30 seconds
                 val hot = byName.firstOrNull()
@@ -190,6 +191,11 @@ object PerfLog {
                         }
                     }
                     if (sb.isNotEmpty()) write(app, "${stamp()}  [$proc] BUSY THREAD ${hot.key} ${(hot.value / dt).toInt()}%:\n$sb")
+                }
+                // many threads: which names they are, at most every five minutes (digits left out, so a pool shows as one line)
+                if (cur.size > 100 && now - lastCensus > 300_000L) {
+                    lastCensus = now
+                    write(app, "${stamp()}  [$proc] THREADS ${cur.size}: " + cur.values.groupingBy { it.first.replace(Regex("[0-9]+"), "#") }.eachCount().entries.sortedByDescending { it.value }.take(25).joinToString(", ") { "${it.key} x${it.value}" })
                 }
                 slow = 0; worst = 0L; frames = 0
                 prev = cur; prevAt = now

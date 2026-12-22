@@ -58,7 +58,7 @@ object Hw {
         val cycles = bi?.getIntExtra("android.os.extra.CYCLE_COUNT", -1) ?: -1
         val remain = tryOr(-1L) { if (android.os.Build.VERSION.SDK_INT >= 28) bm.computeChargeTimeRemaining() else -1L }
         val now = ArrayList<Pair<String, String>>()
-        now += "Level" to "%${level * 100 / scale}"
+        now += "Level" to pct(level * 100 / scale)
         now += "Status" to status
         now += "Connection" to plug
         now += "Current (now)" to "$ma mA"
@@ -74,7 +74,7 @@ object Hw {
         val p = "/sys/class/power_supply/battery/"
         read(p + "cycle_count").takeIf { it.isNotBlank() && cycles < 0 }?.let { hlt += "Charge cycles" to it }
         val full = read(p + "charge_full").toLongOrNull(); val design = read(p + "charge_full_design").toLongOrNull()
-        if (full != null && design != null && design > 0) hlt += "Capacity" to "${full / 1000} / ${design / 1000} mAh (%${100 * full / design})"
+        if (full != null && design != null && design > 0) hlt += "Capacity" to "${full / 1000} / ${design / 1000} mAh (${pct(100 * full / design)})"
         if (counter > 0) hlt += "Charge left" to "${counter / 1000} mAh"
         bm.getLongProperty(BatteryManager.BATTERY_PROPERTY_ENERGY_COUNTER).takeIf { it > 0 }?.let { hlt += "Energy left" to "%.2f Wh".format(it / 1e9) }
         read(p + "charge_type").takeIf { it.isNotBlank() }?.let { hlt += "Charge type" to it }
@@ -250,7 +250,7 @@ object Hw {
         ))
         val up = SystemClock.elapsedRealtime(); val awake = SystemClock.uptimeMillis()
         out += Section("Runtime", listOf(
-            "Up time" to hms(up), "Deep sleep" to "%${100 * (up - awake) / up.coerceAtLeast(1)} (${hms(up - awake)})",
+            "Up time" to hms(up), "Deep sleep" to "${pct(100 * (up - awake) / up.coerceAtLeast(1))} (${hms(up - awake)})",
             "Kernel" to (System.getProperty("os.version") ?: ""), "Java VM" to "${System.getProperty("java.vm.name")} ${System.getProperty("java.vm.version")}",
             "Language / time zone" to "${java.util.Locale.getDefault().toLanguageTag()} · ${java.util.TimeZone.getDefault().id}",
         ))
@@ -280,7 +280,7 @@ object Hw {
             PowerManager.THERMAL_STATUS_SEVERE -> "Severe"; PowerManager.THERMAL_STATUS_CRITICAL -> "Critical"; PowerManager.THERMAL_STATUS_EMERGENCY -> "Emergency"; else -> "Shutdown"
         }
         val rows = arrayListOf("System state" to st)
-        if (Build.VERSION.SDK_INT >= 30) pm.getThermalHeadroom(10).takeIf { !it.isNaN() }?.let { rows += "Headroom to throttling" to "%${(it * 100).toInt()}" }
+        if (Build.VERSION.SDK_INT >= 30) pm.getThermalHeadroom(10).takeIf { !it.isNaN() }?.let { rows += "Headroom to throttling" to pct((it * 100).toInt()) }
         rows += "Battery saver" to if (pm.isPowerSaveMode) "On" else "Off"
         out += Section("Status", rows)
         val zones = ArrayList<Pair<String, String>>()
@@ -316,7 +316,7 @@ object Hw {
         val out = ArrayList<Section>()
         fun fs(title: String, path: File) = tryOr(Unit) {
             val s = StatFs(path.path); val t = s.totalBytes; val f = s.availableBytes
-            out += Section(title, listOf("Total" to gb(t), "Used" to "${gb(t - f)} (%${100 * (t - f) / t.coerceAtLeast(1)})", "Free" to gb(f), "File system" to "block ${s.blockSizeLong} B"))
+            out += Section(title, listOf("Total" to gb(t), "Used" to "${gb(t - f)} (${pct(100 * (t - f) / t.coerceAtLeast(1))})", "Free" to gb(f), "File system" to "block ${s.blockSizeLong} B"))
         }
         fs("Internal (data)", Environment.getDataDirectory())
         fs("Shared storage", Environment.getExternalStorageDirectory())

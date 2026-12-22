@@ -1,5 +1,6 @@
 package com.umutk.pulse
 
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -80,6 +81,7 @@ fun ProcessesPage() {
     var rows by remember { mutableStateOf<List<PRow>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var sel by remember { mutableStateOf(-1) }
+    val held = remember { HeldOrder() }
     var q by remember { mutableStateOf("") }
     // the column the list is sorted by is kept: it is the one chosen last time, not "Memory" again on every visit
     var sort by remember { mutableStateOf(ctx.getSharedPreferences("p", android.content.Context.MODE_PRIVATE).getString("tmSort", "mem") ?: "mem") }
@@ -124,6 +126,7 @@ fun ProcessesPage() {
 "use" -> l.sortedByDescending { fg[it.key] ?: 0L }
             "net" -> l.sortedByDescending { net[it.uid] ?: 0f }; "disk" -> l.sortedByDescending { sizes[it.uid] ?: 0L }
             else -> l.sortedByDescending { it.mem } } }
+        .let { sorted -> held.apply(sorted, "$sort $own ${sizes.isEmpty()} $loaded", sel > 0) }
     val selRow = rows.firstOrNull { it.p.pid > 0 && it.p.pid == sel }
     val hs = rememberScrollState()
     fun end(r: PRow) { scope.launch { withContext(Dispatchers.IO) { Sampler.kill(r.p) }; ask = null; sel = -1 } }
@@ -223,6 +226,18 @@ fun ProcessesPage() {
     }
 }
 
+
+/** Rows that changed places at every reading could not be tapped: the order is taken anew only on another sort and every 20 seconds, never while a row is selected. */
+private class HeldOrder {
+    private var keys = emptyList<String>(); private var by = ""; private var at = 0L
+    fun apply(sorted: List<PGroup>, sort: String, hold: Boolean): List<PGroup> {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (sort != by || (!hold && now - at > 20_000L)) { by = sort; at = now; keys = sorted.map { it.key }; return sorted }
+        val place = keys.withIndex().associate { it.value to it.index }
+        // an app that started since goes to the end
+        return sorted.sortedBy { place[it.key] ?: Int.MAX_VALUE }.also { l -> keys = l.map { it.key } }
+    }
+}
 
 private class PGroup(val rows: List<PRow>) {
     val head = rows.maxByOrNull { it.p.rssMb }!!
@@ -433,7 +448,8 @@ fun PerformancePage() {
                         DetailTitle("GPU", remember { Extra.gpuName() })
                         if (s.gpu >= 0) {
                             TMGraph("% Utilization", "100%", listOf(h["gpu"].orEmpty()), listOf(resColor("gpu")), 100f)
-                            StatGrid(listOf("Utilization" to "${s.gpu}%"))
+                            val clocks = produceState(emptyList<Pair<String, String>>()) { while (true) { value = withContext(Dispatchers.IO) { gpuClocks() }; delay(2000) } }.value
+                            StatGrid(listOf("Utilization" to "${s.gpu}%") + clocks)
                         } else PCard { Text("GPU usage cannot be read on this phone. Adreno (kgsl) and Mali phones usually allow it with root.", color = T.sub, fontSize = 13.sp) }
                     }
                     "battery" -> {
@@ -520,4 +536,14 @@ private object NetTap { var last = 0L }
 /** A thin line at the right edge of a column cell (the columns of the process list stand apart as well as its rows). */
 private fun Modifier.colRule(c: Color): Modifier = this.drawBehind {
     val w = 1.dp.toPx(); drawLine(c.copy(alpha = .22f), androidx.compose.ui.geometry.Offset(size.width - w / 2, 0f), androidx.compose.ui.geometry.Offset(size.width - w / 2, size.height), w)
+}
+
+/** The graphics clock now and at most, and its temperature, where the phone lets them be read (Adreno's kgsl, then devfreq; root when the app may not). */
+private fun gpuClocks(): List<Pair<String, String>> {
+    fun read(p: String): Long? = (runCatching { java.io.File(p).readText() }.getOrNull() ?: if (Shell.root == true) Shell.run("cat $p 2>/dev/null") else null)?.trim()?.toLongOrNull()?.takeIf { it > 0 }
+    val kgsl = "/sys/class/kgsl/kgsl-3d0"
+    val now = read("$kgsl/gpuclk") ?: read("$kgsl/devfreq/cur_freq") ?: read("/sys/kernel/gpu/gpu_clock")?.let { it * 1_000_000 }
+    val max = read("$kgsl/max_gpuclk") ?: read("$kgsl/devfreq/max_freq") ?: read("/sys/kernel/gpu/gpu_max_clock")?.let { it * 1_000_000 }
+    val temp = read("$kgsl/temp")
+    return listOfNotNull(now?.let { "Clock" to "${it / 1_000_000} MHz" }, max?.let { "Maximum" to "${it / 1_000_000} MHz" }, temp?.let { "Temperature" to Opt.temp(if (it > 1000) it / 1000f else it.toFloat()) })
 }

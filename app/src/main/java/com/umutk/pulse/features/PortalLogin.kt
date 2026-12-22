@@ -270,10 +270,14 @@ internal class PortalRun(private val c: Context, private val web: WebView, priva
             main.post { if (!over) { web.loadUrl(page); main.postDelayed(look, 150) } }
             if (!seen) main.postDelayed({ end(false) }, 20_000)
             var n = 0
+            val t0 = android.os.SystemClock.uptimeMillis()
             while (!over) {
+                // a page left open in the background is not watched for ever: slower after a minute, given up after ten
+                val age = android.os.SystemClock.uptimeMillis() - t0
+                if (age > 600_000L) { main.post { end(false) }; break }
                 // short waits so a portal that swallows requests does not hold the answer back; every third one is patient, for a slow line
                 if (PortalLogin.probe(net, if (n++ % 3 == 2) 6000 else 1500) == null) { main.post { end(true) }; break }
-                Thread.sleep(if (sentAt > 0 && android.os.SystemClock.uptimeMillis() - sentAt < 15_000) 300 else 1200)
+                Thread.sleep(if (sentAt > 0 && android.os.SystemClock.uptimeMillis() - sentAt < 15_000) 300 else if (age > 60_000) 5000 else 1200)
             }
         }.start()
     }
@@ -301,7 +305,7 @@ internal class PortalRun(private val c: Context, private val web: WebView, priva
                 // unseen and still nothing to fill in after 5 s: loaded once more
                 if (!seen && !seenForm && looks == 25) web.reload()
             }
-            main.postDelayed(this, 200)
+            main.postDelayed(this, if (looks < 150) 200 else 1500)
         }
     }
 

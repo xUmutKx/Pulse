@@ -480,6 +480,8 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
                     started = false; a.text = ""
                 }
                 // a picture (or a video's frames) needs a model that can see: the chosen one when it can, else a vision model already on the phone
+                // the model may have been closed while Pulse was away: it opens again, with the last turns of the chat
+                if (started && AiEngine.loadedId == null) started = false
                 val wantsEye = pic != null || (med != null && med.frames.isNotEmpty())
                 val eye = if (wantsEye && !(started && AiEngine.vision)) AiEngine.visionModel(c) else null
                 if (wantsEye && !(started && AiEngine.vision) && eye == null) {
