@@ -104,6 +104,40 @@ private object LrtNative {
     }
 }
 
+/** Chat templates (Jinja) for the families of the list, used when the one inside a model file cannot read a message that is a list of parts. */
+private object LrtTemplate {
+    /** [user], [model] and [system] open a turn, the matching ends close it; a family with no system turn (null) reads the instructions before the first question. */
+    private class Turns(val bos: Boolean, val user: String, val userEnd: String, val model: String, val modelEnd: String, val system: String?, val systemEnd: String = "",
+        val image: String = "<image_soft_token>", val audio: String = "<audio_soft_token>")
+
+    private fun q(s: String) = "'" + s.replace("\n", "\\n") + "'"
+
+    private fun body(m: String, t: Turns) = "{%- if $m['content'] is string -%}{{ $m['content'] }}{%- else -%}{%- for item in $m['content'] -%}" +
+        "{%- if item['type'] == 'image' -%}{{ ${q(t.image)} }}{%- elif item['type'] == 'audio' -%}{{ ${q(t.audio)} }}{%- elif item['type'] == 'text' -%}{{ item['text'] }}{%- endif -%}{%- endfor -%}{%- endif -%}"
+
+    private fun jinja(t: Turns): String = buildString {
+        if (t.bos) append("{{ bos_token }}")
+        append("{%- for message in messages -%}{%- if message['role'] == 'system' -%}")
+        if (t.system != null) append("{{ ${q(t.system)} }}" + body("message", t) + "{{ ${q(t.systemEnd)} }}")
+        append("{%- elif message['role'] == 'assistant' or message['role'] == 'model' -%}{{ ${q(t.model)} }}" + body("message", t) + "{{ ${q(t.modelEnd)} }}")
+        append("{%- else -%}{{ ${q(t.user)} }}")
+        if (t.system == null) append("{%- if loop.index0 == 1 and messages[0]['role'] == 'system' -%}" + body("messages[0]", t) + "{{ '\\n\\n' }}{%- endif -%}")
+        append(body("message", t) + "{{ ${q(t.userEnd)} }}{%- endif -%}{%- endfor -%}")
+        append("{%- if add_generation_prompt -%}{{ ${q(t.model)} }}{%- endif -%}")
+    }
+
+    fun of(path: String): String {
+        val n = path.substringAfterLast('/').lowercase()
+        return jinja(when {
+            "deepseek" in n -> Turns(true, "<｜User｜>", "", "<｜Assistant｜>", "<｜end▁of▁sentence｜>", "")
+            "qwen" in n -> Turns(false, "<|im_start|>user\n", "<|im_end|>\n", "<|im_start|>assistant\n", "<|im_end|>\n", "<|im_start|>system\n", "<|im_end|>\n")
+            "phi" in n -> Turns(false, "<|user|>", "<|end|>", "<|assistant|>", "<|end|>", "<|system|>", "<|end|>")
+            "gemma-4" in n || "gemma4" in n -> Turns(true, "<|turn>user\n", "<turn|>\n", "<|turn>model\n", "<turn|>\n", "<|turn>system\n", "<turn|>\n", "<|image|>", "<|audio|>")
+            else -> Turns(true, "<start_of_turn>user\n", "<end_of_turn>\n", "<start_of_turn>model\n", "<end_of_turn>\n", null)
+        })
+    }
+}
+
 /** LiteRT-LM (".litertlm" models: Gemma 4, Gemma 3n…): one engine and one conversation at a time. */
 object Lrt {
     const val available = true
@@ -167,40 +201,65 @@ object Lrt {
     /** A new conversation with [system] as its instructions (the engine stays loaded). */
     fun newChat(system: String, temperature: Double = 1.0, topK: Int = 64, topP: Double = .95): Boolean = synchronized(lock) {
         val en = engine ?: return false
-        convo?.let { old -> runCatching { old.cancelProcess() }; runCatching { old.close() } }
-        convo = null
-        convo = runCatching {
-            en.createConversation(ConversationConfig(
-                // the NPU builds sample on their own
-                samplerConfig = if (backend == "NPU") null else SamplerConfig(topK = topK, topP = topP, temperature = temperature),
-                systemInstruction = system.takeIf { it.isNotBlank() }?.let { Contents.of(listOf<Content>(Content.Text(it))) },
-            ))
-        }.getOrNull()
+        open = { template ->
+            convo?.let { old -> runCatching { old.cancelProcess() }; runCatching { old.close() } }
+            convo = null
+            ownTemplate = template != null
+            convo = runCatching {
+                en.createConversation(ConversationConfig(
+                    // the NPU builds sample on their own
+                    samplerConfig = if (backend == "NPU") null else SamplerConfig(topK = topK, topP = topP, temperature = temperature),
+                    systemInstruction = system.takeIf { it.isNotBlank() }?.let { Contents.of(listOf<Content>(Content.Text(it))) },
+                    chatTemplate = template,
+                ))
+            }.getOrNull()
+        }
+        open?.invoke(null)
+        // the chat template inside some model files joins the text with "+", as if a message were one string; the engine hands it a list of parts and every question
+        // failed ("tried to use + operator on unsupported types string and sequence"). A trial rendering tells, and such a model gets Pulse's template of its family.
+        if (convo == null || templateFails()) open?.invoke(LrtTemplate.of(loadedPath.orEmpty()))
         convo != null
     }
+
+    private var open: ((String?) -> Unit)? = null
+    /** The conversation runs on Pulse's own chat template, not on the model file's. */
+    private var ownTemplate = false
+
+    private fun aboutTemplate(t: Throwable): Boolean = t.message.orEmpty().let { "template" in it || "unsupported types" in it }
+
+    private fun templateFails(): Boolean =
+        runCatching { convo?.renderMessageIntoString(Message.user("Hi"), mapOf<String, Any>("enable_thinking" to false)) }.exceptionOrNull()?.let { aboutTemplate(it) } ?: false
 
     /** How many tokens the conversation holds now (its instructions, the questions and the answers). */
     fun tokens(): Int = runCatching { convo?.getTokenCount() ?: 0 }.getOrDefault(0)
 
     /** The answer to [text] (with [pictures] as JPEG/PNG bytes and [clips] as WAV audio), as it streams. */
     fun ask(text: String, pictures: List<ByteArray> = emptyList(), clips: List<ByteArray> = emptyList(), max: Int? = null): Flow<String> = callbackFlow {
-        val cv = convo
+        var cv = convo
         if (cv == null) { close(IllegalStateException("No model")); return@callbackFlow }
         val parts = mutableListOf<Content>()
         pictures.forEach { b -> BitmapFactory.decodeByteArray(b, 0, b.size)?.let { parts += Content.ImageBytes(tga(it)) } }
         clips.forEach { parts += Content.AudioBytes(it) }
         if (text.isNotBlank()) parts += Content.Text(text)
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
-        cv.sendMessageAsync(Contents.of(parts), object : MessageCallback {
+        val heard = object : MessageCallback {
             override fun onMessage(message: Message) { trySend(message.toString()) }
             override fun onDone() { finished.set(true); close() }
             override fun onError(throwable: Throwable) {
                 finished.set(true)
                 if (throwable is java.util.concurrent.CancellationException) close() else close(throwable)
             }
-        }, mapOf<String, Any>("enable_thinking" to false), maxOutputToken = max)
+        }
+        fun send(to: Conversation) = to.sendMessageAsync(Contents.of(parts), heard, mapOf<String, Any>("enable_thinking" to false), maxOutputToken = max)
+        try { send(cv) } catch (e: Exception) {
+            // the file's template failed on this message after all: the same question goes once more, on Pulse's template
+            if (ownTemplate || !aboutTemplate(e)) throw e
+            cv = synchronized(lock) { open?.invoke(LrtTemplate.of(loadedPath.orEmpty())); convo } ?: throw e
+            send(cv)
+        }
+        val asked = cv
         // the chat stopped (Stop, a new question, the screen closed): the engine stops writing too
-        awaitClose { if (!finished.get()) synchronized(lock) { runCatching { cv.cancelProcess() } } }
+        awaitClose { if (!finished.get()) synchronized(lock) { runCatching { asked.cancelProcess() } } }
     }
 
     fun stop() = synchronized(lock) { runCatching { convo?.cancelProcess() }; Unit }
