@@ -12,22 +12,20 @@ internal object CtsSecureShot {
     /**
      * Nothing at all is drawn between the status and navigation bars: the capture was blanked. A dark (AMOLED) page with a few lines of
      * writing is mostly black too and was taken for a protected app, so the search opened with no picture and its words could not be read:
-     * every fourth row is read whole, and a page with any writing has far more than the few bright pixels allowed here.
+     * every fourth row is read whole, and one bright pixel is enough to keep the picture (a blanked window is black to the last pixel).
      */
     fun looksBlank(b: Bitmap): Boolean {
         val w = b.width; val h = b.height
         if (w < 4 || h < 4) return true
         val row = IntArray(w)
-        var bright = 0; var n = 0
-        for (y in h * 8 / 100 until h * 92 / 100 step 4) {
+                for (y in h * 8 / 100 until h * 92 / 100 step 4) {
             b.getPixels(row, 0, w, 0, y, w, 1)
             for (x in 0 until w step 2) {
                 val p = row[x]
-                if (((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF) >= 24) bright++
-                n++
+                if (((p shr 16) and 0xFF) + ((p shr 8) and 0xFF) + (p and 0xFF) >= 24) return false
             }
         }
-        return bright <= n / 1000
+        return true
     }
 
     /** The screen through root's screencap, or null (no root, refused, or blank too). Blocking: call off the main thread. */
