@@ -226,6 +226,7 @@ Settings has one **Apps** card for everything optional: the standalone apps, the
 - **White noise**: a mixer of ambient sounds and bird songs, each with its own level, with presets you can save. **Voice recorder**, **Screen recorder** and **Notification history**.
 - **Paint**: a drawing app in the style of MS Paint: pencil, brush, eraser, fill, colour picker, line, rectangle and ellipse, the classic 28 colours, a line width, undo, opening a picture and saving to `Pictures/Paint`.
 - **Browser**, **TempMail** (a throw-away address in one tap), **LocalSend** (files over Wi-Fi), **Health** (steps, heart rate, a gym library, workouts, a food diary), **Pulse AI**, **Palette**, **Game Hub**, **Store**.
+- **Ucuz Bul** (price comparison across Turkish shops, with price alerts), **Rota Bul** (flights, buses and hotels), **TT Lite** and **TC mini** (unofficial Türk Telekom and e-Devlet pages), **A** (One UI tweaks with root and LSPosed; not in Pulse Mini).
 - **ArtCraft**: a launcher for the APKs of the ArtCraft project (download, install, update).
 - **Folders**: everything Pulse writes to shared storage lives under `Download/Pulse` (Share, Backup, AI, Crash, Desktop, ArtCraft, Updates, Palette); nothing is made at the storage root.
 - Each of them has its own launcher entry and its own look. It never changes the look of the main Pulse app. They start without an opening animation.

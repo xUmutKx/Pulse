@@ -274,6 +274,8 @@ private val SETUP_APPS = listOf(
     SetupApp("GameHubLauncher", "extraGameHub", "Game Hub", "Oyun Merkezi"),
     SetupApp("ScreenRecLauncher", "extraScreenRec", "Screen recorder", "Ekran kaydı"),
     SetupApp("PaintLauncher", "extraPaint", "Paint", "Paint"),
+    SetupApp("UcuzBulLauncher", "tag", "Ucuz Bul", "Ucuz Bul"),
+    SetupApp("RotaBulLauncher", "compass", "Rota Bul", "Rota Bul"),
 )
 
 /** Step 2 of the setup: the apps to use. A picked app's icon is put in Android's launcher; the others stay inside Pulse (they can be switched on later in Settings). */
@@ -357,31 +359,30 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("When no location comes, the message says what is off; with root or Shizuku the phone's last fix is read.", "Konum gelmezse mesaj neyin kapalı olduğunu söylüyor; root veya Shizuku varsa telefonun son konumu okunuyor."),
-        tr("Navigation: two fingers moving up or down tilt the map, a circular twist turns it; on arrival a card with OK stays until you close it.", "Navigasyon: iki parmak yukarı/aşağı haritayı yatırır, dairesel hareket döndürür; varışta Tamam'lı kart sen kapatana kadar kalır."),
+    Triple("apps", tr("New apps", "Yeni uygulamalar"), listOf(
+        tr("Ucuz Bul: compares prices across Turkish shops, groceries and food orders, follows a product and tells when it falls. Also an app of its own.", "Ucuz Bul: mağaza, market ve yemek siparişi fiyatlarını karşılaştırır, ürünü takip eder, fiyat düşünce haber verir. Ayrı uygulama olarak da var."),
+        tr("Rota Bul: flights, buses and hotels in one search, separate-ticket routes, a price calendar, price alarms, tickets and passengers.", "Rota Bul: uçak, otobüs ve otel tek aramada; ayrı biletli rotalar, fiyat takvimi, fiyat alarmı, biletler ve yolcular."),
+        tr("TT Lite: Türk Telekom usage, packages and bills with four widgets (unofficial).", "TT Lite: Türk Telekom kullanımı, paketleri ve faturaları, dört widget ile (resmî değildir)."),
+        tr("TC mini: the everyday e-Devlet pages, light and quick (unofficial).", "TC mini: günlük e-Devlet sayfaları, hafif ve hızlı (resmî değildir)."),
+        tr("A: One UI tweaks for display, sound, side key, volume panel, routines and Good Lock, with root and LSPosed (not in Pulse Mini).", "A: ekran, ses, yan tuş, ses paneli, rutinler ve Good Lock için One UI ince ayarları; root ve LSPosed ile (Pulse Mini'de yok)."),
+    )),
+    Triple("bird", tr("Launcher", "Ana ekran"), listOf(
+        tr("Kali: a bird on the desktop. Eight kinds, three sizes, its own songs; it sits on the dock and the icons, hops, eats and flies.", "Kali: masaüstünde bir kuş. Sekiz tür, üç boyut, kendi ötüşleri; dokta ve simgelerde oturur, zıplar, yem yer, uçar."),
+        tr("Linux Mint and the other Linux desktops show the apps, files and links you add.", "Linux Mint ve diğer Linux masaüstleri eklediğin uygulama, dosya ve bağlantıları gösteriyor."),
+        tr("The icon of an uninstalled app goes at once.", "Kaldırılan uygulamanın simgesi hemen gidiyor."),
+        tr("The search row at the bottom of the app drawer opens smoothly over the keyboard.", "Uygulama çekmecesinin altındaki arama satırı klavyenin üstünde akıcı açılıyor."),
     )),
     Triple("terminal", "Terminal", listOf(
-        tr("The ESC / CTRL keys are two slim rows that fit the width. neofetch uses solid colour blocks in the original terminal colours.", "ESC / CTRL tuşları ekrana sığan iki ince satır. neofetch özgün terminal renkleriyle dolu bloklar kullanıyor."),
+        tr("Kali: black page, Kali's palette and two-line prompt. On 32-bit phones ls, grep and errors have colours, and long output stays quick.", "Kali: siyah zemin, Kali'nin renkleri ve iki satırlı istemi. 32 bit telefonlarda ls, grep ve hatalar renkli, uzun çıktı hızlı."),
     )),
-    Triple("search", tr("Circle to Search", "Aramaya Çevir"), listOf(
-        tr("Live translate: pinch to zoom the picture, and the Detect language bar can be dragged anywhere.", "Canlı çeviri: resmi iki parmakla büyüt, Dili algıla çubuğunu istediğin yere sürükle."),
-        tr("Lighter on the phone: the always-on accessibility service no longer asks apps for their full accessibility trees.", "Telefonu daha az yoruyor: sürekli açık erişilebilirlik servisi artık uygulamalardan tam erişilebilirlik ağacı istemiyor."),
+    Triple("clean", tr("Cleaner", "Temizleyici"), listOf(
+        tr("App caches are really cleared (with root, or one by one with the accessibility service), and the freed size is shown.", "Uygulama önbellekleri gerçekten temizleniyor (root ile ya da erişilebilirlik servisiyle tek tek) ve açılan yer gösteriliyor."),
     )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Songs without an album cover get their own generated cover in the year recap.", "Albüm kapağı olmayan şarkılar yıllık özette kendi üretilen kapağını alıyor."),
-    )),
-    Triple("folder", "Office", listOf(
-        tr("The settings button moved next to Open file and Office tools. Missing Turkish texts added.", "Ayar düğmesi Dosya aç ve Office araçlarının yanına taşındı. Eksik Türkçe metinler eklendi."),
-    )),
-    Triple("info", tr("Health", "Sağlık"), listOf(
-        tr("Health and the Device overview use two columns on a phone in landscape.", "Sağlık ve Cihaz genel bakış telefon yatayken iki sütunlu."),
+    Triple("star", "Pulse AI", listOf(
+        tr("Gemma and other local models no longer stop with a template error.", "Gemma ve diğer yerel modeller artık şablon hatasıyla durmuyor."),
     )),
     Triple("blackout", "BlackOut", listOf(
-        tr("WhatsApp deep dark uses the WaDeepDark engine; the page, bar and bubble colours are yours to choose.", "WhatsApp derin koyu WaDeepDark motorunu kullanıyor; sayfa, çubuk ve balon renklerini siz seçersiniz."),
-    )),
-    Triple("apps", "Pulse Mini", listOf(
-        tr("The mini APK has nothing banking apps flag: no accessibility, device admin, notification access, screen capture, PRoot or root.", "Mini APK'da bankaların takıldığı şeyler yok: erişilebilirlik, cihaz yöneticisi, bildirim erişimi, ekran yakalama, PRoot, root."),
+        tr("WhatsApp deep dark uses the WaDeepDark engine (MIT, Dhangofa); the page, bar and bubble colours are yours to choose.", "WhatsApp derin koyu WaDeepDark motorunu kullanıyor (MIT, Dhangofa); sayfa, çubuk ve balon renklerini siz seçersiniz."),
     )),
 )
 

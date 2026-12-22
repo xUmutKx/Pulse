@@ -355,7 +355,7 @@ private fun launchIconOf(id: String): Int? = when (id) {
     "voice" -> com.umutk.pulse.R.drawable.launch_voice; "notes" -> com.umutk.pulse.R.drawable.launch_notes; "bookmarks" -> com.umutk.pulse.R.drawable.launch_bookmarks; "paint" -> com.umutk.pulse.R.drawable.launch_paint
     "browser" -> com.umutk.pulse.R.drawable.launch_browser; "office" -> com.umutk.pulse.R.drawable.launch_office; "code" -> com.umutk.pulse.R.drawable.launch_code
     "terminal" -> com.umutk.pulse.R.drawable.launch_terminal; "calculator" -> com.umutk.pulse.R.drawable.launch_calc; "clock" -> com.umutk.pulse.R.drawable.launch_clock
-    "ebook" -> com.umutk.pulse.R.drawable.launch_books; "tempmail" -> com.umutk.pulse.R.drawable.launch_tempmail; "keyboard" -> com.umutk.pulse.R.drawable.launch_keyboard
+    "ebook" -> com.umutk.pulse.R.drawable.launch_books; "tempmail" -> com.umutk.pulse.R.drawable.launch_tempmail; "ucuzbul" -> com.umutk.pulse.R.drawable.launch_ucuzbul; "keyboard" -> com.umutk.pulse.R.drawable.launch_keyboard
     "ai" -> com.umutk.pulse.R.drawable.launch_ai; "weather" -> com.umutk.pulse.R.drawable.launch_weather; "messages" -> com.umutk.pulse.R.drawable.launch_messages
     "screenrec" -> com.umutk.pulse.R.drawable.launch_screenrec; "notifhist" -> com.umutk.pulse.R.drawable.launch_notifhist; "extrastore" -> com.umutk.pulse.R.drawable.launch_store
     "localsend" -> com.umutk.pulse.R.drawable.launch_localsend; "palette" -> com.umutk.pulse.R.drawable.launch_palette; "gamehub" -> com.umutk.pulse.R.drawable.launch_gamehub
