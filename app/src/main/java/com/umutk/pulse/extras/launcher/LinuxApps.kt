@@ -533,7 +533,7 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int, links: List<Laun
             var menu by remember { mutableStateOf(false) }
             var origin by remember { mutableStateOf(Offset.Zero) }
             val dens = androidx.compose.ui.platform.LocalDensity.current.density
-            Box(Modifier.offset(x.dp, y.dp).width(cellW.dp).onGloballyPositioned { origin = it.positionInRoot() }
+            Box(Modifier.offset(x.dp, y.dp).width(cellW.dp).birdPlace("icon:" + a.pkg).onGloballyPositioned { origin = it.positionInRoot() }
                 .pointerInput(a.pkg) {
                     detectDragGestures(onDragEnd = {
                         // the icon stays where it was let go, inside the desktop

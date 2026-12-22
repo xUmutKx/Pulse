@@ -70,12 +70,13 @@ fun LinuxSettingsManager(start: String = "") {
         Tile("desk", "pictures", "Desktop", "Masaüstü", "Wallpaper and icons", "Duvar kâğıdı ve simgeler"),
         Tile("panel", "desktop", "Panel", "Panel", "Desktop environment, panel and dock", "Masaüstü ortamı, panel ve dok"),
         Tile("ws", "apps", "Workspaces", "Çalışma alanları", "How many desktops", "Kaç masaüstü olacağı"),
+        Tile("bird", "bird", "Desktop bird", "Masaüstü kuşu", "Sits, sings and flies", "Oturur, öter, uçar").takeIf { d.id == "kali" },
         Tile("mouse", "settings", "Mouse and Touchpad", "Fare ve dokunmatik yüzey", "Cursor theme, touchpad", "İmleç teması, dokunmatik yüzey"),
         Tile("term", "terminal", "Terminal", "Uçbirim", "Colours, see-through, Linux tabs", "Renkler, şeffaflık, Linux sekmeleri"),
         Tile("session", "sysmon", "Session and Startup", "Oturum ve başlangıç", "Boot splash and sign-in", "Açılış ekranı ve oturum açma"),
         Tile("apps", "packages", "Linux Programs", "Linux Programları", "Real Linux apps with windows", "Pencereli gerçek Linux uygulamaları"),
         Tile("about", d.id.takeIf { it != "kali" } ?: "kali", "About this system", "Bu sistem hakkında", "Distribution, kernel, hardware", "Dağıtım, çekirdek, donanım"),
-    )
+    ).filterNotNull()
 
     Column(Modifier.fillMaxSize().background(bg)) {
         Row(Modifier.fillMaxWidth().background(d.panel.copy(alpha = 1f)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -95,7 +96,8 @@ fun LinuxSettingsManager(start: String = "") {
                                         else -> page = t.id
                                     }
                                 }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    FlatRemixIcon(if (mint) mintSettingsIcon(t.id, t.flat) else t.flat, 40.dp)
+                                    if (t.id == "bird") androidx.compose.foundation.Canvas(Modifier.size(40.dp)) { with(DeskBird) { bird(DeskBird.kind(), DeskBird.Pose(), this@Canvas.size.width / 112f, true) } }
+                                    else FlatRemixIcon(if (mint) mintSettingsIcon(t.id, t.flat) else t.flat, 40.dp)
                                     Text(tr(t.en, t.trName), color = ink, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                                     Text(tr(t.enDesc, t.trDesc), color = dim, fontSize = 11.sp, maxLines = 2)
                                 }
@@ -119,6 +121,7 @@ fun LinuxSettingsManager(start: String = "") {
                     }
                 }
                 "desk" -> LinuxDeskPage(look, d, ink, dim)
+                "bird" -> DeskBirdSettings(d, ink, dim)
                 "panel" -> {
                     Text(tr("Desktop environment", "Masaüstü ortamı"), color = dim, fontSize = 13.sp)
                     Row(Modifier.padding(top = 6.dp)) { lxDesks(d).forEach { (k, n) -> Btn(n, on = lxDesk(d) == k) { setLxDesk(ctx, d, k) } } }

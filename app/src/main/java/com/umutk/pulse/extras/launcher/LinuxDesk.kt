@@ -288,6 +288,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         LxItem("tune", tr("Widgets…", "Pencere öğeleri…")) { onClose(); HomeSheetState.sheet = true }
         LxItem("settings", tr("Settings Manager", "Ayarlar yöneticisi"), flat = "settings") { onClose(); openLinuxSettings(ctx, lookId) }
         LxItem("pointer", tr("Mouse and Touchpad…", "Fare ve dokunmatik yüzey…")) { onClose(); DesktopWindows.open("page:pointer", tr("Mouse and Touchpad", "Fare ve dokunmatik yüzey")) }
+        if (lookId == "kali") LxItem("bird", tr("Desktop bird…", "Masaüstü kuşu…")) { onClose(); DesktopWindows.open("linux:settings:bird", tr("Desktop bird", "Masaüstü kuşu")) }
         LxItem("pointer", tr("Desktop assistant…", "Masaüstü asistanı…")) { onClose(); DesktopWindows.open("page:buddy", tr("Desktop assistant", "Masaüstü asistanı")) }
         LxSep()
         LxItem("sort", tr("Distribution", "Dağıtım"), more = true, open = sub == "distro") { toggle("distro") }
@@ -528,7 +529,7 @@ internal fun KaliXfceDock(state: LauncherState, lookId: String, modifier: Modifi
     val ctx = LocalContext.current
     val d = distro(lookId)
     Box(modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
-        Row(Modifier.padding(bottom = 4.dp).height(48.dp).clip(RoundedCornerShape(6.dp)).background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else .94f))
+        Row(Modifier.padding(bottom = 4.dp).birdPlace("dock").height(48.dp).clip(RoundedCornerShape(6.dp)).background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else .94f))
             .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             @Composable fun Item(key: String, fb: String, go: () -> Unit) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = go), contentAlignment = Alignment.Center) { DockPicture(key, fb, 32.dp, d) }

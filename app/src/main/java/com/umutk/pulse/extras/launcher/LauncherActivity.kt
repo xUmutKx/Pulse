@@ -131,6 +131,8 @@ class LauncherActivity : ComponentActivity() {
                 key(look.id) { CompositionLocalProvider(LocalLauncherEdge provides edge) { LauncherRoot(look, apps) } }
                 // the desktop assistant (off until it is turned on) lives over the Windows and Linux desktops, under the pointer
                 if (DeskPointer.on(look.id)) DeskBuddyLayer(look.id)
+                // Kali's bird (off until it is turned on): a decoration on the panel, the dock and the icons
+                if (look.id == "kali") DeskBirdLayer(look.id)
                 }
                 // the looks that boot start like what they imitate (once per launcher process): a Windows desktop with its boot screen and sign-in screen, the Terminal like a Linux
                 // machine, Windows Phone with its own start
@@ -812,7 +814,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             // the taskbar: a long press opens its own menu (Task Manager, auto-hide, settings); hidden, a thin edge strip brings it back for a moment
             if (look.taskbarTop && LauncherPrefs.dockShown) {
                 val hide = look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
-                if (!hide) look.Taskbar(state, Modifier.fillMaxWidth().height(look.taskbarHeight).then(if (look.id in WINDOWS_LOOKS) Modifier.homeLongPress { HomeSheetState.taskbar = true } else Modifier))
+                if (!hide) look.Taskbar(state, Modifier.fillMaxWidth().birdPlace("panel").height(look.taskbarHeight).then(if (look.id in WINDOWS_LOOKS) Modifier.homeLongPress { HomeSheetState.taskbar = true } else Modifier))
                 else Box(Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.taskbarPeek = true }, onLongPress = { HomeSheetState.taskbar = true }) }.pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d > 4f) LauncherSession.taskbarPeek = true } })
             }
             // a long press on an empty part of the home opens the Settings / Widgets sheet
@@ -843,7 +845,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
             // the taskbar: a long press opens its own menu (Task Manager, auto-hide, settings); hidden, a thin edge strip brings it back for a moment
             if (!look.taskbarTop && LauncherPrefs.dockShown) {
                 val hide = look.id in WINDOWS_LOOKS && LauncherPrefs.taskbarAutoHide && !LauncherSession.taskbarPeek && !LauncherSession.startOpen && !LauncherSession.clockOpen
-                if (!hide) look.Taskbar(state, Modifier.fillMaxWidth().height(look.taskbarHeight).then(if (look.id in WINDOWS_LOOKS) Modifier.homeLongPress { HomeSheetState.taskbar = true } else Modifier))
+                if (!hide) look.Taskbar(state, Modifier.fillMaxWidth().birdPlace("panel").height(look.taskbarHeight).then(if (look.id in WINDOWS_LOOKS) Modifier.homeLongPress { HomeSheetState.taskbar = true } else Modifier))
                 else Box(Modifier.fillMaxWidth().height(14.dp).pointerInput(Unit) { detectTapGestures(onTap = { LauncherSession.taskbarPeek = true }, onLongPress = { HomeSheetState.taskbar = true }) }.pointerInput("drag") { detectVerticalDragGestures { _, d -> if (d < -4f) LauncherSession.taskbarPeek = true } })
             }
         }
