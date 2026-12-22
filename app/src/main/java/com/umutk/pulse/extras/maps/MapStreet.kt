@@ -32,7 +32,7 @@ import com.umutk.pulse.PIcon
 
 /**
  * The street as it looks from the ground, over the map: Google's Street View through its public Maps URL (no key; the panorama
- * nearest the point, with the street names on it), or Mapillary's open street photos. Inside the map, closed with the cross or back.
+ * nearest the point, with the street names on it), the same streets as a game (StreetGame), or Mapillary's open street photos. Inside the map, closed with the cross or back.
  */
 object MapStreet {
     /** Google Maps' own Street View at the point (the app, no web page): false when the phone has no Google Maps, then the view below stands in. */
@@ -51,11 +51,13 @@ object MapStreet {
     @Composable
     fun View(at: Pair<Double, Double>, close: () -> Unit) {
         val c = androidx.compose.ui.platform.LocalContext.current
-        var src by remember(at) { mutableStateOf("google") }
+        val sp = remember { c.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE) }
+        // the game first; the choice is kept
+        var src by remember(at) { mutableStateOf(sp.getString("street_src", "game") ?: "game") }
         // what the view was last asked to show, so it loads once per choice
         val key = "$src ${at.first} ${at.second}"
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            AndroidView({ ctx ->
+            if (src == "game") StreetGame.View(at) else AndroidView({ ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                     settings.useWideViewPort = true; settings.loadWithOverviewMode = true
@@ -65,7 +67,7 @@ object MapStreet {
                         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.scheme.orEmpty().startsWith("http")
                     }
                 }
-            }, Modifier.fillMaxSize(), update = { w ->
+            }, Modifier.fillMaxSize(), onRelease = { it.destroy() }, update = { w ->
                 if (w.tag != key) {
                     w.tag = key
                     if (src == "google") w.loadDataWithBaseURL("https://maps.google.com/", pano(at.first, at.second), "text/html", "utf-8", null) else w.loadUrl(mapillary(at.first, at.second))
@@ -74,9 +76,9 @@ object MapStreet {
             // at the bottom: the panorama's own address card stands top left
             Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xE6000000)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
-                listOf("google" to "Google", "mapillary" to "Mapillary").forEach { (id, n) ->
+                listOf("game" to com.umutk.pulse.tr("Game", "Oyun"), "google" to "Google", "mapillary" to "Mapillary").forEach { (id, n) ->
                     Text(n, color = if (src == id) Color.Black else Color.White, fontSize = 13.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (src == id) Color.White else Color(0xE6000000)).clickable { src = id }.padding(horizontal = 12.dp, vertical = 7.dp))
+                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (src == id) Color.White else Color(0xE6000000)).clickable { src = id; sp.edit().putString("street_src", id).apply() }.padding(horizontal = 12.dp, vertical = 7.dp))
                 }
                 // the Google Maps app, where the phone has it
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xE6000000)).clickable { openApp(c, at.first, at.second) }, contentAlignment = Alignment.Center) { PIcon("open", Color.White, 20.dp) }
