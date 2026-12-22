@@ -399,6 +399,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Kali: black page, Kali's palette and two-line prompt. On 32-bit phones ls, grep and errors have colours, and long output stays quick.", "Kali: siyah zemin, Kali'nin renkleri ve iki satırlı istemi. 32 bit telefonlarda ls, grep ve hatalar renkli, uzun çıktı hızlı."),
     )),
     Triple("clean", tr("Cleaner", "Temizleyici"), listOf(
+        tr("Clearing an app's cache updates its sizes at once.", "Uygulama önbelleği temizlenince boyutlar hemen güncelleniyor."),
         tr("Debloat opens at once.", "Debloat anında açılıyor."),
         tr("App caches are really cleared (with root, or one by one with the accessibility service), and the freed size is shown.", "Uygulama önbellekleri gerçekten temizleniyor (root ile ya da erişilebilirlik servisiyle tek tek) ve açılan yer gösteriliyor."),
     )),

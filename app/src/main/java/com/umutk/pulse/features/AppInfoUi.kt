@@ -368,6 +368,9 @@ internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -
 private fun Color.compositeOver(bg: Color): Color { val a = alpha; return Color(red * a + bg.red * (1 - a), green * a + bg.green * (1 - a), blue * a + bg.blue * (1 - a), 1f) }
 
 
+/** Bumped when the storage sheet cleared something, so the page under it reads the sizes again. */
+internal object StorageTick { var n by androidx.compose.runtime.mutableIntStateOf(0) }
+
 /** Storage of one app in Pulse's own sheet: the sizes, and clearing the cache or all data (root or Shizuku), not the phone's Settings page. */
 @Composable
 private fun AppStorageSheet(pkg: String, o: AppOverview, close: () -> Unit) {
@@ -376,22 +379,39 @@ private fun AppStorageSheet(pkg: String, o: AppOverview, close: () -> Unit) {
     var note by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
     var askData by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val P = com.umutk.pulse.extras.blackout.Privilege
+    // the sizes on the sheet: read again after clearing (they stayed as they were when the sheet opened, so a cleared cache looked untouched)
+    var sizes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(o) }
+    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     fun shell(cmd: String, done: String) = scope.launch {
-        val ok = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (busy) return@launch
+        busy = true; note = "…"
+        val before = sizes
+        val (ok, after) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
-            if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) false else { P.run(cmd); true }
+            if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) false to null else {
+                P.run(cmd)
+                // Android counts the files again a moment after they are gone
+                Thread.sleep(700)
+                true to runCatching { loadOverview(ctx, pkg) }.getOrNull()
+            }
         }
-        note = if (ok) done else tr("Needs root or Shizuku.", "Root ya da Shizuku gerekir.")
+        busy = false
+        if (after != null) { sizes = after; StorageTick.n++ }
+        val freed = if (after == null || !before.usageAccess) 0L else (before.appBytes + before.dataBytes) - (after.appBytes + after.dataBytes)
+        // what was really freed, and what is still counted (an app that is running writes its cache again at once)
+        note = if (!ok) tr("Needs root or Shizuku.", "Root ya da Shizuku gerekir.")
+            else done + (if (freed > 0) " · " + bytes(freed) else "") + (if (after != null && after.cacheBytes > 8L shl 20) " · " + tr("${bytes(after.cacheBytes)} of cache still counted", "${bytes(after.cacheBytes)} önbellek hâlâ sayılıyor") else "")
     }
     InfoSheet(tr("Storage", "Depolama"), close) {
-        InfoRow("apkPackage", tr("App", "Uygulama"), bytes(o.appBytes))
-        InfoRow("folder", tr("User data", "Kullanıcı verisi"), bytes(o.dataBytes))
-        InfoRow("clean", tr("Cache", "Önbellek"), bytes(o.cacheBytes))
-        InfoRow("storage", tr("Total", "Toplam"), bytes(o.appBytes + o.dataBytes))
+        InfoRow("apkPackage", tr("App", "Uygulama"), bytes(sizes.appBytes))
+        InfoRow("folder", tr("User data", "Kullanıcı verisi"), bytes(sizes.dataBytes))
+        InfoRow("clean", tr("Cache", "Önbellek"), bytes(sizes.cacheBytes))
+        InfoRow("storage", tr("Total", "Toplam"), bytes(sizes.appBytes + o.dataBytes))
         if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             com.umutk.pulse.PButton(tr("Clear cache", "Önbelleği temizle"), compact = true) {
-                shell("pm clear --cache-only $pkg 2>/dev/null || rm -rf /data/data/$pkg/cache/* /data/data/$pkg/code_cache/* /sdcard/Android/data/$pkg/cache/*", tr("Cache cleared", "Önbellek temizlendi"))
+                // both: the system's own clearing (Android 14+) and then the folders themselves, which it may leave (the app's folder on shared storage, the one that lives before unlock)
+                shell("pm clear --cache-only $pkg >/dev/null 2>&1; rm -rf /data/data/$pkg/cache/* /data/data/$pkg/code_cache/* /data/user_de/0/$pkg/cache/* /data/user_de/0/$pkg/code_cache/* /sdcard/Android/data/$pkg/cache/* /data/media/0/Android/data/$pkg/cache/* 2>/dev/null", tr("Cache cleared", "Önbellek temizlendi"))
             }
             if (pkg != ctx.packageName) com.umutk.pulse.PButton(tr("Clear data", "Verileri sil"), danger = true, compact = true) { askData = true }
         }
