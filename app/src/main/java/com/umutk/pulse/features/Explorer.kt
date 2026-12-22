@@ -1237,84 +1237,10 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
         }
         arcPasteNow = { arcPaste() }
-        // the picked entries written out to the cache, for the actions that work on real files (share, open with, compress, extract to)
-        fun arcOut(then: (tops: List<File>, all: List<File>) -> Unit) {
-            val af = arcFile ?: return
-            val picks = arcSel
-            val entries = arcAll.orEmpty()
-            scope.launch {
-                val dest = File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
-                val files = withContext(Dispatchers.IO) { runCatching { archiveExtractSel(af, picks, entries, dest) }.getOrDefault(emptyList()) }
-                if (files.isEmpty()) { note = tr("Could not read the entry", "Öğe okunamadı"); return@launch }
-                arcSel = emptySet()
-                val tops = picks.map { p -> File(dest, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
-                then(tops.ifEmpty { files }, files)
-            }
-        }
-        // rename (zip-family only): the entry is written in again under its new name, then the old one is taken out
-        fun arcRename(path: String, to: String) {
-            val af = arcFile ?: return
-            val old = path.substringAfterLast('/')
-            val name = to.trim()
-            if (name.isEmpty() || name == old || '/' in name) return
-            val entries = arcAll.orEmpty()
-            val cwd = arcCwd
-            if (childrenOf(entries, cwd).any { it.name == name }) { note = tr("That name is taken", "Bu ad kullanılıyor"); return }
-            scope.launch {
-                val r = withContext(Dispatchers.IO) {
-                    val dest = File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
-                    runCatching {
-                        archiveExtractSel(af, setOf(path), entries, dest)
-                        val top = File(dest, old)
-                        val add = top.walkTopDown().map { e -> (cwd + name + (if (e == top) "" else "/" + e.relativeTo(top).path.replace(File.separatorChar, '/'))) to e }.toList()
-                        if (!top.exists()) "read" else archiveAddZip(af, add).ifEmpty { archiveRemove(af, setOf(path)) }
-                    }.getOrElse { it.message ?: "?" }.also { dest.deleteRecursively() }
-                }
-                arcSel = emptySet(); arcRev++
-                note = when (r) {
-                    "" -> tr("Renamed", "Yeniden adlandırıldı")
-                    "apk", "unsupported" -> tr("Renaming works on zip files only", "Yeniden adlandırma yalnızca zip dosyalarında çalışır")
-                    else -> tr("Could not rewrite the archive: $r", "Arşiv yeniden yazılamadı: $r")
-                }
-                refresh++
-            }
-        }
-        var arcNaming by remember { mutableStateOf<String?>(null) }
-        var arcNewName by remember { mutableStateOf("") }
-        arcNaming?.let { p ->
-            com.umutk.pulse.WinAlert(onDismissRequest = { arcNaming = null }, title = { Text(tr("Rename", "Yeniden adlandır")) },
-                text = { OutlinedTextField(arcNewName, { arcNewName = it }, singleLine = true) },
-                confirmButton = { TextButton({ arcNaming = null; arcRename(p, arcNewName) }) { Text("OK") } },
-                dismissButton = { TextButton({ arcNaming = null }) { Text(tr("Cancel", "İptal")) } })
-        }
-        var arcMore by remember { mutableStateOf(false) }
         val arcBar: @Composable () -> Unit = {
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                val one = arcSel.singleOrNull()
-                DenseSelSquare(T.sub, { arcSel = emptySet() }) { ExIcon("close", T.sub, 24.dp) }
-                Text("${arcSel.size}", Modifier.padding(start = 4.dp, end = 8.dp), color = T.text, fontSize = 11.sp, maxLines = 1)
-                DenseSelSquare(T.text, { arcSel = childrenOf(arcAll.orEmpty(), arcCwd).map { arcCwd + it.name }.toSet() }) { ExIcon("selectAll", T.text, 24.dp) }
-                DenseSelSquare(T.text, { arcCut() }, big = true) { ExIcon("cut", T.text, 24.dp) }
-                DenseSelSquare(T.text, { arcCopy(false) }, big = true) { ExIcon("copy", T.text, 24.dp) }
-                if (clip != null) DenseSelSquare(Look.accent, { arcPaste() }, big = true) { ExIcon("paste", Look.accent, 24.dp) }
-                DenseSelSquare(T.text, { arcOut { _, all -> shareSheet = all } }) { ExIcon("share", T.text, 24.dp) }
-                DenseSelSquare(T.text, { arcDelete() }) { ExIcon("delete", T.text, 24.dp) }
-                // extract here
-                DenseSelSquare(T.text, { arcCopy(true) }) { ExIcon("openFolder", T.text, 24.dp) }
-                Box {
-                    DenseSelSquare(T.text, { arcMore = true }) { MoreIcon(T.text, 22.dp) }
-                    ThemedMenu(arcMore, { arcMore = false }) {
-                        ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { arcMore = false; arcOut { tops, _ -> copyToReq = tops to false; copyToPicker.launch(Unit) } }, iconKey = "folder")
-                        ThemedMenuItem(tr("Compress", "Sıkıştır"), { arcMore = false; arcOut { tops, _ -> zipAsk = tops } }, iconKey = "zip")
-                        if (one != null) {
-                            ThemedMenuItem(tr("Open with", "Birlikte aç"), { arcMore = false; arcOut { tops, _ -> tops.firstOrNull { it.isFile }?.let { Downloads.openFile(ctx, it) } } }, iconKey = "open")
-                            ThemedMenuItem(tr("Rename", "Yeniden adlandır"), { arcMore = false; arcNewName = one.substringAfterLast('/'); arcNaming = one }, iconKey = "rename")
-                            ThemedMenuItem(tr("Properties", "Özellikler"), { arcMore = false; arcInfo = one }, iconKey = "info")
-                        }
-                        ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { arcMore = false; val base = arcFile?.path.orEmpty(); exCopy(ctx, arcSel.joinToString("\n") { "$base/$it" }); note = tr("Path copied", "Yol kopyalandı") }, iconKey = "clipboard")
-                        ThemedMenuItem(tr("Copy name", "Adı kopyala"), { arcMore = false; exCopy(ctx, arcSel.joinToString("\n") { it.substringAfterLast('/') }); note = tr("Name copied", "Ad kopyalandı") }, iconKey = "rename")
-                    }
-                }
+            arcFile?.let { af ->
+                ArcSelBar(af, arcAll.orEmpty(), arcCwd, arcSel, scope, clip != null, { arcSel = it }, { arcCopy(it) }, { arcCut() }, { arcPaste() }, { arcDelete() },
+                    { shareSheet = it }, { zipAsk = it }, { copyToReq = it to false; copyToPicker.launch(Unit) }, { arcInfo = it }, { note = it }, { arcRev++; refresh++ })
             }
         }
     val selBar: @Composable () -> Unit = {
@@ -2700,6 +2626,89 @@ private fun ExAct(k: String, tint: Color, rot: Float = 0f, size: Dp = 23.dp, onL
 }
 
 /** One button of the selection bar: every action sits in the same rounded square, so all of them are the same size. */
+/** The buttons of entries picked inside an archive. A function of its own: ExplorerTab is at the JVM's method size limit. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ArcSelBar(
+    af: File, entries: List<AEntry>, cwd: String, picks: Set<String>, scope: kotlinx.coroutines.CoroutineScope, canPaste: Boolean,
+    onPick: (Set<String>) -> Unit, onCopy: (Boolean) -> Unit, onCut: () -> Unit, onPaste: () -> Unit, onDelete: () -> Unit,
+    onShare: (List<File>) -> Unit, onCompress: (List<File>) -> Unit, onExtractTo: (List<File>) -> Unit, onInfo: (String) -> Unit, onNote: (String) -> Unit, onChanged: () -> Unit,
+) {
+    val ctx = LocalContext.current
+    // the picked entries written out to the cache, for the actions that work on real files (share, open with, compress, extract to)
+    fun arcOut(then: (tops: List<File>, all: List<File>) -> Unit) {
+        scope.launch {
+            val dest = File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
+            val files = withContext(Dispatchers.IO) { runCatching { archiveExtractSel(af, picks, entries, dest) }.getOrDefault(emptyList()) }
+            if (files.isEmpty()) { onNote(tr("Could not read the entry", "Öğe okunamadı")); return@launch }
+            onPick(emptySet())
+            val tops = picks.map { p -> File(dest, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
+            then(tops.ifEmpty { files }, files)
+        }
+    }
+    // rename (zip-family only): the entry is written in again under its new name, then the old one is taken out
+    fun arcRename(path: String, to: String) {
+        val old = path.substringAfterLast('/')
+        val name = to.trim()
+        if (name.isEmpty() || name == old || '/' in name) return
+        if (childrenOf(entries, cwd).any { it.name == name }) { onNote(tr("That name is taken", "Bu ad kullanılıyor")); return }
+        scope.launch {
+            val r = withContext(Dispatchers.IO) {
+                val dest = File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
+                runCatching {
+                    archiveExtractSel(af, setOf(path), entries, dest)
+                    val top = File(dest, old)
+                    val add = top.walkTopDown().map { e -> (cwd + name + (if (e == top) "" else "/" + e.relativeTo(top).path.replace(File.separatorChar, '/'))) to e }.toList()
+                    if (!top.exists()) "read" else archiveAddZip(af, add).ifEmpty { archiveRemove(af, setOf(path)) }
+                }.getOrElse { it.message ?: "?" }.also { dest.deleteRecursively() }
+            }
+            onPick(emptySet())
+            onNote(when (r) {
+                "" -> tr("Renamed", "Yeniden adlandırıldı")
+                "apk", "unsupported" -> tr("Renaming works on zip files only", "Yeniden adlandırma yalnızca zip dosyalarında çalışır")
+                else -> tr("Could not rewrite the archive: $r", "Arşiv yeniden yazılamadı: $r")
+            })
+            onChanged()
+        }
+    }
+    var arcNaming by remember { mutableStateOf<String?>(null) }
+    var arcNewName by remember { mutableStateOf("") }
+    arcNaming?.let { p ->
+        com.umutk.pulse.WinAlert(onDismissRequest = { arcNaming = null }, title = { Text(tr("Rename", "Yeniden adlandır")) },
+            text = { OutlinedTextField(arcNewName, { arcNewName = it }, singleLine = true) },
+            confirmButton = { TextButton({ arcNaming = null; arcRename(p, arcNewName) }) { Text("OK") } },
+            dismissButton = { TextButton({ arcNaming = null }) { Text(tr("Cancel", "İptal")) } })
+    }
+    var arcMore by remember { mutableStateOf(false) }
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val one = picks.singleOrNull()
+        DenseSelSquare(T.sub, { onPick(emptySet()) }) { ExIcon("close", T.sub, 24.dp) }
+        Text("${picks.size}", Modifier.padding(start = 4.dp, end = 8.dp), color = T.text, fontSize = 11.sp, maxLines = 1)
+        DenseSelSquare(T.text, { onPick(childrenOf(entries, cwd).map { cwd + it.name }.toSet()) }) { ExIcon("selectAll", T.text, 24.dp) }
+        DenseSelSquare(T.text, { onCut() }, big = true) { ExIcon("cut", T.text, 24.dp) }
+        DenseSelSquare(T.text, { onCopy(false) }, big = true) { ExIcon("copy", T.text, 24.dp) }
+        if (canPaste) DenseSelSquare(Look.accent, { onPaste() }, big = true) { ExIcon("paste", Look.accent, 24.dp) }
+        DenseSelSquare(T.text, { arcOut { _, all -> onShare(all) } }) { ExIcon("share", T.text, 24.dp) }
+        DenseSelSquare(T.text, { onDelete() }) { ExIcon("delete", T.text, 24.dp) }
+        // extract here
+        DenseSelSquare(T.text, { onCopy(true) }) { ExIcon("openFolder", T.text, 24.dp) }
+        Box {
+            DenseSelSquare(T.text, { arcMore = true }) { MoreIcon(T.text, 22.dp) }
+            ThemedMenu(arcMore, { arcMore = false }) {
+                ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { arcMore = false; arcOut { tops, _ -> onExtractTo(tops) } }, iconKey = "folder")
+                ThemedMenuItem(tr("Compress", "Sıkıştır"), { arcMore = false; arcOut { tops, _ -> onCompress(tops) } }, iconKey = "zip")
+                if (one != null) {
+                    ThemedMenuItem(tr("Open with", "Birlikte aç"), { arcMore = false; arcOut { tops, _ -> tops.firstOrNull { it.isFile }?.let { Downloads.openFile(ctx, it) } } }, iconKey = "open")
+                    ThemedMenuItem(tr("Rename", "Yeniden adlandır"), { arcMore = false; arcNewName = one.substringAfterLast('/'); arcNaming = one }, iconKey = "rename")
+                    ThemedMenuItem(tr("Properties", "Özellikler"), { arcMore = false; onInfo(one) }, iconKey = "info")
+                }
+                ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { arcMore = false; val base = af.path; exCopy(ctx, picks.joinToString("\n") { "$base/$it" }); onNote(tr("Path copied", "Yol kopyalandı")) }, iconKey = "clipboard")
+                ThemedMenuItem(tr("Copy name", "Adı kopyala"), { arcMore = false; exCopy(ctx, picks.joinToString("\n") { it.substringAfterLast('/') }); onNote(tr("Name copied", "Ad kopyalandı")) }, iconKey = "rename")
+            }
+        }
+    }
+}
+
 @Composable
 private fun SelSquare(tint: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
     Box(Modifier.padding(horizontal = 2.dp).size(40.dp).clip(RoundedCornerShape(10.dp)).background(T.panel).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
