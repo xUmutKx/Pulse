@@ -208,3 +208,5 @@ draw the Kali look and is not made or endorsed by OffSec.
 
 ## Bevel95 (Windows 95 / XP pictures)
 - Bevel95 by its authors (github.com/bevel95/bevel95), GPL-3.0: Windows XP's Luna caption bar and caption buttons (assets/bevel), and the extra pictures of the Windows 95 and XP icon packs (extras/packs/icons-win95.zip, icons-xp.zip, small.zip: My Computer, Recycle Bin, Explorer, Notepad, Paint, Minesweeper, Solitaire, the file types, drives and folders). Converted from its art/assets and art/src with scripts/bevelicons.py; only keys a pack did not have were added. Bevel95 is an art project not affiliated with Microsoft.
+
+- **WaDeepDark** (MIT, Dhangofa, https://github.com/Dhangofa/WaDeepDark): BlackOut's "WhatsApp: deep dark" sorts the colours WhatsApp draws by their RGB range the way WaDeepDark does (extras/blackout/WaDeep.kt, written again in Kotlin for BlackOut's hooks; the three target colours are chosen by the user instead of being fixed).

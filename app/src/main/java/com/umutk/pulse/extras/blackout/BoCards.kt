@@ -686,6 +686,21 @@ fun GreySlider(limit: Float, onChange: (Float) -> Unit, onDone: () -> Unit) {
 
 val TintChoices = listOf("Black" to 0x000000, "Navy" to 0x050A18, "Blue" to 0x08142C, "Teal" to 0x051616, "Forest" to 0x07120A, "Plum" to 0x120818, "Warm" to 0x140E08, "Red" to 0x1A0808)
 
+/** One of the colours of WhatsApp deep dark: a row of swatches under a title. */
+@Composable
+fun WaColorRow(title: String, value: Int, choices: List<Pair<String, Int>>, onPick: (Int) -> Unit) {
+    BoText(title, 13, T.text, modifier = Modifier.padding(top = 6.dp))
+    Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        choices.forEach { (n, c) ->
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onPick(c) }) {
+                BoDot(c, 36.dp, ring = c == (value and 0xFFFFFF))
+                BoText(n, 11)
+            }
+        }
+    }
+}
+val WaGreys = listOf("Black" to 0x000000, "Coal" to 0x0A0A0A, "Grey" to 0x151515, "Slate" to 0x1C1C1E, "Light" to 0x262626, "Navy" to 0x0B1220, "Teal" to 0x0A2E27, "Plum" to 0x180F1F)
+
 /** Side colour for the "black": instead of #000000 the surfaces become a very dark blue, green, plum. */
 @Composable
 fun TintPicker(tint: Int, onPick: (Int) -> Unit) {

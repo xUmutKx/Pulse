@@ -67,8 +67,10 @@ object ModuleCore {
         (sp.getStringSet("pgview_" + pkg, emptySet()) ?: emptySet()).takeIf { it.isNotEmpty() }
             ?.let { ViewEffectHooks.install(PageDark.from({ k, d -> sp.getFloat(k, d) }, sp.getBoolean("pg_hue", true)), it) }
 
+        // WhatsApp deep dark (the WaDeepDark engine, with the colours chosen in BlackOut > Module)
+        if (pkg in SystemTweaks.waPkgs && sp.getBoolean(SystemTweaks.WA_BLACK, false)) WaDeep.install(WaDeep.cfg(sp))
         // the per-app switch turns every colour change of this app off (built-in ones too)
-        val own = if (RecolorRules.enabled(sp, pkg)) Recolor.builtin(pkg) + (if (pkg in SystemTweaks.waPkgs && sp.getBoolean(SystemTweaks.WA_BLACK, false)) SystemTweaks.waRules() else emptyList()) + Recolor.parse(sp.getString("rc_" + pkg, null)) else emptyList()
+        val own = if (RecolorRules.enabled(sp, pkg)) Recolor.builtin(pkg) + Recolor.parse(sp.getString("rc_" + pkg, null)) else emptyList()
         // "every app automatically": whites turn black where the app has no rules of its own. Only the cheap colour lookups are hooked for it (never the drawing hooks below),
         // and never inside a keyboard: hooking every draw call of every app made the phone stutter
         val isKeyboard = pkg.contains("inputmethod", true) || pkg.contains("keyboard", true) || pkg.contains("latin", true)

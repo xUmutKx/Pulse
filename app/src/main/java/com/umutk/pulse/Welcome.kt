@@ -360,6 +360,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("When no location comes, the message says what is off; with root or Shizuku the phone's last fix is read.", "Konum gelmezse mesaj neyin kapalı olduğunu söylüyor; root veya Shizuku varsa telefonun son konumu okunuyor."),
     )),
+    Triple("blackout", "BlackOut", listOf(
+        tr("WhatsApp deep dark uses the WaDeepDark engine; the page, bar and bubble colours are yours to choose.", "WhatsApp derin koyu WaDeepDark motorunu kullanıyor; sayfa, çubuk ve balon renklerini siz seçersiniz."),
+    )),
     Triple("apps", "Pulse Mini", listOf(
         tr("The mini APK has nothing banking apps flag: no accessibility, device admin, notification access, screen capture, PRoot or root.", "Mini APK'da bankaların takıldığı şeyler yok: erişilebilirlik, cihaz yöneticisi, bildirim erişimi, ekran yakalama, PRoot, root."),
     )),

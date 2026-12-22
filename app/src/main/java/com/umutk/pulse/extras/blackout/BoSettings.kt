@@ -131,7 +131,17 @@ fun ModulePage(mode: Privilege.Mode, sp: SharedPreferences) {
                 BoSwitchRow(tr(en, trk), tr(subEn, subTr), v) { v = it; sp.edit().putBoolean(key, it).apply() }
             }
             tw(SystemTweaks.WA_DARK, "WhatsApp: always dark", "WhatsApp: hep koyu", "Even when the phone is light.", "Telefon açık temadayken de.")
-            tw(SystemTweaks.WA_BLACK, "WhatsApp: deep dark", "WhatsApp: derin koyu", "Its greys become pure black.", "Grileri saf siyah olur.")
+            var waDeep by remember { mutableStateOf(sp.getBoolean(SystemTweaks.WA_BLACK, false)) }
+            BoSwitchRow(tr("WhatsApp: deep dark", "WhatsApp: derin koyu"), tr("WaDeepDark engine: its dark greens become the colours below.", "WaDeepDark motoru: koyu yeşilleri aşağıdaki renkler olur."), waDeep) { waDeep = it; sp.edit().putBoolean(SystemTweaks.WA_BLACK, it).apply() }
+            if (waDeep) {
+                @Composable fun wc(key: String, def: Int, en: String, trk: String) {
+                    var c by remember(key) { mutableIntStateOf(sp.getInt(key, def) and 0xFFFFFF) }
+                    WaColorRow(tr(en, trk), c, WaGreys) { c = it; sp.edit().putInt(key, it).apply() }
+                }
+                wc(WaDeep.BG, WaDeep.BG_DEFAULT, "Pages", "Sayfalar")
+                wc(WaDeep.BAR, WaDeep.BAR_DEFAULT, "Bars, menus, incoming bubbles", "Çubuklar, menüler, gelen balonlar")
+                wc(WaDeep.BUBBLE, WaDeep.BUBBLE_DEFAULT, "Your bubbles", "Sizin balonlarınız")
+            }
             tw(SystemTweaks.SIG, "Ignore signature mismatch", "İmza uyuşmazlığını yok say", "Update an app with an APK signed by someone else.", "Başka imzalı APK ile güncelle.")
             tw(SystemTweaks.DOWN, "Allow downgrade", "Sürüm düşürmeye izin ver", "Install an older version over a newer one.", "Yeni sürümün üstüne eskisini kur.")
             tw(SystemTweaks.BACKUP, "Back up every app", "Her uygulamayı yedekle", "Apps that refuse backup are included.", "Yedeği reddeden uygulamalar da dahil.")
