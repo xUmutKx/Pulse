@@ -359,6 +359,23 @@ private fun PermissionsCard() {
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("When no location comes, the message says what is off; with root or Shizuku the phone's last fix is read.", "Konum gelmezse mesaj neyin kapalı olduğunu söylüyor; root veya Shizuku varsa telefonun son konumu okunuyor."),
+        tr("Navigation: two fingers moving up or down tilt the map, a circular twist turns it; on arrival a card with OK stays until you close it.", "Navigasyon: iki parmak yukarı/aşağı haritayı yatırır, dairesel hareket döndürür; varışta Tamam'lı kart sen kapatana kadar kalır."),
+    )),
+    Triple("terminal", "Terminal", listOf(
+        tr("The ESC / CTRL keys are two slim rows that fit the width. neofetch uses solid colour blocks in the original terminal colours.", "ESC / CTRL tuşları ekrana sığan iki ince satır. neofetch özgün terminal renkleriyle dolu bloklar kullanıyor."),
+    )),
+    Triple("search", tr("Circle to Search", "Aramaya Çevir"), listOf(
+        tr("Live translate: pinch to zoom the picture, and the Detect language bar can be dragged anywhere.", "Canlı çeviri: resmi iki parmakla büyüt, Dili algıla çubuğunu istediğin yere sürükle."),
+        tr("Lighter on the phone: the always-on accessibility service no longer asks apps for their full accessibility trees.", "Telefonu daha az yoruyor: sürekli açık erişilebilirlik servisi artık uygulamalardan tam erişilebilirlik ağacı istemiyor."),
+    )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Songs without an album cover get their own generated cover in the year recap.", "Albüm kapağı olmayan şarkılar yıllık özette kendi üretilen kapağını alıyor."),
+    )),
+    Triple("folder", "Office", listOf(
+        tr("The settings button moved next to Open file and Office tools. Missing Turkish texts added.", "Ayar düğmesi Dosya aç ve Office araçlarının yanına taşındı. Eksik Türkçe metinler eklendi."),
+    )),
+    Triple("info", tr("Health", "Sağlık"), listOf(
+        tr("Health and the Device overview use two columns on a phone in landscape.", "Sağlık ve Cihaz genel bakış telefon yatayken iki sütunlu."),
     )),
     Triple("apps", "Pulse Mini", listOf(
         tr("The mini APK has nothing banking apps flag: no accessibility, device admin, notification access, screen capture, PRoot or root.", "Mini APK'da bankaların takıldığı şeyler yok: erişilebilirlik, cihaz yöneticisi, bildirim erişimi, ekran yakalama, PRoot, root."),
