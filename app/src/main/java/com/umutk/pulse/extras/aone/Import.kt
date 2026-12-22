@@ -1,8 +1,6 @@
 package com.umutk.pulse.extras.aone
 
 import androidx.compose.material3.Text
-import com.umutk.pulse.PButton
-import com.umutk.pulse.WinAlert
 import android.util.Xml
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable

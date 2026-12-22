@@ -1,8 +1,6 @@
 package com.umutk.pulse.extras.aone
 
 import androidx.compose.material3.Text
-import com.umutk.pulse.PSwitch
-import com.umutk.pulse.PProgress
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import androidx.compose.foundation.background

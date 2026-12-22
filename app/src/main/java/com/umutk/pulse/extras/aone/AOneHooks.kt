@@ -44,9 +44,31 @@ object AOneHooks {
             "com.sec.android.app.sbrowser" -> browser(cl)
             "com.samsung.android.app.watchmanager" -> watchManager(cl)
             "com.sec.android.app.launcher" -> launcher(cl)
-            "com.samsung.android.dialer", "com.samsung.android.incallui", "com.samsung.android.app.telephonyui" -> if (on("call_rec")) guarded("call_rec") {
-                cscString(cl, { it == "CscFeature_VoiceCall_ConfigRecording" }) { "RecordingAllowed" }
+            "com.samsung.android.dialer", "com.samsung.android.incallui", "com.samsung.android.app.telephonyui" -> {
+                Hooks.log("AOne[load]: $pkg call_rec=${on("call_rec")}")
+                if (on("call_rec")) guarded("call_rec") {
+                    cscString(cl, { it == "CscFeature_VoiceCall_ConfigRecording" }) { if (on("call_rec_menu")) "RecordingAllowedByMenu" else "RecordingAllowed" }
+                    Hooks.log("AOne[call_rec]: $pkg")
+                }
+                if (pkg == "com.samsung.android.dialer") {
+                    if (on("call_cn_style")) guarded("call_cn_style") { X.one("com.samsung.android.dialtacts.util.CscFeatureUtil", cl, "isOpStyleCHNImpl", fixed(true)) }
+                    guarded("dex") { DexHooks.apply(pkg) { on(it) } }
+                }
             }
+            "com.samsung.android.bixby.agent", "com.samsung.android.bixby.wakeup" -> {
+                if (on("bixby_offline") && pkg.endsWith("agent")) guarded("bixby_offline") {
+                    X.one("android.app.SharedPreferencesImpl", cl, "getString", String::class.java, String::class.java, object : AHook() {
+                        override fun after(p: HP) {
+                            if (p.args[0] != "pref_key_on_device_config_cache") return
+                            val model = android.os.Build.MODEL.ifBlank { return }
+                            val old = (p.result ?: p.args[1]) as? String ?: ""
+                            if (model !in old.split(',')) p.result = if (old.isBlank()) model else "$old,$model"
+                        }
+                    })
+                }
+                guarded("dex") { DexHooks.apply(pkg) { on(it) } }
+            }
+            "com.samsung.android.video", "com.sec.android.app.samsungapps" -> guarded("dex") { DexHooks.apply(pkg) { on(it) } }
             "com.sec.android.app.camera", "com.samsung.android.shealthmonitor", "com.sec.android.app.shealth",
             "com.sec.android.mimage.photoretouching", "com.samsung.android.sm_cn" -> guarded("dex") { DexHooks.apply(pkg) { on(it) } }
         }
@@ -306,13 +328,18 @@ object AOneHooks {
             })
         }
         if (on("sui_batt_nosign")) guarded("sui_batt_nosign") {
-            whenApp("sui_batt_nosign") { app ->
-                val name = "status_bar_settings_" + (if (android.os.Build.VERSION.SDK_INT == 34) "uniform_" else "") + "battery_meter_format"
-                val id = app.resources.getIdentifier(name, "string", sui)
-                if (id != 0) X.one(android.content.res.Resources::class.java, "getString", Int::class.javaPrimitiveType!!, object : AHook() {
-                    override fun before(p: HP) { if (p.args[0] == id) p.result = "%d" }
-                })
-            }
+            // there is no app object yet while the package loads: the text is known by its resource name at the first call
+            val hit = android.util.SparseBooleanArray()
+            X.all(android.content.res.Resources::class.java, "getString", object : AHook() {
+                override fun after(p: HP) {
+                    val id = p.args[0] as? Int ?: return
+                    val match = synchronized(hit) {
+                        if (hit.indexOfKey(id) < 0) hit.put(id, runCatching { (p.self as android.content.res.Resources).getResourceEntryName(id).contains("battery_meter_format") }.getOrDefault(false))
+                        hit.get(id)
+                    }
+                    if (match) p.result = ((p.args.getOrNull(1) as? Array<*>)?.firstOrNull())?.toString() ?: "%d"
+                }
+            })
         }
         if (on("sui_clock_sec")) guarded("sui_clock_sec") {
             runCatching {
@@ -395,10 +422,16 @@ object AOneHooks {
             val c = cls("$sui.statusbar.phone.NotificationIconContainer")
             val over = X.all(c, "shouldForceOverflow", object : AHook() {
                 // sınır her imzada son Int parametresi
-                override fun before(p: HP) { val i = p.args.lastIndex; if (p.args[i] is Int) p.args[i] = int("notif_max", 4) }
+                override fun before(p: HP) { val i = p.args.lastIndex; if (p.args[i] is Int) p.args[i] = int("notif_max", 20) }
             })
             X.all(c, "initResources", object : AHook() {
                 override fun after(p: HP) { runCatching { X.set(p.self, "mMaxStaticIcons", Int.MAX_VALUE) } }
+            })
+            // One UI's own limit of 3 icons: every Max…Icons field is written right before it counts
+            val maxFields = c.declaredFields.filter { it.type == Int::class.javaPrimitiveType && Regex("max\w*icons", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }
+            maxFields.forEach { it.isAccessible = true }
+            for (n in listOf("calculateIconXTranslations", "onMeasure")) X.all(c, n, object : AHook() {
+                override fun before(p: HP) { val v = int("notif_max", 20); maxFields.forEach { runCatching { it.setInt(p.self, v) } } }
             })
             // yeni One UI: simge sayısı konteynerden önce view model'de de kısılıyor
             val vm = runCatching {
@@ -407,7 +440,7 @@ object AOneHooks {
                         override fun after(p: HP) { runCatching { X.set(p.self, "maxIcons", Int.MAX_VALUE) } }
                     })
             }.getOrDefault(0)
-            Hooks.log("AOne-hook sui_notif_max=${int("notif_max", 4)} overflow=$over viewmodel=$vm")
+            Hooks.log("AOne-hook sui_notif_max=${int("notif_max", 20)} overflow=$over viewmodel=$vm")
         }
         if (on("sui_notif_color")) guarded("sui_notif_color") {
             whenApp("sui_notif_color") { app ->

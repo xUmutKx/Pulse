@@ -1,10 +1,7 @@
 package com.umutk.pulse.extras.aone
 
 import androidx.compose.foundation.border
-import com.umutk.pulse.PSlider
-import com.umutk.pulse.T
 import androidx.compose.material3.Text
-import com.umutk.pulse.PProgress
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -136,7 +133,7 @@ fun CameraAssistantSection() {
 
 @Composable
 fun StepBtn(t: String, onClick: () -> Unit) {
-    Box(Modifier.size(36.dp).clip(if (T.tabs) boxShape() else CircleShape).background(Cs.surfaceContainerHighest).border(1.dp, Cs.outline, if (T.tabs) boxShape() else CircleShape)
+    Box(Modifier.size(36.dp).clip(CircleShape).background(Cs.surfaceContainerHighest).border(1.dp, Cs.outline, CircleShape)
         .clickable(onClick = onClick), contentAlignment = Alignment.Center) { Text(t, color = Cs.onSurface) }
 }
 

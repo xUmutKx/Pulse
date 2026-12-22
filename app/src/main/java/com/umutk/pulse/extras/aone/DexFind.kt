@@ -44,6 +44,21 @@ internal object DexFind {
         return out
     }
 
+    /** The fields the code of [m] reads or writes, as (class, name). */
+    fun fieldsOf(ctx: Context, m: Method): Set<Pair<String, String>> {
+        val out = LinkedHashSet<Pair<String, String>>()
+        val name = m.declaringClass.name; val desc = descOf(m)
+        each(ctx) { d -> d.code(name) { id, code -> d.ref(id).let { if (it.name == m.name && it.desc == desc) d.fieldsIn(code, out) } } }
+        return out
+    }
+
+    /** The classes that declare a field of type [type], as (class, field name). */
+    fun holders(ctx: Context, type: String): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        each(ctx) { d -> d.holders(type, out) }
+        return out
+    }
+
     private fun each(ctx: Context, block: (Dex) -> Unit) {
         val ai = ctx.applicationInfo
         for (apk in listOf(ai.sourceDir) + ai.splitSourceDirs.orEmpty()) runCatching {
@@ -75,6 +90,7 @@ internal object DexFind {
         private var pos = 0
         private val strings = d.getInt(0x38); private val stringOff = d.getInt(0x3C)
         private val typeOff = d.getInt(0x44); private val protoOff = d.getInt(0x4C); private val methodOff = d.getInt(0x5C)
+        private val fieldCount = d.getInt(0x50); private val fieldOff = d.getInt(0x54)
         private val classes = d.getInt(0x60); private val classOff = d.getInt(0x64)
 
         private fun u16(at: Int) = d.getShort(at).toInt() and 0xffff
@@ -95,6 +111,39 @@ internal object DexFind {
             if (params != 0) for (i in 0 until d.getInt(params)) p.append(type(u16(params + 4 + 2 * i)))
             p.append(")").append(type(d.getInt(proto + 4)))
             return Ref(dots(type(u16(at))), string(d.getInt(at + 4)), p.toString())
+        }
+
+        fun holders(type: String, out: MutableList<Pair<String, String>>) {
+            for (i in 0 until fieldCount) {
+                val at = fieldOff + 8 * i
+                if (dots(type(u16(at + 2))) == type) out += dots(type(u16(at))) to string(d.getInt(at + 4))
+            }
+        }
+
+        /** Calls [hit] with (method id, code offset) for every method of the class [name] that has code. */
+        fun code(name: String, hit: (Int, Int) -> Unit) {
+            for (c in 0 until classes) {
+                val def = classOff + 32 * c
+                val data = d.getInt(def + 24)
+                if (data == 0 || dots(type(d.getInt(def))) != name) continue
+                pos = data
+                val fields = uleb() + uleb(); val direct = uleb(); val virtual = uleb()
+                repeat(fields) { uleb(); uleb() }
+                for (n in listOf(direct, virtual)) {
+                    var id = 0
+                    repeat(n) { id += uleb(); uleb(); val code = uleb(); if (code != 0) { val next = pos; hit(id, code); pos = next } }
+                }
+            }
+        }
+
+        /** The operands of iget…iput (0x52-0x5f) and sget…sput (0x60-0x6d); read at every code unit, so the caller compares with what it expects. */
+        fun fieldsIn(code: Int, out: MutableSet<Pair<String, String>>) {
+            for (i in 0 until d.getInt(code + 12) - 1) {
+                val at = code + 16 + 2 * i
+                if (b[at].toInt() !in 0x52..0x6d) continue
+                val f = u16(at + 2)
+                if (f < fieldCount) { val o = fieldOff + 8 * f; out += dots(type(u16(o))) to string(d.getInt(o + 4)) }
+            }
         }
 
         /** The string ids that match, as id -> bit of the text. */

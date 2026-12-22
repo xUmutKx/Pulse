@@ -1,10 +1,6 @@
 package com.umutk.pulse.extras.aone
 
 import androidx.compose.material3.Text
-import com.umutk.pulse.PButton
-import com.umutk.pulse.PChip
-import com.umutk.pulse.PSwitch
-import com.umutk.pulse.WinAlert
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator

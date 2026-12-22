@@ -40,6 +40,10 @@
         <item>com.samsung.android.incallui</item>
         <item>com.samsung.android.app.telephonyui</item>
         <item>com.sec.android.app.camera</item>
+        <item>com.samsung.android.bixby.wakeup</item>
+        <item>com.samsung.android.bixby.agent</item>
+        <item>com.sec.android.app.samsungapps</item>
+        <item>com.samsung.android.video</item>
         <item>com.samsung.android.shealthmonitor</item>
         <item>com.sec.android.app.shealth</item>
         <item>com.sec.android.mimage.photoretouching</item>

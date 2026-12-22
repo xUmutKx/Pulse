@@ -1,8 +1,6 @@
 package com.umutk.pulse.extras.aone
 
 import androidx.compose.material3.Text
-import com.umutk.pulse.PButton
-import com.umutk.pulse.WinAlert
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
@@ -107,6 +105,24 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
         if (base == null && anim == null && frames == null && !res)
             base = runCatching { drawableBitmap(ctx.packageManager.getApplicationIcon(pkg)) }.getOrNull()
     }
+    fun applyNow(close: Boolean) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                val a = anim; val f = frames; val b = base
+                when {
+                    a != null -> IconStore.save(ctx, pkg, a, animExt, fx)
+                    f != null && f.isNotEmpty() -> IconStore.save(ctx, pkg, encodeFrames(f, design, 125), "vid", fx)
+                    b != null -> IconStore.saveBitmap(ctx, pkg, applyDesign(b, design), fx)
+                    over != null -> IconStore.setEffect(ctx, pkg, fx)
+                }
+            }
+            if (res) Root.exec(REFRESH_ONEUI) else IconStore.refreshLauncher()
+            busy = false; onChanged()
+            if (close) onDismiss() else note = if (L.en) "Applied" else "Uygulandı"
+        }
+    }
     fun pickImage(uri: android.net.Uri) = runCatching {
         val b = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
         if (android.os.Build.VERSION.SDK_INT < 28) {
@@ -125,12 +141,12 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
             }.copy(Bitmap.Config.ARGB_8888, false); anim = null; frames = null
         }
     }
-    val pickImg = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null) pickImage(uri) }
+    val pickImg = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri -> if (uri != null && pickImage(uri).isSuccess) applyNow(false) }
     val pickVid = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) scope.launch {
             note = tl("Video kareleri çıkarılıyor…")
             val f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { videoFrames(ctx, uri) }
-            if (f.isEmpty()) note = tl("Video okunamadı.") else { frames = f; anim = null; base = null; note = "" }
+            if (f.isEmpty()) note = tl("Video okunamadı.") else { frames = f; anim = null; base = null; applyNow(false) }
         }
     }
 
@@ -178,7 +194,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
                         val l = imgs
                         if (l == null) Hint("Kontrol ediliyor…") else if (l.isEmpty()) Hint("Bu pakette gösterilebilir ikon yok.")
                         else l.chunked(6).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { im ->
-                            Image(im, null, Modifier.size(40.dp).clickable { base = bmpOf(im).copy(Bitmap.Config.ARGB_8888, false); anim = null; frames = null; packOpen = false }) } } }
+                            Image(im, null, Modifier.size(40.dp).clickable { base = bmpOf(im).copy(Bitmap.Config.ARGB_8888, false); anim = null; frames = null; packOpen = false; applyNow(false) }) } } }
                     }
                 }
                 if (over != null) NOutlined(tl("Orijinaline dön"), Modifier.fillMaxWidth()) {
@@ -191,23 +207,7 @@ fun IconEditDialog(pkg: String, label: String, onDismiss: () -> Unit, onChanged:
             }
         },
         confirmButton = {
-            PButton(tl("UYGULA")) {
-                if (busy) return@PButton
-                busy = true
-                scope.launch {
-                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        val a = anim; val f = frames; val b = base
-                        when {
-                            a != null -> IconStore.save(ctx, pkg, a, animExt, fx)
-                            f != null && f.isNotEmpty() -> IconStore.save(ctx, pkg, encodeFrames(f, design, 125), "vid", fx)
-                            b != null -> IconStore.saveBitmap(ctx, pkg, applyDesign(b, design), fx)
-                            over != null -> IconStore.setEffect(ctx, pkg, fx)
-                        }
-                    }
-                    if (res) Root.exec(REFRESH_ONEUI) else IconStore.refreshLauncher()
-                    onChanged(); onDismiss()
-                }
-            }
+            PButton(tl("UYGULA")) { applyNow(true) }
         },
         dismissButton = { PButton(tl("VAZGEÇ")) { onDismiss() } },
     )

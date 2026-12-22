@@ -2,9 +2,6 @@ package com.umutk.pulse.extras.aone
 
 import android.os.Build
 import androidx.compose.material3.Text
-import com.umutk.pulse.PButton
-import com.umutk.pulse.PSwitch
-import com.umutk.pulse.WinAlert
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -108,7 +105,7 @@ fun RoutinesScreen() {
             }
         }
     }
-    SamsungRoutinesSection()
+    SamsungRoutinesSection { n -> edit = list.firstOrNull { it.name == n } ?: Routine(System.currentTimeMillis(), n, "time", "08:00", emptyList()) }
     edit?.let { r ->
         RoutineEditor(r, onSave = { nr -> list = list.filter { it.id != nr.id } + nr; RoutineStore.save(ctx, list); edit = null },
             onDelete = { list = list.filter { it.id != r.id }; RoutineStore.save(ctx, list); edit = null }, onDismiss = { edit = null })
@@ -163,12 +160,13 @@ object RoutineCache { @Volatile var found: List<Pair<String, String>>? = null }
 
 /** Samsung Modlar ve Rutinler veritabanından rutin adları (salt okunur). */
 @Composable
-fun SamsungRoutinesSection() {
+fun SamsungRoutinesSection(onCopy: (String) -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var list by remember { mutableStateOf(RoutineCache.found) }
     var busy by remember { mutableStateOf(false) }
     var raw by remember { mutableStateOf(false) }
+    var pick by remember { mutableStateOf<String?>(null) }
     Sec("Samsung rutinlerim") {
         Hint(tl("Telefondaki Modlar ve Rutinler kayıtlarını root ile okur. Yalnızca gösterir, değiştirmez."))
         NButton(if (busy) "Taranıyor…" else "Rutinlerimi göster", Modifier.fillMaxWidth()) {
@@ -177,10 +175,11 @@ fun SamsungRoutinesSection() {
                 val rows = runCatching { scanSamsung(ctx, listOf(SAMSUNG_ROUTINES to "Routines")) }.getOrNull()
                     ?.flatMap { it.prefs }.orEmpty().filter { it.type == "db" }
                 val nameRe = Regex("(?:^| · )(?:[a-z_]*name|title)=([^·]+)", RegexOption.IGNORE_CASE)
-                list = rows.filter { it.file.contains("routine", true) || it.file.contains("mode", true) }.mapNotNull { p ->
+                val logs = Regex("log|history|record|stat", RegexOption.IGNORE_CASE)
+                list = rows.filter { (it.file.contains("routine", true) || it.file.contains("mode", true)) && !logs.containsMatchIn(it.file.substringAfter('/')) }.mapNotNull { p ->
                     val name = if (p.key.startsWith("#")) nameRe.find(p.value)?.groupValues?.get(1)?.trim() else p.key
-                    name?.takeIf { it.isNotBlank() && it != "∅" }?.let { it to (p.file.substringAfter('/') + " · " + p.value) }
-                }.distinctBy { it.first }
+                    name?.takeIf { it.isNotBlank() && it != "∅" && !it.startsWith("[") && !it.startsWith("{") }?.let { it to (p.file.substringAfter('/') + " · " + p.value) }
+                }.distinctBy { it.first.trim().lowercase() }
                 RoutineCache.found = list
                 busy = false
             }
@@ -188,8 +187,17 @@ fun SamsungRoutinesSection() {
         list?.let { l ->
             Spacer(Modifier.height(8.dp))
             if (l.isEmpty()) Hint(tl("Rutin adı bulunamadı. Samsung'un veritabanı bu sürümde farklı ya da şifreli olabilir."))
-            l.forEach { (n, d) -> SettingRow(n, if (raw) d else null, "AutoMode") }
+            l.forEach { (n, d) -> SettingRow(n, if (raw) d else null, "AutoMode", onClick = { pick = n }) }
             if (l.isNotEmpty()) SwitchRow("Ayrıntı", null, raw) { raw = it }
         }
+    }
+    pick?.let { n ->
+        WinAlert(onDismissRequest = { pick = null }, title = { Text(n) },
+            text = { Text(tl("Samsung rutinini Samsung'un kendi ekranında değiştir, ya da A'da aynı adla yeni rutin kurup düzenle. Adımlar otomatik kopyalanmaz.")) },
+            confirmButton = { PButton(tl("A'DA DÜZENLE"), danger = true) { pick = null; onCopy(n) } },
+            dismissButton = { PButton(tl("SAMSUNG'DA AÇ")) {
+                pick = null
+                scope.launch { Root.exec("monkey -p $SAMSUNG_ROUTINES -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || am start -a com.samsung.android.app.routines.action.SETTINGS") }
+            } })
     }
 }

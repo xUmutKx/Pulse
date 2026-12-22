@@ -2,11 +2,11 @@
 
 package com.umutk.pulse.extras.aone
 
-import com.umutk.pulse.PCheck
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Text
+import androidx.compose.ui.text.style.TextOverflow
 import android.content.Context
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
@@ -420,8 +420,6 @@ fun RegiScreen() {
 
     SideKeySection()
 
-    Sec(tl("Aksiyonlar")) { ACTIONS.filter { !it.danger }.forEach { a -> SettingRow(a.name, icon = cmdIcon(a.cmd), onClick = { su(a.cmd) }) } }
-
     Sec(tl("Hareketler · tuşlar")) {
         SettingSwitch(tl("Çift dokunarak uyandır"), Ns.SECURE, "double_tap_to_wake", icon = "TouchApp")
         SettingSwitch(tl("Çift dokunarak kapat (Samsung)"), Ns.SYSTEM, "double_tab_to_sleep", icon = "Bedtime")
@@ -439,7 +437,19 @@ fun BatteryScreen() {
     var info by remember { mutableStateOf("") }
     val q = rememberSu(quiet = true) { info = it.out }
     LaunchedEffect(Unit) { q("dumpsys battery | grep -E 'level|temperature|voltage|status|health'") }
-    Sec(tl("Durum")) { Text(info.ifBlank { "…" }, style = MonoStyle, color = Cs.onSurfaceVariant) }
+    Sec(tl("Durum")) {
+        val lines = info.trim().lines()
+        val head = lines.takeWhile { "ACTION_BATTERY_CHANGED" !in it }
+        val log = lines.drop(head.size)
+        Text(head.joinToString("\n") { it.trim() }.ifBlank { "…" }, style = MonoStyle, color = Cs.onSurfaceVariant)
+        if (log.isNotEmpty()) {
+            var open by remember { mutableStateOf(false) }
+            Spacer(Modifier.height(8.dp))
+            Text(log.asReversed().joinToString("\n") { it.trim() }, maxLines = if (open) Int.MAX_VALUE else 5,
+                overflow = TextOverflow.Ellipsis, style = MonoStyle, color = Cs.onSurfaceVariant)
+            Pill(tl(if (open) "Daralt" else "Günlüğün tamamı"), open) { open = !open }
+        }
+    }
     Sec(tl("Şarj (Samsung)")) {
         SettingSwitch(tl("Pili koru (%85 sınırı)"), Ns.GLOBAL, "protect_battery", icon = "BatterySaver")
         SettingSwitch(tl("Hızlı şarj"), Ns.SYSTEM, "adaptive_fast_charging", icon = "Bolt")

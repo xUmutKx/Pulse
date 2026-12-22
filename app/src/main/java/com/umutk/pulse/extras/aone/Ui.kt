@@ -11,12 +11,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalContentColor
-import androidx.compose.material3.LocalTextStyle
-import androidx.compose.material3.Text
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -26,12 +24,10 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathFillType
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
@@ -45,68 +41,86 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.FluentMat
 import com.umutk.pulse.FluentPaths
-import com.umutk.pulse.Look
-import com.umutk.pulse.PButton
-import com.umutk.pulse.PCard
-import com.umutk.pulse.PIcon
-import com.umutk.pulse.PRadio
-import com.umutk.pulse.PSlider
-import com.umutk.pulse.PSwitch
-import com.umutk.pulse.T
-import com.umutk.pulse.WinAlert
-import com.umutk.pulse.bevel
-import com.umutk.pulse.colorOs
-import com.umutk.pulse.extras.blackout.BadRed
-import com.umutk.pulse.extras.blackout.OkGreen
-import com.umutk.pulse.extras.blackout.boCardFill
-import com.umutk.pulse.extras.blackout.readable
 import com.umutk.pulse.extras.panels.PanelGlyphs
-import com.umutk.pulse.oneUi
-import com.umutk.pulse.onAccent
-import com.umutk.pulse.win7Authentic
-import com.umutk.pulse.win95Authentic
-import com.umutk.pulse.xpAuthentic
 import kotlinx.coroutines.launch
 
-/** The pieces every page of A is built from. Colours, switches, sliders, buttons, dialogs and icons all come from the look the page is in. */
+/*
+ * The pieces every page of A is built from. A keeps its own look, the one of the app it comes from: black (or white) with a dot grid, thin outlines, big rounded
+ * cards, monospaced titles and one red. It does not follow Pulse's looks.
+ */
 
-/** The colours of the page, by role, from the look. */
+val NRed = Color(0xFFD71921)
+val Mono = FontFamily.Monospace
+
+/** The colours of A, by role; [dark] is its own switch (the round button at the top of its first page). */
 object Cs {
-    val background: Color get() = T.bg
-    val onSurface: Color get() = readable(T.text)
-    val onSurfaceVariant: Color get() = readable(T.sub)
-    val outline: Color get() = T.line
-    val outlineVariant: Color get() = T.line
-    val primary: Color get() = Hot
-    val onPrimary: Color get() = OnHot
-    /** A box on a card: a faint tint of the text colour on the card's own fill; pure black on AMOLED. */
-    val surfaceContainer: Color get() = if (T.id == "amoled") Color.Black else lerp(boCardFill(), onSurface, .04f)
-    val surfaceContainerHigh: Color get() = if (T.id == "amoled") Color.Black else lerp(boCardFill(), onSurface, .06f)
-    val surfaceContainerHighest: Color get() = if (T.id == "amoled") Color(0xFF1A1A1A) else lerp(boCardFill(), onSurface, .1f)
+    var dark by mutableStateOf(true)
+    private fun pick(d: Long, l: Long) = Color(if (dark) d else l)
+    val background: Color get() = pick(0xFF000000, 0xFFFFFFFF)
+    val onSurface: Color get() = pick(0xFFFFFFFF, 0xFF000000)
+    val onSurfaceVariant: Color get() = pick(0xFF9E9E9E, 0xFF616161)
+    val outline: Color get() = pick(0xFF2E2E2E, 0xFFD6D6D6)
+    val outlineVariant: Color get() = pick(0xFF1F1F1F, 0xFFE8E8E8)
+    val primary: Color get() = onSurface
+    val onPrimary: Color get() = background
+    val surfaceContainer: Color get() = pick(0xFF0C0C0C, 0xFFF5F5F5)
+    val surfaceContainerHigh: Color get() = pick(0xFF151515, 0xFFEEEEEE)
+    val surfaceContainerHighest: Color get() = pick(0xFF1C1C1C, 0xFFE6E6E6)
 }
 
-/** The accent, solid, and the colour that reads on it. */
-val Hot: Color get() = Look.accent.copy(alpha = 1f)
-val OnHot: Color get() = onAccent(Hot)
-/** Accent-coloured text on a card. */
-val HotText: Color get() = readable(Hot)
-val OkText: Color get() = readable(OkGreen)
-val BadText: Color get() = readable(BadRed)
+val Hot: Color get() = NRed
+val OnHot: Color get() = Color.White
+val HotText: Color get() = if (Cs.dark) Color(0xFFFF4B52) else NRed
+val OkText: Color get() = if (Cs.dark) Color(0xFF00C853) else Color(0xFF008A3A)
+val BadText: Color get() = HotText
 
-/** Text sizes, on top of the look's own font. */
 object Ty {
-    val titleBig: TextStyle @Composable get() = LocalTextStyle.current.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
-    val titleMedium: TextStyle @Composable get() = LocalTextStyle.current.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold)
-    val bodyLarge: TextStyle @Composable get() = LocalTextStyle.current.copy(fontSize = 15.sp, lineHeight = 20.sp)
-    val bodyMedium: TextStyle @Composable get() = LocalTextStyle.current.copy(fontSize = 14.sp, lineHeight = 19.sp)
-    val bodySmall: TextStyle @Composable get() = LocalTextStyle.current.copy(fontSize = 12.sp, lineHeight = 16.sp)
-    val labelSmall: TextStyle @Composable get() = LocalTextStyle.current.copy(fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+    val displaySmall: TextStyle @Composable get() = MaterialTheme.typography.displaySmall
+    val headlineSmall: TextStyle @Composable get() = MaterialTheme.typography.headlineSmall
+    val titleBig: TextStyle @Composable get() = MaterialTheme.typography.titleLarge
+    val titleMedium: TextStyle @Composable get() = MaterialTheme.typography.titleMedium
+    val bodyLarge: TextStyle @Composable get() = MaterialTheme.typography.bodyLarge
+    val bodyMedium: TextStyle @Composable get() = MaterialTheme.typography.bodyMedium
+    val bodySmall: TextStyle @Composable get() = MaterialTheme.typography.bodySmall
+    val labelSmall: TextStyle @Composable get() = MaterialTheme.typography.labelSmall
 }
 
-val MonoStyle = TextStyle(fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+val MonoStyle = TextStyle(fontFamily = Mono, fontSize = 12.sp)
 
-private fun corner(max: Dp): Dp = if (T.tabs) T.radius.coerceAtMost(3.dp) else if (T.material) max else T.radius.coerceAtMost(max)
-fun boxShape(max: Dp = 14.dp) = RoundedCornerShape(corner(max))
+fun boxShape(max: Dp = 14.dp) = RoundedCornerShape(max)
+
+@Composable
+fun ATheme(content: @Composable () -> Unit) {
+    val base = remember { Typography() }
+    val typo = remember {
+        base.copy(
+            displaySmall = base.displaySmall.copy(fontFamily = Mono, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
+            headlineSmall = base.headlineSmall.copy(fontFamily = Mono, fontWeight = FontWeight.Bold),
+            titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            labelSmall = base.labelSmall.copy(fontFamily = Mono, letterSpacing = 1.5.sp),
+        )
+    }
+    val scheme = (if (Cs.dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = Cs.primary, onPrimary = Cs.onPrimary, secondary = Cs.onSurfaceVariant, onSecondary = Cs.background, tertiary = NRed, onTertiary = Color.White,
+        background = Cs.background, onBackground = Cs.onSurface, surface = Cs.background, onSurface = Cs.onSurface, surfaceVariant = Cs.surfaceContainerHigh, onSurfaceVariant = Cs.onSurfaceVariant,
+        surfaceContainer = Cs.surfaceContainer, surfaceContainerHigh = Cs.surfaceContainerHigh, surfaceContainerHighest = Cs.surfaceContainerHighest, surfaceContainerLow = Cs.surfaceContainer,
+        outline = Cs.outline, outlineVariant = Cs.outlineVariant, error = NRed, onError = Color.White,
+    )
+    MaterialTheme(colorScheme = scheme, typography = typo) {
+        CompositionLocalProvider(LocalContentColor provides Cs.onSurface, LocalTextStyle provides typo.bodyLarge, content = content)
+    }
+}
+
+/** The dots behind every page. */
+@Composable
+fun DotGrid(modifier: Modifier = Modifier) {
+    val c = Cs.onSurface.copy(alpha = .07f)
+    Canvas(modifier) {
+        val step = 18.dp.toPx(); val r = 1.dp.toPx()
+        var y = step / 2
+        while (y < size.height) { var x = step / 2; while (x < size.width) { drawCircle(c, r, Offset(x, y)); x += step }; y += step }
+    }
+}
 
 // ───────────────────────── icons ─────────────────────────
 
@@ -128,7 +142,7 @@ private val PKEY = mapOf(
     "Wifi" to "wifi", "Work" to "storage", "Add" to "add", "ArrowBack" to "back", "BarChart" to "performance", "SignalCellularAlt" to "performance", "SignalCellular4Bar" to "performance", "CalendarMonth" to "calendar", "Event" to "calendar", "Today" to "calendar",
     "Check" to "check", "CheckCircle" to "check", "Edit" to "edit", "EditNote" to "edit", "ExpandMore" to "chevron", "FlashlightOn" to "flash", "FolderOpen" to "openFolder", "Fullscreen" to "fullscreen", "History" to "history", "Restore" to "restore",
     "Home" to "home", "Image" to "image", "PhotoLibrary" to "image", "Wallpaper" to "image", "Info" to "info", "Lock" to "lock", "LockOpen" to "unlock", "Memory" to "cpu", "Notes" to "notes", "OpenInNew" to "open", "Palette" to "palette",
-    "ColorLens" to "palette", "Brush" to "palette", "ScreenRotation" to "rotate", "Screenshot" to "screenshot", "Search" to "search", "SearchOff" to "search", "Settings" to "settings", "Share" to "share", "SkipNext" to "forward", "KeyboardArrowRight" to "forward",
+    "ColorLens" to "palette", "Colorize" to "palette", "Phone" to "phone", "RecordVoiceOver" to "voice", "CloudOff" to "cloud", "Accessibility" to "touch", "Brush" to "palette", "ScreenRotation" to "rotate", "Screenshot" to "screenshot", "Search" to "search", "SearchOff" to "search", "Settings" to "settings", "Share" to "share", "SkipNext" to "forward", "KeyboardArrowRight" to "forward",
     "Star" to "star", "Timer" to "timer", "Undo" to "undo", "Visibility" to "eyeOn", "VisibilityOff" to "eyeOff", "RemoveRedEye" to "eyeOn", "Call" to "phone", "Extension" to "services", "AutoAwesome" to "startup", "DataUsage" to "filetypes",
 )
 
@@ -146,23 +160,18 @@ private val LINE = mapOf(
     "RadioButtonUnchecked" to "M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16z",
 )
 
-/** An icon of A by name: the look's own icon set first, then the Fluent glyph of that name, then a line glyph. */
+/** An icon of A by name: a plain Fluent glyph in one colour. */
 @Composable
-fun AIcon(name: String, desc: String?, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, size: Dp = 24.dp) {
-    val m = if (desc != null) modifier.semantics { contentDescription = desc } else modifier
-    PKEY[name]?.let { PIcon(it, tint, size, m); return }
-    val fluent = FluentMat.map[name]
-    val line = LINE[name]
-    if (fluent == null && line == null) { PIcon("info", tint, size, m); return }
-    val paths = remember(name) { (fluent ?: listOf(line!!)).map { PathParser().parsePathString(it).toPath().apply { if (fluent != null) fillType = PathFillType.EvenOdd } } }
-    Canvas(m.size(size)) {
-        scale(this.size.width / 24f, pivot = Offset.Zero) {
-            paths.forEach { if (fluent != null) drawPath(it, tint) else drawPath(it, tint, style = Stroke(1.6f, cap = StrokeCap.Round, join = StrokeJoin.Round)) }
-        }
-    }
+fun AIcon(name: String, desc: String?, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, size: Dp = 24.dp) = AGlyph(name, desc, modifier, tint, size)
+
+/** A glyph by its key in Pulse's Fluent set. */
+@Composable
+fun PIcon(key: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifier) {
+    val paths = remember(key) { FluentPaths.map[key].orEmpty().map { PathParser().parsePathString(it).toPath() } }
+    Canvas(modifier.size(size)) { scale(this.size.width / 24f, pivot = Offset.Zero) { paths.forEach { drawPath(it, tint) } } }
 }
 
-/** The same icon as a plain tinted glyph in every look (the pictures of the classic looks cannot take a colour): for the drawn phones and panels. */
+/** The glyph itself. */
 @Composable
 fun AGlyph(name: String, desc: String?, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current, size: Dp = 24.dp) {
     val m = if (desc != null) modifier.semantics { contentDescription = desc } else modifier
@@ -182,26 +191,81 @@ fun AGlyph(name: String, desc: String?, modifier: Modifier = Modifier, tint: Col
 
 @Composable
 fun AIconButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Box(modifier.defaultMinSize(40.dp, 40.dp).clip(if (T.tabs) boxShape() else CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
+    Box(modifier.defaultMinSize(40.dp, 40.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }
 
-/** An icon in front of a row. The classic looks show the bare picture, the others put it on a soft round. */
 @Composable
 fun IconBadge(icon: String, size: Int = 38, tint: Color = Cs.onSurface, bg: Color = Cs.surfaceContainerHighest) {
-    if (T.tabs) { Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) { AIcon(icon, null, tint = Cs.onSurface, size = (size * 0.62f).dp) }; return }
-    Box(Modifier.size(size.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) { AIcon(icon, null, tint = tint, size = (size * 0.54f).dp) }
+    Box(Modifier.size(size.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) { AIcon(icon, null, tint = tint, size = (size * 0.52f).dp) }
 }
+
+// ───────────────────────── the controls ─────────────────────────
+
+@Composable
+fun Pill(text: String, selected: Boolean = false, modifier: Modifier = Modifier, icon: String? = null, danger: Boolean = false, onClick: () -> Unit) {
+    val ink = if (danger) HotText else if (selected) Cs.onPrimary else Cs.onSurface
+    Row(modifier.clip(CircleShape).background(if (selected) Cs.primary else Color.Transparent).border(1.dp, if (danger) NRed else if (selected) Cs.primary else Cs.outline, CircleShape)
+        .clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        if (icon != null) { AIcon(icon, null, tint = ink, size = 16.dp); Spacer(Modifier.width(6.dp)) }
+        Text(tl(text), color = ink, fontFamily = Mono, fontSize = 13.sp)
+    }
+}
+
+@Composable
+fun PillRow(content: @Composable FlowRowScope.() -> Unit) = ActRow(content)
+
+@Composable
+fun PChip(selected: Boolean, text: String, onClick: () -> Unit) = Pill(text, selected, onClick = onClick)
+
+/** The buttons of A's dialogs: monospaced text, red for the ones that act. */
+@Composable
+fun PButton(text: String, modifier: Modifier = Modifier, danger: Boolean = false, onClick: () -> Unit) =
+    TextButton(onClick, modifier) { Text(text, color = if (danger) HotText else Cs.onSurface, fontFamily = Mono) }
+
+@Composable
+fun PSwitch(checked: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true) = Switch(checked, onChange, enabled = enabled, colors = SwitchDefaults.colors(
+    checkedThumbColor = Color.White, checkedTrackColor = NRed, uncheckedThumbColor = Cs.onSurfaceVariant, uncheckedTrackColor = Cs.surfaceContainerHighest, uncheckedBorderColor = Cs.outline))
+
+@Composable
+fun PCheck(checked: Boolean, onChange: (Boolean) -> Unit) = Checkbox(checked, onChange, colors = CheckboxDefaults.colors(checkedColor = NRed, checkmarkColor = Color.White, uncheckedColor = Cs.onSurfaceVariant))
+
+@Composable
+fun PRadio(selected: Boolean, onClick: () -> Unit) = RadioButton(selected, onClick, colors = RadioButtonDefaults.colors(selectedColor = NRed, unselectedColor = Cs.onSurfaceVariant))
+
+@Composable
+fun PSlider(value: Float, onChange: (Float) -> Unit, range: ClosedFloatingPointRange<Float> = 0f..1f, modifier: Modifier = Modifier, onDone: (() -> Unit)? = null) =
+    Slider(value, onChange, modifier, valueRange = range, onValueChangeFinished = onDone, colors = SliderDefaults.colors(thumbColor = Cs.primary, activeTrackColor = Cs.primary,
+        inactiveTrackColor = Cs.surfaceContainerHighest, activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent))
+
+@Composable
+fun PProgress(value: Float?) = if (value == null) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NRed, trackColor = Cs.surfaceContainerHighest)
+    else LinearProgressIndicator({ value }, Modifier.fillMaxWidth(), color = NRed, trackColor = Cs.surfaceContainerHighest)
+
+@Composable
+fun WinAlert(onDismissRequest: () -> Unit, title: @Composable () -> Unit, text: @Composable () -> Unit, confirmButton: @Composable () -> Unit, dismissButton: (@Composable () -> Unit)? = null) =
+    AlertDialog(onDismissRequest = onDismissRequest, containerColor = Cs.surfaceContainerHigh, titleContentColor = Cs.onSurface, textContentColor = Cs.onSurface,
+        title = { CompositionLocalProvider(LocalTextStyle provides Ty.titleBig.copy(fontFamily = Mono)) { title() } }, text = text, confirmButton = confirmButton, dismissButton = dismissButton)
 
 // ───────────────────────── sections and rows ─────────────────────────
 
 @Composable
-fun Label(text: String, modifier: Modifier = Modifier) =
-    Text(tl(text), modifier.padding(top = 16.dp, bottom = 6.dp, start = 4.dp), style = Ty.titleMedium, color = Cs.onSurface)
+fun Label(text: String, modifier: Modifier = Modifier) {
+    Row(modifier.padding(top = 18.dp, bottom = 8.dp, start = 4.dp), verticalAlignment = Alignment.CenterVertically) { LabelText(text) }
+}
 
 @Composable
-fun NCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    PCard(modifier) { CompositionLocalProvider(LocalContentColor provides Cs.onSurface) { content() } }
+private fun LabelText(text: String) {
+    Box(Modifier.size(6.dp).clip(CircleShape).background(NRed))
+    Spacer(Modifier.width(8.dp))
+    Text(upper(tl(text)), style = Ty.labelSmall, color = Cs.onSurfaceVariant)
 }
+
+/** Capitals in the language A shows: an English word must not get the Turkish dotted İ on a Turkish phone. */
+fun upper(s: String): String = s.uppercase(if (L.en) java.util.Locale.ENGLISH else java.util.Locale("tr"))
+
+@Composable
+fun NCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+    modifier.fillMaxWidth().animateContentSize().clip(RoundedCornerShape(22.dp)).background(Cs.surfaceContainer).border(1.dp, Cs.outline, RoundedCornerShape(22.dp)).padding(16.dp), content = content)
 
 /** A section that folds: its title with a chevron, and the card under it. Opened by itself when a search result points into the page. */
 @Composable
@@ -209,8 +273,9 @@ fun Sec(title: String, start: Boolean = true, content: @Composable ColumnScope.(
     var open by rememberSaveable(title) { mutableStateOf(start) }
     LaunchedEffect(Unit) { if (Focus.title != null) open = true }
     Row(Modifier.fillMaxWidth().padding(top = 10.dp).clip(boxShape()).clickable { open = !open }.padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(tl(title), Modifier.weight(1f), style = Ty.titleMedium, color = Cs.onSurface)
-        PIcon("chevron", Cs.onSurfaceVariant, 20.dp, Modifier.rotate(if (open) 180f else 0f))
+        LabelText(title)
+        Spacer(Modifier.weight(1f))
+        PIcon("chevron", Cs.onSurfaceVariant, 18.dp, Modifier.rotate(if (open) 180f else 0f))
     }
     if (open) NCard(content = content)
 }
@@ -222,13 +287,15 @@ fun ActRow(content: @Composable FlowRowScope.() -> Unit) =
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp), content = content)
 
 @Composable
-fun ActBtn(text: String, danger: Boolean = false, onClick: () -> Unit) = PButton(tl(text), danger = danger, compact = true, onClick = onClick)
+fun ActBtn(text: String, danger: Boolean = false, onClick: () -> Unit) = Pill(text, danger = danger, onClick = onClick)
 
 @Composable
-fun NButton(text: String, modifier: Modifier = Modifier, danger: Boolean = false, onClick: () -> Unit) = PButton(tl(text), modifier, danger = danger, onClick = onClick)
+fun NButton(text: String, modifier: Modifier = Modifier, danger: Boolean = false, onClick: () -> Unit) =
+    Button(onClick, modifier, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = if (danger) NRed else Cs.primary, contentColor = if (danger) Color.White else Cs.onPrimary)) { Text(tl(text), fontFamily = Mono) }
 
 @Composable
-fun NOutlined(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) = PButton(tl(text), modifier, compact = true, onClick = onClick)
+fun NOutlined(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    OutlinedButton(onClick, modifier, shape = CircleShape, border = androidx.compose.foundation.BorderStroke(1.dp, Cs.outline)) { Text(tl(text), fontFamily = Mono, color = Cs.onSurface) }
 
 @Composable
 private fun RowTexts(title: String, d: String?, modifier: Modifier) = Column(modifier) {
@@ -347,32 +414,15 @@ fun ValueSlider(title: String, value: Float, range: ClosedFloatingPointRange<Flo
     }
 }
 
-/** A text box in the look's own frame. [number] opens the digit keyboard, [trailing] sits at the end of the box. */
+/** A text box. [number] opens the digit keyboard, [trailing] sits at the end of the box. */
 @Composable
 fun AField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "", singleLine: Boolean = true, mono: Boolean = false, number: Boolean = false, search: Boolean = false,
-    maxLines: Int = if (singleLine) 1 else 8, trailing: (@Composable () -> Unit)? = null) {
-    val t = T
-    val white = win95Authentic || win7Authentic || xpAuthentic
-    val ink = if (white) Color.Black else t.text
-    val sub = if (white) Color(0xFF6D6D6D) else t.sub
-    val shape = RoundedCornerShape(if (white || t.tabs) 0.dp else if (oneUi || colorOs) 20.dp else if (t.material) 14.dp else t.radius.coerceAtMost(8.dp))
-    val box = when {
-        white -> Modifier.background(Color.White).then(if (win95Authentic) Modifier.bevel(false) else Modifier.border(1.dp, Color(if (win7Authentic) 0xFFABADB3 else 0xFF7F9DB9)))
-        t.id == "amoled" -> Modifier.background(Color.Black, shape).border(1.dp, t.text.copy(alpha = .28f), shape)
-        t.material -> Modifier.background(t.text.copy(alpha = .06f), shape)
-        else -> Modifier.background(if (t.dark) Color.White.copy(alpha = .06f) else Color.White, shape).border(1.dp, t.line, shape)
-    }
-    val style = LocalTextStyle.current.copy(color = ink, fontSize = if (mono) 13.sp else 14.sp).let { if (mono) it.copy(fontFamily = FontFamily.Monospace) else it }
-    BasicTextField(value, onChange, modifier.heightIn(min = 44.dp).then(box), singleLine = singleLine, maxLines = maxLines, textStyle = style, cursorBrush = SolidColor(ink),
-        keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
-        decorationBox = { inner ->
-            Row(Modifier.padding(start = 12.dp, end = if (trailing != null) 2.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (search) { PIcon("search", sub, 16.dp); Spacer(Modifier.width(8.dp)) }
-                Box(Modifier.weight(1f).padding(vertical = 10.dp)) { if (value.isEmpty()) Text(hint, color = sub, fontSize = 14.sp, maxLines = 1); inner() }
-                trailing?.invoke()
-            }
-        })
-}
+    maxLines: Int = if (singleLine) 1 else 8, trailing: (@Composable () -> Unit)? = null) = OutlinedTextField(value, onChange, modifier, singleLine = singleLine, maxLines = maxLines,
+    placeholder = { Text(hint, color = Cs.onSurfaceVariant, maxLines = 1) },
+    leadingIcon = if (search) ({ PIcon("search", Cs.onSurfaceVariant, 20.dp) }) else null, trailingIcon = trailing,
+    textStyle = if (mono) MonoStyle.copy(color = Cs.onSurface, fontSize = 13.sp) else Ty.bodyLarge.copy(color = Cs.onSurface),
+    keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default, shape = RoundedCornerShape(if (singleLine) 22.dp else 16.dp),
+    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Cs.primary, unfocusedBorderColor = Cs.outline, cursorColor = NRed, focusedTextColor = Cs.onSurface, unfocusedTextColor = Cs.onSurface))
 
 /** Runs a root command and says how it went. */
 @Composable
@@ -401,7 +451,6 @@ fun Confirm(title: String, text: String, onYes: () -> Unit, onDismiss: () -> Uni
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { Text(tl(text), color = Cs.onSurface) } },
         confirmButton = { PButton(tl("EVET"), danger = true) { onYes(); onDismiss() } },
         dismissButton = { PButton(tl("VAZGEÇ"), onClick = onDismiss) },
-        warn = true,
     )
 }
 
@@ -422,7 +471,7 @@ fun NDivider() = Box(Modifier.fillMaxWidth().padding(vertical = 2.dp).height(1.d
 /** A few fixed colours (hex, without the alpha) to pick from. */
 @Composable
 fun Swatches(colors: List<String>, cur: String?, onPick: (String) -> Unit) = ActRow {
-    val shape = if (T.tabs) boxShape() else CircleShape
+    val shape = CircleShape
     colors.forEach { c ->
         val on = cur == c
         Box(Modifier.size(38.dp).clip(shape).background(Color(("FF$c").toLong(16))).border(if (on) 3.dp else 1.dp, if (on) Hot else Cs.outline, shape).clickable { onPick(c) })

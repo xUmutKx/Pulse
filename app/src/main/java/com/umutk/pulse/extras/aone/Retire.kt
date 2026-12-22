@@ -1,6 +1,5 @@
 package com.umutk.pulse.extras.aone
 
-import com.umutk.pulse.PCheck
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Alignment

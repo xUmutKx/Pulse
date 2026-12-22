@@ -23,10 +23,15 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,8 +46,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.BuildConfig
-import com.umutk.pulse.PIcon
-import com.umutk.pulse.T
 
 /** One module of A: its page, its name, what is in it, and its icon. */
 data class Mod(val id: String, val title: String, val sub: String, val icon: String)
@@ -56,7 +59,8 @@ val MODULES = listOf(
     Mod("camera", "Camera", "Deklanşör · HAL3 · lensler", "PhotoCamera"),
     Mod("quick", "QuickStar", "Durum çubuğu · saat · paneller", "Tune"),
     Mod("regi", "RegiStar", "Back‑Tap · güç menüsü · tuşlar", "TouchApp"),
-    Mod("theme", "Theme", "Monet · overlay · yazı", "Palette"),
+    Mod("theme", "Theme", "overlay · yazı · ikon", "Palette"),
+    Mod("matyou", "Material You", "Renk paleti · stiller · hazır temalar", "Colorize"),
     Mod("hex", "Hex Themer", "Panel · ses · güç · kilit renkleri", "ColorLens"),
     Mod("apps", "Home Up", "Dondur · hareketler · görev", "Apps"),
     Mod("battery", "Battery", "Koruma · hızlı şarj", "BatteryChargingFull"),
@@ -80,11 +84,27 @@ fun AOneHub(back: () -> Unit) {
     val ctx = LocalContext.current
     var onboarded by remember { mutableStateOf(Rules.flag(ctx, "onboarded")) }
     LaunchedEffect(Unit) { AOneCoreService.sync(ctx) }
-    CompositionLocalProvider(LocalContentColor provides Cs.onSurface) {
-        Box(Modifier.fillMaxSize().background(T.panel)) {
+    remember { L.load(ctx); Cs.dark = Rules.flag(ctx, "dark", true); true }
+    ABars()
+    ATheme {
+        Box(Modifier.fillMaxSize().background(Cs.background)) {
+            DotGrid(Modifier.fillMaxSize())
             if (onboarded) Frame(back) else Onboarding(back) { onboarded = true; Rules.setFlag(ctx, "onboarded", true) }
             GuardDialog()
         }
+    }
+}
+
+/** The window around A (the status bar and the gesture bar) in A's own black or white while A is open. */
+@Composable
+private fun ABars() {
+    val view = LocalView.current
+    val act = view.context.let { c -> generateSequence(c) { (it as? android.content.ContextWrapper)?.baseContext }.filterIsInstance<android.app.Activity>().firstOrNull() } ?: return
+    val dark = Cs.dark
+    SideEffect {
+        val w = act.window
+        w.statusBarColor = Cs.background.toArgb(); w.navigationBarColor = Cs.background.toArgb()
+        androidx.core.view.WindowCompat.getInsetsController(w, view).run { isAppearanceLightStatusBars = !dark; isAppearanceLightNavigationBars = !dark }
     }
 }
 
@@ -102,7 +122,7 @@ private fun Onboarding(back: () -> Unit, finish: () -> Unit) {
     fun Step(icon: String, title: String, text: String, extra: @Composable () -> Unit = {}) {
         IconBadge(icon, 72, OnHot, Hot)
         Spacer(Modifier.height(20.dp))
-        Text(tl(title), style = Ty.titleBig, color = Cs.onSurface)
+        Text(tl(title), style = Ty.headlineSmall, color = Cs.onSurface)
         Spacer(Modifier.height(8.dp))
         Text(tl(text), style = Ty.bodyLarge, color = Cs.onSurfaceVariant)
         extra()
@@ -187,6 +207,7 @@ private fun ModulePage(s: String) {
         "quick" -> Page(s) { QuickScreen() }
         "regi" -> Page(s) { RegiScreen() }
         "theme" -> ThemeScreen()
+        "matyou" -> MaterialYouScreen()
         "apps" -> AppsScreen()
         "battery" -> Page(s) { BatteryScreen() }
         "shell" -> ShellScreen()
@@ -208,6 +229,7 @@ private fun ModulePage(s: String) {
 
 @Composable
 private fun Page(key: String, content: @Composable ColumnScope.() -> Unit) {
+    DisposableEffect(key) { onDispose { Kept.pos.remove(key) } } // a page opened again starts at its top
     Column(Modifier.fillMaxSize().verticalScroll(rememberKeptScroll(key)).padding(horizontal = 16.dp)) {
         content()
         Spacer(Modifier.navigationBarsPadding().height(48.dp))
@@ -216,14 +238,14 @@ private fun Page(key: String, content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 private fun Header(m: Mod, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        AIconButton(onBack) { PIcon("back", Cs.onSurface, 24.dp) }
-        Spacer(Modifier.width(8.dp))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, Cs.outline, CircleShape).clickable(onClick = onBack), contentAlignment = Alignment.Center) { PIcon("back", Cs.onSurface, 20.dp) }
+        Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
-            Text(tl(m.title), style = Ty.titleBig, color = Cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(upper(tl(m.title)), style = Ty.headlineSmall, fontSize = 20.sp, color = Cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(tl(m.sub), style = Ty.bodySmall, color = Cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
-        IconBadge(m.icon, 38, OnHot, Hot)
+        IconBadge(m.icon, 40, OnHot, Hot)
     }
 }
 
@@ -243,6 +265,7 @@ private fun RootNote(modifier: Modifier = Modifier, retry: () -> Unit) {
 
 // ───────────────────────── home ─────────────────────────
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun Home(root: Boolean?, back: () -> Unit, retry: () -> Unit, open: (String) -> Unit) {
     val ctx = LocalContext.current
@@ -261,7 +284,7 @@ private fun Home(root: Boolean?, back: () -> Unit, retry: () -> Unit, open: (Str
     LazyVerticalGrid(
         state = rememberKeptGrid("home"),
         columns = GridCells.Adaptive(150.dp),
-        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 40.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         modifier = Modifier.fillMaxSize().navigationBarsPadding(),
@@ -269,20 +292,29 @@ private fun Home(root: Boolean?, back: () -> Unit, retry: () -> Unit, open: (Str
         item(span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AIconButton(back) { PIcon("back", Cs.onSurface, 24.dp) }
+                    Row(Modifier.combinedClickable(onLongClick = { open("shell") }, onClick = {}), verticalAlignment = Alignment.Top) {
+                        Text("A", style = Ty.displaySmall, fontSize = 56.sp, color = Cs.onSurface)
+                        Box(Modifier.padding(top = 14.dp).size(10.dp).clip(CircleShape).background(NRed))
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, Cs.outline, CircleShape).clickable { L.set(ctx, !L.en) }, contentAlignment = Alignment.Center) {
+                        Text(if (L.en) "EN" else "TR", fontFamily = Mono, fontSize = 13.sp, color = Cs.onSurface)
+                    }
                     Spacer(Modifier.width(8.dp))
-                    Text("A", style = Ty.titleBig, color = Cs.onSurface)
+                    Box(Modifier.size(44.dp).clip(CircleShape).border(1.dp, Cs.outline, CircleShape).clickable { Cs.dark = !Cs.dark; Rules.setFlag(ctx, "dark", Cs.dark) }, contentAlignment = Alignment.Center) {
+                        AIcon(if (Cs.dark) "LightMode" else "DarkMode", null, tint = Cs.onSurface, size = 20.dp)
+                    }
                 }
-                NCard(Modifier.padding(top = 6.dp)) {
-                    Text(Build.MODEL, style = Ty.titleBig, color = Cs.onSurface)
-                    Text("Android ${Build.VERSION.RELEASE} · SDK ${Build.VERSION.SDK_INT} · ${Build.MANUFACTURER}", style = Ty.bodySmall, color = Cs.onSurfaceVariant)
-                    Spacer(Modifier.height(8.dp))
+                Column(Modifier.padding(top = 10.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Cs.primary).padding(20.dp)) {
+                    Text(Build.MODEL, fontFamily = Mono, fontWeight = FontWeight.Bold, fontSize = 22.sp, color = Cs.onPrimary)
+                    Text("Android ${Build.VERSION.RELEASE} · SDK ${Build.VERSION.SDK_INT} · ${Build.MANUFACTURER}", style = Ty.bodySmall, color = Cs.onPrimary.copy(alpha = .7f))
+                    Spacer(Modifier.height(14.dp))
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         StateDot(root == true, tl(when (root) { true -> "ROOT AKTİF"; false -> "ROOT YOK"; null -> "KONTROL…" }))
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(14.dp))
                         StateDot(service, tl("SERVİS"))
-                        Spacer(Modifier.width(16.dp))
-                        StateDot(HookState.active(), "LSPosed")
+                        Spacer(Modifier.width(14.dp))
+                        StateDot(HookState.active(), "LSPOSED")
                     }
                 }
                 if (root == false) RootNote(Modifier.padding(top = 8.dp), retry)
@@ -313,31 +345,35 @@ private fun Home(root: Boolean?, back: () -> Unit, retry: () -> Unit, open: (Str
                 }
             }
         }
-        if (q.isBlank()) items(MODULES, key = { it.id }) { m -> ModuleCard(m) { open(m.id) } }
+        if (q.isBlank()) itemsIndexed(MODULES.filter { it.id != "shell" }, key = { _, m -> m.id }) { i, m -> ModuleCard(i, m) { open(m.id) } }
     }
 }
 
 @Composable
 private fun StateDot(on: Boolean, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) OkText else BadText))
+        Box(Modifier.size(8.dp).clip(CircleShape).background(if (on) Color(0xFF00C853) else NRed))
         Spacer(Modifier.width(6.dp))
-        Text(text, style = Ty.labelSmall, color = Cs.onSurface)
+        Text(text, style = Ty.labelSmall, fontSize = 10.sp, letterSpacing = 1.sp, color = Cs.onPrimary, maxLines = 1)
     }
 }
 
 @Composable
-private fun ModuleCard(m: Mod, onClick: () -> Unit) {
+private fun ModuleCard(i: Int, m: Mod, onClick: () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val down by src.collectIsPressedAsState()
-    val zoom by animateFloatAsState(if (down && !T.tabs) 0.96f else 1f, spring(dampingRatio = 0.6f), label = "card")
+    val zoom by animateFloatAsState(if (down) 0.95f else 1f, spring(dampingRatio = 0.55f), label = "card")
     Column(
-        Modifier.scale(zoom).fillMaxWidth().height(116.dp).clip(boxShape(20.dp)).background(Cs.surfaceContainer).border(1.dp, Cs.outline, boxShape(20.dp))
-            .clickable(src, LocalIndication.current, onClick = onClick).padding(12.dp)
+        Modifier.scale(zoom).fillMaxWidth().height(150.dp).clip(RoundedCornerShape(26.dp)).background(Cs.surfaceContainer).border(1.dp, Cs.outline, RoundedCornerShape(26.dp))
+            .clickable(src, LocalIndication.current, onClick = onClick).padding(16.dp)
     ) {
-        IconBadge(m.icon, 36)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconBadge(m.icon, 40, if (i == 0) OnHot else Cs.onSurface, if (i == 0) Hot else Cs.surfaceContainerHighest)
+            Spacer(Modifier.weight(1f))
+            Text("%02d".format(java.util.Locale.US, i + 1), fontFamily = Mono, color = Cs.onSurfaceVariant, fontSize = 12.sp)
+        }
         Spacer(Modifier.weight(1f))
-        Text(tl(m.title), style = Ty.bodyLarge, color = Cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tl(m.title), style = Ty.titleMedium, color = Cs.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(tl(m.sub), style = Ty.bodySmall, color = Cs.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -347,9 +383,9 @@ private fun QuickTile(icon: String, label: String, on: Boolean, modifier: Modifi
     val bg by animateColorAsState(if (on) Hot else Cs.surfaceContainer, label = "qt")
     val src = remember { MutableInteractionSource() }
     val down by src.collectIsPressedAsState()
-    val press by animateFloatAsState(if (down && !T.tabs) 0.92f else 1f, spring(dampingRatio = 0.5f), label = "press")
+    val press by animateFloatAsState(if (down) 0.92f else 1f, spring(dampingRatio = 0.5f), label = "press")
     Column(
-        modifier.scale(press).clip(boxShape(16.dp)).background(bg).border(1.dp, if (on) Hot else Cs.outline, boxShape(16.dp)).clickable(src, LocalIndication.current, onClick = onClick).padding(vertical = 10.dp),
+        modifier.scale(press).clip(boxShape(20.dp)).background(bg).border(1.dp, if (on) Hot else Cs.outline, boxShape(20.dp)).clickable(src, LocalIndication.current, onClick = onClick).padding(vertical = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         AIcon(icon, label, tint = if (on) OnHot else Cs.onSurface, size = 22.dp)

@@ -27,7 +27,14 @@ fun SysIconCard() {
         SYS_ICONS.forEach { (g, l) ->
             AddRow(g, l.map { n -> n to (if ("res.$n" in set) "● " else "") + n.removePrefix("sec_").removePrefix("stat_sys_").replace('_', ' ') }, icon = if (g == "Ayarlar") "Settings" else "SignalCellularAlt", stay = false) { edit = "res.$it" }
         }
+        val all by produceState(emptyList<String>()) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { ResNames.of(ctx, "com.android.systemui", "drawable").filter { it.contains("stat_sys") || it.startsWith("qs_tile") || it.contains("battery") } }.getOrDefault(emptyList())
+            }
+        }
         AField(name, { name = it.trim() }, Modifier.fillMaxWidth().padding(top = 8.dp), hint = tl("Başka kaynak adı (stat_sys_…)"), singleLine = true, mono = true)
+        if (name.length >= 3) PillRow { all.filter { name in it }.take(24).forEach { n -> Pill(n, "res.$n" in set) { edit = "res.$n" } } }
+        if (all.isNotEmpty()) Text("SystemUI · ${all.size} " + tl("ikon adı"), style = MonoStyle)
         if (name.isNotBlank()) NButton("Düzenle", Modifier.fillMaxWidth().padding(top = 6.dp)) { edit = "res.$name" }
         val used = set.filter { it.startsWith("res.") }
         if (used.isNotEmpty()) NButton(tl("Sistem ikonlarını sıfırla") + " (${used.size})", Modifier.fillMaxWidth().padding(top = 6.dp)) { used.forEach { IconStore.clear(ctx, it) }; ver++; scope.launch { Root.exec(REFRESH_ONEUI) } }
