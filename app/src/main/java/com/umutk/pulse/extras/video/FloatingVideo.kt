@@ -375,16 +375,16 @@ private fun MiniBody(
             // back 10 s, play / pause, forward 10 s in the middle; the time and a bar to seek with at the foot
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (!narrow) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x99000000)).clickable { p.seekTo(max(0L, p.currentPosition - 10_000L)); shown = true }, contentAlignment = Alignment.Center) {
-                    Text("-10", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.umutk.pulse.R.drawable.pip_back10), null, Modifier.size(20.dp), tint = Color.White)
                 }
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0x99000000)).clickable {
                     if (p.isPlaying) p.pause() else p.play()
                     shown = true
                 }, contentAlignment = Alignment.Center) {
-                    PIcon(if (playing) "pause" else "play", Color.White, 26.dp)
+                    androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(if (playing) com.umutk.pulse.R.drawable.pip_pause else com.umutk.pulse.R.drawable.pip_play), null, Modifier.size(26.dp), tint = Color.White)
                 }
                 if (!narrow) Box(Modifier.size(36.dp).clip(RoundedCornerShape(18.dp)).background(Color(0x99000000)).clickable { p.seekTo(p.currentPosition + 10_000L); shown = true }, contentAlignment = Alignment.Center) {
-                    Text("+10", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(com.umutk.pulse.R.drawable.pip_fwd10), null, Modifier.size(20.dp), tint = Color.White)
                 }
             }
             var pos by remember { androidx.compose.runtime.mutableLongStateOf(p.currentPosition) }

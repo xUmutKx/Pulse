@@ -377,6 +377,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("video", "YTXTube", listOf(
         tr("Opens evenly quick each time; nothing heavy runs while you type or scroll.", "Her açılışta aynı hızda; yazarken ya da kaydırırken arkada ağır iş çalışmıyor."),
     )),
+    Triple("video", tr("Video player", "Video oynatıcı"), listOf(
+        tr("The picture-in-picture and floating windows have Windows 11's thin line icons.", "Pencere içinde pencere ve yüzen pencere Windows 11'in ince çizgi ikonlarını kullanıyor."),
+    )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
         tr("Voice typing works again: Samsung's engine with root, then Google's, then the model on the phone.", "Sesle yazma yeniden çalışıyor: root ile Samsung'un motoru, sonra Google, sonra telefondaki model."),
         tr("No longer slowed down by YTXTube.", "YTXTube artık klavyeyi yavaşlatmıyor."),

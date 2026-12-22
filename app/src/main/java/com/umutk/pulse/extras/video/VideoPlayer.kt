@@ -695,18 +695,18 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         // the window's own buttons act on THIS video: without them the system gave the play / pause to whatever media session was newest (the music player's song)
         runCatching {
             fun ra(id: String, icon: Int, title: String, req: Int) = android.app.RemoteAction(
-                android.graphics.drawable.Icon.createWithResource(ctx, icon), title, title,
+                pipIcon(ctx, icon), title, title,
                 android.app.PendingIntent.getBroadcast(ctx, req, android.content.Intent("com.umutk.pulse.PIP_CTL").setPackage(ctx.packageName).putExtra("c", id), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT))
             // the window's buttons: play / pause always; back and forward 10 seconds, and for a series (a list of episodes) previous and next episode as well, as many as the system's window takes
             // (five where it takes five; with three, a series keeps previous / play / next and the 10 seconds go to a single video)
             val many = items.size > 1
             val room = runCatching { act?.maxNumPictureInPictureActions ?: 3 }.getOrDefault(3)
-            // Pulse's own flat white glyphs: the old framework media pictures carried a pressed / focused shade of their own (the "highlight" on the window's buttons)
-            val playBtn = if (player.isPlaying) ra("pause", com.umutk.pulse.R.drawable.ic_notif_pause, "Pause", 2) else ra("play", com.umutk.pulse.R.drawable.ic_notif_play, "Play", 3)
-            val prev = ra("prev", com.umutk.pulse.R.drawable.ic_notif_prev, "Previous", 5)
-            val next = ra("next", com.umutk.pulse.R.drawable.ic_notif_next, "Next", 6)
-            val back = ra("back", com.umutk.pulse.R.drawable.ic_notif_rew, "-10", 1)
-            val fwd = ra("fwd", com.umutk.pulse.R.drawable.ic_notif_fwd, "+10", 4)
+            // Windows 11's Fluent line icons in flat white: the old framework media pictures carried a pressed / focused shade of their own (the "highlight" on the window's buttons)
+            val playBtn = if (player.isPlaying) ra("pause", com.umutk.pulse.R.drawable.pip_pause, "Pause", 2) else ra("play", com.umutk.pulse.R.drawable.pip_play, "Play", 3)
+            val prev = ra("prev", com.umutk.pulse.R.drawable.pip_prev, "Previous", 5)
+            val next = ra("next", com.umutk.pulse.R.drawable.pip_next, "Next", 6)
+            val back = ra("back", com.umutk.pulse.R.drawable.pip_back10, "-10", 1)
+            val fwd = ra("fwd", com.umutk.pulse.R.drawable.pip_fwd10, "+10", 4)
             b.setActions(when {
                 many && room >= 5 -> listOf(prev, back, playBtn, fwd, next)
                 many -> listOf(prev, playBtn, next)
@@ -1412,3 +1412,16 @@ internal fun frameBytes(ctx: android.content.Context, uri: Uri): ByteArray? = ru
         java.io.ByteArrayOutputStream().also { f.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
     } finally { r.release() }
 }.getOrNull()
+
+private val pipIcons = java.util.concurrent.ConcurrentHashMap<Int, android.graphics.drawable.Icon>()
+/** A button of the picture-in-picture window, drawn into a sharp bitmap: some phones' window draws the thin lines of a vector blurred. */
+@androidx.annotation.RequiresApi(26)
+private fun pipIcon(c: Context, id: Int): android.graphics.drawable.Icon = pipIcons.getOrPut(id) {
+    runCatching {
+        val d = androidx.core.content.ContextCompat.getDrawable(c, id)!!.mutate()
+        val px = (48 * c.resources.displayMetrics.density).toInt().coerceAtLeast(96)
+        val bmp = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888)
+        d.setBounds(0, 0, px, px); d.draw(android.graphics.Canvas(bmp))
+        android.graphics.drawable.Icon.createWithBitmap(bmp)
+    }.getOrElse { android.graphics.drawable.Icon.createWithResource(c, id) }
+}
