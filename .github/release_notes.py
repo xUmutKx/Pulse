@@ -101,7 +101,7 @@ def find_app(line):
 def app_block(a, text):
     kind, key, name = a
     if kind == 'in':
-        icon, shots, get = icon_cell(key, name).replace('width="112" height="112"', 'width="40" height="40"'), app_shots(key), f"**APK:** {file_cell(key)}"
+        icon, shots, get = icon_cell(key, name).replace('width="112" height="112"', 'width="40" height="40"'), app_shots(key), f"**APK:** {file_cell(key)}" if file_cell(key) != "—" else ""
     else:
         o = OUTSIDE[key]
         icon = icon_cell(o['icon'], name).replace('width="112" height="112"', 'width="40" height="40"')
@@ -127,7 +127,9 @@ def new_apps(md):
             l = lines[i]
             if l.startswith('- '):
                 a, text = find_app(l[2:].strip())
+                named = re.match(r'([^:]{1,30}): (.+)', l[2:].strip())
                 if a: blocks.append(app_block(a, text))
+                elif named: blocks.append(f"### {named[1]}\n{named[2][:1].upper() + named[2][1:]}\n")  # a new app that lives inside Pulse only
                 else: rest.append(l)
             elif l.strip():
                 rest.append(l)
@@ -142,6 +144,8 @@ print(new_apps(notes_text))
 
 apps = []
 for i, name in standalone:
+    if file_cell(i) == "—":
+        continue  # no APK of it anywhere yet
     # the icon big, the name under it (plain: the apps have no repositories of their own to link to)
     apps.append(f"| {icon_cell(i, name)}<br>**{name}** | {file_cell(i)} |")
 print("\n### Pulse's apps on their own\n")
