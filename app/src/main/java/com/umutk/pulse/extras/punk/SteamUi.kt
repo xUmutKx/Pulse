@@ -474,7 +474,7 @@ fun SteamDetail(s: Store, item: AppItem, onBack: () -> Unit, onOpen: (String) ->
                     Row(Modifier.background(Color.Black).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
                         BuyPrice(a, Modifier.height(52.dp))
                         Spacer(Modifier.width(3.dp))
-                        ActionButton(s, a, Modifier.heightIn(min = 52.dp))
+                        ActionButton(s, a, Modifier.heightIn(min = 52.dp).weight(1f, fill = false))
                     }
                 }
                 // every store that has this app, picked with one tap

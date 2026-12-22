@@ -38,6 +38,7 @@ fun SteamSearch(s: Store, onOpen: (String) -> Unit, onClose: () -> Unit) {
     var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var full by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     var filterOpen by remember { mutableStateOf(false) }
+    var histPage by remember { mutableIntStateOf(0) }
     val st = rememberSearch(s, q, full)
     val focus = remember { FocusRequester() }
     // Ayrıntıdan dönünce klavye açılmasın; yalnız boş aramada odaklan
@@ -90,11 +91,21 @@ fun SteamSearch(s: Store, onOpen: (String) -> Unit, onClose: () -> Unit) {
             LazyColumn(Modifier.heightIn(max = 460.dp), state = dropList) {
                 if (q.isBlank()) {
                     if (s.searches.isNotEmpty()) item { Text(t("Son aramalar", "Recent searches"), Modifier.padding(14.dp, 8.dp, 14.dp, 2.dp), color = Steam.dim, fontSize = 12.sp) }
-                    items(s.searches.toList(), key = { "h:$it" }) { h ->
+                    // five at a time, the older ones on the next pages
+                    val pages = (s.searches.size + 4) / 5
+                    val at = histPage.coerceIn(0, (pages - 1).coerceAtLeast(0))
+                    items(s.searches.drop(at * 5).take(5), key = { "h:$it" }) { h ->
                         Row(Modifier.fillMaxWidth().clickable { q = h }.padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.History, null, tint = Steam.dim, modifier = Modifier.size(18.dp)); Spacer(Modifier.width(12.dp)); Text(h, color = Color.White, modifier = Modifier.weight(1f))
                             // this one search out of the list
                             Icon(Icons.Filled.Close, t("Kaldır", "Remove"), tint = Steam.dim, modifier = Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { s.removeSearch(h) }.padding(11.dp))
+                        }
+                    }
+                    if (pages > 1) item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                            IconButton({ histPage = at - 1 }, enabled = at > 0) { Icon(Icons.Filled.ChevronLeft, t("Önceki", "Previous"), tint = if (at > 0) Color.White else Steam.dim) }
+                            Text("${at + 1} / $pages", color = Steam.dim, fontSize = 13.sp)
+                            IconButton({ histPage = at + 1 }, enabled = at < pages - 1) { Icon(Icons.Filled.ChevronRight, t("Sonraki", "Next"), tint = if (at < pages - 1) Color.White else Steam.dim) }
                         }
                     }
                     // all of them, at the bottom of the list

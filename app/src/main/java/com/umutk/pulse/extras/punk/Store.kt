@@ -532,7 +532,14 @@ class Store(app: Application) : AndroidViewModel(app) {
     fun clearHistory() { history.clear(); prefs.edit().remove("hist").apply() }
     var streak by mutableStateOf(0); private set
     val searches = mutableStateListOf<String>().apply { addAll(strList("searches")) }
-    fun noteSearch(q: String) { val k = q.trim().replace(",", " "); if (k.length < 3) return; searches.remove(k); searches.add(0, k); while (searches.size > 12) searches.removeAt(searches.lastIndex); prefs.edit().putString("searches", searches.joinToString(",")).apply() }
+    /** A moving Steam avatar saved as its still picture by an earlier version is looked for once per start. */
+    private var avatarChecked = false
+    fun refreshSteamAvatar() {
+        if (avatarChecked || steamAvatar == null || steamId.isBlank() || steamAvatar?.endsWith(".gif") == true) return
+        avatarChecked = true
+        viewModelScope.launch { PointShop.animatedAvatar(steamId)?.let { steamAvatar = it; prefs.edit().putString("steamAvatar", it).apply() } }
+    }
+    fun noteSearch(q: String) { val k = q.trim().replace(",", " "); if (k.length < 3) return; searches.remove(k); searches.add(0, k); while (searches.size > 50) searches.removeAt(searches.lastIndex); prefs.edit().putString("searches", searches.joinToString(",")).apply() }
     fun clearSearches() { searches.clear(); prefs.edit().remove("searches").apply() }
     fun removeSearch(k: String) { searches.remove(k); prefs.edit().putString("searches", searches.joinToString(",")).apply() }
     var fontScale by mutableStateOf(prefs.getFloat("fscale", 1f)); private set
@@ -591,7 +598,7 @@ class Store(app: Application) : AndroidViewModel(app) {
         steamLoading = true; steamAccErr = null
         viewModelScope.launch {
             runCatching { SteamLink.load(who.trim(), if (I18n.isTr) "turkish" else "english") }
-                .onSuccess { p -> steamProfile = p; saveSteam(steamKey, who.trim(), p.id); steamAvatar = p.avatar.ifBlank { null }; prefs.edit().putString("steamAvatar", steamAvatar).apply(); if (p.games.isNotEmpty()) saveOwned(if (p.partial) mergeGames(ownedGames, p.games) else mergeGames(p.games, ownedGames)) }
+                .onSuccess { p -> steamProfile = p; saveSteam(steamKey, who.trim(), p.id); steamAvatar = PointShop.animatedAvatar(p.id) ?: p.avatar.ifBlank { null }; prefs.edit().putString("steamAvatar", steamAvatar).apply(); if (p.games.isNotEmpty()) saveOwned(if (p.partial) mergeGames(ownedGames, p.games) else mergeGames(p.games, ownedGames)) }
                 .onFailure { steamAccErr = it.message ?: it.javaClass.simpleName }
             steamLoading = false
         }

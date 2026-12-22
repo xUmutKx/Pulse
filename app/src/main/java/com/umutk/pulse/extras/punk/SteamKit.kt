@@ -143,8 +143,11 @@ fun SteamField(value: String, onChange: (String) -> Unit, hint: String, modifier
 
 /** Profil başlığı: temalı degrade, kare avatar (renkli çerçeve), ad + "Profili görüntüle" */
 @Composable
-fun SteamProfileHeader(name: String, avatar: @Composable () -> Unit, sub: String?, button: String?, onBack: (() -> Unit)?, onButton: () -> Unit = {}) {
-    Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF5A1F45), Color(0xFF2B1A2E), Color(0xFF1F2127)))).statusBarsPadding()) {
+fun SteamProfileHeader(name: String, avatar: @Composable () -> Unit, sub: String?, button: String?, onBack: (() -> Unit)?, background: String? = null, onButton: () -> Unit = {}) {
+    Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF5A1F45), Color(0xFF2B1A2E), Color(0xFF1F2127))))) {
+        // the Point Shop background worn on the profile, darkened so the name stays readable
+        background?.let { coil.compose.AsyncImage(it, null, Modifier.matchParentSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop); Box(Modifier.matchParentSize().background(Color(0x80000000))) }
+        Box(Modifier.fillMaxWidth().statusBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 16.dp, bottom = 22.dp), verticalAlignment = Alignment.CenterVertically) {
             if (onBack != null) Icon(Icons.AutoMirrored.Filled.ArrowBackIos, t("Geri", "Back"), tint = W, modifier = Modifier.clip(RoundedCornerShape(30.dp)).pressScale(onBack).padding(12.dp).size(22.dp))
             else Spacer(Modifier.width(16.dp))
@@ -154,6 +157,7 @@ fun SteamProfileHeader(name: String, avatar: @Composable () -> Unit, sub: String
                 if (!sub.isNullOrBlank()) Text(sub, color = Color(0xFFCFC2D0), fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (button != null) Text(button, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(4.dp)).background(Color(0x33FFFFFF)).pressScale(onButton).padding(horizontal = 18.dp, vertical = 10.dp), color = W, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             }
+        }
         }
     }
 }
