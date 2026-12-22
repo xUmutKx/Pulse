@@ -605,7 +605,7 @@ private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style:
 @Composable
 private fun BigCover(t: Track, style: PowerampStyle, artist: String? = null, onPlay: (() -> Unit)? = null, onShuffle: (() -> Unit)? = null) {
     val trackArt = rememberTrackArt(t)
-    val photo = rememberArtistPhoto(artist.orEmpty())
+    val photo = if (artist != null) rememberArtistPhoto(artist) else null
     val art = photo ?: trackArt
     val soft = RoundedCornerShape(28.dp)
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).aspectRatio(1f).clip(soft).background(style.chip), contentAlignment = Alignment.Center) {
