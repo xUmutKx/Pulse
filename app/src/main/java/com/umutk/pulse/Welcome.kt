@@ -414,9 +414,13 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("apps", "Pulse", listOf(
         tr("Less processor and memory in the background (music canvas, AI model, Spotify).", "Arka planda daha az işlemci ve bellek (müzik canvas'ı, yapay zekâ modeli, Spotify)."),
+        tr("Less memory in the background, one title on Health, and no download service left running with nothing to do.", "Arka planda daha az bellek, Sağlık'ta tek başlık ve boşta çalışır kalan indirme servisi yok."),
         tr("Task Manager's list stays still enough to tap.", "Görev Yöneticisi listesi artık dokunulacak kadar sabit duruyor."),
         tr("Wi-Fi sign-in: the page opens at once, signs in by itself and closes when the internet opens.", "Wi-Fi girişi: sayfa hemen açılıyor, kendisi giriş yapıyor ve internet açılınca kapanıyor."),
         tr("The crash log keeps only real faults: a swiped-away app, an update or memory taken back is no longer written.", "Çökme günlüğü yalnızca gerçek hataları tutuyor: kapatılan uygulama, güncelleme veya geri alınan bellek artık yazılmıyor."),
+    )),
+    Triple("file", "Office", listOf(
+        tr("Text files (md, json, code, logs) from any app open in the text editor, and edits are saved back.", "Metin dosyaları (md, json, kod, günlük) her uygulamadan metin düzenleyicide açılıyor ve değişiklikler geri yazılıyor."),
     )),
     Triple("blackout", "BlackOut", listOf(
         tr("WhatsApp deep dark uses the WaDeepDark engine (MIT, Dhangofa); the page, bar and bubble colours are yours to choose.", "WhatsApp derin koyu WaDeepDark motorunu kullanıyor (MIT, Dhangofa); sayfa, çubuk ve balon renklerini siz seçersiniz."),
