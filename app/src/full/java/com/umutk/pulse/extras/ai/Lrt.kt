@@ -3,6 +3,9 @@
  * (TGA pictures, audio clips, then the text) and the cancel/close order follow Google AI Edge Gallery's LlmChatModelHelper
  * (https://github.com/google-ai-edge/gallery, Copyright 2025 Google LLC, Apache License 2.0). See THIRD_PARTY.md.
  */
+// renderMessageIntoString and getTokenCount are marked experimental by the engine
+@file:OptIn(com.google.ai.edge.litertlm.ExperimentalApi::class)
+
 package com.umutk.pulse.extras.ai
 
 import android.content.Context
@@ -231,7 +234,6 @@ object Lrt {
         runCatching { convo?.renderMessageIntoString(Message.user("Hi"), mapOf<String, Any>("enable_thinking" to false)) }.exceptionOrNull()?.let { aboutTemplate(it) } ?: false
 
     /** How many tokens the conversation holds now (its instructions, the questions and the answers). */
-    @OptIn(com.google.ai.edge.litertlm.ExperimentalApi::class)
     fun tokens(): Int = runCatching { convo?.getTokenCount() ?: 0 }.getOrDefault(0)
 
     /** The answer to [text] (with [pictures] as JPEG/PNG bytes and [clips] as WAV audio), as it streams. */
