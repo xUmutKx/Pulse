@@ -231,8 +231,8 @@ jobs:
               G assembleFossFullRelease -x lintVitalAnalyzeFossFullRelease -x lintVitalReportFossFullRelease -x lintVitalFossFullRelease
               cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$VER.apk" ;;
             lite)
-              # the same app without Pulse AI: no native code to build, so it is the quick one
-              G assembleFossLiteRelease -x lintVitalAnalyzeFossLiteRelease -x lintVitalReportFossLiteRelease -x lintVitalFossLiteRelease
+              # the same app without Pulse AI: no native code to build, so it is the quick one; without what banking apps flag (src/bank)
+              G assembleFossLiteRelease -PbankSafe -x lintVitalAnalyzeFossLiteRelease -x lintVitalReportFossLiteRelease -x lintVitalFossLiteRelease
               cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$VER-lite.apk" ;;
             app-*)
               # one of Pulse's apps on its own (scripts/standalone_apps.txt): the lite build with its own package and only its icon

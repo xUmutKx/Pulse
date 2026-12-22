@@ -18,8 +18,8 @@ android {
         applicationId = "com.umutk.pulse"
         minSdk = (project.findProperty("pulseMinSdk") as String?)?.toIntOrNull() ?: 21 // -PpulseMinSdk=31 builds the Android 12+ flavour of the same code
         targetSdk = 34
-        versionCode = standaloneVersionCode ?: 1003
-        versionName = standaloneVersionName ?: "2.8.27"
+        versionCode = standaloneVersionCode ?: 1004
+        versionName = standaloneVersionName ?: "2.8.28"
         // the Spotify app of Pulse (developer.spotify.com, redirect pulse-spotify://callback): its Client ID is public (PKCE sign-in has no secret); given with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID variable of the build, so the person only presses Log in
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"" + (((project.findProperty("spotifyClientId") as String?) ?: System.getenv("SPOTIFY_CLIENT_ID"))?.trim()?.filter { it.isLetterOrDigit() }.orEmpty().ifEmpty { "YOUR_SPOTIFY_CLIENT_ID" }) + "\"")
         // the processors in the APK: 64-bit only by default (a 32-bit phone gets its own APK, -PpulseAbi=armeabi-v7a, built as the "32bit" variant of the workflow;
@@ -51,6 +51,12 @@ android {
     }
     // -PnoSms: the lite app without any SMS/MMS permission or receiver (src/nosms overlays the lite manifest)
     if (project.hasProperty("noSms")) sourceSets.getByName("lite").manifest.srcFile("src/nosms/AndroidManifest.xml")
+    // -PbankSafe: the lite APK as released, without what banking apps take for malware (src/bank removes it from the manifest; root and Shizuku off, no self-update)
+    if (project.hasProperty("bankSafe")) {
+        productFlavors.getByName("lite").buildConfigField("boolean", "ROOT_ALLOWED", "false")
+        productFlavors.getByName("lite").buildConfigField("boolean", "SAFE", "true")
+        sourceSets.getByName("lite").manifest.srcFile("src/bank/AndroidManifest.xml")
+    }
     // -PpulseApp=<id>: one of Pulse's apps on its own (keyboard, music, video, ytx, code, books, gamehub, clock, office; see scripts/standalone_apps.txt): the lite build with
     // its own package name (com.umutk.pulse.<id>), its own name, and only that app's icon in the launcher (src/standalone/<id>)
     val cjkMaps = listOf("UniCNS-UCS2-H", "UniCNS-UTF16-H", "UniGB-UCS2-H", "UniGB-UTF16-H", "UniJIS-UTF16-H", "UniJIS-UCS2-H", "UniKS-UCS2-H", "UniKS-UTF16-H", "Adobe-Japan1-UCS2", "Adobe-CNS1-UCS2", "Adobe-GB1-UCS2", "Adobe-Korea1-UCS2", "GBK2K-H", "GBK-EUC-H", "GBKp-EUC-H")

@@ -705,6 +705,12 @@ private fun MapsHubBody(back: () -> Unit) {
         }
         onDispose { runCatching { stop.cancel() }; runCatching { lm.removeUpdates(l) } }
     }
+    // permission given and location on, yet nothing after a few seconds: with root or Shizuku the phone's own last fix is read
+    LaunchedEffect(hasLoc, locOn, live) {
+        if (!hasLoc || !live) return@LaunchedEffect
+        delay(6000)
+        if (me == null) rootFix(ctx)?.let { if (me == null) me = it }
+    }
 
     fun routeTo(p: Place) {
         val sp0 = startPlace
@@ -1180,8 +1186,11 @@ private fun MapsHubBody(back: () -> Unit) {
                 else {
                     follow = true; navFree = false
                     val at = me ?: lastFix(ctx)
-                    if (at == null) saveMsg = tr("Looking for your location", "Konumun aranıyor")
-                    else {
+                    if (at == null) {
+                        saveMsg = tr("Looking for your location", "Konumun aranıyor")
+                        // still nothing: say what the phone answers, so the cause can be seen
+                        scope.launch { delay(8000); if (me == null) saveMsg = locationState(ctx) }
+                    } else {
                         if (me == null) me = at
                         map?.let { m -> runCatching { m.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(at.latitude, at.longitude), maxOf(m.cameraPosition.zoom, 16.5)), 700) } }
                     }
