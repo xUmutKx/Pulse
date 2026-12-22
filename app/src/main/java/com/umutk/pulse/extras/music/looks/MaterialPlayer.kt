@@ -46,6 +46,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -444,7 +445,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
             val cur = cur ?: return@Box
             // the cover breathes out while playing and settles smaller when paused
             val coverScale by animateFloatAsState(if (st.isPlaying) 1f else .88f, spring(dampingRatio = .55f, stiffness = Spring.StiffnessLow), label = "cover")
-            Box(Modifier.fillMaxSize().offset { IntOffset(0, sheetY.value.roundToInt()) }.background(pbg)
+            BoxWithConstraints(Modifier.fillMaxSize().offset { IntOffset(0, sheetY.value.roundToInt()) }.background(pbg)
                 .pointerInput(Unit) { detectVerticalDragGestures(
                     onDragEnd = { if (showLyrics) { if (lyricsPull > 100f) showLyrics = false; lyricsPull = 0f } else pageRelease() },
                     onDragCancel = { if (showLyrics) lyricsPull = 0f else pageRelease() },
@@ -452,6 +453,10 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                     onVerticalDrag = { c, d -> if (showLyrics) { c.consume(); lyricsPull += d } else { c.consume(); pageDrag(d) } }) }) {
                 // one layer: the blurred cover is the background when the art switch is on, nothing extra is drawn otherwise
                 if (artBackground) Crossfade(art, animationSpec = tween(600), label = "bg") { a -> if (a != null) com.umutk.pulse.features.SoftArt(a, 48.dp, Modifier.fillMaxSize().alpha(.55f)) }
+                // the keyboard (or anything else) can shrink this sheet's own height without changing its width; the cover's side follows
+                // the smaller of the two, so title, slider and the transport row always keep their own room below it instead of being
+                // pushed under a cover that stayed full width
+                val coverSide = minOf(maxWidth - 48.dp, (maxHeight - 300.dp).coerceAtLeast(120.dp))
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = TXT, modifier = Modifier.size(36.dp).clickable { showQueue = false; showNow = false })
@@ -476,12 +481,12 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         }
                     } else {
                         Spacer(Modifier.weight(1f))
-                        // a tenth bigger than the column: the cover reaches out evenly on both sides, into the page margin
-                        Box(Modifier.layout { m, c ->
+                        // a tenth bigger than its own square: the cover reaches out evenly on both sides, into the page margin
+                        Box(Modifier.size(coverSide).layout { m, c ->
                             val w = (c.maxWidth * 1.1f).toInt()
                             val p = m.measure(c.copy(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
                             layout(c.maxWidth, p.height) { p.place(-(w - c.maxWidth) / 2, 0) }
-                        }.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = coverScale; scaleY = coverScale }) {
+                        }.graphicsLayer { scaleX = coverScale; scaleY = coverScale }) {
                         CoverCarousel(art, artPrev, artNext, prevIdx >= 0, nextIdx >= 0, { engine.previousTrack() }, { engine.next() },
                             Modifier.fillMaxSize(),
                             // a vertical drag on the cover moves the whole player, like anywhere else on it
