@@ -71,6 +71,9 @@ object MapProps {
 
     /** Rebuild the lamps and trees for what is on screen (call on the main thread, when the camera stops). */
     suspend fun update(s: Style, area: LatLngBounds, night: Boolean) {
+        // the glow's own opacity is a paint property, not part of the data: without this it stayed at whatever it was when the style first
+        // loaded, so switching night on or off later never actually turned the street lights on or off
+        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (night) 0.68f else 0f))
         val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
         // the features are read on the main thread (MapLibre wants that), turned into text and built on a worker, so the map keeps moving
         val roadsF = runCatching { vs.querySourceFeatures(arrayOf("transportation"), null) }.getOrDefault(emptyList())

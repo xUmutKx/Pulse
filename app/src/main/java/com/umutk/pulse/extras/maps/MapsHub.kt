@@ -220,6 +220,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
     var menu by remember { mutableStateOf(false) }            // the ⋮ menu
     var street by remember { mutableStateOf<Pair<Double, Double>?>(null) }   // the street-level view, where it was opened
+    var interiorAt by remember { mutableStateOf<Pair<Double, Double>?>(null) }   // a building's own inside, doll's-house style, where it was opened
     var showBus by remember { mutableStateOf(false) }         // the operator's live-bus page, over the map
     var showPharm by remember { mutableStateOf(false) }       // tonight's pharmacies: their pins and the list, nearest first
     var pharms by remember { mutableStateOf<List<Pharmacy.Duty>>(emptyList()) }
@@ -1180,6 +1181,12 @@ private fun MapsHubBody(back: () -> Unit) {
                     tools = false
                     if (street != null) street = null else if (t != null) street = t
                 }) { MapGlyph("street", if (street != null) T.accent else ink, 20.dp) }
+                // a building's own inside, a doll's-house plan over the map, chosen by the place or the middle of the screen
+                if ("interior" !in hiddenBtns) Mini(interiorAt != null, {
+                    val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+                    tools = false
+                    if (interiorAt != null) interiorAt = null else if (t != null) interiorAt = t
+                }) { PIcon("home", if (interiorAt != null) T.accent else ink, 20.dp) }
                 if ("ruler" !in hiddenBtns) Mini(measuring, { measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null } }) { MapGlyph("ruler", if (measuring) T.accent else ink, 20.dp) }
             }
             Box(Modifier.align(Alignment.End).size(40.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
@@ -1229,13 +1236,13 @@ private fun MapsHubBody(back: () -> Unit) {
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(vertical = 8.dp)) {
                 listOf(
                     Triple("layers", tr("Layers", "Katmanlar"), "layers"), Triple("rail", tr("Rail", "Raylı sistem"), "rail"), Triple("3d", "3D", "cube"),
-                    Triple("street", tr("Street view", "Sokak görünümü"), "street"), Triple("ruler", tr("Measure", "Mesafe ölç"), "ruler"), Triple("bus", tr("Lines and buses", "Hatlar ve otobüsler"), "bus"),
+                    Triple("street", tr("Street view", "Sokak görünümü"), "street"), Triple("interior", tr("Inside a building", "Bina içi"), "home"), Triple("ruler", tr("Measure", "Mesafe ölç"), "ruler"), Triple("bus", tr("Lines and buses", "Hatlar ve otobüsler"), "bus"),
                 ).forEach { (k, name, ic) ->
                     Row(Modifier.fillMaxWidth().clickable {
                         hiddenBtns = if (k in hiddenBtns) hiddenBtns - k else hiddenBtns + k
                         ctx.getSharedPreferences("maps", 0).edit().putString("hidden_btns", hiddenBtns.joinToString(",")).apply()
                     }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { when (ic) { "layers" -> PIcon("layers", ink, 20.dp); "bus" -> BusGlyph(size = 20.dp); else -> MapGlyph(ic, ink, 20.dp) } }
+                        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { when (ic) { "layers", "home" -> PIcon(ic, ink, 20.dp); "bus" -> BusGlyph(size = 20.dp); else -> MapGlyph(ic, ink, 20.dp) } }
                         Text(name, color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
                         PSwitch(k !in hiddenBtns, { on ->
                             hiddenBtns = if (on) hiddenBtns - k else hiddenBtns + k
@@ -1792,6 +1799,7 @@ private fun MapsHubBody(back: () -> Unit) {
             open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
         if (showBus) TransitSheet(map, style, amoled, me?.let { it.latitude to it.longitude }, Modifier.align(Alignment.BottomCenter)) { showBus = false }
         street?.let { at -> MapStreet.View(at) { street = null } }
+        interiorAt?.let { at -> MapInterior.View(at) { interiorAt = null } }
     }
 }
 

@@ -175,8 +175,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             var sum = 0.0; val near = ArrayList<Double>()
             for (i in -1..1) for (j in -1..1) { sum += built[k(b.cx, b.cy, 100.0, i, j)] ?: 0.0; tall[k(b.cx, b.cy, 300.0, i, j)]?.let { near += it } }
             val share = sum / 90000.0
-            // a narrow building squeezed against its neighbours (a common sight on an old street) keeps its plain walls rather than a cramped model
-            val small = b.area < 45 || minOf(b.len, b.wid) < 6.0 || (b.touch != 0 && minOf(b.len, b.wid) < 7.5)
+            val small = b.area < 45 || minOf(b.len, b.wid) < 6.0
             val alone = b.touch == 0 && share < .16
             val house = alone && !small && b.area < 230 && b.h0 <= 8.5 && b.len / b.wid < 2.6
             if (!b.known) b.h = when {
@@ -229,9 +228,11 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             else -> STYLES[q % STYLES.size]
         }.let { w -> if (kind != "tower" && w != "shape" && b.hash % 9 == 4) STYLES[(q / 5 + b.hash / 9) % STYLES.size] else w }   // now and then one of another time
         val l = groups[want] ?: groups.values.firstOrNull() ?: return null
-        val few = if (kind == "tower" || want == "shape") l.size else minOf(5, l.size)
+        // a row of attached buildings gets the full choice of that style's models (not just the first five), so it reads less repeated
+        val few = if (kind == "tower" || want == "shape" || kind == "row") l.size else minOf(5, l.size)
         val pocket = mix(floor(lonOf(b.cx) / .0006).toInt(), floor(latOf(b.cy) / .00046).toInt())
-        val i = if (b.hash % 10 < 4) pocket % few else b.hash / 10 % few
+        // a row building almost never copies its own neighbour's exact model; the others still often do, as a real quarter does
+        val i = if (kind != "row" && b.hash % 10 < 4) pocket % few else b.hash / 10 % few
         return l[(q / 7 + i) % l.size]
     }
 
@@ -499,21 +500,21 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         fun air(): Boolean { val o = On(spot(4.0, 4.0) ?: return false); o.box(-1.3, 1.3, -.9, .9, 0.0, 1.5, 0xDDDFDC); o.disc(-.6, 0.0, .45, 1.5, 1.62, 0x4A4D52, 8); o.disc(.6, 0.0, .45, 1.5, 1.62, 0x4A4D52, 8); return true }
         fun pad(): Boolean { val o = On(spot(14.0, 14.0) ?: return false); o.disc(0.0, 0.0, 6.5, 0.0, .2, 0x3F444C, 18); o.disc(0.0, 0.0, 5.6, .2, .24, 0xF2C94C, 18); o.disc(0.0, 0.0, 5.2, .2, .27, 0x3F444C, 18); for (s in listOf(-1.0, 1.0)) o.box(s * 1.6 - .35, s * 1.6 + .35, -2.2, 2.2, .2, .32, 0xFFFFFF); o.box(-1.6, 1.6, -.35, .35, .2, .32, 0xFFFFFF); return true }
         // the large things first, in an order of this building's own
-        // most roofs are working roofs (skylights, panels, air conditioning); a pitch is rare, so it stands out when it is there
-        when (b.hash / 9 % 40) {
+        // most roofs are plain working roofs (skylights and a crowd of air conditioners); a football pitch or a helipad is a genuine rarity
+        when (b.hash / 9 % 70) {
             0 -> field(true) || field(false)
-            in 1..5 -> { parking(); if (b.area > 5000) parking() }
-            in 6..10 -> { pool(); garden() }
-            in 11..14 -> court()
-            in 15..19 -> { cafe(); garden() }
-            in 20..24 -> if (b.h > 18) pad() else light()
-            in 25..30 -> { garden(); garden() }
-            in 31..35 -> { light(); cafe() }
+            1 -> if (b.h > 20) pad() else light()
+            in 2..8 -> { parking(); if (b.area > 5000) parking() }
+            in 9..14 -> { pool(); garden() }
+            in 15..19 -> court()
+            in 20..26 -> { cafe(); garden() }
+            in 27..35 -> { garden(); garden() }
+            in 36..44 -> { light(); cafe() }
             else -> light()
         }
         if (b.area > 3500) { light(); panels(); if (b.hash % 3 == 0) garden() }
-        if (b.area > 9000) { light(); parking(); if (b.hash % 2 == 0) cafe() }
-        panels(); var n = 0; while (n < 6 && air()) n++
+        if (b.area > 9000) { light(); if (b.hash % 2 == 0) cafe() }
+        panels(); var n = 0; while (n < 10 && air()) n++
     }
 
     // ---------------------------------------------------------------- cars and people
