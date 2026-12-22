@@ -23,7 +23,7 @@ class DownloadService : Service() {
     override fun onStartCommand(i: Intent?, flags: Int, startId: Int): Int {
         channel(this)
         running = this
-        // the app being fetched already has its notification (id 2): the service takes that one over instead of adding a second
+        // the app being fetched already has its notification: the service takes that one over instead of adding a second
         val n = lastFg ?: build(this, null, "Punk Store", t("İndirmeler sürüyor", "Downloads in progress"), -1)
         // startForegroundService() çağrısı her durumda startForeground() ile karşılanmalı; yoksa sistem uygulamayı kapatır
         try { if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(PunkInfo.NOTE_DOWNLOADS, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(PunkInfo.NOTE_DOWNLOADS, n) } catch (e: Throwable) { }
@@ -71,10 +71,10 @@ class DownloadService : Service() {
         private val lastAt = mutableMapOf<String, Long>()
         /** The app whose progress is shown in the service's own notification (one notification instead of two for the first download). */
         @Volatile private var fgPkg: String? = null
-        /** The last notification shown under id 2, so the service starts with it rather than a second, generic one. */
+        /** The last notification shown under the service's id, so the service starts with it rather than a second, generic one. */
         @Volatile private var lastFg: Notification? = null
         private fun post(c: Context, id: Int, n: Notification) {
-            if (id == 2) lastFg = n
+            if (id == PunkInfo.NOTE_DOWNLOADS) lastFg = n
             c.getSystemService(NotificationManager::class.java).notify(id, n)
         }
         private fun idFor(pkg: String) = if (fgPkg == pkg) PunkInfo.NOTE_DOWNLOADS else pkg.hashCode()
@@ -136,7 +136,7 @@ class DownloadService : Service() {
         @Synchronized
         fun done(c: Context, pkg: String, name: String, err: String?, okText: String? = null) {
             lastPct.remove(pkg); lastAt.remove(pkg)
-            if (fgPkg == pkg) { c.getSystemService(NotificationManager::class.java).cancel(2); releaseFg(pkg) }
+            if (fgPkg == pkg) { c.getSystemService(NotificationManager::class.java).cancel(PunkInfo.NOTE_DOWNLOADS); releaseFg(pkg) }
             // while the store is on screen its own bar says it: no notification for every finished app
             if (err == null && AppState.foreground) { c.getSystemService(NotificationManager::class.java).cancel(pkg.hashCode()); icons.remove(pkg); return }
             if (!canNotify(c)) return
