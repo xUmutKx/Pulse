@@ -255,7 +255,7 @@ private fun MusicHubBody(onBack: () -> Unit) {
               }
             }
         }
-        if (noiseOpen) Box(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg)) { com.umutk.pulse.extras.whitenoise.WhiteNoiseHub { noiseOpen = false } }
+        if (noiseOpen) Box(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg)) { com.umutk.pulse.extras.whitenoise.WhiteNoiseHub(onBack = { noiseOpen = false }) }
         // radio and the music recap open from the player, in its own dark look
         if (radioOpen) Box(Modifier.fillMaxSize().background(Color.Black)) { com.umutk.pulse.extras.radio.RadioScreen({ radioOpen = false }, ink = Color.White, sub = Color.White.copy(alpha = .6f), accent = Color(0xFFC6FF3D)) }
         if (shelfOpen) AlbumShelf(engine, library) { shelfOpen = false }
