@@ -435,8 +435,8 @@ private fun MapsHubBody(back: () -> Unit) {
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, black))) { s ->
             MapSources.decorate(s, threeD, black, night, facades)
             // AMOLED on: a dark map is painted pure black (it read as grey with only its background black)
-            runCatching { MapThemes.apply(s, if (black && sourceId != "story" && !MapSources.byId(ctx, sourceId).satellite) "amoled" else sourceId) }
-            if (terrain && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
+            runCatching { MapThemes.apply(s, if (black && sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) "amoled" else sourceId) }
+            if (terrain && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story" && sourceId != "game") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night || black)
@@ -1169,7 +1169,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 if ("street" !in hiddenBtns) Mini(street != null, {
                     val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
                     tools = false
-                    if (street != null) street = null else if (t != null && !MapStreet.openApp(ctx, t.first, t.second)) street = t
+                    if (street != null) street = null else if (t != null) street = t
                 }) { MapGlyph("street", if (street != null) T.accent else ink, 20.dp) }
                 if ("ruler" !in hiddenBtns) Mini(measuring, { measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null } }) { MapGlyph("ruler", if (measuring) T.accent else ink, 20.dp) }
             }
@@ -1570,15 +1570,16 @@ private fun MapsHubBody(back: () -> Unit) {
                     if (sats.isNotEmpty()) add { m -> MapTile("globe", tr("Satellite", "Uydu"), cur?.satellite == true, T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(sats.first(), amoled, pm) }) { if (cur?.satellite != true) pickSrc(sats.first().id) } }
                     add { m -> MapTile("amoled", "AMOLED", sourceId == "amoled", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "amoled"), amoled, pm) }) { pickSrc("amoled") } }
                     add { m -> MapTile("road", tr("Streets 3D", "Sokak 3D"), sourceId == "liberty", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "liberty"), amoled, pm) }) { pickSrc("liberty") } }
+                    add { m -> MapTile("game", tr("Game", "Oyun"), sourceId == "game", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "game"), amoled, pm) }) { pickSrc("game") } }
                     add { m -> MapTile("story", tr("Storybook", "Masal"), sourceId == "story", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "story"), amoled, pm) }) { pickSrc("story") } }
                     if (srcs.any { it.id == "g_road" }) add { m -> MapTile("google", "Google", sourceId == "g_road", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "g_road"), amoled, pm) }) { pickSrc("g_road") } }
-                    add { m -> MapTile("more", tr("More", "Diğer"), moreOpen || (cur != null && cur.id !in setOf("positron", "dark", "amoled", "liberty", "story", "g_road") && !cur.satellite), T.accent, T.text, T.sub, m) { moreOpen = !moreOpen } }
+                    add { m -> MapTile("more", tr("More", "Diğer"), moreOpen || (cur != null && cur.id !in setOf("positron", "dark", "amoled", "liberty", "game", "story", "g_road") && !cur.satellite), T.accent, T.text, T.sub, m) { moreOpen = !moreOpen } }
                 }
                 Grid(looks)
                 if (cur?.satellite == true && sats.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sats.forEach { s -> PChip(s.id == sourceId, when (s.id) { "hybrid" -> tr("With names", "Adlı"); "esri" -> tr("Photo only", "Sadece foto"); "s2" -> "Sentinel-2"; "g_hybrid" -> "Google"; "g_sat" -> tr("Google photo", "Google foto"); else -> "Mapbox" }) { pickSrc(s.id) } }
                 }
-                if (moreOpen) srcs.filter { it.id !in setOf("positron", "dark", "amoled", "liberty", "story", "g_road") && !it.satellite }.forEach { s ->
+                if (moreOpen) srcs.filter { it.id !in setOf("positron", "dark", "amoled", "liberty", "game", "story", "g_road") && !it.satellite }.forEach { s ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (s.id == sourceId) T.accent.copy(alpha = .16f) else Color.Transparent)
                         .clickable { pickSrc(s.id) }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         MapPreview(s, amoled, Modifier.size(width = 52.dp, height = 32.dp).clip(RoundedCornerShape(8.dp))
@@ -1908,6 +1909,7 @@ private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
     // land, minor roads, main road, water, park, buildings
     val pal = when (s.id) {
         "amoled" -> listOf(0xFF000000, 0xFF1C1C20, 0xFF3A3A40, 0xFF030B16, 0xFF000000, 0xFF0C0C0E)
+        "game" -> listOf(0xFF8FD46B, 0xFF4A5060, 0xFFFFC83D, 0xFF38BDF8, 0xFF4FBF57, 0xFFE8825A)
         "story" -> listOf(0xFFF6EEDB, 0xFFFFFDF6, 0xFFF6B26B, 0xFFA8D8EA, 0xFFC9E6A8, 0xFFF2C9A0)
         "dark", "mb_dark" -> listOf(0xFF1E1E22, 0xFF34343A, 0xFF5A5A62, 0xFF0E1A26, 0xFF17251B, 0xFF2A2A30)
         "g_road" -> listOf(0xFFF5F5F5, 0xFFFFFFFF, 0xFFFDE293, 0xFFAADAFF, 0xFFC0ECAE, 0xFFE8E8E8)

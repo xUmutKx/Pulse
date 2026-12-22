@@ -26,6 +26,7 @@ object MapSources {
         MapSource("bright", "Bright", "Parlak", vectorUrl = "https://tiles.openfreemap.org/styles/bright"),
         // drawn over OpenFreeMap's styles by MapThemes: pure black ground for OLED, and a storybook map with hills, flowers and bugs
         MapSource("amoled", "AMOLED black", "AMOLED siyah", vectorUrl = "https://tiles.openfreemap.org/styles/dark"),
+        MapSource("game", "Game", "Oyun", vectorUrl = "https://tiles.openfreemap.org/styles/liberty"),
         MapSource("story", "Storybook", "Masal", vectorUrl = "https://tiles.openfreemap.org/styles/liberty"),
         MapSource("positron", "White", "Beyaz", vectorUrl = "https://tiles.openfreemap.org/styles/positron"),
         MapSource("osm", "OpenStreetMap", "OpenStreetMap", tiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -54,7 +55,7 @@ object MapSources {
     )
 
     /** The light maps (White, Bright, Google, OpenStreetMap...): the AMOLED switch never paints these black. */
-    fun light(id: String) = id in setOf("story", "positron", "bright", "g_road", "osm", "mb_streets", "yandex")
+    fun light(id: String) = id in setOf("game", "story", "positron", "bright", "g_road", "osm", "mb_streets", "yandex")
 
     private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
     /** The person's own tile address ({z}/{x}/{y}), empty when none was added. */

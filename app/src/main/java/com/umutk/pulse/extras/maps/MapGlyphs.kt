@@ -60,6 +60,7 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "amoled" -> { circle(12f, 12f, 8.5f); drawArc(tint, 90f, 180f, true, Offset(3.5f * u, 3.5f * u), Size(17f * u, 17f * u)) }
             "road", "streets" -> { line(8f, 3f, 4f, 21f); line(16f, 3f, 20f, 21f); line(12f, 4f, 12f, 7f); line(12f, 10.5f, 12f, 13.5f); line(12f, 17f, 12f, 20f) }
             "story" -> { circle(12f, 9f, 2.2f, true); for (k in 0 until 5) { val a = Math.toRadians(k * 72.0 - 90); circle(12f + 4f * Math.cos(a).toFloat(), 9f + 4f * Math.sin(a).toFloat(), 2.2f) }; line(12f, 14f, 12f, 21f); line(12f, 18f, 8.5f, 15.5f) }
+            "game" -> { rect(3f, 7f, 21f, 18f, 5f); line(6.5f, 12.5f, 10.5f, 12.5f); line(8.5f, 10.5f, 8.5f, 14.5f); circle(15.5f, 11f, 1.1f, true); circle(17.5f, 13.8f, 1.1f, true) }
             "google" -> { drawArc(tint, 45f, 270f, false, Offset(4f * u, 4f * u), Size(16f * u, 16f * u), style = st); line(12f, 12f, 20f, 12f) }
             "more" -> { circle(6f, 12f, 1.7f, true); circle(12f, 12f, 1.7f, true); circle(18f, 12f, 1.7f, true) }
             "traffic" -> { rect(8f, 2.5f, 16f, 21.5f, 3f); circle(12f, 7f, 1.8f); circle(12f, 12f, 1.8f); circle(12f, 17f, 1.8f) }

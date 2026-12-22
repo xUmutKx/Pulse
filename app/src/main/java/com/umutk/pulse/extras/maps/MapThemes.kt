@@ -18,7 +18,7 @@ import org.maplibre.android.style.sources.TileSet
 import org.maplibre.android.style.sources.VectorSource
 
 /**
- * The two drawn looks that sit on top of OpenFreeMap's styles:
+ * The drawn looks that sit on top of OpenFreeMap's styles:
  * - "amoled": the ground pure black, the water a shade off black, the roads dim grey and the names white, for an OLED screen;
  * - "story": a storybook map, cream paper, soft greens and blues, hills shaded from the free elevation tiles, and flowers,
  *   ladybirds, bees and butterflies in the parks and meadows.
@@ -28,6 +28,7 @@ object MapThemes {
         when (id) {
             "amoled" -> amoled(style)
             "story" -> story(style)
+            "game" -> game(style)
         }
     }
 
@@ -54,6 +55,78 @@ object MapThemes {
                 }
             }
         }
+    }
+
+    /**
+     * The "game" look: the town as a driving game draws it. Bright grass and water, coloured roofs, and every road built from its own
+     * layers: the pavement (kerb and sidewalk) on both sides, dark asphalt, the lane line; footpaths as tiled walks, steps and rails.
+     */
+    private fun game(style: Style) {
+        val vector = style.sources.firstOrNull { it is VectorSource }?.id ?: return
+        style.layers.forEach { l ->
+            val n = l.id.lowercase()
+            runCatching {
+                when (l) {
+                    is BackgroundLayer -> l.setProperties(PropertyFactory.backgroundColor("#B9E08A"))
+                    is FillLayer -> {
+                        val (fill, edge) = when {
+                            n.contains("water") -> "#38BDF8" to "#0E7FC0"
+                            n.contains("wood") || n.contains("forest") -> "#3FA34D" to "#2C7A39"
+                            n.contains("park") || n.contains("grass") || n.contains("meadow") || n.contains("garden") || n.contains("cemetery") -> "#6FD060" to "#43A047"
+                            n.contains("sand") || n.contains("beach") -> "#F6D77A" to "#D8B45A"
+                            n.contains("school") || n.contains("hospital") -> "#F2D2C4" to "#D9A794"
+                            n.contains("building") -> "#E8825A" to "#9C4A2E"
+                            n.contains("residential") -> "#D8E9B0" to "#D8E9B0"
+                            else -> "#CDE59C" to "#CDE59C"
+                        }
+                        l.setProperties(PropertyFactory.fillColor(fill), PropertyFactory.fillOutlineColor(edge))
+                    }
+                    is LineLayer -> when {
+                        l.sourceLayer == "transportation" -> l.setProperties(PropertyFactory.visibility(Property.NONE))
+                        n.contains("water") || n.contains("river") || n.contains("stream") -> l.setProperties(PropertyFactory.lineColor("#38BDF8"))
+                        else -> {}
+                    }
+                    is SymbolLayer -> l.setProperties(PropertyFactory.textColor("#1F2A44"), PropertyFactory.textHaloColor("#FFFFFF"), PropertyFactory.textHaloWidth(1.8f))
+                    else -> {}
+                }
+            }
+        }
+        // the roads go under the 3D buildings and the names
+        val below = style.layers.firstOrNull { it.id == "pulse-3d" }?.id ?: style.layers.firstOrNull { it is SymbolLayer && it.sourceLayer != "transportation" }?.id
+        fun cls(vararg c: String) = Expression.any(*c.map { Expression.eq(Expression.get("class"), Expression.literal(it)) }.toTypedArray())
+        fun width(z12: Float, z15: Float, z18: Float, z20: Float) = PropertyFactory.lineWidth(
+            Expression.interpolate(Expression.exponential(1.5f), Expression.zoom(), Expression.stop(12, z12), Expression.stop(15, z15), Expression.stop(18, z18), Expression.stop(20, z20)))
+        fun line(id: String, filter: Expression, min: Float, vararg props: org.maplibre.android.style.layers.PropertyValue<*>) {
+            if (style.getLayer(id) != null) return
+            val l = LineLayer(id, vector).withSourceLayer("transportation").withProperties(
+                PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), *props)
+            l.minZoom = min; l.setFilter(filter)
+            if (below != null) style.addLayerBelow(l, below) else style.addLayer(l)
+        }
+        val big = cls("motorway", "trunk", "primary")
+        val mid = cls("secondary", "tertiary")
+        val small = cls("minor", "service", "busway")
+        val walk = cls("path", "pedestrian")
+        runCatching {
+            // kerb, then pavement, then asphalt: what is left of the wider lines on both sides is the sidewalk
+            for ((k, road) in listOf("small" to small, "mid" to mid, "big" to big)) {
+                val w = when (k) { "big" -> floatArrayOf(4f, 14f, 58f, 150f); "mid" -> floatArrayOf(2.5f, 11f, 48f, 128f); else -> floatArrayOf(0.8f, 7f, 36f, 100f) }
+                val from = if (k == "small") 13f else 9f
+                line("pulse-game-kerb-$k", road, 14f, PropertyFactory.lineColor("#8D8478"), width(w[0], w[1] * 1.12f, w[2] * 1.06f, w[3] * 1.04f))
+                line("pulse-game-walk-$k", road, 14f, PropertyFactory.lineColor("#DCD3C3"), width(w[0], w[1], w[2], w[3]))
+                line("pulse-game-road-$k", road, from, PropertyFactory.lineColor(if (k == "big") "#3B4050" else "#4A5060"),
+                    width(w[0] * 0.7f, w[1] * 0.64f, w[2] * 0.66f, w[3] * 0.7f))
+            }
+            for ((k, road) in listOf("mid" to mid, "big" to big)) line("pulse-game-lane-$k", road, 15f, PropertyFactory.lineColor(if (k == "big") "#FFC83D" else "#F4F4F4"),
+                width(0.3f, 0.9f, 2.4f, 5f), PropertyFactory.lineDasharray(arrayOf(3f, 3f)))
+            line("pulse-game-path-edge", walk, 14f, PropertyFactory.lineColor("#A89A80"), width(0.6f, 3.5f, 13f, 34f))
+            line("pulse-game-path", walk, 14f, PropertyFactory.lineColor("#EBDDBB"), width(0.4f, 2.6f, 11f, 30f))
+            line("pulse-game-path-tiles", walk, 16f, PropertyFactory.lineColor("#C9B891"), width(0.4f, 2.6f, 11f, 30f), PropertyFactory.lineDasharray(arrayOf(0.08f, 0.9f)))
+            line("pulse-game-track", cls("track"), 13f, PropertyFactory.lineColor("#B98F5E"), width(0.6f, 3f, 14f, 36f))
+            line("pulse-game-rail", cls("rail", "transit"), 11f, PropertyFactory.lineColor("#6B6F7A"), width(0.8f, 2.5f, 7f, 16f))
+            line("pulse-game-sleepers", cls("rail", "transit"), 14f, PropertyFactory.lineColor("#FFFFFF"), width(0.5f, 1.5f, 4f, 9f), PropertyFactory.lineDasharray(arrayOf(1f, 3f)))
+        }
+        critters(style, style.layers.firstOrNull { it is SymbolLayer }?.id)
     }
 
     private fun story(style: Style) {
