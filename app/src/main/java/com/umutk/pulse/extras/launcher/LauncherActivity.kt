@@ -104,12 +104,13 @@ class LauncherActivity : ComponentActivity() {
         setContent {
             PcModeKeeper(this@LauncherActivity)
             PhoneWallKeeper(this@LauncherActivity)
+            val installs = rememberInstalls(this@LauncherActivity)
             // the Material and AMOLED looks are Supernova's home: Pulse's window stays black behind it
             // Supernova picked while this screen shows (from the launcher's own settings): it opens now, not only on the next return home
             if (SupernovaHome.on(LauncherPrefs.look)) { androidx.compose.runtime.LaunchedEffect(LauncherPrefs.look) { SupernovaHome.open(this@LauncherActivity) }
                 androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black)); return@setContent }
             val look = LauncherLooks.byId(LauncherPrefs.look)
-            val apps by produceState(emptyList<LaunchApp>(), LauncherPrefs.iconPack, LauncherPrefs.look, LauncherPrefs.names) { value = withContext(Dispatchers.IO) { loadApps(this@LauncherActivity) } }
+            val apps by produceState(emptyList<LaunchApp>(), LauncherPrefs.iconPack, LauncherPrefs.look, LauncherPrefs.names, installs) { value = withContext(Dispatchers.IO) { loadApps(this@LauncherActivity) } }
             LaunchedEffect(look.id, LauncherPrefs.sounds) { LauncherSounds.prepare(this@LauncherActivity, look.id) }
             // the readings of This PC and its tiles (processor, memory, temperature, battery) come from the sampler, which the launcher must run itself:
             // the main app's loop does not run while the launcher is in front. A sample is taken only when none was taken lately (no double work)
@@ -650,6 +651,29 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
     runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
 
+/** Counts the installs, updates and removals of apps while the launcher lives, so the list is read again at once; what is removed leaves the desktop, the dock and the folders too. */
+@Composable
+private fun rememberInstalls(ctx: Context): Int {
+    var n by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.DisposableEffect(ctx) {
+        val service = ctx.getSystemService(Context.LAUNCHER_APPS_SERVICE) as? android.content.pm.LauncherApps
+        val watch = object : android.content.pm.LauncherApps.Callback() {
+            override fun onPackageRemoved(packageName: String, user: android.os.UserHandle) {
+                val gone = user == android.os.Process.myUserHandle() && runCatching { ctx.packageManager.getApplicationInfo(packageName, 0) }.isFailure
+                if (gone) DeskPins.forget(ctx, packageName)
+                n++
+            }
+            override fun onPackageAdded(packageName: String, user: android.os.UserHandle) { n++ }
+            override fun onPackageChanged(packageName: String, user: android.os.UserHandle) { n++ }
+            override fun onPackagesAvailable(packageNames: Array<out String>, user: android.os.UserHandle, replacing: Boolean) { n++ }
+            override fun onPackagesUnavailable(packageNames: Array<out String>, user: android.os.UserHandle, replacing: Boolean) { n++ }
+        }
+        runCatching { service?.registerCallback(watch, android.os.Handler(android.os.Looper.getMainLooper())) }
+        onDispose { runCatching { service?.unregisterCallback(watch) } }
+    }
+    return n
+}
+
 /** Every launchable app, one entry per package, sorted by label; Pulse's own apps come as its \"pulse:x:\" entries. */
 internal fun loadApps(ctx: Context): List<LaunchApp> {
     val pm = ctx.packageManager
@@ -804,7 +828,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
                 else if (look.id in LINUX_LOOKS && !LauncherPrefs.homeApps) {
                     // a Linux desktop: its icons down the left, and the widgets placed freely, moved and resized like on the Windows desktops
                     if (LauncherPrefs.lxOn("matrix", false) && !LauncherPrefs.lxOn("lite", false)) MatrixRain(distro(look.id).accent.takeIf { look.id != "kali" } ?: Color(0xFF00FF66))
-                    LabelScale { LinuxDesktopIcons(look, iconDp) }
+                    LabelScale { LinuxDesktopIcons(look, iconDp, linkItems, open) }
                     DesktopWidgetLayer()
                 }
                 else if (look.id == "winphone" && LauncherPrefs.phoneTiles) WinPhoneTiles(state, homeVisible, edge)

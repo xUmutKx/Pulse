@@ -853,15 +853,47 @@ class DrawerController(
         // Pulse: the field rests at the bottom and goes up to the top while typing (the keyboard opens under it), on every Android
         val lifted = searchAtBottom && binding.drawerSearch.hasFocus()
         if (lifted == searchRowLifted) return
+        val from = binding.drawerSearchRow.translationY
         searchRowLifted = lifted
         applyInsetPadding()
+        glideSearchRow(from)
     }
 
+    // The way between the two places is a short glide, not a jump: what is left of it is added to the row's own place.
+    private var rowGlide = 0f
+    private var rowGlideAnimator: android.animation.ValueAnimator? = null
+
+    private fun glideSearchRow(from: Float) {
+        rowGlideAnimator?.cancel()
+        rowGlide = 0f
+        val prefs = viewModel.state.value.prefs
+        if (isVisible && Animations.enabled(prefs)) {
+            val gap = from - restOfSearchRow()
+            rowGlide = gap
+            rowGlideAnimator = android.animation.ValueAnimator.ofFloat(gap, 0f).apply {
+                duration = Animations.duration(prefs, 200L)
+                interpolator = android.view.animation.DecelerateInterpolator(1.8f)
+                addUpdateListener { rowGlide = it.animatedValue as Float; positionSearchRow() }
+                start()
+            }
+        }
+        positionSearchRow()
+    }
+
+    // The row is the sheet's first child wherever it shows. At the bottom it is only drawn down there (its room at the top is taken back by
+    // a negative margin, the room at the bottom is the sheet's own padding), so while typing the drawer is laid out exactly as with the
+    // field at the top. As the last child, moved up by its translation, the field did not take typing on some phones (#229).
+    private fun restOfSearchRow(): Float {
+        if (!searchAtBottom || searchRowLifted) return 0f
+        return (binding.drawerSheet.height - barInsets.top - searchRowHeight() - keyboardHeight).toFloat().coerceAtLeast(0f)
+    }
+
+    private fun searchRowHeight(): Int = context.dp(SEARCH_ROW_HEIGHT_DP) + if (keyboardHeight == 0) barInsets.bottom else 0
+
     private fun positionSearchRow() {
-        val row = binding.drawerSearchRow
         // a field at the bottom rides up on the keyboard by itself: the sheet keeps its size, so the apps and folders do not move while typing
-        val riding = if (searchAtBottom && !searchRowLifted) keyboardHeight else 0
-        row.translationY = if (searchRowLifted) (barInsets.top - row.top).toFloat() else -riding.toFloat()
+        val y = restOfSearchRow() + rowGlide
+        if (binding.drawerSearchRow.translationY != y) binding.drawerSearchRow.translationY = y
     }
 
     private fun applyInsetPadding() {
@@ -871,7 +903,6 @@ class DrawerController(
         // unless the keyboard, which covers that bar, is under it.
         val rowOnNavBar = rowBelowList && keyboardInset == 0
         val listInset = if (rowBelowList) 0 else barInsets.bottom
-        val liftedRow = if (searchRowLifted) context.dp(SEARCH_ROW_HEIGHT_DP) else 0
         // The drawer's own padding settings: the sides pull the columns in,
         // top and bottom the rows (the share-out in refreshGridRows and the
         // page cut in pageRows both measure inside it).
@@ -882,7 +913,18 @@ class DrawerController(
         val (topPad0, bottomPad) = placeTabsInPadding(context.dp(prefs.drawerPaddingV))
         val topPad = topPad0 + if (rowBelowList) context.dp(64) else 0
         val sheet = binding.drawerSheet
-        binding.drawerSheet.setPadding(barInsets.left, barInsets.top + liftedRow, barInsets.right, 0)
+        val restRoom = if (rowBelowList) context.dp(SEARCH_ROW_HEIGHT_DP) + barInsets.bottom else 0
+        binding.drawerSheet.setPadding(barInsets.left, barInsets.top, barInsets.right, restRoom)
+        binding.drawerSearchRow.translationZ = if (searchAtBottom) context.dp(1).toFloat() else 0f
+        (binding.drawerSearchRow.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            val height = if (rowBelowList) searchRowHeight() else ViewGroup.LayoutParams.WRAP_CONTENT
+            val margin = if (rowBelowList) -height else 0
+            if (lp.bottomMargin != margin || lp.height != height) {
+                lp.bottomMargin = margin
+                lp.height = height
+                binding.drawerSearchRow.layoutParams = lp
+            }
+        }
         // The results pad past a keyboard that covers them (the field at the
         // top): a list that nearly fit couldn't be dragged, so the drag that
         // drops the keyboard never came and its last rows stayed under it
@@ -913,7 +955,7 @@ class DrawerController(
             context.dp(10) + if (rowOnNavBar) barInsets.bottom else 0
         )
         val tabsAtBottom = sheet.indexOfChild(binding.drawerTabs) == sheet.childCount - 1
-        binding.drawerTabs.setPadding(0, 0, 0, if (tabsAtBottom) barInsets.bottom else 0)
+        binding.drawerTabs.setPadding(0, 0, 0, if (tabsAtBottom && !rowBelowList) barInsets.bottom else 0)
     }
 
     // A tab bar at either end moves in with the apps (#353): the vertical
@@ -1067,7 +1109,7 @@ class DrawerController(
         // in for them below that (the lift is a no-op from 30 on).
         binding.drawerSearch.setOnFocusChangeListener { _, _ -> liftSearchRow() }
         binding.drawerSheet.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> positionSearchRow() }
-        // The lifted row is drawn in the padding that makes room for it.
+        // The resting row is drawn in the padding that makes room for it.
         binding.drawerSheet.clipToPadding = false
         binding.drawerSearchResults.addOnScrollListener(newScrollKeyboardHider())
         binding.drawerSearch.doAfterTextChanged { text ->
@@ -1093,7 +1135,7 @@ class DrawerController(
         // Global-on-tap mode makes the field non-focusable, so the tap never
         // reaches the IME; the click routes to the global overlay instead.
         binding.drawerSearch.setOnClickListener {
-            if (searchGlobalOnTap) onGlobalSearch()
+            if (searchGlobalOnTap) onGlobalSearch() else showKeyboard()
         }
         // The field is one text line tall inside the 48dp pill, so a tap on
         // the pill around it, or on the magnifier, landed on nothing and
@@ -2671,35 +2713,25 @@ class DrawerController(
         searchGlobalOnTap = searchConfig.globalOnTap
         binding.drawerSearchField.visibility = if (searchFieldVisible) View.VISIBLE else View.GONE
 
-        // Placement: physically move the whole search row like the tab bar
-        // below; BOTTOM sits after everything else in the sheet.
+        // The search row is the sheet's first child in both places; at the
+        // bottom it is moved there by applyInsetPadding / positionSearchRow.
         val searchRow = binding.drawerSearchRow
-        val rowIndex = sheet.indexOfChild(searchRow)
-        val rowTarget = if (searchAtBottom) sheet.childCount - 1 else 0
-        if (rowIndex != rowTarget) {
-            sheet.removeView(searchRow)
-            sheet.addView(searchRow, if (searchAtBottom) sheet.childCount else 0)
-        }
 
-        // Tab bar placement, next to the search row: TOP right under a top
-        // row (or first, with the row at the bottom), BOTTOM right above a
-        // bottom row (or last). Placed by its neighbour, not by a fixed
-        // index, which put the private space bar above the tabs on a second
-        // pass. Visibility (incl. NONE) is rebuildTabs' job.
+        // Tab bar placement: TOP right after the search row, BOTTOM last
+        // (the sheet's padding keeps it above a bottom row). Placed by its
+        // neighbour, not by a fixed index, which put the private space bar
+        // above the tabs on a second pass. Visibility (incl. NONE) is
+        // rebuildTabs' job.
         val tabsIndex = sheet.indexOfChild(tabs)
         val rowAt = sheet.indexOfChild(searchRow)
         val placed = when {
-            wantBottom && searchAtBottom -> tabsIndex == rowAt - 1
             wantBottom -> tabsIndex == sheet.childCount - 1
-            searchAtBottom -> tabsIndex == 0
             else -> tabsIndex == rowAt + 1
         }
         if (!placed) {
             sheet.removeView(tabs)
             val target = when {
-                wantBottom && searchAtBottom -> sheet.indexOfChild(searchRow)
                 wantBottom -> sheet.childCount
-                searchAtBottom -> 0
                 else -> sheet.indexOfChild(searchRow) + 1
             }
             sheet.addView(tabs, target)

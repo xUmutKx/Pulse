@@ -120,7 +120,7 @@ fun HomeSheet() {
         }
     }
     if (HomeSheetState.pickApp) AppCheckDialog(tr("Add an app", "Uygulama ekle"), emptyList(), Int.MAX_VALUE, onDismiss = { HomeSheetState.pickApp = false }) { pkgs ->
-        LauncherPrefs.links = (LauncherPrefs.links + pkgs.map { "app:$it" }).distinct(); LauncherPrefs.save(ctx); HomeSheetState.pickApp = false
+        pkgs.forEach { DeskPins.put(ctx, it, true) }; HomeSheetState.pickApp = false
     }
     if (HomeSheetState.newFolder) com.umutk.pulse.WinAlert(
         onDismissRequest = { HomeSheetState.newFolder = false },

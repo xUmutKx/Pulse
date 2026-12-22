@@ -1,6 +1,7 @@
 package com.umutk.pulse.applock
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Handler
@@ -30,9 +31,24 @@ class CacheCleanService : AccessibilityService() {
 
         fun enabled(): Boolean = instance != null
 
-        /** Starts cleaning the caches of [pkgs] one after the other; false when the service is not switched on in the Accessibility settings. */
-        fun start(pkgs: List<String>): Boolean { val s = instance ?: return false; s.begin(pkgs); return true }
-        fun stop() { instance?.finish() }
+        const val STATE = "com.umutk.pulse.CACHE_CLEAN_STATE"
+
+        /** Whether the service is on in the Accessibility settings, asked from the system: the page may live in another process (the launcher's desktop windows, Files) where [instance] is never set. */
+        fun isOn(c: Context): Boolean = instance != null || runCatching {
+            (c.getSystemService(Context.ACCESSIBILITY_SERVICE) as android.view.accessibility.AccessibilityManager)
+                .getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+                .any { it.resolveInfo?.serviceInfo?.let { s -> s.packageName == c.packageName && s.name == CacheCleanService::class.java.name } == true }
+        }.getOrDefault(false)
+
+        /** Whether this edition of Pulse has the service at all (Mini does not). */
+        fun exists(c: Context): Boolean = runCatching { c.packageManager.getServiceInfo(android.content.ComponentName(c, CacheCleanService::class.java), 0) }.isSuccess
+
+        /** Starts cleaning the caches of [pkgs] one after the other and comes back to [back]; false when the service is not switched on. Works from every process of Pulse. */
+        fun start(c: Context, pkgs: List<String>, back: String?): Boolean {
+            if (!isOn(c)) return false
+            return runCatching { c.startService(Intent(c, CacheCleanService::class.java).putStringArrayListExtra("pkgs", ArrayList(pkgs)).putExtra("back", back)) != null }.getOrDefault(false)
+        }
+        fun stop(c: Context) { runCatching { c.startService(Intent(c, CacheCleanService::class.java).putExtra("stop", true)) } }
 
         private val clearWords = listOf("clear cache", "önbelleği temizle", "önbelleği sil", "önbellek temizle", "cache leeren", "cache löschen", "vider le cache", "effacer le cache", "borrar caché", "borrar cache",
             "svuota cache", "limpar cache", "limpar a cache", "очистить кэш", "wis cache", "wyczyść pamięć podręczną", "ล้างแคช", "清除缓存", "清除快取", "キャッシュを削除", "캐시 삭제", "مسح ذاكرة التخزين المؤقت", "xóa bộ nhớ đệm", "hapus cache")
@@ -49,6 +65,23 @@ class CacheCleanService : AccessibilityService() {
     private val tickR = Runnable { runCatching { tick() } }
     private val timeoutR = Runnable { skip(tr("no answer", "cevap yok")) }
 
+    private var back: String? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (instance != null && intent != null) {
+            if (intent.getBooleanExtra("stop", false)) finish()
+            else intent.getStringArrayListExtra("pkgs")?.let { back = intent.getStringExtra("back"); begin(it) }
+        }
+        stopSelf(startId)
+        return START_NOT_STICKY
+    }
+
+    /** The page may be in another process: it hears how far the cleaner is. */
+    private fun say(text: String) {
+        status = text
+        runCatching { sendBroadcast(Intent(STATE).setPackage(packageName).putExtra("running", running).putExtra("status", text)) }
+    }
+
     override fun onServiceConnected() { super.onServiceConnected(); instance = this }
     override fun onUnbind(intent: Intent?): Boolean { if (instance === this) instance = null; running = false; return super.onUnbind(intent) }
     override fun onInterrupt() {}
@@ -64,23 +97,24 @@ class CacheCleanService : AccessibilityService() {
         queue = ArrayDeque(pkgs.distinct()); total = queue.size; done = 0; cleaned = 0; running = true
         dynamicClear = settingsStrings("clear_cache_btn_text", "clear_cache", "storage_clear_cache_btn_text").map { it.lowercase() }
         dynamicStorage = settingsStrings("storage_settings", "storage_settings_for_app", "storage_and_cache_title", "app_storage_settings").map { it.lowercase() }
-        status = tr("Cleaning…", "Temizleniyor…")
+        say(tr("Cleaning…", "Temizleniyor…"))
         next()
     }
 
     fun finish() {
         main.removeCallbacks(tickR); main.removeCallbacks(timeoutR)
         val msg = tr("Caches cleared in $cleaned of $total apps", "$total uygulamanın $cleaned tanesinde önbellek temizlendi")
-        running = false; current = null; queue.clear(); status = msg
+        running = false; current = null; queue.clear(); say(msg)
         // back to Pulse
-        runCatching { startActivity(Intent(this, com.umutk.pulse.FilesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
+        runCatching { startActivity(Intent().setClassName(packageName, back ?: "com.umutk.pulse.MainActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
     }
 
     private fun next() {
         main.removeCallbacks(timeoutR)
         val pkg = queue.removeFirstOrNull() ?: return finish()
         current = pkg; step = 0; tries = 0
-        status = tr("Cleaning ${done + 1} of $total: $pkg", "Temizleniyor ${done + 1} / $total: $pkg")
+        val name = runCatching { packageManager.getApplicationInfo(pkg, 0).loadLabel(packageManager).toString() }.getOrDefault(pkg)
+        say(tr("Cleaning ${done + 1} of $total: $name", "Temizleniyor ${done + 1} / $total: $name"))
         val ok = runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)) }.isSuccess
         if (!ok) return skip(tr("cannot open", "açılamadı"))
         main.postDelayed(timeoutR, 10_000L)

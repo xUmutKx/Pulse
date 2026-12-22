@@ -523,25 +523,23 @@ internal fun MintGreeter(lock: Boolean, onUnlock: () -> Unit) {
     }
 }
 
-/** Nemo's desktop icons on Mint: Computer, Home and the Trash, with white names over the wallpaper. Mint keeps its apps in the menu, not on the desktop. */
-@Composable @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal fun MintDesktopIcons(iconDp: Int) {
-    val root = remember { Environment.getExternalStorageDirectory() }
-    val items: List<Triple<String, String, () -> Unit>> = listOf(
-        Triple("computer", tr("Computer", "Bilgisayar"), { mintOpenFolder(root, tr("Computer", "Bilgisayar")) }),
-        Triple("home", tr("Home", "Ev"), { mintOpenFolder(root, tr("Home", "Ev")) }),
-        Triple("trash", tr("Trash", "Çöp"), { DesktopWindows.open("page:recycle", tr("Trash", "Çöp")) }),
-    )
-    Column(Modifier.padding(top = 8.dp, start = 4.dp).width((iconDp + 40).dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items.forEach { (icon, label, go) ->
-            var menu by remember { mutableStateOf(false) }
-            if (menu) LinuxMenu({ menu = false }, 220.dp) { LxItem("run", tr("Open", "Aç")) { menu = false; go() } }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(4.dp)).combinedClickable(onLongClick = { menu = true }) { go() }.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                MintIcon(icon, iconDp.dp)
-                if (LauncherPrefs.labels) Text(label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f)), modifier = Modifier.padding(top = 4.dp))
-            }
-        }
+/** One of Nemo's desktop icons on Mint (Computer, Home, Trash), in Mint's own icon theme, with its white name over the wallpaper. */
+@Composable
+internal fun MintDeskCell(app: LaunchApp, iconDp: Int, modifier: Modifier) {
+    Column(modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        MintIcon(app.pkg.removePrefix("mint:"), iconDp.dp)
+        if (LauncherPrefs.labels) Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+            style = TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, blurRadius = 4f)), modifier = Modifier.padding(top = 4.dp))
+    }
+}
+
+/** What Nemo's desktop icons open. */
+internal fun mintDeskOpen(id: String) {
+    val root = Environment.getExternalStorageDirectory()
+    when (id) {
+        "mint:computer" -> mintOpenFolder(root, tr("Computer", "Bilgisayar"))
+        "mint:trash" -> DesktopWindows.open("page:recycle", tr("Trash", "Çöp"))
+        else -> mintOpenFolder(root, tr("Home", "Ev"))
     }
 }
 
@@ -557,6 +555,7 @@ internal fun MintDesktopMenu(onClose: () -> Unit) {
     LinuxMenu(onClose) {
         LxItem("terminal", tr("Open in Terminal", "Uçbirimde Aç"), "Ctrl+Alt+T", flat = "terminal") { onClose(); openDesktopItem(ctx, "pulse:x:page:terminal", "linuxmint") }
         LxItem("folder", tr("Open Home Folder", "Ev Klasörünü Aç"), flat = "home") { onClose(); mintOpenFolder(Environment.getExternalStorageDirectory(), tr("Home", "Ev")) }
+        LxItem("apps", tr("Add Apps to the Desktop", "Masaüstüne Uygulama Ekle"), flat = "packages") { onClose(); HomeSheetState.pickApp = true }
         LxSep()
         LxItem("image", tr("Change Desktop Background", "Masaüstü Arka Planını Değiştir"), flat = "pictures") { onClose(); LinuxDesk.wallPick = true }
         LxItem("tune", tr("Customize", "Özelleştir"), flat = "desktop") { onClose(); HomeSheetState.sheet = true }

@@ -49,6 +49,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -501,19 +503,23 @@ private fun Graph(series: List<List<Float>>, colors: List<Color>, top: Float) {
  * (its place is kept), renamed, taken off the desktop; press and hold gives its menu, a tap opens it in a window of that desktop.
  */
 @Composable @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
-    if (look.id == "linuxmint") { MintDesktopIcons(iconDp); return }
+internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int, links: List<LaunchApp>, open: (LaunchApp) -> Unit) {
+    val mint = look.id == "linuxmint"
     val ctx = LocalContext.current
     val lx = LauncherPrefs.lx
     val hidden = LauncherPrefs.lxStr("icon.hide." + look.id, "").split(',').filter { it.isNotBlank() }.toSet()
     val added = LauncherPrefs.lxStr("desk.add." + look.id, "").split(',').filter { it.isNotBlank() }
     val all = remember(look.id) { LinuxApps.entries(look.id) }
-    val items = remember(look.id, lx) {
-        (listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) +
-            LinuxApps.entries(look.id, deskOnly = true) + added.mapNotNull { k -> all.firstOrNull { it.pkg == k } })
+    // Mint has Nemo's Computer, Home and Trash and keeps its apps in the menu; what the person pinned (apps, files, web addresses) is on all four
+    val items = remember(look.id, lx, links) {
+        ((if (mint) listOf(LaunchApp(tr("Computer", "Bilgisayar"), "mint:computer", null, iconKey = "computer"), LaunchApp(tr("Home", "Ev"), "mint:home", null, iconKey = "folder"),
+            LaunchApp(tr("Trash", "Çöp"), "mint:trash", null, iconKey = "delete"))
+        else listOf(LaunchApp(tr("Home", "Ev"), "pulse:files", null, iconKey = "folder"), LaunchApp(tr("Trash", "Çöp"), "pulse:recycle", null, iconKey = "delete")) +
+            LinuxApps.entries(look.id, deskOnly = true)) + added.mapNotNull { k -> all.firstOrNull { it.pkg == k } } + links)
             .distinctBy { it.pkg }.filter { it.pkg !in hidden }
             .map { a -> LauncherPrefs.lxStr("icon.name." + a.pkg, "").takeIf { it.isNotBlank() }?.let { a.copy(label = it) } ?: a }
     }
+    val run: (LaunchApp) -> Unit = { a -> if (a.pkg.startsWith("mint:")) mintDeskOpen(a.pkg) else if (a.pkg.startsWith("pulse:") && !a.pkg.startsWith("pulse:extra:")) openDesktopItem(ctx, a.pkg, look.id) else open(a) }
     var renaming by remember { mutableStateOf<LaunchApp?>(null) }
     var adding by remember { mutableStateOf(false) }
     val cellW = iconDp + 40; val cellH = iconDp + 50
@@ -525,8 +531,9 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
             var x by remember(a.pkg, saved) { mutableStateOf(saved?.get(0) ?: (4f + (i / perCol) * (cellW + 4))) }
             var y by remember(a.pkg, saved) { mutableStateOf(saved?.get(1) ?: (8f + (i % perCol) * cellH)) }
             var menu by remember { mutableStateOf(false) }
+            var origin by remember { mutableStateOf(Offset.Zero) }
             val dens = androidx.compose.ui.platform.LocalDensity.current.density
-            Box(Modifier.offset(x.dp, y.dp).width(cellW.dp)
+            Box(Modifier.offset(x.dp, y.dp).width(cellW.dp).onGloballyPositioned { origin = it.positionInRoot() }
                 .pointerInput(a.pkg) {
                     detectDragGestures(onDragEnd = {
                         // the icon stays where it was let go, inside the desktop
@@ -535,10 +542,17 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
                     }) { c, d -> c.consume(); x += d.x / dens; y += d.y / dens }
                 }) {
                 // a press and hold gives the icon's right-click menu (as a right click would), a tap opens it
-                look.IconCell(a, iconDp, Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).combinedClickable(onLongClick = { menu = true }) { openDesktopItem(ctx, a.pkg, look.id) })
+                val cell = Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp))
+                    .combinedClickable(onLongClick = { LauncherSession.pressAt = origin + Offset(cellW * dens / 2f, iconDp * dens / 2f); menu = true }) { run(a) }
+                if (a.pkg.startsWith("mint:")) MintDeskCell(a, iconDp, cell) else look.IconCell(a, iconDp, cell)
                 if (menu) LinuxMenu({ menu = false }, 230.dp) {
-                    LxItem("run", tr("Open", "Aç")) { menu = false; openDesktopItem(ctx, a.pkg, look.id) }
+                    LxItem("run", tr("Open", "Aç")) { menu = false; run(a) }
                     if (a.pkg.startsWith("pulse:x:")) LxItem("apps", tr("Open in a new window", "Yeni pencerede aç")) { menu = false; DesktopWindows.open(a.pkg.removePrefix("pulse:x:"), a.label) }
+                    val phoneApp = links.any { it.pkg == a.pkg } && ':' !in a.pkg
+                    if (phoneApp) {
+                        LxItem("info", tr("App info", "Uygulama bilgisi")) { menu = false; openAppPage(ctx, a.pkg) }
+                        if (!a.system) LxItem("delete", tr("Uninstall", "Kaldır")) { menu = false; com.umutk.pulse.features.AppUninstall.run(ctx, a.pkg) { ok -> if (ok) DeskPins.forget(ctx, a.pkg) } }
+                    }
                     LxSep()
                     LxItem("rename", tr("Rename…", "Yeniden adlandır…")) { menu = false; renaming = a }
                     LxItem("plus", tr("Add a shortcut…", "Kısayol ekle…")) { menu = false; adding = true }
@@ -546,9 +560,7 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
                         menu = false
                         LauncherPrefs.lx = LauncherPrefs.lx.filterKeys { !it.startsWith("icon.pos." + look.id + ".") }; LauncherPrefs.save(ctx)
                     }
-                    if (a.pkg != "pulse:recycle") LxItem("delete", tr("Remove from desktop", "Masaüstünden kaldır")) {
-                        menu = false; LauncherPrefs.setLx(ctx, "icon.hide." + look.id, (hidden + a.pkg).joinToString(","))
-                    }
+                    if (a.pkg != "pulse:recycle" && a.pkg != "mint:trash") LxItem("eyeOff", tr("Remove from desktop", "Masaüstünden kaldır")) { menu = false; DeskPins.put(ctx, a.pkg, false, look.id) }
                 }
             }
         }
@@ -568,11 +580,12 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int) {
             title = { Text(tr("Add a shortcut", "Kısayol ekle")) },
             text = {
                 Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                    // an app of the phone: the launcher's own picker
+                    com.umutk.pulse.PButton(tr("Apps", "Uygulamalar"), Modifier.fillMaxWidth().padding(bottom = 6.dp)) { adding = false; HomeSheetState.pickApp = true }
                     // every program of this desktop (and one that was taken off the desktop) can come back as an icon
                     all.filter { e -> items.none { it.pkg == e.pkg } }.forEach { e ->
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).clickable {
-                            LauncherPrefs.setLx(ctx, "desk.add." + look.id, (added + e.pkg).distinct().joinToString(","))
-                            if (e.pkg in hidden) LauncherPrefs.setLx(ctx, "icon.hide." + look.id, (hidden - e.pkg).joinToString(","))
+                            DeskPins.put(ctx, e.pkg, true, look.id)
                             adding = false
                         }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(e.label, fontSize = 14.sp, maxLines = 1)

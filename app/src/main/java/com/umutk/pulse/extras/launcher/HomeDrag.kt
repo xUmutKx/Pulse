@@ -124,9 +124,7 @@ internal fun dropFromDrawer(ctx: android.content.Context) {
 /** The app is shown on the home: no longer hidden there, and (when the home shows only what was put on it) added to the home's things. */
 internal fun placeOnHome(ctx: android.content.Context, app: LaunchApp) {
     LauncherPrefs.homeHidden = LauncherPrefs.homeHidden - app.pkg
-    val link = "app:" + app.pkg
-    if (!LauncherPrefs.homeApps && link !in LauncherPrefs.links) LauncherPrefs.links = LauncherPrefs.links + link
-    LauncherPrefs.save(ctx)
+    if (LauncherPrefs.homeApps) LauncherPrefs.save(ctx) else DeskPins.put(ctx, app.pkg, true)
 }
 
 /** The carried picture, over everything, under the finger. */

@@ -280,6 +280,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         }
         LxItem("home", tr("Show Desktop", "Masaüstünü göster"), "Ctrl+Alt+D") { onClose(); LinuxDesk.showDesktop(lookId) }
         LxSep()
+        LxItem("plus", tr("Add apps to the desktop…", "Masaüstüne uygulama ekle…")) { onClose(); HomeSheetState.pickApp = true }
         LxItem("image", tr("Desktop Settings…", "Masaüstü ayarları…"), flat = "pictures") {
             onClose()
             if (LauncherPrefs.windowedApps) DesktopWindows.open("linux:settings:desk", tr("Desktop", "Masaüstü")) else LinuxDesk.wallPick = true

@@ -1,85 +1,135 @@
 package com.umutk.pulse.features
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import com.umutk.pulse.WinAlert
-import androidx.compose.material3.Button
-import androidx.compose.material3.Checkbox
-import com.umutk.pulse.PLoader
-import com.umutk.pulse.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.umutk.pulse.AppIcon
-import com.umutk.pulse.Cleaner
 import com.umutk.pulse.Guard
-import com.umutk.pulse.Junk
+import com.umutk.pulse.PButton
+import com.umutk.pulse.PCheck
+import com.umutk.pulse.PChip
+import com.umutk.pulse.PIcon
+import com.umutk.pulse.PLoader
 import com.umutk.pulse.Shell
+import com.umutk.pulse.T
+import com.umutk.pulse.WinAlert
+import com.umutk.pulse.applock.CacheCleanService
+import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val tabs = listOf("Apps", "Leftovers", "System")
+private const val SERVICE = "com.umutk.pulse.applock.CacheCleanService"
 
+private fun usable(): Long = android.os.Environment.getDataDirectory().usableSpace
+
+private fun openAppSettings(ctx: Context, pkg: String) {
+    runCatching { ctx.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
+private tailrec fun activityName(c: Context?): String? = when (c) { is android.app.Activity -> c.javaClass.name; is android.content.ContextWrapper -> activityName(c.baseContext); else -> null }
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun CacheCleanerContent(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
+    val ink = T.text; val sub = T.sub
+    val tabs = listOf(tr("Apps", "Uygulamalar"), tr("Leftovers", "Artıklar"), tr("System", "Sistem"))
     var tab by remember { mutableStateOf(0) }
     var data by remember { mutableStateOf<List<List<CleanRow>?>>(listOf(null, null, null)) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    var busy by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf("") }
+    var privileged by remember { mutableStateOf(Shell.root == true || Shell.shizukuOk()) }
+    var usage by remember { mutableStateOf(AppLock.usageGranted(ctx)) }
+    // what waits for the person to come back from a page of the phone's settings
+    var waiting by remember { mutableStateOf<List<String>?>(null) }
+    var before by remember { mutableStateOf<Long?>(null) }
 
+    /** Reads everything again. The last result stays on the screen; with [before] set (something was cleaned) the old and the new size are told. */
     fun scan() {
         scope.launch {
-            data = listOf(null, null, null)
-            selected = emptySet()
-            result = ""
-            // the scan reads the data folders of the apps through root (as SD Maid's AppCleaner does): root is asked first and waited for, the scan used to start before the check had
-            // answered, took the phone for one without root and found nothing (0 MB)
+            // the scan reads the data folders of the apps through root (as SD Maid's AppCleaner does): root is asked first and waited for
             withContext(Dispatchers.IO) { if (Shell.root == null) runCatching { Shell.detectRoot() } }
-            // without root the sizes come from the system (StorageStats, as SD Maid does), which needs usage access
-            if (Shell.root != true && !Shell.shizukuOk() && !AppLock.usageGranted(ctx))
-                result = com.umutk.pulse.tr("No root or Shizuku and no usage access: Pulse cannot see the caches of other apps. Allow usage access (Settings > Permissions) or root.", "Root ya da Shizuku ve kullanım erişimi yok: Pulse diğer uygulamaların önbelleğini göremez. Kullanım erişimine (Ayarlar > İzinler) ya da root'a izin ver.")
+            privileged = Shell.root == true || Shell.shizukuOk()
+            usage = AppLock.usageGranted(ctx)
             for (i in 0..2) {
                 val r = withContext(Dispatchers.IO) {
                     runCatching { when (i) { 0 -> CleanerRules.appJunk(ctx); 1 -> CleanerRules.corpses(ctx); else -> CleanerRules.system(ctx) } }.getOrDefault(emptyList())
                 }
                 data = data.toMutableList().also { it[i] = r }
+                if (i == 0) before?.let { old ->
+                    before = null
+                    val now = r.sumOf { it.shownSize }
+                    result = if (now < old) tr("Freed ${Guard.gb(old - now)} · ${Guard.gb(old)} → ${Guard.gb(now)}", "${Guard.gb(old - now)} boşaltıldı · ${Guard.gb(old)} → ${Guard.gb(now)}")
+                        else tr("Nothing was freed", "Hiçbir şey boşaltılmadı")
+                }
             }
+            val keys = data.flatMapIndexed { t, rows -> rows.orEmpty().map { "$t/${it.id}" } }.toSet()
+            selected = selected intersect keys
         }
     }
     LaunchedEffect(Unit) { scan() }
+
+    // the app-by-app cleaner runs in Pulse's main process: its progress comes as a message when this page is in another one
+    var running by remember { mutableStateOf(CacheCleanService.running) }
+    var status by remember { mutableStateOf(CacheCleanService.status.takeIf { CacheCleanService.running }.orEmpty()) }
+    val rescan by rememberUpdatedState { selected = emptySet(); scan() }
+    DisposableEffect(Unit) {
+        val rx = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) {
+                val on = i.getBooleanExtra("running", false)
+                status = i.getStringExtra("status").orEmpty()
+                val ended = running && !on
+                running = on
+                if (ended) rescan()
+            }
+        }
+        androidx.core.content.ContextCompat.registerReceiver(ctx, rx, IntentFilter(CacheCleanService.STATE), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        onDispose { runCatching { ctx.unregisterReceiver(rx) } }
+    }
 
     val list = data[tab].orEmpty()
     // Selection keys carry the tab so a row id never clashes between categories.
@@ -87,158 +137,137 @@ private fun CacheCleanerContent(onBack: () -> Unit) {
     val chosen = list.filter { key(tab, it) in selected }
     val chosenBytes = chosen.sumOf { it.shownSize }
 
-    // without root or Shizuku the other apps' folders cannot be touched (the list came from the system's numbers): the system's own "clear all app caches" asks the person and does it
-    val clearAll = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { scan() }
+    // the phone's own "clear all app caches" (Android 11+, needs all-files access): it asks the person and does it
+    val clearAll = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { rescan() }
+
+    /** Without root or Shizuku only the phone itself can empty another app's own cache: its settings page is worked through app by app. */
+    fun appByApp(pkgs: List<String>) {
+        if (pkgs.isEmpty()) return
+        before = before ?: data[0].orEmpty().sumOf { it.shownSize }
+        if (CacheCleanService.start(ctx, pkgs, activityName(ctx))) { running = true; status = tr("Cleaning…", "Temizleniyor…"); return }
+        if (pkgs.size == 1 || !CacheCleanService.exists(ctx)) { waiting = emptyList(); openAppSettings(ctx, pkgs.first()); return }
+        // the service is switched on by Pulse when it can, else on the phone's accessibility page; the cleaning starts by itself once it is on
+        waiting = pkgs
+        result = tr("Waiting for \"Pulse · Cache cleaner\" in Accessibility", "Erişilebilirlik'te \"Pulse · Cache cleaner\" bekleniyor")
+        A11yRepair.enableOrOpen(ctx, SERVICE)
+    }
+    com.umutk.pulse.LaunchedVisible(waiting) {
+        val pkgs = waiting ?: return@LaunchedVisible
+        if (pkgs.isEmpty()) {
+            // a single app's settings page was opened: read again on the way back
+            delay(1500); waiting = null; rescan(); return@LaunchedVisible
+        }
+        while (true) {
+            if (CacheCleanService.isOn(ctx)) { delay(400); waiting = null; result = ""; appByApp(pkgs); break }
+            delay(700)
+        }
+    }
+    // usage access just given on the settings page: the sizes can be read now
+    com.umutk.pulse.LaunchedVisible(Unit) { if (AppLock.usageGranted(ctx) != usage) rescan() }
+
     fun deleteChosen() {
         val targets = chosen.flatMap { it.items }
-        val rows = chosen.size
+        val outOfReach = if (tab == 0 && !privileged) chosen.filter { it.items.isEmpty() }.mapNotNull { it.pkg } else emptyList()
+        val everything = chosen.size == list.size
         val t = tab
         confirm = false
         scope.launch {
-            val privileged = withContext(Dispatchers.IO) { Shell.root == true || Shell.shizukuOk() }
-            val free0 = withContext(Dispatchers.IO) { android.os.Environment.getDataDirectory().usableSpace }
+            busy = true; result = ""
+            val listed = data[0].orEmpty().sumOf { it.shownSize }
+            val free0 = withContext(Dispatchers.IO) { usable() }
             targets.forEachIndexed { i, f ->
                 progress = i to targets.size
                 withContext(Dispatchers.IO) { runCatching { CleanerRules.delete(ctx, f) } }
             }
             // the caches the system keeps for the apps (the part a folder delete cannot reach while an app holds it) are trimmed too
             if (privileged && t == 0) withContext(Dispatchers.IO) { runCatching { Shell.run("pm trim-caches 999G") } }
-            progress = null
-            // the space really freed is measured, not the sum of the list (the list said 2.5 GB was freed while nothing had changed)
-            val freed = (withContext(Dispatchers.IO) { android.os.Environment.getDataDirectory().usableSpace } - free0).coerceAtLeast(0L)
-            result = com.umutk.pulse.tr("Freed ${Guard.gb(freed)} from $rows items", "$rows öğeden ${Guard.gb(freed)} boşaltıldı")
-            if (!privileged && t == 0 && android.os.Build.VERSION.SDK_INT >= 30) {
-                runCatching { clearAll.launch(android.content.Intent(android.os.storage.StorageManager.ACTION_CLEAR_APP_CACHE)) }
-                    .onFailure { result += com.umutk.pulse.tr(" · the other apps' caches need root, Shizuku or all-files access", " · diğer uygulamaların önbelleği için root, Shizuku ya da tüm dosyalara erişim gerekir") }
+            progress = null; busy = false
+            if (t == 0) before = listed
+            else result = tr("Freed", "Boşaltılan") + " " + Guard.gb((withContext(Dispatchers.IO) { usable() } - free0).coerceAtLeast(0L))
+            if (outOfReach.isNotEmpty()) {
+                if (everything && Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager() &&
+                    runCatching { clearAll.launch(Intent(android.os.storage.StorageManager.ACTION_CLEAR_APP_CACHE)) }.isSuccess) return@launch
+                appByApp(outOfReach)
                 return@launch
             }
-            scan()
-            tab = t
+            rescan()
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back") }
-            Text("Cache cleaner", style = MaterialTheme.typography.titleLarge)
+            Box(Modifier.size(40.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { PIcon("back", ink, 22.dp) }
+            Text(tr("Cache cleaner", "Önbellek temizleyici"), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Box(Modifier.size(40.dp).clickable(enabled = !busy) { result = ""; data = listOf(null, null, null); scan() }, contentAlignment = Alignment.Center) { PIcon("refresh", ink, 20.dp) }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             tabs.forEachIndexed { i, name ->
                 val rows = data[i]
-                com.umutk.pulse.PChip(tab == i, if (rows == null) name else "$name ${Guard.gb(rows.sumOf { it.shownSize })}") { tab = i }
+                PChip(tab == i, if (rows == null) name else "$name ${Guard.gb(rows.sumOf { it.shownSize })}") { tab = i }
             }
         }
-        Text(
-            "Reclaimable: ${Guard.gb(list.sumOf { it.shownSize })} in ${list.size} items",
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-        Text(
-            "Selected: ${Guard.gb(chosenBytes)} in ${chosen.size} items",
-            style = MaterialTheme.typography.bodyMedium,
-        )
-
-        Row(
-            Modifier.fillMaxWidth().padding(top = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            val all = list.isNotEmpty() && chosen.size == list.size
-            TextButton(
-                enabled = list.isNotEmpty() && progress == null,
-                onClick = {
-                    val keys = list.map { key(tab, it) }.toSet()
-                    selected = if (all) selected - keys else selected + keys
-                },
-            ) { Text(if (all) "Select none" else "Select all") }
-            Button(
-                onClick = { confirm = true },
-                enabled = chosen.isNotEmpty() && progress == null,
-            ) { Text("Clean selected") }
+        Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(Guard.gb(list.sumOf { it.shownSize }), color = ink, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (chosen.isEmpty()) "${list.size}" else "${chosen.size} / ${list.size} · ${Guard.gb(chosenBytes)}", color = sub, fontSize = 13.sp)
+            }
+            if (list.isNotEmpty() && !busy) {
+                val all = chosen.size == list.size
+                Text(tr("All", "Tümü"), color = ink, fontSize = 14.sp)
+                PCheck(all, { on -> val keys = list.map { key(tab, it) }.toSet(); selected = if (on) selected + keys else selected - keys })
+            }
         }
-
-        // without root or Shizuku: the sizes come from the system (it needs usage access), and the caches are emptied by asking the system for room (it clears the caches of the apps to make it)
-        if (tab == 0 && Shell.root != true && !Shell.shizukuOk()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (!AppLock.usageGranted(ctx)) Button(onClick = {
-                runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-            }) { Text("Allow usage access") }
-            val total = list.sumOf { it.shownSize }
-            if (total > 0L && progress == null) Button(onClick = {
-                scope.launch {
-                    result = withContext(Dispatchers.IO) { CleanerRules.clearViaSystem(ctx, total) }
-                    scan()
-                }
-            }) { Text("Free ${Guard.gb(total)} (system)") }
-            // app by app through the accessibility service (opens each app's settings and presses Clear cache), the way SD Maid does it without root
-            val pk = list.filter { it.pkg != null && it.shownSize > 0L }.sortedByDescending { it.shownSize }.mapNotNull { it.pkg }
-            if (pk.isNotEmpty() && !com.umutk.pulse.applock.CacheCleanService.running) Button(onClick = {
-                if (!com.umutk.pulse.applock.CacheCleanService.start(pk)) {
-                    result = com.umutk.pulse.tr("Switch on \"Pulse · Cache cleaner\" in Accessibility settings, then press again.", "Erişilebilirlik ayarlarında \"Pulse · Cache cleaner\" servisini aç, sonra tekrar bas.")
-                    com.umutk.pulse.features.A11yRepair.enableOrOpen(ctx, "com.umutk.pulse.applock.CacheCleanService")
-                }
-            }) { Text(com.umutk.pulse.tr("Clean app by app", "Uygulama uygulama temizle")) }
-            if (com.umutk.pulse.applock.CacheCleanService.running) Button(onClick = { com.umutk.pulse.applock.CacheCleanService.stop() }) { Text(com.umutk.pulse.tr("Stop", "Durdur")) }
+        FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (running) PButton(tr("Stop", "Durdur")) { CacheCleanService.stop(ctx) }
+            else if (chosen.isNotEmpty() && !busy) PButton(tr("Clean", "Temizle") + " " + Guard.gb(chosenBytes)) { confirm = true }
+            // the sizes of the other apps come from the system without root, which needs usage access
+            if (tab == 0 && !privileged && !usage) PButton(tr("Allow usage access", "Kullanım erişimine izin ver")) {
+                runCatching { ctx.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
         }
-
-        if (com.umutk.pulse.applock.CacheCleanService.running || com.umutk.pulse.applock.CacheCleanService.status.isNotEmpty()) Text(com.umutk.pulse.applock.CacheCleanService.status, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 8.dp))
         progress?.let { (done, total) ->
-            Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
+            Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 com.umutk.pulse.Busy(if (total == 0) 0f else done.toFloat() / total)
-                Text("Cleaning ${done + 1} of $total", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+                Text("${done + 1} / $total", color = sub, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
             }
         }
-        if (result.isNotEmpty() && progress == null) {
-            Text(result, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
-        }
+        val say = if (running) status else result
+        if (say.isNotEmpty() && progress == null) Text(say, color = ink, fontSize = 14.sp, modifier = Modifier.padding(top = 8.dp))
 
         when {
-            data[tab] == null -> Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                PLoader(Modifier.padding(end = 12.dp))
-                Text("Scanning…")
-            }
-            list.isEmpty() -> Text(
-                if (tab == 0 && Shell.root != true) "Nothing found. The app needs all-files access to read Android/data." else "Nothing found.",
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(top = 16.dp),
-            )
+            data[tab] == null -> Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) { PLoader(Modifier.padding(end = 12.dp)); Text(tr("Scanning…", "Taranıyor…"), color = ink) }
+            list.isEmpty() -> Text(tr("Nothing to clean", "Temizlenecek bir şey yok"), color = sub, fontSize = 15.sp, modifier = Modifier.padding(top = 16.dp))
             else -> LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp)) {
                 items(list, key = { key(tab, it) }) { row ->
                     val k = key(tab, row)
                     val checked = k in selected
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .clickable(enabled = progress == null) {
-                                selected = if (checked) selected - k else selected + k
-                            }
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(checked = checked, onCheckedChange = null, enabled = progress == null)
+                    fun flip() { selected = if (checked) selected - k else selected + k }
+                    Row(Modifier.fillMaxWidth().clickable(enabled = !busy) { flip() }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PCheck(checked, { flip() }, enabled = !busy)
                         if (row.pkg != null) AppIcon(row.pkg, 36.dp) else Spacer(Modifier.width(8.dp))
-                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
-                            Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(row.sub, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                            Text(row.title, color = ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(row.sub, color = sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(Guard.gb(row.shownSize), style = MaterialTheme.typography.bodyMedium)
+                        Text(Guard.gb(row.shownSize), color = ink, fontSize = 13.sp)
+                        if (tab == 0 && row.pkg != null) Box(Modifier.padding(start = 4.dp).size(36.dp).clickable { waiting = emptyList(); openAppSettings(ctx, row.pkg) }, contentAlignment = Alignment.Center) { PIcon("settings", sub, 18.dp) }
                     }
                 }
             }
         }
     }
 
-    if (confirm) {
-        WinAlert(
-            onDismissRequest = { confirm = false },
-            title = { Text("Clean ${chosen.size} items?") },
-            text = { Text(if (tab == 0) "Frees about ${Guard.gb(chosenBytes)}. Only cache and re-creatable junk folders are emptied; app data is kept." else "Frees about ${Guard.gb(chosenBytes)}. This cannot be undone.") },
-            confirmButton = { TextButton(onClick = { deleteChosen() }) { Text("Clean") } },
-            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
-        )
-    }
+    if (confirm) WinAlert(
+        onDismissRequest = { confirm = false },
+        title = { Text(tr("Clean", "Temizle")) },
+        text = { Text("${chosen.size} · ${Guard.gb(chosenBytes)}" + if (tab == 0) "" else "\n" + tr("This cannot be undone.", "Bu geri alınamaz.")) },
+        confirmButton = { PButton(tr("Clean", "Temizle")) { deleteChosen() } },
+        dismissButton = { PButton(tr("Cancel", "Vazgeç")) { confirm = false } },
+    )
 }
 
-/** Storage screens sit on the transparent page, so their text is white rather than the theme's dark text. */
+/** Cache cleaner page: the caches of the apps, the folders left by removed ones, and the system's junk. */
 @Composable
 fun CacheCleanerScreen(onBack: () -> Unit) {
-    CompositionLocalProvider(LocalContentColor provides com.umutk.pulse.T.text) { CacheCleanerContent(onBack) }
+    CompositionLocalProvider(LocalContentColor provides T.text) { CacheCleanerContent(onBack) }
 }

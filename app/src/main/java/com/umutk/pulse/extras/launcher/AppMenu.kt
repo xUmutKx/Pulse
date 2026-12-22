@@ -146,6 +146,11 @@ private fun MenuGlyph(key: String, tint: Color, size: androidx.compose.ui.unit.D
     if (fluent) FluentIcon(key, tint, size) else PIcon(key, tint, size)
 }
 
+/** Pulse's own App info page of [pkg]. */
+internal fun openAppPage(ctx: Context, pkg: String) {
+    runCatching { ctx.startActivity(Intent(ctx, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "app:$pkg").putExtra("look", "material").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+}
+
 private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>, dismiss: () -> Unit, winLook: Boolean = true) {
     val pkg = app.pkg
     fun open(i: Intent) { runCatching { ctx.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
@@ -158,16 +163,13 @@ private fun runAct(ctx: Context, a: MenuAct, app: LaunchApp, auto: List<String>,
         "pin" -> togglePin(ctx, pkg, auto)
         "rename", "props" -> { PropState.app = app; PropState.tab = 0 }
         "share" -> open(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "${app.label}: https://play.google.com/store/apps/details?id=$pkg"), null))
-        "uninstall" -> com.umutk.pulse.features.AppUninstall.run(ctx, pkg) { ok -> if (ok) { LauncherPrefs.names = LauncherPrefs.names - pkg; LauncherPrefs.save(ctx) } }
+        "uninstall" -> com.umutk.pulse.features.AppUninstall.run(ctx, pkg) { ok -> if (ok) DeskPins.forget(ctx, pkg) }
         // the app's information page is Pulse's own (Properties); the phone's page is one tap from there
         // the Windows desktops keep their Properties window; the other homes (Supernova, One UI …) open Pulse's own App info page, in Material
         "info" -> if (winLook) { PropState.app = app; PropState.tab = 0 }
-            else open(Intent(ctx, com.umutk.pulse.ExtraToolActivity::class.java).putExtra("route", "app:$pkg").putExtra("look", "material"))
+            else openAppPage(ctx, pkg)
         "desk" -> {
-            val link = "app:$pkg"
-            LauncherPrefs.links = if (link in LauncherPrefs.links) LauncherPrefs.links - link else (LauncherPrefs.links + link).distinct()
-            LauncherPrefs.homeHidden = LauncherPrefs.homeHidden - pkg
-            LauncherPrefs.save(ctx)
+            DeskPins.put(ctx, pkg, !DeskPins.has(pkg))
         }
         "icon" -> AppIcons.pick = app
         "iconreset" -> AppIcons.clear(ctx, pkg)
@@ -206,7 +208,7 @@ fun AppActionDialog(app: LaunchApp, auto: List<String>, onDismiss: () -> Unit) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val w = LocalWindowLook.current
     val pinned = app.pkg in LauncherPrefs.dock
-    val deskPinned = "app:${app.pkg}" in LauncherPrefs.links
+    val deskPinned = DeskPins.has(app.pkg)
     val tiles = LauncherPrefs.look == "winphone" && LauncherPrefs.phoneTiles
     if (isFolder(app)) { ContextPopup(230.dp, 250.dp, onDismiss) { FolderActionRows(app, onDismiss) }; return }
     val inFolder = LauncherFolders.of(app.pkg) != null
@@ -375,12 +377,9 @@ fun DesktopItemMenu(app: LaunchApp, open: (LaunchApp) -> Unit, onDismiss: () -> 
             }
         }
         ActionRow("open", tr("Open", "Aç"), ink) { onDismiss(); open(app) }
-        if (app.pkg.startsWith("pulse:")) ActionRow("eyeOff", tr("Remove from the desktop", "Masaüstünden kaldır"), ink) {
-            LauncherPrefs.desktopOn = LauncherPrefs.desktopOn - app.pkg; LauncherPrefs.save(ctx); onDismiss()
-        } else ActionRow("close", tr("Remove from the desktop", "Masaüstünden kaldır"), ink) {
-            LauncherPrefs.links = LauncherPrefs.links - app.pkg; LauncherPrefs.save(ctx); onDismiss()
-            android.widget.Toast.makeText(ctx, tr("Removed from the desktop", "Masaüstünden kaldırıldı"), android.widget.Toast.LENGTH_SHORT).show()
-        }
+        // the same menu opens on a Pulse app in the apps list: there it is put on the desktop, unless it is there already
+        if (DeskPins.has(app.pkg)) ActionRow("eyeOff", tr("Remove from the desktop", "Masaüstünden kaldır"), ink) { DeskPins.put(ctx, app.pkg, false); onDismiss() }
+        else ActionRow("pin", tr("Pin to desktop", "Masaüstüne sabitle"), ink) { DeskPins.put(ctx, app.pkg, true); onDismiss() }
         ActionRow("icon", tr("Change icon", "Simgeyi değiştir"), ink) { onDismiss(); AppIcons.pick = app }
         ActionRow("settings", tr("Customize this menu", "Bu menüyü düzenle"), ink) {
             onDismiss(); openLauncherSettings(ctx, "menu")

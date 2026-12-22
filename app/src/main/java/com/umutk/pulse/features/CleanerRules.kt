@@ -128,13 +128,13 @@ object CleanerRules {
         return byPkg.map { (pkg, f) ->
             val label = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
             val cache = f.filter { it.rule == CACHE }.sumOf { it.size }
-            CleanRow(pkg, pkg, label, "Cache ${mb(cache)} · Other junk ${mb(f.sumOf { it.size } - cache)}", f)
+            CleanRow(pkg, pkg, label, com.umutk.pulse.tr("Cache", "Önbellek") + (f.sumOf { it.size } - cache).let { if (it > 0L) " · " + com.umutk.pulse.tr("Other junk", "Diğer çöp") + " " + mb(it) else "" }, f)
         }.sortedByDescending { it.size }.toMutableList().also { rows -> rows += systemCacheRows(ctx, byPkg.keys) }
     }
 
     /**
      * The cache the system reports for every other app (StorageStatsManager, with the usage-access permission): an app's folder may be
-     * out of reach without root, but its size is still known. Such a row shows the size and is opened in the app's settings to clear it.
+     * out of reach without root, but its size is still known. Such a row is cleaned through the phone's own settings (see CacheCleanService).
      */
     private fun systemCacheRows(ctx: Context, seen: Set<String>): List<CleanRow> {
         if (android.os.Build.VERSION.SDK_INT < 26) return emptyList()
@@ -147,28 +147,10 @@ object CleanerRules {
                 val cache = runCatching { ssm.queryStatsForPackage(android.os.storage.StorageManager.UUID_DEFAULT, ai.packageName, user).cacheBytes }.getOrDefault(0L)
                 if (cache <= 0L) null else {
                     val label = runCatching { pm.getApplicationLabel(ai).toString() }.getOrDefault(ai.packageName)
-                    CleanRow(ai.packageName, ai.packageName, label, com.umutk.pulse.tr("Cache reported by the system · clear it in the app's settings", "Sistemin bildirdiği önbellek · app ayarlarından temizle"), emptyList(), cache)
+                    CleanRow(ai.packageName, ai.packageName, label, com.umutk.pulse.tr("Cache", "Önbellek"), emptyList(), cache)
                 }
             }
             .sortedByDescending { it.info }.toList()
-    }
-
-    /**
-     * Empties the caches of the apps without root: the system is asked for room it does not have ([android.os.storage.StorageManager.allocateBytes]) and deletes the cached
-     * files of the apps to make it (the way a "cache cleaner" without root works). Nothing is written. [wanted] is the cache the scan reported. Returns what to say.
-     */
-    fun clearViaSystem(ctx: Context, wanted: Long): String {
-        if (android.os.Build.VERSION.SDK_INT < 26) return com.umutk.pulse.tr("Needs Android 8 or newer", "Android 8 ya da yenisi gerekli")
-        val sm = ctx.getSystemService(android.os.storage.StorageManager::class.java) ?: return ""
-        val uuid = android.os.storage.StorageManager.UUID_DEFAULT
-        return runCatching {
-            val free = ctx.filesDir.usableSpace
-            val room = sm.getAllocatableBytes(uuid)                     // the free space plus what the system may clear
-            val ask = minOf(room, free + wanted)
-            sm.allocateBytes(uuid, ask)
-            val after = ctx.filesDir.usableSpace
-            com.umutk.pulse.tr("The system cleared ${mb((after - free).coerceAtLeast(0L))} of caches", "Sistem ${mb((after - free).coerceAtLeast(0L))} önbellek temizledi")
-        }.getOrElse { com.umutk.pulse.tr("The system refused: ", "Sistem reddetti: ") + (it.message ?: it.javaClass.simpleName) }
     }
 
     private fun mb(b: Long) = if (b >= 1073741824L) "%.1f GB".format(b / 1073741824.0) else "%.1f MB".format(b / 1048576.0)
