@@ -73,6 +73,7 @@ COMPONENTS = {
     "shizuku": [("provider", "rikka.shizuku.ShizukuProvider")],
     "a11y_autoclick": [("service", "com.umutk.pulse.features.AutoClickService")], "a11y_cover": [("service", "com.umutk.pulse.features.CoverAccessibilityService")],
     "a11y_cache": [("service", "com.umutk.pulse.applock.CacheCleanService")], "a11y_lock": [("service", "com.umutk.pulse.applock.LockService")],
+    "a11y_cts": [("service", "com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService")],
     "a11y_blackout": [("service", "com.umutk.pulse.extras.blackout.AppWatch")], "a11y_panels": [("service", "com.umutk.pulse.extras.panels.PanelsService")], "a11y_keyboard": [("service", "com.umutk.pulse.extras.keyboard.AccessKeyboardService")],
     "listen_island": [("service", "com.umutk.pulse.extras.island.IslandListenerService")], "listen_count": [("service", "com.umutk.pulse.features.NoteCounter")],
     "listen_lyrics": [("service", "com.umutk.pulse.extras.lyrics.LyricsListenerService")], "listen_hist": [("service", "com.umutk.pulse.extras.notifhist.NotifHistListener")],
@@ -83,7 +84,7 @@ KEEP = {  # the groups each app keeps (everything else of the lists above is tak
     "messages": {"sms", "sms_read", "contacts"}, "music": {"storage", "bluetooth", "listen_lyrics"}, "video": {"storage", "overlay"}, "ytx": {"install"},
     "code": {"storage"}, "terminal": {"storage", "shizuku"}, "ebook": {"storage"}, "office": {"storage"}, "paint": {"storage"}, "palette": {"storage", "wallpaper"},
     "weather": {"location"}, "voice": {"mic", "storage"}, "screenrec": {"mic", "overlay", "storage", "shizuku"}, "whitenoise": set(), "notes": set(), "bookmarks": set(), "clock": {"overlay"},
-    "keyboard": {"mic", "camera", "storage", "contacts", "a11y_keyboard", "listen_count", "shizuku", "sms_read"},  # shizuku: keeps Pulse Keyboard the default (ime set through root or Shizuku)
+    "keyboard": {"mic", "camera", "storage", "contacts", "listen_count", "shizuku"},  # no accessibility service and no SMS: banking apps take them for malware; shizuku keeps Pulse Keyboard the default
     "launcher": {"overlay", "usage", "packages", "contacts", "calendar", "storage", "listen_count", "listen_island", "secure", "dnd", "bluetooth", "location", "shizuku", "call"},
     "island": {"overlay", "listen_island", "bluetooth"}, "notifhist": {"listen_hist"}, "gamehub": {"usage", "overlay", "packages", "shizuku", "storage"},
     "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage"}, "browser": {"storage"}, "tempmail": set(),
