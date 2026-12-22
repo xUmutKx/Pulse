@@ -378,6 +378,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Opens evenly quick each time; nothing heavy runs while you type or scroll.", "Her açılışta aynı hızda; yazarken ya da kaydırırken arkada ağır iş çalışmıyor."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("Voice typing works again: Samsung's engine with root, then Google's, then the model on the phone.", "Sesle yazma yeniden çalışıyor: root ile Samsung'un motoru, sonra Google, sonra telefondaki model."),
         tr("No longer slowed down by YTXTube.", "YTXTube artık klavyeyi yavaşlatmıyor."),
     )),
     Triple("record", tr("Screen recorder", "Ekran kaydı"), listOf(
@@ -398,6 +399,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(tr("3D city: hundreds of building models in one style per quarter (baroque, rococo, Ottoman, stone, Art Nouveau, painted, half-timbered and more), many with a shop, a greengrocer, a bakery or a restaurant below; attached buildings, small blocks, houses and skyscrapers each have their own.", "3D şehir: her mahalle kendi tarzında yüzlerce bina modeli (barok, rokoko, Osmanlı, taş, Art Nouveau, renkli, ahşap karkas ve dahası), çoğunun altında market, manav, fırın ya da restoran; bitişik binalar, küçük apartmanlar, evler ve gökdelenler ayrı ayrı."), tr("Shopping centres and other big buildings have life on the roof: a pool, gardens, a café, parked cars, now and then a pitch.", "AVM ve büyük binaların çatısında hayat var: havuz, bahçe, kafe, park etmiş arabalar, arada bir saha."), tr("Cars are parked along the streets and drive on them; new kinds of birds and fish, fewer birds and people.", "Sokaklarda park eden ve giden arabalar; yeni kuş ve balık türleri, daha az kuş ve insan."), tr("Walk in 3D: choose who walks; a bodyguard gets out of a black SUV.", "3D yürüyüş: kimin yürüyeceğini seç; koruma siyah SUV'dan iner."), 
         tr("Walk in 3D: a little person built of blocks walks the city, moved by a stick that opens wherever the finger touches.", "3D yürü: bloklardan küçük bir karakter şehirde yürüyor; joystick parmağının bastığı yerde açılıyor."),
         tr("A new Game map: bright ground, coloured buildings, roads with sidewalks, lane lines, footpaths and rails.", "Yeni Oyun haritası: canlı zemin, renkli binalar, kaldırımlı yollar, şerit çizgileri, yaya yolları ve raylar."),
+        tr("Street view as a game: walk the real street at eye level and go into its shops, hotels, homes and mosques.", "Oyun gibi sokak görünümü: gerçek sokakta göz hizasında yürü; dükkân, otel, ev ve camilerin içine gir."),
         tr("Street view shows the panorama itself; its buttons no longer lie over the address.", "Sokak görünümü doğrudan panoramayı gösteriyor; düğmeler artık adresin üstüne binmiyor."),
     )),
     Triple("star", "Pulse AI", listOf(

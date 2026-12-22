@@ -1236,7 +1236,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         runCatching { unregisterReceiver(KbOtp.receiver) }
         runCatching { unregisterReceiver(videoPlaybackReceiver) }
         CtsGuard.restore(this)
-        runCatching { recognizer?.destroy() }; recognizer = null
         clipboard?.removePrimaryClipChangedListener(clipListener)
         stopShotWatch()
         KeyboardDictionary.saveUser(this)
@@ -1680,7 +1679,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     /** Ends any listening at once (the microphone is open only while the voice panel is up and the keyboard is visible). */
     private fun killMic() {
         whisperStop = true
-        runCatching { recognizer?.cancel() }; runCatching { recognizer?.destroy() }; recognizer = null
+        voiceTurn++; speech?.cancel(); speech = null
         st.listening = false
         if (st.panel == "voice") st.panel = "keys"
     }
@@ -3691,62 +3690,72 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         finishWord("", false); requestHideSelf(0)
     }
 
-    private var recognizer: android.speech.SpeechRecognizer? = null
-    private var voiceFallbackDone = false
+    private var speech: SpeechRun? = null
+    private var voiceTurn = 0
 
     /**
-     * Speech typing: listens right here, in the keyboard, and writes what was said into the field; the keyboard stays up. Needs the microphone
-     * permission of Pulse. Without it (or without a recognizer on the phone) the device's own voice keyboard is opened as before.
+     * Speech typing: listens right here, in the keyboard, and writes what was said into the field; the keyboard stays up. The engines are tried in turn
+     * (SpeechEngines: Samsung's with root, Google's, the others), then Pulse AI's model on the phone; when nothing can listen the panel says so.
      */
     override fun voice() {
         finishWord("", false)
         if (st.panel == "voice") { stopListening(); st.panel = "keys"; return }
-        val granted = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (granted && KeyboardPrefs.voiceWhisper && com.umutk.pulse.extras.ai.Transcriber.ready(this)) { whisperDictation(); return }
-        // Google's own recogniser first (the phone's default may be another one, or Pulse's own service for Circle to Search); else the default
-        val google = android.content.ComponentName("com.google.android.googlequicksearchbox", "com.google.android.voicesearch.serviceapi.GoogleRecognitionService")
-        val googleOk = runCatching { packageManager.getServiceInfo(google, 0); true }.getOrDefault(false)
-        val localOk = granted && com.umutk.pulse.extras.ai.Transcriber.ready(this)
-        // Google's recogniser is not there (or the microphone is not allowed): the model on the phone, when there is one, hears instead of the phone's voice keyboard
-        if (!granted || !(googleOk || android.speech.SpeechRecognizer.isRecognitionAvailable(this))) { if (localOk) whisperDictation() else switchToVoiceKeyboard(); return }
-        val tag = if (lang.code == "tr") "tr-TR" else "en-US"
-        val rec = recognizer ?: ((if (googleOk) runCatching { android.speech.SpeechRecognizer.createSpeechRecognizer(this, google) }.getOrNull() else null) ?: android.speech.SpeechRecognizer.createSpeechRecognizer(this)).also { recognizer = it }
+        val turn = ++voiceTurn
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            scope.launch {
+                withContext(Dispatchers.IO) { runCatching { if (com.umutk.pulse.Shell.root == true) com.umutk.pulse.Shell.runRoot("pm grant $packageName android.permission.RECORD_AUDIO") } }
+                if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) voice()
+                else runCatching { startActivity(android.content.Intent(this@PulseKeyboardService, MicAskActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            return
+        }
+        if (KeyboardPrefs.voiceWhisper && com.umutk.pulse.extras.ai.Transcriber.ready(this)) { whisperDictation(); return }
         // the keyboard's own listening panel covers the keys; the words are written into the field as they are recognised
-        st.voiceText = ""
-        st.panel = "voice"
-        rec.setRecognitionListener(object : android.speech.RecognitionListener {
-            override fun onReadyForSpeech(params: android.os.Bundle?) { st.listening = true }
-            override fun onBeginningOfSpeech() {}
-            override fun onRmsChanged(rmsdB: Float) {}
-            override fun onBufferReceived(buffer: ByteArray?) {}
-            override fun onEndOfSpeech() { st.listening = false }
-            override fun onError(error: Int) {
-                st.listening = false
-                st.panel = "keys"
-                android.os.Handler(mainLooper).post { runCatching { recognizer?.destroy() }; recognizer = null }
-                // Google could not answer (no line, the service is busy or gone): the model on the phone takes over, nothing is lost
-                val gone = error in setOf(android.speech.SpeechRecognizer.ERROR_NETWORK, android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT, android.speech.SpeechRecognizer.ERROR_SERVER, android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY, android.speech.SpeechRecognizer.ERROR_CLIENT)
-                if (gone && com.umutk.pulse.extras.ai.Transcriber.ready(this@PulseKeyboardService)) { whisperDictation(); return }
-                if (!voiceFallbackDone && error == android.speech.SpeechRecognizer.ERROR_CLIENT) { voiceFallbackDone = true; switchToVoiceKeyboard() }
-            }
-            override fun onResults(results: android.os.Bundle?) {
-                st.listening = false
-                st.panel = "keys"
-                android.os.Handler(mainLooper).post { runCatching { recognizer?.destroy() }; recognizer = null }
-                val text = results?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-                if (text.isNotBlank()) { currentInputConnection?.commitText(text.trim() + " ", 1); afterText() }
-            }
-            override fun onPartialResults(partial: android.os.Bundle?) {
-                st.voiceText = partial?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
-            }
-            override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
-        })
+        st.voiceText = com.umutk.pulse.tr("Starting…", "Başlıyor…"); st.listening = false; st.panel = "voice"
+        val tag = when (lang.code) { "tr" -> "tr-TR"; "en" -> "en-US"; else -> lang.locale.toLanguageTag() }
         val i = android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, tag)
+            .putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
             .putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        runCatching { rec.startListening(i) }.onFailure { st.listening = false; st.panel = "keys"; switchToVoiceKeyboard() }
+        fun words(b: android.os.Bundle?) = b?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+        scope.launch {
+            val engines = withContext(Dispatchers.IO) { SpeechEngines.order(this@PulseKeyboardService) }
+            if (turn != voiceTurn || st.panel != "voice") return@launch
+            speech?.cancel()
+            speech = SpeechRun(this@PulseKeyboardService, engines, i, object : android.speech.RecognitionListener {
+                override fun onReadyForSpeech(params: android.os.Bundle?) { st.voiceText = ""; st.listening = true }
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() { st.listening = false }
+                override fun onError(error: Int) {
+                    speech = null; st.listening = false
+                    // stopped by the user: nothing more to say
+                    if (turn != voiceTurn || st.panel != "voice") return
+                    if (error == android.speech.SpeechRecognizer.ERROR_NO_MATCH || error == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT) voiceFail(com.umutk.pulse.tr("Nothing was heard", "Bir şey duyulmadı"))
+                    else if (com.umutk.pulse.extras.ai.Transcriber.ready(this@PulseKeyboardService)) whisperDictation()
+                    else voiceFail(if (engines.isEmpty()) com.umutk.pulse.tr("No speech engine on this phone", "Bu telefonda ses tanıma motoru yok") else com.umutk.pulse.tr("The speech engines did not answer", "Ses tanıma motorları cevap vermedi") + " ($error)")
+                }
+                override fun onResults(results: android.os.Bundle?) {
+                    speech = null; st.listening = false
+                    if (turn != voiceTurn) return
+                    if (st.panel == "voice") st.panel = "keys"
+                    val text = words(results)
+                    if (text.isNotBlank()) { currentInputConnection?.commitText(text.trim() + " ", 1); afterText() }
+                }
+                override fun onPartialResults(partial: android.os.Bundle?) { st.voiceText = words(partial) }
+                override fun onEvent(eventType: Int, params: android.os.Bundle?) {}
+            }).also { it.start() }
+        }
+    }
+
+    /** Why there is no dictation, on the listening panel for a moment; then the keys again. */
+    private fun voiceFail(why: String) {
+        val turn = voiceTurn
+        st.listening = false; st.voiceText = why; st.panel = "voice"
+        scope.launch { delay(2600); if (turn == voiceTurn && st.panel == "voice" && !st.listening && st.voiceText == why) { st.panel = "keys"; st.voiceText = "" } }
     }
 
     @Volatile private var whisperRec: android.media.AudioRecord? = null
@@ -3761,7 +3770,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val rate = 16000
         val min = android.media.AudioRecord.getMinBufferSize(rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT).coerceAtLeast(4096)
         val rec = runCatching { android.media.AudioRecord(android.media.MediaRecorder.AudioSource.MIC, rate, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, min * 4) }.getOrNull()
-        if (rec == null || rec.state != android.media.AudioRecord.STATE_INITIALIZED) { rec?.release(); switchToVoiceKeyboard(); return }
+        if (rec == null || rec.state != android.media.AudioRecord.STATE_INITIALIZED) { rec?.release(); voiceFail(com.umutk.pulse.tr("The microphone is in use", "Mikrofon kullanımda")); return }
         whisperRec = rec; whisperStop = false
         st.voiceText = ""; st.panel = "voice"; st.listening = true
         Thread {
@@ -3790,24 +3799,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun stopListening() {
         if (whisperRec != null) { whisperStop = true; return }
         st.listening = false
-        runCatching { recognizer?.stopListening() }
-        android.os.Handler(mainLooper).postDelayed({ runCatching { recognizer?.destroy() }; recognizer = null }, 1500)
-    }
-
-    /** The device's own voice keyboard, when speech typing in Pulse is not possible. */
-    private fun switchToVoiceKeyboard() {
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
-        val voice = imm.enabledInputMethodList.firstOrNull { ime ->
-            ime.packageName != packageName && (0 until ime.subtypeCount).any { ime.getSubtypeAt(it).mode == "voice" }
-        } ?: imm.enabledInputMethodList.firstOrNull { it.id.contains("voicesearch", true) || it.id.contains("voice", true) && it.packageName != packageName }
-        if (voice == null) { android.widget.Toast.makeText(this, if (java.util.Locale.getDefault().language == "tr") "Sesle yazma açık değil" else "Voice typing is off", android.widget.Toast.LENGTH_SHORT).show(); return }
-        // the finger may still be down (it is a long press): the switch waits a moment so the voice keyboard does not get the lifted finger as its own tap and close
-        val sub = (0 until voice.subtypeCount).map { voice.getSubtypeAt(it) }.firstOrNull { it.mode == "voice" }
-        scope.launch {
-            delay(260)
-            if (android.os.Build.VERSION.SDK_INT >= 28 && sub != null) runCatching { switchInputMethod(voice.id, sub) }.onFailure { runCatching { switchInputMethod(voice.id) } }
-            else runCatching { switchInputMethod(voice.id) }
-        }
+        // not listening yet: given up; listening: what was said until now is still written
+        speech?.stop() ?: run { voiceTurn++ }
     }
 
     override fun feedback() {
