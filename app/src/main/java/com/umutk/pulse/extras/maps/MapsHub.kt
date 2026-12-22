@@ -907,6 +907,15 @@ private fun MapsHubBody(back: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(if (amoled) Color.Black else T.bg)) {
         AndroidView({ view }, Modifier.fillMaxSize())
+        // walking: the block person, and a stick under the finger wherever it touches (under the buttons, so they still work)
+        // its own method: MapsHub alone is over the JVM method size
+        Split {
+            if (walking) {
+                BackHandler { walking = false }
+                DisposableEffect(Unit) { onDispose { map?.let { m -> runCatching { m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).zoom(17.0).tilt(0.0).build()), 600) } } } }
+                WalkMode(map, style, remember { me?.let { LatLng(it.latitude, it.longitude) } })
+            }
+        }
         if (skyFx) MapSky.Overlay(skyNow, T.dark || amoled || night)
 
         // under the open ⋮ menu: a touch anywhere outside closes it, and does nothing else
@@ -1006,8 +1015,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     Item({ PharmGlyph(22.dp) }, tr("Pharmacies on duty", "Nöbetçi eczaneler"), showPharm) { showPharm = !showPharm; if (showPharm) { showBus = false; place = null; route = null } }
                     Item({ MapGlyph("walk", ink, 22.dp) }, tr("Walk in 3D", "3D yürü"), walking) {
                         walking = !walking
-                        if (!walking) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).zoom(17.0).tilt(0.0).build()), 600) }
-                        else follow = false
+                        if (walking) { follow = false; place = null; route = null; if (!threeD) { threeD = true; save() } }
                     }
                     // where I parked: kept on the phone; a second tap opens it as a place (with its route), a long hold forgets it
                     val park = sp.getString("park_at", "").orEmpty().split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size >= 2 }
@@ -1206,7 +1214,6 @@ private fun MapsHubBody(back: () -> Unit) {
             }
         }
 
-        // walking: the stick at the bottom left
         // measuring: the total length, undo and close
         if (measuring) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).clip(RoundedCornerShape(50)).background(glass).padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -1237,7 +1244,6 @@ private fun MapsHubBody(back: () -> Unit) {
                 }
             }
         }
-        if (walking) WalkStick(map, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = if (place != null) 210.dp else 28.dp))
 
         // bottom: the chosen place and its route, or the navigation's remaining distance
         // its own method (MapsHub alone is over the JVM method size)
