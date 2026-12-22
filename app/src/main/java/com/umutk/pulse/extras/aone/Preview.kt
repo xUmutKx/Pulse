@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.umutk.pulse.extras.aone
 
 import androidx.compose.material3.Text
@@ -55,9 +57,6 @@ fun InfoSheet(title: String, info: Info, checked: Boolean?, onChange: (Boolean) 
     )
 }
 
-/** What the change is marked with on the drawn phone: the look's accent, or a blue when the accent is as light or dark as the drawing itself. */
-private val NRed: Color get() = Hot.let { if (it.luminance() > .6f || it.luminance() < .04f) Color(0xFF3E91FF) else it }
-private val Mono: FontFamily = FontFamily.Monospace
 
 // ───────── küçük yapı taşları ─────────
 @Composable private fun Bx(w: Int, h: Int, c: Color, r: Int = 4, m: Modifier = Modifier) = Box(m.size(w.dp, h.dp).clip(RoundedCornerShape(r.dp)).background(c))

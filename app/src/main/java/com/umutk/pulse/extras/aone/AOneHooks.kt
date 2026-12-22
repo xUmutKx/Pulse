@@ -428,7 +428,7 @@ object AOneHooks {
                 override fun after(p: HP) { runCatching { X.set(p.self, "mMaxStaticIcons", Int.MAX_VALUE) } }
             })
             // One UI's own limit of 3 icons: every Max…Icons field is written right before it counts
-            val maxFields = c.declaredFields.filter { it.type == Int::class.javaPrimitiveType && Regex("max\w*icons", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }
+            val maxFields = c.declaredFields.filter { it.type == Int::class.javaPrimitiveType && Regex("max\\w*icons", RegexOption.IGNORE_CASE).containsMatchIn(it.name) }
             maxFields.forEach { it.isAccessible = true }
             for (n in listOf("calculateIconXTranslations", "onMeasure")) X.all(c, n, object : AHook() {
                 override fun before(p: HP) { val v = int("notif_max", 20); maxFields.forEach { runCatching { it.setInt(p.self, v) } } }
