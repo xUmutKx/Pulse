@@ -655,6 +655,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onCreate() {
         super.onCreate()
+        // the keyboard is always there: a Wi-Fi with a sign-in page is noticed without the accessibility service too
+        runCatching { com.umutk.pulse.features.PortalLogin.watch(this) }
         // a file tapped in the held stack's list goes into the field alone
         st.sendFile = { path -> java.io.File(path).takeIf { it.isFile }?.let { if (word.isNotEmpty()) finishWord("", false); pasteFiles(listOf(it)) } }
         // a one-time code that Pulse Messages (an app of its own) or Pulse received comes to the bar here too

@@ -409,6 +409,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Gemma and other local models no longer stop with a template error.", "Gemma ve diğer yerel modeller artık şablon hatasıyla durmuyor."),
     )),
     Triple("apps", "Pulse", listOf(
+        tr("Wi-Fi sign-in: the page opens at once, signs in by itself and closes when the internet opens.", "Wi-Fi girişi: sayfa hemen açılıyor, kendisi giriş yapıyor ve internet açılınca kapanıyor."),
         tr("The crash log keeps only real faults: a swiped-away app, an update or memory taken back is no longer written.", "Çökme günlüğü yalnızca gerçek hataları tutuyor: kapatılan uygulama, güncelleme veya geri alınan bellek artık yazılmıyor."),
     )),
     Triple("blackout", "BlackOut", listOf(
