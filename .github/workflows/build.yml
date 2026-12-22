@@ -44,7 +44,8 @@ jobs:
           sparse-checkout: scripts
       - id: p
         run: |
-          BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | head -1)
+          THIS=$(git show HEAD:app/build.gradle.kts | grep -oP 'versionName = standaloneVersionName \?: "\K[^"]+' || true)  # a rebuild of a version that is already out is compared with the version before it, not with itself
+          BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | grep -vxF "v$THIS" | head -1)
           if [ -z "$BASE" ]; then BASE=$(git rev-list --max-parents=0 "$GITHUB_SHA" | tail -1); fi
           APP_IDS=$(python3 -I scripts/changed_standalone_apps.py "$BASE" "$GITHUB_SHA")
           APP_VARIANTS=$(python3 -c 'import json,sys; print(",".join(json.dumps("app-"+v) for v in json.loads(sys.argv[1])))' "$APP_IDS")
@@ -96,7 +97,8 @@ jobs:
           case "${{ matrix.variant }}" in
             app-*)
               ID="${{ matrix.variant }}"; ID="${ID#app-}"
-              BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | head -1 || true)
+              THIS=$(git show HEAD:app/build.gradle.kts | grep -oP 'versionName = standaloneVersionName \?: "\K[^"]+' || true)  # a rebuild of a version that is already out is compared with the version before it, not with itself
+              BASE=$(git for-each-ref --sort=-creatordate --format='%(refname:short)' refs/tags | grep -E '^(v|apps-v)[0-9]' | grep -vxF "v$THIS" | head -1 || true)
               if [ -n "$BASE" ]; then
                 CHANGED=$(python3 -I scripts/changed_standalone_apps.py "$BASE" "$GITHUB_SHA" || echo ERR)
                 if [ "$CHANGED" != "ERR" ] && ! python3 -I -c 'import json,sys; sys.exit(0 if sys.argv[2] in json.loads(sys.argv[1]) else 1)' "$CHANGED" "$ID"; then
