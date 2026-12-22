@@ -421,6 +421,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     )),
     Triple("apps", "Punk Store", listOf(
         tr("Point Shop and Community are full: Steam's frames, moving avatars and backgrounds, most played games and news.", "Puan dükkanı ve Topluluk doldu: Steam'in çerçeveleri, hareketli avatarları ve arka planları, en çok oynananlar ve haberler."),
+        tr("Downloads no longer stop by themselves, one notification, and Play search finds more.", "İndirmeler kendiliğinden durmuyor, tek bildirim var ve Play araması daha çok uygulama buluyor."),
         tr("A moving profile picture moves; search history has pages; big sizes are written in GB.", "Hareketli profil fotoğrafı hareket ediyor; arama geçmişi sayfalı; büyük boyutlar GB olarak yazıyor."),
     )),
     Triple("office", "Office", listOf(

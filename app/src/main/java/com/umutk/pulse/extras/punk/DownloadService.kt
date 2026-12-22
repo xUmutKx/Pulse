@@ -27,11 +27,18 @@ class DownloadService : Service() {
         val n = lastFg ?: build(this, null, "Punk Store", t("İndirmeler sürüyor", "Downloads in progress"), -1)
         // startForegroundService() çağrısı her durumda startForeground() ile karşılanmalı; yoksa sistem uygulamayı kapatır
         try { if (android.os.Build.VERSION.SDK_INT >= 29) startForeground(PunkInfo.NOTE_DOWNLOADS, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(PunkInfo.NOTE_DOWNLOADS, n) } catch (e: Throwable) { }
+        // the processor and Wi-Fi stay awake: with the screen off the connection timed out and the download stopped by itself
+        if (lock == null) lock = getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "punk:downloads").apply { setReferenceCounted(false) }
+        if (lock?.isHeld == false) lock?.acquire(6 * 60 * 60 * 1000L)
+        if (wifi == null) wifi = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)?.createWifiLock(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, "punk:downloads")?.apply { setReferenceCounted(false) }
+        if (wifi?.isHeld == false) wifi?.acquire()
         if (wantStop) halt()
         return START_NOT_STICKY
     }
 
-    override fun onDestroy() { if (running === this) { running = null; fgPkg = null }; super.onDestroy() }
+    private var lock: android.os.PowerManager.WakeLock? = null
+    private var wifi: android.net.wifi.WifiManager.WifiLock? = null
+    override fun onDestroy() { if (lock?.isHeld == true) lock?.release(); if (wifi?.isHeld == true) wifi?.release(); if (running === this) { running = null; fgPkg = null }; super.onDestroy() }
     private fun halt() { runCatching { stopForeground(STOP_FOREGROUND_REMOVE) }; stopSelf() }
 
     companion object {
@@ -93,14 +100,13 @@ class DownloadService : Service() {
                 .setProgress(100, pct.coerceIn(0, 100), false).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setContentIntent(pi)
                 .addAction(0, t("Duraklat", "Pause"), action(c, "punk.PAUSE", pkg)).addAction(0, t("İptal", "Cancel"), action(c, "punk.CANCEL", pkg)).build())
         }
-        /** The service's notification goes back to the plain "downloads in progress" one (its app finished or stopped). */
-        private fun releaseFg(c: Context, pkg: String) {
+        /** The app in the service's notification finished or stopped: the next one to report takes it over (a plain "downloads in progress" posted here stayed as a second notification). */
+        private fun releaseFg(pkg: String) {
             if (fgPkg != pkg) return
             fgPkg = null; lastFg = null
-            running?.let { r -> runCatching { c.getSystemService(NotificationManager::class.java).notify(PunkInfo.NOTE_DOWNLOADS, build(r, null, "Punk Store", t("İndirmeler sürüyor", "Downloads in progress"), -1)) } }
         }
         @Synchronized
-        fun clear(c: Context, pkg: String) { lastPct.remove(pkg); lastAt.remove(pkg); c.getSystemService(NotificationManager::class.java).cancel(pkg.hashCode()); releaseFg(c, pkg) }
+        fun clear(c: Context, pkg: String) { lastPct.remove(pkg); lastAt.remove(pkg); c.getSystemService(NotificationManager::class.java).cancel(pkg.hashCode()); releaseFg(pkg) }
         /** Doğrulama / kurulum aşaması: belirsiz ilerleme çubuklu bildirim */
         @Synchronized
         fun installing(c: Context, pkg: String, name: String) {
@@ -123,14 +129,14 @@ class DownloadService : Service() {
             val n = NotificationCompat.Builder(c, "punk_confirm").setSmallIcon(android.R.drawable.stat_sys_download_done).setLargeIcon(icons[pkg])
                 .setContentTitle(name).setSubText("Punk Store").setContentText(t("İndirildi · kurmak için dokun", "Downloaded · tap to install"))
                 .setOnlyAlertOnce(true).setAutoCancel(true).setContentIntent(pi).build()
-            if (fgPkg == pkg) { nm.cancel(2); releaseFg(c, pkg) }
-            nm.notify(pkg.hashCode(), n)
+            // the download's own notification turns into this one; it stays one notification
+            if (running != null && (fgPkg == null || fgPkg == pkg)) { fgPkg = pkg; nm.cancel(pkg.hashCode()); post(c, PunkInfo.NOTE_DOWNLOADS, n) } else nm.notify(pkg.hashCode(), n)
         }
         /** Bitti (err == null) ya da hata bildirimi */
         @Synchronized
         fun done(c: Context, pkg: String, name: String, err: String?, okText: String? = null) {
             lastPct.remove(pkg); lastAt.remove(pkg)
-            if (fgPkg == pkg) { c.getSystemService(NotificationManager::class.java).cancel(2); releaseFg(c, pkg) }
+            if (fgPkg == pkg) { c.getSystemService(NotificationManager::class.java).cancel(2); releaseFg(pkg) }
             // while the store is on screen its own bar says it: no notification for every finished app
             if (err == null && AppState.foreground) { c.getSystemService(NotificationManager::class.java).cancel(pkg.hashCode()); icons.remove(pkg); return }
             if (!canNotify(c)) return

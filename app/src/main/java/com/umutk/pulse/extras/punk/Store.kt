@@ -872,19 +872,24 @@ class Store(app: Application) : AndroidViewModel(app) {
     }
 
     /** Google Play'de arama (F-Droid araması yerelde yapılır). */
-    suspend fun searchPlay(q: String): List<AppItem> {
-        val found = runCatching { PlayRepo.search(getApplication(), q) }.getOrElse { playError = "Google Play: " + (it.message ?: ""); emptyList() }
-        // Play aramasında adı tutan yoksa: Play web araması + bilinen/olası paket adları
+    suspend fun searchPlay(q: String): List<AppItem> = kotlinx.coroutines.coroutineScope {
+        // a Play link or a package name is that app
+        val named = Regex("(?:id=)?\\b([a-z][a-z0-9_]*(?:\\.[A-Za-z0-9_]+){2,})").find(q.trim())?.groupValues?.get(1)
+        // the app's own search and Play's web search side by side (the phone's country too): each finds apps the other misses
+        val lang = java.util.Locale.getDefault().language.ifBlank { "en" }
+        val country = java.util.Locale.getDefault().country.ifBlank { "US" }
+        val api = async { runCatching { PlayRepo.search(getApplication(), q) }.getOrElse { playError = "Google Play: " + (it.message ?: ""); emptyList() } }
+        val web = async { runCatching { PlayRepo.webSearchPkgs(q) }.getOrDefault(emptyList()) }
+        val local = async { runCatching { PlayRepo.webSearchPkgs(q, lang, country) }.getOrDefault(emptyList()) }
+        val found = api.await()
         val hit = found.any { Rank.score(it, q) >= 400 }
-        val extra: List<AppItem> = if (hit) emptyList() else kotlinx.coroutines.coroutineScope {
-            val sc = this
-            val web = runCatching { PlayRepo.webSearchPkgs(q) }.getOrDefault(emptyList())
-            val pk = (Rank.guesses(q) + web).distinct().filter { p -> found.none { it.pkg == p } }
-            val items = runCatching { PlayRepo.details(getApplication(), pk) }.getOrDefault(emptyList())
+        val pk = (listOfNotNull(named) + local.await() + web.await() + if (hit) emptyList() else Rank.guesses(q)).distinct().filter { p -> found.none { it.pkg == p } }
+        val items: List<AppItem> = if (pk.isEmpty()) emptyList() else {
+            val got = runCatching { PlayRepo.details(getApplication(), pk) }.getOrDefault(emptyList())
             val order = pk.withIndex().associate { it.value to it.index }
-            (if (items.isNotEmpty()) items else pk.map { g -> sc.async { runCatching { PlayRepo.detail(getApplication(), g) }.getOrNull() } }.mapNotNull { it.await() }).sortedBy { order[it.pkg] ?: 99 }
+            (if (got.isNotEmpty()) got else pk.take(12).map { g -> async { runCatching { PlayRepo.detail(getApplication(), g) }.getOrNull() } }.mapNotNull { it.await() }).sortedBy { order[it.pkg] ?: 99 }
         }
-        return (extra + found).distinctBy { it.pkg }.also { addPlay(it) }
+        (if (hit) found + items else items + found).distinctBy { it.pkg }.also { addPlay(it) }
     }
 
     fun refreshInstalled() {

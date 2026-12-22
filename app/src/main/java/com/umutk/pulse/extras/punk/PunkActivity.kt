@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,8 +19,11 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.togetherWith
 
+/** Never cleared: closing the window stopped every download that was running in it. */
+private object PunkKept : androidx.lifecycle.ViewModelStoreOwner { override val viewModelStore = androidx.lifecycle.ViewModelStore() }
+
 class PunkActivity : ComponentActivity() {
-    private val store by viewModels<Store>()
+    private val store by lazy { androidx.lifecycle.ViewModelProvider(PunkKept, androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(application))[Store::class.java] }
 
     private var notifAskedAt = 0L
     private var notifFromSwitch = false

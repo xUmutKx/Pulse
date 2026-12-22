@@ -156,7 +156,6 @@ fun SteamMenu(s: Store, onNav: (String) -> Unit) {
     val main = listOf(
         MenuItem("store", Icons.Filled.LocalOffer, t("Mağaza", "Store")),
         MenuItem("discover", Icons.Filled.Newspaper, t("Keşfet", "Discover")),
-        MenuItem("library", Icons.Filled.GridView, t("Kütüphane", "Library")),
         MenuItem("updates", Icons.Filled.Notifications, t("İndirilenler ve güncellemeler", "Downloads & updates"), s.updateCount),
         MenuItem("wishlist", Icons.Filled.Favorite, t("İstek listesi", "Wishlist"), s.wishlist.size),
         MenuItem("steam", Icons.Filled.SportsEsports, "Steam"),
