@@ -286,6 +286,7 @@ fun PowerampApp(
                 Crossfade(tab, animationSpec = androidx.compose.animation.core.tween(if (pulled) 0 else 300), label = "poweramp-tab") { t ->
                     when (t) {
                         null -> NowPlayingScreen(
+                            onQueue = { tab = PowerampTab.QUEUE },
                             track = track,
                             // a song from YouTube counts among the online songs of the queue (its mix), not among the songs of the phone
                             index = if (track != null && com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) st.queue.take(st.index).count { com.umutk.pulse.extras.music.OnlineArt.isOnline(it.path) } else st.index,

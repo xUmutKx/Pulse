@@ -260,6 +260,8 @@ fun NowPlayingScreen(
     onShuffle: () -> Unit = {},
     onRepeat: () -> Unit = {},
     onRepeatMode: ((Int) -> Unit)? = null,
+    /** The track count opens the queue. */
+    onQueue: (() -> Unit)? = null,
     onPlayAll: ((shuffled: Boolean) -> Unit)? = null,
     onOpenEffects: () -> Unit = {},
     rating: Int = 0,
@@ -473,7 +475,7 @@ fun NowPlayingScreen(
                         if (sleepMinutes > 0) "$sleepMinutes min" else if (sleepMinutes < 0) tr("Track end", "Parça sonu") else "${index + 1} / $total",
                         color = if (sleepMinutes != 0) style.accent else style.textDim, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
                         maxLines = 1, softWrap = false, // "1234 / 5678" stays on one line
-                        modifier = Modifier.clip(CircleShape).background(style.panel).padding(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.clip(CircleShape).clickable(enabled = onQueue != null) { onQueue?.invoke() }.background(style.panel).padding(horizontal = 12.dp, vertical = 6.dp),
                     )
                 }
                 val modesCtx = androidx.compose.ui.platform.LocalContext.current

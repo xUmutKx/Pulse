@@ -137,9 +137,11 @@ object Tekulas {
         return sqrt(dx * dx + dy * dy)
     }
 
-    private fun http(url: String, form: Map<String, String>? = null): String {
+    private fun http(url: String, form: Map<String, String>? = null, page: Boolean = false): String {
         val c = URL(url).openConnection() as HttpURLConnection
-        c.setRequestProperty("User-Agent", UA); c.connectTimeout = 12000; c.readTimeout = 25000
+        c.setRequestProperty("User-Agent", UA); c.connectTimeout = 8000; c.readTimeout = 20000
+        // the same ask as the operator's own page makes it
+        if (page) { c.setRequestProperty("Referer", "$BASE/ulasim/"); c.setRequestProperty("X-Requested-With", "XMLHttpRequest"); c.setRequestProperty("Accept", "application/json, */*") }
         if (form != null) {
             c.requestMethod = "POST"; c.doOutput = true
             c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8")
@@ -213,21 +215,44 @@ object Tekulas {
     }
 
     /** Where the line's buses are now (the operator refreshes them about every 30 s). */
-    private val lastLive = HashMap<String, List<Vehicle>>()
+    private val lastLive = java.util.concurrent.ConcurrentHashMap<String, List<Vehicle>>()
+    private val liveAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    private val liveLock = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.sync.Mutex>()
+    private val gate = Semaphore(5)
+    /** Until when the operator is left alone after it refused, and how many times in a row it did. */
+    @Volatile private var restUntil = 0L; @Volatile private var refused = 0
+    /** Every place that shows a line's buses (the line, all buses, the stop's card, the street) shares one answer for a few seconds, five asks at a time.
+     *  A refused ask is tried again another way, then the operator gets a pause that grows; meanwhile the buses stay where they were last seen. */
     suspend fun live(code: String): List<Vehicle> = withContext(Dispatchers.IO) {
         if (code.isBlank()) return@withContext emptyList()
-        // the operator limits how many asks it answers: a refused or empty answer is asked again another way (a plain GET with a fresh stamp, then the POST once more
-        // after a pause); when every try fails the buses stay where they were last seen (drawn faint by their age) instead of freezing or vanishing
-        val tries = listOf<() -> String>(
-            { http(AJAX, mapOf("action" to "tekulas_get_bus_locations", "line_code" to code)) },
-            { http(AJAX + "?action=tekulas_get_bus_locations&line_code=" + URLEncoder.encode(code, "UTF-8") + "&_=" + System.currentTimeMillis()) },
-            { Thread.sleep(900); http(AJAX, mapOf("action" to "tekulas_get_bus_locations", "line_code" to code, "_" to System.currentTimeMillis().toString())) },
-        )
-        for (t in tries) {
-            val got = runCatching { parseLive(t()) }.getOrNull()
-            if (got != null && (got.isNotEmpty() || t === tries.last())) { synchronized(lastLive) { lastLive[code] = got }; return@withContext got }
+        fun kept() = lastLive[code].orEmpty()
+        fun fresh() = System.currentTimeMillis() - (liveAt[code] ?: 0L) < 4_000L
+        if (fresh()) return@withContext kept()
+        liveLock.getOrPut(code) { kotlinx.coroutines.sync.Mutex() }.let { m ->
+            m.lock()
+            try {
+                if (fresh() || System.currentTimeMillis() < restUntil) return@withContext kept()
+                gate.withPermit {
+                    val form = mapOf("action" to "tekulas_get_bus_locations", "line_code" to code)
+                    val tries = listOf<() -> String>(
+                        { http(AJAX, form) },
+                        { http(AJAX + "?action=tekulas_get_bus_locations&line_code=" + URLEncoder.encode(code, "UTF-8") + "&_=" + System.currentTimeMillis()) },
+                        { http(AJAX, form + ("_" to System.currentTimeMillis().toString()), page = true) },
+                    )
+                    for ((i, t) in tries.withIndex()) {
+                        if (i > 0) kotlinx.coroutines.delay(500L * i)
+                        val got = runCatching { parseLive(t()) }.getOrNull() ?: continue
+                        // one empty answer after buses were seen is not believed at once: the next way is asked too
+                        if (got.isEmpty() && i == 0 && kept().any { System.currentTimeMillis() - it.at < 180_000L }) continue
+                        lastLive[code] = got; liveAt[code] = System.currentTimeMillis(); refused = 0
+                        return@withContext got
+                    }
+                    refused++
+                    if (refused >= 3) restUntil = System.currentTimeMillis() + minOf(60_000L, 4_000L * refused)
+                }
+            } finally { m.unlock() }
         }
-        synchronized(lastLive) { lastLive[code] }.orEmpty()
+        kept()
     }
 
     private fun parseLive(text: String): List<Vehicle>? {
@@ -244,8 +269,11 @@ object Tekulas {
         return null
     }
 
+    /** The operator writes the time with a Z but has meant both UTC and Turkey's clock by it: the reading that lies nearer to now is the right one. */
     private fun parseTime(s: String): Long = runCatching {
-        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TZ }.parse(s.take(19))!!.time
+        val now = System.currentTimeMillis()
+        listOf(TZ, TimeZone.getTimeZone("UTC")).map { z -> SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = z }.parse(s.take(19))!!.time }
+            .minByOrNull { kotlin.math.abs(now - it) }!!.coerceAtMost(now)
     }.getOrDefault(0L)
 
     /** Every line's route (fetched six at a time the first time, then kept for two weeks). */
@@ -727,13 +755,16 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         if (!allLive) { allCount = 0; if (selT == null && selI == null && selO == null) TransitMap.clear(style); return@LaunchedEffect }
         TransitMap.clear(style)
         val ls = Tekulas.lines()
+        val idle = HashMap<Int, Int>(); val seen = HashMap<Int, List<Pair<Tekulas.TLine, Tekulas.Vehicle>>>(); var round = 0
         while (true) {
-            val sem = Semaphore(6)
-            val all = coroutineScope {
-                ls.map { l -> async(Dispatchers.IO) { sem.withPermit { Tekulas.live(Tekulas.detail(l)?.code.orEmpty()).map { l to it } } } }.awaitAll().flatten()
+            // a line with no bus on the road twice in a row is asked every fourth round only; the map fills in as the answers come
+            val ask = ls.filter { (idle[it.id] ?: 0) < 2 || (round + it.id) % 4 == 0 }
+            for (part in ask.chunked(12)) {
+                coroutineScope { part.map { l -> async(Dispatchers.IO) { l to runCatching { Tekulas.live(Tekulas.detail(l)?.code.orEmpty()) }.getOrDefault(emptyList()) } }.awaitAll() }
+                    .forEach { (l, v) -> if (v.isEmpty()) idle[l.id] = (idle[l.id] ?: 0) + 1 else idle[l.id] = 0; seen[l.id] = v.map { l to it } }
+                val all = seen.values.flatten(); TransitMap.allVehicles(style, all); allCount = all.size
             }
-            TransitMap.allVehicles(style, all); allCount = all.size
-            delay(20_000)
+            round++; delay(15_000)
         }
     }
     // an Istanbul (İETT) line: its stops both ways, the planned departures and its buses live. İETT updates a bus about every
