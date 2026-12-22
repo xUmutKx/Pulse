@@ -91,7 +91,7 @@ class WindowsPlayerWidget : AppWidgetProvider() {
             val dur = e.player.duration.takeIf { it > 0 } ?: 0L
             val frac = if (dur > 0) (e.player.currentPosition.toFloat() / dur).coerceIn(0f, 1f) else 0f
             val cover = st.current?.let { runCatching { trackArt(c, it)?.asAndroidBitmap() }.getOrNull() }
-            val title = st.current?.let { it.title ?: it.path.substringAfterLast('/') } ?: ""
+            val title = st.current?.let { com.umutk.pulse.extras.music.shownTitle(it.title ?: it.path.substringAfterLast('/')) } ?: ""
             val bmp = render(WidgetStyles.of(c, id), title, st.current?.artistFor(c).orEmpty(), frac, st.isPlaying, e.player.currentPosition, dur, cover, bw, bh, WidgetOpts.bg(c) != "none", WidgetOpts.artPct(c))
             val f = fit(bw, bh)
             return RemoteViews(c.packageName, R.layout.widget_winplayer).apply {

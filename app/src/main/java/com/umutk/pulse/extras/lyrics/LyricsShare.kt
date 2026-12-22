@@ -155,7 +155,7 @@ object LyricsShare {
         val tp = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ink; textSize = 50f * k; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
         val ap = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = ColorUtils.setAlphaComponent(ink, 170); textSize = 42f * k; typeface = Typeface.create("sans-serif", Typeface.BOLD) }
         val room = w - pad * k - tx
-        c.drawText(android.text.TextUtils.ellipsize(title, tp, room, android.text.TextUtils.TruncateAt.END).toString(), tx, y + 66f * k, tp)
+        c.drawText(android.text.TextUtils.ellipsize(com.umutk.pulse.extras.music.shownTitle(title), tp, room, android.text.TextUtils.TruncateAt.END).toString(), tx, y + 66f * k, tp)
         c.drawText(android.text.TextUtils.ellipsize(artist, ap, room, android.text.TextUtils.TruncateAt.END).toString(), tx, y + 124f * k, ap)
         y += head
         for (l in layouts) { c.save(); c.translate(left, y); l.draw(c); c.restore(); y += l.height + gap }

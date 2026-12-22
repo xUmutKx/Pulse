@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music
 
+import com.umutk.pulse.extras.music.poweramp.songName
 import android.graphics.Bitmap
 import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
@@ -94,7 +95,7 @@ object CoverArt {
      */
     fun make(t: Track, size: Int = 512, variant: Int = 0, pick: Pick? = null, person: Bitmap? = null): Bitmap {
         // each song its own cover, named with its own title and artist: the album tag is often the folder's name ("Download", "Music"), which every song of the folder shared
-        val base = (t.shownArtist() + "|" + t.displayName() + "|song").hashCode().toLong()
+        val base = (t.shownArtist() + "|" + t.songName() + "|song").hashCode().toLong()
         // a new variant is a new random stream, so nothing of the last cover carries over
         val r = Random(base * 1_000_003L + variant * 7_919L + 17)
         val g = pick?.genre ?: genreOf(t)

@@ -127,7 +127,7 @@ object WatchLink {
         val mc = controller(c) ?: return o.put("none", true)
         val md = mc.metadata
         val ps = mc.playbackState
-        o.put("title", md?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()).put("artist", md?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty())
+        o.put("title", com.umutk.pulse.extras.music.shownTitle(md?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty())).put("artist", md?.getString(MediaMetadata.METADATA_KEY_ARTIST).orEmpty())
             .put("app", runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(mc.packageName, 0)).toString() }.getOrDefault(mc.packageName))
             .put("playing", ps?.state == PlaybackState.STATE_PLAYING).put("pos", ps?.position ?: 0L).put("dur", md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L)
             // the line of the lyrics sung now (Pulse's live lyrics, when they run for this song)

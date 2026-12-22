@@ -3,6 +3,7 @@ package com.umutk.pulse.extras.lyrics
 import android.content.Context
 import com.umutk.pulse.extras.music.MusicLibrary
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -447,7 +448,9 @@ object Lyrics {
         // the index (LyricsIndex) is read in the background after each scan; a search takes what is indexed now, at once
         val tracks = MusicLibrary.tracks.value
         val idx = LyricsIndex.snapshot(app)
+        val job = kotlin.coroutines.coroutineContext
         tracks.forEach { t ->
+            job.ensureActive()   // the text changed: this search stops at once
             val text = idx[t.path]?.takeIf { it.isNotEmpty() } ?: return@forEach
             val (a, ti) = t.artist.orEmpty() to (t.title ?: t.path.substringAfterLast('/').substringBeforeLast('.'))
             if (test(ti, a, text, "file:${t.path}")) seen += "${a.lowercase()}|${ti.lowercase()}"

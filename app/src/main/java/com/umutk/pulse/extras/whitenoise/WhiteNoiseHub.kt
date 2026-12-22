@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -77,7 +78,8 @@ import kotlin.math.roundToInt
 
 /** White noise and ambient mixer. The sound lives in [AmbientMixer] + the foreground service, so closing the page does not stop it. */
 @Composable
-fun WhiteNoiseHub(onBack: () -> Unit) {
+fun WhiteNoiseHub(onBack: () -> Unit, blendInk: Color? = null) {
+    // [blendInk]: opened inside the music player in its Blended look, the player's blurred cover stays behind the page and the texts take this colour
     val ctx = LocalContext.current
     val sounds by AmbientMixer.sounds.collectAsState()
     val levels by AmbientMixer.levels.collectAsState()
@@ -91,9 +93,9 @@ fun WhiteNoiseHub(onBack: () -> Unit) {
     var fade by remember { mutableStateOf(NoiseThemes.bool(ctx, "fade", true)) }
     var fadeSec by remember { mutableStateOf(NoiseThemes.int(ctx, "fadeSec", 20)) }
     var bg by remember { mutableStateOf(NoiseThemes.bool(ctx, "bg", true)) }
-    val look = NoiseThemes.byId(themeId)
-    val fg = look?.cText ?: T.text
-    val ac = look?.cAccent ?: T.accent
+    val look = if (blendInk != null) null else NoiseThemes.byId(themeId)
+    val fg = blendInk ?: look?.cText ?: T.text
+    val ac = blendInk ?: look?.cAccent ?: T.accent
     // the ambient loops are fetched only when asked for (they are not inside the app)
     var missing by remember { mutableStateOf(false) }
     var getting by remember { mutableStateOf(false) }
@@ -142,7 +144,7 @@ fun WhiteNoiseHub(onBack: () -> Unit) {
     fun saveUser(list: List<AmbientPreset>) { user = list; UserPresets.save(ctx, list) }
 
     LazyColumn(
-        Modifier.fillMaxSize().then(if (look != null) Modifier.background(look.brush) else Modifier.background(com.umutk.pulse.pageBg)).padding(horizontal = pageGutter),
+        Modifier.fillMaxSize().then(if (blendInk != null) Modifier else if (look != null) Modifier.background(look.brush) else Modifier.background(com.umutk.pulse.pageBg)).padding(horizontal = pageGutter),
         verticalArrangement = Arrangement.spacedBy(if (look != null) 8.dp else 12.dp),
     ) {
         item {
@@ -153,15 +155,14 @@ fun WhiteNoiseHub(onBack: () -> Unit) {
                     color = fg, fontSize = 20.sp, modifier = Modifier.weight(1f),
                 )
                 com.umutk.pulse.ExtraLookIcon(fg)
-                com.umutk.pulse.extras.watchdog.BatteryExemptionButton()
-                PIcon(if (playing) "pause" else "play", ac, 28.dp, Modifier.clickable {
+                Box(Modifier.size(44.dp).clip(androidx.compose.foundation.shape.CircleShape).background(ac).clickable {
                     // stop is immediate (the fade setting only shapes the start); a 3 s fade-out felt like lag
                     if (playing) AmbientMixer.stopAll()
                     else AmbientMixer.startFaded(
                         (BuiltInPresets + user).firstOrNull { it.name == selected }?.levels
                             ?: AmbientLast.load(ctx).ifEmpty { DefaultPreset.levels }, if (fade) 3 else 0
                     )
-                })
+                }, contentAlignment = Alignment.Center) { PIcon(if (playing) "pause" else "play", if (ac.luminance() > .5f) Color.Black else Color.White, 24.dp) }
             }
         }
         if (settingsOpen) {
@@ -209,7 +210,7 @@ fun WhiteNoiseHub(onBack: () -> Unit) {
                     }
                     SwitchRow(tr("Play in background", "Arka planda çal"), bg) { bg = it; NoiseThemes.setBool(ctx, "bg", it) }
                 }
-                SettingsSection(tr("Theme", "Tema")) {
+                if (blendInk == null) SettingsSection(tr("Theme", "Tema")) {
                     val items = remember {
                         listOf(ThemeItem(NoiseThemes.APP, tr("App look", "Uygulama")) { NoiseLookPreview(null) }) +
                             NoiseThemes.all.map { l -> ThemeItem(l.id, l.name) { NoiseLookPreview(l) } }
@@ -259,12 +260,12 @@ fun WhiteNoiseHub(onBack: () -> Unit) {
             item {
                 // presets first, built-in then the user's; horizontal scroll keeps one row on a phone
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (BuiltInPresets + user).forEach { p -> NChip(selected == p.name, if (p.user) p.name else tr(p.en, p.tr), look) { apply(p) } }
+                    (BuiltInPresets + user).forEach { p -> NChip(selected == p.name, if (p.user) p.name else tr(p.en, p.tr), look, blendInk) { apply(p) } }
                 }
             }
             items(shown.chunked(2), key = { it.first().id }) { pair ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    pair.forEach { s -> Box(Modifier.weight(1f)) { SoundCard(s, levels[s.id] ?: 50, s.id in running, look) } }
+                    pair.forEach { s -> Box(Modifier.weight(1f)) { SoundCard(s, levels[s.id] ?: 50, s.id in running, look, blendInk) } }
                     if (pair.size == 1) Box(Modifier.weight(1f)) {}
                 }
             }
@@ -281,7 +282,13 @@ fun WhiteNoiseHub(onBack: () -> Unit) {
 
 /** Preset chip in the look's own shape; the app look keeps the shared [PChip]. */
 @Composable
-private fun NChip(on: Boolean, label: String, look: NoiseLook?, onClick: () -> Unit) {
+private fun NChip(on: Boolean, label: String, look: NoiseLook?, ink: Color? = null, onClick: () -> Unit) {
+    if (ink != null) {
+        Box(Modifier.clip(RoundedCornerShape(16.dp)).background(if (on) ink else ink.copy(alpha = .12f)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp)) {
+            Text(label, color = if (!on) ink else if (ink.luminance() > .5f) Color.Black else Color.White, fontSize = 13.sp)
+        }
+        return
+    }
     if (look == null) { PChip(on, label, onClick); return }
     val shape = RoundedCornerShape((look.radius * 32f).dp)
     Box(
@@ -372,9 +379,9 @@ private fun NoiseSlider(level: Int, on: Boolean, look: NoiseLook?, onChange: (In
 
 /** Card: a round icon button toggles the sound, an inverted-U arc under it sets the volume (drag or tap along the arc). */
 @Composable
-private fun SoundCard(s: Snd, level: Int, on: Boolean, look: NoiseLook?) {
-    val fg = look?.cText ?: T.text
-    val ac = look?.cAccent ?: T.accent
+private fun SoundCard(s: Snd, level: Int, on: Boolean, look: NoiseLook?, ink: Color? = null) {
+    val fg = ink ?: look?.cText ?: T.text
+    val ac = ink ?: look?.cAccent ?: T.accent
     val shape = look?.rowShape ?: RoundedCornerShape(20.dp)
     val cur by rememberUpdatedState { v: Int -> AmbientMixer.setLevel(s.id, v); if (!on) AmbientMixer.setEnabled(s.id, true) }
     val f by androidx.compose.animation.core.animateFloatAsState(if (on) level / 100f else 0f, androidx.compose.animation.core.tween(220), label = "arc")

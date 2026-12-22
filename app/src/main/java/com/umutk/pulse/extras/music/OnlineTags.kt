@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music
 
+import com.umutk.pulse.extras.music.poweramp.songName
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -46,7 +47,7 @@ internal object OnlineTags {
     /** One lookup by title (and the artist when it is known). Null when nothing matches or the network fails. Never on the main thread. */
     fun lookup(t: Track): Found? {
         if (Looper.myLooper() == Looper.getMainLooper() || t.path.startsWith("http")) return null
-        val title = t.displayName().trim()
+        val title = t.songName().trim()
         // the artist named in the title ("Midlake - Small Mountain") over an uploader's name in the tag
         val term = listOfNotNull((t.titleArtist() ?: t.artist)?.takeIf { !unknown(it) }, title).joinToString(" ").trim()
         if (term.isEmpty()) return null

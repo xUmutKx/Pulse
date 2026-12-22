@@ -615,7 +615,7 @@ private fun MusicPage(c: Context, st: PStyle) {
         Box(Modifier.fillMaxWidth(.72f).aspectRatio(1f).clip(RoundedCornerShape(18.dp)).background(st.tile), contentAlignment = Alignment.Center) {
             if (art != null) Image(art.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else PanelGlyph("music", st.sub, 48.dp)
         }
-        Text(title.ifBlank { tr("Nothing playing", "Çalan bir şey yok") }, color = st.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        Text(com.umutk.pulse.extras.music.shownTitle(title).ifBlank { tr("Nothing playing", "Çalan bir şey yok") }, color = st.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 14.dp, start = 8.dp, end = 8.dp))
         if (artist.isNotBlank()) Text(artist, color = st.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.dp)) {

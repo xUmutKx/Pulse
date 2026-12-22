@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music
 
+import com.umutk.pulse.extras.music.poweramp.songName
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -103,7 +104,7 @@ private fun CoverPicker(t: Track, onDone: (Boolean) -> Unit) {
     val c = LocalContext.current
     val w = LocalWindowLook.current
     val scope = rememberCoroutineScope()
-    var q by remember(t) { mutableStateOf(listOfNotNull(t.artist?.takeIf { it != "<unknown>" }, t.displayName()).joinToString(" ")) }
+    var q by remember(t) { mutableStateOf(listOfNotNull(t.artist?.takeIf { it != "<unknown>" }, t.songName()).joinToString(" ")) }
     var hits by remember(t) { mutableStateOf(emptyList<PowerampCovers.Hit>()) }
     var busy by remember(t) { mutableStateOf(false) }
     var note by remember(t) { mutableStateOf("") }

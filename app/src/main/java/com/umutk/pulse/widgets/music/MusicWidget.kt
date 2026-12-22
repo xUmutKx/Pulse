@@ -127,7 +127,7 @@ open class MusicWidget : AppWidgetProvider() {
             val text = th?.text ?: WidgetUi.text(c); val sub = th?.sub ?: WidgetUi.sub(c)
             val accent = th?.accent ?: WidgetUi.accent(c); val onAccent = th?.onAccent ?: WidgetUi.onAccent(c)
             fun v(layout: Int, compact: Boolean) = RemoteViews(c.packageName, layout).apply {
-                setTextViewText(R.id.mw_title, t?.title ?: t?.path?.substringAfterLast('/') ?: look?.name ?: "Pulse Music")
+                setTextViewText(R.id.mw_title, t?.let { com.umutk.pulse.extras.music.shownTitle(it.title ?: it.path.substringAfterLast('/')) } ?: look?.name ?: "Pulse Music")
                 setTextViewText(R.id.mw_artist, t?.artistFor(c) ?: "")
                 setTextColor(R.id.mw_title, text); setTextColor(R.id.mw_artist, sub)
                 if (th != null) {

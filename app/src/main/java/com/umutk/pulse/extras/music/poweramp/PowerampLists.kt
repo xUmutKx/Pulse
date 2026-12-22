@@ -1,5 +1,8 @@
 package com.umutk.pulse.extras.music.poweramp
 
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.rounded.Pause
+import com.umutk.pulse.extras.music.fold
 import com.umutk.pulse.extras.music.foldHas
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Radio
@@ -276,7 +279,7 @@ fun LibraryScreen(
     }
     // these hubs have their own header and back button, so they replace the library page
     when (node) {
-        Lib.WhiteNoise, Lib.AllSounds -> { Box(modifier.fillMaxSize()) { WhiteNoiseHub(onBack = { node = Lib.Root }) }; return@LibraryScreen }
+        Lib.WhiteNoise, Lib.AllSounds -> { Box(modifier.fillMaxSize()) { WhiteNoiseHub(onBack = { node = Lib.Root }, blendInk = if (PowerampPrefs.blended(ctx)) style.onBackdrop else null) }; return@LibraryScreen }
         Lib.Recap -> { Box(modifier.fillMaxSize()) { RecapGated(back = { node = Lib.Root }) }; return@LibraryScreen }
         // the radio of the app (the one in the music screen's top bar)
         Lib.Radio -> { Box(modifier.fillMaxSize()) { com.umutk.pulse.extras.radio.RadioScreen(back = { node = Lib.Root }) }; return@LibraryScreen }
@@ -330,7 +333,7 @@ fun LibraryScreen(
                     var menu by remember { mutableStateOf(false) }
                     var spoti by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.spotiOnline(ctx)) }
                     Box {
-                        CatRow(ic, col, p.second, style, onLong = if (yt) ({ menu = true }) else null) { node = p.first }
+                        CatRow(ic, col, p.second, style, onLong = if (yt) ({ menu = true }) else null, trailing = if (p.first == Lib.WhiteNoise) ({ NoisePlay(style) }) else null) { node = p.first }
                         // hold YouTube Music: its look (the Spotify UI) is a switch right here
                         if (yt) androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Color.Black)) {
                             androidx.compose.material3.DropdownMenuItem(
@@ -602,12 +605,7 @@ private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style:
 @Composable
 private fun BigCover(t: Track, style: PowerampStyle, artist: String? = null, onPlay: (() -> Unit)? = null, onShuffle: (() -> Unit)? = null) {
     val trackArt = rememberTrackArt(t)
-    val ctxA = androidx.compose.ui.platform.LocalContext.current
-    val photo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, artist) {
-        value = artist?.let { n -> kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            com.umutk.pulse.extras.music.ArtistArt.load(ctxA, n) ?: if (com.umutk.pulse.extras.music.ArtistArt.fetchOnline(ctxA, n)) com.umutk.pulse.extras.music.ArtistArt.load(ctxA, n) else null
-        } }
-    }
+    val photo = rememberArtistPhoto(name)
     val art = photo ?: trackArt
     val soft = RoundedCornerShape(28.dp)
     Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).aspectRatio(1f).clip(soft).background(style.chip), contentAlignment = Alignment.Center) {
@@ -633,7 +631,7 @@ private fun ListAction(icon: ImageVector, label: String, style: PowerampStyle, o
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun CatRow(icon: ImageVector, color: Color, label: String, style: PowerampStyle, count: Int = -1, art: Track? = null, open: Boolean = false, artist: String? = null, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun CatRow(icon: ImageVector, color: Color, label: String, style: PowerampStyle, count: Int = -1, art: Track? = null, open: Boolean = false, artist: String? = null, onLong: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -650,8 +648,74 @@ private fun CatRow(icon: ImageVector, color: Color, label: String, style: Powera
         Spacer(Modifier.width(16.dp))
         Text(label, color = style.onBackdrop, fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         if (count >= 0) Text("$count", color = style.textDim, fontSize = 13.sp)
+        trailing?.invoke()
         if (open) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = style.textDim)
     }
+}
+
+/** Play / pause of the white noise in its own row: the last mix, or the calm one the first time. */
+@Composable
+private fun NoisePlay(style: PowerampStyle) {
+    val ctx = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    val mixer = com.umutk.pulse.extras.ambient.AmbientMixer
+    val on = mixer.running.collectAsState().value.isNotEmpty()
+    Box(
+        Modifier.size(40.dp).clip(CircleShape).background(style.chip)
+            .semantics { contentDescription = if (on) tr("Pause", "Duraklat") else tr("Play", "Çal"); role = Role.Button }
+            .clickable {
+                if (on) mixer.stopAll() else scope.launch {
+                    val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { mixer.scan(ctx) }
+                    mixer.ensure(ctx, found)
+                    mixer.startFaded(com.umutk.pulse.extras.ambient.AmbientLast.load(ctx).ifEmpty { com.umutk.pulse.extras.whitenoise.DefaultPreset.levels }, 3)
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) { Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = style.onBackdrop, modifier = Modifier.size(24.dp)) }
+}
+
+/** What a search found: the songs with their place in the library, the albums, the artists, and all of their songs once. */
+private class SearchFound(val hits: List<IndexedValue<Track>>, val songs: List<Track>, val albums: List<Pair<String, List<Track>>>, val artists: List<Pair<String, List<Track>>>, val all: List<Track>) {
+    companion object { val NONE = SearchFound(emptyList(), emptyList(), emptyList(), emptyList(), emptyList()) }
+}
+
+/** The library's names already folded for searching (see fold), made once per library, so a key press only compares texts. Off the main thread. */
+private class SearchIndex(val library: List<Track>) {
+    private class Row(val at: IndexedValue<Track>, val hay: String, val artist: String, val album: String)
+    private val rows = library.withIndex().map { v ->
+        val t = v.value
+        val artist = t.artist?.takeIf { it.isNotBlank() }?.fold().orEmpty(); val album = t.album?.takeIf { it.isNotBlank() }?.fold().orEmpty()
+        Row(v, t.displayName().fold() + "\n" + t.title.orEmpty().fold() + "\n" + artist + "\n" + album + "\n" + t.path.fold(), artist, album)
+    }
+
+    fun find(query: String): SearchFound {
+        val q = query.fold()
+        val hits = rows.filter { it.hay.contains(q) }.map { it.at }
+        val songs = hits.map { it.value }
+        val albums = rows.filter { it.album.contains(q) && it.album.isNotEmpty() }.map { it.at.value }.groupBy { it.album.orEmpty() }.toList()
+        val artists = rows.filter { it.artist.contains(q) && it.artist.isNotEmpty() && it.artist != "<unknown>" }.map { it.at.value }.groupBy { it.artist.orEmpty() }.toList()
+        return SearchFound(hits, songs, albums, artists, (songs + albums.flatMap { it.second } + artists.flatMap { it.second }).distinctBy { it.path })
+    }
+
+    companion object {
+        @Volatile private var last: SearchIndex? = null
+        fun of(library: List<Track>): SearchIndex = last?.takeIf { it.library === library } ?: SearchIndex(library).also { last = it }
+    }
+}
+
+/** The artist's photo for a search row: the kept one at once, one from the internet only when the row stays a moment (not for every letter typed). */
+@Composable
+private fun rememberArtistPhoto(name: String): androidx.compose.ui.graphics.ImageBitmap? {
+    val ctx = LocalContext.current.applicationContext
+    return androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, name) {
+        val io = kotlinx.coroutines.Dispatchers.IO
+        delay(60)
+        value = kotlinx.coroutines.withContext(io) { com.umutk.pulse.extras.music.ArtistArt.load(ctx, name) }
+        if (value == null) {
+            delay(900)
+            value = kotlinx.coroutines.withContext(io) { if (com.umutk.pulse.extras.music.ArtistArt.fetchOnline(ctx, name)) com.umutk.pulse.extras.music.ArtistArt.load(ctx, name) else null }
+        }
+    }.value
 }
 
 /**
@@ -678,26 +742,26 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val fg = style.onBackdrop
-    val hits = remember(query, library) {
-        library.withIndex().filter { (_, t) ->
-            query.isBlank() || t.displayName().foldHas(query) || t.artist.foldHas(query) ||
-                t.album.foldHas(query) || t.path.foldHas(query)
-        }
+    // the library is looked through off the main thread a moment after the last key: it was done for every key on the main thread, all songs, several times over
+    val everything = remember(library) { library.withIndex().toList() }
+    var found by remember { mutableStateOf(SearchFound.NONE) }
+    LaunchedEffect(query, library) {
+        if (query.isBlank()) { found = SearchFound.NONE; return@LaunchedEffect }
+        delay(120)
+        found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { SearchIndex.of(library).find(query) }
     }
+    val hits = if (query.isBlank()) everything else found.hits
     // the songs of the results, the albums and the artists that match: play and shuffle play these (never the lyrics hits, they have no file)
-    val songHits = remember(hits, query) { if (query.isBlank()) emptyList() else hits.map { it.value } }
-    val albumGroups = remember(query, library) {
-        if (query.isBlank()) emptyList() else library.filter { it.album.orEmpty().isNotBlank() && it.album.foldHas(query) }.groupBy { it.album.orEmpty() }.toList()
-    }
-    val artistGroups = remember(query, library) {
-        if (query.isBlank()) emptyList() else library.filter { it.artist.orEmpty().isNotBlank() && !it.artist.orEmpty().equals("<unknown>", true) && it.artist.foldHas(query) }.groupBy { it.artist.orEmpty() }.toList()
-    }
-    val allFound = remember(songHits, albumGroups, artistGroups) { (songHits + albumGroups.flatMap { it.second } + artistGroups.flatMap { it.second }).distinctBy { it.path } }
+    val shown = if (query.isBlank()) SearchFound.NONE else found
+    val songHits = shown.songs
+    val albumGroups = shown.albums
+    val artistGroups = shown.artists
+    val allFound = shown.all
     // the lyrics are searched while the text is typed: no extra switch
     LaunchedEffect(query) {
         lyricHits = emptyList()
         if (query.trim().length < 3) { lyricsBusy = false; return@LaunchedEffect }
-        delay(600)
+        delay(900)
         lyricsBusy = true
         // the phone's lyrics first (instant), then the online catalogue
         lyricHits = Lyrics.searchByText(ctx, query, online = false)
@@ -709,10 +773,10 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
     LaunchedEffect(query) {
         online = emptyList()
         if (query.trim().length < 2 || !com.umutk.pulse.extras.music.MusicSettings.onlineSearch(ctx)) return@LaunchedEffect
-        delay(700)
+        delay(1_000)
         val yt = com.umutk.pulse.extras.music.OnlineMusic.youtube(ctx, query)
         val sp = com.umutk.pulse.extras.music.OnlineMusic.spotify(ctx, query)
-        online = com.umutk.pulse.extras.music.OnlineMusic.merge(library, yt, sp)
+        online = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { com.umutk.pulse.extras.music.OnlineMusic.merge(library, yt, sp) }
     }
     // the search always opens with the keyboard up; an earlier text comes back selected, ready to be typed over
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -772,14 +836,9 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
             // the artists on top: one row of round pictures that scrolls sideways
             if (artistGroups.isNotEmpty() && kind == 0) item {
                 androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    itemsIndexed(artistGroups) { _, (name, list) ->
-                        val ctxA = androidx.compose.ui.platform.LocalContext.current
-                        val photo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, name) {
-                            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                                com.umutk.pulse.extras.music.ArtistArt.load(ctxA, name) ?: if (com.umutk.pulse.extras.music.ArtistArt.fetchOnline(ctxA, name)) com.umutk.pulse.extras.music.ArtistArt.load(ctxA, name) else null
-                            }
-                        }
-                        val art = photo ?: rememberTrackArt(list.firstOrNull())
+                    itemsIndexed(artistGroups, key = { _, g -> g.first }) { _, (name, list) ->
+                        val photo = rememberArtistPhoto(name)
+                        val art = photo ?: rememberTrackArt(list.firstOrNull(), row = true)
                         Column(Modifier.width(76.dp).clip(RoundedCornerShape(12.dp)).clickable { openFromSearch(null, name) }, horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.size(72.dp).clip(CircleShape).background(SearchGlass), contentAlignment = Alignment.Center) {
                                 if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Rounded.Person, null, tint = style.textDim, modifier = Modifier.size(32.dp))
@@ -790,14 +849,9 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 }
             }
             // the artists kind: a list of the artists, round picture and name
-            if (kind == 3) itemsIndexed(artistGroups) { _, (name, list) ->
-                val ctxA = androidx.compose.ui.platform.LocalContext.current
-                val photo by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, name) {
-                    value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                        com.umutk.pulse.extras.music.ArtistArt.load(ctxA, name) ?: if (com.umutk.pulse.extras.music.ArtistArt.fetchOnline(ctxA, name)) com.umutk.pulse.extras.music.ArtistArt.load(ctxA, name) else null
-                    }
-                }
-                val art = photo ?: rememberTrackArt(list.firstOrNull())
+            if (kind == 3) itemsIndexed(artistGroups, key = { _, g -> "artist:" + g.first }) { _, (name, list) ->
+                val photo = rememberArtistPhoto(name)
+                val art = photo ?: rememberTrackArt(list.firstOrNull(), row = true)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { openFromSearch(null, name) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(48.dp).clip(CircleShape).background(SearchGlass), contentAlignment = Alignment.Center) {
                         if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Rounded.Person, null, tint = style.textDim, modifier = Modifier.size(24.dp))
@@ -823,15 +877,15 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 }
             }
             if (songHits.isNotEmpty() && (kind == 0 || kind == 1)) item { SearchHeader(tr("Songs", "Şarkılar"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(songHits, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(songHits.shuffled(), 0) }) }
-            if (kind == 0 || kind == 1) { if (query.isNotBlank()) itemsIndexed(songHits) { pos, t -> TrackRow(t, t == current, style, onClick = { onPlayList(songHits, pos) }) }
-            else itemsIndexed(hits) { _, (i, t) -> TrackRow(t, t == current, style, onClick = { onPlay(i) }) } }
+            if (kind == 0 || kind == 1) { if (query.isNotBlank()) itemsIndexed(hits, key = { _, h -> h.index }) { pos, (_, t) -> TrackRow(t, t == current, style, onClick = { onPlayList(songHits, pos) }) }
+            else itemsIndexed(hits, key = { _, h -> h.index }) { _, (i, t) -> TrackRow(t, t == current, style, onClick = { onPlay(i) }) } }
             if (online.isNotEmpty() && (kind == 0 || kind == 1)) {
                 item { SearchHeader(tr("Online", "Çevrimiçi"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, 0, similar = true) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online.shuffled(), 0, similar = true) }) }
                 itemsIndexed(online) { oi, h ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, online, oi, similar = true) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(10.dp)).background(SearchGlass)) { coil.compose.AsyncImage(h.thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                            Text(h.title, color = fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(com.umutk.pulse.extras.music.shownTitle(h.title), color = fg, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(h.artist + "  ·  " + (if (h.source == "sp") "Spotify" else "YouTube Music"), color = style.textDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         Icon(Icons.Rounded.PlayArrow, null, tint = style.textDim, modifier = Modifier.size(22.dp))
@@ -840,8 +894,8 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
             }
             if (albumGroups.isNotEmpty() && (kind == 0 || kind == 2)) {
                 item { SearchHeader(tr("Albums", "Albümler"), style, { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayList(albumGroups.flatMap { it.second }, 0) }, { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayList(albumGroups.flatMap { it.second }.shuffled(), 0) }) }
-                itemsIndexed(albumGroups) { _, (name, list) ->
-                    val art = rememberTrackArt(list.firstOrNull())
+                itemsIndexed(albumGroups, key = { _, g -> "album:" + g.first }) { _, (name, list) ->
+                    val art = rememberTrackArt(list.firstOrNull(), row = true)
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { openFromSearch(name, null) }.padding(horizontal = 6.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)).background(SearchGlass), contentAlignment = Alignment.Center) {
                             if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) else Icon(Icons.Rounded.Album, null, tint = style.textDim, modifier = Modifier.size(24.dp))
@@ -863,7 +917,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
             itemsIndexed(if (kind == 0 || kind == 4) lyricHits else emptyList()) { _, h ->
                 // the song's cover beside the hit (device songs; online hits have no file)
                 val hitTrack = remember(h.id) { h.id.takeIf { it.startsWith("file:") }?.removePrefix("file:")?.let { p -> library.firstOrNull { it.path == p } } }
-                val hitArt = rememberTrackArt(hitTrack)
+                val hitArt = rememberTrackArt(hitTrack, row = true)
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(12.dp)).background(SearchGlass)
                         .clickable { scope.launch { lyricsOpen = Lyrics.forHit(ctx, h) } }.padding(horizontal = 10.dp, vertical = 10.dp),
@@ -874,7 +928,7 @@ fun SearchScreen(library: List<Track>, current: Track?, style: PowerampStyle, on
                 // a hit that is a song of the phone has a small play button: it plays that song at once (an online hit has no file)
                 if (hitTrack != null) SearchRoundBtn(Icons.Rounded.PlayArrow, style, Modifier.padding(end = 8.dp)) { onPlayList(listOf(hitTrack), 0) }
                 Column(Modifier.weight(1f)) {
-                    Text(listOf(h.artist, h.title).filter { it.isNotBlank() }.joinToString(" - "), color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOf(h.artist, com.umutk.pulse.extras.music.shownTitle(h.title)).filter { it.isNotBlank() }.joinToString(" - "), color = fg, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     h.before?.takeIf { it.isNotBlank() }?.let { Text(it, color = style.textDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                     Text(com.umutk.pulse.extras.lyrics.lyricMarked(h.line, query, style.accent), color = fg, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     h.after?.takeIf { it.isNotBlank() }?.let { Text(it, color = style.textDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
@@ -983,7 +1037,7 @@ internal fun TrackRow(
             .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(start = 16.dp, end = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val art = rememberTrackArt(track)
+        val art = rememberTrackArt(track, row = true)
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)).background(style.chip), contentAlignment = Alignment.Center) {
             if (art != null) Image(art, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             else Icon(Icons.Rounded.MusicNote, null, tint = if (selected) style.accent else style.textDim, modifier = Modifier.size(22.dp))

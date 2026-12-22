@@ -74,7 +74,7 @@ class WinampVisWidget : AppWidgetProvider() {
             val (bw, bh) = boxPx(c, id)
             val e = MusicPlayerEngine.ready(c)
             val st = e.state.value
-            val title = st.current?.let { it.title ?: it.path.substringAfterLast('/') } ?: ""
+            val title = st.current?.let { com.umutk.pulse.extras.music.shownTitle(it.title ?: it.path.substringAfterLast('/')) } ?: ""
             val bmp = render(MusicLevels.snapshot(), title, bw, bh, skinVis(c))
             return RemoteViews(c.packageName, R.layout.widget_winamp_vis).apply {
                 setImageViewBitmap(R.id.wv_img, bmp)

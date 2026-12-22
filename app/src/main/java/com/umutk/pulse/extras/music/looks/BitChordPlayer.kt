@@ -118,7 +118,7 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
             Column(Modifier.fillMaxWidth()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(title, color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(com.umutk.pulse.extras.music.shownTitle(title), color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         if (artist.isNotEmpty()) Text(artist, color = white.copy(alpha = .65f), fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     Box(Modifier.size(36.dp).clip(CircleShape).background(white.copy(alpha = .14f)).clickable {
@@ -199,7 +199,7 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 8.dp)) {
                     Box(Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)).background(white.copy(alpha = .1f))) { cover?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
                     Column(Modifier.padding(start = 12.dp)) {
-                        Text(title, color = white, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(com.umutk.pulse.extras.music.shownTitle(title), color = white, fontSize = 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(artist, color = white.copy(alpha = .65f), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -217,7 +217,7 @@ private fun TrackRow(t: Track, on: Boolean, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = .08f))) { art?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(t.title ?: t.path.substringAfterLast('/'), color = Color.White, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(com.umutk.pulse.extras.music.shownTitle(t.title ?: t.path.substringAfterLast('/')), color = Color.White, fontSize = 15.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(t.artist.orEmpty(), color = Color.White.copy(alpha = .6f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }

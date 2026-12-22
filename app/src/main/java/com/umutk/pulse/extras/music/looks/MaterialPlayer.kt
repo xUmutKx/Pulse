@@ -107,6 +107,7 @@ private val PANEL = Color(0xFF1A1A22)
 private val TXT = Color(0xFFF2F2F7)
 private val SUB = Color(0xFFA0A0B0)
 private fun Track.name() = title?.takeIf { it.isNotBlank() } ?: path.substringAfterLast('/').substringBeforeLast('.')
+private fun Track.shown() = com.umutk.pulse.extras.music.shownTitle(name())
 private fun Track.artistName() = shownArtist()
 private fun Track.folder() = path.substringBeforeLast('/', "")
 // a song with no album tag: its folder's name, unless that is a general folder ("Audio", "Music", "Download" ...), which is no album
@@ -382,7 +383,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                                     Art(t, 44.dp, accent)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(t.name(), color = if (on) accent else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(t.shown(), color = if (on) accent else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(t.albumName(), color = SUB, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     if (on) PlayingBars(accent, st.isPlaying)
@@ -421,7 +422,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                 Art(cur, 44.dp, dyn)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(cur.name(), color = TXT, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(cur.shown(), color = TXT, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(cur.artistName(), color = SUB, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = com.umutk.pulse.nameMarquee())
                 }
                 // shuffle and repeat with their state (a lit icon, "1" for repeat one), previous, a round play button on the cover colour, next
@@ -472,7 +473,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), ls) {
                             itemsIndexed(qs, key = { i, t -> "$i${t.path}" }) { i, t ->
                                 Row(Modifier.fillMaxWidth().clickable { engine.playAt(i) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(t.name(), color = if (i == st.index) dyn else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(t.shown(), color = if (i == st.index) dyn else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     if (i > 0) Icon(Icons.Rounded.KeyboardArrowUp, null, tint = SUB, modifier = Modifier.clickable { engine.moveInQueue(i, i - 1) }.padding(6.dp))
                                     if (i < qs.lastIndex) Icon(Icons.Rounded.KeyboardArrowDown, null, tint = SUB, modifier = Modifier.clickable { engine.moveInQueue(i, i + 1) }.padding(6.dp))
                                     Icon(Icons.Rounded.Close, null, tint = SUB, modifier = Modifier.clickable { engine.removeFromQueue(i) }.padding(6.dp))
@@ -522,7 +523,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                             (slideOutHorizontally(tween(380, easing = FastOutSlowInEasing)) { -it / 3 * d } + fadeOut(tween(280)))
                     }, contentKey = { it.path }, label = "title") { t ->
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(t.name(), color = TXT, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(t.shown(), color = TXT, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(t.artistName(), color = SUB, fontSize = 15.sp, maxLines = 1)
                         }
                     }

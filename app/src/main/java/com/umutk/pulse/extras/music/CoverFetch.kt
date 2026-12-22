@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music
 
+import com.umutk.pulse.extras.music.poweramp.songName
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.net.ConnectivityManager
@@ -90,7 +91,7 @@ internal object CoverFetch {
         val artist = (t.titleArtist() ?: t.artist)?.takeIf { it.isNotBlank() && it != "<unknown>" }?.let { clean(it).ifBlank { null } }
         // the album only when it is one record; a compilation ("No.1 Classics") or the folder name is no album, the song is searched then
         val album = t.album?.takeIf { it.isNotBlank() && it != "<unknown>" && !generic(it) }?.let { clean(it).ifBlank { null } }
-        val song = clean(t.displayName()).ifBlank { null }
+        val song = clean(t.songName()).ifBlank { null }
         if (album == null && song == null) return null
         synchronized(lock) {
             PowerampCovers.saved(c, t.path)?.let { return it }

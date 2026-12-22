@@ -104,11 +104,16 @@ object LiveLyrics {
     fun saveLrc(c: Context) = true
     /** The lyrics are written into the song's own tag when the format allows it (MP3); see [Lyrics.keep]. */
     fun embed(c: Context) = true
-    /** How the notification tells the song's title from the lyric line: "underline" (title underlined, line bold), "thin" (the one-line view shows the line plain, the open view bold), "bold" (both bold). */
-    fun emphasis(c: Context) = prefs(c).getString("emphasis", "bold") ?: "bold"
-    fun setEmphasis(c: Context, v: String) = prefs(c).edit().putString("emphasis", v).apply()
+    /** How the notification tells the song's title from the lyric line: "underline" (title underlined, line bold), "thin" (the one-line view shows the line plain, the open view bold), "bold" (the whole line bold),
+     * "word" (the default: the words turn bold as they are sung, in the one-line view too; a line without word times is bold). A new key: an older "thin" choice hid the words in the one-line view. */
+    fun emphasis(c: Context) = prefs(c).getString("emphasis2", "word") ?: "word"
+    fun setEmphasis(c: Context, v: String) = prefs(c).edit().putString("emphasis2", v).apply()
     /** The line as the one-line (collapsed) notification text. */
-    fun collapsed(c: Context, line: String) = if (emphasis(c) == "thin") line else bold(line)
+    fun collapsed(c: Context, line: String, sung: Int = -1): String = when (emphasis(c)) {
+        "thin" -> line
+        "bold" -> bold(line)
+        else -> if (sung < 0) bold(line) else sung.coerceAtMost(line.length).let { k -> bold(line.take(k)) + line.drop(k) }
+    }
     /** The song title as the notification shows it: underlined when that is the chosen emphasis. */
     fun titled(c: Context, title: CharSequence): CharSequence =
         if (emphasis(c) != "underline") title else android.text.SpannableString(title).also { it.setSpan(android.text.style.UnderlineSpan(), 0, it.length, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
@@ -441,7 +446,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
         if (line != LiveLyrics.currentLine || sungNow != LiveLyrics.notifSung) {
             LiveLyrics.currentLine = line
             // the words sung are in bold letters and the rest plain (as in the separate lyrics notification); without word times the whole line is bold
-            LiveLyrics.notifLine = if (LiveLyrics.notification(ctx)) line?.let { ln -> if (sungNow >= 0) LiveLyrics.collapsed(ctx, ln.take(sungNow.coerceAtMost(ln.length))) + ln.drop(sungNow) else LiveLyrics.collapsed(ctx, ln) } else null
+            LiveLyrics.notifLine = if (LiveLyrics.notification(ctx)) line?.let { ln -> LiveLyrics.collapsed(ctx, ln, sungNow) } else null
             LiveLyrics.notifSung = sungNow
             changed()
         }
@@ -467,7 +472,10 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
     @Suppress("DEPRECATION")
     private fun lockedNow() = km.isKeyguardLocked || !pm.isInteractive
 
-    private fun postNote(t: Track, trio: Triple<String?, String, String?>?, sung: Int = -1) {
+    private fun postNote(t: Track, trio: Triple<String?, String, String?>?, sungNow: Int = -1) {
+        val emph = LiveLyrics.emphasis(ctx)
+        // "always bold": the whole line at once, so the card is not drawn again at each word
+        val sung = if (emph == "bold") -1 else sungNow
         val body = trio?.second?.takeIf { it.isNotBlank() } ?: return clearNote()
         // the current line in bold letters behind a text-style arrow (no emoji picture), the neighbours plain
         val k = sung.coerceIn(0, trio.second.length)
@@ -490,9 +498,9 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
             val boldLen = if (sung >= 0) LiveLyrics.bold(trio.second.take(k)).length else shownCur.length
             if (st != null && boldLen > 0) sp.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, st + boldLen, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
-        // the one-line view is the whole line at once in bold (word by word, the start of each line was plain and hard to see there)
-        val collapsedCur = LiveLyrics.collapsed(ctx, trio.second)
-        val boldLen2 = if (LiveLyrics.emphasis(ctx) == "thin") 0 else collapsedCur.length
+        // the one-line view: the words sung are bold there too, unless the thin line was chosen
+        val collapsedCur = LiveLyrics.collapsed(ctx, trio.second, sung)
+        val boldLen2 = when { emph == "thin" -> 0; sung >= 0 -> LiveLyrics.bold(trio.second.take(k)).length; else -> collapsedCur.length }
         val boldLine = android.text.SpannableString(collapsedCur).also { if (boldLen2 > 0) it.setSpan(android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, boldLen2, android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
         // low importance: the lyric line sits in the shade and never pops up over the screen (the channel is new, the old one kept its pop-up setting)
         // default importance but no sound and no vibration: the lyrics sit in the shade opened out (the silent group of the shade folds them to one line); the channel is new, an old one keeps its importance
@@ -510,7 +518,7 @@ class LiveLyricsTicker(private val ctx: Context, private val engine: MusicPlayer
             artFor = t.path
         }
         nm.notify(4106, androidx.core.app.NotificationCompat.Builder(ctx, "pulse_lyrics5").setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_music).setLargeIcon(art)
-            .setContentTitle(LiveLyrics.titled(ctx, t.title ?: t.path.substringAfterLast('/'))).setContentText(boldLine).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(bold))
+            .setContentTitle(LiveLyrics.titled(ctx, com.umutk.pulse.extras.music.shownTitle(t.title ?: t.path.substringAfterLast('/')))).setContentText(boldLine).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(bold))
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
             // on the lock screen a tap cannot open Pulse (it would ask for the unlock and the screen locks again), so the line has no tap target there
             .setContentIntent(if (lockedNow()) null else open).setCategory(androidx.core.app.NotificationCompat.CATEGORY_TRANSPORT)
@@ -662,7 +670,7 @@ private fun LiveLyricsPage(header: Boolean = true, onBack: () -> Unit) {
         }
         SettingsSection(tr("Look", "Görünüm"), startOpen = true) {
             Row(Modifier.horizontalScroll(androidx.compose.foundation.rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("underline" to tr("Underlined title", "Başlık altı çizili"), "thin" to tr("Thin line, bold when open", "İnce satır, açılınca kalın"), "bold" to tr("Always bold", "Hep kalın")).forEach { (k, n) ->
+                listOf("word" to tr("Bold word by word", "Kelime kelime kalın"), "underline" to tr("Underlined title", "Başlık altı çizili"), "thin" to tr("Thin line, bold when open", "İnce satır, açılınca kalın"), "bold" to tr("Always bold", "Hep kalın")).forEach { (k, n) ->
                     com.umutk.pulse.PChip(emph == k, n) { emph = k; LiveLyrics.setEmphasis(c, k); com.umutk.pulse.extras.music.MusicPlaybackService.relayout() }
                 }
             }

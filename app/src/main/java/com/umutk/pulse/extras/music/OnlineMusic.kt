@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music
 
+import com.umutk.pulse.extras.music.poweramp.songName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -61,7 +62,7 @@ object OnlineMusic {
 
     /** The online hits that are not already among the [local] songs (title and artist), YouTube Music first, then Spotify; each song once. */
     fun merge(local: List<Track>, yt: List<Hit>, sp: List<Hit>): List<Hit> {
-        val have = local.map { norm(it.displayName()) }.toHashSet()
+        val have = local.map { norm(it.songName()) }.toHashSet()
         val seen = HashSet<String>()
         return (yt + sp).filter { h -> val k = norm(h.title); k.isNotEmpty() && k !in have && have.none { it.contains(k) } && seen.add(k + "|" + norm(h.artist)) }
     }

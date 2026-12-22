@@ -352,7 +352,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                     // the Spotify look: quick tiles of the first songs, then shelves of covers
                     if (dial.isNotEmpty()) item(key = "sdial") {
                         Spacer(Modifier.height(14.dp))
-                        SpotiQuickGrid(dial.take(8).mapIndexed { i, h -> SpotiItem("d$i", h.title, h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, dial, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } })
+                        SpotiQuickGrid(dial.take(8).mapIndexed { i, h -> SpotiItem("d$i", com.umutk.pulse.extras.music.shownTitle(h.title), h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, dial, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } })
                     }
                     // "Made for you": daily mixes cut from the suggested songs, each with the first song's cover and its mix name on it
                     val mixSrc = (dial.drop(8) + list).distinctBy { it.title + it.artist }
@@ -383,7 +383,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         }))
                     }
                     if (recent.isNotEmpty()) item(key = "srecent") {
-                        SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", h.title, h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, recent, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
+                        SpotiShelfBlock(SpotiShelfData(tr("Jump back in", "Kaldığın yerden"), recent.mapIndexed { i, h -> SpotiItem("r$i", com.umutk.pulse.extras.music.shownTitle(h.title), h.artist, { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, recent, i) }) { m -> coil.compose.AsyncImage(h.thumb, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
                     }
                     if (ytLists.isNotEmpty()) item(key = "sytlists") {
                         SpotiShelfBlock(SpotiShelfData(tr("Your YouTube playlists", "YouTube çalma listelerin"), ytLists.mapIndexed { i, pl -> SpotiItem("y$i", pl.title, "", { openAlbum(pl.title, pl.thumbnail) { OnlineMusic.ytPlaylist(ctx, pl.id) } }) { m -> coil.compose.AsyncImage(pl.thumbnail, null, m.background(androidx.compose.ui.graphics.Color(0xFF333333)), contentScale = ContentScale.Crop) } }))
@@ -399,7 +399,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                                     val at = r * 3 + c
                                     Column(Modifier.weight(1f).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, dial, at) }) {
                                         coil.compose.AsyncImage(h.thumb, h.title, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(12.dp)).background(T.panel), contentScale = ContentScale.Crop)
-                                        Text(h.title, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                                        Text(com.umutk.pulse.extras.music.shownTitle(h.title), color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                                     }
                                 }
                                 repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -465,7 +465,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                                 val h = recent[i]
                                 Column(Modifier.width(88.dp).clickable { com.umutk.pulse.extras.music.OnlineMusic.start(ctx, recent, i) }) {
                                     coil.compose.AsyncImage(h.thumb, h.title, Modifier.size(88.dp).clip(RoundedCornerShape(14.dp)).background(T.panel), contentScale = ContentScale.Crop)
-                                    Text(h.title, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
+                                    Text(com.umutk.pulse.extras.music.shownTitle(h.title), color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 3.dp))
                                 }
                             }
                         }
@@ -508,7 +508,7 @@ fun OnlineBrowse(startTab: Int = 0, embedded: Boolean = false, onBack: () -> Uni
                         if (on) Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Look.accent.copy(alpha = .7f)), contentAlignment = Alignment.Center) { PIcon("check", androidx.compose.ui.graphics.Color.White, 22.dp) }
                     }
                     Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(h.title, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(com.umutk.pulse.extras.music.shownTitle(h.title), color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(h.artist, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     // a song of your own playlist leaves it here; any other song goes into a playlist

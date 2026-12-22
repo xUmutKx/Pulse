@@ -14,6 +14,38 @@ fun stripVideoWords(s: String): String = s.replace(VIDEO_WORDS, "").replace(LOOS
 /** The same words with no brackets: "Song - Official Music Video", "Song | Official Audio", "Song official video". */
 private val LOOSE_VIDEO_WORDS = Regex("(?i)\\s*[-–|:]?\\s*\\b(official\\s+([\\p{L}]+\\s+)?(video|audio|lyric video|visuali[sz]er|clip|performance|teaser|trailer)|(dance|performance|live)\\s+video|music video|lyric video|lyrics video|resmi klip|resmi video|resm[iî] ses|full hd|4k video)\\b.*$")
 
+/** What stands in brackets in a song's name: "(feat. X)", "[Remix]", also one left open at the end of a cut name. */
+private val BRACKETS = Regex("\\s*[\\(\\[\\{（【][^\\(\\)\\[\\]\\{\\}（）【】]*[\\)\\]\\}）】]")
+private val OPEN_BRACKET = Regex("\\s*[\\(\\[\\{（【][^\\)\\]\\}）】]*$")
+
+/**
+ * The setting "hide what is in brackets" (on by default). It only changes how a name is shown: the file, its tags, the lyrics and the cover searches keep the whole name.
+ */
+object TitleStyle {
+    private val state = androidx.compose.runtime.mutableStateOf<Boolean?>(null)
+    private val kept = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    val hide: Boolean get() = state.value ?: (com.umutk.pulse.Compat.app?.let { MusicSettings.hideBrackets(it) } ?: true)
+
+    fun set(c: android.content.Context, on: Boolean) { MusicSettings.setHideBrackets(c, on); state.value = on }
+
+    /** [raw] without its bracketed parts; the whole name when nothing else would be left. Kept, because lists ask for it in every row. */
+    fun strip(raw: String): String {
+        if (raw.none { it in "([{（【" }) return raw
+        if (kept.size > 4000) kept.clear()
+        return kept.getOrPut(raw) {
+            var s = raw
+            // brackets inside brackets go from the inside out
+            while (true) { val n = s.replace(BRACKETS, ""); if (n == s) break; s = n }
+            s = s.replace(OPEN_BRACKET, "").replace(Regex("\\s{2,}"), " ").trim().trim('-', '–', '|', ' ')
+            s.ifEmpty { raw }
+        }
+    }
+}
+
+/** A song's name as it is shown (see [TitleStyle]). */
+fun shownTitle(raw: String): String = if (TitleStyle.hide) TitleStyle.strip(raw) else raw
+
 /** "Artist - Title" in a song's name: the two parts, or null when the part after the dash is not a title ("Song - Remastered 2011"). */
 fun splitArtistTitle(name: String): Pair<String, String>? {
     val i = name.indexOf(" - ").takeIf { it > 0 } ?: name.indexOf(" – ").takeIf { it > 0 } ?: return null

@@ -366,6 +366,23 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("TC mini: the everyday e-Devlet pages, light and quick (unofficial).", "TC mini: günlük e-Devlet sayfaları, hafif ve hızlı (resmî değildir)."),
         tr("A: One UI tweaks for display, sound, side key, volume panel, routines and Good Lock, with root and LSPosed (not in Pulse Mini).", "A: ekran, ses, yan tuş, ses paneli, rutinler ve Good Lock için One UI ince ayarları; root ve LSPosed ile (Pulse Mini'de yok)."),
     )),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("The player closes without a gap: the small player bar already waits under the page.", "Oynatıcı boşluk olmadan kapanıyor: küçük oynatıcı çubuğu sayfanın altında hazır bekliyor."),
+        tr("Searching no longer stutters while you type.", "Arama yazarken artık takılmıyor."),
+        tr("Anything in brackets is left out of song names everywhere; the files stay as they are, and Settings > Look turns it off.", "Şarkı adlarındaki parantezler hiçbir yerde görünmüyor; dosyalar değişmiyor, Ayarlar > Görünüm'den kapatılabilir."),
+        tr("Lyrics notification: sung words turn bold in the one-line view too.", "Söz bildirimi: söylenen kelimeler tek satırlık görünümde de kalın."),
+        tr("The cover makes room for the keyboard, and lyrics cards take their colours from the cover.", "Kapak klavyeye yer açıyor; söz kartları renklerini kapaktan alıyor."),
+        tr("White noise plays from its own row and follows the Blended look.", "Beyaz gürültü kendi satırından çalıyor ve Blended görünüme uyuyor."),
+    )),
+    Triple("video", "YTXTube", listOf(
+        tr("Opens evenly quick each time; nothing heavy runs while you type or scroll.", "Her açılışta aynı hızda; yazarken ya da kaydırırken arkada ağır iş çalışmıyor."),
+    )),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("No longer slowed down by YTXTube.", "YTXTube artık klavyeyi yavaşlatmıyor."),
+    )),
+    Triple("record", tr("Screen recorder", "Ekran kaydı"), listOf(
+        tr("The chip beside the clock shows the length of the recording.", "Saatin yanındaki rozet kaydın süresini gösteriyor."),
+    )),
     Triple("bird", tr("Launcher", "Ana ekran"), listOf(
         tr("Kali: a bird on the desktop. Eight kinds, three sizes, its own songs; it sits on the dock and the icons, hops, eats and flies.", "Kali: masaüstünde bir kuş. Sekiz tür, üç boyut, kendi ötüşleri; dokta ve simgelerde oturur, zıplar, yem yer, uçar."),
         tr("Linux Mint and the other Linux desktops show the apps, files and links you add.", "Linux Mint ve diğer Linux masaüstleri eklediğin uygulama, dosya ve bağlantıları gösteriyor."),

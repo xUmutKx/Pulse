@@ -203,7 +203,7 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
             // the title and the artist at the bottom left, + on the right (green tick once liked)
             Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(title, color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(com.umutk.pulse.extras.music.shownTitle(title), color = white, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     if (artist.isNotEmpty()) Text(artist, color = white.copy(alpha = .7f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.clickable { MusicNav.artist = artist; page = 0; openLib() })
                 }
@@ -261,7 +261,7 @@ private fun SpotiMiniBar(title: String, artist: String, cover: ImageBitmap?, pla
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .1f))) { cover?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(com.umutk.pulse.extras.music.shownTitle(title), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (artist.isNotEmpty()) Text(artist, color = Color.White.copy(alpha = .7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Box(Modifier.size(40.dp).clip(CircleShape).clickable(onClick = onPlay), contentAlignment = Alignment.Center) { PIcon(if (playing) "pause" else "play", Color.White, 26.dp) }
@@ -334,7 +334,7 @@ private fun SpotiRow(t: Track, on: Boolean, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .08f))) { art?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-            Text(t.title ?: t.path.substringAfterLast('/'), color = if (on) SpotiGreen else Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(com.umutk.pulse.extras.music.shownTitle(t.title ?: t.path.substringAfterLast('/')), color = if (on) SpotiGreen else Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(t.artist.orEmpty(), color = Color.White.copy(alpha = .65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
