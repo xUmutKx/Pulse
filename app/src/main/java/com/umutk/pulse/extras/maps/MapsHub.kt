@@ -1187,12 +1187,6 @@ private fun MapsHubBody(back: () -> Unit) {
                 if ("layers" !in hiddenBtns) Mini(false, { tools = false; panel = "layers"; reloadSaved() }) { PIcon("layers", ink, 20.dp) }
                 if ("rail" !in hiddenBtns) Mini(rail, { rail = !rail; save() }) { MapGlyph("rail", if (rail) T.accent else ink, 20.dp) }
                 if ("3d" !in hiddenBtns) Mini(threeD, { threeD = !threeD; save() }) { MapGlyph("cube", if (threeD) T.accent else ink, 20.dp) }
-                // the street as it looks from the ground, where the map is (or the chosen place): Google Maps' own Street View
-                if ("street" !in hiddenBtns) Mini(street != null, {
-                    val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
-                    tools = false
-                    if (street != null) street = null else if (t != null) street = t
-                }) { MapGlyph("street", if (street != null) T.accent else ink, 20.dp) }
                 // a building's own inside, a doll's-house plan over the map, chosen by the place or the middle of the screen
                 if ("interior" !in hiddenBtns) Mini(interiorAt != null, {
                     val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
@@ -1204,6 +1198,9 @@ private fun MapsHubBody(back: () -> Unit) {
             Box(Modifier.align(Alignment.End).size(40.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
                 if (tools) PIcon("close", com.umutk.pulse.onAccent(T.accent), 18.dp) else MapGlyph("stack", ink, 20.dp)
             }
+            // the little person: picked up and dropped on a street it opens the street there; a tap opens it where the map is
+            if ("street" !in hiddenBtns) MapStreet.Person(glass, shape, ink, map, drop = { street = it }) {
+                val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }; tools = false; if (t != null) street = t }
             // the lines and buses: their own button again, as before
             if ("bus" !in hiddenBtns) Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
                 .clickable { showBus = !showBus; tools = false }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
@@ -1488,7 +1485,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
-                    PlaceGoogle(p, ink)
+                    PlaceGoogle(p, ink) { street = p.lat to p.lon }
                     // pictures taken at the place (Wikimedia Commons, by location)
                     WikiPhotos(p)
                     // the Tekirdağ lines that stop here; a tap draws that line with its buses
@@ -1810,6 +1807,7 @@ private fun MapsHubBody(back: () -> Unit) {
             visible = place == null && route == null && !showBus, modifier = Modifier.align(Alignment.BottomCenter), onList = { pharms = it },
             open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
         if (showBus) TransitSheet(map, style, amoled, me?.let { it.latitude to it.longitude }, Modifier.align(Alignment.BottomCenter)) { showBus = false }
+        MapStreet.Carried(map)
         street?.let { at -> MapStreet.View(at) { street = null } }
         interiorAt?.let { at -> MapInterior.View(at) { interiorAt = null } }
     }
@@ -1974,6 +1972,14 @@ private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
 private fun PlaceRating(p: Place, ink: Color) {
     var det by remember(p) { mutableStateOf<MapProviders.Details?>(null) }
     LaunchedEffect(p) { det = MapProviders.details(p) ?: MapGoogleFree.details(p) }
+    val g = MapGoogleWeb.of(p)
+    if (g != null && g.rating > 0) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("%.1f ".format(g.rating), color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); MapGoogleWeb.Stars(g.rating)
+            if (g.count > 0) Text("  (%,d)".format(g.count), color = ink.copy(alpha = .75f), fontSize = 12.sp)
+        }
+        return
+    }
     val d = det ?: return
     if (d.rating <= 0) return
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1987,7 +1993,9 @@ private fun PlaceRating(p: Place, ink: Color) {
 
 /** The place's Google side: stars and status, photos (a tap shows them large), reviews (all on a tap), hours, menu and the Google Maps page. */
 @Composable
-private fun PlaceGoogle(p: Place, ink: Color) {
+private fun PlaceGoogle(p: Place, ink: Color, street: () -> Unit) {
+    MapGoogleWeb.Reader(p)
+    MapGoogleWeb.of(p)?.let { g -> MapGoogleWeb.Card(p, g, ink, street); return }
     val ctx = androidx.compose.ui.platform.LocalContext.current
     var det by remember(p) { mutableStateOf<MapProviders.Details?>(null) }
     LaunchedEffect(p) { det = MapProviders.details(p) ?: MapGoogleFree.details(p) }
