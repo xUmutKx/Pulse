@@ -78,6 +78,7 @@ class ScreenRecActivity : ComponentActivity() {
     }
 
     private fun askConsent() {
+        if (com.umutk.pulse.BuildConfig.FLAVOR_ai == "mini") { android.widget.Toast.makeText(this, com.umutk.pulse.tr("Screen capture is not in Pulse Mini", "Ekran yakalama Pulse Mini'de yok"), android.widget.Toast.LENGTH_LONG).show(); finish(); return }
         consent.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
     }
 

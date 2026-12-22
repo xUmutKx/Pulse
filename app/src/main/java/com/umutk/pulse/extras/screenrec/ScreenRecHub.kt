@@ -284,6 +284,7 @@ private fun begin(ctx: Context, mic: ActivityResultLauncher<String>, consent: Ac
 }
 
 private fun askConsent(ctx: Context, consent: ActivityResultLauncher<Intent>) {
+    if (com.umutk.pulse.BuildConfig.FLAVOR_ai == "mini") { android.widget.Toast.makeText(ctx, com.umutk.pulse.tr("Screen capture is not in Pulse Mini", "Ekran yakalama Pulse Mini'de yok"), android.widget.Toast.LENGTH_LONG).show(); return }
     consent.launch(ctx.getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
 }
 
