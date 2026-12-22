@@ -46,8 +46,9 @@ object MapProps {
         // the pools of light lie on the street under the buildings' level: a building in front hides them (they showed through the
         // walls and over the roofs before, as loose yellow blobs)
         if (s.getLayer("pulse-lamp-light") == null) CircleLayer("pulse-lamp-light", LIGHT_SRC).withProperties(
-            PropertyFactory.circleColor("#FFD27A"), PropertyFactory.circleBlur(1f),
-            PropertyFactory.circleOpacity(if (night) 0.55f else 0f), PropertyFactory.circlePitchAlignment("map"),
+            // the warm, saturated amber of a sodium street lamp (the usual light of a Turkish street at night), brighter than before
+            PropertyFactory.circleColor("#FFB347"), PropertyFactory.circleBlur(1f),
+            PropertyFactory.circleOpacity(if (night) 0.68f else 0f), PropertyFactory.circlePitchAlignment("map"),
             PropertyFactory.circleRadius(Expression.interpolate(Expression.exponential(2), Expression.zoom(),
                 Expression.stop(16, 4), Expression.stop(20, 60)))).let { l ->
             val under = s.layers.firstOrNull { it is FillExtrusionLayer }?.id
@@ -123,7 +124,9 @@ object MapProps {
         var lamps = 0; var trees = 0
         val pole = if (night) "#8A8D93" else "#5B6066"   // a pole you can see at night too (only the lamp heads showed, floating)
         val segs = ArrayList<DoubleArray>()   // street pieces (lon, lat, lon, lat, half width) for the terraces to face
-        val head = if (night) "#FFE3A3" else "#C9CDD2"
+        val head = if (night) "#FFC24D" else "#C9CDD2"   // a more saturated amber: more visible, closer to a real sodium lamp
+        // the small shop signs that line a Turkish shopping street: a backlit board in a few local colours (bakkal/eczane/banka style)
+        val signPalette = listOf(0xC8372D to 0xFFFFFF, 0x2E8B57 to 0xFFFFFF, 0x1F5FA8 to 0xFFE9A8, 0xE0A030 to 0x3A2A10, 0xB03060 to 0xFFF4E0)
 
         fun box(lon: Double, lat: Double, w: Double, d: Double, rot: Double, b: Double, h: Double, c: String) {
             val ring = JSONArray()
@@ -149,6 +152,16 @@ object MapProps {
             disc(lon, lat, 0.35, 0.0, 2.6 * big, if (night) "#2A1E14" else "#6B4A2E")
             disc(lon, lat, 2.4 * big, 2.2 * big, 7.5 * big, crown)
             disc(lon, lat, 1.5 * big, 7.5 * big, 9.2 * big, crown)
+        }
+        fun sign(lon: Double, lat: Double, rot: Double, seed: Int) {
+            if (!inside(lon, lat) || inWater(lon, lat) || !fresh(lon, lat)) return
+            val (base, glow) = signPalette[((seed % signPalette.size) + signPalette.size) % signPalette.size]
+            val board = String.format("#%06X", 0xFFFFFF and base)
+            val lit = if (night) String.format("#%06X", 0xFFFFFF and glow) else board
+            // a pole and, up on it, a lit shop sign of the kind a small Turkish street has every few doors
+            box(lon, lat, 0.12, 0.12, rot, 0.0, 2.6, pole)
+            box(lon, lat, 1.6, 0.18, rot, 2.5, 3.3, board)
+            box(lon, lat, 1.3, 0.1, rot, 2.65, 3.15, lit)
         }
 
         // where people walk: footways and squares down the middle, streets on the pavement beside them
@@ -217,6 +230,11 @@ object MapProps {
                             // trees on the other side, between the lamps
                             val tx = px + dx * 8 / len / mx - nx * (half + 1.5) * side / mx; val ty = py + dy * 8 / len / my - ny * (half + 1.5) * side / my
                             tree(tx, ty, (abs(tx * 1e5).toInt() + abs(ty * 1e5).toInt()))
+                        }
+                        if (cls == "tertiary" || cls == "secondary") {
+                            // a shop sign now and then, a bit further out than the lamp, where a shopfront would stand
+                            val h2 = (abs(px * 1e5).toInt() xor abs(py * 1e5).toInt() * 7)
+                            if (((h2 % 5) + 5) % 5 == 1) { val sx = px + nx * (half + 2.4) * side / mx; val sy = py + ny * (half + 2.4) * side / my; sign(sx, sy, rot, h2) }
                         }
                         side = -side; t += 35.0
                     }

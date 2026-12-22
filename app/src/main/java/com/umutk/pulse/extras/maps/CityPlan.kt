@@ -175,7 +175,8 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             var sum = 0.0; val near = ArrayList<Double>()
             for (i in -1..1) for (j in -1..1) { sum += built[k(b.cx, b.cy, 100.0, i, j)] ?: 0.0; tall[k(b.cx, b.cy, 300.0, i, j)]?.let { near += it } }
             val share = sum / 90000.0
-            val small = b.area < 45 || minOf(b.len, b.wid) < 6.0
+            // a narrow building squeezed against its neighbours (a common sight on an old street) keeps its plain walls rather than a cramped model
+            val small = b.area < 45 || minOf(b.len, b.wid) < 6.0 || (b.touch != 0 && minOf(b.len, b.wid) < 7.5)
             val alone = b.touch == 0 && share < .16
             val house = alone && !small && b.area < 230 && b.h0 <= 8.5 && b.len / b.wid < 2.6
             if (!b.known) b.h = when {
@@ -255,6 +256,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             }
             val front = if (turn % 2 == 0) b.len else b.wid; val deep = if (turn % 2 == 0) b.wid else b.len
             val left = b.touch and (1 shl ((turn + 3) % 4)) != 0; val right = b.touch and (1 shl ((turn + 1) % 4)) != 0
+            val back = b.touch and (1 shl ((turn + 2) % 4)) != 0
             val kind = when {
                 b.kind != "flat" -> b.kind
                 (left || right) && front < 13.5 -> "row"
@@ -267,7 +269,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             val doors = if (front > ideal * 1.55) (front / ideal).roundToInt().coerceIn(1, 6) else 1
             val m = choose(b, kind, stock, own(kind), doors > 1) ?: continue
             b.taken = true; models++
-            val tint = .95 + (b.hash / 31 % 12) / 100.0; val lit = b.hash / 13 % 100 < 55
+            val tint = .95 + (b.hash / 31 % 12) / 100.0; val lit = b.hash / 13 % 100 < 58
             val uc = (b.u0 + b.u1) / 2; val vc = (b.v0 + b.v1) / 2; val w = front / doors
             for (sh in Map3d.shapes(m.at(b.dist), w, deep, b.h, tiers = if (b.dist < 90) 6 else 4, round = if (b.dist < 90) 14 else 8)) {
                 val c = tone(sh.color, tint, lit)
@@ -275,7 +277,9 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
                     val off = (k - (doors - 1) / 2.0) * w
                     open(sh.b, sh.h, c)
                     for (i in 0..sh.pts.size) {
-                        val p = sh.pts[i % sh.pts.size]; val x = p.first + off; val y = p.second
+                        val p = sh.pts[i % sh.pts.size]; var x = p.first + off; var y = p.second
+                        // a saçak, balcony or roof edge that would reach past a touching side is cut at that side, so it never pokes into the neighbour
+                        if (left) x = maxOf(x, -front / 2); if (right) x = minOf(x, front / 2); if (back) y = minOf(y, deep / 2)
                         val (u, v) = when (turn) { 0 -> x to y; 1 -> -y to x; 2 -> -x to -y; else -> y to -x }
                         point(b.x(uc + u, vc + v), b.y(uc + u, vc + v), i == 0)
                     }
@@ -296,7 +300,8 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255
         if (!night) return rgb(r * tint, g * tint, b * tint)
         val glass = b > r + 14 && r + g + b < 480 && b >= g
-        if (glass) return if (lit) 0xC39A55 else 0x1B2430
+        // lit windows stand out more clearly at night, a dark one stays properly dark beside them
+        if (glass) return if (lit) 0xFFC25A else 0x141B24
         return rgb(r * .5 * tint, g * .5 * tint, b * .52 * tint)
     }
     private fun rgb(r: Double, g: Double, b: Double) = (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
@@ -316,7 +321,48 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             walls.append(",\"w\":").append(w)
             if (patterns) walls.append(",\"p\":\"pv").append(w).append('_').append(minOf(f, fronts - 1)).append(if (night) "_n" else "").append('"')
             walls.append("},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":["); ring(walls, b.pts); b.holes.forEach { walls.append(','); ring(walls, it) }; walls.append("]}}")
-            if (b.kind != "big") slab(b, b.h + .02, b.h + .4 + b.hash % 9 * .03, day((if (b.h < 14) ROOFS_LOW else ROOFS_HIGH)[(q + b.hash % 3) % 8]))
+            if (b.kind != "big") { slab(b, b.h + .02, b.h + .4 + b.hash % 9 * .03, day((if (b.h < 14) ROOFS_LOW else ROOFS_HIGH)[(q + b.hash % 3) % 8])); roofBits(b) }
+        }
+    }
+
+    /** A flat roof is rarely bare in a Turkish street: a chimney, a shed, a satellite dish, a terrace rail or washing on a line. One in three roofs stays plain. */
+    private fun roofBits(b: CityBuilding) {
+        if (b.holy || b.len < 5 || b.wid < 5) return
+        val z = b.h
+        fun at(u: Double, v: Double): DoubleArray = doubleArrayOf(b.x(u, v), b.y(u, v))
+        fun box(u0: Double, u1: Double, v0: Double, v1: Double, lo: Double, hi: Double, c: Int) {
+            val a = at(u0, v0); val e = at(u1, v0); val f = at(u1, v1); val g = at(u0, v1)
+            quad(a[0], a[1], e[0], e[1], f[0], f[1], g[0], g[1], z + lo, z + hi, day(c))
+        }
+        fun disc(u: Double, v: Double, r: Double, lo: Double, hi: Double, c: Int) { val p = at(u, v); round(p[0], p[1], r, z + lo, z + hi, day(c), 10) }
+        val cu = (b.u0 + b.u1) / 2; val cv = (b.v0 + b.v1) / 2
+        val cornerU = if (b.hash % 2 == 0) b.u0 + .9 else b.u1 - .9; val cornerV = if ((b.hash / 2) % 2 == 0) b.v0 + .9 else b.v1 - .9
+        val away = if (cornerU > cu) -1.6 else 1.6
+        when ((b.hash / 17) % 9) {
+            0 -> { // a brick chimney with its cap (baca)
+                box(cornerU - .35, cornerU + .35, cornerV - .35, cornerV + .35, 0.0, 1.1, 0xA2563A); box(cornerU - .45, cornerU + .45, cornerV - .45, cornerV + .45, 1.1, 1.2, 0x5A5A5A)
+            }
+            1 -> { // a small storage shed (depo)
+                box(cornerU - .9, cornerU + .9, cornerV - .7, cornerV + .7, 0.0, 1.5, 0xC8C2B4); box(cornerU - .95, cornerU + .95, cornerV - .75, cornerV + .75, 1.5, 1.65, 0x8A8378)
+            }
+            2 -> { // a satellite dish on its pole (çanak anten), the roof's usual decoration
+                box(cornerU - .06, cornerU + .06, cornerV - .06, cornerV + .06, 0.0, 1.3, 0x6A6A6A); disc(cornerU + away * .25, cornerV, .45, 1.0, 1.08, 0xDADADA)
+            }
+            3 -> { // a terrace with a low rail (teras)
+                box(cu - 2.4, cu + 2.4, cv - 1.6, cv - 1.5, 0.0, .9, 0xB8B2A4); box(cu - 2.4, cu + 2.4, cv + 1.5, cv + 1.6, 0.0, .9, 0xB8B2A4)
+                box(cu - 2.5, cu - 2.4, cv - 1.6, cv + 1.6, 0.0, .9, 0xB8B2A4); box(cu + 2.4, cu + 2.5, cv - 1.6, cv + 1.6, 0.0, .9, 0xB8B2A4)
+            }
+            4 -> { // washing on a line (çamaşır ipi), two posts and a few coloured pieces
+                box(cornerU - 1.6, cornerU - 1.5, cornerV - .06, cornerV + .06, 0.0, 1.5, 0x8A8378); box(cornerU + 1.5, cornerU + 1.6, cornerV - .06, cornerV + .06, 0.0, 1.5, 0x8A8378)
+                box(cornerU - 1.5, cornerU + 1.5, cornerV - .03, cornerV + .03, 1.45, 1.5, 0x5A5A5A)
+                val tones = intArrayOf(0xE8E4DA, 0xCB5A4A, 0x4C7FB0, 0xE8D15A)
+                for (i in 0 until 3) { val u = cornerU - 1.0 + i * 1.0; box(u - .32, u + .32, cornerV - .04, cornerV + .04, .75, 1.42, tones[(b.hash + i) % tones.size]) }
+            }
+            5 -> { // a chimney and a dish together, the busiest roofs
+                box(cornerU - .35, cornerU + .35, cornerV - .35, cornerV + .35, 0.0, 1.1, 0xA2563A); disc(cornerU + away, cornerV, .45, .95, 1.03, 0xDADADA)
+            }
+            6, 7 -> {} // a bare roof, still the most common
+            else -> {}
         }
     }
 
@@ -453,10 +499,17 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         fun air(): Boolean { val o = On(spot(4.0, 4.0) ?: return false); o.box(-1.3, 1.3, -.9, .9, 0.0, 1.5, 0xDDDFDC); o.disc(-.6, 0.0, .45, 1.5, 1.62, 0x4A4D52, 8); o.disc(.6, 0.0, .45, 1.5, 1.62, 0x4A4D52, 8); return true }
         fun pad(): Boolean { val o = On(spot(14.0, 14.0) ?: return false); o.disc(0.0, 0.0, 6.5, 0.0, .2, 0x3F444C, 18); o.disc(0.0, 0.0, 5.6, .2, .24, 0xF2C94C, 18); o.disc(0.0, 0.0, 5.2, .2, .27, 0x3F444C, 18); for (s in listOf(-1.0, 1.0)) o.box(s * 1.6 - .35, s * 1.6 + .35, -2.2, 2.2, .2, .32, 0xFFFFFF); o.box(-1.6, 1.6, -.35, .35, .2, .32, 0xFFFFFF); return true }
         // the large things first, in an order of this building's own
-        // most roofs are working roofs (skylights, panels, air conditioning); one in a dozen has a pitch, and so on
-        when (b.hash / 9 % 12) {
-            0 -> field(true) || field(false); 1 -> { parking(); if (b.area > 5000) parking() }; 2 -> { pool(); garden() }; 3 -> court()
-            4 -> { cafe(); garden() }; 5 -> if (b.h > 18) pad() else light(); 6 -> { garden(); garden() }; 7 -> { light(); cafe() }; else -> light()
+        // most roofs are working roofs (skylights, panels, air conditioning); a pitch is rare, so it stands out when it is there
+        when (b.hash / 9 % 40) {
+            0 -> field(true) || field(false)
+            in 1..5 -> { parking(); if (b.area > 5000) parking() }
+            in 6..10 -> { pool(); garden() }
+            in 11..14 -> court()
+            in 15..19 -> { cafe(); garden() }
+            in 20..24 -> if (b.h > 18) pad() else light()
+            in 25..30 -> { garden(); garden() }
+            in 31..35 -> { light(); cafe() }
+            else -> light()
         }
         if (b.area > 3500) { light(); panels(); if (b.hash % 3 == 0) garden() }
         if (b.area > 9000) { light(); parking(); if (b.hash % 2 == 0) cafe() }
