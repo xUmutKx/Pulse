@@ -38,6 +38,7 @@ object FilePreviews {
     private const val PX = 400
     private val mem = object : LruCache<String, Bitmap>(32 shl 20) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
     private val miss = HashSet<String>()
+    fun trim() { mem.evictAll() }
     @OptIn(ExperimentalCoroutinesApi::class) private val io: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(2)
 
     val OFFICE = setOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "dotx", "docm", "xlsm", "pptm", "potx", "ppsx")

@@ -143,6 +143,7 @@ object AppLock {
     fun setLocked(c: Context, pkg: String, on: Boolean) {
         locked = if (on) locked + pkg else locked - pkg
         save(c)
+        if (on) ServiceJanitor.wake(c.applicationContext, "com.umutk.pulse.applock.LockService")
     }
 
     fun setGrace(c: Context, min: Int) { graceMin = min; save(c) }

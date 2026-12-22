@@ -32,6 +32,8 @@ object ServiceJanitor {
         Svc("com.umutk.pulse.features.CoverAccessibilityService", "Screen covers", ::coverNeeded, { CoverAccessibilityService.instance }),
         // Panels takes over the gesture bar and the edge panels when One UI Home is gone: the night sweep must not stop it, or the phone wakes with no navigation
         Svc("com.umutk.pulse.extras.panels.PanelsService", "Panels", { com.umutk.pulse.extras.panels.PanelsCfg.load(it); com.umutk.pulse.extras.panels.PanelsCfg.enabled }, { com.umutk.pulse.extras.panels.PanelsService.instance }, night = false),
+        // App Lock with no locked app: stopped only where it can be put back without asking (root / Shizuku), and never for the night
+        Svc("com.umutk.pulse.applock.LockService", "App Lock", { AppLock.load(it); AppLock.locked.isNotEmpty() || (com.umutk.pulse.Shell.root != true && !com.umutk.pulse.Shell.shizukuOk()) }, { com.umutk.pulse.applock.LockService.instance }, night = false),
     )
 
     private fun sp(c: Context) = c.getSharedPreferences("svc_janitor", Context.MODE_PRIVATE)

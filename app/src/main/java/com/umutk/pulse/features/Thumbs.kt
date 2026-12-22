@@ -29,6 +29,8 @@ object Thumbs {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
 
+    fun trim() { mem.evictAll() }
+
     // a few decodes at a time, so a folder like DCIM/Camera does not swamp the IO pool
     @OptIn(ExperimentalCoroutinesApi::class)
     private val io = Dispatchers.IO.limitedParallelism(4)

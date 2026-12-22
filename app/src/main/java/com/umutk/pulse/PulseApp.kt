@@ -193,6 +193,11 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             if (loaderMade) runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
             com.umutk.pulse.extras.music.trimArtCache()
             com.umutk.pulse.extras.video.trimVideoThumbs()
+            com.umutk.pulse.features.Thumbs.trim()
+            com.umutk.pulse.features.FilePreviews.trim()
+            com.umutk.pulse.features.WallThumbs.trim()
+            ImgThumbs.trim()
+            MsgPics.cache.evictAll()
         }
     }
 }
