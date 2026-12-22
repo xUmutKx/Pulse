@@ -14,6 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.draw.clip
@@ -86,7 +87,7 @@ internal object TermSession {
     }
 
     @Synchronized fun start(home: String, root: Boolean, shizuku: Boolean = false) {
-        stop(); asRoot = root && !shizuku; asShizuku = shizuku; asTermux = false; cwd = home
+        stop(); asRoot = root && !shizuku; asShizuku = shizuku; asTermux = false; cwd = home; homeDir = home
         val env = envFor(home)
         // shortcut: no pty, so full-screen programs (vim, top) and Ctrl-C of the shell itself are unsupported
         val p = try {
@@ -104,6 +105,7 @@ internal object TermSession {
             append("\n[shell closed]\n")
         }.start()
         send("cd \"$home\"", echo = false)
+        send("ls --color=always / >/dev/null 2>&1 && PULSE_LS=--color=always; echo a | grep --color=always a >/dev/null 2>&1 && PULSE_GREP=--color=always", echo = false)
         // the Termux packages installed with Pulse's pkg: their commands (aliases through the system linker)
         send("[ -f \"$home/.pkg_env.sh\" ] && . \"$home/.pkg_env.sh\"", echo = false)
         // busybox set up for the root / Shizuku shell: its commands are on the PATH again
@@ -114,21 +116,46 @@ internal object TermSession {
         lastActive = android.os.SystemClock.elapsedRealtime()
         var t = text + s
         while (true) { val m = mark.find(t) ?: break; cwd = m.groupValues[1]; t = t.removeRange(m.range) }
-        if (t.length > 60000) t = t.takeLast(40000)
+        if (t.length > CAP) t = t.takeLast(CAP * 2 / 3).substringAfter('\n')
         text = t
     }
+    /** The prompt of the terminal's look with the command after it, in that look's colours: Kali's two lines, user@host on the other Linux looks. */
+    fun echo(c: String) {
+        val d = termDistro()
+        val dir = shortCwd(cwd, homeDir)
+        val e = "\u001B["
+        text += when {
+            d == "kali" -> { val line = if (asRoot) "94" else "32"; "$e${line}m┌──($e${if (asRoot) "1;91" else "1;94"}m${if (asRoot) "root" else "kali"}@kali$e" + "0;${line}m)-[$e" + "0;1m$dir$e" + "0;${line}m]\n└─$e${if (asRoot) "91" else "94"}m${if (asRoot) "#" else "$"}$e" + "0m $c\n" }
+            d != null -> "$e" + "1;32m${if (asRoot) "root@" + termHost(d).substringAfter('@') else termHost(d)}$e" + "0m:$e" + "1;34m$dir$e" + "0m${if (asRoot) "#" else "$"} $c\n"
+            else -> "$ $c\n"
+        }
+    }
+    private var homeDir = ""
+
+    /** `ls` and `grep` typed on their own are asked for their colours: the shell has no terminal device here, so they would print plain text (the only terminal a 32-bit phone has). */
+    private fun coloured(c: String): String = when {
+        asTermux || c.any { it in "|<>;&`$()" } -> c
+        c == "ls" || c.startsWith("ls ") -> "ls \$PULSE_LS" + c.removePrefix("ls")
+        c.startsWith("grep ") -> "grep \$PULSE_GREP" + c.removePrefix("grep")
+        else -> c
+    }
+
     /** Output of a command run beside the shell (through Shizuku or root), added to the screen. */
     fun appendOut(s: String) { append(if (s.endsWith("\n") || s.isEmpty()) s else s + "\n") }
 
     /** Text shown: anything after an unfinished cwd marker is held back. */
     // (at most the last 60 000 characters: a long output laid out whole went past what one text can measure with a large font or display size, and stopped scrolling)
-    val shown get() = text.substringBefore('\u0001').let { if (it.length > 60_000) it.takeLast(60_000).substringAfter('\n') else it }
+    val shown get() = text.substringBefore('\u0001').let { if (it.length > CAP) it.takeLast(CAP).substringAfter('\n') else it }
+
+    /** How much of the output is kept: a third on a 32-bit phone or one with little memory, where laying out a long text again at every line made the terminal crawl. */
+    private val CAP: Int by lazy { if (com.umutk.pulse.BuildConfig.ABI32 || !is64() || Runtime.getRuntime().maxMemory() < 200L * 1024 * 1024) 20_000 else 60_000 }
+    private fun is64() = android.os.Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit()
 
     @Synchronized fun send(c: String, echo: Boolean = true) {
         lastActive = android.os.SystemClock.elapsedRealtime()
         val p = proc ?: return
-        if (echo) text += "$ $c\n"
-        Thread { runCatching { p.outputStream.apply { write("$c\nprintf '\\001%s\\001\\n' \"\$PWD\"\n".toByteArray()); flush() } } }.start()
+        if (echo) this.echo(c)
+        Thread { runCatching { p.outputStream.apply { write("${coloured(c)}\nprintf '\\001%s\\001\\n' \"\$PWD\"\n".toByteArray()); flush() } } }.start()
     }
     /** Ctrl-C: interrupt the shell's running children. */
     fun interrupt() {
@@ -163,10 +190,10 @@ internal object TermTools {
     fun handle(c: String, home: String): Boolean {
         val tokens = Regex("\\S+").findAll(c).toList()
         val first = tokens.firstOrNull()?.value ?: return false
-        if (first == "shizuku") { TermSession.text += "$ $c\n"; openShizukuShell(home); return true }
-        if (first == "adb") { TermSession.text += "$ $c\n"; adb(c, tokens.map { it.value }, tokens.map { it.range }, { TermSession.appendOut(it) }, ::runAsync) { openShizukuShell(home) }; return true }
+        if (first == "shizuku") { TermSession.echo(c); openShizukuShell(home); return true }
+        if (first == "adb") { TermSession.echo(c); adb(c, tokens.map { it.value }, tokens.map { it.range }, { TermSession.appendOut(it) }, ::runAsync) { openShizukuShell(home) }; return true }
         if (first in TOOLS && !TermSession.asShizuku && !TermSession.asRoot && com.umutk.pulse.Shell.shizukuOk()) {
-            TermSession.text += "$ $c\n"; runAsync(c); return true
+            TermSession.echo(c); runAsync(c); return true
         }
         return false
     }
@@ -219,6 +246,15 @@ internal object TermTools {
 private val ANSI16 = listOf(0xFF2E3436, 0xFFCC0000, 0xFF4E9A06, 0xFFC4A000, 0xFF3465A4, 0xFF75507B, 0xFF06989A, 0xFFD3D7CF,
     0xFF555753, 0xFFEF2929, 0xFF8AE234, 0xFFFCE94F, 0xFF729FCF, 0xFFAD7FA8, 0xFF34E2E2, 0xFFEEEEEC).map { Color(it) }
 
+/** Codes that are not colours and would show as rubbish: window titles, character sets, keypad modes; a line rewritten in place (a progress bar) shows as it ended. */
+private val OSC = Regex("\u001B\\][^\u0007\u001B]*(\u0007|\u001B\\\\)?|\u001B[()*+][A-Za-z0-9]|\u001B[=>78cDEHMNOZ]|\u0007")
+private fun plainCodes(s: String): String {
+    var t = if ('\u001B' in s || '\u0007' in s) s.replace(OSC, "") else s
+    if ('\r' in t) t = t.replace("\r\n", "\n").let { x -> if ('\r' in x) x.split('\n').joinToString("\n") { l -> l.trimEnd('\r').substringAfterLast('\r') } else x }
+    return t
+}
+private val SHELL_ERROR = Regex("(?m)^(?:/system/bin/)?(?:sh|su|ls|cat|cd|rm|cp|mv|mkdir|grep|chmod|find|ping|bash)(?:\\[\\d+\\]|: <stdin>\\[\\d+\\])?: .+$")
+
 private fun cube6(x: Int): Int = if (x == 0) 0 else 55 + x * 40
 
 /** The colour of a 256-colour code: 0-15 the ANSI colours, 16-231 the 6x6x6 cube, 232-255 the greys. */
@@ -230,37 +266,52 @@ internal fun ansi256Color(n: Int): Color = when {
     else -> ANSI16[7]
 }
 
-/** The output with its colour codes (ESC [ ... m: the 16 colours, bold, reset, and 38;2;r;g;b) drawn as colours; any other escape code is dropped. */
-private fun ansi(src: String, base: Color): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
-    var color = base; var bold = false
+/** The output with its colour codes (ESC [ ... m: the 16 colours of [pal], 256 and true colour, backgrounds, bold, underline, reverse, reset); any other escape code is dropped. */
+private fun ansi(src0: String, base: Color, pal: List<Color>, bg: Color): androidx.compose.ui.text.AnnotatedString = androidx.compose.ui.text.buildAnnotatedString {
+    val src = plainCodes(src0)
+    var color: Color? = null; var back: Color? = null; var bold = false; var under = false; var rev = false
     var i = 0
-    val esc = Regex("\u001B\\[([0-9;]*)([A-Za-z])")
+    fun c256(n: Int) = if (n in 0..15) pal[n] else ansi256Color(n)
+    val esc = Regex("\u001B\\[([0-9;:?]*)([A-Za-z@])")
     while (i < src.length) {
         val m = esc.find(src, i)
         val end = m?.range?.first ?: src.length
         if (end > i) {
-            val st = androidx.compose.ui.text.SpanStyle(color = color, fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Bold else null)
+            // a dark colour on a dark page (the scheme's black) is lifted, so no text is invisible
+            val ink = (color ?: base).let { c -> if (back == null && !rev && kotlin.math.abs(c.luminance() - bg.luminance()) < .03f) Color(0xFF6B7280) else c }
+            val st = androidx.compose.ui.text.SpanStyle(color = if (rev) (back ?: bg) else ink, background = if (rev) (color ?: base) else back ?: Color.Unspecified,
+                fontWeight = if (bold) androidx.compose.ui.text.font.FontWeight.Bold else null, textDecoration = if (under) androidx.compose.ui.text.style.TextDecoration.Underline else null)
+            val from = length
             pushStyle(st); append(src.substring(i, end)); pop()
+            // what the shell itself complains about is red
+            if (color == null && !rev) SHELL_ERROR.findAll(src.substring(i, end)).forEach { addStyle(androidx.compose.ui.text.SpanStyle(color = pal[9]), from + it.range.first, from + it.range.last + 1) }
         }
         if (m == null) break
         if (m.groupValues[2] == "m") {
-            val ps = m.groupValues[1].split(';').mapNotNull { it.toIntOrNull() }.ifEmpty { listOf(0) }
+            // an empty number is 0, as in "ESC[;1m"
+            val ps = m.groupValues[1].split(';', ':').map { it.toIntOrNull() ?: 0 }.ifEmpty { listOf(0) }
             var k = 0
             while (k < ps.size) {
                 val c = ps[k]
                 when {
-                    c == 0 -> { color = base; bold = false }
+                    c == 0 -> { color = null; back = null; bold = false; under = false; rev = false }
                     c == 1 -> bold = true
-                    c in 30..37 -> color = ANSI16[c - 30]
-                    c in 90..97 -> color = ANSI16[c - 90 + 8]
-                    c == 39 -> color = base
+                    c == 4 -> under = true
+                    c == 7 -> rev = true
                     c == 22 -> bold = false
+                    c == 24 -> under = false
+                    c == 27 -> rev = false
+                    c in 30..37 -> color = pal[c - 30]
+                    c in 90..97 -> color = pal[c - 90 + 8]
+                    c == 39 -> color = null
+                    c in 40..47 -> back = pal[c - 40]
+                    c in 100..107 -> back = pal[c - 100 + 8]
+                    c == 49 -> back = null
                     // 256-colour code (38;5;n): what Pulse's own neofetch and most programs print on phones with no true colour (32-bit ARM, old Android)
-                    c == 38 && ps.getOrNull(k + 1) == 5 && k + 2 < ps.size -> { color = ansi256Color(ps[k + 2]); k += 2 }
-                    c == 38 && ps.getOrNull(k + 1) == 2 && k + 4 < ps.size -> { color = Color(ps[k + 2].coerceIn(0, 255), ps[k + 3].coerceIn(0, 255), ps[k + 4].coerceIn(0, 255)); k += 4 }
-                    // a background code is skipped with its own numbers (they must not be read as colours)
-                    c == 48 && ps.getOrNull(k + 1) == 5 -> k += 2
-                    c == 48 && ps.getOrNull(k + 1) == 2 -> k += 4
+                    (c == 38 || c == 48) && ps.getOrNull(k + 1) == 5 && k + 2 < ps.size -> { if (c == 38) color = c256(ps[k + 2]) else back = c256(ps[k + 2]); k += 2 }
+                    (c == 38 || c == 48) && ps.getOrNull(k + 1) == 2 && k + 4 < ps.size -> {
+                        val x = Color(ps[k + 2].coerceIn(0, 255), ps[k + 3].coerceIn(0, 255), ps[k + 4].coerceIn(0, 255)); if (c == 38) color = x else back = x; k += 4
+                    }
                 }
                 k++
             }
@@ -282,9 +333,6 @@ private fun termDistro(): String? = com.umutk.pulse.extras.launcher.LauncherPref
 
 /** user@host of the distribution's default terminal. */
 private fun termHost(d: String) = when (d) { "kali" -> "kali@kali"; "debian" -> "user@debian"; "ubuntu" -> "user@ubuntu"; else -> "user@mint" }
-
-/** The terminal's own background in each distribution's dark theme (Ubuntu's is aubergine). */
-private fun termBg(d: String) = when (d) { "kali" -> Color(0xFF15181E); "debian" -> if (com.umutk.pulse.extras.launcher.debGnome()) Color(0xFF1D1D20) else Color(0xFF1E2430); "ubuntu" -> Color(0xFF300A24); else -> Color(0xFF1E1E1E) }
 
 /** The cwd as the prompt shows it: the home folder as ~. */
 private fun shortCwd(cwd: String, home: String) = if (home.isNotEmpty() && cwd.startsWith(home)) "~" + cwd.removePrefix(home) else cwd.ifEmpty { "~" }
@@ -338,10 +386,14 @@ private fun ClassicTerminalPage(windows: Boolean) {
     var follow by remember { mutableStateOf(true) }
     LaunchedEffect(scroll.value, scroll.maxValue, scroll.isScrollInProgress) { if (scroll.isScrollInProgress) follow = scroll.value >= scroll.maxValue - 24 }
     LaunchedEffect(TermSession.text.length, scroll.maxValue) { if (follow) scroll.scrollTo(scroll.maxValue) }
-    val fg = Color(0xFFE6E6E6); val green = Color(0xFF3DDC84)
+    // the colours of the terminal's look, the same schemes as the real terminal's (Kali: its own palette on black)
+    val tp = remember { ctx.getSharedPreferences("terminal", android.content.Context.MODE_PRIVATE) }
+    val (schemeInts, bgInt) = remember(windows, termDistro()) { PtyTerm.scheme(PtyTerm.lookNow(windows), tp.getString("ptyScheme", "").orEmpty()) }
+    val pal = remember(schemeInts) { (0..15).map { Color(schemeInts[it]) } }
+    val fg = Color(schemeInts[256]).let { if (it.luminance() < .5f) Color(0xFFE6E6E6) else it }
+    val green = if (termDistro() == "kali") pal[10] else Color(0xFF3DDC84)
     var hi by remember { mutableStateOf(-1) }
     // favourites (a star keeps the command in the line) and a history that survives a restart; both are kept on the phone
-    val tp = remember { ctx.getSharedPreferences("terminal", android.content.Context.MODE_PRIVATE) }
     val favs = remember { mutableStateListOf<String>().also { l -> l.addAll(tp.getString("favs", "").orEmpty().split('\n').filter { it.isNotBlank() }) } }
     LaunchedEffect(Unit) { if (termHistory.isEmpty()) termHistory.addAll(tp.getString("hist", "").orEmpty().split('\n').filter { it.isNotBlank() }.take(50)) }
     fun saveFavs() { tp.edit().putString("favs", favs.joinToString("\n")).apply() }
@@ -368,14 +420,14 @@ private fun ClassicTerminalPage(windows: Boolean) {
         tp.edit().putString("hist", termHistory.joinToString("\n")).apply()
         if (!TermSession.alive) { if (TermSession.asTermux) TermSession.startTermux() else TermSession.start(TermSession.cwd.ifEmpty { home }, TermSession.asRoot, TermSession.asShizuku) }
         // inside Termux every line is Termux's own (its pkg, its termux-setup-storage)
-        if (TermSession.asTermux) { if (c == "exit" || c == "sh") { TermSession.text += "$ $c\n"; TermSession.start(home, false) } else if (c == "clear") TermSession.text = "" else TermSession.send(c); return }
+        if (TermSession.asTermux) { if (c == "exit" || c == "sh") { TermSession.echo(c); TermSession.start(home, false) } else if (c == "clear") TermSession.text = "" else TermSession.send(c); return }
         // the Termux commands Pulse answers itself (storage links, open, clipboard, toast, vibrate, share, battery, Wi-Fi)
         if (TermuxBridge.builtin(ctx, c, home)) return
         // "termux": the shell moves into the Termux app (root), only when asked by that word
         val first = c.substringBefore(' ')
         // pkg, apt and the programs they install are Pulse's own (TermPkg); only the word "termux" asks for the Termux app
         if (c == "termux") {
-            TermSession.text += "$ $c\n"
+            TermSession.echo(c)
             if (Shell.root == true && TermSession.startTermux()) { TermSession.appendOut("Termux (root): Termux's own packages and commands; 'exit' comes back."); if (c != "termux") TermSession.send(c) ; return }
             if (c != "termux" && TermuxBridge.runCommand(ctx, c)) return
             TermSession.appendOut(TermuxBridge.why(ctx)); return
@@ -383,25 +435,25 @@ private fun ClassicTerminalPage(windows: Boolean) {
         // adb, shizuku and the privileged tools (pm, am, settings ...) are answered by the terminal itself
         if (TermTools.handle(c, home)) { return }
         // neofetch is part of the terminal, as if it were installed
-        if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.text += "$ $c\n" + neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols(), neofetchDistro(c)); return }
+        if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.echo(c); TermSession.text += neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols(), neofetchDistro(c)); return }
         if (c == "clear") { TermSession.text = ""; return }
         // pkg / apt: Pulse's shell has no package store of its own; what the terminal answers itself is listed, the rest is said plainly
         // busybox is the one package there is: downloaded from Pulse's release and checked
         val pw = c.split(Regex("\\s+"))
         if ((pw.firstOrNull() == "pkg" || pw.firstOrNull() == "apt") && pw.getOrNull(1) in setOf("install", "add") && "busybox" in pw.drop(2)) {
-            TermSession.text += "$ $c\n"; TermBusybox.install(ctx, home, out = { line -> android.os.Handler(android.os.Looper.getMainLooper()).post { TermSession.appendOut(line) } }); return
+            TermSession.echo(c); TermBusybox.install(ctx, home, out = { line -> android.os.Handler(android.os.Looper.getMainLooper()).post { TermSession.appendOut(line) } }); return
         }
-        if (c == "busybox-setup") { TermSession.text += "$ $c\n"; if (TermSession.asRoot || TermSession.asShizuku) TermBusybox.setupPrivileged(ctx) else TermSession.appendOut("open the root or Shizuku shell first"); return }
+        if (c == "busybox-setup") { TermSession.echo(c); if (TermSession.asRoot || TermSession.asShizuku) TermBusybox.setupPrivileged(ctx) else TermSession.appendOut("open the root or Shizuku shell first"); return }
         // pkg / apt: Termux's packages, installed into Pulse's own prefix and run through the system linker (TermPkg)
         if (c == "pkg" || c == "apt" || c.startsWith("pkg ") || c.startsWith("apt ") || c.startsWith("apt-get ")) {
-            TermSession.text += "$ $c\n"
+            TermSession.echo(c)
             val main = android.os.Handler(android.os.Looper.getMainLooper())
             TermPkg.handle(ctx, c, { line -> main.post { TermSession.appendOut(line) } }) { main.post { TermSession.send(TermPkg.sourceLine(ctx), echo = false) } }
             return
         }
         // the launcher looks the settings no longer list (One UI, ColorOS ...): "launcher look <id>", "launcher look" alone lists them
         if (c == "launcher look" || c.startsWith("launcher look ")) {
-            TermSession.text += "$ $c\n" + com.umutk.pulse.extras.launcher.LauncherPrefs.lookCommand(ctx, c.removePrefix("launcher look").trim()) + "\n"; return
+            TermSession.echo(c); TermSession.text += com.umutk.pulse.extras.launcher.LauncherPrefs.lookCommand(ctx, c.removePrefix("launcher look").trim()) + "\n"; return
         }
         TermSession.send(c)
     }
@@ -446,7 +498,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
         when (ch.lowercaseChar()) {
             'c' -> { TermSession.interrupt(); setCmd("", 0) }
             'l' -> TermSession.text = ""
-            'd' -> if (cmd.isEmpty()) { TermSession.text += "$ exit\n"; TermSession.stop() } else if (r.min < cmd.length) setCmd(cmd.removeRange(r.min, r.min + 1), r.min)
+            'd' -> if (cmd.isEmpty()) { TermSession.echo("exit"); TermSession.stop() } else if (r.min < cmd.length) setCmd(cmd.removeRange(r.min, r.min + 1), r.min)
             'u' -> setCmd(cmd.substring(r.min), 0)
             'k' -> setCmd(cmd.substring(0, r.min), r.min)
             'w' -> { val st = wordLeft(r.min); setCmd(cmd.removeRange(st, r.min), st) }
@@ -483,7 +535,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
     val glass = com.umutk.pulse.T.id == "win11"
     androidx.compose.runtime.DisposableEffect(deskWin, glass) { if (glass) deskWin?.glass = true; onDispose { if (glass) deskWin?.glass = false } }
     val shownText = TermSession.shown
-    val coloured = remember(shownText) { ansi(shownText, fg) }
+    val coloured = remember(shownText, pal, fg) { ansi(shownText, fg, pal, Color(bgInt)) }
     var outputValue by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(coloured)) }
     LaunchedEffect(shownText) { outputValue = androidx.compose.ui.text.input.TextFieldValue(coloured) }
     // the page lifts itself above the keyboard (once): the page host does not do it too, which had left an empty band as tall as the keyboard under the input line
@@ -491,7 +543,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
     val cm = remember { ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager }
     LaunchedEffect(allSel) { if (allSel > 0) outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length)) }
     val lx = termDistro()
-    Column(Modifier.fillMaxSize().background(if (lx != null) termBg(lx).copy(alpha = if (glass) .7f else 1f) else Color.Black.copy(alpha = if (glass) .36f else .62f)).imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize().background(if (lx != null) Color(bgInt).copy(alpha = if (glass) .7f else 1f) else Color.Black.copy(alpha = if (glass) .36f else .62f)).imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
         // the window's title line and its few buttons
         // (the buttons scroll sideways: with a large font or display size they went off the edge and pushed the title out)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -529,9 +581,9 @@ private fun ClassicTerminalPage(windows: Boolean) {
         }
         // a Linux look: Kali's two-line prompt carries the folder in its first line; the others show it inside "user@host:~$"
         if (lx == "kali") Text(androidx.compose.ui.text.buildAnnotatedString {
-            val blue = Color(0xFF2F7FFF)
+            val blue = if (TermSession.asRoot) pal[12] else pal[10]
             withStyle(androidx.compose.ui.text.SpanStyle(color = blue)) { append("┌──(") }
-            withStyle(androidx.compose.ui.text.SpanStyle(color = if (TermSession.asRoot) Color(0xFFFF4D4D) else Color(0xFF5FB3FF), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(if (TermSession.asRoot) "root㉿kali" else "kali㉿kali") }
+            withStyle(androidx.compose.ui.text.SpanStyle(color = if (TermSession.asRoot) pal[9] else pal[12], fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(if (TermSession.asRoot) "root㉿kali" else "kali㉿kali") }
             withStyle(androidx.compose.ui.text.SpanStyle(color = blue)) { append(")-[") }
             withStyle(androidx.compose.ui.text.SpanStyle(color = fg, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(shortCwd(TermSession.cwd, home)) }
             withStyle(androidx.compose.ui.text.SpanStyle(color = blue)) { append("]") }
@@ -560,7 +612,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (lx == "kali") Text("└─" + if (TermSession.asRoot) "# " else "$ ", color = Color(0xFF2F7FFF), fontSize = 14.sp, fontFamily = TermMono)
+            if (lx == "kali") Text("└─" + if (TermSession.asRoot) "# " else "$ ", color = if (TermSession.asRoot) pal[9] else pal[12], fontSize = 14.sp, fontFamily = TermMono)
             else if (lx != null) Text(androidx.compose.ui.text.buildAnnotatedString {
                 // user@host:~$ in the distribution's colours (green and blue on Ubuntu, Debian and Mint alike)
                 withStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFF8AE234), fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)) { append(if (TermSession.asRoot) "root@" + termHost(lx).substringAfter('@') else termHost(lx)) }

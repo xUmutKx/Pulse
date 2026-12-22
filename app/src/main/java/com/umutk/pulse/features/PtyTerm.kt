@@ -174,7 +174,7 @@ internal object PtyTerm {
                 main.post {
                     try {
                         if (args == null) { onFail(); android.widget.Toast.makeText(app, if (kind == Kind.LINUX) tr("The Linux environment isn't set up yet", "Linux ortamı henüz kurulmadı") else TermuxBridge.why(app), android.widget.Toast.LENGTH_LONG).show(); return@post }
-                        val s = TerminalSession("/system/bin/sh", work?.takeIf { java.io.File(it).isDirectory } ?: home, args, env.map { "${it.key}=${it.value}" }.toTypedArray(), 5000, client)
+                        val s = TerminalSession("/system/bin/sh", work?.takeIf { java.io.File(it).isDirectory } ?: home, args, env.map { "${it.key}=${it.value}" }.toTypedArray(), if (Runtime.getRuntime().maxMemory() < 200L * 1024 * 1024) 1500 else 5000, client)
                         val t = Tab(kind, look, s)
                         tabs.add(t)
                         onOpen(t)
@@ -219,8 +219,9 @@ internal object PtyTerm {
             "green" -> 0xFF000000.also { set(tango, 0xFF33FF33, it) }
             else -> when {
             // Kali-Dark, the colour scheme of Kali's QTerminal (kali-themes: Kali-Dark.colorscheme)
-            key == "lx:kali" -> 0xFF23252E.also {
-                set(listOf(0xFF1F2229, 0xFFD41919, 0xFF5EBDAB, 0xFFFEA44C, 0xFF367BF0, 0xFF9755B3, 0xFF49AEE6, 0xFFE6E6E6,
+            // (the look's own terminal is black, as Kali's console; the preset keeps the scheme's grey)
+            key == "lx:kali" -> (if (preset == "kali") 0xFF23252E else 0xFF000000).also {
+                set(listOf(if (preset == "kali") 0xFF1F2229 else 0xFF4A4F5A, 0xFFD41919, 0xFF5EBDAB, 0xFFFEA44C, 0xFF367BF0, 0xFF9755B3, 0xFF49AEE6, 0xFFE6E6E6,
                     0xFF198388, 0xFFEC0101, 0xFF47D4B9, 0xFFFF8A18, 0xFF277FFF, 0xFF962AC3, 0xFF05A1F7, 0xFFFFFFFF), 0xFFFFFFFF, it)
             }
             key == "lx:ubuntu" -> 0xFF300A24.also { set(tango, 0xFFFFFFFF, it) }
@@ -292,7 +293,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
     val bg = Color(bgInt).copy(alpha = when { see > 0 -> 1f - see / 100f; glass -> .7f; else -> 1f })
     val lx = look.removePrefix("lx:").takeIf { look.startsWith("lx:") }
     val fg = Color(0xFFE6E6E6)
-    val bar = if (lx == "kali") Color(0xFF2B2E39) else Color.Transparent
+    val bar = if (lx == "kali") Color(0xFF1A1C23) else Color.Transparent
 
     fun closeTab(t: PtyTerm.Tab) { t.session.finishIfRunning(); tabs.remove(t) }
     fun copyAll() {

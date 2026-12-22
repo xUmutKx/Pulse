@@ -56,7 +56,7 @@ internal object TermuxBridge {
     /** The termux-* helpers answered by Pulse; true when [line] was one of them. */
     fun builtin(c: Context, line: String, home: String): Boolean {
         val out = builtinOut(c, line, home, TermSession.cwd.ifEmpty { home }) ?: return false
-        TermSession.text += "$ $line\n"
+        TermSession.echo(line)
         if (out.isNotEmpty()) TermSession.appendOut(out)
         return true
     }
