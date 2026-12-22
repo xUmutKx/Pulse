@@ -424,6 +424,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Downloads no longer stop by themselves, one notification, and Play search finds more.", "İndirmeler kendiliğinden durmuyor, tek bildirim var ve Play araması daha çok uygulama buluyor."),
         tr("A moving profile picture moves; search history has pages; big sizes are written in GB.", "Hareketli profil fotoğrafı hareket ediyor; arama geçmişi sayfalı; büyük boyutlar GB olarak yazıyor."),
     )),
+    Triple("files", "Files", listOf(
+        tr("Inside an archive: the path stays on top, and picked entries can be shared, renamed, compressed and opened.", "Arşiv içinde: dosya yolu üstte kalıyor; seçilenler paylaşılabiliyor, adlandırılabiliyor, sıkıştırılabiliyor ve açılabiliyor."),
+    )),
     Triple("office", "Office", listOf(
         tr("Text files (md, json, code, logs) from any app open in the text editor, and edits are saved back.", "Metin dosyaları (md, json, kod, günlük) her uygulamadan metin düzenleyicide açılıyor ve değişiklikler geri yazılıyor."),
     )),

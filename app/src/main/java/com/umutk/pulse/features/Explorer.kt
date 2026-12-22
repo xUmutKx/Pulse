@@ -77,6 +77,7 @@ import com.umutk.pulse.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -1131,6 +1132,191 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val pickFiles = if (filePickMany != null) picked.filter { it.isFile && pickMatches(pickMime, it) } else emptyList()
     SideEffect { PickConfirm.action = if (pickFiles.isNotEmpty()) ({ filePickMany?.invoke(pickFiles); sel = emptySet() }) else null }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { PickConfirm.action = null } }
+        // copy (to the clipboard, then paste into any folder) or extract here, for the entries picked inside an archive
+        fun arcCopy(here: Boolean) {
+            val af = arcFile ?: return
+            val picks = arcSel
+            val entries = arcAll.orEmpty()
+            arcSel = emptySet()
+            // the work runs outside this screen (a notification shows it until it ends): leaving Files no longer stops it half way
+            FileJobs.scope.launch {
+                val dest = if (here) dir else File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
+                val total = archivePicked(picks, entries).sumOf { it.size }.coerceAtLeast(1L)
+                val job = FileJobs.begin(ctx, tr("Extracting ${af.name}", "${af.name} çıkarılıyor"), total)
+                val files = try { withContext(Dispatchers.IO) { archiveExtractSel(af, picks, entries, dest, job) } } finally {
+                    FileJobs.end(ctx, job, if (job.cancelled) tr("Cancelled", "İptal edildi") else tr("Done", "Bitti"))
+                }
+                if (here) { note = tr("Extracted ${files.size}", "${files.size} öğe çıkarıldı"); refresh++ }
+                else {
+                    // a picked folder is copied as the folder, not as the files inside it: the clipboard holds the top-level picks only
+                    val tops = picks.map { p -> File(dest, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
+                    clip = Clip(tops.ifEmpty { files }, false, once = true); note = tr("Copied ${tops.size.coerceAtLeast(1)}: paste in a folder", "${tops.size.coerceAtLeast(1)} öğe kopyalandı: bir klasörde yapıştır")
+                }
+            }
+        }
+        // cut: the picks go to the clipboard as a move (paste them in a folder or an archive), and leave the archive
+        // so its space comes back (zip-family only)
+        fun arcCut() {
+            val af = arcFile ?: return
+            val picks = arcSel
+            val entries = arcAll.orEmpty()
+            val expected = archivePicked(picks, entries).size
+            scope.launch {
+                val dest = File(ctx.filesDir, "arcclip/${System.nanoTime()}")
+                // shortcut: the clipboard keeps the top-level picks only; same-named picks from two folders collide in dest
+                val done = withContext(Dispatchers.IO) {
+                    val files = archiveExtractSel(af, picks, entries, dest)
+                    // only what was written out is removed from the archive: a partial extract removes nothing
+                    val r = if (files.size != expected) "partial:${files.size}/$expected" else archiveRemove(af, picks)
+                    var tops: List<File>? = null
+                    if (r.isEmpty()) tops = picks.map { p -> File(dest, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
+                    else dest.deleteRecursively()
+                    CutResult(tops, r)
+                }
+                val tops = done.tops
+                val res = done.reason
+                // the archive cannot lose entries (apk, 7z, rar, a failed rewrite): the picks are taken out into this folder instead,
+                // and the compress box opens with them so they can go back into a new archive
+                if (res.isNotEmpty() && !res.startsWith("partial")) {
+                    val out = withContext(Dispatchers.IO) { archiveExtractSel(af, picks, entries, dir) }
+                    arcSel = emptySet()
+                    val topFiles = picks.map { p -> File(dir, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
+                    note = tr("Cannot cut from this archive: ${out.size} extracted here instead", "Bu arşivden kesilemiyor: ${out.size} öğe bunun yerine buraya çıkarıldı")
+                    if (topFiles.isNotEmpty()) zipAsk = topFiles
+                    refresh++
+                    return@launch
+                }
+                arcSel = emptySet()
+                arcRev++
+                note = when {
+                    res.isEmpty() -> { clip = Clip(tops.orEmpty(), true); tr("Cut $expected: paste in a folder or archive", "$expected öğe kesildi: klasöre ya da arşive yapıştır") }
+                    res.startsWith("partial") -> tr("Only some could be extracted, nothing removed (${res.substringAfter(':')})", "Bazı öğeler çıkarılamadı, hiçbiri silinmedi (${res.substringAfter(':')})")
+                    res == "apk" -> tr("APK files cannot be cut: removing entries breaks the signature", "APK'lerden kesilemez: imza bozulur")
+                    res == "unsupported" -> tr("Cut works on zip files only", "Kesme yalnızca zip dosyalarında çalışır")
+                    else -> tr("Could not rewrite the archive: $res", "Arşiv yeniden yazılamadı: $res")
+                }
+                refresh++
+            }
+        }
+        // paste the clipboard into the archive folder on screen (a cut from a folder takes the originals out after it lands)
+        fun arcPaste() {
+            val af = arcFile ?: return
+            val c = clip ?: return
+            val entries = c.files.flatMap { f ->
+                val base = f.parentFile
+                if (base == null) emptyList() else f.walkTopDown().map { e -> (arcCwd + e.relativeTo(base).path.replace(File.separatorChar, '/')) to e }.toList()
+            }
+            scope.launch {
+                val res = withContext(Dispatchers.IO) { archiveAddZip(af, entries) }
+                note = when (res) {
+                    "" -> tr("Pasted ${c.files.size} items", "${c.files.size} öğe yapıştırıldı")
+                    "unsupported" -> tr("Paste into an archive works on zip files only", "Arşive yapıştırma yalnızca zip dosyalarında çalışır")
+                    else -> tr("Could not paste: $res", "Yapıştırılamadı: $res")
+                }
+                if (res.isEmpty()) {
+                    if (c.move) { withContext(Dispatchers.IO) { c.files.forEach { it.deleteRecursively() } }; clip = null }
+                    else if (clip === c) clip = null
+                    arcRev++
+                }
+            }
+        }
+        // delete: the picks leave the archive for good (zip-family only)
+        fun arcDelete() {
+            val af = arcFile ?: return
+            val picks = arcSel
+            scope.launch {
+                val r = withContext(Dispatchers.IO) { archiveRemove(af, picks) }
+                arcSel = emptySet(); arcRev++
+                note = when (r) {
+                    "" -> tr("Deleted ${picks.size} from the archive", "${picks.size} öğe arşivden silindi")
+                    "apk" -> tr("APK files cannot be edited: removing entries breaks the signature", "APK'ler düzenlenemez: imza bozulur")
+                    "unsupported" -> tr("Deleting works on zip files only", "Silme yalnızca zip dosyalarında çalışır")
+                    else -> tr("Could not rewrite the archive: $r", "Arşiv yeniden yazılamadı: $r")
+                }
+                refresh++
+            }
+        }
+        arcPasteNow = { arcPaste() }
+        // the picked entries written out to the cache, for the actions that work on real files (share, open with, compress, extract to)
+        fun arcOut(then: (tops: List<File>, all: List<File>) -> Unit) {
+            val af = arcFile ?: return
+            val picks = arcSel
+            val entries = arcAll.orEmpty()
+            scope.launch {
+                val dest = File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
+                val files = withContext(Dispatchers.IO) { runCatching { archiveExtractSel(af, picks, entries, dest) }.getOrDefault(emptyList()) }
+                if (files.isEmpty()) { note = tr("Could not read the entry", "Öğe okunamadı"); return@launch }
+                arcSel = emptySet()
+                val tops = picks.map { p -> File(dest, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
+                then(tops.ifEmpty { files }, files)
+            }
+        }
+        // rename (zip-family only): the entry is written in again under its new name, then the old one is taken out
+        fun arcRename(path: String, to: String) {
+            val af = arcFile ?: return
+            val old = path.substringAfterLast('/')
+            val name = to.trim()
+            if (name.isEmpty() || name == old || '/' in name) return
+            val entries = arcAll.orEmpty()
+            val cwd = arcCwd
+            if (childrenOf(entries, cwd).any { it.name == name }) { note = tr("That name is taken", "Bu ad kullanılıyor"); return }
+            scope.launch {
+                val r = withContext(Dispatchers.IO) {
+                    val dest = File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
+                    runCatching {
+                        archiveExtractSel(af, setOf(path), entries, dest)
+                        val top = File(dest, old)
+                        val add = top.walkTopDown().map { e -> (cwd + name + (if (e == top) "" else "/" + e.relativeTo(top).path.replace(File.separatorChar, '/'))) to e }.toList()
+                        if (!top.exists()) "read" else archiveAddZip(af, add).ifEmpty { archiveRemove(af, setOf(path)) }
+                    }.getOrElse { it.message ?: "?" }.also { dest.deleteRecursively() }
+                }
+                arcSel = emptySet(); arcRev++
+                note = when (r) {
+                    "" -> tr("Renamed", "Yeniden adlandırıldı")
+                    "apk", "unsupported" -> tr("Renaming works on zip files only", "Yeniden adlandırma yalnızca zip dosyalarında çalışır")
+                    else -> tr("Could not rewrite the archive: $r", "Arşiv yeniden yazılamadı: $r")
+                }
+                refresh++
+            }
+        }
+        var arcNaming by remember { mutableStateOf<String?>(null) }
+        var arcNewName by remember { mutableStateOf("") }
+        arcNaming?.let { p ->
+            com.umutk.pulse.WinAlert(onDismissRequest = { arcNaming = null }, title = { Text(tr("Rename", "Yeniden adlandır")) },
+                text = { OutlinedTextField(arcNewName, { arcNewName = it }, singleLine = true) },
+                confirmButton = { TextButton({ arcNaming = null; arcRename(p, arcNewName) }) { Text("OK") } },
+                dismissButton = { TextButton({ arcNaming = null }) { Text(tr("Cancel", "İptal")) } })
+        }
+        var arcMore by remember { mutableStateOf(false) }
+        val arcBar: @Composable () -> Unit = {
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                val one = arcSel.singleOrNull()
+                DenseSelSquare(T.sub, { arcSel = emptySet() }) { ExIcon("close", T.sub, 24.dp) }
+                Text("${arcSel.size}", Modifier.padding(start = 4.dp, end = 8.dp), color = T.text, fontSize = 11.sp, maxLines = 1)
+                DenseSelSquare(T.text, { arcSel = childrenOf(arcAll.orEmpty(), arcCwd).map { arcCwd + it.name }.toSet() }) { ExIcon("selectAll", T.text, 24.dp) }
+                DenseSelSquare(T.text, { arcCut() }, big = true) { ExIcon("cut", T.text, 24.dp) }
+                DenseSelSquare(T.text, { arcCopy(false) }, big = true) { ExIcon("copy", T.text, 24.dp) }
+                if (clip != null) DenseSelSquare(Look.accent, { arcPaste() }, big = true) { ExIcon("paste", Look.accent, 24.dp) }
+                DenseSelSquare(T.text, { arcOut { _, all -> shareSheet = all } }) { ExIcon("share", T.text, 24.dp) }
+                DenseSelSquare(T.text, { arcDelete() }) { ExIcon("delete", T.text, 24.dp) }
+                // extract here
+                DenseSelSquare(T.text, { arcCopy(true) }) { ExIcon("openFolder", T.text, 24.dp) }
+                Box {
+                    DenseSelSquare(T.text, { arcMore = true }) { MoreIcon(T.text, 22.dp) }
+                    ThemedMenu(arcMore, { arcMore = false }) {
+                        ThemedMenuItem(tr("Extract to…", "Şuraya çıkar…"), { arcMore = false; arcOut { tops, _ -> copyToReq = tops to false; copyToPicker.launch(Unit) } }, iconKey = "folder")
+                        ThemedMenuItem(tr("Compress", "Sıkıştır"), { arcMore = false; arcOut { tops, _ -> zipAsk = tops } }, iconKey = "zip")
+                        if (one != null) {
+                            ThemedMenuItem(tr("Open with", "Birlikte aç"), { arcMore = false; arcOut { tops, _ -> tops.firstOrNull { it.isFile }?.let { Downloads.openFile(ctx, it) } } }, iconKey = "open")
+                            ThemedMenuItem(tr("Rename", "Yeniden adlandır"), { arcMore = false; arcNewName = one.substringAfterLast('/'); arcNaming = one }, iconKey = "rename")
+                            ThemedMenuItem(tr("Properties", "Özellikler"), { arcMore = false; arcInfo = one }, iconKey = "info")
+                        }
+                        ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { arcMore = false; val base = arcFile?.path.orEmpty(); exCopy(ctx, arcSel.joinToString("\n") { "$base/$it" }); note = tr("Path copied", "Yol kopyalandı") }, iconKey = "clipboard")
+                        ThemedMenuItem(tr("Copy name", "Adı kopyala"), { arcMore = false; exCopy(ctx, arcSel.joinToString("\n") { it.substringAfterLast('/') }); note = tr("Name copied", "Ad kopyalandı") }, iconKey = "rename")
+                    }
+                }
+            }
+        }
     val selBar: @Composable () -> Unit = {
             // the buttons spread over the whole width of the card (no empty strip on the right); more of them than fit: the row scrolls
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -1325,7 +1511,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         } else Row(Modifier.then(if (colHead) Modifier.height(0.dp).clipToBounds() else Modifier), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(36.dp).clickable { drawer = true }, contentAlignment = Alignment.Center) { ExGlyph(Icons.Outlined.Menu, "menu", T.text, 24.dp) }
             // files picked: their buttons take the rest of this row (the path bar under it stays as it is)
-            if (sel.isNotEmpty() && arcFile == null) Box(Modifier.weight(1f).padding(start = 4.dp)) { selBar() } else {
+            if (arcFile != null && arcSel.isNotEmpty()) Box(Modifier.weight(1f).padding(start = 4.dp)) { arcBar() }
+            else if (sel.isNotEmpty() && arcFile == null) Box(Modifier.weight(1f).padding(start = 4.dp)) { selBar() } else {
             Spacer(Modifier.weight(1f))
             // tap: the folder sizes of the whole storage; hold: the same tree, opened in the folder you are in
             if (FilesPrefs.analysis) ExToolbar({ onTab(it) }) { k -> if (k == "tree") openTreeAt(dir); onTab(k) }
@@ -1598,127 +1785,10 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         // hold anywhere on the card and slide: a loading-style bar along its bottom sets the item size (left = smaller, right = larger);
         // the path and the buttons stay on screen while it runs
         var sizing by remember { mutableStateOf(false) }
-        // copy (to the clipboard, then paste into any folder) or extract here, for the entries picked inside an archive
-        fun arcCopy(here: Boolean) {
-            val af = arcFile ?: return
-            val picks = arcSel
-            val entries = arcAll.orEmpty()
-            arcSel = emptySet()
-            // the work runs outside this screen (a notification shows it until it ends): leaving Files no longer stops it half way
-            FileJobs.scope.launch {
-                val dest = if (here) dir else File(ctx.cacheDir, "arcsel/${System.nanoTime()}")
-                val total = archivePicked(picks, entries).sumOf { it.size }.coerceAtLeast(1L)
-                val job = FileJobs.begin(ctx, tr("Extracting ${af.name}", "${af.name} çıkarılıyor"), total)
-                val files = try { withContext(Dispatchers.IO) { archiveExtractSel(af, picks, entries, dest, job) } } finally {
-                    FileJobs.end(ctx, job, if (job.cancelled) tr("Cancelled", "İptal edildi") else tr("Done", "Bitti"))
-                }
-                if (here) { note = tr("Extracted ${files.size}", "${files.size} öğe çıkarıldı"); refresh++ }
-                else {
-                    // a picked folder is copied as the folder, not as the files inside it: the clipboard holds the top-level picks only
-                    val tops = picks.map { p -> File(dest, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
-                    clip = Clip(tops.ifEmpty { files }, false, once = true); note = tr("Copied ${tops.size.coerceAtLeast(1)}: paste in a folder", "${tops.size.coerceAtLeast(1)} öğe kopyalandı: bir klasörde yapıştır")
-                }
-            }
-        }
-        // cut: the picks go to the clipboard as a move (paste them in a folder or an archive), and leave the archive
-        // so its space comes back (zip-family only)
-        fun arcCut() {
-            val af = arcFile ?: return
-            val picks = arcSel
-            val entries = arcAll.orEmpty()
-            val expected = archivePicked(picks, entries).size
-            scope.launch {
-                val dest = File(ctx.filesDir, "arcclip/${System.nanoTime()}")
-                // shortcut: the clipboard keeps the top-level picks only; same-named picks from two folders collide in dest
-                val done = withContext(Dispatchers.IO) {
-                    val files = archiveExtractSel(af, picks, entries, dest)
-                    // only what was written out is removed from the archive: a partial extract removes nothing
-                    val r = if (files.size != expected) "partial:${files.size}/$expected" else archiveRemove(af, picks)
-                    var tops: List<File>? = null
-                    if (r.isEmpty()) tops = picks.map { p -> File(dest, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
-                    else dest.deleteRecursively()
-                    CutResult(tops, r)
-                }
-                val tops = done.tops
-                val res = done.reason
-                // the archive cannot lose entries (apk, 7z, rar, a failed rewrite): the picks are taken out into this folder instead,
-                // and the compress box opens with them so they can go back into a new archive
-                if (res.isNotEmpty() && !res.startsWith("partial")) {
-                    val out = withContext(Dispatchers.IO) { archiveExtractSel(af, picks, entries, dir) }
-                    arcSel = emptySet()
-                    val topFiles = picks.map { p -> File(dir, p.removePrefix(p.substringBeforeLast('/', "")).trimStart('/')) }.filter { it.exists() }.distinct()
-                    note = tr("Cannot cut from this archive: ${out.size} extracted here instead", "Bu arşivden kesilemiyor: ${out.size} öğe bunun yerine buraya çıkarıldı")
-                    if (topFiles.isNotEmpty()) zipAsk = topFiles
-                    refresh++
-                    return@launch
-                }
-                arcSel = emptySet()
-                arcRev++
-                note = when {
-                    res.isEmpty() -> { clip = Clip(tops.orEmpty(), true); tr("Cut $expected: paste in a folder or archive", "$expected öğe kesildi: klasöre ya da arşive yapıştır") }
-                    res.startsWith("partial") -> tr("Only some could be extracted, nothing removed (${res.substringAfter(':')})", "Bazı öğeler çıkarılamadı, hiçbiri silinmedi (${res.substringAfter(':')})")
-                    res == "apk" -> tr("APK files cannot be cut: removing entries breaks the signature", "APK'lerden kesilemez: imza bozulur")
-                    res == "unsupported" -> tr("Cut works on zip files only", "Kesme yalnızca zip dosyalarında çalışır")
-                    else -> tr("Could not rewrite the archive: $res", "Arşiv yeniden yazılamadı: $res")
-                }
-                refresh++
-            }
-        }
-        // paste the clipboard into the archive folder on screen (a cut from a folder takes the originals out after it lands)
-        fun arcPaste() {
-            val af = arcFile ?: return
-            val c = clip ?: return
-            val entries = c.files.flatMap { f ->
-                val base = f.parentFile
-                if (base == null) emptyList() else f.walkTopDown().map { e -> (arcCwd + e.relativeTo(base).path.replace(File.separatorChar, '/')) to e }.toList()
-            }
-            scope.launch {
-                val res = withContext(Dispatchers.IO) { archiveAddZip(af, entries) }
-                note = when (res) {
-                    "" -> tr("Pasted ${c.files.size} items", "${c.files.size} öğe yapıştırıldı")
-                    "unsupported" -> tr("Paste into an archive works on zip files only", "Arşive yapıştırma yalnızca zip dosyalarında çalışır")
-                    else -> tr("Could not paste: $res", "Yapıştırılamadı: $res")
-                }
-                if (res.isEmpty()) {
-                    if (c.move) { withContext(Dispatchers.IO) { c.files.forEach { it.deleteRecursively() } }; clip = null }
-                    else if (clip === c) clip = null
-                    arcRev++
-                }
-            }
-        }
-        // delete: the picks leave the archive for good (zip-family only)
-        fun arcDelete() {
-            val af = arcFile ?: return
-            val picks = arcSel
-            scope.launch {
-                val r = withContext(Dispatchers.IO) { archiveRemove(af, picks) }
-                arcSel = emptySet(); arcRev++
-                note = when (r) {
-                    "" -> tr("Deleted ${picks.size} from the archive", "${picks.size} öğe arşivden silindi")
-                    "apk" -> tr("APK files cannot be edited: removing entries breaks the signature", "APK'ler düzenlenemez: imza bozulur")
-                    "unsupported" -> tr("Deleting works on zip files only", "Silme yalnızca zip dosyalarında çalışır")
-                    else -> tr("Could not rewrite the archive: $r", "Arşiv yeniden yazılamadı: $r")
-                }
-                refresh++
-            }
-        }
-        arcPasteNow = { arcPaste() }
-        val arcBar: @Composable () -> Unit = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SelSquare(T.sub, { arcSel = emptySet() }) { ExIcon("close", T.sub, 24.dp) }
-                Text("${arcSel.size}", Modifier.weight(1f).padding(start = 4.dp), color = T.text, fontSize = 14.sp, maxLines = 1)
-                SelSquare(T.text, { arcSel = childrenOf(arcAll.orEmpty(), arcCwd).map { arcCwd + it.name }.toSet() }) { ExIcon("selectAll", T.text, 24.dp) }
-                SelSquare(T.text, { arcCopy(false) }) { ExIcon("copy", T.text, 24.dp) }
-                SelSquare(T.text, { arcCopy(true) }) { ExIcon("zip", T.text, 24.dp) }
-                SelSquare(T.text, { arcCut() }) { ExIcon("cut", T.text, 24.dp) }
-                if (clip != null) SelSquare(T.text, { arcPaste() }) { ExIcon("paste", T.text, 24.dp) }
-                SelSquare(T.text, { arcDelete() }) { ExIcon("delete", T.text, 24.dp) }
-            }
-        }
         // the path bar stays at the top while the list scrolls under it (it used to scroll away with the files); its own place in the list is read before the shift
         var pathTop by remember { mutableStateOf(0f) }
         ExPathCard(Modifier.onPlaced { pathTop = it.positionInParent().y }.zIndex(1f).graphicsLayer { translationY = (exScroll.value - pathTop).coerceAtLeast(0f) }.sizeDrag(ctx) { sizing = it }.sizeOverlay(sizing, T.panel, Look.accent)) {
-            if (arcFile != null && arcSel.isNotEmpty()) arcBar() else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 if (dir != top || arcFile != null) Box(Modifier.clickable { if (arcFile != null) { if (arcCwd.isEmpty()) arcFile = null else arcCwd = arcCwd.trimEnd('/').substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" } } else go((dir.parentFile ?: top).path) }) { FilesIc("chevron", T.text, 22.dp, Modifier.rotate(180f)) }
                 val cur = buildList<Triple<String, String, () -> Unit>> {
                     val inTop = dir.path == top.path || dir.path.startsWith(top.path + "/")
