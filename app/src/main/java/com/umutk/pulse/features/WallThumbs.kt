@@ -37,6 +37,7 @@ object WallThumbs {
     }
 
     fun cached(key: String): ImageBitmap? = cache.get(key)
+    fun trim() { cache.evictAll() }
 
     /** Sizes are rounded up to steps of 64 px, so a few pixels of layout change do not decode the picture again. */
     fun bucket(px: Int): Int = if (px <= 0) 0 else ((px + 63) / 64) * 64

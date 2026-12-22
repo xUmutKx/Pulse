@@ -70,6 +70,8 @@
     <!-- only for the latency test (TCP connect to 1.1.1.1 / 8.8.8.8 / google.com) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- A (extras/aone): the global equaliser and the stream volumes -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- launcher: "Set as phone wallpaper" in the launcher settings -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
@@ -264,7 +266,7 @@
         <!-- Android's "Sign in to network": signs in to a Wi-Fi portal with the account saved on the Network page -->
         <!-- the edge panel's Toolkit tools: a small window over the app in front, in a task of its own (Pulse does not come forward) -->
         <activity android:name=".features.ToolPopActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.toolpop" android:launchMode="singleTask" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
-        <activity android:name=".features.PortalActivity" android:label="@string/portal_name" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:noHistory="false">
+        <activity android:name=".features.PortalActivity" android:label="@string/portal_name" android:exported="true" android:theme="@style/Theme.Pulse" android:excludeFromRecents="true" android:taskAffinity="com.umutk.pulse.portal" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode">
             <intent-filter>
                 <action android:name="android.net.conn.CAPTIVE_PORTAL" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -863,6 +865,232 @@
                 <data android:pathPattern=".*\\.potm" />
                 <data android:pathPattern=".*\\.pot" />
                 <data android:pathPattern=".*\\.txt" />
+            </intent-filter>
+            <!-- text files of any kind, from any app: they open in the text editor -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="text/*" />
+                <data android:scheme="content" android:mimeType="application/json" />
+                <data android:scheme="content" android:mimeType="application/xml" />
+                <data android:scheme="content" android:mimeType="application/x-yaml" />
+                <data android:scheme="content" android:mimeType="application/yaml" />
+                <data android:scheme="content" android:mimeType="application/toml" />
+                <data android:scheme="content" android:mimeType="application/x-sh" />
+                <data android:scheme="content" android:mimeType="application/javascript" />
+                <data android:scheme="content" android:mimeType="application/sql" />
+                <data android:scheme="content" android:mimeType="application/x-subrip" />
+                <data android:scheme="file" android:mimeType="text/*" />
+                <data android:scheme="file" android:mimeType="application/json" />
+                <data android:scheme="file" android:mimeType="application/xml" />
+                <data android:scheme="file" android:mimeType="application/x-yaml" />
+                <data android:scheme="file" android:mimeType="application/yaml" />
+                <data android:scheme="file" android:mimeType="application/toml" />
+                <data android:scheme="file" android:mimeType="application/x-sh" />
+                <data android:scheme="file" android:mimeType="application/javascript" />
+                <data android:scheme="file" android:mimeType="application/sql" />
+                <data android:scheme="file" android:mimeType="application/x-subrip" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:host="*" android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.txt" />
+                <data android:pathPattern=".*\\..*\\.txt" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\.markdown" />
+                <data android:pathPattern=".*\\.json" />
+                <data android:pathPattern=".*\\..*\\.json" />
+                <data android:pathPattern=".*\\.jsonc" />
+                <data android:pathPattern=".*\\..*\\.jsonc" />
+                <data android:pathPattern=".*\\.xml" />
+                <data android:pathPattern=".*\\..*\\.xml" />
+                <data android:pathPattern=".*\\.yaml" />
+                <data android:pathPattern=".*\\..*\\.yaml" />
+                <data android:pathPattern=".*\\.yml" />
+                <data android:pathPattern=".*\\..*\\.yml" />
+                <data android:pathPattern=".*\\.toml" />
+                <data android:pathPattern=".*\\..*\\.toml" />
+                <data android:pathPattern=".*\\.ini" />
+                <data android:pathPattern=".*\\..*\\.ini" />
+                <data android:pathPattern=".*\\.cfg" />
+                <data android:pathPattern=".*\\..*\\.cfg" />
+                <data android:pathPattern=".*\\.conf" />
+                <data android:pathPattern=".*\\..*\\.conf" />
+                <data android:pathPattern=".*\\.log" />
+                <data android:pathPattern=".*\\..*\\.log" />
+                <data android:pathPattern=".*\\.csv" />
+                <data android:pathPattern=".*\\..*\\.csv" />
+                <data android:pathPattern=".*\\.tsv" />
+                <data android:pathPattern=".*\\..*\\.tsv" />
+                <data android:pathPattern=".*\\.srt" />
+                <data android:pathPattern=".*\\..*\\.srt" />
+                <data android:pathPattern=".*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\.ass" />
+                <data android:pathPattern=".*\\..*\\.ass" />
+                <data android:pathPattern=".*\\.lrc" />
+                <data android:pathPattern=".*\\..*\\.lrc" />
+                <data android:pathPattern=".*\\.sh" />
+                <data android:pathPattern=".*\\..*\\.sh" />
+                <data android:pathPattern=".*\\.py" />
+                <data android:pathPattern=".*\\..*\\.py" />
+                <data android:pathPattern=".*\\.js" />
+                <data android:pathPattern=".*\\..*\\.js" />
+                <data android:pathPattern=".*\\.ts" />
+                <data android:pathPattern=".*\\..*\\.ts" />
+                <data android:pathPattern=".*\\.kt" />
+                <data android:pathPattern=".*\\..*\\.kt" />
+                <data android:pathPattern=".*\\.kts" />
+                <data android:pathPattern=".*\\..*\\.kts" />
+                <data android:pathPattern=".*\\.java" />
+                <data android:pathPattern=".*\\..*\\.java" />
+                <data android:pathPattern=".*\\.c" />
+                <data android:pathPattern=".*\\..*\\.c" />
+                <data android:pathPattern=".*\\.h" />
+                <data android:pathPattern=".*\\..*\\.h" />
+                <data android:pathPattern=".*\\.cpp" />
+                <data android:pathPattern=".*\\..*\\.cpp" />
+                <data android:pathPattern=".*\\.hpp" />
+                <data android:pathPattern=".*\\..*\\.hpp" />
+                <data android:pathPattern=".*\\.cs" />
+                <data android:pathPattern=".*\\..*\\.cs" />
+                <data android:pathPattern=".*\\.go" />
+                <data android:pathPattern=".*\\..*\\.go" />
+                <data android:pathPattern=".*\\.rs" />
+                <data android:pathPattern=".*\\..*\\.rs" />
+                <data android:pathPattern=".*\\.rb" />
+                <data android:pathPattern=".*\\..*\\.rb" />
+                <data android:pathPattern=".*\\.php" />
+                <data android:pathPattern=".*\\..*\\.php" />
+                <data android:pathPattern=".*\\.lua" />
+                <data android:pathPattern=".*\\..*\\.lua" />
+                <data android:pathPattern=".*\\.sql" />
+                <data android:pathPattern=".*\\..*\\.sql" />
+                <data android:pathPattern=".*\\.css" />
+                <data android:pathPattern=".*\\..*\\.css" />
+                <data android:pathPattern=".*\\.scss" />
+                <data android:pathPattern=".*\\..*\\.scss" />
+                <data android:pathPattern=".*\\.properties" />
+                <data android:pathPattern=".*\\..*\\.properties" />
+                <data android:pathPattern=".*\\.gradle" />
+                <data android:pathPattern=".*\\..*\\.gradle" />
+                <data android:pathPattern=".*\\.env" />
+                <data android:pathPattern=".*\\..*\\.env" />
+                <data android:pathPattern=".*\\.bat" />
+                <data android:pathPattern=".*\\..*\\.bat" />
+                <data android:pathPattern=".*\\.ps1" />
+                <data android:pathPattern=".*\\..*\\.ps1" />
+                <data android:pathPattern=".*\\.nfo" />
+                <data android:pathPattern=".*\\..*\\.nfo" />
+                <data android:pathPattern=".*\\.rst" />
+                <data android:pathPattern=".*\\..*\\.rst" />
+                <data android:pathPattern=".*\\.tex" />
+                <data android:pathPattern=".*\\..*\\.tex" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.EDIT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="file" android:host="*" android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.txt" />
+                <data android:pathPattern=".*\\..*\\.txt" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\.markdown" />
+                <data android:pathPattern=".*\\.json" />
+                <data android:pathPattern=".*\\..*\\.json" />
+                <data android:pathPattern=".*\\.jsonc" />
+                <data android:pathPattern=".*\\..*\\.jsonc" />
+                <data android:pathPattern=".*\\.xml" />
+                <data android:pathPattern=".*\\..*\\.xml" />
+                <data android:pathPattern=".*\\.yaml" />
+                <data android:pathPattern=".*\\..*\\.yaml" />
+                <data android:pathPattern=".*\\.yml" />
+                <data android:pathPattern=".*\\..*\\.yml" />
+                <data android:pathPattern=".*\\.toml" />
+                <data android:pathPattern=".*\\..*\\.toml" />
+                <data android:pathPattern=".*\\.ini" />
+                <data android:pathPattern=".*\\..*\\.ini" />
+                <data android:pathPattern=".*\\.cfg" />
+                <data android:pathPattern=".*\\..*\\.cfg" />
+                <data android:pathPattern=".*\\.conf" />
+                <data android:pathPattern=".*\\..*\\.conf" />
+                <data android:pathPattern=".*\\.log" />
+                <data android:pathPattern=".*\\..*\\.log" />
+                <data android:pathPattern=".*\\.csv" />
+                <data android:pathPattern=".*\\..*\\.csv" />
+                <data android:pathPattern=".*\\.tsv" />
+                <data android:pathPattern=".*\\..*\\.tsv" />
+                <data android:pathPattern=".*\\.srt" />
+                <data android:pathPattern=".*\\..*\\.srt" />
+                <data android:pathPattern=".*\\.vtt" />
+                <data android:pathPattern=".*\\..*\\.vtt" />
+                <data android:pathPattern=".*\\.ass" />
+                <data android:pathPattern=".*\\..*\\.ass" />
+                <data android:pathPattern=".*\\.lrc" />
+                <data android:pathPattern=".*\\..*\\.lrc" />
+                <data android:pathPattern=".*\\.sh" />
+                <data android:pathPattern=".*\\..*\\.sh" />
+                <data android:pathPattern=".*\\.py" />
+                <data android:pathPattern=".*\\..*\\.py" />
+                <data android:pathPattern=".*\\.js" />
+                <data android:pathPattern=".*\\..*\\.js" />
+                <data android:pathPattern=".*\\.ts" />
+                <data android:pathPattern=".*\\..*\\.ts" />
+                <data android:pathPattern=".*\\.kt" />
+                <data android:pathPattern=".*\\..*\\.kt" />
+                <data android:pathPattern=".*\\.kts" />
+                <data android:pathPattern=".*\\..*\\.kts" />
+                <data android:pathPattern=".*\\.java" />
+                <data android:pathPattern=".*\\..*\\.java" />
+                <data android:pathPattern=".*\\.c" />
+                <data android:pathPattern=".*\\..*\\.c" />
+                <data android:pathPattern=".*\\.h" />
+                <data android:pathPattern=".*\\..*\\.h" />
+                <data android:pathPattern=".*\\.cpp" />
+                <data android:pathPattern=".*\\..*\\.cpp" />
+                <data android:pathPattern=".*\\.hpp" />
+                <data android:pathPattern=".*\\..*\\.hpp" />
+                <data android:pathPattern=".*\\.cs" />
+                <data android:pathPattern=".*\\..*\\.cs" />
+                <data android:pathPattern=".*\\.go" />
+                <data android:pathPattern=".*\\..*\\.go" />
+                <data android:pathPattern=".*\\.rs" />
+                <data android:pathPattern=".*\\..*\\.rs" />
+                <data android:pathPattern=".*\\.rb" />
+                <data android:pathPattern=".*\\..*\\.rb" />
+                <data android:pathPattern=".*\\.php" />
+                <data android:pathPattern=".*\\..*\\.php" />
+                <data android:pathPattern=".*\\.lua" />
+                <data android:pathPattern=".*\\..*\\.lua" />
+                <data android:pathPattern=".*\\.sql" />
+                <data android:pathPattern=".*\\..*\\.sql" />
+                <data android:pathPattern=".*\\.css" />
+                <data android:pathPattern=".*\\..*\\.css" />
+                <data android:pathPattern=".*\\.scss" />
+                <data android:pathPattern=".*\\..*\\.scss" />
+                <data android:pathPattern=".*\\.properties" />
+                <data android:pathPattern=".*\\..*\\.properties" />
+                <data android:pathPattern=".*\\.gradle" />
+                <data android:pathPattern=".*\\..*\\.gradle" />
+                <data android:pathPattern=".*\\.env" />
+                <data android:pathPattern=".*\\..*\\.env" />
+                <data android:pathPattern=".*\\.bat" />
+                <data android:pathPattern=".*\\..*\\.bat" />
+                <data android:pathPattern=".*\\.ps1" />
+                <data android:pathPattern=".*\\..*\\.ps1" />
+                <data android:pathPattern=".*\\.nfo" />
+                <data android:pathPattern=".*\\..*\\.nfo" />
+                <data android:pathPattern=".*\\.rst" />
+                <data android:pathPattern=".*\\..*\\.rst" />
+                <data android:pathPattern=".*\\.tex" />
+                <data android:pathPattern=".*\\..*\\.tex" />
             </intent-filter>
         </activity>
         <!-- lets a finished download be opened or installed from its notification and the Downloads page -->
@@ -1495,6 +1723,8 @@
             </intent-filter>
         </activity>
         <activity android:name="com.umutk.pulse.extras.screenrec.ScreenRecActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:launchMode="singleTop" />
+        <!-- asks for the microphone for the keyboard's voice typing -->
+        <activity android:name="com.umutk.pulse.extras.keyboard.MicAskActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" />
         <!-- "Open as Music" of YTXTube's videos: the song plays in the music player (main process) -->
         <receiver android:name="com.umutk.pulse.extras.music.OpenAsMusicReceiver" android:exported="false" />
         <!-- the colour picker: an eyedropper over the screen and a picker, from its quick settings tile -->
@@ -3462,6 +3692,328 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
+        <activity-alias android:name=".UcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul" android:roundIcon="@drawable/launch_ucuzbul" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassUcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul_glass" android:roundIcon="@drawable/launch_ucuzbul_glass" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyUcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul_glass_navy" android:roundIcon="@drawable/launch_ucuzbul_glass_navy" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyUcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul_glass_sky" android:roundIcon="@drawable/launch_ucuzbul_glass_sky" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleUcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul_glass_purple" android:roundIcon="@drawable/launch_ucuzbul_glass_purple" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkUcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul_glass_pink" android:roundIcon="@drawable/launch_ucuzbul_glass_pink" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanUcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul_glass_cyan" android:roundIcon="@drawable/launch_ucuzbul_glass_cyan" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenUcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul_glass_green" android:roundIcon="@drawable/launch_ucuzbul_glass_green" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberUcuzBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ucuzbul_glass_amber" android:roundIcon="@drawable/launch_ucuzbul_glass_amber" android:label="Ucuz Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".RotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul" android:roundIcon="@drawable/launch_rotabul" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassRotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul_glass" android:roundIcon="@drawable/launch_rotabul_glass" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyRotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul_glass_navy" android:roundIcon="@drawable/launch_rotabul_glass_navy" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyRotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul_glass_sky" android:roundIcon="@drawable/launch_rotabul_glass_sky" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleRotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul_glass_purple" android:roundIcon="@drawable/launch_rotabul_glass_purple" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkRotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul_glass_pink" android:roundIcon="@drawable/launch_rotabul_glass_pink" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanRotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul_glass_cyan" android:roundIcon="@drawable/launch_rotabul_glass_cyan" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenRotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul_glass_green" android:roundIcon="@drawable/launch_rotabul_glass_green" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberRotaBulLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_rotabul_glass_amber" android:roundIcon="@drawable/launch_rotabul_glass_amber" android:label="Rota Bul">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".TtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite" android:roundIcon="@drawable/launch_ttlite" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassTtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite_glass" android:roundIcon="@drawable/launch_ttlite_glass" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyTtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite_glass_navy" android:roundIcon="@drawable/launch_ttlite_glass_navy" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyTtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite_glass_sky" android:roundIcon="@drawable/launch_ttlite_glass_sky" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleTtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite_glass_purple" android:roundIcon="@drawable/launch_ttlite_glass_purple" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkTtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite_glass_pink" android:roundIcon="@drawable/launch_ttlite_glass_pink" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanTtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite_glass_cyan" android:roundIcon="@drawable/launch_ttlite_glass_cyan" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenTtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite_glass_green" android:roundIcon="@drawable/launch_ttlite_glass_green" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberTtLiteLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_ttlite_glass_amber" android:roundIcon="@drawable/launch_ttlite_glass_amber" android:label="TT Lite">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".TcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini" android:roundIcon="@drawable/launch_tcmini" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassTcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini_glass" android:roundIcon="@drawable/launch_tcmini_glass" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyTcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini_glass_navy" android:roundIcon="@drawable/launch_tcmini_glass_navy" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyTcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini_glass_sky" android:roundIcon="@drawable/launch_tcmini_glass_sky" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleTcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini_glass_purple" android:roundIcon="@drawable/launch_tcmini_glass_purple" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkTcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini_glass_pink" android:roundIcon="@drawable/launch_tcmini_glass_pink" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanTcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini_glass_cyan" android:roundIcon="@drawable/launch_tcmini_glass_cyan" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenTcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini_glass_green" android:roundIcon="@drawable/launch_tcmini_glass_green" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberTcMiniLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tcmini_glass_amber" android:roundIcon="@drawable/launch_tcmini_glass_amber" android:label="TC mini">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".AOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone" android:roundIcon="@drawable/launch_aone" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass" android:roundIcon="@drawable/launch_aone_glass" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassNavyAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_navy" android:roundIcon="@drawable/launch_aone_glass_navy" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassSkyAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_sky" android:roundIcon="@drawable/launch_aone_glass_sky" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPurpleAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_purple" android:roundIcon="@drawable/launch_aone_glass_purple" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassPinkAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_pink" android:roundIcon="@drawable/launch_aone_glass_pink" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassCyanAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_cyan" android:roundIcon="@drawable/launch_aone_glass_cyan" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassGreenAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_green" android:roundIcon="@drawable/launch_aone_glass_green" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity-alias android:name=".GlassAmberAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_amber" android:roundIcon="@drawable/launch_aone_glass_amber" android:label="A">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <!-- Rota Bul: the price alarms -->
+        <service android:name="com.umutk.pulse.extras.rotabul.AlarmJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
+        <!-- TT Lite: its widgets -->
+        <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget" android:exported="false" android:label="TT Lite · List">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ttlite_list" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget$Rings" android:exported="false" android:label="TT Lite · Rings">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ttlite_rings" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget$Bars" android:exported="false" android:label="TT Lite · Bars">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ttlite_bars" />
+        </receiver>
+        <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget$Mini" android:exported="false" android:label="TT Lite · Small ring">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/ttlite_mini" />
+        </receiver>
+        <!-- started by the launcher, so it is exported; it only answers for a widget of TT Lite -->
+        <activity android:name="com.umutk.pulse.extras.ttlite.TtWidgetConfig" android:exported="true" android:label="TT Lite" android:theme="@style/Theme.Pulse" android:windowSoftInputMode="adjustResize">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
+        </activity>
+        <!-- 2. A (extras/aone) -->
+        <!-- off by default: per-app rules, screen curtain, keep on, volume keys and volume panel -->
+        <service android:name="com.umutk.pulse.extras.aone.AOneService" android:exported="true" android:label="Pulse · A" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/aone_a11y" />
+        </service>
+        <!-- runs only while back-tap or the equaliser is switched on -->
+        <service android:name="com.umutk.pulse.extras.aone.AOneCoreService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="back-tap sensor and global audio effects" />
+        </service>
+        <!-- started by the system when the side key is pressed (SemWindowManager); REBOOT is a system-only permission, so no other app can start it -->
+        <service android:name="com.umutk.pulse.extras.aone.AOneKeyService" android:exported="true" android:permission="android.permission.REBOOT" />
+        <service android:name="com.umutk.pulse.extras.aone.AOneHzTile" android:exported="true" android:label="Hz" android:icon="@drawable/aone_tile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name="com.umutk.pulse.extras.aone.AOneUiTile" android:exported="true" android:label="SystemUI" android:icon="@drawable/aone_tile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name="com.umutk.pulse.extras.aone.AOneFixTile" android:exported="true" android:label="A Fix" android:icon="@drawable/aone_tile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <!-- the extra buttons of the power menu; only the system (SystemUI holds REBOOT) can open it -->
+        <activity android:name="com.umutk.pulse.extras.aone.AOneRebootActivity" android:exported="true" android:permission="android.permission.REBOOT" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:taskAffinity="" />
+        <receiver android:name="com.umutk.pulse.extras.aone.AOneRoutineReceiver" android:exported="false" />
+        <receiver android:name="com.umutk.pulse.extras.aone.AOneBootReceiver" android:exported="true">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
+        </receiver>
+        <!-- read only; openFile answers the launcher, SystemUI, Settings and the system, nobody else -->
+        <provider android:name="com.umutk.pulse.extras.aone.AOneIconProvider" android:authorities="${applicationId}.aone.icons" android:exported="true" />
         <activity-alias android:name=".TempMailLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tempmail" android:roundIcon="@drawable/launch_tempmail" android:label="TempMail">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

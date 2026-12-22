@@ -329,6 +329,11 @@ open class ExtraToolActivity : ComponentActivity() {
             "code" -> "launch_code" to tr("Code", "Kod")
             "clock" -> "launch_clock" to tr("Clock", "Saat")
             "tempmail" -> "launch_tempmail" to "TempMail"
+            "ucuzbul" -> "launch_ucuzbul" to "Ucuz Bul"
+            "rotabul" -> "launch_rotabul" to "Rota Bul"
+            "ttlite" -> "launch_ttlite" to "TT Lite"
+            "tcmini" -> "launch_tcmini" to "TC mini"
+            "aone" -> "launch_aone" to "A"
             "bookmarks" -> "launch_bookmarks" to tr("Bookmarks", "Yer imleri")
             "ebook" -> "launch_books" to tr("Books", "Kitaplar")
             "messages" -> "launch_messages" to tr("Messages", "Mesajlar")
@@ -396,6 +401,11 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("TerminalLauncher") -> "terminal"
             n.endsWith("CodeLauncher") || n.endsWith("CodeOpenActivity") -> "code"
             n.endsWith("ClockLauncher") -> "clock"
+            n.endsWith("UcuzBulLauncher") -> "ucuzbul"
+            n.endsWith("RotaBulLauncher") -> "rotabul"
+            n.endsWith("TtLiteLauncher") -> "ttlite"
+            n.endsWith("TcMiniLauncher") -> "tcmini"
+            n.endsWith("AOneLauncher") -> "aone"
             n.endsWith("TempMailLauncher") -> "tempmail"
             n.endsWith("BookmarksLauncher") -> "bookmarks"
             n.endsWith("EbookLauncher") -> "ebook"

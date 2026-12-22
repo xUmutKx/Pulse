@@ -17,6 +17,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -76,14 +77,14 @@ private val EXTRA_SENSOR = Regex("spo2|oxygen|arable", RegexOption.IGNORE_CASE)
 
 /** Steps, distance and calories from the step counter, a heart rate from the camera flash, an activity timer and location. Estimates only. */
 @Composable
-fun HealthScreen(onBack: () -> Unit) {
+fun HealthScreen(ownHead: Boolean = true, onBack: () -> Unit) {
     // the gym log opens inside Health and takes its back button
     var gym by remember { androidx.compose.runtime.mutableIntStateOf(-1) }
-    if (gym >= 0) com.umutk.pulse.features.gym.GymScreen({ gym = -1 }, gym) else HealthMain(onBack) { gym = it }
+    if (gym >= 0) com.umutk.pulse.features.gym.GymScreen({ gym = -1 }, gym) else HealthMain(ownHead, onBack) { gym = it }
 }
 
 @Composable
-private fun HealthMain(onBack: () -> Unit, openGym: (Int) -> Unit) {
+private fun HealthMain(ownHead: Boolean, onBack: () -> Unit, openGym: (Int) -> Unit) {
     val ctx = LocalContext.current
     val sm = remember { ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager }
     val stepSensor = remember { sm.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) }
@@ -254,13 +255,15 @@ private fun HealthMain(onBack: () -> Unit, openGym: (Int) -> Unit) {
     val askCam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camOk = it; if (it) startHeart() }
     DisposableEffect(Unit) { onDispose { meter?.cancel() } }
 
-    androidx.activity.compose.BackHandler(tab == 1) { tab = 0 }
+    // the shared back arrow (and the back gesture) leave the new-activity form first
+    com.umutk.pulse.InnerBackStep(tab == 1) { tab = 0 }
     androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     Column(Modifier.fillMaxSize().padding(horizontal = 12.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { if (tab == 1) tab = 0 else onBack() }) { Icon(Icons.Filled.ArrowBack, "Back", tint = T.text) }
-            Text(if (tab == 1) tr("New activity", "Yeni etkinlik") else "Health", color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        }
+        // inside Pulse the page already has its arrow and title above: only the standalone app (and Health as the start page) draws them here
+        if (ownHead) Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clickable { if (tab == 1) tab = 0 else onBack() }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("back", T.text, 22.dp) }
+            Text(if (tab == 1) tr("New activity", "Yeni etkinlik") else tr("Health", "Sağlık"), color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        } else if (tab == 1) Text(tr("New activity", "Yeni etkinlik"), color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
         // summary bar: steps against the daily goal, heart rate beside it
         PCard {
             val steps = today ?: 0L

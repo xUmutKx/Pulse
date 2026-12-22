@@ -264,7 +264,7 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
     // the names the search uses; the fields under "No results" change them for another try
     var qArtist by remember(track.artist) { mutableStateOf(track.artist.orEmpty()) }
     // the song's own name first (not the album, which is often the folder's name); the album is tried after the song
-    var qName by remember(track.album, track.title) { mutableStateOf(track.displayName()) }
+    var qName by remember(track.album, track.title) { mutableStateOf(track.songName()) }
     var attempt by remember { mutableIntStateOf(0) }
     var hits by remember { mutableStateOf<List<PowerampCovers.Hit>?>(null) }
     var saving by remember { mutableStateOf(false) }
@@ -276,7 +276,7 @@ internal fun CoverArtDialog(track0: Track, style: PowerampStyle, onSaved: () -> 
         hits = null
         hits = withContext(Dispatchers.IO) {
             // the song first: artist and name, the name alone, the artist and the song title, the song title alone; then the album (with its artist, then alone)
-            val songTries = listOf(listOf(qArtist, qName), listOf(qName), listOf(qArtist, track.displayName()), listOf(track.displayName()))
+            val songTries = listOf(listOf(qArtist, qName), listOf(qName), listOf(qArtist, track.songName()), listOf(track.songName()))
                 .map { it.filter { w -> w.isNotBlank() }.joinToString(" ") }.filter { it.isNotBlank() }.distinct()
             val albumTries = listOfNotNull(album?.let { "$qArtist $it".trim() }, album).distinct()
             songTries.firstNotNullOfOrNull { t -> PowerampCovers.search(t, "song").takeIf { it.isNotEmpty() } }

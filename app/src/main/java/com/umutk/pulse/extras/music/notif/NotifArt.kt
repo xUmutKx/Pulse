@@ -33,7 +33,7 @@ class NotifArt(private val ctx: Context) : BitmapLoader {
         // a song with none anywhere gets one drawn from its name, never the stock radio picture or a grey/black square
         val f = SettableFuture.create<Bitmap>()
         Thread {
-            val t = Track(path, metadata.title?.toString(), artist = metadata.artist?.toString(), album = metadata.albumTitle?.toString())
+            val t = Track(path, metadata.extras?.getString(KEY_TITLE) ?: metadata.title?.toString(), artist = metadata.artist?.toString(), album = metadata.albumTitle?.toString())
             val own = runCatching { trackArt(ctx, t)?.asAndroidBitmap() }.getOrNull()
             f.set(own ?: runCatching { com.umutk.pulse.extras.music.CoverArt.make(t, 512) }.getOrNull()
                 ?: android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888).apply { eraseColor(android.graphics.Color.BLACK) })
@@ -41,5 +41,5 @@ class NotifArt(private val ctx: Context) : BitmapLoader {
         return f
     }
 
-    companion object { const val KEY_PATH = "pulse_path" }
+    companion object { const val KEY_PATH = "pulse_path"; const val KEY_TITLE = "pulse_title" }
 }

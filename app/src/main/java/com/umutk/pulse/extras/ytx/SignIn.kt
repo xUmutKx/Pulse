@@ -115,7 +115,7 @@ fun SignInScreen(onDone: () -> Unit, onCancel: () -> Unit) {
             }
         }
         Box(Modifier.weight(1f)) {
-            AndroidView(
+            AndroidView(onRelease = { (it as? WebView)?.let { w -> w.stopLoading(); w.destroy() } }, 
                 modifier = Modifier.fillMaxSize(),
                 factory = { context ->
                     val cookies = CookieManager.getInstance()

@@ -20,7 +20,7 @@ fun GoogleLoginScreen(onToken: (email: String, token: String) -> Unit, onBack: (
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Geri", "Back")) }
             Text(t("Google ile giriş", "Sign in with Google"), Modifier.align(androidx.compose.ui.Alignment.CenterVertically), style = MaterialTheme.typography.titleLarge) }
-        AndroidView(factory = { ctx ->
+        AndroidView(onRelease = { (it as? WebView)?.let { w -> w.stopLoading(); w.destroy() } }, factory = { ctx ->
             CookieManager.getInstance().removeAllCookies(null)
             WebView(ctx).apply {
                 settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.databaseEnabled = true; settings.allowContentAccess = true

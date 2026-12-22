@@ -291,6 +291,7 @@ internal object ImgThumbs {
     }
     fun get(k: String): Bitmap? = cache.get(k)
     fun put(k: String, b: Bitmap) { cache.put(k, b) }
+    fun trim() { cache.evictAll() }
 }
 
 @Composable

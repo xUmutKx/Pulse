@@ -37,6 +37,9 @@ fun VideoBackgroundPlayer(
         }
     }
 
+    val seen = com.umutk.pulse.rememberVisible()
+    androidx.compose.runtime.LaunchedEffect(player, seen) { player?.playWhenReady = seen }
+
     DisposableEffect(player) {
         onDispose { player?.release() }
     }

@@ -23,7 +23,7 @@ import kotlinx.coroutines.CoroutineScope
 
 /** Whether the activity of this composition is on the screen (started). */
 @Composable
-private fun rememberVisible(): Boolean {
+internal fun rememberVisible(): Boolean {
     val owner = LocalLifecycleOwner.current
     var visible by remember(owner) { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
     DisposableEffect(owner) {

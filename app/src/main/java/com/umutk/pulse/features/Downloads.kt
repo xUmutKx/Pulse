@@ -179,6 +179,8 @@ class DlTask(url: String, file: File) {
     @Volatile var keepName = false
     /** a store download: keeps the name it was given, is not saved in the list and posts no end notification */
     @Volatile var quiet = false
+    /** ended by the watcher because no byte came for too long (only quiet ones) */
+    @Volatile var stalled = false
     private var pending = 0L
     private var shownAt = 0L
 
@@ -545,6 +547,7 @@ object Downloads {
             }
             when {
                 t.state.value == DlState.DONE -> Unit
+                t.stalled -> throw IOException("no data for 10 minutes")
                 t.cancelled -> throw CancellationException("cancelled")
                 else -> throw IOException(t.error.value.ifEmpty { "download failed" })
             }
@@ -684,6 +687,8 @@ object Downloads {
     fun summary(): String {
         val run = tasks.value.filter { it.state.value == DlState.RUNNING }
         if (run.isEmpty()) return "Downloading in the background"
+        // only the app's own downloads run: the page shows nothing, so the notification says which files these are
+        if (run.all { it.quiet }) return run.joinToString { it.file.name }.take(60) + if (run.any { it.total.value > 0 }) " · ${percent()}%" else ""
         val pct = if (run.any { it.total.value > 0 }) " · ${percent()}%" else ""
         return "${run.size} running$pct · ${rate(run.sumOf { it.speed.value }.toFloat())}"
     }
@@ -1422,6 +1427,12 @@ class DownloadService : Service() {
     private fun unstick() {
         val now = SystemClock.elapsedRealtime()
         progress.keys.retainAll(Downloads.tasks.value.toSet())
+        // quiet ones are never restarted (their caller waits on them): after 10 minutes without a byte they are ended, or the service would run for ever
+        Downloads.tasks.value.filter { it.state.value == DlState.RUNNING && it.quiet }.forEach { t ->
+            val (b, at) = progress[t] ?: (-1L to now)
+            if (t.done.value != b) progress[t] = t.done.value to now
+            else if (now - at > 600_000L) { t.stalled = true; t.cancelled = true }
+        }
         Downloads.tasks.value.filter { it.state.value == DlState.RUNNING && !it.quiet }.forEach { t ->
             val (b, at) = progress[t] ?: (-1L to now)
             if (t.done.value != b || t.waiting || t.error.value.startsWith("retrying")) { progress[t] = t.done.value to now; return@forEach }

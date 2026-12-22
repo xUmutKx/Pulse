@@ -190,6 +190,8 @@ fun WidgetsPage() {
     val oldShown = WIDGET_ENTRIES.filter { hit(it.label) && simple(it.provider) in providers }
     // Punk Store's widgets, as the system knows them (only those this build has)
     val punkProviders = remember { runCatching { AppWidgetManager.getInstance(ctx).installedProviders.filter { it.provider.packageName == ctx.packageName && it.provider.className.contains(".extras.punk.") } }.getOrDefault(emptyList()) }
+    // TT Lite's four (list, rings, bars, small ring)
+    val ttProviders = remember { runCatching { AppWidgetManager.getInstance(ctx).installedProviders.filter { it.provider.packageName == ctx.packageName && it.provider.className.contains(".extras.ttlite.") } }.getOrDefault(emptyList()) }
     // every installed Winamp skin, read off the main thread; each one is a card under Music
     val winampSkins by produceState<List<InstalledSkin>>(emptyList(), ctx) {
         value = withContext(drawer) { runCatching { installedSkins(ctx) }.getOrDefault(emptyList()) }
@@ -327,7 +329,30 @@ fun WidgetsPage() {
             }
             items(punk.map { i -> i.provider.className to @Composable { PunkCard(ctx, i) } }.chunked(cols), key = { "p_" + it.first().first }) { pair -> PairRow(pair, cols) { it.second() } }
         }
+        val tt = ttProviders.filter { hit("TT Lite Türk Telekom " + it.loadLabel(ctx.packageManager)) }
+        if (tt.isNotEmpty()) {
+            item(key = "h_tt") {
+                Column(Modifier.padding(top = 18.dp, bottom = 4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PIcon("speed", com.umutk.pulse.Look.accent, 26.dp)
+                        Text("TT Lite", color = com.umutk.pulse.Look.accent, fontSize = 24.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 10.dp))
+                    }
+                    Box(Modifier.padding(top = 6.dp).fillMaxWidth().height(2.dp).background(com.umutk.pulse.Look.accent.copy(alpha = .35f)))
+                }
+            }
+            items(tt.map { i -> i.provider.className to @Composable { PictureWidgetCard(ctx, i, "TT Lite ·") } }.chunked(cols), key = { "t_" + it.first().first }) { pair -> PairRow(pair, cols) { it.second() } }
+        }
         item { Spacer(Modifier.size(24.dp)) }
+    }
+}
+
+/** A widget shown by its own preview picture, whole (never cropped); the name without the app's [prefix]. */
+@Composable
+private fun PictureWidgetCard(ctx: Context, info: android.appwidget.AppWidgetProviderInfo, prefix: String) {
+    val label = remember(info) { info.loadLabel(ctx.packageManager).removePrefix(prefix).trim() }
+    val aspect = (info.minWidth.toFloat() / info.minHeight.coerceAtLeast(1)).coerceIn(.5f, 4f)
+    WidgetCard(label, { addToHome(ctx, info.provider.className) }, aspect = aspect) {
+        if (info.previewImage != 0) androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(info.previewImage), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
     }
 }
 

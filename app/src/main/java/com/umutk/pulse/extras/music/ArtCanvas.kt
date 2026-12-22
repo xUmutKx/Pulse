@@ -323,6 +323,8 @@ object ArtCanvas {
     // ---------------- Spotify ----------------
     /** The web player's access token for the signed-in person, read from a hidden web player page (its own requests carry it). Cached ~50 min. Blocking (not on the main thread). */
     @Volatile private var clientTok: String? = null
+    @Volatile private var failedDc: String? = null
+    @Volatile private var failedAt = 0L
     private fun clientToken(c: Context): String? = clientTok ?: sp(c).getString("ctok", null)
 
     @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -330,6 +332,8 @@ object ArtCanvas {
         val dc = spDc(c).ifBlank { return null }
         val p = sp(c)
         p.getString("tok", null)?.let { t -> if (System.currentTimeMillis() - p.getLong("tok_at", 0) < 50 * 60_000L) return t }
+        // the whole web player is loaded to get a token: after a failure it is not loaded again for every song, only after ten minutes (or a new sign-in)
+        if (dc == failedDc && android.os.SystemClock.elapsedRealtime() - failedAt < 600_000L) return null
         if (Looper.myLooper() == Looper.getMainLooper()) return null
         var token: String? = null
         val done = CountDownLatch(1)
@@ -362,6 +366,7 @@ object ArtCanvas {
         done.await(25, TimeUnit.SECONDS)
         main.post { runCatching { web?.stopLoading(); web?.destroy() } }
         token?.let { p.edit().putString("tok", it).putLong("tok_at", System.currentTimeMillis()).apply() }
+        if (token == null) { failedDc = dc; failedAt = android.os.SystemClock.elapsedRealtime() } else failedDc = null
         return token
     }
 
@@ -539,12 +544,14 @@ fun ArtCanvasLayer(u: String, playing: Boolean, modifier: Modifier = Modifier, d
     }
     val player = remember(ctx) { ExoPlayer.Builder(ctx).build().apply { volume = 0f; repeatMode = Player.REPEAT_MODE_ONE } }
     DisposableEffect(player) { onDispose { player.release() } }
+    val seen = com.umutk.pulse.rememberVisible()
     LaunchedEffect(u) {
-        player.stop(); player.setMediaItem(MediaItem.fromUri(u)); player.prepare(); player.playWhenReady = playing
+        player.stop(); player.setMediaItem(MediaItem.fromUri(u)); player.prepare(); player.playWhenReady = playing && seen
         // a canvas from the web is kept as a short clip after a moment, and the next time it plays from the phone
         if (u.startsWith("http")) { kotlinx.coroutines.delay(1500); ArtCanvas.saveClip(ctx, u) }
     }
-    LaunchedEffect(playing) { player.playWhenReady = playing }
+    // off the screen nothing is decoded (the clip used to loop on with the screen off, two threads busy all the time)
+    LaunchedEffect(playing, seen) { player.playWhenReady = playing && seen }
     // a TextureView, not PlayerView's SurfaceView: a surface ignores the page's rounded sheet corners, its fade and its alpha
     val vs = remember { mutableStateOf(androidx.media3.common.VideoSize.UNKNOWN) }
     DisposableEffect(player) {

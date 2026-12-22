@@ -305,7 +305,7 @@ class IslandService : Service() {
             }
         }
         main.post {
-            items["music"] = IslandItem("music", "music", title, artist, lastArt, lastColor, if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else -1f, playing = playing, prio = 2, at = old?.at ?: System.currentTimeMillis(),
+            items["music"] = IslandItem("music", "music", com.umutk.pulse.extras.music.shownTitle(title), artist, lastArt, lastColor, if (dur > 0) (pos.toFloat() / dur).coerceIn(0f, 1f) else -1f, playing = playing, prio = 2, at = old?.at ?: System.currentTimeMillis(),
                 lyric = lyric, sung = sung, app = labels[pkg].orEmpty(), pkg = pkg, pos = pos.coerceAtLeast(0L), dur = if (dur > 0) dur else -1L,
                 onTap = { packageManager.getLaunchIntentForPackage(pkg)?.let { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
             refresh()

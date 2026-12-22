@@ -42,6 +42,9 @@ object CtsSystem {
     fun isA11yOn(c: Context): Boolean =
         Settings.Secure.getString(c.contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty().split(':').any { it.equals(a11y(c), true) }
 
+    /** The phone's speech engine while Pulse is the assistant: Samsung's where there is one (every app's voice typing goes there), else Pulse's own, which hands the work on. */
+    private fun listener(c: Context): String = com.umutk.pulse.extras.keyboard.SpeechEngines.samsungEngine(c)?.flattenToString() ?: recognizer(c)
+
     /** Something was changed by [takeOver] and is still kept to be put back. */
     fun takenOver(c: Context): Boolean = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains(BACKUP)
 
@@ -66,7 +69,7 @@ object CtsSystem {
             add("cmd role add-role-holder $ROLE $pkg 0 2>/dev/null || cmd role add-role-holder --user 0 $ROLE $pkg")
             add("settings put secure voice_interaction_service ${voice(c)}")
             add("settings put secure assistant ${voice(c)}")
-            add("settings put secure voice_recognition_service ${recognizer(c)}")
+            add("settings put secure voice_recognition_service '${listener(c)}'")
             SEARCH_KEYS.forEach { add("settings put secure $it 0") }
             ASSIST_KEYS.forEach { add("settings put secure $it 1") }
             add("settings put secure enabled_accessibility_services '${services.joinToString(":")}'")
@@ -131,7 +134,8 @@ object CtsSystem {
             // the assistant role went to another app (the hold then opens that one) while the settings still name Pulse
             if (!holder.contains(pkg)) add("cmd role add-role-holder $ROLE $pkg 0 2>/dev/null || cmd role add-role-holder --user 0 $ROLE $pkg")
             if (get("assistant") != voice(c)) add("settings put secure assistant ${voice(c)}")
-            if (get("voice_recognition_service") != recognizer(c)) add("settings put secure voice_recognition_service ${recognizer(c)}")
+            val ears = listener(c)
+            if (get("voice_recognition_service") != ears) add("settings put secure voice_recognition_service '$ears'")
             SEARCH_KEYS.forEach { k -> if (get(k) == "1") add("settings put secure $k 0") }
             ASSIST_KEYS.forEach { k -> if (get(k) == "0") add("settings put secure $k 1") }
         }

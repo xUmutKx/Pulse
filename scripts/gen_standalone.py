@@ -13,19 +13,19 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
        "video": J + "extras/video", "whitenoise": J + "extras/whitenoise", "voice": J + "extras/voice", "notes": J + "extras/notes", "bookmarks": J + "extras/bookmarks", "weather": J + "extras/weather",
        "ai": J + "extras/ai", "messages": J + "extras/messages", "screenrec": J + "extras/screenrec", "keyboard": J + "extras/keyboard", "palette": J + "extras/palette",
        "blackout": J + "extras/blackout", "panels": J + "extras/panels", "island": J + "extras/island", "notifhist": J + "extras/notifhist", "gamehub": J + "extras/gamehub", "health": J + "health",
-       "ytx": J + "extras/ytx", "localsend": J + "extras/localsend", "tempmail": J + "extras/tempmail", "extrastore": J + "extras/store",
+       "ytx": J + "extras/ytx", "localsend": J + "extras/localsend", "tempmail": J + "extras/tempmail", "ucuzbul": J + "extras/ucuzbul", "extrastore": J + "extras/store",
        "camera": J + "extras/camera", "maps": J + "extras/maps",
        "launcher": J + "extras/launcher", "core": J + "*.kt"}
-NAMES = {"ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
+NAMES = {"ucuzbul": "Ucuz Bul", "ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
          "whitenoise": "Pulse White Noise", "ai": "Pulse AI", "launcher": "Pulse Launcher", "core": "Pulse Core"}
-SKIP = {"artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
+SKIP = {"rotabul", "ttlite", "tcmini", "aone", "artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
 # the launcher entries got shorter names (Pulse Music ...): the long ones still make the names of the repositories
 OLD_LABEL = {"music": "Music Player", "video": "Video Player", "voice": "Voice Recorder", "screenrec": "Screen recorder", "notifhist": "Notification history"}
 # the name under the icon on the phone: at most 12 characters, so a launcher never cuts it with "..." (Pulse X when it fits, else the app's own word)
 SHORT = {"files": "Pulse Files", "calendar": "Calendar", "contacts": "Contacts", "photos": "Pulse Photos", "ytx": "YTXTube", "island": "Pulse Island",
          "music": "Pulse Music", "video": "Pulse Video", "whitenoise": "White Noise", "voice": "Pulse Voice", "notes": "Pulse Notes", "bookmarks": "Bookmarks", "paint": "Pulse Paint",
          "browser": "Browser", "office": "Pulse Office", "code": "Pulse Code", "terminal": "Terminal", "calculator": "Calculator", "clock": "Pulse Clock",
-         "ebook": "Pulse Books", "tempmail": "TempMail", "keyboard": "Keyboard", "ai": "Pulse AI", "weather": "Weather", "messages": "Messages",
+         "ebook": "Pulse Books", "tempmail": "TempMail", "ucuzbul": "Ucuz Bul", "keyboard": "Keyboard", "ai": "Pulse AI", "weather": "Weather", "messages": "Messages",
          "screenrec": "Screen Rec", "notifhist": "Notif. log", "extrastore": "Pulse Store", "localsend": "LocalSend", "palette": "Palette", "gamehub": "Game Hub",
          "health": "Pulse Health", "blackout": "BlackOut", "panels": "Pulse Panels", "camera": "Pulse Camera", "maps": "Pulse Maps", "launcher": "Launcher", "core": "Pulse Core"}
 def short(i, name):
@@ -87,7 +87,7 @@ KEEP = {  # the groups each app keeps (everything else of the lists above is tak
     "keyboard": {"mic", "camera", "storage", "contacts", "listen_count", "shizuku"},  # no accessibility service and no SMS: banking apps take them for malware; shizuku keeps Pulse Keyboard the default
     "launcher": {"overlay", "usage", "packages", "contacts", "calendar", "storage", "listen_count", "listen_island", "secure", "dnd", "bluetooth", "location", "shizuku", "call"},
     "island": {"overlay", "listen_island", "bluetooth"}, "notifhist": {"listen_hist"}, "gamehub": {"usage", "overlay", "packages", "shizuku", "storage"},
-    "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage"}, "browser": {"storage"}, "tempmail": set(),
+    "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage"}, "browser": {"storage"}, "tempmail": set(), "ucuzbul": set(),
     "extrastore": {"install", "packages"}, "camera": {"camera", "mic", "storage"}, "maps": {"location", "storage"}, "calculator": set(), "blackout": {"a11y_blackout", "usage", "shizuku", "overlay", "packages", "secure", "dnd"},
     "panels": {"a11y_panels", "usage", "packages", "contacts", "call", "bluetooth", "secure", "dnd"},
     # Pulse Core: the main app (task manager, settings, toolkit, App lock, cleaner) without the extra apps: no messages, calls, contacts or calendar
@@ -122,12 +122,17 @@ def owner_of(tag, name):
             if base.endswith(alias): return i
         if base == "ArtCraftLauncher" or base.endswith("ArtCraftLauncher"): return "artcraft"
         if base.endswith("PunkLauncher"): return "punk"
+        for x in ("RotaBul", "TtLite", "TcMini", "AOne"):
+            if base.endswith(x + "Launcher"): return x.lower()
         if base == "CodeOpenActivity": return "code"
         # any other alias belongs to the app that owns its target (the Messages compose aliases): removed where the target is removed, or the package cannot be installed
         t = ALIAS_TARGET.get(name)
         return owner_of("activity", t) if t else None
     # Punk Store (extras/punk, tools/port_punkstore.py) lives only in Pulse itself
     if name.startswith("com.umutk.pulse.extras.punk."): return "punk"
+    # the owner's other ported apps live only in Pulse itself
+    for x in ("rotabul", "ttlite", "tcmini", "aone"):
+        if name.startswith("com.umutk.pulse.extras." + x + "."): return x
     m = re.match(r"com\.umutk\.pulse\.extras\.([a-z0-9]+)\.", name)
     if m and m.group(1) in PKG_OWNER: return PKG_OWNER[m.group(1)]
     if name.startswith("com.umutk.pulse.extras.launcher."): return "launcher"
@@ -283,6 +288,7 @@ D = {
            [("Alarms with a wake-up check", "Uyanıklık kontrollü alarmlar"), ("Timer and stopwatch", "Sayaç ve kronometre"), ("World clock", "Dünya saati")]),
  "ebook": ("A reader for your books, and free books from Project Gutenberg.", "Kitap okuyucu, Project Gutenberg'den ücretsiz kitaplar.",
            [("Reads EPUB and more", "EPUB ve daha fazlasını okur"), ("Free books to download", "İndirilecek ücretsiz kitaplar"), ("Shelves and collections", "Raflar ve koleksiyonlar")]),
+ "ucuzbul": ("Compares the prices of shops and food orders.", "Mağazaların ve yemek siparişlerinin fiyatlarını karşılaştırır.", [("One search in many shops", "Tek aramayla birçok mağaza"), ("Tells when a price falls", "Fiyat düşünce haber verir"), ("Food and groceries too", "Yemek ve market de var")]),
  "tempmail": ("Throw-away e-mail addresses.", "Tek kullanımlık e-posta adresleri.", [("A new address in one tap", "Tek dokunuşla yeni adres"), ("Read the mail that arrives", "Gelen postayı oku"), ("Nothing kept after", "Sonra hiçbir şey saklanmaz")]),
  "keyboard": ("A keyboard with swipe typing, many themes, clipboard, AI and tools.", "Kaydırarak yazma, çok tema, pano, yapay zekâ ve araçlı klavye.",
            [("Swipe typing and word suggestions", "Kaydırarak yazma ve kelime önerileri"), ("Themes, sounds and press effects", "Temalar, sesler ve basma efektleri"), ("Clipboard, one-time codes and AI fix", "Pano, tek kullanımlık kodlar ve AI düzeltme")]),
@@ -338,6 +344,7 @@ def prefs_of(i):
             for fp in files:
                 t = open(fp, encoding="utf-8", errors="ignore").read()
                 names.update(re.findall(r'getSharedPreferences\("([A-Za-z0-9_]+)"', t))
+                names.update(re.findall(r'const val PREFS = "([a-z0-9_]+)"', t))
                 names.update(re.findall(r'\bFILE\s*=\s*"([A-Za-z0-9_]+)"', t))
     return sorted(names)
 with open("app/src/main/java/com/umutk/pulse/features/share/PulseShareCatalog.kt", "w", encoding="utf-8") as f:

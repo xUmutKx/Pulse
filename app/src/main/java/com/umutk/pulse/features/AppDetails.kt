@@ -313,7 +313,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
             } else tr("Could not start it: ", "Başlatılamadı: ") + (err.message ?: err.javaClass.simpleName)
         }
     }
-    val overview by androidx.compose.runtime.produceState<AppOverview?>(null, pkg) { value = withContext(Dispatchers.IO) { runCatching { loadOverview(ctx, pkg) }.getOrNull() } }
+    val overview by androidx.compose.runtime.produceState<AppOverview?>(null, pkg, StorageTick.n) { value = withContext(Dispatchers.IO) { runCatching { loadOverview(ctx, pkg) }.getOrNull() } }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     var appOn by remember(pkg) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(overview) { overview?.let { appOn = it.enabled } }

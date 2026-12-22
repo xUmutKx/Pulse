@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.text.DateFormat
@@ -43,19 +44,23 @@ val coverPresets = listOf(
 
 @Composable
 fun Avatar(s: Store, size: Int) {
-    val ph = s.photo
-    if (ph != null) {
-        coil.compose.AsyncImage(java.io.File(ph), null, Modifier.size(size.dp).clip(RoundedCornerShape((size / 8).dp)).border(2.dp, Color(0x66FFFFFF), RoundedCornerShape((size / 8).dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        return
-    }
-    // signed in to Steam: the Steam account's own picture
-    s.steamAvatar?.let { url ->
-        coil.compose.AsyncImage(url, null, Modifier.size(size.dp).clip(RoundedCornerShape((size / 8).dp)).border(2.dp, Color(0x66FFFFFF), RoundedCornerShape((size / 8).dp)), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        return
-    }
-    val (a, b) = avatarColors[s.avatar.mod(avatarColors.size)]
-    Box(Modifier.size(size.dp).clip(RoundedCornerShape((size / 8).dp)).background(Brush.linearGradient(listOf(a, b))).border(2.dp, Color(0x66FFFFFF), RoundedCornerShape((size / 8).dp)), contentAlignment = Alignment.Center) {
-        Text(s.userName.take(1).uppercase(), fontSize = (size / 2).sp, fontWeight = FontWeight.Black, color = Color.White)
+    val ctx = LocalContext.current
+    remember { PointShop.load(ctx) }
+    LaunchedEffect(s.steamId) { s.refreshSteamAvatar() }
+    val shape = RoundedCornerShape((size / 8).dp)
+    val pic = Modifier.size(size.dp).clip(shape)
+    // the Point Shop's frame is drawn around the picture (its file is larger than the picture it goes round)
+    Box(Modifier.size(size.dp), contentAlignment = Alignment.Center) {
+        // worn from the Point Shop, else the picked photo, else the Steam account's own picture: a moving one moves
+        val data: Any? = PointShop.avatar ?: s.photo?.let { java.io.File(it) } ?: s.steamAvatar
+        if (data != null) coil.compose.AsyncImage(moving(data), null, pic.border(2.dp, Color(0x66FFFFFF), shape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+        else {
+            val (a, b) = avatarColors[s.avatar.mod(avatarColors.size)]
+            Box(pic.background(Brush.linearGradient(listOf(a, b))).border(2.dp, Color(0x66FFFFFF), shape), contentAlignment = Alignment.Center) {
+                Text(s.userName.take(1).uppercase(), fontSize = (size / 2).sp, fontWeight = FontWeight.Black, color = Color.White)
+            }
+        }
+        PointShop.frame?.let { coil.compose.AsyncImage(moving(it), null, Modifier.requiredSize((size * 1.22f).dp)) }
     }
 }
 
@@ -244,7 +249,7 @@ private fun EditProfile(s: Store, onDone: () -> Unit) {
                 Box(Modifier.fillMaxWidth().height(132.dp).background(Brush.verticalGradient(coverPresets[cover.mod(coverPresets.size)]))) {
                     Row(Modifier.align(Alignment.BottomStart).padding(16.dp), verticalAlignment = Alignment.Bottom) {
                         val shape = RoundedCornerShape(4.dp)
-                        if (photo != null) coil.compose.AsyncImage(java.io.File(photo!!), null, Modifier.size(84.dp).clip(shape).border(2.dp, Steam.blue, shape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        if (photo != null) coil.compose.AsyncImage(moving(java.io.File(photo!!)), null, Modifier.size(84.dp).clip(shape).border(2.dp, Steam.blue, shape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                         else { val (ca, cb) = avatarColors[av.mod(avatarColors.size)]
                             Box(Modifier.size(84.dp).clip(shape).background(Brush.linearGradient(listOf(ca, cb))).border(2.dp, Steam.blue, shape), contentAlignment = Alignment.Center) {
                                 Text(name.take(1).uppercase(), fontSize = 40.sp, fontWeight = FontWeight.Black, color = Color.White) } }
@@ -304,7 +309,7 @@ private fun SteamProfile(s: Store, onOpen: (String) -> Unit, onWishlist: () -> U
     val top = s.launches.entries.sortedByDescending { it.value }.mapNotNull { e -> (s.byPkg(e.key) ?: s.resolve(e.key))?.takeIf { showRemoved || s.installed.containsKey(e.key) }?.let { it to e.value } }.take(5)
     LazyColumn(Modifier.fillMaxSize().background(Steam.panel)) {
         item {
-            SteamProfileHeader(s.userName, { Avatar(s, 88) }, t("Seviye ${s.level} · ${s.xp} XP · 🔥 ${s.streak}", "Level ${s.level} · ${s.xp} XP · 🔥 ${s.streak}"), t("Profili düzenle", "Edit profile"), null) { edit = true }
+            SteamProfileHeader(s.userName, { Avatar(s, 88) }, t("Seviye ${s.level} · ${s.xp} XP · 🔥 ${s.streak}", "Level ${s.level} · ${s.xp} XP · 🔥 ${s.streak}"), t("Profili düzenle", "Edit profile"), null, background = PointShop.also { it.load(LocalContext.current) }.background) { edit = true }
             SteamStats(inst.toString() to t("Kurulu", "Installed"), s.wishlist.size.toString() to t("İstek", "Wishlist"), s.getCount.toString() to t("Yükleme", "Downloads")) { if (it == 1) onWishlist() }
             Box(Modifier.fillMaxWidth().background(Steam.topBrush).padding(start = 20.dp, end = 20.dp, bottom = 18.dp)) {
                 SteamBigButton(t("Steam hesabı", "Steam account"), Icons.Filled.PersonAdd, onClick = onSteam)

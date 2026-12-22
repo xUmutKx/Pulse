@@ -129,6 +129,15 @@ import com.umutk.pulse.extras.ytx.glass.rememberLayerBackdrop
 import kotlinx.coroutines.launch
 
 private var splashPlayed = false
+/** How many windows of YTXTube are open: the caches of a closed one are not wiped under a new one. */
+private val openWindows = java.util.concurrent.atomic.AtomicInteger(0)
+
+/** When the person last touched YTXTube or typed in it; heavy work that can wait does not start in the middle of that. */
+internal object YtxQuiet {
+    @Volatile private var at = 0L
+    fun touched() { at = android.os.SystemClock.uptimeMillis() }
+    fun busy() = android.os.SystemClock.uptimeMillis() - at < 2_500L
+}
 
 /**
  * Circle to Search opened over YTXTube: the video does not jump into picture-in-picture (auto-enter would take it the moment the search
@@ -161,6 +170,7 @@ class YtxActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        openWindows.incrementAndGet()
         YTXTubeApplication.init(this)
         YtxPerf.load(this)
         // YTX's own look (AMOLED black and white by default, or a Windows look) is in place before the first frame
@@ -172,7 +182,7 @@ class YtxActivity : ComponentActivity() {
         if (com.umutk.pulse.StandaloneSetup.gate(this)) return
         enableEdgeToEdge()
         setHighestRefreshRate()
-        enableHdrOutput()
+        YTXTubeApplication.warmTokens()
 
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -196,6 +206,13 @@ class YtxActivity : ComponentActivity() {
         super.onStart()
         YtxLook.apply()
         idle.removeCallbacks(sleep)
+        // after the first frames: making the WebView for it held the window's return
+        if (timersPaused) { idle.removeCallbacks(wake); idle.postDelayed(wake, 700L) }
+    }
+
+    override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean { YtxQuiet.touched(); return super.dispatchTouchEvent(ev) }
+
+    private val wake = Runnable {
         if (timersPaused) { timersPaused = false; runCatching { android.webkit.WebView(this).apply { resumeTimers(); destroy() } } }
     }
 
@@ -235,15 +252,19 @@ class YtxActivity : ComponentActivity() {
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    // closed for good (not a rotation) with nothing playing in the background: the cache of videos and thumbnails is cleaned on the spot
+    // closed for good (not a rotation) with nothing playing in the background: the played videos' cache is cleaned, unless YTXTube was opened again meanwhile.
+    // The thumbnails stay while they are few: wiped at each close, the next start had to download and unpack every picture again, so it lagged and one after a short leave did not
     override fun onDestroy() {
         val wipe = isFinishing && playerHolder?.isPlaying != true
         super.onDestroy()
+        openWindows.decrementAndGet()
         if (wipe) {
             val app = applicationContext
             Thread {
+                Thread.sleep(3_000L)
+                if (openWindows.get() > 0) return@Thread
                 runCatching { MediaCache.wipe(app) }
-                runCatching { coil.Coil.imageLoader(app).diskCache?.clear() }
+                runCatching { coil.Coil.imageLoader(app).diskCache?.let { if (it.size > 80L * 1024 * 1024) it.clear() } }
                 runCatching { java.io.File(app.cacheDir, "updates").deleteRecursively() }
             }.start()
         }
@@ -253,7 +274,7 @@ class YtxActivity : ComponentActivity() {
         super.onStop()
         shortsPlayerHolder?.pause()
         stoppedAt = android.os.SystemClock.elapsedRealtime()
-        idle.removeCallbacks(sleep); idle.postDelayed(sleep, 60_000L)
+        idle.removeCallbacks(wake); idle.removeCallbacks(sleep); idle.postDelayed(sleep, 60_000L)
     }
 
     // back after a while away (not a moment in another screen of Pulse or the share sheet): YTXTube opens on Home, not on the page it was left on
@@ -323,15 +344,15 @@ class YtxActivity : ComponentActivity() {
     /**
      * HDR video only reaches the panel when the window opts into the HDR color mode.
      * Without this the compositor tone-maps 10-bit BT.2020 frames back to SDR.
+     * Only while such a video is open: with it on, every frame of the lists, the search and the keyboard's slide is drawn in a deeper, heavier format too.
      */
-    private fun enableHdrOutput() {
+    internal fun setHdrOutput(on: Boolean) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         runCatching {
             @Suppress("DEPRECATION")
             val disp = display ?: return
-            if (disp.hdrCapabilities?.supportedHdrTypes?.isNotEmpty() == true) {
-                window.colorMode = android.content.pm.ActivityInfo.COLOR_MODE_HDR
-            }
+            val want = if (on && disp.hdrCapabilities?.supportedHdrTypes?.isNotEmpty() == true) android.content.pm.ActivityInfo.COLOR_MODE_HDR else android.content.pm.ActivityInfo.COLOR_MODE_DEFAULT
+            if (window.colorMode != want) { window.colorMode = want }
         }
     }
 }
@@ -539,6 +560,9 @@ fun YtxTubeApp() {
 
     val isVideoPlaying = player.isPlaying && !player.isMusicMode
     val isShortsPlaying = (tab == Tab.Shorts || shortsEntry != null) && mainActivity?.shortsPlayerHolder?.isPlaying == true
+
+    val hdrOpen = tab == Tab.Shorts || shortsEntry != null || (playerOpen && !player.isMusicMode && player.details?.quality?.contains("HDR") == true)
+    LaunchedEffect(hdrOpen) { mainActivity?.setHdrOutput(hdrOpen) }
 
     LaunchedEffect(isVideoPlaying, isShortsPlaying, player.videoAspect, YtxPipGate.rev) {
         if (YtxPipGate.held()) pip.updateAutoPip(false)

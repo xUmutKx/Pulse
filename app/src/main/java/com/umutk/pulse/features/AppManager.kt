@@ -1,5 +1,7 @@
 package com.umutk.pulse.features
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.umutk.pulse.WinAlert
 import androidx.compose.material3.TextButton
 import android.app.AppOpsManager
@@ -353,6 +355,8 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
     }
 
     // the debloater opens over this list (its own screen, with Back)
+    // the debloater's list and names are read ahead, so its button opens the page at once
+    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(400); kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { warmDebloat(ctx) } } }
     if (debloat) {
         DebloatScreen { debloat = false }
         return
@@ -436,7 +440,10 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
                     AmIc("sleep", T.text, 16.dp)
                 }
                 // the one button on the right opens the debloater (Recommended and Advanced system apps)
-                Row(Modifier.border(1.dp, T.line, RoundedCornerShape(50)).clickable { debloat = true }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+                val down by press.collectIsPressedAsState()
+                val pop by androidx.compose.animation.core.animateFloatAsState(if (down) .82f else 1f, androidx.compose.animation.core.spring(dampingRatio = .45f, stiffness = 500f), label = "debloat")
+                Row(Modifier.graphicsLayer { scaleX = pop; scaleY = pop }.border(1.dp, T.line, RoundedCornerShape(50)).clip(RoundedCornerShape(50)).clickable(press, androidx.compose.foundation.LocalIndication.current) { debloat = true }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     AmIc("delete", T.text, 16.dp)
                 }
             }

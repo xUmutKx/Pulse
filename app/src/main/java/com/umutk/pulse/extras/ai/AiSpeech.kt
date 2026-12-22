@@ -14,6 +14,20 @@ import kotlinx.coroutines.withContext
  * a dictation becomes text. One engine for chat and speech (the separate whisper.cpp engine was taken out to keep the app small).
  */
 object Transcriber {
+    /** The Whisper model on the phone (the bigger one when both are there), or null. */
+    fun whisperModel(c: Context): AiModel? = if (!aiSupported || !com.umutk.pulse.ai.stt.Whisper.available) null else Store.known(c, "speech").filter { Store.has(c, it) }.maxByOrNull { it.bytes }
+
+    /** Something on the phone can write down a dictation: Whisper, else a model that hears. */
+    fun dictates(c: Context): Boolean = whisperModel(c) != null || ready(c)
+
+    /** A dictation (16 kHz mono floats) in [lang] ("tr", "en"…) as text, or null without a model. */
+    suspend fun dictation(c: Context, pcm: FloatArray, lang: String): String? {
+        val m = whisperModel(c) ?: return text(c, pcm)
+        return withContext(Dispatchers.Default) {
+            runCatching { com.umutk.pulse.ai.stt.Whisper.open(Store.fileOf(m).path).use { w -> w.transcribe(pcm, lang).joinToString(" ") { it.text.trim() }.trim() } }.getOrNull()
+        }
+    }
+
     /** The model that listens: the chat model when it hears, else the smallest hearing model on the phone. */
     fun hearingModel(c: Context): AiModel? =
         AiEngine.chosenModel(c)?.takeIf { it.hears && Store.has(c, it) } ?: Store.known(c, "chat").filter { it.hears && Store.has(c, it) }.minByOrNull { it.bytes }

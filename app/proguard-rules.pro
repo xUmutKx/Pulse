@@ -30,6 +30,8 @@
 -keep class com.umutk.pulse.extras.blackout.Status { *; }
 -keep class com.umutk.pulse.extras.blackout.AppWatch { *; }
 -dontwarn de.robv.android.xposed.**
+# A (extras/aone): its root helper is started by name with app_process
+-keep class com.umutk.pulse.extras.aone.AOneRootMain { public static void main(java.lang.String[]); }
 
 # Relay (extras/relay): kotlinx.serialization serializers of the protocol, and the optional classes BouncyCastle only touches when present
 -keepclassmembers class com.vythera.relay.** { *** Companion; }

@@ -1,5 +1,6 @@
 package com.umutk.pulse.features
 
+import androidx.compose.ui.graphics.graphicsLayer
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
@@ -208,14 +209,28 @@ private fun removedBySystem(ctx: Context): Map<String, String> = runCatching {
     out
 }.getOrDefault(emptyMap())
 
+/** What the page needs and takes a while to read: the list (1.4 MB), the apps removed by the system and every app's name. Kept, so the page opens at once. */
+private class DebloatData(val list: Map<String, DebloatInfo>, val gone: Map<String, String>, val labels: Map<String, String>)
+@Volatile private var debloatData: DebloatData? = null
+
+/** Reads it (off the main thread). The app manager does this as it opens, before the button is pressed. */
+@Synchronized
+fun warmDebloat(ctx: Context) {
+    val gone = removedBySystem(ctx)
+    val labels = savedNames(ctx) + installedLabels(ctx).also { rememberNames(ctx, it) } + gone.filter { it.value != it.key }
+    debloatData = DebloatData(debloatData?.list?.takeIf { it.isNotEmpty() } ?: debloatList(ctx), gone, labels)
+}
+
 @Composable
 fun DebloatScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var list by remember { mutableStateOf(debloatList(ctx)) }
+    // the page shows at once: what was read before is there right away, and is read again behind it
+    var data by remember { mutableStateOf(debloatData) }
+    var list by remember { mutableStateOf(debloatData?.list.orEmpty()) }
     // the names of the apps that are gone are kept too, so the reinstall list still shows them
-    val gone = remember { removedBySystem(ctx) }
-    val labels = remember { savedNames(ctx) + installedLabels(ctx).also { rememberNames(ctx, it) } + gone.filter { it.value != it.key } }
+    val gone = data?.gone.orEmpty()
+    val labels = data?.labels.orEmpty()
     var removed by remember { mutableStateOf(removedOf(ctx)) }
     var tab by remember { mutableStateOf("uninstall") }
     var ask by remember { mutableStateOf<String?>(null) }
@@ -242,15 +257,17 @@ fun DebloatScreen(onBack: () -> Unit) {
     var sys by remember { mutableStateOf<Set<String>>(emptySet()) }
     // the reinstall list also holds the system apps of the catalog that are gone from the phone, removed by Canta or another tool (root needed to tell)
     // only the apps this phone has had (seen on it) and that are gone now, plus the ones removed here
-    val removedShown = remember(removed, installed) {
+    val removedShown = remember(removed, installed, data) {
         // the apps the system itself says are removed for this user come first of all (Canta's own list), then the ones Pulse saw leave, then the ones removed here
         (removed + gone.keys.filter { it !in removed } + (installed?.let { inst -> seenPkgs(ctx).filter { it !in inst && it !in removed && it !in gone } } ?: emptyList()))
     }
     LaunchedEffect(Unit) {
+        data = withContext(Dispatchers.IO) { warmDebloat(ctx); debloatData }
+        list = data?.list.orEmpty()
         // no list yet (first open, or never downloaded): fetch it once, so each app shows why it can go
         if (list.isEmpty()) {
             note = withContext(Dispatchers.IO) { downloadDebloatList(ctx) }
-            list = debloatList(ctx)
+            list = withContext(Dispatchers.IO) { debloatList(ctx) }
         }
         installed = withContext(Dispatchers.IO) { installedPkgs() }
         installed?.let { rememberSeen(ctx, it) }
@@ -291,7 +308,7 @@ fun DebloatScreen(onBack: () -> Unit) {
     }
 
     // every app pm says is installed for this user; the chips pick which ones show
-    val candidates = remember(list, removed, installed, sys, scope0, levels, flags, query, sortBy, sortDown, if (sortBy == "size") sizes.size else 0) {
+    val candidates = remember(data, list, removed, installed, sys, scope0, levels, flags, query, sortBy, sortDown, if (sortBy == "size") sizes.size else 0) {
         (installed ?: labels.keys).filter { pkg ->
             val level = list[pkg]?.removal?.let { safetyOf(it) }?.takeIf { it != "Unknown" } ?: "Unclassified"
             pkg !in removed && matchesQuery(pkg, labels, query) && when (scope0) {
@@ -406,13 +423,15 @@ fun DebloatScreen(onBack: () -> Unit) {
     }
 
     val filtered = scope0 != "Any" || levels.isNotEmpty() || flags.isNotEmpty()
-    Box(Modifier.fillMaxSize()) {
+    val enter = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, androidx.compose.animation.core.tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing)) }
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = enter.value; translationY = (1f - enter.value) * 48.dp.toPx() }) {
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), state = listState, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = T.text) }
-                Box(Modifier.weight(1f)) { PHead("Debloat", "${candidates.size} to remove · ${removed.size} removed", guide = "debloat") }
+                Box(Modifier.weight(1f)) { PHead("Debloat", if (data == null) "…" else "${candidates.size} to remove · ${removed.size} removed", guide = "debloat") }
                 // the filter: a long line over a short one
                 if (tab == "uninstall") IconButton(onClick = { filterOpen = true }) { Icon(Icons.Filled.FilterList, "Filter", tint = if (filtered) Look.accent else T.text) }
             }
@@ -426,7 +445,7 @@ fun DebloatScreen(onBack: () -> Unit) {
                     if (!busy) scope.launch {
                         busy = true
                         note = withContext(Dispatchers.IO) { downloadDebloatList(ctx) }
-                        list = debloatList(ctx)
+                        list = withContext(Dispatchers.IO) { debloatList(ctx).also { l -> debloatData?.let { d -> debloatData = DebloatData(l, d.gone, d.labels) } } }
                         busy = false
                     }
                 }
@@ -450,7 +469,8 @@ fun DebloatScreen(onBack: () -> Unit) {
                 }
             }
         }
-        if (list.isEmpty()) item { Text("No list yet. Press Update list to download it.", color = T.sub, fontSize = 13.sp) }
+        if (data == null) item { Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = Look.accent) } }
+        else if (list.isEmpty()) item { Text("No list yet. Press Update list to download it.", color = T.sub, fontSize = 13.sp) }
 
         if (tab == "uninstall") {
             items(candidates.distinct(), key = { it }) { pkg ->

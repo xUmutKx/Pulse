@@ -76,11 +76,24 @@ fun formatMs(ms: Int): String {
     return "%d:%02d".format(s / 60, s % 60)
 }
 
-/** The song's own name: the "Artist - " in front and video words like "(Official Video)" are left out (the artist shows on its own line). */
-fun Track.displayName(): String {
+/** The song's own name: the "Artist - " in front and video words like "(Official Video)" are left out. For lyrics, covers and tags; the screen shows [displayName]. */
+fun Track.songName(): String {
     val raw = title ?: path.substringAfterLast('/').substringBeforeLast('.')
-    val clean = com.umutk.pulse.extras.music.stripVideoWords(raw)
-    return com.umutk.pulse.extras.music.splitArtistTitle(clean)?.second ?: clean.ifEmpty { raw }
+    return songNames.getOrPut(raw) {
+        if (songNames.size > 4000) songNames.clear()
+        val clean = com.umutk.pulse.extras.music.stripVideoWords(raw)
+        com.umutk.pulse.extras.music.splitArtistTitle(clean)?.second ?: clean.ifEmpty { raw }
+    }
+}
+
+// a list asks for the name of every row at every draw, a sort for every song: worked out once per name
+private val songNames = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+/** [songName] as the screen shows it: what is in brackets is left out while that setting is on (the default). */
+fun Track.displayName(): String {
+    if (com.umutk.pulse.extras.music.TitleStyle.hide) return com.umutk.pulse.extras.music.TitleStyle.strip(songName())
+    val raw = title ?: path.substringAfterLast('/').substringBeforeLast('.')
+    return com.umutk.pulse.extras.music.splitArtistTitle(raw)?.second ?: raw
 }
 
 /** Name of the folder that holds the file, shown as the folder chip. */

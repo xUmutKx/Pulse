@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,8 +19,11 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
 import androidx.compose.animation.togetherWith
 
+/** Never cleared: closing the window stopped every download that was running in it. */
+private object PunkKept : androidx.lifecycle.ViewModelStoreOwner { override val viewModelStore = androidx.lifecycle.ViewModelStore() }
+
 class PunkActivity : ComponentActivity() {
-    private val store by viewModels<Store>()
+    private val store by lazy { androidx.lifecycle.ViewModelProvider(PunkKept, androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.getInstance(application))[Store::class.java] }
 
     private var notifAskedAt = 0L
     private var notifFromSwitch = false
@@ -133,7 +135,7 @@ fun Root(s: Store) {
         when (k) {
             "store" -> tab = Tab.STORE; "discover" -> tab = Tab.DISCOVER; "library" -> tab = Tab.LIBRARY; "updates" -> tab = Tab.UPDATES; "profile" -> tab = Tab.PROFILE; "menu" -> tab = Tab.MENU; "downloads" -> tab = Tab.UPDATES; "umutk" -> { tab = Tab.STORE; category = UMUTK_CAT };"search" -> { if (tab != Tab.SEARCH) prevTab = tab; tab = Tab.SEARCH }
             "wishlist" -> wishlist = true; "settings" -> settings = true; "about" -> about = true; "achievements", "achv" -> achScreen = true; "steam" -> steamAcc = true
-            "points", "community", "market", "workshop", "tournaments" -> nativePage = k
+            "points", "community", "market", "workshop" -> nativePage = k
             "refresh" -> { s.refresh(); s.checkUpdates(true); s.loadSteamStore() }
             "daily" -> s.apps.filter { it.cover != null }.let { l -> if (l.isNotEmpty()) openPkg = l[((System.currentTimeMillis() / 86400000L) % l.size).toInt()].pkg }
             "random" -> s.apps.filter { it.cover != null }.let { l -> if (l.isNotEmpty()) openPkg = l.random().pkg }
@@ -192,7 +194,7 @@ fun Root(s: Store) {
         } else if (fn.login) {
             GoogleLoginScreen({ mail, tok -> s.googleLogin(mail, tok); login = false }) { login = false }
         } else if (fn.native != null) {
-            NativePageScreen(fn.native, s.steamId) { nativePage = null }
+            NativePageScreen(fn.native, s, { nativePage = null; openPkg = it }) { nativePage = null }
         } else if (fApp != null) {
             if (s.design.steam) SteamDetail(s, fApp, { openPkg = null }, onOpen = { openPkg = it }) { openPkg = null; category = it } else DetailScreen(s, fApp) { openPkg = null }
         } else {

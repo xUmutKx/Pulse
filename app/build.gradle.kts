@@ -18,8 +18,8 @@ android {
         applicationId = "com.umutk.pulse"
         minSdk = (project.findProperty("pulseMinSdk") as String?)?.toIntOrNull() ?: 21 // -PpulseMinSdk=31 builds the Android 12+ flavour of the same code
         targetSdk = 34
-        versionCode = standaloneVersionCode ?: 1004
-        versionName = standaloneVersionName ?: "2.8.28"
+        versionCode = standaloneVersionCode ?: 1005
+        versionName = standaloneVersionName ?: "2.8.29"
         // the Spotify app of Pulse (developer.spotify.com, redirect pulse-spotify://callback): its Client ID is public (PKCE sign-in has no secret); given with -PspotifyClientId=... or the SPOTIFY_CLIENT_ID variable of the build, so the person only presses Log in
         buildConfigField("String", "SPOTIFY_CLIENT_ID", "\"" + (((project.findProperty("spotifyClientId") as String?) ?: System.getenv("SPOTIFY_CLIENT_ID"))?.trim()?.filter { it.isLetterOrDigit() }.orEmpty().ifEmpty { "YOUR_SPOTIFY_CLIENT_ID" }) + "\"")
         // the processors in the APK: 64-bit only by default (a 32-bit phone gets its own APK, -PpulseAbi=armeabi-v7a, built as the "32bit" variant of the workflow;
@@ -73,7 +73,7 @@ android {
         // what an app does not use stays out of its APK: the assets and the native libraries of the other apps (the packs a look or an app needs are downloaded when it is used)
         val assetOwners = mapOf("boxshelf" to listOf<String>(), "cases" to listOf("gamehub"), "mega" to listOf("gamehub"), "megacovers" to listOf("gamehub"), "kb" to listOf("keyboard"), "kbd" to listOf("keyboard"),
             "artcraft" to listOf<String>(), "textmate" to listOf("code", "files"), "wmskins" to listOf("music"), "skins" to listOf("music"), "photoai" to listOf("photos"),
-            "debloat" to listOf("core", "launcher"), "guide" to listOf("core", "launcher"))
+            "debloat" to listOf("core", "launcher"), "guide" to listOf("core", "launcher"), "map3d" to listOf("maps", "core"))
         // (tom_roush: PDFBox's fonts and character maps, 4.6 MB, only for the apps that read PDFs)
         val skipAssets = assetOwners.filter { pulseApp !in it.value }.keys + (if (pulseApp in setOf("ebook", "office", "files", "core", "launcher")) emptySet() else setOf("tom_roush"))
             // BlackOut's LSPosed / Vector entry: only Pulse itself and the BlackOut app are modules (the xposed meta-data is removed in src/standalone/<id>, see scripts/gen_standalone.py)
@@ -144,6 +144,7 @@ dependencies {
     }
     // Supernova (the Material / AMOLED home screen): in Pulse itself and the launcher app (not in the other single apps)
     (project.findProperty("pulseApp") as String?)?.trim()?.takeIf { it.isNotEmpty() }.let { app -> if (app == null || app == "launcher") implementation(project(":supernova")) }
+    "fullImplementation"(project(":aistt")) // voice typing without any speech engine: whisper.cpp (arm64)
     // the torrent engine of the download manager (magnet links): libtorrent for 64-bit phones only (about 7 MB), in the free-software full build only (src/fossFull);
     // the lite and the Google Play builds have the empty stand-in (src/lite, src/playFull)
     // (the foss+full configuration is created by the Android plugin after this block, so it is filled in when it appears)

@@ -120,7 +120,7 @@ open class WinampWidget : AppWidgetProvider() {
             val st = e.state.value
             val dur = e.player.duration.takeIf { it > 0 } ?: 0L
             val frac = if (dur > 0) (e.player.currentPosition.toFloat() / dur).coerceIn(0f, 1f) else 0f
-            val title = st.current?.let { it.title ?: it.path.substringAfterLast('/') } ?: "Winamp"
+            val title = st.current?.let { com.umutk.pulse.extras.music.shownTitle(it.title ?: it.path.substringAfterLast('/')) } ?: "Winamp"
             val sk = skinFor(c, id)
             val compact = AppWidgetManager.getInstance(c).getAppWidgetInfo(id)?.provider?.className == WinampWidgetCompact::class.java.name
             val (bw, bh) = boxPx(c, id, compact)

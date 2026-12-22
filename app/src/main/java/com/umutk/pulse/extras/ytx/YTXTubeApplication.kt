@@ -17,6 +17,10 @@ object YTXTubeApplication {
         private set
     @Volatile private var done = false
 
+    private var tokens: PoTokenGenerator? = null
+    /** Makes the token page ahead of the first video. Only YTXTube's own window asks for it: the music player and the watch link start this code too, and a WebView was built under their feet. */
+    fun warmTokens() { tokens?.initialize() }
+
     @Synchronized
     fun init(ctx: Context) {
         if (done) return
@@ -38,7 +42,7 @@ object YTXTubeApplication {
 
 
         val poTokenGenerator = PoTokenGenerator()
-        poTokenGenerator.initialize()
+        tokens = poTokenGenerator
         YoutubeStreamExtractor.setPoTokenProvider(YtxPoTokenProvider(poTokenGenerator))
 
 

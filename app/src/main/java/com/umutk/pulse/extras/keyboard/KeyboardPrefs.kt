@@ -11,10 +11,19 @@ object KeyboardPrefs {
     const val ACTION_VIDEO_PLAYBACK_CHANGED = "com.umutk.pulse.keyboard.VIDEO_PLAYBACK_CHANGED"
     internal var loaded = false
 
+    // whether a video plays is told through a small file per player that holds the player's process id, never through the keyboard's own settings file: YTXTube runs in
+    // its own process, and at each redraw of its window it wrote the whole settings file (with the copy it had read once, so newer keyboard settings were
+    // lost) and sent a broadcast; that was the lag of YTXTube and of the keyboard over it. Now it is written only when it changes.
+    private val told = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private fun marker(context: Context, source: String) = java.io.File(context.filesDir, "video_playing_$source")
+
     fun setVideoPlayback(context: Context, source: String, playing: Boolean) {
-        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        prefs.edit().putBoolean("video_playing_$source", playing).apply()
-        val active = prefs.getBoolean("video_playing_ytx", false) || prefs.getBoolean("video_playing_video", false)
+        if (told.put(source, playing) == playing) return
+        val f = marker(context, source)
+        val was = f.exists()
+        runCatching { if (playing) f.writeText(android.os.Process.myPid().toString()) else f.delete() }
+        if (!playing && !was) return
+        val active = readVideoPlayback(context)
         videoPlaying = active
         context.sendBroadcast(
             android.content.Intent(ACTION_VIDEO_PLAYBACK_CHANGED)
@@ -23,9 +32,9 @@ object KeyboardPrefs {
         )
     }
 
-    fun readVideoPlayback(context: Context): Boolean {
-        val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
-        return prefs.getBoolean("video_playing_ytx", false) || prefs.getBoolean("video_playing_video", false)
+    /** True while a player that is still alive has a video playing (a player that was killed leaves its file behind: its process is looked at). */
+    fun readVideoPlayback(context: Context): Boolean = listOf("ytx", "video").any { s ->
+        runCatching { marker(context, s).let { f -> f.exists() && java.io.File("/proc/" + f.readText().trim()).exists() } }.getOrDefault(false)
     }
 
     // look

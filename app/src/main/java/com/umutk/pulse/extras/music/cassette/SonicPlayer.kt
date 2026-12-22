@@ -109,7 +109,7 @@ fun SonicPlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<Trac
             // the LED windows
             val d = LocalDensity.current
             with(d) {
-                Led((cur?.title ?: tr("no record", "plak yok")).uppercase(), Modifier.offset((w * .07f).toDp(), (h * .82f).toDp()).size((w * .50f).toDp(), (h * .10f).toDp()))
+                Led((cur?.title?.let { com.umutk.pulse.extras.music.shownTitle(it) } ?: tr("no record", "plak yok")).uppercase(), Modifier.offset((w * .07f).toDp(), (h * .82f).toDp()).size((w * .50f).toDp(), (h * .10f).toDp()))
                 Led("A${(st.index + 1).coerceAtLeast(1)}   " + mmss(pos), Modifier.offset((w * .64f).toDp(), (h * .82f).toDp()).size((w * .30f).toDp(), (h * .10f).toDp()), right = true)
             }
         }
@@ -139,7 +139,7 @@ fun SonicPlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<Trac
                 }
             }
         }
-        Text((cur?.album ?: cur?.title ?: tr("put a record on", "bir plak tak")).lowercase(), color = Glow, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp))
+        Text((cur?.album ?: cur?.title?.let { com.umutk.pulse.extras.music.shownTitle(it) } ?: tr("put a record on", "bir plak tak")).lowercase(), color = Glow, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 14.dp))
         Text((cur?.artist ?: "").lowercase(), color = Glow.copy(alpha = .6f), fontSize = 14.sp, maxLines = 1)
         cur?.let { t ->
             val ext = t.path.substringAfterLast('.', "").lowercase().ifEmpty { "audio" }
@@ -152,7 +152,7 @@ fun SonicPlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<Trac
                 val playing = t.path == cur?.path
                 Row(Modifier.fillMaxWidth().background(if (playing) Color.White else Color.Transparent).clickable { engine.playAt(st.queue.indexOf(t).coerceAtLeast(0)) }.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("a${i + 1}", color = SonicOrange, fontSize = 14.sp, fontFamily = FontFamily.Monospace, modifier = Modifier.width(44.dp))
-                    Text((t.title ?: t.path.substringAfterLast('/')).lowercase(), color = if (playing) Color.Black else Glow.copy(alpha = .75f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(com.umutk.pulse.extras.music.shownTitle(t.title ?: t.path.substringAfterLast('/')).lowercase(), color = if (playing) Color.Black else Glow.copy(alpha = .75f), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     if (playing) Text(if (st.isPlaying) "playing" else "paused", color = Color.Black.copy(alpha = .6f), fontSize = 13.sp)
                 }
             }

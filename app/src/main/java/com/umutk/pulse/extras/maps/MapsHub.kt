@@ -220,6 +220,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
     var menu by remember { mutableStateOf(false) }            // the ⋮ menu
     var street by remember { mutableStateOf<Pair<Double, Double>?>(null) }   // the street-level view, where it was opened
+    var interiorAt by remember { mutableStateOf<Pair<Double, Double>?>(null) }   // a building's own inside, doll's-house style, where it was opened
     var showBus by remember { mutableStateOf(false) }         // the operator's live-bus page, over the map
     var showPharm by remember { mutableStateOf(false) }       // tonight's pharmacies: their pins and the list, nearest first
     var pharms by remember { mutableStateOf<List<Pharmacy.Duty>>(emptyList()) }
@@ -435,8 +436,8 @@ private fun MapsHubBody(back: () -> Unit) {
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, black))) { s ->
             MapSources.decorate(s, threeD, black, night, facades)
             // AMOLED on: a dark map is painted pure black (it read as grey with only its background black)
-            runCatching { MapThemes.apply(s, if (black && sourceId != "story" && !MapSources.byId(ctx, sourceId).satellite) "amoled" else sourceId) }
-            if (terrain && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
+            runCatching { MapThemes.apply(s, if (black && sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) "amoled" else sourceId) }
+            if (terrain && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story" && sourceId != "game") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night || black)
@@ -522,8 +523,9 @@ private fun MapsHubBody(back: () -> Unit) {
             runCatching { MapProps.update(s, bounds, night || black) }
             delay(16)
             if (moving[0]) return@LaunchedEffect
-            runCatching { MapRoofs.update(s, bounds, night || black) }
-            runCatching { MapCustom3d.update(s, bounds, night || black) }
+            val city = cam.zoom >= 16.0
+            runCatching { MapRoofs.update(s, bounds, night || black, city) }
+            if (city) runCatching { MapCustom3d.update(s, ctx, t ?: bounds.center, night || black) } else MapCustom3d.clear(s)
             if (t != null) { built[0] = t.latitude; built[1] = t.longitude; built[2] = cam.zoom; builtOn[0] = s }
         }
         if (!life) { MapLife.clear(s); return@LaunchedEffect }
@@ -907,6 +909,15 @@ private fun MapsHubBody(back: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(if (amoled) Color.Black else T.bg)) {
         AndroidView({ view }, Modifier.fillMaxSize())
+        // walking: the block person, and a stick under the finger wherever it touches (under the buttons, so they still work)
+        // its own method: MapsHub alone is over the JVM method size
+        Split {
+            if (walking) {
+                BackHandler { walking = false }
+                DisposableEffect(Unit) { onDispose { map?.let { m -> runCatching { m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).zoom(17.0).tilt(0.0).build()), 600) } } } }
+                WalkMode(map, style, remember { me?.let { LatLng(it.latitude, it.longitude) } })
+            }
+        }
         if (skyFx) MapSky.Overlay(skyNow, T.dark || amoled || night)
 
         // under the open ⋮ menu: a touch anywhere outside closes it, and does nothing else
@@ -1006,8 +1017,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     Item({ PharmGlyph(22.dp) }, tr("Pharmacies on duty", "Nöbetçi eczaneler"), showPharm) { showPharm = !showPharm; if (showPharm) { showBus = false; place = null; route = null } }
                     Item({ MapGlyph("walk", ink, 22.dp) }, tr("Walk in 3D", "3D yürü"), walking) {
                         walking = !walking
-                        if (!walking) map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).zoom(17.0).tilt(0.0).build()), 600) }
-                        else follow = false
+                        if (walking) { follow = false; place = null; route = null; if (!threeD) { threeD = true; save() } }
                     }
                     // where I parked: kept on the phone; a second tap opens it as a place (with its route), a long hold forgets it
                     val park = sp.getString("park_at", "").orEmpty().split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size >= 2 }
@@ -1169,8 +1179,14 @@ private fun MapsHubBody(back: () -> Unit) {
                 if ("street" !in hiddenBtns) Mini(street != null, {
                     val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
                     tools = false
-                    if (street != null) street = null else if (t != null && !MapStreet.openApp(ctx, t.first, t.second)) street = t
+                    if (street != null) street = null else if (t != null) street = t
                 }) { MapGlyph("street", if (street != null) T.accent else ink, 20.dp) }
+                // a building's own inside, a doll's-house plan over the map, chosen by the place or the middle of the screen
+                if ("interior" !in hiddenBtns) Mini(interiorAt != null, {
+                    val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
+                    tools = false
+                    if (interiorAt != null) interiorAt = null else if (t != null) interiorAt = t
+                }) { PIcon("home", if (interiorAt != null) T.accent else ink, 20.dp) }
                 if ("ruler" !in hiddenBtns) Mini(measuring, { measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null } }) { MapGlyph("ruler", if (measuring) T.accent else ink, 20.dp) }
             }
             Box(Modifier.align(Alignment.End).size(40.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
@@ -1206,7 +1222,6 @@ private fun MapsHubBody(back: () -> Unit) {
             }
         }
 
-        // walking: the stick at the bottom left
         // measuring: the total length, undo and close
         if (measuring) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 24.dp).clip(RoundedCornerShape(50)).background(glass).padding(horizontal = 6.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -1221,13 +1236,13 @@ private fun MapsHubBody(back: () -> Unit) {
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(vertical = 8.dp)) {
                 listOf(
                     Triple("layers", tr("Layers", "Katmanlar"), "layers"), Triple("rail", tr("Rail", "Raylı sistem"), "rail"), Triple("3d", "3D", "cube"),
-                    Triple("street", tr("Street view", "Sokak görünümü"), "street"), Triple("ruler", tr("Measure", "Mesafe ölç"), "ruler"), Triple("bus", tr("Lines and buses", "Hatlar ve otobüsler"), "bus"),
+                    Triple("street", tr("Street view", "Sokak görünümü"), "street"), Triple("interior", tr("Inside a building", "Bina içi"), "home"), Triple("ruler", tr("Measure", "Mesafe ölç"), "ruler"), Triple("bus", tr("Lines and buses", "Hatlar ve otobüsler"), "bus"),
                 ).forEach { (k, name, ic) ->
                     Row(Modifier.fillMaxWidth().clickable {
                         hiddenBtns = if (k in hiddenBtns) hiddenBtns - k else hiddenBtns + k
                         ctx.getSharedPreferences("maps", 0).edit().putString("hidden_btns", hiddenBtns.joinToString(",")).apply()
                     }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { when (ic) { "layers" -> PIcon("layers", ink, 20.dp); "bus" -> BusGlyph(size = 20.dp); else -> MapGlyph(ic, ink, 20.dp) } }
+                        Box(Modifier.size(26.dp), contentAlignment = Alignment.Center) { when (ic) { "layers", "home" -> PIcon(ic, ink, 20.dp); "bus" -> BusGlyph(size = 20.dp); else -> MapGlyph(ic, ink, 20.dp) } }
                         Text(name, color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
                         PSwitch(k !in hiddenBtns, { on ->
                             hiddenBtns = if (on) hiddenBtns - k else hiddenBtns + k
@@ -1237,7 +1252,6 @@ private fun MapsHubBody(back: () -> Unit) {
                 }
             }
         }
-        if (walking) WalkStick(map, Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 18.dp, bottom = if (place != null) 210.dp else 28.dp))
 
         // bottom: the chosen place and its route, or the navigation's remaining distance
         // its own method (MapsHub alone is over the JVM method size)
@@ -1570,15 +1584,16 @@ private fun MapsHubBody(back: () -> Unit) {
                     if (sats.isNotEmpty()) add { m -> MapTile("globe", tr("Satellite", "Uydu"), cur?.satellite == true, T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(sats.first(), amoled, pm) }) { if (cur?.satellite != true) pickSrc(sats.first().id) } }
                     add { m -> MapTile("amoled", "AMOLED", sourceId == "amoled", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "amoled"), amoled, pm) }) { pickSrc("amoled") } }
                     add { m -> MapTile("road", tr("Streets 3D", "Sokak 3D"), sourceId == "liberty", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "liberty"), amoled, pm) }) { pickSrc("liberty") } }
+                    add { m -> MapTile("game", tr("Game", "Oyun"), sourceId == "game", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "game"), amoled, pm) }) { pickSrc("game") } }
                     add { m -> MapTile("story", tr("Storybook", "Masal"), sourceId == "story", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "story"), amoled, pm) }) { pickSrc("story") } }
                     if (srcs.any { it.id == "g_road" }) add { m -> MapTile("google", "Google", sourceId == "g_road", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "g_road"), amoled, pm) }) { pickSrc("g_road") } }
-                    add { m -> MapTile("more", tr("More", "Diğer"), moreOpen || (cur != null && cur.id !in setOf("positron", "dark", "amoled", "liberty", "story", "g_road") && !cur.satellite), T.accent, T.text, T.sub, m) { moreOpen = !moreOpen } }
+                    add { m -> MapTile("more", tr("More", "Diğer"), moreOpen || (cur != null && cur.id !in setOf("positron", "dark", "amoled", "liberty", "game", "story", "g_road") && !cur.satellite), T.accent, T.text, T.sub, m) { moreOpen = !moreOpen } }
                 }
                 Grid(looks)
                 if (cur?.satellite == true && sats.size > 1) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     sats.forEach { s -> PChip(s.id == sourceId, when (s.id) { "hybrid" -> tr("With names", "Adlı"); "esri" -> tr("Photo only", "Sadece foto"); "s2" -> "Sentinel-2"; "g_hybrid" -> "Google"; "g_sat" -> tr("Google photo", "Google foto"); else -> "Mapbox" }) { pickSrc(s.id) } }
                 }
-                if (moreOpen) srcs.filter { it.id !in setOf("positron", "dark", "amoled", "liberty", "story", "g_road") && !it.satellite }.forEach { s ->
+                if (moreOpen) srcs.filter { it.id !in setOf("positron", "dark", "amoled", "liberty", "game", "story", "g_road") && !it.satellite }.forEach { s ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (s.id == sourceId) T.accent.copy(alpha = .16f) else Color.Transparent)
                         .clickable { pickSrc(s.id) }.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         MapPreview(s, amoled, Modifier.size(width = 52.dp, height = 32.dp).clip(RoundedCornerShape(8.dp))
@@ -1605,7 +1620,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("city", tr("Borders", "Sınırlar"), cityLayer, T.accent, T.text, T.sub, m) { cityLayer = !cityLayer; save() } },
                     { m -> MapTile("lights", tr("City lights", "Işıklar"), night, T.accent, T.text, T.sub, m) { night = !night; save() } },
                     { m -> MapTile("life", tr("Life", "Canlılar"), life, T.accent, T.text, T.sub, m) { life = !life; save() } },
-                    { m -> MapTile("cube", tr("3D models", "3D modeller"), Map3d.models.isNotEmpty(), T.accent, T.text, T.sub, m) { m3Studio = true } },
+                    { m -> MapTile("cube", tr("3D models", "3D modeller"), true, T.accent, T.text, T.sub, m) { m3Studio = true } },
                     { m -> MapTile("brick", tr("Textures", "Dokular"), facades, T.accent, T.text, T.sub, m) { facades = !facades; save() } },
                     { m -> MapTile("amoled", tr("Black ground", "Siyah zemin"), amoled, T.accent, T.text, T.sub, m) { amoled = !amoled; save() } },
                     { m -> MapTile("flat", tr("Hills", "Tepeler"), terrain, T.accent, T.text, T.sub, m) { terrain = !terrain; save() } },
@@ -1784,6 +1799,7 @@ private fun MapsHubBody(back: () -> Unit) {
             open = { p -> place = p; route = null; follow = false; map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(p.lat, p.lon), 16.0), 600) }) { showPharm = false; pharms = emptyList() }
         if (showBus) TransitSheet(map, style, amoled, me?.let { it.latitude to it.longitude }, Modifier.align(Alignment.BottomCenter)) { showBus = false }
         street?.let { at -> MapStreet.View(at) { street = null } }
+        interiorAt?.let { at -> MapInterior.View(at) { interiorAt = null } }
     }
 }
 
@@ -1908,6 +1924,7 @@ private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
     // land, minor roads, main road, water, park, buildings
     val pal = when (s.id) {
         "amoled" -> listOf(0xFF000000, 0xFF1C1C20, 0xFF3A3A40, 0xFF030B16, 0xFF000000, 0xFF0C0C0E)
+        "game" -> listOf(0xFF8FD46B, 0xFF4A5060, 0xFFFFC83D, 0xFF38BDF8, 0xFF4FBF57, 0xFFE8825A)
         "story" -> listOf(0xFFF6EEDB, 0xFFFFFDF6, 0xFFF6B26B, 0xFFA8D8EA, 0xFFC9E6A8, 0xFFF2C9A0)
         "dark", "mb_dark" -> listOf(0xFF1E1E22, 0xFF34343A, 0xFF5A5A62, 0xFF0E1A26, 0xFF17251B, 0xFF2A2A30)
         "g_road" -> listOf(0xFFF5F5F5, 0xFFFFFFFF, 0xFFFDE293, 0xFFAADAFF, 0xFFC0ECAE, 0xFFE8E8E8)

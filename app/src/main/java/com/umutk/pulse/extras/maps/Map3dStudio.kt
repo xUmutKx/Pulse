@@ -98,6 +98,20 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.iso(pieces: List<Tr
 }
 private fun atan2n(x: Double, y: Double): Float { val l = kotlin.math.hypot(x, y); return if (l < 1e-9) 0f else (x / l).toFloat() }
 
+/** A model as a small still picture. */
+@Composable
+internal fun Map3dPicture(m: Map3d.Model, modifier: Modifier) {
+    val pieces = remember(m) {
+        val (l, w, h) = when (m.kind) { "car" -> Triple(4.5, 1.9, 0.0); "person" -> Triple(.6, .4, 0.0); "tower" -> Triple(26.0, 24.0, 90.0); "block" -> Triple(25.0, 16.0, 20.0); "row" -> Triple(8.0, 13.0, 14.0); "flat" -> Triple(14.0, 13.0, 13.0); else -> Triple(10.5, 9.0, 6.2) }
+        Map3d.shapes(m, l, w, h, round = 10, tiers = 4).map { sh -> Triple(Map3d.Shape(sh.pts.map { it.first to -it.second }.asReversed(), sh.b, sh.h, sh.color), 0.0, 0.0) }
+    }
+    val top = remember(pieces) { pieces.maxOf { it.first.h } }; val wide = remember(pieces) { pieces.maxOf { p -> p.first.pts.maxOf { kotlin.math.hypot(it.first, it.second) } } * 2 }
+    Canvas(modifier) {
+        val scale = minOf(size.width / wide.toFloat(), size.height / (top * .82 + wide * .55).toFloat()) * .94f
+        iso(pieces, -.6, scale, size.width / 2, size.height / 2 + (top * .41 * scale).toFloat(), Color.Transparent)
+    }
+}
+
 private val plain = listOf(0xFFB8BEC8.toInt(), 0xFFC9C2B6.toInt(), 0xFFA9B4C0.toInt(), 0xFFD6D0C4.toInt())
 
 /** The preview scene: a few streets of buildings of the kind (the slider decides how many carry the own model), or the one car / person. */
@@ -111,7 +125,7 @@ private fun scene(kind: String, model: Map3d.Model?, density: Int): Pair<List<Tr
         return out to (if (kind == "car") 8.0 else 2.2)
     }
     val n = 5; val step = 26.0
-    val hMain = when (kind) { "tower" -> 70.0; "block" -> 22.0; else -> 7.0 }
+    val hMain = when (kind) { "tower" -> 70.0; "block" -> 22.0; "row", "flat" -> 13.0; else -> 7.0 }
     for (i in 0 until n) for (j in 0 until n) {
         val ox = (i - n / 2) * step; val oy = (j - n / 2) * step
         val len = 14.0 + cellRnd(i, j, 1) * 6; val wid = 12.0 + cellRnd(i, j, 2) * 6
@@ -131,9 +145,14 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
     var pick by remember { mutableIntStateOf(0) }
     var notes by remember { mutableStateOf("") }
     var msg by remember { mutableStateOf("") }
+    // a ready model that is only looked at (not one of the person's own)
+    var look by remember { mutableStateOf<Map3d.Model?>(null) }
+    var stockRead by remember { mutableStateOf(Map3d.stock.isNotEmpty()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Map3d.loadStock(ctx) }; stockRead = true }
+    val ready = remember(kind, stockRead) { Map3d.stockOf(kind) + Map3dReady.of(kind) }
     val list = remember(rev, kind) { Map3d.of(kind) }
-    val model = list.getOrNull(pick.coerceIn(0, (list.size - 1).coerceAtLeast(0)))
-    val dens = Map3d.density[kind] ?: 30
+    val model = look?.takeIf { it.kind == kind } ?: list.getOrNull(pick.coerceIn(0, (list.size - 1).coerceAtLeast(0))) ?: ready.firstOrNull()
+    val dens = Map3d.density[kind] ?: 85
     val turn by rememberInfiniteTransition(label = "m3").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(16000, easing = LinearEasing), RepeatMode.Restart), label = "t")
     val sc = remember(kind, model, dens) { scene(kind, model, dens) }
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -154,7 +173,7 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                 Map3d.kinds.forEach { k ->
                     Column(Modifier.clip(RoundedCornerShape(12.dp)).background(if (k == kind) T.accent.copy(alpha = .16f) else Color.Transparent)
                         .border(if (k == kind) 2.dp else 1.dp, if (k == kind) T.accent else T.sub.copy(alpha = .3f), RoundedCornerShape(12.dp))
-                        .clickable { kind = k; pick = 0 }.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        .clickable { kind = k; pick = 0; look = null }.padding(horizontal = 14.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         PIcon(when (k) { "car" -> "car"; "person" -> "person"; "house" -> "home"; else -> "cube" }, if (k == kind) T.accent else T.text, 24.dp)
                         Text0(Map3d.kindName(k), 12, if (k == kind) T.accent else T.text)
                     }
@@ -175,7 +194,7 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                         val t = (ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(ctx)?.toString().orEmpty()
                         val m = Map3d.parse(t)
                         if (m == null) msg = tr("That is not a Pulse 3D model.", "Bu bir Pulse 3D modeli değil.")
-                        else { Map3d.add(ctx, m); kind = m.kind; pick = Map3d.of(m.kind).lastIndex; rev++; msg = tr("Added: ", "Eklendi: ") + m.name; onChange() }
+                        else { Map3d.add(ctx, m); look = null; kind = m.kind; pick = Map3d.of(m.kind).lastIndex; rev++; msg = tr("Added: ", "Eklendi: ") + m.name; onChange() }
                     }
                 }
                 if (msg.isNotBlank()) Text0(msg, 13, T.sub)
@@ -185,7 +204,7 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                     Text0(tr("On the map", "Haritada"), 15, modifier = Modifier.weight(1f))
                     PSwitch(Map3d.enabled[kind] != false, { Map3d.setOn(ctx, kind, it); rev++; onChange() })
                 }
-                if (kind != "car") {
+                run {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         PIcon("cube", T.sub, 18.dp)
                         Box(Modifier.weight(1f).padding(horizontal = 10.dp)) {
@@ -195,18 +214,22 @@ fun Map3dStudio(onChange: () -> Unit, onClose: () -> Unit) {
                     }
                 }
             }
-            // models that come with Pulse: a tap adds one, no AI needed
-            val ready = remember(rev, kind) { Map3dReady.of(kind).filter { r -> list.none { it.name == r.name } } }
+            // the models that come with Pulse, already on the map: a tap shows one above, + makes it one of the person's own (seen more often)
             if (ready.isNotEmpty()) PCard {
-                ready.forEach { m ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { Map3d.add(ctx, m); pick = Map3d.of(m.kind).lastIndex; rev++; onChange() }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text0(m.name, 15, modifier = Modifier.weight(1f)); PIcon("add", T.accent, 20.dp)
+                androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ready.size) { i ->
+                        val m = ready[i]; val on = m === model
+                        Box(Modifier.size(104.dp).clip(RoundedCornerShape(12.dp)).background(if (on) T.accent.copy(alpha = .14f) else T.sub.copy(alpha = .08f)).clickable { look = m }) {
+                            Map3dPicture(m, Modifier.fillMaxSize().padding(6.dp))
+                            if (on && list.none { it.name == m.name }) Box(Modifier.align(Alignment.TopEnd).size(32.dp).clip(RoundedCornerShape(50)).background(T.accent).clickable { Map3d.add(ctx, m); look = null; pick = Map3d.of(kind).lastIndex; rev++; onChange() }, contentAlignment = Alignment.Center) { PIcon("add", if (T.dark) Color.Black else Color.White, 18.dp) }
+                        }
                     }
                 }
+                look?.let { Text0(it.name, 13, T.sub) }
             }
             if (list.isNotEmpty()) PCard {
                 list.forEachIndexed { i, m ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (i == pick) T.accent.copy(alpha = .14f) else Color.Transparent).clickable { pick = i }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (i == pick && look == null) T.accent.copy(alpha = .14f) else Color.Transparent).clickable { look = null; pick = i }.padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text0(m.name, 15, modifier = Modifier.weight(1f)); Text0("${m.parts.size}", 12, T.sub)
                         Box(Modifier.size(36.dp).clip(RoundedCornerShape(50)).clickable { Map3d.remove(ctx, m); pick = 0; rev++; onChange() }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
                     }

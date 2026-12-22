@@ -1,5 +1,8 @@
 package com.umutk.pulse.extras.music.poweramp
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -115,13 +118,19 @@ fun PowerampApp(
     var favourites by remember { mutableStateOf(MusicStats.favourites(ctx)) }
     val sleepLeft by engine.sleepLeftMs.collectAsState()
     var lyricsOpen by remember { mutableStateOf(false) }
-    var pullShown by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    // the page's pull in either direction (pullShown only counts a pull down): the Blended cover follows it
-    var pullOffset by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    // one number moves the page, its cover, the sheet's edge and the page under it: each had its own copy, told a frame later, so in a fast throw the cover
+    // trailed behind the title and an empty strip opened between them
+    val pull = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    // read here only as "pulled or not": the whole player was built again at every frame of the pull
+    val pulled by remember { androidx.compose.runtime.derivedStateOf { pull.floatValue > 0f } }
+    // the height of the tab row under the page, so the page below the sheet leaves the same room
+    var tabsH by remember { mutableIntStateOf(0) }
     // the blended cover's slide while the cover is swiped to change the track (reported by the carousel), and the cover in front
     var blendSlide by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var blendW by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
     var blendShown by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    // the sheet has left: the next time the page opens it starts at its place (a few frames later, when the old page is gone)
+    LaunchedEffect(tab) { if (tab != null) kotlin.repeat(5) { androidx.compose.runtime.withFrameNanos { } }; pull.floatValue = 0f }
     var tagEdit by remember { mutableStateOf(false) }
     var artOpen by remember { mutableStateOf(false) }
     var coverRev by remember { mutableIntStateOf(0) }
@@ -181,6 +190,12 @@ fun PowerampApp(
             )
         }
     }
+    val pillTabs = style.tabs == PowerampTabs.PILL
+    val underBar: @Composable () -> Unit = {
+        if (track != null) Box(Modifier.fillMaxWidth().offset(y = if (pillTabs) 8.dp else 0.dp).padding(horizontal = if (pillTabs) 8.dp else 0.dp)) {
+            PowerampMiniBar(track = track, art = cover, playing = st.isPlaying, style = style, pill = false, onOpen = {}, onPlayPause = {})
+        }
+    }
     Box(modifier.fillMaxSize().background(Color.Black)) {
         // only the now-playing page takes the blurred cover as its backdrop, when the player setting allows it
         // one layer only: the blurred cover at full strength, edge to edge outside the safe-area inset; black when off
@@ -189,12 +204,18 @@ fun PowerampApp(
         // "Blended" (Settings > Look): the cover edge to edge at the top, fading into its own blurred copy that fills the screen (the now-playing page only)
         // blended page pulled down: the screen it came from lies UNDER the sheet (it was drawn over the cover before, so the rows ran across the cover),
         // blurred and dim while the sheet still covers most of it, clearing as the sheet is pulled further
-        val blendedPull = PowerampPrefs.blended(ctx) && cover != null && tab == null && pullShown > 0f
+        val blendedPull = PowerampPrefs.blended(ctx) && cover != null && tab == null && pulled
         // the page under the sheet has the blurred cover of the lists behind it (the same picture it shows at rest, no sharp cover on top); it was plain black while the sheet was pulled
-        if (blendedPull) cover?.let { cv -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = (pullShown / 36f).coerceIn(0f, 1f) }) { BlendedCover(cv, PowerampPrefs.blendBlur(ctx), sharp = false) } }
-        if (blendedPull) Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).graphicsLayer { alpha = (pullShown / 36f).coerceIn(0f, 1f) }
-            .blur(((1f - pullShown / 600f).coerceIn(0f, 1f) * 16f).dp)) {
+        if (blendedPull) cover?.let { cv -> Box(Modifier.fillMaxSize().graphicsLayer { alpha = (pull.floatValue / 36f).coerceIn(0f, 1f) }) { BlendedCover(cv, PowerampPrefs.blendBlur(ctx), sharp = false) } }
+        if (blendedPull) Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).graphicsLayer { alpha = (pull.floatValue / 36f).coerceIn(0f, 1f) }
+            .graphicsLayer {
+                val r = (1f - pull.floatValue / 600f).coerceIn(0f, 1f) * 16.dp.toPx()
+                renderEffect = if (r > .5f && android.os.Build.VERSION.SDK_INT >= 31) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal) else null
+            }) {
             Box(Modifier.weight(1f)) { tabBody(lastTab ?: PowerampTab.LIBRARY) }
+            // the small player bar waits under the sheet too, at its own place: it popped in, and pushed the list up, after the sheet had gone
+            underBar()
+            Spacer(Modifier.height(with(androidx.compose.ui.platform.LocalDensity.current) { tabsH.toDp() }))
         }
         if (PowerampPrefs.blended(ctx)) cover?.let { cv ->
             val now = tab == null
@@ -202,7 +223,7 @@ fun PowerampApp(
             // while the page is slid down it is a sheet: rounded at the top, with a small pill bar over its edge (neither shows when it is at rest)
             val sheet = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
             // the covers (the one in front and the neighbour being swiped toward) slide with the finger, backdrop and all: each is a whole blended page
-            Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (now) pullOffset else 0f; shape = sheet; clip = now && pullOffset > 1f }) {
+            Box(Modifier.fillMaxSize().graphicsLayer { translationY = if (now) pull.floatValue else 0f; shape = sheet; clip = now && pull.floatValue > 1f }) {
                 val page: @Composable (ImageBitmap, Int) -> Unit = { art, i ->
                     Box(Modifier.fillMaxSize().graphicsLayer {
                         translationX = blendSlide + i * blendW * 1.04f
@@ -214,7 +235,7 @@ fun PowerampApp(
                 if (now && blendW > 0f && blendSlide < -.5f) artNext?.let { page(it, 1) }
                 page(if (now) blendShown ?: cv else cv, 0)
             }
-            if (now) Box(Modifier.fillMaxWidth().graphicsLayer { translationY = pullOffset + 8.dp.toPx(); alpha = (pullOffset / 60f).coerceIn(0f, 1f) }, contentAlignment = Alignment.TopCenter) {
+            if (now) Box(Modifier.fillMaxWidth().graphicsLayer { translationY = pull.floatValue + 8.dp.toPx(); alpha = (pull.floatValue / 60f).coerceIn(0f, 1f) }, contentAlignment = Alignment.TopCenter) {
                 Box(Modifier.size(width = 44.dp, height = 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .65f)))
             }
         } else if (artBg && PowerampPrefs.artPage(ctx, pageKey)) cover?.let { com.umutk.pulse.features.SoftArt(it, 40.dp, Modifier.fillMaxSize()) }
@@ -231,22 +252,22 @@ fun PowerampApp(
         androidx.compose.runtime.DisposableEffect(Unit) { onDispose { videoFront.live = false } }
         if (videoBehind)
             com.umutk.pulse.extras.music.VideoCanvasLayer(st.current?.path, st.isPlaying, { engine.positionMs }, front = false,
-                modifier = Modifier.graphicsLayer { translationY = pullOffset; shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp); clip = pullOffset > 1f; canvasSlide(blendSlide, blendW) })
+                modifier = Modifier.graphicsLayer { translationY = pull.floatValue; shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp); clip = pull.floatValue > 1f; canvasSlide(blendSlide, blendW) })
         // any song without a video: its Spotify Canvas or Apple Music motion art behind the page, when it has one
         // as the cover: a sheet with rounded top corners and the pill bar while it is pulled down, and in Blended it fades into the blurred cover below
         val canvasSheet = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         val canvasShown = artVideo != null && !videoFront.front && !videoFront.off && !videoGone
         if (canvasShown && artVideo != null)
             // a swipe to the next or previous song carries the whole canvas page with the finger (it slides out, shrinks a little and fades), like the covers
-            com.umutk.pulse.extras.music.ArtCanvasLayer(artVideo, st.isPlaying, modifier = Modifier.graphicsLayer { translationY = pullOffset; shape = canvasSheet; clip = pullOffset > 1f
+            com.umutk.pulse.extras.music.ArtCanvasLayer(artVideo, st.isPlaying, modifier = Modifier.graphicsLayer { translationY = pull.floatValue; shape = canvasSheet; clip = pull.floatValue > 1f
                     canvasSlide(blendSlide, blendW) },
                 dim = !PowerampPrefs.blended(ctx), fade = PowerampPrefs.blended(ctx) && cover != null && tab == null)
-        if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxWidth().graphicsLayer { translationY = pullOffset + 8.dp.toPx(); alpha = (pullOffset / 60f).coerceIn(0f, 1f) }, contentAlignment = Alignment.TopCenter) {
+        if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxWidth().graphicsLayer { translationY = pull.floatValue + 8.dp.toPx(); alpha = (pull.floatValue / 60f).coerceIn(0f, 1f) }, contentAlignment = Alignment.TopCenter) {
             Box(Modifier.size(width = 44.dp, height = 5.dp).clip(androidx.compose.foundation.shape.CircleShape).background(Color.White.copy(alpha = .65f)))
         }
         // a bright canvas (a white wall, a light sky) left the title, the round buttons, the chips and the tabs at the bottom grey on grey:
         // a soft dark shade at the top and a deeper one over the lower half keeps them readable on any canvas, the canvas itself stays clear in the middle
-        if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxSize().graphicsLayer { translationY = pullOffset }.background(
+        if ((canvasShown || videoBehind) && tab == null) Box(Modifier.fillMaxSize().graphicsLayer { translationY = pull.floatValue }.background(
             androidx.compose.ui.graphics.Brush.verticalGradient(0f to Color.Black.copy(alpha = .38f), .16f to Color.Transparent, .38f to Color.Transparent,
                 .62f to Color.Black.copy(alpha = .42f), 1f to Color.Black.copy(alpha = .72f))))
         // the video whole, in the middle (a tap anywhere puts it back behind the page)
@@ -257,10 +278,12 @@ fun PowerampApp(
             Box(Modifier.weight(1f)) {
                 // while the now playing page is pulled down, the screen it came from shows underneath
                 // it fades in as the page is pulled (no pop), and the hand-over after the pull needs no second fade of the same screen
-                if (tab == null && pullShown > 0f && !blendedPull) Box(Modifier.graphicsLayer { alpha = (pullShown / 36f).coerceIn(0f, 1f) }) {
-                    tabBody(lastTab ?: PowerampTab.LIBRARY)
+                if (tab == null && pulled && !blendedPull) Column(Modifier.fillMaxSize().graphicsLayer { alpha = (pull.floatValue / 36f).coerceIn(0f, 1f) }) {
+                    Box(Modifier.weight(1f)) { tabBody(lastTab ?: PowerampTab.LIBRARY) }
+                    // this page has no sheet behind its buttons: the bar comes in as they leave
+                    Box(Modifier.graphicsLayer { alpha = (pull.floatValue / size.width.coerceAtLeast(1f) - .5f).coerceIn(0f, 1f) }) { underBar() }
                 }
-                Crossfade(tab, animationSpec = androidx.compose.animation.core.tween(if (pullShown > 0f) 0 else 300), label = "poweramp-tab") { t ->
+                Crossfade(tab, animationSpec = androidx.compose.animation.core.tween(if (pulled) 0 else 300), label = "poweramp-tab") { t ->
                     when (t) {
                         null -> NowPlayingScreen(
                             track = track,
@@ -307,7 +330,7 @@ fun PowerampApp(
                             onSleepSet = { m, end -> engine.setSleep(m, end) },
                             onLyrics = { lyricsOpen = true },
                             onLyricsDismiss = { lyricsOpen = false },
-                            onPageOffset = { pullShown = it; pullOffset = it },
+                            pageOffset = pull,
                             onPullDown = { com.umutk.pulse.extras.music.MusicNav.pulledBackAt = android.os.SystemClock.uptimeMillis(); tab = lastTab ?: PowerampTab.LIBRARY },
                             // no suggestions under the player: the now playing page is one screen and does not scroll
                             lyricsOpen = lyricsOpen,
@@ -322,7 +345,7 @@ fun PowerampApp(
             // The now-playing page has its own controls, so there the panel holds only the tab row.
             val pill = style.tabs == PowerampTabs.PILL
             Column(
-                Modifier.fillMaxWidth().padding(horizontal = if (pill) 8.dp else 0.dp, vertical = if (pill) 8.dp else 0.dp)
+                Modifier.fillMaxWidth().onSizeChanged { if (tab == null) tabsH = it.height }.padding(horizontal = if (pill) 8.dp else 0.dp, vertical = if (pill) 8.dp else 0.dp)
                     .let { if (pill) it.clip(RoundedCornerShape(24.dp)) else it },
                 // no solid plate here: the bottom area shows the blurred cover, or the black page when the art background is off
             ) {

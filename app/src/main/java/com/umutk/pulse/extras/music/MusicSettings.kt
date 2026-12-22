@@ -87,6 +87,9 @@ object MusicSettings {
         return p.getBoolean("autoCovers", true)
     }
     fun setAutoCovers(c: Context, on: Boolean) = sp(c).edit().putBoolean("autoCovers", on).apply()
+    /** Names are shown without what is in brackets ("(feat. X)", "[Remix]"); the files are not touched. */
+    fun hideBrackets(c: Context) = sp(c).getBoolean("hideBrackets", true)
+    fun setHideBrackets(c: Context, on: Boolean) = sp(c).edit().putBoolean("hideBrackets", on).apply()
     /** The album name next to the artist under the title on the now-playing page: off by default (artist only). */
     fun showAlbum(c: Context) = sp(c).getBoolean("showAlbum", false)
     fun setShowAlbum(c: Context, on: Boolean) = sp(c).edit().putBoolean("showAlbum", on).apply()

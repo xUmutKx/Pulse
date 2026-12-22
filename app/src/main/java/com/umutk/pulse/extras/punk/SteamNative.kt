@@ -16,7 +16,7 @@ import okhttp3.Request
 private const val BROWSER_UA = "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
 
 private suspend fun fetchText(url: String): String = withContext(Dispatchers.IO) {
-    http.newCall(Request.Builder().url(url).header("User-Agent", BROWSER_UA).header("Accept-Language", if (I18n.isTr) "tr" else "en").build()).execute().use { r ->
+    http.newBuilder().callTimeout(20, java.util.concurrent.TimeUnit.SECONDS).build().newCall(Request.Builder().url(url).header("User-Agent", BROWSER_UA).header("Accept-Language", if (I18n.isTr) "tr" else "en").build()).execute().use { r ->
         check(r.isSuccessful) { "Steam: ${r.code}" }
         r.body!!.string()
     }

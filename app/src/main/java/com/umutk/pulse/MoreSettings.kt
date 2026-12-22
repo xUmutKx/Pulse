@@ -754,7 +754,7 @@ internal fun disableExtraAppsOnFreshInstall(ctx: android.content.Context) {
     if (pi.firstInstallTime != pi.lastUpdateTime || prefs.getBoolean("extraAppsOff", false)) return
     // a standalone app keeps its one icon
     if (Standalone.on) { prefs.edit().putBoolean("extraAppsOff", true).apply(); return }
-    listOf("FilesLauncher", "PhotosLauncher", "CalendarLauncher", "ContactsLauncher", "PaintLauncher", "CalculatorLauncher", "ArtCraftLauncher", "PunkLauncher", "MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "EbookLauncher", "WeatherLauncher", "MessagesLauncher", "ScreenRecLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "ExtraStoreLauncher", "ClockLauncher", "CameraLauncher", "MapsLauncher").forEach {
+    listOf("FilesLauncher", "PhotosLauncher", "CalendarLauncher", "ContactsLauncher", "PaintLauncher", "CalculatorLauncher", "ArtCraftLauncher", "PunkLauncher", "MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "EbookLauncher", "WeatherLauncher", "MessagesLauncher", "ScreenRecLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "ExtraStoreLauncher", "ClockLauncher", "CameraLauncher", "MapsLauncher", "UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher", "AOneLauncher").forEach {
         // a missing alias throws on startup, so one bad name must not stop the rest (or the app)
         runCatching { pm.setComponentEnabledSetting(android.content.ComponentName(ctx, "com.umutk.pulse." + it), android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP) }
     }
@@ -799,6 +799,11 @@ private fun ExtraAppsCard() {
         Triple("YtxLauncher", R.drawable.launch_ytx, "YTXTube"),
         Triple("CameraLauncher", R.drawable.launch_camera, tr("Camera", "Kamera")),
         Triple("MapsLauncher", R.drawable.launch_maps, tr("Maps", "Haritalar")),
+        Triple("UcuzBulLauncher", R.drawable.launch_ucuzbul, "Ucuz Bul"),
+        Triple("RotaBulLauncher", R.drawable.launch_rotabul, "Rota Bul"),
+        Triple("TtLiteLauncher", R.drawable.launch_ttlite, "TT Lite"),
+        Triple("TcMiniLauncher", R.drawable.launch_tcmini, "TC mini"),
+        Triple("AOneLauncher", R.drawable.launch_aone, "A"),
         Triple("CtsLauncher", R.drawable.launch_cts, "Circle to Search"),
         Triple("PunkLauncher", R.drawable.launch_punk, "Punk Store"),
         // SetEdit's own launcher entry: on by default, switched off here like any other app (it is only in the full Pulse)
@@ -808,16 +813,18 @@ private fun ExtraAppsCard() {
         (it.first != "ArtCraftLauncher" || (BuildConfig.APK_INSTALL && !BuildConfig.SAFE)) &&
             (it.first != "PunkLauncher" || (BuildConfig.APK_INSTALL && !BuildConfig.SAFE && android.os.Build.VERSION.SDK_INT >= 26)) &&
             (it.first != "SetEditLauncher" || BuildConfig.APP_CORE) &&
+            (it.first != "AOneLauncher" || !BuildConfig.SAFE) &&
             !Standalone.core
     }
     // the apps in catalogs: a heading before each group
     val catalog = listOf(
         (tr("Files and documents", "Dosyalar ve belgeler")) to listOf("FilesLauncher", "PhotosLauncher", "NotesLauncher", "BookmarksLauncher", "EbookLauncher", "VoiceLauncher"),
         (tr("Media", "Medya")) to listOf("MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "ScreenRecLauncher", "PaintLauncher", "ArtCraftLauncher", "YtxLauncher", "CameraLauncher"),
-        (tr("Tools and life", "Araçlar ve günlük")) to listOf("GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "MapsLauncher", "TerminalLauncher", "PunkLauncher"),
-        (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "SetEditLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
+        (tr("Tools and life", "Araçlar ve günlük")) to listOf("GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "MapsLauncher", "TerminalLauncher", "PunkLauncher", "UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher"),
+        (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "SetEditLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher", "AOneLauncher"),
     )
-    val routeOf = mapOf("MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "BookmarksLauncher" to "bookmarks", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
+    val routeOf = mapOf("UcuzBulLauncher" to "ucuzbul", "RotaBulLauncher" to "rotabul", "TtLiteLauncher" to "ttlite", "TcMiniLauncher" to "tcmini", "AOneLauncher" to "aone",
+        "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "BookmarksLauncher" to "bookmarks", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
         "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "PanelsLauncher" to "panels", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health", "CameraLauncher" to "camera", "MapsLauncher" to "maps", "SetEditLauncher" to "setedit")
     val ownActivity = mapOf("FilesLauncher" to "FilesActivity", "CalendarLauncher" to "CalendarActivity", "ContactsLauncher" to "ContactsActivity", "ArtCraftLauncher" to "ArtCraftActivity", "PunkLauncher" to "extras.punk.PunkActivity", "YtxLauncher" to "extras.ytx.YtxActivity", "CtsLauncher" to "extras.cts.CtsActivity")
     /** Asks the launcher to put this app on the home screen; the shortcut opens the app directly, whether or not its app-drawer icon is switched on. */
@@ -839,7 +846,8 @@ private fun ExtraAppsCard() {
         sm.requestPinShortcut(android.content.pm.ShortcutInfo.Builder(ctx, "app_$alias").setShortLabel(label).setIcon(ic).setIntent(i).build(), null)
     }
     // Windows 11 glyph per app (FluentPaths keys; Fluent UI System Icons, MIT License, Microsoft)
-    val fluent = mapOf("YtxLauncher" to "extraYtx", "PunkLauncher" to "extraStore", "FilesLauncher" to "extraFiles", "PhotosLauncher" to "extraPhotos", "CalendarLauncher" to "extraCalendar", "ContactsLauncher" to "extraContacts",
+    val fluent = mapOf("UcuzBulLauncher" to "tag", "RotaBulLauncher" to "compass", "TtLiteLauncher" to "speed", "TcMiniLauncher" to "flag", "AOneLauncher" to "tune",
+        "YtxLauncher" to "extraYtx", "PunkLauncher" to "extraStore", "FilesLauncher" to "extraFiles", "PhotosLauncher" to "extraPhotos", "CalendarLauncher" to "extraCalendar", "ContactsLauncher" to "extraContacts",
         "PaintLauncher" to "extraPaint", "ClockLauncher" to "extraClock", "CalculatorLauncher" to "extraCalculator", "ArtCraftLauncher" to "extraArtCraft", "MusicLauncher" to "extraMusic", "VideoLauncher" to "extraVideo", "WhiteNoiseLauncher" to "extraWhiteNoise",
         "VoiceLauncher" to "extraVoice", "NotesLauncher" to "extraNotes", "EbookLauncher" to "book", "WeatherLauncher" to "extraWeather", "MessagesLauncher" to "extraMessages",
         "ScreenRecLauncher" to "extraScreenRec", "NotifHistLauncher" to "extraNotifHist", "LocalSendLauncher" to "extraLocalSend", "KeyboardLauncher" to "extraKeyboard", "PaletteLauncher" to "extraPalette", "BlackOutLauncher" to "extraBlackOut", "PanelsLauncher" to "extraPanels", "IslandLauncher" to "extraIsland", "ExtraStoreLauncher" to "extraStore", "HealthLauncher" to "tool_health", "GameHubLauncher" to "extraGameHub", "CtsLauncher" to "extraCts", "CameraLauncher" to "camera", "MapsLauncher" to "location", "TerminalLauncher" to "run", "BookmarksLauncher" to "bookmark", "SetEditLauncher" to "tune")
@@ -895,7 +903,7 @@ private fun ExtraAppsCard() {
                             }
                             if (glass != null) Image(glass, null, Modifier.size(36.dp))
                             // Punk Store's picture is a whole black squircle already: drawn as it is (scaled up it was cut and ran into the next rows)
-                            else if (alias == "PunkLauncher") Image(painterResource(icon), null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
+                            else if (alias == "PunkLauncher" || routeOf[alias] in setOf("ucuzbul", "rotabul", "ttlite", "tcmini", "aone")) Image(painterResource(icon), null, Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)))
                             else Box(Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(androidx.compose.ui.graphics.Color.Black)) {
                                 Image(painterResource(icon), null, Modifier.fillMaxSize().graphicsLayer { scaleX = 1.5f; scaleY = 1.5f })
                             }

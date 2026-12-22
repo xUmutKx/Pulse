@@ -962,6 +962,7 @@ class SearchState(private val scope: CoroutineScope) {
     }
 
     fun updateQuery(text: String) {
+        YtxQuiet.touched()
         query = text
         suggestJob?.cancel()
         if (text.isBlank()) {

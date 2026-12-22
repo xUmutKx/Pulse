@@ -463,13 +463,16 @@ class DownloadQueue(private val s: Store) {
             }
             val part = File(dest.path + ".part")
             var attempt = 0
+            var had = part.length()
             while (true) {
                 coroutineContext.ensureActive()
                 try { once(url, part, expect, onBytes); break }
                 catch (e: CancellationException) { throw e }
                 catch (e: IOException) {
-                    if (++attempt > 4) throw e
-                    onRetry(attempt); delay(1000L shl (attempt - 1))
+                    // only tries that brought nothing count: a long download on a weak line drops many times and still gets there
+                    if (part.length() > had) { had = part.length(); attempt = 0 }
+                    if (++attempt > 8) throw e
+                    onRetry(attempt); delay((1000L shl (attempt - 1)).coerceAtMost(30_000L))
                 }
             }
             check(part.renameTo(dest)) { "rename failed" }

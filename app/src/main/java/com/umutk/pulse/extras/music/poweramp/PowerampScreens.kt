@@ -274,7 +274,7 @@ fun NowPlayingScreen(
     hasPrev: Boolean = index > 0,
     hasNext: Boolean = index < total - 1,
     // how far the page is pulled down (px), so the app can show the screen it came from underneath
-    onPageOffset: ((Float) -> Unit)? = null,
+    pageOffset: androidx.compose.runtime.MutableFloatState? = null,
     onEditTags: (() -> Unit)? = null,
     onFindArt: (() -> Unit)? = null,
     lyricsOpen: Boolean = false,
@@ -309,7 +309,7 @@ fun NowPlayingScreen(
         value = false
         value = track?.let { t ->
             withContext(Dispatchers.IO) {
-                val artist = t.artist.orEmpty(); val title = t.displayName()
+                val artist = t.artist.orEmpty(); val title = t.songName()
                 com.umutk.pulse.extras.lyrics.Lyrics.localRecord(t.path, title, artist) != null ||
                     com.umutk.pulse.extras.lyrics.LyricsStore(ctx).load(t.path, artist, title) != null ||
                     // found online before (or now, once): the button belongs to every song that has lyrics somewhere
@@ -320,9 +320,9 @@ fun NowPlayingScreen(
     // the blurred backdrop is drawn once by PowerampApp, edge to edge; this page draws no second copy
     // a vertical drag on the cover moves the whole page with the finger: down closes it past a fifth of the screen, up opens the lyrics
     val pageScope = androidx.compose.runtime.rememberCoroutineScope()
-    var pageY by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val ownOffset = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    var pageY by (pageOffset ?: ownOffset)
     var upAcc by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
-    androidx.compose.runtime.LaunchedEffect(pageY) { onPageOffset?.invoke(pageY) }
     BoxWithConstraints(modifier.fillMaxSize().graphicsLayer { translationY = pageY }) {
         val pageH = with(androidx.compose.ui.platform.LocalDensity.current) { maxHeight.toPx() }
         // the setting "full screen lyrics": the lyrics take the whole page, cover / title / artist across the top
@@ -330,7 +330,7 @@ fun NowPlayingScreen(
         Box(Modifier.fillMaxSize().zIndex(20f)) {
             if (fullLyrics) AtPosition(positionMs) { pos -> com.umutk.pulse.extras.lyrics.PlayerLyrics(
                 visible = fullLyrics && lyricsOpen && track != null,
-                title = track?.displayName().orEmpty(), artist = track?.artist.orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
+                title = track?.songName().orEmpty(), artist = track?.artist.orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
                 localPath = track?.path?.takeIf { !it.contains("://") }, positionMs = pos.toLong(),
                 onDismiss = { (onLyricsDismiss ?: onLyrics)?.invoke() }, onSeek = { ms -> onSeekMs?.invoke(ms.toInt()) ?: onSeek(ms.toInt()) },
                 modifier = Modifier.fillMaxSize(), full = true, art = art, playing = playing, onTogglePlay = onPlayPause,
@@ -378,7 +378,7 @@ fun NowPlayingScreen(
                         val up = upAcc; upAcc = 0f
                         pageScope.launch {
                             if (pageY > pageH * .22f) {
-                                androidx.compose.animation.core.animate(pageY, pageH, animationSpec = androidx.compose.animation.core.tween(330, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, 0f, 1f))) { v, _ -> pageY = v }
+                                androidx.compose.animation.core.animate(pageY, maxOf(pageH, view.height.toFloat()), animationSpec = androidx.compose.animation.core.tween(330, easing = androidx.compose.animation.core.CubicBezierEasing(.2f, 0f, 0f, 1f))) { v, _ -> pageY = v }
                                 pullNow?.invoke()
                             } else {
                                 if (up > pageH * .06f && pageY < 1f && !lyricsOpen) lyricsNow?.invoke()
@@ -405,7 +405,7 @@ fun NowPlayingScreen(
                 Box(Modifier.fillMaxSize().zIndex(10f)) {
                     if (!fullLyrics) AtPosition(positionMs) { pos -> com.umutk.pulse.extras.lyrics.PlayerLyrics(
                         visible = lyricsOpen && track != null && !fullLyrics,
-                        title = track?.displayName().orEmpty(), artist = track?.artist.orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
+                        title = track?.songName().orEmpty(), artist = track?.artist.orEmpty(), album = track?.album, durationMs = durationMs.toLong(),
                         localPath = track?.path?.takeIf { !it.contains("://") }, positionMs = pos.toLong(),
                         onDismiss = { (onLyricsDismiss ?: onLyrics)?.invoke() }, onSeek = { ms -> onSeekMs?.invoke(ms.toInt()) ?: onSeek(ms.toInt()) },
                         modifier = Modifier.clip(RoundedCornerShape(style.artCorner.coerceAtMost(4.dp))), art = art, playing = playing, onTogglePlay = onPlayPause,
@@ -1068,7 +1068,7 @@ private fun LyricsButtonRow(c: Context) {
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun LyricsIcon(track: Track?, onClick: () -> Unit, modifier: Modifier) {
     var ask by remember { mutableStateOf(false) }
-    if (ask && track != null) com.umutk.pulse.extras.lyrics.ForgetLyricsDialog(track.path.takeIf { !it.contains("://") }, track.displayName(), track.artist.orEmpty()) { ask = false }
+    if (ask && track != null) com.umutk.pulse.extras.lyrics.ForgetLyricsDialog(track.path.takeIf { !it.contains("://") }, track.songName(), track.artist.orEmpty()) { ask = false }
     Box(modifier.size(36.dp).clip(CircleShape).background(Color.Black.copy(alpha = .5f)).combinedClickable(onLongClick = { ask = true }, onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(Icons.Rounded.Subject, tr("Lyrics", "Sözler"), tint = Color.White, modifier = Modifier.size(20.dp))
     }

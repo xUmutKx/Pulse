@@ -33,7 +33,16 @@ object HdrSupport {
         runCatching {
             val display = context.getSystemService(WindowManager::class.java)?.defaultDisplay
             displayHdr = display?.hdrCapabilities?.supportedHdrTypes?.isNotEmpty() == true
-            if (displayHdr) detectHdrDecoders()
+            // the list of decoders is slow to read and stays the same until the system is updated: read once and kept
+            if (displayHdr) {
+                val sp = context.getSharedPreferences("ytx_hdr", Context.MODE_PRIVATE)
+                if (sp.getString("build", null) == Build.FINGERPRINT) {
+                    vp9Hdr = sp.getBoolean("vp9", false); av1Hdr = sp.getBoolean("av1", false); hevcHdr = sp.getBoolean("hevc", false)
+                } else {
+                    detectHdrDecoders()
+                    sp.edit().putString("build", Build.FINGERPRINT).putBoolean("vp9", vp9Hdr).putBoolean("av1", av1Hdr).putBoolean("hevc", hevcHdr).apply()
+                }
+            }
         }
     }
 

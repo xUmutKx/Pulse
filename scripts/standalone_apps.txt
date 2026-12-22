@@ -21,6 +21,7 @@ terminal|TerminalLauncher|Pulse Terminal|Pulse-Terminal|app/src/main/java/com/um
 calculator|CalculatorLauncher|Pulse Calculator|Pulse-Calculator|app/src/main/java/com/umutk/pulse/extras/calculator
 clock|ClockLauncher|Pulse Clock|Pulse-Clock|app/src/main/java/com/umutk/pulse/extras/lucid
 ebook|EbookLauncher|Pulse Books|Pulse-Books|app/src/main/java/com/umutk/pulse/extras/ebook
+ucuzbul|UcuzBulLauncher|Ucuz Bul|Pulse-UcuzBul|app/src/main/java/com/umutk/pulse/extras/ucuzbul
 tempmail|TempMailLauncher|Pulse TempMail|Pulse-TempMail|app/src/main/java/com/umutk/pulse/extras/tempmail
 bookmarks|BookmarksLauncher|Pulse Bookmarks|Pulse-Bookmarks|app/src/main/java/com/umutk/pulse/extras/bookmarks
 keyboard|KeyboardLauncher|Pulse Keyboard|Pulse-Keyboard|app/src/main/java/com/umutk/pulse/extras/keyboard

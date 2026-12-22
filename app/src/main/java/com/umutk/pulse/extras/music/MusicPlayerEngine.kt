@@ -587,10 +587,24 @@ class MusicPlayerEngine private constructor(context: Context) {
     private fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(path)
         .setUri(uriOf(path))
-        .setMediaMetadata(MediaMetadata.Builder().setTitle(title).setArtist(artist).setAlbumTitle(album)
-            .setExtras(android.os.Bundle().apply { putString(com.umutk.pulse.extras.music.notif.NotifArt.KEY_PATH, path) })
+        .setMediaMetadata(MediaMetadata.Builder().setTitle(title?.let { shownTitle(it) }).setArtist(artist).setAlbumTitle(album)
+            .setExtras(android.os.Bundle().apply { putString(com.umutk.pulse.extras.music.notif.NotifArt.KEY_PATH, path); putString(com.umutk.pulse.extras.music.notif.NotifArt.KEY_TITLE, title) })
             .also { b -> if (albumId > 0 && MusicSettings.notificationArt(app)) b.setArtworkUri(Uri.parse("content://media/external/audio/albumart/$albumId")) }.build())
         .build()
 
-    private fun MediaItem.toTrack(): Track = Track(mediaId, mediaMetadata.title?.toString(), artist = mediaMetadata.artist?.toString(), album = mediaMetadata.albumTitle?.toString())
+    /** The whole name of the song: the media card shows it without its brackets (see [TitleStyle]), everything else works with this one. */
+    private fun MediaItem.rawTitle(): String? = mediaMetadata.extras?.getString(com.umutk.pulse.extras.music.notif.NotifArt.KEY_TITLE) ?: mediaMetadata.title?.toString()
+
+    /** The names of the songs in the queue are written again after the bracket setting changed (the playing song goes on). */
+    fun retitle() {
+        val n = player.mediaItemCount
+        if (n == 0) return
+        val items = List(n) { i ->
+            val m = player.getMediaItemAt(i)
+            m.buildUpon().setMediaMetadata(m.mediaMetadata.buildUpon().setTitle(m.rawTitle()?.let { shownTitle(it) }).build()).build()
+        }
+        runCatching { player.replaceMediaItems(0, n, items) }
+    }
+
+    private fun MediaItem.toTrack(): Track = Track(mediaId, rawTitle(), artist = mediaMetadata.artist?.toString(), album = mediaMetadata.albumTitle?.toString())
 }

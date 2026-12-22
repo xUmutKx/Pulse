@@ -19,19 +19,19 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_SETTINGS" tools:node="remove" />
-    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.SEND_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_MMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" tools:node="remove" />
     <uses-permission android:name="android.permission.WRITE_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" tools:node="remove" />
     <application android:label="Game Hub" tools:replace="android:label">
-        <service android:name="com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.AutoClickService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.blackout.AppWatch" tools:node="remove" />
         <service android:name="com.umutk.pulse.applock.CacheCleanService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.CoverAccessibilityService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.keyboard.AccessKeyboardService" tools:node="remove" />
         <service android:name="com.umutk.pulse.applock.LockService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.panels.PanelsService" tools:node="remove" />
@@ -45,13 +45,13 @@
         <receiver android:name="com.umutk.pulse.extras.messages.MmsInReceiver" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.PlayLinkActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.MainActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.features.ToolPopActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.PortalActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FilePickActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FilesActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.CalendarActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ContactsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ArtCraftActivity" tools:node="remove" />
-        <activity android:name="com.umutk.pulse.features.UninstallActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.UninstallActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.InstallActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ImageViewActivity" tools:node="remove" />
@@ -84,6 +84,7 @@
         <activity android:name="com.umutk.pulse.features.QrScanActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.island.IslandReplyActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.LockActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.applock.AppLockGateActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.AppLockAuthActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.music.widgets.PowerampWidgetConfig" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.HtmlViewActivity" tools:node="remove" />
@@ -99,6 +100,8 @@
         <activity android:name="com.umutk.pulse.CameraActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.MapsActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.KeyboardSettingsActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.ttlite.TtWidgetConfig" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.aone.AOneRebootActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.spotify.SpotifyLoginActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.spotify.SpotifyAuthActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.widgets.music.MusicWidgetConfig" tools:node="remove" />
@@ -307,6 +310,51 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanEbookLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenEbookLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberEbookLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.UcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassUcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyUcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyUcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleUcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkUcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanUcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenUcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberUcuzBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.RotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberRotaBulLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.TtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassTtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyTtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyTtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleTtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkTtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanTtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenTtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberTtLiteLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.TcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassTcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyTcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyTcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleTcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkTcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanTcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenTcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberTcMiniLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.AOneLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAOneLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyAOneLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyAOneLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleAOneLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkAOneLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanAOneLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenAOneLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberAOneLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.TempMailLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.BookmarksLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassTempMailLauncher" tools:node="remove" />
@@ -479,17 +527,21 @@
         <service android:name="com.umutk.pulse.extras.lucid.service.AlarmAudioService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.TimerService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.StopwatchService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.SongFloatService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.voice.VoiceRecService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.ZipService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.FileOpService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.relay.RelayService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.features.PulseUpService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.TermService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.InstallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.MonitorService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.features.HotspotPortalService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.screenrec.ScreenRecService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.colorpick.ColorPickTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.screenrec.ScreenRecTile" tools:node="remove" />
@@ -508,6 +560,7 @@
         <service android:name="com.umutk.pulse.features.DnsTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.buds.BudsService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.speedtest.SpeedTestTile" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.fiveg.FiveGTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.CoverTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.FlashlightTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.AltimeterTile" tools:node="remove" />
@@ -569,7 +622,15 @@
         <service android:name="com.umutk.pulse.DinkTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.messages.MsgRespondService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.keyboard.PulseKeyboardService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.rotabul.AlarmJob" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.aone.AOneService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.aone.AOneCoreService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.aone.AOneKeyService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.aone.AOneHzTile" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.aone.AOneUiTile" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.aone.AOneFixTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.palette.wallpaper.LivePaletteWallpaperService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.livewall.LiveWallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.cts.CircleToSearchVoiceService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.cts.AssistSessionService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.cts.CircleToSearchRecognitionService" tools:node="remove" />
@@ -580,6 +641,7 @@
         <receiver android:name="com.umutk.pulse.features.InstallReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.cts.CtsGateReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.UpdateDownloadReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.StopwatchNoteReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.features.TimerReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.localsend.LocalSendActionReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.InstallReceiver" tools:node="remove" />
@@ -596,6 +658,10 @@
         <receiver android:name="com.umutk.pulse.extras.punk.PlaytimeMaterialWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.GamesWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.GamesMaterialWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.WishlistWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.WishlistMaterialWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.RecentWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.punk.RecentMaterialWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.ytx.YtxDownloadReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.lucid.receiver.AlarmReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.lucid.receiver.AwakeCheckReceiver" tools:node="remove" />
@@ -621,7 +687,10 @@
         <receiver android:name="com.umutk.pulse.widgets.LastDownloadWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.notes.NotesWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.features.MealMenuReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.maps.MapsWidgetProvider" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.notes.NotesReminderReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.bookmarks.BookmarkReminderReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.NextAlarmWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.QuickWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.widgets.StickyNoteWidget" tools:node="remove" />
@@ -636,6 +705,7 @@
         <receiver android:name="com.umutk.pulse.WatchdogReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.features.DownloadBoot" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.features.TermuxResultReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.features.PulseUpReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.music.OpenAsMusicReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.keyboard.KbAnywhereReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.music.BluetoothAutoplayReceiver" tools:node="remove" />
@@ -730,6 +800,12 @@
         <receiver android:name="com.umutk.pulse.extras.music.widgets.WinampVisWidget" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.messages.MsgSentReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.messages.MsgActionReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget$Rings" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget$Bars" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.ttlite.TtWidget$Mini" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.aone.AOneRoutineReceiver" tools:node="remove" />
+        <receiver android:name="com.umutk.pulse.extras.aone.AOneBootReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.palette.automation.AutomationReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.palette.widget.PaletteWidgetProvider" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.palette.widget.PaletteSwatchWidgetProvider" tools:node="remove" />
@@ -761,6 +837,7 @@
         <provider android:name="com.umutk.pulse.PulseDocsProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.OfficeRecentProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.punk.PunkFileProvider" tools:node="remove" />
+        <provider android:name="com.umutk.pulse.extras.aone.AOneIconProvider" tools:node="remove" />
         <provider android:name="com.umutk.pulse.extras.palette.PaletteIconProvider" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.IconDefault" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GameHubLauncher" android:label="Game Hub" android:enabled="true" tools:replace="android:enabled,android:label" />
@@ -769,8 +846,5 @@
         <meta-data android:name="xposedminversion" tools:node="remove" />
         <meta-data android:name="xposedscope" tools:node="remove" />
         <meta-data android:name="xposedsharedprefs" tools:node="remove" />
-        <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
-        <receiver android:name="com.umutk.pulse.extras.maps.MapsWidgetProvider" tools:node="remove" />
-        <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" tools:node="remove" />
     </application>
 </manifest>

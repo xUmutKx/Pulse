@@ -102,16 +102,16 @@ fun DashboardPage(onOpen: (String) -> Unit = {}) {
         val land = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val colA: @Composable () -> Unit = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tile("Processor", "%${s.cpu}", resColor("cpu"), s.cpu / 100f, Modifier.weight(1f)) { openGated("cpu") }
-            Tile("Memory", "%$ramPct", resColor("memory"), ramPct / 100f, Modifier.weight(1f)) { openGated("memory") }
+            Tile("Processor", pct(s.cpu), resColor("cpu"), s.cpu / 100f, Modifier.weight(1f)) { openGated("cpu") }
+            Tile("Memory", pct(ramPct), resColor("memory"), ramPct / 100f, Modifier.weight(1f)) { openGated("memory") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Tile("Temperature", Opt.temp(s.cpuTemp), resColor("thermal"), (s.cpuTemp / 90f), Modifier.weight(1f)) { openGated("thermal") }
-            Tile("Battery", "%${s.batPct}" + "", resColor("battery"), s.batPct / 100f, Modifier.weight(1f)) { openGated("battery") }
+            Tile("Battery", pct(s.batPct), resColor("battery"), s.batPct / 100f, Modifier.weight(1f)) { openGated("battery") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Tile("Storage", "%${(storage * 100).toInt()}", resColor("disk"), storage, Modifier.weight(1f)) { openGated("storage") }
-            Tile("Graphics", if (s.gpu >= 0) "%${s.gpu}" else "—", resColor("gpu"), s.gpu.coerceAtLeast(0) / 100f, Modifier.weight(1f))
+            Tile("Storage", pct((storage * 100).toInt()), resColor("disk"), storage, Modifier.weight(1f)) { openGated("storage") }
+            Tile("Graphics", if (s.gpu >= 0) pct(s.gpu) else "—", resColor("gpu"), s.gpu.coerceAtLeast(0) / 100f, Modifier.weight(1f))
         }
         PCard(Modifier.clickable { openGated("network") }) {
             Text("Network", color = T.sub, fontSize = 12.sp)
@@ -360,7 +360,7 @@ fun CoresPage() {
             PCard {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("CPU $i", color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                    Text(if (ci?.online == false) "offline" else "${c.mhz} MHz · %${c.usage}", color = T.sub, fontSize = 13.sp)
+                    Text(if (ci?.online == false) "offline" else "${c.mhz} MHz · ${pct(c.usage)}", color = T.sub, fontSize = 13.sp)
                 }
                 BarMeter(c.usage / 100f, resColor("cpu"))
                 if (ci != null) Text("${ci.gov} · ${ci.minMhz}–${ci.maxMhz} MHz", color = T.sub, fontSize = 11.sp)

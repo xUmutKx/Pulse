@@ -42,7 +42,7 @@ import coil.compose.AsyncImage
 
 /** Kalan süre: "45 sn" / "3 dk 10 sn" / "1 sa 5 dk" */
 fun etaText(sec: Long): String = when { sec < 60 -> t("$sec sn kaldı", "${sec}s left"); sec < 3600 -> t("${sec / 60} dk ${sec % 60} sn kaldı", "${sec / 60}m ${sec % 60}s left"); else -> t("${sec / 3600} sa ${sec % 3600 / 60} dk kaldı", "${sec / 3600}h ${sec % 3600 / 60}m left") }
-fun sizeText(b: Long) = if (b <= 0) "" else if (b > 1_000_000) "%.1f MB".format(b / 1e6) else "%d KB".format(b / 1000)
+fun sizeText(b: Long) = if (b <= 0) "" else if (b >= 1_000_000_000) "%.2f GB".format(b / 1e9) else if (b > 1_000_000) "%.1f MB".format(b / 1e6) else "%d KB".format(b / 1000)
 
 /** Cihazda kurulu uygulamanın kendi ikonu (katalogda görseli olmayanlar için). */
 @Composable

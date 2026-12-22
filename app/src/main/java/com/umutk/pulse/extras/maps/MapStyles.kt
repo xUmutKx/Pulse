@@ -26,6 +26,7 @@ object MapSources {
         MapSource("bright", "Bright", "Parlak", vectorUrl = "https://tiles.openfreemap.org/styles/bright"),
         // drawn over OpenFreeMap's styles by MapThemes: pure black ground for OLED, and a storybook map with hills, flowers and bugs
         MapSource("amoled", "AMOLED black", "AMOLED siyah", vectorUrl = "https://tiles.openfreemap.org/styles/dark"),
+        MapSource("game", "Game", "Oyun", vectorUrl = "https://tiles.openfreemap.org/styles/liberty"),
         MapSource("story", "Storybook", "Masal", vectorUrl = "https://tiles.openfreemap.org/styles/liberty"),
         MapSource("positron", "White", "Beyaz", vectorUrl = "https://tiles.openfreemap.org/styles/positron"),
         MapSource("osm", "OpenStreetMap", "OpenStreetMap", tiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
@@ -54,7 +55,7 @@ object MapSources {
     )
 
     /** The light maps (White, Bright, Google, OpenStreetMap...): the AMOLED switch never paints these black. */
-    fun light(id: String) = id in setOf("story", "positron", "bright", "g_road", "osm", "mb_streets", "yandex")
+    fun light(id: String) = id in setOf("game", "story", "positron", "bright", "g_road", "osm", "mb_streets", "yandex")
 
     private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
     /** The person's own tile address ({z}/{x}/{y}), empty when none was added. */
@@ -228,7 +229,7 @@ object MapSources {
         val pattern = Expression.concat(Expression.literal("pv"), Expression.toString(wallIx), Expression.literal("_"), Expression.toString(front), Expression.literal(sfx))
         if (facades) for (w in WALLS.indices) for (f in 0 until FRONTS) { val n = "pv${w}_$f$sfx"; if (style.getImage(n) == null) style.addImage(n, wallPicture(w, f, dark)) }
         // with the textures off: the same fifteen colours, plain
-        val colour = Expression.match(wallIx, Expression.color(wallColour(0, dark)), *((1 until WALLS.size).map { Expression.stop(it, Expression.color(wallColour(it, dark))) }.toTypedArray()))
+        val colour = wallColours(wallIx, dark)
         val layer = FillExtrusionLayer("pulse-3d", src).withSourceLayer("building").withProperties(
             if (facades) PropertyFactory.fillExtrusionPattern(pattern) else PropertyFactory.fillExtrusionColor(colour),
             PropertyFactory.fillExtrusionHeight(h),
@@ -258,6 +259,18 @@ object MapSources {
             PropertyFactory.fillExtrusionOpacity(0.97f))
         if (firstLabel != null) style.addLayerBelow(top, firstLabel) else style.addLayer(top)
     }
+
+    /** The map's own building boxes: standing, or laid flat on the ground while Pulse draws the city itself (hidden for good, their tiles would be let go). */
+    fun boxes(style: Style, on: Boolean) {
+        val h = Expression.coalesce(Expression.toNumber(Expression.get("render_height")), Expression.literal(5))
+        val base = Expression.coalesce(Expression.toNumber(Expression.get("render_min_height")), Expression.literal(0))
+        val box = style.getLayer("pulse-3d") ?: return
+        if (on) box.setProperties(PropertyFactory.fillExtrusionHeight(h), PropertyFactory.fillExtrusionBase(base)) else box.setProperties(PropertyFactory.fillExtrusionHeight(0f), PropertyFactory.fillExtrusionBase(0f))
+        style.getLayer("pulse-3d-roof")?.setProperties(PropertyFactory.visibility(if (on) org.maplibre.android.style.layers.Property.VISIBLE else org.maplibre.android.style.layers.Property.NONE))
+    }
+
+    /** The plain wall colour for a wall number, by day or in the dark. */
+    fun wallColours(ix: Expression, dark: Boolean): Expression = Expression.match(ix, Expression.color(wallColour(0, dark)), *((1 until WALLS.size).map { Expression.stop(it, Expression.color(wallColour(it, dark))) }.toTypedArray()))
 
     private const val FRONTS = 10
     private val WALLS = intArrayOf(0xFFE8DCC4.toInt(), 0xFFD9A65A.toInt(), 0xFFC9774F.toInt(), 0xFFA85A43.toInt(), 0xFFE3B5A4.toInt(),

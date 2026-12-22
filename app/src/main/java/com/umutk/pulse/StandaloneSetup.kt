@@ -147,7 +147,7 @@ object StandaloneSetup {
         "health" -> listOf(Item("heart", tr("Activity", "Aktivite"), tr("Steps and workouts.", "Adımlar ve antrenmanlar."), if (Build.VERSION.SDK_INT >= 29) listOf(Manifest.permission.ACTIVITY_RECOGNITION) else emptyList()), notifications)
         "localsend" -> listOf(files(), notifications, Item("phone", tr("Location", "Konum"), tr("Find phones and computers on your Wi-Fi (Android asks for it to scan).", "Wi-Fi'ındaki telefon ve bilgisayarları bulma (Android tarama için ister)."), listOf(Manifest.permission.ACCESS_FINE_LOCATION)))
         "ai" -> listOf(mic(tr("Speak instead of typing.", "Yazmak yerine konuşma.")), notifications)
-        "browser", "tempmail", "extrastore", "calculator" -> listOf(notifications)
+        "browser", "tempmail", "ucuzbul", "extrastore", "calculator" -> listOf(notifications)
         else -> listOf(notifications)
     }.filter { it.perms.isNotEmpty() || it.granted != null }
 }

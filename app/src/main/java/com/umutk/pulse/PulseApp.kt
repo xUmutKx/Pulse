@@ -103,7 +103,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // the analyzer counts the frames of every Pulse screen while it is in front (only when it is on)
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
             private val stops = java.util.WeakHashMap<android.app.Activity, () -> Unit>()
-            override fun onActivityResumed(a: android.app.Activity) { stops[a] = com.umutk.pulse.features.FrameWatch.attach(a, a.window, a.javaClass.simpleName) }
+            override fun onActivityResumed(a: android.app.Activity) { main.removeCallbacks(restAi); stops[a] = com.umutk.pulse.features.FrameWatch.attach(a, a.window, a.javaClass.simpleName) }
             override fun onActivityPaused(a: android.app.Activity) { stops.remove(a)?.invoke() }
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}
             // the window that came up last in this process: a window that stops later must not put Pulse's look over it (AppLookGuard.leave)
@@ -182,13 +182,22 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     @Volatile private var loaderMade = false
 
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private val restAi = Runnable { Thread { runCatching { com.umutk.pulse.extras.ai.AiEngine.rest() } }.start() }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
+            main.removeCallbacks(restAi); main.postDelayed(restAi, 120_000L)
             // the pictures held in memory go when the screens go (they come back from the disk cache); only where a loader was made, so none is made here
             if (loaderMade) runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
             com.umutk.pulse.extras.music.trimArtCache()
             com.umutk.pulse.extras.video.trimVideoThumbs()
+            com.umutk.pulse.features.Thumbs.trim()
+            com.umutk.pulse.features.FilePreviews.trim()
+            com.umutk.pulse.features.WallThumbs.trim()
+            ImgThumbs.trim()
+            MsgPics.cache.evictAll()
         }
     }
 }

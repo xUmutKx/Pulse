@@ -105,7 +105,7 @@ class PowerampWidget : AppWidgetProvider() {
             val dur = e.player.duration.takeIf { it > 0 } ?: 0L
             val frac = if (dur > 0) (e.player.currentPosition.toFloat() / dur).coerceIn(0f, 1f) else 0f
             val cover = st.current?.let { trackArt(c, it)?.asAndroidBitmap() }
-            val title = st.current?.let { it.title ?: it.path.substringAfterLast('/') } ?: ""
+            val title = st.current?.let { com.umutk.pulse.extras.music.shownTitle(it.title ?: it.path.substringAfterLast('/')) } ?: ""
             val style = powerampSkin(PowerampPrefs.skin(c)).build(NeutralAccent, Color.Black)
             val bmp = render(
                 style, title, st.current?.artistFor(c).orEmpty(), st.current?.album.orEmpty(), frac, st.isPlaying, e.player.currentPosition, dur, cover,

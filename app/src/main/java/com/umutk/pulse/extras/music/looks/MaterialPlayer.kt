@@ -46,6 +46,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -106,6 +107,7 @@ private val PANEL = Color(0xFF1A1A22)
 private val TXT = Color(0xFFF2F2F7)
 private val SUB = Color(0xFFA0A0B0)
 private fun Track.name() = title?.takeIf { it.isNotBlank() } ?: path.substringAfterLast('/').substringBeforeLast('.')
+private fun Track.shown() = com.umutk.pulse.extras.music.shownTitle(name())
 private fun Track.artistName() = shownArtist()
 private fun Track.folder() = path.substringBeforeLast('/', "")
 // a song with no album tag: its folder's name, unless that is a general folder ("Audio", "Music", "Download" ...), which is no album
@@ -381,7 +383,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                                     Art(t, 44.dp, accent)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(t.name(), color = if (on) accent else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(t.shown(), color = if (on) accent else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                         Text(t.albumName(), color = SUB, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     if (on) PlayingBars(accent, st.isPlaying)
@@ -420,7 +422,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                 Art(cur, 44.dp, dyn)
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(cur.name(), color = TXT, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(cur.shown(), color = TXT, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(cur.artistName(), color = SUB, fontSize = 12.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, modifier = com.umutk.pulse.nameMarquee())
                 }
                 // shuffle and repeat with their state (a lit icon, "1" for repeat one), previous, a round play button on the cover colour, next
@@ -444,7 +446,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
             val cur = cur ?: return@Box
             // the cover breathes out while playing and settles smaller when paused
             val coverScale by animateFloatAsState(if (st.isPlaying) 1f else .88f, spring(dampingRatio = .55f, stiffness = Spring.StiffnessLow), label = "cover")
-            Box(Modifier.fillMaxSize().offset { IntOffset(0, sheetY.value.roundToInt()) }.background(pbg)
+            BoxWithConstraints(Modifier.fillMaxSize().offset { IntOffset(0, sheetY.value.roundToInt()) }.background(pbg)
                 .pointerInput(Unit) { detectVerticalDragGestures(
                     onDragEnd = { if (showLyrics) { if (lyricsPull > 100f) showLyrics = false; lyricsPull = 0f } else pageRelease() },
                     onDragCancel = { if (showLyrics) lyricsPull = 0f else pageRelease() },
@@ -452,6 +454,10 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                     onVerticalDrag = { c, d -> if (showLyrics) { c.consume(); lyricsPull += d } else { c.consume(); pageDrag(d) } }) }) {
                 // one layer: the blurred cover is the background when the art switch is on, nothing extra is drawn otherwise
                 if (artBackground) Crossfade(art, animationSpec = tween(600), label = "bg") { a -> if (a != null) com.umutk.pulse.features.SoftArt(a, 48.dp, Modifier.fillMaxSize().alpha(.55f)) }
+                // the keyboard (or anything else) can shrink this sheet's own height without changing its width; the cover's side follows
+                // the smaller of the two, so title, slider and the transport row always keep their own room below it instead of being
+                // pushed under a cover that stayed full width
+                val coverSide = minOf(maxWidth - 48.dp, (maxHeight - 300.dp).coerceAtLeast(120.dp))
                 Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.KeyboardArrowDown, null, tint = TXT, modifier = Modifier.size(36.dp).clickable { showQueue = false; showNow = false })
@@ -467,7 +473,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), ls) {
                             itemsIndexed(qs, key = { i, t -> "$i${t.path}" }) { i, t ->
                                 Row(Modifier.fillMaxWidth().clickable { engine.playAt(i) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(t.name(), color = if (i == st.index) dyn else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                    Text(t.shown(), color = if (i == st.index) dyn else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     if (i > 0) Icon(Icons.Rounded.KeyboardArrowUp, null, tint = SUB, modifier = Modifier.clickable { engine.moveInQueue(i, i - 1) }.padding(6.dp))
                                     if (i < qs.lastIndex) Icon(Icons.Rounded.KeyboardArrowDown, null, tint = SUB, modifier = Modifier.clickable { engine.moveInQueue(i, i + 1) }.padding(6.dp))
                                     Icon(Icons.Rounded.Close, null, tint = SUB, modifier = Modifier.clickable { engine.removeFromQueue(i) }.padding(6.dp))
@@ -476,12 +482,12 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         }
                     } else {
                         Spacer(Modifier.weight(1f))
-                        // a tenth bigger than the column: the cover reaches out evenly on both sides, into the page margin
-                        Box(Modifier.layout { m, c ->
+                        // a tenth bigger than its own square: the cover reaches out evenly on both sides, into the page margin
+                        Box(Modifier.size(coverSide).layout { m, c ->
                             val w = (c.maxWidth * 1.1f).toInt()
                             val p = m.measure(c.copy(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity))
                             layout(c.maxWidth, p.height) { p.place(-(w - c.maxWidth) / 2, 0) }
-                        }.fillMaxWidth().aspectRatio(1f).graphicsLayer { scaleX = coverScale; scaleY = coverScale }) {
+                        }.graphicsLayer { scaleX = coverScale; scaleY = coverScale }) {
                         CoverCarousel(art, artPrev, artNext, prevIdx >= 0, nextIdx >= 0, { engine.previousTrack() }, { engine.next() },
                             Modifier.fillMaxSize(),
                             // a vertical drag on the cover moves the whole player, like anywhere else on it
@@ -517,7 +523,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                             (slideOutHorizontally(tween(380, easing = FastOutSlowInEasing)) { -it / 3 * d } + fadeOut(tween(280)))
                     }, contentKey = { it.path }, label = "title") { t ->
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(t.name(), color = TXT, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(t.shown(), color = TXT, fontSize = 22.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(t.artistName(), color = SUB, fontSize = 15.sp, maxLines = 1)
                         }
                     }

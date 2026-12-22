@@ -311,6 +311,10 @@ private fun AiModelsPage() {
             item { Section(tr("Already on the phone", "Telefonda zaten olanlar")) }
             items(onPhone.distinctBy { it.id }, key = { "p" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
         }
+        if (com.umutk.pulse.ai.stt.Whisper.available) {
+            item { Section(tr("Voice typing (Whisper)", "Sesle yazma (Whisper)")) }
+            items(SPEECH_MODELS, key = { "s" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
+        }
         item { Section(tr("Chat", "Sohbet")) }
         items((CHAT_MODELS.filter { it.projector == null } + extras.filter { it.kind == "chat" && it.path == null && it.projector == null }).distinctBy { it.id }.sortedBy { it.bytes }, key = { "c" + it.id }) { m -> ModelRow(m, tick, m == rec) { tick++ } }
         // the ones already downloaded or picked are in Chat above
@@ -476,6 +480,8 @@ private fun AiChat(chat: ChatRec, onSaved: () -> Unit, onBusy: (Boolean) -> Unit
                     started = false; a.text = ""
                 }
                 // a picture (or a video's frames) needs a model that can see: the chosen one when it can, else a vision model already on the phone
+                // the model may have been closed while Pulse was away: it opens again, with the last turns of the chat
+                if (started && AiEngine.loadedId == null) started = false
                 val wantsEye = pic != null || (med != null && med.frames.isNotEmpty())
                 val eye = if (wantsEye && !(started && AiEngine.vision)) AiEngine.visionModel(c) else null
                 if (wantsEye && !(started && AiEngine.vision) && eye == null) {

@@ -33,7 +33,7 @@ object Device {
         val d = StatFs(Environment.getDataDirectory().path)
         val total = d.totalBytes; val free = d.availableBytes
         out += Section("Storage", listOf(
-            "Total" to gb(total), "Used" to "${gb(total - free)} (%${100 * (total - free) / total.coerceAtLeast(1)})", "Free" to gb(free),
+            "Total" to gb(total), "Used" to "${gb(total - free)} (${pct(100 * (total - free) / total.coerceAtLeast(1))})", "Free" to gb(free),
         ))
         val p = "/sys/class/power_supply/battery/"
         val cycles = read(p + "cycle_count")
@@ -43,7 +43,7 @@ object Device {
         rows += "Technology" to read(p + "technology").ifBlank { "—" }
         rows += "Health" to read(p + "health").ifBlank { "—" }
         if (cycles.isNotBlank()) rows += "Charge cycles" to cycles
-        if (full != null && design != null && design > 0) rows += "Capacity" to "${full / 1000} / ${design / 1000} mAh (%${100 * full / design})"
+        if (full != null && design != null && design > 0) rows += "Capacity" to "${full / 1000} / ${design / 1000} mAh (${pct(100 * full / design)})"
         out += Section("Battery", rows)
         val zones = ArrayList<Pair<String, String>>()
         for (i in 0 until 60) {

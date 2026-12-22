@@ -16,5 +16,33 @@
         <item>com.google.android.apps.docs</item>
         <item>com.android.chrome</item>
         <item>com.umutk.pulse</item>
+        <!-- A (extras/aone): the One UI apps its hooks can change -->
+        <item>android</item>
+        <item>system</item>
+        <item>com.android.systemui</item>
+        <item>com.android.settings</item>
+        <item>com.sec.android.app.launcher</item>
+        <item>com.samsung.android.da.daagent</item>
+        <item>com.samsung.android.themecenter</item>
+        <item>com.samsung.android.app.notes</item>
+        <item>com.samsung.android.messaging</item>
+        <item>com.sec.android.app.myfiles</item>
+        <item>com.android.nfc</item>
+        <item>com.sec.android.daemonapp</item>
+        <item>com.samsung.android.calendar</item>
+        <item>com.samsung.android.mdecservice</item>
+        <item>com.samsung.android.app.sketchbook</item>
+        <item>com.samsung.android.service.airviewdictionary</item>
+        <item>com.sec.android.gallery3d</item>
+        <item>com.sec.android.app.sbrowser</item>
+        <item>com.samsung.android.app.watchmanager</item>
+        <item>com.samsung.android.dialer</item>
+        <item>com.samsung.android.incallui</item>
+        <item>com.samsung.android.app.telephonyui</item>
+        <item>com.sec.android.app.camera</item>
+        <item>com.samsung.android.shealthmonitor</item>
+        <item>com.sec.android.app.shealth</item>
+        <item>com.sec.android.mimage.photoretouching</item>
+        <item>com.samsung.android.sm_cn</item>
     </string-array>
 </resources>

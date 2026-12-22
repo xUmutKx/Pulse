@@ -127,15 +127,24 @@ internal fun dropArt(path: String) = forgetArt(path)
 private fun artKeep(path: String, b: ImageBitmap) { ArtCache.map.put(path, b) }
 
 /** The cover of [t]: the one in memory at once, else read off the main thread (saved and embedded art first, then the internet). Never the cover of the previous track. */
+// the covers of list rows are read a few at a time: a fast scroll or a search being typed started dozens of reads, drawings and downloads at once
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val rowLocal = Dispatchers.IO.limitedParallelism(3)
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val rowOnline = Dispatchers.IO.limitedParallelism(2)
+
 @Composable
-fun rememberTrackArt(t: Track?, rev: Int = 0): ImageBitmap? {
+fun rememberTrackArt(t: Track?, rev: Int = 0, row: Boolean = false): ImageBitmap? {
     val ctx = LocalContext.current
     return produceState<ImageBitmap?>(artCached(t?.path), t?.path, rev, MusicEdits.rev.intValue) {
         // the state outlives a key change: reset it to this track's own cover (or none) before anything is loaded
         value = artCached(t?.path)
         if (t == null || value != null) return@produceState
-        value = withContext(Dispatchers.IO) { runCatching { trackArtLocal(ctx, t) }.getOrNull() }?.also { artKeep(t.path, it) }
-        if (value == null) value = withContext(Dispatchers.IO) { runCatching { trackArt(ctx, t) }.getOrNull() }?.also { artKeep(t.path, it) }
+        // a row that is gone again at once (typing, a fling) reads nothing
+        if (row) delay(60)
+        value = withContext(if (row) rowLocal else Dispatchers.IO) { runCatching { trackArtLocal(ctx, t) }.getOrNull() }?.also { artKeep(t.path, it) }
+        if (row && value == null) delay(400)
+        if (value == null) value = withContext(if (row) rowOnline else Dispatchers.IO) { runCatching { trackArt(ctx, t) }.getOrNull() }?.also { artKeep(t.path, it) }
     }.value
 }
 

@@ -208,7 +208,7 @@ class ScreenRecService : Service() {
         unguardCrash()
         overlay?.hide(); overlay = null
         if (touchesWas != null) showTouches(false)
-        main.removeCallbacks(autoStop)
+        main.removeCallbacks(autoStop); main.removeCallbacks(chipTick)
         val u = uri; uri = null
         val p = projection; projection = null
         val stopped = runCatching { recorder?.stop() }.isSuccess   // throws when nothing was written yet; the file is dropped below
@@ -234,7 +234,13 @@ class ScreenRecService : Service() {
         if (Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(EXTRA_DATA, Intent::class.java)
         else @Suppress("DEPRECATION") i.getParcelableExtra(EXTRA_DATA) as? Intent
 
-    private fun updateNotification() = getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification())
+    private fun updateNotification() {
+        getSystemService(NotificationManager::class.java).notify(NOTIF_ID, notification())
+        main.removeCallbacks(chipTick)
+        // the chip beside the clock (Android 16) shows a text that does not count by itself: it is written again at each second
+        if (Build.VERSION.SDK_INT >= 36 && state == RecState.RUNNING && com.umutk.pulse.LiveNote.enabled(this)) main.postDelayed(chipTick, 1_000L - elapsedMs() % 1_000L + 20L)
+    }
+    private val chipTick = Runnable { if (state == RecState.RUNNING) updateNotification() }
 
     /** Status, live timer (counts only while recording) and the pause/resume and stop actions. */
     private fun notification(): Notification {
@@ -251,8 +257,8 @@ class ScreenRecService : Service() {
             .addAction(R.drawable.ic_qs_pulse, tr("Stop", "Durdur"), stop)
         if (paused) b.setUsesChronometer(false).setContentText(formatElapsed(elapsedMs()))
         else b.setUsesChronometer(true).setWhen(System.currentTimeMillis() - elapsedMs())
-        // Android 16: a "REC" chip beside the clock that counts by itself
-        return com.umutk.pulse.LiveNote.promote(this, b.build(), if (paused) formatElapsed(elapsedMs()) else "REC",
+        // Android 16: the length of the recording as a chip beside the clock
+        return com.umutk.pulse.LiveNote.promote(this, b.build(), formatElapsed(elapsedMs()),
             if (paused) null else System.currentTimeMillis() - elapsedMs(), countDown = false)
     }
 
