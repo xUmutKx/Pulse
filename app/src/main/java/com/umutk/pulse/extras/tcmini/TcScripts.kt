@@ -5,6 +5,12 @@ package com.umutk.pulse.extras.tcmini
 /** The page in dark colours: everything is turned around, pictures are turned back. */
 internal const val DARK_JS = """(function(){if(document.getElementById('bzd'))return;var s=document.createElement('style');s.id='bzd';s.textContent='html{background:#fff!important;filter:invert(1) hue-rotate(180deg)!important}img,video,picture,canvas{filter:invert(1) hue-rotate(180deg)!important}';document.documentElement.appendChild(s);})()"""
 
+/** Tells the app the number and the password when the sign-in page is sent ("Stay signed in" only). Called with the number used once. */
+internal const val KEEP_JS = """(function(n){if(window.__bzk)return;window.__bzk=1;function g(){var p=document.querySelector('input[type=password]');if(!p||!p.value)return;var f=p.form||document,i=document.getElementById('tridField')||f.querySelector('input[type=text],input[type=tel],input[type=number]');if(i&&i.value)BZ.keep(n,i.value,p.value)}document.addEventListener('submit',g,true);document.addEventListener('click',function(e){if(e.target.closest&&e.target.closest('button,input[type=submit],a'))g()},true);document.addEventListener('keydown',function(e){if(e.key=='Enter')g()},true)})"""
+
+/** Fills the sign-in page in and sends it; false when the page has no such boxes. */
+internal const val LOGIN_JS = """(function(t,s){var p=document.querySelector('input[type=password]');if(!p)return false;var f=p.form,i=document.getElementById('tridField')||(f||document).querySelector('input[type=text],input[type=tel],input[type=number]');if(!i)return false;function w(e,v){e.focus();e.value=v;['input','change','blur'].forEach(function(n){e.dispatchEvent(new Event(n,{bubbles:true}))})}w(i,t);w(p,s);setTimeout(function(){var b=(f||document).querySelector('button[type=submit],input[type=submit],[name=submitButton]');if(b)b.click();else if(f)f.submit()},350);return true})"""
+
 /** Types the words into the search box of the portal and sends it. */
 internal const val FILL_JS = """(function(q){var i=document.querySelector('input[type=search],input[name=q],input[name=aranan],input[id*=search],input[placeholder*=yard]');if(!i)return 'NOINPUT';i.focus();i.value=q;i.dispatchEvent(new Event('input',{bubbles:true}));var f=i.form;if(f){if(f.requestSubmit)f.requestSubmit();else f.submit();return 'SUB'}['keydown','keypress','keyup'].forEach(function(k){i.dispatchEvent(new KeyboardEvent(k,{key:'Enter',keyCode:13,which:13,bubbles:true}))});return 'KEY'})("""
 

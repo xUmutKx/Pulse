@@ -47,6 +47,7 @@ import com.umutk.pulse.WinAlert
 import com.umutk.pulse.extras.ucuzbul.PkBar
 import com.umutk.pulse.extras.ucuzbul.PkField
 import com.umutk.pulse.extras.ucuzbul.PkIcon
+import com.umutk.pulse.extras.ucuzbul.PkSwitch
 import com.umutk.pulse.extras.ucuzbul.PkTab
 import com.umutk.pulse.extras.ucuzbul.PkTabs
 import com.umutk.pulse.extras.ucuzbul.PkTap
@@ -106,9 +107,19 @@ internal class TcModel(val app: Context, activity: Context, private val scope: C
 
     private fun refresh() { signedIn = store.signedIn; name = store.name }
 
-    fun signIn() {
+    private var returned = 0L
+    /** The session is over and the way back needs nothing from the user: the sign-in opens by itself, not more than once in a minute. */
+    fun returns(gsb: Boolean) {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (web.shown.isNotEmpty() || (returned != 0L && now - returned < 60_000)) return
+        if (store.login() == null && !(gsb && store.token.isNotEmpty() && store.portal.isNotEmpty())) return
+        returned = now
+        if (gsb) signIn() else web.openPortal()
+    }
+
+    fun signIn(own: Boolean = true) {
         if (web.shown.isNotEmpty()) return // several requests can find the session over at once
-        web.openGsb()
+        web.openGsb(own)
         act {
             val u = find(gsb("GET", "/Account/GetLoginData", auth = false), "loginUrl")
             if (web.shown != "gsb") return@act
@@ -125,6 +136,7 @@ internal class TcModel(val app: Context, activity: Context, private val scope: C
         store.tc = find(a, "identityNumber").orEmpty()
         store.portal = "1"
         store.saveAccount()
+        web.keepCookies()
         refresh()
         web.close()
         home()
@@ -139,7 +151,7 @@ internal class TcModel(val app: Context, activity: Context, private val scope: C
 
     suspend fun loadHomes(quiet: Boolean = false) { gsb("GET", "/KYK/OgrenciDetay", quiet = quiet)?.let { a -> listNamed(a, "evci")?.let { homes = it.objects() } } }
 
-    fun addAccount() { store.saveAccount(); closePortal(); signIn() }
+    fun addAccount() { store.saveAccount(); closePortal(); signIn(own = false) }
 
     fun use(o: JSONObject) {
         store.useAccount(o)
@@ -264,6 +276,10 @@ private fun WebBar(m: TcModel) {
     PkBar(m.web.title, { m.web.back() }, m.web.host) {
         PkTap(tr("Refresh", "Yenile"), onClick = { m.web.reload() }) { PIcon("refresh", T.text, 22.dp) }
         PkTap(tr("Close", "Kapat"), onClick = { val check = m.web.shown == "check"; m.web.close(); if (check) m.portal.stopped() }) { PIcon("close", T.text, 20.dp) }
+    }
+    if (m.web.signing) {
+        var stay by remember { mutableStateOf(m.store.stay) }
+        PkSwitch("key", tr("Stay signed in (password encrypted on this phone)", "Oturum açık kalsın (şifre bu telefonda şifreli saklanır)"), stay) { stay = it; m.web.stay(it) }
     }
     if (m.web.progress < 100) PProgress(m.web.progress / 100f, Modifier.fillMaxWidth())
 }

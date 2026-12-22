@@ -33,10 +33,12 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
+import androidx.webkit.CookieManagerCompat
 import androidx.webkit.ProfileStore
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import com.umutk.pulse.tr
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.UUID
@@ -110,6 +112,7 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
             if (front) { useWideViewPort = true; loadWithOverviewMode = true; javaScriptCanOpenWindowsAutomatically = true }
         }
         cookies().setAcceptCookie(true)
+        bringBack()
         if (front) cookies().setAcceptThirdPartyCookies(this, true)
         addJavascriptInterface(Saver(), "BZ")
         webChromeClient = Chrome(front)
@@ -120,8 +123,12 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
 
     /** Signing in to GSB through the portal; the address comes from GSB itself. */
     fun signIn(url: String) { front.loadUrl(url) }
-    fun openGsb() { open("gsb", tr("e-Devlet sign-in", "e-Devlet girişi")); front.loadUrl("about:blank") }
-    fun openPortal() { open("portal", tr("e-Devlet sign-in", "e-Devlet girişi")); front.loadUrl("https://giris.turkiye.gov.tr/Giris/gir") }
+    /** Filling the sign-in page in is tried once for each opening; [fill] off: another account is wanted. */
+    private var fill = true
+    private var filled = ""
+    private val nonce = UUID.randomUUID().toString()
+    fun openGsb(own: Boolean = true) { fill = own; filled = ""; open("gsb", tr("e-Devlet sign-in", "e-Devlet girişi")); front.loadUrl("about:blank") }
+    fun openPortal() { fill = true; filled = ""; open("portal", tr("e-Devlet sign-in", "e-Devlet girişi")); front.loadUrl("https://giris.turkiye.gov.tr/Giris/gir") }
 
     fun close() {
         if (shown == "check") { shown = ""; shield.live = false; return }
@@ -178,6 +185,23 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
 
     private fun stays(u: String) = u.startsWith("http") || u.startsWith("about:") || u.startsWith("blob:") || u.startsWith("data:")
 
+    /** True on the sign-in page, where "Stay signed in" is offered. */
+    val signing get() = (shown == "gsb" || shown == "portal") && host == LOGIN_HOST
+    fun stay(on: Boolean) { m.store.stay = on; if (on) front.evaluateJavascript(KEEP_JS + "('$nonce')", null) }
+
+    private fun loginPage(w: WebView) {
+        val l = m.store.login()
+        if (filled.isNotEmpty()) {
+            // the page is back with its password box: the password was refused, and is not sent a second time
+            val id = filled
+            w.evaluateJavascript("!!document.querySelector('input[type=password]')") { r -> if (r == "true" && filled == id) { m.store.dropLogin(id); filled = "-" } }
+        } else if (fill && l != null) {
+            w.evaluateJavascript(LOGIN_JS + "(" + JSONObject.quote(l.first) + "," + JSONObject.quote(l.second) + ")") { r -> if (r == "true") filled = l.first }
+            return
+        }
+        if (m.store.stay) w.evaluateJavascript(KEEP_JS + "('$nonce')", null)
+    }
+
     private inner class FrontClient : WebViewClient() {
         /** GSB sends the user back with a token in the address: the page is not opened, the token is checked with GSB. */
         private fun caught(u: String): Boolean {
@@ -203,7 +227,9 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
         override fun onPageFinished(w: WebView, u: String) {
             cookies().flush()
             if (!u.startsWith("about:") && m.dark) w.evaluateJavascript(DARK_JS, null)
+            if (signing && isBelow(u, LOGIN_HOST)) loginPage(w)
             if (shown == "portal" && u.startsWith("https://www.turkiye.gov.tr") && "giris" !in u) {
+                keepCookies()
                 close()
                 m.portalOpen()
             }
@@ -224,6 +250,7 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
             cookies().flush()
             if (u.startsWith("about:")) return
             if (shown == "check" && ownPage(u) && "giris.turkiye.gov.tr" !in u && !checkPage(u)) close()
+            if (m.store.portal.isNotEmpty() && ownPage(u) && "giris.turkiye.gov.tr" !in u) keepCookies()
             // the app reads and fills only pages of the portal; any other one is shown to the user as it is
             if ("giris.turkiye.gov.tr" !in u && "/Giris" !in u && (checkPage(u) || !ownPage(u))) { if (shown.isEmpty() && m.portal.active) reveal() }
             else m.portal.finished(u)
@@ -280,6 +307,8 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
                 .onSuccess { u -> main.post { m.toast(tr("Saved: ", "İndirildi: ") + name); if (u != null) runCatching { c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
                 .onFailure { main.post { m.toast(tr("It could not be downloaded", "İndirilemedi")) } }
         }
+        /** The sign-in page's number and password, when "Stay signed in" is on; [n] is known only to the script put into that page. */
+        @JavascriptInterface fun keep(n: String?, id: String?, pass: String?) { if (n == nonce) main.post { if (isBelow(front.url, LOGIN_HOST)) m.store.keepLogin(id.orEmpty().trim(), pass.orEmpty()) } }
         @JavascriptInterface fun err(id: String?) { if (waiting.remove(id ?: return) != null) main.post { m.toast(tr("It could not be downloaded", "İndirilemedi")) } }
     }
 
@@ -298,9 +327,36 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
 
     // ---------------------------------------------------------------- the portal's session
 
+    private val canKeep by lazy { runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.GET_COOKIE_INFO) }.getOrDefault(false) }
+
+    /** The session's cookies have no date, so the WebView forgets them when the app is closed or updated; they are kept with everything they came with. */
+    fun keepCookies() {
+        if (!canKeep) return
+        val all = JSONArray()
+        for (u in COOKIE_PAGES) runCatching { CookieManagerCompat.getCookieInfo(cookies(), u).forEach { all.put(JSONArray().put(u).put(it)) } }
+        if (all.length() > 0) m.store.cookies = all.toString()
+    }
+
+    private var brought = false
+    private fun bringBack() {
+        if (brought) return
+        brought = true
+        val cm = cookies()
+        if (!canKeep || m.store.portal.isEmpty()) return
+        val a = runCatching { JSONArray(m.store.cookies) }.getOrNull() ?: return
+        for (i in 0 until a.length()) {
+            val u = a.getJSONArray(i).getString(0); val line = a.getJSONArray(i).getString(1)
+            val name = line.substringBefore('=').trim()
+            // what is there already is newer
+            if (cm.getCookie(u).orEmpty().split(';').none { it.substringBefore('=').trim() == name }) cm.setCookie(u, line)
+        }
+        cm.flush()
+    }
+
     /** Ends the portal's session on this phone. Without an own store only the cookies of these services go, never the ones of Pulse's browser. */
     fun forget() {
         val cm = cookies()
+        m.store.cookies = ""
         if (OWN_STORE) { cm.removeAllCookies(null); cm.flush(); return }
         for (h in listOf("www.turkiye.gov.tr", "giris.turkiye.gov.tr", "m.turkiye.gov.tr", "gsbbizapi.gsb.gov.tr", "gsbbiz.gsb.gov.tr")) {
             val names = listOf("https://$h/", "https://$h/Giris/gir", "https://$h/Giris/").flatMap { u -> cm.getCookie(u).orEmpty().split(";").map { it.substringBefore('=').trim() } }.filter { it.isNotEmpty() }.toSet()
@@ -315,6 +371,8 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
 
     private companion object {
         const val PROFILE = "tcmini"
+        const val LOGIN_HOST = "giris.turkiye.gov.tr"
+        val COOKIE_PAGES = listOf("https://www.turkiye.gov.tr/", "https://giris.turkiye.gov.tr/Giris/gir", "https://gsbbiz.gsb.gov.tr/", "https://gsbbizapi.gsb.gov.tr/")
         val OWN_STORE by lazy { runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false) }
         fun cookies(): CookieManager = if (OWN_STORE) ProfileStore.getInstance().getOrCreateProfile(PROFILE).cookieManager else CookieManager.getInstance()
     }

@@ -6,7 +6,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
-/** Everything here says something about a person, so all of it is in the [Vault] (Android Keystore); no password and no code is ever kept. */
+/** Everything here says something about a person, so all of it is in the [Vault] (Android Keystore). A password is kept only when the user
+ * switches "Stay signed in" on, and is given back only to the sign-in page of the portal. */
 internal class TcStore(c: Context) {
     private val v = Vault(c, "tcmini_account")
     private val p = c.applicationContext.getSharedPreferences("tcmini", Context.MODE_PRIVATE)
@@ -15,6 +16,27 @@ internal class TcStore(c: Context) {
     var open: Boolean
         get() = p.getBoolean("open", false)
         set(x) { p.edit().putBoolean("open", x).apply() }
+
+    /** "Stay signed in": the portal ends its sessions after minutes, so the sign-in page is filled in from the [Vault]. */
+    var stay: Boolean
+        get() = p.getBoolean("stay", false)
+        set(x) { p.edit().putBoolean("stay", x).apply(); if (!x) { v.put("logins", ""); v.put("lastTc", "") } }
+
+    /** The number and the password for the account in use; for the portal alone, the ones used last. */
+    fun login(): Pair<String, String>? {
+        if (!stay) return null
+        val l = list("logins")
+        val o = l.firstOrNull { it.str("tc") == tc } ?: (if (tc.isEmpty()) l.firstOrNull { it.str("tc") == v.get("lastTc") } else null) ?: return null
+        return o.str("tc") to o.str("p")
+    }
+    fun keepLogin(id: String, pass: String) {
+        if (!stay || id.isBlank() || pass.isBlank()) return
+        put("logins", list("logins").filter { it.str("tc") != id } + JSONObject().put("tc", id).put("p", pass)); v.put("lastTc", id)
+    }
+    fun dropLogin(id: String) = put("logins", list("logins").filter { it.str("tc") != id })
+
+    /** The portal's cookies: they end with the process, so they are kept here while its session is open. */
+    var cookies by Kept("ck")
 
     // GSB (dormitories)
     var token by Kept("t")
@@ -58,7 +80,7 @@ internal class TcStore(c: Context) {
     }
 
     fun useAccount(o: JSONObject) { saveAccount(); token = o.str("t"); name = o.str("n"); tc = o.str("tc"); portal = "" }
-    fun dropAccount(id: String) = put("accs", accounts.filter { it.str("tc") != id })
+    fun dropAccount(id: String) { put("accs", accounts.filter { it.str("tc") != id }); dropLogin(id) }
     fun signOut() { token = ""; name = ""; tc = "" }
 
     // ---------------------------------------------------------------- searches and services used

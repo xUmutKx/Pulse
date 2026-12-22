@@ -41,6 +41,7 @@ private const val LEAVE = "leave"
 @Composable
 private fun NeedGsb(m: TcModel, content: @Composable () -> Unit) {
     if (m.signedIn) content() else Page {
+        LaunchedEffect(Unit) { m.returns(true) }
         PkEmpty(tr("Sign in with e-Devlet for the dormitory pages", "Yurt sayfaları için e-Devlet ile giriş yap"))
         PButton(tr("Sign in", "Giriş yap"), Modifier.fillMaxWidth()) { m.signIn() }
     }

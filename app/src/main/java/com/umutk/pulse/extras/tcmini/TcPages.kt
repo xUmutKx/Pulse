@@ -239,11 +239,13 @@ internal fun ProfilePage(m: TcModel) {
         PCard {
             ExtraLookRow()
             PkSwitch("apps", tr("Sections start open", "Bölümler açık başlasın"), open) { open = it; m.store.open = it; m.openSections.clear(); if (it) m.openSections.addAll(sections.map { s -> s.id }) }
+            var stay by remember { mutableStateOf(m.store.stay) }
+            PkSwitch("key", tr("Stay signed in", "Oturum açık kalsın"), stay) { stay = it; m.store.stay = it }
             PkRow("signout", tr("End the e-Devlet session", "e-Devlet oturumunu kapat")) { m.closePortal(); m.toast(tr("Closed", "Kapatıldı")) }
             PkRow("delete", tr("Delete the history and the pages used often", "Geçmişi ve sık kullanılanları sil")) { m.store.forgetUse(); m.toast(tr("Deleted", "Silindi")) }
         }
-        PkNote(tr("Unofficial app. It is not connected to e-Devlet, GSB, MüzeKart or e-Nabız; passwords go only to these services and are not kept.",
-            "Resmî olmayan uygulama. e-Devlet, GSB, MüzeKart ve e-Nabız ile bağlantısı yoktur; şifreler yalnızca bu hizmetlere gider ve saklanmaz."), Modifier.padding(horizontal = 4.dp))
+        PkNote(tr("Unofficial app. It is not connected to e-Devlet, GSB, MüzeKart or e-Nabız; passwords go only to these services, and are kept (encrypted, on this phone) only while Stay signed in is on.",
+            "Resmî olmayan uygulama. e-Devlet, GSB, MüzeKart ve e-Nabız ile bağlantısı yoktur; şifreler yalnızca bu hizmetlere gider ve yalnızca Oturum açık kalsın açıkken bu telefonda şifreli saklanır."), Modifier.padding(horizontal = 4.dp))
     }
 }
 
@@ -257,6 +259,7 @@ internal fun PortalPage(m: TcModel) {
     val rows = p.rows
     when {
         p.state == "login" -> Page {
+            LaunchedEffect(Unit) { m.returns(false) }
             PCard { InfoRow(R.drawable.tcmini_ic_person, tr("This page needs your e-Devlet sign-in", "Bu sayfa için e-Devlet girişi gerekli"), true) }
             PButton(tr("Sign in", "Giriş yap"), Modifier.fillMaxWidth()) { m.web.openPortal() }
         }
