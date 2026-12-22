@@ -71,7 +71,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "cache") && (BuildConfig.APP_CORE) -> CacheCleanerScreen(back)
         (id == "tempgraph") && (BuildConfig.APP_CORE) -> TempGraphScreen(back)
         (id == "battery") && (BuildConfig.APP_CORE) -> BatteryHealthScreen(back)
-        (id == "health") && (BuildConfig.APP_HEALTH || BuildConfig.APP_CORE) -> HealthScreen(back)
+        (id == "health") && (BuildConfig.APP_HEALTH || BuildConfig.APP_CORE) -> HealthScreen(onBack = back)
         (id == "qr") && (BuildConfig.APP_CORE) -> { com.umutk.pulse.features.QrPage(back) }
         (id == "toolkit") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.ToolkitPage() }
         (id == "downloads") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.DownloadsPage() }
