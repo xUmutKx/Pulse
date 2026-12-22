@@ -36,7 +36,18 @@ object CrashSaver {
 
     /** The log's entries, newest first by the time on each ("=====" headers; the version lines left out). */
     fun newestFirst(text: String): List<String> = text.split("\n=====").map { it.removePrefix("=====").trim().lines().filterNot { l -> l.startsWith("# Pulse") }.joinToString("\n").trim() }
-        .filter { it.isNotBlank() && !it.startsWith("#") }.sortedByDescending { it.take(19) }
+        .filter { it.isNotBlank() && !it.startsWith("#") && !ordinary(it) }.sortedByDescending { it.take(19) }
+
+    /** A logged process end that is no fault (swiped away, updated, memory taken back, killed by the system with signal 9): older versions wrote these too. */
+    private fun ordinary(entry: String): Boolean {
+        val reason = entry.lineSequence().first().split("  ").getOrNull(1) ?: return false
+        if (reason == "JAVA CRASH" || reason !in REASONS.values) return false
+        val status = Regex("status=(-?\\d+)").find(entry)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        return !fault(REASONS.entries.first { it.value == reason }.key, status)
+    }
+
+    /** Only these ends of a process mean something went wrong: a crash, a native crash, a hang, a failed start, too much CPU or a signal other than SIGKILL. */
+    private fun fault(reason: Int, status: Int): Boolean = reason in setOf(4, 5, 6, 7, 9) || (reason == 2 && status != 9)
 
     /** Empties the log (both places it can be). */
     fun clear(app: Context) {
@@ -80,15 +91,16 @@ object CrashSaver {
         val list = am.getHistoricalProcessExitReasons(app.packageName, 0, 25).filter { it.timestamp > last }.sortedBy { it.timestamp }
         if (list.isEmpty()) return
         val df = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+        // the ordinary ends are not written: they filled the log every day with nothing to fix
+        val faults = list.filter { fault(it.reason, it.status) && !it.processName.contains("webview") }
+        if (faults.isEmpty()) { sp.edit().putLong("lastExit", list.maxOf { it.timestamp }).apply(); return }
         val out = StringBuilder()
-        for (e in list) {
+        for (e in faults) {
             val reason = REASONS[e.reason] ?: e.reason.toString()
-            // the ordinary ends (the user swiped the app away, the app ended itself) are one short line; the rest get everything the system says
-            val plain = e.reason == 1 || e.reason == 10 || e.reason == 11
             out.append("===== ").append(df.format(Date(e.timestamp))).append("  ").append(reason).append("  ").append(e.processName).append('\n')
             out.append("status=").append(e.status).append(" importance=").append(e.importance).append(" pss=").append(e.pss).append("K rss=").append(e.rss).append("K\n")
             if (!e.description.isNullOrBlank()) out.append("description: ").append(e.description).append('\n')
-            if (!plain && (e.reason == 6 || e.reason == 5 || e.reason == 2)) {
+            if (e.reason == 6 || e.reason == 5 || e.reason == 2) {
                 // a hang's trace; a native crash has a binary report, of which only the readable part is kept
                 val trace = runCatching { e.traceInputStream?.use { it.readBytes().take(6000).toByteArray().toString(Charsets.ISO_8859_1) } }.getOrNull()
                 if (!trace.isNullOrBlank()) out.append(trace.filter { it == '\n' || it == '\t' || it in ' '..'~' }.take(4000)).append('\n')

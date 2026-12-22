@@ -381,6 +381,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("star", "Pulse AI", listOf(
         tr("Gemma and other local models no longer stop with a template error.", "Gemma ve diğer yerel modeller artık şablon hatasıyla durmuyor."),
     )),
+    Triple("apps", "Pulse", listOf(
+        tr("The crash log keeps only real faults: a swiped-away app, an update or memory taken back is no longer written.", "Çökme günlüğü yalnızca gerçek hataları tutuyor: kapatılan uygulama, güncelleme veya geri alınan bellek artık yazılmıyor."),
+    )),
     Triple("blackout", "BlackOut", listOf(
         tr("WhatsApp deep dark uses the WaDeepDark engine (MIT, Dhangofa); the page, bar and bubble colours are yours to choose.", "WhatsApp derin koyu WaDeepDark motorunu kullanıyor (MIT, Dhangofa); sayfa, çubuk ve balon renklerini siz seçersiniz."),
     )),
