@@ -25,11 +25,16 @@ class PoTokenGenerator {
   private var webPoTokenGenerator: PoTokenWebView? = null
 
   fun initialize() {
-    if (!webViewSupported || webViewBadImpl) return
+    if (webViewBadImpl) return
     kotlinx.coroutines.GlobalScope.launch(Dispatchers.Main) {
       // the WebView is built on the main thread: not while YTX's first screen is being laid out and its feed loaded.
       // A video played sooner makes its own (getWebClientPoToken), and this one then finds it made.
       kotlinx.coroutines.delay(6_000L)
+      // nor under a finger or while a search is typed: building it holds the main thread for a moment, which froze a scroll or the keyboard when it fell on one
+      var waited = 0
+      while (com.umutk.pulse.extras.ytx.YtxQuiet.busy() && waited++ < 120) kotlinx.coroutines.delay(700L)
+      // the first question about WebView loads the whole engine: off the main thread (it was asked while the window was being made)
+      if (!withContext(Dispatchers.IO) { webViewSupported }) return@launch
       try {
         webPoTokenGenLock.withLock {
           if (webPoTokenGenerator == null) {
