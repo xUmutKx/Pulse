@@ -231,6 +231,7 @@ object Lrt {
         runCatching { convo?.renderMessageIntoString(Message.user("Hi"), mapOf<String, Any>("enable_thinking" to false)) }.exceptionOrNull()?.let { aboutTemplate(it) } ?: false
 
     /** How many tokens the conversation holds now (its instructions, the questions and the answers). */
+    @OptIn(com.google.ai.edge.litertlm.ExperimentalApi::class)
     fun tokens(): Int = runCatching { convo?.getTokenCount() ?: 0 }.getOrDefault(0)
 
     /** The answer to [text] (with [pictures] as JPEG/PNG bytes and [clips] as WAV audio), as it streams. */
