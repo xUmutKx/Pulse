@@ -1095,6 +1095,7 @@ private val FC_APP = mapOf("CalculatorLauncher" to "calculator", "ClockLauncher"
     "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "GameHubLauncher" to "x_gamehub", "IslandLauncher" to "island", "ArtCraftLauncher" to "artcraft", "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "EbookLauncher" to "notes",
     "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "ExtraStoreLauncher" to "store", "HealthLauncher" to "x_health", "YtxLauncher" to "ytx", "CtsLauncher" to "cts",
     // the apps that had no colour picture here (Terminal and Bookmarks showed the "i" circle, Camera and Maps a plain glyph)
+    "UcuzBulLauncher" to "x_ucuzbul", "RotaBulLauncher" to "x_rotabul", "TtLiteLauncher" to "x_ttlite", "TcMiniLauncher" to "x_tcmini", "AOneLauncher" to "x_aone",
     "TerminalLauncher" to "x_terminal", "BookmarksLauncher" to "x_bookmarks", "CameraLauncher" to "x_camera", "MapsLauncher" to "x_maps", "PunkLauncher" to "store", "SetEditLauncher" to "settings")
 private val FC_PAGE = mapOf("downloads" to "download", "files" to "files")
 

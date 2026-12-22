@@ -160,6 +160,7 @@ private val FL_ALIAS = mapOf("archive" to "zip", "attach" to "link", "bgwork" to
     "layers" to "gridView", "navigation" to "compass",
     // the extra apps and tools named by their own key (Settings, the ⋮ menu): the glyph of what they are, never the "info" circle
     "tool_setedit" to "tune", "extraSetEdit" to "tune", "setedit" to "tune", "tool_studio" to "video", "extraStudio" to "video", "studio" to "video",
+    "extraUcuzBul" to "tag", "extraRotaBul" to "compass", "extraTtLite" to "speed", "extraTcMini" to "flag", "extraAOne" to "tune",
     "tool_maps" to "location", "extraMaps" to "location", "maps" to "location", "tool_camera" to "camera", "extraCamera" to "camera", "myLocation" to "location", "panorama" to "fullscreen", "hyperlapse" to "forward")
 
 /** An icon of the left menu: the look's own icon. */
@@ -416,6 +417,7 @@ private val FC_PIC = mapOf("processes" to "processes", "performance" to "perform
 /** The extra apps that wear a many-colour gradient picture (fc_x_*.xml): one main colour and two or three accents. */
 val FC_GRADIENT = mapOf("extraClock" to "x_clock", "tool_clock" to "x_clock", "extraOffice" to "x_office", "tool_office" to "x_office", "extraStudio" to "x_studio", "extraGameHub" to "x_gamehub",
     "extraCalculator" to "x_calc", "extraEbook" to "x_book", "extraCode" to "x_code", "extraAi" to "x_ai",
+    "extraUcuzBul" to "x_ucuzbul", "extraRotaBul" to "x_rotabul", "extraTtLite" to "x_ttlite", "extraTcMini" to "x_tcmini", "extraAOne" to "x_aone",
     "extraCamera" to "x_camera", "tool_camera" to "x_camera", "extraMaps" to "x_maps", "tool_maps" to "x_maps",
     "tool_health" to "x_health", "extraHealth" to "x_health", "tool_terminal" to "x_terminal", "extraTerminal" to "x_terminal", "extraBookmarks" to "x_bookmarks", "tool_bookmarks" to "x_bookmarks")
 
