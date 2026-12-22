@@ -743,8 +743,16 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 KeyboardPrefs.toolbarItems = tb.joinToString(","); KeyboardPrefs.menuItems = mn.joinToString(","); save()
             }
             Switch(tr("Quick auth: fingerprint first", "Hızlı kimlik: önce parmak izi"), tr("Off: the codes show at once", "Kapalı: kodlar hemen görünür"), KeyboardPrefs.authLock) { KeyboardPrefs.authLock = it; save() }
-            Switch(tr("Offline voice typing (Gemma)", "Çevrimdışı sesle yazma (Gemma)"), tr("Pulse AI's Gemma on the phone. Off: Samsung's engine with root, then Google's; the phone's model takes over when neither answers", "Telefondaki Pulse AI Gemma. Kapalı: root ile Samsung'un motoru, sonra Google; ikisi de cevap vermezse telefondaki model devralır"), KeyboardPrefs.voiceWhisper) { KeyboardPrefs.voiceWhisper = it; save() }
-            if (KeyboardPrefs.voiceWhisper && com.umutk.pulse.extras.ai.aiSupported && !com.umutk.pulse.extras.ai.Transcriber.ready(ctx)) {
+            if (com.umutk.pulse.extras.ai.aiSupported && com.umutk.pulse.ai.stt.Whisper.available && com.umutk.pulse.extras.ai.Transcriber.whisperModel(ctx) == null) {
+                // no Whisper yet: one tap fetches the small Whisper model (60 MB, in Pulse's own downloader; it shows on the Downloads page)
+                val m = com.umutk.pulse.extras.ai.SPEECH_MODELS[0]
+                val pr by androidx.compose.runtime.produceState(-1f, ctx) { while (true) { value = com.umutk.pulse.extras.ai.Store.progress(ctx, m); kotlinx.coroutines.delay(800) } }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.sub.copy(alpha = .12f)).clickable { if (pr < 0f) { com.umutk.pulse.extras.ai.Store.download(ctx, m); com.umutk.pulse.extras.ai.Store.setActive(ctx, "speech", m.id) } }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (pr < 0f) tr("Get Whisper (60 MB), for offline voice typing", "Whisper indir (60 MB), çevrimdışı sesle yazma") else tr("Downloading the speech model: ${(pr * 100).toInt()}%", "Ses modeli iniyor: %${(pr * 100).toInt()}"), color = T.text, fontSize = 14.sp)
+                }
+            }
+            Switch(tr("Offline voice typing", "Çevrimdışı sesle yazma"), tr("Whisper or Gemma on the phone. Off: the phone's speech engines first; the model takes over when none answers", "Telefondaki Whisper ya da Gemma. Kapalı: önce telefonun ses motorları; hiçbiri cevap vermezse model devralır"), KeyboardPrefs.voiceWhisper) { KeyboardPrefs.voiceWhisper = it; save() }
+            if (KeyboardPrefs.voiceWhisper && com.umutk.pulse.extras.ai.aiSupported && !com.umutk.pulse.extras.ai.Transcriber.dictates(ctx)) {
                 // no model that hears yet: Pulse AI's model page (Gemma 4 E2B hears)
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.sub.copy(alpha = .12f)).clickable { com.umutk.pulse.launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "ai") }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(tr("Get Gemma 4 in Pulse AI", "Pulse AI'da Gemma 4'ü indir"), color = T.text, fontSize = 14.sp)

@@ -311,6 +311,10 @@ private fun AiModelsPage() {
             item { Section(tr("Already on the phone", "Telefonda zaten olanlar")) }
             items(onPhone.distinctBy { it.id }, key = { "p" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
         }
+        if (com.umutk.pulse.ai.stt.Whisper.available) {
+            item { Section(tr("Voice typing (Whisper)", "Sesle yazma (Whisper)")) }
+            items(SPEECH_MODELS, key = { "s" + it.id }) { m -> ModelRow(m, tick, false) { tick++ } }
+        }
         item { Section(tr("Chat", "Sohbet")) }
         items((CHAT_MODELS.filter { it.projector == null } + extras.filter { it.kind == "chat" && it.path == null && it.projector == null }).distinctBy { it.id }.sortedBy { it.bytes }, key = { "c" + it.id }) { m -> ModelRow(m, tick, m == rec) { tick++ } }
         // the ones already downloaded or picked are in Chat above

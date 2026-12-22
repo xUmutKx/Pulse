@@ -657,6 +657,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         super.onCreate()
         // the keyboard is always there: a Wi-Fi with a sign-in page is noticed without the accessibility service too
         runCatching { com.umutk.pulse.features.PortalLogin.watch(this) }
+        // root: Samsung's speech engine is made the phone's default (and given the microphone) without waiting for the first dictation
+        if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED) Thread { runCatching { SpeechEngines.order(applicationContext) } }.start()
         // a file tapped in the held stack's list goes into the field alone
         st.sendFile = { path -> java.io.File(path).takeIf { it.isFile }?.let { if (word.isNotEmpty()) finishWord("", false); pasteFiles(listOf(it)) } }
         // a one-time code that Pulse Messages (an app of its own) or Pulse received comes to the bar here too
@@ -3697,7 +3699,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     /**
      * Speech typing: listens right here, in the keyboard, and writes what was said into the field; the keyboard stays up. The engines are tried in turn
-     * (SpeechEngines: Samsung's with root, Google's, the others), then Pulse AI's model on the phone; when nothing can listen the panel says so.
+     * (SpeechEngines: Samsung's with root, Google's, the others), then Whisper or Pulse AI's model on the phone; when nothing can listen the panel says so.
      */
     override fun voice() {
         finishWord("", false)
@@ -3711,7 +3713,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }
             return
         }
-        if (KeyboardPrefs.voiceWhisper && com.umutk.pulse.extras.ai.Transcriber.ready(this)) { whisperDictation(); return }
+        if (KeyboardPrefs.voiceWhisper && com.umutk.pulse.extras.ai.Transcriber.dictates(this)) { whisperDictation(); return }
         // the keyboard's own listening panel covers the keys; the words are written into the field as they are recognised
         st.voiceText = com.umutk.pulse.tr("Starting…", "Başlıyor…"); st.listening = false; st.panel = "voice"
         val tag = when (lang.code) { "tr" -> "tr-TR"; "en" -> "en-US"; else -> lang.locale.toLanguageTag() }
@@ -3737,7 +3739,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     // stopped by the user: nothing more to say
                     if (turn != voiceTurn || st.panel != "voice") return
                     if (error == android.speech.SpeechRecognizer.ERROR_NO_MATCH || error == android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT) voiceFail(com.umutk.pulse.tr("Nothing was heard", "Bir şey duyulmadı"))
-                    else if (com.umutk.pulse.extras.ai.Transcriber.ready(this@PulseKeyboardService)) whisperDictation()
+                    else if (com.umutk.pulse.extras.ai.Transcriber.dictates(this@PulseKeyboardService)) whisperDictation()
                     else voiceFail(if (engines.isEmpty()) com.umutk.pulse.tr("No speech engine on this phone", "Bu telefonda ses tanıma motoru yok") else com.umutk.pulse.tr("The speech engines did not answer", "Ses tanıma motorları cevap vermedi") + " ($error)")
                 }
                 override fun onResults(results: android.os.Bundle?) {
@@ -3764,7 +3766,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     @Volatile private var whisperStop = false
 
     /**
-     * Speech typing with the Pulse AI model that hears (Gemma on LiteRT-LM), on the phone (nothing is sent anywhere): it records until the voice key is pressed again (or 30 seconds), then listens to
+     * Speech typing on the phone itself, with Whisper, else the Pulse AI model that hears (Gemma on LiteRT-LM) (nothing is sent anywhere): it records until the voice key is pressed again (or 30 seconds), then listens to
      * the recording and writes the words. Used when the setting is on and a speech model is there.
      */
     private fun whisperDictation() {
@@ -3790,7 +3792,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val bytes = pcm.toByteArray()
             val samples = FloatArray(bytes.size / 2) { i -> ((bytes[2 * i].toInt() and 0xFF) or (bytes[2 * i + 1].toInt() shl 8)).toShort() / 32768f }
             android.os.Handler(mainLooper).post { st.listening = false; st.voiceText = com.umutk.pulse.tr("Listening to what you said…", "Söylediğin dinleniyor…") }
-            val text = if (samples.size < 8000) "" else runCatching { kotlinx.coroutines.runBlocking { com.umutk.pulse.extras.ai.Transcriber.text(this@PulseKeyboardService, samples) }.orEmpty() }.getOrDefault("")
+            val text = if (samples.size < 8000) "" else runCatching { kotlinx.coroutines.runBlocking { com.umutk.pulse.extras.ai.Transcriber.dictation(this@PulseKeyboardService, samples, lang.code.take(2)) }.orEmpty() }.getOrDefault("")
             android.os.Handler(mainLooper).post {
                 st.panel = "keys"; st.voiceText = ""
                 if (text.isNotBlank()) { currentInputConnection?.commitText("$text ", 1); afterText() }

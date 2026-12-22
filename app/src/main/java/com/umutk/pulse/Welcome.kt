@@ -381,6 +381,8 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("The picture-in-picture and floating windows have Windows 11's thin line icons.", "Pencere içinde pencere ve yüzen pencere Windows 11'in ince çizgi ikonlarını kullanıyor."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("With root, Samsung's speech engine becomes the phone's default for other apps too.", "Root ile Samsung'un ses motoru telefonun varsayılanı oluyor; diğer uygulamalar da onu kullanıyor."),
+        tr("Whisper is back for voice typing without internet (keyboard settings).", "İnternetsiz sesle yazma için Whisper geri geldi (klavye ayarları)."),
         tr("Voice typing works again: Samsung's engine with root, then Google's, then the model on the phone.", "Sesle yazma yeniden çalışıyor: root ile Samsung'un motoru, sonra Google, sonra telefondaki model."),
         tr("No longer slowed down by YTXTube.", "YTXTube artık klavyeyi yavaşlatmıyor."),
     )),
@@ -397,6 +399,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Kali: black page, Kali's palette and two-line prompt. On 32-bit phones ls, grep and errors have colours, and long output stays quick.", "Kali: siyah zemin, Kali'nin renkleri ve iki satırlı istemi. 32 bit telefonlarda ls, grep ve hatalar renkli, uzun çıktı hızlı."),
     )),
     Triple("clean", tr("Cleaner", "Temizleyici"), listOf(
+        tr("Debloat opens at once.", "Debloat anında açılıyor."),
         tr("App caches are really cleared (with root, or one by one with the accessibility service), and the freed size is shown.", "Uygulama önbellekleri gerçekten temizleniyor (root ile ya da erişilebilirlik servisiyle tek tek) ve açılan yer gösteriliyor."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(tr("3D city: hundreds of building models in one style per quarter (baroque, rococo, Ottoman, stone, Art Nouveau, painted, half-timbered and more), many with a shop, a greengrocer, a bakery or a restaurant below; attached buildings, small blocks, houses and skyscrapers each have their own.", "3D şehir: her mahalle kendi tarzında yüzlerce bina modeli (barok, rokoko, Osmanlı, taş, Art Nouveau, renkli, ahşap karkas ve dahası), çoğunun altında market, manav, fırın ya da restoran; bitişik binalar, küçük apartmanlar, evler ve gökdelenler ayrı ayrı."), tr("Shopping centres and other big buildings have life on the roof: a pool, gardens, a café, parked cars, now and then a pitch.", "AVM ve büyük binaların çatısında hayat var: havuz, bahçe, kafe, park etmiş arabalar, arada bir saha."), tr("Cars are parked along the streets and drive on them; new kinds of birds and fish, fewer birds and people.", "Sokaklarda park eden ve giden arabalar; yeni kuş ve balık türleri, daha az kuş ve insan."), tr("Walk in 3D: choose who walks; a bodyguard gets out of a black SUV.", "3D yürüyüş: kimin yürüyeceğini seç; koruma siyah SUV'dan iner."), 

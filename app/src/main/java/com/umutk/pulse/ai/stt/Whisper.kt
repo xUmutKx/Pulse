@@ -11,17 +11,45 @@ import java.io.Closeable
 /** One line of a transcript: start and end in milliseconds. */
 class Segment(val startMs: Long, val endMs: Long, val text: String)
 
-/** The "lite" build has no speech engine (whisper.cpp is in the full build only): opening a model fails, the rest is the same. */
-class Whisper private constructor() : Closeable { // (whisper.cpp was taken out: Pulse AI hears through Gemma on LiteRT-LM, see Transcriber)
+/** whisper.cpp over a small JNI (libpulsewhisper). One model file per instance; one transcription at a time. */
+class Whisper private constructor(private var ctx: Long) : Closeable {
     companion object {
-        fun open(modelPath: String): Whisper = throw UnsupportedOperationException("Pulse AI is not in this build")
-        fun abort() {}
-        fun progress(): Int = 0
+        /** False in the builds without the library (lite, mini, 32-bit) and on phones that cannot load it. */
+        val available: Boolean by lazy { runCatching { System.loadLibrary("pulsewhisper") }.isSuccess }
+        @JvmStatic private external fun nInit(path: String): Long
+        @JvmStatic private external fun nFree(ctx: Long)
+        @JvmStatic private external fun nFull(ctx: Long, threads: Int, audio: FloatArray, lang: String?, prompt: String?): Int
+        @JvmStatic private external fun nAbort()
+        @JvmStatic private external fun nProgress(): Int
+        @JvmStatic private external fun nSegments(ctx: Long): Int
+        @JvmStatic private external fun nText(ctx: Long, i: Int): ByteArray
+        @JvmStatic private external fun nT0(ctx: Long, i: Int): Long
+        @JvmStatic private external fun nT1(ctx: Long, i: Int): Long
+
+        fun open(modelPath: String): Whisper {
+            check(available) { "No Whisper in this build" }
+            val c = nInit(modelPath)
+            require(c != 0L) { "The speech model could not be read: $modelPath" }
+            return Whisper(c)
+        }
+
+        /** Stops the transcription that is running. */
+        fun abort() = nAbort()
+        /** 0..100 of the transcription that is running. */
+        fun progress(): Int = nProgress()
     }
 
-    fun transcribe(audio: FloatArray, lang: String = "auto", prompt: String? = null, threads: Int = 2): List<Segment> = emptyList()
+    /** The segments of 16 kHz mono [audio]; [lang] "auto", "tr", "en" ... */
+    fun transcribe(audio: FloatArray, lang: String = "auto", prompt: String? = null, threads: Int = defaultThreads()): List<Segment> {
+        check(ctx != 0L)
+        if (nFull(ctx, threads, audio, lang, prompt) != 0) return emptyList()
+        return (0 until nSegments(ctx)).map { i -> Segment(nT0(ctx, i) * 10, nT1(ctx, i) * 10, String(nText(ctx, i), Charsets.UTF_8).trim()) }
+            .filter { it.text.isNotEmpty() }
+    }
 
-    override fun close() {}
+    override fun close() { if (ctx != 0L) { nFree(ctx); ctx = 0L } }
+
+    private fun defaultThreads() = Runtime.getRuntime().availableProcessors().let { (it - 2).coerceIn(2, 6) }
 }
 
 /** Any audio file the phone can play, decoded to 16 kHz mono floats (what whisper reads). */

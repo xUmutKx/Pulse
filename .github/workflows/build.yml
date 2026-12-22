@@ -175,6 +175,15 @@ jobs:
             patchelf --replace-needed libtalloc.so.2 libtalloc.so --set-rpath '$ORIGIN' $d/libproot.so
             ls -la $d/libproot.so $d/libproot_loader.so $d/libtalloc.so $d/libandroid-shmem.so
           done
+      # Pulse AI's speech to text: whisper.cpp at the commit its JNI was written against (voice typing without a speech engine)
+      - name: whisper.cpp source
+        if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'
+        env:
+          WHISPER_COMMIT: f92e1e4d1056700c39d4e86c1140f0a088fe1ab6
+        run: |
+          mkdir -p localai/vendor && cd localai/vendor
+          git init -q whisper.cpp && git -C whisper.cpp remote add origin https://github.com/ggml-org/whisper.cpp.git
+          git -C whisper.cpp fetch -q --depth 1 origin "$WHISPER_COMMIT" && git -C whisper.cpp checkout -q FETCH_HEAD
       # The keyboard's language model in Rust (native/kbdlm): about four times faster than the Java one. Optional: when this step fails the APK holds no libpulse_lm.so and the keyboard uses its Java code.
       - name: Rust keyboard model
         if: steps.chg.outputs.skip != 'true' && matrix.variant != 'watch'

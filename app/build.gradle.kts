@@ -144,6 +144,7 @@ dependencies {
     }
     // Supernova (the Material / AMOLED home screen): in Pulse itself and the launcher app (not in the other single apps)
     (project.findProperty("pulseApp") as String?)?.trim()?.takeIf { it.isNotEmpty() }.let { app -> if (app == null || app == "launcher") implementation(project(":supernova")) }
+    "fullImplementation"(project(":aistt")) // voice typing without any speech engine: whisper.cpp (arm64)
     // the torrent engine of the download manager (magnet links): libtorrent for 64-bit phones only (about 7 MB), in the free-software full build only (src/fossFull);
     // the lite and the Google Play builds have the empty stand-in (src/lite, src/playFull)
     // (the foss+full configuration is created by the Android plugin after this block, so it is filled in when it appears)

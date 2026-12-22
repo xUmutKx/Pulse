@@ -11,5 +11,8 @@ include(":app")
 include(":supernova")
 
 
+// Speech to text on the phone (whisper.cpp, arm64), the last engine of voice typing: the workflow fetches its source into localai/vendor first
+include(":aistt")
+
 // the lean apps of Pulse (a few MB each, see lean/apps.txt)
 include(":lean")
