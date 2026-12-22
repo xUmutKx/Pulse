@@ -121,7 +121,8 @@ object StreetGame {
         /** A filled outline (counter-clockwise), cut into triangles ear by ear. */
         fun fill(p: FloatArray, z: Float, c: Int, s: Float = 1f) {
             val ix = (0 until p.size / 2).toMutableList(); var guard = p.size * 4
-            fun x(i: Int) = p[ix[(i + ix.size) % ix.size] * 2]; fun y(i: Int) = p[ix[(i + ix.size) % ix.size] * 2 + 1]
+            fun x(i: Int) = p[ix[(i + ix.size) % ix.size] * 2]
+            fun y(i: Int) = p[ix[(i + ix.size) % ix.size] * 2 + 1]
             fun side(ax: Float, ay: Float, bx: Float, by: Float, cx: Float, cy: Float) = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
             var i = 0
             while (ix.size >= 3 && guard-- > 0) {
@@ -326,7 +327,8 @@ object StreetGame {
     /** A car at a place, along [ux],[uy]; [k] 8 leaves its paint to the drawing (a car that drives). */
     private fun car(m: Mesh, x: Float, y: Float, ux: Float, uy: Float, paint: Int, k: Float = 0f) {
         fun part(a0: Float, a1: Float, half: Float, z0: Float, z1: Float, c: Int, kk: Float = 0f) {
-            fun px(a: Float, b: Float) = x + ux * a - uy * b; fun py(a: Float, b: Float) = y + uy * a + ux * b
+            fun px(a: Float, b: Float) = x + ux * a - uy * b
+            fun py(a: Float, b: Float) = y + uy * a + ux * b
             val cs = arrayOf(a0 to -half, a1 to -half, a1 to half, a0 to half); val sh = floatArrayOf(.78f, .86f, .72f, .8f)
             for (i in 0 until 4) { val (p, q) = cs[i]; val (r, s) = cs[(i + 1) % 4]; m.wall(px(p, q), py(p, q), px(r, s), py(r, s), z0, z1, c, sh[i], kk, 0f, 0f, 0f, 0f) }
             for (i in intArrayOf(0, 1, 2, 0, 2, 3)) m.v(px(cs[i].first, cs[i].second), py(cs[i].first, cs[i].second), z1, c, 1f, 0f, 0f, kk)
@@ -645,7 +647,8 @@ void main(){
         private fun reach(b: Building) = if (b.height <= 2.5f) 99f else hypot(b.dx - x, b.dy - y)
 
         private fun walkAll(o: World, dt: Float) { for (m in o.movers) { val r = m.road ?: continue
-            fun ax(i: Int) = r.p[i * 2]; fun ay(i: Int) = r.p[i * 2 + 1]
+            fun ax(i: Int) = r.p[i * 2]
+            fun ay(i: Int) = r.p[i * 2 + 1]
             val x0 = ax(m.seg); val y0 = ay(m.seg); val x1 = ax(m.seg + 1); val y1 = ay(m.seg + 1); val l = hypot(x1 - x0, y1 - y0).coerceAtLeast(.01f); val ux = (x1 - x0) / l * m.dir; val uy = (y1 - y0) / l * m.dir
             // a car waits for whoever stands before it
             val ahead = (x - m.x) * ux + (y - m.y) * uy; val aside = abs((x - m.x) * uy - (y - m.y) * ux); val wait = m.car && room == null && ahead > 0 && ahead < 7f && aside < 1.6f

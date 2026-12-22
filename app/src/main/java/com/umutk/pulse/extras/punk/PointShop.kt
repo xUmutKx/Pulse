@@ -147,7 +147,7 @@ fun PointShopPane(s: Store) {
             row.forEach { i ->
                 val worn = PointShop.worn(i)
                 val mine = i.id in PointShop.owned
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(Steam.corner.dp)).background(if (worn) Steam.row else Steam.card).pressScale { PointShop.tap(ctx, i, s.xp) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(Steam.corner.dp)).background(if (worn) Steam.row else Steam.card).pressScale({ PointShop.tap(ctx, i, s.xp) }).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     AsyncImage(moving(i.image), i.name, Modifier.fillMaxWidth().aspectRatio(if (wide) 16f / 9f else 1f), contentScale = if (wide) ContentScale.Crop else ContentScale.Fit)
                     Text(i.name, Modifier.padding(top = 6.dp), color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (worn) "✓" else if (mine) t("Kullan", "Use") else "★ ${i.cost}", color = if (worn) Steam.greenB else if (mine || left >= i.cost) Steam.blue else Steam.dim, fontSize = 13.sp, fontWeight = FontWeight.Bold)
@@ -194,7 +194,7 @@ fun CommunityHub(onOpen: (String) -> Unit) {
     androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(list.size) { n ->
             val g = list[n]
-            Column(Modifier.width(184.dp).pressScale { onOpen(g.appId) }) {
+            Column(Modifier.width(184.dp).pressScale({ onOpen(g.appId) })) {
                 AsyncImage("https://cdn.akamai.steamstatic.com/steam/apps/${g.appId}/header.jpg", null, Modifier.fillMaxWidth().aspectRatio(460f / 215f).clip(RoundedCornerShape(Steam.corner.dp)), contentScale = ContentScale.Crop)
                 Text("${n + 1}  ·  %,d".format(g.peak), Modifier.padding(top = 4.dp), color = Steam.dim, fontSize = 12.sp)
             }
@@ -202,7 +202,7 @@ fun CommunityHub(onOpen: (String) -> Unit) {
     }
     if (news.isNotEmpty()) SteamSection(t("Haberler", "News"))
     news.forEach { (app, post) ->
-        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(Steam.corner.dp)).background(Steam.card).pressScale { Browser.open(post.url) }) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp).clip(RoundedCornerShape(Steam.corner.dp)).background(Steam.card).pressScale({ Browser.open(post.url) })) {
             AsyncImage("https://cdn.akamai.steamstatic.com/steam/apps/$app/header.jpg", null, Modifier.fillMaxWidth().aspectRatio(460f / 215f), contentScale = ContentScale.Crop)
             Column(Modifier.padding(12.dp)) {
                 Text(post.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
