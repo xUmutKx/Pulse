@@ -360,8 +360,8 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("location", tr("Maps", "Haritalar"), listOf(
         tr("When no location comes, the message says what is off; with root or Shizuku the phone's last fix is read.", "Konum gelmezse mesaj neyin kapalı olduğunu söylüyor; root veya Shizuku varsa telefonun son konumu okunuyor."),
     )),
-    Triple("apps", "Pulse Lite", listOf(
-        tr("The lite APK leaves out what banking apps flag: accessibility services, SMS, drawing over apps, installing apps, root.", "Lite APK'da bankaların takıldığı şeyler yok: erişilebilirlik servisleri, SMS, üstte gösterme, uygulama kurma, root."),
+    Triple("apps", "Pulse Mini", listOf(
+        tr("The mini APK has nothing banking apps flag: no accessibility service, device admin, root or Shizuku.", "Mini APK'da bankaların takıldığı hiçbir şey yok: erişilebilirlik servisi, cihaz yöneticisi, root veya Shizuku yok."),
     )),
 )
 

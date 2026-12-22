@@ -45,18 +45,11 @@ android {
         // ai: "full" has Pulse AI inside (LiteRT-LM: chat, pictures and speech in one engine); "lite" has neither (the same app, the AI pages say it is not in this build; src/lite has the empty stand-ins)
         create("full") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "true"); buildConfigField("boolean", "SAFE", "false"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
         create("lite") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "false"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
-        // mini: lite without high-risk optional permissions, but root and Shizuku remain available (src/mini/AndroidManifest.xml).
-        // It shares lite's code, including the AI stand-ins in src/lite.
-        create("mini") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "true"); buildConfigField("boolean", "ROOT_ALLOWED", "true") }
+        // mini: lite without what banking apps take for malware: accessibility, device admin, SMS, overlay, installing APKs, root and Shizuku (src/mini/AndroidManifest.xml).
+        create("mini") { dimension = "ai"; buildConfigField("boolean", "LOCAL_AI", "false"); buildConfigField("boolean", "SAFE", "true"); buildConfigField("boolean", "ROOT_ALLOWED", "false") }
     }
     // -PnoSms: the lite app without any SMS/MMS permission or receiver (src/nosms overlays the lite manifest)
     if (project.hasProperty("noSms")) sourceSets.getByName("lite").manifest.srcFile("src/nosms/AndroidManifest.xml")
-    // -PbankSafe: the lite APK as released, without what banking apps take for malware (src/bank removes it from the manifest; root and Shizuku off, no self-update)
-    if (project.hasProperty("bankSafe")) {
-        productFlavors.getByName("lite").buildConfigField("boolean", "ROOT_ALLOWED", "false")
-        productFlavors.getByName("lite").buildConfigField("boolean", "SAFE", "true")
-        sourceSets.getByName("lite").manifest.srcFile("src/bank/AndroidManifest.xml")
-    }
     // -PpulseApp=<id>: one of Pulse's apps on its own (keyboard, music, video, ytx, code, books, gamehub, clock, office; see scripts/standalone_apps.txt): the lite build with
     // its own package name (com.umutk.pulse.<id>), its own name, and only that app's icon in the launcher (src/standalone/<id>)
     val cjkMaps = listOf("UniCNS-UCS2-H", "UniCNS-UTF16-H", "UniGB-UCS2-H", "UniGB-UTF16-H", "UniJIS-UTF16-H", "UniJIS-UCS2-H", "UniKS-UCS2-H", "UniKS-UTF16-H", "Adobe-Japan1-UCS2", "Adobe-CNS1-UCS2", "Adobe-GB1-UCS2", "Adobe-Korea1-UCS2", "GBK2K-H", "GBK-EUC-H", "GBKp-EUC-H")
