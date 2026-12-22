@@ -41,7 +41,7 @@ object PulseUp {
         m[token] = app to topic; save(c, m); return topic
     }
     fun remove(c: Context, token: String) { save(c, subs(c) - token) }
-    fun endpoint(c: Context, topic: String) = "${server(c)}/$topic"
+    fun endpoint(c: Context, topic: String) = "${server(c)}/$topic?up=1"
 
     fun start(c: Context) {
         if (subs(c).isEmpty()) { c.stopService(Intent(c, PulseUpService::class.java)); return }
@@ -49,9 +49,9 @@ object PulseUp {
     }
 
     /** A message for an app: UnifiedPush's connector action, with the body as bytes and as text (the older connectors read the text). */
-    fun deliver(c: Context, app: String, token: String, body: String) {
+    fun deliver(c: Context, app: String, token: String, body: ByteArray) {
         c.sendBroadcast(Intent("org.unifiedpush.android.connector.MESSAGE").setPackage(app)
-            .putExtra("token", token).putExtra("bytesMessage", body.toByteArray()).putExtra("message", body).putExtra("id", java.util.UUID.randomUUID().toString()))
+            .putExtra("token", token).putExtra("bytesMessage", body).putExtra("message", String(body)).putExtra("id", java.util.UUID.randomUUID().toString()))
     }
 }
 
@@ -62,7 +62,8 @@ class PulseUpReceiver : BroadcastReceiver() {
         when (i.action) {
             "org.unifiedpush.android.distributor.REGISTER" -> {
                 val token = i.getStringExtra("token") ?: return
-                val pkg = i.getStringExtra("application") ?: i.`package` ?: return
+                // the newer connector names itself with a PendingIntent of its own ("pi"), the older one in "application"
+                @Suppress("DEPRECATION") val pkg = i.getParcelableExtra<android.app.PendingIntent>("pi")?.creatorPackage ?: i.getStringExtra("application") ?: return
                 val topic = PulseUp.add(app, token, pkg)
                 app.sendBroadcast(Intent("org.unifiedpush.android.connector.NEW_ENDPOINT").setPackage(pkg)
                     .putExtra("token", token).putExtra("endpoint", PulseUp.endpoint(app, topic)))
@@ -77,6 +78,19 @@ class PulseUpReceiver : BroadcastReceiver() {
             }
             Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> PulseUp.start(app)
         }
+    }
+}
+
+/**
+ * `unifiedpush://link`: how an app (a browser too) finds the phone's distributor and takes it by itself, with no choosing. The answer carries
+ * a PendingIntent of Pulse's, which tells the app who answered.
+ */
+class PulseUpLinkActivity : android.app.Activity() {
+    override fun onCreate(savedInstanceState: android.os.Bundle?) {
+        super.onCreate(savedInstanceState)
+        val pi = android.app.PendingIntent.getBroadcast(this, 0, Intent("com.umutk.pulse.PUSH_LINK").setPackage(packageName), android.app.PendingIntent.FLAG_IMMUTABLE)
+        setResult(RESULT_OK, Intent().putExtra("pi", pi))
+        finish()
     }
 }
 
@@ -116,7 +130,8 @@ class PulseUpService : Service() {
                         val line = r.readLine() ?: break
                         val o = runCatching { JSONObject(line) }.getOrNull() ?: continue
                         if (o.optString("event") != "message") continue
-                        val body = o.optString("message")
+                        // a binary body (an encrypted web push) comes as base64
+                        val body = if (o.optString("encoding") == "base64") runCatching { android.util.Base64.decode(o.optString("message"), android.util.Base64.DEFAULT) }.getOrNull() ?: continue else o.optString("message").toByteArray()
                         byTopic[o.optString("topic")]?.forEach { (token, app) -> PulseUp.deliver(this, app, token, body) }
                     }
                 }
