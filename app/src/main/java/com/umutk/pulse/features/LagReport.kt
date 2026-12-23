@@ -1,6 +1,5 @@
 package com.umutk.pulse.features
 
-import android.app.ActivityManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -19,14 +18,19 @@ object LagReport {
 
     private class T(val pid: Int, val proc: String, val tid: Int, val name: String, val ticks: Long)
 
-    private fun read(c: Context): Map<Int, T> {
-        val am = c.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    // every process of Pulse's own user that /proc shows: its app processes and what they started (shells, the Linux programs)
+    private fun read(): Map<Int, T> {
         val out = HashMap<Int, T>()
-        for (p in am.runningAppProcesses.orEmpty()) File("/proc/${p.pid}/task").list().orEmpty().forEach { id ->
-            runCatching {
-                val s = File("/proc/${p.pid}/task/$id/stat").readText()
-                val f = s.substringAfterLast(')').trim().split(' ')
-                out[id.toInt()] = T(p.pid, p.processName, id.toInt(), s.substringAfter('(').substringBeforeLast(')'), f[11].toLong() + f[12].toLong())
+        val mine = android.os.Process.myUid()
+        for (pid in File("/proc").list().orEmpty().mapNotNull { it.toIntOrNull() }) {
+            if (runCatching { android.system.Os.stat("/proc/$pid").st_uid }.getOrNull() != mine) continue
+            val proc = runCatching { File("/proc/$pid/cmdline").readText().replace('\u0000', ' ').trim().take(90) }.getOrDefault("").ifEmpty { "pid $pid" }
+            File("/proc/$pid/task").list().orEmpty().forEach { id ->
+                runCatching {
+                    val st = File("/proc/$pid/task/$id/stat").readText()
+                    val f = st.substringAfterLast(')').trim().split(' ')
+                    out[id.toInt()] = T(pid, proc, id.toInt(), st.substringAfter('(').substringBeforeLast(')'), f[11].toLong() + f[12].toLong())
+                }
             }
         }
         return out
@@ -43,7 +47,7 @@ object LagReport {
         thread(name = "pulse-lag-report") {
             try {
                 Thread.sleep(6000)
-                val a = read(c); val t0 = System.nanoTime()
+                val a = read(); val t0 = System.nanoTime()
                 // the stacks of this process, a few times: what is seen most is what runs
                 val stacks = HashMap<String, HashMap<String, Int>>()
                 repeat(16) {
@@ -53,7 +57,7 @@ object LagReport {
                         stacks.getOrPut(th.name) { HashMap() }.merge(key, 1, Int::plus)
                     }
                 }
-                val b = read(c); val secs = (System.nanoTime() - t0) / 1e9
+                val b = read(); val secs = (System.nanoTime() - t0) / 1e9
                 val cores = Runtime.getRuntime().availableProcessors()
                 val used = b.values.mapNotNull { t -> val d = t.ticks - (a[t.tid]?.ticks ?: 0L); if (d > 0) t to d / 100.0 / secs * 100 else null }.sortedByDescending { it.second }
                 val text = buildString {
