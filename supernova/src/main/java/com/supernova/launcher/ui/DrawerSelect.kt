@@ -23,6 +23,22 @@ object DrawerSelect {
     private var count: TextView? = null
     /** Called after the picked set changed, so the drawer redraws its tiles. */
     var onChanged: (() -> Unit)? = null
+    /** The same for the apps of the folder that stands open. */
+    var onFolderChanged: (() -> Unit)? = null
+
+    /** The open folder's window: it covers the whole screen, so the bar stands in it while it is open (behind it, a tap on the bar only closed the folder). */
+    private var folder: FrameLayout? = null
+    private var home: android.view.ViewGroup? = null
+    fun folderOpened(root: FrameLayout?, changed: () -> Unit) { folder = root; onFolderChanged = changed; placeBar() }
+    fun folderClosed(root: View?) { if (root != null && folder !== root) return; folder = null; onFolderChanged = null; placeBar() }
+    private fun placeBar() {
+        val b = bar ?: return
+        val to = folder ?: home ?: return
+        if (b.parent === to) return
+        (b.parent as? android.view.ViewGroup)?.removeView(b)
+        val bottom = (48 * b.resources.displayMetrics.density).toInt()
+        to.addView(b, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = bottom })
+    }
 
     private fun key(a: LaunchableApp) = "${a.userSerial}/${a.packageName}/${a.className}"
     fun isPicked(a: LaunchableApp) = active && key(a) in picked
@@ -42,11 +58,11 @@ object DrawerSelect {
 
     fun stop() {
         active = false; picked.clear()
-        bar?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }; bar = null; count = null
-        onChanged?.invoke()
+        bar?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }; bar = null; count = null; home = null
+        onChanged?.invoke(); onFolderChanged?.invoke()
     }
 
-    private fun refresh() { count?.text = count?.context?.getString(R.string.select_count, picked.size) ?: picked.size.toString(); onChanged?.invoke() }
+    private fun refresh() { count?.text = count?.context?.getString(R.string.select_count, picked.size) ?: picked.size.toString(); onChanged?.invoke(); onFolderChanged?.invoke() }
 
     /** The tick on a tile while picking: an empty ring on every tile, a filled circle with a check on the picked ones. */
     private class Badge(val on: Boolean, val d: Float) : android.graphics.drawable.Drawable() {
@@ -84,7 +100,7 @@ object DrawerSelect {
         val row = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = GradientDrawable().apply { cornerRadius = px(28).toFloat(); setColor(Color.BLACK); setStroke(px(1), Color.argb(60, 255, 255, 255)) }
-            setPadding(px(18), px(8), px(10), px(8)); elevation = px(8).toFloat()
+            setPadding(px(18), px(8), px(10), px(8)); elevation = px(24).toFloat(); isClickable = true
         }
         val n = TextView(act).apply { setTextColor(Color.WHITE); textSize = 15f; setPadding(px(4), 0, px(14), 0); typeface = android.graphics.Typeface.DEFAULT_BOLD }
         fun btn(icon: Int, desc: String, click: () -> Unit) = android.widget.ImageView(act).apply {
@@ -100,7 +116,7 @@ object DrawerSelect {
             stop()
         })
         row.addView(btn(R.drawable.ic_menu_remove_item, act.getString(android.R.string.cancel)) { stop() })
-        root.addView(row, FrameLayout.LayoutParams(FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = px(48) })
-        bar = row; count = n
+        bar = row; count = n; home = root
+        placeBar()
     }
 }

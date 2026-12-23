@@ -3725,7 +3725,7 @@ class LauncherActivity :
         }
         // Pulse: pick more apps after this one and remove them together
         if (!drawerShortcut && !app.privateSpace) menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) {
-            source?.dismiss()
+            // picked inside a folder: the folder stays open, the next apps are in it
             com.supernova.launcher.ui.DrawerSelect.start(this, app) { a -> viewModel.appCatalog().uninstallIntent(a.packageName, a.userSerial) }
         }
         // A hidden app only gets here through search or Show hidden apps,
@@ -4906,6 +4906,11 @@ class LauncherActivity :
                 // A folder inside opens in this card's place; Back then
                 // closes it, not back to this one.
                 val child = held[item.id]
+                // Pulse: while apps are being picked a tap only ticks the app, the folder stays open
+                if (child == null && com.supernova.launcher.ui.DrawerSelect.active) {
+                    item.toLaunchableApp()?.let { com.supernova.launcher.ui.DrawerSelect.tap(it) }
+                    return@FolderMemberAdapter
+                }
                 if (child != null || viewModel.state.value.prefs.folderCloseOnLaunch) popup?.dismiss()
                 child?.let { showDrawerFolderPopup(anchor, it, viewModel.drawerFolderApps(it)) }
                 item.toLaunchableApp()?.let { launchApp(it) }
@@ -4951,6 +4956,7 @@ class LauncherActivity :
                 }
             }
         }
+        adapter.pickable = true
         val heldIcons = HashMap<String, android.graphics.drawable.Drawable>()
         adapter.shortcutIcon = { member ->
             held[member.id]?.let { child ->
@@ -4998,6 +5004,7 @@ class LauncherActivity :
                 drag.onWindowDismissed(popup)
                 activeFolderPopup = null
                 activeFolderAdapter = null
+                com.supernova.launcher.ui.DrawerSelect.folderClosed(popup?.contentView)
                 // The drawer sheet is usually still open underneath; only
                 // release the wallpaper zoom when it isn't.
                 if (!drawer.isExpanded) animateWallpaperZoom(0f)
@@ -5017,6 +5024,7 @@ class LauncherActivity :
         }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
+        com.supernova.launcher.ui.DrawerSelect.folderOpened(popup?.contentView as? android.widget.FrameLayout) { adapter.notifyDataSetChanged() }
     }
 
     // Full screen over the desktop, the search window keeps it faded as the

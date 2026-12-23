@@ -49,6 +49,9 @@ class FolderMemberAdapter(
     // drawer key of its app or folder in a drawer folder.
     var swipeKey: (LauncherItem) -> String = { it.id }
 
+    // Pulse: a drawer folder's apps can be picked (DrawerSelect), with the same ticks as the list's.
+    var pickable = false
+
     // Rebinds the members in place (a badge moved), keeping the list.
     fun refreshIcons() = notifyItemRangeChanged(0, itemCount)
 
@@ -133,6 +136,11 @@ class FolderMemberAdapter(
                     ?: binding.root.context.getDrawable(com.supernova.launcher.R.drawable.ic_folder)
             )
             binding.icon.foreground = swipeMark(item)
+            if (pickable) {
+                if (app != null) DrawerSelect.dress(binding.root, app)
+                else { binding.root.foreground = null; binding.root.animate().cancel(); binding.root.scaleX = 1f; binding.root.scaleY = 1f }
+                if (item.id == hiddenItemId) binding.root.alpha = 0f
+            }
             binding.root.setOnClickListener { onClick(item) }
             binding.root.setOnLongClickListener {
                 onLongPress(it, item)
