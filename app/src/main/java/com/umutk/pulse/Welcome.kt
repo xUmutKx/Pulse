@@ -373,6 +373,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Words can be blocked, and DeArrow titles and thumbnails can be turned on.", "Kelime engelleme ve isteğe bağlı DeArrow başlık ve kapakları."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Fixed: the storage size showed 274.9 GB on a 256 GB phone, and free space counted other apps' caches.", "Düzeltildi: 256 GB telefonda depolama 274,9 GB görünüyordu ve boş alana diğer uygulamaların önbelleği de sayılıyordu."),
         tr("Fixed: the automatic backup ran without end, filled the storage and made the phone slow.", "Düzeltildi: otomatik yedek bitmeden tekrar tekrar çalışıp depoyu dolduruyor ve telefonu kasıyordu."),
         tr("Tabs, two folders side by side, compare and hash, similar and blurry photos, leftovers of removed apps, and what grew.", "Sekmeler, yan yana iki klasör, karşılaştırma ve hash, benzer ve bulanık fotoğraflar, silinen uygulama kalıntıları ve ne büyüdü."),
         tr("Pulse's temporary files clean themselves, you are warned when storage runs low, and the free space stays current.", "Pulse'un geçici dosyaları kendiliğinden siliniyor, depo dolarken uyarı geliyor, boş alan bilgisi güncel kalıyor."),

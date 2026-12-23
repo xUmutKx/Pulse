@@ -192,6 +192,12 @@ private object StatsCache {
     }
 }
 
+/** Some phones report a "256 GB" storage as 256 × 1024³ bytes (shown as 274.9 GB): a whole power of two in that unit is the number printed on the box. */
+private fun sizeOnTheBox(b: Long): Long {
+    val g = b shr 30
+    return if (g >= 8 && (g shl 30) == b && g and (g - 1) == 0L) g * 1_000_000_000L else b
+}
+
 /** The installed apps: their total size and how many there are (hidden ones included, see [measureApps]). */
 private fun installedApps(ctx: Context): Pair<Long, Int> = com.umutk.pulse.features.measureApps(ctx).let { l -> l.sumOf { it.bytes } to l.size }
 
@@ -203,6 +209,9 @@ private fun loadStats(ctx: Context): Stats {
     if (android.os.Build.VERSION.SDK_INT >= 26) runCatching {
         val ssm = ctx.getSystemService(android.app.usage.StorageStatsManager::class.java)
         total = ssm.getTotalBytes(android.os.storage.StorageManager.UUID_DEFAULT); free = ssm.getFreeBytes(android.os.storage.StorageManager.UUID_DEFAULT)
+        total = sizeOnTheBox(total)
+        // what can really be written now: getFreeBytes also counts other apps' caches as free
+        runCatching { StatFs(Environment.getDataDirectory().path).availableBytes }.getOrNull()?.takeIf { it > 0L }?.let { free = it }
     }
     if (total <= 0L) for (path in listOf(top.path, "/storage/emulated/0", "/data/media", Environment.getDataDirectory().path, ctx.filesDir.path)) {
         val st = runCatching { StatFs(path) }.getOrNull() ?: continue
@@ -376,7 +385,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
             Caption(tr("Storage", "Depolama"))
             val s = stats
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                val freeGb = s?.free?.let { it / 1_073_741_824.0 }
+                val freeGb = s?.free?.let { it / (if (com.umutk.pulse.features.FilesPrefs.binary) 1_073_741_824.0 else 1_000_000_000.0) }
                 Text(if (freeGb == null) "—" else if (freeGb >= 10) "%.0f".format(freeGb) else "%.1f".format(freeGb), color = fg, fontSize = 72.sp, fontWeight = FontWeight.Light)
                 Text(" GB", color = fg, fontSize = 26.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(bottom = 14.dp))
                 Text(" " + tr("free", "boş"), color = sub, fontSize = 15.sp, fontFamily = mono, modifier = Modifier.padding(bottom = 14.dp).weight(1f))
