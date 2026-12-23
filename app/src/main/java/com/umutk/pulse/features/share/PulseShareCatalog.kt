@@ -11,7 +11,7 @@ object PulseShareCatalog {
         "calendar" to ShareSpec(listOf("pulse_calendar"), listOf()),
         "contacts" to ShareSpec(listOf("contacts_app"), listOf()),
         "photos" to ShareSpec(listOf(), listOf()),
-        "ytx" to ShareSpec(listOf("appearance", "downloads", "language_settings", "music_dislikes", "playback", "recent_music", "resume", "sponsorblock", "watched_log", "ytx_channel_names", "ytx_home_feed", "ytx_home_preview", "ytx_look", "ytx_neuro", "ytx_perf", "ytx_play", "ytx_scrub", "ytx_seen_feed", "ytx_taste"), listOf()),
+        "ytx" to ShareSpec(listOf("appearance", "downloads", "language_settings", "music_dislikes", "playback", "recent_music", "resume", "sponsorblock", "watched_log", "ytx_channel_names", "ytx_hdr", "ytx_home_feed", "ytx_home_preview", "ytx_look", "ytx_neuro", "ytx_perf", "ytx_play", "ytx_scrub", "ytx_seen_feed", "ytx_taste"), listOf()),
         "setedit" to ShareSpec(listOf(), listOf()),
         "island" to ShareSpec(listOf("pulse_island"), listOf()),
         "camera" to ShareSpec(listOf("camera"), listOf()),

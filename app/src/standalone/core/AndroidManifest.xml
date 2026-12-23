@@ -33,6 +33,8 @@
         <activity android:name="com.umutk.pulse.extras.notes.NotesEntryActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.widgets.PhotoWidgetConfig" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.screenrec.ScreenRecActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.keyboard.MicAskActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.keyboard.KbUnlockActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.notes.NotesImportActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.bookmarks.BookmarkShareActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.keyboard.ScanTextActivity" tools:node="remove" />

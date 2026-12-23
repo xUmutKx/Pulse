@@ -79,13 +79,18 @@
         <activity android:name="com.umutk.pulse.extras.stickynote.StickyNoteActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.widgets.PhotoWidgetConfig" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.SongPlayActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.features.PulseUpLinkActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.ShareDownloadActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.FramedToolActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.SaveToActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.screenrec.ScreenRecActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.keyboard.MicAskActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.colorpick.ColorPickActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.share.ShareTargetActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.AutofillAuthActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.keyboard.KbUnlockActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.features.OtpLinkActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.features.PasskeyActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.notes.NotesImportActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.keyboard.ScanTextActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ads.AdGateActivity" tools:node="remove" />
@@ -559,6 +564,7 @@
         <service android:name="com.umutk.pulse.extras.colorpick.ColorPickTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.screenrec.ScreenRecTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.PulseAutofillService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.features.PasskeyService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.keyboard.KeyboardTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.localsend.LocalSendTile" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.watchdog.MusicPlaybackService" tools:node="remove" />
