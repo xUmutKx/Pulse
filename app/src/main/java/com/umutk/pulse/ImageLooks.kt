@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -364,16 +365,12 @@ private fun ImgColorOs(title: String, pos: String, bars: Boolean, a: ImgActs, it
 
 /** The details of a picture: a Windows dialog in the Windows looks, a rounded bottom card in the others. */
 @Composable
-internal fun ImgInfoSheet(rows: List<Pair<String, String>>, onClose: () -> Unit, modifier: Modifier = Modifier, onSwipe: (Int) -> Unit = {}) {
+internal fun ImgInfoSheet(meta: ImgMeta?, onClose: () -> Unit, modifier: Modifier = Modifier, onSwipe: (Int) -> Unit = {}) {
     val t = T
     val k = imgKind()
     val body: @Composable ColumnScope.() -> Unit = {
-        rows.forEach { (l, v) ->
-            Column(Modifier.padding(vertical = 4.dp)) {
-                Text(l, color = t.sub, fontSize = 11.sp)
-                Text(v, color = t.text, fontSize = 14.sp)
-            }
-        }
+        // (a low window, or a large font: the details scroll)
+        Column(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .6f).dp).verticalScroll(rememberScrollState())) { if (meta != null) ImgMetaBody(meta) else Spacer(Modifier.height(120.dp)) }
     }
     // the details never hold the pictures still: a sideways swipe on the sheet turns to the next or the previous picture (the sheet stays open
     // and shows that picture's details), a swipe down closes it. The Windows looks draw it as a panel, not a dialog, so the pictures stay swipeable there too.

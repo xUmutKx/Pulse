@@ -405,23 +405,6 @@ private fun imgSetAs(ctx: Context, s: ImgSrc) {
     }
 }
 
-private fun imgInfoRows(ctx: Context, s: ImgSrc): List<Pair<String, String>> {
-    val rows = ArrayList<Pair<String, String>>()
-    rows.add(tr("Name", "Ad") to s.name)
-    runCatching {
-        val len = s.file?.length() ?: ctx.contentResolver.query(s.uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else -1L } ?: -1L
-        if (len >= 0) rows.add(tr("Size", "Boyut") to Formatter.formatFileSize(ctx, len))
-    }
-    runCatching {
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        imgStream(ctx, s)?.use { BitmapFactory.decodeStream(it, null, o) }
-        if (o.outWidth > 0) rows.add(tr("Resolution", "Çözünürlük") to "${o.outWidth} × ${o.outHeight}  (${"%.1f".format(Locale.US, o.outWidth * o.outHeight / 1_000_000.0)} MP)")
-    }
-    s.file?.let { rows.add(tr("Date", "Tarih") to SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(it.lastModified()))) }
-    rows.add(tr("Path", "Yol") to (s.file?.absolutePath ?: s.uri.toString()))
-    return rows
-}
-
 // ---------------------------------------------------------------------------------------------------------------- screen
 
 /** The question before a picture is deleted: a small rounded card with the picture's name, Cancel and a red Delete. */
@@ -512,7 +495,9 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
             com.umutk.pulse.extras.studio.studioLaunch(ctx, u)
         } } },
     )
-    val rows = remember(info, cur, rev) { if (info && cur != null) imgInfoRows(ctx, cur) else emptyList() }
+    // the details are read from the picture's file, off the main thread; the last ones stay while the next picture's are read
+    var meta by remember { mutableStateOf<ImgMeta?>(null) }
+    LaunchedEffect(info, cur, rev) { if (info && cur != null) meta = withContext(Dispatchers.IO) { imgMeta(ctx, cur) } }
 
     Box(Modifier.fillMaxSize().pointerInput(Unit) {
         // where the last finger landed (the bin button's place, for the Delete pill above it); nothing is consumed
@@ -536,13 +521,12 @@ internal fun ImgViewerScreen(items: SnapshotStateList<ImgSrc>, start: Int, onFin
                 if (s != null) ImgPage(s, rev, p == pager.currentPage, zoomTick, liveTick, { l -> if (p == pager.currentPage) hasLive = l }, { z -> if (p == pager.currentPage) zoomed = z }) { bars = !bars }
             }
         }
+        if (!info && !zoomed && !slide) PhotoCodeChip(cur, rev, Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 76.dp))
         // the details slide up from the bottom and slide away again
-        var lastRows by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
-        if (rows.isNotEmpty()) lastRows = rows
         androidx.compose.animation.AnimatedVisibility(info, Modifier.align(Alignment.BottomCenter),
             enter = androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(320)) { it } + androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)),
             exit = androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(240)) { it } + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180))) {
-            ImgInfoSheet(lastRows, { info = false }, onSwipe = { step ->
+            ImgInfoSheet(meta, { info = false }, onSwipe = { step ->
                 val to = pager.currentPage + step
                 if (to in items.indices) scope.launch { runCatching { pager.animateScrollToPage(to) } }
             })

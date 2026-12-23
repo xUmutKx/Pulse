@@ -359,9 +359,8 @@ internal fun neofetchOut(ctx: android.content.Context, windowsLook: String? = nu
  */
 @Composable
 fun TerminalPage(windows: Boolean = false) {
-    // the real terminal (Termux's emulator on a pseudo terminal) when this build has it; the classic one stays one tap away
-    val ctx = LocalContext.current
-    if (PtyTerm.on(ctx) && !TermSessionUi.classic) { PtyTerminalPage(windows); return }
+    // the real terminal (Termux's emulator on a pseudo terminal); the line-by-line one is only for a phone where its library does not load
+    if (PtyTerm.engine) { PtyTerminalPage(windows); return }
     ClassicTerminalPage(windows)
 }
 
@@ -566,8 +565,6 @@ private fun ClassicTerminalPage(windows: Boolean) {
             Text("A+", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { size = (size + 1).coerceAtMost(24) }.padding(4.dp))
             Text("^C", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.interrupt() }.padding(4.dp))
             Text("clear", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.text = "" }.padding(4.dp))
-            // back to the real terminal
-            if (PtyTerm.engine) Text("pty", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { PtyTerm.setOn(ctx, true); TermSessionUi.classic = false }.padding(4.dp))
             // the Termux key rows under the output, shown or hidden
             Text(if (xkeys) "keys\u2713" else "keys", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { xkeys = !xkeys; tp.edit().putBoolean("xkeys", xkeys).apply() }.padding(4.dp))
             if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))

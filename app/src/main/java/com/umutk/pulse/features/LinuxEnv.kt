@@ -122,6 +122,10 @@ internal object LinuxEnv {
             |  for _t in logcat pm am settings cmd dumpsys wm appops svc input content monkey bmgr dpm screencap screenrecord uiautomator; do
             |    eval "${'$'}_t() { \"\${'$'}PULSE_CMD\" \"\${'$'}PULSE_LOOK\" priv ${'$'}_t \"\${'$'}@\"; local r=\${'$'}?; [ \${'$'}r = 125 ] && { command ${'$'}_t \"\${'$'}@\"; r=\${'$'}?; }; return \${'$'}r; }"
             |  done
+            |  # what only root can do goes to root at once, with no "su" in front
+            |  for _t in magisk resetprop ksud apd setenforce setprop reboot dmesg iptables ip6tables mount umount; do
+            |    eval "${'$'}_t() { su -c \"${'$'}_t \${'$'}(printf '%q ' \"\${'$'}@\")\"; }"
+            |  done
             |fi
             |unset _t
             |""".trimMargin()

@@ -45,9 +45,6 @@ internal object PtyTerm {
 
     fun cmdPath(c: Context): String? = java.io.File(c.applicationInfo.nativeLibraryDir, "libpulse_cmd.so").takeIf { it.isFile }?.path
 
-    /** The real terminal is used: the engine is there and it was not turned off (the classic terminal stays one tap away). */
-    fun on(c: Context) = engine && c.getSharedPreferences("terminal", Context.MODE_PRIVATE).getBoolean("pty", true)
-    fun setOn(c: Context, v: Boolean) = c.getSharedPreferences("terminal", Context.MODE_PRIVATE).edit().putBoolean("pty", v).apply()
 
     enum class Kind { SH, ROOT, SHIZUKU, TERMUX, LINUX }
 
@@ -371,7 +368,6 @@ fun PtyTerminalPage(windows: Boolean = false) {
                                 item(tr("Zoom Out", "Uzaklaştır")) { setSize(sizeSp - 1) }
                                 item(if (xkeys) tr("Hide Extra Keys", "Ek Tuşları Gizle") else tr("Show Extra Keys", "Ek Tuşları Göster")) { xkeys = !xkeys; tp.edit().putBoolean("xkeys", xkeys).apply() }
                                 item(tr("Preferences…", "Tercihler…")) { prefs = true }
-                                item(tr("Classic Terminal", "Klasik Uçbirim")) { PtyTerm.setOn(ctx, false); TermSessionUi.classic = true }
                             }
                             else -> {
                                 item(tr("About", "Hakkında")) { android.widget.Toast.makeText(ctx, tr("Terminal engine: Termux terminal-emulator and terminal-view (Apache-2.0)", "Uçbirim motoru: Termux terminal-emulator ve terminal-view (Apache-2.0)"), android.widget.Toast.LENGTH_LONG).show() }
@@ -449,7 +445,6 @@ fun PtyTerminalPage(windows: Boolean = false) {
 }
 
 /** Whether the old line-by-line terminal was chosen in this run (the terminal page shows it at once). */
-internal object TermSessionUi { var classic by mutableStateOf(false) }
 
 private fun extraKey(k: String, keys: PtyKeys, v: TerminalView?) {
     when (k) {

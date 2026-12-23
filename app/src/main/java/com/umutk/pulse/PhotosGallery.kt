@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -103,19 +104,24 @@ internal object PhotosPrefs {
     var videoInPulse by mutableStateOf(true)   // a video of the grid plays in Pulse's own player (off: another app is asked)
     var mergeAlbums by mutableStateOf(true)    // albums with the same name in different folders are one album (off: kept apart)
     var swipeInfo by mutableStateOf(true)      // a swipe up on a picture opens its details
+    var codes by mutableStateOf(true)          // a QR code in the picture on screen is offered to open
+    var tiles by mutableStateOf("flat")        // the grid's tiles: flat (thin gaps) | spaced | round | mosaic (some twice as wide)
+    var albumView by mutableStateOf("two")     // albums: two | three in a row | list
+    var albumSort by mutableStateOf("new")     // albums: new (latest picture first) | name | count
     private fun sp(c: Context) = ownPrefs(c, "photos_prefs") { it.startsWith("ph_") }
     fun load(c: Context) {
         val p = sp(c)
         look = p.getString("ph_look", "material") ?: "material"; amoled = p.getBoolean("ph_amoled", false); lang = p.getString("ph_lang", "en") ?: "en"
         dynamic = p.getBoolean("ph_dynamic", true); accent = p.getInt("ph_accent", -1); cols = p.getInt("ph_cols", 4).coerceIn(2, 7)
         favs = p.getStringSet("ph_favs", emptySet()) ?: emptySet()
-        startTab = p.getInt("ph_tab", 0).coerceIn(0, 2); showVideos = p.getBoolean("ph_videos", true); showHidden = p.getBoolean("ph_hidden", false)
+        startTab = p.getInt("ph_tab", 0).coerceIn(0, 3); showVideos = p.getBoolean("ph_videos", true); showHidden = p.getBoolean("ph_hidden", false)
         hiddenAlbums = p.getStringSet("ph_hideAlbums", emptySet()) ?: emptySet()
         sortBy = p.getString("ph_sort", "taken") ?: "taken"; sortAsc = p.getBoolean("ph_asc", false); group = p.getString("ph_group", "day") ?: "day"
         slideSec = p.getInt("ph_slide", 3); filmstrip = p.getBoolean("ph_film", true); loopVideos = p.getBoolean("ph_loop", false)
         liveAuto = p.getBoolean("ph_liveauto", false); zoomLevel = p.getFloat("ph_zoom", 2.5f); confirmDelete = p.getBoolean("ph_confirm", true)
         keepOn = p.getBoolean("ph_keepon", false); exifDefault = p.getBoolean("ph_exif", false)
         videoInPulse = p.getBoolean("ph_videoin", true); mergeAlbums = p.getBoolean("ph_merge", true); swipeInfo = p.getBoolean("ph_swipeinfo", true)
+        codes = p.getBoolean("ph_codes", true); tiles = p.getString("ph_tiles", "flat") ?: "flat"; albumView = p.getString("ph_albumview", "two") ?: "two"; albumSort = p.getString("ph_albumsort", "new") ?: "new"
     }
     fun save(c: Context) {
         sp(c).edit().putString("ph_look", look).putBoolean("ph_amoled", amoled).putString("ph_lang", lang).putBoolean("ph_dynamic", dynamic)
@@ -123,7 +129,8 @@ internal object PhotosPrefs {
             .putInt("ph_tab", startTab).putBoolean("ph_videos", showVideos).putBoolean("ph_hidden", showHidden).putStringSet("ph_hideAlbums", hiddenAlbums)
             .putString("ph_sort", sortBy).putBoolean("ph_asc", sortAsc).putString("ph_group", group).putInt("ph_slide", slideSec).putBoolean("ph_film", filmstrip)
             .putBoolean("ph_loop", loopVideos).putBoolean("ph_liveauto", liveAuto).putFloat("ph_zoom", zoomLevel).putBoolean("ph_confirm", confirmDelete)
-            .putBoolean("ph_keepon", keepOn).putBoolean("ph_exif", exifDefault).putBoolean("ph_videoin", videoInPulse).putBoolean("ph_merge", mergeAlbums).putBoolean("ph_swipeinfo", swipeInfo).apply()
+            .putBoolean("ph_keepon", keepOn).putBoolean("ph_exif", exifDefault).putBoolean("ph_videoin", videoInPulse).putBoolean("ph_merge", mergeAlbums).putBoolean("ph_swipeinfo", swipeInfo)
+            .putBoolean("ph_codes", codes).putString("ph_tiles", tiles).putString("ph_albumview", albumView).putString("ph_albumsort", albumSort).apply()
     }
     /** Pushes the choices into the app-wide look; called at start and after every change. */
     fun apply() {
@@ -316,6 +323,9 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
     }
     val albumHits = remember(base, toks, results) { if (results && toks.isNotEmpty()) base.groupBy { it.album }.entries.filter { hit(it.key.lowercase(loc)) } else emptyList() }
     val showAlbums = tab == 1 && album == null && toks.isEmpty() && !results
+    val showStories = tab == 3 && toks.isEmpty() && !results
+    // the story that plays over the gallery
+    var story by remember { mutableStateOf<Pair<List<PhotoStory>, Int>?>(null) }
     val pics = remember(visible) { visible.filter { !it.video } }
     val srcs = remember(pics) { pics.map { it.src } }
     val index = remember(pics) { pics.withIndex().associate { it.value.src.uri.toString() to it.index } }
@@ -329,6 +339,19 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
             out.add(p)
         }
         out
+    }
+
+    // the mosaic: every few pictures one takes two places, only where the row has them left (so no row has a hole)
+    val wide = remember(entries, cols, PhotosPrefs.tiles) {
+        BooleanArray(entries.size).also { w ->
+            if (PhotosPrefs.tiles != "mosaic" || cols < 3) return@also
+            var col = 0; var since = 99
+            entries.forEachIndexed { i, e ->
+                if (e !is Ph) { col = 0; since = 99; return@forEachIndexed }
+                if (since >= cols * 2 - 1 && cols - col >= 2) { w[i] = true; since = 0; col += 2 } else { since++; col++ }
+                if (col >= cols) col = 0
+            }
+        }
     }
 
     fun closeSearch() { results = false; searchOpen = false; q = "" }
@@ -351,7 +374,10 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
         }
     }
     fun toggle(u: String) { sel = if (u in sel) sel - u else sel + u }
-    val r = 0.dp // square tiles with thin gaps, as in Samsung's Gallery
+    // square tiles with thin gaps, as in Samsung's Gallery, or the design chosen in the settings
+    val r = when { PhotosPrefs.tiles != "round" -> 0.dp; T.material -> 14.dp; else -> T.radius.coerceAtMost(8.dp) }
+    val tileGap = when (PhotosPrefs.tiles) { "spaced" -> 6.dp; "round" -> 5.dp; else -> 2.dp }
+    val tileEdge = if (tileGap > 2.dp) 10.dp else 2.dp
     // the big title at the top of the pictures (Samsung's Gallery: "Pictures" large in the free space above the grid); the small one in the bar shows once it has scrolled away
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     LaunchedEffect(span, entries) {
@@ -362,9 +388,9 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
         gridState.scrollToItem((i - 1).coerceAtLeast(0) + (if (!results && sel.isEmpty() && visible.isNotEmpty()) 1 else 0))
         spanAt = null
     }
-    val bigTitle = !results && sel.isEmpty() && !showAlbums && visible.isNotEmpty()
+    val bigTitle = !results && sel.isEmpty() && !showAlbums && !showStories && visible.isNotEmpty()
     val smallTitleA by animateFloatAsState(if (!bigTitle || gridState.firstVisibleItemIndex > 0) 1f else 0f, label = "smallTitle")
-    val titleText = album ?: when (tab) { 1 -> tr("Albums", "Albümler"); 2 -> tr("Favorites", "Favoriler"); else -> tr("Pictures", "Resimler") }
+    val titleText = album ?: when (tab) { 1 -> tr("Albums", "Albümler"); 2 -> tr("Favorites", "Favoriler"); 3 -> tr("Stories", "Hikâyeler"); else -> tr("Pictures", "Resimler") }
 
     Box(Modifier.fillMaxSize().background(T.bg)) {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -386,6 +412,9 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                         Text(titleText,
                             color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f).padding(start = if (album != null) 4.dp else 10.dp).graphicsLayer { alpha = smallTitleA })
+                        if (showAlbums) TopBtn(if (PhotosPrefs.albumView == "list") Icons.Outlined.GridView else Icons.Outlined.ViewAgenda, {
+                            PhotosPrefs.albumView = when (PhotosPrefs.albumView) { "two" -> "three"; "three" -> "list"; else -> "two" }; PhotosPrefs.save(ctx)
+                        })
                         TopBtn(Icons.Outlined.Settings, { settings = true })
                     }
                 }
@@ -413,19 +442,35 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                     }
                     l == null -> Box(Modifier.fillMaxSize())
                     showAlbums -> {
-                        val groups = remember(base) { base.groupBy { it.album }.entries.toList() }
-                        LazyVerticalGrid(GridCells.Fixed(2), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 170.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        val groups = remember(base, PhotosPrefs.albumSort, loc) {
+                            val g = base.groupBy { it.album }.entries.toList()
+                            when (PhotosPrefs.albumSort) {
+                                "name" -> java.text.Collator.getInstance(loc).let { c -> g.sortedWith { a, b -> c.compare(a.key, b.key) } }
+                                "count" -> g.sortedByDescending { it.value.size }
+                                else -> g.sortedByDescending { e -> e.value.maxOf { it.date } }
+                            }
+                        }
+                        val form = PhotosPrefs.albumView; val n = when (form) { "list" -> 1; "three" -> 3; else -> 2 }
+                        val cover = RoundedCornerShape(if (!T.material) T.radius.coerceAtMost(8.dp) else if (form == "two") 22.dp else 16.dp)
+                        LazyVerticalGrid(GridCells.Fixed(n), Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 170.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(if (n == 1) 4.dp else 14.dp)) {
                             items(groups.size, key = { groups[it].key }) { i ->
                                 val g = groups[i]
-                                Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable { album = g.key }) {
-                                    ImgThumb(g.value[0].src, Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(18.dp)), 360)
-                                    Text(g.key, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
-                                    Text(g.value.size.toString(), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(start = 4.dp))
+                                if (n == 1) Row(Modifier.fillMaxWidth().clip(cover).clickable { album = g.key }.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    ImgThumb(g.value[0].src, Modifier.size(68.dp).clip(cover), 240)
+                                    Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
+                                        Text(g.key, color = T.text, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(g.value.size.toString(), color = T.sub, fontSize = 13.sp)
+                                    }
+                                } else Column(Modifier.clip(cover).clickable { album = g.key }) {
+                                    ImgThumb(g.value[0].src, Modifier.fillMaxWidth().aspectRatio(1f).clip(cover), if (n == 2) 360 else 240)
+                                    Text(g.key, color = T.text, fontSize = if (n == 2) 15.sp else 13.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 4.dp, top = 6.dp))
+                                    Text(g.value.size.toString(), color = T.sub, fontSize = if (n == 2) 12.sp else 11.sp, modifier = Modifier.padding(start = 4.dp))
                                 }
                             }
                         }
                     }
+                    showStories -> PhotoStoriesPage(base, favs, loc) { list, i -> story = list to i }
                     visible.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                         LIc(if (tab == 2) Icons.Outlined.FavoriteBorder else Icons.Outlined.PhotoLibrary, T.sub, 56.dp)
                     }
@@ -450,7 +495,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                                 }
                             } while (ev.changes.any { it.pressed })
                         }
-                    }, state = gridState, contentPadding = PaddingValues(2.dp, 0.dp, 2.dp, 170.dp), horizontalArrangement = Arrangement.spacedBy(2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    }, state = gridState, contentPadding = PaddingValues(tileEdge, 0.dp, tileEdge, 170.dp), horizontalArrangement = Arrangement.spacedBy(tileGap), verticalArrangement = Arrangement.spacedBy(tileGap)) {
                         if (bigTitle) item(key = "bigTitle", span = { GridItemSpan(maxLineSpan) }) {
                             val nPics = visible.count { !it.video }; val nVids = visible.size - nPics
                             Column(Modifier.fillMaxWidth().height((androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .24f).dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -459,7 +504,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                             }
                         }
                         items(entries.size, key = { i -> entries[i].let { if (it is Ph) it.src.uri.toString() else if (it is String) "h$i" else "albums" } },
-                            span = { i -> if (entries[i] is Ph) GridItemSpan(1) else GridItemSpan(maxLineSpan) },
+                            span = { i -> if (entries[i] is Ph) GridItemSpan(if (wide.getOrElse(i) { false }) 2.coerceAtMost(maxLineSpan) else 1) else GridItemSpan(maxLineSpan) },
                             contentType = { i -> entries[i] is Ph }) { i ->
                             val e = entries[i]
                             if (e is Ph) {
@@ -468,7 +513,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
                                 val k by animateFloatAsState(if (on) .86f else 1f, label = "sel")
                                 // the live check reads the file head, so only tiles that are on screen pay for it
                                 val live by produceState(false, e) { value = !e.video && withContext(Dispatchers.IO) { imgLiveInfo(ctx, e.src) != null } }
-                                Box(Modifier.aspectRatio(1f).scale(k).clip(RoundedCornerShape(if (on) 12.dp else r))
+                                Box(tileShape(wide.getOrElse(i) { false }, tileGap).scale(k).clip(RoundedCornerShape(if (on) 12.dp else r))
                                     .combinedClickable(onClick = { if (sel.isNotEmpty()) toggle(u) else if (e.video) { if (PhotosPrefs.videoInPulse) playing = e.src else openVideo(ctx, e.src) } else onOpen(srcs, index[u] ?: 0) }, onLongClick = { toggle(u) })) {
                                     ImgThumb(e.src, Modifier.fillMaxSize(), if (cols <= 3) 420 else 240)
                                     if (e.video) Box(Modifier.align(Alignment.TopEnd).padding(5.dp).size(18.dp).clip(CircleShape).background(Color.Black.copy(alpha = .55f)), contentAlignment = Alignment.Center) {
@@ -502,9 +547,9 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
         if (sel.isEmpty() && !results && !settings) Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp).height(60.dp).clip(RoundedCornerShape(30.dp))
             .background(T.panel).border(1.dp, T.line, RoundedCornerShape(30.dp)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             // (Albums is a folder: the photos and albums pictures of Material are nearly the same)
-            listOf(Icons.Outlined.PhotoLibrary to tr("Pictures", "Resimler"), Icons.Outlined.Folder to tr("Albums", "Albümler"), Icons.Outlined.FavoriteBorder to tr("Favorites", "Favoriler")).forEachIndexed { i, (ic, name) ->
+            listOf(Icons.Outlined.PhotoLibrary to tr("Pictures", "Resimler"), Icons.Outlined.Folder to tr("Albums", "Albümler"), Icons.Outlined.FavoriteBorder to tr("Favorites", "Favoriler"), Icons.Outlined.Slideshow to tr("Stories", "Hikâyeler")).forEachIndexed { i, (ic, name) ->
                 val on = tab == i
-                Column(Modifier.padding(horizontal = 3.dp).width(78.dp).height(50.dp).clip(RoundedCornerShape(25.dp)).background(if (on) Look.accent.copy(alpha = .22f) else Color.Transparent)
+                Column(Modifier.padding(horizontal = 3.dp).width(74.dp).height(50.dp).clip(RoundedCornerShape(25.dp)).background(if (on) Look.accent.copy(alpha = .22f) else Color.Transparent)
                     .clickable { tab = i; album = null }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                     LIc(ic, if (on) T.text else T.sub, 21.dp)
                     Text(name, color = if (on) T.text else T.sub, fontSize = 11.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
@@ -515,6 +560,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
             Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 16.dp, bottom = 94.dp))
         if (sel.isEmpty() && !results && !settings) PhotoSearchBar(searchOpen, q, { q = it }, { searchOpen = true }, { closeSearch() }, { if (q.isNotBlank()) results = true }, Modifier.align(Alignment.BottomCenter))
         if (settings) PhotosSettings { settings = false }
+        story?.let { (l, i) -> PhotoStoryPlayer(l, i) { story = null } }
         playing?.let { v ->
             androidx.activity.compose.BackHandler { playing = null }
             Box(Modifier.fillMaxSize().background(Color.Black)) { com.umutk.pulse.extras.video.VideoPlayerScreen(v.uri, { playing = null }) }
@@ -526,6 +572,12 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
             },
             dismissButton = { TextButton({ confirmDel = false }) { Text(tr("Cancel", "İptal")) } })
     }
+}
+
+/** A tile's shape in the grid: a square, or two places wide and still one square high (the gap between the two places counted in). */
+private fun tileShape(wide: Boolean, gap: androidx.compose.ui.unit.Dp): Modifier = if (!wide) Modifier.aspectRatio(1f) else Modifier.fillMaxWidth().layout { m, c ->
+    val h = ((c.maxWidth - gap.roundToPx()) / 2).coerceAtLeast(0)
+    val p = m.measure(androidx.compose.ui.unit.Constraints.fixed(c.maxWidth, h)); layout(p.width, p.height) { p.place(0, 0) }
 }
 
 /** A video handed to another app (when "Open in video player" is off). */
@@ -564,7 +616,10 @@ private fun PhotosSettings(onClose: () -> Unit) {
     fun change(f: () -> Unit) { f(); PhotosPrefs.save(ctx); PhotosPrefs.apply() }
     val looks = listOf("material" to "Material", "oneui" to "Samsung", "coloros" to "ColorOS", "win11" to "Windows 11", "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95")
     var dlg by remember { mutableStateOf("") }
-    val tabs = listOf(0 to tr("Timeline", "Zaman çizelgesi"), 1 to tr("Albums", "Albümler"), 2 to tr("Favorites", "Favoriler"))
+    val tabs = listOf(0 to tr("Timeline", "Zaman çizelgesi"), 1 to tr("Albums", "Albümler"), 2 to tr("Favorites", "Favoriler"), 3 to tr("Stories", "Hikâyeler"))
+    val tileKinds = listOf("flat" to tr("Edge to edge", "Bitişik"), "spaced" to tr("Spaced", "Aralıklı"), "round" to tr("Rounded", "Yuvarlak"), "mosaic" to tr("Mosaic", "Mozaik"))
+    val albumViews = listOf("two" to tr("Large", "Büyük"), "three" to tr("Small", "Küçük"), "list" to tr("List", "Liste"))
+    val albumSorts = listOf("new" to tr("Newest", "En yeni"), "name" to tr("Name", "Ad"), "count" to tr("Number of pictures", "Resim sayısı"))
     val sorts = listOf("taken" to tr("Date taken", "Çekim tarihi"), "modified" to tr("Date modified", "Değiştirme tarihi"), "name" to tr("Name", "Ad"))
     val groups = listOf("day" to tr("Day", "Gün"), "month" to tr("Month", "Ay"), "none" to tr("None", "Yok"))
     var albums by remember { mutableStateOf(listOf<String>()) }
@@ -594,6 +649,10 @@ private fun PhotosSettings(onClose: () -> Unit) {
             GallerySection(tr("Library", "Kitaplık"), ic(Icons.Outlined.PhotoLibrary)) {
                 SetRow(ic(Icons.Outlined.Collections), tr("Start tab", "Açılış sekmesi"), tabs.first { it.first == PhotosPrefs.startTab }.second, { dlg = "tab" })
                 SetRow(ic(Icons.Outlined.GridView), tr("Columns", "Sütun"), PhotosPrefs.cols.toString(), { dlg = "cols" })
+                SetRow(ic(Icons.Outlined.ViewAgenda), tr("Tiles", "Karolar"), tileKinds.firstOrNull { it.first == PhotosPrefs.tiles }?.second, { dlg = "tiles" })
+                SetRow(ic(Icons.Outlined.Folder), tr("Albums", "Albümler"), albumViews.firstOrNull { it.first == PhotosPrefs.albumView }?.second, { dlg = "albumview" })
+                SetRow(ic(Icons.Outlined.Sort), tr("Sort albums", "Albümleri sırala"), albumSorts.firstOrNull { it.first == PhotosPrefs.albumSort }?.second, { dlg = "albumsort" })
+                SetSwitchRow({ ImgIc("qr", Icons.Outlined.QrCode2, T.text, 24.dp) }, tr("QR codes in pictures", "Resimlerdeki QR kodları"), PhotosPrefs.codes) { v -> change { PhotosPrefs.codes = v } }
                 SetSwitchRow(ic(Icons.Outlined.Videocam), tr("Videos", "Videolar"), PhotosPrefs.showVideos) { v -> change { PhotosPrefs.showVideos = v } }
                 SetSwitchRow(ic(Icons.Outlined.VisibilityOff), tr("Hidden folders", "Gizli klasörler"), PhotosPrefs.showHidden) { v -> change { PhotosPrefs.showHidden = v } }
                 SetRow(ic(Icons.Outlined.Close), tr("Hidden albums", "Gizli albümler"), PhotosPrefs.hiddenAlbums.size.toString(), { dlg = "hidden" })
@@ -630,6 +689,9 @@ private fun PhotosSettings(onClose: () -> Unit) {
         "accent" -> SetColorDialog(tr("Accent", "Vurgu"), MaterialAccents, PhotosPrefs.accent, { i -> change { PhotosPrefs.accent = i } }) { dlg = "" }
         "tab" -> SetPickDialog(tr("Start tab", "Açılış sekmesi"), tabs, PhotosPrefs.startTab, { v -> change { PhotosPrefs.startTab = v } }, { dlg = "" })
         "cols" -> SetPickDialog(tr("Columns", "Sütun"), (2..7).map { it to it.toString() }, PhotosPrefs.cols, { v -> change { PhotosPrefs.cols = v } }, { dlg = "" })
+        "tiles" -> SetPickDialog(tr("Tiles", "Karolar"), tileKinds, PhotosPrefs.tiles, { v -> change { PhotosPrefs.tiles = v } }, { dlg = "" })
+        "albumview" -> SetPickDialog(tr("Albums", "Albümler"), albumViews, PhotosPrefs.albumView, { v -> change { PhotosPrefs.albumView = v } }, { dlg = "" })
+        "albumsort" -> SetPickDialog(tr("Sort albums", "Albümleri sırala"), albumSorts, PhotosPrefs.albumSort, { v -> change { PhotosPrefs.albumSort = v } }, { dlg = "" })
         "sort" -> SetPickDialog(tr("Sort by", "Sırala"), sorts, PhotosPrefs.sortBy, { v -> change { PhotosPrefs.sortBy = v } }, { dlg = "" })
         "group" -> SetPickDialog(tr("Group by", "Grupla"), groups, PhotosPrefs.group, { v -> change { PhotosPrefs.group = v } }, { dlg = "" })
         "slide" -> SetPickDialog(tr("Slideshow", "Slayt"), listOf(2, 3, 5, 8, 12).map { it to "$it s" }, PhotosPrefs.slideSec, { v -> change { PhotosPrefs.slideSec = v } }, { dlg = "" })
@@ -684,7 +746,8 @@ internal fun SetSection(title: String, icon: @Composable () -> Unit, startOpen: 
 /** Material vector -> the look's own icon key (PIcon). */
 internal fun iconKeyOf(v: androidx.compose.ui.graphics.vector.ImageVector): String = when (v) {
     Icons.Outlined.PhotoLibrary, Icons.Outlined.Image, Icons.Outlined.PhotoCamera, Icons.Outlined.Wallpaper -> "image"
-    Icons.Outlined.Collections, Icons.Outlined.ViewAgenda -> "gridView"
+    Icons.Outlined.Place -> "location"; Icons.Outlined.QrCode2 -> "qr"
+    Icons.Outlined.Collections, Icons.Outlined.ViewAgenda, Icons.Outlined.GridView -> "gridView"
     Icons.Outlined.Folder -> "folder"
     Icons.Outlined.FavoriteBorder, Icons.Filled.Favorite -> "heart"
     Icons.Outlined.ArrowBack, Icons.AutoMirrored.Outlined.ArrowBack -> "back"
