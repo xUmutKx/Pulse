@@ -113,7 +113,7 @@ object StreetGame {
                         if (e.changes.none { it.pressed }) break }
                     origin = null; knob = Offset.Zero; g.stickX = 0f; g.stickY = 0f } }) {
                 val o = origin ?: return@Canvas; val r = 58.dp.toPx()
-                drawCircle(Color(0x33000000), r, o); drawCircle(Color(0x80FFFFFF), r, o, style = Stroke(1.5.dp.toPx())); drawCircle(Color(0xE6FFFFFF), 24.dp.toPx(), o + knob * r) }
+                drawCircle(Color(0x12FFFFFF), r, o, style = Stroke(1.dp.toPx())); drawCircle(Color(0x24FFFFFF), 15.dp.toPx(), o + knob * r) }
             if (g.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
             if (!g.loading && !g.failed) Hud(g, set, { menu = true })
@@ -136,7 +136,7 @@ object StreetGame {
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 98.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (g.lift and 1 != 0) Round(on = { g.ask { g.ride(true) } }) { PIcon("up", Color.White, 23.dp) }; if (g.lift and 2 != 0) Round(on = { g.ask { g.ride(false) } }) { PIcon("down", Color.White, 23.dp) }
             if (g.driving) Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) }
-            else if (g.lift == 0) Round(on = { g.ask { g.jump() } }) { PIcon("up", Color.White, 23.dp) }
+            else if (g.lift == 0) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
                 when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand" -> MapGlyph("walk", ink, 30.dp); "stop" -> MapGlyph("bus", ink, 30.dp); else -> PIcon("down", ink, 28.dp) } } }
     }
@@ -146,6 +146,8 @@ object StreetGame {
     @Composable private fun Radar(g: StreetPlay) { val p = remember { Path() }
         Canvas(Modifier.size(104.dp).clip(CircleShape).background(Color(0xE61B2024))) { g.tick; val w = g.world ?: return@Canvas; val s = size.width / 150f; val c = Offset(size.width / 2, size.height / 2)
             rotate(-g.yaw) { fun o(x: Float, y: Float) = Offset(c.x + (x - g.x) * s, c.y - (y - g.y) * s)
+                for (r in w.water) { p.reset(); for (i in 0 until r.size / 2) { val q = o(r[i * 2], r[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, Color(0xFF2A6F97)) }
+                for (k in w.canals) for (i in 0 until k.p.size / 2 - 1) { val a = o(k.p[i * 2], k.p[i * 2 + 1]); val b = o(k.p[i * 2 + 2], k.p[i * 2 + 3]); if ((a - c).getDistance() < size.width * 1.5f || (b - c).getDistance() < size.width * 1.5f) drawLine(Color(0xFF3C8DBB), a, b, k.w * s, StrokeCap.Round) }
                 for (b in w.buildings) if (hypot(b.mx - g.x, b.my - g.y) < 95f) { p.reset(); for (i in 0 until b.p.size / 2) { val q = o(b.p[i * 2], b.p[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, if (b.kind == "home") Color(0xFF3A4249) else Color(0xFF55606A)) }
                 for (r in w.roads) for (i in 0 until r.p.size / 2 - 1) { val a = o(r.p[i * 2], r.p[i * 2 + 1]); val b = o(r.p[i * 2 + 2], r.p[i * 2 + 3]); if ((a - c).getDistance() > size.width && (b - c).getDistance() > size.width) continue; drawLine(if (r.cars) Color(0xFF9AA5AE) else Color(0xFF6E7A70), a, b, (if (r.cars) r.w else 1.6f) * s, StrokeCap.Round) }
                 for (q in w.stops) drawCircle(Color(0xFF49A6FF), 3.4.dp.toPx(), o(q.x, q.y)); for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "live") drawCircle(Color(0xFFFFC83D), 3.8.dp.toPx(), o(q.x, q.y)) }

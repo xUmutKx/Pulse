@@ -26,7 +26,7 @@ internal object CityTiles {
         fun text(k: String) = tags[k]?.toString() ?: ""
         fun num(k: String, or: Double) = (tags[k] as? Number)?.toDouble() ?: or
     }
-    private val WANTED = setOf("building", "transportation", "poi", "water", "park", "landcover")
+    private val WANTED = setOf("building", "transportation", "poi", "water", "park", "landcover", "waterway")
 
     /** Everything within reach of a place. */
     class City(private val tiles: List<Map<String, List<Shape>>>, val whole: Boolean) {

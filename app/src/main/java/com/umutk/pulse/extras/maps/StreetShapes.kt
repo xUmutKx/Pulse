@@ -14,7 +14,7 @@ internal object K {
     const val FLAT = 0f; const val PLASTER = 1f; const val FACADE = 2f; const val SHOP = 3f; const val SIGN = 4f; const val GLASS = 5f; const val GLOW = 6f; const val POOL = 7f
     const val TINT = 8f; const val TINT2 = 9f; const val ASPHALT = 10f; const val SLAB = 11f; const val COBBLE = 12f; const val GRASS = 13f; const val SEA = 14f; const val LEAF = 15f
     const val PANEL = 16f; const val TILE = 17f; const val WOOD = 18f; const val RUG = 19f; const val PAINT = 20f; const val SHADE = 21f; const val SAND = 22f; const val BOARDS = 23f
-    const val WINDOW = 24f; const val RAIL = 25f; const val BRICK = 26f; const val TILES = 27f; const val EARTH = 28f; const val BLADE = 29f; const val PAPER = 30f
+    const val WINDOW = 24f; const val RAIL = 25f; const val BRICK = 26f; const val TILES = 27f; const val EARTH = 28f; const val BLADE = 29f; const val PAPER = 30f; const val CANAL = 31f
 }
 
 /** Triangles for the graphics chip: eight words a corner (place, way it faces + part, colour + style, place on the surface, kind of surface). */

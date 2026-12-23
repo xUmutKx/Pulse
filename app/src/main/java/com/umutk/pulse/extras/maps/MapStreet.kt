@@ -5,7 +5,9 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.offset
@@ -19,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -181,15 +184,19 @@ object MapStreet {
             if (bare) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Text(com.umutk.pulse.tr("No Street View here", "Burada Sokak Görünümü yok"), color = Color.White, fontSize = 14.sp) }
             if (src == "google" && road.isNotBlank()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xE6000000)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PIcon("location", Color.White, 18.dp); Text(road, color = Color.White, fontSize = 14.sp, maxLines = 1) }
-            // at the bottom: the panorama's own address card stands top left
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 34.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xE6000000)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
-                listOf("game" to com.umutk.pulse.tr("Game", "Oyun"), "google" to "Google", "mapillary" to "Mapillary").forEach { (id, n) ->
-                    Text(n, color = if (src == id) Color.Black else Color.White, fontSize = 13.sp,
-                        modifier = Modifier.clip(RoundedCornerShape(16.dp)).background(if (src == id) Color.White else Color(0xE6000000)).clickable { src = id; sp.edit().putString("street_view", id).apply() }.padding(horizontal = 12.dp, vertical = 7.dp))
+            // one bar at the bottom: leave, the three pictures of the street, the Google Maps app
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 18.dp).clip(RoundedCornerShape(28.dp)).background(Color(0xD9101214)).border(1.dp, Color(0x1FFFFFFF), RoundedCornerShape(28.dp)).padding(5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(23.dp)).clickable { close() }, contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
+                Box(Modifier.size(1.dp, 22.dp).background(Color(0x33FFFFFF)))
+                listOf(Triple("game", com.umutk.pulse.tr("Game", "Oyun"), "game"), Triple("google", "Google", "google"), Triple("mapillary", "Mapillary", "street")).forEach { (id, n, glyph) ->
+                    val on = src == id
+                    Row(Modifier.heightIn(min = 46.dp).clip(RoundedCornerShape(23.dp)).background(if (on) Color.White else Color.Transparent).clickable { src = id; sp.edit().putString("street_view", id).apply() }.animateContentSize().padding(horizontal = if (on) 15.dp else 13.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MapGlyph(glyph, if (on) Color.Black else Color.White, 21.dp)
+                        if (on) Text(n, color = Color.Black, fontSize = 14.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, maxLines = 1)
+                    }
                 }
-                // the Google Maps app, where the phone has it
-                Box(Modifier.size(42.dp).clip(RoundedCornerShape(21.dp)).background(Color(0xE6000000)).clickable { openApp(c, at.first, at.second) }, contentAlignment = Alignment.Center) { PIcon("open", Color.White, 20.dp) }
+                Box(Modifier.size(1.dp, 22.dp).background(Color(0x33FFFFFF)))
+                Box(Modifier.size(46.dp).clip(RoundedCornerShape(23.dp)).clickable { openApp(c, at.first, at.second) }, contentAlignment = Alignment.Center) { PIcon("open", Color.White, 20.dp) }
             }
         }
     }

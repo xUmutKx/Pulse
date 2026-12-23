@@ -90,6 +90,8 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "hospital" -> { rect(4f, 4f, 20f, 20f, 3f); line(12f, 8f, 12f, 16f); line(8f, 12f, 16f, 12f) }
             "hotel" -> { line(3f, 6f, 3f, 19f); line(3f, 15f, 21f, 15f, 21f, 19f); line(3f, 12f, 21f, 12f, 21f, 15f); circle(7f, 9.5f, 1.6f, true); line(10f, 12f, 10f, 9f, 18f, 9f, 21f, 12f) }
             "door" -> { line(6f, 21f, 6f, 3.5f); line(6f, 3.5f, 18f, 3.5f); line(18f, 3.5f, 18f, 21f); line(3f, 21f, 21f, 21f); circle(14.5f, 12.5f, 1f) }
+            // someone in the air: arms up, knees drawn in, the ground below
+            "jump" -> { circle(12f, 3.9f, 1.9f, true); line(6.5f, 4.5f, 9.2f, 8.4f, 14.8f, 8.4f, 17.5f, 4.5f); line(12f, 8.4f, 12f, 12.6f); line(8.2f, 17.2f, 8.4f, 13.4f, 12f, 12.6f, 15.6f, 13.4f, 15.8f, 17.2f); line(7f, 21f, 17f, 21f) }
             "street" -> { circle(12f, 5f, 2.3f); line(12f, 8f, 12f, 15f); line(8f, 10.5f, 16f, 10.5f); line(12f, 15f, 9.5f, 21f); line(12f, 15f, 14.5f, 21f) }
             "wheelchair" -> { circle(10f, 4f, 1.8f, true); line(10f, 7f, 10f, 13f, 16f, 13f, 18.5f, 19f, 20.5f, 18.2f); line(10f, 10f, 14.5f, 10f); circle(10f, 16f, 5f) }
             "assembly" -> { rect(3.5f, 3.5f, 20.5f, 20.5f, 3f); circle(8f, 9f, 1.6f, true); circle(16f, 9f, 1.6f, true); circle(12f, 7f, 1.6f, true); line(6f, 17f, 8f, 12.5f, 10f, 17f); line(14f, 17f, 16f, 12.5f, 18f, 17f); line(10.2f, 15f, 12f, 10.5f, 13.8f, 15f) }
