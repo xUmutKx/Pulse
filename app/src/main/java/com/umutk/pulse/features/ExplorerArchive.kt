@@ -1200,6 +1200,9 @@ private fun uniqueDir(dir: File, name: String): File {
     return d
 }
 
+/** Whether a tap can go straight to installing [f]: not in the Play build (it installs nothing), and a bundle only where Pulse's own installer is (the phone's takes single APKs). */
+internal fun apkDirect(f: File) = com.umutk.pulse.BuildConfig.APK_INSTALL && (com.umutk.pulse.BuildConfig.LOCAL_AI || f.extension.equals("apk", true))
+
 /** Starts the existing installer window; from the standalone Files app it is told to use the Files look. */
 internal fun apkInstall(ctx: android.content.Context, f: File) {
     // lite, mini and the apps on their own have no installer of Pulse (its window stayed empty there): the phone's own installer opens the APK
@@ -1298,7 +1301,7 @@ private fun ArcBrowser(f: File, onClose: () -> Unit, onNote: (String) -> Unit, o
                             if (r.dir) ArcRow("folder", r.name, sub.trim()) { cwd = "$p/" }
                             // a file opens straight away (a picture, a text, a video in the viewer); holding it offers View / Extract
                             else ArcFileRow(f, p, r.size, r.name, sub.trim(), onClick = {
-                                if (r.name.endsWith(".apk", true)) toCache(p) { out -> if (out != null) apk = out else onNote(tr("Could not read the entry", "Öğe okunamadı")) }
+                                if (r.name.endsWith(".apk", true)) toCache(p) { out -> if (out == null) onNote(tr("Could not read the entry", "Öğe okunamadı")) else if (apkDirect(out)) apkInstall(ctx, out) else apk = out }
                                 else toCache(p) { out -> if (out != null) onView(out) else onNote(tr("Could not read the entry", "Öğe okunamadı")) }
                             }, onLong = { pick = p })
                         }
@@ -1313,7 +1316,7 @@ private fun ArcBrowser(f: File, onClose: () -> Unit, onNote: (String) -> Unit, o
         val e = list?.firstOrNull { it.path == p }
         WinAlert(onDismissRequest = { pick = null }, title = { Text(p.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             text = { Text(Guard.gb(e?.size ?: 0), color = T.sub, fontSize = 13.sp) },
-            confirmButton = { TextButton({ pick = null; toCache(p) { out -> if (out != null) onView(out) else onNote(tr("Could not read the entry", "Öğe okunamadı")) } }) { Text(tr("View", "Göster")) } },
+            confirmButton = { TextButton({ pick = null; toCache(p) { out -> if (out != null) { if (out.name.endsWith(".apk", true)) apk = out else onView(out) } else onNote(tr("Could not read the entry", "Öğe okunamadı")) } }) { Text(tr("View", "Göster")) } },
             dismissButton = { TextButton({
                 pick = null
                 scope.launch {

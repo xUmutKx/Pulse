@@ -897,11 +897,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 val base = f.name.substringBeforeLast('.').let { b -> if (b.contains('.') && b.substringAfterLast('.').lowercase() in setOf("apk", "xapk", "apks", "apkm")) b.substringBeforeLast('.') else b }
                 var to = File(f.parentFile, "$base.$ext"); var n = 1
                 while (to.exists()) to = File(f.parentFile, "$base (${n++}).$ext")
-                if (f.renameTo(to)) { apkAsk = to; sel = emptySet(); return }
+                if (f.renameTo(to)) { if (apkDirect(to)) apkInstall(ctx, to) else apkAsk = to; sel = emptySet(); return }
             }
         }
-        // an APK and an app bundle (XAPK, APKS, APKM) ask first: details and Install (a bundle opened as a plain archive did nothing useful)
-        if (f.isFile && f.extension.lowercase() in setOf("apk", "xapk", "apks", "apkm")) { recents = exAddRecent(ctx, f); apkAsk = f; sel = emptySet(); return }
+        // an APK and an app bundle (XAPK, APKS, APKM) go straight to the install window; the details, the content and "Save APKs" are in the file's menu (Archive)
+        if (f.isFile && f.extension.lowercase() in setOf("apk", "xapk", "apks", "apkm")) { recents = exAddRecent(ctx, f); if (apkDirect(f)) apkInstall(ctx, f) else apkAsk = f; sel = emptySet(); return }
         if (inDeskWindow && f.isFile && !isArchiveFile(f)) { recents = exAddRecent(ctx, f); com.umutk.pulse.extras.launcher.DesktopWindows.open("view:" + f.path, f.name); return }
         if (isArchiveFile(f)) { arcFile = f; arcCwd = ""; sel = emptySet(); return }
         // a video plays in Pulse's own player straight away; "Open as" holds the gallery and the other apps
@@ -1112,7 +1112,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             "split" -> splitAsk = archives
             "open" -> { arcFile = first; arcCwd = ""; arcSel = emptySet(); sel = emptySet() }
             "add" -> arc = ArcReq("add", first, archives)
-            "info" -> arc = ArcReq("info", first)
+            "info" -> arc = ArcReq(if (first.extension.lowercase() in setOf("apk", "xapk", "apks", "apkm")) "apk" else "info", first)
             "pick" -> {
                 pendingArchivePick = ArcReq("destination", first, archives, deletePolicy)
                 archiveFolderPicker.launch(Unit)
