@@ -839,6 +839,8 @@ internal object CdArt {
     val fallback: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** The soft coloured blotches that stand for a cover that is not in yet (small). */
     val blots = java.util.concurrent.ConcurrentHashMap<String, androidx.compose.ui.graphics.ImageBitmap>()
+
+    init { com.umutk.pulse.features.MemCaches.onTrim { cache.clear(); disc.clear(); names.clear(); blots.clear(); fallback.clear() } }
 }
 
 /** A small placeholder cover: a colour taken from the name, darker at the bottom, with a pale blotch in it. No text, so it is cheap and never reads as a wrong name. */

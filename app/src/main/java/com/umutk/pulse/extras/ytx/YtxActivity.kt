@@ -307,8 +307,24 @@ class YtxActivity : ComponentActivity() {
         intentHandler?.invoke(intent)
     }
 
+    /** A video is on screen: the panel is not held at its highest rate (the system picks what suits the video), unless the setting says otherwise. */
+    private var videoOnScreen = false
+    internal fun videoPlaying(on: Boolean) {
+        videoOnScreen = on
+        setHighestRefreshRate()
+    }
+
     private fun setHighestRefreshRate() {
         runCatching {
+            if (videoOnScreen && PlayerExtras.calmRefresh) {
+                val lp = window.attributes
+                if (lp.preferredDisplayModeId != 0 || lp.preferredRefreshRate != 0f) {
+                    lp.preferredDisplayModeId = 0
+                    lp.preferredRefreshRate = 0f
+                    window.attributes = lp
+                }
+                return
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 val disp = display ?: return
                 val currentMode = disp.mode
@@ -425,10 +441,11 @@ fun YtxTubeApp() {
     var shortsEntry by remember { mutableStateOf<VideoItem?>(null) }
     var openAllSubscriptions by remember { mutableStateOf(false) }
     var openHistory by remember { mutableStateOf(false) }
+    var openLocalSubs by remember { mutableStateOf(false) }
     var openSearch by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(Tab.Home) }
     LaunchedEffect(YtxEntry.backHome) {
-        if (YtxEntry.backHome > 0 && !player.expanded) { tab = Tab.Home; openPlaylist = null; openChannel = null; openSearch = false; openSettings = false; openAllSubscriptions = false }
+        if (YtxEntry.backHome > 0 && !player.expanded) { tab = Tab.Home; openPlaylist = null; openChannel = null; openSearch = false; openSettings = false; openAllSubscriptions = false; openLocalSubs = false }
         // back from the recent apps after a while: a home page left with only a few videos (or an error) loads again by itself
         if (YtxEntry.backHome > 0 && (lib.home.videos.size < 6 || lib.home.error != null) && !lib.home.loading) lib.home.refresh()
     }
@@ -561,6 +578,10 @@ fun YtxTubeApp() {
     val isVideoPlaying = player.isPlaying && !player.isMusicMode
     val isShortsPlaying = (tab == Tab.Shorts || shortsEntry != null) && mainActivity?.shortsPlayerHolder?.isPlaying == true
 
+    val videoShowing = (player.isPlaying && !player.isMusicMode) || tab == Tab.Shorts || shortsEntry != null
+    LaunchedEffect(videoShowing, PlayerExtras.calmRefresh) { mainActivity?.videoPlaying(videoShowing) }
+    LaunchedEffect(Unit) { NewVideoNotify.sync(appContext) }
+
     val hdrOpen = tab == Tab.Shorts || shortsEntry != null || (playerOpen && !player.isMusicMode && player.details?.quality?.contains("HDR") == true)
     LaunchedEffect(hdrOpen) { mainActivity?.setHdrOutput(hdrOpen) }
 
@@ -686,7 +707,8 @@ fun YtxTubeApp() {
     BackHandler(enabled = !player.expanded && openSettings) { openSettings = false }
     BackHandler(enabled = !player.expanded && openAllSubscriptions && openChannel == null) { openAllSubscriptions = false }
     BackHandler(enabled = !player.expanded && openHistory && openChannel == null) { openHistory = false }
-    BackHandler(enabled = !player.expanded && tab != Tab.Home && openPlaylist == null && openChannel == null && !openAllSubscriptions) {
+    BackHandler(enabled = !player.expanded && openLocalSubs && openChannel == null) { openLocalSubs = false }
+    BackHandler(enabled = !player.expanded && tab != Tab.Home && openPlaylist == null && openChannel == null && !openAllSubscriptions && !openLocalSubs) {
         if (tab == Tab.Shorts && isShortsPlaying && pip.supported) {
             val entered = pip.enter(9f / 16f)
             if (!entered) tab = Tab.Home
@@ -707,7 +729,7 @@ fun YtxTubeApp() {
     }
     BackHandler(enabled = updateState.visible) { updateState.dismiss() }
 
-    val canHandleRootBack = !player.expanded && !openSettings && !openAllSubscriptions && !openHistory &&
+    val canHandleRootBack = !player.expanded && !openSettings && !openAllSubscriptions && !openHistory && !openLocalSubs &&
         tab == Tab.Home && openPlaylist == null && openChannel == null &&
         !openSearch && !signingIn && !showFullscreen && shortsEntry == null && !updateState.visible
     BackHandler(enabled = canHandleRootBack) {
@@ -878,6 +900,7 @@ fun YtxTubeApp() {
                     },
                     onOpenAllSubscriptions = { openAllSubscriptions = true },
                     onOpenHistory = { openHistory = true },
+                    onOpenLocalSubs = { openLocalSubs = true },
                     onSearch = { openSearch = true },
                     onSignIn = { requestSignIn() }, onAccount = { openSettings = true },
                     scrollToTop = scrollToTop[Tab.Library] ?: 0,
@@ -928,6 +951,15 @@ fun YtxTubeApp() {
             exit = if (reduced) fadeOut(snap()) else slideOutHorizontally(tween(300, easing = Motion.Emphasized)) { it } + fadeOut(tween(220)),
         ) {
             HistoryScreen(lib, contentPadding, onBack = { openHistory = false }, onOpen = { openHistory = false; player.open(it) })
+        }
+
+
+        AnimatedVisibility(
+            visible = openLocalSubs,
+            enter = if (reduced) fadeIn(snap()) else slideInHorizontally(tween(340, easing = Motion.Emphasized)) { it } + fadeIn(tween(120)),
+            exit = if (reduced) fadeOut(snap()) else slideOutHorizontally(tween(300, easing = Motion.Emphasized)) { it } + fadeOut(tween(220)),
+        ) {
+            LocalSubsScreen(lib, contentPadding, onBack = { openLocalSubs = false }, onOpen = player::open)
         }
 
 
@@ -1117,11 +1149,13 @@ fun YtxTubeApp() {
                 selected == tab && openChannel != null -> openChannel = null
                 selected == tab && openPlaylist != null -> openPlaylist = null
                 selected == tab && openAllSubscriptions -> openAllSubscriptions = false
+                selected == tab && openLocalSubs -> openLocalSubs = false
                 selected == tab -> scrollToTop[selected] = (scrollToTop[selected] ?: 0) + 1
                 else -> {
                     openPlaylist = null
                     openChannel = null
                     openAllSubscriptions = false
+                    openLocalSubs = false
                     openSearch = false
                     tab = selected
                 }

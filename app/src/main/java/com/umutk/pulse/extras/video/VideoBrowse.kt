@@ -338,7 +338,7 @@ fun VideoHub(onBack: () -> Unit) {
         }
         // the Link page: an address played in the player (a page of a video site opens to its stream)
         else if (tab == "link") Box(Modifier.weight(1f)) {
-            LinkTab(sk, prefs) { u, title -> play = Play(listOf(VideoItem(u, title, 0, if (YtVideo.isYt(u)) "YouTube" else "")), 0) }
+            LinkTab(sk, prefs, { l, i -> play = Play(l, i) }) { u, title -> play = Play(listOf(VideoItem(u, title, 0, if (YtVideo.isYt(u)) "YouTube" else "")), 0) }
         }
         else if (!granted) {
             Column(Modifier.weight(1f).fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {

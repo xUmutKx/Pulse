@@ -179,7 +179,7 @@ private class ShortsFeedState(
             if (page != null && page.videos.isNotEmpty()) {
                 val fresh = page.videos.filter { it.id !in seen }
                 val list = if (fresh.isNotEmpty()) fresh else page.videos
-                videos = list
+                videos = list.filterNot(BlockWords::hides)
                 seen += list.map { it.id }
                 next = page.next ?: token
                 loaded = true
@@ -194,7 +194,7 @@ private class ShortsFeedState(
     private fun merge(page: List<VideoItem>): List<VideoItem> {
         val merged = LinkedHashMap<String, VideoItem>()
         seed?.let { merged[it.id] = it }
-        page.forEach { merged.putIfAbsent(it.id, it) }
+        page.filterNot(BlockWords::hides).forEach { merged.putIfAbsent(it.id, it) }
         return merged.values.toList()
     }
 
@@ -206,7 +206,7 @@ private class ShortsFeedState(
             runCatching { InnerTube.shorts(token, seen) }
                 .onSuccess { page ->
                     val known = videos.mapTo(HashSet()) { it.id }
-                    val newItems = page.videos.filter { known.add(it.id) }
+                    val newItems = page.videos.filter { known.add(it.id) && !BlockWords.hides(it) }
                     if (newItems.isNotEmpty()) {
                         videos = videos + newItems
                         seen += newItems.map { it.id }

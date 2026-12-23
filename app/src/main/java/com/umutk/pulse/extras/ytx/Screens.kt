@@ -639,6 +639,7 @@ fun LibraryScreen(
     onOpenChannel: (String) -> Unit = {},
     onOpenAllSubscriptions: () -> Unit = {},
     onOpenHistory: () -> Unit = {},
+    onOpenLocalSubs: () -> Unit = {},
     onSearch: () -> Unit,
     onSignIn: () -> Unit,
     onAccount: () -> Unit,
@@ -670,6 +671,7 @@ fun LibraryScreen(
             topPadding = top,
         ) {
         LazyColumn(state = rememberScrollToTop(scrollToTop), contentPadding = contentPadding.withTop(top)) {
+            if (LocalSubs.enabled) item(key = "localSubs") { LocalSubsRow(onOpenLocalSubs) }
             if (!signedIn) {
                 if (lib.history.videos.isNotEmpty()) {
                     item(key = "historyTitleLocal") {
@@ -797,7 +799,7 @@ private fun HistoryCard(video: VideoItem, onClick: () -> Unit) {
             DurationPill(video.durationSec, Modifier.align(Alignment.BottomEnd).padding(6.dp), small = true)
         }
         Spacer(Modifier.height(7.dp))
-        Text(video.title, fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        Text(DeArrow.title(video.id, video.title), fontSize = 13.sp, fontWeight = FontWeight.Bold, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -822,7 +824,7 @@ private fun PlaylistTile(playlist: PlaylistRef, modifier: Modifier, onClick: () 
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         if (playlist.thumbnail != null) {
-            Thumbnail(playlist.thumbnail, Modifier.size(width = 72.dp, height = 44.dp), radius = 12)
+            Thumbnail(playlist.thumbnail, Modifier.size(width = 72.dp, height = 44.dp), radius = 12, dearrow = false)
         } else {
             Box(Modifier.size(52.dp).clip(CookieShape).background(tone), contentAlignment = Alignment.Center) {
                 Icon(icon, null, tint = contentColorFor(tone))
@@ -1004,7 +1006,7 @@ class SearchState(private val scope: CoroutineScope) {
                 .onSuccess { playlists = it; generation++ }
                 .onFailure { error = YouTube.friendlyError(it) }
             else runCatching { YouTube.searchWithHint(q) }
-                .onSuccess { results = it.first; hint = it.second; generation++ }
+                .onSuccess { results = it.first.filterNot(BlockWords::hides); hint = it.second; generation++ }
                 .onFailure { error = YouTube.friendlyError(it) }
             loading = false
         }

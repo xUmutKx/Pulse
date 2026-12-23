@@ -70,12 +70,13 @@ private tailrec fun activityName(c: Context?): String? = when (c) { is android.a
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun CacheCleanerContent(onBack: () -> Unit) {
+private fun CacheCleanerContent(onBack: () -> Unit, startTab: Int) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val ink = T.text; val sub = T.sub
     val tabs = listOf(tr("Apps", "Uygulamalar"), tr("Leftovers", "Artıklar"), tr("System", "Sistem"))
-    var tab by remember { mutableStateOf(0) }
+    var tab by remember { mutableStateOf(startTab) }
+    var never by remember { mutableStateOf(false) }
     var data by remember { mutableStateOf<List<List<CleanRow>?>>(listOf(null, null, null)) }
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var confirm by remember { mutableStateOf(false) }
@@ -180,12 +181,14 @@ private fun CacheCleanerContent(onBack: () -> Unit) {
                 withContext(Dispatchers.IO) { runCatching { CleanerRules.delete(ctx, f) } }
             }
             // the caches the system keeps for the apps (the part a folder delete cannot reach while an app holds it) are trimmed too
-            if (privileged && t == 0) withContext(Dispatchers.IO) { runCatching { Shell.run("pm trim-caches 999G") } }
+            // trimming empties every app's cache at once, so it is left out while anything is on the "never touch" list
+            val listedNever = StorageCare.never(ctx).isNotEmpty()
+            if (privileged && t == 0 && !listedNever) withContext(Dispatchers.IO) { runCatching { Shell.run("pm trim-caches 999G") } }
             progress = null; busy = false
             if (t == 0) before = listed
             else result = tr("Freed", "Boşaltılan") + " " + Guard.gb((withContext(Dispatchers.IO) { usable() } - free0).coerceAtLeast(0L))
             if (outOfReach.isNotEmpty()) {
-                if (everything && Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager() &&
+                if (everything && !listedNever && Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager() &&
                     runCatching { clearAll.launch(Intent(android.os.storage.StorageManager.ACTION_CLEAR_APP_CACHE)) }.isSuccess) return@launch
                 appByApp(outOfReach)
                 return@launch
@@ -198,6 +201,7 @@ private fun CacheCleanerContent(onBack: () -> Unit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) { PIcon("back", ink, 22.dp) }
             Text(tr("Cache cleaner", "Önbellek temizleyici"), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            Box(Modifier.size(40.dp).clickable { never = true }, contentAlignment = Alignment.Center) { PIcon("shield", ink, 20.dp) }
             Box(Modifier.size(40.dp).clickable(enabled = !busy) { result = ""; data = listOf(null, null, null); scan() }, contentAlignment = Alignment.Center) { PIcon("refresh", ink, 20.dp) }
         }
         FlowRow(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -250,6 +254,12 @@ private fun CacheCleanerContent(onBack: () -> Unit) {
                             Text(row.sub, color = sub, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
                         Text(Guard.gb(row.shownSize), color = ink, fontSize = 13.sp)
+                        // never touch this one again (an app's row, or the folders behind a system row)
+                        Box(Modifier.padding(start = 4.dp).size(36.dp).clickable(enabled = !busy) {
+                            if (row.pkg != null) StorageCare.addNever(ctx, "pkg:${row.pkg}") else row.items.forEach { StorageCare.addNever(ctx, it.path) }
+                            selected = selected - k
+                            data = data.map { rows -> rows?.filter { it.id != row.id } }
+                        }, contentAlignment = Alignment.Center) { PIcon("shield", sub, 18.dp) }
                         if (tab == 0 && row.pkg != null) Box(Modifier.padding(start = 4.dp).size(36.dp).clickable { waiting = emptyList(); openAppSettings(ctx, row.pkg) }, contentAlignment = Alignment.Center) { PIcon("settings", sub, 18.dp) }
                     }
                 }
@@ -257,6 +267,7 @@ private fun CacheCleanerContent(onBack: () -> Unit) {
         }
     }
 
+    if (never) NeverTouchDialog { never = false; result = ""; data = listOf(null, null, null); scan() }
     if (confirm) WinAlert(
         onDismissRequest = { confirm = false },
         title = { Text(tr("Clean", "Temizle")) },
@@ -268,6 +279,6 @@ private fun CacheCleanerContent(onBack: () -> Unit) {
 
 /** Cache cleaner page: the caches of the apps, the folders left by removed ones, and the system's junk. */
 @Composable
-fun CacheCleanerScreen(onBack: () -> Unit) {
-    CompositionLocalProvider(LocalContentColor provides T.text) { CacheCleanerContent(onBack) }
+fun CacheCleanerScreen(onBack: () -> Unit, startTab: Int = 0) {
+    CompositionLocalProvider(LocalContentColor provides T.text) { CacheCleanerContent(onBack, startTab) }
 }

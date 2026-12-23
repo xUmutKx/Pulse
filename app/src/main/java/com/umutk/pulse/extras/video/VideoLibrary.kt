@@ -135,9 +135,9 @@ fun renameVideo(ctx: Context, v: VideoItem, newName: String): Boolean = try {
 /** Drops the cached video thumbnails (the app went to the background); they are loaded again when needed. */
 internal fun trimVideoThumbs() { thumbs.evictAll() }
 
-// about 8 MB of thumbnails, by bytes
+// about 8 MB of thumbnails by bytes, 3 MB on a phone with little memory (see videoThumb)
 private val thumbs = object : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
-    override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
+    override fun sizeOf(key: String, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
 }
 
 /** Thumbnail of a MediaStore video, loaded off the main thread; null while loading or when none exists. */
@@ -145,15 +145,18 @@ private val thumbs = object : LruCache<String, ImageBitmap>(8 * 1024 * 1024) {
 fun videoThumb(item: VideoItem): ImageBitmap? {
     val ctx = LocalContext.current
     val key = item.uri.toString()
+    val small = androidx.compose.runtime.remember { smallPhone(ctx, VideoPrefs(ctx)).also { thumbs.resize((if (it) 3 else 8) * 1024 * 1024) } }
     // a list row is reused for another video when the list changes: the picture is kept together with the address it was made for, so a row never shows the one of the video it had before
     val loaded by produceState<Pair<String, ImageBitmap?>>(key to thumbs.get(key), key) {
         val have = thumbs.get(key)
         if (have != null) { value = key to have; return@produceState }
         value = key to withContext(Dispatchers.IO) {
             val sys = if (android.os.Build.VERSION.SDK_INT < 29 || item.uri.scheme == "file") null
-                else runCatching { ctx.contentResolver.loadThumbnail(item.uri, Size(320, 180), null).asImageBitmap() }.getOrNull()
+                else runCatching { ctx.contentResolver.loadThumbnail(item.uri, if (small) Size(200, 112) else Size(320, 180), null).asImageBitmap() }.getOrNull()
             // the system picture is often black (a fade-in first frame) or missing: then a frame from the middle of this video
-            if (sys != null && !isDark(sys)) sys else middleFrame(ctx, item.uri) ?: sys
+            val made = if (sys != null && !isDark(sys)) sys else middleFrame(ctx, item.uri, small) ?: sys
+            // two bytes a pixel instead of four
+            if (small && made != null) made.asAndroidBitmap().copy(android.graphics.Bitmap.Config.RGB_565, false)?.asImageBitmap() ?: made else made
         }?.also { thumbs.put(key, it) }
     }
     return if (loaded.first == key) loaded.second else thumbs.get(key)
@@ -171,12 +174,12 @@ private fun isDark(b: ImageBitmap): Boolean {
 }
 
 /** A frame at 30% of the video, read by the retriever (works for files the media index does not know). */
-private fun middleFrame(ctx: Context, u: Uri): ImageBitmap? {
+private fun middleFrame(ctx: Context, u: Uri, small: Boolean): ImageBitmap? {
     val r = android.media.MediaMetadataRetriever()
     return try {
         r.setDataSource(ctx, u)
         val ms = (r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L)
-        r.getScaledFrameAtTime(ms * 300, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)?.asImageBitmap()
+        r.getScaledFrameAtTime(ms * 300, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC, if (small) 200 else 320, if (small) 112 else 180)?.asImageBitmap()
     } catch (e: Exception) { null } finally { runCatching { r.release() } }
 }
 
@@ -476,6 +479,23 @@ class VideoPrefs(ctx: Context) {
     var hdrOut by bool(g, "hdr_out", false)
     var brightFixed by bool(g, "bright_fixed", false)
     var brightLevel by int(g, "bright_level", 60)
+
+    // extra player features, each can be switched off
+    var abOn by bool(g, "ab_on", true)
+    var audioDelayOn by bool(g, "audio_delay_on", true)
+    /** sound later (+) or earlier (-) than the picture, ms */
+    var audioDelayMs by int(g, "audio_delay_ms", 0)
+    var dualSubs by bool(g, "dual_subs", true)
+    /** .ass / .ssa subtitles drawn with their own styling */
+    var assStyled by bool(g, "ass_styled", true)
+    /** night mode: 0 off, 1 light, 2 strong */
+    var night by int(g, "night", 0)
+    var netServers by bool(g, "net_servers", true)
+    var tvSend by bool(g, "tv_send", true)
+    /** small buffer and small thumbnails: 0 by the phone's memory, 1 on, 2 off */
+    var lowMemMode by int(g, "low_mem", 0)
+    /** lighter playback while the phone is hot or saves battery */
+    var ecoOn by bool(g, "eco_on", true)
 
     // privacy
     var incognito by bool(g, "incognito", false)

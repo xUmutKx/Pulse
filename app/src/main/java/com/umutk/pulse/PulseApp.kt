@@ -3,6 +3,8 @@ package com.umutk.pulse
 import android.app.Application
 import android.content.ComponentCallbacks2
 import com.umutk.pulse.extras.lyrics.LyricsMigrate
+import com.umutk.pulse.features.Lean
+import com.umutk.pulse.features.MemCaches
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -24,11 +26,13 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
     override fun newImageLoader(): coil.ImageLoader {
         val proc = runCatching { procName() }.getOrDefault(packageName).substringAfter(':', "main")
         loaderMade = true
+        // each process has a folder of its own: the ones that show few pictures get a small one
+        val diskMb = if (!Lean.on(this, Lean.SMALLCACHE)) 300L else if (proc == "main" || proc == "ytx" || proc == "music") 150L else 48L
         return coil.ImageLoader.Builder(this)
             .respectCacheHeaders(false)
             // 10% of the process's memory class (it was 15% of the large heap, about 75 MB in every process); emptied when no Pulse screen is in front (onTrimMemory)
             .memoryCache { coil.memory.MemoryCache.Builder(this).maxSizePercent(0.10).build() }
-            .diskCache { coil.disk.DiskCache.Builder().directory(cacheDir.resolve("images_$proc")).maxSizeBytes(300L * 1024 * 1024).build() }
+            .diskCache { coil.disk.DiskCache.Builder().directory(cacheDir.resolve("images_$proc")).maxSizeBytes(diskMb * 1024 * 1024).build() }
             .crossfade(true)
             .build()
     }
@@ -69,6 +73,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         })
         // a screen angle held from the quick tile is held again after the process restarts (main process only: one overlay)
         if (procName() == packageName) { runCatching { com.umutk.pulse.features.RotationHold.restore(this) }; com.umutk.pulse.features.StartupQueue.later("dirsizes") { com.umutk.pulse.features.ExDirSizes.warmIfOld(this) } }
+        // a process of an extra app that nothing uses ends by itself (features/Lean.kt)
+        com.umutk.pulse.features.IdleExit.install(this, runCatching { procName() }.getOrDefault(packageName))
         // the decorative fonts fetched on first use are kept here (BundledFonts.kt)
         OnDemandFonts.dir = java.io.File(filesDir, "fonts")
         // the keyboard's "Block Circle to Search" left the phone's search off (the app was stopped while the keyboard was up): it goes back now
@@ -100,6 +106,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         }
         // a crash is written to Download/Pulse/crash.txt, so it can be read on the phone
         CrashSaver.install(this)
+        // the daily sweep of Pulse's temporary files and the low-space check (in the main and Files processes, well after start)
+        runCatching { com.umutk.pulse.features.StorageCare.startup(this) }
         if (procName() == packageName) com.umutk.pulse.features.StartupQueue.laterOnce("one-listener") { ListenerAccess.moveOver(this) }
         // Termux and the other tools are shown again at every start of Pulse (after a reboot too, once the shell is up): they are never hidden
         if (procName() == packageName) com.umutk.pulse.features.StartupQueue.laterOnce("unhide") { com.umutk.pulse.extras.gamehub.unhideTools(this, wait = true) }
@@ -190,6 +198,17 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
+        // memory runs low while Pulse is still in front: the pictures shrink, or all go on a phone with little memory or when it is critical
+        if ((level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW || level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL) && Lean.on(this, Lean.LOWMEM)) {
+            val all = level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || MemCaches.lowRam(this)
+            MemCaches.trim(half = !all)
+            if (all) {
+                if (loaderMade) runCatching { coil.Coil.imageLoader(this).memoryCache?.clear() }
+                com.umutk.pulse.extras.music.trimArtCache()
+                com.umutk.pulse.extras.video.trimVideoThumbs()
+                com.umutk.pulse.features.Thumbs.trim()
+            }
+        }
         if (level >= ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN) {
             main.removeCallbacks(restAi); main.postDelayed(restAi, 120_000L)
             // the pictures held in memory go when the screens go (they come back from the disk cache); only where a loader was made, so none is made here
@@ -197,10 +216,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             com.umutk.pulse.extras.music.trimArtCache()
             com.umutk.pulse.extras.video.trimVideoThumbs()
             com.umutk.pulse.features.Thumbs.trim()
-            com.umutk.pulse.features.FilePreviews.trim()
-            com.umutk.pulse.features.WallThumbs.trim()
-            ImgThumbs.trim()
-            MsgPics.cache.evictAll()
+            // every other picture cache has put itself on this list (FilePreviews, WallThumbs, MsgPics, ImgThumbs, ...)
+            MemCaches.trim(half = false)
         }
     }
 }

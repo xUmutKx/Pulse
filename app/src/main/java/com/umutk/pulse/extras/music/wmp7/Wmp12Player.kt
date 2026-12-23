@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music.wmp7
 
+import com.umutk.pulse.extras.music.songClick
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -213,6 +214,10 @@ private fun NowPlaying(
                         com.umutk.pulse.PIcon("document", if (showLyrics) acc() else W_TEXT, 14.dp)
                         Text(tr("Lyrics", "Sözler"), color = if (showLyrics) acc() else W_TEXT, fontSize = 12.sp, fontWeight = if (showLyrics) FontWeight.SemiBold else FontWeight.Normal, modifier = Modifier.padding(start = 5.dp))
                     }
+                    if (track != null) Row(Modifier.clickable { com.umutk.pulse.extras.music.SongMenus.open(track) }, verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PIcon("more", W_TEXT, 14.dp)
+                        Text(tr("Song", "Şarkı"), color = W_TEXT, fontSize = 12.sp, modifier = Modifier.padding(start = 5.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
@@ -251,7 +256,7 @@ private fun QueueList(queue: List<Track>, current: Int, onPick: (Int) -> Unit, m
     LazyColumn(modifier, state = st) {
         itemsIndexed(queue) { i, t ->
             val on = i == current
-            Row(Modifier.fillMaxWidth().background(if (on) acc().copy(alpha = .20f) else Color.Transparent).clickable { onPick(i) }.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(if (on) acc().copy(alpha = .20f) else Color.Transparent).songClick(t) { onPick(i) }.padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(t.displayName(), color = if (on) acc() else W_TEXT, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 if (t.durationSec > 0) Text(len(t.durationSec), color = W_SUB, fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp))
             }
@@ -355,7 +360,7 @@ private fun WmpLibrary(
                                 Column(Modifier.weight(1f)) {
                                     tracks.forEachIndexed { i, t ->
                                         val on = t.path == curPath
-                                        Row(Modifier.fillMaxWidth().background(if (on) acc().copy(alpha = .20f) else Color.Transparent).clickable { onPlay(flat, start + i) }.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Row(Modifier.fillMaxWidth().background(if (on) acc().copy(alpha = .20f) else Color.Transparent).songClick(t) { onPlay(flat, start + i) }.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                                             Text("${i + 1}", color = W_SUB, fontSize = 11.sp, modifier = Modifier.width(24.dp))
                                             Text(t.displayName(), color = if (on) acc() else Color.White, fontSize = 12.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                             if (roomy) Text(t.shownArtist(), color = W_SUB, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(100.dp).padding(horizontal = 4.dp))

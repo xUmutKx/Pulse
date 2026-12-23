@@ -143,6 +143,9 @@ internal fun TrackSheet(
                 }
                 Spacer(Modifier.height(12.dp))
                 Line()
+                IconRow("forward", tr("Play next", "Sıradaki olarak çal")) { close(); com.umutk.pulse.extras.music.MusicPlayerEngine.get(ctx).playNext(track) }
+                // repeat a part, bookmarks, split into songs, ringtone, TV
+                IconRow("more", tr("Song menu", "Şarkı menüsü")) { close(); com.umutk.pulse.extras.music.SongMenus.open(track) }
                 SheetRow(Icons.Rounded.Delete, tr("Delete", "Sil")) { pane = "delete" }
                 SheetRow(Icons.Rounded.Add, tr("Add to Playlist", "Çalma listesine ekle")) { pane = "playlist" }
                 // the song into Studio's SoundCraft (local files only)
@@ -166,8 +169,10 @@ internal fun TrackSheet(
                     }
                     // songs of the same kind after this one (YouTube Music's radio of it), and the song sent on
                     add(Tile(Icons.Rounded.Shuffle, tr("Similar", "Benzerleri")) {
-                        close(); com.umutk.pulse.extras.music.OnlineMusic.startSimilar(ctx, track.path, track.title ?: track.path.substringAfterLast('/').substringBeforeLast('.'), track.artist.orEmpty())
-                        Toast.makeText(ctx, tr("Similar songs come next", "Sıradakiler benzer şarkılar"), Toast.LENGTH_SHORT).show()
+                        val app = ctx.applicationContext
+                        close(); com.umutk.pulse.extras.music.OnlineMusic.startSimilar(ctx, track.path, track.title ?: track.path.substringAfterLast('/').substringBeforeLast('.'), track.artist.orEmpty()) { ok ->
+                            Toast.makeText(app, if (ok) tr("Similar songs come next", "Sıradakiler benzer şarkılar") else tr("No similar song found", "Benzer şarkı bulunamadı"), Toast.LENGTH_SHORT).show()
+                        }
                     })
                     add(Tile(Icons.Rounded.Share, tr("Share", "Paylaş")) {
                         close()
@@ -177,7 +182,7 @@ internal fun TrackSheet(
                         send?.let { runCatching { ctx.startActivity(android.content.Intent.createChooser(it, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                     })
                     add(Tile(Icons.Rounded.Mic, tr("Artist", "Sanatçı")) { val v = groupKey(track, 1); if (v.isNullOrBlank()) pane = "artist" else { close(); com.umutk.pulse.extras.music.MusicNav.artist = v } })
-                    add(Tile(Icons.Rounded.Album, tr("Album", "Albüm")) { val v = groupKey(track, 0); if (v.isNullOrBlank()) pane = "album" else { close(); com.umutk.pulse.extras.music.MusicNav.album = v } })
+                    add(Tile(Icons.Rounded.Album, tr("Album", "Albüm")) { val v = groupKey(com.umutk.pulse.extras.music.AlbumIndex.full(track), 0); if (v.isNullOrBlank()) pane = "album" else { close(); com.umutk.pulse.extras.music.MusicNav.album = v } })
                     if (!online) add(Tile(Icons.Rounded.Folder, tr("Folder", "Klasör")) { pane = "folder" })
                     add(Tile(Icons.Rounded.LibraryMusic, tr("Genre", "Tür")) { val v = groupKey(track, 2); if (v.isNullOrBlank()) pane = "genre" else { close(); com.umutk.pulse.extras.music.MusicNav.genre = v } })
                 }
@@ -265,7 +270,7 @@ internal fun TrackSheet(
         "artist", "album", "genre", "folder" -> {
             val group = when (pane) {
                 "artist" -> track.artistTag()?.let { v -> library.filter { it.artistTag() == v } }
-                "album" -> track.album?.let { v -> library.filter { it.album == v } }
+                "album" -> com.umutk.pulse.extras.music.AlbumIndex.label(com.umutk.pulse.extras.music.AlbumIndex.full(track))?.let { v -> library.filter { com.umutk.pulse.extras.music.AlbumIndex.label(it) == v }.sortedWith(com.umutk.pulse.extras.music.AlbumIndex.order) }
                 "genre" -> track.genre?.let { v -> library.filter { it.genre == v } }
                 else -> File(track.path).parent?.let { p -> library.filter { File(it.path).parent == p } }
             }.orEmpty()
@@ -303,6 +308,15 @@ private fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(SheetLi
 private fun SheetRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
+@Composable
+private fun IconRow(icon: String, label: String, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+        com.umutk.pulse.PIcon(icon, Color.White, 22.dp)
         Spacer(Modifier.width(16.dp))
         Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
     }

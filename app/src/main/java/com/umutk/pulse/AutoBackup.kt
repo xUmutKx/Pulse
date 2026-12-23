@@ -13,13 +13,10 @@ import java.util.Locale
 
 /**
  * A copy of the data every week without asking (on by default): two zips in Download/Pulse backup, one of the app (DataBackup) and one of the keyboard (KeyboardBackup),
- * the last [KEEP] of each (about a month). They live outside the app's own folders, so they stay when the app is removed and installed again.
+ * the newest [keep] of each (the user picks how many). They live outside the app's own folders, so they stay when the app is removed and installed again.
  * On/off and the time of the last run are plain marker files in filesDir, so every process (Pulse, the keyboard, the extra apps) sees the same.
  */
 object AutoBackup {
-    /** The newest ones always stay (in case they are needed); the rest go once they are two weeks old. */
-    private const val KEEP = 2
-    private const val MAX_AGE = 14L * 24 * 60 * 60 * 1000
     private const val FOLDER = "Pulse/Backup"
     // once a week, on by default
     private const val WEEK = 6L * 24 * 3600_000L
@@ -30,6 +27,19 @@ object AutoBackup {
     fun enabled(c: Context) = !off(c).exists()
     fun setEnabled(c: Context, on: Boolean) { if (on) off(c).delete() else off(c).writeText("1") }
     fun lastRun(c: Context): Long = stamp(c).takeIf { it.exists() }?.lastModified() ?: 0L
+
+    /** How many backups of each kind stay; a marker file like the others, so every process reads the same number. */
+    val KEEP_CHOICES = listOf(1, 2, 3, 5, 10)
+    private fun keepFile(c: Context) = File(c.filesDir, "autobackup.keep")
+    fun keep(c: Context): Int = runCatching { keepFile(c).readText().trim().toInt() }.getOrDefault(3).coerceIn(1, 50)
+    fun setKeep(c: Context, n: Int) { runCatching { keepFile(c).writeText(n.toString()) } }
+
+    /** Deletes the older backups now (after the number was lowered). Blocking. */
+    fun prune(c: Context) {
+        val n = keep(c)
+        // newest first; the app's and the keyboard's zips are counted apart
+        list(c).sortedByDescending { it.name }.groupBy { it.name.startsWith("pulse-keyboard-") }.values.forEach { l -> l.drop(n).forEach { delete(c, it) } }
+    }
 
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
     private const val RETRY = 24 * 3600_000L
@@ -44,23 +54,28 @@ object AutoBackup {
             val now = System.currentTimeMillis()
             val tried = File(c.filesDir, "autobackup.try")
             if (!enabled(c) || now - lastRun(c) < WEEK || now - tried.lastModified() < RETRY) return
+            // on battery it waits for the charger, but not past two missed weeks
+            if (!com.umutk.pulse.features.Lean.mayRunHeavy(c) && now - lastRun(c) < 3 * WEEK) return
             // not on a nearly full phone
             if (c.filesDir.usableSpace < 2L shl 30) return
-            runCatching { tried.writeText("1") }
-            run(c)
+            // another heavy job runs: asked again at the next closing
+            com.umutk.pulse.features.HeavyGate.tryRun(c) {
+                runCatching { tried.writeText("1") }
+                run(c)
+            }
         } finally { busy.set(false) }
     }
 
     /** Writes both zips now; returns true when at least the app zip was saved. */
     fun run(c: Context): Boolean {
         val day = SimpleDateFormat("yyyy-MM-dd-HHmm", Locale.US).format(Date())
-        val app = runCatching { save(c, "pulse-$day.zip", "pulse-") { DataBackup.export(c, it) } }.getOrDefault(false)
-        runCatching { save(c, "pulse-keyboard-$day.zip", "pulse-keyboard-") { com.umutk.pulse.extras.keyboard.KeyboardBackup.write(c, it) } }
+        val app = runCatching { save(c, "pulse-$day.zip") { DataBackup.export(c, it, auto = true) } }.getOrDefault(false)
+        runCatching { save(c, "pulse-keyboard-$day.zip") { com.umutk.pulse.extras.keyboard.KeyboardBackup.write(c, it) } }
         if (app) runCatching { stamp(c).apply { writeText(day) }.setLastModified(System.currentTimeMillis()) }
         return app
     }
 
-    private fun save(c: Context, name: String, prefix: String, write: (OutputStream) -> Unit): Boolean {
+    private fun save(c: Context, name: String, write: (OutputStream) -> Unit): Boolean {
         val ok: Boolean
         if (Build.VERSION.SDK_INT >= 29) {
             val rel = Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER
@@ -72,29 +87,13 @@ object AutoBackup {
             ok = runCatching { c.contentResolver.openOutputStream(uri)?.use { write(it) } != null }.getOrDefault(false)
             if (!ok) { runCatching { c.contentResolver.delete(uri, null, null) }; return false }
             // only the newest few stay (the ones this install can see)
-            runCatching {
-                val old = ArrayList<Pair<String, android.net.Uri>>()
-                val ages = HashMap<String, Long>()
-                c.contentResolver.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.DISPLAY_NAME, MediaStore.MediaColumns.DATE_ADDED),
-                    "${MediaStore.MediaColumns.RELATIVE_PATH} LIKE ? AND ${MediaStore.MediaColumns.DISPLAY_NAME} LIKE ?", arrayOf("$rel%", "$prefix%"), null)?.use { q ->
-                    while (q.moveToNext()) {
-                        val n = q.getString(1)
-                        // "pulse-" must not pick up the keyboard zips
-                        if (prefix == "pulse-" && n.startsWith("pulse-keyboard-")) continue
-                        old += n to android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, q.getLong(0))
-                        ages[n] = q.getLong(2) * 1000L
-                    }
-                }
-                val now = System.currentTimeMillis()
-                old.sortedByDescending { it.first }.drop(KEEP).filter { now - (ages[it.first] ?: now) > MAX_AGE }.forEach { runCatching { c.contentResolver.delete(it.second, null, null) } }
-            }
+            runCatching { prune(c) }
             return true
         }
         val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER).apply { mkdirs() }
         if (!dir.isDirectory) return false
         ok = File(dir, name).outputStream().use { write(it); true }
-        dir.listFiles { f -> f.name.startsWith(prefix) && (prefix != "pulse-" || !f.name.startsWith("pulse-keyboard-")) }
-            ?.sortedByDescending { it.name }?.drop(KEEP)?.filter { System.currentTimeMillis() - it.lastModified() > MAX_AGE }?.forEach { it.delete() }
+        runCatching { prune(c) }
         return ok
     }
 

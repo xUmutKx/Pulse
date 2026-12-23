@@ -483,9 +483,9 @@ object SeasonDl {
     private const val MIN_BYTES = 200L * 1_048_576L
 
     // 24 MB of pictures at most (a few big ones would fill a count-based cache)
-    private val posters = object : android.util.LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) {
+    private val posters = object : android.util.LruCache<String, android.graphics.Bitmap>(MemCaches.sized(24 * 1024 * 1024)) {
         override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
-    }
+    }.also { MemCaches.add(it) }
 
     /** The catalogue's small posters ("/poster/small/") are 100 pixels wide: the same picture in its 500 pixel size is asked for (what the Stremio apps show). */
     private fun sharp(url: String) = url.replace("/poster/small/", "/poster/medium/")

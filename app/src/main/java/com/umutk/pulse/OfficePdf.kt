@@ -292,18 +292,18 @@ class OfPdf(private val file: File) {
     }
     // the pages on screen, kept by bytes (a sixth of the app's memory, at most 96 MB): a page scrolled back to shows at once instead of
     // going white and being drawn again, which made scrolling up and down stutter. Display only: export and the dark copy render their own.
-    private val showCache = object : android.util.LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).coerceAtMost(96L * 1024 * 1024).toInt()) {
+    private val showCache = object : android.util.LruCache<String, Bitmap>(com.umutk.pulse.features.MemCaches.sized((Runtime.getRuntime().maxMemory() / 6).coerceAtMost(96L * 1024 * 1024).toInt())) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
+    }.also { com.umutk.pulse.features.MemCaches.add(it) }
     /** The page as shown ([dark]: the dark copy), from memory when it was drawn before at this width; null when it was not. */
     fun peek(i: Int, w: Int, dark: Boolean): Bitmap? = if (dark) darkCache.get("$i:$w") else showCache.get("$i:$w")
     fun renderShow(i: Int, w: Int): Bitmap? {
         val key = "$i:$w"; showCache.get(key)?.let { return it }
         return render(i, w)?.also { showCache.put(key, it) }
     }
-    private val darkCache = object : android.util.LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 10).coerceAtMost(48L * 1024 * 1024).toInt()) {
+    private val darkCache = object : android.util.LruCache<String, Bitmap>(com.umutk.pulse.features.MemCaches.sized((Runtime.getRuntime().maxMemory() / 10).coerceAtMost(48L * 1024 * 1024).toInt())) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
-    }
+    }.also { com.umutk.pulse.features.MemCaches.add(it) }
     /** Display-only dark copy of a page (never used for saving); cached per page and width. */
     fun renderDark(i: Int, w: Int): Bitmap? {
         val key = "$i:$w"; darkCache.get(key)?.let { return it }

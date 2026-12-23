@@ -1,6 +1,5 @@
 package com.umutk.pulse.features
 
-import android.os.Environment
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -88,11 +87,22 @@ object RecycleBin {
     /** Puts a trashed file back where it was; falls back to Downloads/Pulse/restored when that place is taken or gone. */
     fun restore(f: File): String {
         val was = map()[f.name]?.let { File(it) }
-        val target = if (was != null && !was.exists()) was else File(Environment.getDownloadCacheDirectory().parentFile ?: dir(), "restored/${f.name.substringAfter('-').substringAfter('-')}")
+        val name = f.name.substringAfter('-').substringAfter('-')
+        var target = was ?: File(com.umutk.pulse.PulseDirs.sub("restored"), name)
+        // the old place is taken (or unknown): Download/Pulse/restored, with a number when that name is taken there too
+        if (was == null || was.exists()) {
+            val d = com.umutk.pulse.PulseDirs.sub("restored")
+            val base = name.substringBeforeLast('.'); val ext = name.substringAfterLast('.', "").let { if (it.isEmpty() || base.isEmpty()) "" else ".$it" }
+            var n = 1
+            target = File(d, name)
+            while (target.exists()) { n++; target = File(d, if (ext.isEmpty()) "$name ($n)" else "$base ($n)$ext") }
+        }
         target.parentFile?.mkdirs()
-        val ok = f.renameTo(target)
+        var ok = f.renameTo(target)
+        // another card or drive: a rename cannot cross it, a copy can
+        if (!ok && !target.exists()) ok = runCatching { f.copyRecursively(target) }.getOrDefault(false).also { done -> if (done) f.deleteRecursively() else target.deleteRecursively() }
         if (ok) forget(f.name)
-        return if (ok) "Restored ${target.name}" else "Could not restore ${f.name}"
+        return if (ok) com.umutk.pulse.tr("Restored ${target.name}", "${target.name} geri yüklendi") else com.umutk.pulse.tr("Could not restore $name", "$name geri yüklenemedi")
     }
 
     /** Deletes a trashed file for good and drops its record. */

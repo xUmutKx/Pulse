@@ -36,8 +36,10 @@ object ArtistArt {
 
     /** Decoded pictures kept in memory: a row that scrolls away and back shows its picture at once instead of decoding it again. */
     private val memory = object : LinkedHashMap<String, ImageBitmap>(64, .75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean = size > 160
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?): Boolean = size > com.umutk.pulse.features.MemCaches.sized(160)
     }
+
+    init { com.umutk.pulse.features.MemCaches.onTrim { synchronized(memory) { memory.clear() } } }
 
     fun save(c: Context, name: String, bytes: ByteArray) {
         val f = file(c, name); f.parentFile?.mkdirs(); f.writeBytes(small(bytes))

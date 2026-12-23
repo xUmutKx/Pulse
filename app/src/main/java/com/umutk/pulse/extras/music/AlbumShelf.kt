@@ -45,13 +45,13 @@ import com.umutk.pulse.tr
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** One album of the library: its songs in track order (the order they were found) and the song whose cover stands for it. */
+/** One album of the library: its songs in disc and track order and the song whose cover stands for it. */
 private class ShelfAlbum(val key: String, val title: String, val artist: String, val tracks: List<Track>)
 
 private fun shelfAlbums(library: List<Track>): List<ShelfAlbum> =
     library.filter { !it.album.isNullOrBlank() }
-        .groupBy { if (it.albumId >= 0) "id:" + it.albumId else (it.album.orEmpty().lowercase() + "|" + it.artist.orEmpty().lowercase()) }
-        .map { (k, ts) -> ShelfAlbum(k, ts.first().album.orEmpty(), ts.mapNotNull { it.artist }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty(), ts) }
+        .groupBy { AlbumIndex.key(it) ?: (it.album.orEmpty().lowercase() + "|" + it.artist.orEmpty().lowercase()) }
+        .map { (k, ts) -> ShelfAlbum(k, ts.first().album.orEmpty(), ts.mapNotNull { it.artist }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key.orEmpty(), ts.sortedWith(AlbumIndex.order)) }
         .sortedBy { it.title.lowercase() }
 
 /**

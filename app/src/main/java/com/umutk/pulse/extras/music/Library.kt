@@ -40,7 +40,7 @@ object MusicLibrary {
         val gone = paths.toSet()
         _tracks.value = _tracks.value.filter { it.path !in gone }
         runCatching { cacheFile(app).writeText(_tracks.value.joinToString("\n") { t ->
-            listOf(t.path, t.title.orEmpty(), t.durationSec, t.artist.orEmpty(), t.album.orEmpty(), t.albumId, t.genre.orEmpty(), t.year, t.composer.orEmpty(), t.dateAdded).joinToString("\t") { it.toString().replace('\t', ' ').replace('\n', ' ') }
+            listOf(t.path, t.title.orEmpty(), t.durationSec, t.artist.orEmpty(), t.album.orEmpty(), t.albumId, t.genre.orEmpty(), t.year, t.composer.orEmpty(), t.dateAdded, t.trackNo, t.discNo, t.albumArtist.orEmpty()).joinToString("\t") { it.toString().replace('\t', ' ').replace('\n', ' ') }
         }) }
     }
 
@@ -58,7 +58,7 @@ object MusicLibrary {
             // artist pictures saved before the size rule are scaled down once (the list shows them small anyway)
             warmScope.launch { runCatching { ArtistArt.shrinkStored(app) } }
             runCatching { cacheFile(app).writeText(list.joinToString("\n") { t ->
-                listOf(t.path, t.title.orEmpty(), t.durationSec, t.artist.orEmpty(), t.album.orEmpty(), t.albumId, t.genre.orEmpty(), t.year, t.composer.orEmpty(), t.dateAdded).joinToString("\t") { it.toString().replace('\t', ' ').replace('\n', ' ') }
+                listOf(t.path, t.title.orEmpty(), t.durationSec, t.artist.orEmpty(), t.album.orEmpty(), t.albumId, t.genre.orEmpty(), t.year, t.composer.orEmpty(), t.dateAdded, t.trackNo, t.discNo, t.albumArtist.orEmpty()).joinToString("\t") { it.toString().replace('\t', ' ').replace('\n', ' ') }
             }) }
         }
     }
@@ -67,7 +67,8 @@ object MusicLibrary {
         cacheFile(c).readLines().mapNotNull { l ->
             val f = l.split('\t')
             if (f.size < 6) null else Track(f[0], f[1].ifEmpty { null }, f[2].toIntOrNull() ?: -1, f[3].ifEmpty { null }, f[4].ifEmpty { null }, f[5].toLongOrNull() ?: -1,
-                f.getOrNull(6)?.ifEmpty { null }, f.getOrNull(7)?.toIntOrNull() ?: 0, f.getOrNull(8)?.ifEmpty { null }, f.getOrNull(9)?.toLongOrNull() ?: 0)
+                f.getOrNull(6)?.ifEmpty { null }, f.getOrNull(7)?.toIntOrNull() ?: 0, f.getOrNull(8)?.ifEmpty { null }, f.getOrNull(9)?.toLongOrNull() ?: 0,
+                f.getOrNull(10)?.toIntOrNull() ?: 0, f.getOrNull(11)?.toIntOrNull() ?: 0, f.getOrNull(12)?.ifEmpty { null })
         }
     }.getOrDefault(emptyList())
 
@@ -75,10 +76,12 @@ object MusicLibrary {
     private fun scan(c: Context): List<Track> {
         val out = ArrayList<Track>()
         val genreCol = if (Build.VERSION.SDK_INT >= 30) MediaStore.Audio.Media.GENRE else MediaStore.Audio.Media.TITLE
+        // the tags that keep albums together and in order (the disc, the number on it, the album's own artist) exist as columns from Android 11
+        val more = if (Build.VERSION.SDK_INT >= 30) arrayOf("cd_track_number", "disc_number", "album_artist") else emptyArray()
         val cols = arrayOf(
             MediaStore.Audio.Media._ID, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.TITLE,
             MediaStore.Audio.Media.DURATION, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.ALBUM_ID,
-            genreCol, MediaStore.Audio.Media.YEAR, MediaStore.Audio.Media.COMPOSER, MediaStore.Audio.Media.DATE_ADDED,
+            genreCol, MediaStore.Audio.Media.YEAR, MediaStore.Audio.Media.COMPOSER, MediaStore.Audio.Media.DATE_ADDED, MediaStore.Audio.Media.TRACK, *more,
         )
         val stale = ArrayList<Uri>()
         val minMs = MusicSettings.minSeconds(c) * 1000L
@@ -108,8 +111,15 @@ object MusicLibrary {
                     val album0 = fixTag(q.getString(5))
                     val folder = File(raw).parentFile?.name.orEmpty()
                     val album = album0?.takeUnless { a -> a.equals(folder, true) && a.trim().lowercase() in FOLDER_ALBUMS || a.trim().lowercase() in setOf("audio", "<unknown>") }
+                    // TRACK carries the disc in its thousands; "3/12" texts give the number where it is empty
+                    val packed = q.getInt(11)
+                    fun number(i: Int) = if (more.isEmpty()) 0 else q.getString(i)?.substringBefore('/')?.trim()?.toIntOrNull() ?: 0
+                    val trackNo = if (packed % 1000 > 0) packed % 1000 else number(12)
+                    val discNo = if (packed >= 1000) packed / 1000 else number(13)
+                    val albumArtist = if (more.isEmpty()) null else fixTag(q.getString(14))?.takeIf { it.isNotBlank() && it != "<unknown>" }
                     out += Track(path, fixTag(q.getString(2)), (q.getLong(3) / 1000).toInt(), artist, album, q.getLong(6),
-                        genre, q.getInt(8).takeIf { it > 0 } ?: 0, q.getString(9)?.takeIf { it.isNotBlank() && it != "<unknown>" }, q.getLong(10))
+                        genre, q.getInt(8).takeIf { it > 0 } ?: 0, q.getString(9)?.takeIf { it.isNotBlank() && it != "<unknown>" }, q.getLong(10),
+                        trackNo, discNo, albumArtist)
                 }
             }
         } catch (e: SecurityException) {
@@ -131,7 +141,8 @@ object MusicLibrary {
         return if (fixed != null && '\uFFFD' !in fixed && fixed.length < s.length) fixed else s
     }
 
-    fun byAlbum(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.album?.takeIf { a -> a.trim().lowercase() !in FOLDER_ALBUMS } ?: "?" }
+    /** Albums by their label (two albums of one name stay two), each in disc and track order. */
+    fun byAlbum(l: List<Track>): Map<String, List<Track>> = l.groupBy { AlbumIndex.label(it) ?: "?" }.mapValues { (k, v) -> if (k == "?") v else v.sortedWith(AlbumIndex.order) }
     fun byArtist(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.artist ?: "?" }
     fun byGenre(l: List<Track>): Map<String, List<Track>> = l.groupBy { it.genre ?: "?" }
     fun byYear(l: List<Track>): Map<String, List<Track>> = l.groupBy { if (it.year > 0) it.year.toString() else "?" }

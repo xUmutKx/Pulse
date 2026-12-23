@@ -116,7 +116,7 @@ object OnlineMusic {
     /** What each online stream address in the queue is: its song and YouTube id (the radio and the history need them). */
     private val byUrl = java.util.concurrent.ConcurrentHashMap<String, Pair<Hit, String>>()
     /** The song and the YouTube id of an online stream address of the queue, or null for a song of the phone. */
-    fun ofUrl(path: String): Pair<Hit, String>? = byUrl[path]
+    fun ofUrl(path: String): Pair<Hit, String>? = Chapters.real(path).let { byUrl[it] ?: OfflineCache.hit(it) }
     private var radioJob: kotlinx.coroutines.Job? = null
 
     private fun track(h: Hit, url: String, id: String): Track { OnlineArt.put(url, h.thumb); byUrl[url] = h to id; return Track(path = url, title = h.title, artist = h.artist) }
@@ -131,13 +131,15 @@ object OnlineMusic {
     private fun artistKey(a: String) = a.lowercase().substringBefore(",").substringBefore("&").substringBefore(" feat").trim()
 
     /** Adds the next songs of YouTube Music's radio for [seed] to the queue: none that was played lately or is queued, and no artist more than twice (as Flow's stations). */
-    private suspend fun addRadio(ctx: Context, engine: MusicPlayerEngine, seed: String, artistHint: String) {
+    private suspend fun addRadio(ctx: Context, engine: MusicPlayerEngine, seed: String, artistHint: String, next: Boolean = false) {
+        // [next]: the songs go right after the playing one instead of the end of the queue
+        var put = 0
         val played = OnlineHistory.all(ctx).take(60).map { it.id }.toSet()
         val state = engine.state.value
         val queue = state.queue
-        val queued = queue.mapNotNull { byUrl[it.path]?.second }.toMutableSet()
+        val queued = queue.mapNotNull { ofUrl(it.path)?.second }.toMutableSet()
         val counts = HashMap<String, Int>()
-        queue.forEach { t -> byUrl[t.path]?.first?.artist?.let { counts.merge(artistKey(it), 1, Int::plus) } }
+        queue.forEach { t -> ofUrl(t.path)?.first?.artist?.let { counts.merge(artistKey(it), 1, Int::plus) } }
         val all = com.umutk.pulse.extras.ytx.Neuro.rank(com.umutk.pulse.extras.ytx.MusicRadio.after(seed).filter { it.id !in played && it.id !in queued && !ListenLog.disliked(ctx, it.id, it.channel) })
         if (radioAnchors.isEmpty() && all.isNotEmpty()) { radioAnchors = (listOf(seed) + all.map { it.id }).distinct().take(8); usedAnchors.clear(); usedAnchors.add(seed) }
         val added = HashSet<String>()
@@ -155,10 +157,15 @@ object OnlineMusic {
                 if (artist.isNotEmpty()) c2.merge(artist, 1, Int::plus)
                 pick += hit to id
             }
-            val urls = kotlinx.coroutines.coroutineScope { pick.map { (_, id) -> async(Dispatchers.IO) { streamUrl(id) } }.map { it.await() } }
+            val urls = kotlinx.coroutines.coroutineScope { pick.map { (_, id) -> async(Dispatchers.IO) { kept(ctx, id) ?: streamUrl(id) } }.map { it.await() } }
             pick.forEachIndexed { i, (hit, id) ->
                 val url = urls[i] ?: return@forEachIndexed
-                withContext(Dispatchers.Main) { engine.addToQueue(track(hit, url, id)) }
+                withContext(Dispatchers.Main) {
+                    val t = track(hit, url, id)
+                    val p = engine.player
+                    if (next && p.mediaItemCount > 0) { val at = (p.currentMediaItemIndex + 1 + put).coerceAtMost(p.mediaItemCount); p.addMediaItem(at, engine.itemOf(t)); put++ }
+                    else engine.addToQueue(t)
+                }
                 added += id
                 queued += id
                 artistKey(hit.artist).takeIf { it.isNotEmpty() }?.let { counts.merge(it, 1, Int::plus) }
@@ -187,14 +194,14 @@ object OnlineMusic {
             var fetching = false
             // the queue is set on the main thread a moment after this starts: the state of the song before (a song of the phone) came first, and the radio stopped
             // at once, so one online song played and the player went back to the phone's songs. The radio waits for the first online song, then goes on while online songs play
-            engine.state.dropWhile { st -> st.current?.path?.let { !byUrl.containsKey(it) } ?: true }
-                .takeWhile { st -> st.current == null || byUrl.containsKey(st.current.path) }.collect { st ->
-                st.current?.path?.let { byUrl[it] }?.let { (hit, id) -> OnlineHistory.record(ctx, id, hit.title, hit.artist, hit.thumb) }
+            engine.state.dropWhile { st -> st.current?.path?.let { ofUrl(it) == null } ?: true }
+                .takeWhile { st -> st.current == null || ofUrl(st.current.path) != null }.collect { st ->
+                st.current?.path?.let { ofUrl(it) }?.let { (hit, id) -> OnlineHistory.record(ctx, id, hit.title, hit.artist, hit.thumb) }
                 val left = st.queue.size - st.index - 1
                 if (!fetching && st.queue.isNotEmpty() && left < 4) {
                     fetching = true
                     try {
-                        val last = st.queue.lastOrNull()?.path?.let { byUrl[it] }
+                        val last = st.queue.lastOrNull()?.path?.let { ofUrl(it) }
                         // the next anchor not used yet; with none left (or none known yet) the last queued song
                         val anchor = (if (radioAnchors.isEmpty()) null else radioAnchors.firstOrNull { it !in usedAnchors }?.also { usedAnchors.add(it) }) ?: last?.second ?: seedId
                         addRadio(ctx, engine, anchor, last?.first?.artist.orEmpty())
@@ -249,7 +256,8 @@ object OnlineMusic {
         loading.value = h.title.ifBlank { "…" }; failed.value = null
         val seedId = try { withContext(Dispatchers.IO) { idOf(ctx, h) } ?: idOf(ctx, h) } catch (e: Throwable) { null }
         if (seedId == null) { loading.value = null; failed.value = h.title; return false }
-        val first = streamUrlRetry(seedId)
+        // a song kept on the phone starts from there
+        val first = kept(ctx, seedId) ?: streamUrlRetry(seedId)
         if (first == null) { loading.value = null; failed.value = h.title; return false }
         val engine = MusicPlayerEngine.get(ctx)
         withContext(Dispatchers.Main) { engine.playQueue(listOf(track(h, first, seedId)), 0) }
@@ -268,23 +276,48 @@ object OnlineMusic {
         // a song tapped among search results goes on with songs of its own kind (the radio above), not with the other results of the search (a setting)
         val rest = if (similar && MusicSettings.similarNext(ctx)) emptyList() else list.drop(index + 1).take(max)
         val found = kotlinx.coroutines.coroutineScope {
-            rest.map { n -> async(Dispatchers.IO) { idOf(ctx, n)?.let { id -> streamUrl(id)?.let { u -> Triple(n, u, id) } } } }.map { it.await() }
+            rest.map { n -> async(Dispatchers.IO) { idOf(ctx, n)?.let { id -> (kept(ctx, id) ?: streamUrl(id))?.let { u -> Triple(n, u, id) } } } }.map { it.await() }
         }
         for (f in found) { val (n, u, id) = f ?: continue; withContext(Dispatchers.Main) { engine.addToQueue(track(n, u, id)) } }
         return true
     }
 
-    /** Songs of the same kind after [title] by [artist] (the song playing now, online or on the phone): YouTube Music's radio of it fills the queue and goes on. */
-    fun startSimilar(ctx: Context, path: String, title: String, artist: String) {
+    /** The queue path of a song kept on the phone, or null. */
+    private fun kept(ctx: Context, id: String): String? = if (OfflineCache.file(ctx, id) != null) OfflineCache.PREFIX + id else null
+
+    /**
+     * Songs of the same kind as [title] by [artist] come next: they are put right after the playing song, not at the far end of the queue.
+     * For a song of the phone they are picked from the phone itself (no internet needed); an online song gets YouTube Music's radio of it, which goes on.
+     * [done] is called on the main thread with false when nothing could be found.
+     */
+    fun startSimilar(ctx: Context, path: String, title: String, artist: String, done: (Boolean) -> Unit = {}) {
         val app = ctx.applicationContext
         playScope.launch {
-            runCatching {
-                ytInit(app)
-                val id = byUrl[path]?.second ?: withContext(Dispatchers.IO) { youtube(app, "$artist $title").firstOrNull()?.ytId } ?: return@runCatching
+            val ok = runCatching {
                 val engine = MusicPlayerEngine.get(app)
-                withContext(Dispatchers.IO) { addRadio(app, engine, id, artist) }
-                startRadio(app, engine, id)
-            }
+                val online = ofUrl(path)
+                if (online == null) {
+                    val lib = MusicLibrary.tracks.value
+                    val seed = AlbumIndex.byPath(Chapters.real(path)) ?: Track(path, title, artist = artist)
+                    val queued = engine.state.value.let { st -> st.queue.take(st.index + 1).map { it.path } }.toHashSet()
+                    val local = withContext(Dispatchers.Default) { LocalSimilar.of(app, lib.filter { it.path !in queued }, seed, 25) }
+                    if (local.size >= 3) {
+                        // the same songs further down the queue move up instead of playing twice
+                        val paths = local.mapTo(HashSet()) { it.path }
+                        val p = engine.player
+                        for (i in p.mediaItemCount - 1 downTo p.currentMediaItemIndex + 1) if (p.getMediaItemAt(i).mediaId in paths) p.removeMediaItem(i)
+                        engine.playNext(local)
+                        return@runCatching true
+                    }
+                }
+                ytInit(app)
+                val id = online?.second ?: withContext(Dispatchers.IO) { youtube(app, "$artist $title").firstOrNull()?.ytId } ?: return@runCatching false
+                val before = engine.player.mediaItemCount
+                withContext(Dispatchers.IO) { addRadio(app, engine, id, artist, next = true) }
+                if (online != null) startRadio(app, engine, id)
+                engine.player.mediaItemCount > before
+            }.getOrDefault(false)
+            done(ok)
         }
     }
 

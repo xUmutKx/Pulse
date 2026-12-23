@@ -190,6 +190,7 @@ fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) 
                 Num(tr("Fastest speed", "En hızlı hız"), listOf(200, 300, 400, 500, 800), { (prefs.speedMax * 100).toInt() }, { speedName(it / 100f) }, done, icon = "timer") { prefs.speedMax = it / 100f }
                 Sw(tr("Fast seek", "Hızlı atlama"), { prefs.fastSeek }, { prefs.fastSeek = it }, done, "speed")
                 Num(tr("Seek step", "Atlama adımı"), listOf(5, 10, 15, 30, 60), { prefs.dtapSec }, { "$it s" }, done, icon = "timer") { prefs.dtapSec = it }
+                Sw(tr("A-B repeat", "A-B tekrar"), { prefs.abOn }, { prefs.abOn = it }, done, "restore")
             }
 
             if (cat == "controls") FlatSection(tr("Controls", "Kontroller")) {
@@ -211,6 +212,8 @@ fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) 
                 Sw(tr("Pause on calls", "Aramada durdur"), { prefs.pauseCall }, { prefs.pauseCall = it }, done, "phone")
                 Sw(tr("Background audio", "Arka plan sesi"), { prefs.bg }, { prefs.bg = it }, done, "volume")
                 Sw(tr("Picture in picture", "Pencere içinde pencere"), { prefs.autoPip }, { prefs.autoPip = it }, done, "video")
+                Pick(tr("Small buffer and thumbnails", "Küçük tampon ve küçük resim"), lowMemNames(), { prefs.lowMemMode }, done, icon = "memory") { prefs.lowMemMode = it }
+                Sw(tr("Lighter when hot or saving battery", "Isınınca ve pil tasarrufunda hafifle"), { prefs.ecoOn }, { prefs.ecoOn = it }, done, "thermal")
             }
 
             if (cat == "gestures") FlatSection(tr("Gestures", "Hareketler")) {
@@ -233,6 +236,9 @@ fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) 
                 Sld(tr("Volume cap", "Ses sınırı"), "%", 10..100, { prefs.volCap }, done) { prefs.volCap = it }
                 Sw(tr("Skip silence", "Sessizliği atla"), { prefs.skipSilence }, { prefs.skipSilence = it }, done)
                 Sw(tr("Downmix to stereo", "Stereoya indir"), { prefs.downmix }, { prefs.downmix = it }, done)
+                if (nightSupported()) Pick(tr("Night mode", "Gece modu"), nightNames(), { prefs.night }, done, icon = "sleep") { prefs.night = it }
+                Sw(tr("Audio delay", "Ses gecikmesi"), { prefs.audioDelayOn }, { prefs.audioDelayOn = it }, done)
+                if (prefs.audioDelayOn) Sld(tr("Delay", "Gecikme"), " ms", -AUDIO_DELAY_MAX / 2..AUDIO_DELAY_MAX / 2, { prefs.audioDelayMs }, done) { prefs.audioDelayMs = it / 50 * 50 }
                 Sw(tr("Pitch correction", "Ton düzeltme"), { prefs.pitchFix }, { prefs.pitchFix = it }, done)
                 Sw(tr("Equalizer", "Ekolayzır"), { prefs.eqOn }, { prefs.eqOn = it }, done)
                 Act(tr("Reset equalizer", "Ekolayzırı sıfırla")) { prefs.eqLevels = ""; changed() }
@@ -244,6 +250,8 @@ fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) 
                 Sw(tr("Select automatically", "Kendiliğinden seç"), { prefs.subAutoSel }, { prefs.subAutoSel = it }, done)
                 Sw(tr("Load .srt next to the video", "Yanındaki altyazıyı yükle"), { prefs.subAuto }, { prefs.subAuto = it }, done)
                 Sw(tr("Ignore file styling", "Dosya stilini yok say"), { prefs.subIgnoreStyle }, { prefs.subIgnoreStyle = it }, done)
+                Sw(tr("Styled ASS / SSA subtitles", "Stilli ASS / SSA altyazı"), { prefs.assStyled }, { prefs.assStyled = it }, done)
+                Sw(tr("Two subtitles at once", "Aynı anda iki altyazı"), { prefs.dualSubs }, { prefs.dualSubs = it }, done)
                 Pick(tr("Spoken word", "Okunan kelime"), listOf(tr("Not marked", "İşaretsiz"), tr("Bold, highlighted", "Kalın, vurgulu"), tr("Underlined", "Altı çizili")), { prefs.subWord }, done) { prefs.subWord = it }
                 Pick(tr("Font", "Yazı tipi"), subFontNames(), { prefs.subFont }, done) { prefs.subFont = it }
                 Num(tr("Text size", "Yazı boyu"), listOf(18, 24, 28, 32, 36, 38, 40, 44, 48, 56), { prefs.subSize }, { "$it" }, done) { prefs.subSize = it }
@@ -301,6 +309,8 @@ fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) 
             }
 
             if (cat == "network") FlatSection(tr("Network", "Ağ")) {
+                Sw(tr("Videos from servers (SMB, FTP, SFTP, WebDAV)", "Sunuculardan video (SMB, FTP, SFTP, WebDAV)"), { prefs.netServers }, { prefs.netServers = it }, done, "wifi")
+                Sw(tr("Send to TV (DLNA)", "Televizyona gönder (DLNA)"), { prefs.tvSend }, { prefs.tvSend = it }, done, "video")
                 Act(tr("User agent", "Kullanıcı aracısı"), { prefs.userAgent.ifBlank { tr("Default", "Varsayılan") }.take(18) }) { uaDlg = true }
                 Sld(tr("Buffer min", "Tampon en az"), " s", 5..120, { prefs.bufMin }, done) { prefs.bufMin = it; if (prefs.bufMax < it) prefs.bufMax = it }
                 Sld(tr("Buffer max", "Tampon en çok"), " s", 5..300, { prefs.bufMax }, done) { prefs.bufMax = it; if (prefs.bufMin > it) prefs.bufMin = it }

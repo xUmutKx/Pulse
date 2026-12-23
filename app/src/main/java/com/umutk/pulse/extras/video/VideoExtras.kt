@@ -70,13 +70,20 @@ internal fun ExoPlayer.Builder.net(ctx: Context, p: VideoPrefs, remote: Boolean)
     val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
         .setConnectTimeoutMs(p.connTimeout.coerceIn(1, 120) * 1000).setReadTimeoutMs(p.readTimeout.coerceIn(1, 120) * 1000)
     if (p.userAgent.isNotBlank()) http.setUserAgent(p.userAgent.trim())
-    var up: DataSource.Factory = DefaultDataSource.Factory(ctx, http)
+    // a video on a saved server (pnet://) is read by its own source
+    var up: DataSource.Factory = NetDataSourceFactory(ctx.applicationContext, DefaultDataSource.Factory(ctx, http))
     if (remote && p.cacheMb > 0) up = CacheDataSource.Factory().setCache(cacheFor(ctx, p.cacheMb)).setUpstreamDataSourceFactory(up).setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
     val play = (p.bufPlay * 100).coerceIn(500, 20000)
     val min = (p.bufMin * 1000).coerceAtLeast(play)
     val max = (p.bufMax * 1000).coerceAtLeast(min)
-    setMediaSourceFactory(DefaultMediaSourceFactory(up))
-    setLoadControl(DefaultLoadControl.Builder().setBufferDurationsMs(min, max, play, play).build())
+    // the parser keeps the raw lines of styled subtitle tracks for AssRender.kt
+    setMediaSourceFactory(DefaultMediaSourceFactory(up).setSubtitleParserFactory(AssCapture.factory()))
+    // a phone with little memory reads less far ahead and keeps nothing behind
+    val load = DefaultLoadControl.Builder()
+    if (smallPhone(ctx, p)) load.setBufferDurationsMs(minOf(min, 15_000).coerceAtLeast(play), minOf(max, 30_000).coerceAtLeast(play), play, play)
+        .setTargetBufferBytes(24 * 1024 * 1024).setPrioritizeTimeOverSizeThresholds(false).setBackBuffer(0, false)
+    else load.setBufferDurationsMs(min, max, play, play)
+    setLoadControl(load.build())
     return this
 }
 

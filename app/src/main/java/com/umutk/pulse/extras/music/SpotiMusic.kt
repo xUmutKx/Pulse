@@ -82,7 +82,7 @@ fun SpotiMusicHome(tracks: List<Track>, onPlayTracks: (List<Track>, Int) -> Unit
     val recent = remember(tracks) { tracks.sortedByDescending { it.dateAdded }.take(40) }
     fun song(t: Track) = SpotiItem(t.path, t.displayName(), t.shownArtist(), { onPlayTracks(tracks, tracks.indexOf(t).coerceAtLeast(0)) }) { m -> TrackSquare(t, m) }
     val albums = remember(tracks) {
-        tracks.filter { !it.album.isNullOrBlank() }.groupBy { it.album!! }.entries.sortedByDescending { e -> e.value.maxOf { it.dateAdded } }.take(30).map { (name, l) ->
+        tracks.filter { !it.album.isNullOrBlank() }.groupBy { AlbumIndex.label(it) ?: it.album!! }.entries.sortedByDescending { e -> e.value.maxOf { it.dateAdded } }.take(30).map { (name, l) ->
             SpotiItem("al:$name", name, l.first().shownArtist(), { onPlayTracks(l, 0) }) { m -> TrackSquare(l.first(), m) }
         }
     }

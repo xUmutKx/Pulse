@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music.looks
 
+import com.umutk.pulse.extras.music.songClick
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -168,6 +169,7 @@ fun SpotiPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Modif
                     DropdownMenu(menu, { menu = false }, Modifier.background(Color(0xFF282828))) {
                         @Composable fun item(ic: String, en: String, trk: String, go: () -> Unit) = DropdownMenuItem(
                             text = { Text(tr(en, trk), color = white, fontSize = 15.sp) }, leadingIcon = { PIcon(ic, white, 20.dp) }, onClick = { menu = false; go() })
+                        cur?.let { t -> item("more", "Song menu", "Şarkı menüsü") { com.umutk.pulse.extras.music.SongMenus.open(t) } }
                         item("notes", "Lyrics", "Sözler") { page = if (page == 1) 0 else 1 }
                         item("listView", "Queue", "Sıra") { page = if (page == 2) 0 else 2 }
                         item("music", "Your library", "Kitaplığın") { page = 0; openLib() }
@@ -331,7 +333,7 @@ private fun spotiOutputPicker(ctx: android.content.Context) {
 @Composable
 private fun SpotiRow(t: Track, on: Boolean, onClick: () -> Unit) {
     val art = rememberTrackArt(t)
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().songClick(t, onClick).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(4.dp)).background(Color.White.copy(alpha = .08f))) { art?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
         Column(Modifier.padding(start = 12.dp).weight(1f)) {
             Text(com.umutk.pulse.extras.music.shownTitle(t.title ?: t.path.substringAfterLast('/')), color = if (on) SpotiGreen else Color.White, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

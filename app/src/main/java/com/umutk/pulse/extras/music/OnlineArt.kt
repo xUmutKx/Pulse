@@ -34,7 +34,7 @@ object OnlineArt {
 
     fun has(path: String) = urls.containsKey(path) || (app?.let { runCatching { store(it).contains(path) }.getOrDefault(false) } ?: false)
 
-    fun isOnline(path: String) = path.startsWith("http://") || path.startsWith("https://")
+    fun isOnline(path: String) = path.startsWith("http://") || path.startsWith("https://") || path.startsWith("pulsesub://")
 
     /** The cover of the stream [path] (blocking: call off the main thread), or null when none was remembered or it could not be fetched. */
     fun load(ctx: Context, path: String): ImageBitmap? {

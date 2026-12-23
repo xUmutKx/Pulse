@@ -25,7 +25,8 @@ object DataBackup {
     // the bundled packs (ambient sounds, Winamp skins) ship with the app, so the backup leaves them out
     private val DROP = setOf("covers", "artist_art", "lyrics-cache", "lyrics-hits", "lyrics_index.gz", "music_library.tsv", "widget_blur_bg.jpg", "store", "kbd", "restore", "extras/ambient", "extras/skins",
         // the Linux and terminal programs (gigabytes, installed again from the Store) and downloaded models
-        "linux", "usr", "pkg", "erase", "photoai", "hwocr", "maplib", "torrent-work", "toolkit_cache", "linuxwalls2", "cache")
+        "linux", "usr", "pkg", "erase", "photoai", "hwocr", "maplib", "torrent-work", "toolkit_cache", "linuxwalls2", "cache",
+        "photo_scan.tsv", "growth_now.tsv", "growth_prev.tsv", "care.sweep")
     /** Punk Store keeps its library, wishlist, Steam games and price history in punk.xml and steam_games.tsv, which go in. Its catalogues are
      *  downloaded again, and its Google Play sign-in stays on this phone like the other logins. */
     private fun punkDrop(rel: String) = rel == "play-auth.json" || rel == "play-google.txt" || rel == "extra-cache.json" || rel == "widget_icon.png" ||
@@ -41,8 +42,14 @@ object DataBackup {
     private fun isPicture(rel: String) = PICTURES.any { rel == it || rel.startsWith("$it/") } ||
         (rel.substringAfterLast('/').lowercase().let { n -> (n.contains("cover") || n.contains("art")) && (n.endsWith(".jpg") || n.endsWith(".png") || n.endsWith(".webp")) })
     private var skipPictures = true
+    /** Left out of the weekly automatic copy only (Export takes them): each is a second copy of something that lives elsewhere, or is downloaded again.
+     *  Voice recordings (recordings/), office documents the person made and map review photos stay in: they cannot be made again. */
+    private val AUTO_DROP = setOf("arcclip", "pa_backups", "office_recent", "maps", "apk", "apks", "storage_scan.bin")
+    private val APP_FILES = setOf("apk", "apks", "xapk", "apkm")
+    private var auto = false
+    private fun leftOut(rel: String) = auto && (AUTO_DROP.any { rel == it || rel.startsWith("$it/") } || rel.substringAfterLast('.').lowercase() in APP_FILES)
     private fun keepFile(rel: String, size: Long) =
-        size <= MAX_FILE && !(skipPictures && isPicture(rel)) && DROP.none { rel == it || rel.startsWith("$it/") } && !rel.endsWith(".tmp") && !rel.endsWith(".bad") && !rel.startsWith("autobackup.") && !rel.startsWith("gamehub/icon_") && !punkDrop(rel)
+        size <= MAX_FILE && !leftOut(rel) && !(skipPictures && isPicture(rel)) && DROP.none { rel == it || rel.startsWith("$it/") } && !rel.endsWith(".tmp") && !rel.endsWith(".bad") && !rel.startsWith("autobackup.") && !rel.startsWith("gamehub/icon_") && !punkDrop(rel)
 
     /** What a restore put back, for the message shown after import. */
     class Restored(val files: Int, val prefs: List<String>, val folders: List<String>)
@@ -50,7 +57,9 @@ object DataBackup {
     private fun prefsDir(ctx: Context) = File(ctx.applicationInfo.dataDir, "shared_prefs")
 
     /** Every file the export writes, as (zip name, source file). */
-    private fun entries(ctx: Context): List<Pair<String, File>> {
+    @Synchronized
+    private fun entries(ctx: Context, automatic: Boolean = false): List<Pair<String, File>> {
+        auto = automatic
         skipPictures = noPictures(ctx)
         val pd = prefsDir(ctx)
         val prefs = pd.walkTopDown().filter { it.isFile && it.name !in SKIP_PREFS }
@@ -70,8 +79,8 @@ object DataBackup {
     fun summary(ctx: Context): Pair<Int, Long> = entries(ctx).let { e -> val a = com.umutk.pulse.features.AuthBackup.seal(ctx); (e.size + (if (a != null) 1 else 0)) to (e.sumOf { it.second.length() } + (a?.size ?: 0)) }
 
     /** Writes the zip to [out] and returns how many files it holds. */
-    fun export(ctx: Context, out: OutputStream): Int {
-        val list = entries(ctx)
+    fun export(ctx: Context, out: OutputStream, auto: Boolean = false): Int {
+        val list = entries(ctx, auto)
         var extra = 0
         ZipOutputStream(out).use { zip ->
             list.forEach { (name, f) ->

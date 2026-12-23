@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music.winamp
 
+import com.umutk.pulse.extras.music.songClick
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -138,7 +139,7 @@ fun WinampPlaylistWindow(
                 Row(
                     Modifier.fillMaxWidth().heightIn(min = rowMin.dp)
                         .background(if (on) c.selectedBg else c.normalBg)
-                        .clickable { onPick(i) }.padding(horizontal = (3 * dpPer).dp),
+                        .songClick(t) { onPick(i) }.padding(horizontal = (3 * dpPer).dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     val col = if (on) c.current else c.normal

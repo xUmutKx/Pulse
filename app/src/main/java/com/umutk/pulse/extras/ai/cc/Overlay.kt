@@ -429,37 +429,6 @@ class Overlay(base: Context) {
     }
 
     /** Mascot pops bigger (eyes widen) on start/finish, then settles back. */
-    // A Gradle build while the pill is up: the pill goes yellow and the mascot pulses; the build's end sends the hearts.
-    private var buildWas = false
-    private var buildPulse: ObjectAnimator? = null
-    private val buildPoll: Runnable = object : Runnable {
-        override fun run() {
-            val r = root ?: return
-            Thread {
-                try { Engine.buildLog() } catch (_: Throwable) { }
-                val now = Engine.buildAlive
-                r.post { if (now != buildWas && root != null) { buildWas = now; applyBuild(now) } else if (now && root != null) redraw() }   // redraw: the elapsed time moves on
-            }.start()
-            r.postDelayed(this, 3000)
-        }
-    }
-
-    /** A build starts or ends: the pill, ring and mascot follow it right away (the colour is the build colour while it runs). */
-    private fun applyBuild(on: Boolean) {
-        buildOn = on
-        redraw()
-        buildPulse?.cancel(); buildPulse = null
-        if (!on) {
-            // the build is done: the mascot shows its wide-eyed "wow" face (as the buddy does when held), then goes back
-            mascot?.let { m ->
-                m.setImageResource(Mascots.r(R.drawable.cc_mascot_wow18))
-                m.animate().cancel()
-                m.postDelayed({ m.setImageDrawable(mascotDrawable(idleNow)) }, 900)
-            }
-            hearts()
-        }
-    }
-
     /** The pill's outside and ring: the build colour while a build runs, the done colour when Claude is done, the Bash and thinking colours, grey otherwise. "rainbow" cycles; a build while Bash runs turns the ring through both colours. */
     private fun applyStateColor(st: Status, shell: Boolean, thinking: Boolean) {
         // build together with Bash or with thinking: the ring and the outline turn through the build colour and the other one
@@ -488,36 +457,6 @@ class Overlay(base: Context) {
         glideTo(when { buildOn -> StateColors.argb(Prefs.buildColor.value, 0f, "pink"); shell -> StateColors.argb(Prefs.bashColor.value, 0f, "blue"); thinking -> StateColors.argb(Prefs.thinkColor.value, 0f, "white"); st == Status.Done -> StateColors.argb(Prefs.doneColor.value, 0f, "green"); else -> color(st) })
     }
 
-    /** Pink pixels leave the mascot's side and fade out inside the pill (no extra view, so the pill does not grow). */
-    private fun hearts() {
-        val r = root ?: return
-        val m = mascot ?: return
-        val ov = (r as? android.view.ViewGroup)?.overlay ?: return
-        val d = ctx.resources.displayMetrics.density
-        val cx = m.x + m.width / 2f; val cy = m.y + m.height / 2f
-        val px = 3 * d
-        val rnd = java.util.Random()
-        repeat(8) { i ->
-            val dot = android.graphics.drawable.ColorDrawable(StateColors.argb(Prefs.buildColor.value, 0f, "pink"))
-            ov.add(dot)
-            val ang = rnd.nextFloat() * 6.2831f
-            val dist = (6 + rnd.nextInt(6)) * d
-            ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 800L; startDelay = i * 50L
-                addUpdateListener { a ->
-                    val t = a.animatedValue as Float
-                    val x = cx + kotlin.math.cos(ang) * dist * t; val y = cy + kotlin.math.sin(ang) * dist * t
-                    dot.setBounds((x - px / 2).toInt(), (y - px / 2).toInt(), (x + px / 2).toInt(), (y + px / 2).toInt())
-                    dot.alpha = ((1f - t) * 255).toInt()
-                    r.invalidate()
-                }
-                addListener(object : android.animation.AnimatorListenerAdapter() {
-                    override fun onAnimationEnd(animation: android.animation.Animator) { ov.remove(dot) }
-                })
-                start()
-            }
-        }
-    }
 
     private fun playEyesAnimation(v: View) {
         v.animate().cancel()
@@ -947,7 +886,6 @@ class Overlay(base: Context) {
                 label = TextView(ctx) // off-screen: the pill is a single strip
                 bob = dancer(mascot!!, dp(2).toFloat(), tilt = !vertical)
                 root = box
-                buildWas = false; box.removeCallbacks(buildPoll); box.postDelayed(buildPoll, 500)
                 val total = 2 * side + ringLen // camera sits in the middle segment
                 box.setOnTouchListener { v, e -> handleTouch(v, e) }
                 val flags = base or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS

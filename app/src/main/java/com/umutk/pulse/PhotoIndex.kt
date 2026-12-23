@@ -84,7 +84,7 @@ internal object PhotoIndex {
     fun known(ctx: Context): Int { ensureLoaded(ctx.applicationContext); return index.size }
 
     /** Reads the pictures of [list] that are not known yet (or changed), newest first, in the background. A run that is going already is left alone. */
-    fun start(ctx: Context, list: List<Ph>) {
+    fun start(ctx: Context, list: List<Ph>, asked: Boolean = false) {
         val app = ctx.applicationContext
         ensureLoaded(app)
         if (job?.isActive == true) return
@@ -92,9 +92,14 @@ internal object PhotoIndex {
         if (!hasModel(app)) return
         val todo = list.filter { !it.video && index[it.src.uri.toString()]?.mod != it.mod }.sortedByDescending { it.date }
         if (todo.isEmpty()) return
+        // by itself it reads only on the charger (Settings > Monitor); asked for, at once
+        if (!asked && !com.umutk.pulse.features.Lean.mayRunHeavy(app)) return
         done.value = 0; total.value = todo.size
         job = scope.launch {
             if (!hasModel(app)) { total.value = 0; return@launch }
+            // one heavy job at a time: its turn is waited for without holding a thread
+            var hold = com.umutk.pulse.features.HeavyGate.acquire(app)
+            while (hold == null && !asked) { kotlinx.coroutines.delay(30_000L); hold = com.umutk.pulse.features.HeavyGate.acquire(app) }
             val tf = runCatching { Classifier(app) }.getOrNull()
             val out = StringBuilder()
             var n = 0
@@ -106,6 +111,7 @@ internal object PhotoIndex {
             try {
                 for (p in todo) {
                     ensureActive()
+                    if (!asked && n % 25 == 0 && !com.umutk.pulse.features.Lean.mayRunHeavy(app)) break
                     val key = p.src.uri.toString()
                     val e = runCatching { analyze(app, p, tf) }.getOrElse { Entry(p.mod, 0, false, emptyList()) }
                     index[key] = e
@@ -114,7 +120,7 @@ internal object PhotoIndex {
                     n++; done.value = n
                     if (n % 25 == 0) { flush(); tick.value++ }
                 }
-            } finally { flush(); tick.value++; tf?.close() }
+            } finally { flush(); tick.value++; tf?.close(); hold?.close() }
         }
     }
 
@@ -135,7 +141,7 @@ internal object PhotoIndex {
         scope.launch {
             val ok = ensureModel(app)
             fetching.value = false; fetchFailed.value = !ok; modelReady.value = ok
-            if (ok) start(app, list)
+            if (ok) start(app, list, asked = true)
         }
     }
 

@@ -32,9 +32,9 @@ import java.io.File
  * decodes nothing. The full picture is read only for the look's own background.
  */
 object WallThumbs {
-    private val cache = object : android.util.LruCache<String, ImageBitmap>(24 * 1024 * 1024) {
+    private val cache = object : android.util.LruCache<String, ImageBitmap>(MemCaches.sized(24 * 1024 * 1024)) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
-    }
+    }.also { MemCaches.add(it) }
 
     fun cached(key: String): ImageBitmap? = cache.get(key)
     fun trim() { cache.evictAll() }

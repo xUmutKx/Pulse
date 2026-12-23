@@ -144,6 +144,8 @@ data class VideoDetails(
     val hdrQualities: List<Int> = emptyList(),
 
     val aspect: Float? = null,
+
+    val chapters: List<Chapter> = emptyList(),
 )
 
 @Immutable
@@ -334,7 +336,7 @@ object YouTube {
             subscribers = info.uploaderSubscriberCount,
             related = info.relatedItems.filterIsInstance<StreamInfoItem>().mapNotNull { it.toVideoItem() }.let { list ->
                 if (list.isNotEmpty()) list else fetchFallbackRelated(id, info.name)
-            }.let { rel -> withSameChannel(id, info.uploaderUrl, cleanChannelName(info.uploaderName), rel) },
+            }.let { rel -> withSameChannel(id, info.uploaderUrl, cleanChannelName(info.uploaderName), rel) }.filterNot(BlockWords::hides),
             playable = picked.isPlayable,
             quality = picked.playedHeight?.let { "${it}p${if (picked.hdr) " HDR" else ""}" }
                 ?: if (isLive) "Live" else null,
@@ -342,6 +344,7 @@ object YouTube {
             hdrQualities = StreamSelection.hdrHeights(info),
             aspect = (if (picked.usesSeparate) picked.video else picked.muxed)
                 ?.takeIf { it.width > 0 && it.height > 0 }?.let { it.width.toFloat() / it.height },
+            chapters = runCatching { info.streamSegments.map { Chapter(it.title, it.startTimeSeconds * 1000L) }.sortedBy { it.startMs } }.getOrDefault(emptyList()),
         )
     }
 
@@ -470,21 +473,21 @@ object YouTube {
 
         return page.copy(videos = page.videos.map {
             it.copy(channel = it.channel.ifBlank { channel.name }, avatar = it.avatar ?: channel.avatar, channelUrl = it.channelUrl ?: channel.url)
-        })
+        }.filterNot(BlockWords::hides))
     }
 
     suspend fun channelLive(channel: ChannelDetails, token: String?): FeedPage {
         val page = InnerTube.channelLive(channel.id, token)
         return page.copy(videos = page.videos.map {
             it.copy(channel = it.channel.ifBlank { channel.name }, avatar = it.avatar ?: channel.avatar, channelUrl = it.channelUrl ?: channel.url)
-        })
+        }.filterNot(BlockWords::hides))
     }
 
     suspend fun channelShorts(channel: ChannelDetails, token: String?): FeedPage {
         val page = InnerTube.channelShorts(channel.id, token)
         return page.copy(videos = page.videos.map {
             it.copy(channel = it.channel.ifBlank { channel.name }, avatar = it.avatar ?: channel.avatar, channelUrl = it.channelUrl ?: channel.url)
-        })
+        }.filterNot(BlockWords::hides))
     }
 
     suspend fun channelCommunity(channel: ChannelDetails, token: String?): CommunityPage {

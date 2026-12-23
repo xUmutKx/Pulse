@@ -1354,6 +1354,8 @@ class PlayerState(private val scope: CoroutineScope) {
             if (playbackState == Player.STATE_ENDED) {
                 val p = controller ?: return
                 if (p.repeatMode == Player.REPEAT_MODE_ONE) return
+                // the sleep timer stopped here: nothing starts by itself
+                if (SleepTimer.takeHold()) return
                 if (p.currentMediaItemIndex + 1 < p.mediaItemCount) {
                     p.seekTo(p.currentMediaItemIndex + 1, 0L)
                     p.play()

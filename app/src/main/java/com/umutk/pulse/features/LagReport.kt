@@ -47,35 +47,8 @@ object LagReport {
         thread(name = "pulse-lag-report") {
             try {
                 Thread.sleep(6000)
-                val a = read(); val t0 = System.nanoTime()
-                // the stacks of this process, a few times: what is seen most is what runs
-                val stacks = HashMap<String, HashMap<String, Int>>()
-                repeat(16) {
-                    Thread.sleep(500)
-                    for ((th, st) in Thread.getAllStackTraces()) if (th.state == Thread.State.RUNNABLE && st.isNotEmpty() && th !== Thread.currentThread()) {
-                        val key = st.take(14).joinToString("\n") { "    at $it" }
-                        stacks.getOrPut(th.name) { HashMap() }.merge(key, 1, Int::plus)
-                    }
-                }
-                val b = read(); val secs = (System.nanoTime() - t0) / 1e9
-                val cores = Runtime.getRuntime().availableProcessors()
-                val used = b.values.mapNotNull { t -> val d = t.ticks - (a[t.tid]?.ticks ?: 0L); if (d > 0) t to d / 100.0 / secs * 100 else null }.sortedByDescending { it.second }
-                val text = buildString {
-                    appendLine("Pulse ${runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull()} · ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} · $cores cores")
-                    appendLine("\n# Processes (% of one core, ${"%.0f".format(secs)} s)")
-                    used.groupBy { it.first.proc }.map { (p, l) -> p to l.sumOf { it.second } }.sortedByDescending { it.second }.forEach { appendLine("%.1f  %s".format(it.second, it.first)) }
-                    appendLine("\n# Threads")
-                    used.take(25).forEach { (t, pct) -> appendLine("%.1f  %s  [%s %d]".format(pct, t.name, t.proc.substringAfter(':', "main"), t.tid)) }
-                    appendLine("\n# Running code (this process, seen of 16)")
-                    stacks.entries.sortedByDescending { e -> e.value.values.sum() }.take(8).forEach { (name, m) ->
-                        val top = m.maxByOrNull { it.value } ?: return@forEach
-                        if (!top.key.contains("nativePollOnce")) { appendLine("$name (${top.value})"); appendLine(top.key) }
-                    }
-                    if (Privilege.mode == Privilege.Mode.None) runCatching { Privilege.detect() }
-                    if (Privilege.mode != Privilege.Mode.None) { appendLine("\n# Whole phone"); appendLine(runCatching { Privilege.run("top -b -n 1 -m 15").text }.getOrDefault("")) }
-                }
-                val file = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "pulse-lag-report.txt")
-                val saved = runCatching { file.writeText(text) }.isSuccess
+                val text = measure(c, true)
+                val saved = save(c, text)
                 main.post { runCatching { c.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Pulse", text)) } }
                 toast(if (saved) "Download/pulse-lag-report.txt" else tr("Report copied", "Rapor kopyalandı"))
             } catch (e: Throwable) {
@@ -84,5 +57,47 @@ object LagReport {
                 busy = false
             }
         }
+    }
+
+    /** The same report without anyone asking (CpuWatch): saved to Download, no toast, no clipboard, no root question. Blocking; null when it could not be made. */
+    fun auto(c: Context, head: String): String? {
+        if (busy) return null
+        busy = true
+        return try { (head + "\n" + measure(c, false)).also { save(c, it) } } catch (_: Throwable) { null } finally { busy = false }
+    }
+
+    private fun save(c: Context, text: String): Boolean =
+        runCatching { File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "pulse-lag-report.txt").writeText(text) }.isSuccess
+
+    /** Eight seconds of measuring. [ask]: root may be looked for, for the whole phone's list. */
+    private fun measure(c: Context, ask: Boolean): String {
+        val a = read(); val t0 = System.nanoTime()
+        // the stacks of this process, a few times: what is seen most is what runs
+        val stacks = HashMap<String, HashMap<String, Int>>()
+        repeat(16) {
+            Thread.sleep(500)
+            for ((th, st) in Thread.getAllStackTraces()) if (th.state == Thread.State.RUNNABLE && st.isNotEmpty() && th !== Thread.currentThread()) {
+                val key = st.take(14).joinToString("\n") { "    at $it" }
+                stacks.getOrPut(th.name) { HashMap() }.merge(key, 1, Int::plus)
+            }
+        }
+        val b = read(); val secs = (System.nanoTime() - t0) / 1e9
+        val cores = Runtime.getRuntime().availableProcessors()
+        val used = b.values.mapNotNull { t -> val d = t.ticks - (a[t.tid]?.ticks ?: 0L); if (d > 0) t to d / 100.0 / secs * 100 else null }.sortedByDescending { it.second }
+        val text = buildString {
+            appendLine("Pulse ${runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull()} · ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} · $cores cores")
+            appendLine("\n# Processes (% of one core, ${"%.0f".format(secs)} s)")
+            used.groupBy { it.first.proc }.map { (p, l) -> p to l.sumOf { it.second } }.sortedByDescending { it.second }.forEach { appendLine("%.1f  %s".format(it.second, it.first)) }
+            appendLine("\n# Threads")
+            used.take(25).forEach { (t, pct) -> appendLine("%.1f  %s  [%s %d]".format(pct, t.name, t.proc.substringAfter(':', "main"), t.tid)) }
+            appendLine("\n# Running code (this process, seen of 16)")
+            stacks.entries.sortedByDescending { e -> e.value.values.sum() }.take(8).forEach { (name, m) ->
+                val top = m.maxByOrNull { it.value } ?: return@forEach
+                if (!top.key.contains("nativePollOnce")) { appendLine("$name (${top.value})"); appendLine(top.key) }
+            }
+            if (ask && Privilege.mode == Privilege.Mode.None) runCatching { Privilege.detect() }
+            if (Privilege.mode != Privilege.Mode.None) { appendLine("\n# Whole phone"); appendLine(runCatching { Privilege.run("top -b -n 1 -m 15").text }.getOrDefault("")) }
+        }
+        return text
     }
 }

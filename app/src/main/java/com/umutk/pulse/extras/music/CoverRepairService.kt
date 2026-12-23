@@ -80,7 +80,7 @@ class CoverRepairService : Service() {
         if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(ch, tr("Cover search", "Kapak arama"), NotificationManager.IMPORTANCE_LOW))
         if (Build.VERSION.SDK_INT >= 34) startForeground(id, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(id, note())
         if (job?.isActive == true) return START_NOT_STICKY
-        if (intent?.getBooleanExtra("embed", false) == true) { runEmbed(nm); return START_NOT_STICKY }
+        if (intent?.getBooleanExtra("embed", false) == true) { runEmbed(nm); holdGate(); return START_NOT_STICKY }
         job = scope.launch {
             val todo = MusicLibrary.tracks.value.filter { !it.path.startsWith("http") && PowerampCovers.saved(this@CoverRepairService, it.path) == null && embeddedArt(this@CoverRepairService, it.path) == null }
             CoverRepairJob.total = todo.size
@@ -102,7 +102,14 @@ class CoverRepairService : Service() {
                 .setContentText(tr("${CoverRepairJob.applied} covers applied, ${miss.size} not matched", "${CoverRepairJob.applied} kapak uygulandı, ${miss.size} eşleşmedi")).build())
             stopForeground(true); stopSelf()
         }
+        holdGate()
         return START_NOT_STICKY
+    }
+
+    /** Asked for by hand, so it runs either way; holding the gate keeps the heavy jobs nobody asked for out of its way. */
+    private fun holdGate() {
+        val hold = com.umutk.pulse.features.HeavyGate.acquire(this) ?: return
+        job?.invokeOnCompletion { hold.close() }
     }
 
     /** Writes the saved covers into the mp3 files, safely (see [CoverEmbed]); the first song is rehearsed on a copy, and a failed rehearsal stops everything. */

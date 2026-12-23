@@ -5,6 +5,8 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -58,7 +60,7 @@ private const val DAY = 24L * 60 * 60 * 1000
  * large files, files not touched for a year, old downloads, installer files (APK), empty files and empty folders.
  * Android/data and Android/obb are left out (other apps' own folders; the app cache cleaner covers them).
  */
-private fun scanCleanup(root: File, progress: (Int) -> Unit): List<CleanGroup> {
+private fun scanCleanup(root: File, never: Set<String>, progress: (Int) -> Unit): List<CleanGroup> {
     val now = System.currentTimeMillis()
     val temp = ArrayList<File>(); val cache = ArrayList<File>(); val large = ArrayList<File>(); val old = ArrayList<File>()
     val downloads = ArrayList<File>(); val apks = ArrayList<File>(); val empty = ArrayList<File>(); val emptyDirs = ArrayList<File>()
@@ -71,6 +73,8 @@ private fun scanCleanup(root: File, progress: (Int) -> Unit): List<CleanGroup> {
         val kids = d.listFiles() ?: return false
         var hasAny = false
         for (f in kids) {
+            // on the "never touch" list: not offered, and its folder does not count as empty
+            if (com.umutk.pulse.features.StorageCare.skipped(never, f.path)) { hasAny = true; continue }
             if (f.isDirectory) {
                 if (depth == 0 && f.name == "Android") {
                     // Android/media is the apps' shared media; data and obb are the apps' own
@@ -132,10 +136,13 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
     var picked by remember { mutableStateOf(setOf<String>()) }
     var rev by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
+    var never by remember { mutableStateOf(false) }
+    // the list was changed: what is on it leaves this page
+    if (never) com.umutk.pulse.features.NeverTouchDialog { never = false; rev++ }
     BackHandler { onBack() }
     LaunchedEffect(root, rev) {
         groups = null; picked = emptySet()
-        groups = withContext(Dispatchers.IO) { runCatching { scanCleanup(root) { n -> seen = n } }.getOrDefault(emptyList()) }
+        groups = withContext(Dispatchers.IO) { runCatching { scanCleanup(root, com.umutk.pulse.features.StorageCare.never(ctx)) { n -> seen = n } }.getOrDefault(emptyList()) }
         // the safe groups are picked from the start; large, unused and downloads are the user's to choose
         picked = groups.orEmpty().filter { it.key in setOf("temp", "cache", "empty", "emptyDirs") }.flatMap { g -> g.files.map { it.path } }.toSet()
     }
@@ -178,9 +185,12 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
                     Text(human(shownTotal.toLong()), color = T.text, fontSize = 28.sp, fontWeight = FontWeight.SemiBold)
                     Text(tr("can be freed", "boşaltılabilir"), color = T.sub, fontSize = 13.sp)
                     Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SuggestChip("history", tr("App cache", "Uygulama önbelleği")) { onTool("cache") }
                         SuggestChip("copy", tr("Duplicates", "Yinelenenler")) { onTool("duplicates") }
+                        if (com.umutk.pulse.features.StorageCare.on(ctx, com.umutk.pulse.features.StorageCare.PHOTOS)) SuggestChip("image", tr("Similar photos", "Benzer fotoğraflar")) { onTool("photos") }
+                        if (com.umutk.pulse.features.StorageCare.on(ctx, com.umutk.pulse.features.StorageCare.LEFTOVERS)) SuggestChip("trash", tr("Leftovers", "Artıklar")) { onTool("leftovers") }
+                        SuggestChip("shield", tr("Never touch", "Asla dokunma")) { never = true }
                     }
                 }
             }
@@ -206,6 +216,12 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
                                 Text(f.parentFile?.path?.removePrefix(root.path)?.ifEmpty { "/" } ?: "", color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                             if (f.isFile) Text(human(f.length()), color = T.sub, fontSize = 12.sp)
+                            // never touch this one again
+                            Box(Modifier.size(34.dp).clickable {
+                                com.umutk.pulse.features.StorageCare.addNever(ctx, f.path)
+                                groups = groups.orEmpty().map { x -> CleanGroup(x.key, x.icon, x.title, x.note, x.files.filter { it.path != f.path }) }
+                                picked = picked - f.path
+                            }, contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc("shield", T.sub, 18.dp) }
                         }
                     }
                 }
@@ -222,7 +238,8 @@ fun FilesCleanupScreen(root: File, onBack: () -> Unit, onTool: (String) -> Unit)
                     val gone = withContext(Dispatchers.IO) {
                         // files first, then folders (deepest first) so a folder emptied by this delete can go too
                         // locked items stay
-                        val (dirs, files) = picked.map { File(it) }.let { all -> val kept = com.umutk.pulse.features.FilesKeep.blocked(all); all.filter { it !in kept } }.partition { it.isDirectory }
+                        val list = com.umutk.pulse.features.StorageCare.never(ctx)
+                        val (dirs, files) = picked.map { File(it) }.let { all -> val kept = com.umutk.pulse.features.FilesKeep.blocked(all); all.filter { it !in kept && !com.umutk.pulse.features.StorageCare.protects(list, it.path) } }.partition { it.isDirectory }
                         files.count { runCatching { it.delete() }.getOrDefault(false) } + dirs.sortedByDescending { it.path.length }.count { runCatching { it.delete() }.getOrDefault(false) }
                     }
                     runCatching { android.media.MediaScannerConnection.scanFile(ctx, picked.toTypedArray(), null, null) }

@@ -136,6 +136,7 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
                     var d = base
                     details = d
                     if (Account.signedIn) launch { subscribed = runCatching { InnerTube.channelSubscribed(d.id) }.getOrNull() }
+                    else if (LocalSubs.enabled) subscribed = LocalSubs.isSubscribed(d.id)
                     runCatching { YouTube.channelVideos(d, null) }
                         .onSuccess { p ->
                             videos = p.videos
@@ -257,6 +258,12 @@ class ChannelState(val url: String, private val scope: CoroutineScope) {
         val id = details?.id ?: return
         val before = subscribed ?: return
         subscribed = !before
+        if (!Account.signedIn) {
+            val d = details ?: return
+            LocalSubs.toggle(SubChannel(id, d.name, d.avatar))
+            subscribed = LocalSubs.isSubscribed(id)
+            return
+        }
         scope.launch {
             runCatching { InnerTube.setSubscribed(id, !before) }
                 .onFailure { subscribed = before; onError("Couldn't update your subscription.") }
@@ -578,7 +585,7 @@ private fun ShortTile(video: VideoItem, modifier: Modifier, onOpen: (VideoItem) 
                 .padding(9.dp),
         ) {
             Text(
-                video.title,
+                DeArrow.title(video.id, video.title),
                 color = Color.White,
                 fontSize = 12.sp,
                 lineHeight = 15.sp,

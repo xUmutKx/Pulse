@@ -286,9 +286,9 @@ private fun videoThumb(ctx: Context, s: ImgSrc, px: Int): Bitmap? = runCatching 
 
 /** Small thumbnails shared by the grid and the filmstrip. */
 internal object ImgThumbs {
-    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 6).toInt().coerceAtLeast(2 * 1024 * 1024)) {
+    private val cache = object : LruCache<String, Bitmap>(com.umutk.pulse.features.MemCaches.sized((Runtime.getRuntime().maxMemory() / 6).toInt().coerceAtLeast(2 * 1024 * 1024))) {
         override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
-    }
+    }.also { com.umutk.pulse.features.MemCaches.add(it) }
     fun get(k: String): Bitmap? = cache.get(k)
     fun put(k: String, b: Bitmap) { cache.put(k, b) }
     fun trim() { cache.evictAll() }

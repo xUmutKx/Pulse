@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -316,7 +317,6 @@ fun StorageGuardian() {
     val scope = rememberCoroutineScope()
     val total = remember { try { StatFs(Environment.getDataDirectory().path).totalBytes } catch (e: Exception) { 0L } }
     var free by remember { mutableStateOf(try { StatFs(Environment.getDataDirectory().path).availableBytes } catch (e: Exception) { 0L }) }
-    var folders by remember { mutableStateOf<List<Pair<String, Long>>?>(null) }
     var apps by remember { mutableStateOf<List<Pair<String, Long>>?>(null) }
     var msg by remember { mutableStateOf("") }
     val rd = remember { mutableStateListOf<Float>() }; val wr = remember { mutableStateListOf<Float>() }
@@ -325,12 +325,12 @@ fun StorageGuardian() {
     // TreeSize-style: start at the shared storage, tap a folder to see what is inside it, "Up" goes back
     val top = remember { Environment.getExternalStorageDirectory() }
     var here by remember { mutableStateOf(top) }
-    // the last measure of each folder is kept, so the page shows it at once and measures again quietly behind it
-    LaunchedEffect(here) {
-        folders = SizeIndex.get(ctx, here.path)
-        val fresh = withContext(Dispatchers.IO) { try { Hw.childSizes(here) } catch (e: Throwable) { emptyList() } }
-        folders = fresh; if (fresh.isNotEmpty()) SizeIndex.put(ctx, here.path, fresh)
-    }
+    // the storage is walked once for all the cards of this page; leaving the page cancels the walk
+    var walk by remember { mutableStateOf<StorageWalk?>(null) }
+    LaunchedEffect(Unit) { walk = walkStorage(top) }
+    // the last measure of each folder is kept, so the page shows it at once while the walk runs behind it
+    val folders = walk?.let { it.folders[here.path].orEmpty() } ?: remember(here) { SizeIndex.get(ctx, here.path) }
+    LaunchedEffect(here, walk) { walk?.folders?.get(here.path)?.takeIf { it.isNotEmpty() }?.let { SizeIndex.put(ctx, here.path, it) } }
     LaunchedEffect(Unit) {
         if (root) {
             apps = SizeIndex.get(ctx, "#apps")
@@ -390,9 +390,9 @@ fun StorageGuardian() {
             } }
         }
         CleanerCard()
-        StorageDonutCard()
-        LargeFilesCard()
-        EmptyFoldersCard()
+        StorageDonutCard(walk?.kinds)
+        LargeFilesCard(walk?.big)
+        EmptyFoldersCard(walk?.empty)
         if (root) PCard {
             Text("Apps by data (root)", color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
             val a = apps
@@ -466,17 +466,48 @@ fun MemoryGuardian() {
     }
 }
 
+/** What one walk of the shared storage finds, for every card of the Storage page. [folders]: a folder's path to its subfolders, biggest first. */
+private class StorageWalk(val folders: Map<String, List<Pair<String, Long>>>, val big: List<Pair<String, Long>>, val empty: List<String>, val kinds: List<Pair<String, Long>>)
+
+private suspend fun walkStorage(top: File): StorageWalk = withContext(Dispatchers.IO) {
+    val folders = HashMap<String, List<Pair<String, Long>>>()
+    val big = java.util.PriorityQueue<Pair<String, Long>>(26) { a, b -> a.second.compareTo(b.second) }
+    val empty = ArrayList<String>()
+    val kinds = HashMap<String, Long>()
+    // the sizes count everything; hidden folders are left out of the lists, and Android/ out of the kinds
+    fun visit(d: File, hidden: Boolean, inAndroid: Boolean, depth: Int): Long {
+        ensureActive()
+        val list = runCatching { d.listFiles() }.getOrNull() ?: return 0L
+        if (list.isEmpty() && !hidden && empty.size < 60) empty.add(d.path)
+        var total = 0L
+        val subs = ArrayList<Pair<String, Long>>()
+        for (f in list) {
+            if (f.isDirectory) {
+                val dot = f.name.startsWith(".")
+                val n = if (depth < 60) visit(f, hidden || dot, inAndroid || f.name == "Android", depth + 1) else 0L
+                total += n
+                if (!dot) subs.add(f.name to n)
+            } else {
+                val n = f.length()
+                total += n
+                if (!hidden) {
+                    big.add(f.path to n)
+                    if (big.size > 25) big.poll()
+                    if (!inAndroid) { val k = kindOf(f.extension.lowercase()); kinds[k] = (kinds[k] ?: 0L) + n }
+                }
+            }
+        }
+        folders[d.path] = subs.sortedByDescending { it.second }
+        return total
+    }
+    visit(top, false, false, 0)
+    StorageWalk(folders, big.sortedByDescending { it.second }, empty, kinds.entries.sortedByDescending { it.value }.map { it.key to it.value })
+}
+
 /** The biggest files on the shared storage, largest first. Read only: nothing is removed from here. */
 @Composable
-fun LargeFilesCard() {
+private fun LargeFilesCard(files: List<Pair<String, Long>>?) {
     val top = remember { android.os.Environment.getExternalStorageDirectory() }
-    var files by remember { mutableStateOf<List<Pair<String, Long>>?>(null) }
-    LaunchedEffect(Unit) {
-        files = withContext(Dispatchers.IO) {
-            top.walkTopDown().onEnter { !it.name.startsWith(".") }.filter { it.isFile }
-                .map { it.path to it.length() }.sortedByDescending { it.second }.take(25).toList()
-        }
-    }
     PCard {
         Text("Biggest files", color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val f = files
@@ -488,15 +519,8 @@ fun LargeFilesCard() {
 
 /** Folders with nothing inside them. Listed only, so you can check them before anything is removed. */
 @Composable
-fun EmptyFoldersCard() {
+private fun EmptyFoldersCard(dirs: List<String>?) {
     val top = remember { android.os.Environment.getExternalStorageDirectory() }
-    var dirs by remember { mutableStateOf<List<String>?>(null) }
-    LaunchedEffect(Unit) {
-        dirs = withContext(Dispatchers.IO) {
-            top.walkTopDown().onEnter { !it.name.startsWith(".") }.filter { it.isDirectory && it.list()?.isEmpty() == true }
-                .map { it.path }.take(60).toList()
-        }
-    }
     PCard {
         Text("Empty folders", color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val d = dirs
@@ -522,18 +546,7 @@ private val KIND_COLORS = listOf(0xFF3DDC84, 0xFF4C8FE8, 0xFFE5B80B, 0xFFE0524D,
 
 /** Shared storage split by kind of file, drawn as a donut with a legend. Read only. */
 @Composable
-fun StorageDonutCard() {
-    val top = remember { android.os.Environment.getExternalStorageDirectory() }
-    var parts by remember { mutableStateOf<List<Pair<String, Long>>?>(null) }
-    LaunchedEffect(Unit) {
-        parts = withContext(Dispatchers.IO) {
-            val sums = HashMap<String, Long>()
-            top.walkTopDown().onEnter { !it.name.startsWith(".") && it.name != "Android" }.filter { it.isFile }.forEach { f ->
-                val k = kindOf(f.extension.lowercase()); sums[k] = (sums[k] ?: 0L) + f.length()
-            }
-            sums.entries.sortedByDescending { it.value }.map { it.key to it.value }
-        }
-    }
+private fun StorageDonutCard(parts: List<Pair<String, Long>>?) {
     PCard {
         Text("Storage by type", color = Look.accent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         val p = parts

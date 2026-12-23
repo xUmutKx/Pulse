@@ -542,8 +542,28 @@ private class BuddyView(c: Context, val s: Int, val w: Int, val h: Int) : View(c
     }
     private var dockHint = false
 
-    fun start() { running = true; post(tick) }
+    fun start() {
+        running = true
+        screenOn = runCatching { (context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager).isInteractive }.getOrDefault(true)
+        resume()
+    }
     fun stop() { running = false; removeCallbacks(tick) }
+
+    // the animation stops with the screen off and while the mascot is hidden (Settings > Monitor)
+    private var screenOn = true
+    private fun resume() {
+        removeCallbacks(tick)
+        if (running && (!com.umutk.pulse.features.Lean.on(context, com.umutk.pulse.features.Lean.REST) || (screenOn && visibility == VISIBLE))) post(tick)
+    }
+    override fun onScreenStateChanged(screenState: Int) {
+        super.onScreenStateChanged(screenState)
+        screenOn = screenState == SCREEN_STATE_ON
+        if (running) resume()
+    }
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        if (running) resume()
+    }
 
     fun setMood(m: Mood) { if (m != mood) { mood = m; since = SystemClock.uptimeMillis(); actKind = -1 } }
     fun poke() { wowUntil = SystemClock.uptimeMillis() + 900; val m = if (mood == Mood.WOW) Mood.IDLE else mood; if (m == Mood.IDLE || m == Mood.SLEEP) setMood(Mood.WOW) else { thudAt = SystemClock.uptimeMillis(); thudPow = 0.5f } }

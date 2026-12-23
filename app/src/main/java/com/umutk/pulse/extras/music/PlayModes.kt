@@ -66,8 +66,8 @@ object PlayModes {
                 e.replaceUpcomingTracks(rest.shuffled())
             }
             ShuffleKind.ALBUMS -> {
-                val groups = lib.filter { it.path != curId && it.path !in played }.groupBy { it.album?.takeIf { a -> a.isNotBlank() } ?: it.path.substringBeforeLast('/') }
-                e.replaceUpcomingTracks(groups.values.shuffled().flatten())
+                val groups = lib.filter { it.path != curId && it.path !in played }.groupBy { AlbumIndex.key(it) ?: it.path.substringBeforeLast('/') }
+                e.replaceUpcomingTracks(groups.values.shuffled().flatMap { it.sortedWith(AlbumIndex.order) })
             }
             ShuffleKind.OFF -> {}
         }
@@ -100,6 +100,16 @@ object PlayModes {
     /** A new queue was set while shuffle is on: it is shuffled from its first song on, and that is the order to go back to. */
     /** Set by a "Shuffle play" button just before it plays its list: the next queue is that list's songs only, never filled up from the whole library. */
     @Volatile private var listOnlyAt = 0L
+
+    /** True when the list being set was shuffled by the button that plays it. */
+    fun listIsShuffled() = android.os.SystemClock.uptimeMillis() - listOnlyAt < 3000L
+
+    /** A song was put in the queue after [after] (null: at the end): switching shuffle off keeps it. */
+    fun onInserted(item: MediaItem, after: String?) {
+        val was = original ?: return
+        val at = after?.let { a -> was.indexOfFirst { it.mediaId == a } } ?: -1
+        original = if (at < 0) was + item else was.toMutableList().apply { add(at + 1, item) }
+    }
 
     /** Call right before playing an already shuffled list (an album, a playlist, the search results). */
     fun shuffleListNext() { listOnlyAt = android.os.SystemClock.uptimeMillis(); inOrderAt = 0L }

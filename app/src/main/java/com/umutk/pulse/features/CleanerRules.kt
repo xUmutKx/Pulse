@@ -24,7 +24,7 @@ object CleanerRules {
     /** The scans walk the data folders of every app through root: they run at the lowest CPU priority, so the phone and the keyboard stay smooth while they work. */
     private fun lowRun(script: String): String = Shell.run("renice -n 19 -p \$\$ >/dev/null 2>&1; ionice -c 3 -p \$\$ >/dev/null 2>&1; $script")
 
-    const val APP = "app"; const val CACHE = "cache"; const val CORPSE = "corpse"
+    const val APP = "app"; const val CACHE = "cache"; const val CORPSE = "corpse"; private const val LEFT_ROOT = "leftroot"
     private const val TEMP_DAYS = 7L
     private const val APK_DAYS = 30L
 
@@ -125,11 +125,19 @@ object CleanerRules {
             // every path found this way is, by construction, a folder named "cache" something, or the one fixed "media/cache": always CACHE
             if (s <= 0L) null else pkg to Finding(p, s, CACHE)
         }.groupBy({ it.first }, { it.second })
+        val never = StorageCare.never(ctx)
         return byPkg.map { (pkg, f) ->
             val label = runCatching { pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }.getOrDefault(pkg)
             val cache = f.filter { it.rule == CACHE }.sumOf { it.size }
             CleanRow(pkg, pkg, label, com.umutk.pulse.tr("Cache", "Önbellek") + (f.sumOf { it.size } - cache).let { if (it > 0L) " · " + com.umutk.pulse.tr("Other junk", "Diğer çöp") + " " + mb(it) else "" }, f)
-        }.sortedByDescending { it.size }.toMutableList().also { rows -> rows += systemCacheRows(ctx, byPkg.keys) }
+        }.sortedByDescending { it.size }.toMutableList().also { rows -> rows += systemCacheRows(ctx, byPkg.keys) }.let { left(never, it) }
+    }
+
+    /** Rows without what is on the "never touch" list: a listed app's row goes whole, listed folders drop out of the others. */
+    private fun left(never: Set<String>, rows: List<CleanRow>): List<CleanRow> = if (never.isEmpty()) rows else rows.mapNotNull { r ->
+        if (r.pkg != null && "pkg:${r.pkg}" in never) return@mapNotNull null
+        val items = r.items.filter { !StorageCare.protects(never, it.path) }
+        if (items.size == r.items.size) r else if (items.isEmpty()) null else CleanRow(r.id, r.pkg, r.title, r.sub, items, r.info)
     }
 
     /**
@@ -180,10 +188,37 @@ object CleanerRules {
             if ('*' in r) lowRun("ls -1d $r/* 2>/dev/null").lineSequence().map { it.trim() }.filter { it.startsWith("/") }.map { File(it) }.toList() else listDirs(r)
         }.filter { it.name !in have && pkgRe.matches(it.name) && !denied(it.name) && corpseRe.matches(it.path) }
         val sz = sizes(dirs.map { it.path })
-        return dirs.groupBy { it.name }.mapNotNull { (pkg, ds) ->
+        val rows = dirs.groupBy { it.name }.mapNotNull { (pkg, ds) ->
             val f = ds.map { Finding(it.path, sz[it.path] ?: 0L, CORPSE) }
             if (f.isEmpty()) null else CleanRow(pkg, pkg, pkg, ds.joinToString(", ") { it.path.removePrefix(ext).removePrefix("/data/") }.take(120), f)
-        }.sortedByDescending { it.size }
+        }
+        val top = if (StorageCare.on(ctx, StorageCare.LEFTOVERS)) rootLeftovers(have) else emptyList()
+        return left(StorageCare.never(ctx), (rows + top).sortedByDescending { it.size })
+    }
+
+    /** Folders some apps keep at the top of the storage, under a name of their own, and the packages that use each. */
+    private val rootOwners = mapOf(
+        "whatsapp" to listOf("com.whatsapp", "com.whatsapp.w4b"),
+        "telegram" to listOf("org.telegram.messenger", "org.telegram.messenger.web", "org.telegram.plus", "org.thunderdog.challegram"),
+        "viber" to listOf("com.viber.voip"), "snapchat" to listOf("com.snapchat.android"),
+        "tencent" to listOf("com.tencent.mm", "com.tencent.mobileqq", "com.tencent.tim", "com.tencent.ig"),
+        "xender" to listOf("cn.xender"), "shareit" to listOf("com.lenovo.anyshare.gps"), "zapya" to listOf("com.dewmobile.kuaiya.play"),
+        "ucdownloads" to listOf("com.UCMobile.intl", "com.UCMobile"), "vidmate" to listOf("com.nemo.vidmate"), "kakaotalkdownload" to listOf("com.kakao.talk"),
+        "baidumap" to listOf("com.baidu.BaiduMap"), "shazam" to listOf("com.shazam.android"),
+    )
+
+    /** The packages whose absence makes the top folder [f] a leftover: a known name, or a folder named like a package. */
+    private fun rootOwner(f: File): List<String>? = rootOwners[f.name.lowercase()] ?: f.name.takeIf { pkgRe.matches(it) && !denied(it) && it.count { c -> c == '.' } >= 2 }?.let { listOf(it) }
+
+    private fun rootLeftovers(have: Set<String>): List<CleanRow> = File(ext).listFiles().orEmpty().mapNotNull { d ->
+        if (!d.isDirectory || com.umutk.pulse.Compat.isLink(d)) return@mapNotNull null
+        val owners = rootOwner(d) ?: return@mapNotNull null
+        if (owners.any { it in have }) return@mapNotNull null
+        var size = 0L; var count = 0
+        d.walkTopDown().filter { it.isFile }.forEach { size += it.length(); count++ }
+        // said plainly: such a folder can still hold the pictures and files of the person
+        CleanRow("root/${d.name}", null, d.name, com.umutk.pulse.tr("$count files of a removed app, look inside first", "Kaldırılmış bir uygulamanın $count dosyası, önce içine bak"),
+            listOf(Finding(d.path, size, LEFT_ROOT)))
     }
 
     private fun corpseOk(ctx: Context, p: String): Boolean {
@@ -221,7 +256,8 @@ object CleanerRules {
             .forEach { add("Old APKs in Download", it, it.length(), "apk") }
         if (ctx != null) ExpendableDb.scan(ctx).forEach { (d, title) -> add(title, d, dirSize(d), "db") }
         Cleaner.emptyDirs().filter { !it.file.path.startsWith("$ext/Android") && !(it.file.parent == ext && it.file.name in stdDirs) }.forEach { add("Empty folders", it.file, 0L, "empty") }
-        return rows.map { (t, f) -> CleanRow(t, null, t, f.take(2).joinToString(", ") { rel(it.path) }, f) }
+        val found = rows.map { (t, f) -> CleanRow(t, null, t, f.take(2).joinToString(", ") { rel(it.path) }, f) }
+        return if (ctx == null) found else left(StorageCare.never(ctx), found)
     }
 
     private fun systemOk(f: Finding, ctx: Context? = null): Boolean {
@@ -243,6 +279,17 @@ object CleanerRules {
 
     /** Deletes one finding after re-checking its rule. App junk folders are emptied and kept; the rest is removed. Returns bytes freed. */
     fun delete(ctx: Context, f: Finding): Long {
+        FilesKeep.init(ctx)
+        if (StorageCare.protects(StorageCare.never(ctx), f.path) || FilesKeep.blocked(listOf(File(f.path))).isNotEmpty()) return 0L
+        if (f.rule == LEFT_ROOT) {
+            val d = File(f.path)
+            val owners = rootOwner(d)
+            val have = installed(ctx)
+            if (!plain(f.path) || d.parent != ext || owners == null || have.size < 20 || owners.any { it in have }) return 0L
+            // may hold the person's own files: to the recycle bin when it is on
+            FilesPrefs.load(ctx)
+            return if (RecycleBin.trash(d)) f.size else 0L
+        }
         val ok = when (f.rule) {
             CACHE, APP -> appJunkOk(f.path)
             CORPSE -> corpseOk(ctx, f.path)

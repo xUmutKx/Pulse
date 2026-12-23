@@ -1359,7 +1359,7 @@ internal fun MsgPicture(uri: Uri, ctx: Context) {
 
 /** The MMS pictures already decoded, kept while the app runs (up to about 24 MB). */
 internal object MsgPics {
-    val cache = object : android.util.LruCache<String, android.graphics.Bitmap>(24 * 1024 * 1024) {
+    val cache = object : android.util.LruCache<String, android.graphics.Bitmap>(com.umutk.pulse.features.MemCaches.sized(24 * 1024 * 1024)) {
         override fun sizeOf(key: String, value: android.graphics.Bitmap) = value.byteCount
-    }
+    }.also { com.umutk.pulse.features.MemCaches.add(it) }
 }

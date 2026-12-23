@@ -68,18 +68,18 @@ private fun md5(f: File, limit: Long = Long.MAX_VALUE, tail: Boolean = false): S
  * Looks for files of the same content under [root]: first by size, then by the first and last 64 KB, then by the whole file, so only the files that really match are read to the end.
  * [onStep] says what it is doing. The biggest waste comes first; Android/data and Android/obb and hidden folders are not looked into.
  */
-suspend fun scanDuplicates(root: File, minBytes: Long, onStep: (String) -> Unit): List<DupGroup> {
+suspend fun scanDuplicates(root: File, minBytes: Long, never: Set<String> = emptySet(), onStep: (String) -> Unit): List<DupGroup> {
     val bySize = HashMap<Long, MutableList<File>>()
     var seen = 0
     val stack = ArrayDeque<File>(); stack.add(root)
     while (stack.isNotEmpty()) {
         currentCoroutineContext().ensureActive()
         val d = stack.removeLast()
-        if (isSkippedDir(d) || d.name.startsWith(".")) continue
+        if (isSkippedDir(d) || d.name.startsWith(".") || StorageCare.skipped(never, d.path)) continue
         val kids = d.listFiles() ?: continue
         for (k in kids) {
             if (k.isDirectory) { if (!java.nio.file.Files.isSymbolicLink(k.toPath())) stack.add(k) }
-            else if (k.length() >= minBytes) { bySize.getOrPut(k.length()) { ArrayList() }.add(k); if (++seen % 500 == 0) onStep(tr("Looking through files: $seen", "Dosyalar taranıyor: $seen")) }
+            else if (k.length() >= minBytes && !StorageCare.skipped(never, k.path)) { bySize.getOrPut(k.length()) { ArrayList() }.add(k); if (++seen % 500 == 0) onStep(tr("Looking through files: $seen", "Dosyalar taranıyor: $seen")) }
         }
     }
     val out = ArrayList<DupGroup>()
@@ -101,6 +101,8 @@ suspend fun scanDuplicates(root: File, minBytes: Long, onStep: (String) -> Unit)
 @Composable
 fun DuplicatesScreen(back: () -> Unit) {
     val scope = rememberCoroutineScope()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    FilesPrefs.load(ctx); FilesKeep.init(ctx)
     val root = remember { android.os.Environment.getExternalStorageDirectory() }
     var minIx by remember { mutableIntStateOf(1) }
     val mins = listOf(100L * 1024, 1024L * 1024, 10L * 1024 * 1024)
@@ -123,7 +125,7 @@ fun DuplicatesScreen(back: () -> Unit) {
             PButton(if (step != null) tr("Looking…", "Aranıyor…") else tr("Search", "Ara"), Modifier.weight(1f)) {
                 if (step == null) { step = ""; groups = null; picked = emptySet(); note = ""
                     scope.launch {
-                        val r = withContext(Dispatchers.IO) { runCatching { scanDuplicates(root, mins[minIx]) { s -> step = s } }.getOrDefault(emptyList()) }
+                        val r = withContext(Dispatchers.IO) { runCatching { scanDuplicates(root, mins[minIx], StorageCare.never(ctx)) { s -> step = s } }.getOrDefault(emptyList()) }
                         groups = r; step = null
                         // every file but the oldest of a group is ticked
                         picked = r.flatMap { g -> g.files.drop(1).map { it.path } }.toSet()
@@ -157,14 +159,19 @@ fun DuplicatesScreen(back: () -> Unit) {
     }
     if (ask) WinAlert(onDismissRequest = { ask = false },
         title = { Text(tr("Delete the ticked files?", "İşaretli dosyalar silinsin mi?")) },
-        text = { Text(tr("${picked.size} files, ${exSize(pickedSize)}. This cannot be undone.", "${picked.size} dosya, ${exSize(pickedSize)}. Bu geri alınamaz.")) },
+        text = { Text("${picked.size} " + tr("files", "dosya") + ", ${exSize(pickedSize)}. " + if (FilesPrefs.recycle) tr("They go to the recycle bin.", "Geri dönüşüm kutusuna gider.") else tr("This cannot be undone.", "Bu geri alınamaz.")) },
         confirmButton = { TextButton({
             ask = false
             val del = picked
             scope.launch {
-                val n = withContext(Dispatchers.IO) { del.count { File(it).delete() } }
+                val gone = withContext(Dispatchers.IO) {
+                    val never = StorageCare.never(ctx)
+                    del.filter { val f = File(it); !StorageCare.protects(never, it) && FilesKeep.blocked(listOf(f)).isEmpty() && if (FilesPrefs.recycle) RecycleBin.trash(f) else f.delete() }.toSet()
+                }
+                runCatching { android.media.MediaScannerConnection.scanFile(ctx, gone.toTypedArray(), null, null) }
+                val n = gone.size
                 note = tr("$n files deleted", "$n dosya silindi")
-                groups = groups?.map { gr -> DupGroup(gr.size, gr.files.filter { it.path !in del }) }?.filter { it.files.size > 1 }
+                groups = groups?.map { gr -> DupGroup(gr.size, gr.files.filter { it.path !in gone }) }?.filter { it.files.size > 1 }
                 picked = emptySet()
             }
         }) { Text(tr("Delete", "Sil")) } },

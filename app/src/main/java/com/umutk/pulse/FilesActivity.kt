@@ -108,6 +108,7 @@ class FilesActivity : MainActivity() {
     override fun beforeContent() {
         archiveFrom(intent)
         dirFrom(intent)
+        pageFrom(intent)
         applyLook()
         FilesPrefs.load(this); glass = FilesLook.theme == "win11" && FilesPrefs.glass; FilesGlass.on = glass
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
@@ -142,7 +143,10 @@ class FilesActivity : MainActivity() {
             if (kotlin.math.abs(content.width - want.first) > want.first / 6 || kotlin.math.abs(decor.height - want.second) > want.second / 6) recreate()
         }, 450)
     }
-    override fun onNewIntent(intent: android.content.Intent) { refresh(); archiveFrom(intent); dirFrom(intent); super.onNewIntent(intent) }
+    override fun onNewIntent(intent: android.content.Intent) { refresh(); archiveFrom(intent); dirFrom(intent); pageFrom(intent); super.onNewIntent(intent) }
+
+    /** The low-space notification asks for the cleanup page. */
+    private fun pageFrom(i: android.content.Intent?) { if (i?.getStringExtra("pulse_care") != null) { com.umutk.pulse.features.FilesLaunch.tool = i.getStringExtra("pulse_care"); i.removeExtra("pulse_care") } }
     override fun onResume() { refresh(); super.onResume() }
 
     // quiet: the volume keys walk the bottom tabs round (up goes forward, down goes back, the ends join); while something plays they stay the volume

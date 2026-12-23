@@ -221,9 +221,11 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     val view = LocalView.current
     val prefs = remember { VideoPrefs(ctx) }
     val items = remember(uri, queue) { queue.ifEmpty { listOf(VideoItem(uri, uri.lastPathSegment.orEmpty(), 0, "")) } }
+    // moves the sound against the picture (audio dialog)
+    val delayFx = remember(items) { DelayProcessor().also { it.delayMs = if (prefs.audioDelayOn) prefs.audioDelayMs else 0 } }
     val player = remember(items) {
         val at = index.coerceIn(items.indices)
-        val rf = DefaultRenderersFactory(ctx).setExtensionRendererMode(
+        val rf = ProRenderers(ctx, delayFx).setExtensionRendererMode(
             when (prefs.decoder) { 0 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON; 1 -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER; else -> DefaultRenderersFactory.EXTENSION_RENDERER_MODE_OFF },
         ).also { if (prefs.decoder == 1) it.setMediaCodecSelector(softFirst) }
         rf.setEnableDecoderFallback(true); rf.applyDecoder(prefs)
@@ -287,7 +289,8 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         val id = YtVideo.idOf(y.uri)
         YtVideo.init(ctx)
         val pos = if (player.currentPosition > 0L) player.currentPosition else prefs.resume(y.key)
-        val src = YtVideo.source(id, ytH, prefs.playerTitle(y))
+        // a hot phone or battery saver: a smaller picture to begin with
+        val src = YtVideo.source(id, if (ecoNow(ctx, prefs)) minOf(ytH ?: 720, 480) else ytH, prefs.playerTitle(y))
         if (src == null) { android.widget.Toast.makeText(ctx, tr("This video could not be opened", "Bu video açılamadı"), android.widget.Toast.LENGTH_LONG).show(); return@LaunchedEffect }
         player.setMediaSource(src, pos); player.prepare(); player.playWhenReady = true
         ytHeights = YtVideo.heights(id)
@@ -307,6 +310,14 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     // the lines of the subtitle file picked or downloaded: shown by Pulse itself over the video (see SubCues.kt)
     var extCues by remember { mutableStateOf<List<SubCue>?>(null) }
     var subView by remember { mutableStateOf<androidx.media3.ui.SubtitleView?>(null) }
+    // styled .ass / .ssa: a picked file as a whole script; the lines on screen of a track inside the video (null: the usual view shows them)
+    var ass by remember { mutableStateOf<AssScript?>(null) }
+    var assLive by remember { mutableStateOf<List<AssEvent>?>(null) }
+    var second by remember { mutableStateOf<Second?>(null) }
+    var abPanel by remember { mutableStateOf(false) }
+    var audioDelay by remember { mutableIntStateOf(prefs.audioDelayMs) }
+    val night = remember { arrayOfNulls<AutoCloseable>(1) }
+    var eco by remember { mutableStateOf(ecoNow(ctx, prefs)) }
     val sk = skinOf(skinId)
     var zoom by remember { mutableFloatStateOf(1f) }
     var panX by remember { mutableFloatStateOf(0f) } // two-finger pan, only while zoomed
@@ -355,7 +366,25 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             }
         }.getOrNull() else null
     }
+    fun applyNight(session: Int) {
+        runCatching { night[0]?.close() }
+        night[0] = nightEffect(session, prefs.night)
+    }
+    /** The new audio delay: the sound is flushed by a small step back, so it takes effect at once. */
+    fun applyDelay() {
+        audioDelay = prefs.audioDelayMs
+        val want = if (prefs.audioDelayOn) prefs.audioDelayMs else 0
+        if (want == delayFx.delayMs) return
+        delayFx.delayMs = want
+        val was = player.seekParameters
+        player.setSeekParameters(SeekParameters.EXACT)
+        player.seekTo((player.currentPosition - 300).coerceAtLeast(0L))
+        player.setSeekParameters(was)
+    }
     fun applyPrefs() {
+        eco = ecoNow(ctx, prefs)
+        if (!prefs.abOn) { AbLoop.clear(); abPanel = false }
+        applyNight(player.audioSessionId); applyDelay()
         skinId = prefs.skin; bg = prefs.bg; aspect = prefs.aspect; orient = prefs.orient; rep = prefs.repeat
         player.repeatMode = when (rep) { 1 -> Player.REPEAT_MODE_ONE; 2 -> Player.REPEAT_MODE_ALL; else -> Player.REPEAT_MODE_OFF }
         player.skipSilenceEnabled = prefs.skipSilence
@@ -372,9 +401,12 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         val e = ext ?: run { android.widget.Toast.makeText(ctx, tr("No subtitle picked", "Altyazı seçilmedi"), android.widget.Toast.LENGTH_SHORT).show(); return }
         val bytes = (if (e.first.scheme == "file") java.io.File(e.first.path!!).inputStream() else ctx.contentResolver.openInputStream(e.first))?.use { it.readBytes() }
         if (bytes == null) { android.widget.Toast.makeText(ctx, tr("The subtitle file could not be read", "Altyazı dosyası okunamadı"), android.widget.Toast.LENGTH_LONG).show(); return }
-        val cues = parseCues(decodeSubBytes(bytes, prefs.subEnc), e.second)
+        val text = decodeSubBytes(bytes, prefs.subEnc)
+        val cues = parseCues(text, e.second)
         if (cues.isEmpty()) { android.widget.Toast.makeText(ctx, tr("No subtitle lines found in that file", "Bu dosyada altyazı satırı bulunamadı"), android.widget.Toast.LENGTH_LONG).show(); return }
+        ass = if (e.second.substringAfterLast('.').lowercase() in setOf("ass", "ssa") || text.contains("[Events]")) AssScript.of(text) else null
         extCues = cues
+        assLive = null
         // the video's own text tracks stay quiet while this one shows
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
         if (!quiet) android.widget.Toast.makeText(ctx, tr("Subtitle on", "Altyazı açıldı") + " (${cues.size})", android.widget.Toast.LENGTH_SHORT).show()
@@ -386,6 +418,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
 
     /** Opens the subtitle kept for the video before (and its delay), unless "Off" was chosen for it. */
     fun loadSaved(v: VideoItem?) {
+        second = v?.let { SecondStore.load(ctx, it.subKey) }
         if (v == null || extCues != null) return
         if (SubStore.isOff(ctx, v.subKey)) { player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build(); return }
         // kept under the name and size; one kept by an older version is found under the address and filed again
@@ -400,15 +433,37 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         ext = (kept ?: u) to name
         applySub(); dlg = null
     }
+    fun setSecond(s2: Second?) {
+        second = s2
+        items.getOrNull(cur)?.let { SecondStore.save(ctx, it.subKey, s2) }
+    }
+    /** A file picked or downloaded as the second subtitle. */
+    fun adoptSecond(u: Uri, name: String) {
+        val v = items.getOrNull(cur) ?: return
+        val kept = SecondStore.keepFile(ctx, v, u, name)
+        if (kept == null) android.widget.Toast.makeText(ctx, tr("The subtitle file could not be read", "Altyazı dosyası okunamadı"), android.widget.Toast.LENGTH_LONG).show()
+        else setSecond(Second(file = kept, name = name))
+        dlg = null
+    }
+    // a video from a server: the subtitle file lying beside it is fetched and shown
+    LaunchedEffect(cur, items) {
+        val v = items.getOrNull(cur) ?: return@LaunchedEffect
+        if (!NetVideo.isNet(v.uri) || !prefs.subAuto || SubStore.isOff(ctx, v.subKey) || SubStore.saved(ctx, v.subKey) != null) return@LaunchedEffect
+        val beside = NetVideo.beside[v.key]?.firstOrNull() ?: return@LaunchedEffect
+        val file = withContext(Dispatchers.IO) { NetVideo.fetch(ctx, v.uri.authority, beside) } ?: return@LaunchedEffect
+        if (cur == items.indexOf(v) && extCues == null && dlg == null) adopt(Uri.fromFile(file), beside.name)
+    }
+    // the file's own styling draws the picked .ass file, unless switched off
+    val styledFile = rev.let { ass.takeIf { extCues != null && prefs.assStyled && !prefs.subIgnoreStyle } }
 
     // the line for the moment goes to the subtitle view ten times a second; it is replaced only when it changes
-    LaunchedEffect(extCues, subDelay, subView) {
+    LaunchedEffect(extCues, subDelay, subView, styledFile) {
         val cues = extCues
         val v = subView ?: return@LaunchedEffect
         if (cues == null) return@LaunchedEffect
         var last = "\u0000"
         while (true) {
-            val text = cueAt(cues, player.currentPosition - subDelay)
+            val text = if (styledFile != null) "" else cueAt(cues, player.currentPosition - subDelay)
             if (text != last) {
                 last = text
                 v.setCues(if (text.isEmpty()) emptyList() else listOf(androidx.media3.common.text.Cue.Builder().setText(text).build().centeredForVideo()))
@@ -451,7 +506,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     // the jump starts small (half a second) and doubles while the same place keeps failing (up to 30 s); the seek lands on the next whole picture AFTER the damage
     // (the usual nearest-picture seek could land before it and fail again for ever)
     val mend = remember { longArrayOf(500L, -1L, 0L) } // [next jump, where the last one was, jumps for this video]
-    val onPhone: (Int) -> Boolean = { i -> items.getOrNull(i)?.uri?.scheme.let { it != "http" && it != "https" } }
+    val onPhone: (Int) -> Boolean = { i -> items.getOrNull(i)?.uri?.scheme.let { it != "http" && it != "https" && it != NetVideo.SCHEME } }
     fun jumpPast(after: Boolean) {
         val at = player.currentPosition
         if (mend[1] >= 0 && abs(at - mend[1]) < 20_000) mend[0] = (mend[0] * 2).coerceAtMost(30_000L) else mend[0] = 500L
@@ -489,6 +544,19 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         val l = object : Player.Listener {
             override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                 embeddedCues = cueGroup.cues
+                // a styled ASS track of the video: the raw lines of what is on screen, drawn by AssRender.kt
+                assLive = if (prefs.assStyled && !prefs.subIgnoreStyle && extCues == null && AssCapture.selected(player.currentTracks)) {
+                    val texts = cueGroup.cues.mapNotNull { it.text?.toString() }
+                    val found = texts.groupingBy { it }.eachCount().map { (t, n) -> AssCapture.find(t, n) }
+                    if (found.any { it.isEmpty() }) null else {
+                        val at = player.currentPosition
+                        val before = assLive.orEmpty()
+                        found.flatten().map { e ->
+                            // a sample of a video file carries its length only: it starts when it comes up
+                            if (e.start > 0L) e else before.firstOrNull { it.text == e.text && it.layer == e.layer && it.end > at } ?: e.timed(at, at + (e.end - e.start))
+                        }
+                    }
+                } else null
                 if (act?.isInPictureInPictureMode != true) return
                 val target = subView ?: return
                 val centered = cueGroup.cues.map { it.centeredForVideo() }
@@ -499,6 +567,8 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 val code = error.errorCode
                 val damaged = code in 3000..3999 || code in 4000..4999 || (onPhone(player.currentMediaItemIndex) && code in 2000..2999 && code != androidx.media3.common.PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND)
                 if (damaged) jumpPast(true)
+                else if (player.currentMediaItem?.localConfiguration?.uri?.scheme == NetVideo.SCHEME)
+                    android.widget.Toast.makeText(ctx, tr("The server could not be read: ", "Sunucu okunamadı: ") + (error.cause?.message ?: error.errorCodeName), android.widget.Toast.LENGTH_LONG).show()
             }
             override fun onPlaybackStateChanged(state: Int) {
                 // the last video played to its end: a sign that it is over (the picture used to stand still on the last frame with no word)
@@ -540,12 +610,13 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 }
             }
             override fun onVideoSizeChanged(v: VideoSize) { vsize = v }
-            override fun onAudioSessionIdChanged(audioSessionId: Int) { applyBoost(audioSessionId); applyEq(audioSessionId) }
+            override fun onAudioSessionIdChanged(audioSessionId: Int) { applyBoost(audioSessionId); applyEq(audioSessionId); applyNight(audioSessionId) }
             override fun onMediaItemTransition(m: MediaItem?, reason: Int) {
                 mend[0] = 500L; mend[1] = -1L; mend[2] = 0L
                 cur = player.currentMediaItemIndex
                 items.getOrNull(cur)?.let { prefs.addRecent(it) }
-                ext = null; extCues = null; subDelay = 0L
+                ext = null; extCues = null; subDelay = 0L; ass = null; assLive = null; abPanel = false
+                if (!AbLoop.on) player.setSeekParameters(if (prefs.fastSeek) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
                 loadSaved(items.getOrNull(cur))
                 if (sleepEnd && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) { player.pause(); sleepEnd = false }
                 if (!subReload[0] && (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason == Player.MEDIA_ITEM_TRANSITION_REASON_SEEK)) {
@@ -555,14 +626,15 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         }
         player.addListener(l)
         items.getOrNull(cur)?.let { prefs.addRecent(it) }
-        applyBoost(player.audioSessionId); applyEq(player.audioSessionId)
+        applyBoost(player.audioSessionId); applyEq(player.audioSessionId); applyNight(player.audioSessionId)
         // the system media controls (notification, lock screen, headphones) now drive this video, see VideoSessionService
         VideoSessionService.player = player
         runCatching { ctx.startService(android.content.Intent(ctx, VideoSessionService::class.java)) }
         onDispose {
-            saveResume(); player.removeListener(l); runCatching { booster[0]?.release() }; runCatching { equalizer[0]?.release() }
+            saveResume(); player.removeListener(l); runCatching { booster[0]?.release() }; runCatching { equalizer[0]?.release() }; runCatching { night[0]?.close() }
             // the mini window keeps this player (and its media session) alive: it is released when the window closes
             if (FloatingVideo.owns(player)) return@onDispose
+            AbLoop.clear()
             VideoSessionService.player = null
             runCatching { ctx.stopService(android.content.Intent(ctx, VideoSessionService::class.java)) }
             player.release()
@@ -649,12 +721,13 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         }
         (IntroCache.get(ctx, key, IntroCache.LOCAL_FILE) ?: IntroCache.get(ctx, nkey, IntroCache.LOCAL_FILE))?.let { segs = it; return@LaunchedEffect }
         val other = items.getOrNull(cur + 1) ?: items.getOrNull(cur - 1)
-        if (other != null) IntroFinder.find(ctx, me.uri, other.uri)?.let { found -> Segs(found, null).also { IntroCache.put(ctx, key, it, IntroCache.LOCAL_FILE); segs = it } }
+        // comparing pictures is heavy work: not on a hot or small phone, nor over the network
+        if (other != null && !eco && !NetVideo.isNet(me.uri) && !smallPhone(ctx, prefs)) IntroFinder.find(ctx, me.uri, other.uri)?.let { found -> Segs(found, null).also { IntroCache.put(ctx, key, it, IntroCache.LOCAL_FILE); segs = it } }
     }
     val retriever = remember(cur) { arrayOfNulls<MediaMetadataRetriever>(1) }
     DisposableEffect(cur) { onDispose { runCatching { retriever[0]?.release() } } }
     LaunchedEffect(seeking, pos / 1000) {
-        if (!seeking || !prefs.seekPreview) { preview = null; return@LaunchedEffect }
+        if (!seeking || !prefs.seekPreview || eco) { preview = null; return@LaunchedEffect }
         delay(150)
         preview = withContext(Dispatchers.IO) {
             runCatching {
@@ -663,7 +736,8 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                     if (u.scheme == "http" || u.scheme == "https") it.setDataSource(u.toString(), HashMap()) else it.setDataSource(ctx, u)
                     retriever[0] = it
                 }
-                r.getScaledFrameAtTime(pos * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, 320, 180)?.asImageBitmap()
+                val small = smallPhone(ctx, prefs)
+                r.getScaledFrameAtTime(pos * 1000, MediaMetadataRetriever.OPTION_CLOSEST_SYNC, if (small) 200 else 320, if (small) 112 else 180)?.asImageBitmap()
             }.getOrNull()
         } ?: preview
     }
@@ -787,6 +861,9 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     val pickSub = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u ->
         if (u != null) adopt(u, displayName(ctx, u))
     }
+    val pickSecond = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.OpenDocument()) { u ->
+        if (u != null) adoptSecond(u, displayName(ctx, u))
+    }
 
     /** The video goes to the mini player over the app (the library shows under it). The system's picture in picture is held back first: without the
      *  "display over other apps" permission its settings page opens, and leaving the app for it used to start picture in picture instead. */
@@ -799,7 +876,8 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
     }
     // Back is predictive: while the back gesture is held the video shrinks toward the corner where the mini player opens (or, with no mini player, toward the
     // middle), and lets go back to full size when the gesture is called off
-    androidx.activity.compose.PredictiveBackHandler(enabled = !settings) { events ->
+    BackHandler(enabled = abPanel && !settings) { abPanel = false }
+    androidx.activity.compose.PredictiveBackHandler(enabled = !settings && !abPanel) { events ->
         try {
             events.collect { e -> if (!locked) backProg = e.progress }
             if (locked) { backProg = 0f; return@PredictiveBackHandler }
@@ -866,6 +944,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 factory = { PlayerView(it).apply { useController = false; setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER) } },
                 update = {
                     it.player = player
+                    it.subtitleView?.visibility = if (assLive != null) android.view.View.INVISIBLE else android.view.View.VISIBLE
                     it.resizeMode = when (aspect) { 1, 3, 4 -> AspectRatioFrameLayout.RESIZE_MODE_FILL; 2 -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM; else -> AspectRatioFrameLayout.RESIZE_MODE_FIT }
                     if (subView !== it.subtitleView) subView = it.subtitleView
                     rev.let { _ ->
@@ -876,6 +955,11 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 },
                 modifier = Modifier.fillMaxSize(),
             )
+            val picture = if (vsize.width > 0 && vsize.height > 0) vsize.width * vsize.pixelWidthHeightRatio / vsize.height else 0f
+            val script = styledFile
+            val live = assLive
+            if (script != null) AssOverlay({ t -> script.active(t) }, { player.currentPosition - subDelay }, picture, aspect, eco, script)
+            else if (live != null) AssOverlay({ live }, { player.currentPosition }, picture, aspect, eco, live)
         }
 
         // touch layer: taps outside, drags, pinch and hold inside (the inner pointerInput consumes first)
@@ -980,6 +1064,24 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
         )
 
         VideoExtras(player, prefs, act, rev)
+        // a hot phone or battery saver: a smaller picture where there is a choice, 60 Hz, no HDR, slower redraws; looked at every ten seconds
+        LaunchedEffect(Unit) { while (true) { delay(10_000); eco = ecoNow(ctx, prefs) } }
+        var wasEco by remember { mutableStateOf(false) }
+        LaunchedEffect(eco, rev) {
+            if (!eco && !wasEco) return@LaunchedEffect
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setMaxVideoSize(if (eco) 1280 else Int.MAX_VALUE, if (eco) 720 else Int.MAX_VALUE).build()
+            act?.window?.let { win ->
+                win.attributes = win.attributes.also { it.preferredRefreshRate = if (eco) 60f else 0f }
+                if (android.os.Build.VERSION.SDK_INT >= 26) win.colorMode = if (!eco && prefs.hdrOut) ActivityInfo.COLOR_MODE_HDR else ActivityInfo.COLOR_MODE_DEFAULT
+            }
+            if (eco && !wasEco) say("battery", tr("Lighter playback", "Hafif oynatma"))
+            wasEco = eco
+        }
+        DisposableEffect(act) { onDispose { act?.window?.let { win -> win.attributes = win.attributes.also { it.preferredRefreshRate = 0f } } } }
+        second?.takeIf { prefs.dualSubs && !inPip }?.let {
+            SecondSubLayer(player, it, prefs, eco, items.getOrNull(cur)?.uri?.scheme?.startsWith("http") == true, Modifier.align(Alignment.TopCenter).padding(top = 56.dp))
+        }
         if (!inPip) VideoStatus(prefs, rev, Modifier.align(Alignment.TopEnd).padding(top = 56.dp, end = 12.dp))
         // skip the opening and the "previously on" recap: a button shows while one of them plays and jumps to its end
         // the skip button: on the play build every third skip waits for a short rewarded ad; the other skips and the other builds are at once
@@ -1031,7 +1133,7 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             }
         }
 
-        if (!locked && shown && !inPip) {
+        if (!locked && shown && !inPip && !abPanel) {
             val fg = sk.fg; val tf = sk.topFg
             Row(
                 // empty bar areas take the tap, so it does not reach the video and hide the bar
@@ -1058,13 +1160,17 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC000000)))).pointerInput(Unit) { detectTapGestures {} }.then(if (sk.bevel) Modifier.bevel(true) else Modifier).padding(horizontal = 12.dp, vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(clock(pos), color = fg, fontSize = 12.sp)
-                    SkinSeek(pos.toFloat(), dur.toFloat(), sk, { seeking = true; pos = it.toLong(); poke++ }, { seeking = false; player.seekTo(pos) }, Modifier.weight(1f).padding(horizontal = 8.dp), knob = prefs.seekKnob)
+                    SkinSeek(pos.toFloat(), dur.toFloat(), sk, { seeking = true; pos = it.toLong(); poke++ }, { seeking = false; player.seekTo(pos) }, Modifier.weight(1f).padding(horizontal = 8.dp), knob = if (eco) "skin" else prefs.seekKnob)
                     Text(if (remaining) "-" + clock(dur - pos) else clock(dur), Modifier.clickable { remaining = !remaining; prefs.showRemaining = remaining }, color = fg, fontSize = 12.sp)
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     barList(prefs.barButtons).forEach { id -> SkinBtn(sk, { runControl(id) }) { ControlGlyph(id, fg, sk, controlOn(id)) } }
                 }
             }
+        }
+        if (abPanel && !locked && !inPip) AbPanel(player, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(8.dp)) {
+            abPanel = false
+            if (!AbLoop.on) player.setSeekParameters(if (prefs.fastSeek) SeekParameters.CLOSEST_SYNC else SeekParameters.EXACT)
         }
         if (settings) VideoSettings(prefs, { settings = false }) { applyPrefs() }
     }
@@ -1087,6 +1193,24 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                         PIcon("volume", w.text, 22.dp); Spacer(Modifier.width(10.dp)); Text(tr("Volume boost", "Ses artırma"), Modifier.weight(1f), color = w.text, fontSize = 14.sp)
                         Text(if (prefs.boost == 0) tr("Off", "Kapalı") else "+${prefs.boost / 100} dB", color = w.sub, fontSize = 13.sp)
                     }
+                    if (nightSupported()) Row(Modifier.fillMaxWidth().clickable { dlg = "night" }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon("sleep", w.text, 22.dp); Spacer(Modifier.width(10.dp)); Text(tr("Night mode", "Gece modu"), Modifier.weight(1f), color = w.text, fontSize = 14.sp)
+                        Text(nightNames()[prefs.night.coerceIn(0, 2)], color = w.sub, fontSize = 13.sp)
+                    }
+                    if (prefs.audioDelayOn) {
+                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            PIcon("timer", w.text, 22.dp); Spacer(Modifier.width(10.dp)); Text(tr("Audio delay", "Ses gecikmesi"), Modifier.weight(1f), color = w.text, fontSize = 14.sp)
+                            Text(delayText(audioDelay), color = w.sub, fontSize = 13.sp)
+                        }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(-500, -50, 0, 50, 500).forEach { step ->
+                                PButton(if (step == 0) "0" else "%+d".format(step), compact = true) {
+                                    prefs.audioDelayMs = if (step == 0) 0 else (prefs.audioDelayMs + step).coerceIn(-AUDIO_DELAY_MAX, AUDIO_DELAY_MAX)
+                                    applyDelay()
+                                }
+                            }
+                        }
+                    }
                 },
             ) { i ->
                 val r = rows[i]
@@ -1106,6 +1230,22 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             },
             onDismiss = { dlg = null },
         )
+        "night" -> PickDialog(tr("Night mode", "Gece modu"), nightNames().mapIndexed { i, n -> n to (i == prefs.night) }, { dlg = null }) { i ->
+            prefs.night = i; applyNight(player.audioSessionId); dlg = null
+        }
+        "sub2" -> SecondSubDialog(
+            trackRows(tracks, C.TRACK_TYPE_TEXT).map { it.label }.takeUnless { items.getOrNull(cur)?.uri?.let(YtVideo::isYt) == true }.orEmpty(), second,
+            { setSecond(it) }, { pickSecond.launch(arrayOf("*/*")) }, { dlg = "osub2" }, { dlg = null },
+        )
+        "osub2" -> OnlineSubsDialog(ctx, items.getOrNull(cur)?.name.orEmpty(), { u, name -> adoptSecond(u, name) }) { dlg = null }
+        "tv" -> items.getOrNull(cur)?.let { v ->
+            TvDialog(
+                v.uri, v.name, prefs.playerTitle(v), player.currentPosition, ext?.first?.takeIf { it.scheme == "file" && extCues != null },
+                onSent = { player.pause() },
+                onBack = { at -> if (at > 0) player.seekTo(at); player.play(); dlg = null },
+                onMirror = { dlg = "cast" }, onDismiss = { dlg = null },
+            )
+        }
         "eq" -> EqDialog(prefs, equalizer[0], sk, { applyEq(player.audioSessionId) }) { dlg = null }
         "boost" -> {
             val boosts = listOf(0, 300, 600, 900, 1200, 1500)
@@ -1139,6 +1279,8 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                 onFile = { pickSub.launch(arrayOf("*/*")) }, onSearch = { dlg = "osub" },
                 onDelay = { subDelay = it; key?.let { k -> SubStore.setDelay(ctx, k, it) } },
                 onStyle = { rev++ }, onEnc = { dlg = "enc" }, onDismiss = { dlg = null },
+                second = second?.let { x -> if (x.track >= 0) rows.getOrNull(x.track)?.label ?: "#${x.track + 1}" else x.name },
+                onSecond = if (prefs.dualSubs) ({ dlg = "sub2" }) else null,
             )
         }
         "osub" -> OnlineSubsDialog(ctx, items.getOrNull(cur)?.name.orEmpty(), { u, name -> adopt(u, name) }) { dlg = null }
@@ -1151,15 +1293,17 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
             ) + (if (com.umutk.pulse.BuildConfig.APP_CORE) listOf(MoreItem("studio", "edit", tr("Edit in Studio", "Studio'da düzenle"), "")) else emptyList()) + (if (ytHeights.isNotEmpty()) listOf(MoreItem("quality", "", tr("Quality", "Kalite"), "${ytH ?: 720}p", androidx.compose.material.icons.Icons.Outlined.HighQuality)) else emptyList()) + listOf(
                 MoreItem("shuffle", "sort", tr("Shuffle", "Karıştır"), if (shuffle) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Shuffle),
                 MoreItem("bg", "volume", tr("Background audio", "Arka plan sesi"), if (bg) tr("On", "Açık") else tr("Off", "Kapalı"), androidx.compose.material.icons.Icons.Outlined.Headphones),
+                MoreItem("ab", "restore", tr("A-B repeat", "A-B tekrar"), if (AbLoop.on) tr("On", "Açık") else ""),
                 MoreItem("eq", "tune", tr("Equalizer", "Ekolayzır"), "", androidx.compose.material.icons.Icons.Outlined.GraphicEq),
-                MoreItem("cast", "phone", tr("Cast", "Yansıt"), "", androidx.compose.material.icons.Icons.Outlined.Cast),
+                if (prefs.tvSend) MoreItem("cast", "video", tr("Send to TV", "Televizyona gönder"), if (TvCast.device != null) tr("On", "Açık") else "")
+                else MoreItem("cast", "phone", tr("Cast", "Yansıt"), "", androidx.compose.material.icons.Icons.Outlined.Cast),
                 MoreItem("info", "info", tr("Info", "Bilgi"), "", androidx.compose.material.icons.Icons.Outlined.Info),
                 MoreItem("edit_title", "edit", tr("Edit title", "Başlığı düzenle"), ""),
                 MoreItem("share", "share", tr("Share", "Paylaş"), "", androidx.compose.material.icons.Icons.Outlined.Share),
             ) + listOf(
                 MoreItem("zoom", "scale", tr("Reset zoom", "Yakınlaştırmayı sıfırla"), "", androidx.compose.material.icons.Icons.Outlined.ZoomOutMap),
             )
-            MoreSheet(moreItems, { dlg = null }, sk, prefs.moreAt == 1) { key ->
+            MoreSheet(moreItems.filter { it.key != "ab" || prefs.abOn }, { dlg = null }, sk, prefs.moreAt == 1) { key ->
                 dlg = null
                 when (key) {
                     // the video goes to the mini window above other apps and this screen closes; the window keeps playing
@@ -1169,7 +1313,8 @@ private fun VideoPlayerBody(uri: Uri, onBack: () -> Unit, queue: List<VideoItem>
                     "bg" -> { bg = !bg; prefs.bg = bg }
                     "eq" -> dlg = "eq"
                     // the phone's own cast picker (Smart View on Samsung, Cast on other phones): it mirrors the screen to a TV or a receiver; the video itself is not handed over
-                    "cast" -> dlg = "cast"
+                    "cast" -> dlg = if (prefs.tvSend) "tv" else "cast"
+                    "ab" -> { abPanel = true; shown = false }
                     "info" -> dlg = "info"
                     "edit_title" -> editTitleFor = items.getOrNull(cur)
                     "share" -> items.getOrNull(cur)?.let { shareVideo(ctx, it) }

@@ -1397,10 +1397,11 @@ object FilesPrefs {
     /** The ⋮ menu of a file: its actions in order, each "key" (an icon), "key:w" (a word in the list under the icons); an action not in the list is hidden. */
     var menuActs by mutableStateOf(MENU_DEFAULT)
     // two rows of six icons, the rest as words under them
-    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,lock,shortcut,bookmark,secure"
+    const val MENU_DEFAULT = "cut,copy,rename,delete,archive,info,share,openWith,code,hide,moveLocked,private,lock,shortcut,bookmark,secure,newTab:w,verify:w,chmod:w,never:w"
     /** Every action the menu can hold: the defaults above and ten more that are off at first (Settings > File menu). */
     val MENU_ALL = listOf("cut", "copy", "rename", "delete", "archive", "info", "shortcut", "bookmark", "share", "openWith", "saveAs", "secure", "code",
-        "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent", "private")
+        "copyPath", "copyName", "duplicate", "hide", "lock", "moveLocked", "checksum", "touch", "intoFolder", "useAs", "calcSize", "openParent", "private",
+        "newTab", "verify", "chmod", "never")
     val MENU_DEFAULT_V3 = setOf("cut", "copy", "rename", "delete", "archive", "info", "code", "share", "openWith", "saveAs", "hide", "lock", "moveLocked", "shortcut", "bookmark", "secure")
     fun menuName(k: String): String = when (k) {
         "cut" -> tr("Cut", "Kes"); "copy" -> tr("Copy", "Kopyala"); "rename" -> tr("Rename", "Yeniden adlandır"); "delete" -> tr("Delete", "Sil")
@@ -1408,12 +1409,13 @@ object FilesPrefs {
         "share" -> tr("Share", "Paylaş"); "openWith" -> tr("Open with", "Birlikte aç"); "saveAs" -> tr("Save as", "Farklı kaydet"); "secure" -> tr("Move to Secure Folder", "Güvenli Klasör'e taşı")
         "code" -> tr("Code editor", "Kod düzenleyici"); "copyPath" -> tr("Copy path", "Yolu kopyala"); "copyName" -> tr("Copy name", "Adı kopyala"); "duplicate" -> tr("Duplicate", "Çoğalt")
         "hide" -> tr("Hide", "Gizle"); "lock" -> tr("Lock folder", "Klasörü kilitle"); "moveLocked" -> tr("Move to locked folder", "Kilitli klasöre taşı"); "checksum" -> tr("SHA-256", "SHA-256"); "touch" -> tr("Date to now", "Tarihi şimdi yap"); "intoFolder" -> tr("Into a new folder", "Yeni klasöre koy")
-        "useAs" -> tr("Use as", "Farklı kullan"); "calcSize" -> tr("Size", "Boyut"); "openParent" -> tr("Open its folder", "Klasörünü aç"); "private" -> tr("Private folder", "Özel klasör"); else -> k
+        "useAs" -> tr("Use as", "Farklı kullan"); "calcSize" -> tr("Size", "Boyut"); "openParent" -> tr("Open its folder", "Klasörünü aç"); "private" -> tr("Private folder", "Özel klasör")
+        "newTab" -> tr("Open in a new tab", "Yeni sekmede aç"); "verify" -> tr("Compare and checksums", "Karşılaştır ve doğrula"); "chmod" -> tr("Permissions", "İzinler"); "never" -> tr("Never clean", "Asla temizleme"); else -> k
     }
     /** The picture of each action (ExIcon keys). */
     fun menuIcon(k: String): String = when (k) {
         "cut" -> "move"; "rename" -> "rename"; "archive" -> "zip"; "shortcut" -> "link"; "saveAs" -> "save"; "secure" -> "lock"; "copyPath" -> "link"; "copyName" -> "ext"
-        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "lock" -> "lock"; "moveLocked" -> "lock"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; "private" -> "shield"; else -> k
+        "duplicate" -> "dupes"; "hide" -> "eyeOff"; "lock" -> "lock"; "moveLocked" -> "lock"; "checksum" -> "check"; "touch" -> "sortDate"; "intoFolder" -> "newFolder"; "useAs" -> "useAs"; "calcSize" -> "sizes"; "openParent" -> "openFolder"; "private" -> "shield"; "newTab" -> "add"; "verify" -> "compare"; "chmod" -> "key"; "never" -> "shield"; else -> k
     }
     var sort by mutableStateOf(0)            // 0..5: name/size/date x asc/desc
     var previews by mutableStateOf(true)     // PDF / Office / video / audio / APK previews and type badges
@@ -1491,6 +1493,11 @@ object FilesPrefs {
             // once: no words by default, every action is an icon (holding one shows its name); the words stay a choice in Settings > File menu
             if (p.getBoolean("ex_menu_v6", false)) m else m.split(',').filter { it.isNotBlank() }.joinToString(",") { it.removeSuffix(":w") }
                 .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v6", true).apply() }
+        }.let { m ->
+            // once: the storage tools join the menu as words (each can be hidden in Settings > File menu)
+            val tools = listOf("newTab", "verify", "chmod", "never")
+            if (p.getBoolean("ex_menu_v7", false)) m else (m.split(',').filter { it.isNotBlank() && it.substringBefore(':') !in tools } + tools.map { "$it:w" }).joinToString(",")
+                .also { p.edit().putString("ex_menuacts", it).putBoolean("ex_menu_v7", true).apply() }
         }
         thumbs = p.getBoolean("ex_thumbs", true); previews = p.getBoolean("ex_prev", true); binary = p.getBoolean("ex_bin", false); dateFmt = p.getInt("ex_datefmt", 0); folderSize = p.getBoolean("ex_fold_size", true); folderDate = p.getBoolean("ex_fold_date", true); fileSize = p.getBoolean("ex_file_size", true); fileDate = p.getBoolean("ex_file_date", true); infoCount = p.getBoolean("ex_info_count", true)
         foldersFirst = p.getBoolean("ex_ff", true); openAsk = p.getBoolean("ex_ask", false); secure = p.getBoolean("ex_secure", false); openRecent = p.getBoolean("ex_openrecent", false); storageInfo = p.getBoolean("ex_sinfo", true)
@@ -1731,6 +1738,7 @@ fun FilesSettings() {
             SwRow(tr("Move to Secure Folder", "Güvenli Klasöre taşı"), "lock", fp.secure) { fp.secure = it }
             Chips(tr("Open files", "Dosyaları aç"), "openFolder", listOf(tr("Pulse viewers", "Pulse görüntüleyiciler"), tr("Ask", "Sor")), if (fp.openAsk) 1 else 0) { fp.openAsk = it == 1 }
         }
+        Sec(tr("Cleaning and storage tools", "Temizlik ve depolama araçları"), "clean") { StorageCareSettings { hit(it) } }
         Sec(tr("Swipe on files", "Dosyada kaydırma"), "move") {
             // what a swipe to the left and to the right does to a file in the lists of a file type
             val ps = ctx.getSharedPreferences("pulse_types", 0)
@@ -2065,7 +2073,7 @@ internal fun ExMenuEditor() {
     @Composable fun Ic(k: String) = FilesIc(k, T.text, 22.dp)
         val list = fp.menuActs.split(',').filter { it.isNotBlank() }
         fun modeOf(k: String) = list.firstOrNull { it.substringBefore(':') == k }?.let { if (it.endsWith(":w")) 1 else 0 } ?: 2
-        val order = list.map { it.substringBefore(':') } + FilesPrefs.MENU_ALL.filter { k -> list.none { it.substringBefore(':') == k } }
+        val order = list.map { it.substringBefore(':') } + FilesPrefs.MENU_ALL.filter { k -> list.none { it.substringBefore(':') == k } && (k != "chmod" || com.umutk.pulse.BuildConfig.ROOT_ALLOWED) }
         var editing by remember { mutableStateOf<String?>(null) }
         order.forEach { k ->
             val m = modeOf(k)

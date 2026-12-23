@@ -80,6 +80,7 @@ object StorageScan {
                 takenFlow.value = System.currentTimeMillis()
                 snapFlow.value = s
                 runCatching { save(s) }
+                StorageGrowth.record(s)
             } finally {
                 running.set(false)
             }

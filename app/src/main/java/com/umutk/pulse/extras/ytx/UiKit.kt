@@ -251,12 +251,14 @@ fun Modifier.prefetchOnPress(videoId: String): Modifier = pointerInput(videoId) 
 val LocalVideoMenu = staticCompositionLocalOf<(VideoItem) -> Unit> { {} }
 
 @Composable
-fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22, videoId: String? = null) {
+fun Thumbnail(url: String?, modifier: Modifier = Modifier, radius: Int = 22, videoId: String? = null, dearrow: Boolean = true) {
     // the picture to try, then the ones that are always there: the 720 picture is missing for many older videos (404) and a signed address from an
     // older feed can have run out, so a failed load goes on to the plain 480 picture of the video and then to the address the feed gave
-    val tries = remember(url, videoId) {
+    // music art and playlist covers stay: only a video's own picture is replaced
+    val other = if (dearrow && url?.contains("googleusercontent") != true && url?.contains("ggpht") != true) DeArrow.pictures(videoId ?: url?.let(::ytVideoIdFromThumbUrl)) else emptyList()
+    val tries = remember(url, videoId, other) {
         val id = videoId ?: url?.let(::ytVideoIdFromThumbUrl)
-        if (id != null) listOfNotNull(sharpenFeedThumbnail(url, id), "https://i.ytimg.com/vi/$id/hqdefault.jpg", "https://i.ytimg.com/vi/$id/mqdefault.jpg", url).distinct()
+        other + if (id != null) listOfNotNull(sharpenFeedThumbnail(url, id), "https://i.ytimg.com/vi/$id/hqdefault.jpg", "https://i.ytimg.com/vi/$id/mqdefault.jpg", url).distinct()
         else listOfNotNull(url)
     }
     var attempt by remember(tries) { mutableStateOf(0) }
@@ -407,7 +409,7 @@ fun VideoCard(video: VideoItem, onClick: () -> Unit, modifier: Modifier = Modifi
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    video.title,
+                    DeArrow.title(video.id, video.title),
                     fontWeight = FontWeight.Normal,
                     fontSize = 15.sp,
                     lineHeight = 20.sp,
@@ -457,7 +459,7 @@ fun VideoRow(video: VideoItem, onClick: () -> Unit, trailing: (@Composable () ->
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(video.title, fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(DeArrow.title(video.id, video.title), fontWeight = FontWeight.Bold, fontSize = 14.sp, lineHeight = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(4.dp))
             val viewsLabel = if (video.isLive) {
                 video.views.takeIf { it >= 0 }?.let { "${formatCount(it)} watching" } ?: "Live"

@@ -292,7 +292,16 @@ fun FolderTreeScreen(root: File, onBack: () -> Unit) {
                 androidx.compose.material3.FilterChip(base.path == "/", { base = if (base.path == "/") root else File("/") },
                     { Text(if (base.path == "/") tr("Storage", "Dahili depolama") else tr("Root (/)", "Kök (/)")) })
             }
-            Box(Modifier.weight(1f).fillMaxWidth()) { key(base) { FolderTreeContent(base, onBack) } }
+            val ctx = androidx.compose.ui.platform.LocalContext.current
+            var grew by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            val growth = remember { StorageCare.on(ctx, StorageCare.GROWTH) }
+            if (growth && !grew && base == root) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.End) {
+                com.umutk.pulse.PButton(tr("What grew", "Ne büyüdü"), compact = true) { grew = true }
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (grew) GrowthScreen(root, { grew = false }) { d -> openTreeAt(d); grew = false }
+                else key(base) { FolderTreeContent(base, onBack) }
+            }
         }
     }
 }

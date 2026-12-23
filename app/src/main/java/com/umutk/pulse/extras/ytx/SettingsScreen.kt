@@ -195,6 +195,7 @@ fun SettingsScreen(
             Section("look", "palette", I18n.t("appearance_theme", "Appearance & Theme"), YtxLook.name(YtxLook.id), appearanceKeys()) { AppearanceThemeContent(context) }
             Section("bar", "sizes", com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), fillName(ScrubberStyle.fill), progressKeys()) { ProgressBarContent() }
             Section("play", "play", com.umutk.pulse.tr("Player & downloads", "Oynatıcı ve indirmeler"), QualityPreference.videoQualityDisplay, playerKeys()) { GeneralModificationContent(context) }
+            Section("subs", "filter", com.umutk.pulse.tr("Subscriptions & filters", "Abonelikler ve filtreler"), "", subsKeys()) { SubsSettingsContent() }
             Section("lang", "globe", I18n.t("language", "Language"), LanguageSettings.currentDisplay()) { LanguageContent(context) { open = "" } }
             Section("store", "storage", I18n.t("storage_usage", "Storage"), "", listOf(I18n.t("cache_cleared", "Cache"), com.umutk.pulse.tr("Cache", "Önbellek"))) {
                 StorageUsageContent(context) { cacheMessage = I18n.t("cache_cleared", "Cache cleared successfully") }
@@ -995,6 +996,10 @@ private fun GeneralModificationContent(context: Context) {
             onCheckedChange = { QualityPreference.updateLight(it) },
         )
 
+        HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f))
+
+        PlaybackExtraRows()
+
         HorizontalDivider(color = c.onSurface.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 8.dp))
 
         Text(
@@ -1765,7 +1770,7 @@ private fun SettingsAccountRow(
 }
 
 @Composable
-private fun SettingsSwitchRow(
+internal fun SettingsSwitchRow(
     title: String,
     subtitle: String,
     checked: Boolean,
@@ -1885,6 +1890,7 @@ private fun playerKeys() = listOf(
     I18n.t("enable_liquid_mini_player", "Enable Liquid Mini Player"), I18n.t("sponsorblock", "SponsorBlock"), I18n.t("auto_skip_segments", "Automatically skip segments"),
     I18n.t("video_quality", "Video Quality"), I18n.t("shorts_quality", "Shorts Quality"),
     com.umutk.pulse.tr("Video download folder", "Video indirme klasörü"), com.umutk.pulse.tr("Audio download folder", "Ses indirme klasörü"),
+    com.umutk.pulse.tr("Sleep timer", "Uyku zamanlayıcı"), com.umutk.pulse.tr("Chapters", "Bölümler"), com.umutk.pulse.tr("Normal refresh rate while playing", "Oynarken normal yenileme hızı"),
 )
 
 /** What the search field at the top of Settings holds inside a section ("" = every row shows). */
@@ -1892,7 +1898,7 @@ private val LocalSettingsQuery = androidx.compose.runtime.compositionLocalOf { "
 
 /** True when a row with this title shows under the current search. */
 @Composable
-private fun settingsMatch(title: String): Boolean = LocalSettingsQuery.current.let { it.isEmpty() || title.contains(it, ignoreCase = true) }
+internal fun settingsMatch(title: String): Boolean = LocalSettingsQuery.current.let { it.isEmpty() || title.contains(it, ignoreCase = true) }
 
 /** The search field at the top of Settings: it keeps only the rows whose title has the words. */
 @Composable
@@ -1918,7 +1924,7 @@ private fun SettingsSearchField(value: String, onChange: (String) -> Unit) {
 
 /** A full-width row: icon, title and the value at the right; it opens a choice. */
 @Composable
-private fun SettingsValueRow(icon: String, title: String, value: String, onClick: () -> Unit) {
+internal fun SettingsValueRow(icon: String, title: String, value: String, onClick: () -> Unit) {
     val hit = settingsMatch(title) || (value.isNotEmpty() && settingsMatch(value)) || (icon == "palette" && LocalSettingsQuery.current.let { q -> YtxLook.ids.any { YtxLook.name(it).contains(q, ignoreCase = true) } })
     if (!hit) return
     val c = MaterialTheme.colorScheme
@@ -1936,7 +1942,7 @@ private fun SettingsValueRow(icon: String, title: String, value: String, onClick
 
 /** A choice of one: radio rows in YTX's look (the radio of each Windows look, or Material's). */
 @Composable
-private fun SettingsRadioDialog(title: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
+internal fun SettingsRadioDialog(title: String, options: List<Pair<String, String>>, selected: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val c = MaterialTheme.colorScheme
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss,

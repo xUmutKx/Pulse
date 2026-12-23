@@ -271,6 +271,8 @@ private fun MusicHubBody(onBack: () -> Unit) {
         if (browseOpen) OnlineBrowse { browseOpen = false }
         if (spotifyOpen) Box(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg)) { com.umutk.pulse.extras.spotify.SpotifyHub.Screen { spotifyOpen = false } }
         if (playlistsOpen) PlaylistsDialog(engine, st.queue) { playlistsOpen = false }
+        // the song menu and its pages, over whichever skin is on
+        SongMenuHost()
         // the settings are a full-screen page of their own (a dialog without the usual width limit), not a panel inside the player
         if (settingsOpen) androidx.compose.ui.window.Dialog(onDismissRequest = { settingsOpen = false; rev++ },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
@@ -295,6 +297,11 @@ private fun MusicHubBody(onBack: () -> Unit) {
                 }
                 }
                 // (the year story is no longer at the top of the settings; it opens from the star of the music screen)
+                // the playing song's menu (play next, repeat a part, bookmarks, ringtone, TV ...): the way to it that every skin has
+                val playingNow = st.current
+                if (!inCat && playingNow != null) Row(Modifier.fillMaxWidth().clickable { SongMenus.open(playingNow) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("more", ink, 22.dp); Text(playingNow.title ?: playingNow.path.substringAfterLast('/'), color = ink, fontSize = 16.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                }
                 if (!inCat) Spacer(Modifier.height(8.dp))
                 MusicSettingsSections(
                     engine, when (look) { MusicLook.MATERIAL, MusicLook.BITCHORD, MusicLook.SPOTIFY -> SettingsFor.MATERIAL; MusicLook.POWERAMP -> SettingsFor.POWERAMP; MusicLook.WINAMP -> SettingsFor.WINAMP; else -> SettingsFor.WMP },

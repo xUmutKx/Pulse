@@ -31,7 +31,10 @@ object Taste {
 
     private fun key(v: VideoItem) = v.channelUrl ?: v.channel
 
-    fun ok(v: VideoItem): Boolean { load(); return v.id !in hiddenVideos && key(v) !in hiddenChannels && !Neuro.isBlocked(v) }
+    fun ok(v: VideoItem): Boolean { load(); return v.id !in hiddenVideos && key(v) !in hiddenChannels && !Neuro.isBlocked(v) && !BlockWords.hides(v) }
+
+    /** The blocked words changed: the open lists filter again. */
+    fun changed() { rev++ }
 
     fun notInterested(v: VideoItem) { load(); Neuro.learn(v, -2f); hiddenVideos = hiddenVideos + v.id; scores[key(v)] = (scores[key(v)] ?: 0) - 3; save() }
     fun hideChannel(v: VideoItem) { load(); Neuro.learn(v, -3f); hiddenChannels = hiddenChannels + key(v); save() }

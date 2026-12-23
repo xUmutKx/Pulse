@@ -31,7 +31,10 @@ import kotlin.math.min
 object ScrubStoryboards {
     private const val TAG = "YTXTube"
     private val framesets = ConcurrentHashMap<String, Frameset>()
-    private val sprites = ConcurrentHashMap<String, Bitmap>()
+    // by bytes: every video seen left its sprite sheets here for good
+    private val sprites = object : android.util.LruCache<String, Bitmap>(com.umutk.pulse.features.MemCaches.sized(8 * 1024 * 1024)) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }.also { com.umutk.pulse.features.MemCaches.add(it) }
 
     suspend fun preload(videoId: String) {
         withContext(Dispatchers.IO) { resolveFrameset(videoId) }
@@ -45,7 +48,7 @@ object ScrubStoryboards {
         val set = resolveFrameset(videoId) ?: return@withContext null
         val b = set.getFrameBoundsAt(positionMs)
         val url = set.urls.getOrNull(b[0]) ?: return@withContext null
-        val sprite = sprites[url] ?: fetchBitmap(url)?.also { sprites[url] = it } ?: return@withContext null
+        val sprite = sprites.get(url) ?: fetchBitmap(url)?.also { sprites.put(url, it) } ?: return@withContext null
         val left = b[1].coerceIn(0, sprite.width - 1)
         val top = b[2].coerceIn(0, sprite.height - 1)
         val right = b[3].coerceIn(left + 1, sprite.width)

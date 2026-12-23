@@ -12,6 +12,9 @@ data class Track(
     val year: Int = 0,
     val composer: String? = null,
     val dateAdded: Long = 0,
+    val trackNo: Int = 0,
+    val discNo: Int = 0,
+    val albumArtist: String? = null,
 )
 
 /** Pure Kotlin M3U / M3U8 reader and writer. No Android types, so it can be unit tested on the JVM. */

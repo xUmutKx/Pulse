@@ -85,7 +85,7 @@ import java.io.File
 
 /** Small pictures of remote files: kept in memory and in the cache folder, so a folder opened again shows them at once. */
 internal object RThumbs {
-    private val mem = object : android.util.LruCache<String, Bitmap>(24 * 1024 * 1024) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }
+    private val mem = object : android.util.LruCache<String, Bitmap>(com.umutk.pulse.features.MemCaches.sized(24 * 1024 * 1024)) { override fun sizeOf(key: String, value: Bitmap) = value.byteCount }.also { com.umutk.pulse.features.MemCaches.add(it) }
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     val io = Dispatchers.IO.limitedParallelism(3)
 

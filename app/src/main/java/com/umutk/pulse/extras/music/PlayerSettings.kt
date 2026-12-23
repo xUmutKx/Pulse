@@ -109,6 +109,7 @@ private fun MusicSettingsBody(engine: MusicPlayerEngine, which: SettingsFor, onR
     var bass by remember { mutableIntStateOf(engine.equalizer.bassBoost) }
     var virt by remember { mutableIntStateOf(engine.equalizer.virtualizer) }
 
+    SongSettingsSections(engine, cat)
     if (cat == "audio") FlatSection(tr("Sound", "Ses")) {
         SliderRow("${tr("Pre-amp", "Ön yükseltici")}  ${if (preamp > 0) "+" else ""}$preamp dB", preamp.toFloat(), -12f..12f) { preamp = it.toInt(); MusicSettings.setPreamp(c, preamp); push() }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

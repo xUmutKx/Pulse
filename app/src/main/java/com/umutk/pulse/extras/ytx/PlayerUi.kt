@@ -2017,7 +2017,7 @@ private fun VideoDetailsBlock(
     Column(Modifier.padding(horizontal = 20.dp)) {
         Spacer(Modifier.height(18.dp))
         Text(
-            item.title,
+            DeArrow.title(item.id, item.title),
             fontFamily = RoundedHeavy,
             fontWeight = FontWeight.ExtraBold,
             fontSize = 18.sp,
@@ -2074,11 +2074,16 @@ private fun VideoDetailsBlock(
                     }
                 }
             }
-            state.accountState?.subscribed?.let { subscribed ->
-                SubscribeButton(subscribed, onClick = state::toggleSubscribe)
-            }
+            val account = state.accountState?.subscribed
+            // signed out: the same button follows the channel on this phone
+            val localId = if (!Account.signedIn && LocalSubs.enabled) details?.item?.channelId() ?: item.channelId() else null
+            if (account != null) SubscribeButton(account, onClick = state::toggleSubscribe)
+            else if (localId != null) SubscribeButton(LocalSubs.isSubscribed(localId), onClick = {
+                LocalSubs.toggle(SubChannel(localId, details?.item?.channel ?: item.channel, details?.item?.avatar ?: item.avatar))
+            })
         }
         PlayerActions(state)
+        ChaptersCard(state, details?.chapters.orEmpty())
         QueueCard(state, onOpen = { state.sheet = PlayerSheet.Queue })
         CommentsCard(
             state.comments,

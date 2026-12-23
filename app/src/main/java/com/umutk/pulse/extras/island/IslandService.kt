@@ -131,7 +131,20 @@ class IslandService : Service() {
             if (lyrKey == key) lyrRes = r?.takeIf { it.synced && it.lines.size >= 3 }
         }.start()
     }
-    private val poll = object : Runnable { override fun run() { pollMusic(); main.postDelayed(this, if (items["music"]?.lyric != null) 200 else 700) } }
+    /** The island rests with the screen off (Settings > Monitor): nothing is read then, and it is read less often while nothing plays. */
+    private var rest = true
+    private val poll = object : Runnable {
+        override fun run() {
+            pollMusic()
+            val m = items["music"]
+            main.postDelayed(this, if (m?.lyric != null) 200L else if (!rest || m?.playing == true) 700L else 2500L)
+        }
+    }
+    private fun startPoll() {
+        rest = com.umutk.pulse.features.Lean.on(this, com.umutk.pulse.features.Lean.REST)
+        main.removeCallbacks(poll)
+        if (!rest || runCatching { getSystemService(android.os.PowerManager::class.java).isInteractive }.getOrDefault(true)) main.post(poll)
+    }
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -165,7 +178,7 @@ class IslandService : Service() {
         watchNet()
         watchPriv()
         countUnread()
-        main.post(poll)
+        startPoll()
         refresh()
     }
 
@@ -393,8 +406,8 @@ class IslandService : Service() {
                     view?.locked = false; refresh()
                     post(IslandItem("unlock", "unlock", com.umutk.pulse.tr("Unlocked", "Kilit açıldı"), "", ttl = 1500, prio = 3))
                 }
-                Intent.ACTION_SCREEN_OFF -> { view?.locked = true; if (view?.isOpen == true) view?.collapse(); refresh() }
-                Intent.ACTION_SCREEN_ON -> { view?.locked = runCatching { getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked }.getOrDefault(false); refresh() }
+                Intent.ACTION_SCREEN_OFF -> { if (com.umutk.pulse.features.Lean.on(c, com.umutk.pulse.features.Lean.REST)) main.removeCallbacks(poll); view?.locked = true; if (view?.isOpen == true) view?.collapse(); refresh() }
+                Intent.ACTION_SCREEN_ON -> { startPoll(); view?.locked = runCatching { getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked }.getOrDefault(false); refresh() }
                 "android.hardware.usb.action.USB_STATE" -> {
                     val on = i.getBooleanExtra("connected", false)
                     if (on && !usbOn) post(IslandItem("usb", "usb", "USB", com.umutk.pulse.tr("Connected", "Bağlandı"), ttl = 3000, prio = 3))

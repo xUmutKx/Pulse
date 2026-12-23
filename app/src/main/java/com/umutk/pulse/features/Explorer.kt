@@ -208,6 +208,8 @@ object FilesLaunch {
     var opening by mutableStateOf(false)
     /** Any other file another app asked Files to open (XML, JSON): it opens in Files' own viewer. */
     var file by mutableStateOf<File?>(null)
+    /** A Files page an intent asks for (the low-space notification: "cleanup"). */
+    var tool by mutableStateOf<String?>(null)
 }
 
 /** When set, tapping a file hands it to this callback instead of opening it (the Office "Open file" picker). */
@@ -270,11 +272,11 @@ private fun FilesPageInner() {
     val tabBack: @Composable () -> Unit = {
         // Back from any other tab of the standalone app goes to the home page first
         // (a tool tab also registers with the shared back arrow at the top of the window, which used to close the app from a type list)
-        com.umutk.pulse.InnerBackStep(standalone && tab != "home" && tab != "files") { if (tab in setOf("tree", "types", "cache", "apps", "hidden", "connect") && toolFrom.isNotEmpty()) back() else tab = "home" }
+        com.umutk.pulse.InnerBackStep(standalone && tab != "home" && tab != "files") { if (tab in setOf("tree", "types", "cache", "apps", "hidden", "connect", "grew", "photos", "dual", "leftovers") && toolFrom.isNotEmpty()) back() else tab = "home" }
         androidx.activity.compose.BackHandler(enabled = (standalone || picking) && tab == "files") { tab = "home" }
         androidx.activity.compose.BackHandler(enabled = picking && tab in setOf("types", "apps", "hidden")) { tab = "home" }
         // a tool page (Folder sizes, File types, Clean cache, Apps) always steps back to the page it was opened from, never out of the app
-        androidx.activity.compose.BackHandler(enabled = !standalone && tab in setOf("tree", "types", "cache", "apps")) { back() }
+        androidx.activity.compose.BackHandler(enabled = !standalone && tab in setOf("tree", "types", "cache", "apps", "grew", "photos", "dual", "leftovers")) { back() }
     }
     // the full-screen window is the standalone app's; embedded in Pulse the page stays a page
     // the picker other apps open is always the full window (it opened half-way, and back left it half-closed)
@@ -291,6 +293,8 @@ private fun FilesPageInner() {
         val a = FilesLaunch.file
         if (a != null) { FilesLaunch.file = null; FilesLaunch.opening = false; com.umutk.pulse.files.home.FilesHomeNav.pendingFile = a; ExNav.lastHere = a.parentFile?.path ?: ExNav.lastHere; tab = "files" }
     }
+    // the low-space notification opens the cleanup page
+    LaunchedEffect(FilesLaunch.tool) { FilesLaunch.tool?.let { FilesLaunch.tool = null; tab = it } }
     var windowed by rememberSaveable { mutableStateOf(false) }
     var settings by rememberSaveable { mutableStateOf(false) }
     val openTool = com.umutk.pulse.LocalOpenTool.current
@@ -360,12 +364,16 @@ private fun FilesPageInner() {
                             onSettings = { ot("files_settings") })
                     }
                     "files" -> if (FilesLaunch.opening && FilesLaunch.archive == null && FilesLaunch.file == null) com.umutk.pulse.Center(tr("Opening…", "Açılıyor…"))
-                        else ExplorerTab(full || !standalone, { if (it in setOf("tree", "types", "cache")) toolFrom = "files"; tab = it }) { full = !full }
+                        else ExplorerTab(full || !standalone, { if (it in setOf("tree", "types", "cache", "photos", "dual", "grew", "leftovers")) toolFrom = "files"; tab = it }) { full = !full }
                     "more" -> com.umutk.pulse.files.home.FilesMorePage(onTab = { if (it != "files") toolFrom = "more"; tab = it })
                     "tree" -> FolderTreeScreen(top, back)
                     "types" -> TypeBreakdownScreen(top, back)
                     "cache" -> { androidx.activity.compose.BackHandler { back() }; CacheCleanerScreen(back) }
-                    "cleanup" -> { val ot = com.umutk.pulse.LocalOpenTool.current; com.umutk.pulse.files.home.FilesCleanupScreen(top, back) { t -> if (t == "cache") tab = "cache" else ot(t) } }
+                    "leftovers" -> { androidx.activity.compose.BackHandler { back() }; CacheCleanerScreen(back, startTab = 1) }
+                    "grew" -> GrowthScreen(top, back) { d -> openTreeAt(d); tab = "tree" }
+                    "photos" -> PhotoFinderScreen(top, back)
+                    "dual" -> DualPaneScreen(top, back)
+                    "cleanup" -> { val ot = com.umutk.pulse.LocalOpenTool.current; com.umutk.pulse.files.home.FilesCleanupScreen(top, back) { t -> if (t == "cache" || t == "photos" || t == "leftovers") tab = t else ot(t) } }
                     "apps" -> InstalledAppsScreen(back)
                     "hidden" -> com.umutk.pulse.files.home.HiddenFilesScreen(top, back, onOpenDir = { d -> com.umutk.pulse.files.home.FilesHomeNav.pendingDir = d; ExNav.lastHere = d; tab = "files" },
                         onOpenFile = { f -> com.umutk.pulse.files.home.FilesHomeNav.pendingFile = f; ExNav.lastHere = f.parentFile?.path; tab = "files" })
@@ -373,7 +381,7 @@ private fun FilesPageInner() {
                     "bin" -> { androidx.activity.compose.BackHandler { back() }; RecycleBinPage() }
                     "share" -> com.umutk.pulse.files.home.FilesSharePage(onBack = { tab = "files" })
                     "connect" -> com.umutk.pulse.files.remote.RemotePage(onBack = back)
-                    else -> ExplorerTab(full || !standalone, { if (it in setOf("tree", "types", "cache")) toolFrom = "files"; tab = it }) { full = !full }
+                    else -> ExplorerTab(full || !standalone, { if (it in setOf("tree", "types", "cache", "photos", "dual", "grew", "leftovers")) toolFrom = "files"; tab = it }) { full = !full }
                 }
                 }
             }
@@ -505,6 +513,17 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     FilesLock.load(ctx)
     remember { FilesKeep.init(ctx) }
     var here by rememberSaveable { mutableStateOf((ExNav.lastHere ?: FilesPrefs.lastDir.takeIf { it.isNotEmpty() && FilesPrefs.start.isEmpty() })?.takeIf { File(it).isDirectory && it.startsWith(top.path) } ?: FilesPrefs.start.takeIf { it.isNotEmpty() && File(it).isDirectory } ?: top.path) }
+    // the open folders: the one on screen is always the current tab's folder
+    val tabsOn = remember { StorageCare.on(ctx, StorageCare.TABS) }
+    var folderTabs by remember { mutableStateOf(if (tabsOn) FolderTabs.read(ctx) else emptyList()) }
+    var tabAt by remember { mutableIntStateOf(if (tabsOn) FolderTabs.index(ctx).coerceIn(0, (folderTabs.size - 1).coerceAtLeast(0)) else 0) }
+    LaunchedEffect(here, tabAt) {
+        if (!tabsOn) return@LaunchedEffect
+        folderTabs = if (folderTabs.isEmpty()) listOf(here) else folderTabs.toMutableList().also { it[tabAt.coerceIn(0, it.lastIndex)] = here }
+        FolderTabs.write(ctx, folderTabs, tabAt)
+    }
+    var verify by remember { mutableStateOf<Pair<File, File?>?>(null) }
+    var chmodOf by remember { mutableStateOf<File?>(null) }
     LaunchedEffect(here) { ExNav.lastHere = here; if (standalone) { FilesPrefs.lastDir = here; com.umutk.pulse.filesPrefs(ctx).edit().putString("ex_last_dir", here).apply() }; if (standalone && here != top.path) com.umutk.pulse.files.home.RecentDirs.add(ctx, here) }
     var clip by remember { mutableStateOf<Clip?>(null) }
     var refresh by remember { mutableIntStateOf(0) }
@@ -679,7 +698,15 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     val askKeep: (List<File>) -> Unit = { if (it.isNotEmpty()) keepAsk = it }
     val dir = File(here)
     val sort = folderSort[here] ?: sortAll
-    val (total, free) = remember(refresh) { exStorage(top) }
+    // the free space is read again after every operation (refresh), when the app comes back, and every few seconds while it is on screen
+    var space by remember { mutableStateOf(exStorage(top)) }
+    com.umutk.pulse.LaunchedVisible(refresh, drawer) {
+        while (true) {
+            space = withContext(Dispatchers.IO) { exStorage(top) }
+            delay(if (drawer) 2000 else 5000)
+        }
+    }
+    val (total, free) = space
     // folders the app cannot read (/data, ...) are listed through su or Shizuku when either is there
     // a state, not a constant: the root check below may finish after the first frame, and the drawer's root rows must appear then
     var canRoot by remember { mutableStateOf(Shell.root == true || Shell.shizuku == 2) }
@@ -865,6 +892,25 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
 
     fun go(p: String) {
         if (com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt != null && com.umutk.pulse.files.home.FilesHomeNav.pendingDir == null) com.umutk.pulse.files.home.FilesHomeNav.onlyHiddenAt = null; FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { go(p) }; return }; ExScroll.live?.let { ExScroll.memo[here] = it.value }; ExScroll.pages[here] = page; freq = exBump(ctx, p); arcFile = null; arcCwd = ""; arcSel = emptySet(); here = p; sel = emptySet(); query = ""; recentView = false; searchOpen = false }
+    fun showTab(i: Int) {
+        val p = folderTabs.getOrNull(i) ?: return
+        FilesLock.gate(p)?.let { l -> FilesLock.ask(ctx, l) { showTab(i) }; return }
+        tabAt = i; resultsFor = null; go(p)
+    }
+    fun newTab(p: String) {
+        if (FilesLock.gate(p) != null) { FilesLock.ask(ctx, FilesLock.gate(p)!!) { newTab(p) }; return }
+        val now = folderTabs.ifEmpty { listOf(here) }
+        if (now.size >= 12) { note = tr("12 tabs are open", "12 sekme açık"); return }
+        folderTabs = now + p; tabAt = now.size; resultsFor = null; go(p)
+    }
+    fun closeTab(i: Int) {
+        if (folderTabs.size < 2 || i !in folderTabs.indices) return
+        val left = folderTabs.filterIndexed { n, _ -> n != i }
+        val at = if (i < tabAt) tabAt - 1 else tabAt.coerceAtMost(left.lastIndex)
+        val moved = i == tabAt
+        folderTabs = left; tabAt = at
+        if (moved) showTab(at) else FolderTabs.write(ctx, left, at)
+    }
     // Browse pressed again in the bottom bar: back to the top folder from wherever we went into
     // the three lines on the home page open this drawer (the Browse tab's side list)
     // a folder picked in the home page's folder list opens here
@@ -1260,6 +1306,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     val i = Intent().setClassName(ctx, "com.umutk.pulse.features.InstallActivity").putStringArrayListExtra("apks", ArrayList(picked.map { it.path })).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     runCatching { ctx.startActivity(i) }; sel = emptySet()
                 }, big = true) { ExGlyph(Icons.Outlined.Android, "installer", Look.accent, 24.dp) }
+                if (picked.size == 2 && picked.all { it.isFile } && StorageCare.on(ctx, StorageCare.VERIFY)) DenseSelSquare(Look.accent, { verify = picked[0] to picked[1] }, big = true) { ExIcon("compare", Look.accent, 24.dp) }
                 DenseSelSquare(T.text, { clip = Clip(picked, true); sel = emptySet(); note = tr("${picked.size} cut", "${picked.size} öğe kesildi") }, big = true) { ExIcon("cut", T.text, 24.dp) }
                 Box {
                     DenseSelSquare(T.text, { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }, big = true, onLong = { copyMenu = true }) { ExIcon("copy", T.text, 24.dp) }
@@ -1408,6 +1455,12 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                 row(tr("Empty folders", "Boş klasörler"), Icons.Outlined.FolderOff) { finder = "empty" }
                 row(tr("Large files", "Büyük dosyalar"), Icons.Outlined.SdStorage) { finder = "large" }
                 row(tr("Duplicates", "Kopyalar"), Icons.Outlined.FileCopy) { finder = "dupes" }
+                @Composable fun tool(label: String, key: String, act: () -> Unit) = ThemedMenuItem(label, { ovf = false; act() }, iconKey = key)
+                if (tabsOn) tool(tr("New tab", "Yeni sekme"), "add") { newTab(here) }
+                if (StorageCare.on(ctx, StorageCare.DUAL)) tool(tr("Two folders", "İki klasör"), "columns") { onTab("dual") }
+                if (StorageCare.on(ctx, StorageCare.PHOTOS)) tool(tr("Similar and blurry photos", "Benzer ve bulanık fotoğraflar"), "image") { onTab("photos") }
+                if (StorageCare.on(ctx, StorageCare.GROWTH)) tool(tr("What grew", "Ne büyüdü"), "sizes") { onTab("grew") }
+                if (StorageCare.on(ctx, StorageCare.LEFTOVERS)) tool(tr("Leftovers of removed apps", "Kaldırılan uygulamaların artıkları"), "trash") { onTab("leftovers") }
                 row(tr("Settings", "Ayarlar"), Icons.Outlined.Settings) { openTool("files_settings") }
             }
     }
@@ -1417,6 +1470,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // the header stays on screen while the list scrolls under it
         Column(Modifier.padding(horizontal = 12.dp)) {
+        if (tabsOn && folderTabs.size > 1 && arcFile == null && resultsFor == null) FolderTabStrip(folderTabs, tabAt, top.path, { showTab(it) }, { closeTab(it) }, { newTab(here) })
         // the column view draws its own top row (back, path, filter, ⋮): this one folds away to nothing there, leaving no empty strip with a lone ⋮ (its menu still opens from it)
         val colHead = exColumnsFit() && FilesPrefs.columns && !recentView && arcFile == null && resultsFor == null && !searchOpen && query.isBlank()
         if (standalone) Row(Modifier.then(if (colHead) Modifier.height(0.dp).clipToBounds() else Modifier), verticalAlignment = Alignment.CenterVertically) {
@@ -1620,6 +1674,13 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         f.parentFile?.let { par -> if (par.path != dir.path) put("openParent") { go(par.path) } }
                         // the private (locked) folder itself: opens after the unlock
                         put("private") { go(FilesLock.defaultBox(ctx).path) }
+                        if (tabsOn && f.isDirectory) put("newTab") { newTab(f.path) }
+                        if (f.isFile && StorageCare.on(ctx, StorageCare.VERIFY)) put("verify") { verify = f to null }
+                        if (StorageCare.on(ctx, StorageCare.CHMOD) && chmodAvailable()) put("chmod") { chmodOf = f }
+                        put("never") {
+                            if (f.path in StorageCare.never(ctx)) { StorageCare.removeNever(ctx, f.path); note = tr("Cleaning may touch it again", "Temizlik artık dokunabilir") }
+                            else { StorageCare.addNever(ctx, f.path); note = tr("Cleaning will never touch it", "Temizlik buna asla dokunmayacak") }
+                        }
                     }
                     // Copy always leads the menu
                     val chosen = FilesPrefs.menuActs.split(',').filter { it.isNotBlank() }.mapNotNull { e -> val k = e.substringBefore(':'); acts[k]?.let { Triple(k, e.endsWith(":w"), it) } }.sortedBy { if (it.first == "copy") 0 else 1 }
@@ -2240,6 +2301,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
         }, confirmButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { lockPick = null } })
     }
+    verify?.let { (a, b) -> CompareHashDialog(a, b) { verify = null } }
+    chmodOf?.let { f -> ChmodDialog(f, { chmodOf = null }) { note = it; refresh++ } }
     if (T.id in com.umutk.pulse.winButtonLooks) propsOf?.let { f -> com.umutk.pulse.extras.launcher.FilePropertiesDialog(f, { propsOf = null }) { refresh++ } }
     else propsOf?.let { f ->
         var p by remember(f) { mutableStateOf<ExProps?>(null) }
@@ -2397,19 +2460,47 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     }
     apkAsk?.let { a -> ApkInfo(a, { apkAsk = null }) { arcFile = a; arcCwd = ""; apkAsk = null } }
     bulkRen?.let { files ->
-        // the new name of each file: the typed name with a number (01, 02 ... as wide as the count needs), then the word replaced; the extension stays
+        // the start number and the letter case belong to one opening of this dialog
+        var start by remember(files) { mutableStateOf("1") }
+        var case by remember(files) { mutableIntStateOf(0) }
+        // the new name of each file: the typed name with a number (01, 02 ... as wide as the count needs) or a pattern, then the word replaced
+        // and the case; the extension stays
         fun newNameOf(f: File, i: Int): String {
-            var base = f.nameWithoutExtension
-            if (bulkBase.isNotBlank()) base = bulkBase.trim() + " " + (i + 1).toString().padStart(files.size.toString().length, '0')
+            var base = if (f.isDirectory) f.name else f.nameWithoutExtension
+            val ext = if (f.isDirectory) "" else f.extension
+            val n = (start.toIntOrNull() ?: 1) + i
+            val wide = ((start.toIntOrNull() ?: 1) + files.size - 1).toString().length
+            val typed = bulkBase.trim()
+            // {name} the old name, {n} or {n:3} the number, {date} the day the file was changed
+            if ('{' in typed) base = Regex("\\{(name|date|n(?::(\\d))?)\\}").replace(typed) { m ->
+                when {
+                    m.value == "{name}" -> base
+                    m.value == "{date}" -> java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(f.lastModified()))
+                    else -> n.toString().padStart(m.groupValues[2].toIntOrNull() ?: wide, '0')
+                }
+            } else if (typed.isNotEmpty()) base = typed + " " + n.toString().padStart(wide, '0')
             if (bulkFind.isNotEmpty()) base = base.replace(bulkFind, bulkRepl, ignoreCase = true)
-            return base + (if (f.extension.isEmpty()) "" else "." + f.extension)
+            base = when (case) {
+                1 -> base.lowercase()
+                2 -> base.uppercase()
+                3 -> base.lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+                else -> base
+            }
+            return base + (if (ext.isEmpty()) "" else ".$ext")
         }
         WinAlert(onDismissRequest = { bulkRen = null },
             title = { Text(tr("Rename ${files.size} items", "${files.size} öğeyi yeniden adlandır")) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PField(bulkBase, { bulkBase = it }, tr("New name (numbers are added)", "Yeni ad (numara eklenir)"), Modifier.fillMaxWidth())
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("{name}", "{n}", "{n:3}", "{date}").forEach { t -> com.umutk.pulse.PChip(false, t) { bulkBase += t } }
+                }
+                PField(start, { v -> start = v.filter { it.isDigit() }.take(6) }, tr("First number", "İlk numara"), Modifier.fillMaxWidth())
                 PField(bulkFind, { bulkFind = it }, tr("Find in the names", "Adlarda bul"), Modifier.fillMaxWidth())
                 PField(bulkRepl, { bulkRepl = it }, tr("Replace with", "Şununla değiştir"), Modifier.fillMaxWidth())
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(tr("As is", "Olduğu gibi"), "abc", "ABC", "Abc").forEachIndexed { i, t -> com.umutk.pulse.PChip(case == i, t) { case = i } }
+                }
                 files.take(3).forEachIndexed { i, f -> Text(f.name + "  →  " + newNameOf(f, i), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             } },
             confirmButton = { TextButton({
@@ -2418,12 +2509,17 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                     val n = newNameOf(f, i)
                     val t = File(f.parentFile, n)
                     if (n == f.name) return@forEachIndexed
-                    if (n.isBlank() || t.exists() || !runCatching { f.renameTo(t) }.getOrDefault(false)) bad++ else { ok++; FilesKeep.moved(f, t) }
+                    // only the letter case differs: the storage sees the same name, so it goes through a passing one
+                    val renamed = if (n.isBlank() || '/' in n) false else if (n.equals(f.name, ignoreCase = true)) runCatching {
+                        val tmp = File(f.parentFile, f.name + ".pulse_tmp")
+                        !tmp.exists() && f.renameTo(tmp) && (tmp.renameTo(t) || (tmp.renameTo(f) && false))
+                    }.getOrDefault(false) else !t.exists() && runCatching { f.renameTo(t) }.getOrDefault(false)
+                    if (!renamed) bad++ else { ok++; FilesKeep.moved(f, t) }
                 }
                 note = tr("Renamed $ok", "$ok öğe yeniden adlandırıldı") + if (bad > 0) tr(", $bad not renamed", ", $bad adlandırılamadı") else ""
                 bulkRen = null; sel = emptySet(); refresh++
             }) { Text(tr("OK", "Tamam")) } },
-            dismissButton = { TextButton({ bulkRen = null }) { Text("Cancel") } })
+            dismissButton = { TextButton({ bulkRen = null }) { Text(tr("Cancel", "İptal")) } })
     }
     dialog?.let { (kind, f) ->
         // OK, the Enter key and the keyboard's Send all make it
@@ -3754,14 +3850,20 @@ object ExDirSizes {
      */
     fun warm(c: Context) {
         val app = c.applicationContext
-        Thread({ warmNow(app) }, "pulse-dirsizes").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
+        // Files is opened again and again: one measuring thread at a time
+        if (!warming.compareAndSet(false, true)) return
+        Thread({ try { warmNow(app) } finally { warming.set(false) } }, "pulse-dirsizes").apply { priority = Thread.MIN_PRIORITY; isDaemon = true }.start()
     }
+    private val warming = java.util.concurrent.atomic.AtomicBoolean(false)
 
     /** At a process start (StartupQueue): measured again only when the last measure is over six hours old, since Files measures again each time it opens. */
     fun warmIfOld(c: Context) {
         val f = File(c.applicationContext.filesDir, "ex_dirsizes.tsv")
-        if (f.isFile && System.currentTimeMillis() - f.lastModified() < 6 * 3_600_000L) return
-        warmNow(c.applicationContext)
+        val age = if (f.isFile) System.currentTimeMillis() - f.lastModified() else Long.MAX_VALUE
+        if (age < 6 * 3_600_000L) return
+        // on battery the old measure serves for up to three days
+        if (age < 72 * 3_600_000L && !Lean.mayRunHeavy(c)) return
+        HeavyGate.tryRun(c.applicationContext) { warmNow(c.applicationContext) }
     }
 
     /**

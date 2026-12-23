@@ -279,6 +279,22 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
     }
     androidx.compose.runtime.LaunchedEffect(Unit) { withContext(Dispatchers.IO) { FilesStatsWorker.schedule(ctx.applicationContext) } }
     androidx.compose.runtime.LaunchedEffect(tick) { val n = withContext(Dispatchers.IO) { loadStats(ctx) }; StatsCache.put(ctx, n); stats = StatsCache.get(ctx) ?: n; refreshing = false }
+    // the free space follows deletes, copies and downloads by itself (the sizes by type are only counted again on a return or a pull)
+    com.umutk.pulse.LaunchedVisible(tick) {
+        // the change is what is added: the home page's own figure (the phone's statistics) counts a little differently from the file system
+        var base = withContext(Dispatchers.IO) { com.umutk.pulse.features.StorageCare.space(ctx).second }
+        while (true) {
+            kotlinx.coroutines.delay(5000)
+            val old = stats ?: continue
+            val free = withContext(Dispatchers.IO) { com.umutk.pulse.features.StorageCare.space(ctx).second }
+            // small steps (logs, caches) are not worth a redraw
+            if (base > 0L && free > 0L && kotlin.math.abs(free - base) > 1_000_000L) {
+                val now = (old.free + free - base).coerceIn(0L, old.total)
+                val n = Stats(old.total, now, old.parts, (old.total - now - old.parts.sumOf { it.bytes }).coerceAtLeast(0L))
+                StatsCache.put(ctx, n); stats = n; base = free
+            }
+        }
+    }
     // the newest files on the phone first (a download shows at once), then the app's own recent list
     val recentFiles by produceState(remember { (RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).take(12) }, tick) {
         value = withContext(Dispatchers.IO) { (newestFiles(ctx) + RecentStore.list(ctx).map { File(it) }.filter { it.isFile }).distinctBy { it.path }.take(12) }
@@ -542,7 +558,7 @@ internal fun filesNavGo(id: String, target: String, tab: String, onTab: (String)
     }
 }
 
-internal fun filesNavOn(id: String, target: String, tab: String) = (tab == target && id != "recent") || (id == "more" && tab in setOf("more", "tree", "types", "cache"))
+internal fun filesNavOn(id: String, target: String, tab: String) = (tab == target && id != "recent") || (id == "more" && tab in setOf("more", "tree", "types", "cache", "grew", "photos", "dual", "leftovers"))
 
 /** Sideways: the bar is one round button at the bottom right; opened, a small floating bar of icons beside it that never covers the list for long. */
 @Composable
@@ -682,10 +698,20 @@ fun FilesMorePage(onTab: (String) -> Unit) {
         Triple("clean", tr("Clean cache", "Önbelleği temizle"), tr("Junk of apps that is safe to delete", "Uygulamaların silinmesi güvenli artıkları")) to { onTab("cache") },
         Triple("settings", tr("Settings", "Ayarlar"), tr("Look and behaviour of Files", "Dosyalar'ın görünümü ve davranışı")) to { openTool("files_settings") },
     )
+    // the storage tools, each only while it is switched on
+    val care = com.umutk.pulse.features.StorageCare
+    val ctx = LocalContext.current
+    val tools = listOfNotNull(
+        if (care.on(ctx, care.DUAL)) Triple("columns", tr("Two folders", "İki klasör"), tr("Side by side, copy or move between them", "Yan yana, aralarında kopyala veya taşı")) to { onTab("dual") } else null,
+        if (care.on(ctx, care.PHOTOS)) Triple("image", tr("Similar and blurry photos", "Benzer ve bulanık fotoğraflar"), tr("Review them and delete what you tick", "Gözden geçir, işaretlediklerini sil")) to { onTab("photos") } else null,
+        if (care.on(ctx, care.GROWTH)) Triple("sizes", tr("What grew", "Ne büyüdü"), tr("Folders that got bigger since the last measurement", "Son ölçümden beri büyüyen klasörler")) to { onTab("grew") } else null,
+        if (care.on(ctx, care.LEFTOVERS)) Triple("trash", tr("Leftovers of removed apps", "Kaldırılan uygulamaların artıkları"), tr("Folders apps left behind", "Uygulamaların geride bıraktığı klasörler")) to { onTab("leftovers") } else null,
+    )
+    val all = rows.dropLast(1) + tools + rows.takeLast(1)
     androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp)) {
         item { Text(tr("More", "Diğer"), color = T.text, fontSize = 24.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp)) }
-        items(rows.size) { i ->
-            val (info, go) = rows[i]
+        items(all.size) { i ->
+            val (info, go) = all[i]
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp).background(T.panel, androidx.compose.foundation.shape.RoundedCornerShape(T.radius)).clickable { go() }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 com.umutk.pulse.features.FilesIc(info.first, T.accent, 28.dp)
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
@@ -701,15 +727,15 @@ fun FilesMorePage(onTab: (String) -> Unit) {
 /** Measures the storage every few hours while Files is closed, so the home page opens with fresh numbers instead of a long count. */
 class FilesStatsWorker(c: Context, p: androidx.work.WorkerParameters) : androidx.work.CoroutineWorker(c, p) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
-        runCatching { StatsCache.put(applicationContext, loadStats(applicationContext)) }
+        runCatching { com.umutk.pulse.features.HeavyGate.tryRun(applicationContext) { StatsCache.put(applicationContext, loadStats(applicationContext)) } }
         Result.success()
     }
 
     companion object {
         fun schedule(c: Context) = runCatching {
             val req = androidx.work.PeriodicWorkRequestBuilder<FilesStatsWorker>(6, java.util.concurrent.TimeUnit.HOURS)
-                .setConstraints(androidx.work.Constraints.Builder().setRequiresBatteryNotLow(true).build()).build()
-            androidx.work.WorkManager.getInstance(c).enqueueUniquePeriodicWork("files_stats", androidx.work.ExistingPeriodicWorkPolicy.KEEP, req)
+                .setConstraints(androidx.work.Constraints.Builder().setRequiresBatteryNotLow(true).setRequiresCharging(com.umutk.pulse.features.Lean.on(c, com.umutk.pulse.features.Lean.CHARGING)).build()).build()
+            androidx.work.WorkManager.getInstance(c).enqueueUniquePeriodicWork("files_stats", androidx.work.ExistingPeriodicWorkPolicy.UPDATE, req)
         }
     }
 }

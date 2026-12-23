@@ -39,10 +39,15 @@ object Playlists {
     // ---- resume ----
     private const val P = "music_resume"
 
-    fun saveResume(c: Context, queue: List<Track>, index: Int, positionMs: Long) {
-        if (queue.isEmpty()) return
+    fun saveResume(c: Context, queue: List<Track>?, index: Int, positionMs: Long) {
+        if (queue != null && queue.isEmpty()) return
         runCatching {
-            File(c.filesDir, "resume.m3u8").writeText(M3uParser.write(queue), Charsets.UTF_8)
+            // null: the list did not change since it was written, only the place in it
+            if (queue != null) {
+                val tmp = File(c.filesDir, "resume.m3u8.tmp")
+                tmp.writeText(M3uParser.write(queue), Charsets.UTF_8)
+                tmp.renameTo(File(c.filesDir, "resume.m3u8"))
+            }
             c.getSharedPreferences(P, Context.MODE_PRIVATE).edit().putInt("i", index).putLong("p", positionMs).apply()
         }
     }

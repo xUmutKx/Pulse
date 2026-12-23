@@ -64,7 +64,7 @@ private object ArtCache {
 /** Embedded cover of [track] (cached, at most about 512 px), or null. Reads the file: call from a composable's remember, not per frame. */
 fun trackArt(ctx: Context, track: Track): ImageBitmap? {
     CoverLedger.init(ctx)
-    val key = track.path
+    val key = Chapters.real(track.path)
     ArtCache.map.get(key)?.let { return it }
     if (synchronized(ArtCache.none) { key in ArtCache.none }) return null
     // a cover the user picked or one found online wins over the embedded picture; both are saved on disk, so they survive a restart
@@ -111,7 +111,7 @@ internal fun embeddedArt(ctx: Context, key: String): ImageBitmap? {
 
 /** Cover of [track] without the online lookup: the cache, a cover the user picked, or the embedded picture. Quick, so a new track shows its cover at once. */
 fun trackArtLocal(ctx: Context, track: Track): ImageBitmap? {
-    val key = track.path
+    val key = Chapters.real(track.path)
     ArtCache.map.get(key)?.let { return it }
     val bmp = PowerampCovers.savedSmall(ctx, key) ?: embeddedArt(ctx, key)
     if (bmp != null) ArtCache.map.put(key, bmp)

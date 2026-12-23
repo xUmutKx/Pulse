@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Pulse Maps on Android Auto: a templated navigation app (extras/maps/MapCar.kt) -->
+<!-- Android Auto: Pulse Maps is a templated navigation app (extras/maps/MapCar.kt), Music is a media app (extras/music/AutoLibrary.kt) -->
 <automotiveApp>
     <uses name="template" />
+    <uses name="media" />
 </automotiveApp>

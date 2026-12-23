@@ -1834,8 +1834,12 @@
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
         </service>
         <!-- Media3 session service the player binds to (MusicPlayerEngine) -->
-        <service android:name="com.umutk.pulse.extras.music.MusicPlaybackService" android:exported="false" android:foregroundServiceType="mediaPlayback">
-            <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
+        <service android:name="com.umutk.pulse.extras.music.MusicPlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="androidx.media3.session.MediaLibraryService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
         </service>
         <service android:name=".PulseTile" android:exported="true" android:label="Pulse" android:icon="@drawable/ic_qs_pulse"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">

@@ -1486,6 +1486,15 @@ fun PlayerSettingsSheet(state: PlayerState, backdrop: Backdrop, onDismiss: () ->
                 )
 
 
+                var sleepDialog by remember { mutableStateOf(false) }
+                var chaptersDialog by remember { mutableStateOf(false) }
+                if (PlayerExtras.chapters && (state.details?.chapters?.size ?: 0) >= 2) {
+                    PlayerExtraItem("listView", com.umutk.pulse.tr("Chapters", "Bölümler"), "${state.details?.chapters?.size}") { chaptersDialog = true }
+                }
+                PlayerExtraItem("sleep", com.umutk.pulse.tr("Sleep timer", "Uyku zamanlayıcı"), SleepTimer.label()) { sleepDialog = true }
+                if (sleepDialog) SleepTimerDialog { sleepDialog = false }
+                if (chaptersDialog) ChaptersDialog(state) { chaptersDialog = false }
+
                 // loop, autoplay and fill as three icon switches: lit when on, dim when off (the pinch zooms, a double tap on the zoom label resets it)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 10.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     @Composable fun Toggle(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, on: Boolean, onClick: () -> Unit) {
@@ -1504,6 +1513,27 @@ fun PlayerSettingsSheet(state: PlayerState, backdrop: Backdrop, onDismiss: () ->
                 Spacer(Modifier.height(6.dp))
             }
         }
+    }
+}
+
+/** A row of the player's menu with a Fluent icon. */
+@Composable
+private fun PlayerExtraItem(icon: String, title: String, value: String, onClick: () -> Unit) {
+    val c = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .pressable(pressedScale = 0.98f, onClick = onClick)
+            .padding(vertical = 3.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(c.surfaceContainerHigh.copy(alpha = 0.5f))
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        com.umutk.pulse.PIcon(icon, c.primary, 20.dp)
+        Spacer(Modifier.width(14.dp))
+        Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.5.sp, color = c.onSurface, modifier = Modifier.weight(1f))
+        Text(value, fontWeight = FontWeight.Medium, fontSize = 13.sp, color = c.onSurfaceVariant)
     }
 }
 

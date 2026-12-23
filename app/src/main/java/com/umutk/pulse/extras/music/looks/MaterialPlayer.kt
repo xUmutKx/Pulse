@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.music.looks
 
+import com.umutk.pulse.extras.music.songClick
 import com.umutk.pulse.extras.music.FOLDER_ALBUMS
 import com.umutk.pulse.extras.music.foldHas
 import com.umutk.pulse.extras.music.shownArtist
@@ -111,7 +112,7 @@ private fun Track.shown() = com.umutk.pulse.extras.music.shownTitle(name())
 private fun Track.artistName() = shownArtist()
 private fun Track.folder() = path.substringBeforeLast('/', "")
 // a song with no album tag: its folder's name, unless that is a general folder ("Audio", "Music", "Download" ...), which is no album
-private fun Track.albumName() = album?.takeIf { it.isNotBlank() && it.trim().lowercase() !in FOLDER_ALBUMS }
+private fun Track.albumName() = com.umutk.pulse.extras.music.AlbumIndex.label(this)
     ?: folder().substringAfterLast('/').takeIf { it.isNotEmpty() && it.trim().lowercase() !in FOLDER_ALBUMS } ?: tr("Unknown album", "Bilinmeyen albüm")
 private fun fmt(ms: Int): String { val s = ms / 1000; return "%d:%02d".format(s / 60, s % 60) }
 
@@ -379,7 +380,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                             if (tab == 0 && g == null && q.isEmpty()) item { RecommendationHome(library, cur, TXT, SUB, PANEL, accent, round = false, onPlay = { engine.playQueue(library, it) }, onQueue = { l, i -> engine.playQueue(l, i) }) }
                             itemsIndexed(shown, key = { i, t -> "$i${t.path}" }) { i, t ->
                                 val on = cur?.path == t.path
-                                Row(Modifier.fillMaxWidth().clickable { playPicked(shown, i, false); showNow = true }.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().songClick(t) { playPicked(shown, i, false); showNow = true }.padding(16.dp, 8.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Art(t, 44.dp, accent)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
@@ -387,7 +388,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                                         Text(t.albumName(), color = SUB, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     }
                                     if (on) PlayingBars(accent, st.isPlaying)
-                                    Icon(Icons.Rounded.PlaylistAdd, null, tint = SUB, modifier = Modifier.clickable { engine.addToQueue(t) }.padding(6.dp))
+                                    Box(Modifier.clickable { com.umutk.pulse.extras.music.SongMenus.open(t) }.padding(6.dp)) { com.umutk.pulse.PIcon("more", SUB, 20.dp) }
                                 }
                             }
                         }
@@ -472,7 +473,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
                         val ls = rememberLazyListState()
                         LazyColumn(Modifier.weight(1f).fillMaxWidth(), ls) {
                             itemsIndexed(qs, key = { i, t -> "$i${t.path}" }) { i, t ->
-                                Row(Modifier.fillMaxWidth().clickable { engine.playAt(i) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Row(Modifier.fillMaxWidth().songClick(t) { engine.playAt(i) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(t.shown(), color = if (i == st.index) dyn else TXT, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     if (i > 0) Icon(Icons.Rounded.KeyboardArrowUp, null, tint = SUB, modifier = Modifier.clickable { engine.moveInQueue(i, i - 1) }.padding(6.dp))
                                     if (i < qs.lastIndex) Icon(Icons.Rounded.KeyboardArrowDown, null, tint = SUB, modifier = Modifier.clickable { engine.moveInQueue(i, i + 1) }.padding(6.dp))

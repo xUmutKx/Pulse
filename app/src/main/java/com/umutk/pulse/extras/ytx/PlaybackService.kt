@@ -127,6 +127,7 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         player.setVideoFrameMetadataListener { _, releaseTimeNs, _, _ -> AvSync.onFrameReleased(releaseTimeNs) }
+        SleepTimer.attach(player)
         player.addListener(SponsorSkipper(player))
         player.addListener(SpeedKeeper(player))
         // another app took the sound for good (Pulse's music player started): YTXTube stops, so the phone's media controls show that app instead of a paused video
@@ -173,6 +174,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         resumeSaver?.saveNow()
         watchTime?.finish()
+        SleepTimer.detach()
         session?.run {
             player.release()
             release()

@@ -64,6 +64,7 @@ internal fun SubMenu(
     prefs: VideoPrefs, tracks: List<Pair<String, Boolean>>, off: Boolean, extName: String?, delayMs: Long,
     onChoose: (Int) -> Unit, onOff: () -> Unit, onFile: () -> Unit, onSearch: () -> Unit,
     onDelay: (Long) -> Unit, onStyle: () -> Unit, onEnc: () -> Unit, onDismiss: () -> Unit,
+    second: String? = null, onSecond: (() -> Unit)? = null,
 ) {
     val w = LocalWindowLook.current
     var tab by remember { mutableIntStateOf(0) }
@@ -107,6 +108,11 @@ internal fun SubMenu(
                             source(tr("Off", "Kapalı"), off) { onOff() }
                             if (extName != null) source(extName, true) { }
                             tracks.forEachIndexed { i, (n, on) -> source(n, on && extName == null) { onChoose(i) } }
+                            if (onSecond != null) Row(Modifier.fillMaxWidth().clickable(onClick = onSecond).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PIcon("add", w.text, 20.dp); Spacer(Modifier.width(10.dp))
+                                Text(tr("Second subtitle", "İkinci altyazı"), Modifier.weight(1f), color = w.text, fontSize = 14.sp)
+                                Text(second ?: tr("Off", "Kapalı"), color = w.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(96.dp), textAlign = TextAlign.End)
+                            }
                             Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PButton(tr("File", "Dosya"), Modifier.weight(1f), icon = Icons.Outlined.FolderOpen, onClick = onFile)
                                 PButton(tr("Search", "Ara"), Modifier.weight(1f), icon = Icons.Outlined.Search, onClick = onSearch)

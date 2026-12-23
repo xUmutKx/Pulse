@@ -56,6 +56,8 @@ class MusicPlayerEngine private constructor(context: Context) {
             /* handleAudioFocus = */ true,
         )
         .setHandleAudioBecomingNoisy(true)
+        // reads the files of the phone, kept online songs and the person's own servers
+        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app).setDataSourceFactory(ServerMusic.dataSourceFactory(app)))
         .setWakeMode(C.WAKE_MODE_LOCAL)
         .build().also { com.umutk.pulse.extras.buds.AudioOuts.bind(app, "music", it) }
 
@@ -104,6 +106,28 @@ class MusicPlayerEngine private constructor(context: Context) {
         val sp = MusicSettings.speed(app)
         player.playbackParameters = PlaybackParameters(sp, if (MusicSettings.pitchFollows(app)) sp else 1f)
         applyGain()
+        applyOffload()
+    }
+
+    // ---- battery: with the screen off and nothing changing the sound, the audio chip decodes by itself (audio offload) ----
+    private var screenOff = false
+    private var offloading = false
+    private fun applyOffload() {
+        val eqChanges = equalizer.enabled && (equalizer.bandLevels.any { it != 0 } || equalizer.bassBoost > 0 || equalizer.virtualizer > 0)
+        val want = screenOff && MusicSettings.batteryPlayback(app) && !eqChanges && !Karaoke.on && !MusicSettings.skipSilence(app) &&
+            MusicSettings.speed(app) == 1f && preampDb == 0 && rgMode == 0 && sleepEndAt == 0L && !Caster.active
+        if (want == offloading) return
+        offloading = want
+        runCatching {
+            val prefs = androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.Builder()
+                .setAudioOffloadMode(
+                    if (want) androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_ENABLED
+                    else androidx.media3.common.TrackSelectionParameters.AudioOffloadPreferences.AUDIO_OFFLOAD_MODE_DISABLED,
+                )
+                // gapless must still work: a phone that cannot do it offloaded keeps the normal way
+                .setIsGaplessSupportRequired(true).build()
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setAudioOffloadPreferences(prefs).build()
+        }
     }
 
     private fun applyGain() {
@@ -138,6 +162,7 @@ class MusicPlayerEngine private constructor(context: Context) {
         sleepEndAt = if (minutes > 0) System.currentTimeMillis() + minutes * 60_000L else 0L
         player.pauseAtEndOfMediaItems = endOfTrack
         AudioGain.sleepFade = 1f
+        applyOffload()
         _sleep.value = if (endOfTrack) -1L else if (minutes > 0) minutes * 60_000L else 0L
     }
 
@@ -154,6 +179,7 @@ class MusicPlayerEngine private constructor(context: Context) {
         .setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), false)
         .setHandleAudioBecomingNoisy(false)
         .setWakeMode(C.WAKE_MODE_NONE)
+        .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(app).setDataSourceFactory(ServerMusic.dataSourceFactory(app)))
         .build().also { xp = it }
 
     // Automix: the beat grids of the playing song's tail and the next song's head, read in the background while the song plays
@@ -267,9 +293,15 @@ class MusicPlayerEngine private constructor(context: Context) {
                 val mixOn = AutoMix.on(app)
                 if (mixOn && d > 0 && d - p < 60_000L) prepareMix()
                 val x = minOf(if (mixOn) maxOf(xfadeSec, 8) * 1000L else xfadeSec * 1000L, if (d > 0) d / 3 else 0L)
-                AudioGain.fade = if (x <= 0 || d <= 0) 1f else minOf(1f, (p + 300L).toFloat() / x).coerceIn(0f, 1f)
+                // songs that follow one another on an album are played as the album was made: no fade out, no fade in
+                val here = player.currentMediaItem?.mediaId
+                val joined = player.previousMediaItemIndex.let { it != C.INDEX_UNSET && AlbumIndex.continues(app, player.getMediaItemAt(it).mediaId, here) }
+                AudioGain.fade = if (x <= 0 || d <= 0 || joined) 1f else minOf(1f, (p + 300L).toFloat() / x).coerceIn(0f, 1f)
                 if (!crossing && x > 0 && d > 0 && d - p <= x && d - p > HANDOVER_MS && player.hasNextMediaItem() &&
-                    player.repeatMode != Player.REPEAT_MODE_ONE && !player.pauseAtEndOfMediaItems) startCrossfade(x)
+                    player.repeatMode != Player.REPEAT_MODE_ONE && !player.pauseAtEndOfMediaItems && !Caster.active && !AbRepeat.isOn(here) &&
+                    !AlbumIndex.continues(app, here, player.getMediaItemAt(player.nextMediaItemIndex).mediaId)) startCrossfade(x)
+                // where a long track is, kept every few seconds
+                if (++beats >= 25) { beats = 0; here?.let { LongPosition.save(app, it, p, d) } }
                 if (sleepEndAt > 0) {
                     val left = sleepEndAt - System.currentTimeMillis()
                     val finish = MusicSettings.sleepFinishTrack(app)
@@ -295,6 +327,62 @@ class MusicPlayerEngine private constructor(context: Context) {
         }
     }
     private var tickOn = false
+    private var beats = 0
+
+    // ---- repeat a part (A-B) ----
+    private var watching = false
+    private val rangeWatch = object : Runnable {
+        override fun run() {
+            val r = AbRepeat.active
+            if (r == null || player.currentMediaItem?.mediaId != r.path) { watching = false; return }
+            if (player.isPlaying) {
+                val at = player.currentPosition
+                if (at >= r.b || at < r.a - 1500L) player.seekTo(r.a)
+            }
+            main2.postDelayed(this, if (player.isPlaying) (r.b - player.currentPosition).coerceIn(20L, 200L) else 500L)
+        }
+    }
+    fun watchRange() {
+        if (watching) main2.removeCallbacks(rangeWatch)
+        watching = true
+        main2.post(rangeWatch)
+    }
+
+    // ---- one long file or video shown as its songs ----
+    private val worker by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "music-engine").apply { isDaemon = true } } }
+    private val looked = HashSet<String>()
+
+    /** Splits [track] (in the queue, or not yet) into the songs its chapters, CUE sheet or time list name; [done] gets their number (0: none). */
+    fun splitIntoSongs(track: Track, done: (Int) -> Unit = {}) {
+        val path = track.path
+        worker.execute {
+            val found = Chapters.find(app, path)
+            main2.post {
+                val idx = (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == path }
+                val current = idx != null && idx == player.currentMediaItemIndex
+                val known = if (current && player.duration > 0) player.duration else AlbumIndex.full(track).durationSec * 1000L
+                val songs = if (found.isEmpty()) emptyList() else Chapters.tracks(track, found, if (known > 0) known else found.last().startMs + 600_000L)
+                if (songs.size < 2) { done(0); return@post }
+                if (idx == null) playQueue(songs)
+                else {
+                    val at = player.currentPosition
+                    player.replaceMediaItems(idx, idx + 1, songs.map { it.toMediaItem() })
+                    if (current) {
+                        val part = songs.indexOfLast { (Chapters.range(it.path)?.first ?: 0L) <= at }.coerceAtLeast(0)
+                        player.seekTo(idx + part, (at - (Chapters.range(songs[part].path)?.first ?: 0L)).coerceAtLeast(0L))
+                    }
+                }
+                done(songs.size)
+            }
+        }
+    }
+
+    private fun autoSplit() {
+        val item = player.currentMediaItem ?: return
+        if (!MusicSettings.splitLong(app) || Chapters.isChapter(item.mediaId) || player.duration < 8 * 60_000L || !looked.add(item.mediaId)) return
+        splitIntoSongs(item.toTrack())
+    }
+
     private fun startTicker() { if (!tickOn) { tickOn = true; main2.post(ticker) } }
     private val main2 = android.os.Handler(android.os.Looper.getMainLooper())
 
@@ -305,6 +393,8 @@ class MusicPlayerEngine private constructor(context: Context) {
         // the player's own random mode is no longer used (PlayModes makes a fixed order); an older saved "on" is dropped
         player.shuffleModeEnabled = false
         player.repeatMode = modes.getInt("repeat", Player.REPEAT_MODE_OFF)
+        OfflineCache.app = app
+        PlayModes.load(app)
         player.addListener(object : Player.Listener {
             override fun onShuffleModeEnabledChanged(shuffleModeEnabled: Boolean) { modes.edit().putBoolean("shuffle", shuffleModeEnabled).apply(); if (shuffleModeEnabled) applySmartShuffle() }
             override fun onRepeatModeChanged(repeatMode: Int) { modes.edit().putInt("repeat", repeatMode).apply() }
@@ -319,6 +409,38 @@ class MusicPlayerEngine private constructor(context: Context) {
                 if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) { player.pauseAtEndOfMediaItems = false; _sleep.value = 0L }
             }
         })
+        player.addListener(Scrobbler.listener(app, player))
+        // a long track goes on where it was left; a TV or speaker that is cast to follows what the player does
+        player.addListener(object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val id = mediaItem?.mediaId ?: return
+                if (AbRepeat.active?.path?.let { it != id } == true) AbRepeat.off()
+                if (reason != Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT && MusicSettings.rememberLong(app) && player.currentPosition < 3000L) {
+                    val at = LongPosition.get(app, id)
+                    if (at > 0) player.seekTo(at)
+                }
+                if (Caster.active) Caster.send(player.currentPosition)
+            }
+            override fun onPositionDiscontinuity(o: Player.PositionInfo, n: Player.PositionInfo, reason: Int) {
+                // a track that played to its end starts from the beginning next time
+                if (reason == Player.DISCONTINUITY_REASON_AUTO_TRANSITION) o.mediaItem?.mediaId?.let { LongPosition.forget(app, it) }
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && o.mediaItemIndex == n.mediaItemIndex) Caster.seek(n.positionMs)
+            }
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = Caster.follow(playWhenReady)
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                val id = player.currentMediaItem?.mediaId
+                if (!isPlaying && id != null && player.playbackState == Player.STATE_READY) LongPosition.save(app, id, player.currentPosition, player.duration)
+            }
+            override fun onPlaybackStateChanged(playbackState: Int) { if (playbackState == Player.STATE_READY) autoSplit() }
+        })
+        runCatching {
+            val screen = object : android.content.BroadcastReceiver() {
+                override fun onReceive(c: Context, i: android.content.Intent) { screenOff = i.action == android.content.Intent.ACTION_SCREEN_OFF; applyOffload() }
+            }
+            androidx.core.content.ContextCompat.registerReceiver(app, screen, android.content.IntentFilter().apply {
+                addAction(android.content.Intent.ACTION_SCREEN_OFF); addAction(android.content.Intent.ACTION_SCREEN_ON)
+            }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        }
         if (MusicSettings.countStats(app)) player.addListener(com.umutk.pulse.extras.music.stats.StatsListener(app, player))
         // the listening log: every song that starts is saved (online or on the phone) and how the last one ended teaches the taste (ListenLog)
         player.addListener(object : Player.Listener {
@@ -339,6 +461,7 @@ class MusicPlayerEngine private constructor(context: Context) {
                     // an online song also goes to the online history with its picture (the "History" and "For you" of the browse page start from it)
                     online?.let { (hit, id) -> OnlineHistory.record(app, id, hit.title, hit.artist, hit.thumb) }
                 }
+                online?.let { (hit, id) -> OfflineCache.played(app, id, hit.title, hit.artist, hit.thumb) }
                 prevKey = key; prevArtist = artist; startedAt = now
             }
         })
@@ -349,7 +472,7 @@ class MusicPlayerEngine private constructor(context: Context) {
                 cancelCrossfade()
                 if (MusicSettings.autoEq(app)) mediaItem?.mediaId?.let { id ->
                     // the equalizer follows the genre of the new song; a song without a genre tag is measured while it plays
-                    val genre = MusicLibrary.tracks.value.firstOrNull { it.path == id }?.genre
+                    val genre = AlbumIndex.byPath(Chapters.real(id))?.genre
                     runCatching { equalizer.usePresetForGenre(genre) }
                     main.removeCallbacks(soundCheck)
                     specSum.fill(0.0); specN = 0
@@ -398,8 +521,13 @@ class MusicPlayerEngine private constructor(context: Context) {
         val listPaths = list.mapTo(HashSet()) { it.path }
         val rest = if (player.shuffleModeEnabled && list.size in 1 until all.size && list.none { it.path.startsWith("http") }) all.filter { it.path !in listPaths && !it.path.startsWith("http") } else emptyList()
         val full = list + rest
-        val start = startIndex.coerceIn(0, maxOf(list.lastIndex, 0))
-        player.setMediaItems(full.map { it.toMediaItem() }, start, C.TIME_UNSET)
+        var start = startIndex.coerceIn(0, maxOf(list.lastIndex, 0))
+        var ordered = full
+        // shuffle off: the songs of an album play in the album's order, whatever order the list showed them in
+        PlayModes.load(app)
+        if (PlayModes.shuffle == ShuffleKind.OFF && !PlayModes.listIsShuffled() && rest.isEmpty()) AlbumIndex.inAlbumOrder(app, full, start).let { ordered = it.first; start = it.second }
+        AbRepeat.off()
+        player.setMediaItems(ordered.map { it.toMediaItem() }, start, C.TIME_UNSET)
         PlayModes.onQueueSet(app)
         if (rest.isNotEmpty()) runCatching {
             val firstPart = (list.indices - start).shuffled()
@@ -437,7 +565,7 @@ class MusicPlayerEngine private constructor(context: Context) {
         if (player.playbackState == Player.STATE_IDLE) player.prepare()
         if (player.playbackState == Player.STATE_ENDED) player.seekToDefaultPosition()
         // a soft start: the volume rises over a third of a second instead of a hard cut in
-        if (!crossing && MusicSettings.softFade(app)) { fadeJob++; player.volume = 0f; player.play(); rampVolume(0f, 1f, 320L) {} }
+        if (!crossing && !Caster.active && MusicSettings.softFade(app)) { fadeJob++; player.volume = 0f; player.play(); rampVolume(0f, 1f, 320L) {} }
         else player.play()
     }
 
@@ -460,7 +588,7 @@ class MusicPlayerEngine private constructor(context: Context) {
     fun pause() {
         cancelCrossfade()
         // a soft stop: the music fades out, then pauses
-        if (MusicSettings.softFade(app) && player.isPlaying) { fadeJob++; rampVolume(player.volume, 0f, 260L) { player.pause(); player.volume = 1f } }
+        if (MusicSettings.softFade(app) && player.isPlaying && !Caster.active) { fadeJob++; rampVolume(player.volume, 0f, 260L) { player.pause(); player.volume = 1f } }
         else player.pause()
     }
 
@@ -485,7 +613,25 @@ class MusicPlayerEngine private constructor(context: Context) {
         play()
     }
 
-    fun addToQueue(track: Track) = player.addMediaItem(track.toMediaItem())
+    fun addToQueue(track: Track) {
+        val item = track.toMediaItem()
+        player.addMediaItem(item)
+        PlayModes.onInserted(item, null)
+    }
+
+    /** [track] is the next one to play. */
+    fun playNext(track: Track) = playNext(listOf(track))
+
+    /** [tracks] play right after the current song, in their order; the rest of the queue stays behind them. */
+    fun playNext(tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        if (player.mediaItemCount == 0) { playQueue(tracks); return }
+        cancelCrossfade()
+        val items = tracks.map { it.toMediaItem() }
+        var after = player.currentMediaItem?.mediaId
+        player.addMediaItems(player.currentMediaItemIndex + 1, items)
+        items.forEach { PlayModes.onInserted(it, after); after = it.mediaId }
+    }
 
     fun moveInQueue(from: Int, to: Int) = player.moveMediaItem(from, to)
 
@@ -507,7 +653,30 @@ class MusicPlayerEngine private constructor(context: Context) {
     val durationMs: Int get() = player.duration.coerceAtLeast(0L).toInt()
 
     /** Saves queue, index and position; MusicHub restores them on the next start. */
-    fun saveResume() = Playlists.saveResume(app, queue(), player.currentMediaItemIndex, player.currentPosition)
+    fun saveResume() {
+        if (player.mediaItemCount == 0) return
+        // the list is written only when it changed, and off the main thread: a queue of thousands must not stall the screen
+        val timeline = player.currentTimeline
+        val list = if (timeline !== savedTimeline) currentQueue() else null
+        savedTimeline = timeline
+        val index = player.currentMediaItemIndex
+        val at = player.currentPosition
+        saver.execute { Playlists.saveResume(app, list, index, at) }
+    }
+    private var savedTimeline: Timeline? = null
+    private val saver = java.util.concurrent.Executors.newSingleThreadExecutor()
+
+    private var queueFor: Timeline? = null
+    private var queueList: List<Track> = emptyList()
+    /** [queue], built again only when the playlist itself changed. */
+    private fun currentQueue(): List<Track> {
+        val timeline = player.currentTimeline
+        if (timeline !== queueFor) { queueList = queue(); queueFor = timeline }
+        return queueList
+    }
+
+    /** Screens read the state again (casting changed something the player itself did not). */
+    fun refresh() { applyOffload(); publish() }
 
     fun release() {
         equalizer.save(app)
@@ -566,7 +735,7 @@ class MusicPlayerEngine private constructor(context: Context) {
             current = (if (crossing && showNext && crossIdx in 0 until player.mediaItemCount) player.getMediaItemAt(crossIdx) else player.currentMediaItem)?.toTrack(),
             index = if (empty) -1 else if (crossing && showNext && crossIdx in 0 until player.mediaItemCount) crossIdx else player.currentMediaItemIndex,
             isPlaying = player.isPlaying,
-            queue = queue(),
+            queue = currentQueue(),
         )
     }
 
@@ -581,12 +750,19 @@ class MusicPlayerEngine private constructor(context: Context) {
         fun ready(context: Context): MusicPlayerEngine = get(context).also { Playlists.restore(context.applicationContext, it) }
 
         private fun uriOf(path: String): Uri =
-            if (path.contains("://")) Uri.parse(path) else Uri.fromFile(File(path))
+            Chapters.real(path).let { if (it.contains("://")) Uri.parse(it) else Uri.fromFile(File(it)) }
     }
+
+    /** The queue entry of [t]; the car's browser (AutoLibrary) makes its items with it too. */
+    internal fun itemOf(t: Track): MediaItem = t.toMediaItem()
 
     private fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
         .setMediaId(path)
         .setUri(uriOf(path))
+        .also { b ->
+            // a song cut out of a long file plays only its own part
+            Chapters.range(path)?.let { (from, to) -> b.setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(from).apply { if (to > 0) setEndPositionMs(to) }.build()) }
+        }
         .setMediaMetadata(MediaMetadata.Builder().setTitle(title?.let { shownTitle(it) }).setArtist(artist).setAlbumTitle(album)
             .setExtras(android.os.Bundle().apply { putString(com.umutk.pulse.extras.music.notif.NotifArt.KEY_PATH, path); putString(com.umutk.pulse.extras.music.notif.NotifArt.KEY_TITLE, title) })
             .also { b -> if (albumId > 0 && MusicSettings.notificationArt(app)) b.setArtworkUri(Uri.parse("content://media/external/audio/albumart/$albumId")) }.build())

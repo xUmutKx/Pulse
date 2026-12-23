@@ -36,7 +36,7 @@ import java.security.MessageDigest
 /** Previews of PDF / Office / video / audio / APK files for the Files list: lazy (produceState dies when the row scrolls away), memory capped at 16 MB, plus a PNG disk cache. */
 object FilePreviews {
     private const val PX = 400
-    private val mem = object : LruCache<String, Bitmap>(32 shl 20) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }
+    private val mem = object : LruCache<String, Bitmap>(MemCaches.sized(32 shl 20)) { override fun sizeOf(k: String, v: Bitmap) = v.byteCount }.also { MemCaches.add(it) }
     private val miss = HashSet<String>()
     fun trim() { mem.evictAll() }
     @OptIn(ExperimentalCoroutinesApi::class) private val io: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(2)

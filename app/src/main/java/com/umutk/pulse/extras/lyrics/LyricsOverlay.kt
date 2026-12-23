@@ -1,8 +1,10 @@
 package com.umutk.pulse.extras.lyrics
 
+import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.Color as AColor
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -12,6 +14,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
@@ -45,6 +48,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -61,6 +65,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
@@ -178,6 +184,19 @@ object MiniLyrics {
 
     val running get() = tv != null
 
+    // with the screen off the lyrics rest (Settings > Monitor): nothing is read until it is on again
+    private val screen = MutableStateFlow(true)
+    private var screenRx: BroadcastReceiver? = null
+
+    private fun watchScreen(app: Context) {
+        screen.value = runCatching { app.getSystemService(PowerManager::class.java).isInteractive }.getOrDefault(true)
+        val rx = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, i: Intent) { screen.value = i.action != Intent.ACTION_SCREEN_OFF }
+        }
+        val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_SCREEN_OFF) }
+        if (runCatching { ContextCompat.registerReceiver(app, rx, f, ContextCompat.RECEIVER_NOT_EXPORTED) }.isSuccess) screenRx = rx else screen.value = true
+    }
+
     fun hasNotificationAccess(ctx: Context) =
         com.umutk.pulse.ListenerAccess.granted(ctx)
 
@@ -211,11 +230,13 @@ object MiniLyrics {
         }
         if (runCatching { wm.addView(t, lp) }.isFailure) return
         tv = t
+        watchScreen(app)
         job = scope.launch { follow(app, t) }
     }
 
     fun stop(ctx: Context) {
         job?.cancel(); job = null
+        screenRx?.let { r -> runCatching { ctx.applicationContext.unregisterReceiver(r) } }; screenRx = null
         tv?.let { v -> runCatching { (ctx.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeView(v) } }
         tv = null
     }
@@ -250,7 +271,9 @@ object MiniLyrics {
         var key = ""
         var res: LyricsResult? = null
         var lookup: Job? = null
+        val rest = com.umutk.pulse.features.Lean.on(ctx, com.umutk.pulse.features.Lean.REST)
         while (scope.isActive && tv === t) {
+            if (rest) screen.first { it }
             val p = fromSessions(ctx) ?: fromOwnPlayer(ctx)
             if (p == null) t.visibility = View.GONE
             else {
@@ -266,7 +289,7 @@ object MiniLyrics {
                 t.text = if (line != null && sung >= 0) LiveLyrics.sungSpan(line, sung, AColor.WHITE, 0x88FFFFFF.toInt()) else line.orEmpty()
                 t.visibility = if (line != null) View.VISIBLE else View.GONE
             }
-            delay(400)
+            delay(if (rest && p == null) 2000L else 400L)
         }
     }
 }

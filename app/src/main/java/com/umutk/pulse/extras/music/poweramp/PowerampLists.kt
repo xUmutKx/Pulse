@@ -169,7 +169,7 @@ private val quickNames get() = listOf(tr("Most played", "En çok çalınan"), tr
 
 /** The group of [t] in category [kind]. Albums, artists and genres never drop a track: without a tag it falls back to the folder, the shown artist or "Unknown". */
 internal fun groupKey(t: Track, kind: Int): String? = when (kind) {
-    0 -> t.album.tagOrNull() ?: t.folderName().takeIf { it.isNotBlank() } ?: tr("Unknown album", "Bilinmeyen albüm")
+    0 -> com.umutk.pulse.extras.music.AlbumIndex.label(t).tagOrNull() ?: t.folderName().takeIf { it.isNotBlank() } ?: tr("Unknown album", "Bilinmeyen albüm")
     1 -> t.shownArtist()
     2 -> t.genre.tagOrNull() ?: tr("Unknown genre", "Bilinmeyen tür")
     3 -> t.year.takeIf { it > 0 }?.toString() ?: tr("No year", "Yıl yok")
@@ -362,7 +362,8 @@ fun LibraryScreen(
                 }
             }
             is Lib.Group -> {
-                val items = tracks.withIndex().filter { groupKey(it.value, n.kind) == n.key }
+                // an album is listed in its own order: disc, then track
+                val items = tracks.withIndex().filter { groupKey(it.value, n.kind) == n.key }.let { l -> if (n.kind == 0) l.sortedWith(compareBy(com.umutk.pulse.extras.music.AlbumIndex.order) { it.value }) else l }
                 val groupSongs = items.map { it.value }
                 SongList(items, current, style, onPlay, onPlayTracks, searchable = true, hidePlay = true,
                     top = { items.firstOrNull()?.value?.let { BigCover(it, style, artist = if (n.kind == 1) n.key else null, onPlay = { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayTracks(groupSongs, 0) }, onShuffle = { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayTracks(groupSongs.shuffled(), 0) }) } })
@@ -544,6 +545,10 @@ private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style:
             Text("${picked.size}", color = style.accent, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text(tr("selected", "seçili"), color = style.textDim, fontSize = 13.sp, modifier = Modifier.weight(1f))
             Box(Modifier.size(40.dp).clip(CircleShape).background(style.chip).clickable { picked = songs.map { it.path }.toSet() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SelectAll, tr("Select all", "Tümünü seç"), tint = style.accent, modifier = Modifier.size(22.dp)) }
+            Box(Modifier.size(40.dp).clip(CircleShape).background(style.chip).clickable {
+                // the picked songs play next, in the order they are listed
+                com.umutk.pulse.extras.music.MusicPlayerEngine.get(appCtx).playNext(songs.filter { it.path in picked }); picked = emptySet()
+            }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("forward", style.accent, 22.dp) }
             Box(Modifier.size(40.dp).clip(CircleShape).background(style.chip).clickable { askDelete = true }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Delete, tr("Delete", "Sil"), tint = Color(0xFFFF5A5F), modifier = Modifier.size(22.dp)) }
             Box(Modifier.size(40.dp).clip(CircleShape).background(style.chip).clickable { picked = emptySet() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, tr("Cancel", "Vazgeç"), tint = style.accent, modifier = Modifier.size(22.dp)) }
         } else Column {
@@ -692,7 +697,7 @@ private class SearchIndex(val library: List<Track>) {
         val q = query.fold()
         val hits = rows.filter { it.hay.contains(q) }.map { it.at }
         val songs = hits.map { it.value }
-        val albums = rows.filter { it.album.contains(q) && it.album.isNotEmpty() }.map { it.at.value }.groupBy { it.album.orEmpty() }.toList()
+        val albums = rows.filter { it.album.contains(q) && it.album.isNotEmpty() }.map { it.at.value }.groupBy { com.umutk.pulse.extras.music.AlbumIndex.label(it) ?: it.album.orEmpty() }.toList().map { (k, v) -> k to v.sortedWith(com.umutk.pulse.extras.music.AlbumIndex.order) }
         val artists = rows.filter { it.artist.contains(q) && it.artist.isNotEmpty() && it.artist != "<unknown>" }.map { it.at.value }.groupBy { it.artist.orEmpty() }.toList()
         return SearchFound(hits, songs, albums, artists, (songs + albums.flatMap { it.second } + artists.flatMap { it.second }).distinctBy { it.path })
     }

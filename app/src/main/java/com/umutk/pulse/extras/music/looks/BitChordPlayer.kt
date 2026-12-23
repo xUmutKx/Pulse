@@ -6,6 +6,7 @@
  */
 package com.umutk.pulse.extras.music.looks
 
+import com.umutk.pulse.extras.music.songClick
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -213,7 +214,7 @@ fun BitChordPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
 @Composable
 private fun TrackRow(t: Track, on: Boolean, onClick: () -> Unit) {
     val art = rememberTrackArt(t)
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) Color.White.copy(alpha = .12f) else Color.Transparent).clickable(onClick = onClick).padding(8.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) Color.White.copy(alpha = .12f) else Color.Transparent).songClick(t, onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(6.dp)).background(Color.White.copy(alpha = .08f))) { art?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
         Column(Modifier.padding(start = 12.dp).weight(1f)) {

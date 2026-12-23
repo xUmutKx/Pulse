@@ -65,7 +65,7 @@ internal object LinkResolve {
 
 /** The Link page of the video player: an address (pasted, or one of the last ones), played in the player; pages of video sites are opened to their stream. */
 @Composable
-internal fun LinkTab(sk: VSkin, prefs: VideoPrefs, onPlay: (Uri, String) -> Unit) {
+internal fun LinkTab(sk: VSkin, prefs: VideoPrefs, onList: (List<VideoItem>, Int) -> Unit, onPlay: (Uri, String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var text by remember { mutableStateOf("") }
@@ -108,6 +108,7 @@ internal fun LinkTab(sk: VSkin, prefs: VideoPrefs, onPlay: (Uri, String) -> Unit
         if (failed) Text(tr("This address cannot be played", "Bu adres oynatılamıyor"), color = sk.sub, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, start = 6.dp))
         // the sites whose pages open here, as a reminder of what works
         Text("YouTube · PeerTube · SoundCloud · Bandcamp · media.ccc.de · mp4 · m3u8 · rtsp", color = sk.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp, start = 6.dp))
+        if (prefs.netServers) NetServers(sk, onList)
         if (recent.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp, start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 PIcon("history", sk.sub, 18.dp); Spacer(Modifier.width(8.dp))

@@ -81,7 +81,7 @@ fun SonicPlayer(engine: MusicPlayerEngine, st: PlaybackState, library: List<Trac
     val artSquare = rememberTrackArt(cur)
     // the cover cut round once (not clipped on every frame): the record's label is a circle
     val art = remember(artSquare) { artSquare?.let { roundCover(it) } }
-    val albums = remember(library) { library.groupBy { it.album ?: "?" }.entries.map { it.key to it.value }.sortedBy { it.first.lowercase() } }
+    val albums = remember(library) { library.groupBy { com.umutk.pulse.extras.music.AlbumIndex.label(it) ?: "?" }.entries.map { it.key to it.value.sortedWith(com.umutk.pulse.extras.music.AlbumIndex.order) }.sortedBy { it.first.lowercase() } }
     val albumOf = cur?.album ?: "?"
     val tracks = remember(st.queue, albumOf) { st.queue.filter { (it.album ?: "?") == albumOf }.ifEmpty { st.queue } }
     Column(modifier.background(Color.Black).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -35,7 +35,7 @@ fun PlaylistRow(pl: PlaylistRef, modifier: Modifier = Modifier, onClick: () -> U
         modifier.fillMaxWidth().pressable(onClick = onClick).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Thumbnail(pl.thumbnail, Modifier.width(150.dp).aspectRatio(16f / 9f), radius = 14)
+        Thumbnail(pl.thumbnail, Modifier.width(150.dp).aspectRatio(16f / 9f), radius = 14, dearrow = false)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(pl.title, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)

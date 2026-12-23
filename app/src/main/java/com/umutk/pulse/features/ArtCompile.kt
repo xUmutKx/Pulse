@@ -35,7 +35,11 @@ object ArtCompile {
                         Thread.sleep(5_000L)
                         val pm = app.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                         if (pm.isInteractive) return@Thread
-                        val out = compile(app.packageName) ?: return@Thread
+                        // heavy: on the charger (as set), and not beside another heavy job; else at a later screen off
+                        if (!Lean.mayRunHeavy(app)) return@Thread
+                        var answer: String? = null
+                        if (!HeavyGate.tryRun(app) { answer = compile(app.packageName) }) return@Thread
+                        val out = answer ?: return@Thread
                         android.util.Log.i("Pulse", "ART compile after update: ${out.take(300)}")
                         if (out.contains("Success", ignoreCase = true)) {
                             sp.edit().putInt(KEY, BuildConfig.VERSION_CODE).apply()

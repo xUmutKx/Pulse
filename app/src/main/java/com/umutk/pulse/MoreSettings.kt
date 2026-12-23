@@ -190,11 +190,16 @@ private fun DataBackupCard() {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(tr("Back up once a week", "Haftada 1 yedekle"), color = T.text, fontSize = 14.sp)
-                Text(tr("Download/Pulse backup; older than 2 weeks are deleted, the newest 2 always stay",
-                    "Download/Pulse backup; 2 haftadan eskiler silinir, en yeni 2 tanesi hep kalır"), color = T.sub, fontSize = 12.sp)
+                Text(tr("Download/Pulse backup; older ones are deleted", "Download/Pulse backup; eskiler silinir"), color = T.sub, fontSize = 12.sp)
                 if (lastAuto > 0) Text(tr("Last: ", "Son: ") + java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(lastAuto)), color = T.sub, fontSize = 12.sp)
             }
             PSwitch(auto, { auto = it; AutoBackup.setEnabled(ctx, it) })
+        }
+        var keep by remember { mutableStateOf(AutoBackup.keep(ctx)) }
+        var keepAsk by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().clickable { keepAsk = true }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Backups to keep", "Saklanacak yedek"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            Text("$keep", color = T.sub, fontSize = 14.sp)
         }
         var noPics by remember { mutableStateOf(DataBackup.noPictures(ctx)) }
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -224,6 +229,17 @@ private fun DataBackupCard() {
                 }
             }
         }
+        if (keepAsk) com.umutk.pulse.WinAlert(onDismissRequest = { keepAsk = false }, title = { Text(tr("Backups to keep", "Saklanacak yedek")) }, text = {
+            Column {
+                AutoBackup.KEEP_CHOICES.forEach { n ->
+                    val pick = { keep = n; AutoBackup.setKeep(ctx, n); keepAsk = false }
+                    Row(Modifier.fillMaxWidth().clickable { pick() }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        com.umutk.pulse.PRadio(keep == n) { pick() }
+                        Text("$n", color = T.text, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }, confirmButton = { PButton(tr("Close", "Kapat")) { keepAsk = false } })
         if (status.isNotEmpty()) Text(status, color = T.sub, fontSize = 12.sp)
         // the saved backups: how big each is, and a way to delete the old ones
         var saved by remember { mutableStateOf<List<AutoBackup.Saved>>(emptyList()) }
@@ -245,8 +261,8 @@ private fun DataBackupCard() {
                 }
             }
             if (saved.isEmpty()) Text(tr("No backup saved yet.", "Henüz kayıtlı yedek yok."), color = T.sub, fontSize = 12.sp)
-            if (saved.size > 1) PButton(tr("Delete all but the newest two", "En yeni ikisi hariç hepsini sil"), compact = true) {
-                scope.launch { withContext(Dispatchers.IO) { saved.drop(2).forEach { AutoBackup.delete(ctx, it) } }; saved = withContext(Dispatchers.IO) { AutoBackup.list(ctx) } }
+            if (saved.size > keep) PButton(tr("Delete the older ones", "Eskileri sil"), compact = true) {
+                scope.launch { withContext(Dispatchers.IO) { AutoBackup.prune(ctx) }; saved = withContext(Dispatchers.IO) { AutoBackup.list(ctx) } }
             }
         }
     }
@@ -335,6 +351,7 @@ fun MonitorSettings() {
     PCard { SwitchRow("Ask before ending", "Prevents ending a process by accident", Cfg.confirmKill) { Cfg.setConfirm(ctx, it) } }
     com.umutk.pulse.features.PulseDiagCard()
     com.umutk.pulse.features.BatteryUsageCard()
+    com.umutk.pulse.features.LeanCard()
     // the keyboard's own battery and performance numbers (moved here from the keyboard settings)
     PCard {
         Text(tr("Keyboard: battery and performance", "Klavye: pil ve performans"), color = T.text, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)

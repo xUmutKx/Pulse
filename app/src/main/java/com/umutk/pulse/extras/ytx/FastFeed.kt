@@ -90,7 +90,7 @@ internal fun FastFeedCard(video: VideoItem, open: (VideoItem) -> Unit, preview: 
             FeedAvatar(video, channelName)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(video.title, fontSize = 15.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(DeArrow.title(video.id, video.title), fontSize = 15.sp, lineHeight = 20.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Spacer(Modifier.height(4.dp))
                 Text(meta, color = c.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
@@ -106,7 +106,8 @@ internal fun FastFeedCard(video: VideoItem, open: (VideoItem) -> Unit, preview: 
 private fun FeedThumb(video: VideoItem) {
     val ctx = LocalContext.current
     val w = feedPictureWidthPx()
-    val tries = remember(video.id, video.thumbnail) { thumbTries(video.thumbnail, video.id) }
+    val other = if (video.isLive) emptyList() else DeArrow.pictures(video.id)
+    val tries = remember(video.id, video.thumbnail, other) { other + thumbTries(video.thumbnail, video.id) }
     var attempt by remember(tries) { mutableIntStateOf(0) }
     val url = tries.getOrNull(attempt) ?: return
     AsyncImage(

@@ -48,6 +48,21 @@ object MusicSettings {
     fun similarNext(c: Context) = sp(c).getBoolean("similarNext3", true)
     fun setSimilarNext(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarNext3", on).apply()
     /** Those similar songs come in a shuffled order (off: the order YouTube Music put them in). */
+    /** Songs of one album in a row: disc and track order, no fade between them (shuffle off). */
+    fun albumOrder(c: Context) = sp(c).getBoolean("albumOrder", true)
+    fun setAlbumOrder(c: Context, on: Boolean) = sp(c).edit().putBoolean("albumOrder", on).apply()
+    /** Long tracks go on where they were left. */
+    fun rememberLong(c: Context) = sp(c).getBoolean("rememberLong", true)
+    fun setRememberLong(c: Context, on: Boolean) = sp(c).edit().putBoolean("rememberLong", on).apply()
+    /** A long file or video with chapters or a time list is shown as its songs. */
+    fun splitLong(c: Context) = sp(c).getBoolean("splitLong", true)
+    fun setSplitLong(c: Context, on: Boolean) = sp(c).edit().putBoolean("splitLong", on).apply()
+    /** Audio offload while the screen is off and nothing changes the sound. */
+    fun batteryPlayback(c: Context) = sp(c).getBoolean("offload", true)
+    fun setBatteryPlayback(c: Context, on: Boolean) = sp(c).edit().putBoolean("offload", on).apply()
+    /** The library shown in Android Auto and other media browsers. */
+    fun carBrowse(c: Context) = sp(c).getBoolean("carBrowse", true)
+    fun setCarBrowse(c: Context, on: Boolean) = sp(c).edit().putBoolean("carBrowse", on).apply()
     fun similarShuffle(c: Context) = sp(c).getBoolean("similarShuffle", false)
     fun setSimilarShuffle(c: Context, on: Boolean) = sp(c).edit().putBoolean("similarShuffle", on).apply()
     fun onlineSearch(c: Context) = sp(c).getBoolean("onlineSearch", false)

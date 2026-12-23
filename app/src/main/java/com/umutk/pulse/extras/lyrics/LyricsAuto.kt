@@ -21,7 +21,13 @@ import java.util.concurrent.TimeUnit
  * saved the way the player saves them. A song the net has nothing for is not asked again for three days (see [Lyrics.forTrack]). Runs on a network connection only.
  */
 class LyricsBackfillWorker(private val app: Context, params: WorkerParameters) : CoroutineWorker(app, params) {
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    // one heavy job at a time: with another one running it comes back later
+    override suspend fun doWork(): Result {
+        val hold = com.umutk.pulse.features.HeavyGate.acquire(app) ?: return Result.retry()
+        return try { pass() } finally { hold.close() }
+    }
+
+    private suspend fun pass(): Result = withContext(Dispatchers.IO) {
         if (!LyricsAuto.on(app)) return@withContext Result.success()
         if (MusicLibrary.tracks.value.isEmpty()) runCatching { MusicLibrary.refresh(app) }
         val list = MusicLibrary.tracks.value.filter { !it.path.startsWith("http") }
@@ -51,7 +57,12 @@ class LyricsBackfillWorker(private val app: Context, params: WorkerParameters) :
  * the word-timed version is kept by the app (the song's own file is not touched). It runs once by itself after the update that brought word lyrics, and again with "Add now" in Settings.
  */
 class LyricsWordWorker(private val app: Context, params: WorkerParameters) : CoroutineWorker(app, params) {
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+    override suspend fun doWork(): Result {
+        val hold = com.umutk.pulse.features.HeavyGate.acquire(app) ?: return Result.retry()
+        return try { pass() } finally { hold.close() }
+    }
+
+    private suspend fun pass(): Result = withContext(Dispatchers.IO) {
         if (MusicLibrary.tracks.value.isEmpty()) runCatching { MusicLibrary.refresh(app) }
         val list = MusicLibrary.tracks.value.filter { !it.path.startsWith("http") && !it.path.contains("://") }
         LyricsAuto.wordProgress(app, 0, list.size, 0)
@@ -83,6 +94,8 @@ object LyricsAuto {
     fun status(c: Context): Triple<Int, Int, Int> = prefs(c).let { Triple(it.getInt("auto_done", 0), it.getInt("auto_total", 0), it.getInt("auto_found", 0)) }
 
     private val net = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+    /** For the passes nobody asked for: they also wait for the charger (Settings > Monitor). */
+    private fun auto(c: Context) = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).setRequiresCharging(com.umutk.pulse.features.Lean.on(c, com.umutk.pulse.features.Lean.CHARGING)).build()
 
     // ---- the word times of the lyrics already on the phone ----
     private const val WORD_NAME = "lyrics_word_pass"
@@ -97,7 +110,7 @@ object LyricsAuto {
     /** The one automatic pass: queued when it was never done (and the setting is on); an unfinished one is kept. */
     fun ensureWordPass(c: Context) {
         if (!wordPassOn(c) || wordPassDone(c) || !LiveLyrics.wordSync(c)) return
-        WorkManager.getInstance(c.applicationContext).enqueueUniqueWork(WORD_NAME, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<LyricsWordWorker>().setConstraints(net).build())
+        WorkManager.getInstance(c.applicationContext).enqueueUniqueWork(WORD_NAME, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<LyricsWordWorker>().setConstraints(auto(c)).build())
     }
 
     /** "Add now": the pass again, at once. */
@@ -111,8 +124,8 @@ object LyricsAuto {
         ensureWordPass(c)
         if (!on(c)) return
         val wm = WorkManager.getInstance(c.applicationContext)
-        wm.enqueueUniquePeriodicWork(NAME + "_daily", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<LyricsBackfillWorker>(24, TimeUnit.HOURS).setConstraints(net).build())
-        wm.enqueueUniqueWork(NAME, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<LyricsBackfillWorker>().setConstraints(net).build())
+        wm.enqueueUniquePeriodicWork(NAME + "_daily", ExistingPeriodicWorkPolicy.UPDATE, PeriodicWorkRequestBuilder<LyricsBackfillWorker>(24, TimeUnit.HOURS).setConstraints(auto(c)).build())
+        wm.enqueueUniqueWork(NAME, ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<LyricsBackfillWorker>().setConstraints(auto(c)).build())
     }
 
     /** "Search now": a new pass at once. */

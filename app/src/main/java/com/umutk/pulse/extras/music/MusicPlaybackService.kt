@@ -11,8 +11,12 @@ import android.media.AudioManager
 import android.os.Bundle
 import androidx.core.content.ContextCompat
 import androidx.media3.common.Player
+import androidx.media3.common.MediaItem
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
+import androidx.media3.session.MediaLibraryService.LibraryParams
+import androidx.media3.session.MediaLibraryService.MediaLibrarySession
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
 import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import com.google.common.collect.ImmutableList
@@ -30,9 +34,10 @@ import com.umutk.pulse.extras.music.stats.MusicStats
  * while the player plays. The buttons come from [MusicSettings.notificationButtonIds]; custom ones are session commands
  * handled here. Needs the manifest entry (foregroundServiceType="mediaPlayback") in AndroidManifest.xml.
  */
-class MusicPlaybackService : MediaSessionService() {
+class MusicPlaybackService : MediaLibraryService() {
 
-    private var session: MediaSession? = null
+    private var session: MediaLibrarySession? = null
+    private val auto by lazy { AutoLibrary(this) }
     private val engine get() = MusicPlayerEngine.get(this)
     private val devices by lazy { getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     private var lyricsTicker: LiveLyricsTicker? = null
@@ -112,14 +117,31 @@ class MusicPlaybackService : MediaSessionService() {
         }
     }
 
-    private val callback = object : MediaSession.Callback {
+    private val callback = object : MediaLibrarySession.Callback {
+        // the car and other media browsers (AutoLibrary)
+        override fun onGetLibraryRoot(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, params: LibraryParams?): ListenableFuture<LibraryResult<MediaItem>> = auto.root(params)
+        override fun onGetItem(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, mediaId: String): ListenableFuture<LibraryResult<MediaItem>> = auto.item(mediaId)
+        override fun onGetChildren(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, parentId: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            auto.children(parentId, page, pageSize, params)
+        override fun onSearch(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, params: LibraryParams?): ListenableFuture<LibraryResult<Void>> =
+            auto.searched(session, browser, query, params)
+        override fun onGetSearchResult(session: MediaLibrarySession, browser: MediaSession.ControllerInfo, query: String, page: Int, pageSize: Int, params: LibraryParams?): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            auto.searchResult(query, page, pageSize, params)
+        override fun onSetMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>, startIndex: Int, startPositionMs: Long): ListenableFuture<MediaSession.MediaItemsWithStartPosition> =
+            auto.resolve(mediaItems, startIndex, startPositionMs, engine)
+        override fun onAddMediaItems(mediaSession: MediaSession, controller: MediaSession.ControllerInfo, mediaItems: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> {
+            val items = auto.resolve(mediaItems, 0, 0L, engine)
+            return Futures.transform(items, { it!!.mediaItems.toMutableList() }, com.google.common.util.concurrent.MoreExecutors.directExecutor())
+        }
+
         // "Respond to buttons" off: the headset / Bluetooth media keys do nothing
         @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         override fun onMediaButtonEvent(s: MediaSession, controller: MediaSession.ControllerInfo, intent: Intent): Boolean =
             !MusicSettings.respondButtons(this@MusicPlaybackService)
 
         override fun onConnect(s: MediaSession, controller: MediaSession.ControllerInfo): MediaSession.ConnectionResult {
-            val cmds = MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon().also { b ->
+            val base = if (MusicSettings.carBrowse(this@MusicPlaybackService)) MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS else MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS
+            val cmds = base.buildUpon().also { b ->
                 NotifBtn.values().filter { !it.builtin }.forEach { b.add(SessionCommand(NotifBtn.action(it), Bundle.EMPTY)) }
             }.build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(s).setAvailableSessionCommands(cmds).setCustomLayout(layout()).build()
@@ -180,7 +202,7 @@ class MusicPlaybackService : MediaSessionService() {
         setMediaNotificationProvider(NotifProvider(this))
         val pi = PendingIntent.getActivity(this, 0, Intent().setClassName(packageName, "$packageName.ExtraToolActivity").putExtra("route", "music").putExtra(EXTRA_OPEN, "player").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        session = MediaSession.Builder(this, engine.player).setBitmapLoader(com.umutk.pulse.extras.music.notif.NotifArt(this)).setCallback(callback).setSessionActivity(pi).setCustomLayout(layout()).build()
+        session = MediaLibrarySession.Builder(this, engine.player, callback).setBitmapLoader(com.umutk.pulse.extras.music.notif.NotifArt(this)).setSessionActivity(pi).setCustomLayout(layout()).build()
         engine.player.addListener(listener)
         engine.player.addListener(idleWatch)
         if (android.os.Build.VERSION.SDK_INT >= 23) { val cb = DevCb(); devCb = cb; devices.registerAudioDeviceCallback(cb, null) }
@@ -195,7 +217,7 @@ class MusicPlaybackService : MediaSessionService() {
         idleHandler.postDelayed(idleStop, 2 * 60_000L)
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = session
 
     // paused and left alone: the service does not stay in the background for good. Ten minutes after the music stops (and is not started again) the place is
     // saved and the service ends; the next play starts it again where it was
