@@ -181,17 +181,121 @@ object VehicleShapes {
         return o
     }
 
-    private fun ship(): List<Box> {
-        val o = ArrayList<Box>(); val h = 29.0; val w = 5.2
-        fun deck(a: Double, b: Double, r: Double, n: Double) = listOf(b - n to -r, b - n * .35 to -r * .62, b to 0.0, b - n * .35 to r * .62, b - n to r, a + 3.0 to r, a to r * .7, a to -r * .7, a + 3.0 to -r)
-        o += Box(deck(-h, h, w, 12.0), 0.0, 2.4, "#F6F7F8"); o += Box(deck(-h + .2, h - .2, w + .06, 12.0), .9, 1.3, "#C8272D")
-        o += Box(deck(-h + 3, h - 9, w - .5, 6.0), 2.4, 4.7, GLASS); o += Box(deck(-h + 2, h - 8, w - .2, 6.0), 4.7, 5.0, "#F6F7F8")
-        o += Box(deck(-h + 6, h - 14, w - 1.1, 4.0), 5.0, 7.1, GLASS); o += Box(deck(-h + 5, h - 13, w - .8, 4.0), 7.1, 7.4, "#F6F7F8")
-        o += rect(h - 21.0, h - 16.5, -2.4, 2.4, 7.4, 9.5, "#F6F7F8"); o += rect(h - 17.0, h - 16.3, -2.1, 2.1, 8.2, 9.2, GLASS)   // the bridge
-        o += rect(-3.6, -.6, -1.2, 1.2, 7.4, 11.6, "#F2B705"); o += rect(-3.7, -.5, -1.3, 1.3, 11.0, 11.9, "#1B1B1F")            // the funnel
-        for (r in listOf(-w + .3, w - .9)) for (f in listOf(-16.0, -10.0)) o += rect(f, f + 3.6, r, r + .6, 5.4, 6.4, "#F47B20")
+    /**
+     * İstanbul's boats, after the real ones: 0 the big old city ferry (black hull, white bow that rises, a yellow line along the deck, open stern
+     * decks hung with lifebuoys, the raked funnel with its mark, yellow masts), 1 a smaller old one with a plain yellow funnel, 2 a newer one with a
+     * blue hull and two funnels side by side, 3 a small two-deck passenger motor, 4 a fishing boat.
+     */
+    private fun boat(v: Int): List<Box> {
+        val o = ArrayList<Box>(); val white = "#F7F6F1"; val cream = "#E6E1D3"; val wood = "#8A5A33"; val steel = "#BFC6CA"; val gold = "#F2AE00"; val ink = "#17191C"; val ring = "#F0561D"
+        val h = when (v) { 0 -> 33.0; 1 -> 24.0; 2 -> 30.0; 3 -> 15.5; else -> 4.2 }; val w = when (v) { 0 -> 6.0; 1 -> 5.0; 2 -> 6.4; 3 -> 3.6; else -> 1.35 }
+        // an outline from [a] to [b]: a fine bow of length [n], a round stern of length [t]
+        fun deck(a: Double, b: Double, r: Double, n: Double, t: Double = 3.0) = listOf(b - n to -r, b - n * .6 to -r * .84, b - n * .28 to -r * .5, b to -.12, b to .12, b - n * .28 to r * .5, b - n * .6 to r * .84, b - n to r,
+            a + t to r, a + t * .3 to r * .82, a to r * .45, a to -r * .45, a + t * .3 to -r * .82, a + t to -r)
+        fun both(f0: Double, f1: Double, r0: Double, r1: Double, b: Double, t: Double, c: String) { o += rect(f0, f1, r0, r1, b, t, c); o += rect(f0, f1, -r1, -r0, b, t, c) }
+        fun oval(c: Double, rx: Double, ry: Double, y: Double = 0.0) = (0 until 12).map { val a = it * Math.PI / 6; c + rx * cos(a) to y + ry * sin(a) }
+        // the edge of an outline as a thin wall, from [from] metres forward (the bulwark round the bow, a rail round the stern)
+        fun wall(p: List<Pair<Double, Double>>, from: Double, to: Double, b: Double, t: Double, c: String, k: Double = .16) {
+            for (i in p.indices) { val a = p[i]; val z = p[(i + 1) % p.size]
+                if (minOf(a.first, z.first) < from - .01 || maxOf(a.first, z.first) > to + .01) continue
+                val dx = z.first - a.first; val dy = z.second - a.second; val l = sqrt(dx * dx + dy * dy); if (l < .05) continue; val nx = -dy / l * k; val ny = dx / l * k
+                o += Box(listOf(a.first to a.second, z.first to z.second, z.first + nx to z.second + ny, a.first + nx to a.second + ny), b, t, c) }
+        }
+        // a lifebuoy hung on a rail at the side: an orange ring with its hole
+        fun buoy(f: Double, r: Double, z: Double) { both(f - .4, f + .4, r, r + .1, z + .16, z + .64, ring); both(f - .24, f + .24, r, r + .1, z, z + .8, ring); both(f - .17, f + .17, r + .09, r + .13, z + .23, z + .57, cream) }
+        fun windows(f0: Double, f1: Double, wide: Double, step: Double, r: Double, b: Double, t: Double) { var f = f0; while (f + wide <= f1) { both(f, f + wide, r - .02, r + .06, b, t, GLASS); f += step } }
+        // the raked mast, leaning aft, with its yards
+        fun mast(f: Double, b: Double, t: Double, r: Double, lean: Double, c: String) { val n = 14; for (i in 0 until n) { val z = b + (t - b) * i / n; val x = f - lean * i / n; val k = r * (1 - .04 * i)
+            o += rect(x - k, x + k, -k, k, z, b + (t - b) * (i + 1) / n, if (i >= n - 2) ink else c) } }
+
+        if (v == 4) {
+            o += Box(deck(-h + .3, h - .5, w - .15, 2.8, .7), 0.0, .35, "#8E2F22"); o += Box(deck(-h, h - .2, w, 2.9, .7), .35, .75, white); o += Box(deck(-h, h, w + .04, 3.0, .7), .75, .9, "#1F6FB0"); o += Box(deck(-h + .15, h - .3, w - .16, 2.9, .6), .9, .93, wood)
+            wall(deck(-h, h, w + .02, 3.0, .7), -9.0, 9.0, .9, 1.2, white, .1)
+            o += rect(-1.9, .5, -.85, .85, .93, 1.5, white); o += rect(-1.85, .45, -.8, .8, 1.5, 2.1, GLASS); for (x in listOf(-1.9, -.75, .4)) both(x, x + .12, .74, .86, 1.5, 2.1, white); o += rect(-2.3, .7, -1.0, 1.0, 2.1, 2.2, "#1F6FB0")
+            o += rect(1.6, 1.68, -.05, .05, .93, 3.2, wood); o += rect(-h + .3, -h + .36, -.03, .03, .9, 2.3, steel); o += rect(-h - .5, -h + .3, -.03, .03, 1.75, 2.25, "#E30A17"); return o
+        }
+        if (v == 3) {
+            o += Box(deck(-h + .5, h - 1.4, w - .2, 6.5, 1.0), 0.0, .3, "#7A2A22"); o += Box(deck(-h + .2, h - .9, w - .08, 6.6, 1.0), .3, 1.0, white); o += Box(deck(-h, h - .3, w, 6.8, 1.0), 1.0, 1.35, "#1B5FA8"); o += Box(deck(-h, h, w, 7.0, 1.0), 1.35, 1.6, white); o += Box(deck(-h + .1, h - .2, w - .15, 7.0, 1.0), 1.6, 1.65, wood)
+            wall(deck(-h, h, w, 7.0, 1.0), h - 7.1, h + 1, 1.6, 2.3, white)
+            o += Box(deck(-h + 2, h - 5.2, w - .25, 2.6, .3), 1.65, 3.9, white); windows(-h + 2.8, h - 8.4, 1.15, 1.5, w - .25, 2.4, 3.5); o += rect(h - 5.7, h - 5.12, -1.0, 1.0, 2.5, 3.5, GLASS)
+            o += Box(deck(-h + .8, h - 4.7, w, 2.8, .6), 3.9, 4.1, "#1B5FA8"); wall(deck(-h + .8, h - 4.7, w, 2.8, .6), -40.0, h - 7.0, 4.1, 5.0, white, .08); for (k in 0..4) buoy(-h + 3.2 + k * 3.0, w - .02, 4.15)
+            for (k in 0..6) for (r in listOf(-1.7, 1.7)) o += rect(-h + 2.6 + k * 1.9, -h + 3.1 + k * 1.9, r - 1.15, r + 1.15, 4.1, 4.6, wood)
+            var f = -h + 1.6; while (f < h - 9.5) { both(f, f + .1, w - .2, w - .1, 4.1, 6.3, white); f += 3.0 }
+            o += rect(-h + 1.3, h - 9.8, -w - .05, w + .05, 6.3, 6.45, white); o += rect(-h + 1.25, h - 9.75, -w * .96, w * .96, 6.45, 6.5, "#1B5FA8")
+            o += Box(deck(h - 9.6, h - 6.0, 1.9, 1.2, .2), 4.1, 5.0, white); o += Box(deck(h - 9.5, h - 6.1, 1.84, 1.2, .2), 5.0, 6.0, GLASS); o += Box(deck(h - 9.8, h - 5.6, 2.1, 1.3, .2), 6.0, 6.2, white)
+            mast(h - 9.4, 6.2, 9.4, .08, .5, gold); both(-h + 1.4, -h + 1.9, 1.6, 2.0, 6.5, 7.4, ink); o += rect(-h + .3, -h + .36, -.04, .04, 1.6, 4.6, steel); o += rect(-h - .9, -h + .3, -.03, .03, 3.7, 4.5, "#E30A17"); return o
+        }
+        val hull = if (v == 2) "#1C3F70" else ink; val boot = if (v == 0) "#2E5A45" else "#7E2B22"; val up = if (v == 1) 4.3 else 4.7
+        // the hull, layer by layer: the bow leans out and rises, the stern is round
+        o += Box(deck(-h + 1.5, h - 4.6, w - .45, 15.0, 4.0), 0.0, .3, boot); o += Box(deck(-h + 1.0, h - 4.1, w - .25, 15.0, 4.0), .3, .7, hull); o += Box(deck(-h + .5, h - 3.5, w - .1, 15.0, 4.0), .7, 1.15, hull); o += Box(deck(-h + .2, h - 2.9, w, 15.0, 4.0), 1.15, 1.6, hull)
+        o += Box(deck(-h, h - 2.5, w + .06, 15.0, 4.0), 1.6, 1.78, if (v == 2) gold else white); o += Box(deck(-h + .1, h - 2.6, w - .05, 15.0, 4.0), 1.78, 1.86, wood)
+        // the white fore hull with its portholes, and the bulwark that climbs to the tip
+        val fore = h - h * .62
+        for (i in 0..3) { val z = 1.7 + (up - 1.7) * i / 4; o += Box(deck(fore, h - 2.5 + i * .5, w + .02, 14.5, .1), z, 1.7 + (up - 1.7) * (i + 1) / 4, white) }
+        wall(deck(fore, h - .5, w, 14.5, .1), h - 15.1, h + 1, up, up + .6, white); wall(deck(fore, h - .2, w, 14.3, .1), h - 9.0, h + 1, up + .6, up + 1.05, white); wall(deck(fore, h, w, 14.2, .1), h - 4.2, h + 1, up + 1.05, up + 1.45, white)
+        o += rect(h - 5.6, h - 4.6, -.7, .7, up, up + .5, steel); windows(h - 15.0, h - 11.8, .42, 1.35, w - .02, 3.1, 3.52)
+        // the main deck: open at the stern behind its rail and posts, then closed with its windows, a dark way in amidships
+        o += Box(deck(-h + 5.5, fore + .5, w - 1.7, 1.0, 2.0), 1.86, up, white); windows(-h + 8.5, fore - 9.0, 1.1, 1.65, w - 1.7, 2.7, 3.9)
+        o += rect(fore - 8.6, fore + .3, -w + .05, w - .05, 1.86, up, white); windows(fore - 8.0, fore - .2, .95, 1.4, w - .05, 2.75, 3.85)
+        windows(fore + .7, h - 16.0, .95, 1.4, w + .02, 2.75, 3.75)
+        both(fore - 11.8, fore - 9.0, w - 1.72, w - 1.6, 1.9, 4.2, "#2A2622")
+        wall(deck(-h, h - 2.5, w, 15.0, 4.0), -40.0, -h + 4.2, 1.86, 2.75, white, .1); for (z in listOf(2.2, 2.7)) both(-h + 4.0, fore - 11.6, w - .12, w - .02, z, z + .08, steel)
+        var f = -h + 4.0; while (f < fore - 9.0) { both(f, f + .14, w - .18, w - .04, 1.86, up, white); f += 2.7 }
+        both(-h + 9, fore - 12.4, w - 1.55, w - 1.05, 1.86, 2.35, wood)
+        // the yellow line all along under the upper deck
+        val house = h - h * .5
+        o += Box(deck(-h + .4, h - 14.6, w + .1, 3.0, 4.0), up, up + .16, gold); o += Box(deck(-h + .4, h - 14.6, w + .08, 3.0, 4.0), up + .16, up + .32, white)
+        // the upper deck: a long saloon with close windows, the open stern deck under its roof, lifebuoys side by side
+        val z1 = up + .32; val z2 = z1 + 2.35; val open = -h + h * (if (v == 2) .3 else .62)
+        o += Box(deck(open, house + .4, w - .25, 2.4, .2), z1, z2, white); windows(open + .7, house - 2.2, .8, 1.3, w - .25, z1 + .75, z1 + 1.85); for (r in listOf(-2.6, -.7, 1.2)) o += rect(house - .3, house + .46, r, r + 1.3, z1 + .8, z1 + 1.8, GLASS)
+        wall(deck(-h + .5, h - 14.6, w, 3.0, 4.0), -40.0, -h + 4.7, z1, z1 + .95, white, .08); both(-h + 4.5, open, w - .1, w - .02, z1, z1 + .5, white); both(-h + 4.5, open, w - .1, w - .02, z1 + .85, z1 + .95, steel)
+        f = -h + 5.2; while (f < open - .3) { buoy(f, w - .02, z1 + .12); f += 1.15 }
+        f = -h + 4.2; while (f < open) { both(f, f + .14, w - .35, w - .2, z1, z2, white); f += 3.1 }
+        f = -h + 5.0; while (f < open - 1.2) { for (r in listOf(-3.4, 0.0, 3.4)) o += rect(f, f + .5, r - 1.35, r + 1.35, z1, z1 + .5, wood); f += 2.0 }
+        o += Box(deck(-h + 2.6, house + 1.2, w - .02, 2.8, 3.0), z2, z2 + .2, white); o += Box(deck(-h + 3.0, house + .8, w - .4, 2.6, 3.0), z2 + .2, z2 + .24, cream)
+        // the top: the bridge with its wings, rails, lifebuoys, lifeboats, yellow ventilators
+        val top = z2 + .24; val b1 = house - 1.6; val b0 = b1 - (if (v == 1) 5.0 else 7.0)
+        o += Box(deck(b0, b1, w * .56, 1.8, .2), top, top + .95, white); o += Box(deck(b0 + .1, b1 - .1, w * .56 - .07, 1.8, .2), top + .95, top + 1.85, GLASS); o += Box(deck(b0 - .3, b1 + .5, w * .56 + .25, 2.0, .2), top + 1.85, top + 2.05, white)
+        f = b0 + .4; while (f < b1 - 2.0) { both(f, f + .16, w * .56 - .08, w * .56, top + .95, top + 1.85, white); f += 1.3 }
+        for (r in listOf(-1.5, -.08, 1.34)) o += rect(b1 - .5, b1 - .05, r, r + .16, top + .95, top + 1.85, white); both(b1 - 3.4, b1 - 1.9, w * .5, w - .15, top, top + .95, white)
+        for (z in listOf(top + .45, top + .9)) both(-h + 6.5, b0, w - .5, w - .43, z, z + .07, steel); f = -h + 6.5; while (f < b0) { both(f, f + .08, w - .5, w - .42, top, top + .95, steel); f += 2.2 }
+        for (k in 0..3) buoy(b0 - 1.0 - k * 1.2, w - .44, top + .1)
+        both(-h + 9.0, -h + 13.4, w - 2.2, w - .9, top + .25, top + 1.0, ring); both(-h + 9.2, -h + 13.2, w - 2.1, w - 1.0, top + 1.0, top + 1.2, white)
+        for (x in listOf(-h + 15.5, -h + 17.2)) for (r in listOf(-1.6, 1.6)) { o += Box(oval(x, .28, .28, r), top, top + 1.3, gold); o += Box(oval(x + .12, .42, .42, r), top + 1.3, top + 1.75, gold) }
+        // the funnel, leaning aft and narrowing: yellow, a white band with the red mark, the black top
+        fun funnel(c: Double, y: Double, k: Double, plain: Boolean) {
+            o += Box(oval(c, 3.0 * k, 1.9 * k, y), top, top + .5, white); val n = 14; val tall = 6.2 * k
+            for (i in 0 until n) { val z = top + .5 + tall * i / n; val s = 1 - .022 * i; val x = c - .13 * k * i
+                val col = if (i >= 11) ink else if (plain) (if (i == 10) white else gold) else if (i in 5..9) white else gold
+                o += Box(oval(x, 2.55 * k * s, 1.55 * k * s, y), z, top + .5 + tall * (i + 1) / n, col) }
+            if (!plain) for (side in listOf(-1.0, 1.0)) { fun em(f0: Double, f1: Double, b: Double, t: Double) { val r0 = side * 1.2 * k; val r1 = side * 1.52 * k; val x = c - .9 * k
+                o += rect(x + f0 * k, x + f1 * k, minOf(r0, r1) + y, maxOf(r0, r1) + y, top + .5 + b * k, top + .5 + t * k, "#CF2A20") }
+                em(-.12, .12, 2.55, 4.15); em(-.42, .42, 3.6, 3.8); em(-.62, .62, 2.4, 2.62); em(-.78, -.55, 2.55, 3.0); em(.55, .78, 2.55, 3.0) }
+            o += Box(oval(c - 1.9 * k, 1.5 * k, .9 * k, y), top + .5 + tall, top + .62 + tall, "#33363A")
+        }
+        val fc = b0 - (if (v == 1) 3.0 else 3.8)
+        if (v == 2) { funnel(fc, 2.3, .62, true); funnel(fc, -2.3, .62, true) } else funnel(fc, 0.0, if (v == 1) .78 else 1.0, v == 1)
+        // the masts: the tall one on the fore deck, the one with the radar behind the funnel
+        mast(h - 13.6, up, top + (if (v == 1) 6.0 else 9.5), .2, 1.6, gold); o += rect(h - 14.7, h - 14.58, -1.5, 1.5, top + 4.0, top + 4.14, gold)
+        if (v != 1) { val m = if (v == 2) b0 + 2.0 else fc - 4.2; val mb = if (v == 2) top + 2.05 else top; mast(m, mb, top + 10.5, .26, 1.0, gold); for ((z, r) in listOf(6.4 to 1.5, 7.6 to 1.0, 8.6 to .7)) o += rect(m - .9, m - .7, -r, r, top + z, top + z + .14, gold)
+            o += rect(m - .3, m + .5, -1.1, 1.1, top + 5.4, top + 5.65, white); o += rect(m - 1.1, m + .4, -.7, .7, top + 5.1, top + 5.25, ink) }
+        // doors of wood in the saloons, the ways in at the side with their thresholds, the open bay on the upper deck hung with lifebuoys
+        for (x in listOf(-h + 7.0, fore - 13.4)) { both(x, x + 1.0, w - 1.7, w - 1.6, 1.86, 3.95, wood); both(x + .28, x + .72, w - 1.6, w - 1.57, 2.9, 3.6, GLASS) }
+        both(fore - 11.6, fore - 9.2, w - .06, w + .05, 1.5, 1.86, steel); both(open + .02, open + .1, w - 2.6, w - 1.5, z1, z1 + 2.0, wood)
+        both(house - 8.2, house - 4.4, w - .24, w - .16, z1 + .1, z1 + 1.95, "#1D1B19"); both(house - 8.2, house - 4.4, w - .16, w - .1, z1 + .1, z1 + .75, steel); for (k in 0..2) buoy(house - 7.4 + k * 1.15, w - .1, z1 + .15)
+        for (x in listOf(house - 8.35, house - 6.35, house - 4.4)) both(x, x + .15, w - .24, w - .1, z1, z1 + 2.1, white)
+        // on the bow, along its curve: the anchor in its pocket and the dark line of the name
+        fun bow(t0: Double, t1: Double, b: Double, t: Double, c: String, out: Double, tip: Double) { val f0 = tip - 14.5 * .6; val f1 = tip - 14.5 * .28; val r0 = (w + .02) * .84; val r1 = (w + .02) * .5
+            for (side in listOf(-1.0, 1.0)) { val xa = f0 + (f1 - f0) * t0; val xb = f0 + (f1 - f0) * t1; val ya = (r0 + (r1 - r0) * t0) * side; val yb = (r0 + (r1 - r0) * t1) * side
+                o += Box(listOf(xa to ya, xb to yb, xb to yb + side * out, xa to ya + side * out), b, t, c) } }
+        bow(.42, .72, 2.45, 3.3, white, .12, h - 1.75); bow(.47, .67, 2.6, 3.15, ink, .16, h - 1.75); bow(.54, .6, 2.5, 3.0, steel, .24, h - 1.75)
+        for (k in 0..7) if (k != 3) bow(-.12 + k * .09, -.06 + k * .09, up + .2, up + .46, ink, .06, h - .5)
+        // the flag at the stern
+        o += rect(-h + .5, -h + .6, -.05, .05, z1, z1 + 3.6, steel); o += rect(-h - 1.6, -h + .5, -.04, .04, z1 + 2.3, z1 + 3.5, "#E30A17"); o += rect(-h - 1.0, -h - .45, -.06, .06, z1 + 2.65, z1 + 3.2, "#FFFFFF")
         return o
     }
+    private val boats = arrayOfNulls<List<Box>>(5)
+    private fun ship(v: Int): List<Box> = boats[v] ?: boat(v).also { boats[v] = it }
 
     /** The cars of a vehicle: their middle in metres along the way, and their boxes. */
     private fun cars(kind: String, body: String): List<Pair<Double, List<Box>>> = when (kind) {
@@ -199,11 +303,16 @@ object VehicleShapes {
         "metrobus" -> listOf(4.75 to bus(9.3, 1.27, body, true, false), 0.0 to listOf(rect(-.35, .35, -1.1, 1.1, .4, 2.8, "#3A4046")), -4.75 to bus(9.3, 1.27, body, false, true))
         "tram", "light_rail" -> listOf(10.2 to railCar(9.8, 1.3, body, true, false), 0.0 to railCar(9.8, 1.3, body, false, false), -10.2 to railCar(9.8, 1.3, body, false, true))
         "subway", "train", "monorail", "funicular" -> listOf(30.0 to railCar(19.4, 1.5, body, true, false), 10.0 to railCar(19.4, 1.5, body, false, false), -10.0 to railCar(19.4, 1.5, body, false, false), -30.0 to railCar(19.4, 1.5, body, false, true))
-        "ferry" -> listOf(0.0 to ship())
+        "ferry" -> listOf(0.0 to ship(0))
         else -> listOf(0.0 to bus(12.0, 1.27, body, true, true))
     }
     /** Half the length of a kind, for the arrow ahead of it. */
-    private fun half(kind: String) = when (kind) { "minibus", "share_taxi", "dolmus" -> 3.4; "metrobus" -> 9.4; "tram", "light_rail" -> 15.1; "subway", "train", "monorail", "funicular" -> 39.7; "ferry" -> 29.0; else -> 6.0 }
+    private fun half(kind: String) = when (kind) { "minibus", "share_taxi", "dolmus" -> 3.4; "metrobus" -> 9.4; "tram", "light_rail" -> 15.1; "subway", "train", "monorail", "funicular" -> 39.7; "ferry" -> 33.0; else -> 6.0 }
+
+    /** A boat of kind [v] (see [boat]) as plain boxes: outline (ahead, right), bottom, top, colour. [fine] false leaves out what is too small to see from afar. */
+    fun boatBoxes(v: Int, fine: Boolean, put: (List<Pair<Double, Double>>, Double, Double, String) -> Unit) = ship(v).forEach { b ->
+        if (fine || (b.poly.maxOf { it.first } - b.poly.minOf { it.first }).let { l -> l > 2.0 || (b.top - b.base > 1.6 && l > .3) || (l > .7 && b.col == GLASS) }) put(b.poly, b.base, b.top, b.col) }
+    fun boatHalf(v: Int) = when (v) { 0 -> 33.0; 1 -> 24.0; 2 -> 30.0; 3 -> 15.5; else -> 4.2 }
 
     /** The boxes of a [kind] of vehicle at [at], as map features: c its colour, b and h from and to which height. */
     fun features(kind: String, at: OnLine.Spot, body: String): List<JSONObject> {

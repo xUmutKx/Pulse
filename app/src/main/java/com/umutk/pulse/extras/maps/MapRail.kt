@@ -50,8 +50,8 @@ object IstRail {
     fun inArea(lat: Double, lon: Double) = lat in 40.70..41.45 && lon in 28.30..29.60
 
     /** A line: its short code ("M2", "T1", "Marmaray", "34AS"), its name, its kind and colour, and its directions (stops in order with the track). */
-    class RLine(val id: String, val ref: String, val name: String, val kind: String, val color: String, val dirs: List<Tekulas.TDir>) {
-        val label: String get() = ref.ifBlank { name.take(12) }
+    class RLine(val id: String, val ref: String, val name: String, val kind: String, val color: String, val dirs: List<Tekulas.TDir>, val operator: String = "") {
+        val label: String get() = ref.ifBlank { if (kind == "ferry") dirs.first().stops.let { it.first().name + "–" + it.last().name } else name.take(12) }
     }
     /** A station: every line that stops there (stops of different lines within a short walk with one name are one station). */
     class Station(val name: String, val lat: Double, val lon: Double, val lines: List<RLine>)
@@ -318,10 +318,12 @@ object IstRail {
         // Marmaray is always there: OpenStreetMap's when it came, otherwise the built-in one
         if (lines.none { it.kind == "marmaray" }) lines += builtInMarmaray()
         val sorted = lines.sortedWith(compareBy({ order(it.kind) }, { it.ref.filter { c -> c.isDigit() }.toIntOrNull() ?: 99 }, { it.ref }))
-        mem = sorted
-        full = sorted.any { it.kind == "subway" }
-        stationsMem = buildStations(sorted)
-        sorted
+        mem = sorted; stationsMem = buildStations(sorted)
+        // the ferries come on their own: a slow answer about them never holds the metro back
+        val withSea = sorted + runCatching { Ferries.load(dir) }.getOrDefault(emptyList())
+        mem = withSea; stationsMem = buildStations(withSea)
+        full = sorted.any { it.kind == "subway" } && withSea.size > sorted.size
+        withSea
     }
 
     /** Whether the network is on the phone already (then the map shows at once, without a download). */
@@ -385,6 +387,9 @@ object IstRail {
         // the metrobüs runs on the road: drawn dashed over its own colour, so it reads apart from the metro
         s.addLayer(LineLayer("pulse-rail-bus", "pulse-rail").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0.45f), Expression.stop(12, 0.9f), Expression.stop(15, 1.6f), Expression.stop(18, 2.5f))),
             PropertyFactory.lineDasharray(arrayOf(2f, 2f)), PropertyFactory.lineOpacity(0.8f)).apply { setFilter(Expression.eq(Expression.get("k"), "metrobus")) })
+        // a ferry's way at sea: dashes with the water between them
+        s.addLayer(LineLayer("pulse-rail-sea", "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
+            PropertyFactory.lineDasharray(arrayOf(2.2f, 1.6f)), PropertyFactory.lineOpacity(0.9f)).apply { setFilter(Expression.eq(Expression.get("k"), "ferry")) })
         // the line's name along it now and then (M4, T1, B1): white letters on its own colour
         s.addLayer(SymbolLayer("pulse-rail-ref", "pulse-rail").withProperties(PropertyFactory.textField(Expression.get("r")),
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.symbolSpacing(320f), PropertyFactory.textFont(arrayOf("Noto Sans Bold")),
@@ -440,7 +445,7 @@ object IstRail {
             ss.put(MapNav.pointJson(st.lat, st.lon, JSONObject().put("n", st.name).put("i", i).put("c", st.lines.first().color).put("x", st.lines.map { it.ref }.distinct().size > 1)))
         }
         (s.getSource("pulse-rail-sts") as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", ss).toString())
-        listOf("pulse-rail-glow", "pulse-rail-casing", LINE_LAYER, "pulse-rail-ref", "pulse-rail-bus", "pulse-rail-soon-line", "pulse-rail-soon-name", ST_LAYER, "pulse-rail-name").forEach { id ->
+        listOf("pulse-rail-glow", "pulse-rail-casing", LINE_LAYER, "pulse-rail-ref", "pulse-rail-bus", "pulse-rail-sea", "pulse-rail-soon-line", "pulse-rail-soon-name", ST_LAYER, "pulse-rail-name").forEach { id ->
             s.getLayer(id)?.setProperties(PropertyFactory.visibility(if (on) Property.VISIBLE else Property.NONE))
         }
     }
@@ -476,16 +481,22 @@ object IstRail {
     suspend fun plan(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?): List<Route> {
         if (Tekulas.m(fLat, fLon, tLat, tLon) < 500) return emptyList()
         val t = runCatching { Transitous.plan(fLat, fLon, tLat, tLon, at) }.getOrDefault(emptyList())
-        if (t.isNotEmpty()) return t
+        if (t.isNotEmpty()) {
+            // its timetables hold no ferries: a way over the water that is about as fast is shown with the rest
+            val best = t.minOf { it.seconds }
+            val sea = runCatching { own(fLat, fLon, tLat, tLon, at, false) }.getOrDefault(emptyList())
+                .filter { r -> r.legs.any { it.mode == "ferry" } && r.seconds <= best * 1.3 }.take(2)
+            return (t + sea).sortedBy { it.seconds }.take(5)
+        }
         return runCatching { own(fLat, fLon, tLat, tLon, at) }.getOrDefault(emptyList())
     }
 
     /** One way a line can be taken: a direction of a line with its kind, speed and how long one waits for it. */
     private class Pat(val line: RLine, val dir: Tekulas.TDir) {
         val kind = line.kind
-        val wait = when (kind) { "subway" -> 150.0; "marmaray" -> 330.0; "metrobus" -> 60.0; "tram" -> 200.0; "funicular" -> 180.0; "train" -> 600.0; "minibus", "share_taxi" -> 300.0; else -> 420.0 }
-        private val speed = when (kind) { "subway" -> 12.0; "marmaray" -> 15.0; "metrobus" -> 10.5; "tram" -> 6.0; "funicular" -> 5.0; "train" -> 16.0; else -> 5.5 }
-        private val dwell = when (kind) { "marmaray" -> 45.0; "bus", "minibus", "share_taxi" -> 22.0; else -> 28.0 }
+        val wait = when (kind) { "subway" -> 150.0; "marmaray" -> 330.0; "metrobus" -> 60.0; "tram" -> 200.0; "funicular" -> 180.0; "train" -> 600.0; "ferry" -> 900.0; "minibus", "share_taxi" -> 300.0; else -> 420.0 }
+        private val speed = when (kind) { "subway" -> 12.0; "marmaray" -> 15.0; "metrobus" -> 10.5; "tram" -> 6.0; "funicular" -> 5.0; "train" -> 16.0; "ferry" -> 6.2; else -> 5.5 }
+        private val dwell = when (kind) { "marmaray" -> 45.0; "ferry" -> 150.0; "bus", "minibus", "share_taxi" -> 22.0; else -> 28.0 }
         fun ride(i: Int, j: Int) = dir.metres(i, j) / speed + (j - i) * dwell
         val rail get() = kind in setOf("subway", "marmaray", "tram", "funicular", "train")
     }
@@ -493,11 +504,11 @@ object IstRail {
     private fun walkS(m: Double) = m * 1.3 / 1.25
 
     /** Pulse's own plan on its network and the buses near both ends (no timetables: waits are each line's usual gap). */
-    private suspend fun own(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?): List<Route> = coroutineScope {
+    private suspend fun own(fLat: Double, fLon: Double, tLat: Double, tLon: Double, at: Calendar?, withBuses: Boolean = true): List<Route> = coroutineScope {
         val net = load()
-        val busA = async(Dispatchers.IO) { runCatching { MapNav.linesNear(fLat, fLon, 650) }.getOrDefault(emptyList()) }
-        val busB = async(Dispatchers.IO) { runCatching { MapNav.linesNear(tLat, tLon, 650) }.getOrDefault(emptyList()) }
-        val buses = (busA.await() + busB.await()).filter { it.kind !in setOf("subway", "light_rail", "train", "monorail", "funicular") }
+        val busA = async(Dispatchers.IO) { if (!withBuses) emptyList() else runCatching { MapNav.linesNear(fLat, fLon, 650) }.getOrDefault(emptyList()) }
+        val busB = async(Dispatchers.IO) { if (!withBuses) emptyList() else runCatching { MapNav.linesNear(tLat, tLon, 650) }.getOrDefault(emptyList()) }
+        val buses = (busA.await() + busB.await()).filter { it.kind !in setOf("subway", "light_rail", "train", "monorail", "funicular") && (it.kind != "ferry" || net.none { n -> n.kind == "ferry" }) }
             .distinctBy { it.ref + "|" + it.stops.first().id + "|" + it.stops.last().id }
             .map { b ->
                 val st = b.stops.map { Tekulas.TStop(it.name, it.lat, it.lon) }
@@ -508,7 +519,7 @@ object IstRail {
         val minute = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
         // the metro, tram and Marmaray sleep from about 00:30 to 06:00; the metrobüs and buses run
         val railRuns = marmarayRuns(minute)
-        val pats = (net + buses).flatMap { l -> l.dirs.filter { it.stops.size >= 2 }.map { Pat(l, it) } }.filter { railRuns || !it.rail }
+        val pats = (net + buses).flatMap { l -> l.dirs.filter { it.stops.size >= 2 }.map { Pat(l, it) } }.filter { railRuns || !it.rail }.filter { it.kind != "ferry" || minute in 390..1410 }   // the boats stop about 23:30
         // the nodes: a stop of a pattern
         val base = IntArray(pats.size + 1); for (i in pats.indices) base[i + 1] = base[i] + pats[i].dir.stops.size
         val n = base[pats.size]; if (n == 0) return@coroutineScope emptyList()
@@ -596,7 +607,7 @@ object IstRail {
         fun walkLeg(k: Int, from: String, to: String): Leg {
             val w = pts[k]; val r = walks[k]
             val sec = r?.seconds ?: walkS(Tekulas.m(w[0], w[1], w[2], w[3]))
-            return Leg("walk", r?.coords ?: listOf(doubleArrayOf(w[1], w[0]), doubleArrayOf(w[3], w[2])), from = from, to = to, seconds = sec).also { legs += it }
+            return Leg("walk", r?.coords ?: listOf(doubleArrayOf(w[1], w[0]), doubleArrayOf(w[3], w[2])), from = from, to = to, seconds = sec, walk = r?.steps.orEmpty()).also { legs += it }
         }
         fun say(text: String, lat: Double, lon: Double, leg: Int, type: String = "turn") { said += leg to RouteStep(text, lat, lon, type, "", 0, text, leg) }
         for ((k, rd) in rides.withIndex()) {
@@ -611,7 +622,8 @@ object IstRail {
             val ride = p.ride(i, j)
             val towards = p.dir.stops.last().name
             val color = p.line.color
-            legs += Leg(p.kind, p.dir.slice(i, j), p.line.label, a.name, b.name, ride, color, "~$dep", "", towards, j - i)
+            legs += Leg(p.kind, p.dir.slice(i, j), p.line.label, a.name, b.name, ride, color, "~$dep", "~" + hm((clock.clone() as Calendar).apply { add(Calendar.SECOND, ride.toInt()) }), towards, j - i,
+                (i..j).map { k -> p.dir.stops[k].let { Triple(it.name, it.lat, it.lon) } })
             add(ride)
             say("~$dep · " + NavVoice.t("Take $name towards $towards; ${MapNav.timeText(ride)}, get off at ${b.name}",
                 "$name'a bin ($towards yönü); ${MapNav.timeText(ride)} sonra ${b.name}'de in"), a.lat, a.lon, legs.size - 1)
@@ -704,7 +716,7 @@ object Transitous {
                 val st = parse(l.optString("startTime")); val en = parse(l.optString("endTime"))
                 val fromN = from.optString("name"); val toN = to.optString("name")
                 if (mode == "WALK" || mode == "BIKE" || mode == "CAR") {
-                    legs += Leg("walk", coords, from = fromN, to = toN, seconds = dur)
+                    legs += Leg("walk", coords, from = if (fromN == "START") "" else fromN, to = if (toN == "END") "" else toN, seconds = dur)
                     val txt = if (q == 0) tr("Walk ${MapNav.timeText(dur)} to $toN", "$toN durağına ${MapNav.timeText(dur)} yürü")
                         else if (q == la.length() - 1) tr("Get off and walk ${MapNav.timeText(dur)}", "İn ve ${MapNav.timeText(dur)} yürü")
                         else tr("Change: walk ${MapNav.timeText(dur)} to $toN", "Aktarma: $toN durağına ${MapNav.timeText(dur)} yürü")
@@ -717,7 +729,9 @@ object Transitous {
                 val stops = (l.optJSONArray("intermediateStops")?.length() ?: 0) + 1
                 val head = l.optString("headsign")
                 val label = if (kd == "marmaray") "Marmaray" else line
-                legs += Leg(kd, coords, label, fromN, toN, dur, col, hm(st), hm(en), head, stops)
+                legs += Leg(kd, coords, label, fromN, toN, dur, col, hm(st), hm(en), head, stops, listOf(Triple(fromN, from.optDouble("lat"), from.optDouble("lon"))) +
+                    (l.optJSONArray("intermediateStops")?.let { a -> (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let { s -> Triple(s.optString("name"), s.optDouble("lat"), s.optDouble("lon")) } } }.orEmpty()) +
+                    Triple(toN, to.optDouble("lat"), to.optDouble("lon")))
                 val name = IstRail.lineText(kd, label)
                 said += (legs.size - 1) to RouteStep(hm(st) + " · " + NavVoice.t("Take $name" + (if (head.isNotBlank()) " towards $head" else "") + "; get off at $toN",
                     "$name'a bin" + (if (head.isNotBlank()) " ($head yönü)" else "") + "; $toN'de in"), coords.first()[1], coords.first()[0], "turn", "", 0, "", legs.size - 1)

@@ -442,7 +442,7 @@ private fun MapsHubBody(back: () -> Unit) {
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night || black)
             Map3d.load(ctx); MapRoofs.install(s); MapCustom3d.install(s)
-            MapLife.install(s)
+            MapLife.install(s); Boats.install(s)
             MapLayers.install(s, ctx, night || black || sourceId == "dark")
             MapLayers.city(s, cityLayer, night || black || sourceId == "dark")
             // İstanbul's rail network under the route and the pins (kept a month on the phone)
@@ -549,6 +549,17 @@ private fun MapsHubBody(back: () -> Unit) {
             val now = System.nanoTime()
             if (!moving[0]) runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }
             last = now
+        }
+    }
+    // the ferries on their lines, from a little further off than the street life
+    LaunchedEffect(style, idleTick, threeD, life, rail) {
+        val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
+        val z = m.cameraPosition.zoom; val c = m.cameraPosition.target
+        if (!threeD || !life || z < 13.2 || c == null || !IstRail.inArea(c.latitude, c.longitude)) { runCatching { Boats.clear(s) }; return@LaunchedEffect }
+        val on = m.projection.visibleRegion.latLngBounds
+        while (true) {
+            if (!moving[0]) runCatching { Boats.tick(s, on, night || black, z > 15.3) }
+            delay(if (z > 15.3) 220 else 450)
         }
     }
     // Maps opens with the phone's location on: switched on at once with root or Shizuku (it stayed off before and the dot never came)
@@ -1372,19 +1383,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     // transit: the plan, step by step with its times (walk, take this line at this time, get off, walk)
-                    if (r?.profile == "transit" && r.legs.any { it.mode != "walk" }) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        r.steps.forEach { st ->
-                            val leg = st.leg.takeIf { it >= 0 }?.let { r.legs.getOrNull(it) }?.takeIf { it.mode != "walk" }
-                                ?: r.legs.firstOrNull { lg -> st.leg < 0 && lg.mode != "walk" && listOf("Bus ", "Otobüs ", "Minibus ", "Minibüs ").any { k -> st.text.contains(k + lg.line + " ") } }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (leg != null) LineBadge(leg.line, leg.mode, color = leg.color) else Box(Modifier.size(width = 34.dp, height = 20.dp), contentAlignment = Alignment.Center) {
-                                    PIcon(if (st.type == "arrive") "location" else "run", ink.copy(alpha = .7f), 16.dp)
-                                }
-                                Spacer(Modifier.size(8.dp))
-                                Text(st.text, color = ink, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
+                    if (r?.profile == "transit" && r.legs.any { it.mode != "walk" }) TripSteps(r, ink)
                     if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
                     // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
                     PlaceGoogle(p, ink) { street = p.lat to p.lon }
@@ -1823,6 +1822,7 @@ private fun NavBanner(r: Route?, stepIdx: Int, me: Location?, amoled: Boolean, s
     // AMOLED: a black turn card with a thin blue edge (the route's colour) in place of the green one
     Row(Modifier.fillMaxWidth().clip(shape).background(if (amoled) Color.Black else Color(0xFF0B5D3B)).then(if (amoled) Modifier.border(1.5.dp, Color(0xFF4C8DF6), shape) else Modifier).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         if (st?.type == "arrive") PIcon("location", Color.White, 34.dp)
+        else if (st != null && r.profile == "transit") TripGlyph(r, st, Color.White, 34.dp)
         else PIcon("back", Color.White, 34.dp, Modifier.rotate(st?.let { MapNav.turnAngle(it) } ?: 90f))
         Column(Modifier.weight(1f).padding(start = 12.dp)) {
             val d = me?.let { st?.let { s -> MapNav.meters(it.latitude, it.longitude, s.lat, s.lon) } }
@@ -1868,7 +1868,7 @@ private fun RouteStepRow(r: Route, i: Int, ink: Color, lines: Int = Int.MAX_VALU
     val st = r.steps[i]
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
-            if (st.type == "arrive") PIcon("location", ink, 20.dp) else PIcon("back", ink, 20.dp, Modifier.rotate(MapNav.turnAngle(st)))
+            if (st.type == "arrive") PIcon("location", ink, 20.dp) else if (r.profile == "transit") TripGlyph(r, st, ink, 20.dp) else PIcon("back", ink, 20.dp, Modifier.rotate(MapNav.turnAngle(st)))
         }
         Text(st.text, color = ink, fontSize = 13.sp, maxLines = lines, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
         val m = MapNav.stepMeters(r, i)

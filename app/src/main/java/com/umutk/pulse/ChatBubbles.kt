@@ -98,14 +98,15 @@ object ChatBubbles {
         return IconCompat.createWithAdaptiveBitmap(out)
     }
 
-    /** A letter on a coloured circle (the colour follows the name), for a person without a picture. */
+    /** A white letter on a black circle with a thin rim, for a person without a picture. */
     fun letter(name: String, size: Int = 192): Bitmap {
         val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val cv = Canvas(out)
-        val hue = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        p.color = android.graphics.Color.HSVToColor(floatArrayOf(hue, .55f, .78f))
+        p.color = android.graphics.Color.BLACK
         cv.drawOval(RectF(0f, 0f, size.toFloat(), size.toFloat()), p)
+        val rim = size * .02f; p.style = Paint.Style.STROKE; p.strokeWidth = rim; p.color = 0xFF4A4A4A.toInt()
+        cv.drawOval(RectF(rim, rim, size - rim, size - rim), p); p.style = Paint.Style.FILL
         val ch = name.trim().firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
         p.color = android.graphics.Color.WHITE; p.textSize = size * .46f; p.textAlign = Paint.Align.CENTER
         p.typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)

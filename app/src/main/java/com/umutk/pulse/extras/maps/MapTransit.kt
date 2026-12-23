@@ -430,7 +430,7 @@ object Tekulas {
         suspend fun walk(aLat: Double, aLon: Double, bLat: Double, bLon: Double, from: String, to: String): Leg {
             val w = if (m(aLat, aLon, bLat, bLon) > 40) MapNav.walk(aLat, aLon, bLat, bLon) else null
             return Leg("walk", w?.coords ?: listOf(doubleArrayOf(aLon, aLat), doubleArrayOf(bLon, bLat)), from = from, to = to,
-                seconds = w?.seconds ?: walkS(m(aLat, aLon, bLat, bLon))).also { legs += it }
+                seconds = w?.seconds ?: walkS(m(aLat, aLon, bLat, bLon)), walk = w?.steps.orEmpty()).also { legs += it }
         }
         fun say(text: String, lat: Double, lon: Double, type: String = "turn", voice: String = text) { said += legs.size - 1 to RouteStep(text, lat, lon, type, "", 0, voice) }
         val first = p.rides.first(); val fs = first.r.dir(first.d).stops[first.i]
@@ -447,8 +447,10 @@ object Tekulas {
                     voice = NavVoice.t("Get off at ${ps.name}, walk ${NavVoice.time(w.seconds)} to ${a.name}", "${ps.name} durağında in, ${a.name} durağına ${NavVoice.time(w.seconds)} yürü"))
             }
             val l = rd.r.line; val ride = rideS(dir, rd.i, rd.j)
-            legs += Leg(l.kind, dir.slice(rd.i, rd.j), l.short, a.name, b.name, ride, stopPts = (rd.i..rd.j).map { k -> dir.stops[k].let { Triple(it.name, it.lat, it.lon) } })
-            val at = (if (known[n]) "" else "~") + hm(board[n])
+            val sure = if (known[n]) "" else "~"
+            legs += Leg(l.kind, dir.slice(rd.i, rd.j), l.short, a.name, b.name, ride, dep = sure + hm(board[n]), arr = "~" + hm(board[n] + ride),
+                headsign = dir.label.substringAfterLast('→').trim().ifBlank { dir.stops.last().name }, stops = rd.j - rd.i, stopPts = (rd.i..rd.j).map { k -> dir.stops[k].let { Triple(it.name, it.lat, it.lon) } })
+            val at = sure + hm(board[n])
             val towards = dir.label.substringAfterLast('→').trim().ifBlank { dir.stops.last().name }
             say(at + " · " + tr("${kindName(l.kind)} ${l.short}", "${kindName(l.kind)} ${l.short}"), a.lat, a.lon,
                 voice = NavVoice.t("Take ${NavVoice.kind(l.kind)} ${l.short} towards $towards; ${rd.j - rd.i} stops, get off at ${b.name}",
@@ -673,7 +675,12 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     }
     LaunchedEffect(tab) {
         if (tab == "ist" && iLines == null) iLines = Iett.lines()
-        if (tab == "ist" && iRail == null) iRail = MapNav.linesIn("ist_rail2", 40.78, 27.95, 41.62, 29.95, "subway|light_rail|tram|train|monorail|funicular|ferry")
+        if (tab == "ist" && iRail == null) {
+            iRail = Ferries.forSheet().ifEmpty { null }
+            val rail = MapNav.linesIn("ist_rail2", 40.78, 27.95, 41.62, 29.95, "subway|light_rail|tram|train|monorail|funicular|ferry")
+            IstRail.init(ctx); if (Ferries.lines().isEmpty()) runCatching { IstRail.load() }
+            iRail = Ferries.forSheet().let { sea -> if (sea.isEmpty()) rail else rail.filter { it.kind != "ferry" } + sea }
+        }
         if ((tab == "bus" || tab == "osm") && osm == null && center != null)
             osm = MapNav.linesNear(center.latitude, center.longitude, 3000)
     }
@@ -773,7 +780,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     LaunchedEffect(selO, style) {
         if (selO != null) { selT = null; selI = null }
         val o = selO ?: return@LaunchedEffect
-        val pts = o.stops.map { doubleArrayOf(it.lon, it.lat) }
+        val pts = Ferries.track(o) ?: o.stops.map { doubleArrayOf(it.lon, it.lat) }
         TransitMap.line(style, pts, o.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(o.kind)); TransitMap.vehicles(style, emptyList(), Color.White, "", emptyList()); fit(pts)
     }
 
@@ -818,7 +825,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             Spacer(Modifier.size(8.dp))
             when {
                 t != null -> { LineBadge(t.short, t.kind, tekirdag = true); Spacer(Modifier.size(6.dp)); Operators.Mark(lineOp); Spacer(Modifier.size(8.dp)); Text(t.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
-                o != null -> { LineBadge(o.ref.ifBlank { "•" }, o.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(lineOp); Spacer(Modifier.size(8.dp)); Text(o.name.ifBlank { o.ref }, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
+                o != null -> { LineBadge(o.ref.ifBlank { if (o.kind == "ferry") tr("Ferry", "Vapur") else "•" }, o.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(lineOp); Spacer(Modifier.size(8.dp)); Text(o.name.ifBlank { o.ref }, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                 il != null -> { LineBadge(il.code, il.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(lineOp); Spacer(Modifier.size(8.dp)); Text(il.name, color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)) }
                 else -> Text(tr("Transit", "Toplu taşıma"), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             }
@@ -889,6 +896,12 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         if (o != null) {
             Text(o.stops.joinToString("  ›  ") { it.name.ifBlank { "•" } }, color = T.sub, fontSize = 12.sp, maxLines = 4, overflow = TextOverflow.Ellipsis)
             if (o.operator.isNotBlank()) Text(o.operator, color = T.sub, fontSize = 12.sp)
+            // the sailing times are the operator's own
+            if (o.kind == "ferry" && tab == "ist") Row(Modifier.clip(RoundedCornerShape(10.dp)).background(T.accent.copy(alpha = .16f)).clickable {
+                runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(Ferries.site(o.operator.substringBefore(',')))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("stopwatch", T.accent, 16.dp); Spacer(Modifier.size(8.dp)); Text(tr("Sailing times", "Sefer saatleri"), color = T.text, fontSize = 13.sp)
+            }
             return@Column
         }
 
@@ -929,7 +942,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 items(railShown) { l ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LineBadge(l.ref.ifBlank { "•" }, l.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.of(l.operator, l.kind, "ist")); Spacer(Modifier.size(8.dp))
+                        LineBadge(l.ref.ifBlank { if (l.kind == "ferry") tr("Ferry", "Vapur") else "•" }, l.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.of(l.operator, l.kind, "ist")); Spacer(Modifier.size(8.dp))
                         Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (favs.any { it.src == "o" && it.key == l.ref + "|" + l.name }) PIcon("star", Color(0xFFF5B301), 14.dp)
                     }
@@ -954,7 +967,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 items(extra) { l ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LineBadge(l.ref.ifBlank { "•" }, l.kind); Spacer(Modifier.size(10.dp))
+                        LineBadge(l.ref.ifBlank { if (l.kind == "ferry") tr("Ferry", "Vapur") else "•" }, l.kind); Spacer(Modifier.size(10.dp))
                         Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }
                 }
@@ -982,7 +995,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
                 items(shown) { l ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LineBadge(l.ref.ifBlank { "•" }, l.kind); Spacer(Modifier.size(6.dp))
+                        LineBadge(l.ref.ifBlank { if (l.kind == "ferry") tr("Ferry", "Vapur") else "•" }, l.kind); Spacer(Modifier.size(6.dp))
                         Operators.Mark(Operators.of(l.operator, l.kind, if (tab == "city") cityPick?.id.orEmpty() else center?.let { TransitCities.group(it.latitude, it.longitude) }.orEmpty())); Spacer(Modifier.size(8.dp))
                         Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     }

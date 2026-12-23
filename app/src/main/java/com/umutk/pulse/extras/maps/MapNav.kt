@@ -39,7 +39,9 @@ class Route(val coords: List<DoubleArray>, val meters: Double, val seconds: Doub
 class Leg(val mode: String, val coords: List<DoubleArray>, val line: String = "", val from: String = "", val to: String = "", val seconds: Double = 0.0,
           val color: String = "", val dep: String = "", val arr: String = "", val headsign: String = "", val stops: Int = 0,
           /** the stops ridden, in order (name, lat, lon): the voice says each one as the bus reaches it */
-          val stopPts: List<Triple<String, Double, Double>> = emptyList())
+          val stopPts: List<Triple<String, Double, Double>> = emptyList(),
+          /** a walk's own turns, in order ("" none known) */
+          val walk: List<RouteStep> = emptyList())
 
 /**
  * Search (OpenStreetMap's Nominatim) and routing: Valhalla on valhalla1.openstreetmap.de first (it picks the right side of the road
@@ -439,9 +441,9 @@ object MapNav {
             // the bus is slower than a car: stops and traffic (about 1.6x the driving time, at least a minute a stop); a train about 40 km/h with its stops
             val rideS = if (rail) maxOf(rideM / 11.0, stopsN * 90.0) else maxOf((ride?.seconds ?: 0.0) * 1.6, stopsN * 60.0)
             val legs = listOf(
-                Leg("walk", w1?.coords ?: listOf(doubleArrayOf(fromLon, fromLat), doubleArrayOf(a.lon, a.lat)), to = a.name, seconds = w1?.seconds ?: 0.0),
+                Leg("walk", w1?.coords ?: listOf(doubleArrayOf(fromLon, fromLat), doubleArrayOf(a.lon, a.lat)), to = a.name, seconds = w1?.seconds ?: 0.0, walk = w1?.steps.orEmpty()),
                 Leg(l.kind.ifBlank { "bus" }, rideC, name, a.name, b.name, rideS),
-                Leg("walk", w2?.coords ?: listOf(doubleArrayOf(b.lon, b.lat), doubleArrayOf(toLon, toLat)), from = b.name, seconds = w2?.seconds ?: 0.0))
+                Leg("walk", w2?.coords ?: listOf(doubleArrayOf(b.lon, b.lat), doubleArrayOf(toLon, toLat)), from = b.name, seconds = w2?.seconds ?: 0.0, walk = w2?.steps.orEmpty()))
             val coords = ArrayList<DoubleArray>(); legs.forEach { coords += it.coords }
             val steps = ArrayList<RouteStep>()
             steps += RouteStep(tr("Walk to the stop ", "Durağa yürü: ") + a.name.ifBlank { tr("the stop", "durak") }, fromLat, fromLon, "depart", "", 0)

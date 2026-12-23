@@ -36,7 +36,10 @@ object Operators {
     private val known = listOf(
         Regex("metro ?istanbul|istanbul ulasim") to Op("metroist", "M", 0xFFE30613, wiki = listOf("Metro İstanbul", "İstanbul Büyükşehir Belediyesi")),
         Regex("\\biett\\b|istanbul elektrik") to Op("iett", "İETT", 0xFF00519E, wiki = listOf("İETT", "İstanbul Elektrik Tramvay ve Tünel İşletmeleri", "İstanbul Büyükşehir Belediyesi")),
-        Regex("sehir hatlari|\\bido\\b|turyol|dentur") to Op("ferry", "ŞH", 0xFF0B5EA8, wiki = listOf("Şehir Hatları", "İstanbul Şehir Hatları", "İstanbul Büyükşehir Belediyesi")),
+        Regex("turyol") to Op("turyol", "TRY", 0xFF1565C0, wiki = listOf("Turyol")),
+        Regex("dentur") to Op("dentur", "DNT", 0xFF00838F, wiki = listOf("Dentur Avrasya", "Dentur")),
+        Regex("\\bido\\b") to Op("ido", "İDO", 0xFFE65100, wiki = listOf("İDO", "İstanbul Deniz Otobüsleri")),
+        Regex("sehir hatlari") to Op("ferry", "ŞH", 0xFF0B5EA8, wiki = listOf("Şehir Hatları", "İstanbul Şehir Hatları", "İstanbul Büyükşehir Belediyesi")),
         Regex("marmaray|tcdd") to Op("tcdd", "TCDD", 0xFF1B3D8F, wiki = listOf("TCDD Taşımacılık", "Türkiye Cumhuriyeti Devlet Demiryolları")),
         Regex("otobus a\\.?s|ozel halk otobus|\\boho\\b") to Op("oho", "ÖHO", 0xFF3A5BA9, wiki = listOf("İstanbul Otobüs AŞ", "İstanbul Büyükşehir Belediyesi")),
         Regex("tekula") to Op("tekulas", "TKL", 0xFF0072BC, wiki = listOf("Tekulaş", "Tekirdağ Büyükşehir Belediyesi")),

@@ -1065,11 +1065,13 @@ private fun MessagesAvatar(label: String, address: String = "", size: androidx.c
     val pic by produceState<android.graphics.Bitmap?>(null, address, rev) {
         value = if (address.isEmpty()) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { MsgAvatar.bitmap(ctx, address) }
     }
-    Box(Modifier.size(size).clip(CircleShape).background(T.accent), contentAlignment = Alignment.Center) {
+    // black with a thin rim and a white letter, in every look
+    val white = androidx.compose.ui.graphics.Color.White
+    Box(Modifier.size(size).clip(CircleShape).background(androidx.compose.ui.graphics.Color.Black).then(if (pic == null) Modifier.border(1.dp, androidx.compose.ui.graphics.Color(0xFF4A4A4A), CircleShape) else Modifier), contentAlignment = Alignment.Center) {
         val b = pic
         if (b != null) androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-        else if (c != null && c.isLetter()) Text(c.uppercase(), color = onAccent(T.accent), fontSize = (size.value * .4f).sp, fontWeight = FontWeight.SemiBold)
-        else PIcon("person", onAccent(T.accent), size * .55f)
+        else if (c != null && c.isLetter()) Text(c.uppercase(), color = white, fontSize = (size.value * .4f).sp, fontWeight = FontWeight.SemiBold)
+        else PIcon("person", white, size * .55f)
     }
 }
 
