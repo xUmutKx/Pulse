@@ -1,4 +1,4 @@
-cd /tmp/claude-0/s/897111858058/scratchpad/sg3; o=$1; shift; rm -f s_$o*.png S_$o.png; timeout 110 node shots.js $o "$@" </dev/null 2>&1 | cut -c1-600
+cd /tmp/claude-0/s/897111858058/scratchpad/ga; o=$1; shift; rm -f s_$o?.png S_$o.png; timeout 170 node shot.js $o "$@" </dev/null 2>&1 | cut -c1-600
 python3 -I - $o $# <<'P'
 import sys
 from PIL import Image

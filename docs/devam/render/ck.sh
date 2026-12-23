@@ -1,5 +1,5 @@
 S=/tmp/claude-0/s/897111858058/scratchpad; cd $S/m3/kt; unset JAVA_TOOL_OPTIONS _JAVA_OPTIONS
-M=/home/user/Pulse/.claude/worktrees/agent-a3ba54bf99c51650e/app/src/main/java/com/umutk/pulse/extras/maps; mkdir -p $S/sg3/src $S/sg3/out; for f in StreetShapes StreetWorld StreetShader StreetProps StreetRooms StreetLife CityTiles Overpass StreetSky StreetPlanes; do [ -f $M/$f.kt ] && cp $M/$f.kt $S/sg3/src/; done
-CP=$(ls *.jar | tr '\n' ':')
-# org.json must come before android.jar, whose classes only throw
-timeout 110 java -Xmx3g -XX:TieredStopAtLevel=1 -cp "$CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 17 -cp "json-20240303.jar:kotlin-stdlib-2.0.21.jar" -d $S/sg3/out $S/sg3/src 2>&1 | grep -v "^warning" | grep -v "^	at" | cut -c1-240 | head -40
+M=/home/user/Pulse/.claude/worktrees/agent-a469ee5f82e708b10/app/src/main/java/com/umutk/pulse/extras/maps
+CP=$(ls *.jar | tr '\n' ':'); LCP=$(ls json-20240303.jar lib/*.jar lib/j/*.jar kotlin-stdlib-2.0.21.jar | grep -v plugin | tr '\n' ':')
+F=$(ls $M/Street*.kt $M/CityTiles.kt $M/Overpass.kt $M/MapSky.kt)
+timeout 170 java -Xmx3g -XX:TieredStopAtLevel=1 -cp "$CP" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect -nowarn -jvm-target 17 -Xskip-metadata-version-check -Xplugin=lib/plugin.jar -cp "$LCP" -d $S/ga/out $F $S/ga/stub 2>&1 | grep -v "^warning" | grep -v "^	at" | grep -A1 "error" | cut -c1-330 | head -40

@@ -40,3 +40,5 @@ Yamalar: `git am --3way docs/devam/oyun-dunya.patch` (temel 44e7d6757). İki yam
 
 ## 5. Sonunda
 Derleme kontrolü (iş akışı 420229085), ardından `.github/notes/2.8.32.md`, `Welcome.kt` WHATS_NEW (İngilizce + Türkçe) ve sürüm 1008 / 2.8.32. Eski sürüm notu varsayılanı 1007 / 2.8.31. Sonra "derle" beklenir.
+
+Çizim betikleri (`render/`) yenilendi: `ck.sh` derler, `run.sh Kit` modelleri, `run.sh Town ad enlem boylam` kasabayı döker, `go ad görünüm@ışık …` resmi çizer (`views.json`; `@"low":1` hafif yol, `@"old":1` eski oyun). Yollar hâlâ geçici klasörü gösteriyor.

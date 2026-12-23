@@ -10,39 +10,6 @@ import kotlin.math.min
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** The roofs of the 3D map's own building models, for the houses of the street: what lies above a model's walls, in parts of its length, width and height. */
-internal class SRoof(val parts: FloatArray, val style: String) {
-    /** Whether the roof shows red tiles. */
-    val red: Boolean by lazy { (7 until parts.size step STEP).any { val c = parts[it].toRawBits(); (c shr 16 and 255) > (c and 255) + 45 && (c shr 16 and 255) > (c shr 8 and 255) + 35 } }
-    companion object { const val STEP = 8 }
-}
-internal object StreetRoofs {
-    @Volatile var all: List<SRoof> = emptyList()
-    val red: List<SRoof> by lazy { all.filter { it.red }.ifEmpty { all } }
-    val other: List<SRoof> by lazy { all.filter { !it.red }.ifEmpty { all } }
-    /** From the text of assets/map3d/models.txt. */
-    fun read(text: String) { if (all.isNotEmpty()) return; val out = ArrayList<SRoof>()
-        for (l in text.lineSequence()) { val f = l.split('|'); if (f.size < 4 || f[0] !in setOf("block", "flat", "row", "house") || f[1] == "shape") continue
-            class P(val s: Int, val x: Float, val y: Float, val w: Float, val d: Float, val z: Float, val h: Float, val c: Int)
-            val ps = f[3].split(';').map { val q = it.split(' '); P("bcopd".indexOf(q[0][0]), q[1].toFloat(), q[2].toFloat(), q[3].toFloat(), q[4].toFloat(), q[5].toFloat(), q[6].toFloat(), q[7].toInt(16)) }
-            val wall = ps.filter { it.z <= .5f && it.h >= .5f }.maxByOrNull { it.w * it.d } ?: continue; val eave = wall.h; if (eave < .5f) continue
-            val top = ps.filter { it.z >= eave - .035f && it.h > eave + .004f }; if (top.isEmpty() || top.size > 60) continue
-            out += SRoof(FloatArray(top.size * SRoof.STEP) { i -> val p = top[i / SRoof.STEP]; when (i % SRoof.STEP) { 0 -> p.s.toFloat(); 1 -> p.x; 2 -> p.y; 3 -> p.w; 4 -> p.d; 5 -> p.z - eave; 6 -> p.h - eave; else -> Float.fromBits(p.c) } }, f[1]) }
-        all = out }
-    /** [r] on a house of [len] by [wid] metres standing round x, y with its length along ux, uy; its walls end at [z]. */
-    fun put(m: SMesh, r: SRoof, x: Float, y: Float, ux: Float, uy: Float, len: Float, wid: Float, z: Float, tall: Float) { var i = 0
-        while (i < r.parts.size) { val p = r.parts; val s = p[i].toInt(); val c = p[i + 7].toRawBits() and 0xFFFFFF; val lx = p[i + 3] * len; val ly = p[i + 4] * wid; val u = (p[i + 1] + p[i + 3] / 2 - .5f) * len; val v = (p[i + 2] + p[i + 4] / 2 - .5f) * wid; val px = x + ux * u - uy * v; val py = y + uy * u + ux * v; val z0 = z + max(p[i + 5] * tall, -.25f); val z1 = z + max(p[i + 6] * tall, .02f); i += SRoof.STEP
-            val red = (c shr 16) > (c and 255) + 40; val k = if (red && s >= 2) K.TILE else if (min(lx, ly) > 2f && z1 - z0 < .5f) K.TILES else K.PLASTER
-            when (s) { 0 -> m.block(px, py, ux, uy, lx, ly, z0, z1, c, if (red && z1 - z0 < .6f) K.TILE else K.PLASTER); 1 -> m.limb(px, py, z0, px, py, z1, lx / 2, ly / 2, lx / 2, ly / 2, 14, c, K.PLASTER); 4 -> m.ball(px, py, z0, lx / 2, ly / 2, z1 - z0, c, K.PANEL, 14, 6, .5f)
-                2 -> m.limb(px, py, z0, px, py, z1, lx / 2, ly / 2, .03f, .03f, 14, c, k)
-                else -> { 
-            fun q(a: Float, b: Float, j: Int) = when (j) { 0 -> px + ux * a * lx / 2 - uy * b * ly / 2; else -> py + uy * a * lx / 2 + ux * b * ly / 2 }
-             val e = arrayOf(floatArrayOf(-1f, -1f), floatArrayOf(1f, -1f), floatArrayOf(1f, 1f), floatArrayOf(-1f, 1f))
-                    // the ridge: as long as the longer side leaves over
-                    val rl = ((max(lx, ly) - min(lx, ly)) / max(lx, ly)).coerceIn(.02f, .8f); val ra = if (lx >= ly) rl else .02f; val rb = if (lx >= ly) .02f else rl
-                    for (j in 0 until 4) { val a = e[j]; val b = e[(j + 1) % 4]; m.quad(q(a[0], a[1], 0), q(a[0], a[1], 1), z0, q(b[0], b[1], 0), q(b[0], b[1], 1), z0, q(b[0] * ra, b[1] * rb, 0), q(b[0] * ra, b[1] * rb, 1), z1, q(a[0] * ra, a[1] * rb, 0), q(a[0] * ra, a[1] * rb, 1), z1, c, k, 0f, 0f, if (j % 2 == 0) lx else ly, 5f) } } } } }
-}
-
 /** Everything that stands about in a town. x, y is where; ux, uy the way it lies along; all of it is solid. */
 internal class StreetProps(val m: SMesh, val w: SWalls, private val seats: MutableList<SSpot>? = null) {
     private val mix = StreetShapes::mix
