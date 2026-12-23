@@ -142,7 +142,8 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
     var cornerValue by remember { mutableStateOf("") }
     var cornerNote by remember { mutableStateOf("") }
     val homeScroll = rememberScrollState()
-    val sectionScroll = rememberScrollState()
+    // a category always opens at its top; only the list of categories keeps its place
+    val sectionScroll = remember(KbPage.cur) { androidx.compose.foundation.ScrollState(0) }
     val exportData = androidx.activity.compose.rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.CreateDocument("application/zip")) { uri ->
         if (uri != null) scope.launch {
             val n = withContext(Dispatchers.IO) { runCatching { KeyboardBackup.export(ctx, uri, KbBackupPw.pw) }.getOrDefault(-1) }

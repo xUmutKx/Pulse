@@ -201,7 +201,10 @@ internal object StreetWorld {
         fun close(x: Float, y: Float, r: Float) = hypot(x - cx, y - cy) < r
         val soil = SLay(cx, cy, 2f, 256); val full = SLay(cx, cy, 2f, 256); val use = SLay(cx, cy, 2f, 256); val lay = SLay(cx, cy, 10f, 136)
         fun area(r: FloatArray) = SBuilding(r, "", "", 0f, 1, 0, emptyMap())
-        fun home(t: Thing) = !t.node && t.has("building")
+        // what stands where a famous building is made by hand is left out: it comes from StreetMarks, once, at its real place
+        val mkx = (111320.0 * cos(Math.toRadians(lat0))).toFloat(); val marks = StreetMarks.near(lat0 + cy / 110540.0, lon0 + cx / mkx, 2600.0).map { Triple(it, ((it.lon - lon0) * mkx).toFloat(), ((it.lat - lat0) * 110540.0).toFloat()) }
+        fun famous(p: FloatArray): Boolean { if (marks.isEmpty()) return false; var x = 0f; var y = 0f; val n = p.size / 2; for (i in 0 until n) { x += p[i * 2] / n; y += p[i * 2 + 1] / n }; return marks.any { (m, mx, my) -> m.covers(x - mx, y - my) } }
+        fun home(t: Thing) = !t.node && t.has("building") && !famous(t.p)
         // ---- where the town ends: round every house and along the streets one lives in
         val landUse = things.filter { !it.node && !it.has("building") && !it.has("highway") && !it.has("waterway") && !it.has("railway") && !it.has("power") && !it.has("barrier") }
         for (l in listOf(wide, things)) for (t in l) { if (t.node) continue; if (t.s("landuse") == "residential") lay.fill(t.p, 1); if (home(t)) { var ax = 1e9f; var ay = 1e9f; var bx = -1e9f; var by = -1e9f; for (i in 0 until t.p.size / 2) { ax = min(ax, t.p[i * 2]); bx = max(bx, t.p[i * 2]); ay = min(ay, t.p[i * 2 + 1]); by = max(by, t.p[i * 2 + 1]) }; if (abs((ax + bx) / 2 - cx) < 720 && abs((ay + by) / 2 - cy) < 720) lay.seg(ax, (ay + by) / 2, bx, (ay + by) / 2, (by - ay) / 2 + 20f, 1) } else if (t.s("highway") in setOf("residential", "living_street", "pedestrian")) lay.line(t.p, 13f, 1) }
@@ -340,6 +343,8 @@ internal object StreetWorld {
             val hgt = (fromHeight ?: (lv.coerceAtLeast(1) * 3.05f + .5f + (if (kind == "mall") lv * 1.2f else 0f))).coerceIn(2.6f, 200f)
             return SBuilding(p, if (roofOnly) "roof" else if (t.s("building") == "greenhouse") "glass" else kind, name, hgt, lv.coerceIn(1, 50), s, t.t) }
         val outer = ArrayList<SBuilding>(); val buildings = ArrayList<SBuilding>(); for (t in things) if (home(t) && close(t.p[0], t.p[1], seen)) { val p = ring(t.p, true) ?: continue; val b = house(t, p); if (hypot(b.mx - cx, b.my - cy) < near + 30f) buildings += b else outer += b }
+        for ((m, mx, my) in marks) if (hypot(mx - cx, my - cy) < near + m.reach) { for (q in m.gone) { val p = FloatArray(8); for (i in 0..3) { val x = q[0] + (if (i == 1 || i == 2) q[2] else -q[2]); val y = q[1] + (if (i > 1) q[3] else -q[3]); p[i * 2] = mx + m.ex(x, y); p[i * 2 + 1] = my + m.ey(x, y) }; full.fill(p, 1); soil.fill(p, G.NONE) }
+            for (q in m.solid) if (q.size == 5) walls.add(mx + m.ex(q[0], q[1]), my + m.ey(q[0], q[1]), mx + m.ex(q[2], q[3]), my + m.ey(q[2], q[3])) else walls.block(mx + m.ex(q[0], q[1]), my + m.ey(q[0], q[1]), m.ex(1f, 0f), m.ey(1f, 0f), q[2] * 2, q[3] * 2) }
         val yards = HashMap<Long, ArrayList<SBuilding>>(); for (b in buildings) { for (gx in floor(b.x0 / 24).toInt()..floor(b.x1 / 24).toInt()) for (gy in floor(b.y0 / 24).toInt()..floor(b.y1 / 24).toInt()) yards.getOrPut((gx.toLong() shl 32) xor (gy.toLong() and 0xffffffffL)) { ArrayList(4) }.add(b); full.fill(b.p, 1); full.line(b.p + b.p.copyOf(2), 1.2f, 1); soil.fill(b.p, G.NONE); if (b.area > 30f) soil.line(b.p + b.p.copyOf(2), if (b.kind == "mall") 9f else 3.2f, G.NONE) }
         fun free(x: Float, y: Float): Boolean { val l = yards[(floor(x / 24).toLong() shl 32) xor (floor(y / 24).toLong() and 0xffffffffL)] ?: return true; for (b in l) if (b.has(x, y)) return false; return true }
         val walkable = roads.filter { it.walk }

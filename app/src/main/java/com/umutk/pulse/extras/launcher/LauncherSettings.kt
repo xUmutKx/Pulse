@@ -124,8 +124,9 @@ private fun LauncherSettingsPages(back: () -> Unit, fromLauncher: Boolean, start
     fun save() = LauncherPrefs.save(ctx)
     val cur = LauncherLooks.byId(LauncherPrefs.look)
     val isHome = isDefaultHome(ctx)
+    val listScroll = rememberScrollState(); val catScroll = remember(cat) { androidx.compose.foundation.ScrollState(0) }
     Column(Modifier.fillMaxSize().background(com.umutk.pulse.pageBg).statusBarsPadding().navigationBarsPadding()
-        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+        .verticalScroll(if (cat.isEmpty()) listScroll else catScroll).padding(horizontal = 16.dp)) {
         Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { if (cat.isNotEmpty() && startCat.isEmpty()) cat = "" else back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Text(if (cat.isEmpty()) tr("Launcher", "Ana ekran") else LAUNCHER_CATS.first { it.key == cat }.let { tr(it.en, it.trName) }, color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)

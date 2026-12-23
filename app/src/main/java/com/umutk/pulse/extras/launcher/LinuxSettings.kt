@@ -83,7 +83,8 @@ fun LinuxSettingsManager(start: String = "") {
             if (page.isNotEmpty()) { Text("‹ " + tr("All Settings", "Tüm ayarlar"), color = d.accent, fontSize = 14.sp, modifier = Modifier.clickable { page = "" }.padding(end = 12.dp)) }
             Text(tiles.firstOrNull { it.id == page }?.let { tr(it.en, it.trName) } ?: if (mint) tr("System Settings", "Sistem Ayarları") else tr("Settings", "Ayarlar"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp)) {
+        val listScroll = rememberScrollState(); val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
+        Column(Modifier.fillMaxSize().verticalScroll(if (page.isEmpty()) listScroll else pageScroll).padding(14.dp)) {
             when (page) {
                 "" -> {
                     tiles.chunked(3).forEach { row ->

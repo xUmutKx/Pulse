@@ -129,13 +129,13 @@ private fun SubPreview(p: VideoPrefs) {
 @Composable
 fun VideoSettings(prefs: VideoPrefs, onClose: () -> Unit, onChange: () -> Unit) {
     val ctx = LocalContext.current
-    val scroll = rememberScrollState()
     var folderDlg by remember { mutableIntStateOf(0) } // 1 exclude, 2 only these
     var uaDlg by remember { mutableStateOf(false) }
     var resetDlg by remember { mutableStateOf(false) }
     var histDlg by remember { mutableStateOf(false) }
     // the group open on its own page; null is the index of the groups
     var cat by remember { mutableStateOf<String?>(null) }
+    val listScroll = rememberScrollState(); val catScroll = remember(cat) { androidx.compose.foundation.ScrollState(0) }; val scroll = if (cat == null) listScroll else catScroll
     fun changed() { tick.intValue++; onChange() }
     val done = { changed() }
     val export = rememberLauncherForActivityResult(com.umutk.pulse.PulsePick.CreateDocument("application/json")) { u ->

@@ -21,6 +21,9 @@ internal object K {
     const val AFAR = 60f; const val PLOT = 61f; const val CORN = 62f; const val SUNFLOWER = 63f
     // the vehicles' own: glass one sees through, lamps, the inside, plates and signs, tyre marks, dust; PAINT0 is paint that keeps its own colour
     const val PANE = 70f; const val LAMP = 71f; const val TAIL = 72f; const val BLINKL = 73f; const val BLINKR = 74f; const val CABIN = 75f; const val PLATE = 76f; const val BOARD = 77f; const val SKID = 78f; const val PUFF = 79f; const val PAINT0 = 20.4f
+    // the walls of old and great buildings: cut stone in courses, stone and brick in turn, smooth marble and stucco, lead in ribs, gilt, pierced stone and iron rails, iron lattice and its bars,
+    // leaded windows, lit dials, green copper, carved figures, a flame, the flag, a row of dark windows. The style byte StreetMarks' MarkMaker.LIT floods them with warm light at night
+    const val ASHLAR = 91f; const val ALMASIK = 92f; const val MARBLE = 93f; const val LEAD = 94f; const val GILT = 95f; const val LACE = 96f; const val IRON = 97f; const val IRONBAR = 98f; const val LATTICE = 99f; const val DIAL = 100f; const val COPPER = 101f; const val GLYPH = 102f; const val FLAME = 103f; const val FLAG = 104f; const val WINDOWS = 105f
 }
 
 /** Triangles for the graphics chip: eight words a corner (place, way it faces + part, colour + style, place on the surface, kind of surface). */
