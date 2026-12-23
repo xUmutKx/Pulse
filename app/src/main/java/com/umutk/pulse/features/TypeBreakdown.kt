@@ -100,18 +100,19 @@ internal class KindAcc {
 @Composable
 fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
     // a type tapped on the Files home page opens its list at once (one tap)
-    var selected by remember(root) { mutableStateOf<FileKind?>(when (com.umutk.pulse.files.home.FilesHomeNav.kind) {
+    // kept through a turn of the phone (the Files app is built again then: the open list went back to the overview)
+    var selected by androidx.compose.runtime.saveable.rememberSaveable(root.path) { mutableStateOf<FileKind?>(when (com.umutk.pulse.files.home.FilesHomeNav.kind) {
         "images" -> FileKind.IMAGES; "videos" -> FileKind.VIDEO; "audio" -> FileKind.AUDIO; "docs" -> FileKind.DOCUMENTS; "archives" -> FileKind.ARCHIVES; "apk" -> FileKind.APPS; "other" -> FileKind.OTHER; else -> null
     }.also { com.umutk.pulse.files.home.FilesHomeNav.kind = null }) }
     // a list opened from the Files home goes straight back there; only a list opened from the overview goes back to the overview
-    val openedDirect = remember(root) { selected != null }
+    val openedDirect = androidx.compose.runtime.saveable.rememberSaveable(root.path) { selected != null }
     var pending by remember { mutableStateOf<LargeFile?>(null) }
     var note by remember { mutableStateOf("") }
     // a long press picks files; the bin at the top right deletes all the picked ones at once
     var sel by remember { mutableStateOf(setOf<String>()) }
     var askBulk by remember { mutableStateOf(false) }
     // the order of a list: size (biggest first), name, date (newest first) or the folder it lies in
-    var sortBy by remember { mutableStateOf(0) }
+    var sortBy by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(0) }
     // picking for another app: a tap hands the file back instead of opening it
     val pick = LocalFilePick.current
     val pickMime = LocalPickMime.current
@@ -165,6 +166,7 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
         val totalBytes = data.sumOf { it.bytes }
         val totalCount = data.sumOf { it.count }
         val open = selected
+        val wide = androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
         LazyColumn(
             Modifier.fillMaxSize().pointerInput(Unit) {
@@ -192,22 +194,10 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
             }
 
             // a kind opens its own list, biggest file first, instead of unfolding under the kinds
-            if (open == null) items(data, key = { it.kind.name }) { s ->
-                val isOpen = s.kind == open
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 1.dp)
-                        .background(T.panel, RoundedCornerShape(T.radius))
-                        .clickable { selected = if (isOpen) null else s.kind }
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(kindLabel(s.kind), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                        Text("${s.count} " + com.umutk.pulse.tr("files", "dosya"), color = T.sub, fontSize = 13.sp)
-                    }
-                    Text(tbFormatBytes(s.bytes), color = T.text, fontSize = 16.sp)
+            if (open == null) items(data.chunked(if (wide) 2 else 1), key = { it.first().kind.name }) { pair ->
+                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { s -> KindCard(s, if (totalBytes > 0) s.bytes.toFloat() / totalBytes else 0f, Modifier.weight(1f)) { selected = s.kind } }
+                    if (wide && pair.size == 1) Spacer(Modifier.weight(1f))
                 }
             }
 
@@ -229,6 +219,7 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
                     3 -> s.largest.sortedBy { it.file.path.lowercase() }
                     else -> s.largest.sortedByDescending { it.size }
                 }
+                val biggest = s.largest.maxOfOrNull { it.size } ?: 0L
                 items(ordered, key = { it.file.path }) { f ->
                     // a tap opens the file in the viewer or app that handles it
                     val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -243,7 +234,7 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
                             "pick" -> sel = sel + f.file.path
                         }
                     }
-                    Box(Modifier.fillMaxWidth().padding(vertical = 1.dp).onSizeChanged { boxW = it.width.toFloat() }) {
+                    Box(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(14.dp)).onSizeChanged { boxW = it.width.toFloat() }) {
                         // what the swipe will do shows behind the row, as an icon and a label on a colour
                         val act = if (off.value > 0f) swR else swL
                         if (off.value != 0f && act != "none") Row(
@@ -256,7 +247,7 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
                         }
                         Row(
                             Modifier.fillMaxWidth().offset { androidx.compose.ui.unit.IntOffset(off.value.toInt(), 0) }
-                                .background(if (picked) T.accent.copy(alpha = .14f).compositeOver(T.bg) else T.bg)
+                                .background(if (picked) T.accent.copy(alpha = .18f).compositeOver(T.panel.compositeOver(T.bg)) else T.panel.compositeOver(T.bg))
                                 .pointerInput(f.file.path, swL, swR) {
                                     detectHorizontalDragGestures(
                                         onDragEnd = {
@@ -271,18 +262,19 @@ fun TypeBreakdownScreen(root: File, onBack: () -> Unit) {
                                 .combinedClickable(
                                     onClick = { if (sel.isNotEmpty()) sel = if (picked) sel - f.file.path else sel + f.file.path else if (pick != null) { if (pickMatches(pickMime, f.file)) pick(f.file) } else tbOpen(ctx, f.file) },
                                     onLongClick = { sel = if (picked) sel - f.file.path else sel + f.file.path },
-                                ).padding(vertical = 8.dp),
+                                ).padding(horizontal = 10.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             TbThumb(f.file, picked)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text(f.file.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(
-                                    tbFormatBytes(f.size) + " · " + java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date(f.modified)) + " · " + f.file.parent.orEmpty(),
-                                    color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                )
+                                Text(f.file.name, color = T.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text((f.file.parentFile?.name.orEmpty()) + " · " + java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(java.util.Date(f.modified)),
+                                    color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                // its size beside the biggest of this kind
+                                ShareBar(if (biggest > 0) f.size.toFloat() / biggest else 0f, kindColor(s.kind), Modifier.padding(top = 6.dp))
                             }
+                            Text(tbFormatBytes(f.size), color = T.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 10.dp))
                         }
                     }
                 }
@@ -382,6 +374,35 @@ private fun tbFormatBytes(b: Long): String = when {
     b >= 1L shl 20 -> "%.1f MB".format(b / 1048576.0)
     b >= 1L shl 10 -> "%.0f KB".format(b / 1024.0)
     else -> "$b B"
+}
+
+private fun kindColor(k: FileKind): Color = when (k) {
+    FileKind.IMAGES -> Color(0xFF2E9BFF); FileKind.VIDEO -> Color(0xFFE0457B); FileKind.AUDIO -> Color(0xFF9B59F6); FileKind.DOCUMENTS -> Color(0xFF2FBF71)
+    FileKind.ARCHIVES -> Color(0xFFF2A10B); FileKind.APPS -> Color(0xFF14B8A6); FileKind.OTHER -> Color(0xFF8A94A6)
+}
+
+@Composable
+private fun ShareBar(part: Float, color: Color, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(color.copy(alpha = .18f))) {
+        Box(Modifier.fillMaxWidth(part.coerceIn(0f, 1f)).height(4.dp).background(color))
+    }
+}
+
+@Composable
+private fun KindCard(s: KindSummary, share: Float, modifier: Modifier, onClick: () -> Unit) {
+    val color = kindColor(s.kind)
+    val icon = when (s.kind) { FileKind.IMAGES -> "image"; FileKind.VIDEO -> "video"; FileKind.AUDIO -> "speak"; FileKind.DOCUMENTS -> "document"; FileKind.ARCHIVES -> "archive"; FileKind.APPS -> "apkPackage"; FileKind.OTHER -> "newfile" }
+    Column(modifier.clip(RoundedCornerShape(16.dp)).background(T.panel).clickable(onClick = onClick).padding(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = .2f)), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon(icon, color, 22.dp) }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(kindLabel(s.kind), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("${s.count} " + com.umutk.pulse.tr("files", "dosya"), color = T.sub, fontSize = 12.sp, maxLines = 1)
+            }
+            Text(tbFormatBytes(s.bytes), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        ShareBar(share, color, Modifier.padding(top = 10.dp))
+    }
 }
 
 /** The name of a file kind in the language of the app. */

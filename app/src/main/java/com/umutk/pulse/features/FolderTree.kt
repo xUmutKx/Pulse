@@ -1,5 +1,7 @@
 package com.umutk.pulse.features
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.ui.unit.sp
@@ -177,7 +179,7 @@ private fun FolderTreeContent(root: File, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { up() }) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = if (atRoot) "Back" else "Up")
+                com.umutk.pulse.PIcon("back", com.umutk.pulse.T.text, 22.dp)
             }
             Text("Folder tree", style = MaterialTheme.typography.titleLarge)
             Spacer(Modifier.weight(1f))
@@ -185,10 +187,10 @@ private fun FolderTreeContent(root: File, onBack: () -> Unit) {
                 mode = (mode + 1) % 3
                 prefs.edit().putInt("tree_mode", mode).apply()
             }) {
-                Icon(when (mode) { 0 -> Icons.Filled.Apps; 1 -> Icons.Filled.GridView; else -> Icons.Filled.List }, contentDescription = if (mode == 0) "Tiles" else if (mode == 1) "Disk map" else "List")
+                com.umutk.pulse.PIcon(when (mode) { 0 -> "apps"; 1 -> "table"; else -> "menu" }, com.umutk.pulse.T.text, 22.dp)
             }
             IconButton(onClick = { if (viaRoot) { RootDu.forget(dir); rootRev++ } else StorageScan.rescan(root) }) {
-                Icon(Icons.Filled.Refresh, contentDescription = "Refresh")
+                com.umutk.pulse.PIcon("refresh", com.umutk.pulse.T.text, 22.dp)
             }
         }
         Text(
@@ -220,9 +222,9 @@ private fun FolderTreeContent(root: File, onBack: () -> Unit) {
         }
 
         if (sel.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { sel = emptySet() }) { Icon(Icons.Filled.Close, contentDescription = "Clear") }
+            IconButton(onClick = { sel = emptySet() }) { com.umutk.pulse.PIcon("close", com.umutk.pulse.T.text, 22.dp) }
             Text("${sel.size}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-            IconButton(onClick = { askDelete = true }) { Icon(Icons.Filled.Delete, contentDescription = "Delete") }
+            IconButton(onClick = { askDelete = true }) { com.umutk.pulse.PIcon("delete", Color(0xFFC42B1C), 22.dp) }
         }
         if (askDelete) com.umutk.pulse.WinAlert(
             onDismissRequest = { askDelete = false },
@@ -244,42 +246,32 @@ private fun FolderTreeContent(root: File, onBack: () -> Unit) {
                 val share = if (total > 0) node.size.toFloat() / total else 0f
                 val picked = node.file.path in sel
                 val thumb = if (isDir) null else exThumb(node.file)
-                Column(
+                val t = com.umutk.pulse.T
+                val accent = MaterialTheme.colorScheme.primary
+                Row(
                     Modifier
                         .fillMaxWidth()
-                        .background(if (picked) MaterialTheme.colorScheme.primary.copy(alpha = .12f) else Color.Transparent)
-                        .combinedClickable(
-                            onClick = { tap(node) },
-                            onLongClick = { toggleSel(node.file.path) },
-                        )
-                        .padding(vertical = 6.dp),
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(if (picked) accent.copy(alpha = .18f) else t.panel)
+                        .combinedClickable(onClick = { tap(node) }, onLongClick = { toggleSel(node.file.path) })
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (thumb != null) Image(thumb, null, Modifier.size(36.dp).clip(RoundedCornerShape(6.dp)), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
-                        else Icon(
-                            if (picked) Icons.Filled.CheckCircle else if (isDir) Icons.Filled.Folder else Icons.Filled.InsertDriveFile,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Text(
-                            node.file.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f).padding(start = 8.dp),
-                        )
-                        Text(
-                            "${formatSize(node.size)}  ${"%.1f".format(share * 100)}%",
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.padding(start = 8.dp),
-                        )
+                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(accent.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+                        if (thumb != null && !picked) Image(thumb, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+                        else com.umutk.pulse.PIcon(if (picked) "check" else if (isDir) "folder" else com.umutk.pulse.features.fileTypeKey(node.file), accent, 22.dp)
                     }
-                    BarMeter(
-                        frac = share,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.padding(top = 4.dp),
-                        h = 6.dp,
-                    )
+                    Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(node.file.name, color = t.text, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Text(formatSize(node.size), color = t.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                        }
+                        Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BarMeter(frac = share, color = accent, modifier = Modifier.weight(1f), h = 6.dp)
+                            Text("%.1f%%".format(share * 100), color = t.sub, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    if (isDir) com.umutk.pulse.PIcon("chevron", t.sub, 18.dp, Modifier.rotate(-90f))
                 }
             }
         }
@@ -290,7 +282,7 @@ private fun FolderTreeContent(root: File, onBack: () -> Unit) {
 @Composable
 fun FolderTreeScreen(root: File, onBack: () -> Unit) {
     // with root (or Shizuku) the tree can also start at the system root "/"; the chip switches between the two
-    var base by remember(root) { mutableStateOf(root) }
+    var base by androidx.compose.runtime.saveable.rememberSaveable(root.path) { mutableStateOf(root) }
     // this screen can open before the app checked for root, so the check runs here too (it sets Shell.root)
     LaunchedEffect(Unit) { if (com.umutk.pulse.Shell.root != true) withContext(Dispatchers.IO) { com.umutk.pulse.Shell.detectRoot() } }
     val canRoot = com.umutk.pulse.Shell.root == true || com.umutk.pulse.Shell.shizuku == 2
