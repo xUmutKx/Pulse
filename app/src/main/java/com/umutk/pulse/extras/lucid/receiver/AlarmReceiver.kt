@@ -263,7 +263,7 @@ class AlarmReceiver : BroadcastReceiver() {
                 "Alarm",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Alarm clock ring"
+                description = com.umutk.pulse.tr("Alarm clock ring", "Çalar saat zili")
                 setShowBadge(true)
                 enableVibration(true)
             }
@@ -418,10 +418,10 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val channel = NotificationChannel(
             UPCOMING_CHANNEL_ID,
-            "Upcoming Alarms",
+            com.umutk.pulse.tr("Upcoming Alarms", "Yaklaşan alarmlar"),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Heads-up notification before an alarm rings"
+            description = com.umutk.pulse.tr("Heads-up notification before an alarm rings", "Alarm çalmadan önceki ön bildirim")
             setShowBadge(false)
         }
         notificationManager.createNotificationChannel(channel)
@@ -462,8 +462,8 @@ class AlarmReceiver : BroadcastReceiver() {
             is24Hour,
             removeLeadingZero
         )
-        val contentTitle = if (label.isNotBlank()) "Upcoming Alarm: $label" else "Upcoming Alarm"
-        val contentText = "Scheduled for $formattedTime"
+        val contentTitle = if (label.isNotBlank()) com.umutk.pulse.tr("Upcoming Alarm: $label", "Yaklaşan alarm: $label") else com.umutk.pulse.tr("Upcoming Alarm", "Yaklaşan alarm")
+        val contentText = com.umutk.pulse.tr("Scheduled for $formattedTime", "$formattedTime için kurulu")
 
         val notification = NotificationCompat.Builder(context, UPCOMING_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
@@ -475,7 +475,7 @@ class AlarmReceiver : BroadcastReceiver() {
             .setContentIntent(openAppPendingIntent)
             .addAction(
                 android.R.drawable.ic_menu_close_clear_cancel,
-                "Dismiss Now",
+                com.umutk.pulse.tr("Dismiss Now", "Şimdi kapat"),
                 dismissPendingIntent
             )
             .build()

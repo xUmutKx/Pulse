@@ -154,8 +154,8 @@ class IslandService : Service() {
         // the listener that hands the island the notifications is bound again (it lets go while the island is off)
         IslandListenerService.rebind(this)
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(QuietChannel("island", "Island", NotificationManager.IMPORTANCE_LOW))
-        val n = androidx.core.app.NotificationCompat.Builder(this, "island").setSmallIcon(R.drawable.ic_ad_island_fg).setContentTitle("Island on").setOngoing(true).build()
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(QuietChannel("island", com.umutk.pulse.tr("Island", "Ada"), NotificationManager.IMPORTANCE_LOW))
+        val n = androidx.core.app.NotificationCompat.Builder(this, "island").setSmallIcon(R.drawable.ic_ad_island_fg).setContentTitle(com.umutk.pulse.tr("Island on", "Ada açık")).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(9, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(9, n)
         if (!Compat.canOverlay(this)) { stopSelf(); return }
         live = this

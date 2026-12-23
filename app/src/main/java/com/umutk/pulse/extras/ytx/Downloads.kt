@@ -558,7 +558,7 @@ object Downloads {
             val ctx = YTXTubeApplication.appContext
             val nm = androidx.core.app.NotificationManagerCompat.from(ctx)
             runCatching {
-                if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(androidx.core.app.NotificationChannelCompat.Builder(NOTE_CH, androidx.core.app.NotificationManagerCompat.IMPORTANCE_LOW).setName("Downloads").setShowBadge(false).build())
+                if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(androidx.core.app.NotificationChannelCompat.Builder(NOTE_CH, androidx.core.app.NotificationManagerCompat.IMPORTANCE_LOW).setName(com.umutk.pulse.tr("Downloads", "İndirmeler")).setShowBadge(false).build())
             }
             var shownTitle: String? = null; var shownCount = 0
             while (true) {
@@ -568,7 +568,7 @@ object Downloads {
                     // done: a short notification that goes away by itself
                     shownTitle?.let { t -> runCatching {
                         val n = androidx.core.app.NotificationCompat.Builder(ctx, NOTE_CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
-                            .setContentTitle(if (shownCount > 1) "$shownCount downloaded" else "Downloaded").setContentText(t)
+                            .setContentTitle(if (shownCount > 1) com.umutk.pulse.tr("$shownCount downloaded", "$shownCount indirildi") else com.umutk.pulse.tr("Downloaded", "İndirildi")).setContentText(t)
                             .setAutoCancel(true).setTimeoutAfter(4000L).setSilent(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_LOW).build()
                         @Suppress("MissingPermission") nm.notify(NOTE_ID + 1, n)
                     } }

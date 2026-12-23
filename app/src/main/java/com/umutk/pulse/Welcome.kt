@@ -391,6 +391,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("shield", tr("Passwords", "Şifreler"), listOf(
         tr("The passkey window is never empty: it shows a screen-lock button, and the last tries can be copied from the new passkey window.", "Passkey penceresi artık boş kalmıyor: ekran kilidi düğmesi çıkıyor; son denemeler yeni passkey penceresinden kopyalanabiliyor."),
     )),
+    Triple("phone", tr("Alarms and notifications", "Alarmlar ve bildirimler"), listOf(
+        tr("Fixed: notifications came in the phone's language instead of the one chosen in Pulse, and many of them had no Turkish text.", "Düzeltildi: bildirimler Pulse'ta seçilen dil yerine telefonun diliyle geliyordu; birçoğunun Türkçesi de yoktu."),
+    )),
     Triple("terminal", tr("Terminal", "Terminal"), listOf(
         tr("The line you type stays above the keyboard.", "Yazdığın satır klavyenin üstünde kalıyor."),
     )),

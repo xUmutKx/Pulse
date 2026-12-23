@@ -120,8 +120,8 @@ class MotionCueService : Service() {
     override fun onCreate() {
         super.onCreate()
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(QuietChannel("cues", "Motion cues", NotificationManager.IMPORTANCE_LOW))
-        val n = androidx.core.app.NotificationCompat.Builder(this, "cues").setSmallIcon(R.drawable.ic_qs_touch).setContentTitle("Motion cues on").setOngoing(true)
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(QuietChannel("cues", com.umutk.pulse.tr("Motion cues", "Hareket ipuçları"), NotificationManager.IMPORTANCE_LOW))
+        val n = androidx.core.app.NotificationCompat.Builder(this, "cues").setSmallIcon(R.drawable.ic_qs_touch).setContentTitle(com.umutk.pulse.tr("Motion cues on", "Hareket ipuçları açık")).setOngoing(true)
             .addAction(0, com.umutk.pulse.tr("Turn off", "Kapat"), android.app.PendingIntent.getService(this, 7, Intent(this, javaClass).setAction("com.umutk.pulse.CUES_STOP"), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(7, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7, n)
         running = true

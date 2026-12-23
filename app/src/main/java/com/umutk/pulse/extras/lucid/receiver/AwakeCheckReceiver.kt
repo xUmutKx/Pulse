@@ -47,8 +47,8 @@ class AwakeCheckReceiver : BroadcastReceiver() {
 
         val notif = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Are you awake?")
-            .setContentText("Tap to confirm you're awake.")
+            .setContentTitle(com.umutk.pulse.tr("Are you awake?", "Uyanık mısın?"))
+            .setContentText(com.umutk.pulse.tr("Tap to confirm you're awake.", "Uyanık olduğunu onaylamak için dokun."))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -117,10 +117,10 @@ class AwakeCheckReceiver : BroadcastReceiver() {
         notificationManager.createNotificationChannel(
             NotificationChannel(
                 AlarmAudioService.ALARM_CHANNEL_ID,
-                "Alarm",
+                com.umutk.pulse.tr("Alarm", "Alarm"),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Alarm clock ring"
+                description = com.umutk.pulse.tr("Alarm clock ring", "Çalar saat zili")
                 setShowBadge(true)
                 enableVibration(true)
             }
@@ -145,8 +145,8 @@ class AwakeCheckReceiver : BroadcastReceiver() {
 
         val notification = NotificationCompat.Builder(context, AlarmAudioService.ALARM_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Are you awake?")
-            .setContentText("Tap to sound the alarm.")
+            .setContentTitle(com.umutk.pulse.tr("Are you awake?", "Uyanık mısın?"))
+            .setContentText(com.umutk.pulse.tr("Tap to sound the alarm.", "Alarmı çaldırmak için dokun."))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
@@ -202,10 +202,10 @@ class AwakeCheckReceiver : BroadcastReceiver() {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val channel = NotificationChannel(
             CHANNEL_ID,
-            "Awake Check",
+            com.umutk.pulse.tr("Awake Check", "Uyanıklık kontrolü"),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Post-dismiss check confirming you are awake"
+            description = com.umutk.pulse.tr("Post-dismiss check confirming you are awake", "Alarm kapatıldıktan sonra uyanık olduğunu doğrulayan kontrol")
             setBypassDnd(true)
         }
         nm.createNotificationChannel(channel)

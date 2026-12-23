@@ -97,7 +97,7 @@ object LoginSaver {
 
     private fun post(c: Context, id: Int, o: Offer) {
         val nm = c.getSystemService(NotificationManager::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel("login_save", "Save logins", NotificationManager.IMPORTANCE_HIGH))
+        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel("login_save", com.umutk.pulse.tr("Save logins", "Girişleri kaydet"), NotificationManager.IMPORTANCE_HIGH))
         fun pi(action: String, mutable: Boolean) = PendingIntent.getBroadcast(c, id * 2 + (if (action == ACT_SAVE) 0 else 1), Intent(c, LoginSaveReceiver::class.java).setAction(action).putExtra("id", id),
             PendingIntent.FLAG_UPDATE_CURRENT or (if (mutable && android.os.Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE))
         // in a browser the keyboard cannot read the page address: the site is typed in the notification's own box (it can stay empty)

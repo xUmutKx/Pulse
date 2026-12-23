@@ -88,11 +88,11 @@ fun registerLucidChannels(context: Context) {
     val attrs = android.media.AudioAttributes.Builder().setUsage(android.media.AudioAttributes.USAGE_ALARM).setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build()
     val sound = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_ALARM) ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
     if (Build.VERSION.SDK_INT < 26) return
-    val firing = NotificationChannel(AlarmAudioService.ALARM_CHANNEL_ID, "Firing Alarms", NotificationManager.IMPORTANCE_HIGH).apply {
-        description = "High priority alarm notifications and lock screen wakeups"; enableVibration(true); vibrationPattern = longArrayOf(0, 500, 250, 500)
+    val firing = NotificationChannel(AlarmAudioService.ALARM_CHANNEL_ID, com.umutk.pulse.tr("Firing Alarms", "Çalan alarmlar"), NotificationManager.IMPORTANCE_HIGH).apply {
+        description = com.umutk.pulse.tr("High priority alarm notifications and lock screen wakeups", "Yüksek öncelikli alarm bildirimleri ve kilit ekranında uyandırma"); enableVibration(true); vibrationPattern = longArrayOf(0, 500, 250, 500)
         lockscreenVisibility = Notification.VISIBILITY_PUBLIC; setBypassDnd(true); setSound(sound, attrs)
     }
-    val upcoming = NotificationChannel(AlarmReceiver.UPCOMING_CHANNEL_ID, "Upcoming Alarms", NotificationManager.IMPORTANCE_LOW).apply { description = "Heads-up notification before scheduled alarms fire"; setShowBadge(false) }
-    val awake = NotificationChannel(AwakeCheckReceiver.CHANNEL_ID, "Awake Check", NotificationManager.IMPORTANCE_HIGH).apply { description = "Post-dismiss check confirming you are awake"; setBypassDnd(true) }
+    val upcoming = NotificationChannel(AlarmReceiver.UPCOMING_CHANNEL_ID, com.umutk.pulse.tr("Upcoming Alarms", "Yaklaşan alarmlar"), NotificationManager.IMPORTANCE_LOW).apply { description = "Heads-up notification before scheduled alarms fire"; setShowBadge(false) }
+    val awake = NotificationChannel(AwakeCheckReceiver.CHANNEL_ID, com.umutk.pulse.tr("Awake Check", "Uyanıklık kontrolü"), NotificationManager.IMPORTANCE_HIGH).apply { description = "Post-dismiss check confirming you are awake"; setBypassDnd(true) }
     nm.createNotificationChannels(listOf(firing, upcoming, awake))
 }

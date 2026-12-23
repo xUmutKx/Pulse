@@ -217,17 +217,17 @@ class StopwatchService : Service() {
         val rightAction: String
         if (state.running) {
             leftIcon = R.drawable.lucid_ic_action_lap
-            leftLabel = "Lap"
+            leftLabel = com.umutk.pulse.tr("Lap", "Tur")
             leftAction = ACTION_LAP
             rightIcon = R.drawable.lucid_ic_action_pause
-            rightLabel = "Stop"
+            rightLabel = com.umutk.pulse.tr("Stop", "Durdur")
             rightAction = ACTION_STOP
         } else {
             leftIcon = R.drawable.lucid_ic_action_close
-            leftLabel = "Cancel"
+            leftLabel = com.umutk.pulse.tr("Cancel", "İptal")
             leftAction = ACTION_CANCEL
             rightIcon = R.drawable.lucid_ic_action_play
-            rightLabel = "Resume"
+            rightLabel = com.umutk.pulse.tr("Resume", "Sürdür")
             rightAction = ACTION_RESUME
         }
 
@@ -235,7 +235,7 @@ class StopwatchService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.lucid_ic_stat_nowbar)
-            .setContentTitle("Stopwatch")
+            .setContentTitle(com.umutk.pulse.tr("Stopwatch", "Kronometre"))
             .setContentText(timeText)
             .setLargeIcon(badgeIcon)
             .setContentIntent(nowBar.openAppPendingIntent(NowBarNotification.INITIAL_TAB_STOPWATCH))

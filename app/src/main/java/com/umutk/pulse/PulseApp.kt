@@ -47,6 +47,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // the delete locks of Files are checked by every delete in Pulse, in both processes
         runCatching { com.umutk.pulse.features.FilesKeep.init(this) }
         Compat.app = this
+        // services and alarms run without any screen: without this they spoke the phone's language, not the one chosen in Pulse
+        runCatching { Opt.loadLang(this) }
         // the password service is asked for an answer within three seconds: its process starts with nothing else in it
         if (runCatching { procName().endsWith(":pass") }.getOrDefault(false)) return
         // Android 10 and older: the storage permission is asked from the first screen (files, folders and picked pictures need it)

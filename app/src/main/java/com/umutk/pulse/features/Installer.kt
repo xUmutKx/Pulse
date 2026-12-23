@@ -141,7 +141,7 @@ private const val NOTE_ID = 2001
 private const val CH_INST = "installs"
 /** Silent channel for the install progress and result notifications. */
 private const val CH_QUIET = "installer_quiet"
-private fun quietChannel(c: Context) = if (android.os.Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH_QUIET, "Installer", NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) }) else Unit
+private fun quietChannel(c: Context) = if (android.os.Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH_QUIET, com.umutk.pulse.tr("Installer", "Yükleyici"), NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) }) else Unit
 private const val ID_INST = 2002
 private const val ID_BUSY = 2003
 private const val APK_MIME = "application/vnd.android.package-archive"
@@ -694,7 +694,7 @@ object Installer {
             while (recent.size > 8) recent.removeAt(recent.lastIndex)
             sp(c).edit().putStringSet("inst_recent", recent.map { it.enc() }.toSet()).apply()
         }
-        notify(c, if (ok) "Installed ${p?.label.orEmpty()}" else "Install failed", if (ok) p?.pkg.orEmpty() else msg, ok)
+        notify(c, if (ok) p?.label.orEmpty().let { l -> com.umutk.pulse.tr("Installed $l", "$l kuruldu") } else com.umutk.pulse.tr("Install failed", "Kurulum başarısız"), if (ok) p?.pkg.orEmpty() else msg, ok)
         if (ok && p?.xposed == true) notifyModule(c, p.label)
         outcome = Outcome(p?.pkg.orEmpty(), ok, msg)
         waiter?.complete(ok)
@@ -713,11 +713,11 @@ object Installer {
     /** A module installed: the notification opens LSPosed so it can be turned on. */
     private fun notifyModule(c: Context, label: String) {
         val i = lsposedIntent(c) ?: return
-        if (android.os.Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH, "Installer", NotificationManager.IMPORTANCE_DEFAULT)) else Unit
+        if (android.os.Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH, com.umutk.pulse.tr("Installer", "Yükleyici"), NotificationManager.IMPORTANCE_DEFAULT)) else Unit
         val open = PendingIntent.getActivity(c, 1, i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(c, CH).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
             .setContentTitle(com.umutk.pulse.tr("$label installed", "$label kuruldu")).setContentText(com.umutk.pulse.tr("Turn it on in LSPosed", "LSPosed içinde aç")).setAutoCancel(true)
-            .setContentIntent(open).addAction(0, "Open LSPosed", open).build()
+            .setContentIntent(open).addAction(0, com.umutk.pulse.tr("Open LSPosed", "LSPosed'i aç"), open).build()
         NotificationManagerCompat.from(c).notify(NOTE_ID + 1, n)
     }
 
@@ -740,7 +740,7 @@ object Installer {
     private fun notify(c: Context, title: String, text: String, ok: Boolean = false) {
         quietChannel(c)
         // a success drops in from the top (a high-importance channel with no sound or vibration), says "Installed <app>" and goes by itself; a failure stays quietly
-        if (ok && android.os.Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel("installer_done", "Installed", NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
+        if (ok && android.os.Build.VERSION.SDK_INT >= 26) c.getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel("installer_done", com.umutk.pulse.tr("Installed", "Kurulanlar"), NotificationManager.IMPORTANCE_HIGH).apply { setSound(null, null); enableVibration(false) })
         val b = NotificationCompat.Builder(c, if (ok) "installer_done" else CH_QUIET).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done)
             .setContentTitle(title).setContentText(text).setAutoCancel(true).setSilent(true).setPriority(if (ok) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_LOW)
         if (ok) b.setTimeoutAfter(4000)
@@ -755,7 +755,7 @@ class InstallService : Service() {
     override fun onBind(i: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (android.os.Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH_INST, "Installs", NotificationManager.IMPORTANCE_LOW)) else Unit
+        if (android.os.Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH_INST, com.umutk.pulse.tr("Installs", "Kurulumlar"), NotificationManager.IMPORTANCE_LOW)) else Unit
         val n = NotificationCompat.Builder(this, CH_INST).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
             .setContentTitle(com.umutk.pulse.tr("Installing", "Kuruluyor")).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID_INST, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID_INST, n)

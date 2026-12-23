@@ -291,7 +291,7 @@ class TimerService : Service() {
         val state = TimerStopwatchManager.timer.value
         val large = nowBar.largeIcon(NowBarNotification.Kind.TIMER, preferences.accentArgb, preferences.isDark)
         val timeText = NowBarFormatting.timerTime(0)
-        val subtitle = "Time's up! (${NowBarFormatting.durationShort(state.totalSeconds * 1000L)})"
+        val subtitle = NowBarFormatting.durationShort(state.totalSeconds * 1000L).let { d -> com.umutk.pulse.tr("Time's up! ($d)", "Süre doldu! ($d)") }
 
         val builder = NotificationCompat.Builder(this, RING_CHANNEL_ID)
             .setSmallIcon(R.drawable.lucid_ic_stat_nowbar)
@@ -311,7 +311,7 @@ class TimerService : Service() {
                 buildNotificationAction(
                     this,
                     R.drawable.lucid_ic_action_stop,
-                    "Dismiss",
+                    com.umutk.pulse.tr("Dismiss", "Kapat"),
                     nowBar.actionPendingIntent(
                         ACTION_DISMISS_TIMER,
                         NowBarNotification.TARGET_TIMER,
@@ -539,7 +539,7 @@ class TimerService : Service() {
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.lucid_ic_stat_nowbar)
-            .setContentTitle("Timer")
+            .setContentTitle(com.umutk.pulse.tr("Timer", "Zamanlayıcı"))
             .setContentText(timeText)
             .setLargeIcon(badgeIcon)
             .setContentIntent(nowBar.openAppPendingIntent(NowBarNotification.INITIAL_TAB_TIMER))
@@ -555,7 +555,7 @@ class TimerService : Service() {
                 buildNotificationAction(
                     this,
                     R.drawable.lucid_ic_action_close,
-                    "Cancel",
+                    com.umutk.pulse.tr("Cancel", "İptal"),
                     nowBar.actionPendingIntent(
                         ACTION_CANCEL,
                         NowBarNotification.TARGET_TIMER,
@@ -567,7 +567,7 @@ class TimerService : Service() {
                 buildNotificationAction(
                     this,
                     if (state.running) R.drawable.lucid_ic_action_pause else R.drawable.lucid_ic_action_play,
-                    if (state.running) "Pause" else "Resume",
+                    if (state.running) com.umutk.pulse.tr("Pause", "Duraklat") else com.umutk.pulse.tr("Resume", "Sürdür"),
                     nowBar.actionPendingIntent(
                         if (state.running) ACTION_PAUSE else ACTION_RESUME,
                         NowBarNotification.TARGET_TIMER,

@@ -68,8 +68,8 @@ class MonitorService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         Opt.load(this)
         val nm = getSystemService(NotificationManager::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH, "Monitor", NotificationManager.IMPORTANCE_LOW)) else Unit
-        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH_ALERT, "Alerts", NotificationManager.IMPORTANCE_HIGH)) else Unit
+        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH, com.umutk.pulse.tr("Monitor", "İzleyici"), NotificationManager.IMPORTANCE_LOW)) else Unit
+        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH_ALERT, com.umutk.pulse.tr("Alerts", "Uyarılar"), NotificationManager.IMPORTANCE_HIGH)) else Unit
         val n = build("Pulse monitor is running")
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
         if (!screenRegistered) { screenRegistered = true; runCatching { ContextCompat.registerReceiver(this, screenReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED) } }
@@ -146,13 +146,13 @@ class MonitorService : Service() {
             val now = System.currentTimeMillis()
             if (now - (lastAlert[key] ?: 0L) < 300_000) return
             lastAlert[key] = now
-            val n = NotificationCompat.Builder(this, CH_ALERT).setSmallIcon(android.R.drawable.stat_sys_warning).setContentTitle("Pulse alert").setContentText(msg).setAutoCancel(true).build()
+            val n = NotificationCompat.Builder(this, CH_ALERT).setSmallIcon(android.R.drawable.stat_sys_warning).setContentTitle(tr("Pulse alert", "Pulse uyarısı")).setContentText(msg).setAutoCancel(true).build()
             getSystemService(NotificationManager::class.java).notify(key.hashCode(), n)
         }
-        if (Opt.alertTemp > 0 && s.cpuTemp >= Opt.alertTemp) fire("temp", "Temperature ${Opt.temp(s.cpuTemp)} (limit ${Opt.alertTemp}°C)")
-        if (Opt.alertBat > 0 && s.batPct <= Opt.alertBat && !s.charging) fire("bat", "Battery ${s.batPct}% (limit ${Opt.alertBat}%)")
+        if (Opt.alertTemp > 0 && s.cpuTemp >= Opt.alertTemp) fire("temp", tr("Temperature ${Opt.temp(s.cpuTemp)} (limit ${Opt.alertTemp}°C)", "Sıcaklık ${Opt.temp(s.cpuTemp)} (sınır ${Opt.alertTemp}°C)"))
+        if (Opt.alertBat > 0 && s.batPct <= Opt.alertBat && !s.charging) fire("bat", tr("Battery ${s.batPct}% (limit ${Opt.alertBat}%)", "Pil %${s.batPct} (sınır %${Opt.alertBat})"))
         val ram = if (s.ramTotalMb == 0) 0 else 100 * s.ramUsedMb / s.ramTotalMb
-        if (Opt.alertRam > 0 && ram >= Opt.alertRam) fire("ram", "Memory $ram% (limit ${Opt.alertRam}%)")
+        if (Opt.alertRam > 0 && ram >= Opt.alertRam) fire("ram", tr("Memory $ram% (limit ${Opt.alertRam}%)", "Bellek %$ram (sınır %${Opt.alertRam})"))
     }
 
     private fun showOverlay(its: List<Pair<String, String>>) {

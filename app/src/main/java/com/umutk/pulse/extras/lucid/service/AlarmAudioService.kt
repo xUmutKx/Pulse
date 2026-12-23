@@ -414,7 +414,7 @@ class AlarmAudioService : Service() {
         minute: Int
     ): Notification {
         ensureAlarmNotificationChannel()
-        val title = if (label.isNotBlank()) label else "Alarm"
+        val title = if (label.isNotBlank()) label else com.umutk.pulse.tr("Alarm", "Alarm")
         val text = runCatching { formatNotificationTime(hour, minute, currentIs24Hour) }
             .getOrDefault("Alarm")
         return NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
@@ -497,7 +497,7 @@ class AlarmAudioService : Service() {
         )
 
         val formattedTime = formatNotificationTime(hour, minute, currentIs24Hour)
-        val title = if (label.isNotBlank()) label else "Alarm"
+        val title = if (label.isNotBlank()) label else com.umutk.pulse.tr("Alarm", "Alarm")
 
         val safeLargeIcon = runCatching {
             nowBar.largeIcon(NowBarNotification.Kind.ALARM, accentArgb, isDark)
@@ -521,14 +521,14 @@ class AlarmAudioService : Service() {
             .addAction(
                 buildNowBarAction(
                     R.drawable.lucid_ic_action_snooze,
-                    "Snooze",
+                    com.umutk.pulse.tr("Snooze", "Ertele"),
                     snoozePendingIntent
                 )
             )
             .addAction(
                 buildNowBarAction(
                     R.drawable.lucid_ic_action_close,
-                    "Dismiss",
+                    com.umutk.pulse.tr("Dismiss", "Kapat"),
                     stopPendingIntent
                 )
             )
@@ -626,7 +626,7 @@ class AlarmAudioService : Service() {
 
         val formattedSnoozeTargetTime = formatSnoozeTargetTime(snoozeTriggerAtMillis)
         val primary = countdown
-        val secondary = "Snoozed until $formattedSnoozeTargetTime"
+        val secondary = com.umutk.pulse.tr("Snoozed until $formattedSnoozeTargetTime", "$formattedSnoozeTargetTime saatine ertelendi")
 
         val cancelIntent = Intent(this, AlarmAudioService::class.java).apply {
             action = ACTION_CANCEL_SNOOZE
@@ -659,7 +659,7 @@ class AlarmAudioService : Service() {
             .addAction(
                 buildNowBarAction(
                     R.drawable.lucid_ic_action_close,
-                    "Dismiss",
+                    com.umutk.pulse.tr("Dismiss", "Kapat"),
                     cancelPendingIntent
                 )
             )
@@ -705,10 +705,10 @@ class AlarmAudioService : Service() {
         notificationManager.createNotificationChannel(
             NotificationChannel(
                 SNOOZE_CHANNEL_ID,
-                "Snoozed Alarms",
+                com.umutk.pulse.tr("Snoozed Alarms", "Ertelenen alarmlar"),
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Live countdown while an alarm is snoozed"
+                description = com.umutk.pulse.tr("Live countdown while an alarm is snoozed", "Alarm ertelenmişken canlı geri sayım")
                 setShowBadge(false)
                 enableVibration(false)
                 setSound(null, null)
@@ -779,15 +779,15 @@ class AlarmAudioService : Service() {
         )
         val notification = NotificationCompat.Builder(this, ALARM_CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-            .setContentTitle("Are you awake?")
-            .setContentText("Confirm within $minutes min or the alarm rings again at full volume.")
+            .setContentTitle(com.umutk.pulse.tr("Are you awake?", "Uyanık mısın?"))
+            .setContentText(com.umutk.pulse.tr("Confirm within $minutes min or the alarm rings again at full volume.", "$minutes dk içinde onayla, yoksa alarm tam sesle yine çalar."))
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setAutoCancel(false)
             .setContentIntent(confirmIntent)
-            .addAction(android.R.drawable.checkbox_on_background, "I'm awake", confirmIntent)
+            .addAction(android.R.drawable.checkbox_on_background, com.umutk.pulse.tr("I'm awake", "Uyanığım"), confirmIntent)
             .build()
         val notificationManager =
             getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -843,10 +843,10 @@ class AlarmAudioService : Service() {
 
         val channel = NotificationChannel(
             ALARM_CHANNEL_ID,
-            "Firing Alarms",
+            com.umutk.pulse.tr("Firing Alarms", "Çalan alarmlar"),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Critical channel for firing alarms and lock-screen wakeups"
+            description = com.umutk.pulse.tr("Critical channel for firing alarms and lock-screen wakeups", "Çalan alarmlar ve kilit ekranında uyandırma")
             enableVibration(true)
             vibrationPattern = longArrayOf(0, 500, 250, 500)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC

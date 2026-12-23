@@ -47,6 +47,8 @@ object Opt {
 
     private fun sp(c: Context) = ownPrefs(c, "pulse_settings")
 
+    fun loadLang(c: Context) { lang = sp(c).getString("lang", "auto") ?: "auto" }
+
     fun load(c: Context) {
         val p = sp(c)
         startPage = p.getString("start", "processes") ?: "processes"

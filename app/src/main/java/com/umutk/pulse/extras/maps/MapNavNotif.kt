@@ -15,7 +15,7 @@ object MapNavNotif {
     fun show(c: Context, r: Route, stepIdx: Int, place: String, me: android.location.Location? = null) {
         runCatching {
             val nm = c.getSystemService(NotificationManager::class.java)
-            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("mapnav", "Navigation", NotificationManager.IMPORTANCE_LOW))
+            if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("mapnav", com.umutk.pulse.tr("Navigation", "Yol tarifi"), NotificationManager.IMPORTANCE_LOW))
             val st = r.steps.getOrNull(stepIdx) ?: return
             val nx = r.steps.getOrNull(stepIdx + 1)
             val b = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(c, "mapnav") else @Suppress("DEPRECATION") Notification.Builder(c)

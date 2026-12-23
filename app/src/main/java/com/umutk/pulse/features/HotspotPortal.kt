@@ -427,7 +427,7 @@ class HotspotPortalService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP) { Thread { HotspotPortal.stopNow() }.start(); stopSelf(); return START_NOT_STICKY }
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH, "Hotspot page", NotificationManager.IMPORTANCE_MIN))
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH, com.umutk.pulse.tr("Hotspot page", "Erişim noktası sayfası"), NotificationManager.IMPORTANCE_MIN))
         val stop = android.app.PendingIntent.getService(this, 1, Intent(this, HotspotPortalService::class.java).setAction(STOP), android.app.PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(this, CH).setSmallIcon(R.drawable.ic_qs_pulse).setContentTitle(tr("Hotspot page is on", "Hotspot sayfası açık"))
             .setOngoing(true).addAction(0, tr("Stop", "Durdur"), stop).build()

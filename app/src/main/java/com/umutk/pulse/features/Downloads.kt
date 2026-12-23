@@ -686,11 +686,11 @@ object Downloads {
 
     fun summary(): String {
         val run = tasks.value.filter { it.state.value == DlState.RUNNING }
-        if (run.isEmpty()) return "Downloading in the background"
+        if (run.isEmpty()) return com.umutk.pulse.tr("Downloading in the background", "Arka planda indiriliyor")
         // only the app's own downloads run: the page shows nothing, so the notification says which files these are
         if (run.all { it.quiet }) return run.joinToString { it.file.name }.take(60) + if (run.any { it.total.value > 0 }) " · ${percent()}%" else ""
         val pct = if (run.any { it.total.value > 0 }) " · ${percent()}%" else ""
-        return "${run.size} running$pct · ${rate(run.sumOf { it.speed.value }.toFloat())}"
+        return com.umutk.pulse.tr("${run.size} running", "${run.size} indiriliyor") + "$pct · ${rate(run.sumOf { it.speed.value }.toFloat())}"
     }
 
     /** A notification button that pauses, resumes or cancels [t]. */
@@ -713,8 +713,8 @@ object Downloads {
             .setContentTitle(t.file.name).setContentText(text)
             .setProgress(100, pct, total <= 0 && !t.waiting)
             .setContentIntent(PendingIntent.getActivity(c, 0, openPage(c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            .addAction(android.R.drawable.ic_media_pause, "Pause", action(c, t, ACT_PAUSE))
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", action(c, t, ACT_CANCEL))
+            .addAction(android.R.drawable.ic_media_pause, com.umutk.pulse.tr("Pause", "Duraklat"), action(c, t, ACT_PAUSE))
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, com.umutk.pulse.tr("Cancel", "İptal"), action(c, t, ACT_CANCEL))
             .setGroup(GROUP).setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW)
             // Android 16 Live Updates: the download asks to be promoted (the status bar chip shows the percent); other versions ignore the two extras
             .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true); if (total > 0) putCharSequence("android.shortCriticalText", "$pct%") })
@@ -725,29 +725,29 @@ object Downloads {
     internal fun pausedNote(c: Context, t: DlTask): Notification =
         NotificationCompat.Builder(c, CH_RUN).setSmallIcon(android.R.drawable.ic_media_pause)
             .setContentTitle(t.file.name)
-            .setContentText("Paused · ${Guard.gb(t.done.value)}" + if (t.total.value > 0) " of ${Guard.gb(t.total.value)}" else "")
+            .setContentText(com.umutk.pulse.tr("Paused", "Duraklatıldı") + " · ${Guard.gb(t.done.value)}" + if (t.total.value > 0) " / ${Guard.gb(t.total.value)}" else "")
             .setContentIntent(PendingIntent.getActivity(c, 0, openPage(c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
-            .addAction(android.R.drawable.ic_media_play, "Resume", action(c, t, ACT_RESUME))
-            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Cancel", action(c, t, ACT_CANCEL))
+            .addAction(android.R.drawable.ic_media_play, com.umutk.pulse.tr("Resume", "Sürdür"), action(c, t, ACT_RESUME))
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, com.umutk.pulse.tr("Cancel", "İptal"), action(c, t, ACT_CANCEL))
             .setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW).build()
 
     /** Posts a notification when a download ends: Open for a finished file, Retry for a failed one. */
     internal fun notifyDone(t: DlTask, ok: Boolean) {
         val c = app ?: return
         val nm = c.getSystemService(NotificationManager::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH_DONE, "Finished downloads", NotificationManager.IMPORTANCE_DEFAULT)) else Unit
+        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH_DONE, com.umutk.pulse.tr("Finished downloads", "Biten indirmeler"), NotificationManager.IMPORTANCE_DEFAULT)) else Unit
         val page = PendingIntent.getActivity(c, t.nid, openPage(c), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = NotificationCompat.Builder(c, CH_DONE).setContentTitle(t.file.name).setAutoCancel(true)
         if (ok) {
             // a finished APK opens the installer window; anything else opens with its app
             val open = runCatching { PendingIntent.getActivity(c, t.nid + 1, openIntent(c, t.file), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }.getOrNull() ?: page
-            b.setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done).setContentText("Download finished · ${Guard.gb(t.done.value)}")
-                .setContentIntent(open).addAction(0, "Open", open)
+            b.setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download_done).setContentText(com.umutk.pulse.tr("Download finished", "İndirme bitti") + " · ${Guard.gb(t.done.value)}")
+                .setContentIntent(open).addAction(0, com.umutk.pulse.tr("Open", "Aç"), open)
                 // a finished download tells it once and goes away by itself (it was left in the shade for good)
                 .setTimeoutAfter(5000L).setOnlyAlertOnce(true)
         } else {
-            b.setSmallIcon(android.R.drawable.stat_notify_error).setContentText("Download failed: ${t.error.value}")
-                .setContentIntent(page).addAction(0, "Retry", action(c, t, ACT_RESUME))
+            b.setSmallIcon(android.R.drawable.stat_notify_error).setContentText(com.umutk.pulse.tr("Download failed", "İndirilemedi") + ": ${t.error.value}")
+                .setContentIntent(page).addAction(0, com.umutk.pulse.tr("Retry", "Yeniden dene"), action(c, t, ACT_RESUME))
         }
         nm.notify(t.nid, b.build())
     }
@@ -1367,7 +1367,7 @@ class DownloadService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastId = startId
         val nm = getSystemService(NotificationManager::class.java)
-        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH_RUN, "Downloads", NotificationManager.IMPORTANCE_LOW)) else Unit
+        if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(CH_RUN, com.umutk.pulse.tr("Downloads", "İndirmeler"), NotificationManager.IMPORTANCE_LOW)) else Unit
         val fg = runCatching {
             if (Build.VERSION.SDK_INT >= 34) startForeground(ID_RUN, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) else startForeground(ID_RUN, note())
         }
@@ -1468,7 +1468,7 @@ class DownloadService : Service() {
 
     private fun note(): Notification =
         NotificationCompat.Builder(this, CH_RUN).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
-            .setContentTitle("Pulse downloads").setContentText(Downloads.summary())
+            .setContentTitle(com.umutk.pulse.tr("Pulse downloads", "Pulse indirmeleri")).setContentText(Downloads.summary())
             .setContentIntent(PendingIntent.getActivity(this, 0, Downloads.openPage(this), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             .setGroup(GROUP).setGroupSummary(true)
             .setOngoing(true).setOnlyAlertOnce(true).setSilent(true).setPriority(NotificationCompat.PRIORITY_LOW).build()

@@ -104,7 +104,7 @@ class PulseUpService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val nm = getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("pulseup", "Push", NotificationManager.IMPORTANCE_MIN))
+        if (Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(NotificationChannel("pulseup", com.umutk.pulse.tr("Push", "Anlık bildirim"), NotificationManager.IMPORTANCE_MIN))
         val n = (if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, "pulseup") else @Suppress("DEPRECATION") Notification.Builder(this))
             .setSmallIcon(android.R.drawable.stat_notify_sync_noanim).setContentTitle("Pulse").setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(7411, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(7411, n)
