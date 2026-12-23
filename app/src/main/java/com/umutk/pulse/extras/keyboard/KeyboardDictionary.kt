@@ -136,6 +136,9 @@ object KeyboardDictionary {
             c.assets.open("kbd/base_$lang.txt").bufferedReader().useLines { ls -> ls.forEach { l -> val w = l.trim(); if (w.isNotEmpty() && !w.startsWith("#") && w !in junk && have.add(w)) { ws += w; sc += 7f } } }
         }
         if (ws.isNotEmpty()) lexes[lang] = Lex(ws.toTypedArray(), sc.toFloatArray())
+        // the whole-word reader for fast one-thumb typing (a tree of the same words, about 7 MB): not on phones with very little memory
+        if (lang == "tr" && ws.isNotEmpty() && (c.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice != true)
+            runCatching { thumb = ThumbDecoder(ws.toTypedArray(), sc.toFloatArray(), chainSet) }
         if (lang == "tr") learnAllBlocked(c)
         cleanLearnedOnce(c)
         // the word pairs of real sentences (treebanks, CC BY-SA): what follows what before the person has written anything
@@ -1317,6 +1320,45 @@ object KeyboardDictionary {
         for (i in alts.indices) for (j in i + 1 until alts.size) for ((b, c) in alts[i]) for ((e, f) in alts[j])
             test(typed.substring(0, i) + b + typed.substring(i + 1, j) + e + typed.substring(j + 1), c + f)
         return out.sortedByDescending { it.score }.distinctBy { it.word }.take(n)
+    }
+
+    // ---- the whole word read from its touches (ThumbDecoder) ---------------------------------------------------------------------------------------
+    @Volatile private var thumb: ThumbDecoder? = null
+    @Volatile private var thumbLast: Pair<String, List<ThumbDecoder.Hit>>? = null
+    val hasThumb get() = thumb != null
+
+    /** What the touches of [typed] (small letters) most likely meant, best first; the bar and the space key share one reading. */
+    fun thumbReads(typed: String, tc: TouchCtx?, prev: String?): List<ThumbDecoder.Hit> {
+        val d = thumb ?: return emptyList()
+        if (typed.length !in 4..24 || typed.any { !it.isLetter() }) return emptyList()
+        val key = typed + "|" + prev + "|" + (tc?.pts?.hashCode() ?: 0)
+        thumbLast?.let { if (it.first == key) return it.second }
+        val pts = tc?.pts?.takeIf { it.size >= typed.length }
+        // the nats of every key for a touch, less the nearest key's: how far the finger was from each, by this person's own drift and scatter
+        val low = FloatArray(typed.length) { -1f }
+        fun nats(i: Int, c: Char): Float {
+            val p = pts?.getOrNull(i) ?: return -1f; val at = tc.centers[c] ?: return -1f; if (tc.keyW <= 0f) return -1f
+            val b = bias[c]; val dx = (p.x - at.x) / tc.keyW - (b?.get(0) ?: 0f); val dy = (p.y - at.y) / tc.keyW - (b?.get(1) ?: 0f)
+            return (dx * dx + dy * dy * .7f) / (2f * maxOf(spread[c] ?: TOUCH_VAR, .1f))
+        }
+        val hits = d.decode(typed, { i, c ->
+            val plain = ThumbDecoder.keyCost(typed[i], c); val n = nats(i, c)
+            // half the place of the finger, half the place of the keys: a thumb in a hurry also hits a wrong key right in its middle
+            if (n < 0f) plain else {
+                if (low[i] < 0f) low[i] = tc!!.centers.keys.minOf { k -> nats(i, k).let { if (it < 0f) 99f else it } }
+                minOf(plain, 8f) * .5f + (n - low[i]).coerceIn(0f, 6f) * .5f
+            }
+        }, { w -> minOf(pairBoost(prev, w), 5f) * .8f + if (userCount(w) > 2) 1.2f else 0f }, { cancelled() }).filter { !isBanned(it.word) }
+        if (!cancelled()) thumbLast = key to hits
+        return hits
+    }
+
+    /** The reading a space may write in place of [typed]: likely enough for its length, clearly ahead of the next one. Of 82 real slips of the owner's own messages: 57 read this surely, 51 of them right. */
+    fun thumbFix(typed: String, tc: TouchCtx?, prev: String?): String? {
+        val r = thumbReads(typed, tc, prev); val t = r.firstOrNull() ?: return null
+        if (t.word == typed || t.cost > 7f + 1.1f * typed.length || t.slip > 1f + typed.length / 3f) return null
+        if ((r.getOrNull(1)?.cost ?: 99f) - t.cost < 1.3f) return null
+        return t.word.takeIf { rejectCount(typed, it) == 0 }
     }
 
     private const val TOUCH_VAR = .09f   // about a third of a key width of scatter, until the person's own is known

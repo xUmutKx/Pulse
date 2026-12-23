@@ -71,6 +71,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var dotEnd = false
     private var prevWord: String? = null
     private var prevWord2: String? = null
+    @Volatile private var lastTc: Pair<String, KeyboardDictionary.TouchCtx?>? = null   // the touches of the word being typed
     private val touchPts = ArrayList<androidx.compose.ui.geometry.Offset?>()
     private var emailField = false
     private var nameField = false
@@ -2310,6 +2311,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             }
             // several slips in one word ("rşyler", "isiyyprum", "fslna"): nothing above reaches them, so a common listed word a little further away is taken
             // when it is clearly the likeliest one
+            // (the whole word is read from its touches first: it reaches slips in the base and in the ending of a Turkish word at once)
+            if (t == null && !slow && !hybridStrict() && KeyboardLayouts.dict(st.lang) == "tr") t = KeyboardDictionary.thumbFix(lw, lastTc?.takeIf { it.first == typed }?.second, prevWord?.lowercase(lang.locale))
             if (t == null && !slow && !hybridStrict()) t = multiFix(lw)
             if (t != null && typed[0].isUpperCase()) t = t!!.replaceFirstChar { it.titlecase(lang.locale) }
         }
@@ -4492,6 +4495,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             st.letterRects.entries.toList().forEach { (k, r) -> if (k.length == 1) { centers[k[0]] = r.center; w = r.width } }
             if (w > 0f) KeyboardDictionary.TouchCtx(touchPts.takeLast(typed.length), centers, w) else null
         } else null
+        lastTc = typed to tc
         // right after an automatic correction the bar shows what was typed, quoted at the left, so it can be put back with a tap or kept with a long press
         val shown = lastCorrection
         if (typed.isEmpty() && shown != null) {
@@ -4983,10 +4987,12 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // (a word still being typed, whose start the bar already completes, is not a slip: the wide look ran at every key and made typing heavy)
         val unknownWord = lower.length >= 5 && !KeyboardDictionary.isKnown(lower) && KeyboardDictionary.userCount(lower) < 2 && others.none { it.length > lower.length && it.startsWith(lower, true) }
         val others2 = if (!fast && fix == null && (others.size < 2 || unknownWord) && lower.length >= 3 && !stretched && !keepCase) {
-            val wide = candCodes.flatMap { c0 -> KeyboardDictionary.correct(c0, lower, limit + (if (lower.length >= 8) 2.2f else 1.6f), tc).map { c0 to it } }
+            // Turkish: the whole word read from its touches; when that finds words the whole list need not be measured letter by letter (the slowest step of a key)
+            val read = if (tr && unknownWord) KeyboardDictionary.thumbReads(lower, tc, prev?.lowercase(loc)).filter { it.word != lower && it.cost < 9f + 1.3f * lower.length }.map { it.word }.take(3) else emptyList()
+            val wide = if (read.size >= 2) read else read + candCodes.flatMap { c0 -> KeyboardDictionary.correct(c0, lower, limit + (if (lower.length >= 8) 2.2f else 1.6f), tc).map { c0 to it } }
                 .filter { (_, c) -> c.word != lower && !KeyboardDictionary.isBanned(c.word) && ' ' !in c.word }
                 .sortedByDescending { (c0, c) -> KeyboardDictionary.lexScore(c0, c.word) + 2f * KeyboardDictionary.userCount(c.word).coerceAtMost(5) - 3f * c.cost }
-                .map { it.second.word }.distinct().filter { plausible(lower, it) }.take(3)
+                .map { it.second.word }.distinct().filter { plausible(lower, it) && it !in read }.take(3)
             if (unknownWord && others.size >= 2) (wide.take(2) + others).distinct().filter { it != lower }
             else {
                 val pair = if (lower.length in 5..16) candCodes.firstNotNullOfOrNull { c0 -> looseSplit(c0, lower) } else null
