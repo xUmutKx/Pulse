@@ -50,7 +50,7 @@ internal class StreetPlay(private val dir: File?, private val models: () -> Stri
     // ---- what the fingers ask
     @Volatile var stickX = 0f; @Volatile var stickY = 0f; @Volatile var turnX = 0f; @Volatile var turnY = 0f; @Volatile var brake = false; private val asks = ConcurrentLinkedQueue<() -> Unit>()
     /** The weather there now, the hills round it and the aeroplanes over it, as told from outside. */
-    @Volatile var air = SWeather.of(0); @Volatile var hills: ByteArray = SHills.plain; val fliers = StreetPlanes(lat0, lon0); var sight by mutableStateOf<SSight?>(null); @Volatile var live: List<Triple<String, Float, Float>>? = null
+    @Volatile var air = SWeather.of(0); @Volatile var hills: ByteArray = SRidge.plain; val fliers = StreetPlanes(lat0, lon0); var sight by mutableStateOf<SSight?>(null); @Volatile var live: List<Triple<String, Float, Float>>? = null
     // ---- the player
     var x = 0f; var y = 0f; var z = 0f; var yaw = 0f; private var pitch = -4f; var head = 0f; private var vx = 0f; private var vy = 0f; private var vz = 0f; private var phase = 0f; private var pose = 0; private var yawV = 0f; private var idle = 0f; private var shake = 0f; private var sat: SSpot? = null
     private var room: SRoom? = null; private var door: SDoor? = null; private var floor = 0; private var fade = 0f; private var fadeTo = 1f; private var then: (() -> Unit)? = null; private var goal: FloatArray? = null; private var after: (() -> Unit)? = null; private var goalAge = 0f; private var fresh = true; private var luck = 0

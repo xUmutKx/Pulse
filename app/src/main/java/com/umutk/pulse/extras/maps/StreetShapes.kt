@@ -17,6 +17,8 @@ internal object K {
     const val WINDOW = 24f; const val RAIL = 25f; const val BRICK = 26f; const val TILES = 27f; const val EARTH = 28f; const val BLADE = 29f; const val PAPER = 30f; const val CANAL = 31f
     /** The land and what shines: ploughed [FIELD], [SOIL], [BEACH], [GRAVEL], paint [MARK]s worn on asphalt, a plane's [TRAIL], [CAR] paint (uTint) with the sky in it, glass with the inside behind it ([GLASS_SEE], drawn after everything else of its model), standing [CROP]. The style byte turns the rows of FIELD and CROP (0 to 254 is half a turn); on SLAB and COBBLE 0 to 4 picks the paving: slabs, interlocking, small squares, long slabs, setts. */
     const val FIELD = 80f; const val SOIL = 81f; const val BEACH = 82f; const val GRAVEL = 83f; const val MARK = 84f; const val TRAIL = 85f; const val CAR = 86f; const val GLASS_SEE = 87f; const val CROP = 88f
+    /** The far country, a plot of land with its rows (the style byte says what stands on it), corn and sunflowers standing. */
+    const val AFAR = 60f; const val PLOT = 61f; const val CORN = 62f; const val SUNFLOWER = 63f
 }
 
 /** Triangles for the graphics chip: eight words a corner (place, way it faces + part, colour + style, place on the surface, kind of surface). */
@@ -33,6 +35,9 @@ internal class SMesh(size: Int = 1 shl 12) {
         a[n++] = (c shr 16 and 255) or (c and 0xff00) or ((c and 255) shl 16) or (style shl 24)
         a[n++] = u.toRawBits(); a[n++] = w.toRawBits(); a[n++] = k.toRawBits()
     }
+    /** Corners of another mesh as they are, and one of its triangles' corners put elsewhere. */
+    fun raw(b: IntArray, from: Int, l: Int) { while (n + l > a.size) a = a.copyOf(a.size * 2); System.arraycopy(b, from, a, n, l); n += l }
+    fun corner(x: Float, y: Float, u: Float, w: Float, b: IntArray, o: Int) { raw(b, o, STRIDE); a[n - 8] = x.toRawBits(); a[n - 7] = y.toRawBits(); a[n - 3] = u.toRawBits(); a[n - 2] = w.toRawBits() }
     fun add(o: SMesh) { if (n + o.n > a.size) a = a.copyOf(max(a.size * 2, n + o.n)); System.arraycopy(o.a, 0, a, n, o.n); n += o.n }
 
     /** Four corners in turn, facing the way they turn (seen from outside they run counter-clockwise). */

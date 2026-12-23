@@ -208,11 +208,22 @@ object VehicleShapes {
         fun mast(f: Double, b: Double, t: Double, r: Double, lean: Double, c: String) { val n = 14; for (i in 0 until n) { val z = b + (t - b) * i / n; val x = f - lean * i / n; val k = r * (1 - .04 * i)
             o += rect(x - k, x + k, -k, k, z, b + (t - b) * (i + 1) / n, if (i >= n - 2) ink else c) } }
 
+        // the flag, flying aft from its pole at [f]: the white crescent and star are cut in thin layers from the flag's own drawing (its height is 1)
+        fun flag(f: Double, z: Double, g: Double) {
+            o += rect(f - 1.5 * g, f, -.03, .03, z, z + g, "#E30A17"); val n = if (g > 1.0) 18 else 12
+            val star = (0 until 10).map { val a = Math.PI + it * Math.PI / 5; val r = if (it % 2 == 0) .125 else .125 * .382; .8375 + r * cos(a) to .5 + r * sin(a) }
+            for (i in 0 until n) { val y = (i + .5) / n; val b = z + g * i / n; val t = z + g * (i + 1) / n
+                fun bar(x0: Double, x1: Double) { if (x1 - x0 > .008) o += rect(f - x1 * g, f - x0 * g, -.05, .05, b, t, "#FFFFFF") }
+                val p = .0625 - (y - .5) * (y - .5); if (p > 0) { val a = sqrt(p); val q = .04 - (y - .5) * (y - .5); if (q <= 0) bar(.5 - a, .5 + a) else { val c = sqrt(q); bar(.5 - a, .5625 - c); bar(maxOf(.5625 + c, .5 - a), .5 + a) } }
+                val xs = star.indices.mapNotNull { j -> val c = star[j]; val d = star[(j + 1) % 10]; if ((c.second > y) != (d.second > y)) c.first + (d.first - c.first) * (y - c.second) / (d.second - c.second) else null }.sorted()
+                var j = 0; while (j + 1 < xs.size) { bar(xs[j], xs[j + 1]); j += 2 } }
+        }
+
         if (v == 4) {
             o += Box(deck(-h + .3, h - .5, w - .15, 2.8, .7), 0.0, .35, "#8E2F22"); o += Box(deck(-h, h - .2, w, 2.9, .7), .35, .75, white); o += Box(deck(-h, h, w + .04, 3.0, .7), .75, .9, "#1F6FB0"); o += Box(deck(-h + .15, h - .3, w - .16, 2.9, .6), .9, .93, wood)
             wall(deck(-h, h, w + .02, 3.0, .7), -9.0, 9.0, .9, 1.2, white, .1)
             o += rect(-1.9, .5, -.85, .85, .93, 1.5, white); o += rect(-1.85, .45, -.8, .8, 1.5, 2.1, GLASS); for (x in listOf(-1.9, -.75, .4)) both(x, x + .12, .74, .86, 1.5, 2.1, white); o += rect(-2.3, .7, -1.0, 1.0, 2.1, 2.2, "#1F6FB0")
-            o += rect(1.6, 1.68, -.05, .05, .93, 3.2, wood); o += rect(-h + .3, -h + .36, -.03, .03, .9, 2.3, steel); o += rect(-h - .5, -h + .3, -.03, .03, 1.75, 2.25, "#E30A17"); return o
+            o += rect(1.6, 1.68, -.05, .05, .93, 3.2, wood); o += rect(-h + .3, -h + .36, -.03, .03, .9, 2.3, steel); flag(-h + .3, 1.75, .52); return o
         }
         if (v == 3) {
             o += Box(deck(-h + .5, h - 1.4, w - .2, 6.5, 1.0), 0.0, .3, "#7A2A22"); o += Box(deck(-h + .2, h - .9, w - .08, 6.6, 1.0), .3, 1.0, white); o += Box(deck(-h, h - .3, w, 6.8, 1.0), 1.0, 1.35, "#1B5FA8"); o += Box(deck(-h, h, w, 7.0, 1.0), 1.35, 1.6, white); o += Box(deck(-h + .1, h - .2, w - .15, 7.0, 1.0), 1.6, 1.65, wood)
@@ -223,7 +234,7 @@ object VehicleShapes {
             var f = -h + 1.6; while (f < h - 9.5) { both(f, f + .1, w - .2, w - .1, 4.1, 6.3, white); f += 3.0 }
             o += rect(-h + 1.3, h - 9.8, -w - .05, w + .05, 6.3, 6.45, white); o += rect(-h + 1.25, h - 9.75, -w * .96, w * .96, 6.45, 6.5, "#1B5FA8")
             o += Box(deck(h - 9.6, h - 6.0, 1.9, 1.2, .2), 4.1, 5.0, white); o += Box(deck(h - 9.5, h - 6.1, 1.84, 1.2, .2), 5.0, 6.0, GLASS); o += Box(deck(h - 9.8, h - 5.6, 2.1, 1.3, .2), 6.0, 6.2, white)
-            mast(h - 9.4, 6.2, 9.4, .08, .5, gold); both(-h + 1.4, -h + 1.9, 1.6, 2.0, 6.5, 7.4, ink); o += rect(-h + .3, -h + .36, -.04, .04, 1.6, 4.6, steel); o += rect(-h - .9, -h + .3, -.03, .03, 3.7, 4.5, "#E30A17"); return o
+            mast(h - 9.4, 6.2, 9.4, .08, .5, gold); both(-h + 1.4, -h + 1.9, 1.6, 2.0, 6.5, 7.4, ink); o += rect(-h + .3, -h + .36, -.04, .04, 1.6, 4.6, steel); flag(-h + .3, 3.7, .85); return o
         }
         val hull = if (v == 2) "#1C3F70" else ink; val boot = if (v == 0) "#2E5A45" else "#7E2B22"; val up = if (v == 1) 4.3 else 4.7
         // the hull, layer by layer: the bow leans out and rises, the stern is round
@@ -291,7 +302,7 @@ object VehicleShapes {
         bow(.42, .72, 2.45, 3.3, white, .12, h - 1.75); bow(.47, .67, 2.6, 3.15, ink, .16, h - 1.75); bow(.54, .6, 2.5, 3.0, steel, .24, h - 1.75)
         for (k in 0..7) if (k != 3) bow(-.12 + k * .09, -.06 + k * .09, up + .2, up + .46, ink, .06, h - .5)
         // the flag at the stern
-        o += rect(-h + .5, -h + .6, -.05, .05, z1, z1 + 3.6, steel); o += rect(-h - 1.6, -h + .5, -.04, .04, z1 + 2.3, z1 + 3.5, "#E30A17"); o += rect(-h - 1.0, -h - .45, -.06, .06, z1 + 2.65, z1 + 3.2, "#FFFFFF")
+        o += rect(-h + .5, -h + .6, -.05, .05, z1, z1 + 3.6, steel); flag(-h + .5, z1 + 1.95, 1.6)
         return o
     }
     private val boats = arrayOfNulls<List<Box>>(5)

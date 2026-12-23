@@ -62,7 +62,7 @@ internal object SNoise {
 }
 
 /** The real hills round the place: how high the land stands over the horizon in 64 directions, and how far off it is (from the same open height data the maps use; kept on the phone). */
-internal object SHills {
+internal object SRidge {
     private val far = doubleArrayOf(2500.0, 6000.0, 12000.0, 22000.0, 38000.0)
     /** 64 pairs: the angle (sine, 0 to 1 for 0 to .125) and the distance (0 near, 1 forty kilometres). */
     fun of(dir: java.io.File?, lat: Double, lon: Double): ByteArray? { val key = "%.2f_%.2f".format(java.util.Locale.US, lat, lon); val f = dir?.let { java.io.File(it, "hills_$key.bin") }; if (f != null && f.length() == 256L) return f.readBytes()
