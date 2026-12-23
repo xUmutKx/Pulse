@@ -19,6 +19,8 @@ internal object K {
     const val FIELD = 80f; const val SOIL = 81f; const val BEACH = 82f; const val GRAVEL = 83f; const val MARK = 84f; const val TRAIL = 85f; const val CAR = 86f; const val GLASS_SEE = 87f; const val CROP = 88f
     /** The far country, a plot of land with its rows (the style byte says what stands on it), corn and sunflowers standing. */
     const val AFAR = 60f; const val PLOT = 61f; const val CORN = 62f; const val SUNFLOWER = 63f
+    // the vehicles' own: glass one sees through, lamps, the inside, plates and signs, tyre marks, dust; PAINT0 is paint that keeps its own colour
+    const val PANE = 70f; const val LAMP = 71f; const val TAIL = 72f; const val BLINKL = 73f; const val BLINKR = 74f; const val CABIN = 75f; const val PLATE = 76f; const val BOARD = 77f; const val SKID = 78f; const val PUFF = 79f; const val PAINT0 = 20.4f
 }
 
 /** Triangles for the graphics chip: eight words a corner (place, way it faces + part, colour + style, place on the surface, kind of surface). */
@@ -185,77 +187,12 @@ internal object StreetShapes {
     // ------------------------------------------------------------ vehicles
 
     const val SEDAN = 0; const val HATCH = 1; const val SUV = 2; const val VAN = 3; const val OLD = 4; const val TAXI = 5; const val BUS = 6; const val TRUCK = 7; const val SCOOTER = 8; const val BIKE = 9
-    const val RIDES = 10
+    const val ESTATE = 10; const val MINIBUS = 11; const val PICKUP = 12; const val TRACTOR = 13; const val MOTO = 14; const val RIDES = 15
     /** Half the length and half the width of each, for what it may not run through. */
-    val HALF = arrayOf(2.25f to .9f, 2.0f to .87f, 2.28f to .95f, 2.2f to .91f, 2.1f to .82f, 2.25f to .9f, 5.8f to 1.27f, 3.4f to 1.1f, .95f to .35f, .9f to .3f)
+    val HALF = arrayOf(2.25f to .9f, 2.0f to .87f, 2.28f to .95f, 2.2f to .91f, 2.1f to .82f, 2.25f to .9f, 5.8f to 1.27f, 3.4f to 1.1f, .95f to .35f, .9f to .3f, 2.32f to .9f, 2.95f to 1.0f, 2.55f to .94f, 1.75f to .95f, 1.05f to .36f)
 
-    /** A shell through cross sections: each is y, bottom, top, half width at the belt, half width at the top. */
-    private fun SMesh.shell(s: Array<FloatArray>, c: Int, k: Float, belt: Float = .55f, ends: Boolean = true) {
-        fun ring(q: FloatArray): Array<FloatArray> { val zb = q[1]; val zt = q[2]; val zm = zb + (zt - zb) * belt; val h = q[3]; val t = q[4]
-            return arrayOf(floatArrayOf(h * .9f, zb), floatArrayOf(h, zb + (zm - zb) * .45f), floatArrayOf(h, zm), floatArrayOf((h + t) / 2 + .02f, zt - (zt - zm) * .22f), floatArrayOf(t, zt), floatArrayOf(-t, zt), floatArrayOf(-(h + t) / 2 - .02f, zt - (zt - zm) * .22f), floatArrayOf(-h, zm), floatArrayOf(-h, zb + (zm - zb) * .45f), floatArrayOf(-h * .9f, zb)) }
-        for (i in 0 until s.size - 1) { val a = ring(s[i]); val b = ring(s[i + 1]); for (j in 0 until a.size - 1) quad(a[j][0], s[i][0], a[j][1], b[j][0], s[i + 1][0], b[j][1], b[j + 1][0], s[i + 1][0], b[j + 1][1], a[j + 1][0], s[i][0], a[j + 1][1], c, k) }
-        if (ends) for (e in intArrayOf(0, s.size - 1)) { val a = ring(s[e]); val y = s[e][0]; val n = if (e == 0) -1f else 1f; for (j in 1 until a.size - 1) for (q in intArrayOf(0, j, j + 1)) v(a[q][0], y, a[q][1], 0f, n, 0f, c, 0f, 0f, k) }
-    }
-
-    fun ride(t: Int): SMesh = when (t) { BUS -> bus(); TRUCK -> truck(); SCOOTER -> scooter(); BIKE -> bicycle(); else -> auto(t) }
-
-    private fun auto(t: Int): SMesh = SMesh().apply {
-        val (hl, hw0) = HALF[t]; val hw = hw0 - .02f; val van = t == VAN; val suv = t == SUV; val old = t == OLD; val hatch = t == HATCH
-        val g = if (suv) .3f else .2f; val hood = if (van) 1.02f else if (suv) 1.08f else if (old) .9f else .9f; val belt = if (van) 1.1f else if (suv) 1.14f else .95f; val roof = if (van) 1.82f else if (suv) 1.68f else if (old) 1.38f else if (hatch) 1.48f else 1.45f
-        val nose = if (old) .74f else if (suv) .86f else if (van) .86f else .68f; val tail = if (van || hatch || suv) belt else if (old) .92f else .98f; val tail2 = if (van || suv || hatch) belt - .04f else .9f
-        shell(arrayOf(floatArrayOf(-hl, g + .14f, tail2, hw * .86f, hw * .78f), floatArrayOf(-hl + .1f, g + .06f, tail, hw * .95f, hw * .86f), floatArrayOf(-hl + .6f, g, tail, hw, hw * .92f), floatArrayOf(-.4f, g, belt, hw, hw * .94f), floatArrayOf(hl * .35f, g, belt - .01f, hw, hw * .93f),
-            floatArrayOf(hl * .55f, g, hood, hw, hw * .88f), floatArrayOf(hl - .45f, g + .02f, hood - (if (old) .03f else .08f), hw * .97f, hw * .84f), floatArrayOf(hl - .1f, g + .06f, nose, hw * .9f, hw * .76f), floatArrayOf(hl, g + .14f, nose - .1f, hw * .8f, hw * .68f)), 0xFFFFFF, K.PAINT)
-        // the cabin: back glass foot, roof back, roof front, windscreen foot
-        val a = if (van) -hl + .02f else if (suv || hatch) -hl + .1f else -hl * .62f; val b = if (van) -hl + .12f else if (suv || hatch) -hl + .5f else if (old) -hl * .42f else -hl * .34f; val c = if (old) .12f * hl else hl * .12f; val d = if (old) hl * .3f else hl * .5f; val tw = hw * (if (van) .86f else if (old) .74f else .7f); val bw = hw * .93f
-        fun at(y: Float, z: Float): Float { val f = ((z - belt) / (roof - belt)).coerceIn(0f, 1f); return bw + (tw - bw) * f }
-        for (s in floatArrayOf(-1f, 1f)) { quad(s * bw, a, belt, s * bw, d, belt, s * tw, c, roof, s * tw, b, roof, 0xFFFFFF, K.PAINT)
-            // the side windows, in the shape of the cabin
-            fun pane(p: Float, q: Float, solid: Boolean) { val z0 = belt + .035f; val z1 = roof - .1f; val f0 = (z0 - belt) / (roof - belt); val f1 = (z1 - belt) / (roof - belt)
-                fun yy(u: Float, f: Float): Float { val lo = a + (d - a) * u; val hi = b + (c - b) * u; return lo + (hi - lo) * f }
-                quad(s * (at(0f, z0) + .008f), yy(p, f0), z0, s * (at(0f, z0) + .008f), yy(q, f0), z0, s * (at(0f, z1) + .008f), yy(q, f1), z1, s * (at(0f, z1) + .008f), yy(p, f1), z1, if (solid) 0xFFFFFF else 0x1B2329, if (solid) K.PAINT else K.GLASS) }
-            pane(.05f, .33f, van); pane(.36f, .6f, van); pane(.635f, .93f, false)
-            // the lines of the doors, the handles, the mirror
-            for (u in floatArrayOf(-.42f, .32f)) { val y = if (van) u + .2f else u; box(s * (hw + .001f), y * hl * .9f, .006f, .012f, g + .12f, belt - .02f, 0x22252A) }; box(s * (hw + .008f), -.05f * hl, .02f, .14f, belt - .13f, belt - .1f, 0x2A2D31); box(s * (hw + .008f), -.62f * hl, .02f, .14f, belt - .13f, belt - .1f, 0x2A2D31)
-            box(s * (hw + .07f), d - .22f, .13f, .1f, belt + .02f, belt + .15f, 0xFFFFFF, K.PAINT); box(s * (hw - .02f), 0f, .05f, hl * 1.1f, g - .02f, g + .1f, 0x1C1E21) }
-        quad(-tw, b, roof, tw, b, roof, tw, c, roof, -tw, c, roof, 0xFFFFFF, K.PAINT)
-        // windscreen and back glass
-        fun pane(y0: Float, y1: Float, out: Float) { val f = .1f; val g0 = .12f; 
-            fun p(e: Float, h: Float) = floatArrayOf(e * (bw + (tw - bw) * h) * .93f, y0 + (y1 - y0) * h + out, belt + (roof - belt) * h)
-             val q0 = p(-1f, f * .4f); val q1 = p(1f, f * .4f); val q2 = p(1f, 1 - g0); val q3 = p(-1f, 1 - g0)
-            quad(q0[0], q0[1], q0[2], q1[0], q1[1], q1[2], q2[0], q2[1], q2[2], q3[0], q3[1], q3[2], 0x1B2329, K.GLASS) }
-        quad(-bw, d, belt, bw, d, belt, tw, c, roof, -tw, c, roof, 0xFFFFFF, K.PAINT); quad(-bw, a, belt, bw, a, belt, tw, b, roof, -tw, b, roof, 0xFFFFFF, K.PAINT)
-        pane(d, c, .012f); if (!van) pane(a, b, -.012f)
-        // lamps, grille, plates
-        val fy = hl - .05f; val fz = nose - .1f
-        for (s in floatArrayOf(-1f, 1f)) { if (old) box(s * hw * .62f, fy + .03f, .26f, .08f, fz - .09f, fz + .05f, 0xF4F6F2, K.GLOW) else ball(s * hw * .64f, fy - .06f, fz, .16f, .13f, .065f, 0xF4F6F2, K.GLOW, 8, 4)
-            box(s * hw * .74f, -hl - .002f, .24f, .06f, tail2 - .22f, tail2 - .06f, 0xB3201C, K.GLOW); wheel(s * (hw - .08f), hl * .62f, if (suv) .36f else .31f, .2f); wheel(s * (hw - .08f), -hl * .6f, if (suv) .36f else .31f, .2f)
-            for (y in floatArrayOf(hl * .62f, -hl * .6f)) ball(s * (hw - .012f), y, if (suv) .37f else .32f, .02f, if (suv) .42f else .37f, if (suv) .42f else .37f, 0x101113, K.FLAT, 10, 6) }
-        box(0f, hl - .01f, hw * .9f, .05f, g + .2f, fz - .06f, 0x17191C); box(0f, hl + .02f, .5f, .02f, g + .15f, g + .26f, 0xF2F3F0); box(0f, -hl - .01f, .5f, .02f, if (old) .5f else .62f, if (old) .61f else .73f, 0xF2F3F0); box(0f, hl - .04f, hw * 1.5f, .1f, g + .06f, g + .16f, 0x24272B); box(0f, -hl + .03f, hw * 1.5f, .1f, g + .06f, g + .2f, 0x24272B)
-        if (t == TAXI) { box(0f, (b + c) / 2, .5f, .16f, roof + .01f, roof + .17f, 0xFFD23A, K.GLOW); box(0f, (b + c) / 2, .4f, .17f, roof + .05f, roof + .13f, 0x23252A) }
-        if (suv) for (s in floatArrayOf(-1f, 1f)) box(s * tw * .9f, (b + c) / 2, .04f, c - b, roof + .02f, roof + .06f, 0x33373C)
-    }
-    private fun bus(): SMesh = SMesh().apply { val l = 5.75f; val w = 1.25f
-        shell(arrayOf(floatArrayOf(-l, .35f, 2.95f, w * .97f, w * .92f), floatArrayOf(-l + .15f, .3f, 3.05f, w, w * .95f), floatArrayOf(l - .25f, .3f, 3.05f, w, w * .95f), floatArrayOf(l, .35f, 2.9f, w * .95f, w * .88f)), 0xFFFFFF, K.PAINT)
-        for (s in floatArrayOf(-1f, 1f)) { var y = -l + .5f; while (y < l - 1f) { box(s * (w + .005f), y + .62f, .02f, 1.18f, 1.35f, 2.45f, 0x1B2329, K.GLASS); y += 1.26f }; box(s * (w + .006f), 0f, .015f, l * 1.9f, .85f, 1.02f, 0x1F7A8C); for (yy in floatArrayOf(3.6f, -3.3f)) wheel(s * (w - .13f), yy, .48f, .3f) }
-        for (yy in floatArrayOf(4.9f, .6f)) { box(w + .012f, yy, .02f, 1.15f, .42f, 2.5f, 0x15191C, K.GLASS); box(w + .025f, yy, .01f, .04f, .42f, 2.5f, 0x8A9096) }
-        box(0f, l + .005f, w * 1.75f, .02f, 1.15f, 2.4f, 0x1B2329, K.GLASS); box(0f, l + .01f, w * 1.3f, .03f, 2.5f, 2.78f, 0xFFB030, K.GLOW); box(0f, -l - .005f, w * 1.5f, .02f, 1.6f, 2.5f, 0x1B2329, K.GLASS)
-        for (s in floatArrayOf(-1f, 1f)) { box(s * .9f, l + .005f, .36f, .04f, .62f, .82f, 0xF4F6F2, K.GLOW); box(s * 1.05f, -l - .005f, .16f, .04f, .7f, 1.2f, 0xB3201C, K.GLOW); box(s * (w + .16f), l - .1f, .08f, .16f, 1.9f, 2.35f, 0x23262A) }; box(0f, 0f, 1.5f, 3.2f, 3.05f, 3.28f, 0xD6D9DB); box(0f, l + .02f, .5f, .02f, .45f, .57f, 0xF2F3F0) }
-    private fun truck(): SMesh = SMesh().apply { val l = 3.35f
-        shell(arrayOf(floatArrayOf(1.55f, .5f, 2.2f, 1.0f, .94f), floatArrayOf(2.7f, .5f, 2.25f, 1.02f, .94f), floatArrayOf(3.15f, .45f, 1.35f, 1.02f, .98f), floatArrayOf(l, .5f, 1.1f, .96f, .92f)), 0xFFFFFF, K.PAINT)
-        quad(-.88f, 3.17f, 1.36f, .88f, 3.17f, 1.36f, .84f, 2.76f, 2.1f, -.84f, 2.76f, 2.1f, 0x1B2329, K.GLASS); for (s in floatArrayOf(-1f, 1f)) { box(s * 1.0f, 2.25f, .06f, .8f, 1.4f, 2.0f, 0x1B2329, K.GLASS); wheel(s * .9f, 2.35f, .4f, .24f); wheel(s * .9f, -1.9f, .4f, .36f); box(s * .72f, l + .005f, .3f, .04f, .72f, .9f, 0xF4F6F2, K.GLOW); box(s * .85f, -l - .01f, .24f, .04f, .62f, .74f, 0xB3201C, K.GLOW) }
-        box(0f, -.95f, 2.14f, 4.8f, .85f, 2.95f, 0xEDEEEC, K.PANEL); box(0f, -.95f, 1.2f, 4.8f, .55f, .85f, 0x24272B); box(0f, l + .015f, .5f, .02f, .5f, .62f, 0xF2F3F0) }
-    private fun SMesh.rider() { // sits on the saddle, hands on the bar
-        limb(0f, -.12f, .82f, 0f, .02f, 1.35f, .16f, .12f, .2f, .11f, 9, 0xFFFFFF, K.TINT); ball(0f, .06f, 1.56f, .115f, .13f, .13f, 0x23262C, K.GLASS, 9, 6); ball(0f, .1f, 1.52f, .08f, .1f, .08f, 0xD9A680, K.FLAT, 7, 4)
-        for (s in floatArrayOf(-1f, 1f)) { limb(s * .1f, -.08f, .84f, s * .15f, .3f, .74f, .08f, .08f, .065f, .065f, 6, 0xFFFFFF, K.TINT2); limb(s * .15f, .2f, .3f, s * .15f, .3f, .76f, .05f, .05f, .062f, .062f, 6, 0xFFFFFF, K.TINT2); limb(s * .22f, .45f, 1.02f, s * .2f, .03f, 1.3f, .036f, .036f, .05f, .05f, 6, 0xFFFFFF, K.TINT) } }
-    private fun scooter(): SMesh = SMesh().apply { wheel(0f, .66f, .24f, .12f); wheel(0f, -.6f, .24f, .13f)
-        shell(arrayOf(floatArrayOf(-.92f, .5f, .72f, .1f, .07f), floatArrayOf(-.6f, .38f, .76f, .17f, .13f), floatArrayOf(-.12f, .3f, .76f, .18f, .13f), floatArrayOf(.02f, .24f, .34f, .18f, .15f), floatArrayOf(.32f, .24f, .34f, .16f, .14f)), 0xFFFFFF, K.PAINT); box(0f, -.35f, .26f, .66f, .74f, .82f, 0x1D1E21)
-        quad(-.2f, .36f, .28f, .2f, .36f, .28f, .15f, .5f, .95f, -.15f, .5f, .95f, 0xFFFFFF, K.PAINT); quad(-.2f, .4f, .28f, .2f, .4f, .28f, .15f, .56f, .95f, -.15f, .56f, .95f, 0xFFFFFF, K.PAINT); box(0f, .52f, .56f, .05f, .98f, 1.03f, 0x1D1E21); ball(0f, .58f, .86f, .08f, .06f, .08f, 0xF4F6F2, K.GLOW, 7, 4); box(0f, -.93f, .14f, .03f, .6f, .68f, 0xB3201C, K.GLOW); rider() }
-    private fun bicycle(): SMesh = SMesh().apply { for (y in floatArrayOf(.52f, -.5f)) { val s = 16; for (i in 0 until s) { val p = i * PI2 / s; val q = p + PI2 / s; for (e in floatArrayOf(-.016f, .016f)) quad(e, y + cos(p) * .33f, .33f + sin(p) * .33f, e, y + cos(q) * .33f, .33f + sin(q) * .33f, e, y + cos(q) * .295f, .33f + sin(q) * .295f, e, y + cos(p) * .295f, .33f + sin(p) * .295f, 0x17181A); if (i % 2 == 0) quad(-.003f, y, .325f, -.003f, y, .335f, .003f, y + cos(p) * .3f, .33f + sin(p) * .3f, .003f, y + cos(p) * .3f, .34f + sin(p) * .3f, 0x9AA0A6) } }
-        fun bar(y0: Float, z0: Float, y1: Float, z1: Float) { quad(-.018f, y0, z0, .018f, y0, z0, .018f, y1, z1, -.018f, y1, z1, 0xFFFFFF, K.PAINT); quad(-.018f, y0, z0 - .03f, -.018f, y0, z0 + .01f, -.018f, y1, z1 + .01f, -.018f, y1, z1 - .03f, 0xFFFFFF, K.PAINT); quad(.018f, y0, z0 - .03f, .018f, y0, z0 + .01f, .018f, y1, z1 + .01f, .018f, y1, z1 - .03f, 0xFFFFFF, K.PAINT) }
-        bar(-.5f, .33f, -.05f, .3f); bar(-.05f, .3f, .38f, .78f); bar(-.05f, .3f, -.2f, .82f); bar(-.2f, .75f, .38f, .8f); bar(-.5f, .33f, -.2f, .75f); bar(.52f, .33f, .36f, .95f); box(0f, .36f, .5f, .03f, .96f, .99f, 0x1D1E21); box(0f, -.2f, .13f, .24f, .82f, .87f, 0x1D1E21); rider() }
-
-    val PAINTS = intArrayOf(0xF2F2F0, 0xF2F2F0, 0xDDE0E2, 0x1E2024, 0x8E959C, 0x5C636B, 0xA52A2A, 0x274C86, 0x6B6257, 0x24405A, 0xC9BFA9, 0x3F5B45)
-    fun paint(t: Int, s: Int) = when (t) { TAXI -> 0xFFC81E; BUS -> intArrayOf(0xF4F5F3, 0x3E9A5C, 0xF4F5F3)[s % 3]; TRUCK -> intArrayOf(0xF2F2F0, 0xC23A2A, 0x2F5D9E)[s % 3]; VAN -> intArrayOf(0xF4F4F2, 0xF4F4F2, 0x9AA0A6, 0x2B4A78)[s % 4]; OLD -> intArrayOf(0x4A4438, 0xE8E4D8, 0x8E2A24, 0x3B5268)[s % 4]; else -> PAINTS[s % PAINTS.size] }
+    val PAINTS = intArrayOf(0xE6E6E2, 0xE6E6E2, 0xCBCED0, 0x1E2024, 0x8E959C, 0x5C636B, 0xA52A2A, 0x274C86, 0x6B6257, 0x24405A, 0xC9BFA9, 0x3F5B45)
+    fun paint(t: Int, s: Int) = when (t) { TAXI -> 0xFFC81E; BUS -> intArrayOf(0xE8E9E6, 0x3E9A5C, 0xE8E9E6)[s % 3]; TRUCK -> intArrayOf(0xE6E6E2, 0xC23A2A, 0x2F5D9E)[s % 3]; VAN -> intArrayOf(0xE6E6E2, 0xE6E6E2, 0x9AA0A6, 0x2B4A78)[s % 4]; MINIBUS -> intArrayOf(0xE6E6E2, 0xE6E6E2, 0x2F6EA5, 0xE8C23A)[s % 4]; TRACTOR -> intArrayOf(0xB8322A, 0x2F7D3A, 0x2B5E9E)[s % 3]; MOTO, SCOOTER -> intArrayOf(0xB8262A, 0x1E2024, 0x274C86, 0xE8E6E0, 0xD9822B)[s % 5]; PICKUP -> intArrayOf(0xE6E6E2, 0x5C636B, 0x1E2024, 0x7A2A24, 0x3F5B45)[s % 5]; OLD -> intArrayOf(0x4A4438, 0xE8E4D8, 0x8E2A24, 0x3B5268)[s % 4]; else -> PAINTS[s % PAINTS.size] }
 
     // ------------------------------------------------------------ plants
 
