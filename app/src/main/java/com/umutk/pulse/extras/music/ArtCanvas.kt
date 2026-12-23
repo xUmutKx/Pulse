@@ -518,7 +518,7 @@ object ArtCanvas {
     fun spotifyLyrics(c: Context, title: String, artist: String): List<Pair<Long, String>>? {
         if (spDc(c).isBlank()) return null
         val tok = spotifyToken(c) ?: return null
-        val id = spotifyTrackId(tok, title, artist) ?: return null
+        val id = spotifyTrackId(tok, title, artist, strict = true) ?: return null
         val js = get("https://spclient.wg.spotify.com/color-lyrics/v2/track/$id?format=json&vocalRemoval=false&market=from_token", tok) ?: return null
         val lines = JSONObject(js).optJSONObject("lyrics")?.optJSONArray("lines") ?: return null
         val out = (0 until lines.length()).mapNotNull { i -> lines.optJSONObject(i)?.let { it.optString("startTimeMs").toLongOrNull()?.let { t -> t to it.optString("words").replace("♪", "").trim() } } }

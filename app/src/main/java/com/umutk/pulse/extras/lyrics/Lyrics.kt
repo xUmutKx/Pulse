@@ -82,7 +82,7 @@ object Lyrics {
             val app = ctx.applicationContext
             runCatching { LyricsStore(app).purgeUnlinkedOnce(app) }
             // the phone first: the tag, a lyrics file named like the song, then any lyrics file that carries the song's title; the net comes after
-            val local = localPath?.let { readEdit(app, it) } ?: (localPath?.let { readEmbedded(it) }) ?: readSidecar(localPath.orEmpty(), title) ?: LyricsStore(app).load(localPath, artist, title)?.let { r -> toResult(r, "saved") }
+            val local = localPath?.let { readEdit(app, it) } ?: (localPath?.let { readEmbedded(it) }) ?: readSidecar(localPath.orEmpty(), title, artist) ?: LyricsStore(app).load(localPath, artist, title)?.let { r -> toResult(r, "saved") }
             if (local != null) {
                 // lyrics with the times of lines only get their words' times in the background, for the next time the song is played
                 if (localPath != null) upgradeInBackground(app, localPath, local, title, artist, durationMs)
@@ -90,7 +90,7 @@ object Lyrics {
             }
             val key = "t|${artist.trim().lowercase()}|${title.trim().lowercase()}"
             // a song that had no lyrics online is not asked again for three days; a song whose lyrics were deleted twice waits for a search by hand
-            if (missed(app, key) || manualOnly(app, title, artist)) return@withContext null
+            if (missed(app, "2$key") || manualOnly(app, title, artist)) return@withContext null
             val client = LrclibClient(LyricsCache(null))
             val sec = (durationMs / 1000).toInt().takeIf { it > 0 }
             val asked = runCatching { smartFind(client, title, artist, album, sec)?.let { it to (if (it.second) "ovh" else "lrclib") }?.let { it.first.first to it.second } }
@@ -121,11 +121,13 @@ object Lyrics {
             if (found == null) runCatching { com.umutk.pulse.extras.music.ArtCanvas.spotifyLyrics(app, title, artist) }.getOrNull()?.let { l ->
                 return@withContext LyricsResult(l.map { LyricLine(it.first, it.second) }, true, "spotify")
             }
+            // no source has it: Musixmatch's own page, opened out of sight (no key)
+            if (found == null && MusixWeb.on(app)) runCatching { MusixWeb.find(app, title, artist) }.getOrNull()?.let { found = it to "musixmatch" }
             // lyrics the person deleted are not given again: the next likeliest find comes instead
-            if (found != null && fingerprint(found.first) in rejectedSet(app, key)) found = candidates(app, title, artist, album, durationMs).firstOrNull()?.let { it to "lrclib" }
+            if (found != null && fingerprint(found.first) in rejectedSet(app, key)) found = candidates(app, title, artist, album, durationMs).firstOrNull { LyricsFit.fits(title, artist, durationMs, it) }?.let { it to "lrclib" }
             // with auto-pick off nothing is taken from the net on its own: the finds are offered, and what is chosen is kept beside the song (found above next time)
             if (found != null && !autoPick(app)) return@withContext null
-            val rec = found ?: return@withContext null.also { if (asked.isSuccess) markMiss(app, key) }
+            val rec = found ?: return@withContext null.also { if (asked.isSuccess) markMiss(app, "2$key") }
             val r = toResult(rec.first, rec.second) ?: return@withContext null
             // the found lyrics are kept with the song, not in the app's data or cache
             val kept = localPath?.takeIf { !it.contains("://") }?.let { keep(it, r) || File(it.substringBeforeLast('.') + ".lrc").exists() } == true
@@ -195,16 +197,12 @@ object Lyrics {
         val titles = listOf(title, cleanTitle(title)).filter { it.isNotBlank() }.distinct()
         val artists = (listOf(artist) + splitArtists(artist)).filter { it.isNotBlank() }.distinct()
         val q = (artists.firstOrNull().orEmpty() + " " + titles.last()).trim()
-        return runCatching { client.search(q) }.getOrDefault(emptyList()).filter { it.hasWords }.map { r ->
-            val ts = titles.maxOf { alike(it, r.trackName) }
-            val ars = if (artists.isEmpty()) .5f else artists.maxOf { a -> maxOf(alike(a, r.artistName), splitArtists(r.artistName).maxOfOrNull { alike(a, it) } ?: 0f) }
-            r to (ts * .65f + ars * .35f)
-        }.filter { it.second >= .8f }.maxByOrNull { it.second }?.first
+        return runCatching { client.search(q) }.getOrDefault(emptyList()).filter { it.hasWords }.mapNotNull { r -> LyricsFit.score(title, artist, (sec ?: 0) * 1000L, r.trackName, r.artistName, r.durationMs)?.let { r to it } }.maxByOrNull { it.second }?.first
     }
 
     // ---- the finds: choose, try against the song, and do not give back what was deleted ----
 
-    private fun livePrefs(c: Context) = c.getSharedPreferences("lyrics_live", Context.MODE_PRIVATE)
+    internal fun livePrefs(c: Context) = c.getSharedPreferences("lyrics_live", Context.MODE_PRIVATE)
     /** On (the default): the first lyrics found online are taken and kept at once. Off: the finds are offered and the person chooses. */
     fun autoPick(c: Context) = livePrefs(c).getBoolean("auto_pick", true)
     fun setAutoPick(c: Context, v: Boolean) = livePrefs(c).edit().putBoolean("auto_pick", v).apply()
@@ -236,11 +234,14 @@ object Lyrics {
         pool.values.filter { fingerprint(it) !in rejected && seen.add(fingerprint(it)) }.map { r ->
             val ts = titles.maxOf { alike(it, r.trackName) }
             val ars = if (artists.isEmpty()) .5f else artists.maxOf { a -> maxOf(alike(a, r.artistName), splitArtists(r.artistName).maxOfOrNull { alike(a, it) } ?: 0f) }
-            r to (ts * 0.65f + ars * 0.35f + (if (r.hasWords) .08f else if (r.syncedLyrics != null) .03f else 0f))
+            r to (ts * 0.65f + ars * 0.35f + (if (r.hasWords) .08f else if (r.syncedLyrics != null) .03f else 0f) + (LyricsFit.score(title, artist, durationMs, r.trackName, r.artistName, r.durationMs) ?: 0f))
         }.sortedByDescending { it.second }.map { it.first }.take(7).let { list ->
             // NetEase's find (when that source is on) is offered too, after the ones of LRCLIB unless it has the words' times
             val net = if (netease(app)) runCatching { NeteaseClient.find(title, artist, durationMs) }.getOrNull()?.takeIf { fingerprint(it) !in rejected && seen.add(fingerprint(it)) } else null
-            if (net == null) list else if (net.hasWords && list.none { it.hasWords }) listOf(net) + list else list + net
+            val all = if (net == null) list else if (net.hasWords && list.none { it.hasWords }) listOf(net) + list else list + net
+            // none of them is really this song: Musixmatch's page is asked, its find comes first
+            if (all.any { LyricsFit.fits(title, artist, durationMs, it) } || !MusixWeb.on(app)) all
+            else runCatching { MusixWeb.find(app, title, artist) }.getOrNull()?.takeIf { fingerprint(it) !in rejected }?.let { listOf(it) + all } ?: all
         }
     }
 
@@ -277,7 +278,7 @@ object Lyrics {
 
     // ---- fuzzy lookup: spelling, several artists, decorations in the title ----
 
-    private fun fold(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().replace('ı', 'i')
+    internal fun fold(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "").lowercase().replace('ı', 'i')
         .filter { it.isLetterOrDigit() }
 
     /** The title without "(feat. ..)", "[..]", "- Remastered", "- Live" and similar tails. */
@@ -307,7 +308,7 @@ object Lyrics {
     private suspend fun smartFind(client: LrclibClient, title: String, artist: String, album: String?, sec: Int?): Pair<LyricsRecord, Boolean>? {
         val titles = listOf(title, cleanTitle(title)).filter { it.isNotBlank() }.distinct()
         val artists = (listOf(artist) + splitArtists(artist)).filter { it.isNotBlank() }.distinct()
-        for (t in titles) for (a in artists) client.get(t, a, album, sec)?.takeIf { it.hasLyrics }?.let { return it to false }
+        for (t in titles) for (a in artists) client.get(t, a, album, sec)?.takeIf { it.hasLyrics && LyricsFit.fits(title, artist, (sec ?: 0) * 1000L, it) }?.let { return it to false }
         // searches: artist + title, then the title alone; the results are ranked by how alike they are
         val pool = LinkedHashMap<Long, LyricsRecord>()
         val queries = buildList {
@@ -315,16 +316,12 @@ object Lyrics {
         }.distinct().take(6)
         for (q in queries) {
             client.search(q.trim()).filter { it.hasLyrics }.forEach { pool.putIfAbsent(it.id, it) }
-            if (pool.size >= 8) break
+            if (pool.values.count { LyricsFit.fits(title, artist, (sec ?: 0) * 1000L, it) } >= 3) break
         }
-        val wantArtists = (listOf(artist) + splitArtists(artist)).filter { it.isNotBlank() }
-        val best = pool.values.map { r ->
-            val ts = titles.maxOf { alike(it, r.trackName) }
-            val ars = if (wantArtists.isEmpty()) .5f else wantArtists.maxOf { a -> maxOf(alike(a, r.artistName), splitArtists(r.artistName).maxOfOrNull { alike(a, it) } ?: 0f) }
-            val dur = 0f
-            r to (ts * 0.65f + ars * 0.35f + dur + (if (r.hasWords) .08f else if (r.syncedLyrics != null) .03f else 0f))
+        val best = pool.values.mapNotNull { r ->
+            LyricsFit.score(title, artist, (sec ?: 0) * 1000L, r.trackName, r.artistName, r.durationMs)?.let { r to it + (if (r.hasWords) .08f else if (r.syncedLyrics != null) .06f else 0f) }
         }.maxByOrNull { it.second }
-        if (best != null && best.second >= .62f) return best.first to false
+        if (best != null) return best.first to false
         for (a in artists) for (t in titles) ovhLyrics(a, t)?.let { return it to true }
         return null
     }
@@ -511,9 +508,9 @@ object Lyrics {
         return listOf("lrc", "txt").firstNotNullOfOrNull { e -> sidecarFile(path, e)?.let { f -> runCatching { f.readText() }.getOrNull() }?.takeIf { it.isNotBlank() } }
     }
 
-    private fun readSidecar(path: String, title: String? = null): LyricsResult? {
+    private fun readSidecar(path: String, title: String? = null, artist: String = ""): LyricsResult? {
         for (e in listOf("lrc", "txt")) {
-            val t = sidecarFile(path, e, title)?.let { runCatching { it.readText() }.getOrNull() } ?: rootSidecar(path, e) ?: continue
+            val t = sidecarFile(path, e, title, artist)?.let { runCatching { it.readText() }.getOrNull() } ?: rootSidecar(path, e) ?: continue
             fromText(t, e)?.let { return it }
         }
         return null
@@ -552,7 +549,15 @@ object Lyrics {
      * The lyrics file of a song: same name next to it (any letter case, spaces and dashes ignored), then the usual
      * lyrics folders by the same rule. Only files below 1 MB count.
      */
-    private fun sidecarFile(path: String, ext: String, title: String? = null): File? {
+    /** Whether a lyrics file's name is this song's: its title alone, or "Artist - Title" (either way round) with this artist. "Son Defa.lrc" is not the file of "Defa". */
+    private fun named(base: String, t: String, title: String, artist: String): Boolean {
+        if (norm(base) == t) return true
+        val p = base.split(Regex("""\s+[-–—]\s+"""), 2).takeIf { it.size == 2 } ?: base.split('-', limit = 2).takeIf { it.size == 2 } ?: return false
+        if (artist.isBlank()) return norm(p[1]) == t || norm(p[0]) == t
+        return LyricsFit.score(title, artist, 0L, p[1], p[0], 0L) != null || LyricsFit.score(title, artist, 0L, p[0], p[1], 0L) != null
+    }
+
+    private fun sidecarFile(path: String, ext: String, title: String? = null, artist: String = ""): File? {
         val song = File(path)
         val base = song.name.substringBeforeLast('.')
         val want = norm(base)
@@ -569,7 +574,7 @@ object Lyrics {
         val t = title?.let { norm(it) }?.takeIf { it.length >= 3 }
         if (t != null) {
             val dirs = listOfNotNull(song.parentFile?.takeIf { path.isNotEmpty() }) + lyricDirs.map { File(root, it) }
-            for (dir in dirs) filesIn(dir).firstOrNull { ok(it) && norm(it.name.substringBeforeLast('.')).let { n -> n == t || n.endsWith(t) || n.startsWith(t) } }?.let { return it }
+            for (dir in dirs) filesIn(dir).firstOrNull { ok(it) && named(it.name.substringBeforeLast('.'), t, title.orEmpty(), artist) }?.let { return it }
         }
         return null
     }

@@ -23,11 +23,11 @@ class LrclibClient(private val cache: LyricsCache) {
         return List(arr.length()) { LyricsRecord.fromJson(arr.getJSONObject(it)) }
     }
 
-    /** Exact match by title, artist, album and duration; falls back to the first search hit with lyrics. */
+    /** Exact match by title, artist, album and duration. */
     suspend fun get(title: String, artist: String, album: String?, durationSec: Int?): LyricsRecord? {
         val body = cached("get|$artist|$title|$album|$durationSec") {
             fetch("$BASE/get?" + qs("track_name" to title, "artist_name" to artist, "album_name" to album, "duration" to durationSec?.toString()))
-        } ?: return search("$artist $title").firstOrNull { it.hasLyrics }
+        } ?: return null
         return LyricsRecord.fromJson(JSONObject(body))
     }
 

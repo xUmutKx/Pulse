@@ -90,7 +90,7 @@ fun PlayerLyrics(
             if (attempt > 0) Lyrics.unhide(ctx, title)
             if (attempt > 0 || pickRev > 0) Lyrics.forget(title, durationMs, localPath)
             val r = runCatching {
-                if (attempt == 0 || pickRev > 0) Lyrics.forTrack(ctx, title, artist, album, durationMs, localPath) ?: Lyrics.forTrack(ctx, title.substringAfter(" - "), "", album, durationMs, localPath)
+                if (attempt == 0 || pickRev > 0) Lyrics.forTrack(ctx, title, artist, album, durationMs, localPath) ?: title.takeIf { " - " in it }?.let { Lyrics.forTrack(ctx, it.substringAfter(" - "), it.substringBefore(" - "), album, durationMs, localPath) }
                 else Lyrics.forTrack(ctx, qTitle, qArtist, album, durationMs, null)
             }.getOrNull()
             value = false to r

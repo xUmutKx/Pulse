@@ -651,6 +651,7 @@ private fun LiveLyricsPage(header: Boolean = true, onBack: () -> Unit) {
             SwitchRow(tr("Word by word lyrics", "Kelime kelime sözler"), wordSync) { wordSync = it; LiveLyrics.set(c, "word_sync", it) }
             if (wordSync) { var wa by remember { mutableStateOf(LiveLyrics.wordAuto(c)) }; SwitchRow(tr("Word by word for every song (estimated)", "Her şarkıda kelime kelime (tahmini)"), wa) { wa = it; LiveLyrics.set(c, "word_auto", it); Lyrics.changed() } }
             SwitchRow(tr("Extra source: NetEase (word times, more songs)", "Ek kaynak: NetEase (kelime zamanları, daha çok şarkı)"), netease) { netease = it; Lyrics.setNetease(c, it) }
+            run { var mx by remember { mutableStateOf(MusixWeb.on(c)) }; SwitchRow(tr("Extra source: Musixmatch (when no other has the song)", "Ek kaynak: Musixmatch (başka yerde yoksa)"), mx) { mx = it; MusixWeb.setOn(c, it) } }
             SwitchRow(tr("Show floating", "Yüzen pencerede göster"), floating) {
                 floating = it; LiveLyrics.set(c, "floating", it)
                 if (it) MiniLyrics.start(c) else MiniLyrics.stop(c)

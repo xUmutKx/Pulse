@@ -37,14 +37,10 @@ object NeteaseClient {
             val s = songs.getJSONObject(i)
             val name = s.optString("name")
             val names = s.optJSONArray("artists")?.let { a -> List(a.length()) { a.getJSONObject(it).optString("name") } }.orEmpty()
-            val ts = titles.maxOf { Lyrics.alike(it, name) }
-            val ars = if (artists.isEmpty()) .5f else artists.maxOf { a -> names.maxOfOrNull { Lyrics.alike(a, it) } ?: 0f }
-            val dur = s.optLong("duration")
-            val near = if (durationMs > 0 && dur > 0) (if (kotlin.math.abs(dur - durationMs) <= 4_000) .12f else if (kotlin.math.abs(dur - durationMs) > 15_000) -.2f else 0f) else 0f
-            val score = ts * .62f + ars * .38f + near
-            if (ts >= .6f && score > topScore) { topScore = score; top = s.optLong("id") to s }
+            val score = LyricsFit.score(title, artist, durationMs, name, names.joinToString(", "), s.optLong("duration")) ?: continue
+            if (score > topScore) { topScore = score; top = s.optLong("id") to s }
         }
-        return top?.takeIf { topScore >= .62f }
+        return top
     }
 
     /** The lyrics of a song: with a time for every word when NetEase has them, else with the times of the lines; null when there is nothing. */
@@ -56,6 +52,6 @@ object NeteaseClient {
         val lines = j.optJSONObject("lrc")?.optString("lyric")?.takeIf { it.isNotBlank() }?.let { WordLyrics.cleanLrc(it) }
         val synced = words ?: lines ?: return@withContext null
         val artists = song.optJSONArray("artists")?.let { a -> List(a.length()) { a.getJSONObject(it).optString("name") }.joinToString(", ") }.orEmpty()
-        LyricsRecord(id, song.optString("name"), artists, song.optJSONObject("album")?.optString("name"), false, null, synced)
+        LyricsRecord(id, song.optString("name"), artists, song.optJSONObject("album")?.optString("name"), false, null, synced, song.optLong("duration"))
     }
 }

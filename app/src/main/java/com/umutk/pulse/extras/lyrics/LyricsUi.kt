@@ -273,7 +273,7 @@ fun LyricsSheet(
         busy = true; res = null
         val r = if (attempt == 0) {
             // the notification finds lyrics under the file's own title with no artist; the same second try here
-            Lyrics.forTrack(ctx, title, artist, album, durationMs, localPath) ?: Lyrics.forTrack(ctx, title.substringAfter(" - "), "", album, durationMs, localPath)
+            Lyrics.forTrack(ctx, title, artist, album, durationMs, localPath) ?: title.takeIf { " - " in it }?.let { Lyrics.forTrack(ctx, it.substringAfter(" - "), it.substringBefore(" - "), album, durationMs, localPath) }
         } else Lyrics.forTrack(ctx, qTitle, qArtist, album, durationMs, null)
         res = r
         busy = false

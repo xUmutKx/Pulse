@@ -13,6 +13,8 @@ data class LyricsRecord(
     val instrumental: Boolean,
     val plainLyrics: String?,
     val syncedLyrics: String?,
+    /** The length of the song the lyrics were written for, 0 when the source does not say it. */
+    val durationMs: Long = 0L,
 ) {
     val hasLyrics get() = !instrumental && (!syncedLyrics.isNullOrBlank() || !plainLyrics.isNullOrBlank())
     /** The words (or syllables) have their own times. */
@@ -31,6 +33,7 @@ data class LyricsRecord(
             plainLyrics = o.text("plainLyrics"),
             // a record with word timing (LRCLIB's "lyricsfile") gives its lyrics as an enhanced LRC, so the words keep their times everywhere the text goes
             syncedLyrics = (if (o.optBoolean("hasWordSync")) o.text("lyricsfile")?.let { WordLyrics.fromLyricsFile(it) } else null) ?: o.text("syncedLyrics"),
+            durationMs = (o.optDouble("duration", 0.0).takeIf { it > 0 } ?: 0.0).times(1000).toLong(),
         )
     }
 }

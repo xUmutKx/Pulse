@@ -24,7 +24,7 @@ object MoreLyrics {
         val tries = listOf<Pair<String, () -> String?>>(
             "betterlyrics" to { betterLyrics("https://lyrics-api.boidu.dev/getLyrics", title, artist, album, sec) },
             "lyricsplus" to { lyricsPlus(title, artist, album, sec) },
-            "unison" to { unison(title, artist, album, sec) },
+            "unison" to { unison(title, artist, album, sec, durationMs) },
             "simpmusic" to { videoId?.let { simpMusic(it, sec) } },
             "qq" to { betterLyrics("https://lyrics-api.boidu.dev/qq/getLyrics", title, artist, album, sec) },
             "kugou" to { kugou(title, artist, sec) },
@@ -44,12 +44,13 @@ object MoreLyrics {
         return anyText(body)?.let(::toLrc)
     }
 
-    private fun unison(t: String, a: String, al: String?, sec: Long): String? {
+    private fun unison(t: String, a: String, al: String?, sec: Long, ms: Long): String? {
         val body = get("https://unison.boidu.dev/lyrics?song=${enc(t)}&artist=${enc(a)}" + (if (!al.isNullOrBlank()) "&album=${enc(al)}" else "") + (if (sec > 0) "&duration=$sec" else "")) ?: return null
         val o = runCatching { JSONObject(body) }.getOrNull() ?: return null
         if (!o.optBoolean("success")) return null
         val d = o.optJSONObject("data") ?: return null
         if (d.optString("syncType").equals("plain", true)) return null
+        if (d.optString("song").isNotBlank() && LyricsFit.score(t, a, ms, d.optString("song"), d.optString("artist"), 0L) == null) return null
         return toLrc(d.optString("lyrics"))
     }
 
@@ -90,9 +91,12 @@ object MoreLyrics {
         val songs = runCatching { JSONObject(get("https://mobileservice.kugou.com/api/v3/search/song?version=9108&plat=0&pagesize=8&showtype=0&keyword=$kw") ?: "{}")
             .optJSONObject("data")?.optJSONArray("info") }.getOrNull()
         val hashes = if (songs == null) emptyList() else (0 until songs.length()).mapNotNull { songs.optJSONObject(it) }
-            .filter { sec <= 0 || kotlin.math.abs(it.optInt("duration") - sec) <= 8 }.sortedBy { kotlin.math.abs(it.optInt("duration") - sec) }.map { it.optString("hash") }
+            .filter { sec <= 0 || kotlin.math.abs(it.optInt("duration") - sec) <= 8 }
+            .filter { LyricsFit.score(t, a, sec * 1000, it.optString("songname"), it.optString("singername"), it.optLong("duration") * 1000) != null }.sortedBy { kotlin.math.abs(it.optInt("duration") - sec) }.map { it.optString("hash") }
         val cands = (hashes.take(2).map { "hash=$it" } + "keyword=$kw" + (if (sec > 0) "&duration=${sec * 1000}" else "")).asSequence().mapNotNull { q ->
-            runCatching { JSONObject(get("https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&$q") ?: "{}").optJSONArray("candidates")?.optJSONObject(0) }.getOrNull()
+            runCatching { JSONObject(get("https://lyrics.kugou.com/search?ver=1&man=yes&client=pc&$q") ?: "{}").optJSONArray("candidates")?.let { c ->
+                (0 until c.length()).mapNotNull { c.optJSONObject(it) }.firstOrNull { LyricsFit.score(t, a, sec * 1000, it.optString("song"), it.optString("singer"), it.optLong("duration")) != null }
+            } }.getOrNull()
         }.firstOrNull() ?: return null
         val dl = runCatching { JSONObject(get("https://lyrics.kugou.com/download?fmt=lrc&charset=utf8&client=pc&ver=1&id=${cands.optString("id")}&accesskey=${cands.optString("accesskey")}") ?: "{}") }.getOrNull() ?: return null
         val lrc = runCatching { String(android.util.Base64.decode(dl.optString("content"), android.util.Base64.DEFAULT), Charsets.UTF_8) }.getOrNull() ?: return null

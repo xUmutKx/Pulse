@@ -308,7 +308,7 @@ fun MaterialPlayer(engine: MusicPlayerEngine, library: List<Track>, modifier: Mo
         listOfNotNull(cur, st.queue.getOrNull(i + 1), st.queue.getOrNull(i + 2)).forEach { t ->
             runCatching {
                 com.umutk.pulse.extras.lyrics.Lyrics.forTrack(prefetchCtx, t.name(), t.artistName(), t.album, t.durationSec * 1000L, t.path.takeIf { !it.contains("://") })
-                    ?: com.umutk.pulse.extras.lyrics.Lyrics.forTrack(prefetchCtx, t.name().substringAfter(" - "), "", t.album, t.durationSec * 1000L, t.path.takeIf { !it.contains("://") })
+                    ?: t.name().takeIf { " - " in it }?.let { n -> com.umutk.pulse.extras.lyrics.Lyrics.forTrack(prefetchCtx, n.substringAfter(" - "), n.substringBefore(" - "), t.album, t.durationSec * 1000L, t.path.takeIf { !it.contains("://") }) }
             }
         }
     }
