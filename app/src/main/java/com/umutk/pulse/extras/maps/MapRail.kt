@@ -379,17 +379,20 @@ object IstRail {
         s.addLayer(LineLayer("pulse-rail-glow", "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))),
             PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 5f), Expression.stop(12, 10f), Expression.stop(15, 16f), Expression.stop(18, 24f))),
             PropertyFactory.lineBlur(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 2f), Expression.stop(12, 4f), Expression.stop(15, 7f), Expression.stop(18, 10f))),
-            PropertyFactory.lineOpacity(if (dark) 0.32f else 0.2f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+            PropertyFactory.lineOpacity(if (dark) 0.32f else 0.2f), PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)).apply { setFilter(Expression.neq(Expression.get("k"), "ferry")) })
         s.addLayer(LineLayer("pulse-rail-casing", "pulse-rail").withProperties(PropertyFactory.lineColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.lineWidth(wc),
-            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineOpacity(0.9f)))
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND), PropertyFactory.lineOpacity(0.9f)).apply { setFilter(Expression.neq(Expression.get("k"), "ferry")) })
+        // the boats' ways stay faint (there are many of them over the sea); they are still there to be tapped
         s.addLayer(LineLayer(LINE_LAYER, "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
+            PropertyFactory.lineOpacity(Expression.match(Expression.get("k"), Expression.literal(1f), Expression.stop("ferry", 0f))),
             PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
         // the metrobüs runs on the road: drawn dashed over its own colour, so it reads apart from the metro
         s.addLayer(LineLayer("pulse-rail-bus", "pulse-rail").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0.45f), Expression.stop(12, 0.9f), Expression.stop(15, 1.6f), Expression.stop(18, 2.5f))),
             PropertyFactory.lineDasharray(arrayOf(2f, 2f)), PropertyFactory.lineOpacity(0.8f)).apply { setFilter(Expression.eq(Expression.get("k"), "metrobus")) })
         // a ferry's way at sea: dashes with the water between them
-        s.addLayer(LineLayer("pulse-rail-sea", "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(w),
-            PropertyFactory.lineDasharray(arrayOf(2.2f, 1.6f)), PropertyFactory.lineOpacity(0.9f)).apply { setFilter(Expression.eq(Expression.get("k"), "ferry")) })
+        s.addLayer(LineLayer("pulse-rail-sea", "pulse-rail").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))),
+            PropertyFactory.lineWidth(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0.6f), Expression.stop(12, 1.1f), Expression.stop(15, 2f), Expression.stop(18, 3f))),
+            PropertyFactory.lineDasharray(arrayOf(2.2f, 2.4f)), PropertyFactory.lineOpacity(0.4f)).apply { setFilter(Expression.eq(Expression.get("k"), "ferry")) })
         // the line's name along it now and then (M4, T1, B1): white letters on its own colour
         s.addLayer(SymbolLayer("pulse-rail-ref", "pulse-rail").withProperties(PropertyFactory.textField(Expression.get("r")),
             PropertyFactory.symbolPlacement(Property.SYMBOL_PLACEMENT_LINE), PropertyFactory.symbolSpacing(320f), PropertyFactory.textFont(arrayOf("Noto Sans Bold")),

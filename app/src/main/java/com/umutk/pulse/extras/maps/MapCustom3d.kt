@@ -84,7 +84,8 @@ object MapCustom3d {
             val people = Map3d.of("person") + Map3d.stockOf("person")
             val cars = Map3d.of("car") + Map3d.stockOf("car")
             val budget = if (small) 4000 else 13000
-            if (Map3d.enabled["car"] != false) c.parked(roads.filter { kotlin.math.hypot(it[0], it[1]) < 420 }, cars, (Map3d.density["car"] ?: 45) * 6 / 10, if (small) 24 else 70, if (small) 4 else 14)
+            // parked cars are rare; street trees stand in most of the other places
+            c.parked(roads.filter { kotlin.math.hypot(it[0], it[1]) < 420 }, cars, if (Map3d.enabled["car"] != false) (Map3d.density["car"] ?: 45) * 6 / 100 else 0, if (small) 3 else 8, if (small) 2 else 6, if (small) 110 else 320)
             c.bigRoofs(people, cars, budget / 3)
             c.place(Map3d.stock, { Map3d.of(it) }, { Map3d.density[it] ?: 85 }, roads, budget)
             c.plain(WALL_COLOURS, WALL_FRONTS)

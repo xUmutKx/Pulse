@@ -522,7 +522,7 @@ fun LineBadge(short: String, kind: String, modifier: Modifier = Modifier, color:
  * İzmir white. [here] is the city of the place being looked at (set from the person's place or the map), used by the line badges.
  */
 object CityBus {
-    const val TEK_BLUE = "#1F6FD6"
+    const val TEK_BLUE = "#0FB5B8"
     var here: String? by androidx.compose.runtime.mutableStateOf(null)
     fun bodyAt(lat: Double, lon: Double): String? = when {
         lat in 40.80..41.60 && lon in 28.05..29.95 -> "#F5C518"      // İstanbul

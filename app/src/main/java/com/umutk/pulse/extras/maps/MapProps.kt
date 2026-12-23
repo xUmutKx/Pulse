@@ -171,7 +171,7 @@ object MapProps {
             shut(b, h, c)
         }
         fun tree(lon: Double, lat: Double, seed: Int) {
-            if (!greens || trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || built(lon, lat, 1.8) || !fresh(lon, lat)) return
+            if (trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || built(lon, lat, 1.8) || !fresh(lon, lat)) return
             trees++
             val big = 1.0 + (seed and 3) * 0.18
             val crown = listOf("#2F6B34", "#3B7A3A", "#285E2E", "#4C8A3F")[seed and 3].let { if (night) "#1C3A20" else it }
@@ -201,7 +201,7 @@ object MapProps {
         lastWalks = walks
 
         for (f in roads) {
-            if (lamps >= MAX_LAMPS && (!greens || trees >= MAX_TREES)) break
+            if (lamps >= MAX_LAMPS && trees >= MAX_TREES) break
             val cls = f.cls
             if (cls !in lampRoads || f.brunnel == "tunnel" || f.brunnel == "bridge") continue
             val half = when (cls) { "primary" -> 9.0; "secondary" -> 8.0; "tertiary" -> 6.5; else -> 5.0 }

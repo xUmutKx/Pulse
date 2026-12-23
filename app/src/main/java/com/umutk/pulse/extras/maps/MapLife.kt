@@ -21,7 +21,7 @@ object MapLife {
     private const val SRC = "pulse-life"
     private const val EMPTY = """{"type":"FeatureCollection","features":[]}"""
     private const val MAX_FISH = 28
-    private const val MAX_CARS = 14
+    private const val MAX_CARS = 3
 
     private class Fish(var lon: Double, var lat: Double, var dir: Double, val speed: Double, val size: Double, val kind: Int, val wet: Wet)
     private class Bird(val cx: Double, val cy: Double, val r: Double, var a: Double, val w: Double, val alt: Double, val size: Double, val kind: Int, val phase: Double)

@@ -1155,15 +1155,20 @@ private fun MapsHubBody(back: () -> Unit) {
                         tf.forEach { f -> androidx.compose.runtime.key(f.src + "|" + f.key) {
                             val k = f.src + "|" + f.key
                             val drag = dragFav == k
+                            val extra = ExtraLines.colour(f)
+                            val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
                             Box(Modifier.onSizeChanged { favW[k] = it.width }.zIndex(if (drag) 1f else 0f)
                                 .graphicsLayer { translationX = if (drag) favDx else 0f; scaleX = if (drag) 1.1f else 1f; scaleY = if (drag) 1.1f else 1f }
                                 .clip(shape).background(glass)
+                                .then(if (extra != null) Modifier.border(2.dp, Color(android.graphics.Color.parseColor(extra)), shape) else Modifier)
                                 .pointerInput(k) {
+                                    // held and let go where it was: the line is also drawn (or taken off) beside the open one
+                                    var moved = 0f
                                     // held and dragged sideways: the line moves along the row; the order is kept
                                     detectDragGesturesAfterLongPress(
-                                        onDragStart = { dragFav = k; favDx = 0f },
+                                        onDragStart = { dragFav = k; favDx = 0f; moved = 0f; haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress) },
                                         onDrag = { ch, d ->
-                                            ch.consume(); favDx += d.x
+                                            ch.consume(); favDx += d.x; moved += kotlin.math.abs(d.x)
                                             val i = tf.indexOfFirst { it.src + "|" + it.key == k }
                                             val nb = (if (favDx > 0) tf.getOrNull(i + 1) else tf.getOrNull(i - 1)) ?: return@detectDragGesturesAfterLongPress
                                             val w = (favW[nb.src + "|" + nb.key] ?: 0).toFloat()
@@ -1173,11 +1178,11 @@ private fun MapsHubBody(back: () -> Unit) {
                                                 favDx -= if (favDx > 0) w + 6 * favDens else -(w + 6 * favDens)
                                             }
                                         },
-                                        onDragEnd = { dragFav = null; favDx = 0f; TransitFavs.reorder(ctx, tf) },
+                                        onDragEnd = { dragFav = null; favDx = 0f; if (moved < 12 * favDens) ExtraLines.toggle(f) else TransitFavs.reorder(ctx, tf) },
                                         onDragCancel = { dragFav = null; favDx = 0f; TransitFavs.reorder(ctx, tf) })
                                 }
-                                .clickable { TransitFavs.pending = f; showBus = false; scope.launch { delay(50); showBus = true } }
-                                .padding(horizontal = 6.dp, vertical = 5.dp)) { LineBadge(f.short, f.kind, tekirdag = f.src == "t") }
+                                .clickable { if (dragFav != k) { TransitFavs.pending = f; showBus = false; scope.launch { delay(50); showBus = true } } }
+                                .padding(horizontal = 6.dp, vertical = 5.dp)) { LineBadge(f.short, f.kind, color = extra.orEmpty(), tekirdag = f.src == "t") }
                         } }
                     }
                 }
@@ -1189,6 +1194,8 @@ private fun MapsHubBody(back: () -> Unit) {
             }
         }
         }
+
+        ExtraLines.Effects(style) { map?.cameraPosition?.target?.let { it.latitude to it.longitude } }
 
         // right: layers, 3D, north, my location
         Column(Modifier.align(Alignment.CenterEnd).padding(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.End) {

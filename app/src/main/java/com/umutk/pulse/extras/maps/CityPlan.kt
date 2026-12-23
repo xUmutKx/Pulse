@@ -575,32 +575,47 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         box(-1.75, 1.75, -.93, .93, .02, .5, day(0x1B1D1F)); box(-2.2, 2.2, -.9, .9, .3, .85, paint); box(-1.6, .9, -.78, .78, .85, top - .08, day(0x2F4350)); box(-1.4, .55, -.72, .72, top - .08, top, paint)
     }
 
-    /** Parked cars along the small streets ([roads]: x, y, x, y, the pavement's distance), [share] in a hundred of the places, the nearest [near] in full. */
-    fun parked(roads: List<DoubleArray>, models: List<Map3d.Model>, share: Int, most: Int, near: Int) {
-        if (models.isEmpty() || share <= 0) return
+    /** A street tree: a trunk and a two-step crown. */
+    private fun streetTree(x: Double, y: Double, h: Int) {
+        val big = .9 + (h / 7 % 4) * .15
+        round(x, y, .3, 0.0, 2.2 * big, day(0x6B4A2E), 6)
+        round(x, y, 1.9 * big, 1.9 * big, 5.2 * big, day(intArrayOf(0x2F6B34, 0x3B7A3A, 0x285E2E, 0x4C8A3F)[h / 3 % 4]), 8)
+        round(x, y, 1.15 * big, 5.2 * big, 6.6 * big, day(0x4C8F42), 8)
+    }
+
+    /**
+     * The small streets ([roads]: x, y, x, y, the pavement's distance): a parked car only now and then ([share] in a hundred of the places,
+     * the nearest [near] in full), and street trees in many of the other places, the nearest [trees] of them.
+     */
+    fun parked(roads: List<DoubleArray>, models: List<Map3d.Model>, share: Int, most: Int, near: Int, trees: Int) {
         class Spot(val x: Double, val y: Double, val dir: Double, val h: Int)
-        val spots = ArrayList<Spot>(); val seen = HashSet<Long>()
+        val spots = ArrayList<Spot>(); val greens = ArrayList<Spot>(); val seen = HashSet<Long>()
+        val cars = if (models.isEmpty()) 0 else share
         for (r in roads) {
             val off = r[4]; if (off < 3.5 || off > 7) continue   // not on the main roads
             val dx = r[2] - r[0]; val dy = r[3] - r[1]; val l = hypot(dx, dy); if (l < 16) continue
             val a = atan2(dy, dx); var t = 7.0
             while (t < l - 7) {
                 for (side in listOf(-1, 1)) {
-                    val x = r[0] + dx / l * t - dy / l * (off - 1.25) * side; val y = r[1] + dy / l * t + dx / l * (off - 1.25) * side
+                    var x = r[0] + dx / l * t - dy / l * (off - 1.25) * side; var y = r[1] + dy / l * t + dx / l * (off - 1.25) * side
                     val h = mix((lonOf(x) * 3e4).toInt(), (latOf(y) * 3e4).toInt())
-                    if (h % 100 >= share || at(x, y) != null || at(x + 1.5, y) != null || at(x - 1.5, y) != null || at(x, y + 1.5) != null || at(x, y - 1.5) != null) continue
+                    val isCar = h % 100 < cars
+                    if (!isCar) { x = r[0] + dx / l * t - dy / l * (off + .3) * side; y = r[1] + dy / l * t + dx / l * (off + .3) * side }
+                    if (!isCar && h % 100 >= cars + 65 || at(x, y) != null || at(x + 1.5, y) != null || at(x - 1.5, y) != null || at(x, y + 1.5) != null || at(x, y - 1.5) != null) continue
                     // none on a crossing street or on another car
                     if (roads.any { o -> o !== r && abs(o[0] - x) < 80 && abs(o[1] - y) < 80 && away(x, y, o) < 3.4 }) continue
                     var ok = true; for (i in -1..1) for (j in -1..1) if (((floor(x / 3).toLong() + i shl 32) xor (floor(y / 3).toLong() + j and 0xffffffffL)) in seen) ok = false
                     if (!ok) continue
                     seen += (floor(x / 3).toLong() shl 32) xor (floor(y / 3).toLong() and 0xffffffffL)
-                    spots += Spot(x, y, if (side < 0) a else a + PI, h)
+                    (if (isCar) spots else greens) += Spot(x, y, if (side < 0) a else a + PI, h)
                 }
                 t += 6.4
             }
         }
         spots.sortBy { hypot(it.x, it.y) }
         for ((i, p) in spots.withIndex()) { if (i >= most) break; car(p.x, p.y, p.dir, 0.0, models[p.h / 100 % models.size], i < near) }
+        greens.sortBy { hypot(it.x, it.y) }
+        for ((i, p) in greens.withIndex()) { if (i >= trees) break; streetTree(p.x, p.y, p.h) }
     }
 
     // ---------------------------------------------------------------- writing it down
