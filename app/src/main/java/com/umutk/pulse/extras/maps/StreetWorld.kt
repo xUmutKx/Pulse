@@ -32,6 +32,7 @@ internal class SWalls {
 }
 
 internal class SBuilding(val p: FloatArray, val kind: String, val name: String, val height: Float, val levels: Int, val seed: Int, val tags: Map<String, String>) {
+    /** A shopping centre's boards: number among the signs, what is sold, how much of its cell the text takes. */ var boards: List<FloatArray> = emptyList()
     var x0 = 1e9f; var y0 = 1e9f; var x1 = -1e9f; var y1 = -1e9f; var mx = 0f; var my = 0f; val area: Float
     init { var s = 0f; val n = p.size / 2; for (i in 0 until n) { val j = (i + 1) % n; val x = p[i * 2]; val y = p[i * 2 + 1]; s += x * p[j * 2 + 1] - p[j * 2] * y; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); mx += x / n; my += y / n }; area = abs(s) / 2 }
     fun has(x: Float, y: Float): Boolean { if (x < x0 || x > x1 || y < y0 || y > y1) return false; var r = false; val n = p.size / 2; var j = n - 1
@@ -81,7 +82,7 @@ internal object StreetWorld {
     }
     fun kindName(k: String) = when (k) {
         "restaurant" -> tr("Restaurant", "Restoran"); "cafe" -> tr("Café", "Kafe"); "pharmacy" -> tr("Pharmacy", "Eczane"); "hotel" -> tr("Hotel", "Otel"); "hospital" -> tr("Hospital", "Hastane"); "market" -> tr("Market", "Market")
-        "school" -> tr("School", "Okul"); "mosque" -> tr("Mosque", "Cami"); "church" -> tr("Church", "Kilise"); "shop" -> tr("Shop", "Dükkan"); "office" -> tr("Office", "Ofis"); else -> tr("Home", "Ev")
+        "school" -> tr("School", "Okul"); "mosque" -> tr("Mosque", "Cami"); "church" -> tr("Church", "Kilise"); "shop" -> tr("Shop", "Dükkan"); "office" -> tr("Office", "Ofis"); "mall" -> tr("Shopping centre", "AVM"); else -> tr("Home", "Ev")
     }
     /** The board over a shop: the colours people know the big names by, else quiet ones by its kind. */
     private fun board(name: String, kind: String, seed: Int): SSign {
@@ -380,12 +381,16 @@ internal object StreetWorld {
             val width = when (kind) { "market" -> 11f; "restaurant" -> 7.5f; "cafe" -> 6.5f; "pharmacy" -> 5f; "hotel" -> 4f; else -> 5f } * (if (b.kind == "mall") 1.5f else 1f)
             for (i in order.take(4)) { val w = ws[i]; val l = hypot(w[2] - w[0], w[3] - w[1]).coerceAtLeast(.1f); if (street(w) > 500) continue; val s = ((x - w[0]) * (w[2] - w[0]) + (y - w[1]) * (w[3] - w[1])) / l; if (put(b, i, s, width, kind, q.s("name")) || put(b, i, s, 3.6f, kind, q.s("name"))) break } }
         for (b in buildings) { if (b.height < 2.5f || b.kind == "roof") continue; val ws = wallsOf(b); val order = ws.indices.sortedBy { street(ws[it]) }; val shop = b.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy", "mall")
-            if (shop && b.name.isBlank() && doors.any { it.b === b }) continue
+            if (shop && b.kind != "mall" && b.name.isBlank() && doors.any { it.b === b }) continue
             for (i in order.take(3)) { val w = ws[i]; val l = hypot(w[2] - w[0], w[3] - w[1]); if (put(b, i, l / 2, if (shop) min(l * .7f, 9f) else 1.7f, if (b.kind == "mall") "shop" else b.kind, b.name)) break } }
         // the ground floors of the students' streets are shops from end to end, also where the map has no name for them
         for (b in buildings) if (b.kind == "home" && b.area in 90f..1500f && StreetPlace.busy(b.mx, b.my, lat0, lon0)) { val ws = wallsOf(b); val i = ws.indices.minByOrNull { street(ws[it]) } ?: continue; if (street(ws[i]) > 16f) continue; val l = hypot(ws[i][2] - ws[i][0], ws[i][3] - ws[i][1]); val n = (l / 6.2f).toInt().coerceIn(1, 4); for (k in 0 until n) { val (kd, nm) = StreetPlace.shop(mix(b.seed, k)); put(b, i, l * (k + .5f) / n, min(5.8f, l / n - .3f), kd, nm) } }
         // the boards, the nearest first; what is left over names the streets
         doors.filter { it.name.isNotBlank() || it.kind != "home" }.sortedBy { hypot(it.x - cx, it.y - cy) }.take(92).forEach { it.sign = signs.size; signs += if (it.b.kind == "mall" && it.name == it.b.name) SSign(it.name, 0x8F959B, 0xC8201E) else board(it.name, it.kind, it.seed) }
+        // the shops within the shopping centre at hand: those the map names, then others by what they sell
+        buildings.filter { b -> b.kind == "mall" && doors.any { it.b === b } }.minByOrNull { hypot(it.mx - cx, it.my - cy) }?.let { b -> val l = ArrayList<Pair<SSign, Int>>(); if (b.name.isNotBlank()) l += SSign(b.name, 0xF4F2EC, 0xB0202A) to StreetMall.NAME
+            for (q in spots) if (l.size < 12 && q.s("name").isNotBlank() && b.has(q.p[0], q.p[1])) l += board(q.s("name"), kindOf(q.t), q.n) to StreetMall.kind(kindOf(q.t)); for (g in StreetMall.boards(lat0 in 35.8..42.2 && lon0 in 25.6..45.0)) if (l.size < 24) l += g
+            b.boards = l.filter { signs.size < SIGNS - 12 }.mapNotNull { (g, k) -> if (signs.size >= SIGNS - 12) null else { val id = signs.size; signs += g; floatArrayOf(id.toFloat(), k.toFloat(), g.part) } } }
         val mine = doors.groupBy { it.b }; fun top(b: SBuilding, h: (Float, Float) -> Float): Float { var t = -1e9f; for (i in 0 until b.p.size / 2) t = max(t, h(b.p[i * 2], b.p[i * 2 + 1])); return t }
         for (b in buildings) { val m = tall(b.mx, b.my); val e = cell(4, b.mx, b.my); val f0 = m.n; val f1 = e.n; if (b.kind == "glass") { val q = longest(b); StreetProps(m, walls).greenhouse(q[0], q[1], q[2], q[3], q[4]) } else raise(b, m, mine[b] ?: emptyList(), walls, ::free, close(b.mx, b.my, 225f), sea, e); val t = top(b, hills::at); StreetGround.level(m, f0, hills, t); StreetGround.level(e, f1, hills, t) }
         for (b in buildings) if (b.kind != "roof" && b.area > 30f) for (w in wallsOf(b)) { val l = hypot(w[2] - w[0], w[3] - w[1]); if (l < 1.5f) continue; val nx = (w[3] - w[1]) / l; val ny = -(w[2] - w[0]) / l; val o = if (b.kind == "mall") 9f else 3.2f; if (!free(w[0] + (w[2] - w[0]) / 2 + nx * 1.5f, w[1] + (w[3] - w[1]) / 2 + ny * 1.5f)) continue
@@ -584,7 +589,7 @@ internal object StreetWorld {
     private fun bench(m: SMesh, w: SWalls, x: Float, y: Float, ux: Float, uy: Float) = StreetProps(m, w).bench(x, y, ux, uy)
     private fun lamp(m: SMesh, pools: SMesh, x: Float, y: Float, nx: Float, ny: Float, tall: Boolean) { val h = if (tall) 7.2f else 4.6f; val r = if (tall) 1.6f else .9f; m.limb(x, y, 0f, x, y, h, .09f, .09f, .05f, .05f, 7, 0x9AA0A5, K.FLAT, false); m.limb(x, y, h - .05f, x - nx * r, y - ny * r, h + .25f, .05f, .05f, .035f, .035f, 5, 0x9AA0A5, K.FLAT, false); m.block(x - nx * r, y - ny * r, nx, ny, .6f, .2f, h + .2f, h + .28f, 0x7D8388); m.block(x - nx * r, y - ny * r, nx, ny, .46f, .15f, h + .17f, h + .2f, 0xFFF1C9, K.GLOW)
         val q = if (tall) 8f else 5.5f; val px = x - nx * r; val py = y - ny * r; pools.flat(px - q, py - q, px + q, py + q, 0f, 0xFFD08A, K.POOL) }
-    private fun sign(m: SMesh, x: Float, y: Float, nx: Float, ny: Float, half: Float, z: Float, h: Float, id: Int, part: Float = 1f) { val rx = -ny * half; val ry = nx * half; val u = (id % 4) / 4f + (1 - part) / 8; val v = (id / 4) / 32f; m.wall(x - rx, y - ry, x + rx, y + ry, z, z + h, 0xFFFFFF, K.SIGN, u + .001f, u + .25f * part - .001f, v + .0303f, v + .001f) }
+    fun sign(m: SMesh, x: Float, y: Float, nx: Float, ny: Float, half: Float, z: Float, h: Float, id: Int, part: Float = 1f) { val rx = -ny * half; val ry = nx * half; val u = (id % 4) / 4f + (1 - part) / 8; val v = (id / 4) / 32f; m.wall(x - rx, y - ry, x + rx, y + ry, z, z + h, 0xFFFFFF, K.SIGN, u + .001f, u + .25f * part - .001f, v + .0303f, v + .001f) }
     private fun fuel(m: SMesh, w: SWalls, pools: SMesh, x: Float, y: Float, q: FloatArray?, name: String, signs: ArrayList<SSign>) { val ux = q?.get(2) ?: 1f; val uy = q?.get(3) ?: 0f; val b = board(name, "shop", 2); val c = b.bg
         m.block(x, y, ux, uy, 15f, 9f, 4.9f, 5.7f, 0xF3F3F0); m.block(x, y, ux, uy, 15.08f, 9.08f, 5.05f, 5.4f, c); for (a in floatArrayOf(-4.2f, 4.2f)) { val px = x + ux * a; val py = y + uy * a; m.block(px, py, ux, uy, .4f, .4f, 0f, 4.9f, 0xE4E4E0); m.block(px, py, ux, uy, 1.1f, 4.4f, 0f, .16f, 0xC9C5BA); w.block(px, py, ux, uy, 1.1f, 4.4f)
             for (e in floatArrayOf(-1.4f, 1.4f)) { val gx = px - uy * e; val gy = py + ux * e; m.block(gx, gy, ux, uy, .55f, .85f, .16f, 1.9f, c); m.block(gx, gy, ux, uy, .57f, .5f, 1.15f, 1.6f, 0xCFE6D8, K.GLOW) }; m.block(px, py, ux, uy, 1f, 1f, 4.84f, 4.9f, 0xFFFFFF, K.GLOW); pools.flat(px - 6, py - 6, px + 6, py + 6, 0f, 0xFFF2D8, K.POOL) }

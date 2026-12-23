@@ -11,7 +11,8 @@ import kotlin.math.sin
 internal class SSpot(val x: Float, val y: Float, val head: Float, val pose: Int = 0, val z: Float = 0f)
 /** Who lives or works there and where they go. [who] 0-7 is a person, 20 a cat, 21 a dog. */
 internal class SActor(val who: Int, val tint: Int, val tint2: Int, val spots: List<SSpot>, val size: Float = 1f) { var at = 0; var x = spots[0].x; var y = spots[0].y; var head = spots[0].head; var pose = spots[0].pose; var z = spots[0].z; var phase = 0f; var wait = 2f; var walking = false; var stuck = 0f }
-internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor>, val w: Float, val d: Float, val floor: Int, val floors: Int, val event: Int, val panes: FloatArray, /** Where along the front wall the lift stands. */ val lx: Float)
+internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor>, val w: Float, val d: Float, val floor: Int, val floors: Int, val event: Int, val panes: FloatArray, /** Where along the front wall the lift stands. */ val lx: Float, /** How high one sees inside. */ val high: Float = StreetRooms.HIGH,
+    /** Moving stairs: where they stand along x, from which y to which, from which height to which. */ val rides: List<FloatArray> = emptyList(), val storey: Float = 0f)
 
 /** The insides: every door opens into a room of its own, the same one each time, with whoever is there at that hour. */
 internal object StreetRooms {
@@ -22,6 +23,7 @@ internal object StreetRooms {
 
     /** [night] from 0 to 1, [luck] a number below 1000 drawn anew for every visit. */
     fun make(door: SDoor, floor: Int, night: Float, luck: Int): SRoom {
+        if (door.b.kind == "mall" && (door.name.isBlank() || door.name == door.b.name)) return StreetMall.make(door, floor, night, luck)
         val b = door.b; val kind = if (floor > 0 && door.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") && b.levels > 2) "home" else door.kind; val home = kind == "home"
         val side = kotlin.math.sqrt(b.area.coerceAtLeast(20f)); val s = mix(door.seed, floor * 31 + 7); fun r(n: Int, of: Int) = mix(s, n) % of
         val w = when (kind) { "home" -> min(side * .9f, 9.5f + r(90, 20) / 10f); "mosque", "church" -> side * .95f; "market" -> max(door.w, side * .6f); "restaurant", "cafe", "shop", "pharmacy" -> max(door.w * 1.15f, 6.5f + r(90, 15) / 10f); else -> side * .8f }.coerceIn(7.5f, 22f)
