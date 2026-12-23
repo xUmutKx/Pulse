@@ -40,7 +40,7 @@ internal class SBuilding(val p: FloatArray, val kind: String, val name: String, 
         return r }
 }
 /** A door one can go in by: a building's own, or one of the shops in it. */
-internal class SDoor(val b: SBuilding, val kind: String, val name: String, val wall: Int, val at: Float, val w: Float, val x: Float, val y: Float, val nx: Float, val ny: Float) { var sign = -1; val seed get() = StreetShapes.mix(b.seed, (at * 10).toInt() + wall * 97) }
+internal class SDoor(val b: SBuilding, val kind: String, val name: String, val wall: Int, val at: Float, val w: Float, val x: Float, val y: Float, val nx: Float, val ny: Float) { var sign = -1; /** What is sold there, when the map says it. */ var trade = ""; val seed get() = StreetShapes.mix(b.seed, (at * 10).toInt() + wall * 97) }
 internal class SRoad(val p: FloatArray, val w: Float, val cars: Boolean, val walk: Boolean, val oneway: Boolean, val stone: Boolean, val rank: Int, val name: String, val id: Int = 0)
 internal class SParked(val type: Int, val tint: Int, val x: Float, val y: Float, val head: Float)
 internal class SSign(val text: String, val bg: Int, val fg: Int, /** The sign of its trade. */ val icon: String = "", /** A name people know, drawn in its own plain colours. */ val known: Boolean = false) { /** How much of its 8:1 cell the text needs. */ val part: Float get() = ((text.length * 25f + 40f + (if (icon.isBlank()) 0f else 56f)) / 512f).coerceIn(.3f, 1f) }
