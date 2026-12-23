@@ -227,7 +227,9 @@ Marko Paşa Yalısı|41.176777|29.087967|285|19|13|3|0|CFCCC2"""
     /** The few colours the table gives to many houses, and what the shore's old houses are really painted in: never like the last ones along the water. */
     private val COMMON = setOf("F3F0E7", "F0EBDD", "DDBB8E", "EFE4C6", "B4C8D3", "E4B6A6", "CFCCC2", "F1EFE9", "B9C8A6", "8E3B2E", "A9402F", "E9CE84", "7C5638")
     private val PAINT = intArrayOf(0xF1EDE2, 0x9C4636, 0xE3CFA6, 0xDDAE9E, 0xF3EFE8, 0xA9BECB, 0xC9A074, 0xEDE4CC, 0x8A6A4E, 0xB7C2A6, 0xE9E3D6, 0x7E3A30, 0xE2C98E, 0xCFC9BD, 0xD9C3B4, 0x8FA6B2, 0xEFE8DA, 0xC98E72, 0x9DAA94, 0xF0E7D0, 0xB05A48, 0xD8D2C6, 0x6E5444, 0xE8D2C4, 0xC7B08C)
-    private fun paint(s: Int, last: List<Int>): Int { fun apart(a: Int, b: Int) = abs((a shr 16 and 255) - (b shr 16 and 255)) + abs((a shr 8 and 255) - (b shr 8 and 255)) + abs((a and 255) - (b and 255)); fun near(c: Int) = last.minOfOrNull { apart(c, it) } ?: 999
+    private fun paint(s: Int, last: List<Int>): Int {
+        fun apart(a: Int, b: Int) = abs((a shr 16 and 255) - (b shr 16 and 255)) + abs((a shr 8 and 255) - (b shr 8 and 255)) + abs((a and 255) - (b and 255))
+        fun near(c: Int) = last.minOfOrNull { apart(c, it) } ?: 999
         val from = abs(s / 11) % PAINT.size; for (i in 0 until PAINT.size) { val c = PAINT[(from + i * 7) % PAINT.size]; if (near(c) > 64) return c }; return PAINT.maxBy { near(it) } }
     val all: List<SFamed> by lazy { val last = ArrayDeque<Int>(); TABLE.trim().lines().map { l -> val q = l.split('|'); val w = q[4].toFloat(); val d = q[5].toFloat(); val s = q[0].hashCode()
         val c = if (q[8] in COMMON) paint(s, last) else q[8].toInt(16); last.addLast(c); if (last.size > 4) last.removeFirst()

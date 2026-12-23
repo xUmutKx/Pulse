@@ -34,9 +34,10 @@ internal class StreetSet(private val sp: android.content.SharedPreferences) {
     @Volatile var hour = sp.getFloat("sg_hour", -1f); @Volatile var sky = sp.getInt("sg_sky", -1); @Volatile var first = sp.getBoolean("sg_first", false); @Volatile var crowd = sp.getFloat("sg_crowd", 1f)
     /** 0 by itself, 1 light, 2 full. */
     @Volatile var quality = sp.getInt("sg_quality", 0); @Volatile var who = sp.getInt("sg_who", 0)
+    /** The picture of an old game. */ @Volatile var old = sp.getBoolean("sg_old", false)
     /** How far one sees, in metres; the weather can bring it nearer. */
     @Volatile var far = sp.getFloat("sg_far", 700f)
-    fun keep() = sp.edit().putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_hour", hour).putInt("sg_sky", sky).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).apply()
+    fun keep() = sp.edit().putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_hour", hour).putInt("sg_sky", sky).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putBoolean("sg_old", old).apply()
 }
 
 /** The street being played: who the player is and where, what moves round them, and the drawing of it all. */
@@ -404,7 +405,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         val fx = sn(a) * ce; val fy = cs(a) * ce; val asp = vw / vh.toFloat(); val fv = if (asp < 1f) set.fov * 1.12f else set.fov * .82f; Matrix.perspectiveM(proj, 0, fv, asp, if (r != null || f && car != null) .06f else .13f, 14000f); Matrix.setLookAtM(view, 0, 0f, 0f, 0f, fx, fy, se, 0f, 0f, 1f); Matrix.multiplyMM(m1, 0, proj, 0, view, 0); Matrix.invertM(inv, 0, m1, 0); Matrix.setLookAtM(view, 0, eye[0], eye[1], eye[2], eye[0] + fx, eye[1] + fy, eye[2] + se, 0f, 0f, 1f); Matrix.multiplyMM(full, 0, proj, 0, view, 0); cull() }
 
     private fun finish(l: SLight, inside: Boolean) { val p = pp!!; val s = FloatArray(3); if (!inside && l.night < .9f) { val q = FloatArray(4); Matrix.multiplyMV(q, 0, full, 0, floatArrayOf(eye[0] + l.sun[0] * 900, eye[1] + l.sun[1] * 900, eye[2] + l.sun[2] * 900, 1f), 0); if (q[3] > 0f) { s[0] = q[0] / q[3] * .5f + .5f; s[1] = q[1] / q[3] * .5f + .5f; s[2] = ((1.3f - max(abs(s[0] - .5f), abs(s[1] - .5f))) / .5f).coerceIn(0f, 1f) } }
-        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glUseProgram(p.id); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, picTex); glUniform1i(p["uTex"], 0); glUniform2f(p["uPx"], 1f / picW, 1f / picH); glUniform3fv(p["uSunAt"], 1, s, 0); glUniform3fv(p["uSunC"], 1, l.sunC, 0); glUniform1f(p["uFade"], fade); triangle() }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glDisable(GL_DEPTH_TEST); glDisable(GL_BLEND); glUseProgram(p.id); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, picTex); glUniform1i(p["uTex"], 0); glUniform2f(p["uPx"], 1f / picW, 1f / picH); glUniform3fv(p["uSunAt"], 1, s, 0); glUniform3fv(p["uSunC"], 1, l.sunC, 0); glUniform1f(p["uFade"], fade); glUniform1f(p["uOld"], if (set.old) 1f else 0f); triangle() }
 
     /** Keeps the picture moving: fewer dots when the phone falls behind, more again when it has room. */
     private fun pace(dt: Float) { if (set.quality == 2) { scale = 1f; thrift = 0; return }; if (dt > .2f || stage.isNotEmpty()) return; spent += dt; frames++; if (spent < 1.2f) return; val a = spent / frames; spent = 0f; frames = 0; if (a > .026f && scale <= .62f && thrift < 2) { thrift++; calm = 0 } else if (a < .0175f && scale >= .85f && thrift > 0) { if (++calm > 6) { thrift--; calm = 0 } } else if (a > .0235f && scale > .5f) { ceil = max(.55f, scale - .05f); scale = max(.5f, scale - .1f); calm = 0 } else if (a < .0185f) { calm++; if (calm > 4 && scale + .05f <= ceil) { scale += .05f; calm = 0 } } else calm = 0; if (set.quality == 1) scale = min(scale, .7f) }

@@ -146,7 +146,7 @@ void main(){
       if(win<2.5&&id.y>0.5&&acc>0.5&&f.x>b.x-0.13&&f.x<b.z+0.13&&(door||mod(id.x,2.0)<0.5)) c=pan;
       float stain=vn(vec2(vT.x*1.1,vT.y*2.3))*0.5+vn(vec2(vT.x*7.0,vT.y*0.7))*0.5; float mt=mod(floor(st/64.0),4.0); if(k==2.0&&mt>0.5){ vec2 wp=vec2(vT.x*2.95,vT.y*3.05);
         if(mt<1.5){ vec2 bq=vec2(wp.x*4.2,wp.y*12.5); bq.x+=mod(floor(bq.y),2.0)*0.5; vec2 bf=fract(bq); c*=vec3(0.80,0.58,0.49)*(0.74+0.42*h1(floor(bq))); if(bf.y<0.14||bf.x<0.05) c=mix(c,vec3(0.74,0.71,0.66),0.75*fine); }
-        else if(mt<2.5){ vec2 bq=vec2(wp.x*1.05,wp.y*2.1); bq.x+=mod(floor(bq.y),2.0)*0.5; vec2 bf=abs(fract(bq)-0.5); c*=0.86+0.22*h1(floor(bq)); c*=1.0-0.36*smoothstep(0.468,0.5,max(bf.x*1.0,bf.y))*clamp(1.0-d/80.0,0.0,1.0); }
+        else if(mt<2.5){ vec2 bq=vec2(wp.x*1.05,wp.y*2.1); bq.x+=mod(floor(bq.y),2.0)*0.5; vec2 bf=abs(fract(bq)-0.5); c*=0.92+0.13*h1(floor(bq)); c*=1.0-0.30*smoothstep(0.468,0.5,max(bf.x*1.0,bf.y))*clamp(1.0-d/80.0,0.0,1.0); }
         else { float bd=wp.y*5.4; float jt=smoothstep(0.80,1.0,fract(bd)); vec2 pl=vec2(floor(bd),floor(wp.x/2.4+0.37*floor(bd))); c*=0.86+0.24*h1(pl); c*=0.90+0.20*nz(vec2(wp.x*0.11,wp.y*1.9)).r; c*=1.0-0.42*jt*clamp(1.3-d/70.0,0.0,1.0); } }
       c*=0.95+0.08*stain; c=aged(c,vT.xy*vec2(2.95,3.05),vP.z-vG);
       // rain runs off the sills
@@ -228,7 +228,7 @@ void main(){
   else if(k==14.0){ vec2 q=g*0.35; float t=uTime*0.55; float e=0.12; float a=vn(q+t*0.7)+0.5*vn(q*2.3-t)+0.25*vn(q*5.1+t*1.6); float ax=vn(q+vec2(e,0.0)+t*0.7)+0.5*vn((q+vec2(e,0.0))*2.3-t)+0.25*vn((q+vec2(e,0.0))*5.1+t*1.6); float ay=vn(q+vec2(0.0,e)+t*0.7)+0.5*vn((q+vec2(0.0,e))*2.3-t)+0.25*vn((q+vec2(0.0,e))*5.1+t*1.6);
     float s=0.9/(1.0+d*0.012); N=normalize(vec3((a-ax)*s,(a-ay)*s,1.0)); vec3 rf=reflect(-V,N); vec3 sk=sky(vec3(rf.xy,abs(rf.z))); float fr=0.04+0.96*pow(1.0-max(0.0,dot(N,V)),5.0); vec3 body=mix(vec3(0.02,0.10,0.15),vec3(0.07,0.27,0.31),0.35+0.4*a*0.5)*(1.0-0.85*uNight); c=mix(body,sk,clamp(fr,0.0,0.92)); c+=uSunC*pow(max(0.0,dot(rf,uSun)),220.0)*1.4; c+=vec3(0.75)*smoothstep(1.32,1.5,a)*0.35*(1.0-uNight)*fine;
     float fg=d/uFog; fg=clamp(1.0-exp(-3.2*fg*fg*fg-0.22*fg),0.0,1.0); gl_FragColor=vec4(film(mix(c,air(vec3(-V.xy,0.0)),fg)),0.0); return; }
-  else if(k==16.0){ vec2 q=vec2(vT.x*0.62,vT.y*1.1); vec2 f=abs(fract(q)-0.5); c*=1.0-0.30*smoothstep(0.485,0.5,max(f.x,f.y))*fine; vec3 rf=reflect(-V,N); c=mix(c,skyc(vec3(rf.xy,abs(rf.z))),0.14); gloss=0.3; }
+  else if(k==16.0){ vec2 q=vec2(vT.x*0.62,vT.y*1.1); vec2 f=abs(fract(q)-0.5); c*=1.0-0.30*smoothstep(0.485,0.5,max(f.x,f.y))*fine; vec3 rf=reflect(-V,N); vec3 sk=skyc(vec3(rf.xy,abs(rf.z))); c=mix(c,mix(vec3(dot(sk,vec3(0.33))),sk,0.45),0.14); gloss=0.3; }
   else if(k==17.0){ float a=fract(vT.x*3.4); float b=fract(vT.y*2.6+0.5*mod(floor(vT.x*3.4),2.0)*0.0); c*=0.62+0.5*sin(a*3.1416); c*=1.0-0.30*smoothstep(0.86,1.0,b); c*=0.86+0.26*h1(floor(vec2(vT.x*3.4,vT.y*2.6))); }
   else if(k==18.0){ float a=vn(vec2(vT.x*2.0,vT.y*26.0+vT.x*0.7)); c*=0.78+0.36*a; c*=1.0-0.25*step(0.965,fract(vT.y*5.5))*fine; gloss=0.12; }
   else if(k==19.0){ vec2 q=vT.xy; vec2 m=abs(q-0.5)*2.0; float e=max(m.x,m.y); vec3 a=c; vec3 b=vec3(0.86,0.76,0.56); vec3 z=c*0.45; float dm=abs(fract(q.x*5.0)-0.5)+abs(fract(q.y*7.0)-0.5); c=mix(a,b,step(dm,0.22)); c=mix(c,z,step(0.22,dm)*step(dm,0.30)); float md=length((q-0.5)*vec2(1.5,2.0)); c=mix(c,z,step(md,0.42)); c=mix(c,b,step(md,0.38)*step(0.33,md)); c=mix(c,a*1.15,step(md,0.33)); if(e>0.78) c=mix(b,z,step(0.5,fract((m.x>m.y?q.y:q.x)*16.0))); if(e>0.93) c=a*0.7; c*=0.88+0.22*h1(floor(q*150.0)); }
@@ -381,15 +381,19 @@ void main(){ vec3 d=normalize(vD); float az=atan(d.x,d.y); float a=0.0; for(int 
     const val POST_VS = "attribute vec2 aQ; varying vec2 vU; void main(){ vU=aQ*0.5+0.5; gl_Position=vec4(aQ,0.0,1.0); }"
     /** The finished picture: smoothed edges, the sun's rays coming past the trees and roofs, a little more colour. */
     const val POST_FS = """
-precision mediump float; varying vec2 vU; uniform sampler2D uTex; uniform vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade;
-void main(){ vec3 m=texture2D(uTex,vU).rgb; vec3 l=vec3(0.299,0.587,0.114);
+precision mediump float; varying highp vec2 vU; uniform sampler2D uTex; uniform highp vec2 uPx; uniform vec3 uSunAt; uniform vec3 uSunC; uniform float uFade; uniform float uOld;
+float b2(vec2 a){ a=floor(a); return fract(a.x*0.5+a.y*a.y*0.75); }
+void main(){
+  // the look of an old game: big dots, few colours with a woven step between them, and a faded, empty-afternoon tone; it leaves out all that follows, so it costs less
+  if(uOld>0.5){ highp vec2 z=uPx*max(1.0,min(1.0/uPx.x,1.0/uPx.y)/264.0); highp vec2 q=floor(vU/z); vec3 o=texture2D(uTex,(q+0.5)*z).rgb; vec2 w=vec2(mod(q.x,4.0),mod(q.y,4.0)); float by=b2(w*0.5)*0.25+b2(w); o=mix(vec3(dot(o,vec3(0.299,0.587,0.114))),o,0.80); o=mix(o,vec3(0.60,0.585,0.47),0.13)*vec3(1.02,1.01,0.95); o=floor(o*20.0+by)/20.0; vec2 e=vU-0.5; gl_FragColor=vec4(o*(1.0-dot(e,e)*0.42)*uFade,1.0); return; }
+  vec3 m=texture2D(uTex,vU).rgb; vec3 l=vec3(0.299,0.587,0.114);
   float a=dot(texture2D(uTex,vU+vec2(-1.0,-1.0)*uPx).rgb,l); float b=dot(texture2D(uTex,vU+vec2(1.0,-1.0)*uPx).rgb,l); float c=dot(texture2D(uTex,vU+vec2(-1.0,1.0)*uPx).rgb,l); float d=dot(texture2D(uTex,vU+vec2(1.0,1.0)*uPx).rgb,l); float e=dot(m,l);
   float lo=min(e,min(min(a,b),min(c,d))); float hi=max(e,max(max(a,b),max(c,d)));
   if(hi-lo>0.06){ vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float q=1.0/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03,0.008)); r=clamp(r*q,-6.0,6.0)*uPx; vec3 s=0.5*(texture2D(uTex,vU-r*0.1667).rgb+texture2D(uTex,vU+r*0.1667).rgb); vec3 t=s*0.5+0.25*(texture2D(uTex,vU-r*0.5).rgb+texture2D(uTex,vU+r*0.5).rgb); float y=dot(t,l); m=(y<lo||y>hi)?s:t; }
   if(uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*s*0.066*uSunAt.z; }
   // what is bright glows a little into what is beside it
   vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105);
-  float g=dot(m,l); m=clamp(mix(vec3(g),m,1.05),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.10); m*=mix(vec3(0.985,1.0,1.02),vec3(1.012,1.002,0.982),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*0.34; gl_FragColor=vec4(m*uFade,1.0); }"""
+  float g=dot(m,l); m=clamp(mix(vec3(g),m,1.13),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.10); m*=mix(vec3(0.985,1.0,1.02),vec3(1.012,1.002,0.982),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*0.34; gl_FragColor=vec4(m*uFade,1.0); }"""
 }
 
 /** Where the sun stands and what light it gives, from the sun's own time of day, the day of the year and the weather. [sun] is where the light comes from (the moon's at night), [sol] the sun itself; [cov]: low cloud, high cloud, how closed, how dark. */
@@ -411,7 +415,7 @@ internal class SLight(val sun: FloatArray, val sunC: FloatArray, val amb: FloatA
             val eh = e.coerceIn(0f, 1f).toDouble(); val air = 1 / (eh + .15 * Math.pow(Math.toDegrees(Math.asin(eh)) + 3.885, -1.253)); val sunC = FloatArray(3) { i -> (floatArrayOf(4.05f, 4.0f, 4.0f)[i] * Math.exp(-doubleArrayOf(.115, .155, .265)[i] * minOf(air, 9.0))).toFloat() * s(-.03f, .07f, e) * (1 - .97f * grey) * (1 - .12f * at.high) }
             var amb = m(m(c(.105, .135, .225), c(.36, .36, .50), s(-.22f, -.01f, e)), c(.52, .66, .92), s(-.01f, .40f, e))
             amb = m(amb, m(c(.10, .115, .16), if (sky == 3) c(1.25, 1.31, 1.40) else if (sky == 5) c(.60, .66, .74) else c(1.22, 1.30, 1.40), day1), .90f * grey)
-            var low = m(m(c(.030, .042, .082), c(.92, .56, .42), s(-.18f, .0f, e)), c(.66, .90, 1.24), s(.03f, .36f, e)); var high = m(m(c(.004, .008, .024), c(.095, .150, .34), s(-.2f, .0f, e)), c(.085, .235, .72), s(.0f, .34f, e))
+            var low = m(m(c(.030, .042, .082), c(.70, .54, .48), s(-.18f, .0f, e)), c(.66, .90, 1.24), s(.03f, .36f, e)); var high = m(m(c(.004, .008, .024), c(.095, .150, .34), s(-.2f, .0f, e)), c(.085, .235, .72), s(.0f, .34f, e))
             low = m(low, m(c(.050, .056, .078), if (sky == 3) c(1.12, 1.17, 1.24) else if (sky == 4) c(1.0, 1.04, 1.09) else if (sky == 5) c(.38, .43, .49) else c(.92, .99, 1.08), day1), .94f * grey); high = m(high, m(c(.020, .025, .042), if (sky == 3) c(.62, .67, .74) else if (sky == 4) c(.90, .94, .99) else if (sky == 5) c(.17, .20, .25) else c(.52, .58, .67), day1), .94f * grey)
             // the eye opens as the light goes
             val eye = Math.pow((5.4 / (sunC[0] * .3 + sunC[1] * .6 + sunC[2] * .1 + 2.2 * amb[1])).coerceIn(1.0, 4.2), .62).toFloat().let { 1f + (it - 1f) * (1f - night) * (1f - .8f * grey) }; for (v in listOf(sunC, amb, low, high)) for (i in 0..2) v[i] *= eye
