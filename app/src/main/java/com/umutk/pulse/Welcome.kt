@@ -359,79 +359,34 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("apps", tr("New apps", "Yeni uygulamalar"), listOf(
-        tr("Ucuz Bul: compares prices across Turkish shops, groceries and food orders, follows a product and tells when it falls. Also an app of its own.", "Ucuz Bul: mağaza, market ve yemek siparişi fiyatlarını karşılaştırır, ürünü takip eder, fiyat düşünce haber verir. Ayrı uygulama olarak da var."),
-        tr("Rota Bul: flights, buses and hotels in one search, separate-ticket routes, a price calendar, price alarms, tickets and passengers.", "Rota Bul: uçak, otobüs ve otel tek aramada; ayrı biletli rotalar, fiyat takvimi, fiyat alarmı, biletler ve yolcular."),
-        tr("TT Lite: Türk Telekom usage, packages and bills with four widgets (unofficial).", "TT Lite: Türk Telekom kullanımı, paketleri ve faturaları, dört widget ile (resmî değildir)."),
-        tr("TC mini: the everyday e-Devlet pages, light and quick (unofficial).", "TC mini: günlük e-Devlet sayfaları, hafif ve hızlı (resmî değildir)."),
-        tr("A: One UI tweaks for display, sound, side key, volume panel, routines and Good Lock, with root and LSPosed (not in Pulse Mini).", "A: ekran, ses, yan tuş, ses paneli, rutinler ve Good Lock için One UI ince ayarları; root ve LSPosed ile (Pulse Mini'de yok)."),
-    )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("The player closes without a gap: the small player bar already waits under the page.", "Oynatıcı boşluk olmadan kapanıyor: küçük oynatıcı çubuğu sayfanın altında hazır bekliyor."),
-        tr("Searching no longer stutters while you type.", "Arama yazarken artık takılmıyor."),
-        tr("Anything in brackets is left out of song names everywhere; the files stay as they are, and Settings > Look turns it off.", "Şarkı adlarındaki parantezler hiçbir yerde görünmüyor; dosyalar değişmiyor, Ayarlar > Görünüm'den kapatılabilir."),
-        tr("Lyrics notification: sung words turn bold in the one-line view too.", "Söz bildirimi: söylenen kelimeler tek satırlık görünümde de kalın."),
-        tr("The cover makes room for the keyboard, and lyrics cards take their colours from the cover.", "Kapak klavyeye yer açıyor; söz kartları renklerini kapaktan alıyor."),
-        tr("White noise plays from its own row and follows the Blended look.", "Beyaz gürültü kendi satırından çalıyor ve Blended görünüme uyuyor."),
-    )),
-    Triple("video", "YTXTube", listOf(
-        tr("Opens evenly quick each time; nothing heavy runs while you type or scroll.", "Her açılışta aynı hızda; yazarken ya da kaydırırken arkada ağır iş çalışmıyor."),
-    )),
-    Triple("video", tr("Video player", "Video oynatıcı"), listOf(
-        tr("The picture-in-picture and floating windows have Windows 11's thin line icons.", "Pencere içinde pencere ve yüzen pencere Windows 11'in ince çizgi ikonlarını kullanıyor."),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("Street game made anew: a sunlit town with pavements, grass, trees and birds, real shops and bus stops with live buses, cars to drive, people to meet, and homes and shops to walk into. Nobody walks through anything.", "Sokak oyunu baştan yapıldı: güneşli sokaklar, kaldırımlar, çimen, ağaçlar ve kuşlar, gerçek dükkânlar, canlı otobüslü duraklar, sürülecek arabalar, insanlar, girilebilen evler ve dükkânlar. Kimse bir şeyin içinden geçmiyor."),
+        tr("A place shows its opening hours, menu, photos and reviews from Google inside Maps. Its parts can be separate tabs, one long page or your own mix, and you choose how tall it opens.", "Bir yerin saatleri, menüsü, fotoğrafları ve Google yorumları Haritalar'ın içinde. Bölümler ayrı sekmeler, tek uzun sayfa ya da kendi karışımın olabilir; açılış boyunu sen seçersin."),
+        tr("Street view: drop the little person on the street you want to see.", "Sokak görünümü: küçük adamı görmek istediğin sokağa bırak."),
+        tr("Tekirdağ buses: they no longer look three hours old, and a line that does not answer is asked another way while the buses stay on the map.", "Tekirdağ otobüsleri: artık üç saat eskiymiş gibi görünmüyor; cevap vermeyen hat başka yoldan soruluyor, otobüsler haritada kalıyor."),
+        tr("The 3D city is built building by building and stays the same at every zoom.", "3D şehir bina bina kuruluyor ve her yakınlıkta aynı kalıyor."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("With root, Samsung's speech engine becomes the phone's default for other apps too.", "Root ile Samsung'un ses motoru telefonun varsayılanı oluyor; diğer uygulamalar da onu kullanıyor."),
-        tr("Whisper is back for voice typing without internet (keyboard settings).", "İnternetsiz sesle yazma için Whisper geri geldi (klavye ayarları)."),
-        tr("Voice typing works again: Samsung's engine with root, then Google's, then the model on the phone.", "Sesle yazma yeniden çalışıyor: root ile Samsung'un motoru, sonra Google, sonra telefondaki model."),
-        tr("No longer slowed down by YTXTube.", "YTXTube artık klavyeyi yavaşlatmıyor."),
+        tr("Fast one-thumb Turkish typing is understood: the whole word is read from where the finger landed, with several slips in the base and the ending at once (göxğkmek → gözükmek).", "Tek elle hızlı Türkçe yazım anlaşılıyor: kelimenin tamamı parmağın değdiği yerlerden okunuyor, kökte ve ekte birden çok kayma olsa da (göxğkmek → gözükmek)."),
+        tr("Unknown words slow the keys down less.", "Bilinmeyen kelimeler tuşları daha az yavaşlatıyor."),
+        tr("A code from an SMS stands in the bar as a glowing chip; number boxes no longer get pictures.", "SMS ile gelen kod çubukta parlayan bir düğme olarak duruyor; sayı kutularına resim önerilmiyor."),
     )),
-    Triple("record", tr("Screen recorder", "Ekran kaydı"), listOf(
-        tr("The chip beside the clock shows the length of the recording.", "Saatin yanındaki rozet kaydın süresini gösteriyor."),
+    Triple("music", tr("Music", "Müzik"), listOf(
+        tr("Lyrics card: a smooth blurred cover, a blend of its colours, the cover itself, and three plain colours.", "Söz kartı: yumuşak bulanık kapak, kapağın renklerinden bir karışım, kapağın kendisi ve üç düz renk."),
+        tr("A tap on the track count (6 / 2317) opens the queue.", "Parça sayısına (6 / 2317) dokununca sıra açılıyor."),
     )),
-    Triple("bird", tr("Launcher", "Ana ekran"), listOf(
-        tr("Kali: a bird on the desktop. Eight kinds, three sizes, its own songs; it sits on the dock and the icons, hops, eats and flies.", "Kali: masaüstünde bir kuş. Sekiz tür, üç boyut, kendi ötüşleri; dokta ve simgelerde oturur, zıplar, yem yer, uçar."),
-        tr("Linux Mint and the other Linux desktops show the apps, files and links you add.", "Linux Mint ve diğer Linux masaüstleri eklediğin uygulama, dosya ve bağlantıları gösteriyor."),
-        tr("The icon of an uninstalled app goes at once.", "Kaldırılan uygulamanın simgesi hemen gidiyor."),
-        tr("The search row at the bottom of the app drawer opens smoothly over the keyboard.", "Uygulama çekmecesinin altındaki arama satırı klavyenin üstünde akıcı açılıyor."),
+    Triple("video", "YTXTube", listOf(
+        tr("No more hitch every few seconds while the phone is busy: a leftover diagnostic paused the whole app.", "Telefon yoğunken birkaç saniyede bir takılma yok: kalmış bir tanı aracı bütün uygulamayı duraklatıyordu."),
     )),
-    Triple("terminal", "Terminal", listOf(
-        tr("Kali: black page, Kali's palette and two-line prompt. On 32-bit phones ls, grep and errors have colours, and long output stays quick.", "Kali: siyah zemin, Kali'nin renkleri ve iki satırlı istemi. 32 bit telefonlarda ls, grep ve hatalar renkli, uzun çıktı hızlı."),
+    Triple("home", tr("Launcher icons", "Uygulama ikonları"), listOf(
+        tr("Every extra app's icon is a line drawing now, sharp at every size, in all eight glass colours too, without the rough shine in the corner.", "Bütün ek uygulamaların ikonları artık çizim: her boyutta net, sekiz cam renginde de; köşedeki pürüzlü parıltı gitti."),
+        tr("Ucuz Bul, Rota Bul, TT Lite, TC mini and A have Fluent pictures.", "Ucuz Bul, Rota Bul, TT Lite, TC mini ve A'nın Fluent resimleri var."),
     )),
-    Triple("clean", tr("Cleaner", "Temizleyici"), listOf(
-        tr("Clearing an app's cache updates its sizes at once.", "Uygulama önbelleği temizlenince boyutlar hemen güncelleniyor."),
-        tr("Debloat opens at once.", "Debloat anında açılıyor."),
-        tr("App caches are really cleared (with root, or one by one with the accessibility service), and the freed size is shown.", "Uygulama önbellekleri gerçekten temizleniyor (root ile ya da erişilebilirlik servisiyle tek tek) ve açılan yer gösteriliyor."),
+    Triple("person", "TC mini", listOf(
+        tr("Stays signed in over restarts and updates when you turn that on.", "Açarsan, yeniden başlatma ve güncellemelerden sonra da oturum açık kalıyor."),
     )),
-    Triple("location", tr("Maps", "Haritalar"), listOf(tr("3D city: hundreds of building models in one style per quarter (baroque, rococo, Ottoman, stone, Art Nouveau, painted, half-timbered and more), many with a shop, a greengrocer, a bakery or a restaurant below; attached buildings, small blocks, houses and skyscrapers each have their own.", "3D şehir: her mahalle kendi tarzında yüzlerce bina modeli (barok, rokoko, Osmanlı, taş, Art Nouveau, renkli, ahşap karkas ve dahası), çoğunun altında market, manav, fırın ya da restoran; bitişik binalar, küçük apartmanlar, evler ve gökdelenler ayrı ayrı."), tr("Shopping centres and other big buildings have life on the roof: a pool, gardens, a café, parked cars, now and then a pitch.", "AVM ve büyük binaların çatısında hayat var: havuz, bahçe, kafe, park etmiş arabalar, arada bir saha."), tr("Cars are parked along the streets and drive on them; new kinds of birds and fish, fewer birds and people.", "Sokaklarda park eden ve giden arabalar; yeni kuş ve balık türleri, daha az kuş ve insan."), tr("Walk in 3D: choose who walks; a bodyguard gets out of a black SUV.", "3D yürüyüş: kimin yürüyeceğini seç; koruma siyah SUV'dan iner."), 
-        tr("Walk in 3D: a little person built of blocks walks the city, moved by a stick that opens wherever the finger touches.", "3D yürü: bloklardan küçük bir karakter şehirde yürüyor; joystick parmağının bastığı yerde açılıyor."),
-        tr("A new Game map: bright ground, coloured buildings, roads with sidewalks, lane lines, footpaths and rails.", "Yeni Oyun haritası: canlı zemin, renkli binalar, kaldırımlı yollar, şerit çizgileri, yaya yolları ve raylar."),
-        tr("Street view as a game: walk the real street at eye level and go into its shops, hotels, homes and mosques.", "Oyun gibi sokak görünümü: gerçek sokakta göz hizasında yürü; dükkân, otel, ev ve camilerin içine gir."),
-        tr("Street view shows the panorama itself; its buttons no longer lie over the address.", "Sokak görünümü doğrudan panoramayı gösteriyor; düğmeler artık adresin üstüne binmiyor."),
-    )),
-    Triple("star", "Pulse AI", listOf(
-        tr("Gemma and other local models no longer stop with a template error.", "Gemma ve diğer yerel modeller artık şablon hatasıyla durmuyor."),
-    )),
-    Triple("apps", "Pulse", listOf(
-        tr("Less processor and memory in the background (music canvas, AI model, Spotify).", "Arka planda daha az işlemci ve bellek (müzik canvas'ı, yapay zekâ modeli, Spotify)."),
-        tr("Less memory in the background, one title on Health, and no download service left running with nothing to do.", "Arka planda daha az bellek, Sağlık'ta tek başlık ve boşta çalışır kalan indirme servisi yok."),
-        tr("Task Manager's list stays still enough to tap.", "Görev Yöneticisi listesi artık dokunulacak kadar sabit duruyor."),
-        tr("Wi-Fi sign-in: the page opens at once, signs in by itself and closes when the internet opens.", "Wi-Fi girişi: sayfa hemen açılıyor, kendisi giriş yapıyor ve internet açılınca kapanıyor."),
-        tr("The crash log keeps only real faults: a swiped-away app, an update or memory taken back is no longer written.", "Çökme günlüğü yalnızca gerçek hataları tutuyor: kapatılan uygulama, güncelleme veya geri alınan bellek artık yazılmıyor."),
-    )),
-    Triple("apps", "Punk Store", listOf(
-        tr("Point Shop and Community are full: Steam's frames, moving avatars and backgrounds, most played games and news.", "Puan dükkanı ve Topluluk doldu: Steam'in çerçeveleri, hareketli avatarları ve arka planları, en çok oynananlar ve haberler."),
-        tr("Downloads no longer stop by themselves, one notification, and Play search finds more.", "İndirmeler kendiliğinden durmuyor, tek bildirim var ve Play araması daha çok uygulama buluyor."),
-        tr("A moving profile picture moves; search history has pages; big sizes are written in GB.", "Hareketli profil fotoğrafı hareket ediyor; arama geçmişi sayfalı; büyük boyutlar GB olarak yazıyor."),
-    )),
-    Triple("files", "Files", listOf(
-        tr("Inside an archive: the path stays on top, and picked entries can be shared, renamed, compressed and opened.", "Arşiv içinde: dosya yolu üstte kalıyor; seçilenler paylaşılabiliyor, adlandırılabiliyor, sıkıştırılabiliyor ve açılabiliyor."),
-    )),
-    Triple("office", "Office", listOf(
-        tr("Text files (md, json, code, logs) from any app open in the text editor, and edits are saved back.", "Metin dosyaları (md, json, kod, günlük) her uygulamadan metin düzenleyicide açılıyor ve değişiklikler geri yazılıyor."),
-    )),
-    Triple("blackout", "BlackOut", listOf(
-        tr("WhatsApp deep dark uses the WaDeepDark engine (MIT, Dhangofa); the page, bar and bubble colours are yours to choose.", "WhatsApp derin koyu WaDeepDark motorunu kullanıyor (MIT, Dhangofa); sayfa, çubuk ve balon renklerini siz seçersiniz."),
+    Triple("settings", "A", listOf(
+        tr("1.0.24: its own look with Material You, new One UI switches and a call recording check.", "1.0.24: Material You ile kendi görünümü, yeni One UI ayarları ve arama kaydı denetimi."),
     )),
 )
 
