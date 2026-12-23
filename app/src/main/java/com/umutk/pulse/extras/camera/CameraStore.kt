@@ -86,6 +86,18 @@ object CameraStore {
         } finally { f.delete() }
     }.getOrDefault(jpeg)
 
+    private val DETAILS = arrayOf("Make", "Model", "DateTime", "DateTimeOriginal", "DateTimeDigitized", "SubSecTime", "OffsetTime", "OffsetTimeOriginal", "ExposureTime", "FNumber", "ISOSpeedRatings", "PhotographicSensitivity",
+        "FocalLength", "FocalLengthIn35mmFilm", "Flash", "WhiteBalance", "MeteringMode", "ExposureProgram", "ExposureBiasValue", "ApertureValue", "ShutterSpeedValue", "LensModel", "DigitalZoomRatio")
+    /** What the camera wrote about the shot (time, exposure, lens), from the file it gave into the finished one; the picture is upright already, so not its turn. */
+    fun details(c: Context, from: ByteArray, to: ByteArray): ByteArray = if (Build.VERSION.SDK_INT < 24) to else runCatching {
+        val a = android.media.ExifInterface(java.io.ByteArrayInputStream(from)); val f = File(c.cacheDir, "exif_${System.nanoTime()}.jpg")
+        try {
+            f.writeBytes(to)
+            android.media.ExifInterface(f.absolutePath).apply { DETAILS.forEach { k -> a.getAttribute(k)?.let { setAttribute(k, it) } }; setAttribute(android.media.ExifInterface.TAG_ORIENTATION, "1"); saveAttributes() }
+            f.readBytes()
+        } finally { f.delete() }
+    }.getOrDefault(to)
+
     fun jpeg(c: Context, b: Bitmap, tag: String, q: Int = 95): Uri? = save(c, "PULSE_${stamp()}_$tag.jpg", "image/jpeg") { b.compress(Bitmap.CompressFormat.JPEG, q, it) }
     fun jpegBytes(c: Context, bytes: ByteArray, tag: String): Uri? = save(c, "PULSE_${stamp()}_$tag.jpg", "image/jpeg") { it.write(bytes) }
 

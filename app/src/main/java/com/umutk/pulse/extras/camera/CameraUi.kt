@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -118,6 +119,7 @@ internal class CamX(private val p: SharedPreferences) {
     var codes by b("codes", true)          // QR and bar codes read from the preview
     var docs by b("docs", true)            // a page in sight: straightened and cleaned
     var smart by b("smart", true)          // scene optimiser
+    var farDetail by b("fardetail", true) // a far subject: several frames as one
     var guide by b("guide", false)         // where to put the subject
     var voice by b("voice", false)
     var palm by b("palm", false)
@@ -240,11 +242,21 @@ internal fun CamShutter(video: Boolean, running: Boolean, busy: Boolean, burst: 
 
 /** The last picture: a new one drops into its circle. */
 @Composable
-internal fun CamThumb(b: Bitmap?, turn: Float, click: () -> Unit) {
+internal fun CamThumb(b: Bitmap?, turn: Float, working: Boolean = false, click: () -> Unit) {
     val k = remember { Animatable(1f) }
     LaunchedEffect(b) { if (b != null) { k.snapTo(.35f); k.animateTo(1f, spring(dampingRatio = .55f, stiffness = 320f)) } }
     Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF222222)).border(1.5.dp, Color.White.copy(alpha = .5f), CircleShape).clickable { click() }, contentAlignment = Alignment.Center) {
         if (b != null) Image(b.asImageBitmap(), null, Modifier.fillMaxSize().graphicsLayer { scaleX = k.value; scaleY = k.value; alpha = ((k.value - .35f) * 3f).coerceIn(0f, 1f); rotationZ = turn }.clip(CircleShape), contentScale = ContentScale.Crop)
+        // the picture is still being worked on: a light ring runs round it and fades out when it is saved
+        val on by androidx.compose.animation.core.animateFloatAsState(if (working) 1f else 0f, tween(260), label = "w")
+        if (on > 0f) {
+            val a by androidx.compose.animation.core.rememberInfiniteTransition(label = "w").animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween(1000, easing = androidx.compose.animation.core.LinearEasing)), label = "a")
+            Canvas(Modifier.fillMaxSize()) {
+                val w = 3.dp.toPx()
+                drawCircle(Color.Black.copy(alpha = .35f * on))
+                drawArc(Color.White.copy(alpha = on), a - 90, 100f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            }
+        }
     }
 }
 

@@ -214,16 +214,6 @@ object Merge {
         return out
     }
 
-    /** The light automatic touch-up of a saved picture: a little more contrast and colour, nothing heavy. */
-    fun enhance(b: Bitmap): Bitmap {
-        val c = 1.07f; val t = 128f * (1 - c)
-        val m = ColorMatrix().apply { setSaturation(1.12f) }
-        m.postConcat(ColorMatrix(floatArrayOf(c, 0f, 0f, 0f, t + 2f, 0f, c, 0f, 0f, t + 2f, 0f, 0f, c, 0f, t + 2f, 0f, 0f, 0f, 1f, 0f)))
-        val out = Bitmap.createBitmap(b.width, b.height, Bitmap.Config.ARGB_8888)
-        Canvas(out).drawBitmap(b, 0f, 0f, Paint().apply { colorFilter = ColorMatrixColorFilter(m) })
-        return out
-    }
-
     /** A filter applied to a finished picture (the same colour matrix the preview shows). */
     fun filter(b: Bitmap, m: ColorMatrix?): Bitmap {
         if (m == null) return b

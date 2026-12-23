@@ -98,9 +98,11 @@ import com.umutk.pulse.PSlider
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
@@ -237,6 +239,9 @@ private fun CameraHubBody(back: () -> Unit) {
     var tex by remember { mutableStateOf<SurfaceTexture?>(null) }
     val texView = remember { arrayOfNulls<TextureView>(1) }
     var busy by remember { mutableStateOf<String?>(null) }   // what a long shot is doing, shown over the preview
+    var pending by remember { mutableIntStateOf(0) }         // pictures still being worked on behind the shutter
+    var openLater by remember { mutableStateOf(false) }      // the small picture was pressed while its file was not there yet
+    val longest = remember(cam?.id) { cam?.let { Detail.longest(ctx, it) } ?: 1f }
     var note by remember { mutableStateOf<String?>(null) }   // a short message that goes away by itself
     var running by remember { mutableStateOf(false) }        // Unlimited, Astro, Light trails, Panorama, recording
     var recStart by remember { mutableStateOf(0L) }
@@ -341,23 +346,42 @@ private fun CameraHubBody(back: () -> Unit) {
         }
     }
 
-    fun finishPicture(b: Bitmap, tag: String, extraFilter: android.graphics.ColorMatrix? = null): Uri? {
-        var out = b
-        if (cam?.front == true && mirror) out = mirrored(out)
-        if (ratio == "1:1") { val s = minOf(out.width, out.height); out = Bitmap.createBitmap(out, (out.width - s) / 2, (out.height - s) / 2, s, s) }
-        if (x.beauty.on && mode in setOf(CamMode.PHOTO, CamMode.PORTRAIT, CamMode.NIGHT, CamMode.SINGLETAKE)) out = x.beauty.apply(out)
-        out = Merge.filter(out, extraFilter ?: look())
-        if (extraFilter == null) out = MyFilters.grain(out, x.tune.grain)
-        if (enhance && extraFilter == null && mode != CamMode.RAW) out = Merge.enhance(out)
-        if (watermark) {
-            if (!out.isMutable) out = out.copy(Bitmap.Config.ARGB_8888, true)
-            camMark(out, x)
+    /** Everything that is done to a picture after it was taken, as it is set at this moment: it can run later while the camera is already set to something else. */
+    fun finisher(): (Bitmap, String, android.graphics.ColorMatrix?, ByteArray?, Pair<java.io.File, Long>?) -> Uri? {
+        val flip = cam?.front == true && mirror; val square = ratio == "1:1"; val m = mode; val beauty = x.beauty; val seen = look(); val grain = x.tune.grain
+        val clean = enhance; val mark = watermark; val q = jpegQ; val geo = geotag; val heif = x.heif
+        return { b, tag, extraFilter, from, clip ->
+            var out = b
+            if (flip) out = mirrored(out)
+            if (square) { val s = minOf(out.width, out.height); out = Bitmap.createBitmap(out, (out.width - s) / 2, (out.height - s) / 2, s, s) }
+            if (beauty.on && m in setOf(CamMode.PHOTO, CamMode.PORTRAIT, CamMode.NIGHT, CamMode.SINGLETAKE)) out = beauty.apply(out)
+            // the noise goes before a filter could lift it, the film grain comes after
+            if (clean && extraFilter == null && m != CamMode.RAW) out = Detail.enhance(out)
+            out = Merge.filter(out, extraFilter ?: seen)
+            if (extraFilter == null) out = MyFilters.grain(out, grain)
+            if (mark) {
+                if (!out.isMutable) out = out.copy(Bitmap.Config.ARGB_8888, true)
+                camMark(out, x)
+            }
+            val u = (if (heif) CameraStore.heif(ctx, out, tag, q) else null) ?: run {
+                val bytes = java.io.ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, q, it) }.toByteArray().let { if (from != null) CameraStore.details(ctx, from, it) else it }
+                val all = if (geo) CameraStore.geotag(ctx, bytes) else bytes
+                if (clip != null && !square) MotionRing.save(ctx, all, clip) else CameraStore.jpegBytes(ctx, all, tag)
+            }
+            clip?.first?.delete()
+            lastThumb = Bitmap.createScaledBitmap(out, 160, (160f * out.height / out.width).toInt().coerceAtLeast(1), true); lastUri = u
+            u
         }
-        if (x.heif) CameraStore.heif(ctx, out, tag, jpegQ)?.let { u -> lastThumb = Bitmap.createScaledBitmap(out, 160, (160f * out.height / out.width).toInt().coerceAtLeast(1), true); lastUri = u; return u }
-        val bytes = java.io.ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, jpegQ, it) }.toByteArray()
-        val u = CameraStore.jpegBytes(ctx, if (geotag) CameraStore.geotag(ctx, bytes) else bytes, tag)
-        lastThumb = Bitmap.createScaledBitmap(out, 160, (160f * out.height / out.width).toInt().coerceAtLeast(1), true); lastUri = u
-        return u
+    }
+    fun finishPicture(b: Bitmap, tag: String, extraFilter: android.graphics.ColorMatrix? = null): Uri? = finisher()(b, tag, extraFilter, null, null)
+    /** The camera roll at the last picture: Pulse's own viewer; a video or an unknown file goes to its app. */
+    fun openLast() {
+        if (pending > 0) { openLater = true; return }
+        val u = lastUri ?: return
+        val f = runCatching { ctx.contentResolver.query(u, arrayOf(android.provider.MediaStore.MediaColumns.DATA), null, null, null)?.use { cu -> if (cu.moveToFirst()) cu.getString(0) else null } }.getOrNull()
+            ?.let { java.io.File(it) }?.takeIf { it.isFile }
+        if (f != null && f.extension.lowercase() in com.umutk.pulse.IMG_EXTS) com.umutk.pulse.imgOpen(ctx, f)
+        else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
     fun click() { if (shutterSound) runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }; scope.launch { flashScreen = true; delay(90); flashScreen = false } }
 
@@ -421,6 +445,22 @@ private fun CameraHubBody(back: () -> Unit) {
         return (total / e).roundToInt().coerceIn(c.iso.lower, c.iso.upper) to e
     }
 
+    /** More frames of a far subject for [Detail.zoom]. When a small bright thing (the moon, a far sign) is burnt out, all of them are taken anew with less light. */
+    suspend fun farFrames(c: CamInfo, frames: ArrayList<ByteArray>) {
+        var tune: ((android.hardware.camera2.CaptureRequest.Builder) -> Unit)? = null
+        suspend fun hot(j: ByteArray) = withContext(Dispatchers.Default) { runCatching { val b = Merge.decode(j, 250_000); Detail.burnt(b).also { b.recycle() } }.getOrNull() }
+        busy = "Zoom · 1/6"
+        if (c.manual) {
+            var f = 1.0; var k = hot(frames[0]); var n = 0
+            while (k != null && n++ < 4) {
+                f *= k; val (iso, e) = exposureFor(c, f, 30_000_000L); val t = { b: android.hardware.camera2.CaptureRequest.Builder -> engine.fixed(b, iso, e) }
+                val j = engine.shoot(deviceDeg, tune = t) ?: break
+                frames.clear(); frames += j; tune = t; k = hot(j)
+            }
+        }
+        while (frames.size < 6) { busy = "Zoom · ${frames.size + 1}/6"; frames += engine.shoot(deviceDeg, tune = tune ?: {}) ?: break }
+    }
+
     // the shutter for every mode
     fun shutter() {
         val c = cam ?: return
@@ -441,7 +481,8 @@ private fun CameraHubBody(back: () -> Unit) {
                         if (capture == "image") { busy = tr("Saving", "Kaydediliyor"); withContext(Dispatchers.IO) { handBackPicture(act, j, captureOut) }; return@launch }
                         val ring = engine.motion
                         if (mode == CamMode.PRO && rawToo) withContext(Dispatchers.IO) { saveDng(ctx, engine, 1, deviceDeg) }
-                        if ((mode == CamMode.PHOTO || (mode == CamMode.PRO && ring != null)) && filter == 0 && x.tune.plain && !x.beauty.on && !x.heif && !watermark && !enhance && ratio != "1:1") {
+                        val far = enhance && x.farDetail && mode == CamMode.PHOTO && !c.front && filter == 0 && manual.zoom / longest >= 2f
+                        if (!far && (mode == CamMode.PHOTO || (mode == CamMode.PRO && ring != null)) && filter == 0 && x.tune.plain && !x.beauty.on && !x.heif && !watermark && !enhance && ratio != "1:1") {
                             // the thumbnail at once and the shutter free again: the clip (it waits for the frames after the press) and the file are made in the background
                             lastThumb = withContext(Dispatchers.Default) { Merge.decode(j, 200_000).let { t -> if (c.front && mirror) mirrored(t) else t } }
                             val orient = engine.jpegOrientation(deviceDeg); val before = engine.motionBeforeUs; val after = engine.motionAfterMs
@@ -458,8 +499,30 @@ private fun CameraHubBody(back: () -> Unit) {
                                 }
                                 withContext(Dispatchers.IO) { MotionRing.save(ctx, bytes, clip) }?.let { lastUri = it }
                             }
-                        } else withContext(Dispatchers.Default) {
-                            finishPicture(Merge.decode(j, 60_000_000), if (mode == CamMode.FOOD) "FOOD" else "", if (mode == CamMode.FOOD) CamFilters.food else null)
+                        } else {
+                            // the shutter is free again at once: the work goes on behind it, shown by the ring round the small picture
+                            val food = mode == CamMode.FOOD; val end = finisher(); val seen = if (food) CamFilters.food else look()
+                            lastThumb = withContext(Dispatchers.Default) { Merge.filter(Merge.decode(j, 200_000).let { t -> if (c.front && mirror) mirrored(t) else t }, seen) }
+                            val orient = engine.jpegOrientation(deviceDeg); val before = engine.motionBeforeUs; val after = engine.motionAfterMs
+                            val clip = if (food || ring == null) null else camSaves.async { runCatching { ring.clip(ctx.cacheDir, orient, before, after) }.getOrNull() }
+                            pending++
+                            val frames = arrayListOf(j)
+                            try { if (far) farFrames(c, frames) } finally {
+                                // not the screen's scope: leaving the camera must not lose the picture
+                                camSaves.launch {
+                                    try {
+                                        val film = clip?.await()
+                                        Detail.turn.withLock { withContext(Dispatchers.Default) {
+                                            val done = runCatching {
+                                                val b = (if (frames.size > 1) runCatching { Detail.zoom(frames) }.getOrNull() else null) ?: Merge.decode(frames[0], 60_000_000)
+                                                end(b, if (food) "FOOD" else "", if (food) CamFilters.food else null, frames[0], film)
+                                            }.getOrNull()
+                                            // too big for this phone's memory, or anything else: the picture as the camera gave it is never lost
+                                            if (done == null) CameraStore.jpegBytes(ctx, j, "")?.let { lastUri = it }
+                                        } }
+                                    } finally { pending--; if (openLater && pending == 0) { openLater = false; openLast() } }
+                                }
+                            }
                         }
                     }
                     CamMode.PORTRAIT -> {
@@ -912,15 +975,7 @@ private fun CameraHubBody(back: () -> Unit) {
                     if (Build.VERSION.SDK_INT >= 24 && mode != CamMode.SINGLETAKE) CamButton(if (paused > 0) "play" else "pause", false, turn, size = 54.dp, back = true) {
                         if (paused > 0) { if (engine.resume()) { pausedSum += System.currentTimeMillis() - paused; paused = 0L } } else if (engine.pause()) paused = System.currentTimeMillis()
                     } else Spacer(Modifier.size(54.dp))
-                } else if (secure || capture != null) Spacer(Modifier.size(54.dp)) else CamThumb(lastThumb, turn) {
-                    // Pulse's own viewer on the camera folder (the camera roll: swipe to the earlier shots); a video or an unknown file goes to its app
-                    lastUri?.let { u ->
-                        val f = runCatching { ctx.contentResolver.query(u, arrayOf(android.provider.MediaStore.MediaColumns.DATA), null, null, null)?.use { cu -> if (cu.moveToFirst()) cu.getString(0) else null } }.getOrNull()
-                            ?.let { java.io.File(it) }?.takeIf { it.isFile }
-                        if (f != null && f.extension.lowercase() in com.umutk.pulse.IMG_EXTS) com.umutk.pulse.imgOpen(ctx, f)
-                        else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }
-                }
+                } else if (secure || capture != null) Spacer(Modifier.size(54.dp)) else CamThumb(lastThumb, turn, pending > 0) { openLast() }
                 CamShutter(mode.video, running, busy != null && !running, shots, capture == null && x.holdVideo && mode == CamMode.PHOTO && !running, x.haptic, act = ShutterDo({ if (bursting) bursting = false else shutter() }, { holdStart() }, { holdEnd() }, { burst() }, { bursting = false }))
                 if (running && mode.video) { if (engine.canSnap && mode != CamMode.SINGLETAKE) Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).clickable { snap() }) } else Spacer(Modifier.size(54.dp)) }
                 else CamFlip(turn) { turnOver() }
@@ -950,6 +1005,7 @@ private fun CameraHubBody(back: () -> Unit) {
                         CamSet.Toggle(tr("Save selfies as previewed", "Özçekimleri önizlendiği gibi kaydet"), null, mirror) { mirror = it; saveSettings() },
                         CamSet.Toggle(tr("Save RAW copies (Pro)", "RAW kopyaları kaydet (Pro)"), null, rawToo) { rawToo = it; saveSettings() },
                         CamSet.Toggle(tr("Enhance", "İyileştirme"), null, enhance) { enhance = it; saveSettings() },
+                        if (enhance) CamSet.Toggle(tr("Far zoom detail", "Uzak yakınlaştırma ayrıntısı"), null, x.farDetail) { x.farDetail = it } else null,
                         if (Build.VERSION.SDK_INT >= 28) CamSet.Toggle(tr("High efficiency pictures", "Yüksek verimli fotoğraflar"), "HEIF", x.heif) { x.heif = it } else null,
                         CamSet.Toggle(tr("Scene optimiser", "Sahne iyileştirici"), null, x.smart) { x.smart = it },
                         CamSet.Toggle(tr("Composition guide", "Kompozisyon kılavuzu"), null, x.guide) { x.guide = it },
