@@ -195,6 +195,15 @@ fun NoteEditor(
         if (m == InkMode.PEN || m == InkMode.MARKER) lastDraw = m
         if (m != InkMode.KEYBOARD) { focus.clearFocus(); keyboard?.hide() }
     }
+    // a sum written by hand: a moment after its "=" the answer is written beside it, in the look's own colour (undo takes it away)
+    var wrote by remember(note.id) { mutableStateOf(0) }
+    LaunchedEffect(wrote) {
+        if (wrote == 0 || !NotesPrefs.sums(ctx)) return@LaunchedEffect
+        kotlinx.coroutines.delay(450)
+        val before = note.ink
+        val out = withContext(kotlinx.coroutines.Dispatchers.Default) { runCatching { MathPen.answer(ctx, NotesInk.decode(before), T.accent.toArgb()) }.getOrDefault(emptyList()) }
+        if (out.isNotEmpty() && note.ink == before) editInk { it + out }
+    }
     val inkOn = mode != InkMode.KEYBOARD
     // what the pen draws now: with the keyboard on, the last pen tool (the S Pen still draws)
     val drawTool = if (mode == InkMode.KEYBOARD) lastDraw else mode
@@ -441,7 +450,7 @@ fun NoteEditor(
             Spacer(Modifier.height(10.dp))
             if (codeOn) com.umutk.pulse.extras.code.NoteCodeBody(note.id, note.body, { changeBody(it) })
             else if (preview) NoteBody(note.body, size, ink, T.accent) { changeBody(it) }
-            else if (!NOTE_IMG.containsMatchIn(bodyField.text)) NFieldTV(bodyField, { tv -> bodyField = tv; if (tv.text != note.body) changeBody(tv.text) }, tr("Write here", "Buraya yaz"), ink, inkSub, size, Modifier.fillMaxWidth().heightIn(min = 180.dp))
+            else if (!NOTE_IMG.containsMatchIn(bodyField.text)) NFieldTV(bodyField, { typed -> val tv = if (NotesPrefs.sums(ctx)) summed(bodyField, typed) else typed; bodyField = tv; if (tv.text != note.body) changeBody(tv.text) }, tr("Write here", "Buraya yaz"), ink, inkSub, size, Modifier.fillMaxWidth().heightIn(min = 180.dp))
             else {
                 // pictures sit in the text where they were added: the text around them is written in its own pieces, one body underneath
                 val full = bodyField.text
@@ -498,7 +507,7 @@ fun NoteEditor(
                 input = mode != InkMode.KEYBOARD,
                 color = strokeColor, width = strokeWidth, kind = strokeKind, gain = strokeGain, eraser = 16f * eraserSize * density, snap = snap,
                 accent = T.accent, selected = selected,
-                onStroke = { st -> editInk { it + st } },
+                onStroke = { st -> editInk { it + st }; if (st.kind == 0) wrote++ },
                 onErase = { ids -> editInk { l -> l.filterIndexed { i, _ -> i !in ids } }; selected = emptySet() },
                 onSelect = { selected = it },
                 onMove = { ids, d -> editInk { l -> l.mapIndexed { i, s -> if (i in ids) NotesInk.moved(s, d) else s } } },
@@ -619,6 +628,15 @@ private fun NField(value: String, onChange: (String) -> Unit, hint: String, ink:
 
 @Composable
 private fun PIconDim(key: String, tint: Color) = com.umutk.pulse.PIcon(key, tint, 16.dp)
+
+/** An "=" just typed after a sum gets its answer: "12*5=" becomes "12*5=60". */
+private fun summed(old: TextFieldValue, new: TextFieldValue): TextFieldValue {
+    val at = new.selection.start
+    if (new.text.length != old.text.length + 1 || !new.selection.collapsed || at < 4 || new.text[at - 1] != '=') return new
+    val ans = com.umutk.pulse.extras.keyboard.KbCalc.answerFor(new.text.substring(0, at - 1).trimEnd())?.substringAfter('=')?.trim() ?: return new
+    val put = if (new.text[at - 2] == ' ') " $ans" else ans
+    return TextFieldValue(new.text.substring(0, at) + put + new.text.substring(at), TextRange(at + put.length))
+}
 
 /** Clickable without the ripple, for the link words. */
 private fun Modifier.clickable2(onClick: () -> Unit): Modifier =

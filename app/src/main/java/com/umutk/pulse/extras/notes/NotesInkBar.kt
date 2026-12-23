@@ -32,6 +32,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -72,8 +73,8 @@ fun InkBar(
     ) {
         BarBtn(mode == InkMode.KEYBOARD, tr("Keyboard", "Klavye"), true, { onMode(InkMode.KEYBOARD) }) { PIcon("keyboard", it, 20.dp) }
         Box(Modifier.width(1.dp).height(20.dp).background(T.text.copy(alpha = .18f)))
-        BarBtn(mode == InkMode.PEN, tr("Pen", "Kalem"), true, { onMode(InkMode.PEN) }) { PenGlyph(it) }
-        BarBtn(mode == InkMode.MARKER, tr("Marker", "Fosforlu kalem"), true, { onMode(InkMode.MARKER) }) { MarkerGlyph(it) }
+        BarBtn(mode == InkMode.PEN, tr("Pen", "Kalem"), true, { onMode(InkMode.PEN) }) { Tinted(penTint) { PenGlyph(it) } }
+        BarBtn(mode == InkMode.MARKER, tr("Marker", "Fosforlu kalem"), true, { onMode(InkMode.MARKER) }) { Tinted(markerTint) { MarkerGlyph(it) } }
         BarBtn(mode == InkMode.ERASER, tr("Eraser", "Silgi"), true, { onMode(InkMode.ERASER) }) { EraserGlyph(it) }
         BarBtn(mode == InkMode.LASSO, tr("Lasso", "Kement"), true, { onMode(InkMode.LASSO) }) { LassoGlyph(it) }
         Box(Modifier.width(1.dp).height(20.dp).background(T.text.copy(alpha = .18f)))
@@ -149,13 +150,29 @@ private fun PenTool3D(kind: Int, tint: Color, on: Boolean, desc: String, onClick
     }
 }
 
+/** A pen's glyph with the colour it writes in under it. */
+@Composable
+private fun Tinted(ink: Color, glyph: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        glyph()
+        Box(Modifier.padding(top = 2.dp).width(16.dp).height(3.dp).clip(CircleShape).background(ink.copy(alpha = 1f)).border(.5.dp, T.text.copy(alpha = .25f), CircleShape))
+    }
+}
+
 /** One round button of the bar: the tool that is on has the accent and a soft disc; a button that cannot be used is dim. */
 @Composable
 private fun BarBtn(on: Boolean, desc: String, enabled: Boolean, onClick: () -> Unit, content: @Composable (Color) -> Unit) {
     val tint = if (!enabled) T.text.copy(alpha = .3f) else if (on) T.accent else T.text
+    // the tool that comes on grows out of the bar with a small overshoot, its disc opens behind it, and a pressed one sinks
+    val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val held by src.collectIsPressedAsState()
+    val open by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.spring(dampingRatio = .55f, stiffness = 420f), label = "tool")
+    val press by androidx.compose.animation.core.animateFloatAsState(if (held) .85f else 1f, androidx.compose.animation.core.tween(if (held) 100 else 300), label = "toolPress")
+    val disc = T.accent
     Box(
-        Modifier.size(38.dp).clip(CircleShape).background(if (on) T.accent.copy(alpha = .16f) else Color.Transparent)
-            .clickable(enabled = enabled) { onClick() }.semantics { contentDescription = desc },
+        Modifier.size(38.dp).graphicsLayer { val k = press * (1f + .08f * open); scaleX = k; scaleY = k }
+            .drawBehind { if (open > .01f) drawCircle(disc.copy(alpha = .16f * open.coerceIn(0f, 1f)), size.minDimension / 2 * open) }.clip(CircleShape)
+            .clickable(src, null, enabled = enabled) { onClick() }.semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
     ) { content(tint) }
 }

@@ -184,7 +184,7 @@ fun NotesHub(onBack: () -> Unit) {
         NotesPrefs.unlocked.remove(id)
         val n = notes.firstOrNull { it.id == id }
         // an empty new note is dropped on the way out
-        if (n != null && n.title.isBlank() && n.body.isBlank() && n.files.isEmpty()) { NotesReminders.cancel(ctx, id); save(notes.filterNot { it.id == id }) }
+        if (n != null && n.title.isBlank() && n.body.isBlank() && n.files.isEmpty() && NotesInk.decode(n.ink).isEmpty()) { NotesReminders.cancel(ctx, id); save(notes.filterNot { it.id == id }) }
         screen = NScreen.Home
     }
     fun openTitle(title: String) {

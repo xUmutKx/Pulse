@@ -84,6 +84,10 @@ object NotesPrefs {
     fun pattern(c: Context): String = sp(c).getString("pattern", "none") ?: "none"
     fun setPattern(c: Context, id: String) = sp(c).edit().putString("pattern", id).apply()
 
+    /** A sum written with "=" is answered in the note, typed or by hand. */
+    fun sums(c: Context) = sp(c).getBoolean("sums", true)
+    fun setSums(c: Context, on: Boolean) = sp(c).edit().putBoolean("sums", on).apply()
+
     /** Keeps the screen out of screenshots and recents. */
     fun secure(c: Context) = sp(c).getBoolean("secure", false)
     fun docsMirror(c: Context) = sp(c).getBoolean("docs_mirror", true)

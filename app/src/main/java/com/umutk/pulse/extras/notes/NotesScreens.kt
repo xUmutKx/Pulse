@@ -69,6 +69,9 @@ import com.umutk.pulse.PField
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.PSwitch
 import com.umutk.pulse.T
+import com.umutk.pulse.bevel
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.graphics.asImageBitmap
 import com.umutk.pulse.pageGutter
 import com.umutk.pulse.tr
 import java.text.SimpleDateFormat
@@ -157,6 +160,14 @@ fun HomeView(
         }
     }
 
+    val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
+    val scrolled by remember { androidx.compose.runtime.derivedStateOf { gridState.firstVisibleItemIndex > 0 || gridState.firstVisibleItemScrollOffset > 160 } }
+    // the round button sinks away while the list goes down and comes back when it turns
+    var goingDown by remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(gridState) {
+        var last = 0
+        androidx.compose.runtime.snapshotFlow { gridState.firstVisibleItemIndex * 10_000 + gridState.firstVisibleItemScrollOffset }.collect { p -> if (kotlin.math.abs(p - last) > 12) { goingDown = p > last; last = p } }
+    }
     // in a window of the desktop the side panel stays inside the window (a Dialog would cover the whole screen)
     val inWindow = com.umutk.pulse.extras.launcher.LocalDesktopWin.current != null
     val sidePanel: @Composable (Boolean) -> Unit = { inl -> NotesSidePanel(
@@ -187,7 +198,9 @@ fun HomeView(
             if (selected.isEmpty()) {
                 // Samsung Notes: the folders at the left, then grid/list, search, saved and settings
                 NIcon("menu", fg, tr("Folders", "Klasörler")) { drawer = true }
-                Spacer(Modifier.weight(1f))
+                val named by androidx.compose.animation.core.animateFloatAsState(if (scrolled) 1f else 0f, androidx.compose.animation.core.tween(250, easing = OneEase), label = "name")
+                Text(folder?.substringAfterLast('/') ?: tr("Notes", "Notlar"), color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 6.dp).graphicsLayer { alpha = named; translationY = (1f - named) * 10.dp.toPx() })
                 NIcon(if (grid) "list" else "grid", fg, tr("View", "Görünüm")) { NotesPrefs.setView(ctx, if (grid) "list" else "grid"); onChanged() }
                 NIcon("search", fg, tr("Search", "Ara")) { searchOpen = !searchOpen }
                 NIcon("bookmark", fg, tr("Saved", "Kaydedilenler")) { onOpenSaved() }
@@ -204,17 +217,27 @@ fun HomeView(
                 NIcon("delete", fg, tr("Move to trash", "Çöpe taşı")) { onTrash() }
             }
         }
-        // Samsung Notes' header: the name big at the left, the count under it
-        if (query.isBlank() && tag == null && folder == null && selected.isEmpty())
-            Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)) {
-                Text(tr("Notes", "Notlar"), color = fg, fontSize = 30.sp, fontWeight = FontWeight.Bold)
-                Text(tr("${unlocked.size} notes", "${unlocked.size} not"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
-            }
         // the search field, a rounded pill like Samsung's
         if (searchOpen || query.isNotBlank()) PField(query, onQuery, tr("Search notes", "Notlarda ara"), Modifier.fillMaxWidth().padding(top = 8.dp))
         if (newFolder) NInput(tr("New folder", "Yeni klasör"), tr("Folder path, e.g. School/Math", "Klasör yolu, ör. Okul/Matematik"), "", folders, { path ->
             NotesPrefs.addFolder(ctx, path); newFolder = false; onChanged()
         }, { newFolder = false })
+        LazyVerticalGrid(
+            // as many columns as the screen takes: two notes across on a phone, more on a tablet (the list gets wider rows there too)
+            columns = if (view == "grid") GridCells.Adaptive(104.dp) else if (grid) GridCells.Adaptive(160.dp) else GridCells.Adaptive(340.dp),
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
+            state = gridState,
+            verticalArrangement = Arrangement.spacedBy(if (grid) 16.dp else 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item(key = "head", span = { GridItemSpan(maxLineSpan) }) { Column(Modifier.fillMaxWidth()) {
+        // Samsung Notes' header: the name big at the left, the count under it
+        if (query.isBlank() && tag == null && folder == null && selected.isEmpty())
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)) {
+                Text(tr("Notes", "Notlar"), color = fg, fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+                Text(tr("${unlocked.size} notes", "${unlocked.size} not"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+            }
         // the sort: what the list is ordered by, and the arrow that turns it round
         val sortLabel = when (sort) {
             NotesPrefs.Sort.UPDATED -> tr("Date modified", "Tarih değiştirildi")
@@ -247,14 +270,7 @@ fun HomeView(
         if (sorted.isEmpty()) Column(Modifier.fillMaxWidth().padding(top = 70.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             PIcon("notes", sub.copy(alpha = .5f), 56.dp); Text(if (query.isBlank()) tr("No notes yet", "Henüz not yok") else tr("No notes found", "Not bulunamadı"), color = sub, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp))
         }
-        LazyVerticalGrid(
-            // as many columns as the screen takes: two notes across on a phone, more on a tablet (the list gets wider rows there too)
-            columns = if (grid) GridCells.Adaptive(160.dp) else GridCells.Adaptive(340.dp),
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            contentPadding = PaddingValues(top = 6.dp, bottom = 96.dp),
-            verticalArrangement = Arrangement.spacedBy(if (grid) 10.dp else 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
+            } }
             sections.forEach { (label, items) ->
                 if (label.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
                     Text(label, color = sub, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
@@ -264,6 +280,9 @@ fun HomeView(
                         onTap = { if (selected.isNotEmpty()) onSelect(if (n.id in selected) selected - n.id else selected + n.id) else onOpen(n.id) },
                         onLong = { onSelect(if (n.id in selected) selected - n.id else selected + n.id) },
                         onSwipe = { onSwipe(it) })
+                    else if (grid) NotePage(n, query, showDates, n.id in selected, Modifier.animateItem(),
+                        onTap = { if (selected.isNotEmpty()) onSelect(if (n.id in selected) selected - n.id else selected + n.id) else onOpen(n.id) },
+                        onLong = { onSelect(if (n.id in selected) selected - n.id else selected + n.id) })
                     else NoteCard(n, query, grid, showDates, n.id in selected,
                         onTap = { if (selected.isNotEmpty()) onSelect(if (n.id in selected) selected - n.id else selected + n.id) else onOpen(n.id) },
                         onLong = { onSelect(if (n.id in selected) selected - n.id else selected + n.id) },
@@ -272,12 +291,22 @@ fun HomeView(
             }
         }
     }
-    // the round pen button at the bottom right of the Samsung notes: a new note
-    if (selected.isEmpty()) Box(
-        Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp).size(48.dp).shadow(6.dp, CircleShape).clip(CircleShape).background(Color.Black).border(1.dp, Color.White.copy(alpha = .25f), CircleShape)
-            .clickable { onNew() }.semantics { contentDescription = tr("New note", "Yeni not") },
-        contentAlignment = Alignment.Center,
-    ) { PIcon("add", Color.White, 22.dp) }
+    // the round pen button at the bottom right: a new note
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (selected.isEmpty() && !(goingDown && gridState.canScrollForward)) 1f else 0f, androidx.compose.animation.core.tween(350, easing = OneEase), label = "fab")
+    if (shown > .01f) {
+        val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val held by src.collectIsPressedAsState()
+        val press by androidx.compose.animation.core.animateFloatAsState(if (held) .88f else 1f, androidx.compose.animation.core.tween(if (held) 100 else 350, easing = OneEase), label = "fabPress")
+        val round = if (T.material) CircleShape else RoundedCornerShape(T.radius)
+        Box(
+            Modifier.align(Alignment.BottomEnd).padding(end = 18.dp, bottom = 22.dp)
+                .graphicsLayer { val k = (.6f + .4f * shown) * press; scaleX = k; scaleY = k; alpha = shown; translationY = (1f - shown) * 48.dp.toPx() }
+                .size(56.dp).then(if (T.bevel) Modifier else Modifier.shadow(6.dp, round)).clip(round).background(if (NotesBg.black) Color(0xFF202020) else T.panel)
+                .then(if (T.bevel) Modifier.bevel(true) else Modifier.border(1.dp, T.line.copy(alpha = .6f), round))
+                .clickable(src, null) { onNew() }.semantics { contentDescription = tr("New note", "Yeni not") },
+            contentAlignment = Alignment.Center,
+        ) { PIcon("edit", T.accent, 26.dp) }
+    }
     }
 }
 
@@ -291,6 +320,53 @@ private fun bucket(t: Long): String {
         t >= start - day -> tr("Yesterday", "Dün")
         t >= start - 6 * day -> tr("This week", "Bu hafta")
         else -> tr("Earlier", "Daha önce")
+    }
+}
+
+/** The easing of the notes' movements: a quick start and a long, soft end. */
+private val OneEase = androidx.compose.animation.core.CubicBezierEasing(.22f, .25f, 0f, 1f)
+
+/** A note as a small page with what is on it (its first picture, words and pen), its name and date under the page. */
+@Composable
+private fun NotePage(n: Note, query: String, showDates: Boolean, selected: Boolean, modifier: Modifier, onTap: () -> Unit, onLong: () -> Unit) {
+    val ctx = LocalContext.current
+    val date = remember { SimpleDateFormat("d MMM", Locale.getDefault()) }
+    val hidden = n.locked
+    val paper = NotesPrefs.paper(ctx)
+    val sheet = if (paper.id == "auto") (if (NotesBg.black) Color(0xFF141414) else T.panel) else Color(paper.bg)
+    val ink = if (paper.id == "auto") T.text else Color(paper.ink)
+    val strokes = remember(n.ink) { if (hidden || n.ink.isBlank()) emptyList() else NotesInk.decode(n.ink) }
+    val inkBox = remember(strokes) { NotesInk.bounds(strokes) }
+    val pic by androidx.compose.runtime.produceState<android.graphics.Bitmap?>(null, n.id, n.files, n.body.length, hidden) {
+        val name = if (hidden) null else NOTE_IMG.find(n.body)?.groupValues?.get(1) ?: n.files.firstOrNull { !it.startsWith("au_") && !it.startsWith(NotesFileLink.PREFIX) }
+        value = if (name == null) null else kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { NotesMedia.image(ctx, name)?.let { b -> if (b.width > 360) android.graphics.Bitmap.createScaledBitmap(b, 360, (360f * b.height / b.width).toInt().coerceAtLeast(1), true) else b } }.getOrNull() }
+    }
+    val words = remember(n.body, hidden) { if (hidden) "" else n.body.lineSequence().map { it.trim() }.filter { it.isNotEmpty() && !it.startsWith("![](") }.take(16).joinToString("\n") { it.replace(Regex("^#{1,2} |^> |\\*\\*|__|~~|=="), "").replace(Regex("^(?:[-*] )?\\[[xX]]"), "☑").replace(Regex("^(?:[-*] )?\\[ ]"), "☐") } }
+    var held by remember(n.id) { mutableStateOf(false) }
+    val press by androidx.compose.animation.core.animateFloatAsState(if (held) .95f else 1f, androidx.compose.animation.core.tween(if (held) 100 else 350, easing = OneEase), label = "page")
+    val tick by androidx.compose.animation.core.animateFloatAsState(if (selected) 1f else 0f, androidx.compose.animation.core.tween(250, easing = OneEase), label = "tick")
+    val shape = RoundedCornerShape(if (T.material) 14.dp else T.radius.coerceAtMost(10.dp))
+    Column(
+        modifier.fillMaxWidth().graphicsLayer { scaleX = press; scaleY = press }
+            .pointerInput(n, selected) { detectTapGestures(onPress = { held = true; tryAwaitRelease(); held = false }, onTap = { onTap() }, onLongPress = { onLong() }) },
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(.74f).clip(shape).background(if (n.color != 0) Color(n.color).copy(alpha = .28f).compositeOver(sheet) else sheet)
+            .then(if (T.bevel) Modifier.bevel(true) else Modifier.border(if (selected) 2.dp else 1.dp, if (selected) T.accent else T.line.copy(alpha = .6f), shape))) {
+            if (hidden) PIcon("lock", T.sub, 28.dp, Modifier.align(Alignment.Center))
+            else Column(Modifier.fillMaxSize()) {
+                pic?.let { b -> androidx.compose.foundation.Image(b.asImageBitmap(), null, Modifier.fillMaxWidth().aspectRatio((b.width.toFloat() / b.height).coerceIn(.9f, 2.4f)), contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+                if (words.isNotEmpty()) Text(words, color = ink.copy(alpha = .8f), fontSize = 8.sp, lineHeight = 11.sp, overflow = TextOverflow.Clip, modifier = Modifier.padding(horizontal = 9.dp, vertical = 8.dp))
+            }
+            if (inkBox != null && inkBox.right > 1f) androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { drawNoteInk(strokes, maxOf(inkBox.right * 1.06f, inkBox.bottom * size.width / size.height * .6f)) }
+            if (n.pinned || n.remindAt > 0) Row(Modifier.align(Alignment.TopEnd).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (n.remindAt > 0) PIcon("bell", T.accent, 13.dp)
+                if (n.pinned) PIcon("pin", T.accent, 13.dp)
+            }
+            if (tick > .01f) Box(Modifier.align(Alignment.TopStart).padding(7.dp).graphicsLayer { scaleX = tick; scaleY = tick; alpha = tick }.size(22.dp).clip(CircleShape).background(T.accent), contentAlignment = Alignment.Center) { PIcon("check", Color.White, 14.dp) }
+        }
+        Text(highlight(if (hidden) tr("Locked note", "Kilitli not") else NotesStore.titleOf(n).ifBlank { tr("Untitled", "Adsız") }, query, T.accent), color = T.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 7.dp))
+        if (showDates) Text(date.format(Date(n.updated)), color = T.sub, fontSize = 11.sp, modifier = Modifier.padding(top = 1.dp))
     }
 }
 
@@ -440,6 +516,7 @@ fun SettingsView(
         item { NRow("view", tr("Transparent background", "Şeffaf arka plan"), trailing = { PSwitch(NotesPrefs.transparent(ctx), { NotesPrefs.setTransparent(ctx, it); com.umutk.pulse.PageBg.transparent = it; onChanged() }) }) }
         item { NRow("view", tr("Black background", "Siyah arka plan"), trailing = { PSwitch(NotesPrefs.black(ctx), { NotesPrefs.setBlack(ctx, it); onChanged() }) }) }
         item { NRow("image", tr("Photos under the note", "Fotoğraflar notun altına"), trailing = { PSwitch(NotesPrefs.imagesAtEnd(ctx), { NotesPrefs.setImagesAtEnd(ctx, it); onChanged() }) }) }
+        item { NRow("calc", tr("Answer sums (=)", "İşlemleri hesapla (=)"), trailing = { PSwitch(NotesPrefs.sums(ctx), { NotesPrefs.setSums(ctx, it); onChanged() }) }) }
         item { NRow("view", tr("Palm rejection", "Avuç reddi"), trailing = { PSwitch(com.umutk.pulse.extras.notes.InkPrefs.palm(ctx), { com.umutk.pulse.extras.notes.InkPrefs.setPalm(ctx, it) }) }) }
         item {
             NSection(tr("List", "Liste"), "list" in open, { toggle("list") }) {
