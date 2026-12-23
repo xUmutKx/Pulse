@@ -84,6 +84,7 @@ class PasskeyService : CredentialProviderService() {
     override fun onCreate() { super.onCreate(); runCatching { com.umutk.pulse.Opt.load(this) } }
 
     override fun onBeginCreateCredentialRequest(request: BeginCreateCredentialRequest, cancellationSignal: CancellationSignal, callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>) {
+        PasskeyLog.add(this, "create asked: ${request.javaClass.simpleName} by ${request.callingAppInfo?.packageName}")
         runCatching {
             val b = BeginCreateCredentialResponse.Builder()
             val n = VaultStore.all(this)
@@ -96,7 +97,7 @@ class PasskeyService : CredentialProviderService() {
                 is BeginCreatePasswordCredentialRequest -> b.addCreateEntry(CreateEntry.Builder("Pulse", go("do" to "password")).setPasswordCredentialCount(n.count { it.type == 1 }).setIcon(icon()).build())
             }
             b.build()
-        }.onSuccess { callback.onResult(it) }.onFailure { callback.onError(CreateCredentialUnknownException(it.message)) }
+        }.onSuccess { PasskeyLog.add(this, "create offered to the sheet"); callback.onResult(it) }.onFailure { PasskeyLog.add(this, "create failed: $it"); callback.onError(CreateCredentialUnknownException(it.message)) }
     }
 
     override fun onBeginGetCredentialRequest(request: BeginGetCredentialRequest, cancellationSignal: CancellationSignal, callback: OutcomeReceiver<BeginGetCredentialResponse, GetCredentialException>) {
@@ -120,7 +121,7 @@ class PasskeyService : CredentialProviderService() {
             }
             if (key) b.addAction(Action("YubiKey", go("do" to "get", "hard" to "1"), tr("Security key: hold it to the phone or plug it in", "Güvenlik anahtarı: telefona dokundur ya da tak")))
             b.build()
-        }.onSuccess { callback.onResult(it) }.onFailure { callback.onError(GetCredentialUnknownException(it.message)) }
+        }.onSuccess { callback.onResult(it) }.onFailure { PasskeyLog.add(this, "sign-in list failed: $it"); callback.onError(GetCredentialUnknownException(it.message)) }
     }
 
     override fun onClearCredentialStateRequest(request: ProviderClearCredentialStateRequest, cancellationSignal: CancellationSignal, callback: OutcomeReceiver<Void?, ClearCredentialException>) = callback.onResult(null)

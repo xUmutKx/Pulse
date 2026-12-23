@@ -14,6 +14,16 @@ import java.security.interfaces.ECPublicKey
 import java.security.spec.ECGenParameterSpec
 import java.security.spec.PKCS8EncodedKeySpec
 
+/** What happened the last times a passkey or password was asked for, step by step (no secrets): for finding why nothing appeared. */
+internal object PasskeyLog {
+    private fun f(c: android.content.Context) = java.io.File(c.filesDir, "passkey.log")
+    fun add(c: android.content.Context, what: String) { runCatching {
+        val line = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()) + "  " + what.replace('\n', ' ').take(200)
+        f(c).writeText((read(c).lines().filter { it.isNotBlank() }.takeLast(40) + line).joinToString("\n"))
+    } }
+    fun read(c: android.content.Context): String = runCatching { f(c).readText() }.getOrDefault("")
+}
+
 /**
  * Passkeys (WebAuthn): a P-256 key for each account of a site, made here and kept in the vault like every other entry (sealed with this phone's key).
  * The answers are written as the standard asks for: authenticator data, the attestation "none", the signature over both.

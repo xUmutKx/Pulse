@@ -359,45 +359,49 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("camera", tr("Camera", "Kamera"), listOf(
-        tr("New layout: a bigger shutter, a zoom dial, a focus ring with exposure, and dual recording with the front and back cameras together.", "Yeni düzen: büyük deklanşör, zoom kadranı, pozlamalı odak halkası ve ön ile arka kameradan aynı anda çift kayıt."),
-        tr("Filters, watermark, document and QR scanning, and Enhance: every photo is cleaned up in the background, far zoom joins several frames.", "Filtreler, filigran, belge ve QR tarama. Geliştirme açıkken her fotoğraf arka planda temizleniyor, uzak zoom birkaç kareyi birleştiriyor."),
-        tr("The AI motion pack works on 32-bit phones too.", "Yapay zekâ hareket paketi 32 bit telefonlarda da çalışıyor."),
-    )),
-    Triple("image", tr("Photos", "Fotoğraflar"), listOf(
-        tr("Stories, picture details with the camera's data, QR codes read from a picture, and new album layouts.", "Hikâyeler, kamera verileriyle resim ayrıntıları, resimdeki QR kodunu okuma ve yeni albüm düzenleri."),
-    )),
-    Triple("edit", tr("Notes", "Notlar"), listOf(
-        tr("New home and page design with softer movements.", "Yeni ana ekran ve sayfa tasarımı, daha yumuşak geçişler."),
-        tr("A sum written by hand or typed is answered at its =.", "Elle ya da klavyeyle yazılan işlem = işaretinde sonucunu gösteriyor."),
-        tr("A copy of every note is kept in Documents/Pulse Notes; it can be turned off. Locked notes are left out.", "Her notun bir kopyası Documents/Pulse Notes klasöründe tutuluyor; kapatılabilir. Kilitli notlar hariç."),
-    )),
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Maps is an app of its own in the recent apps, and the 3D city uses far less memory.", "Haritalar son uygulamalarda ayrı bir uygulama; 3B şehir çok daha az bellek kullanıyor."),
-        tr("Parks and fields are off until you turn them on, and AMOLED stays black from far away.", "Park ve tarla renkleri sen açana kadar kapalı; AMOLED uzaktan da siyah kalıyor."),
-        tr("Street game: ferries, trams and trains move along their real lines (made-up times).", "Sokak oyunu: vapurlar, tramvaylar ve trenler gerçek hatlarında ilerliyor (saatler temsilî)."),
-        tr("Street game: softer daylight, aged walls, old quarters, more kinds of roofs, homes, shops and signs, and an optional old-game look.", "Sokak oyunu: daha yumuşak gün ışığı, eskimiş duvarlar, eski mahalleler, daha çok çatı, ev, dükkân ve tabela çeşidi, isteğe bağlı eski oyun görünümü."),
-        tr("Route choices lie side by side with their times, and live buses follow their road.", "Rota seçenekleri süreleriyle yan yana; canlı otobüsler yolunu izliyor."),
-    )),
-    Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("One terminal: su, logcat and pm run in the Linux tab, and the root, Shizuku and Termux tabs can always be opened.", "Tek terminal: su, logcat ve pm Linux sekmesinde çalışıyor; root, Shizuku ve Termux sekmeleri hep açılabiliyor."),
-        tr("Ctrl+V pastes, and the keyboard bar offers commands.", "Ctrl+V yapıştırıyor, klavye çubuğu komut öneriyor."),
-    )),
-    Triple("shield", tr("Passwords", "Şifreler"), listOf(
-        tr("Suggestions stand in the keyboard bar; several logins of one site are a list, recent ones first.", "Öneriler klavye çubuğunda; bir sitenin birden çok hesabı liste halinde, son kullanılan önde."),
-        tr("The save question comes only when there is a password.", "Kaydetme sorusu yalnızca şifre varken geliyor."),
-    )),
     Triple("extraMusic", tr("Music", "Müzik"), listOf(
-        tr("Lyrics must match the song's name and artist, with Musixmatch as the last source.", "Sözler şarkının adı ve sanatçısıyla eşleşmek zorunda; son kaynak Musixmatch."),
+        tr("Play next, repeat a chosen part with two handles, album order without fading, bookmarks, and long songs go on where you left.", "Sıradaki olarak çal, iki tutamaçla bölüm tekrarı, kesintisiz albüm sırası, yer imleri ve uzun parçada kaldığın yerden devam."),
+        tr("Most played online songs are kept on the phone; a long \"all songs\" file or video is split into its songs.", "En çok dinlediğin internet şarkıları telefonda saklanıyor; tek parça \"tüm şarkılar\" dosyası veya videosu şarkılarına ayrılıyor."),
+        tr("Android Auto, sending to a TV, your own server (WebDAV, SMB, Subsonic), scrobbling and ringtones.", "Android Auto, televizyona gönderme, kendi sunucun (WebDAV, SMB, Subsonic), dinleme kaydı ve zil sesi."),
+    )),
+    Triple("video", tr("Video", "Video"), listOf(
+        tr("A-B repeat, audio delay, two subtitles at once, styled subtitles and night mode.", "A-B tekrarı, ses gecikmesi, aynı anda iki altyazı, biçimli altyazılar ve gece modu."),
+        tr("Plays from network shares, sends to a TV, and gets lighter on weak or hot phones.", "Ağ paylaşımlarından oynatıyor, televizyona gönderiyor; zayıf veya ısınan telefonda hafifliyor."),
+    )),
+    Triple("play", tr("YTXTube", "YTXTube"), listOf(
+        tr("Subscription groups, subscriptions without an account with new video notices, chapters and a sleep timer.", "Abonelik grupları, hesapsız abonelik ve yeni video bildirimi, bölümler ve uyku zamanlayıcı."),
+        tr("Words can be blocked, and DeArrow titles and thumbnails can be turned on.", "Kelime engelleme ve isteğe bağlı DeArrow başlık ve kapakları."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("A tap on an APK, or sharing one to Pulse, opens the install window straight away.", "APK'ya dokununca ya da Pulse'a paylaşınca kurulum penceresi hemen açılıyor."),
+        tr("Fixed: the automatic backup ran without end, filled the storage and made the phone slow.", "Düzeltildi: otomatik yedek bitmeden tekrar tekrar çalışıp depoyu dolduruyor ve telefonu kasıyordu."),
+        tr("Tabs, two folders side by side, compare and hash, similar and blurry photos, leftovers of removed apps, and what grew.", "Sekmeler, yan yana iki klasör, karşılaştırma ve hash, benzer ve bulanık fotoğraflar, silinen uygulama kalıntıları ve ne büyüdü."),
+        tr("Pulse's temporary files clean themselves, you are warned when storage runs low, and the free space stays current.", "Pulse'un geçici dosyaları kendiliğinden siliniyor, depo dolarken uyarı geliyor, boş alan bilgisi güncel kalıyor."),
     )),
-    Triple("extraLauncher", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Kali desktop: the bird has a nest, eggs and chicks; a satellite and an AI drone fly over the Linux desktops.", "Kali masaüstü: kuşun yuvası, yumurtaları ve yavruları var; Linux masaüstlerinde uydu ve yapay zekâ dronu uçuyor."),
+    Triple("bug", tr("Troubleshoot", "Sorun giderme"), listOf(
+        tr("Everyday problems in plain words, with real checks, fix buttons and a report you can share.", "Günlük sorunlar sade dille; gerçek kontroller, çözüm düğmeleri ve paylaşılabilir rapor."),
     )),
-    Triple("notifications", tr("Notifications", "Bildirimler"), listOf(
-        tr("Pulse is one row in the phone's notification access list. If the island or history goes quiet, allow Pulse there once.", "Pulse, telefonun bildirim erişimi listesinde tek satır. Ada ya da geçmiş susarsa orada Pulse'a bir kez izin ver."),
+    Triple("book", tr("Guide", "Rehber"), listOf(
+        tr("Every app and main feature is explained, with search.", "Her uygulama ve ana özellik anlatılıyor, arama var."),
+    )),
+    Triple("apps", tr("App manager", "Uygulama yöneticisi"), listOf(
+        tr("Filter groups open on a press; search and filters stay when you come back from an app.", "Filtre grupları basınca açılıyor; uygulamadan dönünce arama ve filtre yerinde kalıyor."),
+    )),
+    Triple("shield", tr("Passwords", "Şifreler"), listOf(
+        tr("The passkey window is never empty: it shows a screen-lock button, and the last tries can be copied from the new passkey window.", "Passkey penceresi artık boş kalmıyor: ekran kilidi düğmesi çıkıyor; son denemeler yeni passkey penceresinden kopyalanabiliyor."),
+    )),
+    Triple("terminal", tr("Terminal", "Terminal"), listOf(
+        tr("The line you type stays above the keyboard.", "Yazdığın satır klavyenin üstünde kalıyor."),
+    )),
+    Triple("speed", tr("Battery and speed", "Pil ve hız"), listOf(
+        tr("Power saving at low battery, a lag report, and less work with the screen off.", "Düşük pilde güç tasarrufu, kasma raporu ve ekran kapalıyken daha az iş."),
+        tr("Less memory on weak phones; unused extra apps close themselves.", "Zayıf telefonda daha az bellek; kullanılmayan ek uygulamalar kendiliğinden kapanıyor."),
+    )),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("A favourite bus line held down opens beside the other one in its own colour.", "Favori otobüs hattına basılı tutunca ayrı renkle birlikte açılıyor."),
+        tr("Street game: it opens again, fewer parked cars and trees, moving traffic.", "Sokak oyunu yeniden açılıyor; daha az park araba ve ağaç, hareketli trafik."),
+    )),
+    Triple("phone", tr("Launcher", "Launcher"), listOf(
+        tr("Kali and Linux desktops: a satellite system that follows and opens apps.", "Kali ve Linux masaüstlerinde uygulama açan uydu sistemi."),
     )),
 )
 

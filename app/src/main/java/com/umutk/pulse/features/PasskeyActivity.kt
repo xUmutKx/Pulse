@@ -87,6 +87,7 @@ class PasskeyActivity : ComponentActivity() {
         if (r.resultCode == RESULT_OK && go != null) go() else cancel()
     }
     private var failed: Intent? by mutableStateOf(null)
+    private var pinAgain: (() -> Unit)? = null
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -94,7 +95,8 @@ class PasskeyActivity : ComponentActivity() {
         com.umutk.pulse.Cfg.load(this); com.umutk.pulse.Opt.load(this)
         val look = com.umutk.pulse.ExtraToolLook.get(this)
         setContent { com.umutk.pulse.LookHost(lookId = look) { Sheet() } }
-        runCatching { begin() }.onFailure { fail(it.message) }
+        PasskeyLog.add(this, "window: ${intent.getStringExtra("do")}")
+        runCatching { begin() }.onFailure { PasskeyLog.add(this, "error: $it"); fail(it.message) }
     }
 
     private fun begin() {
@@ -140,6 +142,7 @@ class PasskeyActivity : ComponentActivity() {
     }
 
     private fun next() {
+        PasskeyLog.add(this, "asked by ${caller?.packageName} for ${Passkeys.rpOf(json)}")
         if (hard) { page = "key"; key = SecurityKey(this).also { it.start() }; return }
         if (creating) {
             if (Passkeys.known(VaultStore.all(this), json)) return done(Intent().also { PendingIntentHandler.setCreateCredentialException(it, CreatePublicKeyCredentialDomException(InvalidStateError(), "already here")) })
@@ -159,8 +162,17 @@ class PasskeyActivity : ComponentActivity() {
     /** A passkey says "the person was checked": without a screen lock that would not be true, so nothing is signed then. */
     private fun lock(then: () -> Unit) {
         if (getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure != true) { say = tr("A screen lock has to be set first", "Önce bir ekran kilidi ayarlanmalı"); page = "say"; return }
-        val go = { runCatching(then).onFailure { fail(it.message) }; Unit }
+        // never an empty window: it stays with a button for the lock when the phone's question does not come up
+        page = "wait"
+        var ran = false
+        val go = { if (!ran) { ran = true; PasskeyLog.add(this, "lock passed"); runCatching(then).onSuccess { PasskeyLog.add(this, "done") }.onFailure { PasskeyLog.add(this, "error: $it"); fail(it.message) } }; Unit }
+        pinAgain = {
+            @Suppress("DEPRECATION")
+            val i = getSystemService(android.app.KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent("Pulse", null)
+            if (i != null) { afterPin = go; runCatching { pinPage.launch(i) }.onFailure { afterPin = null; fail(it.message) } }
+        }
         askSystemLock(this, go, { cancel() }, "Pulse") { code ->
+            PasskeyLog.add(this, "lock answered $code")
             if (code == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) return@askSystemLock cancel()
             @Suppress("DEPRECATION")
             val i = getSystemService(android.app.KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent("Pulse", null) ?: return@askSystemLock fail(tr("The screen lock did not answer", "Ekran kilidi yanıt vermedi") + " ($code)")
@@ -171,10 +183,12 @@ class PasskeyActivity : ComponentActivity() {
 
     private fun done(i: Intent) { setResult(RESULT_OK, i); finish() }
     private fun cancel() = done(Intent().also {
+        PasskeyLog.add(this, "cancelled")
         if (creating) PendingIntentHandler.setCreateCredentialException(it, CreateCredentialCancellationException()) else PendingIntentHandler.setGetCredentialException(it, GetCredentialCancellationException())
     })
     /** What went wrong is said before the window goes: it closed without a word, and nobody knew why no passkey was made. */
     private fun fail(why: String?) {
+        PasskeyLog.add(this, "failed: ${why ?: "request unreadable"}")
         failed = Intent().also {
             if (creating) PendingIntentHandler.setCreateCredentialException(it, CreateCredentialUnknownException(why)) else PendingIntentHandler.setGetCredentialException(it, GetCredentialUnknownException(why))
         }
@@ -248,6 +262,10 @@ class PasskeyActivity : ComponentActivity() {
                             Head(Passkeys.rpOf(json))
                             accounts.forEach { (n, a) -> PButton(n.ifBlank { tr("Account", "Hesap") }, Modifier.fillMaxWidth()) { signedIn(a) } }
                             PButton(tr("Cancel", "Vazgeç"), Modifier.fillMaxWidth()) { cancel() }
+                        }
+                        "wait" -> {
+                            Head(Passkeys.rpOf(json).ifBlank { "Pulse" })
+                            Buttons(tr("Screen lock", "Ekran kilidi")) { pinAgain?.invoke() }
                         }
                         else -> {
                             Head(say)

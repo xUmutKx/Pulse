@@ -1,5 +1,6 @@
 package com.umutk.pulse.features
 
+import android.os.Build
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -185,6 +186,11 @@ private fun AddPasskey(close: () -> Unit) {
     WinAlert(close, title = { Text(tr("New passkey", "Yeni passkey"), color = T.text) }, text = {
         Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
             if (!PasskeyService.on(ctx)) PkRow("key", "Pulse", tr("Off in the phone's settings", "Telefon ayarlarında kapalı")) { providerSettings(ctx) }
+            // why nothing appeared: the steps of the last tries, to copy
+            if (PasskeyLog.read(ctx).isNotBlank()) PkRow("notes", tr("Last tries", "Son denemeler"), PasskeyLog.read(ctx).lines().last()) {
+                ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("passkey", "Android ${Build.VERSION.SDK_INT}, ${Build.MODEL}, on=${PasskeyService.on(ctx)}\n" + PasskeyLog.read(ctx)))
+                android.widget.Toast.makeText(ctx, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+            }
             com.umutk.pulse.extras.ucuzbul.PkField(addr, { addr = it }, tr("Site address", "Site adresi"), Modifier.fillMaxWidth(), androidx.compose.ui.text.input.KeyboardType.Uri) { if (addr.isNotBlank()) go(addr) }
             listOf("Google" to "https://myaccount.google.com/signinoptions/passkeys", "Microsoft" to "https://account.live.com/proofs/manage/additional", "GitHub" to "https://github.com/settings/security",
                 "PayPal" to "https://www.paypal.com/myaccount/security/", "LinkedIn" to "https://www.linkedin.com/mypreferences/d/passkeys", "Facebook" to "https://accountscenter.facebook.com/password_and_security",

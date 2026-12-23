@@ -546,9 +546,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var name by remember { mutableStateOf("") }
     // several picked: one box renames them all (a new name with numbers, and/or a word found and replaced in each name)
     var bulkRen by remember { mutableStateOf<List<File>?>(null) }
-    var bulkBase by remember { mutableStateOf("") }
-    var bulkFind by remember { mutableStateOf("") }
-    var bulkRepl by remember { mutableStateOf("") }
     var newExt by remember { mutableStateOf("docx") }
     val filePick = LocalFilePick.current
     val filePickMany = LocalFilePickMany.current
@@ -1362,7 +1359,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         }
                     }
                     val one = picked.singleOrNull()
-                    DenseSelSquare(T.text, { if (one != null) { name = one.name; dialog = "rename" to one } else if (picked.size > 1) { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }) { ExGlyph(Icons.Outlined.DriveFileRenameOutline, "rename", T.text, 24.dp) }
+                    DenseSelSquare(T.text, { if (one != null) { name = one.name; dialog = "rename" to one } else if (picked.size > 1) { bulkRen = picked } }) { ExGlyph(Icons.Outlined.DriveFileRenameOutline, "rename", T.text, 24.dp) }
                     Box(Modifier.alpha(if (one != null) 1f else .3f)) { DenseSelSquare(T.text, { one?.let { f -> propsOf = f } }) { ExGlyph(Icons.Outlined.Info, "info", T.text, 24.dp) } }
                 } else Box {
                     DenseSelSquare(T.text, {
@@ -1378,7 +1375,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             @Composable fun q(k: String, on: Boolean = true, long: (() -> Unit)? = null, act: () -> Unit) = Box(Modifier.size(44.dp).alpha(if (on) 1f else .3f).clip(RoundedCornerShape(22.dp)).combinedClickable(enabled = on, onLongClick = long?.let { l -> { selMore = false; l() } }) { selMore = false; act() }, contentAlignment = Alignment.Center) { ExIcon(k, mc, 22.dp) }
                             q("cut") { clip = Clip(picked, true); sel = emptySet(); note = tr("${picked.size} cut", "${picked.size} öğe kesildi") }
                             q("copy") { clip = Clip(picked, false); sel = emptySet(); note = tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }
-                            q("rename") { val one = picked.singleOrNull(); if (one != null) { name = one.name; dialog = "rename" to one } else { bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked } }
+                            q("rename") { val one = picked.singleOrNull(); if (one != null) { name = one.name; dialog = "rename" to one } else { bulkRen = picked } }
                             q("delete", long = { askKeep(picked) }) { askDelete(picked) }
                             q("share", picked.isNotEmpty()) { shareSheet = picked }
                         }
@@ -1405,7 +1402,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         // Share is in this menu too, for one file or for several (folders in the pick are left out)
                         if (picked.any { it.isFile }) ThemedMenuItem(tr("Share", "Paylaş"), { selMore = false; shareSheet = picked }, icon = Icons.Outlined.Share)
                         picked.singleOrNull()?.let { f -> ThemedMenuItem(tr("Rename", "Yeniden adlandır"), { selMore = false; name = f.name; dialog = "rename" to f }, icon = Icons.Outlined.DriveFileRenameOutline) }
-                        if (picked.size > 1) ThemedMenuItem(tr("Rename all", "Hepsini yeniden adlandır"), { selMore = false; bulkBase = ""; bulkFind = ""; bulkRepl = ""; bulkRen = picked }, icon = Icons.Outlined.DriveFileRenameOutline)
+                        if (picked.size > 1) ThemedMenuItem(tr("Rename all", "Hepsini yeniden adlandır"), { selMore = false; bulkRen = picked }, icon = Icons.Outlined.DriveFileRenameOutline)
                         picked.singleOrNull()?.let { f -> ThemedMenuItem(tr("Properties", "Özellikler"), { selMore = false; propsOf = f }, icon = Icons.Outlined.Info) }
                     }
                 }
@@ -2304,51 +2301,9 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     verify?.let { (a, b) -> CompareHashDialog(a, b) { verify = null } }
     chmodOf?.let { f -> ChmodDialog(f, { chmodOf = null }) { note = it; refresh++ } }
     if (T.id in com.umutk.pulse.winButtonLooks) propsOf?.let { f -> com.umutk.pulse.extras.launcher.FilePropertiesDialog(f, { propsOf = null }) { refresh++ } }
-    else propsOf?.let { f ->
-        var p by remember(f) { mutableStateOf<ExProps?>(null) }
-        LaunchedEffect(f) { p = withContext(Dispatchers.IO) { exProps(f) } }
-        WinAlert(onDismissRequest = { propsOf = null },
-            title = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = {
-                val d = p
-                if (d == null) Text("Measuring…", color = T.sub, fontSize = 13.sp)
-                else Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    val rows = buildList<Pair<String, String>> {
-                        add("Path" to f.path)
-                        add("Size" to Guard.gb(d.size))
-                        add("Modified" to d.modified)
-                        if (f.isDirectory) add("Items" to d.count.toString())
-                        else { add("MD5" to d.md5); add("SHA-256" to d.sha) }
-                    }
-                    InfoRows(rows)
-                }
-            },
-            confirmButton = { TextButton({ propsOf = null }) { Text("Close") } })
-    }
+    else propsOf?.let { f -> ExPropsDialog(f) { propsOf = null } }
 
-    finder?.let { kind ->
-        var hits by remember(kind, here) { mutableStateOf<List<File>?>(null) }
-        LaunchedEffect(kind, here) { hits = withContext(Dispatchers.IO) { exFinder(kind, dir) } }
-        WinAlert(onDismissRequest = { finder = null },
-            title = { Text(when (kind) { "empty" -> "Empty folders"; "large" -> "Largest files"; else -> "Same names" }) },
-            text = {
-                val h = hits
-                when {
-                    h == null -> Text("Searching…", color = T.sub, fontSize = 13.sp)
-                    h.isEmpty() -> Text("Nothing found", color = T.sub, fontSize = 13.sp)
-                    else -> Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                        h.forEach { f ->
-                            Column(Modifier.fillMaxWidth().clickable { go(f.parentFile?.path ?: top.path); finder = null }.padding(vertical = 6.dp)) {
-                                Text(f.name, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(exRel(f, top) + (if (f.isDirectory) "" else "  ·  " + Guard.gb(f.length())), color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TextButton({ finder = null }) { Text("Close") } })
-    }
-
+    finder?.let { kind -> ExFinderDialog(kind, dir, top, { go(it) }) { finder = null } }
 
     keepAsk?.let { files -> KeepAskDialog(files, { keepAsk = null }) { msg -> keepAsk = null; sel = emptySet(); note = msg } }
     bulk?.let { files ->
@@ -2459,68 +2414,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             dismissButton = { TextButton({ saveAsFile = null }) { Text(tr("Cancel", "İptal")) } })
     }
     apkAsk?.let { a -> ApkInfo(a, { apkAsk = null }) { arcFile = a; arcCwd = ""; apkAsk = null } }
-    bulkRen?.let { files ->
-        // the start number and the letter case belong to one opening of this dialog
-        var start by remember(files) { mutableStateOf("1") }
-        var case by remember(files) { mutableIntStateOf(0) }
-        // the new name of each file: the typed name with a number (01, 02 ... as wide as the count needs) or a pattern, then the word replaced
-        // and the case; the extension stays
-        fun newNameOf(f: File, i: Int): String {
-            var base = if (f.isDirectory) f.name else f.nameWithoutExtension
-            val ext = if (f.isDirectory) "" else f.extension
-            val n = (start.toIntOrNull() ?: 1) + i
-            val wide = ((start.toIntOrNull() ?: 1) + files.size - 1).toString().length
-            val typed = bulkBase.trim()
-            // {name} the old name, {n} or {n:3} the number, {date} the day the file was changed
-            if ('{' in typed) base = Regex("\\{(name|date|n(?::(\\d))?)\\}").replace(typed) { m ->
-                when {
-                    m.value == "{name}" -> base
-                    m.value == "{date}" -> java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(f.lastModified()))
-                    else -> n.toString().padStart(m.groupValues[2].toIntOrNull() ?: wide, '0')
-                }
-            } else if (typed.isNotEmpty()) base = typed + " " + n.toString().padStart(wide, '0')
-            if (bulkFind.isNotEmpty()) base = base.replace(bulkFind, bulkRepl, ignoreCase = true)
-            base = when (case) {
-                1 -> base.lowercase()
-                2 -> base.uppercase()
-                3 -> base.lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
-                else -> base
-            }
-            return base + (if (ext.isEmpty()) "" else ".$ext")
-        }
-        WinAlert(onDismissRequest = { bulkRen = null },
-            title = { Text(tr("Rename ${files.size} items", "${files.size} öğeyi yeniden adlandır")) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PField(bulkBase, { bulkBase = it }, tr("New name (numbers are added)", "Yeni ad (numara eklenir)"), Modifier.fillMaxWidth())
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("{name}", "{n}", "{n:3}", "{date}").forEach { t -> com.umutk.pulse.PChip(false, t) { bulkBase += t } }
-                }
-                PField(start, { v -> start = v.filter { it.isDigit() }.take(6) }, tr("First number", "İlk numara"), Modifier.fillMaxWidth())
-                PField(bulkFind, { bulkFind = it }, tr("Find in the names", "Adlarda bul"), Modifier.fillMaxWidth())
-                PField(bulkRepl, { bulkRepl = it }, tr("Replace with", "Şununla değiştir"), Modifier.fillMaxWidth())
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(tr("As is", "Olduğu gibi"), "abc", "ABC", "Abc").forEachIndexed { i, t -> com.umutk.pulse.PChip(case == i, t) { case = i } }
-                }
-                files.take(3).forEachIndexed { i, f -> Text(f.name + "  →  " + newNameOf(f, i), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            } },
-            confirmButton = { TextButton({
-                var ok = 0; var bad = 0
-                files.forEachIndexed { i, f ->
-                    val n = newNameOf(f, i)
-                    val t = File(f.parentFile, n)
-                    if (n == f.name) return@forEachIndexed
-                    // only the letter case differs: the storage sees the same name, so it goes through a passing one
-                    val renamed = if (n.isBlank() || '/' in n) false else if (n.equals(f.name, ignoreCase = true)) runCatching {
-                        val tmp = File(f.parentFile, f.name + ".pulse_tmp")
-                        !tmp.exists() && f.renameTo(tmp) && (tmp.renameTo(t) || (tmp.renameTo(f) && false))
-                    }.getOrDefault(false) else !t.exists() && runCatching { f.renameTo(t) }.getOrDefault(false)
-                    if (!renamed) bad++ else { ok++; FilesKeep.moved(f, t) }
-                }
-                note = tr("Renamed $ok", "$ok öğe yeniden adlandırıldı") + if (bad > 0) tr(", $bad not renamed", ", $bad adlandırılamadı") else ""
-                bulkRen = null; sel = emptySet(); refresh++
-            }) { Text(tr("OK", "Tamam")) } },
-            dismissButton = { TextButton({ bulkRen = null }) { Text(tr("Cancel", "İptal")) } })
-    }
+    bulkRen?.let { files -> ExBulkRenameDialog(files, { bulkRen = null }) { msg -> note = msg; bulkRen = null; sel = emptySet(); refresh++ } }
+
     dialog?.let { (kind, f) ->
         // OK, the Enter key and the keyboard's Send all make it
         fun commit() {
@@ -2575,6 +2470,120 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } })
     }
 }
+
+@Composable
+private fun ExPropsDialog(f: File, close: () -> Unit) {
+    var p by remember(f) { mutableStateOf<ExProps?>(null) }
+    LaunchedEffect(f) { p = withContext(Dispatchers.IO) { exProps(f) } }
+    WinAlert(onDismissRequest = close,
+        title = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        text = {
+            val d = p
+            if (d == null) Text("Measuring…", color = T.sub, fontSize = 13.sp)
+            else Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                val rows = buildList<Pair<String, String>> {
+                    add("Path" to f.path)
+                    add("Size" to Guard.gb(d.size))
+                    add("Modified" to d.modified)
+                    if (f.isDirectory) add("Items" to d.count.toString())
+                    else { add("MD5" to d.md5); add("SHA-256" to d.sha) }
+                }
+                InfoRows(rows)
+            }
+        },
+        confirmButton = { TextButton(close) { Text("Close") } })
+}
+
+@Composable
+private fun ExFinderDialog(kind: String, dir: File, top: File, go: (String) -> Unit, close: () -> Unit) {
+    var hits by remember(kind, dir.path) { mutableStateOf<List<File>?>(null) }
+    LaunchedEffect(kind, dir.path) { hits = withContext(Dispatchers.IO) { exFinder(kind, dir) } }
+    WinAlert(onDismissRequest = close,
+        title = { Text(when (kind) { "empty" -> "Empty folders"; "large" -> "Largest files"; else -> "Same names" }) },
+        text = {
+            val h = hits
+            when {
+                h == null -> Text("Searching…", color = T.sub, fontSize = 13.sp)
+                h.isEmpty() -> Text("Nothing found", color = T.sub, fontSize = 13.sp)
+                else -> Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    h.forEach { f ->
+                        Column(Modifier.fillMaxWidth().clickable { go(f.parentFile?.path ?: top.path); close() }.padding(vertical = 6.dp)) {
+                            Text(f.name, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(exRel(f, top) + (if (f.isDirectory) "" else "  ·  " + Guard.gb(f.length())), color = T.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(close) { Text("Close") } })
+}
+
+@Composable
+private fun ExBulkRenameDialog(files: List<File>, close: () -> Unit, done: (String) -> Unit) {
+    var bulkBase by remember(files) { mutableStateOf("") }
+    var bulkFind by remember(files) { mutableStateOf("") }
+    var bulkRepl by remember(files) { mutableStateOf("") }
+        // the start number and the letter case belong to one opening of this dialog
+        var start by remember(files) { mutableStateOf("1") }
+        var case by remember(files) { mutableIntStateOf(0) }
+        // the new name of each file: the typed name with a number (01, 02 ... as wide as the count needs) or a pattern, then the word replaced
+        // and the case; the extension stays
+        fun newNameOf(f: File, i: Int): String {
+            var base = if (f.isDirectory) f.name else f.nameWithoutExtension
+            val ext = if (f.isDirectory) "" else f.extension
+            val n = (start.toIntOrNull() ?: 1) + i
+            val wide = ((start.toIntOrNull() ?: 1) + files.size - 1).toString().length
+            val typed = bulkBase.trim()
+            // {name} the old name, {n} or {n:3} the number, {date} the day the file was changed
+            if ('{' in typed) base = Regex("\\{(name|date|n(?::(\\d))?)\\}").replace(typed) { m ->
+                when {
+                    m.value == "{name}" -> base
+                    m.value == "{date}" -> java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(f.lastModified()))
+                    else -> n.toString().padStart(m.groupValues[2].toIntOrNull() ?: wide, '0')
+                }
+            } else if (typed.isNotEmpty()) base = typed + " " + n.toString().padStart(wide, '0')
+            if (bulkFind.isNotEmpty()) base = base.replace(bulkFind, bulkRepl, ignoreCase = true)
+            base = when (case) {
+                1 -> base.lowercase()
+                2 -> base.uppercase()
+                3 -> base.lowercase().split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }
+                else -> base
+            }
+            return base + (if (ext.isEmpty()) "" else ".$ext")
+        }
+        WinAlert(onDismissRequest = { close() },
+            title = { Text(tr("Rename ${files.size} items", "${files.size} öğeyi yeniden adlandır")) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PField(bulkBase, { bulkBase = it }, tr("New name (numbers are added)", "Yeni ad (numara eklenir)"), Modifier.fillMaxWidth())
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("{name}", "{n}", "{n:3}", "{date}").forEach { t -> com.umutk.pulse.PChip(false, t) { bulkBase += t } }
+                }
+                PField(start, { v -> start = v.filter { it.isDigit() }.take(6) }, tr("First number", "İlk numara"), Modifier.fillMaxWidth())
+                PField(bulkFind, { bulkFind = it }, tr("Find in the names", "Adlarda bul"), Modifier.fillMaxWidth())
+                PField(bulkRepl, { bulkRepl = it }, tr("Replace with", "Şununla değiştir"), Modifier.fillMaxWidth())
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf(tr("As is", "Olduğu gibi"), "abc", "ABC", "Abc").forEachIndexed { i, t -> com.umutk.pulse.PChip(case == i, t) { case = i } }
+                }
+                files.take(3).forEachIndexed { i, f -> Text(f.name + "  →  " + newNameOf(f, i), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            } },
+            confirmButton = { TextButton({
+                var ok = 0; var bad = 0
+                files.forEachIndexed { i, f ->
+                    val n = newNameOf(f, i)
+                    val t = File(f.parentFile, n)
+                    if (n == f.name) return@forEachIndexed
+                    // only the letter case differs: the storage sees the same name, so it goes through a passing one
+                    val renamed = if (n.isBlank() || '/' in n) false else if (n.equals(f.name, ignoreCase = true)) runCatching {
+                        val tmp = File(f.parentFile, f.name + ".pulse_tmp")
+                        !tmp.exists() && f.renameTo(tmp) && (tmp.renameTo(t) || (tmp.renameTo(f) && false))
+                    }.getOrDefault(false) else !t.exists() && runCatching { f.renameTo(t) }.getOrDefault(false)
+                    if (!renamed) bad++ else { ok++; FilesKeep.moved(f, t) }
+                }
+                done(tr("Renamed $ok", "$ok öğe yeniden adlandırıldı") + if (bad > 0) tr(", $bad not renamed", ", $bad adlandırılamadı") else "")
+                
+            }) { Text(tr("OK", "Tamam")) } },
+            dismissButton = { TextButton({ close() }) { Text(tr("Cancel", "İptal")) } })
+    }
 
 /** "name.ext" typed in the new-file box -> (name, extension); without a usable extension the chosen one counts ("other" = txt). */
 private fun newFileSplit(typed: String, chosen: String): Pair<String, String> {
