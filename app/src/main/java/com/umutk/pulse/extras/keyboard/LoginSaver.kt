@@ -41,15 +41,13 @@ object LoginSaver {
     fun offer(c: Context, pkg: String?, pass: String) {
         val p = pkg ?: return
         if (pass.length < 3 || pass.length > 200) return
-        // the vault behind the screen lock stays closed: nothing is read or written here
-        if (AuthPrefs.biometric(c)) return
         val now = android.os.SystemClock.uptimeMillis()
         val user = if (lastUserPkg == p && now - lastUserAt < 10 * 60_000L) lastUser else ""
         val key = "$p|$user|${pass.hashCode()}"
         if (key == lastKey && now - lastKeyAt < 60_000L) return
         lastKey = key; lastKeyAt = now
         val all = VaultStore.all(c)
-        val browser = p in browsers
+        val browser = p in browsers || KbVault.isBrowser(c, p)
         if (all.any { it.type == 1 && it.pass == pass && (user.isEmpty() || it.user == user) }) return
         // the same user name of this app with another password: the offer is to change it
         val old = if (!browser && user.isNotEmpty()) all.firstOrNull { it.type == 1 && it.user == user && it.uris.any { u -> VaultStore.packageOf(u) == p } }?.id else null
@@ -59,9 +57,36 @@ object LoginSaver {
         pending = Pending(id, label, user, old != null)
     }
 
+    /** Saved by someone else (the phone's own autofill window): nothing is left to ask. */
+    fun saved(pass: String) { val p = pending ?: return; if (offers[p.id]?.pass == pass) { offers.remove(p.id); pending = null } }
+
+    private var shownAt = 0L
+    /** The keyboard is away and the question is still open: it comes up as a small window over the app (a notification when Pulse may not open one). Asked once. */
+    fun popup(c: Context) {
+        val p = live() ?: return
+        if (shownAt == p.at) return
+        shownAt = p.at
+        val o = offers[p.id] ?: return
+        // with Pulse as the phone's autofill service Android asks the same thing itself
+        if (runCatching { c.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true }.getOrDefault(false)) return
+        val shown = com.umutk.pulse.Compat.canOverlay(c) && runCatching {
+            c.startActivity(Intent(c, LoginSaveActivity::class.java).putExtra("id", p.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)); true
+        }.getOrDefault(false)
+        if (!shown) post(c, p.id, o)
+    }
+    internal fun browser(id: Int) = offers[id]?.browser == true
+    /** The window's answer, with the name and the site as they were left in it. */
+    internal fun save(c: Context, id: Int, user: String, site: String) {
+        if (pending?.id == id) pending = null
+        val o = offers.remove(id) ?: return
+        store(c, Offer(o.pkg, o.label, user.trim(), o.pass, o.browser, o.update), site.trim())
+    }
+
     /** The bar's answer: Save puts the login in the vault (a browser's site stays unnamed, it can be set in the vault), No drops it. */
     fun resolve(c: Context, save: Boolean) {
         val p = pending ?: return
+        // a saved password behind the screen lock is not changed without it: the window asks for the lock
+        if (save && p.update && AuthPrefs.biometric(c)) { runCatching { c.startActivity(Intent(c, LoginSaveActivity::class.java).putExtra("id", p.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; return }
         pending = null
         val o = offers.remove(p.id) ?: return
         if (!save) return
@@ -76,7 +101,7 @@ object LoginSaver {
         // in a browser the keyboard cannot read the page address: the site is typed in the notification's own box (it can stay empty)
         val save = NotificationCompat.Action.Builder(0, if (o.update != null) tr("Update", "Güncelle") else tr("Save", "Kaydet"), pi(ACT_SAVE, o.browser))
             .also { b -> if (o.browser) b.addRemoteInput(RemoteInput.Builder("site").setLabel(tr("Site (e.g. example.com)", "Site (örn. ornek.com)")).build()) }.build()
-        val n = NotificationCompat.Builder(c, "login_save").setSmallIcon(android.R.drawable.ic_lock_idle_lock)
+        val n = NotificationCompat.Builder(c, "login_save").setSmallIcon(com.umutk.pulse.R.drawable.vault_ic_lock)
             .setContentTitle(if (o.update != null) tr("Update the saved password?", "Kayıtlı şifre güncellensin mi?") else tr("Save this login?", "Bu giriş kaydedilsin mi?"))
             .setContentText(listOf(o.label, o.user).filter { it.isNotBlank() }.joinToString(" · "))
             .setAutoCancel(true).setTimeoutAfter(10 * 60_000L).setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -90,6 +115,7 @@ object LoginSaver {
     internal fun answer(c: Context, intent: Intent) {
         val id = intent.getIntExtra("id", 0)
         val o = offers.remove(id)
+        if (pending?.id == id) pending = null
         c.getSystemService(NotificationManager::class.java).cancel(id)
         if (o == null || intent.action != ACT_SAVE) return
         val site = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("site")?.toString()?.trim().orEmpty()

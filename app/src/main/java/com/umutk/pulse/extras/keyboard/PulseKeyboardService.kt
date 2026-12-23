@@ -1715,6 +1715,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     override fun onWindowHidden() {
         killMic()
         kbUp = false; quickExpiry.removeCallbacks(quickExpire)
+        askLoginSoon()
         stopShotWatch()
         CtsGuard.restore(this)
         super.onWindowHidden(); backToKeys(); st.floatArmed = false
@@ -1788,6 +1789,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (userLike) LoginSaver.rememberUser(info.packageName, text)
     }
 
+    /** A login was just typed and the keyboard stays away: the question comes as a window over the app instead of the bar on the keys. */
+    private val askLogin = Runnable { if (!kbUp && !st.incognito) LoginSaver.popup(this) }
+    private fun askLoginSoon() { quickExpiry.removeCallbacks(askLogin); if (LoginSaver.live() != null) quickExpiry.postDelayed(askLogin, 1200L) }
+
     /** A name field left with "Umut Kıvanç Şahin" in it: the whole name is kept, so its first letters offer it in any field. */
     private fun learnFullName() {
         if (st.incognito) return
@@ -1805,6 +1810,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         runCatching { commitNumber() }
         runCatching { trackLogin() }
         super.onFinishInput()
+        askLoginSoon()
         st.inline = emptyList()
         lastEmail?.let { e -> getSharedPreferences("pulse_kb_emails", MODE_PRIVATE).let { p -> p.edit().putString("list", (listOf(e) + p.getString("list", "").orEmpty().split('\n').filter { it.isNotBlank() && it != e }).take(5).joinToString("\n")).apply() } }
         lastEmail = null

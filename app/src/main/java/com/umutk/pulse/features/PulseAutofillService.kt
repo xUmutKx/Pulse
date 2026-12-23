@@ -163,7 +163,7 @@ class PulseAutofillService : AutofillService() {
             val uri = form.domain?.let { "https://$it/" } ?: form.pkg?.let { "androidapp://$it" }
             if (uri != null) {
                 val label = form.domain ?: runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(form.pkg!!, 0)).toString() }.getOrDefault(form.pkg.orEmpty())
-                runCatching { VaultStore.remember(this, label, uri, form.userText, form.passText) }
+                runCatching { VaultStore.remember(this, label, uri, form.userText, form.passText); com.umutk.pulse.extras.keyboard.LoginSaver.saved(form.passText) }
             }
         }
         callback.onSuccess()

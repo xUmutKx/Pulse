@@ -2327,6 +2327,7 @@
         </receiver>
         <!-- App Lock: sees which app is in front and shows the lock card (see applock/LockService.kt); the user switches it on in Accessibility settings -->
         <receiver android:name="com.umutk.pulse.extras.keyboard.LoginSaveReceiver" android:exported="false" />
+        <activity android:name="com.umutk.pulse.extras.keyboard.LoginSaveActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize" />
         <service android:name="com.umutk.pulse.features.CoverAccessibilityService" android:exported="true" android:label="Pulse · Screen cover layer"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>

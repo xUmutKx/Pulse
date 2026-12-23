@@ -48,6 +48,7 @@ import com.umutk.pulse.PChip
 import com.umutk.pulse.PField
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.PulsePick
+import com.umutk.pulse.BuildConfig
 import com.umutk.pulse.R
 import com.umutk.pulse.T
 import com.umutk.pulse.WinAlert
@@ -122,6 +123,8 @@ fun VaultScreen(back: () -> Unit) {
     val autofillOn = remember(rev) {
         Build.VERSION.SDK_INT >= 26 && runCatching { ctx.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true }.getOrDefault(false)
     }
+    // a phone without Play services: Google sign-in in the other apps is set up from here (microG)
+    val noGoogle = remember { BuildConfig.APP_CORE && (!MicroG.ready(ctx) || PushNoGoogle.microG(ctx)) }
     var saveCards by remember { mutableStateOf(AutofillPrefs.saveCards(ctx)) }
     /** Any file of passwords; Samsung's asks for the password it was sealed with. */
     fun bring(b: ByteArray, name: String, password: String?) {
@@ -176,6 +179,7 @@ fun VaultScreen(back: () -> Unit) {
                 }
             }
         }
+        if (noGoogle) item { com.umutk.pulse.PCard { GoogleSignInRows() } }
         if (Build.VERSION.SDK_INT >= 34) item { PasskeyPart(entries.filter { it.type == Passkeys.TYPE }) { open = it } }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

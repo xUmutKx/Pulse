@@ -1192,7 +1192,7 @@ private fun FluentBarIcon(th: KbTheme, key: String, on: Boolean = false, onLongC
 private fun LoginAskBar(th: KbTheme, ask: LoginSaver.Pending) {
     val ctx = LocalContext.current
     Row(Modifier.fillMaxWidth().height(kbBarHeight()).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Icon(Icons.Rounded.Lock, null, tint = th.accent, modifier = Modifier.size(20.dp))
+        com.umutk.pulse.extras.ucuzbul.PkIcon(com.umutk.pulse.R.drawable.vault_ic_key, th.accent, 20.dp)
         Text(listOf(if (ask.update) tr("Update password", "Şifreyi güncelle") else tr("Save password", "Şifreyi kaydet"), ask.label, ask.user).filter { it.isNotBlank() }.joinToString(" · "), Modifier.weight(1f), color = th.text, fontSize = 13.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         Box(Modifier.height(34.dp).clip(RoundedCornerShape(17.dp)).background(th.accent).clickable { LoginSaver.resolve(ctx, true) }.padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
             Text(if (ask.update) tr("Update", "Güncelle") else tr("Save", "Kaydet"), color = th.onAccent, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)

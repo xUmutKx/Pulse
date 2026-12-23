@@ -279,7 +279,7 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
         }
         // a microG under another name (ReVanced's GmsCore): it serves only the apps patched for it; Google sign-in in the other apps needs
         // com.google.android.gms, which root can bring back without flashing anything
-        if (alt != null || !gms || !gmsOn) item {
+        if (alt != null || micro || !gms || !gmsOn) item {
             PCard {
                 if (alt != null) {
                     StatusRow("apps", "microG", alt!!, null)
@@ -287,24 +287,10 @@ fun PushNoGoogleScreen(onBack: () -> Unit) {
                         "Bu microG'nin paket adı farklı: yalnız ona göre yapılmış uygulamalar (ReVanced YouTube, YouTube Music) onunla giriş yapar. Diğer uygulamalar com.google.android.gms arar."), color = T.sub, fontSize = 12.sp)
                 }
                 Spacer(Modifier.padding(top = 6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (alt != null) PButton(tr("Its accounts", "Hesapları"), Modifier.weight(1f), compact = true) {
-                        runCatching { ctx.packageManager.getLaunchIntentForPackage(alt!!)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { ctx.startActivity(it) } }
-                    }
-                    PButton(tr("Bring Google back", "Google'ı geri getir"), Modifier.weight(1f), compact = true) {
-                        if (busy) return@PButton
-                        busy = true
-                        scope.launch {
-                            val ok = withContext(Dispatchers.IO) { PushNoGoogle.restoreGoogle(ctx) }
-                            note = if (ok) tr("Play services are back: sign in again", "Play hizmetleri geri geldi: yeniden giriş yap") else if (Shell.root != true) tr("Root is needed", "Root gerekli") else tr("Play services are not on this phone's system: install microG as com.google.android.gms", "Play hizmetleri bu telefonun sisteminde yok: microG'yi com.google.android.gms olarak kur")
-                            busy = false; reload()
-                        }
-                    }
+                if (alt != null) PButton(tr("Its accounts", "Hesapları"), Modifier.fillMaxWidth().padding(bottom = 8.dp), compact = true) {
+                    runCatching { ctx.packageManager.getLaunchIntentForPackage(alt!!)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let { ctx.startActivity(it) } }
                 }
-                // real microG under Google's own name, for every app: the Magisk module installs it as a system app with signature spoofing
-                PButton(tr("microG for every app (Magisk)", "Her uygulama için microG (Magisk)"), Modifier.fillMaxWidth().padding(top = 6.dp), compact = true) {
-                    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/nift4/microg_installer_revived/releases")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                }
+                GoogleSignInRows { reload() }
             }
         }
         // slim Play services: only while the real one is installed and root is there
