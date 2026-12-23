@@ -250,6 +250,8 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
     if (LauncherPrefs.lxOn("sky.sat", false)) {
         Choice(tr("Number of satellites", "Uydu sayısı"), "sky.count", "4", listOf("1" to "1", "2" to "2", "3" to "3", "4" to "4"))
         Choice(tr("Orbit", "Yörünge"), "sky.orbit", "ellipse", listOf("ellipse" to tr("Ellipse", "Elips"), "circle" to tr("Circle", "Daire"), "eight" to tr("Figure eight", "Sekiz"), "sky" to tr("Across the sky", "Gökte geçiş")))
+        Choice(tr("Colour", "Renk"), "sky.color", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "blue" to tr("Blue", "Mavi"), "green" to tr("Green", "Yeşil"), "orange" to tr("Orange", "Turuncu"), "purple" to tr("Purple", "Mor"), "red" to tr("Red", "Kırmızı"), "white" to tr("White", "Beyaz")))
+        Toggle(tr("Neon window frames", "Neon pencere çerçevesi"), "sky.neon", true)
         Choice(tr("Direction", "Yön"), "sky.dir", "cw", listOf("cw" to tr("Clockwise", "Saat yönü"), "ccw" to tr("Counter", "Ters")))
         Choice(tr("Brightness", "Parlaklık"), "sky.bright", "n", listOf("n" to tr("Full", "Tam"), "low" to tr("Soft", "Yumuşak"), "dim" to tr("Dim", "Kısık")))
         Toggle(tr("Open apps by satellite", "Uygulamaları uydu açsın"), "sky.launch", true)

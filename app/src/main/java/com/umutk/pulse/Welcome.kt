@@ -395,6 +395,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Fixed: notifications came in the phone's language instead of the one chosen in Pulse, and many of them had no Turkish text.", "Düzeltildi: bildirimler Pulse'ta seçilen dil yerine telefonun diliyle geliyordu; birçoğunun Türkçesi de yoktu."),
     )),
     Triple("terminal", tr("Terminal", "Terminal"), listOf(
+        tr("envinfo says which environment a command runs in: Android shell, root, Shizuku or Termux, with its programs.", "envinfo, komutun nerede çalıştığını söylüyor: Android kabuğu, root, Shizuku ya da Termux; programlarıyla."),
         tr("The line you type stays above the keyboard.", "Yazdığın satır klavyenin üstünde kalıyor."),
     )),
     Triple("speed", tr("Battery and speed", "Pil ve hız"), listOf(
@@ -406,7 +407,12 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Street game: it opens again, fewer parked cars and trees, moving traffic.", "Sokak oyunu yeniden açılıyor; daha az park araba ve ağaç, hareketli trafik."),
     )),
     Triple("phone", tr("Launcher", "Launcher"), listOf(
+        tr("Linux desktops: pick the satellites' colour, and the desktop's windows get a glowing frame while they fly.", "Linux masaüstleri: uyduların rengi seçiliyor, uydular uçarken masaüstü pencereleri parlak çerçeve alıyor."),
+        tr("The desktop bird drinks water.", "Masaüstü kuşu su içiyor."),
         tr("Kali and Linux desktops: a satellite system that follows and opens apps.", "Kali ve Linux masaüstlerinde uygulama açan uydu sistemi."),
+    )),
+    Triple("search", tr("Screen search", "Ekranda arama"), listOf(
+        tr("The AI answer works with the online provider chosen in Pulse AI, so 32-bit and lite builds have it too.", "AI cevabı Pulse AI'da seçili internet sağlayıcısıyla çalışıyor; 32 bit ve lite sürümlerde de var."),
     )),
 )
 

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -224,7 +225,8 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
         Modifier.zIndex(w.z.toFloat() + if (w.above) 100_000f else 0f).offset(if (w.max) 0.dp else w.x.dp, if (w.max) 0.dp else w.y.dp).size(fw, fh)
             // a touch anywhere on the window brings it to the front, without taking the touch from what is inside
             .pointerInput(w.id, areaW, areaH) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); DesktopWindows.front(w) } }
-            .clip(shape).clipToBounds(),
+            .clip(shape).clipToBounds()
+            .then(SatSys.neon(lookId)?.let { c -> Modifier.drawWithContent { drawContent(); val r = androidx.compose.ui.geometry.CornerRadius(if (w.max) 0f else skin.corner.toPx()); drawRoundRect(c.copy(alpha = .22f), cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(9.dp.toPx())); drawRoundRect(c, cornerRadius = r, style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx())) } } ?: Modifier),
     ) {
     if (wall != null) androidx.compose.foundation.Image(wall, null,
         // unbounded from the top left: a bare requiredSize centres a picture bigger than the window, which left the lower and the outer parts of the window without the blur

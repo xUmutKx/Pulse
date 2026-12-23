@@ -28,6 +28,21 @@ internal fun rememberPulseAiAnswer(on: Boolean, prompt: String, bmp: Bitmap?, fo
         if (!on || prompt.isBlank()) return@LaunchedEffect
         val c = ctx.applicationContext
         val noModel = tr("Pulse AI has no model on this phone yet. Download one in Pulse AI > Models.", "Pulse AI için telefonda model yok. Pulse AI > Modeller'den bir model indir.")
+        com.umutk.pulse.extras.ai.AiCloud.active(c)?.let { cloud ->
+            // an online provider is chosen in Pulse AI: it answers, so this works without an engine on the phone (32-bit and lite builds too)
+            try {
+                val full = if (found.isBlank()) prompt else "$prompt\n\nYou cannot browse the web yourself; the lines below are what a web search for this picture found.\n\n$found"
+                val jpeg = if (bmp != null && cloud.sees) withContext(Dispatchers.Default) {
+                    java.io.ByteArrayOutputStream().also { com.umutk.pulse.extras.cts.utils.ImageUtils.resizeBitmap(bmp, 768).compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+                } else null
+                val msgs = org.json.JSONArray().put(org.json.JSONObject().put("role", "system").put("content", com.umutk.pulse.extras.ai.systemPrompt(c, cloud.name)))
+                    .put(if (jpeg != null) com.umutk.pulse.extras.ai.AiCloud.userWithPictures(full, listOf(jpeg)) else org.json.JSONObject().put("role", "user").put("content", full))
+                text = com.umutk.pulse.extras.ai.AiCloud.chat(c, cloud, msgs, null, {}, { t -> text = t }).text.trim()
+                if (text.isEmpty()) failed = true
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) { if (text.isEmpty()) text = tr("Error: ", "Hata: ") + (e.message ?: e.javaClass.simpleName) }
+            done = true; return@LaunchedEffect
+        }
         if (!com.umutk.pulse.BuildConfig.LOCAL_AI) { text = tr("Pulse AI is not in this build (the lite APK). The full Pulse APK has it.", "Pulse AI bu sürümde yok (lite APK). Tam Pulse APK'sında var."); done = true; return@LaunchedEffect }
         if (!com.umutk.pulse.extras.ai.aiSupported) { text = noModel; done = true; return@LaunchedEffect }
         try {

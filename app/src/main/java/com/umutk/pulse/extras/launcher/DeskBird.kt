@@ -304,6 +304,7 @@ internal fun DeskBirdLayer(look: String) {
         var right by remember { mutableStateOf(false) }
         var pose by remember { mutableStateOf(DeskBird.Pose()) }
         val seeds = remember { mutableStateListOf<Offset>() }
+        var water by remember { mutableStateOf<Offset?>(null) }
         var held by remember { mutableStateOf(false) }
         var poked by remember { mutableStateOf(0) }
         // a twig (1) or a worm (2) in the beak, on the way to the nest
@@ -440,6 +441,21 @@ internal fun DeskBirdLayer(look: String) {
                 }
                 seeds.clear()
             }
+            /** A drop of rain left on the ledge: it walks to it, dips its beak and tips its head back to let the water run down. */
+            suspend fun drink() {
+                val dir = if (right) 1f else -1f
+                val pool = Offset(fx + dir * s * .55f, fy)
+                water = pool
+                walk(pool.x - fx - dir * s * .42f); right = dir > 0
+                repeat(2 + Random.nextInt(2)) {
+                    if (held) return@repeat
+                    play(300f) { f -> pose = DeskBird.Pose(lean = 38f * ease(f), head = 36f * ease(f), tail = -10f * f, beak = .25f) }
+                    play(220f) { f -> pose = DeskBird.Pose(lean = 38f, head = 36f + 3f * sin(f * 20f), beak = .25f) }
+                    play(330f) { f -> pose = DeskBird.Pose(lean = 38f * (1 - ease(f)), head = 36f - 60f * ease(f), beak = .2f) }
+                    play(380f) { f -> pose = DeskBird.Pose(head = -24f * (1 - ease(f)), beak = .2f * abs(sin(f * 14f))) }
+                }
+                pose = DeskBird.Pose(); water = null
+            }
             suspend fun preen() {
                 play(260f) { f -> pose = DeskBird.Pose(head = 62f * ease(f), lean = 4f * f) }
                 play(900f) { f -> pose = DeskBird.Pose(head = 62f + 7f * sin(f * 34f), lean = 4f, beak = .3f, blink = f > .3f) }
@@ -532,7 +548,8 @@ internal fun DeskBirdLayer(look: String) {
                     in 0..33 -> { turnHead(listOf(-16f, -8f, 8f, 14f).random()); rest(500L + Random.nextLong(900)); blink(); if (Random.nextInt(3) == 0) right = !right; turnHead(0f) }
                     in 34..47 -> song(Random.nextBoolean())
                     in 48..58 -> preen()
-                    in 59..70 -> if (!ledge.icon) eat()
+                    in 59..65 -> if (!ledge.icon) eat()
+                    in 66..70 -> if (!ledge.icon) drink()
                     in 71..86 -> {
                         val lo = maxOf(ledge.x0 + s * .3f, margin); val hi = minOf(ledge.x1 - s * .3f, w - margin)
                         if (hi - lo > s) { val to = (fx + (Random.nextFloat() - .5f) * s * 5).coerceIn(lo, hi); if (Random.nextBoolean()) walk(to - fx) else { val n = (abs(to - fx) / (s * .45f)).toInt().coerceIn(1, 6); val d = (to - fx) / n; repeat(n) { if (!held) { hop(d); delay(70) } } } }
@@ -550,7 +567,7 @@ internal fun DeskBirdLayer(look: String) {
                 }
                 if (away > 0) { away++; if (away > 4) { val (hl, hx) = home(); ledge = hl; if (!held) flyTo(hx, hl.y); away = 0 } }
                 rest(1200L + Random.nextLong(4200))
-                } catch (e: Caught) { seeds.clear(); away = 0; carry = 0; BirdLife.sitting = false; BirdLife.beg = 0f }
+                } catch (e: Caught) { water = null; seeds.clear(); away = 0; carry = 0; BirdLife.sitting = false; BirdLife.beg = 0f }
             }
         }
 
@@ -565,6 +582,7 @@ internal fun DeskBirdLayer(look: String) {
         if (!covered && fx > -s * 2 && !BirdLife.sitting) {
             // the seeds: hulls with a lit side
             Canvas(Modifier.fillMaxSize()) {
+                water?.let { o -> drawOval(Color(0xAA3E9BE0), Offset(o.x - unit * 17f, o.y - unit * 4f), androidx.compose.ui.geometry.Size(unit * 34f, unit * 7f)); drawOval(Color(0xCCD5F0FF), Offset(o.x - unit * 9f, o.y - unit * 2.6f), androidx.compose.ui.geometry.Size(unit * 10f, unit * 2f)) }
                 for (o in seeds) { drawOval(Color(0xFF7A5A2C), Offset(o.x - unit * 2.6f, o.y - unit * 2.6f), androidx.compose.ui.geometry.Size(unit * 5.2f, unit * 2.8f)); drawOval(Color(0xFFD9B06A), Offset(o.x - unit * 1.8f, o.y - unit * 2.5f), androidx.compose.ui.geometry.Size(unit * 3.2f, unit * 1.4f)) }
             }
             val boxW = size * 1.36f; val boxH = size * 1.22f

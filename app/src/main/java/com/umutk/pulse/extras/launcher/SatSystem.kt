@@ -73,6 +73,10 @@ internal object SatSys {
     fun kali(look: String) = look == "kali" && LauncherPrefs.lxOn("sky.kali", true)
     fun bright() = when (LauncherPrefs.lxStr("sky.bright", "n")) { "low" -> .6f; "dim" -> .4f; else -> 1f }
     fun orbit() = LauncherPrefs.lxStr("sky.orbit", "ellipse")
+    /** The satellites' own colour, or null for each duty's. */
+    fun colour(): Color? = when (LauncherPrefs.lxStr("sky.color", "auto")) { "blue" -> Color(0xFF2E9BFF); "green" -> Color(0xFF37E07A); "orange" -> Color(0xFFFF9F2E); "purple" -> Color(0xFFB678FF); "red" -> Color(0xFFFF5A5A); "white" -> Color(0xFFE8EEF6); else -> null }
+    /** The glowing frame of the desktop's windows while the satellites fly. */
+    fun neon(look: String): Color? = if (look in LINUX_LOOKS && DeskSky.sat() && LauncherPrefs.lxOn("sky.neon", true)) colour() ?: Color(0xFF2E9BFF) else null
     fun turn() = if (LauncherPrefs.lxStr("sky.dir", "cw") == "cw") 1f else -1f
 
     /** A small phone, a 32-bit build or the person's own choice: fewer satellites, fewer frames, no glow. */
@@ -231,7 +235,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                 drawLine(accent.copy(alpha = .7f * dim), Offset(dockAt.x - 14 * u, dockAt.y + 20 * u), Offset(dockAt.x + 14 * u, dockAt.y + 20 * u), 3f)
             }
             for (s in sats) {
-                val tint = if (kali) Color(0xFF2E9BFF) else ROLE_TINT[s.role]
+                val own = SatSys.colour(); val tint = own ?: if (kali) Color(0xFF2E9BFF) else ROLE_TINT[s.role]
                 val at = Offset(s.x, s.y)
                 // the beam down onto the app it looks at (and a softer one onto a window that is open in front)
                 if (s.state == 2) SatSys.pending?.let { p ->
@@ -239,7 +243,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                     beam(at + Offset(0f, 14 * u), to, tint, dim, heavy, (s.since * 8f) % 1f)
                 }
                 if (heavy) drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .22f * dim), Color.Transparent), at, 46 * u), 46 * u, at)
-                translate(s.x, s.y) { scale(u, u, Offset.Zero) { with(DeskSky) { satellite(if (kali) tint else accent, s.roll, (frame % 160) / 160f, (frame / 20 + s.role) % 3 == 0, 0f, kali) } } }
+                translate(s.x, s.y) { scale(u, u, Offset.Zero) { with(DeskSky) { satellite(if (kali || own != null) tint else accent, s.roll, (frame % 160) / 160f, (frame / 20 + s.role) % 3 == 0, 0f, kali) } } }
                 drawCircle(tint.copy(alpha = dim), 3f * u, at + Offset(0f, -26 * u))
                 if (dim < 1f) drawCircle(Color.Black.copy(alpha = (1f - dim) * .45f), 40 * u, at)
                 if (s.note.isNotEmpty()) label(s.note, at + Offset(0f, 34 * u), u, tint)

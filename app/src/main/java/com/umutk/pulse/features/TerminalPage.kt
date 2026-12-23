@@ -41,7 +41,7 @@ import kotlinx.coroutines.launch
 
 /** Commands offered while typing, after the favourites and the history (a short list of what is used on a phone shell). */
 /** Commands the terminal answers itself. */
-private val TERM_BUILTIN = setOf("neofetch", "anr", "clear", "adb", "shizuku", "launcher", "pkg", "apt", "termux", "termux-setup-storage", "termux-open", "termux-open-url", "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
+private val TERM_BUILTIN = setOf("envinfo", "neofetch", "anr", "clear", "adb", "shizuku", "launcher", "pkg", "apt", "termux", "termux-setup-storage", "termux-open", "termux-open-url", "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
 
 private val TERM_COMMON = listOf("ls", "ls -la", "cd ", "pwd", "cat ", "cp ", "mv ", "rm ", "mkdir ", "echo ", "grep ", "find ", "chmod ", "df -h", "du -sh *", "ps -A", "top -n 1", "ping -c 4 ", "curl -I ",
     "adb devices", "adb shell ", "adb install ", "shizuku", "getprop ", "pm list packages", "dumpsys battery", "dumpsys deviceidle", "dumpsys batterystats", "logcat -d", "settings get ", "am start ", "cmd package ", "wm size", "wm density", "uname -a", "date", "id", "whoami", "neofetch")
@@ -437,6 +437,13 @@ private fun ClassicTerminalPage(windows: Boolean) {
         while (termHistory.size > 50) termHistory.removeAt(termHistory.lastIndex)
         tp.edit().putString("hist", termHistory.joinToString("\n")).apply()
         if (!TermSession.alive) { if (TermSession.asTermux) TermSession.startTermux() else TermSession.start(TermSession.cwd.ifEmpty { home }, TermSession.asRoot, TermSession.asShizuku) }
+        // envinfo: where a command really runs (the look and the prompt do not say it)
+        if (c == "envinfo") {
+            val backend = if (TermSession.asTermux) "Termux app (through root)" else if (TermSession.asShizuku) "Android shell through Shizuku (adb user)" else if (TermSession.asRoot) "Android root shell" else "Android app shell, with Pulse's own packages (pkg)"
+            TermSession.echo(c); TermSession.appendOut("backend: $backend")
+            TermSession.send("echo \"uid: $(id -u)  arch: $(uname -m)  android: $(getprop ro.build.version.release)\"; echo \"HOME=$HOME\"; echo \"PREFIX=\${PREFIX:-none}\"; echo \"PATH=$PATH\"; for x in sh bash pkg apt python git busybox; do p=$(command -v $x 2>/dev/null) && echo \"$x: $p\"; done", echo = false)
+            return
+        }
         // inside Termux every line is Termux's own (its pkg, its termux-setup-storage)
         if (TermSession.asTermux) { if (c == "exit" || c == "sh") { TermSession.echo(c); TermSession.start(home, false) } else if (c == "clear") TermSession.text = "" else TermSession.send(c); return }
         // the Termux commands Pulse answers itself (storage links, open, clipboard, toast, vibrate, share, battery, Wi-Fi)
