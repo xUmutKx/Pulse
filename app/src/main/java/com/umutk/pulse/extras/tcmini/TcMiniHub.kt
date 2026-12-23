@@ -128,6 +128,11 @@ internal class TcModel(val app: Context, activity: Context, private val scope: C
     var stars by mutableIntStateOf(0)
     fun openFav(t: String, u: String) = portal.open(u, via = "enabiz.gov.tr" in u, name = t)
 
+    /** The museums opened one after another. */
+    private val museums = ArrayList<Museum>()
+    val museum: Museum? get() = museums.lastOrNull()
+    fun openMuseum(x: Museum) { if (page != "museumView") museums.clear(); museums.add(x); go("museumView", x.name) }
+
     fun signIn(own: Boolean = true) {
         if (web.shown.isNotEmpty()) return // several requests can find the session over at once
         web.openGsb(own)
@@ -190,6 +195,9 @@ internal class TcModel(val app: Context, activity: Context, private val scope: C
         when {
             web.shown.isNotEmpty() -> web.back()
             page == "portal" && portal.canGoBack() -> portal.goBack()
+            page == "portal" && portal.from == "health" -> go("health", "e-Nabız")
+            page == "portal" && portal.from == "museum" -> go("museum", tr("Museums", "Müzeler"))
+            page == "museumView" -> { museums.removeLastOrNull(); if (museums.isEmpty()) go("museum", tr("Museums", "Müzeler")) else go("museumView", museums.last().name) }
             page == "leaveForm" -> go("leave", tr("Leave", "İzin"))
             page != "home" -> home()
             else -> leave()
@@ -253,6 +261,9 @@ fun TcMiniHub(back: () -> Unit) {
                         "leaving" -> RequestPage(m, "/KYK/GetirOgrencininKayitSilmeTalebini", "/KYK/OgrencininKayitSilmeTalebiniSil", tr("Cancel the request to leave", "Kayıt silme talebini iptal et"))
                         "wish" -> WishPage(m)
                         "events" -> EventsPage(m)
+                        "health" -> HealthPage(m)
+                        "museum" -> MuseumPage(m)
+                        "museumView" -> MuseumView(m)
                     }
                 }
             }

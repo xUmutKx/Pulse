@@ -17,6 +17,8 @@ internal sealed class PRow {
     /** A text ("h" heading, "H" table head, "r" table row, "p" plain) with the buttons of its table row. */
     class Line(val kind: String, val text: String, val acts: List<Pair<String, Int>>)
     class Block(val lines: List<Line>) : PRow()
+    /** A table row with the names of its columns. */
+    class Rec(val cells: List<Pair<String, String>>, val acts: List<Pair<String, Int>>) : PRow()
     class Press(val text: String, val at: Int, val main: Boolean) : PRow()
     /** Short links one after another, as buttons side by side. */
     class Tiles(val all: List<Press>, val menu: Boolean = false) : PRow()
@@ -30,14 +32,24 @@ private val MAIN_BUTTON = Regex("sorgula|devam|kaydet|gönder|onay|ara|başvur|i
 private fun parseRows(a: JSONArray, me: String): List<PRow> {
     val out = ArrayList<PRow>()
     var block = ArrayList<PRow.Line>()
+    var head = emptyList<String>()
     fun flush() { if (block.isNotEmpty()) { out.add(PRow.Block(block)); block = ArrayList() } }
     for (i in 0 until a.length()) {
         val o = a.optJSONArray(i) ?: continue
         val k = o.optString(0)
         val t = o.optString(1)
+        if (k == "t") { head = emptyList(); flush(); continue }
         if (k == "h" || k == "p" || k == "r" || k == "H") {
             val ac = if (k == "r" || k == "H") o.optJSONArray(2) else null
             val acts = if (ac == null) emptyList() else (0 until ac.length()).mapNotNull { ac.optJSONArray(it) }.map { it.optString(0) to it.optInt(1) }
+            val full = if (ac == null) emptyList() else o.optJSONArray(3)?.let { f -> (0 until f.length()).map { f.optString(it) } }.orEmpty()
+            if (k == "H" && full.size >= 2) { head = full; continue }
+            if (k == "r" && head.size >= 2 && full.size == head.size) {
+                flush()
+                val c = head.zip(full).filter { it.second.isNotBlank() && it.second != "-" }
+                if (c.isNotEmpty() || acts.isNotEmpty()) out.add(PRow.Rec(c, acts))
+                continue
+            }
             val junk = t.length < 2 || JUNK.matches(t) || (me.isNotEmpty() && t.lowercase(TR) == me) || t.startsWith("http") || (k == "p" && a.optJSONArray(i - 1)?.let { it.optString(0) == "i" && it.optString(1) == t } == true)
             if (junk && acts.isEmpty()) continue
             block.add(PRow.Line(k, if (k == "H") t.replace(" · ", "   ") else t, acts))
@@ -90,13 +102,21 @@ internal class TcPortal(private val m: TcModel) {
     private var follow: String? = null
     /** The page signs in with e-Devlet by a form of its own (e-Nabız). */
     private var via = 0
+    /** The place to go to in the site's own menu once it is open. */
+    private var step: List<String>? = null
+    /** The app's page this was opened from: back goes there. */
+    var from = ""
+        private set
     private var asked: (() -> Unit)? = null
     /** The sign-in was opened for this page already. */
     var askedSign = false
     val at: String get() = if (m.web.hiddenOn) m.web.hidden.url.orEmpty() else ""
 
-    fun open(u: String, search: String? = null, follow: String? = null, via: Boolean = false, name: String = "e-Devlet") {
-        asked = { open(u, search, follow, via, name) }
+    fun open(u: String, search: String? = null, follow: String? = null, via: Boolean = false, name: String = "e-Devlet", step: List<String>? = null) {
+        asked = { open(u, search, follow, via, name, step) }
+        if (m.page != "portal") from = m.page
+        this.step = step
+        named = if (step != null) name else ""
         url = u
         this.via = if (via) 2 else 0
         this.search = search
@@ -142,7 +162,7 @@ internal class TcPortal(private val m: TcModel) {
         val at = nav
         if (via > 0 && "enabiz.gov.tr" in u) {
             via--
-            w.evaluateJavascript(VIA_JS) { r -> if (r != "true" && at == nav) main.postDelayed({ if (at == nav) read(false) }, 1400) }
+            w.evaluateJavascript(VIA_JS) { r -> if (r != "true" && at == nav) places(0) }
             return
         }
         val onPortal = "www.turkiye.gov.tr" in u
@@ -164,7 +184,26 @@ internal class TcPortal(private val m: TcModel) {
             }
             return
         }
-        main.postDelayed({ if (at == nav) read(false) }, 1400)
+        places(0)
+    }
+
+    private var named = ""
+
+    /** On to the asked place of the site (its menu may still be building itself), then the page is read. */
+    private fun places(n: Int) {
+        val at = nav
+        val w = m.web.hidden
+        val s = step
+        if (s == null) { if ("turkiye.gov.tr" !in w.url.orEmpty()) w.evaluateJavascript(ALL_JS, null); main.postDelayed({ if (at == nav) read(false) }, 1400); return }
+        w.evaluateJavascript(GO_JS + JSONArray(s) + ")") { r ->
+            if (at != nav || !active) return@evaluateJavascript
+            when {
+                r != null && "GO" in r -> { step = null; fresh = true }
+                r != null && "CLICK" in r -> { step = null; main.postDelayed({ if (at == nav) places(0) }, 1500) }
+                n < 4 -> main.postDelayed({ if (at == nav) places(n + 1) }, 900)
+                else -> { step = null; m.toast(tr("Not found: ", "Bulunamadı: ") + named); named = ""; read(false) }
+            }
+        }
     }
 
     /** [keep]: the same page after a tap, its place on the screen stays. */
@@ -190,12 +229,12 @@ internal class TcPortal(private val m: TcModel) {
                 if (!active || at != nav) return@evaluateJavascript
                 val menu = runCatching { JSONArray(JSONTokener(x).nextValue().toString()) }.getOrNull() ?: JSONArray()
                 val t = (0 until menu.length()).mapNotNull { menu.optJSONArray(it) }.map { PRow.Press(it.optString(1), it.optInt(2), false) }
-                val all = if (t.isEmpty()) l else listOf(PRow.Tiles(t, true)) + l
+                val all = if (t.isEmpty() || from == "health") l else listOf(PRow.Tiles(t, true)) + l
                 rows = all
                 state = if (all.isEmpty()) "fail" else ""
             }
             if (!keep) pageNo++
-            m.title = clean(w.title)
+            m.title = named.ifEmpty { clean(w.title) }
             m.store.opened(w.title.orEmpty(), w.url.orEmpty())
         }
     }

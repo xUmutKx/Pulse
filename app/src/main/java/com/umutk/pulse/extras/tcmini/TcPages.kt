@@ -130,8 +130,8 @@ internal val sections: List<Section> get() = listOf(
         Tile(tr("Main page", "Ana sayfa"), R.drawable.tcmini_ic_home) { it.portal.open(PORTAL) },
     )),
     Section("other", tr("Health and museums", "Sağlık ve müze"), R.drawable.tcmini_ic_health, listOf(
-        Tile("e-Nabız", R.drawable.tcmini_ic_health) { it.portal.open("https://enabiz.gov.tr/", via = true, name = "e-Nabız") },
-        Tile(tr("Museum card", "MüzeKart"), R.drawable.tcmini_ic_museum) { it.portal.open("https://muze.gov.tr/giris-yap", name = tr("Museum card", "MüzeKart")) },
+        Tile("e-Nabız", R.drawable.tcmini_ic_health) { it.go("health", "e-Nabız") },
+        Tile(tr("Museum card", "MüzeKart"), R.drawable.tcmini_ic_museum) { it.go("museum", tr("Museums", "Müzeler")) },
     )),
 )
 
@@ -317,6 +317,8 @@ internal fun PortalPage(m: TcModel) {
     val list = rememberLazyListState()
     LaunchedEffect(p.pageNo) { list.scrollToItem(0) }
     val rows = p.rows
+    var q by remember(p.pageNo) { mutableStateOf("") }
+    val many = remember(rows) { rows.orEmpty().count { it is PRow.Rec } > 8 }
     when {
         p.state == "login" -> Page {
             // the tap that led here wants the page: the sign-in comes by itself, once
@@ -329,7 +331,12 @@ internal fun PortalPage(m: TcModel) {
             PButton(tr("Try again", "Tekrar dene"), Modifier.fillMaxWidth()) { p.reload() }
         }
         rows == null -> Column(Modifier.padding(14.dp)) { PProgress(null) }
-        else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { items(rows) { PortalRow(p, it) }; item { PButton(tr("Open the site itself", "e-Devlet'te aç"), Modifier.fillMaxWidth().padding(top = 6.dp)) { m.web.reveal(m.title, byUser = true) } } }
+        else -> LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { 
+            // a long list of records is searched in place
+            if (many) item { PkField(q, { q = it }, tr("Search in the list", "Listede ara"), Modifier.fillMaxWidth(), icon = "search") }
+            items(if (q.isBlank()) rows else rows.filter { r -> r !is PRow.Rec || r.cells.any { q.trim().lowercase(TR) in it.second.lowercase(TR) } }) { PortalRow(p, it) }
+            if (p.from != "health" && p.from != "museum") item { PButton(tr("Open the site itself", "e-Devlet'te aç"), Modifier.fillMaxWidth().padding(top = 6.dp)) { m.web.reveal(m.title, byUser = true) } }
+        }
     }
 }
 
@@ -337,6 +344,7 @@ internal fun PortalPage(m: TcModel) {
 @Composable
 private fun PortalRow(p: TcPortal, r: PRow) {
     when (r) {
+        is PRow.Rec -> RecCard(p, r)
         is PRow.Block -> PCard {
             r.lines.forEach { l ->
                 if (l.text.isNotEmpty()) when (l.kind) {

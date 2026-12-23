@@ -378,7 +378,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("apps", tr("TR apps", "TR uygulamaları"), listOf(
         tr("Ucuz Bul, Rota Bul, TT Lite and TC mini stand behind one row in Extra apps.", "Ucuz Bul, Rota Bul, TT Lite ve TC mini, Ekstra uygulamalarda tek satırın arkasında."),
         tr("Ucuz Bul and Rota Bul answer much faster and show the same product or journey once.", "Ucuz Bul ve Rota Bul çok daha hızlı cevap veriyor, aynı ürün ya da sefer bir kez görünüyor."),
-        tr("TC mini: its own e-Devlet sign-in with the SMS code read for you, favourites, icon buttons, and e-Nabız and MüzeKart through their own sites.", "TC mini: SMS kodunu kendi okuyan e-Devlet giriş ekranı, favoriler, ikonlu düğmeler; e-Nabız ve MüzeKart kendi siteleriyle açılıyor."),
+        tr("TC mini: its own e-Devlet sign-in with the SMS code read for you, favourites, icon buttons, and e-Nabız and MüzeKart drawn by the app: health records as cards, test results on their normal range, every museum with its hours.", "TC mini: SMS kodunu kendi okuyan e-Devlet giriş ekranı, favoriler, ikonlu düğmeler; e-Nabız ve MüzeKart uygulamanın kendi ekranlarında: sağlık kayıtları kart kart, tahliller normal aralığıyla, tüm müzeler saatleriyle."),
     )),
     Triple("menu", tr("Edge panel", "Kenar paneli"), listOf(
         tr("A floating dot opens the panel; its size, opacity, colours, icon, shape and taps are yours to set.", "Yüzen nokta paneli açıyor; boyutu, opaklığı, renkleri, ikonu, şekli ve dokunuşları sana kalmış."),
