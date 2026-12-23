@@ -52,6 +52,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -112,7 +113,8 @@ object Tekulas {
     }
     class TRoute(val line: TLine, val go: TDir, val back: TDir) { fun dir(d: Int) = if (d == 0) go else back }
     class TDetail(val code: String, val times: JSONObject?)
-    class Vehicle(val plate: String, val lat: Double, val lon: Double, val heading: Float, val speed: Int, val at: Long)
+    /** [known]: the operator said which way it heads ([heading], a compass bearing); it often says nothing for a bus on the road. */
+    class Vehicle(val plate: String, val lat: Double, val lon: Double, val heading: Float, val speed: Int, val at: Long, val known: Boolean = true)
 
     /** Tekirdağ province, roughly. */
     fun inArea(lat: Double, lon: Double) = lat in 40.45..41.65 && lon in 26.5..28.35
@@ -263,7 +265,7 @@ object Tekulas {
                 val b = a.getJSONObject(i); val lat = b.optDouble("latitude"); val lon = b.optDouble("longitude")
                 if (lat.isNaN() || lon.isNaN() || lat == 0.0) null
                 // only where the bus is: the driver, passengers and takings the service also sends are not read
-                else Vehicle(b.optString("plate"), lat, lon, b.optDouble("direction", 0.0).toFloat(), b.optInt("speed"), parseTime(b.optString("date")))
+                else Vehicle(b.optString("plate"), lat, lon, b.optDouble("direction", 0.0).toFloat(), b.optInt("speed"), parseTime(b.optString("date")), known = !b.optDouble("direction").isNaN())
             }
         }
         return null
@@ -498,6 +500,7 @@ fun transitColor(kind: String): Color = when (kind) {
 }
 /** A leg's own line colour as "#RRGGBB" (from the service), else its kind's colour. */
 fun legHex(l: Leg): String = l.color.trim().let { c -> if (Regex("^#?[0-9A-Fa-f]{6}$").matches(c)) (if (c.startsWith("#")) c else "#$c").uppercase() else hex(transitColor(l.mode)) }
+internal fun transitHex(c: Color) = hex(c)
 private fun hex(c: Color) = String.format("#%06X", 0xFFFFFF and android.graphics.Color.argb((c.alpha * 255).toInt(), (c.red * 255).toInt(), (c.green * 255).toInt(), (c.blue * 255).toInt()))
 
 /** The line's number on its own colour. */
@@ -533,6 +536,8 @@ object CityBus {
 /** The transit layers of the map: a picked line, its stops and its buses (drawn under Pulse's pins). */
 object TransitMap {
     private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
+    /** From this zoom on a vehicle is drawn as itself instead of its marker. */
+    private const val NEAR = 16.6f
     fun install(s: Style) {
         s.addSource(GeoJsonSource("pulse-tbus", EMPTY))
         s.addSource(GeoJsonSource("pulse-tline", EMPTY)); s.addSource(GeoJsonSource("pulse-tstops", EMPTY)); s.addSource(GeoJsonSource("pulse-tveh", EMPTY))
@@ -547,9 +552,9 @@ object TransitMap {
             PropertyFactory.textFont(arrayOf("Noto Sans Regular")), PropertyFactory.textSize(11f), PropertyFactory.textColor("#1B1B1F"),
             PropertyFactory.textHaloColor("#FFFFFF"), PropertyFactory.textHaloWidth(1.6f), PropertyFactory.textOffset(arrayOf(0f, 1.3f)),
             PropertyFactory.textOptional(true)).apply { minZoom = 14.5f })
-        // the buses themselves: a little 3D box (12 m long, a body with a lighter roof) turned the way the bus heads, seen when the map is close
+        // the vehicles themselves in 3D at their real size, lying along their road; from further off, where they would be a few points long, their marker stands for them
         s.addLayer(org.maplibre.android.style.layers.FillExtrusionLayer("pulse-tbus-body", "pulse-tbus").withProperties(
-            PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))), PropertyFactory.fillExtrusionHeight(Expression.toNumber(Expression.get("h"))), PropertyFactory.fillExtrusionBase(Expression.toNumber(Expression.get("b"))), PropertyFactory.fillExtrusionOpacity(1f)).apply { minZoom = 15.2f })
+            PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))), PropertyFactory.fillExtrusionHeight(Expression.toNumber(Expression.get("h"))), PropertyFactory.fillExtrusionBase(Expression.toNumber(Expression.get("b"))), PropertyFactory.fillExtrusionOpacity(1f)).apply { minZoom = NEAR })
         val bmp = android.graphics.Bitmap.createBitmap(80, 80, android.graphics.Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(bmp).apply {
             val pa = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
@@ -558,13 +563,17 @@ object TransitMap {
         s.addImage("pulse-tarrow", bmp)
         s.addLayer(CircleLayer("pulse-tveh-dot", "pulse-tveh").withProperties(PropertyFactory.circleColor(col), PropertyFactory.circleRadius(12f),
             PropertyFactory.circleStrokeColor("#FFFFFF"), PropertyFactory.circleStrokeWidth(3f),
-            PropertyFactory.circleOpacity(Expression.toNumber(Expression.get("o"))), PropertyFactory.circleStrokeOpacity(Expression.toNumber(Expression.get("o")))))
+            PropertyFactory.circleOpacity(Expression.toNumber(Expression.get("o"))), PropertyFactory.circleStrokeOpacity(Expression.toNumber(Expression.get("o")))).apply { maxZoom = NEAR })
         s.addLayer(SymbolLayer("pulse-tveh-t", "pulse-tveh").withProperties(PropertyFactory.textField(Expression.get("t")),
             PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(10f), PropertyFactory.textColor("#FFFFFF"),
-            PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true)))
+            PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true)).apply { maxZoom = NEAR })
+        // over the 3D vehicle: its line's number, in the line's colour
+        s.addLayer(SymbolLayer("pulse-tveh-n", "pulse-tveh").withProperties(PropertyFactory.textField(Expression.get("t")),
+            PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(14f), PropertyFactory.textColor("#FFFFFF"), PropertyFactory.textHaloColor(col), PropertyFactory.textHaloWidth(3f),
+            PropertyFactory.textOffset(arrayOf(0f, -2.2f)), PropertyFactory.textAllowOverlap(true), PropertyFactory.textIgnorePlacement(true)).apply { minZoom = NEAR })
         s.addLayerBelow(SymbolLayer("pulse-tveh-arrow", "pulse-tveh").withProperties(PropertyFactory.iconImage("pulse-tarrow"), PropertyFactory.iconRotate(Expression.toNumber(Expression.get("h"))),
             PropertyFactory.iconRotationAlignment(Property.ICON_ROTATION_ALIGNMENT_MAP), PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
-            PropertyFactory.iconOpacity(Expression.toNumber(Expression.get("o")))), "pulse-tveh-t")
+            PropertyFactory.iconOpacity(Expression.toNumber(Expression.get("a")))).apply { maxZoom = NEAR }, "pulse-tveh-t")
     }
 
     private fun fc(features: List<JSONObject>) = JSONObject().put("type", "FeatureCollection").put("features", JSONArray().apply { features.forEach { put(it) } }).toString()
@@ -577,60 +586,31 @@ object TransitMap {
         (s?.getSource("pulse-tstops") as? GeoJsonSource)?.setGeoJson(fc(stops.map { MapNav.pointJson(it.second, it.third, JSONObject().put("n", it.first).put("c", c)) }))
     }
 
-    /** The point of the nearest path within 70 m (a GPS fix sits beside the road: the bus is drawn on it), else the fix itself. */
-    private fun snap(lat: Double, lon: Double, paths: List<List<DoubleArray>>): DoubleArray {
-        var best = doubleArrayOf(lat, lon); var bd = 70.0
-        val k = cos(Math.toRadians(lat)) * 111320.0; val mm = 110540.0
-        for (path in paths) for (i in 0 until path.size - 1) {
-            val ax = (path[i][0] - lon) * k; val ay = (path[i][1] - lat) * mm; val bx = (path[i + 1][0] - lon) * k; val by = (path[i + 1][1] - lat) * mm
-            val dx = bx - ax; val dy = by - ay; val len = dx * dx + dy * dy
-            val t = if (len == 0.0) 0.0 else (-(ax * dx + ay * dy) / len).coerceIn(0.0, 1.0)
-            val px = ax + t * dx; val py = ay + t * dy; val d = sqrt(px * px + py * py)
-            if (d < bd) { bd = d; best = doubleArrayOf(lat + py / mm, lon + px / k) }
+    private fun faint(v: Tekulas.Vehicle, now: Long) = if (v.at > 0 && now - v.at > 15 * 60_000L) 0.4 else 1.0
+    /** The marker's arrow is left out ("a" 0) for a vehicle nobody knows the direction of. */
+    private fun mark(p: OnLine.Spot, c: String, label: String, o: Double) =
+        MapNav.pointJson(p.lat, p.lon, JSONObject().put("c", c).put("t", label).put("h", p.heading.toDouble()).put("o", o).put("a", if (p.sure) o else 0.0))
+
+    /** The live vehicles of the lines shown, on their roads: a marker each, and from close by the vehicle itself in 3D (a bus not heard from for a quarter of an hour is faint). */
+    fun fleet(s: Style?, l: List<Fleet>) {
+        val now = System.currentTimeMillis(); val marks = ArrayList<JSONObject>(); val boxes = ArrayList<JSONObject>()
+        for (g in l) for (v in g.vehicles) {
+            val p = OnLine.place(v, g.paths)
+            marks += mark(p, g.color, g.label, faint(v, now))
+            // each bus in its own city's colour (a dolmuş keeps its line's)
+            boxes += VehicleShapes.features(g.kind, p, if (g.kind == "bus" || g.kind == "metrobus") CityBus.bodyAt(p.lat, p.lon) ?: g.body else if (g.kind == "minibus") g.body else g.color)
         }
-        return best
+        (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(fc(boxes))
+        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(marks))
     }
+    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>, body: String = CityBus.TEK_BLUE, kind: String = "bus") =
+        fleet(s, listOf(Fleet(v, hex(color), label, kind, paths, body)))
 
-    fun vehicles(s: Style?, v: List<Tekulas.Vehicle>, color: Color, label: String, paths: List<List<DoubleArray>>, body: String = CityBus.TEK_BLUE, mini: Boolean = false) {
-        val c = hex(color); val now = System.currentTimeMillis()
-        // a bus not heard from for a quarter of an hour is drawn faint; its arrow shows where it is heading
-        // a Tekirdağ city bus: wheels, a turquoise lower body, a black band of windows with a chamfered front, a white roof
-        (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(fc(v.flatMap { b ->
-            // each bus in its own city's colour (a dolmuş keeps the colour it was given)
-            val body = (if (!mini) CityBus.bodyAt(b.lat, b.lon) else null) ?: body
-            val p = snap(b.lat, b.lon, paths); val a = Math.toRadians(b.heading.toDouble())
-            val kx = cos(Math.toRadians(p[0])) * 111320.0; val ky = 110540.0
-            val fx = Math.sin(a); val fy = Math.cos(a); val rx = fy; val ry = -fx
-            val hl = if (mini) 2.9 else 4.5; val sc = hl / 4.5       // a minibus is a short box, a city bus is long
-            fun pt(f: Double, r: Double) = JSONArray().put(p[1] + (fx * f + rx * r) / kx).put(p[0] + (fy * f + ry * r) / ky)
-            fun box(poly: List<Pair<Double, Double>>, base: Double, top: Double, col: String) = JSONObject().put("type", "Feature")
-                .put("properties", JSONObject().put("b", base).put("h", top).put("c", col))
-                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(JSONArray().apply { (poly + poly.first()).forEach { put(pt(it.first, it.second)) } })))
-            // the body outline, the front (+f) cut at its corners like a real bus nose; [i] insets it
-            fun body(i: Double, cut: Double) = listOf(hl - i - cut to -1.05 + i, hl - i to -1.05 + i + cut, hl - i to 1.05 - i - cut, hl - i - cut to 1.05 - i, -hl + i to 1.05 - i, -hl + i to -1.05 + i)
-            val out = ArrayList<JSONObject>()
-            for (wf in listOf(2.9 * sc, -2.7 * sc)) for (wr in listOf(-0.95, 0.95)) out += box(listOf(wf - .5 to wr - .2, wf + .5 to wr - .2, wf + .5 to wr + .2, wf - .5 to wr + .2), 0.0, 0.8, "#15181B")
-            out += box(body(0.0, 0.6), 0.4, 1.3, body)           // the turquoise lower body
-            out += box(body(0.05, 0.8), 1.3, if (mini) 2.1 else 2.4, "#0F1418")          // the black band: windows and windscreen
-            out += box(body(0.2, 0.8), if (mini) 2.1 else 2.4, if (mini) 2.4 else 2.75, "#E9EEF1")          // the pale roof with its air units
-            // the heading arrow lying on the road just ahead of the bus, so where it goes shows at a glance
-            val ad = hl - 4.5
-            out += box(listOf(8.6 + ad to 0.0, 6.0 + ad to 1.1, 6.0 + ad to 0.35, 5.2 + ad to 0.35, 5.2 + ad to -0.35, 6.0 + ad to -0.35, 6.0 + ad to -1.1), 0.0, 0.25, "#FFFFFF")
-            out
-        }))
-        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map {
-            val p = snap(it.lat, it.lon, paths)
-            MapNav.pointJson(p[0], p[1], JSONObject().put("c", c).put("t", label).put("h", it.heading.toDouble()).put("o", if (it.at > 0 && now - it.at > 15 * 60_000L) 0.4 else 1.0))
-        }))
-    }
-
-    /** Every bus of every line at once: one marker each, in its line's colour with the line's number (the 3D bus models stay off: there are too many). */
-    fun allVehicles(s: Style?, v: List<Pair<Tekulas.TLine, Tekulas.Vehicle>>) {
+    /** Every bus of every line at once: one marker each on its own line's road, in its line's colour with the line's number (the 3D models stay off: there are too many). */
+    fun allVehicles(s: Style?, v: List<Pair<Tekulas.TLine, Tekulas.Vehicle>>, roads: (Tekulas.TLine) -> List<List<DoubleArray>>) {
         val now = System.currentTimeMillis()
         (s?.getSource("pulse-tbus") as? GeoJsonSource)?.setGeoJson(EMPTY)
-        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map { (l, b) ->
-            MapNav.pointJson(b.lat, b.lon, JSONObject().put("c", hex(transitColor(l.kind))).put("t", l.short).put("h", b.heading.toDouble()).put("o", if (b.at > 0 && now - b.at > 15 * 60_000L) 0.4 else 1.0))
-        }))
+        (s?.getSource("pulse-tveh") as? GeoJsonSource)?.setGeoJson(fc(v.map { (l, b) -> mark(OnLine.place(b, roads(l)), hex(transitColor(l.kind)), l.short, faint(b, now)) }))
     }
 
     fun clear(s: Style?) {
@@ -744,7 +724,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         while (true) {
             val seen = refreshN
             buses = Tekulas.live(det?.code.orEmpty())
-            TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path), mini = l.kind != "bus")
+            TransitMap.vehicles(style, buses, transitColor(l.kind), l.short, listOfNotNull(r?.go?.path, r?.back?.path), kind = l.kind)
             val until = System.currentTimeMillis() + 5_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
         }
@@ -762,7 +742,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             for (part in ask.chunked(12)) {
                 coroutineScope { part.map { l -> async(Dispatchers.IO) { l to runCatching { Tekulas.live(Tekulas.detail(l)?.code.orEmpty()) }.getOrDefault(emptyList()) } }.awaitAll() }
                     .forEach { (l, v) -> if (v.isEmpty()) idle[l.id] = (idle[l.id] ?: 0) + 1 else idle[l.id] = 0; seen[l.id] = v.map { l to it } }
-                val all = seen.values.flatten(); TransitMap.allVehicles(style, all); allCount = all.size
+                val all = seen.values.flatten(); TransitMap.allVehicles(style, all) { l -> routes[l.id]?.let { listOf(it.go.path, it.back.path) }.orEmpty() }; allCount = all.size
             }
             round++; delay(15_000)
         }
@@ -773,15 +753,18 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     LaunchedEffect(selI, dirN, style, tracking) {
         val l = selI ?: return@LaunchedEffect
         selT = null; selO = null
-        val r = Iett.route(l); info = r
-        val d = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
+        var r = Iett.route(l); info = r
+        fun way() = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
+        val d = way()
         if (d != null) { TransitMap.line(style, d.path, d.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)); if (fitted != -2) { fitted = -2; fit(d.path) } }
+        // then the streets between the stops, the first time from the net
+        launch { Iett.roads(l)?.let { x -> r = x; info = x; way()?.let { w -> TransitMap.line(style, w.path, w.stops.map { Triple(it.name, it.lat, it.lon) }, transitColor(l.kind)) } } }
         iNext = Iett.nextTimes(l, dirN)
         if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.code, emptyList()); return@LaunchedEffect }
         while (true) {
             val seen = refreshN
             buses = Iett.live(l)
-            TransitMap.vehicles(style, buses, transitColor(l.kind), l.code, listOfNotNull(r?.go?.path, r?.back?.path), body = "#F5C518", mini = l.kind in setOf("minibus", "share_taxi", "dolmus"))
+            TransitMap.vehicles(style, buses, transitColor(l.kind), l.code, listOfNotNull(r?.go?.path, r?.back?.path), body = "#F5C518", kind = l.kind)
             val until = System.currentTimeMillis() + 15_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
         }

@@ -121,6 +121,15 @@ object Iett {
         }.getOrNull()?.also { routeMem[l.code] = it }
     }
 
+    private val roadMem = java.util.concurrent.ConcurrentHashMap<String, Tekulas.TRoute>()
+    /** The line with the road it drives between its stops (looked up once and kept): the line and its buses then lie on the streets. */
+    suspend fun roads(l: ILine): Tekulas.TRoute? = withContext(Dispatchers.IO) {
+        roadMem[l.code]?.let { return@withContext it }
+        val r = route(l) ?: return@withContext null
+        suspend fun on(d: Tekulas.TDir, k: String) = LineRoads.through(dir?.let { File(it, "w_${safe(l.code)}_$k.json") }, d.path)?.let { Tekulas.TDir(d.label, d.stops, it) } ?: d
+        Tekulas.TRoute(r.line, on(r.go, "G"), on(r.back, "D")).also { roadMem[l.code] = it; routeMem[l.code] = it }
+    }
+
     private val planMem = java.util.concurrent.ConcurrentHashMap<String, JSONArray>()
     /** The next planned departures from the line's first stop in direction [dir] (0 = G, 1 = D), as "HH:MM", rolling to tomorrow. */
     suspend fun nextTimes(l: ILine, dir: Int, n: Int = 5): List<String> = withContext(Dispatchers.IO) {
@@ -143,8 +152,7 @@ object Iett {
         out
     }
 
-    private val lastPos = java.util.concurrent.ConcurrentHashMap<String, DoubleArray>()
-    /** Where the line's buses are now. İETT sends a position about every half minute; the heading comes from the last two. */
+    /** Where the line's buses are now. İETT sends a position about every half minute and no direction (OnLine works it out from the road). */
     suspend fun live(l: ILine): List<Tekulas.Vehicle> = withContext(Dispatchers.IO) {
         val a = runCatching { jsonOf(soap("FiloDurum/SeferGerceklesme.asmx", "GetHatOtoKonum_json", mapOf("HatKodu" to l.code)), "GetHatOtoKonum_json") }.getOrNull()
             ?: return@withContext emptyList()
@@ -156,13 +164,8 @@ object Iett {
             val lon = f("boylam").replace(',', '.').toDoubleOrNull() ?: return@mapNotNull null
             if (lat == 0.0 || !inArea(lat, lon)) return@mapNotNull null
             val id = f("kapino")
-            val prev = lastPos[id]
-            val heading = if (prev != null && Tekulas.m(prev[0], prev[1], lat, lon) > 3)
-                Math.toDegrees(kotlin.math.atan2((lon - prev[1]) * kotlin.math.cos(Math.toRadians(lat)), lat - prev[0])).toFloat()
-            else prev?.get(2)?.toFloat() ?: 0f
-            lastPos[id] = doubleArrayOf(lat, lon, heading.toDouble())
             val at = runCatching { fmt.parse(f("son_konum_zamani").replace('T', ' ').take(19))!!.time }.getOrDefault(0L)
-            Tekulas.Vehicle(id, lat, lon, heading, 0, at)
+            Tekulas.Vehicle(id, lat, lon, 0f, 0, at, known = false)
         }
     }
 }
