@@ -370,6 +370,16 @@ public final class TerminalView extends View {
                 return super.deleteSurroundingText(leftLength, rightLength);
             }
 
+            // a keyboard's paste key or its Ctrl+V
+            @Override
+            public boolean performContextMenuAction(int id) {
+                if ((id == android.R.id.paste || id == android.R.id.pasteAsPlainText) && mTermSession != null) {
+                    mTermSession.onPasteTextFromClipboard();
+                    return true;
+                }
+                return super.performContextMenuAction(id);
+            }
+
             void sendTextToTerminal(CharSequence text) {
                 stopTextSelectionMode();
                 final int textLengthInChars = text.length();

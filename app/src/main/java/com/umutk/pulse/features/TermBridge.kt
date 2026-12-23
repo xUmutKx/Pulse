@@ -111,6 +111,7 @@ internal object TermBridge {
                 val win = look.removePrefix("win:").takeIf { look.startsWith("win:") }
                 out.line(neofetchOut(ctx, win, if (cols > 0) cols else 80, neofetchDistro(line) ?: lx)); return 0
             }
+            "anr" -> { out.line(AnrLog.report(rest.joinToString(" "))); return 0 }
             "pkg", "apt", "apt-get" -> {
                 if (rest.getOrNull(0) in setOf("install", "add") && "busybox" in rest.drop(1)) {
                     waitFor { done -> TermBusybox.install(ctx, home, { out.raw(it) }, done) }

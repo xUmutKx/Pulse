@@ -106,7 +106,7 @@ internal object PtyTerm {
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 
     /** The commands Pulse answers itself, as small scripts in the terminal's bin folder (pkg, apt and termux are shell functions in the rc file). */
-    private val SCRIPTS = listOf("neofetch", "adb", "shizuku", "launcher", "busybox-setup", "apt-get", "termux-setup-storage", "termux-open", "termux-open-url",
+    private val SCRIPTS = listOf("neofetch", "anr", "adb", "shizuku", "launcher", "busybox-setup", "apt-get", "termux-setup-storage", "termux-open", "termux-open-url",
         "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
 
     private fun prepare(c: Context, home: String) {
@@ -487,6 +487,8 @@ private fun PtyPane(tab: PtyTerm.Tab, textPx: Int, scheme: IntArray, keys: PtyKe
                         android.widget.Toast.makeText(c, tr("All text copied", "Tüm metin kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
                         return true
                     }
+                    // Ctrl+V: the copied text, as in every other window (from the terminal's own CTRL key, any keyboard's, or a real one)
+                    if (ctrlDown && (codePoint == 'v'.code || codePoint == 'V'.code) && session != null) { PtyTerm.paste(c, session); return true }
                     return false
                 }
                 override fun onEmulatorSet() {

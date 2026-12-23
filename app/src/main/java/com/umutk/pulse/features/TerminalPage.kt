@@ -35,7 +35,7 @@ import kotlinx.coroutines.launch
 
 /** Commands offered while typing, after the favourites and the history (a short list of what is used on a phone shell). */
 /** Commands the terminal answers itself. */
-private val TERM_BUILTIN = setOf("neofetch", "clear", "adb", "shizuku", "launcher", "pkg", "apt", "termux", "termux-setup-storage", "termux-open", "termux-open-url", "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
+private val TERM_BUILTIN = setOf("neofetch", "anr", "clear", "adb", "shizuku", "launcher", "pkg", "apt", "termux", "termux-setup-storage", "termux-open", "termux-open-url", "termux-clipboard-get", "termux-clipboard-set", "termux-toast", "termux-vibrate", "termux-share", "termux-battery-status", "termux-wifi-connectioninfo")
 
 private val TERM_COMMON = listOf("ls", "ls -la", "cd ", "pwd", "cat ", "cp ", "mv ", "rm ", "mkdir ", "echo ", "grep ", "find ", "chmod ", "df -h", "du -sh *", "ps -A", "top -n 1", "ping -c 4 ", "curl -I ",
     "adb devices", "adb shell ", "adb install ", "shizuku", "getprop ", "pm list packages", "dumpsys battery", "dumpsys deviceidle", "dumpsys batterystats", "logcat -d", "settings get ", "am start ", "cmd package ", "wm size", "wm density", "uname -a", "date", "id", "whoami", "neofetch")
@@ -435,6 +435,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
         // adb, shizuku and the privileged tools (pm, am, settings ...) are answered by the terminal itself
         if (TermTools.handle(c, home)) { return }
         // neofetch is part of the terminal, as if it were installed
+        if (c == "anr" || c.startsWith("anr ")) { TermSession.echo(c); Thread { TermSession.appendOut(runCatching { AnrLog.report(c.substringAfter(' ', "")) }.getOrElse { "error: ${it.message}" }) }.start(); return }
         if (c == "neofetch" || c.startsWith("neofetch ")) { TermSession.echo(c); TermSession.text += neofetchOut(ctx, if (windows) com.umutk.pulse.T.id else null, termCols(), neofetchDistro(c)); return }
         if (c == "clear") { TermSession.text = ""; return }
         // pkg / apt: Pulse's shell has no package store of its own; what the terminal answers itself is listed, the rest is said plainly
@@ -506,6 +507,10 @@ private fun ClassicTerminalPage(windows: Boolean) {
             'e' -> setCmd(cmd, cmd.length)
             'p' -> histStep(1)
             'n' -> histStep(-1)
+            'v' -> {
+                val t = (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trimEnd('\n').orEmpty()
+                if (t.isNotEmpty()) setCmd(cmd.replaceRange(r.min, r.max, t), r.min + t.length)
+            }
             else -> return false
         }
         return true

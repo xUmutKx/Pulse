@@ -219,7 +219,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     /** Clipboard listeners are occasionally skipped by other apps; check the current clip when suggestions refresh. */
     private fun refreshClipboardIfChanged() {
-        if (st.incognito || st.plain) return
+        if (st.incognito || (st.plain && !st.terminal)) return   // (a terminal's keys are plain too, but it is no password box)
         val now = SystemClock.uptimeMillis()
         if (now - clipLooked < 1500L) return
         clipLooked = now
@@ -238,7 +238,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val clip = runCatching { clipboard?.primaryClip }.getOrNull()?.takeIf { it.itemCount > 0 }
             // a very long copy can fail to come over at the first try: once more half a second later
             ?: run { if (!clipRetry) { clipRetry = true; android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ clipRetry = false; takeClip(onOpen) }, 500L) }; return }
-        if (st.incognito || st.plain) return
+        if (st.incognito || (st.plain && !st.terminal)) return   // (a terminal's keys are plain too, but it is no password box)
         val sensitive = android.os.Build.VERSION.SDK_INT >= 24 && clip.description.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true
         val stamp = if (android.os.Build.VERSION.SDK_INT >= 26) clip.description.timestamp else 0L
         // a one-time code copied by another app (Messages' "Copy code", a bank app, the system's code copy): it comes to the bar as a word, a tap types it;
@@ -1574,7 +1574,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val nName = cls == InputType.TYPE_CLASS_TEXT && v == InputType.TYPE_TEXT_VARIATION_PERSON_NAME
         // a terminal app asks for no input type at all: its keys stay plain (no open word), the bar of suggestions stays on
         // (an editor that declares no input type at all, a custom text box of an app, is treated the same way: its keys are plain, but the bar opens with the usual words)
-        val nTerm = info.inputType == 0
+        // (Pulse's terminal, and Termux with "enforce-char-based-input", say "visible password" with no class at all, to keep other keyboards from composing)
+        val nTerm = info.inputType == 0 || (cls == 0 && v == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD)
         val termChanged = nTerm != st.terminal
         st.terminal = nTerm
         kindType = info.inputType
@@ -2983,7 +2984,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         calcText?.let { a -> if (i == 1 && st.slots.getOrNull(1) == a.trim()) { finishWord("", false); currentInputConnection?.commitText(a, 1); calcText = null; afterText(); return } }
         // a terminal: the word in the slot takes the place of the letters typed so far (the terminal gets them as ordinary keys) and a space follows
-        if (st.terminal && st.plain && KeyboardPrefs.suggestions) {
+        if (st.terminal && st.plain && KeyboardPrefs.suggestions && st.slots.getOrNull(i)?.startsWith("\u0001") != true) {
             val w = slotWords.getOrNull(i).orEmpty()
             val ic = currentInputConnection
             if (w.isEmpty() || ic == null) return
@@ -3071,7 +3072,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (i == 2 && qc != null && st.slots.getOrNull(2)?.startsWith("\u0001") == true) {
             // a word being typed is kept as it is, then the copied text follows it
             if (word.isNotEmpty()) finishWord("", false)
-            currentInputConnection?.commitText(qc, 1)
+            currentInputConnection?.commitText(if (st.terminal) qc.trimEnd('\n', '\r') else qc, 1)
             // pasted once, it leaves the bar (a pinned one stays); it stays in the clipboard list either way
             quickLeft--
             if (quickLeft <= 0 && !quickPinned) quickClip = null
@@ -4057,7 +4058,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // Ctrl+V: the clipboard is written into the terminal as text (a terminal's own ^V only quotes the next key)
             if (ch.lowercaseChar() == 'v') {
                 val clip = runCatching { (getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager).primaryClip?.getItemAt(0)?.coerceToText(this)?.toString() }.getOrNull()
-                if (!clip.isNullOrEmpty()) currentInputConnection?.commitText(clip, 1)
+                // our own terminal takes it as a paste (whole, so its lines do not run one by one); the others get it as typed text
+                if (!clip.isNullOrEmpty()) { if (currentInputEditorInfo?.packageName == packageName) currentInputConnection?.performContextMenuAction(android.R.id.paste) else currentInputConnection?.commitText(clip.trimEnd('\n', '\r'), 1) }
                 useModifiers(); if (st.shift == 1) st.shift = 0
                 return true
             }
