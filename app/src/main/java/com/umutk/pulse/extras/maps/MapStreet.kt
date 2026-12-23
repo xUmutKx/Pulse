@@ -41,6 +41,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.zIndex
 import com.umutk.pulse.PIcon
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 
 /**
  * The street as it looks from the ground, over the map: Google's Street View through its public Maps URL (no key; the panorama
@@ -53,7 +55,7 @@ object MapStreet {
             .setPackage("com.google.android.apps.maps").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
         c.startActivity(i); true
     }.getOrDefault(false)
-    fun mapillary(lat: Double, lon: Double) = "https://www.mapillary.com/app/?lat=%.6f&lng=%.6f&z=18&focus=photo".format(java.util.Locale.US, lat, lon)
+    fun mapillary(lat: Double, lon: Double) = "https://www.mapillary.com/app/?lat=%.6f&lng=%.6f&z=18&focus=map".format(java.util.Locale.US, lat, lon)
 
     /** The little person while it is carried: where it is, on the whole screen. */
     private var held by mutableStateOf<Offset?>(null)
@@ -100,9 +102,25 @@ object MapStreet {
             st.addLayer(org.maplibre.android.style.layers.RasterLayer("sv-lines", "sv-lines"))
         } else if (!on) { st.removeLayer("sv-lines"); st.removeSource("sv-lines") } } }
 
-    /** Google's embedded panorama (no key): only the street itself, inside a frame that fills the view, so no web page stands over it. */
-    private fun pano(at: Spot) = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;background:#000;overflow:hidden}</style>" +
-        "<iframe allow='accelerometer; gyroscope; fullscreen' src='https://maps.google.com/maps?q=&layer=c&cbll=%.6f,%.6f&cbp=11,%d,0,0,0&output=svembed'></iframe>".format(java.util.Locale.US, at.lat, at.lon, at.heading)
+    /** Google's panorama in a frame that fills the view (no key): only the street itself, so no web page stands over it. */
+    private fun frame(src: String) = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><style>html,body,iframe{margin:0;border:0;width:100%;height:100%;background:#000;overflow:hidden}</style>" +
+        "<iframe allow='accelerometer; gyroscope; fullscreen' src='$src'></iframe>"
+    private fun hl() = com.umutk.pulse.tr("en", "tr")
+    /** The ways to the same street, in order: the embedded panorama itself, its older address (which leads to it), then Google Maps' own page. */
+    private const val WAYS = 3
+    /** How long each way may take before the next one is tried. */
+    private val LIMIT = longArrayOf(14_000, 14_000, 22_000)
+    private fun load(w: WebView, way: Int, at: Spot) {
+        val here = "%.6f,%.6f".format(java.util.Locale.US, at.lat, at.lon)
+        // Google Maps' page asks a phone to open its app first; a computer gets the street at once
+        w.settings.userAgentString = if (way == 2) DESK else null
+        when (way) {
+            0 -> w.loadDataWithBaseURL("https://maps.google.com/", frame("https://www.google.com/maps/embed?origin=mfe&hl=${hl()}&pb=!6m7!1m6!2m2!1d%.6f!2d%.6f!3f%d!4f0!5f1".format(java.util.Locale.US, at.lat, at.lon, at.heading)), "text/html", "utf-8", null)
+            1 -> w.loadDataWithBaseURL("https://maps.google.com/", frame("https://maps.google.com/maps?q=&layer=c&cbll=$here&cbp=11,${at.heading},0,0,0&hl=${hl()}&output=svembed"), "text/html", "utf-8", null)
+            else -> w.loadUrl("https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=$here&heading=${at.heading}&hl=${hl()}")
+        }
+    }
+    private const val DESK = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36"
 
     /** Where the panorama is asked for, and which way it looks. */
     private class Spot(val lat: Double, val lon: Double, val heading: Int)
@@ -112,33 +130,41 @@ object MapStreet {
      * the nearest covered street is read off the same blue lines the map draws, and the view looks back at the point.
      * Null when no street near by has pictures; the point itself when the lines cannot be read.
      */
-    private fun nearest(lat: Double, lon: Double): Spot? {
-        val z = 17; val n = 256.0 * (1 shl z); val sn = Math.sin(Math.toRadians(lat)); val reach = 190.0
-        val px = (lon + 180) / 360 * n; val py = (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n
-        var best = reach * reach; var bx = 0.0; var by = 0.0; var read = 0; var found = false
-        for (tx in ((px - reach) / 256).toInt()..((px + reach) / 256).toInt()) for (ty in ((py - reach) / 256).toInt()..((py + reach) / 256).toInt()) {
-            val bmp = runCatching {
-                val c = java.net.URL("https://mts0.google.com/vt?hl=en&lyrs=svv%7Ccb_client:apiv3&style=40,18&x=$tx&y=$ty&z=$z").openConnection() as java.net.HttpURLConnection
-                c.connectTimeout = 5000; c.readTimeout = 5000
-                try { c.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) } } finally { c.disconnect() }
-            }.getOrNull() ?: continue
-            read++
-            val w = bmp.width; val dots = IntArray(w * bmp.height); bmp.getPixels(dots, 0, w, 0, 0, w, bmp.height); val k = 256.0 / w
-            for (i in dots.indices) { if ((dots[i] ushr 24) <= 100) continue
-                val gx = tx * 256 + (i % w) * k; val gy = ty * 256 + (i / w) * k; val d = (gx - px) * (gx - px) + (gy - py) * (gy - py)
-                if (d < best) { best = d; bx = gx; by = gy; found = true } }
-            bmp.recycle()
-        }
-        if (!found) return if (read == 0) Spot(lat, lon, 0) else null
-        val heading = if (best < 9) 0 else ((Math.toDegrees(Math.atan2(px - bx, by - py)) + 360) % 360).toInt()
-        return Spot(Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * by / n)))), bx / n * 360 - 180, heading)
+    private suspend fun nearest(lat: Double, lon: Double): Spot? {
+        val near = look(lat, lon, 17)
+        // nothing within about 170 m: the same look four times as wide
+        return if (near.first != null || !near.second) near.first ?: Spot(lat, lon, 0) else look(lat, lon, 15).first
     }
 
-    /** The panorama's page can say one thing: the street it stands in. */
-    private class Teller(val on: (String) -> Unit) { @android.webkit.JavascriptInterface fun road(t: String?) = on(t.orEmpty().take(80)) }
+    /** The nearest blue point in the coverage pictures round a place at one zoom, and whether any picture could be read. All are read at once. */
+    private suspend fun look(lat: Double, lon: Double, z: Int): Pair<Spot?, Boolean> = kotlinx.coroutines.coroutineScope {
+        val n = 256.0 * (1 shl z); val sn = Math.sin(Math.toRadians(lat)); val reach = 190.0
+        val px = (lon + 180) / 360 * n; val py = (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * n
+        val tiles = (((px - reach) / 256).toInt()..((px + reach) / 256).toInt()).flatMap { x -> (((py - reach) / 256).toInt()..((py + reach) / 256).toInt()).map { x to it } }
+        val got = tiles.map { (tx, ty) -> async(kotlinx.coroutines.Dispatchers.IO) { runCatching {
+            val c = java.net.URL("https://mts${(tx + ty) and 1}.google.com/vt?hl=en&lyrs=svv%7Ccb_client:apiv3&style=40,18&x=$tx&y=$ty&z=$z").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 3000; c.readTimeout = 3500
+            val bmp = try { c.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) } } finally { c.disconnect() }
+            val w = bmp.width; val dots = IntArray(w * bmp.height); bmp.getPixels(dots, 0, w, 0, 0, w, bmp.height); val k = 256.0 / w; bmp.recycle()
+            var best = reach * reach; var bx = 0.0; var by = 0.0
+            for (i in dots.indices) { if ((dots[i] ushr 24) <= 100) continue
+                val gx = tx * 256 + (i % w) * k; val gy = ty * 256 + (i / w) * k; val d = (gx - px) * (gx - px) + (gy - py) * (gy - py)
+                if (d < best) { best = d; bx = gx; by = gy } }
+            doubleArrayOf(best, bx, by)
+        }.getOrNull() } }.awaitAll().filterNotNull()
+        val b = got.minByOrNull { it[0] }?.takeIf { it[1] != 0.0 } ?: return@coroutineScope null to got.isNotEmpty()
+        val heading = if (b[0] < 9) 0 else ((Math.toDegrees(Math.atan2(px - b[1], b[2] - py)) + 360) % 360).toInt()
+        Spot(Math.toDegrees(Math.atan(Math.sinh(Math.PI * (1 - 2 * b[2] / n)))), b[1] / n * 360 - 180, heading) to true
+    }
+
+    /** The panorama's page can say two things: the street it stands in, and that its picture is there. */
+    private class Teller(val on: (String) -> Unit, val there: () -> Unit) {
+        @android.webkit.JavascriptInterface fun road(t: String?) = on(t.orEmpty().take(80))
+        @android.webkit.JavascriptInterface fun ready() = there()
+    }
     private const val BARE = "(function(){if(top===self)return;setInterval(function(){if(!document.getElementById('pgs')&&document.head){var s=document.createElement('style');s.id='pgs';" +
         "s.textContent='.gm-iv-address{opacity:0!important;pointer-events:none!important}.gm-bundled-control,.gm-compass,.gm-iv-back,.gm-fullscreen-control,.gm-style-cc button{display:none!important}';document.head.appendChild(s)}" +
-        "var a=document.querySelector('.gm-iv-address');var t=a?(a.innerText||a.textContent||'').trim().split(/\\n|\\s{3,}/).map(function(x){return x.trim()}).filter(Boolean):[];" +
+        "var a=document.querySelector('.gm-iv-address');if(a&&!window.__k){window.__k=1;try{PulseStreet.ready()}catch(e){}}var t=a?(a.innerText||a.textContent||'').trim().split(/\\n|\\s{3,}/).map(function(x){return x.trim()}).filter(Boolean):[];" +
         "var r=t[0]||'';if(r&&r!==window.__r){window.__r=r;try{PulseStreet.road(r)}catch(e){}}},600)})()"
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -149,39 +175,56 @@ object MapStreet {
         // Google's panorama first; the choice is kept
         var src by remember(at) { mutableStateOf(sp.getString("street_view", "google") ?: "google") }
         // what the view was last asked to show, so it loads once per choice
-        val key = "$src ${at.first} ${at.second}"
+        var way by remember(at, src) { androidx.compose.runtime.mutableIntStateOf(0) }
+        val key = "$src ${at.first} ${at.second} $way"
         var road by remember(at, src) { mutableStateOf("") }
         var spot by remember(at) { mutableStateOf<Spot?>(null) }; var looked by remember(at) { mutableStateOf(false) }
-        androidx.compose.runtime.LaunchedEffect(at, src) { if (src == "google" && !looked) { spot = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { nearest(at.first, at.second) }; looked = true } }
-        // the page that has finished loading; until it is the one asked for, a wheel stands over the black
+        androidx.compose.runtime.LaunchedEffect(at, src) { if (src == "google" && !looked) { spot = nearest(at.first, at.second); looked = true } }
+        // the way whose picture is there; until it is the one asked for, a wheel stands over the black. Google's outer page is "finished" long before
+        // the street in it is drawn, so the panorama itself says when it is there; one that stays silent is asked for another way, and after the
+        // last way the view says so (it stood black for ever before)
         var shown by remember(at) { mutableStateOf("") }
+        val told = remember { androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT) }
+        var gone by remember { androidx.compose.runtime.mutableIntStateOf(0) }   // the web engine died (the phone needed the memory): a new view takes its place
+        androidx.compose.runtime.LaunchedEffect(key, spot) {
+            if (src != "google" || spot == null || way >= WAYS) return@LaunchedEffect
+            kotlinx.coroutines.delay(LIMIT[way]); if (shown != key) way++
+        }
         // over everything the map draws (the search bar and the bus lines stood on top of the street)
         Box(Modifier.fillMaxSize().zIndex(30f).background(Color.Black)) {
-            if (src == "game") StreetGame.View(at) else AndroidView({ ctx ->
+            if (src == "game") StreetGame.View(at) else androidx.compose.runtime.key(gone, src, at) { AndroidView({ ctx ->
                 WebView(ctx).apply {
                     setBackgroundColor(android.graphics.Color.BLACK)
                     // Google's own boxes over the picture go (its name and terms stay); the address is told to the bar above
-                    addJavascriptInterface(Teller { t -> post { road = t } }, "PulseStreet")
-                    if (androidx.webkit.WebViewFeature.isFeatureSupported(androidx.webkit.WebViewFeature.DOCUMENT_START_SCRIPT)) androidx.webkit.WebViewCompat.addDocumentStartJavaScript(this, BARE, setOf("https://www.google.com", "https://maps.google.com"))
+                    addJavascriptInterface(Teller({ t -> post { road = t } }, { post { shown = tag as? String ?: "" } }), "PulseStreet")
+                    if (told) androidx.webkit.WebViewCompat.addDocumentStartJavaScript(this, BARE, setOf("https://www.google.com", "https://maps.google.com"))
                     settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                     settings.useWideViewPort = true; settings.loadWithOverviewMode = true
                     webChromeClient = WebChromeClient()
                     // Google opens its own app for some links: everything stays in this view, and other apps' links are left alone
                     webViewClient = object : WebViewClient() {
                         override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.scheme.orEmpty().startsWith("http")
-                        override fun onPageFinished(v: WebView, url: String?) { shown = v.tag as? String ?: "" }
+                        override fun onPageFinished(v: WebView, url: String?) { val k = v.tag as? String ?: return; if (!told || k.startsWith("mapillary") || k.endsWith(" 2")) shown = k }
+                        override fun onReceivedError(v: WebView, r: WebResourceRequest, e: android.webkit.WebResourceError) { if (r.isForMainFrame && src == "google" && way < WAYS) way++ }
+                        override fun onRenderProcessGone(v: WebView, d: android.webkit.RenderProcessGoneDetail?): Boolean { shown = ""; gone++; return true }
                     }
                 }
             }, Modifier.fillMaxSize(), onRelease = { it.destroy() }, update = { w ->
                 val to = spot
-                if (w.tag != key && (src != "google" || to != null)) {
+                if (w.tag != key && (src != "google" || (to != null && way < WAYS))) {
                     w.tag = key
-                    if (src == "google" && to != null) w.loadDataWithBaseURL("https://maps.google.com/", pano(to), "text/html", "utf-8", null) else w.loadUrl(mapillary(at.first, at.second))
+                    if (src == "google" && to != null) load(w, way, to) else { w.settings.userAgentString = null; w.loadUrl(mapillary(at.first, at.second)) }
                 }
-            })
+            }) }
             val bare = src == "google" && looked && spot == null
-            if (src != "game" && !bare && shown != key) androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
+            val stuck = src == "google" && way >= WAYS
+            if (src != "game" && !bare && !stuck && shown != key) Box(Modifier.fillMaxSize().background(Color.Black))
+            if (src != "game" && !bare && !stuck && shown != key) androidx.compose.material3.CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             if (bare) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { Text(com.umutk.pulse.tr("No Street View here", "Burada Sokak Görünümü yok"), color = Color.White, fontSize = 14.sp) }
+            if (stuck) Row(Modifier.fillMaxSize().background(Color.Black), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                Text(com.umutk.pulse.tr("Street View did not load", "Sokak Görünümü yüklenemedi"), color = Color.White, fontSize = 14.sp)
+                Box(Modifier.padding(start = 10.dp).size(46.dp).clip(RoundedCornerShape(23.dp)).background(Color(0xFF24262B)).clickable { shown = ""; way = 0 }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 20.dp) }
+            }
             if (src == "google" && road.isNotBlank()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp).clip(RoundedCornerShape(22.dp)).background(Color(0xE6000000)).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PIcon("location", Color.White, 18.dp); Text(road, color = Color.White, fontSize = 14.sp, maxLines = 1) }
             // one bar at the bottom: leave, the three pictures of the street, the Google Maps app
