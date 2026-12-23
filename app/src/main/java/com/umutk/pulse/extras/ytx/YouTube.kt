@@ -365,6 +365,9 @@ object YouTube {
         return out.values.toList()
     }
 
+    /** Only the list under [v] (one small answer): not [details], which works out the streams of the video too (the player's script, its token page), seconds of a whole core. */
+    suspend fun relatedOnly(v: VideoItem): List<VideoItem> = withContext(Dispatchers.IO) { fetchFallbackRelated(v.id, v.title) }
+
     private suspend fun fetchFallbackRelated(id: String, title: String): List<VideoItem> {
         val parsed = runCatching {
             val next = InnerTube.postAny("next", org.json.JSONObject().put("videoId", id))

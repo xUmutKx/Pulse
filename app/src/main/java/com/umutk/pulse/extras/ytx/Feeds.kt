@@ -249,13 +249,17 @@ class FeedState(
         var token = first.next
         first.videos.filter { it.id !in shown && it.id !in skip }.forEach { fresh[it.id] = it }
         var pages = 1
-        while (fresh.size < FRESH_TARGET && token != null && pages < FRESH_PAGES) {
+        // nothing on the screen yet: a few cards now are better than more of them later (the rest comes as the list goes down)
+        val target = if (videos.isEmpty()) 5 else FRESH_TARGET
+        while (fresh.size < target && token != null && pages < FRESH_PAGES) {
             val page = loader(token)
             page.videos.filter { it.id !in shown && it.id !in skip }.forEach { fresh.putIfAbsent(it.id, it) }
             token = page.next
             pages++
         }
-        val related = near.await()
+        // the related ones are an extra: the feed does not wait long for them
+        val related = kotlinx.coroutines.withTimeoutOrNull(if (videos.isEmpty()) 500L else 2_500L) { near.await() }.orEmpty()
+        near.cancel()
         // the mixing reads the phone's history and the taste: off the main thread
         val mixed = withContext(Dispatchers.Default) {
             val watched = WatchedLog.recentIds(200)
@@ -277,7 +281,7 @@ class FeedState(
         // seeds from several different channels (the last ten watched, one per channel), and from each only what is NOT by that same channel:
         // the related list of a video is mostly the same channel, and that filled the home with one channel after one video
         val seeds = WatchedLog.all().take(10).distinctBy { it.channel.lowercase() }.take(4)
-        val lists = seeds.map { v -> async { runCatching { YouTube.details(v.id).related.filter { r -> !r.channel.equals(v.channel, true) }.shuffled().take(6) }.getOrDefault(emptyList()) } }
+        val lists = seeds.map { v -> async { runCatching { YouTube.relatedOnly(v).filter { r -> !r.channel.equals(v.channel, true) }.shuffled().take(6) }.getOrDefault(emptyList()) } }
             .map { it.await() }
         // taken in turns from each seed, so the newest one does not lead the whole list
         val out = ArrayList<VideoItem>(); val seen = HashSet<String>()

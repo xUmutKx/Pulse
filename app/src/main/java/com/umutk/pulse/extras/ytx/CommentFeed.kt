@@ -136,9 +136,23 @@ object ChannelNames {
         if (m.isNotEmpty()) known.putAll(m)
     }
 
-    private fun store(key: String, name: String) = runCatching {
-        val kept = prefs.getString("n", "").orEmpty().lineSequence().filter { it.isNotBlank() && it.substringBefore('\t') != key }.toList().takeLast(599)
-        prefs.edit().putString("n", (kept + "$key\t${name.replace('\n', ' ').replace('\t', ' ')}").joinToString("\n")).apply()
+    // the names found within a moment go to the screen and to the phone together: one by one, each redrew every card in sight and wrote the whole list again
+    private val found = ConcurrentHashMap<String, String>()
+    private val showing = java.util.concurrent.atomic.AtomicBoolean(false)
+    private fun showLater(scope: CoroutineScope) {
+        if (!showing.compareAndSet(false, true)) return
+        scope.launch {
+            try { kotlinx.coroutines.delay(500) } finally { showing.set(false) }
+            val m = HashMap(found); m.keys.forEach { found.remove(it) }
+            if (m.isEmpty()) return@launch
+            known.putAll(m)
+            withContext(Dispatchers.IO) { store(m) }
+        }
+    }
+
+    private fun store(names: Map<String, String>) = runCatching {
+        val kept = prefs.getString("n", "").orEmpty().lineSequence().filter { it.isNotBlank() && it.substringBefore('\t') !in names }.toList().takeLast(600 - names.size.coerceAtMost(600))
+        prefs.edit().putString("n", (kept + names.map { (k, v) -> "$k\t${v.replace('\n', ' ').replace('\t', ' ')}" }).joinToString("\n")).apply()
     }
 
     /** [channelIds] are UC… ids or "@handles" (a handle is turned into its id first). */
@@ -146,7 +160,7 @@ object ChannelNames {
         channelIds.filter { it !in known && asked.add(it) }.forEach { id ->
             scope.launch {
                 val name = gate.withPermit { withContext(Dispatchers.IO) { runCatching { if (id.startsWith("@")) fetchHandle(id) else fetch(id) } } }
-                name.onSuccess { if (it != null) { known[id] = it; withContext(Dispatchers.IO) { store(id, it) } } }
+                name.onSuccess { if (it != null) { found[id] = it; showLater(scope) } }
 
                     .onFailure { asked.remove(id) }
             }
