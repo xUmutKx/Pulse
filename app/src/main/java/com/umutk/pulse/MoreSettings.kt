@@ -331,6 +331,7 @@ fun MonitorSettings() {
             PButton("Notification settings") { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
     }
+    com.umutk.pulse.features.PowerSaverCard()
     PCard { SwitchRow("Ask before ending", "Prevents ending a process by accident", Cfg.confirmKill) { Cfg.setConfirm(ctx, it) } }
     com.umutk.pulse.features.PulseDiagCard()
     com.umutk.pulse.features.BatteryUsageCard()

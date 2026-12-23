@@ -56,6 +56,12 @@ class MonitorService : Service() {
     private val screenOn = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     private val screenReceiver = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { screenOn.trySend(Unit) } }
     private var screenRegistered = false
+    // automatic power saving: the battery reports its own changes, nothing is polled for it
+    private val batteryReceiver = object : android.content.BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) { val app = c.applicationContext; scope.launch(Dispatchers.IO) { runCatching { com.umutk.pulse.features.PowerSaver.check(app, i) } } }
+    }
+    private var batteryRegistered = false
+    private fun saver() = com.umutk.pulse.features.PowerSaver.enabled(this) || com.umutk.pulse.features.PowerSaver.active(this)
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -67,6 +73,11 @@ class MonitorService : Service() {
         val n = build("Pulse monitor is running")
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID, n)
         if (!screenRegistered) { screenRegistered = true; runCatching { ContextCompat.registerReceiver(this, screenReceiver, android.content.IntentFilter(Intent.ACTION_SCREEN_ON), ContextCompat.RECEIVER_NOT_EXPORTED) } }
+        if (saver()) {
+            // registered anew so that a changed level is looked at at once
+            if (batteryRegistered) runCatching { unregisterReceiver(batteryReceiver) }
+            batteryRegistered = true; runCatching { ContextCompat.registerReceiver(this, batteryReceiver, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED) }
+        }
         if (job == null) job = scope.launch { loop() }
         return START_STICKY
     }
@@ -106,6 +117,8 @@ class MonitorService : Service() {
             // the screen is off: nothing shows the readings, so without alert limits nothing is read at all (the service sleeps until the screen comes on), and with them every half minute
             val screenOff = !getSystemService(android.os.PowerManager::class.java).isInteractive
             val hasAlerts = Opt.alertTemp != 0 || Opt.alertBat != 0 || Opt.alertRam != 0
+            // only the power saver wants the service: it listens to the battery, and nothing is sampled
+            if (!hasAlerts && !Opt.ovOn && !Opt.notifOn && saver()) { withContext(Dispatchers.Main) { hideOverlay() }; lastKey = null; withTimeoutOrNull(10 * 60_000L) { screenOn.receive() }; delay(5000); continue }
             if (screenOff) {
                 if (!hasAlerts && Opt.ovOn.not() && Opt.notifOn.not()) { stopSelf(); return }
                 if (hasAlerts) { Sampler.sample(this); alerts() }
@@ -168,6 +181,7 @@ class MonitorService : Service() {
 
     override fun onDestroy() {
         if (screenRegistered) runCatching { unregisterReceiver(screenReceiver) }
+        if (batteryRegistered) runCatching { unregisterReceiver(batteryReceiver) }
         job?.cancel(); scope.cancel()
         hideOverlay()
         super.onDestroy()
@@ -178,7 +192,7 @@ class MonitorService : Service() {
         fun start(c: Context) { try { ContextCompat.startForegroundService(c, Intent(c, MonitorService::class.java)) } catch (e: Exception) { } }
         fun stop(c: Context) { c.stopService(Intent(c, MonitorService::class.java)) }
         /** Starts or stops the service to match what is switched on. */
-        fun sync(c: Context) { if (Opt.ovOn || Opt.notifOn || Opt.alertTemp > 0 || Opt.alertBat > 0 || Opt.alertRam > 0) start(c) else stop(c) }
+        fun sync(c: Context) { if (Opt.ovOn || Opt.notifOn || Opt.alertTemp > 0 || Opt.alertBat > 0 || Opt.alertRam > 0 || com.umutk.pulse.features.PowerSaver.enabled(c) || com.umutk.pulse.features.PowerSaver.active(c)) start(c) else stop(c) }
     }
 }
 
