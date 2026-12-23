@@ -86,6 +86,8 @@ object NotesPrefs {
 
     /** Keeps the screen out of screenshots and recents. */
     fun secure(c: Context) = sp(c).getBoolean("secure", false)
+    fun docsMirror(c: Context) = sp(c).getBoolean("docs_mirror", true)
+    fun setDocsMirror(c: Context, on: Boolean) = sp(c).edit().putBoolean("docs_mirror", on).apply()
     fun setSecure(c: Context, on: Boolean) = sp(c).edit().putBoolean("secure", on).apply()
 
     /** The notes file is AES-GCM encrypted with a Keystore key. */

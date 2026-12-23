@@ -53,6 +53,8 @@ object NotesStore {
         tmp.writeBytes(if (NotesPrefs.encrypted(c)) NotesCrypto.seal(bytes) else bytes)
         tmp.renameTo(f)
         NotesWidget.refresh(c)
+        // a plain-text copy of the notes in Documents/Pulse Notes (NotesDocs), off the main thread
+        Thread { NotesDocs.mirror(c, notes) }.start()
     }
 
     private fun toJson(n: Note): JSONObject = JSONObject()

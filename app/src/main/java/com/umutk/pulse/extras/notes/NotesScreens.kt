@@ -1,5 +1,6 @@
 package com.umutk.pulse.extras.notes
 
+import android.os.Build
 import androidx.compose.ui.zIndex
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -478,11 +479,14 @@ fun SettingsView(
         }
         item {
             NSection(tr("Data", "Veri"), "data" in open, { toggle("data") }) {
+                NRow("folder", tr("Keep notes in Documents", "Notları Documents'ta tut"), tr("Documents/Pulse Notes", "Documents/Pulse Notes"), trailing = {
+                    PSwitch(NotesPrefs.docsMirror(ctx)) { on -> NotesPrefs.setDocsMirror(ctx, on); if (on) { if (Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:" + ctx.packageName))) }; Thread { NotesDocs.mirror(ctx, notes) }.start() }; onChanged() }
+                })
                 NRow("save", tr("Export as JSON", "JSON olarak dışa aktar"), onClick = { onExport() })
                 NRow("save", tr("Export as Markdown", "Markdown olarak dışa aktar"), onClick = { onExportMd() })
                 NRow("download", tr("Import notes", "Not içe aktar"), onClick = { onImport() })
-                NRow("download", tr("Bring over Samsung Notes", "Samsung Notes'u aktar"), tr("Root", "Root"), onClick = { onSamsung() })
-                NRow("download", tr("Import Samsung Notes files", "Samsung Notes dosyası aktar"), ".sdocx", onClick = { onSdocx() })
+                NRow("download", tr("Import from Samsung Notes", "Samsung Notes'tan al"), tr("Root", "Root"), onClick = { onSamsung() })
+                NRow("download", tr("Import Samsung Notes files", "Samsung Notes dosyası al"), ".sdocx", onClick = { onSdocx() })
                 NRow("performance", tr("Statistics", "İstatistikler"), onClick = { onStats() })
             }
         }
