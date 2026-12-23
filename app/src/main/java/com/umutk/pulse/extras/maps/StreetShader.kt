@@ -238,7 +238,7 @@ void main(){
       c+=vec3(1.0,0.82,0.52)*c*uNight*(1.1*exp(-pow(abs(fract(vT.y/36.0)-0.5)*3.2,2.0))+0.5); glow=uNight*0.35; gloss=0.12; }
     else if(k==107.0){ c*=0.95+0.07*vn(vT.xy*0.6); gloss=0.35; }
     else if(k==108.0){ float st=floor(vC.a+0.5); vec3 f=c; c=st>1.5?vec3(0.72,0.09,0.08):st>0.5?vec3(0.88,0.88,0.86):vec3(0.60,0.63,0.65); c*=0.94+0.08*vn(vP.xz*0.15)-0.10*step(0.975,fract(vP.z/9.0))*clamp(1.4-d/500.0,0.0,1.0); gloss=0.25; c=mix(c,f*(0.62+0.38*vn(vec2(vP.z*0.05,uTime*0.15))),uNight*0.88); glow=uNight*(0.95-0.30*fract(vP.z/70.0)); }
-    else if(k==109.0){ vec3 f=c; c=vec3(0.66,0.69,0.71); gloss=0.3; c=mix(c,f*(0.80+0.30*sin(vP.z*0.11+dot(vP.xy,vec2(0.02))-uTime*1.3)),uNight); glow=uNight; }
+    else if(k==109.0){ vec3 f=c; c=vec3(0.66,0.69,0.71); gloss=0.3; float q=fract((vP.x+vP.y+vP.z)*0.42); float led=mix(smoothstep(0.16,0.05,abs(q-0.5)),0.22,clamp(d/160.0,0.0,1.0)); c=mix(c,vec3(0.030,0.034,0.042)+mix(f,vec3(dot(f,vec3(0.33))),0.35)*led*0.85,uNight); glow=uNight*(0.25+0.6*led); }
     else { float w=clamp(1.0-d/110.0,0.0,1.0); float f=fract(vT.y/0.19); c*=0.95+0.10*h1(vec2(floor(vT.y/0.19),floor(vT.x/2.6)))*w; c*=1.0-0.30*smoothstep(0.80,1.0,f)*w; c*=0.95+0.09*vn(vT.xy*vec2(0.5,2.0)); c=mix(c,c*vec3(1.0,0.80,0.55)*1.2,uNight*0.5); glow=uNight*0.16; gloss=0.06; } }
   else if(k==26.0){ vec2 q=vec2(vT.x*4.4,vT.y*13.0); q.x+=mod(floor(q.y),2.0)*0.5; vec2 f=fract(q); c*=0.78+0.34*h1(floor(q)); if(f.y<0.13||f.x<0.05) c=mix(c,vec3(0.76,0.73,0.67),0.7*fine); }
   else if(k==27.0){ vec2 q=vT.xy*1.7; vec2 f=fract(q); c*=0.93+0.09*h1(floor(q)); c*=1.0-0.24*step(0.965,max(f.x,f.y)); gloss=0.45; }

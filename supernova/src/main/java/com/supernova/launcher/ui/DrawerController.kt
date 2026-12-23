@@ -371,6 +371,8 @@ class DrawerController(
     // as the drawer opening.
     private var suppressExpandCallback = false
     private var selectedTab: Any? = null
+    /** The user's own tab that is showing, if any. */
+    val shownGroup: DrawerGroup? get() = selectedTab as? DrawerGroup
     // The tab showing, by position, so a newly picked one knows which side
     // it slides in from; -1 before the bar has one.
     private var shownTabIndex = -1
@@ -1841,6 +1843,8 @@ class DrawerController(
         sheet.translationY = 0f
         ensureParkedExpanded()
         sheet.visibility = View.GONE
+        // Pulse: picking apps ends with the drawer, however it was closed (its bar stayed on the home screen)
+        if (DrawerSelect.active) DrawerSelect.stop()
         // Whatever path closed it: the desktop is back, the scrim is gone,
         // and the content is opaque again for a mode that shows it at once.
         progress = 0f

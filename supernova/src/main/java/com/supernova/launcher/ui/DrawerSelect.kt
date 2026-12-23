@@ -29,8 +29,9 @@ object DrawerSelect {
     /** The open folder's window: it covers the whole screen, so the bar stands in it while it is open (behind it, a tap on the bar only closed the folder). */
     private var folder: FrameLayout? = null
     private var home: android.view.ViewGroup? = null
-    fun folderOpened(root: FrameLayout?, changed: () -> Unit) { folder = root; onFolderChanged = changed; placeBar() }
-    fun folderClosed(root: View?) { if (root != null && folder !== root) return; folder = null; onFolderChanged = null; placeBar() }
+    private var group: com.supernova.launcher.data.DrawerGroup? = null
+    fun folderOpened(root: FrameLayout?, of: com.supernova.launcher.data.DrawerGroup, changed: () -> Unit) { folder = root; group = of; onFolderChanged = changed; placeBar() }
+    fun folderClosed(root: View?) { if (root != null && folder !== root) return; folder = null; group = null; onFolderChanged = null; placeBar() }
     private fun placeBar() {
         val b = bar ?: return
         val to = folder ?: home ?: return
@@ -43,9 +44,9 @@ object DrawerSelect {
     private fun key(a: LaunchableApp) = "${a.userSerial}/${a.packageName}/${a.className}"
     fun isPicked(a: LaunchableApp) = active && key(a) in picked
 
-    fun start(act: Activity, first: LaunchableApp, uninstall: (LaunchableApp) -> Intent) {
+    fun start(act: Activity, first: LaunchableApp, makeFolder: (List<LaunchableApp>, com.supernova.launcher.data.DrawerGroup?) -> Unit, uninstall: (LaunchableApp) -> Intent) {
         active = true; picked.clear(); picked[key(first)] = first
-        showBar(act, uninstall); refresh()
+        showBar(act, makeFolder, uninstall); refresh()
     }
 
     /** True when the tap was taken by the selection. */
@@ -92,7 +93,7 @@ object DrawerSelect {
         v.alpha = 1f
     }
 
-    private fun showBar(act: Activity, uninstall: (LaunchableApp) -> Intent) {
+    private fun showBar(act: Activity, makeFolder: (List<LaunchableApp>, com.supernova.launcher.data.DrawerGroup?) -> Unit, uninstall: (LaunchableApp) -> Intent) {
         bar?.let { (it.parent as? android.view.ViewGroup)?.removeView(it) }
         val d = act.resources.displayMetrics.density
         fun px(v: Int) = (v * d).toInt()
@@ -109,13 +110,18 @@ object DrawerSelect {
             background = android.util.TypedValue().let { tv -> act.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true); act.getDrawable(tv.resourceId) }
         }
         row.addView(n)
+        row.addView(btn(R.drawable.ic_menu_new_folder, act.getString(R.string.new_folder_group)) {
+            val list = picked.values.toList(); val inside = group
+            stop()
+            if (list.isNotEmpty()) makeFolder(list, inside)
+        })
         row.addView(btn(R.drawable.ic_menu_uninstall, act.getString(R.string.uninstall)) {
             val list = picked.values.toList()
             // the picked apps listed once, one Uninstall for all (root: silent)
             if (list.isNotEmpty()) BulkUninstall.ask(act, list, uninstall)
             stop()
         })
-        row.addView(btn(R.drawable.ic_menu_remove_item, act.getString(android.R.string.cancel)) { stop() })
+        row.addView(btn(R.drawable.ic_menu_dismiss, act.getString(android.R.string.cancel)) { stop() })
         bar = row; count = n; home = root
         placeBar()
     }

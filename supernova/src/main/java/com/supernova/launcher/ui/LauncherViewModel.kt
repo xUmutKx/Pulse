@@ -1605,22 +1605,26 @@ class LauncherViewModel(
 
     // Pulse: an app put down on another one in the drawer: a folder with both, named after their category when they share one. In a tab of the
     // user's ([tab]) the folder is shown in that tab too. One edit of the stored list, so the folder never shows without its apps.
-    fun createFolderOf(first: LaunchableApp, second: LaunchableApp, tab: DrawerGroup? = null) {
+    fun createFolderOf(first: LaunchableApp, second: LaunchableApp, tab: DrawerGroup? = null) = createFolderOf(listOf(first, second), tab)
+
+    /** The same for any number of apps; [tab] may also be the folder they were picked in, which then holds the new one. */
+    fun createFolderOf(apps: List<LaunchableApp>, tab: DrawerGroup? = null) {
+        if (apps.isEmpty()) return
         val app = getApplication<Application>()
         viewModelScope.launch {
             val kinds = withContext(Dispatchers.Default) {
-                listOf(first, second).map {
+                apps.map {
                     com.supernova.launcher.data.AppCategories.categoryOf(it.packageName, catalog.appCategory(it.packageName))
                 }
             }
-            val shared = kinds[0]?.takeIf { it == kinds[1] }
+            val shared = kinds[0]?.takeIf { kind -> kinds.all { it == kind } }
             val name = app.getString(shared?.let { com.supernova.launcher.ui.settings.EnumLabels.of(it) } ?: R.string.folder)
             val folder = DrawerGroup(
-                groupName(name), setOf(hiddenKey(first), hiddenKey(second)),
+                groupName(name), apps.map { hiddenKey(it) }.toSet(),
                 type = DrawerGroupType.FOLDER, keepInMain = false, id = DrawerGroup.newId()
             )
             preferences.updateDrawerGroups { groups ->
-                groups.map { if (tab != null && it.id == tab.id) it.copy(members = it.members - folder.members + TabFolders.keyOf(folder.id)) else it } + folder
+                groups.map { if (tab != null && it.id == tab.id) it.copy(members = it.members - folder.members + TabFolders.keyOf(folder.id), smart = false) else it } + folder
             }
         }
     }

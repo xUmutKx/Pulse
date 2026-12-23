@@ -712,6 +712,7 @@ class LauncherActivity :
                 ::feed.isInitialized && feed.isOpen -> feed.close()
                 // A query typed in the drawer goes first: the full list
                 // comes back, and the next Back closes the drawer.
+                com.supernova.launcher.ui.DrawerSelect.active -> com.supernova.launcher.ui.DrawerSelect.stop()
                 ::drawer.isInitialized && drawer.isExpanded -> if (!drawer.clearQuery()) drawer.hide()
                 else -> Unit
             }
@@ -3726,7 +3727,10 @@ class LauncherActivity :
         // Pulse: pick more apps after this one and remove them together
         if (!drawerShortcut && !app.privateSpace) menu.addRow(getString(R.string.select_apps), R.drawable.ic_menu_select_apps) {
             // picked inside a folder: the folder stays open, the next apps are in it
-            com.supernova.launcher.ui.DrawerSelect.start(this, app) { a -> viewModel.appCatalog().uninstallIntent(a.packageName, a.userSerial) }
+            com.supernova.launcher.ui.DrawerSelect.start(this, app, { apps, inside ->
+                viewModel.createFolderOf(apps, inside ?: drawer.shownGroup)
+                if (inside != null) activeFolderPopup?.dismiss()
+            }) { a -> viewModel.appCatalog().uninstallIntent(a.packageName, a.userSerial) }
         }
         // A hidden app only gets here through search or Show hidden apps,
         // whatever the row setting.
@@ -5024,7 +5028,7 @@ class LauncherActivity :
         }
         activeFolderPopup = popup
         activeFolderAdapter = adapter
-        com.supernova.launcher.ui.DrawerSelect.folderOpened(popup?.contentView as? android.widget.FrameLayout) { adapter.notifyDataSetChanged() }
+        com.supernova.launcher.ui.DrawerSelect.folderOpened(popup?.contentView as? android.widget.FrameLayout, group) { adapter.notifyDataSetChanged() }
     }
 
     // Full screen over the desktop, the search window keeps it faded as the
