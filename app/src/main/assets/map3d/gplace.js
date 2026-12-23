@@ -14,6 +14,8 @@
  S.tabs=function(){return q('[role=tab]').map(tx)};
  S.go=function(re){var t=q('[role=tab]').filter(function(e){return re.test(tx(e)+' '+lab(e))})[0];if(!t)return false;t.click();return true};
  S.pic=function(u){if(!u)return;var m=/https:\/\/[^"')\s]*googleusercontent\.com\/[^"')\s]+/.exec(u);if(!m)return;u=m[0];if(/\/a\/|\/a-\//.test(u))return;var k=u.replace(/=[^=\/]*$/,'');return k};
+ // only a real tab: the button with the three lines is called "Menü" too
+ S.menuTab=function(){S.first=S.photos();return S.go(/^\s*men[uü]/i)};
  S.photos=function(){var o=[];q('img,button,div[style*="background-image"]',S.main()||document).forEach(function(e){var r=e.getBoundingClientRect();if(r.width<60||r.height<50)return;if(e.closest('[data-review-id]'))return;var k=S.pic(e.currentSrc||e.src||e.style.backgroundImage);if(k&&o.indexOf(k)<0)o.push(k)});return o};
  S.over=function(){var m=S.main();if(!m)return null;var o={name:lab(m)||tx(q('h1',m)[0])};
    var st=q('[role=img]',m).map(lab).filter(function(t){return /^[1-5]?[.,]?\d?\s*(yıldız|star)|^\d[.,]\d/.test(t)})[0]||'';var r=/(\d[.,]\d|\d)/.exec(st);o.rating=r?parseFloat(r[1].replace(',','.')):0;

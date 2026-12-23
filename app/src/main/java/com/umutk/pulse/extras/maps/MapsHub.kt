@@ -1352,37 +1352,17 @@ private fun MapsHubBody(back: () -> Unit) {
                     }
                     // the plan: a different start, stops on the way, when to leave, step-free or bike lanes; kept behind one button so the sheet stays simple
                     var planning by remember(p) { mutableStateOf(startPlace != null || stops.isNotEmpty() || leaveAt != null) }
-                    // how to go: one row of icons, always in view (never cut off under the buttons); the chosen one filled
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = .07f)).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        listOf("car" to tr("Car", "Araba"), "transit" to tr("Transit", "Toplu taşıma"), "foot" to tr("Walk", "Yürüyüş"), "bike" to tr("Bike", "Bisiklet")).forEach { (id, n) ->
-                            val on = profile == id
-                            Box(Modifier.weight(1f).height(38.dp).clip(RoundedCornerShape(11.dp)).background(if (on) T.accent else Color.Transparent)
-                                .clickable { profile = id; sp.edit().putString("profile_v2", id).apply(); if (route != null) routeTo(p) }, contentAlignment = Alignment.Center) {
-                                MapGlyph(id, if (on) com.umutk.pulse.onAccent(T.accent) else ink.copy(alpha = .8f), 22.dp)
-                            }
-                        }
-                        // car: toll roads on or off in the same row, the ferries and motorways one tap further
-                        if (profile == "car") {
-                            Box(Modifier.size(width = 44.dp, height = 38.dp).clip(RoundedCornerShape(11.dp)).background(if (avoidTolls) T.accent else Color.Transparent).clickable {
-                                avoidTolls = !avoidTolls; RouteAvoid.tolls = avoidTolls; sp.edit().putBoolean("avoid_tolls", avoidTolls).apply()
-                                saveMsg = if (avoidTolls) tr("Avoiding toll roads", "Paralı yollardan kaçılıyor") else tr("Toll roads allowed", "Paralı yollar serbest")
-                                if (route != null) routeTo(p)
-                            }, contentAlignment = Alignment.Center) { RouteAlts.TollIcon(avoidTolls, if (avoidTolls) com.umutk.pulse.onAccent(T.accent) else ink.copy(alpha = .8f)) }
-                            Box(Modifier.size(width = 34.dp, height = 38.dp).clip(RoundedCornerShape(11.dp)).background(if (avoidFerry || avoidHwy) ink.copy(alpha = .12f) else Color.Transparent)
-                                .clickable { RouteAlts.moreAvoid = !RouteAlts.moreAvoid }, contentAlignment = Alignment.Center) { MapGlyph("more", ink.copy(alpha = .8f), 20.dp) }
-                        }
-                        Box(Modifier.size(width = 38.dp, height = 38.dp).clip(RoundedCornerShape(11.dp)).background(if (planning) ink.copy(alpha = .12f) else Color.Transparent)
-                            .clickable { planning = !planning }, contentAlignment = Alignment.Center) { PIcon("stopwatch", if (planning) T.accent else ink.copy(alpha = .8f), 20.dp) }
-                    }
+                    // how to go is asked when Route is tapped, in its own window: the sheet keeps its room for the place itself
+                    var ask by remember(p) { mutableStateOf(false) }
+                    if (ask) RouteAsk(profile, avoidTolls, avoidFerry, avoidHwy, planning, close = { ask = false },
+                        go = { id -> ask = false; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) },
+                        tolls = { avoidTolls = it; RouteAvoid.tolls = it; sp.edit().putBoolean("avoid_tolls", it).apply(); if (route != null) routeTo(p) },
+                        ferries = { avoidFerry = it; RouteAvoid.ferries = it; sp.edit().putBoolean("avoid_ferries", it).apply(); if (route != null) routeTo(p) },
+                        motorways = { avoidHwy = it; RouteAvoid.highways = it; sp.edit().putBoolean("avoid_highways", it).apply(); if (route != null) routeTo(p) },
+                        plan = { planning = it })
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (planning) RouteEnds(startPlace, stops, ink, pickStart = { pick("start", p) }, addStop = { pick("stop", p) },
                         resetStart = { startPlace = null; if (route != null) routeTo(p) }, removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) })
-                    // car: keep off the toll roads (with a keyed map service)
-                    // car: keep off toll roads (and the toll bridges), ferries and motorways; the free route follows these too
-                    if (profile == "car" && RouteAlts.moreAvoid) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PChip(avoidFerry, tr("Avoid ferries", "Feribottan kaçın")) { avoidFerry = !avoidFerry; RouteAvoid.ferries = avoidFerry; sp.edit().putBoolean("avoid_ferries", avoidFerry).apply(); if (route != null) routeTo(p) }
-                        PChip(avoidHwy, tr("Avoid motorways", "Otoyoldan kaçın")) { avoidHwy = !avoidHwy; RouteAvoid.highways = avoidHwy; sp.edit().putBoolean("avoid_highways", avoidHwy).apply(); if (route != null) routeTo(p) }
-                    }
                     // on foot: the step-free way for a wheelchair or a pram; by bike: the bike lanes and quiet streets first
                     if (planning && (profile == "foot" || profile == "bike")) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (profile == "foot") { var wc by remember { mutableStateOf(RouteAvoid.wheelchair) }
@@ -1410,6 +1390,8 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     if (r != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        // the way it goes; a tap asks again
+                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = .09f)).clickable { ask = true }, contentAlignment = Alignment.Center) { MapGlyph(r.profile, ink, 20.dp) }
                         Text("${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         // how much of it is traffic, and the tolls
                         val late = if (r.usual > 0) r.seconds - r.usual else 0.0
@@ -1447,6 +1429,8 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
+                    // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
+                    PlaceGoogle(p, ink) { street = p.lat to p.lon }
                     // a station in İzmir: its next trains, metros and trams from the operators' own timetables
                     if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink) }
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
@@ -1454,8 +1438,9 @@ private fun MapsHubBody(back: () -> Unit) {
                     LaunchedEffect(p) { info = MapPlaceInfo.load(p) }
                     info?.let { inf ->
                         val small = ink.copy(alpha = .75f)
-                        if (inf.kind.isNotBlank()) Text(inf.kind.replaceFirstChar { it.uppercase() }, color = small, fontSize = 12.sp)
-                        if (inf.hours.isNotBlank()) {
+                        val told = MapGoogleWeb.of(p) != null
+                        if (!told && p.detail.isBlank() && inf.kind.isNotBlank()) Text(inf.kind.replaceFirstChar { it.uppercase() }, color = small, fontSize = 12.sp)
+                        if (!told && inf.hours.isNotBlank()) {
                             val open = remember(inf) { MapPlaceInfo.openNow(inf.hours) }
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (open != null) Text(
@@ -1465,7 +1450,7 @@ private fun MapsHubBody(back: () -> Unit) {
                                 Text(inf.hours, color = ink, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        if (inf.phone.isNotBlank() || inf.web.startsWith("http")) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (!told && (inf.phone.isNotBlank() || inf.web.startsWith("http"))) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (inf.phone.isNotBlank()) PChip(false, inf.phone) {
                                 runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + inf.phone.substringBefore(';').trim())).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                             }
@@ -1474,8 +1459,14 @@ private fun MapsHubBody(back: () -> Unit) {
                             }
                         }
                         if (inf.stops.isNotEmpty()) {
-                            Text(tr("Stops nearby", "Yakındaki duraklar"), color = small, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                            inf.stops.take(3).forEach { st ->
+                            // one line, shut: the nearest stop; a tap shows the others
+                            var all by remember(p) { mutableStateOf(false) }
+                            Row(Modifier.fillMaxWidth().clickable { all = !all }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(tr("Stops nearby", "Yakındaki duraklar"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                                Text(if (all) "" else inf.stops.first().name + " · " + MapNav.distText(inf.stops.first().meters), color = small, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                PIcon(if (all) "up" else "down", small, 16.dp)
+                            }
+                            if (all) inf.stops.take(3).forEach { st ->
                                 Row(Modifier.fillMaxWidth().clickable { place = Place(st.name, st.lines, st.lat, st.lon); route = null }, verticalAlignment = Alignment.CenterVertically) {
                                     Text((when (st.kind) { "tram" -> "🚋 "; "train" -> "🚆 "; else -> "🚌 " }) + st.name + if (st.lines.isNotBlank()) "  ·  " + st.lines else "",
                                         color = ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -1484,10 +1475,6 @@ private fun MapsHubBody(back: () -> Unit) {
                             }
                         }
                     }
-                    // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
-                    PlaceGoogle(p, ink) { street = p.lat to p.lon }
-                    // pictures taken at the place (Wikimedia Commons, by location)
-                    WikiPhotos(p)
                     // the Tekirdağ lines that stop here; a tap draws that line with its buses
                     var here by remember(p) { mutableStateOf<List<Pair<Tekulas.TLine, Double>>>(emptyList()) }
                     LaunchedEffect(p) { if (Tekulas.inArea(p.lat, p.lon)) here = Tekulas.linesAt(p.lat, p.lon) }
@@ -1537,7 +1524,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { routeTo(p) }
+                        PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { ask = true }
                         // the route starts at the person by default; this one picks another place on the map to start from
                         Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (startPlace != null) T.accent.copy(alpha = .22f) else ink.copy(alpha = .08f)).clickable { pick("start", p) },
                             contentAlignment = Alignment.Center) { PIcon("location", if (startPlace != null) T.accent else ink.copy(alpha = .85f), 22.dp) }
@@ -2066,33 +2053,6 @@ private fun zoomGlide(m: MapLibreMap) {
         val dz = (v * 0.35).coerceIn(-2.5, 2.5)
         val to = (m.cameraPosition.zoom + dz).coerceIn(m.minZoomLevel, m.maxZoomLevel)
         m.animateCamera(org.maplibre.android.camera.CameraUpdateFactory.zoomTo(to), 650)
-    }
-}
-
-/** Pictures taken near the place (Wikimedia Commons): a row of thumbnails; a tap shows them large here, without leaving the map. */
-@Composable
-private fun WikiPhotos(p: Place) {
-    var pics by remember(p) { mutableStateOf<List<MapPhotos.Photo>>(emptyList()) }
-    var big by remember(p) { mutableIntStateOf(-1) }
-    LaunchedEffect(p) { pics = MapPhotos.near(p.lat, p.lon) }
-    if (pics.isEmpty()) return
-    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        items(pics.size) { i -> NetPhoto(pics[i].thumb, Modifier.size(width = 118.dp, height = 84.dp).clip(RoundedCornerShape(10.dp)).clickable { big = i }) }
-    }
-    if (big >= 0) androidx.compose.ui.window.Dialog({ big = -1 }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        val list = androidx.compose.foundation.lazy.rememberLazyListState(big)
-        Box(Modifier.fillMaxSize().background(Color.Black).clickable { big = -1 }) {
-            androidx.compose.foundation.lazy.LazyRow(Modifier.fillMaxSize(), state = list, verticalAlignment = Alignment.CenterVertically) {
-                items(pics.size) { i ->
-                    // Wikimedia's 1280 px thumbnail of the same file (one of its standard widths)
-                    val url = pics[i].thumb.replace(Regex("/\\d+px-"), "/1280px-")
-                    Box(Modifier.fillParentMaxWidth().fillMaxSize(), contentAlignment = Alignment.Center) {
-                        coil.compose.AsyncImage(url, null, Modifier.fillMaxWidth(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
-                    }
-                }
-            }
-            PIcon("close", Color.White, 26.dp, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(16.dp).clickable { big = -1 })
-        }
     }
 }
 

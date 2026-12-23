@@ -1,6 +1,7 @@
 package com.umutk.pulse.extras.maps
 
 import android.content.Context
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -81,9 +82,16 @@ object StopArrivals {
         LaunchedEffect(p) { while (true) { l = runCatching { at(ctx, p.lat, p.lon) }.getOrNull(); delay(30_000) } }
         val v = l ?: return
         if (v.isEmpty()) return
+        // shut: one line with the next one; a tap shows them all
+        var all by remember(p) { mutableStateOf(false) }
+        fun due(x: Coming) = if (x.minutes <= 0) tr("arriving", "geliyor") else tr("${x.minutes} min", "${x.minutes} dk")
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr("Coming to this stop (live)", "Durağa yaklaşanlar (canlı)"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            v.forEach { x ->
+            Row(Modifier.fillMaxWidth().clickable { all = !all }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(tr("Coming", "Yaklaşanlar"), color = ink, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                Text(if (all) "" else v.first().line + " · " + due(v.first()), color = ink.copy(alpha = .75f), fontSize = 12.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                com.umutk.pulse.PIcon(if (all) "up" else "down", ink.copy(alpha = .7f), 16.dp)
+            }
+            if (all) v.forEach { x ->
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(x.line, color = ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.padding(end = 8.dp))
                     Text(x.toward, color = ink.copy(alpha = .8f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))

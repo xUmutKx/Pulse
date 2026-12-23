@@ -80,6 +80,8 @@ object MapGoogleWeb {
         private fun s(k: String) = j.optString(k).trim()
         val name get() = s("name"); val rating get() = j.optDouble("rating", 0.0); val count get() = j.optInt("count"); val kind get() = s("kind")
         val address get() = s("address"); val floor get() = s("floor"); val phone get() = s("phone"); val web get() = s("web"); val order get() = s("order"); val menu get() = s("menuUrl"); val about get() = s("about")
+        /** The pictures Google files under "Menu" (what people photographed of it), where the page shows them. */
+        val menuPics: List<String> by lazy { val a = j.optJSONArray("menuPics"); (0 until (a?.length() ?: 0)).map { a!!.getString(it) } }
         /** "Open · closes 23:00": only while it is fresh, later the hours speak. */
         val status get() = if (System.currentTimeMillis() - j.optLong("at") < 20 * 60_000L) s("status") else ""
         val hours: List<Pair<String, String>> by lazy { j.optJSONArray("hours").rows { a -> a.optString(0) to a.optString(1).replace("\n", ", ") } }
@@ -143,7 +145,13 @@ object MapGoogleWeb {
             delay(300); (w.obj("PG.reviews()") as? JSONArray)?.takeIf { it.length() > 0 }?.let { show("reviews", it) }
             w.js("PG.go(/genel|overview/i)"); delay(900)
         }
-        if (w.js("PG.gallery()") == "true") { var n = 0; for (i in 0 until 4) { delay(1000); val a = w.obj("PG.album()") as? JSONArray ?: continue; if (a.length() > n) { n = a.length(); show("album", a) } else if (n > 0) break; w.js("PG.down()") } }
+        // the menu as people photographed it: its own tab on the place's page, where Google gives one
+        if (w.js("PG.menuTab()") == "true") { delay(1600); w.js("PG.down()"); delay(900)
+            (w.obj("PG.photos().filter(function(k){return (PG.first||[]).indexOf(k)<0})") as? JSONArray)?.takeIf { it.length() > 0 }?.let { show("menuPics", it) }
+            w.js("PG.go(/genel|overview/i)"); delay(900) }
+        if (w.js("PG.gallery()") == "true") { var n = 0; for (i in 0 until 4) { delay(1000); val a = w.obj("PG.album()") as? JSONArray ?: continue; if (a.length() > n) { n = a.length(); show("album", a) } else if (n > 0) break; w.js("PG.down()") }
+            // or as a group of the gallery
+            if ((j.optJSONArray("menuPics")?.length() ?: 0) == 0 && w.js("PG.menuTab()") == "true") { delay(1800); (w.obj("PG.album()") as? JSONArray)?.takeIf { it.length() > 0 }?.let { show("menuPics", it) } } }
         withContext(Dispatchers.IO) { runCatching { file(c, p).writeText(j.toString()) } }
     }
 
@@ -192,16 +200,14 @@ object MapGoogleWeb {
             }
         Column {
             if (d.kind.isNotBlank()) Text(d.kind, color = dim, fontSize = 13.sp)
-            if (d.photos.isNotEmpty()) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                d.photos.forEachIndexed { i, u -> Photo(u, Modifier.size(if (i == 0) 210.dp else 132.dp, 140.dp)) { view = d.photos to i } } }
             PlaceLayout.load(c); var options by remember { mutableStateOf(false) }
-            fun has(k: Char) = when (k) { 'o' -> true; 'h' -> d.hours.isNotEmpty() || d.status.isNotBlank(); 'm' -> menu.isNotBlank(); 'p' -> d.photos.isNotEmpty(); else -> d.reviews.isNotEmpty() || d.count > 0 }
+            fun has(k: Char) = when (k) { 'o' -> true; 'h' -> d.hours.isNotEmpty() || d.status.isNotBlank(); 'm' -> menu.isNotBlank() || d.menuPics.isNotEmpty(); 'p' -> d.photos.isNotEmpty(); else -> d.reviews.isNotEmpty() || d.count > 0 }
             // the tabs as the person put them together (Place page settings); a part this place does not have is left out
             val tabs = PlaceLayout.groups.map { g -> g.filter { has(it) } }.filter { it.isNotEmpty() }
             val at = tab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) { if (tabs.size > 1) tabs.forEachIndexed { i, g ->
-                    Column(Modifier.clickable { if (g == "m") page = menu else tab = i }.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(Modifier.clickable { tab = i }.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(PlaceLayout.title(g), color = if (at == i) T.accent else dim, fontSize = 14.sp, fontWeight = FontWeight.Medium); Box(Modifier.padding(top = 6.dp).size(36.dp, 2.5.dp).clip(RoundedCornerShape(2.dp)).background(if (at == i) T.accent else Color.Transparent)) } } }
                 Box(Modifier.size(36.dp).clip(CircleShape).clickable { options = true }, contentAlignment = Alignment.Center) { PIcon("settings", dim, 18.dp) }
             }
@@ -210,6 +216,8 @@ object MapGoogleWeb {
             val shown = tabs.getOrNull(at).orEmpty()
             shown.forEach { part -> when (part) {
                 'o' -> {
+                    if (d.photos.isNotEmpty()) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        d.photos.forEachIndexed { i, u -> Photo(u, Modifier.size(if (i == 0) 210.dp else 132.dp, 140.dp)) { view = d.photos to i } } }
                     if (d.about.isNotBlank()) Text(d.about.lines().first(), color = dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (d.address.isNotBlank()) Line("location", d.address, d.floor) { go(c, Intent(Intent.ACTION_VIEW, Uri.parse("geo:${p.lat},${p.lon}?q=" + Uri.encode(d.name + ", " + d.address)))) }
                     if (d.phone.isNotBlank()) Line("phone", d.phone) { go(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + d.phone.filter { it.isDigit() || it == '+' }))) }
@@ -224,7 +232,11 @@ object MapGoogleWeb {
                         if (week) Column(Modifier.padding(start = 34.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { d.hours.forEach { (a, b) -> Row(Modifier.fillMaxWidth()) { Text(a, color = ink, fontSize = 13.sp, modifier = Modifier.width(110.dp)); Text(b, color = ink, fontSize = 13.sp) } } }
                     }
                 }
-                'm' -> Line("document", tr("Menu", "Menü")) { page = menu }
+                'm' -> Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    d.menuPics.chunked(3).forEachIndexed { r, row -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEachIndexed { i, u -> Photo(u, Modifier.weight(1f).aspectRatio(.75f)) { view = d.menuPics to r * 3 + i } }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } } }
+                    if (menu.isNotBlank()) Line("globe", tr("Website", "Web sitesi"), Uri.parse(menu).host.orEmpty().removePrefix("www.")) { page = menu }
+                }
                 'r' -> { Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("%.1f".format(d.rating), color = ink, fontSize = 34.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.width(12.dp)); Column { Stars(d.rating, 18); if (d.count > 0) Text("%,d".format(d.count), color = dim, fontSize = 12.sp) } }
                     d.reviews.forEach { ReviewRow(it, ink, if (shown == "r") 30 else 6) { l, i -> view = l to i } } }
                 // the strip on top already has the photos: the grid only where they have their own tab
@@ -263,17 +275,19 @@ object MapGoogleWeb {
     /** A page over the map, closed with the cross or back: Google's own page of the place (without its bars), a menu or the place's site. */
     @Composable
     fun Page(u: String, close: () -> Unit) = Dialog(close, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        val google = u.startsWith("https://www.google.com/maps"); var view by remember { mutableStateOf<WebView?>(null) }
+        val google = u.startsWith("https://www.google.com/maps"); var view by remember { mutableStateOf<WebView?>(null) }; var ready by remember { mutableStateOf(false) }
         androidx.activity.compose.BackHandler { val v = view; if (v != null && v.canGoBack()) v.goBack() else close() }
         Box(Modifier.fillMaxSize().background(Color.White).statusBarsPadding().navigationBarsPadding()) {
             AndroidView({ c -> web(c, false).apply {
                 if (!google) { settings.userAgentString = WebSettings.getDefaultUserAgent(c); settings.useWideViewPort = true; settings.loadWithOverviewMode = true
-                    webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.scheme.orEmpty().startsWith("http") } }
+                    webViewClient = object : WebViewClient() { override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = !r.url.scheme.orEmpty().startsWith("http")
+                        override fun onPageFinished(v: WebView, url: String?) { ready = true } } }
                 else { val inner = webViewClient; webViewClient = object : WebViewClient() {
                     override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = inner.shouldOverrideUrlLoading(v, r)
-                    override fun onPageFinished(v: WebView, url: String?) { v.evaluateJavascript(CLEAN, null) }
+                    override fun onPageFinished(v: WebView, url: String?) { v.evaluateJavascript(CLEAN, null); ready = true }
                     override fun doUpdateVisitedHistory(v: WebView, url: String?, again: Boolean) { v.evaluateJavascript(CLEAN, null) } } }
                 loadUrl(u); view = this } }, Modifier.fillMaxSize(), onRelease = { it.stopLoading(); it.destroy() })
+            if (!ready) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = Color.White) }
             Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(40.dp).clip(CircleShape).background(Color(0xCC000000)).clickable(onClick = close), contentAlignment = Alignment.Center) { PIcon("close", Color.White, 20.dp) }
         }
     }

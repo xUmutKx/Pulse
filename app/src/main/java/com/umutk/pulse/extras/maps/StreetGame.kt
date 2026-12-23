@@ -131,12 +131,12 @@ object StreetGame {
         if (g.place.isNotEmpty()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
-            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "Visibility", Color.White, 21.dp) } }
+            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
         // ---- what can be done here
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 98.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (g.lift and 1 != 0) Round(on = { g.ask { g.ride(true) } }) { PIcon("up", Color.White, 23.dp) }; if (g.lift and 2 != 0) Round(on = { g.ask { g.ride(false) } }) { PIcon("down", Color.White, 23.dp) }
-            if (g.driving) Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("Stop", Color(0xFFFF6B5E), 26.dp) }
-            else if (g.lift == 0) Round(on = { g.ask { g.jump() } }) { PIcon("ArrowUpward", Color.White, 23.dp) }
+            if (g.driving) Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) }
+            else if (g.lift == 0) Round(on = { g.ask { g.jump() } }) { PIcon("up", Color.White, 23.dp) }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
                 when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand" -> MapGlyph("walk", ink, 30.dp); "stop" -> MapGlyph("bus", ink, 30.dp); else -> PIcon("down", ink, 28.dp) } } }
     }
@@ -186,14 +186,14 @@ object StreetGame {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { MapGlyph(if (h in 6f..19f) "sun" else "moon", Color.White, 21.dp); Text(tr("Real time", "Gerçek saat"), color = Color.White, fontSize = 14.5.sp, modifier = Modifier.weight(1f)); PSwitch(set.hour < 0, { on -> set.hour = if (on) -1f else h; touch() }) }
             if (set.hour >= 0) slide({ MapGlyph("clock", Color.White, 21.dp) }, tr("Time", "Saat"), "%02d:%02d".format(h.toInt(), (h % 1 * 60).toInt()), h, 0f..23.98f) { set.hour = it }
             head({ MapGlyph("cloud", Color.White, 21.dp) }, tr("Weather", "Hava"), when (set.sky) { -1 -> tr("Now", "Şu an"); 0 -> tr("Clear", "Açık"); 1 -> tr("Cloudy", "Bulutlu"); 2 -> tr("Rain", "Yağmur"); 3 -> tr("Snow", "Kar"); 4 -> tr("Fog", "Sis"); else -> tr("Storm", "Fırtına") })
-            pick(listOf(-1 to { c -> MapGlyph("clock", c, 20.dp) }, 0 to { c -> MapGlyph("sun", c, 20.dp) }, 1 to { c -> MapGlyph("cloud", c, 20.dp) }, 2 to { c -> MapGlyph("rain", c, 20.dp) }, 3 to { c -> Snow(c) }, 4 to { c -> MapGlyph("air", c, 20.dp) }, 5 to { c -> PIcon("Bolt", c, 20.dp) }), set.sky) { set.sky = it }
+            pick(listOf(-1 to { c -> MapGlyph("clock", c, 20.dp) }, 0 to { c -> MapGlyph("sun", c, 20.dp) }, 1 to { c -> MapGlyph("cloud", c, 20.dp) }, 2 to { c -> MapGlyph("rain", c, 20.dp) }, 3 to { c -> Snow(c) }, 4 to { c -> MapGlyph("air", c, 20.dp) }, 5 to { c -> PIcon("bolt", c, 20.dp) }), set.sky) { set.sky = it }
             slide({ MapGlyph("walk", Color.White, 21.dp) }, tr("Walking speed", "Yürüme hızı"), "%.1f×".format(set.speed), set.speed, .5f..3f) { set.speed = it }
-            slide({ PIcon("TouchApp", Color.White, 20.dp) }, tr("Camera speed", "Kamera hızı"), "%.1f×".format(set.look), set.look, .3f..2.5f) { set.look = it }
-            slide({ PIcon("Straighten", Color.White, 20.dp) }, tr("Eye height", "Göz yüksekliği"), "%.2f m".format(set.eye), set.eye, 1.1f..2.2f) { set.eye = it }
-            slide({ PIcon("ZoomIn", Color.White, 20.dp) }, tr("Field of view", "Görüş açısı"), "${set.fov.toInt()}°", set.fov, 45f..85f) { set.fov = it }
+            slide({ PIcon("touch", Color.White, 20.dp) }, tr("Camera speed", "Kamera hızı"), "%.1f×".format(set.look), set.look, .3f..2.5f) { set.look = it }
+            slide({ PIcon("scale", Color.White, 20.dp) }, tr("Eye height", "Göz yüksekliği"), "%.2f m".format(set.eye), set.eye, 1.1f..2.2f) { set.eye = it }
+            slide({ PIcon("zoomIn", Color.White, 20.dp) }, tr("Field of view", "Görüş açısı"), "${set.fov.toInt()}°", set.fov, 45f..85f) { set.fov = it }
             slide({ MapGlyph("car", Color.White, 21.dp) }, tr("Crowd", "Kalabalık"), "%.1f×".format(set.crowd), set.crowd, 0f..2f) { set.crowd = it }
             head({ PIcon("person", Color.White, 20.dp) }, tr("Character", "Karakter"), "${set.who + 1} / ${StreetShapes.PEOPLE}"); PSlider(set.who.toFloat(), { set.who = Math.round(it).coerceIn(0, StreetShapes.PEOPLE - 1); touch() }, 0f..(StreetShapes.PEOPLE - 1f)) { set.keep() }
-            head({ PIcon("Tune", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })
+            head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })
             pick(listOf(0 to { c -> Text(tr("Auto", "Oto"), color = c, fontSize = 13.sp) }, 1 to { c -> Text(tr("Light", "Hafif"), color = c, fontSize = 13.sp) }, 2 to { c -> Text(tr("Full", "Tam"), color = c, fontSize = 13.sp) }), set.quality) { set.quality = it }
         }
     }
