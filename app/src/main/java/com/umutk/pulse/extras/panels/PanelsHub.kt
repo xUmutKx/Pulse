@@ -607,6 +607,15 @@ private fun OneUiChecklist(service: Boolean, usage: Boolean) {
     line(nav, tr("Pulse's gesture bar does home and back", "Ana ekran ve geriyi Pulse'un hareket çubuğu yapar"))
     line(rec, tr("Something opens Pulse's recent apps", "Bir şey Pulse'un son uygulamalarını açar"))
     line(usage || Shell.root == true, tr("Recent apps can be read (usage access or root)", "Son uygulamalar okunabiliyor (kullanım erişimi ya da root)"))
+    // the camera needs nothing of One UI Home, but its own parts are often taken off together with it
+    var camOff by remember { mutableStateOf(emptyList<String>()) }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { camOff = withContext(kotlinx.coroutines.Dispatchers.IO) { com.umutk.pulse.features.DeepSleep.cameraOff(ctx) } }
+    val cam = remember { com.umutk.pulse.features.DeepSleep.CAMERA.any { p -> runCatching { ctx.packageManager.getApplicationInfo(p, 0) }.isSuccess } }
+    if (cam) line(camOff.isEmpty(), tr("Samsung's camera has all its parts (they do not need One UI Home)", "Samsung kamerasının tüm parçaları yerinde (One UI Home'a bağlı değiller)"))
+    if (camOff.isNotEmpty()) ButtonRow("camera", tr("Turn the camera's parts on", "Kameranın parçalarını aç"), camOff.joinToString { com.umutk.pulse.features.DeepSleep.label(ctx, it) }) {
+        scope.launch { camOff = withContext(kotlinx.coroutines.Dispatchers.IO) { com.umutk.pulse.features.DeepSleep.cameraOn(ctx) } }
+    }
     Text(tr("What Pulse cannot take over", "Pulse'un üstlenemeyecekleri"), color = T.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 10.dp, bottom = 2.dp))
     listOf(
         tr("The system's own recent apps and the swipe-up animation: Android gives these only to the phone's built-in home app.", "Sistemin kendi son uygulamaları ve yukarı kaydırma animasyonu: Android bunları yalnızca telefonun yerleşik ana ekranına verir."),

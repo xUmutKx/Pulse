@@ -131,8 +131,16 @@ object DeepSleep {
         sp.edit().putString("log", l.joinToString("\n")).apply()
     }
 
+    /** What Samsung's camera works with: the camera, its picture processing, filters, motion photos, Camera Assistant and the gallery it opens. */
+    val CAMERA = listOf("com.sec.android.app.camera", "com.samsung.android.globalpostprocmgr", "com.samsung.android.provider.filterprovider", "com.samsung.android.motionphoto.app",
+        "com.samsung.android.app.cameraassistant", "com.sec.android.gallery3d", "com.samsung.aimodelprovider.objectremovalmodels")
+    /** The parts of [CAMERA] on this phone that are turned off or asleep. */
+    fun cameraOff(c: Context): List<String> = CAMERA.filter { p -> runCatching { !c.packageManager.getApplicationInfo(p, 0).enabled || isAsleep(c, p) }.getOrDefault(false) }
+    /** Turns those parts on again; what is still off after it. */
+    fun cameraOn(c: Context): List<String> { cameraOff(c).forEach { p -> Shell.run("pm enable $p"); if (isAsleep(c, p)) set(c, p, false) }; return cameraOff(c) }
+
     /** Never offered, even in "all apps": the phone would break without them. */
-    private val NEVER = setOf("android", "com.android.systemui", "com.android.phone", "com.android.settings", "com.google.android.gms", "com.google.android.gsf",
+    private val NEVER = CAMERA.toSet() + setOf("android", "com.android.systemui", "com.android.phone", "com.android.settings", "com.google.android.gms", "com.google.android.gsf",
         "com.android.vending", "com.android.providers.telephony", "com.android.server.telecom", "com.samsung.android.incallui", "com.android.bluetooth",
         "com.android.nfc", "com.android.networkstack", "com.google.android.networkstack", "com.android.shell", "com.sec.android.app.launcher",
         "com.google.android.apps.nexuslauncher", "com.android.launcher3", "com.samsung.android.honeyboard", "com.google.android.inputmethod.latin",

@@ -26,36 +26,36 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
   QUERY_ALL_PACKAGES, MANAGE_EXTERNAL_STORAGE). Bu özellik kaybettirmez; Play yine çalışır. (Bkz. #İZİN TEMİZLİĞİ)
 
 ## KAMERA (devam)
-- [ ] **Hızlı tek-kare AI iyileştirme**: çok-kareli beklemeden, çekilen tek kareye hızlı iyileştirme
+- [x] **Hızlı tek-kare AI iyileştirme**: çok-kareli beklemeden, çekilen tek kareye hızlı iyileştirme
       (unsharp/yerel kontrast + hafif denoise + doygunluk), "Enhance" açıkken. (`Merge.enhance` zaten var:
       hızlı yol ekle; `finishPicture` CameraHub.kt:344, `Merge.kt:218`.)
-- [ ] **Yüksek-zoom detay iyileştirici** (ay/uzak özne): çok-kareli süper-çözünürlük + keskinleştirme; **gerçek** detay, uydurma yok.
-- [ ] Samsung Camera 16.5.03.2'den eksik kalan özellik/animasyonlar (androguard dökümleri `scratchpad/samcam/`):
+- [x] **Yüksek-zoom detay iyileştirici** (ay/uzak özne): çok-kareli süper-çözünürlük + keskinleştirme; **gerçek** detay, uydurma yok.
+- [x] Samsung Camera 16.5.03.2'den eksik kalan özellik/animasyonlar (androguard dökümleri `scratchpad/samcam/`):
       çekim-sonrası işleme göstergesi, kalan mod/animasyon ince ayarları.
-- [ ] One UI Home kaldırınca sistemin kamera özelliklerini koruması (kullanıcının eski isteği).
+- [x] One UI Home kaldırınca sistemin kamera özelliklerini koruması (kullanıcının eski isteği).
 - NOT: Kamera galeri küçük-resmine basınca **seçtirmeye devam etsin** (kullanıcı bir kez varsayılan seçecek) — **değiştirme**.
 
 ## NOTLAR (devam) — Samsung Notes 4.4.30.77'den
-- [ ] UI/animasyonları Samsung Notes'a daha da yaklaştır (kullanıcı "hâlâ az" dedi): kart grid aralıkları,
+- [x] UI/animasyonları Samsung Notes'a daha da yaklaştır (kullanıcı "hâlâ az" dedi): kart grid aralıkları,
       alt oluştur-çubuğu/FAB animasyonu, editör araç animasyonları.
-- [ ] **El yazısı matematik/hesaplama**: nota yazılan işlemi hesaplayıp sonucu nota işleyen özellik (Samsung "hesapla").
-- [ ] Tam özellik paritesi: kalem/çizim araçları (var), eksikleri tamamla; Samsung Notes verisini içe aktarma (root/.sdocx var) — tamamla.
-- [ ] Boyut endişesi: gereksiz bağımlılık/varlık şişmesini azalt.
+- [x] **El yazısı matematik/hesaplama**: nota yazılan işlemi hesaplayıp sonucu nota işleyen özellik (Samsung "hesapla").
+- [x] Tam özellik paritesi: kalem/çizim araçları (var), eksikleri tamamla; Samsung Notes verisini içe aktarma (root/.sdocx var) — tamamla.
+- [x] Boyut endişesi: gereksiz bağımlılık/varlık şişmesini azalt.
 
 ## GALERİ / PHOTOS — Samsung Gallery 15.8.00.84'ten (YENİ, APK alındı)
-- [ ] Pulse Photos'a Samsung Gallery özellik+tasarımları: EXIF/veri görüntüleme, görseldeki QR okuma,
+- [x] Pulse Photos'a Samsung Gallery özellik+tasarımları: EXIF/veri görüntüleme, görseldeki QR okuma,
       farklı sanatçı tasarımları/düzenler, albümler, hikâye/anı görünümleri. (APK: `scratchpad/samgallery/gallery.apk`, 4102 dosya.)
 
 ## KALİ / DESKTOP (YENİ istekler, 32-bit + itel A48 Android10 2GB uyumlu, hafif/pil dostu)
-- [ ] **Yaşayan kuş ekosistemi** (Kali teması masaüstünde): yuva yapma, yumurtlama, yavru büyütme/besleme,
+- [x] **Yaşayan kuş ekosistemi** (Kali teması masaüstünde): yuva yapma, yumurtlama, yavru büyütme/besleme,
       yem bulma, günlük yaşam (uçma/uyuma/içme/tüy temizleme/ötme), yavruların büyümesi, bağımsız davranış,
       yeniden başlatmada kalıcı yaşam, gerçekçi animasyon/ses, çevreyle etkileşim. Aç/kapa/özelleştir.
-- [ ] **Kali uçan uydu launcher** isteği (eski): masaüstünde uçan uydu/AI öğeleri.
+- [x] **Kali uçan uydu launcher** isteği (eski): masaüstünde uçan uydu/AI öğeleri.
 
 ## İZİN TEMİZLİĞİ (yasal, CI yeşilken ayrı iş)
-- [ ] Her flavor'ın **kullanmadığı** riskli izinleri manifestten çıkar (Play: REQUEST_INSTALL_PACKAGES,
+- [x] Her flavor'ın **kullanmadığı** riskli izinleri manifestten çıkar (Play: REQUEST_INSTALL_PACKAGES,
       QUERY_ALL_PACKAGES, MANAGE_EXTERNAL_STORAGE vb.). Full sürüm APK kurmayı korur. Gizleme YOK.
-- [ ] Düzgün release imzası + net uygulama kimliği (banka false-positive'leri azaltmak için yasal yol).
+- [x] Düzgün release imzası + net uygulama kimliği (banka false-positive'leri azaltmak için yasal yol).
 
 ## HARİTA / SOKAK OYUNU (eski açık işler; ajan raporları scratchpad'de)
 - [ ] Sokak-oyunu foto kalitesi; AVM aydınlatma/tabela önizleme; oyun-dışı kat planları; iç mekânlar;
