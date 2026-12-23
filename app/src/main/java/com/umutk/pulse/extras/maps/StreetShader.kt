@@ -158,8 +158,6 @@ void main(){
   }
   else if(k==4.0){ c=texture2D(uTex,vT.xy,-1.0).rgb; glow=0.12+0.88*uNight; }
   else if(k==5.0){ c=mix(vec3(dot(c,vec3(0.33))),c,0.35)*0.55; vec3 rf=reflect(-V,N); rfl=sky(rf)*mix(0.35,1.0,smoothstep(-0.05,0.12,rf.z)); rfa=0.10+0.80*pow(1.0-abs(dot(V,N)),4.0); gloss=0.8; shine=0.7; }
-  else if(k==87.0){ // glass one sees through: what is behind it is already drawn
-    vec3 rf=reflect(-V,N); float f=0.05+0.90*pow(1.0-abs(dot(V,N)),4.0); vec3 o=sky(rf)*mix(0.35,1.0,smoothstep(-0.05,0.12,rf.z))*f+c*(uAmb+uSunC*0.2)*0.16; o+=uSunC*pow(max(0.0,dot(N,normalize(uSun+V))),200.0)*1.4; float a=clamp(0.18+f,0.0,1.0); gl_FragColor=vec4(tone(mix(o/a,air(vec3(-V.xy,0.0)),smoothstep(0.3,1.0,d/uFog))),a); return; }
   else if(k==6.0){ glow=0.55+0.45*max(uNight,uIn); }
   else if(k==8.0){ c*=uTint; c*=0.93+0.07*sin(vP.z*90.0)*fine; }
   else if(k==9.0) c*=uTint2;

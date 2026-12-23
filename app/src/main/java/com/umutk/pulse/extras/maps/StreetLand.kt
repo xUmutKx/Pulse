@@ -173,7 +173,7 @@ internal object StreetGround {
         return out to l }
 
     /** The corners from [from] on belong to one building: what is above its ground floor stands level at [top], however the street before it runs. */
-    fun level(m: SMesh, from: Int, h: SHills, top: Float) { var o = from; while (o < m.n) { val z = Float.fromBits(m.a[o + 2]); if (z > 2.2f) { val d = (top - h.at(Float.fromBits(m.a[o]), Float.fromBits(m.a[o + 1]))) * ((z - 2.2f) / .8f).coerceIn(0f, 1f); m.a[o + 3] = (m.a[o + 3] and 0xffffff) or ((130 + Math.round(d / .04f).coerceIn(-118, 120)) shl 24) }; o += SMesh.STRIDE } }
+    fun level(m: SMesh, from: Int, h: SHills, top: Float) { var o = from; while (o < m.n) { val z = Float.fromBits(m.a[o + 2]); if (z > 2.2f) { val d = (top - h.at(Float.fromBits(m.a[o]), Float.fromBits(m.a[o + 1]))) * ((z - 2.2f) / .8f).coerceIn(0f, 1f); m.a[o + 3] = (m.a[o + 3] and 0xffffff) or ((130 + Math.round(d / .04f).coerceIn(-110, 120)) shl 24) }; o += SMesh.STRIDE } }
 
     /** The land beyond the town, out to the hills on the horizon: real heights, coloured by what grows there. */
     fun hills(r: SRelief, h: SHills, f: SFields, sea: Boolean, wood: (Float, Float) -> Boolean): SMesh { val m = SMesh(1 shl 14); val inX0 = h.ox; val inY0 = h.oy; val inX1 = h.x1; val inY1 = h.y1
