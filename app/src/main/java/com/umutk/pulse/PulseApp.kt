@@ -43,6 +43,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         // the delete locks of Files are checked by every delete in Pulse, in both processes
         runCatching { com.umutk.pulse.features.FilesKeep.init(this) }
         Compat.app = this
+        // the password service is asked for an answer within three seconds: its process starts with nothing else in it
+        if (runCatching { procName().endsWith(":pass") }.getOrDefault(false)) return
         // Android 10 and older: the storage permission is asked from the first screen (files, folders and picked pictures need it)
         if (android.os.Build.VERSION.SDK_INT in 23..29) registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}

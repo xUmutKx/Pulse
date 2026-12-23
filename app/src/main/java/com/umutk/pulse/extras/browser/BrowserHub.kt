@@ -277,6 +277,8 @@ fun BrowserHub(onBack: () -> Unit) {
                     settings.domStorageEnabled = !BrowserPrefs.privateNow
                     settings.setSupportZoom(true); settings.builtInZoomControls = true; settings.displayZoomControls = false
                     settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                    // passkeys on web pages, through the phone's own sheet (Pulse, Samsung Pass, Google ...)
+                    if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_AUTHENTICATION)) runCatching { WebSettingsCompat.setWebAuthenticationSupport(settings, WebSettingsCompat.WEB_AUTHENTICATION_SUPPORT_FOR_BROWSER) }
                     applyDark(this)
                     webViewClient = object : WebViewClient() {
                         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {

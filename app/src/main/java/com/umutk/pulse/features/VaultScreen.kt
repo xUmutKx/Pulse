@@ -131,7 +131,7 @@ fun VaultScreen(back: () -> Unit) {
             if (r.exceptionOrNull() is VaultImport.NeedsPassword) { msg = ""; sealed = b to name; return@launch }
             val x = r.getOrElse { ImportResult(false, tr("The file could not be read", "Dosya okunamadı")) }
             if (x.ok) sealed = null
-            msg = if (!x.ok) x.message else listOf(x.logins to tr("logins", "giriş"), x.cards to tr("cards", "kart"), x.identities to tr("identities", "kimlik"), x.notes to tr("notes", "not"), x.ssh to tr("SSH keys", "SSH anahtarı"), x.skipped to tr("already here", "zaten vardı"))
+            msg = if (!x.ok) x.message else listOf(x.logins to tr("logins", "giriş"), x.cards to tr("cards", "kart"), x.identities to tr("identities", "kimlik"), x.notes to tr("notes", "not"), x.ssh to tr("SSH keys", "SSH anahtarı"), x.passkeys to "passkey", x.skipped to tr("already here", "zaten vardı"))
                 .filter { it.first > 0 }.joinToString(" · ") { "${it.first} ${it.second}" }.ifEmpty { tr("Nothing new", "Yeni bir şey yok") }
             rev++
         }
@@ -144,7 +144,8 @@ fun VaultScreen(back: () -> Unit) {
         }
     }
     val counts = KINDS.associateWith { k -> entries.count { it.type == k } }
-    val shown = entries.filter { (kind == 0 || it.type == kind) && (query.isBlank() || it.name.contains(query, true) || it.user.contains(query, true) || it.uris.any { u -> u.contains(query, true) }) }
+    val apart = Build.VERSION.SDK_INT >= 34 && kind == 0 && query.isBlank()
+    val shown = entries.filter { (kind == 0 || it.type == kind) && !(apart && it.type == Passkeys.TYPE) && (query.isBlank() || it.name.contains(query, true) || it.user.contains(query, true) || it.uris.any { u -> u.contains(query, true) }) }
         .sortedBy { it.name.lowercase() }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -175,6 +176,7 @@ fun VaultScreen(back: () -> Unit) {
                 }
             }
         }
+        if (Build.VERSION.SDK_INT >= 34) item { PasskeyPart(entries.filter { it.type == Passkeys.TYPE }) { open = it } }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.weight(1f).clickable { sources = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -246,6 +248,7 @@ private fun ItemDialog(v: VItem, onClose: () -> Unit, onEdit: () -> Unit, onDele
                 if (v.type == 1) { line(tr("User name", "Kullanıcı adı"), v.user, false, "user"); line(tr("Password", "Şifre"), v.pass, true, "pass") }
                 v.uris.forEachIndexed { i, u -> line(if (i == 0) tr("Address", "Adres") else "", u, false, "uri$i") }
                 v.fields.filter { it.key !in setOf("credId", "userHandle") }.forEach { (k, f) -> line(fieldLabel(k), f, secretField(k), k) }
+                v.uris.firstOrNull { VaultStore.hostOf(it) != null }?.let { u -> PkRow("globe", tr("Open the site", "Siteyi aç")) { openSite(ctx, u) } }
                 if (v.totp.isNotBlank()) LiveCode(v.totp)
                 line(tr("Authenticator key", "Doğrulayıcı anahtarı"), v.totp, true, "totp")
                 if (v.notes.isNotBlank()) {

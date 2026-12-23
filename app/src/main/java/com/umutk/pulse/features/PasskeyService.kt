@@ -77,7 +77,11 @@ class PasskeyService : CredentialProviderService() {
         // the system puts the request into it
         return PendingIntent.getActivity(this, serial++, i, PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
-    private fun icon() = Icon.createWithResource(this, R.drawable.tcmini_ic_code)
+    // the system's sheet draws an own icon as it is: the line is dark on a light sheet and light on a dark one
+    private fun icon(res: Int = R.drawable.vault_ic_pulse) = Icon.createWithResource(this, res)
+        .setTint(if (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK == android.content.res.Configuration.UI_MODE_NIGHT_YES) 0xFFE8E8E8.toInt() else 0xFF202020.toInt())
+
+    override fun onCreate() { super.onCreate(); runCatching { com.umutk.pulse.Opt.load(this) } }
 
     override fun onBeginCreateCredentialRequest(request: BeginCreateCredentialRequest, cancellationSignal: CancellationSignal, callback: OutcomeReceiver<BeginCreateCredentialResponse, CreateCredentialException>) {
         runCatching {
@@ -87,7 +91,7 @@ class PasskeyService : CredentialProviderService() {
                 is BeginCreatePublicKeyCredentialRequest -> {
                     if (Passkeys.takesOurs(request.requestJson))
                         b.addCreateEntry(CreateEntry.Builder("Pulse", go("do" to "create")).setDescription(tr("Saved on this phone, opened with your face, finger or screen lock", "Bu telefonda durur; yüz, parmak izi ya da ekran kilidiyle açılır")).setPublicKeyCredentialCount(n.count { Passkeys.isKey(it) }).setIcon(icon()).build())
-                    b.addCreateEntry(CreateEntry.Builder("YubiKey", go("do" to "create", "hard" to "1")).setDescription(tr("On a security key: hold it to the phone or plug it in", "Güvenlik anahtarında: telefona dokundur ya da USB'ye tak")).setIcon(Icon.createWithResource(this, R.drawable.vault_ic_usb)).build())
+                    b.addCreateEntry(CreateEntry.Builder("YubiKey", go("do" to "create", "hard" to "1")).setDescription(tr("On a security key: hold it to the phone or plug it in", "Güvenlik anahtarında: telefona dokundur ya da USB'ye tak")).setIcon(icon(R.drawable.vault_ic_usb)).build())
                 }
                 is BeginCreatePasswordCredentialRequest -> b.addCreateEntry(CreateEntry.Builder("Pulse", go("do" to "password")).setPasswordCredentialCount(n.count { it.type == 1 }).setIcon(icon()).build())
             }
@@ -109,7 +113,7 @@ class PasskeyService : CredentialProviderService() {
                         b.addCredentialEntry(PublicKeyCredentialEntry.Builder(this, v.user.ifBlank { v.name }, go("do" to "get", "item" to v.id), o).setDisplayName(v.fields["display"].orEmpty().ifBlank { v.name }).setIcon(icon()).build())
                     }
                 }
-                is BeginGetPasswordOption -> VaultStore.matches(this, caller?.packageName, host).filter { o.allowedUserIds.isEmpty() || it.user in o.allowedUserIds }.take(8).forEach { v ->
+                is BeginGetPasswordOption -> VaultStore.matches(this, caller?.packageName, host).filter { o.allowedUserIds.isEmpty() || it.user in o.allowedUserIds }.take(20).forEach { v ->
                     b.addCredentialEntry(PasswordCredentialEntry.Builder(this, v.user.ifBlank { v.name }, go("do" to "password-get", "item" to v.id), o).setDisplayName(v.name).setIcon(icon()).build())
                 }
                 else -> Unit

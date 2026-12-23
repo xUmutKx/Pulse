@@ -75,7 +75,7 @@ class PulseAutofillService : AutofillService() {
         val resp = FillResponse.Builder()
         if (form.cardNum != null) {
             // the saved cards: always behind the phone's lock (a card is shown only after it is answered)
-            val cards = VaultStore.all(this).filter { it.type == 3 && cardOk(it.fields["number"].orEmpty().filter { c -> c.isDigit() }) }.take(6)
+            val cards = VaultStore.all(this).filter { it.type == 3 && cardOk(it.fields["number"].orEmpty().filter { c -> c.isDigit() }) }.take(12)
             cards.forEachIndexed { idx, m ->
                 val view = RemoteViews(packageName, R.layout.autofill_item)
                 view.setTextViewText(R.id.af_title, m.name.ifBlank { m.fields["brand"].orEmpty().ifBlank { "Card" } })
@@ -86,7 +86,7 @@ class PulseAutofillService : AutofillService() {
                 resp.addDataset(ds.build())
             }
         } else {
-            val matches = VaultStore.matches(this, form.pkg, form.domain).take(8)
+            val matches = VaultStore.matches(this, form.pkg, form.domain).take(20)
             // the vault behind the screen lock: the login shows its secret only after the lock is answered
             val locked = AuthPrefs.biometric(this)
             matches.forEachIndexed { idx, m ->

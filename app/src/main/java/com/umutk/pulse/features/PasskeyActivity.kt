@@ -80,6 +80,14 @@ class PasskeyActivity : ComponentActivity() {
     private var accounts by mutableStateOf<List<Pair<String, String>>>(emptyList())
     private var key: SecurityKey? = null
 
+    /** The phone's own PIN page, for when the fingerprint window cannot be shown. */
+    private var afterPin: (() -> Unit)? = null
+    private val pinPage = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+        val go = afterPin; afterPin = null
+        if (r.resultCode == RESULT_OK && go != null) go() else cancel()
+    }
+    private var failed: Intent? by mutableStateOf(null)
+
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -124,7 +132,8 @@ class PasskeyActivity : ComponentActivity() {
         if (a.isOriginPopulated()) {
             val page = Trust.origin(this, a)
             if (page == null) { this.page = "trust"; return }
-            if (!Passkeys.belongs(VaultStore.hostOf(page) ?: "", Passkeys.rpOf(json)) && !Passkeys.belongs(android.net.Uri.parse(page).host, Passkeys.rpOf(json))) return fail("The page and the site of the passkey differ")
+            json = Passkeys.withRp(json, android.net.Uri.parse(page).host.orEmpty())
+            if (!Passkeys.belongs(VaultStore.hostOf(page) ?: "", Passkeys.rpOf(json)) && !Passkeys.belongs(android.net.Uri.parse(page).host, Passkeys.rpOf(json))) return fail(tr("The page and the site of the passkey differ", "Sayfa ile passkey'in sitesi farklı"))
             origin = page
         } else { origin = Trust.appOrigin(a); hash = null; appPkg = a.packageName }
         next()
@@ -150,16 +159,28 @@ class PasskeyActivity : ComponentActivity() {
     /** A passkey says "the person was checked": without a screen lock that would not be true, so nothing is signed then. */
     private fun lock(then: () -> Unit) {
         if (getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure != true) { say = tr("A screen lock has to be set first", "Önce bir ekran kilidi ayarlanmalı"); page = "say"; return }
-        askSystemLock(this, { runCatching(then).onFailure { fail(it.message) } }, { cancel() }, "Pulse")
+        val go = { runCatching(then).onFailure { fail(it.message) }; Unit }
+        askSystemLock(this, go, { cancel() }, "Pulse") { code ->
+            if (code == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED) return@askSystemLock cancel()
+            @Suppress("DEPRECATION")
+            val i = getSystemService(android.app.KeyguardManager::class.java)?.createConfirmDeviceCredentialIntent("Pulse", null) ?: return@askSystemLock fail(tr("The screen lock did not answer", "Ekran kilidi yanıt vermedi") + " ($code)")
+            afterPin = go
+            runCatching { pinPage.launch(i) }.onFailure { afterPin = null; fail(it.message) }
+        }
     }
 
     private fun done(i: Intent) { setResult(RESULT_OK, i); finish() }
     private fun cancel() = done(Intent().also {
         if (creating) PendingIntentHandler.setCreateCredentialException(it, CreateCredentialCancellationException()) else PendingIntentHandler.setGetCredentialException(it, GetCredentialCancellationException())
     })
-    private fun fail(why: String?) = done(Intent().also {
-        if (creating) PendingIntentHandler.setCreateCredentialException(it, CreateCredentialUnknownException(why)) else PendingIntentHandler.setGetCredentialException(it, GetCredentialUnknownException(why))
-    })
+    /** What went wrong is said before the window goes: it closed without a word, and nobody knew why no passkey was made. */
+    private fun fail(why: String?) {
+        failed = Intent().also {
+            if (creating) PendingIntentHandler.setCreateCredentialException(it, CreateCredentialUnknownException(why)) else PendingIntentHandler.setGetCredentialException(it, GetCredentialUnknownException(why))
+        }
+        say = why?.takeIf { it.isNotBlank() } ?: tr("The request could not be read", "İstek okunamadı")
+        page = "say"
+    }
 
     override fun onPause() { super.onPause(); key?.pause() }
     override fun onResume() { super.onResume(); if (page == "key") key?.start() }
@@ -200,7 +221,7 @@ class PasskeyActivity : ComponentActivity() {
     @Composable
     private fun Sheet() {
         if (page.isEmpty()) return
-        BackHandler { cancel() }
+        BackHandler { failed?.let { done(it) } ?: cancel() }
         Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)).clickable(enabled = false) {}.navigationBarsPadding().imePadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
             PCard(Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -230,7 +251,9 @@ class PasskeyActivity : ComponentActivity() {
                         }
                         else -> {
                             Head(say)
-                            Buttons(tr("Settings", "Ayarlar")) { runCatching { startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }; cancel() }
+                            val f = failed
+                            if (f != null) PButton(tr("Close", "Kapat"), Modifier.fillMaxWidth()) { done(f) }
+                            else Buttons(tr("Settings", "Ayarlar")) { runCatching { startActivity(Intent(android.provider.Settings.ACTION_SECURITY_SETTINGS)) }; cancel() }
                         }
                     }
                 }

@@ -184,7 +184,7 @@ dependencies {
     implementation("androidx.credentials:credentials:1.3.0") // Pulse as a password and passkey provider of Android 14+ (features/PasskeyService.kt)
     implementation("com.yubico.yubikit:android:2.9.0") // a YubiKey over NFC and USB (features/SecurityKey.kt), Apache-2.0
     implementation("com.yubico.yubikit:fido:2.9.0") // passkeys on the YubiKey (CTAP2)
-    implementation("androidx.webkit:webkit:1.11.0") // Browser (extras/browser): force-dark on the phone's own WebView, no bundled engine
+    implementation("androidx.webkit:webkit:1.12.1") // Browser (extras/browser): force-dark on the phone's own WebView, no bundled engine
     implementation("androidx.activity:activity-compose:1.9.2")
     implementation("androidx.fragment:fragment:1.5.4") // 1.3.0+ needed by ActivityResult APIs (lint InvalidFragmentVersionForActivityResult)
     implementation("androidx.biometric:biometric:1.1.0") // App Lock: fingerprint prompt (applock/LockService.kt)

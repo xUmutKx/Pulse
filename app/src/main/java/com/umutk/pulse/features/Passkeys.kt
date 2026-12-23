@@ -29,6 +29,14 @@ internal object Passkeys {
     /** The site of a request; a request to create names it under "rp", one to sign in under "rpId". */
     fun rpOf(json: String): String = runCatching { JSONObject(json).let { o -> o.optJSONObject("rp")?.optString("id").orEmpty().ifEmpty { o.optString("rpId") } } }.getOrDefault("")
 
+    /** A request may leave the site out; it is the page's own address then. */
+    fun withRp(json: String, host: String): String {
+        if (host.isEmpty() || rpOf(json).isNotEmpty()) return json
+        val o = JSONObject(json)
+        if (o.has("user")) o.put("rp", (o.optJSONObject("rp") ?: JSONObject()).put("id", host)) else o.put("rpId", host)
+        return o.toString()
+    }
+
     /** The site takes keys of the kind Pulse makes (ES256). */
     fun takesOurs(json: String): Boolean = runCatching {
         val a = JSONObject(json).optJSONArray("pubKeyCredParams") ?: return true

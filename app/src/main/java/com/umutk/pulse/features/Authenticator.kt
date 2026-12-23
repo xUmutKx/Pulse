@@ -218,22 +218,43 @@ internal object AuthBackup {
 }
 
 /** The system prompt (fingerprint, face, or the screen lock when no biometrics are set) before the codes show. Nothing is asked when the phone has no lock at all. */
-internal fun askSystemLock(ctx: Context, onOk: () -> Unit, onFail: () -> Unit, title: String = "Pulse") {
+internal fun askSystemLock(ctx: Context, onOk: () -> Unit, onFail: () -> Unit, title: String = "Pulse", why: ((Int) -> Unit)? = null) {
     if (android.os.Build.VERSION.SDK_INT < 30) { onOk(); return }
     // WEAK takes in the face unlock of most phones too, next to the finger and the PIN
     val auth = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
     val bm = ctx.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
-    if (bm == null || bm.canAuthenticate(auth) != android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) { onOk(); return }
-    runCatching { lockPrompt(ctx, auth, title, onOk, onFail) }.onFailure { onFail() }
+    if (bm == null || bm.canAuthenticate(auth) != android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) { if (why != null) why(-1) else onOk(); return }
+    whenInFront(ctx) { lockPrompt(ctx, auth, title, onOk, { if (why != null) why(it) else onFail() }, 0) }
+}
+
+/** Android cancels a lock question at once when the window that asks is not in front yet (a window asked from its onCreate): it waits for the focus, two seconds at most. */
+private fun whenInFront(ctx: Context, run: () -> Unit) {
+    var c: Context? = ctx
+    while (c != null && c !is android.app.Activity) c = (c as? android.content.ContextWrapper)?.baseContext
+    val act = c as? android.app.Activity ?: return run()
+    val h = android.os.Handler(android.os.Looper.getMainLooper())
+    var left = 40
+    fun look() {
+        if (act.isFinishing || act.isDestroyed) return
+        if (act.hasWindowFocus() || left-- <= 0) run() else h.postDelayed({ look() }, 50)
+    }
+    look()
 }
 
 @androidx.annotation.RequiresApi(30)
-private fun lockPrompt(ctx: Context, auth: Int, title: String, onOk: () -> Unit, onFail: () -> Unit) {
-    android.hardware.biometrics.BiometricPrompt.Builder(ctx).setTitle(title).setAllowedAuthenticators(auth).build()
+private fun lockPrompt(ctx: Context, auth: Int, title: String, onOk: () -> Unit, onFail: (Int) -> Unit, again: Int) {
+    val t0 = android.os.SystemClock.elapsedRealtime()
+    runCatching { android.hardware.biometrics.BiometricPrompt.Builder(ctx).setTitle(title).setAllowedAuthenticators(auth).build()
         .authenticate(android.os.CancellationSignal(), ctx.mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { onOk() }
-            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { onFail() }
-        })
+            override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) {
+                // taken away by the system right after it was asked (not by the person): asked once or twice more
+                val early = errorCode == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_CANCELED || errorCode == android.hardware.biometrics.BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE
+                if (early && again < 2 && android.os.SystemClock.elapsedRealtime() - t0 < 1200)
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ whenInFront(ctx) { lockPrompt(ctx, auth, title, onOk, onFail, again + 1) } }, 350)
+                else onFail(errorCode)
+            }
+        }) }.onFailure { onFail(-1) }
 }
 
 /** The text of the QR code in a picture, or null when there is none. */

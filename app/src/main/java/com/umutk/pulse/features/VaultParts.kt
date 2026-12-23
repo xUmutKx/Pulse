@@ -85,15 +85,15 @@ internal fun ProviderRows(rev: Int, changed: () -> Unit) {
     var on by remember { mutableStateOf(PasskeyService.on(ctx)) }
     LaunchedEffect(rev) { on = PasskeyService.on(ctx) }
     PkRow("key", tr("Passwords and passkeys", "Şifreler ve passkey"), if (on) tr("On, beside your other managers", "Açık, diğer yöneticilerle birlikte") else tr("Off", "Kapalı")) {
-        if (!on && Shell.root == true) scope.launch { withContext(Dispatchers.IO) { addBeside(ctx) }; delay(400); on = PasskeyService.on(ctx); if (!on) settings(ctx); changed() }
-        else settings(ctx)
+        if (!on && Shell.root == true) scope.launch { withContext(Dispatchers.IO) { addBeside(ctx) }; delay(400); on = PasskeyService.on(ctx); if (!on) providerSettings(ctx); changed() }
+        else providerSettings(ctx)
     }
     val trusted = remember(rev) { Trust.all(ctx) }
     trusted.forEach { p -> PkRow("globe", p, tr("Trusted browser", "Güvenilen tarayıcı")) { Trust.drop(ctx, p); changed() } }
 }
 
 @RequiresApi(34)
-private fun settings(ctx: Context) {
+internal fun providerSettings(ctx: Context) {
     val i = Intent(Settings.ACTION_CREDENTIAL_PROVIDER, Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     runCatching { ctx.startActivity(i) }.onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 }
@@ -106,6 +106,8 @@ private fun addBeside(ctx: Context) {
     if (now.split(':').any { ComponentName.unflattenFromString(it)?.packageName == ctx.packageName }) return
     val next = (now.split(':').filter { it.isNotEmpty() } + me).joinToString(":")
     Shell.runRoot("settings --user $user put secure credential_service '$next'")
+    // no service was chosen as the first one: with none there the phone may not ask at all
+    if (Shell.runRoot("settings --user $user get secure credential_service_primary").trim().let { it.isEmpty() || it == "null" }) Shell.runRoot("settings --user $user put secure credential_service_primary '$me'")
 }
 
 /** Where passwords can come from: the source's own page opens for the export, the file is picked after that. */
@@ -145,4 +147,54 @@ class OtpLinkActivity : androidx.activity.ComponentActivity() {
         } }
     }
     override fun onStop() { super.onStop(); com.umutk.pulse.AppLookGuard.leave(this) }
+}
+
+/** The passkeys of the vault in a part of their own: what is there, a new one, and the site one belongs to. */
+@RequiresApi(34)
+@Composable
+internal fun PasskeyPart(all: List<VItem>, open: (VItem) -> Unit) {
+    val ctx = LocalContext.current
+    var adding by remember { mutableStateOf(false) }
+    com.umutk.pulse.PCard {
+        Row(Modifier.fillMaxWidth().clickable { adding = true }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            PkIcon(R.drawable.vault_ic_key, T.accent, 22.dp)
+            Text("Passkeys · ${all.size}", color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+            PIcon("add", T.accent, 22.dp)
+        }
+        all.sortedBy { it.name.lowercase() }.forEach { v ->
+            Row(Modifier.fillMaxWidth().clickable { open(v) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                VaultIcon(v) { PkIcon(R.drawable.vault_ic_key, T.sub, 22.dp) }
+                Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                    Text(v.name.ifBlank { v.fields["rpId"].orEmpty() }, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    val sub = listOf(v.user, v.fields["rpId"].orEmpty()).filter { it.isNotBlank() }.distinct().joinToString(" · ")
+                    if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+    if (adding) AddPasskey { adding = false }
+}
+
+/** Only a site can make a passkey: the page where it does so opens in the browser, and Pulse is in the phone's sheet there. */
+@RequiresApi(34)
+@Composable
+private fun AddPasskey(close: () -> Unit) {
+    val ctx = LocalContext.current
+    var addr by remember { mutableStateOf("") }
+    fun go(u: String) { openSite(ctx, u); close() }
+    WinAlert(close, title = { Text(tr("New passkey", "Yeni passkey"), color = T.text) }, text = {
+        Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
+            if (!PasskeyService.on(ctx)) PkRow("key", "Pulse", tr("Off in the phone's settings", "Telefon ayarlarında kapalı")) { providerSettings(ctx) }
+            com.umutk.pulse.extras.ucuzbul.PkField(addr, { addr = it }, tr("Site address", "Site adresi"), Modifier.fillMaxWidth(), androidx.compose.ui.text.input.KeyboardType.Uri) { if (addr.isNotBlank()) go(addr) }
+            listOf("Google" to "https://myaccount.google.com/signinoptions/passkeys", "Microsoft" to "https://account.live.com/proofs/manage/additional", "GitHub" to "https://github.com/settings/security",
+                "PayPal" to "https://www.paypal.com/myaccount/security/", "LinkedIn" to "https://www.linkedin.com/mypreferences/d/passkeys", "Facebook" to "https://accountscenter.facebook.com/password_and_security",
+                "Nintendo" to "https://accounts.nintendo.com/security", "Adobe" to "https://account.adobe.com/security", tr("Try it out", "Deneme") + " · webauthn.io" to "https://webauthn.io/")
+                .forEach { (n, u) -> PkRow("globe", n) { go(u) } }
+        }
+    }, confirmButton = { PButton(if (addr.isBlank()) tr("Close", "Kapat") else tr("Open", "Aç")) { if (addr.isBlank()) close() else go(addr) } }, iconKey = "key")
+}
+
+internal fun openSite(ctx: Context, address: String) {
+    val u = address.trim().let { if (it.contains("://")) it else "https://$it" }
+    runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

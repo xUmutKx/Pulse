@@ -508,7 +508,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val v = st.vaultChips.getOrNull(i) ?: return
         when (v.text) {
             null -> showVault()
-            "" -> runCatching { startActivity(android.content.Intent(this, KbUnlockActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            "" -> runCatching { startActivity(android.content.Intent(this, KbUnlockActivity::class.java).putExtra("list", v.sub.isEmpty() && KbVault.box(currentInputEditorInfo) != KbVault.CODE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             else -> {
                 com.umutk.pulse.features.VaultStore.matches(this, currentInputEditorInfo?.packageName, null).firstOrNull { it.user == v.text || it.pass == v.text }?.let { KbVault.used(it.id) }
                 fillField(v.text)
@@ -1650,8 +1650,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (s0 > 0 && s0 == e0) kbRoot?.let { v -> v.postDelayed({ if (word.isEmpty()) runCatching { reopenWordAtCursor(-1, s0, e0) } }, 300) }
     }
 
+    /** The number pad is up (a number field, or chosen as the layout): no words stand over it. */
+    private fun numberKeys() = st.numpad || st.forceLayout == "numpad"
+
     private fun fillEmptyBar() {
-        if (!KeyboardPrefs.suggestions || word.isNotEmpty() || st.panel != "keys" || st.slots.any { it.isNotBlank() }) return
+        if (!KeyboardPrefs.suggestions || numberKeys() || word.isNotEmpty() || st.panel != "keys" || st.slots.any { it.isNotBlank() }) return
         if (currentInputConnection == null) return
         val fb = commonNext(st.lang, st.shift > 0)
         slotWords = fb.toTypedArray(); st.slots = fb; target = null
@@ -2796,7 +2799,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val styles = androidx.autofill.inline.UiVersions.newStylesBuilder().addStyle(androidx.autofill.inline.v1.InlineSuggestionUi.newStyleBuilder()
             .setChipStyle(chip).setTitleStyle(title).setSubtitleStyle(sub).build()).build()
         val spec = android.widget.inline.InlinePresentationSpec.Builder(android.util.Size((100 * d).toInt(), (38 * d).toInt()), android.util.Size((260 * d).toInt(), (42 * d).toInt())).setStyle(styles).build()
-        return android.view.inputmethod.InlineSuggestionsRequest.Builder(listOf(spec)).setMaxSuggestionCount(4).build()
+        return android.view.inputmethod.InlineSuggestionsRequest.Builder(listOf(spec)).setMaxSuggestionCount(12).build()
     }
 
     @androidx.annotation.RequiresApi(30)
@@ -4363,7 +4366,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             // a number box offers only the logins whose user name is a number (a student or ID number, a phone number)
             .filter { !numeric || passBox || it.user.isNotEmpty() && it.user.all { c -> c.isDigit() || c in "+ -()" } }
             .filter { typed.isEmpty() || it.user.startsWith(typed, true) && !it.user.equals(typed, true) }
-            .filter { seen.add(it.user + "\u0000" + it.pass) }.take(6)
+            .filter { seen.add(it.user + "\u0000" + it.pass) }.take(12)
         if (list.isEmpty()) return false
         vaultTexts = list.map { if (passBox) it.pass else it.user }
         val shown = list.map { if (passBox) "•••••• " + it.name.ifBlank { it.user } else it.user }
@@ -4433,6 +4436,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.vaultChips = if (currentInputConnection == null || st.incognito || !KeyboardPrefs.inlineAutofill || vaultTexts.isNotEmpty()) emptyList() else runCatching {
             KbVault.chips(this, currentInputEditorInfo, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty(), emptyList())
         }.getOrDefault(emptyList())
+        if (KbVault.openList && currentInputConnection != null && !st.incognito) { KbVault.openList = false; if (SystemClock.elapsedRealtime() < KbVault.openUntil && KbVault.box(currentInputEditorInfo).let { it == KbVault.USER || it == KbVault.PASS }) kbRoot?.post { showVault() } }
         if (showOtp() || showCodeAsk()) return
 
         // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
@@ -4473,7 +4477,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             slotWords = (numOffered + listOf("", "", "")).take(maxOf(3, numOffered.size)).toTypedArray(); st.slots = slotWords.toList(); st.emailBar = true; return
         } else if (st.emailBar && !emailField && !atTokenNow()) st.emailBar = false
         // a number box: no words there, only a code, a login or the numbers typed before
-        if (st.numpad && (currentInputEditorInfo?.inputType ?: 0).let { it and InputType.TYPE_MASK_CLASS }.let { it == InputType.TYPE_CLASS_NUMBER || it == InputType.TYPE_CLASS_PHONE || it == InputType.TYPE_CLASS_DATETIME }) {
+        if (numberKeys()) {
+            job?.cancel()
             st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return
         }
         if (!KeyboardPrefs.suggestions || (st.plain && !st.terminal) || urlNow()) { st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }

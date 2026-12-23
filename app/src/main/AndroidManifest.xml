@@ -39,6 +39,8 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Pulse's browser asks for the passkeys of the page that is open -->
+    <uses-permission android:name="android.permission.CREDENTIAL_MANAGER_SET_ORIGIN" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
@@ -1776,6 +1778,7 @@
         <!-- Pulse in Android's own password and passkey sheet (Android 14+): passwords, passkeys and a YubiKey, next to any other password manager -->
         <service
             android:name=".features.PasskeyService"
+            android:process=":pass"
             android:enabled="@bool/has_passkeys"
             android:exported="true"
             android:icon="@mipmap/ic_launcher"

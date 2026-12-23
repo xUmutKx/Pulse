@@ -27,7 +27,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.umutk.pulse.PIcon
+import com.umutk.pulse.R
+import com.umutk.pulse.tr
 import com.umutk.pulse.features.AuthPrefs
 import com.umutk.pulse.features.AuthStore
 import com.umutk.pulse.features.Totp
@@ -96,29 +97,31 @@ internal object KbVault {
             return if (locked && codes.isNotEmpty()) listOf(VaultChip("Pulse", "", "lock", "")) else codes.take(3).map { VaultChip(it.second, it.first, "timer", it.second) }
         }
         if (kind == PASS && before.isNotEmpty()) return emptyList()
-        val fit = own.filter { before.isEmpty() || it.user.startsWith(before, true) && !it.user.equals(before, true) }.distinctBy { it.user + "\n" + it.pass }.take(4)
+        val fit = own.filter { before.isEmpty() || it.user.startsWith(before, true) && !it.user.equals(before, true) }.distinctBy { it.user + "\n" + it.pass }.take(12)
         val chips = if (locked) (if (fit.isEmpty() && !web) emptyList() else listOf(VaultChip("Pulse", fit.firstOrNull()?.user.orEmpty(), "lock", "")))
             else fit.map { VaultChip(it.user.ifBlank { it.name }, if (kind == PASS) "••••••" else it.name, "key", if (kind == PASS) it.pass else it.user) }
         // in a browser the page is not known to a keyboard: the vault's own list is one tap away
-        return if (web && !locked && before.isEmpty() && all.any { it.type == 1 }) chips + VaultChip("Pulse", "", "lock", null) else chips
+        return if (web && !locked && before.isEmpty() && all.any { it.type == 1 }) chips + VaultChip(tr("Passwords", "Şifreler"), "", "key", null) else chips
     }
 
     /** After the lock was answered the vault stays open for a moment. */
     @Volatile var openUntil = 0L
+    /** The lock was answered for a page the keyboard does not know: the vault's list opens by itself then, with no second tap. */
+    @Volatile var openList = false
 }
 
 /** The phone's lock (face, finger, PIN) in front of the vault's chips; the box behind it has the keyboard again when it closes. */
 class KbUnlockActivity : Activity() {
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        com.umutk.pulse.features.askSystemLock(this, { KbVault.openUntil = SystemClock.elapsedRealtime() + 60_000; finish() }, { finish() })
+        com.umutk.pulse.features.askSystemLock(this, { KbVault.openUntil = SystemClock.elapsedRealtime() + 60_000; KbVault.openList = intent.getBooleanExtra("list", false); finish() }, { finish() })
     }
 }
 
 @Composable
 internal fun VaultChipView(v: VaultChip, th: KbTheme, onClick: () -> Unit) {
     Row(androidx.compose.ui.Modifier.clip(RoundedCornerShape(20.dp)).background(lerp(th.key, Color(0xFF808080), .07f)).clickable(onClick = onClick).height(38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        PIcon(v.icon, th.text, 17.dp)
+        com.umutk.pulse.extras.ucuzbul.PkIcon(when (v.icon) { "lock" -> R.drawable.vault_ic_lock; "timer" -> R.drawable.vault_ic_timer; else -> R.drawable.vault_ic_key }, th.text, 18.dp)
         Column(Modifier.widthIn(max = 150.dp)) {
             Text(v.title, color = th.text, fontSize = 13.sp, lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (v.sub.isNotBlank()) Text(v.sub, color = th.sub, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
