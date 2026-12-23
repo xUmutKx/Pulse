@@ -1302,7 +1302,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 // scrolls inside it; the handle (a tap or a drag up) opens it taller
                 val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
                 // three heights: a peek, half the screen and almost all of it; the bar's drag (or a tap) moves between them
-                var tall by remember(p) { mutableStateOf(0) }
+                var tall by remember(p) { PlaceLayout.load(ctx); mutableStateOf(PlaceLayout.height) }
                 Column(Modifier.fillMaxWidth().heightIn(max = (screenH * when (tall) { 0 -> 0.47f; 1 -> 0.66f; else -> 0.86f }).dp).clip(shape).background(glass).padding(horizontal = 14.dp).padding(bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = (tall + 1) % 3 }.pointerInput(p) {

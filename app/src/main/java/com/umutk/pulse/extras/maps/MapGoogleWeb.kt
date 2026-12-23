@@ -194,30 +194,43 @@ object MapGoogleWeb {
             if (d.kind.isNotBlank()) Text(d.kind, color = dim, fontSize = 13.sp)
             if (d.photos.isNotEmpty()) Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 d.photos.forEachIndexed { i, u -> Photo(u, Modifier.size(if (i == 0) 210.dp else 132.dp, 140.dp)) { view = d.photos to i } } }
-            val tabs = listOfNotNull(0 to tr("Overview", "Genel bakış"), (1 to tr("Reviews", "Yorumlar")).takeIf { d.reviews.isNotEmpty() || d.count > 0 }, (2 to tr("Photos", "Fotoğraflar")).takeIf { d.photos.isNotEmpty() }, (3 to tr("Menu", "Menü")).takeIf { menu.isNotBlank() })
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState())) { tabs.forEach { (i, n) ->
-                Column(Modifier.clickable { if (i == 3) page = menu else tab = i }.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(n, color = if (tab == i) T.accent else dim, fontSize = 14.sp, fontWeight = FontWeight.Medium); Box(Modifier.padding(top = 6.dp).size(36.dp, 2.5.dp).clip(RoundedCornerShape(2.dp)).background(if (tab == i) T.accent else Color.Transparent)) } } }
+            PlaceLayout.load(c); var options by remember { mutableStateOf(false) }
+            fun has(k: Char) = when (k) { 'o' -> true; 'h' -> d.hours.isNotEmpty() || d.status.isNotBlank(); 'm' -> menu.isNotBlank(); 'p' -> d.photos.isNotEmpty(); else -> d.reviews.isNotEmpty() || d.count > 0 }
+            // the tabs as the person put them together (Place page settings); a part this place does not have is left out
+            val tabs = PlaceLayout.groups.map { g -> g.filter { has(it) } }.filter { it.isNotEmpty() }
+            val at = tab.coerceIn(0, (tabs.size - 1).coerceAtLeast(0))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) { if (tabs.size > 1) tabs.forEachIndexed { i, g ->
+                    Column(Modifier.clickable { if (g == "m") page = menu else tab = i }.padding(horizontal = 12.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(PlaceLayout.title(g), color = if (at == i) T.accent else dim, fontSize = 14.sp, fontWeight = FontWeight.Medium); Box(Modifier.padding(top = 6.dp).size(36.dp, 2.5.dp).clip(RoundedCornerShape(2.dp)).background(if (at == i) T.accent else Color.Transparent)) } } }
+                Box(Modifier.size(36.dp).clip(CircleShape).clickable { options = true }, contentAlignment = Alignment.Center) { PIcon("settings", dim, 18.dp) }
+            }
+            if (options) PlaceLayout.Options { options = false }
             Box(Modifier.fillMaxWidth().height(1.dp).background(ink.copy(alpha = .12f)))
-            when (tab) {
-                0 -> {
+            val shown = tabs.getOrNull(at).orEmpty()
+            shown.forEach { part -> when (part) {
+                'o' -> {
                     if (d.about.isNotBlank()) Text(d.about.lines().first(), color = dim, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp), maxLines = 3, overflow = TextOverflow.Ellipsis)
                     if (d.address.isNotBlank()) Line("location", d.address, d.floor) { go(c, Intent(Intent.ACTION_VIEW, Uri.parse("geo:${p.lat},${p.lon}?q=" + Uri.encode(d.name + ", " + d.address)))) }
+                    if (d.phone.isNotBlank()) Line("phone", d.phone) { go(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + d.phone.filter { it.isDigit() || it == '+' }))) }
+                    if (d.web.startsWith("http")) Line("globe", Uri.parse(d.web).host.orEmpty().removePrefix("www.")) { page = d.web }
+                    // a taste of the reviews when they are not on this page
+                    if ('r' !in shown) d.reviews.take(2).forEach { ReviewRow(it, ink, 4) { l, i -> view = l to i } }
+                }
+                'h' -> {
                     if (d.hours.isNotEmpty() || d.status.isNotBlank()) {
                         val st = d.status; val shut = Regex("^(kapalı|closed|geçici|kalıcı)", RegexOption.IGNORE_CASE).containsMatchIn(st); val today = today(d.hours)
                         Line("clock", st.ifBlank { today }, if (st.isNotBlank()) today else "", if (st.isBlank()) ink else if (shut) red else green, if (d.hours.size > 1) (if (week) "up" else "down") else null) { week = !week }
                         if (week) Column(Modifier.padding(start = 34.dp, bottom = 6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { d.hours.forEach { (a, b) -> Row(Modifier.fillMaxWidth()) { Text(a, color = ink, fontSize = 13.sp, modifier = Modifier.width(110.dp)); Text(b, color = ink, fontSize = 13.sp) } } }
                     }
-                    if (d.phone.isNotBlank()) Line("phone", d.phone) { go(c, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + d.phone.filter { it.isDigit() || it == '+' }))) }
-                    if (d.web.startsWith("http")) Line("globe", Uri.parse(d.web).host.orEmpty().removePrefix("www.")) { page = d.web }
-                    if (menu.isNotBlank()) Line("document", tr("Menu", "Menü")) { page = menu }
-                    d.reviews.take(2).forEach { ReviewRow(it, ink, 4) { l, i -> view = l to i } }
                 }
-                1 -> { Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("%.1f".format(d.rating), color = ink, fontSize = 34.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.width(12.dp)); Column { Stars(d.rating, 18); if (d.count > 0) Text("%,d".format(d.count), color = dim, fontSize = 12.sp) } }
-                    d.reviews.forEach { ReviewRow(it, ink, 30) { l, i -> view = l to i } } }
-                2 -> Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { d.photos.chunked(3).forEachIndexed { r, row -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                'm' -> Line("document", tr("Menu", "Menü")) { page = menu }
+                'r' -> { Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { Text("%.1f".format(d.rating), color = ink, fontSize = 34.sp, fontWeight = FontWeight.Medium); Spacer(Modifier.width(12.dp)); Column { Stars(d.rating, 18); if (d.count > 0) Text("%,d".format(d.count), color = dim, fontSize = 12.sp) } }
+                    d.reviews.forEach { ReviewRow(it, ink, if (shown == "r") 30 else 6) { l, i -> view = l to i } } }
+                // the strip on top already has the photos: the grid only where they have their own tab
+                'p' -> if (shown == "p") Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { d.photos.chunked(3).forEachIndexed { r, row -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     row.forEachIndexed { i, u -> Photo(u, Modifier.weight(1f).aspectRatio(1f)) { view = d.photos to r * 3 + i } }; repeat(3 - row.size) { Spacer(Modifier.weight(1f)) } } } }
-            }
+            } }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 @Composable fun Big(icon: String?, text: String, on: () -> Unit) = Row(Modifier.weight(1f).height(42.dp).clip(RoundedCornerShape(12.dp)).background(ink.copy(alpha = .09f)).clickable(onClick = on), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                     if (icon == null) MapGlyph("street", T.accent, 18.dp) else PIcon(icon, T.accent, 18.dp); Spacer(Modifier.width(8.dp)); Text(text, color = ink, fontSize = 13.sp, maxLines = 1) }
