@@ -66,6 +66,7 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "traffic" -> { rect(8f, 2.5f, 16f, 21.5f, 3f); circle(12f, 7f, 1.8f); circle(12f, 12f, 1.8f); circle(12f, 17f, 1.8f) }
             "cube", "3d" -> { line(12f, 3f, 20f, 7.5f, 20f, 16.5f, 12f, 21f, 4f, 16.5f, 4f, 7.5f, 12f, 3f); line(4f, 7.5f, 12f, 12f, 20f, 7.5f); line(12f, 12f, 12f, 21f) }
             "cloud", "weather" -> { val path = Path(); path.moveTo(7f * u, 18f * u); path.cubicTo(2.5f * u, 18f * u, 2.5f * u, 11.5f * u, 7f * u, 11.5f * u); path.cubicTo(7.5f * u, 5.5f * u, 16f * u, 5f * u, 17f * u, 10.5f * u); path.cubicTo(21.5f * u, 10.5f * u, 22f * u, 18f * u, 17f * u, 18f * u); path.close(); drawPath(path, tint, style = st) }
+            "plane" -> line(12f, 2.8f, 13.6f, 5f, 13.6f, 9.4f, 21f, 14f, 21f, 16f, 13.6f, 13.8f, 13.6f, 17.8f, 15.6f, 19.4f, 15.6f, 21f, 12f, 20f, 8.4f, 21f, 8.4f, 19.4f, 10.4f, 17.8f, 10.4f, 13.8f, 3f, 16f, 3f, 14f, 10.4f, 9.4f, 10.4f, 5f, 12f, 2.8f)
             "rain" -> { line(8f, 4f, 6f, 9f); line(14f, 4f, 12f, 9f); line(20f, 4f, 18f, 9f); line(8f, 12f, 6f, 17f); line(14f, 12f, 12f, 17f); line(20f, 12f, 18f, 17f); line(11f, 19f, 10f, 21.5f) }
             "city" -> { line(3f, 21f, 21f, 21f); rect(4.5f, 10f, 10.5f, 21f, 1f); rect(10.5f, 4f, 17f, 21f, 1f); rect(17f, 13f, 20f, 21f, 0.8f); line(13f, 8f, 14.5f, 8f); line(13f, 12f, 14.5f, 12f); line(13f, 16f, 14.5f, 16f) }
             "lights" -> { circle(12f, 10f, 5.5f); line(10f, 17f, 14f, 17f); line(10.5f, 20f, 13.5f, 20f); line(12f, 2f, 12f, 3f) }

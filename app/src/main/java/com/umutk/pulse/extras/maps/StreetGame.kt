@@ -85,7 +85,10 @@ object StreetGame {
         }
         DisposableEffect(g) { onDispose { g.close() } }
         // the weather there now, and the real buses of the lines that stop near by
-        LaunchedEffect(g) { while (true) { runCatching { MapSky.at(at.first, at.second) }.getOrNull()?.let { n -> g.skyPower = n.power.coerceIn(.2f, 1f); g.skyNow = when (n.kind) { MapSky.Kind.NONE -> 0; MapSky.Kind.DRIZZLE, MapSky.Kind.RAIN -> 2; MapSky.Kind.SNOW -> 3; MapSky.Kind.FOG -> 4; MapSky.Kind.STORM -> 5 } }; delay(600_000) } }
+        LaunchedEffect(g) { while (true) { runCatching { MapSky.at(at.first, at.second) }.getOrNull()?.let { n -> g.air = SWeather.of(n) }; delay(600_000) } }
+        LaunchedEffect(g) { withContext(Dispatchers.IO) { runCatching { SHills.of(File(app.cacheDir, "maps"), at.first, at.second) }.getOrNull()?.let { g.hills = it } } }
+        // the real aeroplanes over the place, only while the game is before one's eyes
+        LaunchedEffect(g) { while (true) { if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { delay(3_000); continue }; withContext(Dispatchers.IO) { StreetPlanes.fetch(at.first, at.second) }?.let { g.fliers.got(it) }; delay(StreetPlanes.WAIT) } }
         LaunchedEffect(g) { if (!Tekulas.inArea(at.first, at.second)) return@LaunchedEffect
             while (true) { val w = g.world
                 if (w != null) withContext(Dispatchers.IO) { runCatching { Tekulas.init(app); val la = at.first + w.cy / g.ky; val lo = at.second + w.cx / g.kx
@@ -117,12 +120,19 @@ object StreetGame {
             if (g.loading) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color.White)
             if (g.failed) Box(Modifier.align(Alignment.Center).size(56.dp).clip(CircleShape).background(glass).clickable { g.retry() }, contentAlignment = Alignment.Center) { PIcon("refresh", Color.White, 26.dp) }
             if (!g.loading && !g.failed) Hud(g, set, { menu = true })
+            g.sight?.let { s -> Sight(s) }
             g.stop?.let { s -> key(s) { Board(g, s, at) } }
             if (menu) Menu(g, set) { menu = false }
         }
     }
 
     @Composable private fun Round(size: Int = 50, on: () -> Unit, c: @Composable () -> Unit) = Box(Modifier.size(size.dp).clip(CircleShape).background(glass).clickable(onClick = on), contentAlignment = Alignment.Center) { c() }
+
+    /** What the aeroplane one looks at is: a thin mark round it, its flight, how high and how fast. */
+    @Composable private fun Sight(s: SSight) = androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) { val w = maxWidth; val h = maxHeight; val left = s.u > .6f
+        Canvas(Modifier.fillMaxSize()) { val c = Offset(s.u * size.width, s.v * size.height); val r = 21.dp.toPx(); for (i in 0..3) drawArc(Color(0xD9FFFFFF), 25f + i * 90f, 40f, false, Offset(c.x - r, c.y - r), androidx.compose.ui.geometry.Size(r * 2, r * 2), style = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round)) }
+        Row(Modifier.align(Alignment.TopStart).padding(start = (w * s.u + (if (left) (-176).dp else 30.dp)).coerceIn(4.dp, (w - 60.dp).coerceAtLeast(4.dp)), top = (h * s.v - 20.dp).coerceIn(4.dp, (h - 50.dp).coerceAtLeast(4.dp))).clip(RoundedCornerShape(13.dp)).background(glass).padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { MapGlyph("plane", Color.White, 18.dp)
+            Column { Text(s.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); Text("${"%,d".format(s.metres / 10 * 10)} m   ${s.kmh} km/h", color = dim, fontSize = 11.sp, maxLines = 1) } } }
 
     @Composable private fun BoxScope.Hud(g: StreetPlay, set: StreetSet, menu: () -> Unit) {
         // ---- the street's name, the hour, the settings
