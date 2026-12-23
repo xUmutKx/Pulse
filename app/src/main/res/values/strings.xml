@@ -10,4 +10,5 @@
     <string name="access_keyboard_desc">Shows a movable keyboard over apps, writes into a focused text field, and lets you copy text where there is no field.</string>
     <string name="maps_share_label">Directions in Maps</string>
     <string name="maps_widget_desc">Time to home and work, and tonight\'s nearest on-duty pharmacy</string>
+    <string name="passkey_provider_sub">Passwords, passkeys, security key</string>
 </resources>

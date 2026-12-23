@@ -1773,6 +1773,23 @@
         </service>
         <!-- the screen-lock question before an autofill suggestion shows its secret (cards always, logins when the vault is behind the lock) -->
         <activity android:name=".features.AutofillAuthActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" />
+        <!-- Pulse in Android's own password and passkey sheet (Android 14+): passwords, passkeys and a YubiKey, next to any other password manager -->
+        <service
+            android:name=".features.PasskeyService"
+            android:enabled="@bool/has_passkeys"
+            android:exported="true"
+            android:icon="@mipmap/ic_launcher"
+            android:label="Pulse"
+            android:permission="android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.credentials.CredentialProviderService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.credentials.provider"
+                android:resource="@xml/credential_provider" />
+        </service>
+        <activity android:name="com.umutk.pulse.extras.keyboard.KbUnlockActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" />
+        <activity android:name=".features.PasskeyActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize" />
         <receiver android:name="com.umutk.pulse.extras.keyboard.KbAnywhereReceiver" android:exported="false" />
         <service android:name="com.umutk.pulse.extras.keyboard.KeyboardTile" android:exported="true" android:label="Keyboard" android:icon="@drawable/ic_qs_keys"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">

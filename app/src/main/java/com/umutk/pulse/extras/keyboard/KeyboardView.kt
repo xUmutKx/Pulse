@@ -440,7 +440,7 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
                 }
             }
             // the number pad has no bar, except while there is something to offer for the field: a saved login, a code, the copied text
-            if (!st.numpad || st.emailBar || st.inline.isNotEmpty() || st.slots.any { it.isNotBlank() }) Box { TopBar(th, st, act, onPull = { dy -> scope.launch { pull.snapTo((pull.value + dy).coerceAtLeast(0f)) } }, onRelease = {
+            if (!st.numpad || st.emailBar || st.inline.isNotEmpty() || st.vaultChips.isNotEmpty() || st.slots.any { it.isNotBlank() }) Box { TopBar(th, st, act, onPull = { dy -> scope.launch { pull.snapTo((pull.value + dy).coerceAtLeast(0f)) } }, onRelease = {
                 // a pull down on the bar closes the keyboard at once (nothing slides: the window behind it stayed black while it moved)
                 if (pull.value > 56 * dens) act.hide()
                 scope.launch { pull.snapTo(0f) }
@@ -770,11 +770,11 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
         return
     }
     // the Samsung look: while there is nothing to suggest the bar holds its round tool buttons (the smart fix, emoji, translate, clipboard, settings, more)
-    val samBar = th.samsung && st.panel == "keys" && st.inline.isEmpty() && st.slots.none { it.isNotEmpty() }
+    val samBar = th.samsung && st.panel == "keys" && st.inline.isEmpty() && st.vaultChips.isEmpty() && st.slots.none { it.isNotEmpty() }
     // a field that takes suggestions keeps its bar at full height while nothing is suggested (a word the dictionary does not know): the bar used to shrink to a thin handle and
     // grow again with the next word, and the keys jumped up and down with it. Only a field without suggestions (a password box, a number field), or the setting off, gives the room to the keys
     val keepBar = KeyboardPrefs.suggestions && (!st.plain || st.terminal) && st.panel == "keys"
-    val barHasContent = samBar || keepBar || st.toolbar || st.panel != "keys" || st.inline.isNotEmpty() || st.slots.any { it.isNotEmpty() }
+    val barHasContent = samBar || keepBar || st.toolbar || st.panel != "keys" || st.inline.isNotEmpty() || st.vaultChips.isNotEmpty() || st.slots.any { it.isNotEmpty() }
     // no suggestions: no container, only a short handle line just above the keys (the space of an empty bar is given to the keys)
     if (!barHasContent) {
         Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.Center) {
@@ -817,17 +817,21 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
             }
             // the three dots always sit at the right end, drawn in Fluent; a long press on them edits the bar right here (which tools, in which order), on a page of its own
             if (th.samsung || KeyboardPrefs.toolbarItems.split(',').contains("menu")) FluentBarIcon(th, "more", on = toolOn("menu", st), onLongClick = { act.longFeedback(); st.panel = "barEdit" }) { act.menu("menu") }
-        } else if (st.inline.isNotEmpty() && !floatingKeyboard) {
+        } else if ((st.inline.isNotEmpty() || st.vaultChips.isNotEmpty()) && !floatingKeyboard) {
             // a password manager has something for this field (login, password, card): its own suggestions take the bar, close together,
             // each on a grey rounded back; one alone sits in the middle, several scroll with an arrow at each end
             val scroll = rememberScrollState()
             val sc = rememberCoroutineScope()
-            val one = st.inline.size == 1
+            // the one-time code that just came stands first, whatever else there is
+            val code = st.slots.indexOfFirst { it.length > 1 && it.startsWith("\u0005") }
+            val one = st.inline.size + st.vaultChips.size + (if (code >= 0) 1 else 0) == 1
             // each chip is a real system view (the password manager draws it): key() on the view itself keeps it from being torn
             // down and rebuilt on every recomposition (every pixel of a swipe on the bar is one) — that teardown was the glitch where
             // the grey back vanished mid-drag while the chip's own text, a separate rendered surface, stayed put a frame longer
-            @Composable fun chips() = st.inline.forEach { v ->
-                key(v) {
+            @Composable fun chips() {
+                if (code >= 0) Box(Modifier.clickable { act.slot(code) }.padding(horizontal = 8.dp)) { CodeChip(st.slots[code].drop(1), th) }
+                if (st.vaultChips.isNotEmpty() && st.vaultChips[0].icon == "timer") VaultChips(st, th, act)
+                st.inline.forEach { v -> key(v) {
                     Box(Modifier.clip(RoundedCornerShape(20.dp)).background(lerp(th.key, Color(0xFF808080), .07f))) {
                         androidx.compose.ui.viewinterop.AndroidView(factory = { c ->
                             // the chip's picture is a surface of its own; it stays on top of the window (the default), because a surface behind the window
@@ -836,7 +840,8 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
                             android.widget.FrameLayout(c).also { f -> (v.parent as? android.view.ViewGroup)?.removeView(v); f.addView(v) }
                         })
                     }
-                }
+                } }
+                if (st.vaultChips.isNotEmpty() && st.vaultChips[0].icon != "timer") VaultChips(st, th, act)
             }
             Row(Modifier.weight(1f).fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                 if (!one) Box(Modifier.size(32.dp).clickable { sc.launch { scroll.animateScrollBy(-260f) } }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ChevronLeft, null, tint = th.sub, modifier = Modifier.size(22.dp)) }
@@ -3619,6 +3624,9 @@ private fun CodeChip(code: String, th: KbTheme) {
 }
 
 /** The preview of the copied item held in the bar's right slot: the whole text (scrolls), the picture large, a video with a small playing animation. */
+@Composable
+private fun VaultChips(st: KbState, th: KbTheme, act: KbActions) = st.vaultChips.forEachIndexed { i, v -> VaultChipView(v, th) { act.vaultChip(i) } }
+
 @Composable
 private fun SlotPreview(st: KbState, th: KbTheme) {
     val close = { st.previewText = null; st.previewShot = false; st.previewList = emptyList() }

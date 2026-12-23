@@ -218,17 +218,18 @@ internal object AuthBackup {
 }
 
 /** The system prompt (fingerprint, face, or the screen lock when no biometrics are set) before the codes show. Nothing is asked when the phone has no lock at all. */
-internal fun askSystemLock(ctx: Context, onOk: () -> Unit, onFail: () -> Unit) {
+internal fun askSystemLock(ctx: Context, onOk: () -> Unit, onFail: () -> Unit, title: String = "Pulse") {
     if (android.os.Build.VERSION.SDK_INT < 30) { onOk(); return }
-    val auth = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STRONG or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
+    // WEAK takes in the face unlock of most phones too, next to the finger and the PIN
+    val auth = android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_WEAK or android.hardware.biometrics.BiometricManager.Authenticators.DEVICE_CREDENTIAL
     val bm = ctx.getSystemService(android.hardware.biometrics.BiometricManager::class.java)
     if (bm == null || bm.canAuthenticate(auth) != android.hardware.biometrics.BiometricManager.BIOMETRIC_SUCCESS) { onOk(); return }
-    runCatching { lockPrompt(ctx, auth, onOk, onFail) }.onFailure { onFail() }
+    runCatching { lockPrompt(ctx, auth, title, onOk, onFail) }.onFailure { onFail() }
 }
 
 @androidx.annotation.RequiresApi(30)
-private fun lockPrompt(ctx: Context, auth: Int, onOk: () -> Unit, onFail: () -> Unit) {
-    android.hardware.biometrics.BiometricPrompt.Builder(ctx).setTitle("Authenticator").setAllowedAuthenticators(auth).build()
+private fun lockPrompt(ctx: Context, auth: Int, title: String, onOk: () -> Unit, onFail: () -> Unit) {
+    android.hardware.biometrics.BiometricPrompt.Builder(ctx).setTitle(title).setAllowedAuthenticators(auth).build()
         .authenticate(android.os.CancellationSignal(), ctx.mainExecutor, object : android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
             override fun onAuthenticationSucceeded(result: android.hardware.biometrics.BiometricPrompt.AuthenticationResult?) { onOk() }
             override fun onAuthenticationError(errorCode: Int, errString: CharSequence?) { onFail() }
@@ -236,7 +237,7 @@ private fun lockPrompt(ctx: Context, auth: Int, onOk: () -> Unit, onFail: () -> 
 }
 
 /** The text of the QR code in a picture, or null when there is none. */
-private fun decodeQr(ctx: Context, uri: Uri): String? = runCatching {
+internal fun decodeQr(ctx: Context, uri: Uri): String? = runCatching {
     val bmp = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) } ?: return null
     val px = IntArray(bmp.width * bmp.height)
     bmp.getPixels(px, 0, bmp.width, 0, 0, bmp.width, bmp.height)
@@ -244,7 +245,7 @@ private fun decodeQr(ctx: Context, uri: Uri): String? = runCatching {
     com.google.zxing.MultiFormatReader().decode(com.google.zxing.BinaryBitmap(com.google.zxing.common.HybridBinarizer(src))).text
 }.getOrNull()
 
-private fun parseOtpauth(s: String): Acct? {
+internal fun parseOtpauth(s: String): Acct? {
     val u = Uri.parse(s)
     if (!u.scheme.equals("otpauth", true) || !u.host.equals("totp", true)) return null
     val secret = u.getQueryParameter("secret") ?: return null

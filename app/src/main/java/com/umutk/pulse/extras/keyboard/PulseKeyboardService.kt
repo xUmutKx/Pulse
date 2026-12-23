@@ -504,8 +504,20 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             .sortedWith(compareBy({ it.id !in fit }, { it.name.lowercase() }))
         st.vaultRows = vaultShown.map { Triple(it.name.ifBlank { it.user }, it.user, it.id in fit) }
     }
+    override fun vaultChip(i: Int) {
+        val v = st.vaultChips.getOrNull(i) ?: return
+        when (v.text) {
+            null -> showVault()
+            "" -> runCatching { startActivity(android.content.Intent(this, KbUnlockActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            else -> {
+                com.umutk.pulse.features.VaultStore.matches(this, currentInputEditorInfo?.packageName, null).firstOrNull { it.user == v.text || it.pass == v.text }?.let { KbVault.used(it.id) }
+                fillField(v.text)
+            }
+        }
+    }
     override fun vaultPick(i: Int, other: Boolean) {
         val item = vaultShown.getOrNull(i) ?: return
+        KbVault.used(item.id)
         val text = if (passwordField != other) item.pass else item.user
         currentInputConnection?.commitText(text, 1)
         st.panel = "keys"; st.vaultQuery = ""
@@ -2810,7 +2822,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     // the autofill chips (an address, a card, a login) leave the bar when none was tapped within ten seconds; the words come back in their place
     private val inlineHide = Runnable { if (st.inline.isNotEmpty()) { st.inline = emptyList(); runCatching { updateSuggestions() } } }
-    private fun armInlineHide() { quickExpiry.removeCallbacks(inlineHide); if (st.inline.isNotEmpty()) quickExpiry.postDelayed(inlineHide, 10_000L) }
+    private fun armInlineHide() { quickExpiry.removeCallbacks(inlineHide); if (st.inline.isNotEmpty() && !st.numpad && !passwordField) quickExpiry.postDelayed(inlineHide, 10_000L) }
 
     override fun longFeedback() {
         if (!KeyboardPrefs.haptic) return
@@ -4292,7 +4304,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private fun loginPool(pkg: String?): List<com.umutk.pulse.features.VItem> {
         val own = com.umutk.pulse.features.VaultStore.matches(this, pkg, null)
         val browsers = setOf("com.android.chrome", "com.sec.android.app.sbrowser", "org.mozilla.firefox", "org.mozilla.firefox_beta", "com.brave.browser", "com.microsoft.emmx", "com.opera.browser", "com.opera.mini.native", "com.vivaldi.browser", "com.duckduckgo.mobile.android", "org.chromium.chrome", "com.kiwibrowser.browser", "com.google.android.apps.chrome")
-        if (pkg !in browsers) return own
+        if (pkg !in browsers && !KbVault.isBrowser(this, pkg)) return own
         val web = com.umutk.pulse.features.VaultStore.all(this).filter { v -> v.type == 1 && v.pass.isNotEmpty() && v.uris.any { u -> com.umutk.pulse.features.VaultStore.packageOf(u) == null } }.sortedBy { it.name.lowercase() }
         return own + web
     }
@@ -4418,6 +4430,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
         // a one-time code that just came (SMS, a notification or a copy) is first in line, in the number pad too: it stands in the middle like a word, a tap types it
         otpShown = null
+        st.vaultChips = if (currentInputConnection == null || st.incognito || !KeyboardPrefs.inlineAutofill || vaultTexts.isNotEmpty()) emptyList() else runCatching {
+            KbVault.chips(this, currentInputEditorInfo, currentInputConnection.getTextBeforeCursor(60, 0)?.toString().orEmpty(), emptyList())
+        }.getOrDefault(emptyList())
         if (showOtp() || showCodeAsk()) return
 
         // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
@@ -4457,6 +4472,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (numOffered.isNotEmpty()) {
             slotWords = (numOffered + listOf("", "", "")).take(maxOf(3, numOffered.size)).toTypedArray(); st.slots = slotWords.toList(); st.emailBar = true; return
         } else if (st.emailBar && !emailField && !atTokenNow()) st.emailBar = false
+        // a number box: no words there, only a code, a login or the numbers typed before
+        if (st.numpad && (currentInputEditorInfo?.inputType ?: 0).let { it and InputType.TYPE_MASK_CLASS }.let { it == InputType.TYPE_CLASS_NUMBER || it == InputType.TYPE_CLASS_PHONE || it == InputType.TYPE_CLASS_DATETIME }) {
+            st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return
+        }
         if (!KeyboardPrefs.suggestions || (st.plain && !st.terminal) || urlNow()) { st.slots = listOf("", "", ""); slotWords = arrayOf("", "", ""); target = null; return }
         // a sum before the cursor ("12*5", "2⁶+1"): its answer is offered in the middle of the bar at once, no "=" needed; a tap writes it the way the sum is written
         calcText = null
