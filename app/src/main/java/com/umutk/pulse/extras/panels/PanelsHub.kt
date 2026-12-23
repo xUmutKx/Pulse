@@ -51,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -384,6 +385,9 @@ private fun ColumnScope.HomePage(go: (String) -> Unit, scope: kotlinx.coroutines
         }, confirmButton = { TextButton({ add = false }) { Text(tr("Cancel", "İptal"), color = T.accent) } })
     }
 
+    // ---- the floating dot ----
+    SettingsSection(tr("Floating dot", "Yüzen nokta")) { DotSettings() }
+
     // ---- handles ----
     SettingsSection(tr("Handles", "Tutamaçlar")) {
         Note(tr("A handle is a thin strip on an edge. Swipe from it, along it, tap it twice or hold it; each of these can do something else.",
@@ -613,6 +617,35 @@ private fun OneUiChecklist(service: Boolean, usage: Boolean) {
     ).forEach { Text("• $it", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
     Note(tr("With the three-button bar, the recents button needs One UI Home: turn on \"Recents button opens Pulse's recent apps\" above.",
         "Üç düğmeli çubukta son uygulamalar tuşu One UI Home ister: yukarıdaki \"Son uygulamalar tuşu Pulse'unkini açar\"ı aç."))
+}
+
+/** The floating dot: how it looks, what it does, where it rests. */
+@Composable
+private fun DotSettings() {
+    val c = PanelsCfg
+    Switch("power", tr("On", "Açık"), c.dotOn) { c.dotOn = it }
+    Box(Modifier.fillMaxWidth().height(96.dp), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.size(c.dotSize.dp)) { drawContext.canvas.nativeCanvas.let { PanelDotArt.draw(it, size.width, density) } }
+    }
+    Switch("menu", tr("Only the dot, no handles", "Yalnız nokta, tutamaç yok"), c.dotOnly) { c.dotOnly = it }
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        items(PanelDotArt.ICONS) { k ->
+            val on = k == c.dotIcon; val ctx = LocalContext.current
+            Box(Modifier.size(46.dp).clip(CircleShape).border(if (on) 2.dp else 1.dp, if (on) Look.accent else T.line, CircleShape).clickable { c.dotIcon = k; c.save(ctx) }, contentAlignment = Alignment.Center) {
+                when (k) { "none" -> {}; "ring" -> Box(Modifier.size(22.dp).border(5.dp, T.text.copy(alpha = .6f), CircleShape)); else -> PanelGlyph(k, T.text, 22.dp) }
+            }
+        }
+    }
+    PickRow("palette", tr("Shape", "Şekil"), listOf("circle" to tr("Circle", "Daire"), "squircle" to tr("Soft square", "Yumuşak kare"), "square" to tr("Square", "Kare"), "ring" to tr("Ring", "Halka")), c.dotShape) { c.dotShape = it }
+    NumRow(tr("Size", "Boyut"), c.dotSize.toFloat(), 24f..88f, { "${it.toInt()} dp" }) { c.dotSize = it.toInt() }
+    NumRow(tr("Opacity", "Opaklık"), c.dotAlpha, .1f..1f, { "${(it * 100).toInt()}%" }) { c.dotAlpha = it }
+    ColourRow(tr("Icon colour", "İkon rengi"), c.dotColor) { c.dotColor = it }
+    ColourRow(tr("Background", "Arka plan"), c.dotBack) { c.dotBack = it }
+    ActionRow(tr("Tap", "Dokunma"), c.dotTap) { c.dotTap = it }
+    ActionRow(tr("Double tap", "Çift dokunma"), c.dotDbl) { c.dotDbl = it }
+    ActionRow(tr("Touch and hold", "Basılı tut"), c.dotHold) { c.dotHold = it }
+    Switch("move", tr("Rest at the edge", "Kenarda dursun"), c.dotSnap) { c.dotSnap = it }
+    if (c.dotSnap) Switch("eyeOff", tr("Half behind the edge", "Yarısı kenarın arkasında"), c.dotHide) { c.dotHide = it }
 }
 
 /** Every setting of one handle. */

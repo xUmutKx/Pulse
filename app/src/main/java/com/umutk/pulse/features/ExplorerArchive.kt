@@ -1839,8 +1839,8 @@ internal fun joinParts(f: File, ctx: android.content.Context? = null): String {
 
 /** Cuts [f] as it is (an APK, XAPK, zip, video…) into parts of [part] bytes: name.001, name.002, … beside it; Join parts puts them back.
  *  Every part is handed to the media index at once, so Recent, the Files home and the keyboard see all of them, not only the first. Returns a note. */
-internal fun splitFile(f: File, part: Long, ctx: android.content.Context? = null): String {
-    val dir = f.parentFile ?: return tr("Could not split", "Bölünemedi")
+internal fun splitFile(f: File, part: Long, ctx: android.content.Context? = null, into: File? = null): String {
+    val dir = into ?: f.parentFile ?: return tr("Could not split", "Bölünemedi")
     if (part <= 0L || f.length() <= part) return tr("The file is smaller than one part", "Dosya bir parçadan küçük")
     val made = ArrayList<File>()
     return runCatching {
@@ -1874,10 +1874,35 @@ internal fun splitFile(f: File, part: Long, ctx: android.content.Context? = null
     }.getOrElse { made.forEach { it.delete() }; tr("Could not split", "Bölünemedi") }
 }
 
+/** Several files at once: the parts of each go into a folder of its own, named after the file. One smaller than a part is left as it is. */
+internal suspend fun splitEach(files: List<File>, part: Long, ctx: android.content.Context, onStep: (Int) -> Unit): String {
+    var done = 0; var small = 0; var bad = 0
+    files.forEachIndexed { i, f ->
+        onStep(i)
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (f.length() <= part) { small++; return@withContext }
+            val parent = f.parentFile ?: run { bad++; return@withContext }
+            var dir = File(parent, f.nameWithoutExtension); var n = 2
+            // a folder that holds something else is not mixed with the parts
+            while (dir.exists() && !(dir.isDirectory && dir.list().orEmpty().all { it.startsWith(f.name + ".") })) dir = File(parent, f.nameWithoutExtension + " ($n)").also { n++ }
+            dir.mkdirs()
+            splitFile(f, part, ctx, dir)
+            if (File(dir, f.name + ".001").isFile) done++ else { bad++; if (dir.list().isNullOrEmpty()) dir.delete() }
+        }
+    }
+    return listOfNotNull(
+        tr("$done files split, each in its own folder", "$done dosya bölündü, her biri kendi klasöründe").takeIf { done > 0 },
+        tr("$small smaller than a part", "$small tanesi bir parçadan küçük").takeIf { small > 0 },
+        tr("$bad failed", "$bad tanesi bölünemedi").takeIf { bad > 0 },
+    ).joinToString(" · ")
+}
+
 /** Asks the size of one part, then cuts the file. The common choices are a tap (a number of parts or a size); the keyboard opens only when a size of one's own is asked for. */
 @Composable
-internal fun SplitAskDialog(f: File, onDismiss: () -> Unit, onStart: (Long) -> Unit) {
-    val len = f.length()
+internal fun SplitAskDialog(files: List<File>, onDismiss: () -> Unit, onStart: (Long) -> Unit) {
+    val f = files.first()
+    val lens = remember(files) { files.map { it.length() } }
+    val len = lens.sum()
     val mb = 1024L * 1024
     // no presets: the size of a part is typed straight away (the keyboard comes up with the dialog)
     val choices = emptyList<Pair<String, Long>>()
@@ -1892,14 +1917,14 @@ internal fun SplitAskDialog(f: File, onDismiss: () -> Unit, onStart: (Long) -> U
     LaunchedEffect(f) { kotlinx.coroutines.delay(120); runCatching { focus.requestFocus() } }
     com.umutk.pulse.WinAlert(onDismissRequest = onDismiss, title = { Text(tr("Split into parts", "Parçalara böl")) },
         text = { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)) {
-            Text(f.name + "  ·  " + exSizeText(len), color = T.sub, fontSize = 12.sp, maxLines = 1)
+            Text((if (files.size == 1) f.name else tr("${files.size} files", "${files.size} dosya")) + "  ·  " + exSizeText(len), color = T.sub, fontSize = 12.sp, maxLines = 1)
             if (custom) Row(Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
                 com.umutk.pulse.PField(amount, { amount = it.filter { c -> c.isDigit() || c == '.' }.take(7) }, tr("Size of a part (100)", "Parça boyutu (100)"), Modifier.weight(1f).focusRequester(focus), icon = null)
                 listOf("MB", "GB").forEach { u -> com.umutk.pulse.PChip(unit == u, u) { unit = u } }
             }
             // how many parts that makes, as it is typed
             val partBytes = ((amount.toDoubleOrNull() ?: 0.0) * (if (unit == "GB") 1024.0 * 1024 * 1024 else 1024.0 * 1024)).toLong()
-            if (partBytes > 0) Text(tr("${(len + partBytes - 1) / partBytes} parts", "${(len + partBytes - 1) / partBytes} parça"), color = T.sub, fontSize = 12.sp)
+            if (partBytes > 0) Text(lens.sumOf { (it + partBytes - 1) / partBytes }.let { n -> tr("$n parts", "$n parça") }, color = T.sub, fontSize = 12.sp)
         } },
         confirmButton = { androidx.compose.material3.TextButton({
             val v = (amount.toDoubleOrNull() ?: 100.0).coerceAtLeast(0.01)

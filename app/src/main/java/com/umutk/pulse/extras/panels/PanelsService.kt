@@ -88,6 +88,7 @@ class PanelsService : AccessibilityService() {
     private var scope: CoroutineScope? = null
     private val handleViews = HashMap<String, HandleView>()
     private var navView: NavView? = null
+    private var dotView: PanelDot? = null
     private var overlay: ComposeView? = null
     private var overlayOwner: PanelsOwner? = null
     private var overlayKind = ""
@@ -190,6 +191,7 @@ class PanelsService : AccessibilityService() {
         closeOverlay(false)
         handleViews.values.forEach { v -> runCatching { wm.removeView(v) } }; handleViews.clear()
         navView?.let { v -> runCatching { wm.removeView(v) } }; navView = null
+        dotView?.let { v -> runCatching { wm.removeView(v) } }; dotView = null
         thumbs.clear()
         instance = null
     }
@@ -215,10 +217,15 @@ class PanelsService : AccessibilityService() {
         if (instance == null) return
         handleViews.values.forEach { v -> runCatching { wm.removeView(v) } }; handleViews.clear()
         navView?.let { v -> runCatching { wm.removeView(v) } }; navView = null
+        dotView?.let { v -> runCatching { wm.removeView(v) } }; dotView = null
         if (!PanelsCfg.enabled) return
+        if (PanelsCfg.dotOn) {
+            val v = PanelDot(this, wm, ::screenSize) { view, action, side -> fire(view, action, side) }
+            if (runCatching { wm.addView(v, v.place(baseLp(v.box, v.box))) }.isSuccess) dotView = v
+        }
         val (sw, sh) = screenSize()
         for (h in PanelsCfg.handles) {
-            if (!h.on) continue
+            if (!h.on || (PanelsCfg.dotOn && PanelsCfg.dotOnly)) continue
             // a strip narrower than the phone's back-gesture edge lost the pulls that landed just inside it (the back arrow came): with the guard on it is at least 24 dp
             val len = dp(h.length).toInt(); val touch = dp(if (PanelsCfg.edgeGuard && h.side != "bottom") h.touch.coerceAtLeast(24) else h.touch).toInt()
             val lp = when (h.side) {
@@ -244,6 +251,7 @@ class PanelsService : AccessibilityService() {
             val blocked = front != null && front in PanelsCfg.blacklist
             val hide = (PanelsCfg.hideLandscape && landscape()) || (PanelsCfg.hideKeyboard && keyboard) || (PanelsCfg.hideLock && locked) || blocked || overlay != null
             handleViews.values.forEach { v -> if ((v as? HandleView)?.following == true) return@forEach; setShown(v, !hide) }
+            dotView?.let { setShown(it, !hide) }
             navView?.let { setShown(it, !(locked || (!PanelsCfg.navLandscape && landscape()) || overlay != null || blocked)) }
         }
     }

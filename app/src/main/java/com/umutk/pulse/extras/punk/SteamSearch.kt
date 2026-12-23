@@ -43,14 +43,23 @@ fun SteamSearch(s: Store, onOpen: (String) -> Unit, onClose: () -> Unit) {
     val focus = remember { FocusRequester() }
     // Ayrıntıdan dönünce klavye açılmasın; yalnız boş aramada odaklan
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { if (q.isEmpty()) { kotlinx.coroutines.delay(120); runCatching { focus.requestFocus(); kb?.show() } } }
+    // Arama sekmesine her dokunuşta yazı silinir ve klavye hemen açılır; ayrıntıdan dönünce arama olduğu gibi kalır
+    var seen by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(PunkSearch.tap) }
+    LaunchedEffect(PunkSearch.tap) {
+        if (seen != PunkSearch.tap) { seen = PunkSearch.tap; q = ""; full = false }
+        if (q.isEmpty()) for (i in 0 until 8) { if (runCatching { focus.requestFocus() }.isSuccess) { kb?.show(); if (i > 0) break }; kotlinx.coroutines.delay(40) }
+    }
+    // the box is tapped while its results are being read (the keyboard is down): the old text goes, a new one is typed straight away
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val here = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(press) { press.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Press && q.isNotEmpty() && androidx.core.view.ViewCompat.getRootWindowInsets(here)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == false) { q = ""; full = false } } }
     fun submit() { full = true; kb?.hide(); if (q.isNotBlank()) s.noteSearch(q) }
     // scrolling a list closes the keyboard, so the results are not hidden under it
     val dropList = androidx.compose.foundation.lazy.rememberLazyListState()
     val fullList = androidx.compose.foundation.lazy.rememberLazyListState()
     LaunchedEffect(dropList.isScrollInProgress, fullList.isScrollInProgress) { if (dropList.isScrollInProgress || fullList.isScrollInProgress) kb?.hide() }
 
-    @Composable fun Field(mod: Modifier) = TextField(q, { q = it; if (it.isNotBlank()) full = false }, mod.focusRequester(focus), singleLine = true, placeholder = { Text(t("Ara", "Search"), color = Steam.dim) },
+    @Composable fun Field(mod: Modifier) = TextField(q, { q = it; if (it.isNotBlank()) full = false }, mod.focusRequester(focus), interactionSource = press, singleLine = true, placeholder = { Text(t("Ara", "Search"), color = Steam.dim) },
         leadingIcon = { IconButton(onClose) { Icon(Icons.AutoMirrored.Filled.ArrowBack, t("Geri", "Back"), tint = Steam.dim) } },
         trailingIcon = { if (q.isNotEmpty()) IconButton({ q = "" }) { Icon(Icons.Filled.Close, null, tint = Steam.dim) } else Icon(Icons.Filled.Search, null, tint = Steam.dim) },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { submit() }),

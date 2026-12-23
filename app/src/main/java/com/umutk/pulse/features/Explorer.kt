@@ -632,7 +632,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     // files waiting for the compress box; the box starts a background zip (ExplorerZip.kt)
     var zipAsk by remember { mutableStateOf<List<File>?>(null) }
     // a file cut as it is into parts (name.001, .002, …)
-    var splitAsk by remember { mutableStateOf<File?>(null) }
+    var splitAsk by remember { mutableStateOf<List<File>>(emptyList()) }
     // the share sheet of the selection: the files themselves, their paths or their names
     var shareSheet by remember { mutableStateOf<List<File>?>(null) }
     // the bin (when on) keeps the files and Undo brings them back
@@ -1102,14 +1102,14 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             }
         }
         ThemedMenuItem(tr("Add to archive…", "Arşive ekle…"), { onAction("add") }, leading = { FilesIc("zip", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
-        if (archives.size == 1) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { onAction("split") }, leading = { FilesIc("cut", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
+        ThemedMenuItem(if (archives.size == 1) tr("Split into parts", "Parçalara böl") else tr("Split each into parts (${archives.size})", "Her birini parçalara böl (${archives.size})"), { onAction("split") }, leading = { FilesIc("cut", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
         if (archives.size == 1) ThemedMenuItem(tr("Archive info", "Arşiv bilgisi"), { onAction("info") }, iconKey = "info")
     }
     fun runArchiveAction(archives: List<File>, kind: String, deletePolicy: ArchiveDeletePolicy = ArchiveDeletePolicy.NONE) {
         val first = archives.first()
         when (kind) {
             "compress" -> zipAsk = archives
-            "split" -> splitAsk = first
+            "split" -> splitAsk = archives
             "open" -> { arcFile = first; arcCwd = ""; arcSel = emptySet(); sel = emptySet() }
             "add" -> arc = ArcReq("add", first, archives)
             "info" -> arc = ArcReq("info", first)
@@ -1337,6 +1337,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                         val archives = archivesIn(picked)
                         if (archives.isEmpty()) {
                             ThemedMenuItem(tr("Compress", "Sıkıştır"), { selMore = false; zipAsk = picked }, icon = Icons.Outlined.FolderZip)
+                            if (picked.all { it.isFile && !isFirstPart(it) }) ThemedMenuItem(if (picked.size == 1) tr("Split into parts", "Parçalara böl") else tr("Split each into parts (${picked.size})", "Her birini parçalara böl (${picked.size})"), { selMore = false; splitAsk = picked; sel = emptySet() }, leading = { FilesIc("cut", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         } else {
                             ArchiveExtractMenuItems(
                                 archives,
@@ -1692,7 +1693,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
                             )
                         } else ThemedMenuItem("Compress", { archiveOpen = false; zipAsk = listOf(f) }, leading = { FilesIc("zip", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         // an archive has Split in its own entries already
-                        if (f.isFile && !isFirstPart(f) && !isArchiveFile(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = f }, leading = { FilesIc("cut", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
+                        if (f.isFile && !isFirstPart(f) && !isArchiveFile(f)) ThemedMenuItem(tr("Split into parts", "Parçalara böl"), { archiveOpen = false; splitAsk = listOf(f) }, leading = { FilesIc("cut", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         if (isFirstPart(f)) {
                             ThemedMenuItem(tr("Join parts", "Parçaları birleştir"), { archiveOpen = false; scope.launch { note = withContext(Dispatchers.IO) { joinParts(f, ctx) }; refresh++ } }, leading = { FilesIc("zip", com.umutk.pulse.LocalMenuStyle.current.sub, com.umutk.pulse.LocalMenuStyle.current.iconSize) })
                         }
@@ -2301,8 +2302,11 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
     }
 
-    splitAsk?.let { f ->
-        SplitAskDialog(f, { splitAsk = null }) { part -> splitAsk = null; note = tr("Splitting…", "Bölünüyor…"); scope.launch { note = withContext(Dispatchers.IO) { splitFile(f, part, ctx) }; refresh++ } }
+    splitAsk.takeIf { it.isNotEmpty() }?.let { fs ->
+        SplitAskDialog(fs, { splitAsk = emptyList() }) { part -> splitAsk = emptyList(); note = tr("Splitting…", "Bölünüyor…"); scope.launch {
+            note = if (fs.size == 1) withContext(Dispatchers.IO) { splitFile(fs[0], part, ctx) } else splitEach(fs, part, ctx) { i -> note = tr("Splitting…", "Bölünüyor…") + " ${i + 1}/${fs.size}  ${fs[i].name}" }
+            refresh++
+        } }
     }
     zipAsk?.let { files ->
         ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }

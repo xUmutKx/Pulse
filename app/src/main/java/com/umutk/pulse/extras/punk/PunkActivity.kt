@@ -133,7 +133,7 @@ fun Root(s: Store) {
     fun nav(k: String) {
         category = null; wishlist = false; settings = false; overlay = null; openPkg = null; nativePage = null
         when (k) {
-            "store" -> tab = Tab.STORE; "discover" -> tab = Tab.DISCOVER; "library" -> tab = Tab.LIBRARY; "updates" -> tab = Tab.UPDATES; "profile" -> tab = Tab.PROFILE; "menu" -> tab = Tab.MENU; "downloads" -> tab = Tab.UPDATES; "umutk" -> { tab = Tab.STORE; category = UMUTK_CAT };"search" -> { if (tab != Tab.SEARCH) prevTab = tab; tab = Tab.SEARCH }
+            "store" -> tab = Tab.STORE; "discover" -> tab = Tab.DISCOVER; "library" -> tab = Tab.LIBRARY; "updates" -> tab = Tab.UPDATES; "profile" -> tab = Tab.PROFILE; "menu" -> tab = Tab.MENU; "downloads" -> tab = Tab.UPDATES; "umutk" -> { tab = Tab.STORE; category = UMUTK_CAT };"search" -> { PunkSearch.tap++; if (tab != Tab.SEARCH) prevTab = tab; tab = Tab.SEARCH }
             "wishlist" -> wishlist = true; "settings" -> settings = true; "about" -> about = true; "achievements", "achv" -> achScreen = true; "steam" -> steamAcc = true
             "points", "community", "market", "workshop" -> nativePage = k
             "refresh" -> { s.refresh(); s.checkUpdates(true); s.loadSteamStore() }
@@ -198,7 +198,7 @@ fun Root(s: Store) {
         } else if (fApp != null) {
             if (s.design.steam) SteamDetail(s, fApp, { openPkg = null }, onOpen = { openPkg = it }) { openPkg = null; category = it } else DetailScreen(s, fApp) { openPkg = null }
         } else {
-            val onTab: (Tab) -> Unit = { if (it == Tab.SEARCH && tab != Tab.SEARCH) prevTab = tab; tab = it; openPkg = null; category = null; wishlist = false; settings = false }
+            val onTab: (Tab) -> Unit = { if (it == Tab.SEARCH) PunkSearch.tap++; if (it == Tab.SEARCH && tab != Tab.SEARCH) prevTab = tab; tab = it; openPkg = null; category = null; wishlist = false; settings = false }
             val imeUp = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
             Win11Frame(s.design == Design.WIN11, tab, s.updateCount, s.orderedTabs(), onTab) {
             Scaffold(

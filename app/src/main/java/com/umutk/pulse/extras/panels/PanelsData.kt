@@ -79,6 +79,23 @@ object PanelsCfg {
     var panels by mutableStateOf<List<Panel>>(emptyList())
     var handles by mutableStateOf(Handle.DEFAULTS)
 
+    // ---- the floating dot: opens the panel at once, beside the handles or in place of them ----
+    var dotOn by mutableStateOf(false)
+    var dotOnly by mutableStateOf(true)          // the handles rest while the dot is on
+    var dotSize by mutableIntStateOf(48)         // dp
+    var dotAlpha by mutableFloatStateOf(.75f)
+    var dotColor by mutableIntStateOf(0xFFFFFFFF.toInt())
+    var dotBack by mutableIntStateOf(0xFF202124.toInt())
+    var dotIcon by mutableStateOf("panel")       // a glyph of [PanelGlyphs], "ring" or "none"
+    var dotShape by mutableStateOf("circle")     // circle / squircle / square / ring
+    var dotSnap by mutableStateOf(true)          // goes to the nearer edge when it is let go
+    var dotHide by mutableStateOf(false)         // half of it rests behind the edge
+    var dotX by mutableFloatStateOf(1f)
+    var dotY by mutableFloatStateOf(.45f)
+    var dotTap by mutableStateOf("panel")
+    var dotDbl by mutableStateOf("none")
+    var dotHold by mutableStateOf("none")
+
     // ---- behaviour ----
     var hideLandscape by mutableStateOf(false)
     var hideKeyboard by mutableStateOf(false)
@@ -173,6 +190,10 @@ object PanelsCfg {
             val a = JSONArray(p.getString("handles", "") ?: "")
             Handle.DEFAULTS.map { d -> (0 until a.length()).map { a.getJSONObject(it) }.firstOrNull { it.optString("side") == d.side }?.let { Handle.of(it, d) } ?: d }
         }.getOrDefault(Handle.DEFAULTS)
+        dotOn = p.getBoolean("dotOn", false); dotOnly = p.getBoolean("dotOnly", true); dotSize = p.getInt("dotSize", 48); dotAlpha = p.getFloat("dotAlpha", .75f)
+        dotColor = p.getInt("dotColor", 0xFFFFFFFF.toInt()); dotBack = p.getInt("dotBack", 0xFF202124.toInt()); dotIcon = p.getString("dotIcon", "panel") ?: "panel"; dotShape = p.getString("dotShape", "circle") ?: "circle"
+        dotSnap = p.getBoolean("dotSnap", true); dotHide = p.getBoolean("dotHide", false); dotX = p.getFloat("dotX", 1f); dotY = p.getFloat("dotY", .45f)
+        dotTap = p.getString("dotTap", "panel") ?: "panel"; dotDbl = p.getString("dotDbl", "none") ?: "none"; dotHold = p.getString("dotHold", "none") ?: "none"
         hideLandscape = p.getBoolean("hideLandscape", false); hideKeyboard = p.getBoolean("hideKeyboard", false) && p.getBoolean("hideKbChosen", false); hideLock = p.getBoolean("hideLock", true)
         blacklist = p.getStringSet("blacklist", emptySet()).orEmpty().toSet(); haptic = p.getBoolean("haptic", true)
         minSwipe = p.getInt("minSwipe", 14); holdMs = p.getInt("holdMs", 450); instantPull = p.getBoolean("instantPull", true); edgeGuard = p.getBoolean("edgeGuard", true); holdMove = p.getBoolean("holdMove", false); autoClose = p.getBoolean("autoClose", true)
@@ -240,11 +261,16 @@ object PanelsCfg {
             .putString("navHold", navHold).putString("navSide", navSide).putBoolean("navLandscape", navLandscape).putBoolean("navKeyRecents", navKeyRecents)
             .putString("recStyle", recStyle).putBoolean("recThumbs", recThumbs).putBoolean("recKill", recKill).putInt("recMax", recMax)
             .putString("recSource", recSource).putInt("recDays", recDays).putBoolean("autoBackup", autoBackup)
+            .putBoolean("dotOn", dotOn).putBoolean("dotOnly", dotOnly).putInt("dotSize", dotSize).putFloat("dotAlpha", dotAlpha).putInt("dotColor", dotColor).putInt("dotBack", dotBack)
+            .putString("dotIcon", dotIcon).putString("dotShape", dotShape).putBoolean("dotSnap", dotSnap).putBoolean("dotHide", dotHide).putFloat("dotX", dotX).putFloat("dotY", dotY)
+            .putString("dotTap", dotTap).putString("dotDbl", dotDbl).putString("dotHold", dotHold)
             .putString("customLabels", JSONObject().apply { customLabels.forEach { (k, v) -> put(k, v) } }.toString())
             .apply()
         rev++
         if (autoBackup) runCatching { PanelsBackup.writeAuto(c) }
     }
+
+    fun saveDot(c: Context) { prefs(c).edit().putFloat("dotX", dotX).putFloat("dotY", dotY).apply() }
 
     /** Only the panel shown last (no redraw of the handles). */
     fun saveLast(c: Context, i: Int) { lastPanel = i; prefs(c).edit().putInt("lastPanel", i).apply() }

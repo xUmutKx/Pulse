@@ -73,7 +73,7 @@ object OfPen {
     private const val SP = "office_pdf_pen"
     /** the pen writes without choosing the pen tool first */
     var direct by mutableStateOf(true)
-    var barOn by mutableStateOf(true)
+    var barOn by mutableStateOf(false)
     /** pen mode: only the pen writes; a finger on the page always scrolls and pinches, even with the pen tool on (a hand resting on the screen leaves no lines) */
     var penOnly by mutableStateOf(false)
     /** tucked into the edge: only a thin tab shows */
@@ -86,13 +86,13 @@ object OfPen {
     fun load(c: android.content.Context) {
         if (loaded) return; loaded = true
         val sp = c.getSharedPreferences(SP, 0)
-        direct = sp.getBoolean("direct", true); penOnly = sp.getBoolean("pen_only", false); barOn = sp.getBoolean("bar", true); barTucked = sp.getBoolean("tucked", false)
+        direct = sp.getBoolean("direct", true); penOnly = sp.getBoolean("pen_only", false); barOn = sp.getBoolean("bar_on", false); barTucked = sp.getBoolean("tucked", false)
         barRight = sp.getBoolean("right", true); barY = sp.getFloat("y", .6f)
         sp.getString("items", null)?.let { s -> barItems = s.split(',').filter { it.isNotBlank() } }
     }
 
     fun save(c: android.content.Context) {
-        c.getSharedPreferences(SP, 0).edit().putBoolean("direct", direct).putBoolean("pen_only", penOnly).putBoolean("bar", barOn).putBoolean("tucked", barTucked)
+        c.getSharedPreferences(SP, 0).edit().putBoolean("direct", direct).putBoolean("pen_only", penOnly).putBoolean("bar_on", barOn).putBoolean("tucked", barTucked)
             .putBoolean("right", barRight).putFloat("y", barY).putString("items", barItems.joinToString(",")).apply()
     }
 }
@@ -263,13 +263,9 @@ fun PenFloat(theme: OfTheme, all: List<PenAct>, onCustomize: () -> Unit) {
             }
             .pointerInput(Unit) { detectTapGestures(onTap = { open = !open }, onLongPress = { onCustomize() }) },
             contentAlignment = Alignment.Center) {
-            // three soft rings, as the old floating button
+            // a plain line pen
             val ringCol = if (theme.classic) pal.ink else Color.White
-            Box(Modifier.size(38.dp).clip(CircleShape).background(ringCol.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(28.dp).clip(CircleShape).background(ringCol.copy(alpha = .28f)), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(18.dp).clip(CircleShape).background(ringCol.copy(alpha = .9f)))
-                }
-            }
+            PIcon("edit", ringCol, 26.dp)
         }
     }
 }

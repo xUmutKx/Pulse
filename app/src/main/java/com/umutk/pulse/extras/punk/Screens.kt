@@ -246,6 +246,9 @@ fun rememberSearch(s: Store, q: String, browse: Boolean): SearchState {
     return SearchState(res, busy)
 }
 
+/** Counts the taps on Search, so the search page empties its box and opens the keyboard on each of them. */
+object PunkSearch { var tap by mutableIntStateOf(0) }
+
 @Composable
 fun SearchScreen(s: Store, onOpen: (String) -> Unit) {
     var q by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
@@ -256,10 +259,19 @@ fun SearchScreen(s: Store, onOpen: (String) -> Unit) {
     // Arama tuşuna basınca doğrudan yazmaya başla: alan odaklanır, klavye açılır
     val focus = remember { androidx.compose.ui.focus.FocusRequester() }
     val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-    LaunchedEffect(Unit) { if (q.isEmpty()) { kotlinx.coroutines.delay(120); runCatching { focus.requestFocus(); kb?.show() } } }
+    // Arama sekmesine her dokunuşta yazı silinir ve klavye hemen açılır; ayrıntıdan dönünce arama olduğu gibi kalır
+    var seen by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(PunkSearch.tap) }
+    LaunchedEffect(PunkSearch.tap) {
+        if (seen != PunkSearch.tap) { seen = PunkSearch.tap; q = ""; browse = false }
+        if (q.isEmpty()) for (i in 0 until 8) { if (runCatching { focus.requestFocus() }.isSuccess) { kb?.show(); if (i > 0) break }; kotlinx.coroutines.delay(40) }
+    }
+    // the box is tapped while its results are being read (the keyboard is down): the old text goes, a new one is typed straight away
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val here = androidx.compose.ui.platform.LocalView.current
+    LaunchedEffect(press) { press.interactions.collect { if (it is androidx.compose.foundation.interaction.PressInteraction.Press && q.isNotEmpty() && androidx.core.view.ViewCompat.getRootWindowInsets(here)?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == false) { q = ""; browse = false } } }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(Modifier.padding(start = 12.dp, top = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(q, { q = it }, Modifier.weight(1f).focusRequester(focus), singleLine = true, placeholder = { Text(t("Ara", "Search")) },
+            OutlinedTextField(q, { q = it }, Modifier.weight(1f).focusRequester(focus), interactionSource = press, singleLine = true, placeholder = { Text(t("Ara", "Search")) },
                 leadingIcon = { Icon(Icons.Filled.Search, null) }, shape = RoundedCornerShape(if (s.design.steam) Steam.corner.dp else 28.dp),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                 keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSearch = { if (q.isBlank()) browse = true }))
