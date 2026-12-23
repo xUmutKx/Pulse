@@ -98,14 +98,15 @@ internal fun render(url: String, js: String, timeoutMs: Long = 14_000): String {
                             stable = if (n > 0 && n == last) stable + 1 else 0
                             last = n
                             val age = System.currentTimeMillis() - start
-                            if (stable >= 1 && age > 2500 || age > timeoutMs || n == 0 && age > 10_000) finish() else main.postDelayed(this, 600)
+                            if (stable >= 1 && age > 2500 || age > timeoutMs || n == 0 && age > 7_500) finish() else main.postDelayed(this, 600)
                         }
                     }
                 }
                 main.postDelayed(poll, 800)
             } catch (e: Exception) { finish() }
         }
-        if (!latch.await(timeoutMs + 6000, TimeUnit.MILLISECONDS)) main.post { finish() }
+        // given up from outside (the search is over, another one began): the page closes too
+        try { if (!latch.await(timeoutMs + 6000, TimeUnit.MILLISECONDS)) main.post { finish() } } catch (e: InterruptedException) { main.post { finish() }; throw e }
         return result
     } finally { gate.release() }
 }

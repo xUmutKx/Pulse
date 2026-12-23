@@ -222,7 +222,7 @@ private fun UcHome(s: UcSearch, onOpen: (Sel) -> Unit) {
         if (r != null) {
             val best = r.firstOrNull { it.price != null }
             items(r) { x ->
-                ProductCard(x.title, x.img, x.price?.let { tl(it) } ?: "—", x.shop, T.sub, if (x === best) tr("CHEAPEST", "EN UCUZ") else null) {
+                ProductCard(x.title, x.img, x.price?.let { tl(it) } ?: "—", x.shop?.let { if (x.more > 0) tr("$it +${x.more} shops", "$it +${x.more} mağaza") else it }, T.sub, if (x === best) tr("CHEAPEST", "EN UCUZ") else null) {
                     onOpen(Sel(x.url, x.title, x.img, x.price, x.shop, x.logo))
                 }
             }

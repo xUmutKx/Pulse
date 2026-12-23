@@ -66,6 +66,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.temporal.ChronoUnit
 import java.util.Locale
 
@@ -107,7 +108,9 @@ internal fun runSearch(ctx: Context, q: Query): ResultState {
     st.started = true
     val app = ctx.applicationContext
     AppScope.scope.launch {
-        try { Engine.search(app, q, onOffers = { st.add(q, it) }, onState = { id, s -> st.states[id] = s }) } catch (_: Exception) {}
+        // whatever still loads after this long will not come: the search ends with what there is
+        try { withTimeoutOrNull(Store.settings.timeout * 1000L + 16_000) { Engine.search(app, q, onOffers = { st.add(q, it) }, onState = { id, s -> st.states[id] = s }) } } catch (_: Exception) {}
+        st.states.filterValues { it.state <= 1 }.keys.forEach { st.states[it] = SrcState(3) }
         st.done = true
         Store.save()
     }
@@ -159,14 +162,15 @@ internal fun ResultsScreen(q: Query, run: Int) {
         }
     }
 
-    val shown = st.offers
+    val merged = remember(st.offers.size, srcF) { Fast.merge(st.offers.filter { srcF == null || it.src == srcF }) }
+    val also = merged.associate { okey(it.first) to it.second }
+    val shown = merged.map { it.first }
         .filter { stopF < 0 || it.stops == stopF || (stopF == 2 && it.stops >= 2) }
-        .filter { srcF == null || it.src == srcF }
         .filter { hourF < 0 || hourOf(it) == hourF }
         .filter { airF == null || it.title == airF }
         .let { l -> when (sort) { 1 -> l.sortedBy { it.dep.ifEmpty { "99" } }; 3 -> l.sortedByDescending { it.dep }; 2 -> l.sortedBy { it.total }; else -> l.sortedBy { it.price } } }
     val airlines = st.offers.map { it.title }.filter { it.isNotEmpty() && it != "—" }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(12)
-    val best = st.offers.minByOrNull { it.total }
+    val best = st.offers.filter { !it.cached }.ifEmpty { st.offers }.minByOrNull { it.total }
     val loading = st.states.values.count { it.state <= 1 }
     val total = st.states.size
     val hotel = q.mode == Mode.HOTEL
@@ -233,8 +237,8 @@ internal fun ResultsScreen(q: Query, run: Int) {
             if (shown.isEmpty() && st.done) item(key = "none") { REmpty("nosearch", tr("Nothing found", "Sonuç bulunamadı")) }
             if (sort == 1 || sort == 3) shown.groupBy { hourOf(it) }.forEach { (h, list) ->
                 item(key = "h$h") { Tx(if (h < 0) tr("Time unknown", "Saat bilinmiyor") else "${two(h)}:00 – ${two(h)}:59", Modifier.animateItem().padding(start = 6.dp, top = 6.dp), size = 13, color = T.sub, bold = true) }
-                items(list, key = { okey(it) }) { o -> OfferCard(o, q, Modifier.animateItem()) { open(o) } }
-            } else items(shown, key = { okey(it) }) { o -> OfferCard(o, q, Modifier.animateItem()) { open(o) } }
+                items(list, key = { okey(it) }) { o -> OfferCard(o, q, also[okey(o)] ?: 0, Modifier.animateItem()) { open(o) } }
+            } else items(shown, key = { okey(it) }) { o -> OfferCard(o, q, also[okey(o)] ?: 0, Modifier.animateItem()) { open(o) } }
         }
     }
     if (alarm) AlarmDialog(q, best?.price ?: 0.0) { alarm = false }
@@ -242,12 +246,12 @@ internal fun ResultsScreen(q: Query, run: Int) {
 
 private fun srcName(id: String): String = Sources.byId(id)?.name ?: when (id) {
     "avs-cal" -> tr("Aviasales cache", "Aviasales önbellek"); "pgs-api" -> tr("Pegasus calendar", "Pegasus takvim"); "gf-http" -> tr("Google Flights direct", "Google Flights direkt")
-    "tp" -> "Travelpayouts"; "serp" -> "Google API"; "serph" -> "Google Hotels API"; else -> id
+    "kk" -> "Kamil Koç"; "tp" -> "Travelpayouts"; "serp" -> "Google API"; "serph" -> "Google Hotels API"; else -> id
 }
 
 @Composable
 private fun SourceRow(st: ResultState, sel: String?, onRetry: (String) -> Unit, onSel: (String) -> Unit) {
-    val ids = st.states.keys.toList().sorted()
+    val ids = st.states.filter { it.value.state != 4 }.keys.sortedWith(compareBy({ st.states[it]?.state == 3 }, { it }))
     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         items(ids, key = { it }) { id ->
             val s = st.states[id] ?: SrcState()
@@ -319,7 +323,7 @@ private fun LegLine(dep: String, arr: String, fa: String, ta: String, dur: Strin
 }
 
 @Composable
-private fun OfferCard(o: Offer, q: Query, modifier: Modifier, onClick: () -> Unit) {
+private fun OfferCard(o: Offer, q: Query, also: Int, modifier: Modifier, onClick: () -> Unit) {
     RCard(modifier, onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (o.img.isNotEmpty()) NetImage(o.img, Modifier.size(64.dp).clip(RoundedCornerShape(if (T.material) 14.dp else T.radius.coerceAtMost(4.dp)))) { RIcon(modeIcon(q.mode), T.sub, 24.dp) }
@@ -334,7 +338,7 @@ private fun OfferCard(o: Offer, q: Query, modifier: Modifier, onClick: () -> Uni
             LegLine(o.dep, o.arr, o.fa, o.ta, o.dur, o.stops)
             if (o.dep2.isNotEmpty()) LegLine(o.dep2, o.arr2, o.ta, o.fa, o.dur2, o.stops2)
         }
-        val extra = listOfNotNull(o.bag.ifEmpty { null }?.let { bagText(it) }, if (o.fee > 0) tr("${money(o.fee)} fee included", "${money(o.fee)} ücret dahil") else null, if (o.cached) tr("not live", "canlı değil") else null)
+        val extra = listOfNotNull(o.bag.ifEmpty { null }?.let { bagText(it) }, if (o.fee > 0) tr("${money(o.fee)} fee included", "${money(o.fee)} ücret dahil") else null, if (o.cached) tr("not live", "canlı değil") else null, if (also > 0) tr("+$also more sellers", "+$also satıcı daha") else null)
         if (extra.isNotEmpty()) Tx(extra.joinToString(" · "), size = 11, color = T.sub)
     }
 }

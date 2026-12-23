@@ -197,7 +197,7 @@ object Sources {
                     ids += listOf("enuygun", "obiletf", "pgs")
                     notes += tr("Domestic: Enuygun, Obilet and Pegasus searched; AJet and THY are in Google Flights", "Yurt içi: Enuygun, Obilet ve Pegasus tarandı; AJet ve THY Google Flights içinde")
                 } else {
-                    ids += listOf("sky", "kayak", "momondo")
+                    ids += listOf("sky", "kayak")
                     if (oc in tr || dc in tr) { ids += listOf("pgs", "enuygun"); notes += tr("From / to Turkey: Pegasus and Enuygun added", "Türkiye çıkışlı: Pegasus ve Enuygun eklendi") }
                     if (oc in ASIA || dc in ASIA) { ids += listOf("trip", "kiwi"); notes += tr("Asia route: Trip.com is usually cheapest for Chinese / Asian airlines", "Asya rotası: Trip.com Çin/Asya havayollarında (China Southern, Air China…) genelde en ucuz") }
                     if ((oc in EU || oc in tr) && (dc in EU || dc in tr)) { ids += listOf("wizz", "ryan"); notes += tr("Europe: Wizz Air and Ryanair checked", "Avrupa: Wizz Air ve Ryanair kontrol edildi") }

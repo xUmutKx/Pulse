@@ -120,14 +120,15 @@ internal fun UcDetail(sel: Sel, back: () -> Unit) {
     val title = sel.title.ifBlank { own?.title ?: tr("Product", "Ürün") }
     val img = sel.img ?: own?.img
 
+    var busy by remember(sel.url) { mutableStateOf(true) }
     LaunchedEffect(sel.url) {
         try {
             val name = sel.title.ifBlank { own?.title ?: "" }
             if (name.isBlank()) { cmp = Compared(emptyList(), AkakcePage()); return@LaunchedEffect }
-            val r = compare(name, if (sel.price != null) UcItem(name, sel.url, sel.price, sel.img, sel.shop, sel.logo) else null)
+            val r = compare(name, if (sel.price != null) UcItem(name, sel.url, sel.price, sel.img, sel.shop, sel.logo) else null) { cmp = it }
             cmp = r
             r.offers.firstOrNull()?.let { m -> own = UcStore.record(app, sel.url, m.price) ?: own }
-        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { err = tr("Error: ", "Hata: ") + (e.message ?: e.javaClass.simpleName) }
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { err = tr("Error: ", "Hata: ") + (e.message ?: e.javaClass.simpleName) } finally { busy = false }
     }
 
     val offers = cmp?.offers.orEmpty()
@@ -141,7 +142,7 @@ internal fun UcDetail(sel: Sel, back: () -> Unit) {
                     Text(title, color = T.text, fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 10.dp))
                 }
             }
-            if (cmp == null && err.isEmpty()) item { PProgress(null) }
+            if (busy) item { PProgress(null) }
             if (err.isNotEmpty()) item { Text(err, color = pkBad, fontSize = 13.sp) }
             if (best != null) {
                 item {
@@ -210,7 +211,7 @@ internal fun UcDetail(sel: Sel, back: () -> Unit) {
                     PkNote(if (page.error != null) tr("Akakçe's seller list did not open: ", "Akakçe satıcı listesi açılmadı: ") + page.error else tr("No seller could be read from Akakçe's page", "Akakçe sayfasından satıcı çıkarılamadı"))
                     if (page.html != null) SavePageButton("akakce", page.html)
                 }
-            } else if (cmp != null) item {
+            } else if (cmp != null && !busy) item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(tr("No matching shop was found", "Eşleşen mağaza bulunamadı"), color = T.sub, fontSize = 14.sp)
                     PButton(tr("Search on Akakçe", "Akakçe'de ara")) { openUrl(ctx, akakceSearch(title)) }

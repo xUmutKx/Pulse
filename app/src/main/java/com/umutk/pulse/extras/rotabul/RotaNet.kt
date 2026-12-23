@@ -67,6 +67,8 @@ internal open class SafeWebClient : WebViewClient() {
 object WebEngine {
     const val UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
+    private val WALL = Regex("just a moment|bir dakika|access (to this page )?.*denied|attention required|captcha|are you a (human|robot)|robot", RegexOption.IGNORE_CASE)
+
     /** The window the pages are attached behind while Rota Bul is open. */
     var host: java.lang.ref.WeakReference<android.view.ViewGroup>? = null
 
@@ -104,14 +106,20 @@ object WebEngine {
             val t0 = SystemClock.uptimeMillis()
             var last: String? = null
             var best: String? = null
-            delay(2500)
+            var loaded = 0L
+            delay(1200)
             while (SystemClock.uptimeMillis() - t0 < timeoutMs) {
                 val res = eval(wv, js)
+                val now = SystemClock.uptimeMillis()
                 if (res != null && res.length > 4) {
                     if (res == last) return@withContext res
                     last = res; best = res
+                } else if (wv.progress == 100) {
+                    // a finished page that stays empty has nothing (or shows a robot check): its place goes to the next one
+                    if (loaded == 0L) loaded = now else if (now - loaded > 8000) break
+                    if (now - t0 > 5000 && WALL.containsMatchIn(wv.title.orEmpty())) break
                 }
-                delay(1400)
+                delay(800)
             }
             best
         } catch (e: CancellationException) {

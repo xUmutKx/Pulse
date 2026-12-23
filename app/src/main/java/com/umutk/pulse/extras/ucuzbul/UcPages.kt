@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -162,10 +161,9 @@ internal fun UcOrder() {
         val food = u.startsWith("https://tgoyemek.com") || u.startsWith("https://www.yemeksepeti.com")
         SiteDialog(u, if (food) locationJs(Uc.lat(ctx), Uc.lon(ctx)) else null) { site = null; if (food && f.addr.isNotBlank()) f.load() }
     }
-    // the address, set in the two services one after the other
+    // the address, set in the service before the first order there
     val hint = tr("Check that the address is the right one, then close the page.", "Adresin doğru seçildiğini kontrol et, sonra sayfayı kapat.")
-    if (f.step == 1) SiteDialog("https://tgoyemek.com/restoranlar", locationJs(Uc.lat(ctx), Uc.lon(ctx)), "${f.addr}. $hint") { f.step = 2 }
-    if (f.step == 2) SiteDialog("https://www.yemeksepeti.com/", locationJs(Uc.lat(ctx), Uc.lon(ctx)), "${f.addr}. $hint") { f.step = 0; f.load() }
+    f.place?.let { u -> SiteDialog(if ("tgoyemek" in u) "https://tgoyemek.com/restoranlar" else "https://www.yemeksepeti.com/", locationJs(Uc.lat(ctx), Uc.lon(ctx)), "${f.addr}. $hint") { f.place = null; f.order = u } }
     f.order?.let { u -> SiteDialog(u, if (u.contains("tgoyemek")) addToCartJs(cart.filter { it.link == u }.map { it.title to it.qty }) else null) { f.order = null } }
 }
 
@@ -178,8 +176,8 @@ private class Food(private val c: Context, private val scope: kotlinx.coroutines
     var busy by mutableStateOf(false)
     var msg by mutableStateOf("")
     var status by mutableStateOf("")
-    /** 1: the address is being set in Trendyol Go, 2: in Yemeksepeti. */
-    var step by mutableIntStateOf(0)
+    /** The restaurant to order from, while its service is still told the address. */
+    var place by mutableStateOf<String?>(null)
     var order by mutableStateOf<String?>(null)
     private var job: Job? = null
 
@@ -192,9 +190,17 @@ private class Food(private val c: Context, private val scope: kotlinx.coroutines
         }
     }
 
+    /** Prices need no address on the service's own site, an order does: it is set there once for each address. */
+    fun buy(link: String) {
+        val key = if ("tgoyemek" in link) "at_tgo" else "at_ys"
+        if (addr.isBlank() || Uc.prefs(c).getString(key, "") == addr) { order = link; return }
+        Uc.prefs(c).edit().putString(key, addr).apply()
+        place = link
+    }
+
     fun load() = run {
         rests = null; sel = null; dishes = null; status = ""
-        val r = withContext(Dispatchers.IO) { restaurants(q, Uc.lat(c), Uc.lon(c)) }
+        val r = restaurants(q, Uc.lat(c), Uc.lon(c)) { rests = it }
         rests = r
         status = UcStatus.foodText()
         if (r.isEmpty()) msg = tr("No restaurants could be loaded for this address", "Bu adres için restoran listesi alınamadı")
@@ -207,7 +213,7 @@ private class Food(private val c: Context, private val scope: kotlinx.coroutines
             if (g == null) msg = tr("Address not found", "Adres bulunamadı")
             else {
                 Uc.prefs(c).edit().putFloat("lat", g.first.toFloat()).putFloat("lon", g.second.toFloat()).putString("addr", addr).apply()
-                step = 1
+                load()
             }
         }
     }
@@ -266,7 +272,9 @@ private fun RestRow(f: Food, r: Rest, onAdd: (Dish, Double) -> Unit) {
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(r.name, color = T.text, fontSize = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 PkNote(r.src + if (r.sub.isNotBlank()) " • " + r.sub else "")
+                if (r.dish != null) Text(r.dish, color = T.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
+            r.dishPrice?.let { Text(tl(it), color = pkGood, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
         }
         if (open) {
             f.dishes.orEmpty().forEach { d ->
@@ -281,7 +289,7 @@ private fun RestRow(f: Food, r: Rest, onAdd: (Dish, Double) -> Unit) {
                     }
                 }
             }
-            if (!f.dishes.isNullOrEmpty()) PButton(tr("Order and pay", "Sipariş ver ve öde"), Modifier.fillMaxWidth()) { f.order = r.link }
+            if (!f.dishes.isNullOrEmpty()) PButton(tr("Order and pay", "Sipariş ver ve öde"), Modifier.fillMaxWidth()) { f.buy(r.link) }
         }
     }
 }

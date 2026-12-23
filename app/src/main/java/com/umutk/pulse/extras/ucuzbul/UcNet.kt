@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap
  * This file: requests with a disk cache, the price reader, pictures and the settings.
  */
 
-internal data class UcItem(val title: String, val url: String, val price: Double?, val img: String?, val shop: String? = null, val logo: String? = null)
+internal data class UcItem(val title: String, val url: String, val price: Double?, val img: String?, val shop: String? = null, val logo: String? = null, val more: Int = 0)
 internal data class Offer(val shop: String, val price: Double, val link: String, val logo: String?, val note: String = "")
 
 internal fun tl(d: Double): String = String.format(Locale.forLanguageTag("tr-TR"), "%,.2f", d) + " ₺"
@@ -40,8 +40,19 @@ internal object Uc {
         ttlMin = prefs(c).getLong("ttl", 30L)
     }
 
-    fun lat(c: Context) = prefs(c).getFloat("lat", DEF_LAT).toDouble()
-    fun lon(c: Context) = prefs(c).getFloat("lon", DEF_LON).toDouble()
+    fun lat(c: Context) = prefs(c).getFloat("lat", here(c)?.first ?: DEF_LAT).toDouble()
+    fun lon(c: Context) = prefs(c).getFloat("lon", here(c)?.second ?: DEF_LON).toDouble()
+
+    private var place: Pair<Float, Float>? = null
+    /** Where the phone last was, when Pulse may know it (nothing is asked for here); used until an address is given. */
+    private fun here(c: Context): Pair<Float, Float>? {
+        place?.let { return it }
+        if (androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.ACCESS_COARSE_LOCATION) != android.content.pm.PackageManager.PERMISSION_GRANTED) return null
+        return runCatching {
+            val lm = c.getSystemService(Context.LOCATION_SERVICE) as android.location.LocationManager
+            lm.getProviders(true).mapNotNull { lm.getLastKnownLocation(it) }.maxByOrNull { it.time }?.let { it.latitude.toFloat() to it.longitude.toFloat() }
+        }.getOrNull()?.also { place = it }
+    }
 
     private fun dir(): File? = app?.let { File(it.cacheDir, "ucuzbul").apply { mkdirs() } }
 
@@ -65,7 +76,7 @@ internal object Uc {
     }
 }
 
-private const val UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+internal const val UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
 
 /** Akakçe's own cookie for a visitor without an account: a random number, new each time the app starts. */
 private val visitor: String = java.util.UUID.randomUUID().toString().replace("-", "")
@@ -75,8 +86,8 @@ internal fun http(u: String, extra: Map<String, String> = emptyMap()): ByteArray
 internal fun httpRaw(u: String, extra: Map<String, String> = emptyMap()): ByteArray {
     val c = URL(u.replace("http://", "https://")).openConnection() as HttpURLConnection
     try {
-        c.connectTimeout = 15_000
-        c.readTimeout = 20_000
+        c.connectTimeout = 7_000
+        c.readTimeout = 9_000
         c.setRequestProperty("User-Agent", UA)
         c.setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9")
         for ((k, v) in extra) c.setRequestProperty(k, v)

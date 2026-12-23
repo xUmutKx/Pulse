@@ -2,12 +2,12 @@ package com.umutk.pulse.extras.ucuzbul
 
 import android.content.Context
 import com.umutk.pulse.tr
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -77,9 +77,9 @@ private fun akakce(q: String): List<UcItem> {
         val t = o.optString("name").trim()
         if (u.isBlank() || t.isBlank() || !seen.add(u)) continue
         val p = o.optDouble("price", Double.NaN)
-        out.add(UcItem(t, u, if (p.isNaN() || p <= 0) null else p, absImg(o.optString("imageUrl")), o.optString("vdName").ifBlank { null }, absImg(o.optString("sellerLogoUrl"))))
+        out.add(UcItem(t, u, if (p.isNaN() || p <= 0) null else p, absImg(o.optString("imageUrl")), o.optString("vdName").ifBlank { "Akakçe" }, absImg(o.optString("sellerLogoUrl"))))
     }
-    return out.sortedBy { it.price ?: Double.MAX_VALUE }
+    return out // Akakçe's own order: what was meant comes first
 }
 
 /** What an Akakçe product page gives: the sellers, its price graph picture, the page itself (to save it when it could not be read) and the error. */
@@ -179,7 +179,7 @@ private fun linkOf(s: Shop, o: JSONObject, q: String): String {
 
 /** Migros answers its search as JSON, with prices in kuruş. */
 private fun migros(s: Shop, q: String): List<UcItem> {
-    val txt = String(http("https://rest.migros.com.tr/product-bff/products/search?query=$q&page=1&sort=price-asc", mapOf("Referer" to "https://www.${s.host}/")), Charsets.UTF_8).trim()
+    val txt = String(http("https://rest.migros.com.tr/product-bff/products/search?query=$q&page=1", mapOf("Referer" to "https://www.${s.host}/")), Charsets.UTF_8).trim()
     val c = ArrayList<JSONObject>()
     priced(JSONTokener(txt).nextValue(), c)
     val seen = HashSet<String>()
@@ -194,10 +194,23 @@ private fun migros(s: Shop, q: String): List<UcItem> {
     return out
 }
 
+/** The shops whose search page comes with its products in it. */
+private val PLAIN = setOf("Şok", "Hepsiburada", "n11", "Trendyol", "Vatan", "PTT AVM", "Çiçeksepeti")
+/** The markets' price list already holds these two: their slow pages are not opened for a search it answered. */
+private val IN_LIST = setOf("A101", "Şok")
+
+/** What has not answered by then does not hold the others up. */
+private const val PATIENCE = 18_000L
+
 private fun searchShop(s: Shop, q: String): List<UcItem> {
     val e = enc(q)
     if (s.name == "Migros") return migros(s, e)
-    val raw = render(s.web(e), CARDS_JS)
+    // the page itself first: it often holds the products already, and is there in a second
+    if (s.name in PLAIN) {
+        val l = runCatching { cards(Jsoup.parse(String(http(s.web(e), HTML), Charsets.UTF_8), s.web(e))) }.getOrDefault(emptyList())
+        if (l.size >= 3) return l.map { it.copy(shop = s.name, logo = favicon(s.host)) }
+    }
+    val raw = render(s.web(e), CARDS_JS, 11_000)
     if (raw.isBlank()) return emptyList()
     val a = JSONArray(raw)
     return (0 until a.length()).map { i ->
@@ -209,18 +222,24 @@ private fun searchShop(s: Shop, q: String): List<UcItem> {
 internal fun migrosDeals(): List<UcItem> = runCatching { searchShop(SHOPS.first { it.name == "Migros" }, "indirim") }.getOrDefault(emptyList())
 
 /** Searches every shop at once; [onPart] gets the list so far each time one answers. */
-internal suspend fun searchAll(q: String, onPart: (List<UcItem>) -> Unit = {}): List<UcItem> = coroutineScope {
-    val so = ArrayList<UcItem>()
-    val words = toks(q)
-    fun relevant(l: List<UcItem>): List<UcItem> = l.filter { x -> val t = fold(x.title); words.all { it in t } }.ifEmpty { l.toList() }.sortedBy { it.price ?: Double.MAX_VALUE }
-    fun emit(l: List<UcItem>) { if (l.isNotEmpty()) synchronized(so) { so.addAll(l); onPart(relevant(so)) } }
+internal suspend fun searchAll(q: String, onPart: (List<UcItem>) -> Unit = {}): List<UcItem> {
+    val so = ArrayList<Pair<Int, UcItem>>()
+    fun emit(l: List<UcItem>) { if (l.isNotEmpty()) { val r = synchronized(so) { l.forEachIndexed { i, x -> so.add(i to x) }; ranked(q, so.toList()) }; if (r.isNotEmpty()) onPart(r) } }
     var err: Exception? = null
-    val jobs = listOf(async(Dispatchers.IO) { emit(tracked("Akakçe") { try { akakce(q) } catch (e: Exception) { err = e; throw e } }) }) +
-        SHOPS.map { s -> async(Dispatchers.IO) { emit(tracked(s.name) { searchShop(s, q) }) } }
-    jobs.awaitAll()
+    withTimeoutOrNull(PATIENCE) {
+        coroutineScope {
+            val market = async(Dispatchers.IO) { runInterruptible { tracked(MARKET) { markets(q).map { it.item } } }.also { emit(it) }.size }
+            launch(Dispatchers.IO) { emit(runInterruptible { tracked("Akakçe") { try { akakce(q) } catch (e: Exception) { err = e; throw e } } }) }
+            for (s in SHOPS) launch(Dispatchers.IO) {
+                if (s.name in IN_LIST && market.await() >= 5) return@launch
+                emit(runInterruptible { tracked(s.name) { searchShop(s, q) } })
+            }
+        }
+    }
     val e = err
-    if (so.isEmpty() && e != null) throw e
-    relevant(so)
+    val r = synchronized(so) { ranked(q, so.toList()) }
+    if (r.isEmpty() && e != null) throw e
+    return r
 }
 
 // ---------------------------------------------------------------- the same product in another shop
@@ -260,38 +279,51 @@ private fun cimriOffers(url: String): List<Offer> {
 
 internal class Compared(val offers: List<Offer>, val akakce: AkakcePage)
 
-/** The product's price at Akakçe's sellers and every shop, cheapest first. [base] is the search result it was opened from (null for a followed product). */
-internal suspend fun compare(title: String, base: UcItem?): Compared = coroutineScope {
+/** The product's price at the markets, Akakçe's sellers and every shop, cheapest first; [onPart] gets what is known so far. [base] is the search result it was opened from (null for a followed product). */
+internal suspend fun compare(title: String, base: UcItem?, onPart: (Compared) -> Unit = {}): Compared {
     val other = tr("Other seller", "Diğer satıcı")
     val basePrice = base?.price
     val baseShop = base?.shop
-    val fromAkakce = base != null && basePrice != null && baseShop != null && SHOPS.none { it.name == baseShop }
-    val jobs = ArrayList<Deferred<Offer?>>()
-    jobs.add(async(Dispatchers.IO) {
-        if (fromAkakce && basePrice != null) Offer(baseShop ?: other, basePrice, akakceSearch(title), base?.logo)
-        else runCatching { bestOf(akakce(shortQ(title)), title)?.let { Offer(it.shop ?: other, it.price!!, akakceSearch(title), it.logo) } }.getOrNull()
-    })
-    for (s in SHOPS) jobs.add(async(Dispatchers.IO) { bestOf(tracked(s.name) { searchShop(s, shortQ(title)) }, title)?.let { Offer(s.name, it.price!!, it.url, favicon(s.host)) } })
-    val page = if (base != null) withContext(Dispatchers.IO) { akakcePage(base.url) } else AkakcePage()
-    val list = jobs.awaitAll().filterNotNull().toMutableList()
-    list.addAll(page.offers.filter { x -> list.none { it.shop.equals(x.shop, true) } })
-    if (page.offers.isNotEmpty()) list.removeAll { it.shop == other }
-    // Cimri's own page lists more sellers
-    list.firstOrNull { it.shop == "Cimri" }?.let { cimri ->
-        val more = withContext(Dispatchers.IO) { tracked("Cimri+") { cimriOffers(cimri.link) } }
-        list.addAll(more.filter { x -> list.none { it.shop.equals(x.shop, true) } })
-    }
+    val grocery = base?.url?.startsWith("https://marketfiyati.org.tr") == true
+    val fromAkakce = base != null && "akakce.com" in base.url && basePrice != null
+    val lock = Any()
+    val list = ArrayList<Offer>()
+    var page = AkakcePage()
     // Akakçe is a source of its own: its cheapest price gets its own row
-    if (base != null && basePrice != null) {
-        if (fromAkakce) list.add(Offer("Akakçe", basePrice, base.url.ifBlank { akakceSearch(title) }, null))
-        else if (list.none { it.shop == baseShop }) list.add(Offer(baseShop ?: tr("Shop", "Mağaza"), basePrice, base.url, base.logo))
+    if (base != null && basePrice != null && !grocery) list.add(if (fromAkakce) Offer("Akakçe", basePrice, base.url, null) else Offer(baseShop ?: tr("Shop", "Mağaza"), basePrice, base.url, base.logo))
+    fun now() = synchronized(lock) {
+        val real = if (page.offers.isNotEmpty()) list.filter { it.shop != other } else list.toList()
+        Compared(real.sortedBy { it.price }.distinctBy { fold(it.shop) }, page)
     }
-    Compared(list.distinctBy { it.shop + it.price }.sortedBy { it.price }, page)
+    fun add(l: List<Offer>) { if (l.isNotEmpty()) { synchronized(lock) { list.addAll(l) }; onPart(now()) } }
+    onPart(now())
+    withTimeoutOrNull(PATIENCE) {
+        coroutineScope {
+            launch(Dispatchers.IO) {
+                add(runInterruptible {
+                    var l: List<MarketItem> = emptyList()
+                    tracked(MARKET) { l = markets(shortQ(title)); l.map { it.item } }
+                    val m = bestOf(l.map { it.item }, title)
+                    l.firstOrNull { it.item === m }?.offers.orEmpty()
+                })
+            }
+            if (fromAkakce) launch(Dispatchers.IO) { val p = runInterruptible { akakcePage(base!!.url) }; synchronized(lock) { page = p }; add(p.offers); onPart(now()) }
+            else launch(Dispatchers.IO) { add(runInterruptible { runCatching { bestOf(akakce(shortQ(title)), title)?.let { listOf(Offer("Akakçe", it.price!!, it.url, null)) } }.getOrNull().orEmpty() }) }
+            // what a market's shelf holds is not looked for in the electronics shops
+            for (s in SHOPS) if (s.name != baseShop && !(grocery && s.name in listOf("Teknosa", "MediaMarkt", "Vatan"))) launch(Dispatchers.IO) {
+                val best = runInterruptible { bestOf(tracked(s.name) { searchShop(s, shortQ(title)) }, title) } ?: return@launch
+                add(listOf(Offer(s.name, best.price!!, best.url, favicon(s.host))))
+                // Cimri's own page lists more sellers
+                if (s.name == "Cimri") add(runInterruptible { tracked("Cimri+") { cimriOffers(best.url) } })
+            }
+        }
+    }
+    return now()
 }
 
 // ---------------------------------------------------------------- food: restaurants and menus of Trendyol Go and Yemeksepeti
 
-internal data class Rest(val name: String, val img: String?, val sub: String, val src: String, val id: String, val link: String)
+internal data class Rest(val name: String, val img: String?, val sub: String, val src: String, val id: String, val link: String, val dish: String? = null, val dishPrice: Double? = null)
 internal data class Dish(val item: UcItem, val other: Double?, val otherSrc: String?)
 
 private const val TGO = "Trendyol Go"
@@ -366,20 +398,31 @@ private fun ysRestaurants(q: String, lat: Double, lon: Double): List<Rest> {
     throw last ?: Exception(tr("no restaurant card found", "restoran kartı bulunamadı"))
 }
 
-internal fun restaurants(q: String, lat: Double, lon: Double): List<Rest> {
+/** The restaurants of the place from both services at once; [onPart] gets each answer as it comes. */
+internal suspend fun restaurants(q: String, lat: Double, lon: Double, onPart: (List<Rest>) -> Unit = {}): List<Rest> {
     UcStatus.clearFood()
     val (clean, must, not) = parseQ(q)
-    val all = tracked(UcStatus.FOOD + TGO) { tgoRestaurants(clean) } + tracked(UcStatus.FOOD + YS) { ysRestaurants(clean, lat, lon) }
     val words = toks(clean)
-    return all.filter { r ->
-        val txt = r.name + " " + r.sub
-        okQ(txt, must, not) && (words.isEmpty() || r.src == TGO || score(words, toks(txt)) > 0.0)
-    }.distinctBy { it.src + it.id }
+    val so = ArrayList<Rest>()
+    fun now() = synchronized(so) { so.distinctBy { it.src + it.id }.sortedWith(compareBy({ words.isNotEmpty() && it.dishPrice == null }, { it.dishPrice ?: 0.0 })) }
+    fun add(l: List<Rest>) {
+        val ok = l.filter { r -> okQ(r.name + " " + r.sub + " " + r.dish.orEmpty(), must, not) }
+        if (ok.isNotEmpty()) { synchronized(so) { so.addAll(ok) }; onPart(now()) }
+    }
+    withTimeoutOrNull(PATIENCE) {
+        coroutineScope {
+            // the services' own lists answer in a second; their pages are opened only when that fails
+            launch(Dispatchers.IO) { add(runInterruptible { tracked(UcStatus.FOOD + TGO) { runCatching { tgoFast(clean, lat, lon, TGO) }.getOrDefault(emptyList()).ifEmpty { tgoRestaurants(clean) } } }) }
+            launch(Dispatchers.IO) { add(runInterruptible { tracked(UcStatus.FOOD + YS) { runCatching { ysFast(clean, lat, lon, YS) }.getOrElse { ysRestaurants(clean, lat, lon) } } }) }
+        }
+    }
+    return now()
 }
 
 private val TL_PRICE = Regex("""(\d[\d.]*(?:,\d{1,2})?)\s*TL""")
 
 private fun menuOf(r: Rest): List<UcItem> {
+    if (r.src == TGO) Uc.app?.let { c -> runCatching { tgoMenu(r, Uc.lat(c), Uc.lon(c)) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it } }
     val doc = pageDoc(r.link)
     val out = ArrayList<UcItem>()
     if (r.src == TGO) {

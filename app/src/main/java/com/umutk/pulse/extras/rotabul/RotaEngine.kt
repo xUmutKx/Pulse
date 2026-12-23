@@ -2,6 +2,7 @@ package com.umutk.pulse.extras.rotabul
 
 import android.content.Context
 import com.umutk.pulse.tr
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -23,6 +24,7 @@ object Engine {
     suspend fun scrapeSource(ctx: Context, s: Source, q: Query): List<Offer> {
         val url = s.url(q)
         val timeout = Store.settings.timeout * 1000L
+        Fast.of(s, q).let { if (it.isNotEmpty()) return it }
         return if (s.parser == 1) {
             val raw = WebEngine.scrape(ctx, url, WebEngine.GF_JS, timeout) ?: return emptyList()
             Parse.gfOffers(Parse.gf(raw, parseDate(q.date)?.year ?: LocalDate.now().year), q)
@@ -37,12 +39,21 @@ object Engine {
         val sem = Semaphore(Store.settings.parallel.coerceIn(1, if (lowMemory(ctx)) 2 else 8))
         val list = Sources.active(q)
         list.forEach { onState(it.id, SrcState(0)) }
+        // Google's plain answer comes in a second or two: its whole page is opened only when that failed
+        val google = CompletableDeferred<Boolean>()
+        if (q.mode != Mode.FLIGHT) google.complete(false)
+        if (q.mode == Mode.BUS) launch {
+            onState("kk", SrcState(1))
+            val l = runCatching { Fast.kamilKoc(q) }.getOrDefault(emptyList())
+            onOffers(l); onState("kk", SrcState(if (l.isEmpty()) 3 else 2, l.size, l.minOfOrNull { it.price } ?: 0.0))
+        }
         if (q.mode == Mode.FLIGHT) {
             launch {
                 onState("gf-http", SrcState(1))
                 val g = runCatching { GFlights.fetch(q) }.getOrDefault(emptyList())
                 val offers = Parse.gfOffers(g, q).map { it.copy(src = "gf-http", url = GFlights.url(q)) }
                 onOffers(offers); onState("gf-http", SrcState(if (offers.isEmpty()) 3 else 2, offers.size, offers.minOfOrNull { it.price } ?: 0.0))
+                google.complete(offers.isNotEmpty())
             }
             launch {
                 onState("pgs-api", SrcState(1))
@@ -91,6 +102,7 @@ object Engine {
         }
         list.forEach { s ->
             launch {
+                if (s.id == "gf" && google.await()) { onState(s.id, SrcState(4)); return@launch }
                 sem.withPermit {
                     onState(s.id, SrcState(1))
                     val r = runCatching { scrapeSource(ctx, s, q) }.getOrDefault(emptyList())
