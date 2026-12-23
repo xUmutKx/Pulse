@@ -11,11 +11,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-/* The requests to the three services, and the readers of their answers, whose key names change from page to page. */
+/* The requests to GSB, and the readers of their answers, whose key names change from page to page. */
 
 internal const val GSB = "https://gsbbizapi.gsb.gov.tr"
-internal const val MUSEUM = "https://mysapi.muze.gov.tr/api/"
-internal const val HEALTH = "https://enabizservis.saglik.gov.tr/api/"
 
 internal val TR: Locale = Locale.forLanguageTag("tr")
 
@@ -41,7 +39,7 @@ private fun once(url: URL, method: String, body: String?, headers: Map<String, S
         c.readTimeout = 30_000
         c.setRequestProperty("Content-Type", "application/json; charset=utf-8")
         c.setRequestProperty("Accept", "application/json")
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13; Mobile) MuzeKart/2.1.4")
+        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/126.0 Mobile Safari/537.36")
         c.setRequestProperty("Accept-Language", "tr-TR,tr;q=0.9")
         for ((k, v) in headers) c.setRequestProperty(k, v)
         if (body != null) { c.doOutput = true; c.outputStream.use { it.write(body.toByteArray()) } }

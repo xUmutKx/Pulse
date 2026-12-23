@@ -52,7 +52,7 @@ private fun isBelow(url: String?, vararg domain: String): Boolean {
 }
 
 /** The pages TC mini reads and that may save a document: the portal and GSB. */
-internal fun ownPage(url: String?) = isBelow(url, "turkiye.gov.tr", "gsb.gov.tr")
+internal fun ownPage(url: String?) = isBelow(url, "turkiye.gov.tr", "gsb.gov.tr", "enabiz.gov.tr", "muze.gov.tr")
 
 /** The pages where the portal asks who the user is once more. */
 internal fun checkPage(u: String) = listOf("kimlikdogrulama", "KimlikDogrulama", "mobilonay", "MobilOnay", "otp", "OtpDogrula").any { it in u }
@@ -94,6 +94,16 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
     val front: WebView by frontMaker
     val hidden: WebView by hiddenMaker
     val shield: Shield by lazy { Shield(c).also { it.live = false; it.addView(hidden, FrameLayout.LayoutParams(-1, -1)) } }
+    /** The sign-in page works behind the app's own sign-in screen, and is touched only when it is shown itself ([pageOnly]). */
+    val frontShield: Shield by lazy { Shield(c).also { it.live = false; it.addView(front, FrameLayout.LayoutParams(-1, -1)) } }
+    private var pageOnlyState by mutableStateOf(false)
+    var pageOnly: Boolean
+        get() = pageOnlyState
+        set(x) { pageOnlyState = x; frontShield.live = x }
+    /** The sign-in page did not come (no network). */
+    var failed by mutableStateOf(false)
+        private set
+    private var last = ""
     /** The hidden page is made when the first page of the portal is asked for. */
     var hiddenOn by mutableStateOf(false)
 
@@ -119,16 +129,23 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
         setDownloadListener { url, ua, cd, mime, _ -> download(this, url, ua, cd, mime.orEmpty()) }
     }
 
-    private fun open(what: String, name: String) { shown = what; title = name; host = "" }
+    private fun open(what: String, name: String) { failed = false; if (what != "check") pageOnly = false; shown = what; title = name; host = "" }
 
     /** Signing in to GSB through the portal; the address comes from GSB itself. */
-    fun signIn(url: String) { front.loadUrl(url) }
+    fun signIn(url: String) { last = url; failed = false; load(front, url) }
+    fun again() { failed = false; if (last.isNotEmpty()) load(front, last) }
+    fun sign(js: String, then: ((String?) -> Unit)? = null) { if (isBelow(front.url, LOGIN_HOST)) front.evaluateJavascript(js) { then?.invoke(it) } }
+    /** What was typed into the app's own sign-in screen goes into the page and is sent there. */
+    fun password(id: String, pass: String) { filled = id; m.store.keepLogin(id, pass); sign(LOGIN_JS + "(" + JSONObject.quote(id) + "," + JSONObject.quote(pass) + ")") }
+    /** The portal's own app, where the sign-in is approved; null when it is not on the phone. */
+    fun portalApp(): Intent? = c.packageManager.getLaunchIntentForPackage("tr.gov.turkiye.edevlet.kapisi")?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     /** Filling the sign-in page in is tried once for each opening; [fill] off: another account is wanted. */
     private var fill = true
     private var filled = ""
+    val fills get() = fill && filled.isEmpty()
     private val nonce = UUID.randomUUID().toString()
     fun openGsb(own: Boolean = true) { fill = own; filled = ""; open("gsb", tr("e-Devlet sign-in", "e-Devlet girişi")); front.loadUrl("about:blank") }
-    fun openPortal() { fill = true; filled = ""; open("portal", tr("e-Devlet sign-in", "e-Devlet girişi")); front.loadUrl("https://giris.turkiye.gov.tr/Giris/gir") }
+    fun openPortal() { fill = true; filled = ""; open("portal", tr("e-Devlet sign-in", "e-Devlet girişi")); signIn("https://giris.turkiye.gov.tr/Giris/gir") }
 
     fun close() {
         if (shown == "check") { shown = ""; shield.live = false; return }
@@ -137,8 +154,10 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
     }
 
     fun back() {
+        // the app's own sign-in screen has nothing to go back to; the page behind it does
+        if (shown != "check" && pageOnly && !front.url.isNullOrEmpty() && !front.canGoBack()) { pageOnly = false; return }
         val w = if (shown == "check") hidden else front
-        if (w.canGoBack()) { w.goBack(); return }
+        if ((shown == "check" || pageOnly) && w.canGoBack()) { w.goBack(); return }
         val check = shown == "check"
         close()
         if (check) m.portal.stopped()
@@ -147,11 +166,13 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
     fun reload() = (if (shown == "check") hidden else front).reload()
 
     /** Shows the hidden page itself: for an identity check, or when the user asks for it (a picture with a security code is not in the app's own drawing). */
-    fun reveal(name: String = tr("Identity check", "Kimlik doğrulama")) {
+    fun reveal(name: String = tr("Identity check", "Kimlik doğrulama"), byUser: Boolean = false) {
         open("check", name)
         host = Uri.parse(hidden.url ?: "").host.orEmpty()
         shield.live = true
+        asked = byUser
     }
+    private var asked = false
 
     /** Back from the bank's or the operator's app: the page looks again whether the user has approved. */
     fun resumed() {
@@ -163,6 +184,7 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
         chosen?.onReceiveValue(null)
         chosen = null
         ask?.answer(false)
+        main.removeCallbacksAndMessages(null)
         if (frontMaker.isInitialized()) { (front.parent as? ViewGroup)?.removeView(front); front.destroy() }
         if (hiddenMaker.isInitialized()) { (hidden.parent as? ViewGroup)?.removeView(hidden); hidden.destroy() }
     }
@@ -224,6 +246,8 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
             if (m.dark) w.evaluateJavascript(DARK_JS, null)
         }
 
+        override fun onReceivedError(w: WebView, r: WebResourceRequest, e: android.webkit.WebResourceError) { if (r.isForMainFrame) failed = true }
+
         override fun onPageFinished(w: WebView, u: String) {
             cookies().flush()
             if (!u.startsWith("about:") && m.dark) w.evaluateJavascript(DARK_JS, null)
@@ -241,6 +265,8 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
         override fun shouldOverrideUrlLoading(w: WebView, r: WebResourceRequest) = go(w, r.url.toString())
         @Deprecated("Deprecated in Java") override fun shouldOverrideUrlLoading(w: WebView, u: String) = go(w, u)
 
+        override fun onReceivedError(w: WebView, r: WebResourceRequest, e: android.webkit.WebResourceError) { if (r.isForMainFrame) main.post { m.portal.failed() } }
+
         override fun onPageStarted(w: WebView, u: String, icon: Bitmap?) {
             if (shown == "check") host = Uri.parse(u).host.orEmpty()
             m.portal.started()
@@ -249,8 +275,8 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
         override fun onPageFinished(w: WebView, u: String) {
             cookies().flush()
             if (u.startsWith("about:")) return
-            if (shown == "check" && ownPage(u) && "giris.turkiye.gov.tr" !in u && !checkPage(u)) close()
-            if (m.store.portal.isNotEmpty() && ownPage(u) && "giris.turkiye.gov.tr" !in u) keepCookies()
+            if (shown == "check" && !asked && ownPage(u) && "giris.turkiye.gov.tr" !in u && !checkPage(u)) close()
+            if (ownPage(u) && "giris.turkiye.gov.tr" !in u) keepCookies()
             // the app reads and fills only pages of the portal; any other one is shown to the user as it is
             if ("giris.turkiye.gov.tr" !in u && "/Giris" !in u && (checkPage(u) || !ownPage(u))) { if (shown.isEmpty() && m.portal.active) reveal() }
             else m.portal.finished(u)
@@ -338,17 +364,25 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
     }
 
     private var brought = false
+    private var isReady = false
+    private val queue = LinkedHashMap<WebView, String>()
+    private fun ready() { if (isReady) return; isReady = true; queue.forEach { (w, u) -> w.loadUrl(u) }; queue.clear() }
+    /** Opens an address once the kept session is back in place. */
+    fun load(w: WebView, u: String) { if (isReady) w.loadUrl(u) else queue[w] = u }
     private fun bringBack() {
         if (brought) return
         brought = true
         val cm = cookies()
-        if (!canKeep || m.store.portal.isEmpty()) return
-        val a = runCatching { JSONArray(m.store.cookies) }.getOrNull() ?: return
+        val a = if (canKeep) runCatching { JSONArray(m.store.cookies) }.getOrNull() else null
+        if (a == null || a.length() == 0) { ready(); return }
+        // the cookies are written in the background: a page asked for before they are there would open signed out
+        var left = a.length()
+        main.postDelayed({ ready() }, 1500)
         for (i in 0 until a.length()) {
             val u = a.getJSONArray(i).getString(0); val line = a.getJSONArray(i).getString(1)
             val name = line.substringBefore('=').trim()
             // what is there already is newer
-            if (cm.getCookie(u).orEmpty().split(';').none { it.substringBefore('=').trim() == name }) cm.setCookie(u, line)
+            if (cm.getCookie(u).orEmpty().split(';').none { it.substringBefore('=').trim() == name }) cm.setCookie(u, line) { if (--left == 0) ready() } else if (--left == 0) ready()
         }
         cm.flush()
     }
@@ -358,7 +392,7 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
         val cm = cookies()
         m.store.cookies = ""
         if (OWN_STORE) { cm.removeAllCookies(null); cm.flush(); return }
-        for (h in listOf("www.turkiye.gov.tr", "giris.turkiye.gov.tr", "m.turkiye.gov.tr", "gsbbizapi.gsb.gov.tr", "gsbbiz.gsb.gov.tr")) {
+        for (h in listOf("www.turkiye.gov.tr", "giris.turkiye.gov.tr", "m.turkiye.gov.tr", "gsbbizapi.gsb.gov.tr", "gsbbiz.gsb.gov.tr", "enabiz.gov.tr", "muze.gov.tr")) {
             val names = listOf("https://$h/", "https://$h/Giris/gir", "https://$h/Giris/").flatMap { u -> cm.getCookie(u).orEmpty().split(";").map { it.substringBefore('=').trim() } }.filter { it.isNotEmpty() }.toSet()
             val parent = h.substringAfter('.')
             for (n in names) for (path in listOf("/", "/Giris", "/Giris/")) for (d in listOf("", "; Domain=$h", "; Domain=.$h", "; Domain=.$parent"))
@@ -372,7 +406,8 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
     private companion object {
         const val PROFILE = "tcmini"
         const val LOGIN_HOST = "giris.turkiye.gov.tr"
-        val COOKIE_PAGES = listOf("https://www.turkiye.gov.tr/", "https://giris.turkiye.gov.tr/Giris/gir", "https://gsbbiz.gsb.gov.tr/", "https://gsbbizapi.gsb.gov.tr/")
+        val COOKIE_PAGES = listOf("https://www.turkiye.gov.tr/", "https://giris.turkiye.gov.tr/Giris/gir", "https://gsbbiz.gsb.gov.tr/", "https://gsbbizapi.gsb.gov.tr/",
+            "https://enabiz.gov.tr/", "https://muze.gov.tr/")
         val OWN_STORE by lazy { runCatching { WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE) }.getOrDefault(false) }
         fun cookies(): CookieManager = if (OWN_STORE) ProfileStore.getInstance().getOrCreateProfile(PROFILE).cookieManager else CookieManager.getInstance()
     }

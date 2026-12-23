@@ -4,7 +4,6 @@ import android.content.Context
 import com.umutk.pulse.extras.ttlite.Vault
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 
 /** Everything here says something about a person, so all of it is in the [Vault] (Android Keystore). A password is kept only when the user
  * switches "Stay signed in" on, and is given back only to the sign-in page of the portal. */
@@ -19,7 +18,7 @@ internal class TcStore(c: Context) {
 
     /** "Stay signed in": the portal ends its sessions after minutes, so the sign-in page is filled in from the [Vault]. */
     var stay: Boolean
-        get() = p.getBoolean("stay", false)
+        get() = p.getBoolean("stay", true)
         set(x) { p.edit().putBoolean("stay", x).apply(); if (!x) { v.put("logins", ""); v.put("lastTc", "") } }
 
     /** The number and the password for the account in use; for the portal alone, the ones used last. */
@@ -44,15 +43,11 @@ internal class TcStore(c: Context) {
     var tc by Kept("tc")
     /** "1" while the portal's session is open. */
     var portal by Kept("ed")
-    // the museum card
-    var museum by Kept("mkT")
-    var museumId by Kept("mkPid")
-    // e-Nabız
-    var health by Kept("enT")
-    var healthId by Kept("enPid")
 
-    /** A made-up number for the services that ask for the device's: not the phone's own. */
-    val device: String get() = v.get("dev").ifEmpty { UUID.randomUUID().toString().replace("-", "").take(16).also { v.put("dev", it) } }
+    /** The pages the user marked with the star: name and address. */
+    val stars: List<Pair<String, String>> get() = list("fav").map { it.str("t") to it.str("u") }
+    fun isStar(u: String) = stars.any { it.second == u }
+    fun star(t: String, u: String) = put("fav", if (isStar(u)) list("fav").filter { it.str("u") != u } else list("fav") + JSONObject().put("t", t).put("u", u))
 
     private inner class Kept(val key: String) {
         operator fun getValue(o: Any?, q: kotlin.reflect.KProperty<*>): String = v.get(key)

@@ -30,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -117,13 +118,24 @@ internal class TcModel(val app: Context, activity: Context, private val scope: C
         if (gsb) signIn() else web.openPortal()
     }
 
+    /** The page on the screen, as a favourite. */
+    fun star() {
+        val u = portal.at
+        if (u.isEmpty()) return
+        store.star(title, u)
+        stars++
+    }
+    var stars by mutableIntStateOf(0)
+    fun openFav(t: String, u: String) = portal.open(u, via = "enabiz.gov.tr" in u, name = t)
+
     fun signIn(own: Boolean = true) {
         if (web.shown.isNotEmpty()) return // several requests can find the session over at once
         web.openGsb(own)
         act {
-            val u = find(gsb("GET", "/Account/GetLoginData", auth = false), "loginUrl")
+            val u = find(gsb("GET", "/Account/GetLoginData", auth = false, quiet = true), "loginUrl")
             if (web.shown != "gsb") return@act
-            if (u == null) toast(tr("The sign-in address did not come", "Giriş adresi alınamadı")) else web.signIn(u)
+            // the first request of a cold start may fail: the address has been the same for years
+            web.signIn(u ?: "https://giris.gsb.gov.tr/?appid=F9611508-EE31-4A1F-8C79-C289C0C47218")
         }
     }
 
@@ -146,7 +158,7 @@ internal class TcModel(val app: Context, activity: Context, private val scope: C
     fun portalOpen() {
         store.portal = "1"
         toast(tr("Signed in to e-Devlet", "e-Devlet girişi tamam"))
-        if (page == "portal") portal.reload() else home()
+        if (page == "portal") portal.again() else home()
     }
 
     suspend fun loadHomes(quiet: Boolean = false) { gsb("GET", "/KYK/OgrenciDetay", quiet = quiet)?.let { a -> listNamed(a, "evci")?.let { homes = it.objects() } } }
@@ -202,7 +214,7 @@ fun TcMiniHub(back: () -> Unit) {
         onDispose { life.removeObserver(o) }
     }
     DisposableEffect(Unit) { onDispose { m.portal.close(); m.web.destroy() } }
-    LaunchedEffect(Unit) { if (m.store.open) m.openSections.addAll(sections.map { it.id }); if (m.signedIn) m.loadHomes(true) }
+    LaunchedEffect(Unit) { if (m.store.open) m.openSections.addAll(sections.map { it.id }); if (m.signedIn) m.loadHomes(true) else m.returns(true) }
     BackHandler { m.back(back) }
 
     MaxWidthBox {
@@ -210,7 +222,13 @@ fun TcMiniHub(back: () -> Unit) {
         Column(Modifier.fillMaxSize().zIndex(1f).background(T.bg)) {
             PkBar(if (m.page == "home") "TC mini" else m.title, { keys?.onBackPressedDispatcher?.onBackPressed() ?: m.back(back) }) {
                 PkTap(tr("Refresh", "Yenile"), onClick = { if (m.page == "portal") m.portal.reload() else m.tick++ }) { PIcon("refresh", T.text, 22.dp) }
-                if (m.page == "portal" && m.web.hiddenOn) PkTap(tr("The page itself", "Sayfanın kendisi"), onClick = { m.web.reveal(m.title) }) { PIcon("globe", T.text, 22.dp) }
+                if (m.page == "portal" && m.web.hiddenOn) {
+                    if (m.portal.rows?.isNotEmpty() == true) {
+                        val on = remember(m.stars, m.title, m.portal.pageNo) { m.store.isStar(m.portal.at) }
+                        PkTap(tr("Favourite", "Favori"), onClick = { m.star() }) { PkIcon(if (on) R.drawable.tcmini_ic_star_on else R.drawable.tcmini_ic_star, if (on) Color(0xFFF5B301) else T.text, 22.dp) }
+                    }
+                    PkTap(tr("The page itself", "Sayfanın kendisi"), onClick = { m.web.reveal(m.title, byUser = true) }) { PkIcon(R.drawable.tcmini_ic_web, T.text, 22.dp) }
+                }
                 ExtraLookIcon()
             }
             val tabs = listOf(
@@ -235,14 +253,12 @@ fun TcMiniHub(back: () -> Unit) {
                         "leaving" -> RequestPage(m, "/KYK/GetirOgrencininKayitSilmeTalebini", "/KYK/OgrencininKayitSilmeTalebiniSil", tr("Cancel the request to leave", "Kayıt silme talebini iptal et"))
                         "wish" -> WishPage(m)
                         "events" -> EventsPage(m)
-                        "museum" -> MuseumPage(m)
-                        "health" -> HealthPage(m)
                     }
                 }
             }
             if (pkTabsBelow) PkTabs(tabs, sel, pick)
         }
-        if (m.web.shown.isNotEmpty() && m.web.shown != "check") Front(m)
+        if (m.web.shown.isNotEmpty() && m.web.shown != "check") { Front(m); if (!m.web.pageOnly) SignScreen(m) }
     }
     Questions(m)
 }
@@ -264,9 +280,10 @@ private fun Hidden(m: TcModel) {
 
 @Composable
 private fun Front(m: TcModel) {
-    Column(Modifier.fillMaxSize().zIndex(2f).background(T.bg)) {
-        WebBar(m)
-        AndroidView({ m.web.front.also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, Modifier.fillMaxWidth().weight(1f))
+    val open = m.web.pageOnly
+    Column(Modifier.fillMaxSize().zIndex(if (open) 2f else 0f).then(if (open) Modifier.background(T.bg) else Modifier)) {
+        if (open) WebBar(m)
+        AndroidView({ m.web.frontShield.also { (it.parent as? android.view.ViewGroup)?.removeView(it) } }, Modifier.fillMaxWidth().weight(1f).alpha(if (open) 1f else 0f))
     }
 }
 

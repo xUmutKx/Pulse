@@ -18,6 +18,8 @@ internal sealed class PRow {
     class Line(val kind: String, val text: String, val acts: List<Pair<String, Int>>)
     class Block(val lines: List<Line>) : PRow()
     class Press(val text: String, val at: Int, val main: Boolean) : PRow()
+    /** Short links one after another, as buttons side by side. */
+    class Tiles(val all: List<Press>, val menu: Boolean = false) : PRow()
     class Field(val label: String, val at: Int, val type: String) : PRow()
     class Pick(val label: String, val at: Int, val options: List<String>) : PRow()
     class Tick(val label: String, val at: Int, val radio: Boolean, val group: String) : PRow()
@@ -36,7 +38,7 @@ private fun parseRows(a: JSONArray, me: String): List<PRow> {
         if (k == "h" || k == "p" || k == "r" || k == "H") {
             val ac = if (k == "r" || k == "H") o.optJSONArray(2) else null
             val acts = if (ac == null) emptyList() else (0 until ac.length()).mapNotNull { ac.optJSONArray(it) }.map { it.optString(0) to it.optInt(1) }
-            val junk = t.length < 2 || JUNK.matches(t) || (me.isNotEmpty() && t.lowercase(TR) == me) || t.startsWith("http")
+            val junk = t.length < 2 || JUNK.matches(t) || (me.isNotEmpty() && t.lowercase(TR) == me) || t.startsWith("http") || (k == "p" && a.optJSONArray(i - 1)?.let { it.optString(0) == "i" && it.optString(1) == t } == true)
             if (junk && acts.isEmpty()) continue
             block.add(PRow.Line(k, if (k == "H") t.replace(" · ", "   ") else t, acts))
             continue
@@ -52,7 +54,15 @@ private fun parseRows(a: JSONArray, me: String): List<PRow> {
         }
     }
     flush()
-    return out
+    val packed = ArrayList<PRow>()
+    var i = 0
+    while (i < out.size) {
+        var j = i
+        while (j < out.size && (out[j] as? PRow.Press)?.let { !it.main && it.text.length <= 44 } == true) j++
+        if (j - i >= 2) { @Suppress("UNCHECKED_CAST") packed.add(PRow.Tiles((out.subList(i, j).toList() as List<PRow.Press>).distinctBy { it.text })); i = j }
+        else { packed.add(out[i]); i++ }
+    }
+    return packed
 }
 
 /** Opens a page of the portal in the hidden browser, reads it, and does the user's taps and typing in it. */
@@ -78,33 +88,51 @@ internal class TcPortal(private val m: TcModel) {
     // what is done once the first page is there: a search, or a link to follow
     private var search: String? = null
     private var follow: String? = null
+    /** The page signs in with e-Devlet by a form of its own (e-Nabız). */
+    private var via = 0
+    private var asked: (() -> Unit)? = null
+    /** The sign-in was opened for this page already. */
+    var askedSign = false
+    val at: String get() = if (m.web.hiddenOn) m.web.hidden.url.orEmpty() else ""
 
-    fun open(u: String, search: String? = null, follow: String? = null) {
+    fun open(u: String, search: String? = null, follow: String? = null, via: Boolean = false, name: String = "e-Devlet") {
+        asked = { open(u, search, follow, via, name) }
         url = u
+        this.via = if (via) 2 else 0
         this.search = search
         this.follow = follow
         tries = 0
         fresh = true
         rows = null
         state = ""
-        m.go("portal", "e-Devlet")
+        m.go("portal", name)
         m.web.hiddenOn = true
-        m.web.hidden.loadUrl(u)
+        m.web.load(m.web.hidden, u)
+        watch()
     }
 
-    fun reload() { if (url.isEmpty()) return; tries = 0; rows = null; state = ""; m.web.hidden.let { if (ownPage(it.url)) it.reload() else it.loadUrl(url) } }
+    /** Signed in now: what was asked for is opened from its start. The page still stands at the sign-in, so loading that again would lead nowhere. */
+    fun again() { asked?.invoke(); askedSign = true }
+
+    /** A page that never answers must not leave the user with an empty screen. */
+    private fun watch() { val at = ++round; main.postDelayed({ if (at == round && active && rows == null && m.web.shown.isEmpty()) state = "fail" }, 25_000) }
+    private var round = 0
+
+    fun failed() { if (active && rows == null) state = "fail" }
+
+    fun reload() { if (url.isEmpty()) return; tries = 0; rows = null; state = ""; m.web.hidden.let { if (ownPage(it.url) && "giris.turkiye.gov.tr" !in it.url.orEmpty()) it.reload() else { again(); return } }; watch() }
     fun canGoBack() = m.web.hiddenOn && m.web.hidden.canGoBack()
     fun goBack() { tries = 0; rows = null; state = ""; m.web.hidden.goBack() }
     /** The page was shown as it is and is closed again. */
     fun stopped() { if (!active) return; tries = 0; if (rows == null) state = "fail" else read(true) }
 
-    fun started() { nav++; if (active) { rows = null; state = "" } }
+    fun started() { nav++; if (active) { rows = null; state = ""; watch() } }
 
     fun finished(u: String) {
         if (!active) return
         val w = m.web.hidden
         if (fresh) { fresh = false; w.clearHistory() }
-        if ("giris.turkiye.gov.tr" in u || "/Giris" in u) {
+        if ("giris.turkiye.gov.tr" in u || ("turkiye.gov.tr" in u && "/Giris" in u)) {
             m.store.portal = ""
             search = null; follow = null
             rows = emptyList()
@@ -112,6 +140,11 @@ internal class TcPortal(private val m: TcModel) {
             return
         }
         val at = nav
+        if (via > 0 && "enabiz.gov.tr" in u) {
+            via--
+            w.evaluateJavascript(VIA_JS) { r -> if (r != "true" && at == nav) main.postDelayed({ if (at == nav) read(false) }, 1400) }
+            return
+        }
         val onPortal = "www.turkiye.gov.tr" in u
         val q = search
         val f = follow
@@ -143,14 +176,24 @@ internal class TcPortal(private val m: TcModel) {
         w.evaluateJavascript(EXT_JS) { r ->
             if (!active || at != nav) return@evaluateJavascript
             val a = runCatching { JSONArray(JSONTokener(r).nextValue().toString()) }.getOrNull() ?: JSONArray()
+            // a service of the portal that asks to sign in first says so on a page of its own
+            if ("www.turkiye.gov.tr" in w.url.orEmpty() && (0 until a.length()).any { a.optJSONArray(it)?.optString(1) == "Kimliğimi Şimdi Doğrula" }) { m.store.portal = ""; rows = emptyList(); state = "login"; return@evaluateJavascript }
             val links = (0 until a.length()).count { a.optJSONArray(it)?.optString(0) == "l" }
             // a page that still builds itself has no links yet
             if (links == 0 && tries++ < 5) { main.postDelayed({ if (at == nav) read(keep) }, 1200); return@evaluateJavascript }
             values.clear()
             for (i in 0 until a.length()) a.optJSONArray(i)?.let { o -> if (o.optString(0) in listOf("i", "s", "c")) values[o.optInt(2)] = o.optString(3) }
             val l = parseRows(a, m.store.name.lowercase(TR))
-            rows = l
-            state = if (l.isEmpty()) "fail" else ""
+            if ("turkiye.gov.tr" in w.url.orEmpty()) { rows = l; state = if (l.isEmpty()) "fail" else "" }
+            else w.evaluateJavascript(MENU_JS) { x ->
+                // the places of a site that is not the portal are in its menu
+                if (!active || at != nav) return@evaluateJavascript
+                val menu = runCatching { JSONArray(JSONTokener(x).nextValue().toString()) }.getOrNull() ?: JSONArray()
+                val t = (0 until menu.length()).mapNotNull { menu.optJSONArray(it) }.map { PRow.Press(it.optString(1), it.optInt(2), false) }
+                val all = if (t.isEmpty()) l else listOf(PRow.Tiles(t, true)) + l
+                rows = all
+                state = if (all.isEmpty()) "fail" else ""
+            }
             if (!keep) pageNo++
             m.title = clean(w.title)
             m.store.opened(w.title.orEmpty(), w.url.orEmpty())
