@@ -1018,57 +1018,54 @@ private fun MapsHubBody(back: () -> Unit) {
                 if (menu) Column(Modifier
                     // it takes no room of its own (the line chips below the search stay where they are) and is drawn over them
                     .layout { m, c -> val pl = m.measure(c); layout(pl.width, 0) { pl.place(0, 0) } }.zIndex(10f)
-                    .padding(top = 6.dp).align(Alignment.End).width(250.dp).clip(shape).background(Color(if (T.dark || amoled) 0xFF0B0B0C else 0xFFFFFFFF)).clickable(remember { MutableInteractionSource() }, null) {}.padding(vertical = 4.dp)) {
-                    @Composable fun Item(glyph: @Composable () -> Unit, n: String, on: Boolean = false, click: () -> Unit) =
-                        Row(Modifier.fillMaxWidth().clickable { menu = false; click() }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) { glyph() }
-                            Text(n, color = if (on) T.accent else ink, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
-                            if (on) PIcon("check", T.accent, 16.dp)
-                        }
-                    Item({ BusGlyph(size = 22.dp) }, tr("Lines and buses", "Hatlar ve otobüsler"), showBus) { showBus = !showBus }
-                    Item({ PharmGlyph(22.dp) }, tr("Pharmacies on duty", "Nöbetçi eczaneler"), showPharm) { showPharm = !showPharm; if (showPharm) { showBus = false; place = null; route = null } }
-                    Item({ MapGlyph("walk", ink, 22.dp) }, tr("Walk in 3D", "3D yürü"), walking) {
-                        walking = !walking
-                        if (walking) { follow = false; place = null; route = null; if (!threeD) { threeD = true; save() } }
-                    }
-                    // where I parked: kept on the phone; a second tap opens it as a place (with its route), a long hold forgets it
+                    .padding(top = 6.dp).align(Alignment.End).width(292.dp).clip(shape).background(Color(if (T.dark || amoled) 0xFF0B0B0C else 0xFFFFFFFF)).clickable(remember { MutableInteractionSource() }, null) {}.padding(vertical = 4.dp)) {
                     val park = sp.getString("park_at", "").orEmpty().split(',').mapNotNull { it.toDoubleOrNull() }.takeIf { it.size >= 2 }
-                    if (park == null) Item({ MapGlyph("parking", ink, 22.dp) }, tr("I parked here", "Buraya park ettim")) {
+                    fun parkHere() {
                         val at = me?.let { it.latitude to it.longitude } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
                         if (at != null) { sp.edit().putString("park_at", "${at.first},${at.second},${System.currentTimeMillis()}").apply(); saveMsg = tr("Parking spot kept", "Park yeri kaydedildi") }
-                    } else {
-                        val t = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(park.getOrNull(2)?.toLong() ?: 0L))
-                        Item({ MapGlyph("parking", T.accent, 22.dp) }, tr("Where I parked · $t", "Park yerim · $t")) {
-                            place = Place(tr("Where I parked", "Park yerim"), tr("Kept at $t", "$t'de kaydedildi"), park[0], park[1]); route = null; follow = false
-                            map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(park[0], park[1]), 17.0), 700)
-                        }
-                        val due = ParkReminder.at(ctx)
-                        if (due == null) {
-                            Item({ MapGlyph("clock", ink, 20.dp) }, tr("Remind me in 1 hour", "1 saat sonra hatırlat")) { ParkReminder.set(ctx, 55); saveMsg = tr("I'll remind you 5 min before the hour", "Saat dolmadan 5 dk önce hatırlatırım") }
-                            Item({ MapGlyph("clock", ink, 20.dp) }, tr("Remind me in 2 hours", "2 saat sonra hatırlat")) { ParkReminder.set(ctx, 115); saveMsg = tr("I'll remind you 5 min before the time", "Süre dolmadan 5 dk önce hatırlatırım") }
-                        } else {
-                            val dt = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(due))
-                            Item({ MapGlyph("clock", T.accent, 20.dp) }, tr("Reminder at $dt · cancel", "$dt hatırlatma · iptal")) { ParkReminder.cancel(ctx) }
-                        }
-                        Item({ PIcon("delete", ink, 20.dp) }, tr("Forget the parking spot", "Park yerini unut")) { sp.edit().remove("park_at").apply(); ParkReminder.cancel(ctx) }
                     }
-                    // how loud the navigation voice is
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PIcon("volume", ink, 22.dp)
-                        PSlider(navVol, { navVol = it; sp.edit().putFloat("nav_vol", it).apply() }, 0.05f..1f, modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                    // the kept parking spot has a row of its own: a tap goes there, the bell reminds, the bin forgets it
+                    if (park != null) {
+                        val t = java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(park.getOrNull(2)?.toLong() ?: 0L))
+                        var due by remember { mutableStateOf(ParkReminder.at(ctx)) }
+                        Row(Modifier.fillMaxWidth().clickable {
+                            menu = false; place = Place(tr("Where I parked", "Park yerim"), tr("Kept at $t", "$t'de kaydedildi"), park[0], park[1]); route = null; follow = false
+                            map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(park[0], park[1]), 17.0), 700)
+                        }.padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            MapGlyph("parking", T.accent, 22.dp)
+                            Text(t, color = ink, fontSize = 15.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                            val dt = due
+                            if (dt == null) listOf(1 to 55, 2 to 115).forEach { (h, m) ->
+                                Row(Modifier.clip(shape).clickable { ParkReminder.set(ctx, m); due = ParkReminder.at(ctx); saveMsg = tr("I'll remind you 5 min before the time", "Süre dolmadan 5 dk önce hatırlatırım") }.padding(horizontal = 7.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    MapGlyph("clock", ink, 16.dp); Text(tr("$h h", "$h sa"), color = ink, fontSize = 13.sp, modifier = Modifier.padding(start = 4.dp)) }
+                            } else Row(Modifier.clip(shape).clickable { ParkReminder.cancel(ctx); due = null }.padding(horizontal = 7.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                MapGlyph("clock", T.accent, 16.dp); Text(java.text.SimpleDateFormat("HH:mm", Locale.getDefault()).format(java.util.Date(dt)), color = T.accent, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp)); PIcon("close", ink, 12.dp)
+                            }
+                            Box(Modifier.size(38.dp).clip(shape).clickable { sp.edit().remove("park_at").apply(); ParkReminder.cancel(ctx); menu = false }, contentAlignment = Alignment.Center) { PIcon("delete", ink, 18.dp) }
+                        }
+                    }
+                    MenuTiles(ink, shape, listOfNotNull(
+                        MenuTile(tr("Lines", "Hatlar"), showBus, { BusGlyph(size = 24.dp) }) { menu = false; showBus = !showBus },
+                        MenuTile(tr("Pharmacies", "Eczaneler"), showPharm, { PharmGlyph(24.dp) }) { menu = false; showPharm = !showPharm; if (showPharm) { showBus = false; place = null; route = null } },
+                        MenuTile(tr("Cards", "Kartlar"), cardsOpen, { MapGlyph("card", ink, 23.dp) }) { menu = false; cardsOpen = !cardsOpen; if (cardsOpen) { place = null; route = null } },
+                        MenuTile(tr("Saved", "Kayıtlar"), false, { PIcon("star", Color(0xFFF2B705), 23.dp) }) { menu = false; panel = "layers"; reloadSaved() },
+                        MenuTile(tr("Walk", "Yürü"), walking, { MapGlyph("walk", ink, 23.dp) }) { menu = false; walking = !walking; if (walking) { follow = false; place = null; route = null; if (!threeD) { threeD = true; save() } } },
+                        if (park == null) MenuTile(tr("Parked", "Park"), false, { MapGlyph("parking", ink, 23.dp) }) { menu = false; parkHere() } else null,
+                        MenuTile(tr("Report", "Bildir"), reporting, { MapGlyph("cone", ink, 23.dp) }) { menu = false; reporting = !reporting },
+                        MenuTile(tr("Measure", "Ölç"), measuring, { MapGlyph("ruler", ink, 23.dp) }) { menu = false; measuring = !measuring; measure.clear(); if (measuring) { place = null; route = null } },
+                        MenuTile(tr("Buttons", "Düğmeler"), false, { PIcon("settings", ink, 23.dp) }) { menu = false; btnDialog = true },
+                    ))
+                    // the navigation's voice: how loud, and its language
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon("volume", ink, 20.dp)
+                        PSlider(navVol, { navVol = it; sp.edit().putFloat("nav_vol", it).apply() }, 0.05f..1f, modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
                             tts[0]?.speak(NavVoice.t("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol")
                         }
+                        Box(Modifier.size(40.dp).clip(shape).clickable {
+                            voiceLang = if (voiceLang == "tr") "en" else "tr"; NavVoice.set(ctx, voiceLang)
+                            tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) }
+                        }, contentAlignment = Alignment.Center) { Text(voiceLang.uppercase(), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
                     }
-                    Item({ PIcon("voice", ink, 20.dp) }, if (voiceLang == "tr") "Ses: Türkçe" else "Voice: English") {
-                        voiceLang = if (voiceLang == "tr") "en" else "tr"; NavVoice.set(ctx, voiceLang)
-                        tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) }
-                        saveMsg = if (voiceLang == "tr") "Ses: Türkçe" else "Voice: English"
-                    }
-                    Item({ MapGlyph("cone", ink, 20.dp) }, tr("Report on the road", "Yolda bildir"), reporting) { reporting = !reporting }
-                    Item({ MapGlyph("card", ink, 20.dp) }, tr("Transit cards", "Ulaşım kartları"), cardsOpen) { cardsOpen = !cardsOpen; if (cardsOpen) { place = null; route = null } }
-                    Item({ MapGlyph("ruler", ink, 20.dp) }, tr("Measure distance", "Mesafe ölç"), measuring) { measuring = !measuring; measure.clear(); if (measuring) { place = null; route = null; saveMsg = tr("Tap the map to add points", "Noktaları eklemek için haritaya dokun") } }
-                    Item({ PIcon("star", Color(0xFFF2B705), 20.dp) }, tr("Saved and offline", "Kaydedilenler ve çevrimdışı")) { panel = "layers"; reloadSaved() }
-                    Item({ PIcon("settings", ink, 20.dp) }, tr("Map buttons", "Harita düğmeleri")) { btnDialog = true }
                 }
                 // one row for a found place, a recent place or a starred place — tapping it opens the place
                 @Composable fun PlaceRow(p: Place, iconKey: String, tint: Color, go: Boolean = false, onRemove: (() -> Unit)? = null) =
@@ -1193,17 +1190,19 @@ private fun MapsHubBody(back: () -> Unit) {
                     tools = false
                     if (interiorAt != null) interiorAt = null else if (t != null) interiorAt = t
                 }) { PIcon("home", if (interiorAt != null) T.accent else ink, 20.dp) }
-                if ("ruler" !in hiddenBtns) Mini(measuring, { measuring = !measuring; measure.clear(); tools = false; if (measuring) { place = null; route = null } }) { MapGlyph("ruler", if (measuring) T.accent else ink, 20.dp) }
             }
-            Box(Modifier.align(Alignment.End).size(40.dp).clip(shape).background(if (tools) T.accent else glass).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
+            // the tools, the street and the lines in one slim strip (not clipped: the little person is dragged out of it)
+            Column(Modifier.background(glass, shape), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(46.dp).clip(shape).background(if (tools) T.accent else Color.Transparent).clickable { tools = !tools }, contentAlignment = Alignment.Center) {
                 if (tools) PIcon("close", com.umutk.pulse.onAccent(T.accent), 18.dp) else MapGlyph("stack", ink, 20.dp)
             }
             // the little person: picked up and dropped on a street it opens the street there; a tap opens it where the map is
-            if ("street" !in hiddenBtns) MapStreet.Person(glass, shape, ink, map, drop = { street = it }) {
+            if ("street" !in hiddenBtns) MapStreet.Person(Color.Transparent, shape, ink, map, drop = { street = it }) {
                 val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }; tools = false; if (t != null) street = t }
             // the lines and buses: their own button again, as before
-            if ("bus" !in hiddenBtns) Box(Modifier.size(46.dp).clip(shape).background(glass).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
+            if ("bus" !in hiddenBtns) Box(Modifier.size(46.dp).clip(shape).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
                 .clickable { showBus = !showBus; tools = false }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
+            }
             // north up: only while the map is turned
             if (bearing != 0f) Fab("compass", null, true) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
             Fab("myLocation", null, follow) {
@@ -1245,7 +1244,7 @@ private fun MapsHubBody(back: () -> Unit) {
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(vertical = 8.dp)) {
                 listOf(
                     Triple("layers", tr("Layers", "Katmanlar"), "layers"), Triple("rail", tr("Rail", "Raylı sistem"), "rail"), Triple("3d", "3D", "cube"),
-                    Triple("street", tr("Street view", "Sokak görünümü"), "street"), Triple("interior", tr("Inside a building", "Bina içi"), "home"), Triple("ruler", tr("Measure", "Mesafe ölç"), "ruler"), Triple("bus", tr("Lines and buses", "Hatlar ve otobüsler"), "bus"),
+                    Triple("street", tr("Street view", "Sokak görünümü"), "street"), Triple("interior", tr("Inside a building", "Bina içi"), "home"), Triple("bus", tr("Lines and buses", "Hatlar ve otobüsler"), "bus"),
                 ).forEach { (k, name, ic) ->
                     Row(Modifier.fillMaxWidth().clickable {
                         hiddenBtns = if (k in hiddenBtns) hiddenBtns - k else hiddenBtns + k
