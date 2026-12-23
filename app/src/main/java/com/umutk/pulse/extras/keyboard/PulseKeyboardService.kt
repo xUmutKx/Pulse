@@ -191,6 +191,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private var lastWasSpace = false
     private var punctTyped = false
     private var slotWords = arrayOf("", "", "")
+        // whichever source filled the bar, a blocked word never reaches it
+        set(v) { field = if (v.none { hidden(it) }) v else Array(v.size) { if (hidden(v[it])) "" else v[it] } }
+    /** [w] is blocked, or is two or more words of which one is. The word as typed stays (it is shown in quotes). */
+    private fun hidden(w: String) = w.isNotEmpty() && w != word.toString() && (w[0].isLetter() || w[0] == '@') && KeyboardDictionary.anyBanned(w)
     /** The words of the last full look-up past the three of the bar, and the word they were for. */
     @Volatile private var moreOut: List<String> = emptyList()
     @Volatile private var moreFor: String? = null
@@ -1435,6 +1439,15 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         kbRoot?.let { r -> val col = bg ?: android.graphics.Color.TRANSPARENT; if ((r.background as? SideStripes)?.color != col) r.background = SideStripes(col, r) { bottomBlack } }
         // the system's own strip under the keys (the navigation bar of the keyboard's window) takes the board's colour too, fully opaque: in AMOLED it is pure black,
         // not the grey scrim the system lays over a see-through bar
+        if (bg == null && KeyboardPrefs.floatNow && lastNavPaint != 0) runCatching {
+            // floating: nothing of the tall window is painted but the keyboard itself
+            lastNavPaint = 0
+            window.window?.let { w ->
+                @Suppress("DEPRECATION") w.navigationBarColor = android.graphics.Color.TRANSPARENT
+                if (android.os.Build.VERSION.SDK_INT >= 28) w.navigationBarDividerColor = android.graphics.Color.TRANSPARENT
+                if (android.os.Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false
+            }
+        }
         if (bg != null && bg != lastNavPaint) runCatching {
             lastNavPaint = bg
             val w = window.window ?: return@runCatching

@@ -195,9 +195,6 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
         // search the settings: the sections open and only the matching switches show
         if (home) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             PField(KbFind.q, { KbFind.q = it }, tr("Search settings", "Ayarlarda ara"), Modifier.weight(1f).padding(vertical = 6.dp))
-            if (KbFind.q.isNotEmpty()) Box(Modifier.size(44.dp).clickable { KbFind.q = "" }, contentAlignment = Alignment.Center) {
-                PIcon("close", T.sub, 18.dp)
-            }
         }
         // the features that matter most, all in one place: pick what you want (each one is also in its own section below)
         KbSection("tune", tr("Pick your features", "Özelliklerini seç")) {
@@ -315,8 +312,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 ColorEditor(tr("Letters", "Harfler"), KeyboardPrefs.cText) { KeyboardPrefs.cText = it; save() }
                 ColorEditor(tr("Accent", "Vurgu"), KeyboardPrefs.cAccent) { KeyboardPrefs.cAccent = it; save() }
                 ColorEditor(tr("Toolbar menu", "Araç çubuğu menüsü"), KeyboardPrefs.cMenu) { KeyboardPrefs.cMenu = it; save() }
-                Text("${tr("Corners", "Köşeler")}: ${KeyboardPrefs.cRadius}", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-                PSlider(KeyboardPrefs.cRadius / 24f, { KeyboardPrefs.cRadius = (it * 24).roundToInt() }, 0f..1f, onDone = { save() })
+                KbSlide("Corners", "Köşeler", "${KeyboardPrefs.cRadius}") { PSlider(KeyboardPrefs.cRadius / 24f, { KeyboardPrefs.cRadius = (it * 24).roundToInt() }, 0f..1f, onDone = { save() }) }
             }
             Spacer(Modifier.height(8.dp))
             PButton(tr("Reset theme", "Temayı sıfırla"), compact = true) { KeyboardPrefs.resetTheme(ctx) }
@@ -392,8 +388,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                 }
             }
             if (KeyboardPrefs.split) {
-                Text("${tr("Gap", "Boşluk")}: ${KeyboardPrefs.splitGap / 10f}", color = T.sub, fontSize = 12.sp)
-                PSlider((KeyboardPrefs.splitGap - 5) / 45f, { KeyboardPrefs.splitGap = 5 + (it * 45).roundToInt() }, 0f..1f, onDone = { save() })
+                KbSlide("Gap", "Boşluk", "${KeyboardPrefs.splitGap / 10f}") { PSlider((KeyboardPrefs.splitGap - 5) / 45f, { KeyboardPrefs.splitGap = 5 + (it * 45).roundToInt() }, 0f..1f, onDone = { save() }) }
             }
             Switch(tr("Direction keys", "Yön tuşları"), tr("Nine big keys: drag a key towards a character to type it", "Dokunun veya bir karaktere doğru kaydırın: dokuz büyük tuş"), KeyboardPrefs.dirLayout) { KeyboardPrefs.dirLayout = it; save() }
             Switch(tr("Extra button", "Ek tuş"), tr("A compact bottom row with a Shift key at the left", "Solda Shift tuşu olan, daha sıkışık alt satır"), KeyboardPrefs.bottomShift) { KeyboardPrefs.bottomShift = it; save() }
@@ -666,12 +661,9 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             OrientPreview(false, dark)
             Spacer(Modifier.height(8.dp))
             OrientPreview(true, dark)
-            Text("${tr("Height", "Yükseklik")}: ${KeyboardPrefs.landHeightPct}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            PSlider((KeyboardPrefs.landHeightPct - 70) / 180f, { KeyboardPrefs.landHeightPct = 70 + (it * 180).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Suggestion bar", "Öneri çubuğu")}: ${KeyboardPrefs.landBarPct}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            PSlider((KeyboardPrefs.landBarPct - 60) / 100f, { KeyboardPrefs.landBarPct = 60 + (it * 100).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Bottom space", "Alt boşluk")}: ${KeyboardPrefs.landBottomPad} dp", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.landBottomPad / 60f, { KeyboardPrefs.landBottomPad = (it * 60).roundToInt() }, 0f..1f, onDone = { save() })
+            KbSlide("Height", "Yükseklik", "${KeyboardPrefs.landHeightPct}%") { PSlider((KeyboardPrefs.landHeightPct - 70) / 180f, { KeyboardPrefs.landHeightPct = 70 + (it * 180).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Suggestion bar", "Öneri çubuğu", "${KeyboardPrefs.landBarPct}%") { PSlider((KeyboardPrefs.landBarPct - 60) / 100f, { KeyboardPrefs.landBarPct = 60 + (it * 100).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Bottom space", "Alt boşluk", "${KeyboardPrefs.landBottomPad} dp") { PSlider(KeyboardPrefs.landBottomPad / 60f, { KeyboardPrefs.landBottomPad = (it * 60).roundToInt() }, 0f..1f, onDone = { save() }) }
             Switch(tr("Ctrl and Alt beside the middle row", "Orta satırın yanında Ctrl ve Alt"), "", KeyboardPrefs.landMods) { KeyboardPrefs.landMods = it; save() }
             Switch(tr("Extra key row", "Ek tuş satırı"), tr("Esc, Tab, Ctrl, Alt, Win, arrows, F-keys", "Esc, Tab, Ctrl, Alt, Win, oklar, F tuşları"), KeyboardPrefs.landProRow) { KeyboardPrefs.landProRow = it; save() }
             Switch(tr("Number row", "Sayı satırı"), "", KeyboardPrefs.landNumberRow) { KeyboardPrefs.landNumberRow = it; save() }
@@ -687,37 +679,24 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
 
         // size
         KbSection("sizes", tr("Size", "Boyut")) {
-            Text("${tr("Height", "Yükseklik")}: ${KeyboardPrefs.heightPct}%", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.heightPct - 70) / 180f, { KeyboardPrefs.heightPct = 70 + (it * 180).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Suggestion bar", "Öneri çubuğu")}: ${KeyboardPrefs.barPct}%", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.barPct - 60) / 100f, { KeyboardPrefs.barPct = 60 + (it * 100).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Bottom space", "Alt boşluk")}: ${KeyboardPrefs.bottomPad} dp", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.bottomPad / 60f, { KeyboardPrefs.bottomPad = (it * 60).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Gamepad size", "Gamepad boyutu")}: ${KeyboardPrefs.padScale}%", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.padScale - 60) / 90f, { KeyboardPrefs.padScale = 60 + (it * 90).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Gamepad dead zone", "Gamepad ölü bölge")}: ${KeyboardPrefs.padDead}%", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.padDead - 5) / 45f, { KeyboardPrefs.padDead = 5 + (it * 45).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Gamepad sticks height", "Gamepad joystick yüksekliği")}: ${KeyboardPrefs.padLift}", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.padLift / 40f, { KeyboardPrefs.padLift = (it * 40).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Side space, portrait", "Yan boşluk, dikey")}: ${KeyboardPrefs.sidePad} dp", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.sidePad / 400f, { KeyboardPrefs.sidePad = (it * 400).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Side space, landscape", "Yan boşluk, yatay")}: ${KeyboardPrefs.landSidePad} dp", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.landSidePad / 200f, { KeyboardPrefs.landSidePad = (it * 200).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Camera cut-out room, landscape", "Kamera çentiği payı, yatay")}: ${KeyboardPrefs.landCutPct}%", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.landCutPct / 100f, { KeyboardPrefs.landCutPct = (it * 100).roundToInt() }, 0f..1f, onDone = { save() })
+            KbSlide("Height", "Yükseklik", "${KeyboardPrefs.heightPct}%") { PSlider((KeyboardPrefs.heightPct - 70) / 180f, { KeyboardPrefs.heightPct = 70 + (it * 180).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Suggestion bar", "Öneri çubuğu", "${KeyboardPrefs.barPct}%") { PSlider((KeyboardPrefs.barPct - 60) / 100f, { KeyboardPrefs.barPct = 60 + (it * 100).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Bottom space", "Alt boşluk", "${KeyboardPrefs.bottomPad} dp") { PSlider(KeyboardPrefs.bottomPad / 60f, { KeyboardPrefs.bottomPad = (it * 60).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Gamepad size", "Gamepad boyutu", "${KeyboardPrefs.padScale}%") { PSlider((KeyboardPrefs.padScale - 60) / 90f, { KeyboardPrefs.padScale = 60 + (it * 90).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Gamepad dead zone", "Gamepad ölü bölge", "${KeyboardPrefs.padDead}%") { PSlider((KeyboardPrefs.padDead - 5) / 45f, { KeyboardPrefs.padDead = 5 + (it * 45).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Gamepad sticks height", "Gamepad joystick yüksekliği", "${KeyboardPrefs.padLift}") { PSlider(KeyboardPrefs.padLift / 40f, { KeyboardPrefs.padLift = (it * 40).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Side space, portrait", "Yan boşluk, dikey", "${KeyboardPrefs.sidePad} dp") { PSlider(KeyboardPrefs.sidePad / 400f, { KeyboardPrefs.sidePad = (it * 400).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Side space, landscape", "Yan boşluk, yatay", "${KeyboardPrefs.landSidePad} dp") { PSlider(KeyboardPrefs.landSidePad / 200f, { KeyboardPrefs.landSidePad = (it * 200).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Camera cut-out room, landscape", "Kamera çentiği payı, yatay", "${KeyboardPrefs.landCutPct}%") { PSlider(KeyboardPrefs.landCutPct / 100f, { KeyboardPrefs.landCutPct = (it * 100).roundToInt() }, 0f..1f, onDone = { save() }) }
             Switch(tr("Compact layout", "Derli toplu düzen"), tr("Keys close together, the keyboard narrower and in the middle, like a tablet's own keyboard", "Tuşlar bitişik, klavye daha dar ve ortada (tabletin kendi klavyesi gibi)"), KeyboardPrefs.compact) { KeyboardPrefs.compact = it; save() }
             if (KeyboardPrefs.compact) {
-                Text("${tr("Keyboard width", "Klavye genişliği")}: ${KeyboardPrefs.compactPct}%", color = T.sub, fontSize = 12.sp)
-                PSlider((KeyboardPrefs.compactPct - 40) / 60f, { KeyboardPrefs.compactPct = 40 + (it * 60).roundToInt() }, 0f..1f, onDone = { save() })
+                KbSlide("Keyboard width", "Klavye genişliği", "${KeyboardPrefs.compactPct}%") { PSlider((KeyboardPrefs.compactPct - 40) / 60f, { KeyboardPrefs.compactPct = 40 + (it * 60).roundToInt() }, 0f..1f, onDone = { save() }) }
             }
             Switch(tr("Emoji page uses the full width", "Emoji sayfası tüm genişliği kullanır"), tr("The side space only narrows the keys; the emoji page, the symbols and text art fill the screen", "Yan boşluk yalnızca tuşları daraltır; emoji, sembol ve metin sanatı sayfası ekranı doldurur"), KeyboardPrefs.emojiFull) { KeyboardPrefs.emojiFull = it; save() }
             Switch(tr("Keys on the left, emoji on the right", "Tuşlar solda, emoji sağda"), tr("On a wide screen the emoji page and the keys sit side by side: off puts the emoji on the left, on puts them on the right", "Geniş ekranda emoji sayfası ve tuşlar yan yana durur: kapalıyken emoji solda, açıkken sağda olur"), KeyboardPrefs.emojiRight) { KeyboardPrefs.emojiRight = it; save() }
-            Text("${tr("Space between keys", "Tuşlar arası boşluk")}: ${KeyboardPrefs.keyGap} dp", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.keyGap / 8f, { KeyboardPrefs.keyGap = (it * 8).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("?123 key narrower", "?123 tuşu daha dar")}: ${KeyboardPrefs.modeShrink}%", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.modeShrink / 40f, { KeyboardPrefs.modeShrink = (it * 40).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Comma key narrower", "Virgül tuşu daha dar")}: ${KeyboardPrefs.commaShrink}%", color = T.sub, fontSize = 12.sp)
-            PSlider(KeyboardPrefs.commaShrink / 40f, { KeyboardPrefs.commaShrink = (it * 40).roundToInt() }, 0f..1f, onDone = { save() })
+            KbSlide("Space between keys", "Tuşlar arası boşluk", "${KeyboardPrefs.keyGap} dp") { PSlider(KeyboardPrefs.keyGap / 8f, { KeyboardPrefs.keyGap = (it * 8).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("?123 key narrower", "?123 tuşu daha dar", "${KeyboardPrefs.modeShrink}%") { PSlider(KeyboardPrefs.modeShrink / 40f, { KeyboardPrefs.modeShrink = (it * 40).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Comma key narrower", "Virgül tuşu daha dar", "${KeyboardPrefs.commaShrink}%") { PSlider(KeyboardPrefs.commaShrink / 40f, { KeyboardPrefs.commaShrink = (it * 40).roundToInt() }, 0f..1f, onDone = { save() }) }
             Text(tr("The space bar gets the room these keys leave.", "Space tuşu bu tuşların bıraktığı yeri alır."), color = T.sub, fontSize = 11.sp)
             Text(tr("One-handed layout", "Tek elle kullanım"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -793,14 +772,11 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Neural correction", "Sinir ağı düzeltmesi"), tr("Corrections are weighed by the sentence, on the phone", "Düzeltmeler cümleye göre tartılır, telefonda"), KeyboardPrefs.neural) { KeyboardPrefs.neural = it; save() }
             Text("${tr("Strength", "Güç")}: " + listOf(tr("Modest", "Ölçülü"), tr("Normal", "Normal"), tr("Aggressive", "Sert"), tr("Very aggressive", "Çok sert"))[KeyboardPrefs.autoLevel.coerceIn(0, 3)], color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             PSlider(KeyboardPrefs.autoLevel / 3f, { KeyboardPrefs.autoLevel = (it * 3).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Correct on its own from", "Kendiliğinden düzelt, benzerlik")}: ${KeyboardPrefs.autoRatio}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-            PSlider((KeyboardPrefs.autoRatio - 50) / 50f, { KeyboardPrefs.autoRatio = 50 + (it * 50).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Dictionary match", "Sözlük eşleşmesi")}: ${KeyboardPrefs.dictMatch}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-            PSlider((KeyboardPrefs.dictMatch - 50) / 50f, { KeyboardPrefs.dictMatch = 50 + (it * 50).roundToInt() }, 0f..1f, onDone = { save() })
+            KbSlide("Correct on its own from", "Kendiliğinden düzelt, benzerlik", "${KeyboardPrefs.autoRatio}%") { PSlider((KeyboardPrefs.autoRatio - 50) / 50f, { KeyboardPrefs.autoRatio = 50 + (it * 50).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Dictionary match", "Sözlük eşleşmesi", "${KeyboardPrefs.dictMatch}%") { PSlider((KeyboardPrefs.dictMatch - 50) / 50f, { KeyboardPrefs.dictMatch = 50 + (it * 50).roundToInt() }, 0f..1f, onDone = { save() }) }
             Switch(tr("Split words typed together", "Bitişik yazılan kelimeleri ayır"), tr("A missed space between two words is put in; a word with endings (baksana) stays whole", "İki kelime arasındaki unutulan boşluk eklenir; ekli kelime (baksana) bölünmez"), KeyboardPrefs.splitOn) { KeyboardPrefs.splitOn = it; save() }
             if (KeyboardPrefs.splitOn) {
-                Text("${tr("Shortest split part", "Ayrılan en kısa parça")}: ${KeyboardPrefs.splitMin} ${tr("letters", "harf")}", color = T.sub, fontSize = 12.sp)
-                PSlider((KeyboardPrefs.splitMin - 2) / 6f, { KeyboardPrefs.splitMin = 2 + (it * 6).roundToInt() }, 0f..1f, onDone = { save() })
+                KbSlide("Shortest split part", "Ayrılan en kısa parça", "${KeyboardPrefs.splitMin} ${tr("letters", "harf")}") { PSlider((KeyboardPrefs.splitMin - 2) / 6f, { KeyboardPrefs.splitMin = 2 + (it * 6).roundToInt() }, 0f..1f, onDone = { save() }) }
             }
             Switch(tr("Comma inside a word is a slip", "Kelime içindeki virgül hatadır"), tr("A comma typed straight before a letter is taken out and the word goes on", "Harften hemen önce yazılan virgül silinir, kelime devam eder"), KeyboardPrefs.commaSlip) { KeyboardPrefs.commaSlip = it; save() }
             Text(tr("Keep clipboard items for", "Pano öğeleri şu kadar saklansın"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
@@ -816,8 +792,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             }
             Switch(tr("Limit the number of clipboard items", "Pano öğe sayısını sınırla"), tr("Off: nothing is dropped for being too many. On: only this many unpinned items stay, the oldest go first", "Kapalı: çok diye hiçbir şey silinmez. Açık: sabitlenmemiş öğelerden yalnızca bu kadarı kalır, en eskiler gider"), KeyboardPrefs.clipLimitOn) { KeyboardPrefs.clipLimitOn = it; save() }
             if (KeyboardPrefs.clipLimitOn) {
-                Text("${tr("Items kept", "Saklanan öğe")}: ${KeyboardPrefs.clipLimit}", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
-                PSlider(((KeyboardPrefs.clipLimit - 100) / 19900f).coerceIn(0f, 1f), { KeyboardPrefs.clipLimit = (100 + (it * 199).roundToInt() * 100).coerceIn(100, 20000) }, 0f..1f, onDone = { save() })
+                KbSlide("Items kept", "Saklanan öğe", "${KeyboardPrefs.clipLimit}") { PSlider(((KeyboardPrefs.clipLimit - 100) / 19900f).coerceIn(0f, 1f), { KeyboardPrefs.clipLimit = (100 + (it * 199).roundToInt() * 100).coerceIn(100, 20000) }, 0f..1f, onDone = { save() }) }
             }
             Switch(tr("Password manager in the bar", "Parola yöneticisi çubukta"), tr("The system autofill suggestions show in the bar; off, they come as the system's own pop-up", "Sistem otomatik doldurma önerileri çubukta görünür; kapalıysa sistemin kendi açılır penceresi çıkar"), KeyboardPrefs.inlineAutofill) { KeyboardPrefs.inlineAutofill = it; save() }
             Switch(tr("Pin button in the bar", "Çubukta sabitleme tuşu"), tr("The copied item or photo in the bar gets a pin: pinned ones stay in the clipboard and in the bar", "Çubuktaki kopyalanan öğe ya da fotoğrafta sabitleme tuşu olur: sabitlenenler panoda ve çubukta kalır"), KeyboardPrefs.quickPinBtn) { KeyboardPrefs.quickPinBtn = it; save() }
@@ -827,14 +802,19 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             Switch(tr("Auto space", "Otomatik boşluk"), tr("A space after , ; : ! ?", "Virgül, noktalı virgül, iki nokta, ünlem ve sorudan sonra boşluk"), KeyboardPrefs.autoSpace) { KeyboardPrefs.autoSpace = it; save() }
             Switch(tr("Cursor control", "İmleç denetimi"), tr("Hold space and slide to move the cursor (sensitivity, dead zone)", "Boşluğa basılı tutup kaydırınca imleç gider (hassasiyet, ölü bölge)"), KeyboardPrefs.cursorControl) { KeyboardPrefs.cursorControl = it; save() }
             if (KeyboardPrefs.cursorControl) {
-                Text("${tr("Cursor sensitivity", "İmleç hassasiyeti")}: ${KeyboardPrefs.cursorSens}%", color = T.sub, fontSize = 12.sp)
-                PSlider((KeyboardPrefs.cursorSens - 50) / 150f, { KeyboardPrefs.cursorSens = 50 + (it * 150).roundToInt() }, 0f..1f, onDone = { save() })
+                KbSlide("Cursor sensitivity", "İmleç hassasiyeti", "${KeyboardPrefs.cursorSens}%") { PSlider((KeyboardPrefs.cursorSens - 50) / 150f, { KeyboardPrefs.cursorSens = 50 + (it * 150).roundToInt() }, 0f..1f, onDone = { save() }) }
             }
             // the dead zones, always in sight (they were hidden under Cursor control and could not be found)
-            Text("${tr("Space bar dead zone", "Boşluk tuşu ölü bölge")}: ${KeyboardPrefs.spaceDead} dp", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.spaceDead - 4) / 56f, { KeyboardPrefs.spaceDead = 4 + (it * 56).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Key swipe dead zone", "Tuş kaydırma ölü bölge")}: ${KeyboardPrefs.keyDead} dp", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.keyDead - 8) / 52f, { KeyboardPrefs.keyDead = 8 + (it * 52).roundToInt() }, 0f..1f, onDone = { save() })
+            KbSlide("Space bar dead zone", "Boşluk tuşu ölü bölge", "${KeyboardPrefs.spaceDead} dp") { PSlider((KeyboardPrefs.spaceDead - 4) / 56f, { KeyboardPrefs.spaceDead = 4 + (it * 56).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Key swipe dead zone", "Tuş kaydırma ölü bölge", "${KeyboardPrefs.keyDead} dp") { PSlider((KeyboardPrefs.keyDead - 8) / 52f, { KeyboardPrefs.keyDead = 8 + (it * 52).roundToInt() }, 0f..1f, onDone = { save() }) }
+            // how long a key is held before its long press, and the strip of the emoji key that belongs to the Ctrl under it
+            val sysHold = android.view.ViewConfiguration.getLongPressTimeout()
+            KbSlide("Long press time (key hold)", "Uzun basma süresi (tuşa basılı tutma)", "${if (KeyboardPrefs.holdMs == 0) sysHold else KeyboardPrefs.holdMs} ms") {
+                PSlider(((if (KeyboardPrefs.holdMs == 0) sysHold else KeyboardPrefs.holdMs) - 120) / 780f, { KeyboardPrefs.holdMs = (120 + (it * 780).roundToInt()) / 10 * 10 }, 0f..1f, onDone = { save() })
+            }
+            KbSlide("Emoji key: lower part is Ctrl", "Emoji tuşu: alt kısmı Ctrl", "${KeyboardPrefs.emojiCtrl}%") {
+                PSlider(KeyboardPrefs.emojiCtrl / 50f, { KeyboardPrefs.emojiCtrl = (it * 50).roundToInt() }, 0f..1f, onDone = { save() })
+            }
             Switch(tr("Quick delete", "Hızlı silme"), tr("Slide from the delete key to select and delete text", "Silme tuşundan kaydırarak seç ve sil"), KeyboardPrefs.quickDelete) { KeyboardPrefs.quickDelete = it; save() }
             Switch(tr("Emoji predictions", "Emoji tahminleri"), tr("Emoji on the suggestion bar", "Öneri çubuğunda emoji"), KeyboardPrefs.emojiPredictions) { KeyboardPrefs.emojiPredictions = it; save() }
             Switch(tr("Detect the language of a sentence", "Cümlenin dilini algıla"), tr("The words of the sentence decide: a single English word does not switch the keyboard", "Cümlenin kelimeleri belirler: tek bir İngilizce kelime klavyeyi değiştirmez"), KeyboardPrefs.autoLang) { KeyboardPrefs.autoLang = it; save() }
@@ -996,8 +976,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             }
             CapEditor(ctxPic) { save() }
             if (KeyboardPrefs.bgPath.isNotEmpty()) {
-                Text("${tr("Picture darkness", "Resim karartma")}: ${KeyboardPrefs.bgDim}%", color = T.sub, fontSize = 12.sp)
-                PSlider(KeyboardPrefs.bgDim / 100f, { KeyboardPrefs.bgDim = (it * 100).roundToInt() }, 0f..1f, onDone = { save() })
+                KbSlide("Picture darkness", "Resim karartma", "${KeyboardPrefs.bgDim}%") { PSlider(KeyboardPrefs.bgDim / 100f, { KeyboardPrefs.bgDim = (it * 100).roundToInt() }, 0f..1f, onDone = { save() }) }
             }
             // the free colour: any red, green and blue
             if (KeyboardPrefs.fxColor == 5) {
@@ -1008,8 +987,7 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
                     PSlider(v / 255f, { x -> KeyboardPrefs.fxCustom = (cc and (0xFF shl shift).inv()) or ((x * 255).roundToInt() shl shift) or (0xFF shl 24) }, 0f..1f, onDone = { save() })
                 }
             }
-            Text("${tr("Effect length", "Efekt süresi")}: ${KeyboardPrefs.fxSpeed}%", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.fxSpeed - 40) / 260f, { KeyboardPrefs.fxSpeed = 40 + (it * 260).roundToInt() }, 0f..1f, onDone = { save() })
+            KbSlide("Effect length", "Efekt süresi", "${KeyboardPrefs.fxSpeed}%") { PSlider((KeyboardPrefs.fxSpeed - 40) / 260f, { KeyboardPrefs.fxSpeed = 40 + (it * 260).roundToInt() }, 0f..1f, onDone = { save() }) }
             // the person's own touch sound (a short .ogg, .mp3 or .wav) and font for the key labels
             val pickSound = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { u ->
                 if (u != null) runCatching { ctx.contentResolver.openInputStream(u)!!.use { i -> java.io.File(ctx.filesDir, "kb_sound").outputStream().use { o -> i.copyTo(o) } }
@@ -1030,23 +1008,18 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
         KbSection("vibrate", tr("Feel", "His")) {
             Switch(tr("Vibrate on keypress", "Tuşta titreşim"), "", KeyboardPrefs.haptic) { KeyboardPrefs.haptic = it; save() }
             if (KeyboardPrefs.haptic) {
-                Text("${tr("Vibration strength", "Titreşim gücü")}: ${KeyboardPrefs.hapticMs}", color = T.sub, fontSize = 12.sp)
-                PSlider((KeyboardPrefs.hapticMs - 1) / 39f, { KeyboardPrefs.hapticMs = 1 + (it * 39).roundToInt() }, 0f..1f, onDone = { save() })
+                KbSlide("Vibration strength", "Titreşim gücü", "${KeyboardPrefs.hapticMs}") { PSlider((KeyboardPrefs.hapticMs - 1) / 39f, { KeyboardPrefs.hapticMs = 1 + (it * 39).roundToInt() }, 0f..1f, onDone = { save() }) }
                 VibeTestButton()
             }
-            Text("${tr("Brightness", "Parlaklık")}: ${KeyboardPrefs.bright}%", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
-            PSlider((KeyboardPrefs.bright - 5) / 95f, { KeyboardPrefs.bright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Brightness of the space row and extra keys", "Boşluk satırı ve ek tuşların parlaklığı")}: ${KeyboardPrefs.bottomBright}%", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.bottomBright - 5) / 95f, { KeyboardPrefs.bottomBright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() })
-            Text("${tr("Brightness of the top bar", "Üst çubuğun parlaklığı")}: ${KeyboardPrefs.topBright}%", color = T.sub, fontSize = 12.sp)
-            PSlider((KeyboardPrefs.topBright - 5) / 95f, { KeyboardPrefs.topBright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() })
+            KbSlide("Brightness", "Parlaklık", "${KeyboardPrefs.bright}%") { PSlider((KeyboardPrefs.bright - 5) / 95f, { KeyboardPrefs.bright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Brightness of the space row and extra keys", "Boşluk satırı ve ek tuşların parlaklığı", "${KeyboardPrefs.bottomBright}%") { PSlider((KeyboardPrefs.bottomBright - 5) / 95f, { KeyboardPrefs.bottomBright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() }) }
+            KbSlide("Brightness of the top bar", "Üst çubuğun parlaklığı", "${KeyboardPrefs.topBright}%") { PSlider((KeyboardPrefs.topBright - 5) / 95f, { KeyboardPrefs.topBright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() }) }
             Text(tr("Moving colour light", "Hareketli renk ışığı"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0 to tr("Off", "Kapalı"), 1 to tr("Around the keyboard", "Klavyenin çevresi"), 2 to tr("Around every key", "Her tuşun çevresi"), 3 to tr("Chasing light", "Dönen ışık")).forEach { (v, n) -> PChip(KeyboardPrefs.rgb == v, n) { KeyboardPrefs.rgb = v; save() } }
             }
             if (KeyboardPrefs.rgb > 0) {
-                Text("${tr("Speed of the colour light", "Renk ışığının hızı")}: ${KeyboardPrefs.rgbSpeed}%", color = T.sub, fontSize = 12.sp)
-                PSlider((KeyboardPrefs.rgbSpeed - 25) / 275f, { KeyboardPrefs.rgbSpeed = 25 + (it * 275).roundToInt() }, 0f..1f, onDone = { save() })
+                KbSlide("Speed of the colour light", "Renk ışığının hızı", "${KeyboardPrefs.rgbSpeed}%") { PSlider((KeyboardPrefs.rgbSpeed - 25) / 275f, { KeyboardPrefs.rgbSpeed = 25 + (it * 275).roundToInt() }, 0f..1f, onDone = { save() }) }
             }
             Switch(tr("Sound on keypress", "Tuşta ses"), "", KeyboardPrefs.sound) { KeyboardPrefs.sound = it; save() }
         }
@@ -1410,7 +1383,7 @@ private fun KbSection(icon: String, title: String, content: @Composable androidx
             androidx.compose.runtime.CompositionLocalProvider(LocalKbSearchHits provides hits) {
                 Box(Modifier.size(0.dp).clipToBounds()) { Column(Modifier.requiredWidth(360.dp)) { content() } }
             }
-            val titleHit = title.contains(q, true)
+            val titleHit = found(title, q)
             if (titleHit || hits.isNotEmpty()) PCard(Modifier.padding(vertical = 5.dp)) {
                 Row(Modifier.fillMaxWidth().clickable { KbFind.q = ""; KbPage.cur = title }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon(icon, T.accent, 22.dp)
@@ -1418,6 +1391,11 @@ private fun KbSection(icon: String, title: String, content: @Composable androidx
                     PIcon("chevron", T.sub, 18.dp, Modifier.graphicsLayer { rotationZ = -90f })
                 }
                 hits.distinctBy { it.title }.forEach { h ->
+                    if (h.row != null) {
+                        Text("${h.title}: ${h.sub}", color = T.text, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
+                        h.row.invoke()
+                        return@forEach
+                    }
                     var v by remember(h.title) { mutableStateOf(h.on) }
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f).padding(end = 8.dp)) {
@@ -1468,7 +1446,20 @@ private fun GlideTypingGuide() {
 private val LocalKbSectionHit = androidx.compose.runtime.compositionLocalOf { false }
 
 /** A switch whose title matches the settings search, collected while its section is composed out of sight. */
-private class KbSearchHit(val title: String, val sub: String, val on: Boolean, val onChange: (Boolean) -> Unit)
+private class KbSearchHit(val title: String, val sub: String, val on: Boolean, val row: (@Composable () -> Unit)? = null, val onChange: (Boolean) -> Unit = {})
+/** Letters without their marks, spaces and case: "deadzone" finds "Dead zone", "olu bolge" finds "Ölü bölge". */
+private fun plain(s: String) = buildString { s.lowercase(java.util.Locale.ROOT).forEach { c -> when (c) { ' ', '-', '\u0307' -> {}; 'ı' -> append('i'); 'ö' -> append('o'); 'ü' -> append('u'); 'ş' -> append('s'); 'ç' -> append('c'); 'ğ' -> append('g'); else -> append(c) } } }
+private fun found(text: String, q: String) = plain(text).contains(plain(q))
+
+/** A named slider with its value; the settings search finds it by its English or its Turkish name and shows the slider itself. */
+@Composable
+private fun KbSlide(en: String, trk: String, value: String, slider: @Composable () -> Unit) {
+    val q = KbFind.q.trim()
+    val name = tr(en, trk)
+    LocalKbSearchHits.current?.let { hits -> if (q.isNotEmpty() && (found(en, q) || found(trk, q)) && hits.none { it.title == name }) hits += KbSearchHit(name, value, false, row = slider); return }
+    Text("$name: $value", color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+    slider()
+}
 private val LocalKbSearchHits = androidx.compose.runtime.compositionLocalOf<ArrayList<KbSearchHit>?> { null }
 
 @Composable
@@ -1513,7 +1504,7 @@ private fun Title(text: String) {
 private fun Switch(title: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
     val q = KbFind.q.trim()
     // while searching, a switch only reports itself when its own title matches (the section shows the matches); nothing is drawn here
-    LocalKbSearchHits.current?.let { hits -> if (q.isNotEmpty() && (title.contains(q, true) || sub.contains(q, true)) && hits.none { it.title == title }) hits += KbSearchHit(title, sub, on, onChange); return }
+    LocalKbSearchHits.current?.let { hits -> if (q.isNotEmpty() && (found(title, q) || found(sub, q)) && hits.none { it.title == title }) hits += KbSearchHit(title, sub, on, onChange = onChange); return }
     if (q.isNotEmpty() && !title.contains(q, true)) return
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(end = 8.dp)) {

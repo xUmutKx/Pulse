@@ -43,9 +43,17 @@ class KbState {
     var gifSearch by mutableStateOf(false)
     var lang by mutableStateOf("en")
     /** Left, middle and right slot of the bar; the middle one is what the space key puts in. */
-    var slots by mutableStateOf(listOf("", "", ""))
+    private var slotsNow by mutableStateOf(listOf("", "", ""))
+    /** A blocked word never reaches the bar, whichever source offered it (the word as typed is in quotes and stays; a mark at the start is a clip, a file or a code). */
+    var slots: List<String>
+        get() = slotsNow
+        set(v) { slotsNow = if (v.none { shut(it) }) v else v.map { if (shut(it)) "" else it } }
+    private fun shut(w: String) = w.isNotEmpty() && (w[0].isLetter() || w[0] == '@') && KeyboardDictionary.anyBanned(w)
     /** Words past the three of the bar, shown where the bar is wide (landscape, tablets). */
-    var more by mutableStateOf(emptyList<String>())
+    private var moreNow by mutableStateOf(emptyList<String>())
+    var more: List<String>
+        get() = moreNow
+        set(v) { moreNow = v.filterNot { shut(it) } }
     // the translation bar: it takes the top bar, translates what is typed from one language to the other
     var trans by mutableStateOf(false)
     // the category open on the emoji page (0 recent, 1..9 the groups, 10 kaomoji, 11 symbols)

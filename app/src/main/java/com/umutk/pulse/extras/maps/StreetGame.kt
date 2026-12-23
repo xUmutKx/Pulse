@@ -86,7 +86,7 @@ object StreetGame {
         DisposableEffect(g) { onDispose { g.close() } }
         // the weather there now, and the real buses of the lines that stop near by
         LaunchedEffect(g) { while (true) { runCatching { MapSky.at(at.first, at.second) }.getOrNull()?.let { n -> g.air = SWeather.of(n) }; delay(600_000) } }
-        LaunchedEffect(g) { withContext(Dispatchers.IO) { runCatching { SHills.of(File(app.cacheDir, "maps"), at.first, at.second) }.getOrNull()?.let { g.hills = it } } }
+        LaunchedEffect(g) { withContext(Dispatchers.IO) { runCatching { SRidge.of(File(app.cacheDir, "maps"), at.first, at.second) }.getOrNull()?.let { g.hills = it } } }
         // the real aeroplanes over the place, only while the game is before one's eyes
         LaunchedEffect(g) { while (true) { if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { delay(3_000); continue }; withContext(Dispatchers.IO) { StreetPlanes.fetch(at.first, at.second) }?.let { g.fliers.got(it) }; delay(StreetPlanes.WAIT) } }
         LaunchedEffect(g) { if (!Tekulas.inArea(at.first, at.second)) return@LaunchedEffect

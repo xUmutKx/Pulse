@@ -1110,19 +1110,23 @@ object KeyboardDictionary {
     private val banned: MutableSet<String> = ConcurrentHashMap.newKeySet()
     /** The key a blocked word is kept under: lower case without the dot a capital İ leaves behind ("İyi" blocked as "i̇yi̇" never matched "iyi"). */
     private fun bk(w: String) = w.lowRoot()
-    fun isBanned(w: String) = bk(w) in banned
+    /** With a capital I the word has two readings (Işık is ışık in Turkish, ink in English): both are kept, so the block holds however the word is written. */
+    private fun bk2(w: String): String? = if ('I' in w) w.lowercase(Locale("tr")).replace("\u0307", "") else null
+    fun isBanned(w: String) = banned.isNotEmpty() && (bk(w) in banned || bk2(w)?.let { it in banned } == true)
+    /** [w] is blocked, or it is a few words written together of which one is. */
+    fun anyBanned(w: String): Boolean = isBanned(w) || (' ' in w && w.length < 60 && w.split(' ').any { it.length > 1 && isBanned(it.trim(',', '.', '!', '?')) })
     /** The blocked suggestions, for the list in the settings. */
     fun bannedList(c: Context): List<String> { if (!userLoaded) loadUser(c); return banned.sorted() }
     /** Brings a blocked suggestion back. */
     fun unban(c: Context, w: String) {
         if (!userLoaded) loadUser(c)
-        banned -= bk(w); banned -= w.lowRoot()
+        banned -= bk(w); bk2(w)?.let { banned -= it }
         runCatching { File(c.filesDir, "kbd_banned.txt").writeText(banned.joinToString("\n")) }
     }
     fun ban(c: Context, w: String) {
         if (!userLoaded) loadUser(c)
         val k = bk(w)
-        banned += k
+        banned += k; bk2(w)?.let { banned += it; user.remove(it) }
         // a blocked word is a slip: it leaves the learned words (else it would count as a word and never be corrected) and teaches which keys the finger slipped to
         user.remove(k); dirty = 1; saveUser(c)
         runCatching { File(c.filesDir, "kbd_banned.txt").writeText(banned.joinToString("\n")) }

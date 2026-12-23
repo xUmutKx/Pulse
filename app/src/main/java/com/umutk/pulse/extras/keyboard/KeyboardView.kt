@@ -257,7 +257,10 @@ fun KeyboardView(st: KbState, act: KbActions, themeId: String = KeyboardPrefs.th
     remember(st.dark) { KeyboardThemes.loadSystem(sysCtx); st.dark }   // the phone's colours for the "System colours" tone
     val th = KeyboardThemes.of(themeId, st.dark).tuned()
     // the window's side room (the camera's cut-out sideways) is the board's colour; the iOS panel is see-through, so it stays clear there
-    if (act is PulseKeyboardService) androidx.compose.runtime.SideEffect { act.paintRoot(if (th.ios) null else th.bg.toArgb()) }
+    if (act is PulseKeyboardService) androidx.compose.runtime.SideEffect { act.paintRoot(if (th.ios || KeyboardPrefs.floatNow) null else th.bg.toArgb()) }
+    // the window follows the floating mode at once, whoever switched it (the menu, the tile, Circle to Search)
+    val floatWas = remember { booleanArrayOf(false) }
+    if (act is PulseKeyboardService) LaunchedEffect(KeyboardPrefs.floatNow) { if (floatWas[0] != KeyboardPrefs.floatNow) { floatWas[0] = KeyboardPrefs.floatNow; act.floatChanged() } }
     val hue: androidx.compose.runtime.State<Float>? = if (KeyboardPrefs.rgbNow > 0) androidx.compose.animation.core.rememberInfiniteTransition(label = "rgb").animateFloat(0f, 360f, androidx.compose.animation.core.infiniteRepeatable(tween((14000 * 100 / KeyboardPrefs.rgbSpeed.coerceIn(25, 300)), easing = androidx.compose.animation.core.LinearEasing)), label = "hue") else null
     // the person's own font for the labels (Settings > Keyboard > Look), when one was picked
     val ctx0 = androidx.compose.ui.platform.LocalContext.current
@@ -1357,8 +1360,9 @@ private fun KeysPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
         } else BoxWithConstraints(Modifier.fillMaxWidth()) {
             // the arrows are left out: the bottom extra row already has them by default, and the same four icons twice just crowded the bar
             val ids = listOf("fn", "shiftm", "home", "end", "pgup", "pgdn", "esc", "tab", "selectAll", "copy", "paste")
-            val w = maxWidth / 10
             val defs = ids.mapNotNull { ExtraKeys.byId(it) }
+            // every key in sight where they still fit a finger; else the bar scrolls
+            val w = if (defs.size * 26 <= maxWidth.value) maxWidth / defs.size else maxWidth / 10
             if (LocalOverlayKb.current) {
                 Row(Modifier.fillMaxWidth()) {
                     defs.forEach { d ->
@@ -1540,7 +1544,8 @@ private fun ExtraRow(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.co
                     }
                 }
             } else {
-                val w = if (defs.size * 42 <= maxWidth.value) maxWidth / defs.size else 46.dp
+                // (the floating keyboard is narrow: its keys get narrower with it, so the last one is never cut)
+                val w = if (defs.size * (if (KeyboardPrefs.floatNow) 24 else 32) <= maxWidth.value) maxWidth / defs.size else 46.dp
                 Row(Modifier.horizontalScroll(rememberScrollState())) {
                     defs.forEach { d ->
                         val level = when (d.id) { "ctrl" -> st.ctrl; "alt" -> st.alt; "win" -> st.win; "shiftm" -> st.shiftMod; else -> 0 }
@@ -1693,7 +1698,10 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
     var down by remember { mutableStateOf(false) }
     val actNow by rememberUpdatedState(act)
     val kNow by rememberUpdatedState(k)
-    val longMs = LocalViewConfiguration.current.longPressTimeoutMillis
+    val longMs = KeyboardPrefs.holdMs.toLong().takeIf { it > 0L } ?: LocalViewConfiguration.current.longPressTimeoutMillis
+    val longNow by rememberUpdatedState(longMs)
+    // the lowest strip of the emoji key belongs to the Ctrl of the row under it, while that row is there
+    val ctrlStrip by rememberUpdatedState(if (k.kind == KeyKind.EMOJI && KeyboardPrefs.proBottom && KeyboardPrefs.proRowAt(kbLand()) && !KeyboardPrefs.ringPad && "ctrl" in KeyboardPrefs.proKeys.split(',')) KeyboardPrefs.emojiCtrl / 100f else 0f)
     LaunchedEffect(k.kind) { down = false }
     val isLetter = k.kind == KeyKind.CHAR && k.label.length == 1 && k.label[0].isLetter()
     val isLetterNow by rememberUpdatedState(isLetter)
@@ -1763,7 +1771,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     if (big && KeyboardPrefs.keyPopups) st.preview = KbPreview(rect, hitTo ?: key.label)
                     // a key whose hold does something (the comma's voice, the key beside ?123, the pad's 1-2-3): its bubble names what holding it will do
                     // it lights up once the finger slides up into it: a release there runs the hold at once, without waiting for the hold time
-                    val holdId = holdIdOf(key, st)
+                    val holdId = if (ctrlStrip > 0f && d.position.y > size.height * (1f - ctrlStrip)) null else holdIdOf(key, st)
                     val holdLabel = holdId?.let { cornerName(it) }
                     if (holdLabel != null) st.preview = KbPreview(rect, key.label, listOf(holdLabel), -1)
                     var armed = false
@@ -1786,7 +1794,8 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                     var curX = d.position.x
                     var curY = d.position.y
                     // the long press and the repeats fall due at a fixed time: the finger's small moves must not push them back
-                    var due = android.os.SystemClock.uptimeMillis() + longMs
+                    var due = android.os.SystemClock.uptimeMillis() + longNow
+                    val asCtrl = ctrlStrip > 0f && d.position.y > size.height * (1f - ctrlStrip)
                     // the number pad's 7, 8 and 9 move the cursor: 7 slid left goes left, 9 slid right goes right, 8 slid up or down goes up or down
                     // only when the text has a line there (otherwise the slide types 8); held out there it repeats
                     var arrowCode = 0
@@ -1827,7 +1836,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                 KeyKind.SHIFT -> { long = true; due = Long.MAX_VALUE / 2 }
                                 // the comma, the period and the key beside ?123 run the action chosen for them in Settings; "none" leaves the key's own pop-up characters
                                 KeyKind.COMMA, KeyKind.PERIOD, KeyKind.MENU, KeyKind.EMOJI, KeyKind.LANG -> {
-                                    val h = holdOf(key.kind)
+                                    val h = if (asCtrl) "none" else holdOf(key.kind)
                                     if (h != "none") { long = true; held = true; st.preview = null; a.feedback(); runHold(a, h) }
                                     else if (!glide && key.alts.isNotEmpty() && big) { long = true; sel = 0; altOpenX = curRoot.x; st.preview = KbPreview(rect, key.label, key.alts, 0); a.feedback() }
                                     due = Long.MAX_VALUE / 2
@@ -1940,7 +1949,7 @@ private fun RowScope.Key(th: KbTheme, st: KbState, act: KbActions, k: KbKey, key
                                     KeyKind.ENTER -> a.enter()
                                     KeyKind.MODE -> a.page(if (st.page == 0) 1 else 0)
                                     KeyKind.SYMBOLS2 -> a.page(if (st.page >= 3) 1 else st.page + 1)
-                                    KeyKind.EMOJI -> a.emojiPanel()
+                                    KeyKind.EMOJI -> if (asCtrl) a.extraKey("ctrl") else a.emojiPanel()
                                     KeyKind.MENU -> a.menu("menu")
                                     KeyKind.LANG -> a.lang()
                                     else -> {}
@@ -2711,7 +2720,7 @@ private fun MenuPanel(th: KbTheme, st: KbState, act: KbActions, keyH: androidx.c
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
                         Icon(m.icon, null, tint = if (m.on) th.sub else th.text, modifier = Modifier.size(24.dp))
-                        Text(m.label, color = th.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
+                        Text(m.label, color = th.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 4.dp, start = 2.dp, end = 2.dp))
                     }
                 }
             }
