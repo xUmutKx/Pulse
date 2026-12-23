@@ -79,3 +79,4 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
 - Tekirdağ_Kart-6.10.0 — ulaşım kartı
 - Minecraft eklenti/zip'ler (Better With Backpacks, Caves&Cliffs, Extra Dyables, Old Default, floweringleaves, tlotd) — VoxelCraft içerik
 - lost-path_3.html, m2-res_1080p.mp4, 1001524866.mp4 — oyun/medya; crash-log.txt — hata
+- Sokak oyunu: gün ışığı ve pozlama, kirli/eskimiş cepheler, cumbalı eski mahalle evleri, çeşitli çatılar, yalı renkleri, ağaç çeşitliliği, eski oyun görünümü; yakında büyük köprü olmayan yerlerde yolların kaybolması düzeldi (derlenmedi)

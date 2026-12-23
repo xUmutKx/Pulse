@@ -72,7 +72,7 @@ float seam(float x,float w,float e){ return (1.0-smoothstep(w,w+e,x))*min(1.0,w*
 vec4 leafAt(vec2 q,float s){ vec2 i=floor(q); vec2 f=fract(q)-0.5; float r=h1(i+s); f+=0.22*vec2(r-0.5,h1(i+s+5.0)-0.5); float a=r*6.283; f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); return vec4(abs(f.y)*1.15+f.x*f.x*0.95-0.24-0.07*r,h1(i+3.0+s),h1(i+11.0+s),f.y); }
 float unpack(vec4 c){ return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)); }
 // what the years do to a painted wall: clouds in the paint, streaks the rain drew, damp at the foot; p in metres along and up, hz over the ground
-vec3 aged(vec3 c,vec2 p,float hz){ vec4 m=nz(p*0.047); c*=0.80+0.38*m.r; c=mix(c,c*vec3(0.82,0.77,0.69),0.30*smoothstep(0.50,0.78,nz(vec2(p.x*0.21,p.y*0.021)).g)); if(uFine>0.5) c*=0.93+0.14*dt(p*0.55).r; return mix(c,c*vec3(0.64,0.61,0.56),0.55*smoothstep(0.45+1.1*m.g,0.0,hz)); }
+vec3 aged(vec3 c,vec2 p,float hz){ vec4 m=nz(p*0.047); c*=0.80+0.38*m.r; if(uFine>0.5){ c=mix(c,c*vec3(0.82,0.77,0.69),0.30*smoothstep(0.50,0.78,nz(vec2(p.x*0.21,p.y*0.021)).g)); c*=0.93+0.14*dt(p*0.55).r; } return mix(c,c*vec3(0.64,0.61,0.56),0.55*smoothstep(0.45+1.1*m.g,0.0,hz)); }
 float hit(vec2 p,float z){ return step(z,unpack(texture2D(uMap,p))); }
 float four(vec2 p,float z){ float n=uFine>0.5?2048.0:1024.0; float t=1.0/n; vec2 q=p*n-0.5; vec2 f=fract(q); p=(floor(q)+0.5)*t; return mix(mix(hit(p,z),hit(p+vec2(t,0.0),z),f.x),mix(hit(p+vec2(0.0,t),z),hit(p+vec2(t,t),z),f.x),f.y); }
 float sun(){ float cl=1.0; if(uDrift.z>0.0) cl=1.0-uDrift.z*smoothstep(uDrift.w,uDrift.w+0.22,nz(vP.xy*0.00045-uDrift.xy*4.0).r); if(uShade<0.01) return cl; vec3 q=vL.xyz*0.5+0.5; vec2 e=abs(vL.xy); if(max(e.x,e.y)>0.98||q.z>0.999) return cl; float z=q.z-0.0010; float s;
@@ -303,7 +303,7 @@ void main(){
   float hz=max(0.0,vP.z-vG); float op=1.0-(1.0-texture2D(uGlow,(vP.xy+N.xy*1.2-uGlowAt.xy)*uGlowAt.z+0.5).a)*exp(-hz*0.075); if(k>105.5&&k<110.5) op=1.0;
   vec3 amb=uAmb*(0.30+0.70*op)*(0.66+0.34*N.z)*(1.0+0.30*dot(N.xy,uSun.xy)); amb*=0.72+0.28*clamp(hz*0.9,0.0,1.0)+0.28*flat1*step(hz,0.3);
   amb+=uSunC*max(uSun.z,0.05)*(vec3(0.100,0.088,0.070)*(0.62-0.38*N.z)*exp(-hz*0.05)*(0.45+0.55*op)+vec3(0.050,0.044,0.036)*(1.0-op)); if(uFine<0.5) amb*=1.04;
-  vec3 li=amb+uSunC*s; if(k==15.0||k==29.0||k==62.0||k==63.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.60*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.30*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
+  vec3 li=amb+uSunC*s; if(k==15.0||k==29.0||k==62.0||k==63.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.42*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.30*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
   if(uNight>0.02){ vec3 gm=texture2D(uGlow,(vP.xy+N.xy*0.8-uGlowAt.xy)*uGlowAt.z+0.5).rgb; li+=uDeck*uNight*vec3(1.0,0.85,0.62)*(0.55+0.45*max(N.z,0.0)); li+=gm*gm*3.6*uNight*exp(-hz*hz*0.018)*(0.62+0.38*max(N.z,0.0)); li+=vec3(0.135,0.118,0.108)*uNight*exp(-hz*0.03); }
   // paint and plaster are told as they look; earth, stone, asphalt and leaves by the light they give back
   bool raw=k>9.5&&k<13.5||k==15.0||k==22.0||k>27.5&&k<29.5||k>59.5&&k<63.5||k>79.5&&k<84.5||k==88.0; vec3 al=raw?c*(0.27+0.56*c):c*(0.08+0.86*c);
@@ -390,7 +390,7 @@ void main(){
   float a=dot(texture2D(uTex,vU+vec2(-1.0,-1.0)*uPx).rgb,l); float b=dot(texture2D(uTex,vU+vec2(1.0,-1.0)*uPx).rgb,l); float c=dot(texture2D(uTex,vU+vec2(-1.0,1.0)*uPx).rgb,l); float d=dot(texture2D(uTex,vU+vec2(1.0,1.0)*uPx).rgb,l); float e=dot(m,l);
   float lo=min(e,min(min(a,b),min(c,d))); float hi=max(e,max(max(a,b),max(c,d)));
   if(hi-lo>0.06){ vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float q=1.0/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03,0.008)); r=clamp(r*q,-6.0,6.0)*uPx; vec3 s=0.5*(texture2D(uTex,vU-r*0.1667).rgb+texture2D(uTex,vU+r*0.1667).rgb); vec3 t=s*0.5+0.25*(texture2D(uTex,vU-r*0.5).rgb+texture2D(uTex,vU+r*0.5).rgb); float y=dot(t,l); m=(y<lo||y>hi)?s:t; }
-  if(uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*s*0.066*uSunAt.z; }
+  if(uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*min(s,4.0)*0.036*uSunAt.z; }
   // what is bright glows a little into what is beside it
   vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105);
   float g=dot(m,l); m=clamp(mix(vec3(g),m,1.13),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.10); m*=mix(vec3(0.985,1.0,1.02),vec3(1.012,1.002,0.982),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*0.34; gl_FragColor=vec4(m*uFade,1.0); }"""
