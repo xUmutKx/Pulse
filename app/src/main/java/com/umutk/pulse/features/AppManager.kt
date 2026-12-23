@@ -1,5 +1,6 @@
 package com.umutk.pulse.features
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import com.umutk.pulse.WinAlert
@@ -239,8 +240,8 @@ private fun comparatorFor(sort: AmSort): Comparator<AmRow> = when (sort) {
 }
 
 // survives leaving for the detail page; filter and sort also persist in prefs "p" (query never does)
-/** The Apps page's search text: emptied when another page of Pulse is opened and when Pulse starts anew. */
-object AppsSearch { fun clear() { AmKept.query = "" } }
+/** The Apps page's search, filters and place: they stay while an app is opened or removed, and are emptied when another page of Pulse is opened or Pulse starts anew. */
+object AppsSearch { fun clear() { AmKept.leave() } }
 
 private object AmKept {
     var rows: List<AmRow>? = null
@@ -253,11 +254,15 @@ private object AmKept {
     var showDisabled = true
     var hidePulse = false
     private var loaded = false
+    var index = 0
+    var offset = 0
 
     fun load(ctx: Context) {
         if (loaded) return
         loaded = true
         val sp = ctx.getSharedPreferences("p", Context.MODE_PRIVATE)
+        pin = sp.getBoolean("am_pin", false)
+        if (!pin) return
         show = runCatching { AmShow.valueOf(sp.getString("am_show", "")!!) }.getOrDefault(AmShow.ALL)
         source = runCatching { AmSource.valueOf(sp.getString("am_source", "")!!) }.getOrDefault(AmSource.ANY)
         sort = runCatching { AmSort.valueOf(sp.getString("am_sort", "")!!) }.getOrDefault(AmSort.NAME)
@@ -267,11 +272,10 @@ private object AmKept {
         hidePulse = sp.getBoolean("am_hide", false)
     }
 
-    /** Kept between visits only while "Keep filter" is on; otherwise every visit starts from the plain list. */
+    /** The filters outlive leaving the page only while "Keep filter" is on. */
     var pin = false
-    fun enter(ctx: Context) {
-        load(ctx)
-        pin = ctx.getSharedPreferences("p", Context.MODE_PRIVATE).getBoolean("am_pin", false)
+    fun leave() {
+        query = ""; index = 0; offset = 0
         if (!pin) { show = AmShow.ALL; source = AmSource.ANY; sort = AmSort.NAME; asc = true; showSystem = true; showDisabled = true; hidePulse = false }
     }
     fun setPin(ctx: Context, on: Boolean) { pin = on; ctx.getSharedPreferences("p", Context.MODE_PRIVATE).edit().putBoolean("am_pin", on).apply() }
@@ -294,18 +298,27 @@ private fun AmRowItem(icon: String, label: String, onClick: () -> Unit, trailing
     }
 }
 
+/** A group of the filter: its name and what is chosen; its choices open under it. */
 @Composable
-private fun AmSection(title: String) {
-    Text(title, color = Look.accent, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp, bottom = 2.dp))
+private fun AmSection(title: String, chosen: String, content: @Composable () -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, color = Look.accent, fontSize = 15.sp, modifier = Modifier.weight(1f))
+        Text(chosen, color = T.sub, fontSize = 12.sp, maxLines = 1)
+        Spacer(Modifier.width(8.dp))
+        AmIc(if (open) "up" else "down", T.sub, 16.dp)
+    }
+    if (open) content()
 }
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun AppManagerScreen(onOpen: (String) -> Unit) {
     val ctx = LocalContext.current
-    // every visit starts at the top of the list
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
-    remember { AmKept.enter(ctx); 0 }
+    remember { AmKept.load(ctx); 0 }
+    // back from an app's page (or from removing it) the list is where it was
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(AmKept.index, AmKept.offset)
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { AmKept.index = listState.firstVisibleItemIndex; AmKept.offset = listState.firstVisibleItemScrollOffset } }
     var pinFilter by remember { mutableStateOf(AmKept.pin) }
     var rows by remember { mutableStateOf(AmKept.rows) }
     // the search stays while an app's page is opened and closed; another page, or a fresh start of Pulse, clears it (AppsSearch.clear)
@@ -379,30 +392,34 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
         title = { Text(tr("Filter", "Filtre"), color = T.text) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                AmSection(tr("Show", "Göster"))
-                AmShow.entries.forEach { m -> AmRowItem(m.icon, tr(m.en, m.tur), { show = m }) { PRadio(show == m) { show = m } } }
-                AmSection(tr("Source", "Kaynak"))
-                AmSource.entries.forEach { m -> AmRowItem("download", tr(m.en, m.tur), { source = m }) { PRadio(source == m) { source = m } } }
-                AmSection(tr("Sort by", "Sırala"))
-                AmSort.entries.forEach { m -> AmRowItem(m.icon, tr(m.en, m.tur), { sort = m }) { PRadio(sort == m) { sort = m } } }
-                AmRowItem(if (asc) "up" else "down", if (asc) tr("Ascending", "Artan") else tr("Descending", "Azalan"), { asc = !asc }) { PSwitch(asc, { asc = it }) }
-                AmSection(tr("Options", "Seçenekler"))
-                AmRowItem("disk", tr("Show system apps", "Sistem uygulamalarını göster"), { showSystem = !showSystem }) { PSwitch(showSystem, { showSystem = it }) }
-                AmRowItem("delete", tr("Show disabled", "Devre dışıları göster"), { showDisabled = !showDisabled }) { PSwitch(showDisabled, { showDisabled = it }) }
-                AmRowItem("view", tr("Hide Pulse", "Pulse'u gizle"), { hidePulse = !hidePulse }) { PSwitch(hidePulse, { hidePulse = it }) }
-                AmRowItem("pin", tr("Keep filter", "Filtreyi koru"), { pinFilter = !pinFilter; AmKept.setPin(ctx, pinFilter) }) { PSwitch(pinFilter, { pinFilter = it; AmKept.setPin(ctx, it) }) }
-                // Play Store links: Pulse takes them (root or Shizuku sets the system's "open supported links" for it)
-                var playLinks by remember { mutableStateOf(ctx.getSharedPreferences("am", android.content.Context.MODE_PRIVATE).getBoolean("playLinks", false)) }
-                val setPlay = { on: Boolean ->
-                    Thread {
-                        val ok = com.umutk.pulse.features.PlayLinks.take(ctx.packageName, on)
-                        android.os.Handler(android.os.Looper.getMainLooper()).post {
-                            if (ok) { playLinks = on; ctx.getSharedPreferences("am", android.content.Context.MODE_PRIVATE).edit().putBoolean("playLinks", on).apply() }
-                            android.widget.Toast.makeText(ctx, if (ok) tr(if (on) "Pulse takes Play Store links" else "Play Store takes its links again", if (on) "Play Store linklerini Pulse alıyor" else "Play Store linkleri geri aldı") else tr("Needs root or Shizuku (Android 12 or newer)", "Root veya Shizuku gerekir (Android 12 ve üstü)"), android.widget.Toast.LENGTH_LONG).show()
-                        }
-                    }.start()
+                AmSection(tr("Show", "Göster"), tr(show.en, show.tur)) {
+                    AmShow.entries.forEach { m -> AmRowItem(m.icon, tr(m.en, m.tur), { show = m }) { PRadio(show == m) { show = m } } }
                 }
-                AmRowItem("download", tr("Play Store links open in Pulse", "Play Store linkleri Pulse'ta açılsın"), { setPlay(!playLinks) }) { PSwitch(playLinks, { setPlay(it) }) }
+                AmSection(tr("Source", "Kaynak"), tr(source.en, source.tur)) {
+                    AmSource.entries.forEach { m -> AmRowItem("download", tr(m.en, m.tur), { source = m }) { PRadio(source == m) { source = m } } }
+                }
+                AmSection(tr("Sort by", "Sırala"), tr(sort.en, sort.tur)) {
+                    AmSort.entries.forEach { m -> AmRowItem(m.icon, tr(m.en, m.tur), { sort = m }) { PRadio(sort == m) { sort = m } } }
+                    AmRowItem(if (asc) "up" else "down", if (asc) tr("Ascending", "Artan") else tr("Descending", "Azalan"), { asc = !asc }) { PSwitch(asc, { asc = it }) }
+                }
+                AmSection(tr("Options", "Seçenekler"), "") {
+                    AmRowItem("disk", tr("Show system apps", "Sistem uygulamalarını göster"), { showSystem = !showSystem }) { PSwitch(showSystem, { showSystem = it }) }
+                    AmRowItem("delete", tr("Show disabled", "Devre dışıları göster"), { showDisabled = !showDisabled }) { PSwitch(showDisabled, { showDisabled = it }) }
+                    AmRowItem("view", tr("Hide Pulse", "Pulse'u gizle"), { hidePulse = !hidePulse }) { PSwitch(hidePulse, { hidePulse = it }) }
+                    AmRowItem("pin", tr("Keep filter", "Filtreyi koru"), { pinFilter = !pinFilter; AmKept.setPin(ctx, pinFilter) }) { PSwitch(pinFilter, { pinFilter = it; AmKept.setPin(ctx, it) }) }
+                    // Play Store links: Pulse takes them (root or Shizuku sets the system's "open supported links" for it)
+                    var playLinks by remember { mutableStateOf(ctx.getSharedPreferences("am", android.content.Context.MODE_PRIVATE).getBoolean("playLinks", false)) }
+                    val setPlay = { on: Boolean ->
+                        Thread {
+                            val ok = com.umutk.pulse.features.PlayLinks.take(ctx.packageName, on)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                if (ok) { playLinks = on; ctx.getSharedPreferences("am", android.content.Context.MODE_PRIVATE).edit().putBoolean("playLinks", on).apply() }
+                                android.widget.Toast.makeText(ctx, if (ok) tr(if (on) "Pulse takes Play Store links" else "Play Store takes its links again", if (on) "Play Store linklerini Pulse alıyor" else "Play Store linkleri geri aldı") else tr("Needs root or Shizuku (Android 12 or newer)", "Root veya Shizuku gerekir (Android 12 ve üstü)"), android.widget.Toast.LENGTH_LONG).show()
+                            }
+                        }.start()
+                    }
+                    AmRowItem("download", tr("Play Store links open in Pulse", "Play Store linkleri Pulse'ta açılsın"), { setPlay(!playLinks) }) { PSwitch(playLinks, { setPlay(it) }) }
+                }
             }
         },
         confirmButton = { PButton(tr("Apply", "Uygula")) { filterOpen = false } },
