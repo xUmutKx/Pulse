@@ -31,10 +31,24 @@ object AutoBackup {
     fun setEnabled(c: Context, on: Boolean) { if (on) off(c).delete() else off(c).writeText("1") }
     fun lastRun(c: Context): Long = stamp(c).takeIf { it.exists() }?.lastModified() ?: 0L
 
-    /** Runs a backup if it is on and the last one is old enough. Blocking: call off the main thread. */
-    @Synchronized fun maybeRun(c: Context) {
-        if (!enabled(c) || System.currentTimeMillis() - lastRun(c) < WEEK) return
-        run(c)
+    private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
+    private const val RETRY = 24 * 3600_000L
+
+    /**
+     * Runs a backup if it is on and the last one is old enough. Blocking: call off the main thread. It is asked at every closing of the keyboard:
+     * one that is already running is not waited for (hundreds of threads stood in line behind it), and one that failed is tried again only the next day.
+     */
+    fun maybeRun(c: Context) {
+        if (!busy.compareAndSet(false, true)) return
+        try {
+            val now = System.currentTimeMillis()
+            val tried = File(c.filesDir, "autobackup.try")
+            if (!enabled(c) || now - lastRun(c) < WEEK || now - tried.lastModified() < RETRY) return
+            // not on a nearly full phone
+            if (c.filesDir.usableSpace < 2L shl 30) return
+            runCatching { tried.writeText("1") }
+            run(c)
+        } finally { busy.set(false) }
     }
 
     /** Writes both zips now; returns true when at least the app zip was saved. */

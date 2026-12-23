@@ -23,12 +23,15 @@ object DataBackup {
 
     /** What the backup leaves out of files/: things Pulse downloads or builds again by itself (covers, search indexes, word lists, the store, caches), temp and broken files, and anything over [MAX_FILE]. Everything else the user made is in. */
     // the bundled packs (ambient sounds, Winamp skins) ship with the app, so the backup leaves them out
-    private val DROP = setOf("covers", "artist_art", "lyrics-cache", "lyrics-hits", "lyrics_index.gz", "music_library.tsv", "widget_blur_bg.jpg", "store", "kbd", "restore", "extras/ambient", "extras/skins")
+    private val DROP = setOf("covers", "artist_art", "lyrics-cache", "lyrics-hits", "lyrics_index.gz", "music_library.tsv", "widget_blur_bg.jpg", "store", "kbd", "restore", "extras/ambient", "extras/skins",
+        // the Linux and terminal programs (gigabytes, installed again from the Store) and downloaded models
+        "linux", "usr", "pkg", "erase", "photoai", "hwocr", "maplib", "torrent-work", "toolkit_cache", "linuxwalls2", "cache")
     /** Punk Store keeps its library, wishlist, Steam games and price history in punk.xml and steam_games.tsv, which go in. Its catalogues are
      *  downloaded again, and its Google Play sign-in stays on this phone like the other logins. */
     private fun punkDrop(rel: String) = rel == "play-auth.json" || rel == "play-google.txt" || rel == "extra-cache.json" || rel == "widget_icon.png" ||
         (rel.startsWith("fdroid-slim2") && rel.endsWith(".json")) || (rel.startsWith("awesome-") && rel.endsWith(".json")) || rel.startsWith("avatar-")
     private const val MAX_FILE = 100L * 1024 * 1024
+    private const val MAX_TOTAL = 500L * 1024 * 1024
     /** The pictures that can be left out on request: the song covers Pulse wrote back, canvases, app icons, game covers, download snapshots. */
     private val PICTURES = setOf("cover_backup", "canvas_clips", "appicons", "dl_snapshot", "gamehub", "boxshelf")
     private fun opts(c: Context) = c.getSharedPreferences("backup_opts", Context.MODE_PRIVATE)
@@ -53,9 +56,14 @@ object DataBackup {
         val prefs = pd.walkTopDown().filter { it.isFile && it.name !in SKIP_PREFS }
             .map { PREFS + it.relativeTo(pd).invariantSeparatorsPath to it }
         val fd = ctx.filesDir
-        val files = fd.walkTopDown().filter { it.isFile && keepFile(it.relativeTo(fd).invariantSeparatorsPath, it.length()) }
+        // links are not followed (a Linux folder links back into itself and out to the whole phone), and the whole stays under [MAX_TOTAL]
+        var total = 0L
+        val files = fd.walkTopDown()
+            .onEnter { d -> d == fd || (!Compat.isLink(d) && keepFile(d.relativeTo(fd).invariantSeparatorsPath, 0L)) }
+            .filter { !Compat.isLink(it) && it.isFile && keepFile(it.relativeTo(fd).invariantSeparatorsPath, it.length()) }
+            .filter { total += it.length(); total <= MAX_TOTAL }
             .map { FILES + it.relativeTo(fd).invariantSeparatorsPath to it }
-        return prefs.toList() + files
+        return prefs.toList() + files.toList()
     }
 
     /** File count and total bytes that an export would write, shown before the user saves. */
