@@ -139,7 +139,7 @@ object MusicSettings {
     fun shuffleRandomness(c: Context) = sp(c).getInt("shuffleRandom", 35)
     fun setShuffleRandomness(c: Context, v: Int) = sp(c).edit().putInt("shuffleRandom", v.coerceIn(0, 100)).apply()
 
-    fun keepScreenOn(c: Context) = sp(c).getBoolean("screenOn", false)
+    fun keepScreenOn(c: Context) = sp(c).getBoolean("screenOn", true)
     fun setKeepScreenOn(c: Context, on: Boolean) = sp(c).edit().putBoolean("screenOn", on).apply()
 
     /** Poweramp: art as a full-width square. */

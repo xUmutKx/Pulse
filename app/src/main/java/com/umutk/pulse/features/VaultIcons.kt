@@ -66,6 +66,21 @@ internal object VaultIcons {
         }
     }
 
+    /** Whether the icon of [v]'s site is being fetched right now. */
+    fun coming(v: VItem): Boolean = host(v)?.let { it in busy } == true
+
+    /** The first letter of the entry on a tile of its own colour: for a site that has no icon. */
+    fun letter(v: VItem): Bitmap {
+        val name = (host(v)?.removePrefix("www.") ?: v.name).ifBlank { v.user }.ifBlank { "?" }
+        val b = Bitmap.createBitmap(PX, PX, Bitmap.Config.ARGB_8888); val c = Canvas(b)
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        p.color = android.graphics.Color.HSVToColor(floatArrayOf((name.hashCode() and 0xffff) % 360f, .55f, .62f))
+        c.drawRoundRect(0f, 0f, PX.toFloat(), PX.toFloat(), PX * .24f, PX * .24f, p)
+        p.color = android.graphics.Color.WHITE; p.textSize = PX * .56f; p.textAlign = android.graphics.Paint.Align.CENTER; p.typeface = android.graphics.Typeface.DEFAULT_BOLD
+        c.drawText(name.take(1).uppercase(), PX / 2f, PX / 2f - (p.ascent() + p.descent()) / 2f, p)
+        return b
+    }
+
     private fun online(c: Context) = runCatching { @Suppress("DEPRECATION") c.getSystemService(android.net.ConnectivityManager::class.java).activeNetworkInfo?.isConnected == true }.getOrDefault(false)
 
     private fun get(host: String): Bitmap? {

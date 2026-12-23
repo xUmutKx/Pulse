@@ -231,9 +231,31 @@ object LiveLyrics {
             'Ö' -> { up('O'); sb.append('\u0308') }
             'Ü' -> { up('U'); sb.append('\u0308') }
             'İ' -> { up('I'); sb.append('\u0307') }
-            else -> sb.append(ch)
+            '?' -> sb.append(heavy('?', "\u2753\uFE0E"))
+            '!' -> sb.append(heavy('!', "\u2757\uFE0E"))
+            '\'', '\u2019' -> sb.append(heavy(ch, "\u275C"))
+            else -> {
+                // any other accented letter (â, î, û, é, ...): its base letter in bold with the same mark on top
+                val nf = if (ch.code > 0xBF && ch.isLetter()) java.text.Normalizer.normalize(ch.toString(), java.text.Normalizer.Form.NFD) else ""
+                if (nf.length > 1 && nf[0] in 'a'..'z') { lo(nf[0]); sb.append(nf, 1, nf.length) } else if (nf.length > 1 && nf[0] in 'A'..'Z') { up(nf[0]); sb.append(nf, 1, nf.length) } else sb.append(ch)
+            }
         }
         return sb.toString()
+    }
+
+    private val heavyMarks = java.util.concurrent.ConcurrentHashMap<Char, String>()
+    /** The heavy form of a mark that has no bold letter of its own, when this phone's fonts draw it as plain text (and not as a red emoji or an empty box); [ch] itself otherwise. */
+    private fun heavy(ch: Char, form: String): String = heavyMarks.getOrPut(ch) {
+        runCatching {
+            val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 40f; color = android.graphics.Color.WHITE }
+            if (!p.hasGlyph(form.take(1))) return@runCatching ch.toString()
+            val b = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+            android.graphics.Canvas(b).drawText(form, 8f, 48f, p)
+            val px = IntArray(64 * 64); b.getPixels(px, 0, 64, 0, 0, 64, 64); b.recycle()
+            val ink = px.filter { (it ushr 24) > 40 }
+            val grey = ink.all { val r = it shr 16 and 255; val g = it shr 8 and 255; val u = it and 255; maxOf(r, g, u) - minOf(r, g, u) < 24 }
+            if (ink.size > 12 && grey && p.measureText(form) < 60f) form else ch.toString()
+        }.getOrDefault(ch.toString())
     }
 
     /** The line being sung at [posMs] (with its words, when it has them); null before the first line. */

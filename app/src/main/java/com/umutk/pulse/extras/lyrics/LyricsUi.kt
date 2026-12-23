@@ -70,7 +70,7 @@ import kotlinx.coroutines.delay
 
 /** Lyric lines: synced ones follow [positionMs] (pass -1 for no highlight) and tap seeks when [onSeek] is set; unsynced ones just scroll. */
 @Composable
-fun LyricsView(result: LyricsResult, positionMs: Long, onSeek: ((Long) -> Unit)?, modifier: Modifier = Modifier, mark: String = "", onDark: Boolean = false) {
+fun LyricsView(result: LyricsResult, positionMs: Long, onSeek: ((Long) -> Unit)?, modifier: Modifier = Modifier, mark: String = "", onDark: Boolean = false, blurFar: Boolean = onDark) {
     // on the dark sheet the lines are white (the look's own greys vanish on black); elsewhere the look's colours
     val hi = if (onDark) Color.White else MaterialTheme.colorScheme.primary
     val lo = if (onDark) Color.White.copy(alpha = .58f) else T.sub
@@ -127,7 +127,7 @@ fun LyricsView(result: LyricsResult, positionMs: Long, onSeek: ((Long) -> Unit)?
                 val tone by androidx.compose.animation.animateColorAsState(if (on) hi else lo, androidx.compose.animation.core.tween(300), label = "lyTone")
                 val dist = if (cur < 0) 0 else kotlin.math.abs(i - cur)
                 val fade by androidx.compose.animation.core.animateFloatAsState(if (cur < 0 || on) 1f else (1f - .13f * dist).coerceAtLeast(.85f), spring, label = "lyFade")
-                val soft by androidx.compose.animation.core.animateFloatAsState(if (onDark && cur >= 0 && !on) minOf(dist, 4) * .9f else 0f, spring, label = "lyBlur")
+                val soft by androidx.compose.animation.core.animateFloatAsState(if (blurFar && follow && cur >= 0 && !on) minOf(dist, 4) * .9f else 0f, spring, label = "lyBlur")
                 // the lines below the sung one follow it a moment later, one after another, like a wave
                 val wave = remember { androidx.compose.animation.core.Animatable(0f) }
                 LaunchedEffect(cur) {

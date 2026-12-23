@@ -72,6 +72,11 @@ class PulseAutofillService : AutofillService() {
         val structure = request.fillContexts.lastOrNull()?.structure ?: run { callback.onSuccess(null); return }
         val form = parse(structure)
         if (form.pass == null && form.user == null && form.cardNum == null) { callback.onSuccess(null); return }
+        // the sites' icons are read from the phone and, the first time, waited for a moment, so all of it is done off the main thread
+        Thread { runCatching { answer(request, form, cancel, callback) }.onFailure { runCatching { callback.onSuccess(null) } } }.start()
+    }
+
+    private fun answer(request: FillRequest, form: Form, cancel: CancellationSignal, callback: FillCallback) {
         val resp = FillResponse.Builder()
         if (form.cardNum != null) {
             // the saved cards: always behind the phone's lock (a card is shown only after it is answered)
@@ -79,8 +84,10 @@ class PulseAutofillService : AutofillService() {
             cards.forEachIndexed { idx, m ->
                 val view = RemoteViews(packageName, R.layout.autofill_item)
                 view.setTextViewText(R.id.af_title, m.name.ifBlank { m.fields["brand"].orEmpty().ifBlank { "Card" } })
-                view.setTextViewText(R.id.af_sub, "•••• " + m.fields["number"].orEmpty().filter { c -> c.isDigit() }.takeLast(4))
+                val last = "•••• " + m.fields["number"].orEmpty().filter { c -> c.isDigit() }.takeLast(4)
+                view.setTextViewText(R.id.af_sub, last)
                 val ds = Dataset.Builder(view).setAuthentication(authSender(idx, m, form))
+                if (Build.VERSION.SDK_INT >= 30) inlineFor(request, idx, m.name.ifBlank { m.fields["brand"].orEmpty().ifBlank { "Card" } }, last, null)?.let { ds.setInlinePresentation(it) }
                 // the boxes the dataset is for (their values come after the lock is answered)
                 listOfNotNull(form.cardNum, form.cardExp, form.cardMonth, form.cardYear, form.cardCode, form.cardHolder).forEach { ds.setValue(it, null) }
                 resp.addDataset(ds.build())
@@ -89,14 +96,16 @@ class PulseAutofillService : AutofillService() {
             val matches = VaultStore.matches(this, form.pkg, form.domain).take(20)
             // the vault behind the screen lock: the login shows its secret only after the lock is answered
             val locked = AuthPrefs.biometric(this)
+            matches.forEach { VaultIcons.fetch(this, it) }
+            run { val until = android.os.SystemClock.elapsedRealtime() + 700L; while (android.os.SystemClock.elapsedRealtime() < until && !cancel.isCanceled && matches.any { VaultIcons.coming(it) }) Thread.sleep(40L) }
+            if (cancel.isCanceled) return
             matches.forEachIndexed { idx, m ->
                 val view = RemoteViews(packageName, R.layout.autofill_item)
                 view.setTextViewText(R.id.af_title, m.name.ifBlank { m.user })
                 view.setTextViewText(R.id.af_sub, m.user)
-                // the site's small icon when it is kept; it is fetched for the next time otherwise
-                val pic = runCatching { VaultIcons.kept(this, m) }.getOrNull()
-                if (pic != null) { view.setImageViewBitmap(R.id.af_icon, pic); view.setViewVisibility(R.id.af_icon, View.VISIBLE) }
-                VaultIcons.fetch(this, m)
+                // the site's small icon; its first letter on a coloured tile when the site has none
+                val pic = runCatching { VaultIcons.kept(this, m) }.getOrNull() ?: VaultIcons.letter(m)
+                view.setImageViewBitmap(R.id.af_icon, pic); view.setViewVisibility(R.id.af_icon, View.VISIBLE)
                 // the keyboard's own bar shows the suggestion (Android 11+), as other password managers do; behind the lock it carries the name only
                 val inline = if (Build.VERSION.SDK_INT >= 30) inlineFor(request, idx, m.name.ifBlank { m.user }, m.user, pic) else null
                 val ds = Dataset.Builder(view)

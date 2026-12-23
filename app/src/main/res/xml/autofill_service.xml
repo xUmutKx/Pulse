@@ -1,2 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<autofill-service xmlns:android="http://schemas.android.com/apk/res/android" />
+<!-- the suggestions go into the keyboard's own bar (Android 11+); without this flag the system only ever shows its pop-up -->
+<autofill-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:supportsInlineSuggestions="true" />
