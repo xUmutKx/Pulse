@@ -32,6 +32,11 @@ internal object AutofillPrefs {
     /** A card number typed in a form is offered to the vault (off at first: only the person turns it on). */
     fun saveCards(c: Context) = p(c).getBoolean("saveCards", false)
     fun setSaveCards(c: Context, v: Boolean) = p(c).edit().putBoolean("saveCards", v).apply()
+    /** The system's own window of suggestions over the page (off at first: they stand in the keyboard's bar). */
+    fun popup(c: Context) = p(c).getBoolean("popup", false)
+    fun setPopup(c: Context, v: Boolean) = p(c).edit().putBoolean("popup", v).apply()
+    /** Pulse's own keyboard is the one in use: it shows the suggestions and asks to save by itself. */
+    fun ownKeyboard(c: Context) = runCatching { android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty().startsWith(c.packageName + "/") }.getOrDefault(false)
 }
 
 /** A card number that passes the Luhn check (13 to 19 digits). */
@@ -54,6 +59,8 @@ class PulseAutofillService : AutofillService() {
         var user: AutofillId? = null
         var pass: AutofillId? = null
         var userText = ""
+        /** The page itself says the box is for a user name or an address: only then is it a login page with no password box in sight. */
+        var userSure = false
         var passText = ""
         var pkg: String? = null
         var domain: String? = null
@@ -71,6 +78,9 @@ class PulseAutofillService : AutofillService() {
     override fun onFillRequest(request: FillRequest, cancel: CancellationSignal, callback: FillCallback) {
         val structure = request.fillContexts.lastOrNull()?.structure ?: run { callback.onSuccess(null); return }
         val form = parse(structure)
+        if (form.pass == null && !form.userSure) form.user = null
+        // the keyboard cannot read a page's address: it learns here which site the form is of (null: a page with no login)
+        com.umutk.pulse.extras.keyboard.KbVault.page(form.pkg, form.domain, emptyList())
         if (form.pass == null && form.user == null && form.cardNum == null) { callback.onSuccess(null); return }
         // the sites' icons are read from the phone and, the first time, waited for a moment, so all of it is done off the main thread
         Thread { runCatching { answer(request, form, cancel, callback) }.onFailure { runCatching { callback.onSuccess(null) } } }.start()
@@ -78,6 +88,14 @@ class PulseAutofillService : AutofillService() {
 
     private fun answer(request: FillRequest, form: Form, cancel: CancellationSignal, callback: FillCallback) {
         val resp = FillResponse.Builder()
+        val own = AutofillPrefs.ownKeyboard(this)
+        val popup = AutofillPrefs.popup(this)
+        val bar = Build.VERSION.SDK_INT >= 30 && request.inlineSuggestionsRequest != null
+        // Android shows a suggestion in the bar or in its window, never in both: when both are wanted the window is Android's and Pulse's keyboard draws its bar itself
+        val inBar = bar && !(popup && own)
+        // a keyboard that has no bar for them leaves only the window
+        val window = popup || (!bar && !own)
+        fun start(view: RemoteViews) = if (window || Build.VERSION.SDK_INT < 30) Dataset.Builder(view) else Dataset.Builder()
         if (form.cardNum != null) {
             // the saved cards: always behind the phone's lock (a card is shown only after it is answered)
             val cards = VaultStore.all(this).filter { it.type == 3 && cardOk(it.fields["number"].orEmpty().filter { c -> c.isDigit() }) }.take(12)
@@ -86,8 +104,10 @@ class PulseAutofillService : AutofillService() {
                 view.setTextViewText(R.id.af_title, m.name.ifBlank { m.fields["brand"].orEmpty().ifBlank { "Card" } })
                 val last = "•••• " + m.fields["number"].orEmpty().filter { c -> c.isDigit() }.takeLast(4)
                 view.setTextViewText(R.id.af_sub, last)
-                val ds = Dataset.Builder(view).setAuthentication(authSender(idx, m, form))
-                if (Build.VERSION.SDK_INT >= 30) inlineFor(request, idx, m.name.ifBlank { m.fields["brand"].orEmpty().ifBlank { "Card" } }, last, null)?.let { ds.setInlinePresentation(it) }
+                val inline = if (Build.VERSION.SDK_INT >= 30 && inBar) inlineFor(request, idx, m.name.ifBlank { m.fields["brand"].orEmpty().ifBlank { "Card" } }, last, null) else null
+                if (inline == null && !window) return@forEachIndexed
+                val ds = start(view).setAuthentication(authSender(idx, m, form))
+                if (Build.VERSION.SDK_INT >= 30 && inline != null) ds.setInlinePresentation(inline)
                 // the boxes the dataset is for (their values come after the lock is answered)
                 listOfNotNull(form.cardNum, form.cardExp, form.cardMonth, form.cardYear, form.cardCode, form.cardHolder).forEach { ds.setValue(it, null) }
                 resp.addDataset(ds.build())
@@ -99,6 +119,7 @@ class PulseAutofillService : AutofillService() {
             matches.forEach { VaultIcons.fetch(this, it) }
             run { val until = android.os.SystemClock.elapsedRealtime() + 700L; while (android.os.SystemClock.elapsedRealtime() < until && !cancel.isCanceled && matches.any { VaultIcons.coming(it) }) Thread.sleep(40L) }
             if (cancel.isCanceled) return
+            com.umutk.pulse.extras.keyboard.KbVault.page(form.pkg, form.domain, matches)
             matches.forEachIndexed { idx, m ->
                 val view = RemoteViews(packageName, R.layout.autofill_item)
                 view.setTextViewText(R.id.af_title, m.name.ifBlank { m.user })
@@ -107,8 +128,9 @@ class PulseAutofillService : AutofillService() {
                 val pic = runCatching { VaultIcons.kept(this, m) }.getOrNull() ?: VaultIcons.letter(m)
                 view.setImageViewBitmap(R.id.af_icon, pic); view.setViewVisibility(R.id.af_icon, View.VISIBLE)
                 // the keyboard's own bar shows the suggestion (Android 11+), as other password managers do; behind the lock it carries the name only
-                val inline = if (Build.VERSION.SDK_INT >= 30) inlineFor(request, idx, m.name.ifBlank { m.user }, m.user, pic) else null
-                val ds = Dataset.Builder(view)
+                val inline = if (Build.VERSION.SDK_INT >= 30 && inBar) inlineFor(request, idx, m.name.ifBlank { m.user }, m.user, pic) else null
+                if (inline == null && !window) return@forEachIndexed
+                val ds = start(view)
                 if (Build.VERSION.SDK_INT >= 30 && inline != null) ds.setInlinePresentation(inline)
                 if (locked) {
                     ds.setAuthentication(authSender(idx, m, form))
@@ -127,8 +149,9 @@ class PulseAutofillService : AutofillService() {
             if (opt.isNotEmpty()) save.setOptionalIds(opt.toTypedArray())
             resp.setSaveInfo(save.build())
         }
-        // a login typed in this form can be saved when the form is sent
-        val required = if (form.cardNum != null) null else (form.pass ?: form.user)
+        // a login typed in this form can be saved when the form is sent: only where there is a password box (a page that asks for the e-mail alone is not asked about).
+        // Pulse's own keyboard asks by itself, in a window in the middle of the screen; Android's question always sits at the bottom
+        val required = if (form.cardNum != null || own) null else form.pass
         if (required != null) {
             val both = form.pass != null && form.user != null
             val type = if (both) SaveInfo.SAVE_DATA_TYPE_PASSWORD or SaveInfo.SAVE_DATA_TYPE_USERNAME else SaveInfo.SAVE_DATA_TYPE_PASSWORD
@@ -136,6 +159,7 @@ class PulseAutofillService : AutofillService() {
             if (both) save.setOptionalIds(arrayOf(form.user!!))
             // pages and apps that swap the form for the next screen (a single-page site, e-Devlet) after the login still ask to save
             save.setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
+            save.setDescription(com.umutk.pulse.tr("Pulse > Passwords", "Pulse > Şifreler"))
             resp.setSaveInfo(save.build())
         }
         runCatching { callback.onSuccess(resp.build()) }.onFailure { callback.onSuccess(null) }
@@ -167,8 +191,10 @@ class PulseAutofillService : AutofillService() {
     override fun onSaveRequest(request: SaveRequest, callback: SaveCallback) {
         val structure = request.fillContexts.lastOrNull()?.structure ?: run { callback.onSuccess(); return }
         val form = parse(structure)
+        // the user name was typed on the page before this one
+        if (form.userText.isEmpty()) request.fillContexts.dropLast(1).asReversed().firstNotNullOfOrNull { x -> runCatching { parse(x.structure) }.getOrNull()?.takeIf { it.domain == form.domain && it.userText.isNotEmpty() } }?.let { form.userText = it.userText }
         if (form.cardNumText.isNotEmpty() && AutofillPrefs.saveCards(this)) runCatching { saveCard(form) }
-        else if (form.passText.isNotEmpty()) {
+        else if (form.passText.isNotBlank()) {
             val uri = form.domain?.let { "https://$it/" } ?: form.pkg?.let { "androidapp://$it" }
             if (uri != null) {
                 val label = form.domain ?: runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(form.pkg!!, 0)).toString() }.getOrDefault(form.pkg.orEmpty())
@@ -255,9 +281,15 @@ class PulseAutofillService : AutofillService() {
             val isUser = View.AUTOFILL_HINT_USERNAME in hints || View.AUTOFILL_HINT_EMAIL_ADDRESS in hints || htmlType == "email" ||
                 (textClass == InputType.TYPE_CLASS_TEXT && variation == InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS) ||
                 listOf("user", "email", "login", "e-posta", "eposta", "kullanıcı", "kullanici", "phone", "mail").any { label.contains(it) }
+            // a box of several lines is where a message is written
+            val chat = textClass == InputType.TYPE_CLASS_TEXT && inputType and (InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_IME_MULTI_LINE) != 0 || n.htmlInfo?.tag.equals("textarea", true)
+            if (chat && !isPass) { for (i in 0 until n.childCount) walk(n.getChildAt(i), f); return }
             if (isPass) { if (f.pass == null) { f.pass = id; f.passText = text } }
             else {
-                if (isUser && f.user == null) { f.user = id; f.userText = text }
+                if (isUser && f.user == null) {
+                    f.user = id; f.userText = text
+                    f.userSure = View.AUTOFILL_HINT_USERNAME in hints || View.AUTOFILL_HINT_EMAIL_ADDRESS in hints || htmlType == "email" || ac.contains("username") || ac.contains("email")
+                }
                 if (textClass == InputType.TYPE_CLASS_TEXT || textClass == 0) f.boxes += id to text
             }
         }

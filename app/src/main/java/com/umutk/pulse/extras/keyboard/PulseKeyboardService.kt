@@ -503,10 +503,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val pkg = currentInputEditorInfo?.packageName
         val fit = runCatching { com.umutk.pulse.features.VaultStore.matches(this, pkg, null).map { it.id }.toSet() }.getOrDefault(emptySet())
         val q = st.vaultQuery.trim().lowercase()
+        val site = KbVault.pageItems(currentInputEditorInfo?.packageName).map { it.id }
         vaultShown = runCatching { com.umutk.pulse.features.VaultStore.all(this) }.getOrDefault(emptyList())
             .filter { it.type == 1 && (q.isEmpty() || it.name.lowercase().contains(q) || it.user.lowercase().contains(q) || it.uris.any { u -> u.lowercase().contains(q) }) }
-            .sortedWith(compareBy({ it.id !in fit }, { it.name.lowercase() }))
-        st.vaultRows = vaultShown.map { Triple(it.name.ifBlank { it.user }, it.user, it.id in fit) }
+            .sortedWith(compareBy<com.umutk.pulse.features.VItem>({ it.id !in site }, { it.id !in fit }, { -it.updated }))
+        st.vaultRows = vaultShown.map { Triple(it.name.ifBlank { it.user }, it.user, it.id in fit || it.id in site) }
     }
     override fun vaultChip(i: Int) {
         val v = st.vaultChips.getOrNull(i) ?: return
@@ -514,7 +515,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             null -> showVault()
             "" -> runCatching { startActivity(android.content.Intent(this, KbUnlockActivity::class.java).putExtra("list", v.sub.isEmpty() && KbVault.box(currentInputEditorInfo) != KbVault.CODE).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
             else -> {
-                com.umutk.pulse.features.VaultStore.matches(this, currentInputEditorInfo?.packageName, null).firstOrNull { it.user == v.text || it.pass == v.text }?.let { KbVault.used(it.id) }
+                com.umutk.pulse.features.VaultStore.matches(this, currentInputEditorInfo?.packageName, null).plus(KbVault.pageItems(currentInputEditorInfo?.packageName)).firstOrNull { it.user == v.text || it.pass == v.text }?.let { KbVault.used(it.id) }
                 fillField(v.text)
             }
         }
@@ -672,6 +673,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
     override fun onCreate() {
         super.onCreate()
+        // Pulse's autofill service found the logins of the page in front: the bar takes them
+        KbVault.onPage = { quickExpiry.post { if (kbUp) runCatching { updateSuggestions() } } }
         // the keyboard is always there: a Wi-Fi with a sign-in page is noticed without the accessibility service too
         runCatching { com.umutk.pulse.features.PortalLogin.watch(this) }
         // root: Samsung's speech engine is made the phone's default (and given the microphone) without waiting for the first dictation
@@ -1252,6 +1255,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     }.getOrNull()
 
     override fun onDestroy() {
+        KbVault.onPage = null
         KbOtp.listener = null
         KbOtp.watchInbox(this, false)
         runCatching { unregisterReceiver(KbOtp.receiver) }
@@ -2836,7 +2840,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         list.forEachIndexed { i, sug ->
             sug.inflate(this, size, main) { v ->
                 views[i] = v
-                if (--left == 0) { st.inline = views.filterNotNull(); armInlineHide() }
+                if (--left == 0) { st.inline = views.filterNotNull(); if (inlineAstray()) st.inline = emptyList(); oneOfEach(); armInlineHide() }
             }
         }
         return true
@@ -4446,6 +4450,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
     }
 
+    /** The suggestions of the vault do not fit what is typed any more. */
+    private fun inlineAstray(): Boolean = st.inline.isNotEmpty() && KbVault.astray(currentInputEditorInfo?.packageName, passwordField, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty())
+    /** The vault's logins came through Android's autofill too: they stand in the bar once. */
+    private fun oneOfEach() { if (st.inline.isNotEmpty() && st.vaultChips.isNotEmpty() && KbVault.pageItems(currentInputEditorInfo?.packageName).isNotEmpty()) st.vaultChips = st.vaultChips.filter { it.icon == "timer" } }
+
     private fun updateSuggestions() {
 
         KbPerf.time(this, "bar") { updateSuggestions0() }
@@ -4453,8 +4462,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a one-time code that just came (SMS, a notification or a copy) is first in line, in the number pad too: it stands in the middle like a word, a tap types it
         otpShown = null
         st.vaultChips = if (currentInputConnection == null || st.incognito || !KeyboardPrefs.inlineAutofill || vaultTexts.isNotEmpty()) emptyList() else runCatching {
-            KbVault.chips(this, currentInputEditorInfo, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty(), emptyList())
+            KbVault.chips(this, currentInputEditorInfo, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty(), KbVault.pageItems(currentInputEditorInfo?.packageName))
         }.getOrDefault(emptyList())
+        if (inlineAstray()) st.inline = emptyList()
+        oneOfEach()
         if (KbVault.openList && currentInputConnection != null && !st.incognito) { KbVault.openList = false; if (SystemClock.elapsedRealtime() < KbVault.openUntil && KbVault.box(currentInputEditorInfo).let { it == KbVault.USER || it == KbVault.PASS }) kbRoot?.post { showVault() } }
         if (showOtp() || showCodeAsk()) return
 

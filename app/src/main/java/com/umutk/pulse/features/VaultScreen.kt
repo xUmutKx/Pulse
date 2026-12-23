@@ -12,6 +12,8 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -126,6 +128,8 @@ fun VaultScreen(back: () -> Unit) {
     // a phone without Play services: Google sign-in in the other apps is set up from here (microG)
     val noGoogle = remember { BuildConfig.APP_CORE && (!MicroG.ready(ctx) || PushNoGoogle.microG(ctx)) }
     var saveCards by remember { mutableStateOf(AutofillPrefs.saveCards(ctx)) }
+    var inWindow by remember { mutableStateOf(AutofillPrefs.popup(ctx)) }
+    var inBar by remember { com.umutk.pulse.extras.keyboard.KeyboardPrefs.load(ctx); mutableStateOf(com.umutk.pulse.extras.keyboard.KeyboardPrefs.inlineAutofill) }
     /** Any file of passwords; Samsung's asks for the password it was sealed with. */
     fun bring(b: ByteArray, name: String, password: String?) {
         scope.launch {
@@ -148,10 +152,22 @@ fun VaultScreen(back: () -> Unit) {
     }
     val counts = KINDS.associateWith { k -> entries.count { it.type == k } }
     val apart = Build.VERSION.SDK_INT >= 34 && kind == 0 && query.isBlank()
+    val recent = if (kind == 0 && query.isBlank()) entries.filter { it.type != Passkeys.TYPE }.sortedByDescending { it.updated }.take(5) else emptyList()
+    var many by remember { mutableStateOf(setOf<String>()) }
     val shown = entries.filter { (kind == 0 || it.type == kind) && !(apart && it.type == Passkeys.TYPE) && (query.isBlank() || it.name.contains(query, true) || it.user.contains(query, true) || it.uris.any { u -> u.contains(query, true) }) }
         .sortedBy { it.name.lowercase() }
+    // the logins of one site stand together under it
+    fun siteOf(v: VItem) = if (v.type != 1) "id:" + v.id else v.uris.firstNotNullOfOrNull { VaultStore.hostOf(it)?.takeIf { h -> VaultLink.site(h) != null }?.let { h -> VaultLink.site(h) } } ?: v.uris.firstNotNullOfOrNull { VaultStore.packageOf(it) } ?: ("id:" + v.id)
+    val groups = remember(shown.map { it.id }) { shown.groupBy { siteOf(it) }.toList() }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // what was saved last is the first thing on the page
+        if (recent.isNotEmpty()) item {
+            PCard {
+                Text(tr("Recent", "Son kaydedilenler"), color = T.sub, fontSize = 12.sp)
+                recent.forEach { v -> VaultRow(v, android.text.format.DateUtils.getRelativeTimeSpanString(v.updated, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS, android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE).toString()) { open = v } }
+            }
+        }
         item {
             PCard {
                 // the phone's one autofill service: on when it is Pulse (the phone answers only for the app that asks)
@@ -164,6 +180,19 @@ fun VaultScreen(back: () -> Unit) {
                     PIcon("shieldOk", T.accent, 22.dp)
                     Text(tr("Autofill", "Otomatik doldurma"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
                     PSwitch(autofillOn, { pickFill() })
+                }
+                if (autofillOn && Build.VERSION.SDK_INT >= 30) {
+                    // where the suggestions stand: the keyboard's bar, Android's window over the page, or both
+                    Row(Modifier.fillMaxWidth().clickable { inBar = !inBar; barTo(ctx, inBar) }.padding(top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon("keyboard", T.sub, 22.dp)
+                        Text(tr("Suggest in the keyboard", "Klavyede öner"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+                        PSwitch(inBar, { inBar = it; barTo(ctx, it) })
+                    }
+                    Row(Modifier.fillMaxWidth().clickable { inWindow = !inWindow; AutofillPrefs.setPopup(ctx, inWindow) }.padding(top = 4.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        PIcon("window", T.sub, 22.dp)
+                        Text(tr("Suggest in a pop-up", "Açılır pencerede öner"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+                        PSwitch(inWindow, { inWindow = it; AutofillPrefs.setPopup(ctx, it) })
+                    }
                 }
                 if (Build.VERSION.SDK_INT >= 34) ProviderRows(rev) { rev++ }
                 Row(Modifier.fillMaxWidth().clickable { locked = !locked; AuthPrefs.setBiometric(ctx, locked) }.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -199,14 +228,21 @@ fun VaultScreen(back: () -> Unit) {
             }
         }
         item { PField(query, { query = it }, tr("Search", "Ara"), Modifier.fillMaxWidth()) }
-        items(shown, key = { it.id }) { it2 ->
-            Row(Modifier.fillMaxWidth().clickable { open = it2 }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                androidx.compose.foundation.layout.Box(Modifier.padding(end = 12.dp)) { if (it2.type == 1 || it2.type == Passkeys.TYPE) VaultIcon(it2) { PIcon(kindIcon(it2.type), T.sub, 22.dp) } else PIcon(kindIcon(it2.type), T.sub, 22.dp) }
-                Column(Modifier.weight(1f)) {
-                    Text(it2.name.ifBlank { "-" }, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    val sub = when (it2.type) { 1, Passkeys.TYPE -> it2.user; 3 -> it2.fields["number"]?.takeLast(4)?.let { n -> "•••• $n" }.orEmpty(); else -> it2.folder }
-                    if (sub.isNotBlank()) Text(sub, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        groups.forEach { (site, l) ->
+            if (l.size == 1) item(key = l[0].id) { VaultRow(l[0]) { open = l[0] } }
+            else {
+                item(key = "g:$site") {
+                    Row(Modifier.fillMaxWidth().clickable { many = if (site in many) many - site else many + site }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.foundation.layout.Box(Modifier.padding(end = 12.dp)) { VaultMark(l[0]) }
+                        Column(Modifier.weight(1f)) {
+                            Text(l[0].name.ifBlank { site }, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(l.map { it.user }.filter { it.isNotBlank() }.joinToString(", "), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("${l.size}", color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 8.dp))
+                        PIcon(if (site in many) "chevronUp" else "chevronDown", T.sub, 16.dp)
+                    }
                 }
+                if (site in many) items(l, key = { it.id }) { v -> androidx.compose.foundation.layout.Box(Modifier.padding(start = 34.dp)) { VaultRow(v) { open = v } } }
             }
         }
         item { androidx.compose.foundation.layout.Spacer(Modifier.padding(bottom = 16.dp)) }
@@ -225,6 +261,29 @@ fun VaultScreen(back: () -> Unit) {
     open?.let { v -> ItemDialog(v, onClose = { open = null }, onEdit = { editing = v; open = null }, onDelete = { VaultStore.delete(ctx, v.id); open = null; rev++ },
         onNotes = { t -> v.notes = t; v.updated = System.currentTimeMillis(); VaultStore.upsert(ctx, v); rev++ }) }
     editing?.let { v -> EditDialog(v, onClose = { editing = null }) { VaultStore.upsert(ctx, it); editing = null; rev++ } }
+}
+
+/** The keyboard's own switch, set from the vault. */
+private fun barTo(c: Context, on: Boolean) { com.umutk.pulse.extras.keyboard.KeyboardPrefs.inlineAutofill = on; com.umutk.pulse.extras.keyboard.KeyboardPrefs.save(c) }
+
+/** The site's own icon, its first letter when it has none; the kind's icon for a card, a note … */
+@Composable
+private fun VaultMark(v: VItem) {
+    if (v.type != 1 && v.type != Passkeys.TYPE) { PIcon(kindIcon(v.type), T.sub, 22.dp); return }
+    VaultIcon(v) { androidx.compose.foundation.Image(remember(v.id, v.name) { VaultIcons.letter(v).asImageBitmap() }, null, Modifier.size(22.dp)) }
+}
+
+@Composable
+private fun VaultRow(v: VItem, end: String = "", onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.foundation.layout.Box(Modifier.padding(end = 12.dp)) { VaultMark(v) }
+        Column(Modifier.weight(1f)) {
+            Text(v.name.ifBlank { "-" }, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val sub = when (v.type) { 1, Passkeys.TYPE -> v.user; 3 -> v.fields["number"]?.takeLast(4)?.let { n -> "•••• $n" }.orEmpty(); else -> v.folder }
+            if (sub.isNotBlank()) Text(sub, color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (end.isNotEmpty()) Text(end, color = T.sub, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 8.dp))
+    }
 }
 
 @Composable

@@ -59,12 +59,12 @@ class LoginSaveActivity : ComponentActivity() {
     @Composable
     private fun Sheet(p: LoginSaver.Pending, browser: Boolean) {
         var user by remember { mutableStateOf(p.user) }
-        var site by remember { mutableStateOf("") }
+        var site by remember { mutableStateOf(LoginSaver.site(p.id)) }
         val save = {
             val go = { LoginSaver.save(this, p.id, user, site); finish() }
             if (p.update && AuthPrefs.biometric(this)) askSystemLock(this, go, { finish() }) else go()
         }
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .4f)).clickable(remember { MutableInteractionSource() }, null) { finish() }.navigationBarsPadding().imePadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .4f)).clickable(remember { MutableInteractionSource() }, null) { finish() }.navigationBarsPadding().imePadding().padding(16.dp), contentAlignment = Alignment.Center) {
             PCard(Modifier.widthIn(max = 420.dp).fillMaxWidth().clickable(remember { MutableInteractionSource() }, null) {}) {
                 Column(Modifier.fillMaxWidth().padding(6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -72,6 +72,10 @@ class LoginSaveActivity : ComponentActivity() {
                         Column(Modifier.weight(1f)) {
                             Text(if (p.update) tr("Update password", "Şifreyi güncelle") else tr("Save password", "Şifreyi kaydet"), color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             Text(p.label, color = T.sub, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        // where it goes: the vault opens from here
+                        Row(Modifier.clickable { com.umutk.pulse.features.ToolkitCatalog.pop(this@LoginSaveActivity, "vault") }.padding(6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            com.umutk.pulse.PIcon("lock", T.sub, 16.dp); Text(tr("Passwords", "Şifreler"), color = T.sub, fontSize = 12.sp)
                         }
                     }
                     PkField(user, { user = it }, tr("User name", "Kullanıcı adı"), Modifier.fillMaxWidth(), KeyboardType.Email, enabled = !p.update)

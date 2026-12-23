@@ -195,24 +195,6 @@ private object StatsCache {
 /** The installed apps: their total size and how many there are (hidden ones included, see [measureApps]). */
 private fun installedApps(ctx: Context): Pair<Long, Int> = com.umutk.pulse.features.measureApps(ctx).let { l -> l.sumOf { it.bytes } to l.size }
 
-/** The size and count of the files inside hidden folders (a name starting with a dot) under [top]; symbolic links and unreadable folders are skipped. */
-private fun hiddenBytes(top: File): Pair<Long, Int> {
-    var bytes = 0L
-    var count = 0
-    fun walk(d: File, inHidden: Boolean, depth: Int) {
-        if (depth > 16) return
-        val list = d.listFiles() ?: return
-        for (f in list) {
-            if (com.umutk.pulse.Compat.isLink(f)) continue
-            val hidden = inHidden || f.name.startsWith(".")
-            if (f.isDirectory) walk(f, hidden, depth + 1)
-            else if (hidden && f.isFile) { bytes += f.length(); count++ }
-        }
-    }
-    walk(top, false, 0)
-    return bytes to count
-}
-
 private fun loadStats(ctx: Context): Stats {
     val top = Environment.getExternalStorageDirectory()
     // the phone's own storage numbers first (they do not go through the shared-storage mount, which can drop: "Transport endpoint is not connected"
@@ -245,7 +227,9 @@ private fun loadStats(ctx: Context): Stats {
     // Apps: every installed app's size (its program, and its data when the usage access is on); the APK files are not apps
     val apps = installedApps(ctx)
     parts.first { it.key == "apps" }.also { it.bytes = apps.first; it.count = apps.second }
-    hiddenBytes(top).let { (hb, hc) ->
+    // the same scan the "Hidden" page lists, so its number is what opens there
+    HiddenFiles.scan(ctx, top).let { l ->
+        val hb = l.sumOf { it.bytes }; val hc = l.sumOf { it.count }
         val old = StatsCache.get(ctx)?.parts?.firstOrNull { it.key == "hidden" }
         // an unreadable mount reads as no hidden files: the last good count stays
         parts.first { it.key == "hidden" }.also { if (hc == 0 && old != null && old.count > 0) { it.bytes = old.bytes; it.count = old.count } else { it.bytes = hb; it.count = hc } }
@@ -420,7 +404,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
                 legend.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                         row.forEach { x ->
-                            Row(Modifier.weight(1f).clickable(enabled = x.key.isNotEmpty()) { if (x.key == "apps") onTab("apps") else if (x.key == "hidden") { val t = android.os.Environment.getExternalStorageDirectory().path; FilesHomeNav.onlyHiddenAt = t; FilesHomeNav.pendingDir = t; onOpenDir(t) } else { FilesHomeNav.kind = x.key; onTab("types") } }, verticalAlignment = Alignment.CenterVertically) {
+                            Row(Modifier.weight(1f).clickable(enabled = x.key.isNotEmpty()) { if (x.key == "apps") onTab("apps") else if (x.key == "hidden") onTab("hidden") else { FilesHomeNav.kind = x.key; onTab("types") } }, verticalAlignment = Alignment.CenterVertically) {
                                 Box(Modifier.size(12.dp).clip(RoundedCornerShape(3.dp)).background(x.c))
                                 Text(" ${x.n}", color = fg, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                 Text(" ${exSize(x.b)}", color = sub, fontSize = 12.sp, fontFamily = mono, maxLines = 1)
@@ -478,7 +462,7 @@ fun FilesHome(onTab: (String) -> Unit, onOpenDir: (String) -> Unit, onOpenFile: 
         }
         item { Caption(tr("Types", "Türler")) }
         items(stats?.parts.orEmpty().filter { it.bytes > 0 || it.count > 0 }, key = { it.key }) { p ->
-            Row(Modifier.fillMaxWidth().clickable { if (p.key == "apps") onTab("apps") else if (p.key == "hidden") { val t = android.os.Environment.getExternalStorageDirectory().path; FilesHomeNav.onlyHiddenAt = t; FilesHomeNav.pendingDir = t; onOpenDir(t) } else { FilesHomeNav.kind = p.key; onTab("types") } }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clickable { if (p.key == "apps") onTab("apps") else if (p.key == "hidden") onTab("hidden") else { FilesHomeNav.kind = p.key; onTab("types") } }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(52.dp).clip(RoundedCornerShape(if (mat) 14.dp else 4.dp)).background(p.color), contentAlignment = Alignment.Center) { com.umutk.pulse.features.FilesIc(p.icon, Color.White, 28.dp) }
                 Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
                     Text(tr(p.en, p.tr), color = fg, fontSize = 18.sp)

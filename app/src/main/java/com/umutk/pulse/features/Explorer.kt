@@ -270,9 +270,9 @@ private fun FilesPageInner() {
     val tabBack: @Composable () -> Unit = {
         // Back from any other tab of the standalone app goes to the home page first
         // (a tool tab also registers with the shared back arrow at the top of the window, which used to close the app from a type list)
-        com.umutk.pulse.InnerBackStep(standalone && tab != "home" && tab != "files") { if (tab in setOf("tree", "types", "cache", "apps", "connect") && toolFrom.isNotEmpty()) back() else tab = "home" }
+        com.umutk.pulse.InnerBackStep(standalone && tab != "home" && tab != "files") { if (tab in setOf("tree", "types", "cache", "apps", "hidden", "connect") && toolFrom.isNotEmpty()) back() else tab = "home" }
         androidx.activity.compose.BackHandler(enabled = (standalone || picking) && tab == "files") { tab = "home" }
-        androidx.activity.compose.BackHandler(enabled = picking && tab in setOf("types", "apps")) { tab = "home" }
+        androidx.activity.compose.BackHandler(enabled = picking && tab in setOf("types", "apps", "hidden")) { tab = "home" }
         // a tool page (Folder sizes, File types, Clean cache, Apps) always steps back to the page it was opened from, never out of the app
         androidx.activity.compose.BackHandler(enabled = !standalone && tab in setOf("tree", "types", "cache", "apps")) { back() }
     }
@@ -367,6 +367,8 @@ private fun FilesPageInner() {
                     "cache" -> { androidx.activity.compose.BackHandler { back() }; CacheCleanerScreen(back) }
                     "cleanup" -> { val ot = com.umutk.pulse.LocalOpenTool.current; com.umutk.pulse.files.home.FilesCleanupScreen(top, back) { t -> if (t == "cache") tab = "cache" else ot(t) } }
                     "apps" -> InstalledAppsScreen(back)
+                    "hidden" -> com.umutk.pulse.files.home.HiddenFilesScreen(top, back, onOpenDir = { d -> com.umutk.pulse.files.home.FilesHomeNav.pendingDir = d; ExNav.lastHere = d; tab = "files" },
+                        onOpenFile = { f -> com.umutk.pulse.files.home.FilesHomeNav.pendingFile = f; ExNav.lastHere = f.parentFile?.path; tab = "files" })
                     // the bin inside Files itself (opened as a Pulse tool it showed a black screen in the Files app)
                     "bin" -> { androidx.activity.compose.BackHandler { back() }; RecycleBinPage() }
                     "share" -> com.umutk.pulse.files.home.FilesSharePage(onBack = { tab = "files" })

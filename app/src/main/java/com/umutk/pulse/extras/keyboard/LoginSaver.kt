@@ -20,7 +20,7 @@ import com.umutk.pulse.tr
  * The offer is a bar on top of the keys (no notification): it waits ten minutes, so it is there when the keyboard comes up again after the page moved on. The password is kept in memory only until the answer.
  */
 object LoginSaver {
-    private class Offer(val pkg: String, val label: String, val user: String, val pass: String, val browser: Boolean, val update: String?)
+    private class Offer(val pkg: String, val label: String, val user: String, val pass: String, val browser: Boolean, val update: String?, val site: String = "")
     private val offers = HashMap<Int, Offer>()
     /** What the bar above the keys asks: shown while it is not older than ten minutes. */
     class Pending(val id: Int, val label: String, val user: String, val update: Boolean, val at: Long = android.os.SystemClock.uptimeMillis())
@@ -40,7 +40,7 @@ object LoginSaver {
     /** A password was typed in [pkg]: asks whether to save it, unless the vault already has this very login. */
     fun offer(c: Context, pkg: String?, pass: String) {
         val p = pkg ?: return
-        if (pass.length < 3 || pass.length > 200) return
+        if (pass.length !in 4..200 || pass.isBlank()) return
         val now = android.os.SystemClock.uptimeMillis()
         val user = if (lastUserPkg == p && now - lastUserAt < 10 * 60_000L) lastUser else ""
         val key = "$p|$user|${pass.hashCode()}"
@@ -50,11 +50,14 @@ object LoginSaver {
         val browser = p in browsers || KbVault.isBrowser(c, p)
         if (all.any { it.type == 1 && it.pass == pass && (user.isEmpty() || it.user == user) }) return
         // the same user name of this app with another password: the offer is to change it
-        val old = if (!browser && user.isNotEmpty()) all.firstOrNull { it.type == 1 && it.user == user && it.uris.any { u -> VaultStore.packageOf(u) == p } }?.id else null
+        // Pulse's autofill service knows the page: the login gets its real address, and a known user name there is changed, not doubled
+        val site = if (browser) KbVault.pageSite(p) else ""
+        val old = if (site.isNotEmpty() && user.isNotEmpty()) VaultStore.matches(c, null, site).firstOrNull { it.user == user }?.id
+            else if (!browser && user.isNotEmpty()) all.firstOrNull { it.type == 1 && it.user == user && it.uris.any { u -> VaultStore.packageOf(u) == p } }?.id else null
         val label = runCatching { c.packageManager.getApplicationLabel(c.packageManager.getApplicationInfo(p, 0)).toString() }.getOrDefault(p)
         val id = (p + user).hashCode()
-        offers[id] = Offer(p, label, user, pass, browser, old)
-        pending = Pending(id, label, user, old != null)
+        offers[id] = Offer(p, label, user, pass, browser, old, site)
+        pending = Pending(id, site.ifEmpty { label }, user, old != null)
     }
 
     /** Saved by someone else (the phone's own autofill window): nothing is left to ask. */
@@ -67,14 +70,13 @@ object LoginSaver {
         if (shownAt == p.at) return
         shownAt = p.at
         val o = offers[p.id] ?: return
-        // with Pulse as the phone's autofill service Android asks the same thing itself
-        if (runCatching { c.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true }.getOrDefault(false)) return
         val shown = com.umutk.pulse.Compat.canOverlay(c) && runCatching {
             c.startActivity(Intent(c, LoginSaveActivity::class.java).putExtra("id", p.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_USER_ACTION)); true
         }.getOrDefault(false)
         if (!shown) post(c, p.id, o)
     }
     internal fun browser(id: Int) = offers[id]?.browser == true
+    internal fun site(id: Int) = offers[id]?.site.orEmpty()
     /** The window's answer, with the name and the site as they were left in it. */
     internal fun save(c: Context, id: Int, user: String, site: String) {
         if (pending?.id == id) pending = null
@@ -90,7 +92,7 @@ object LoginSaver {
         pending = null
         val o = offers.remove(p.id) ?: return
         if (!save) return
-        store(c, o, "")
+        store(c, o, o.site)
     }
 
     private fun post(c: Context, id: Int, o: Offer) {
@@ -119,7 +121,7 @@ object LoginSaver {
         c.getSystemService(NotificationManager::class.java).cancel(id)
         if (o == null || intent.action != ACT_SAVE) return
         val site = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("site")?.toString()?.trim().orEmpty()
-        store(c, o, site)
+        store(c, o, site.ifEmpty { o.site })
     }
 
     private fun store(c: Context, o: Offer, site: String) {
@@ -128,7 +130,7 @@ object LoginSaver {
         val old = o.update?.let { oid -> VaultStore.all(c).firstOrNull { it.id == oid } }
         if (old != null) { old.pass = o.pass; VaultStore.upsert(c, old) }
         else VaultStore.upsert(c, VItem(name = host ?: o.label, user = o.user, pass = o.pass, uris = listOf(uri)))
-        android.widget.Toast.makeText(c, tr("Saved to the vault", "Kasaya kaydedildi"), android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(c, tr("Saved: Pulse > Passwords", "Kaydedildi: Pulse > Şifreler"), android.widget.Toast.LENGTH_SHORT).show()
     }
 }
 

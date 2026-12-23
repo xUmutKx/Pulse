@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -37,7 +39,7 @@ import com.umutk.pulse.features.VaultStore
 import com.umutk.pulse.features.VaultTotp
 
 /** One thing the vault offers for the box: [text] is what a tap writes; null opens the vault's own list. */
-internal class VaultChip(val title: String, val sub: String, val icon: String, val text: String?)
+internal class VaultChip(val title: String, val sub: String, val icon: String, val text: String?, val pic: android.graphics.Bitmap? = null)
 
 /**
  * The Pulse vault in the keyboard's bar, on its own: it needs no autofill service, so it stands next to the chips of the phone's password manager (Samsung Pass, Google …)
@@ -70,6 +72,23 @@ internal object KbVault {
         return pkg != null && pkg in b
     }
 
+    private class Page(val pkg: String, val domain: String?, val items: List<VItem>, val at: Long)
+    @Volatile private var page: Page? = null
+    /** The keyboard's bar is drawn again when the page in front turned out to have logins. */
+    @Volatile var onPage: (() -> Unit)? = null
+    /** Told by Pulse's autofill service: the site of the form in front and the logins that fit it. */
+    fun page(pkg: String?, domain: String?, items: List<VItem>) { page = pkg?.let { Page(it, domain, items, SystemClock.elapsedRealtime()) }; onPage?.invoke() }
+    private fun now(pkg: String?) = page?.takeIf { it.pkg == pkg && SystemClock.elapsedRealtime() - it.at < 5 * 60_000L }
+    fun pageItems(pkg: String?): List<VItem> = now(pkg)?.items.orEmpty()
+    fun pageSite(pkg: String?): String = now(pkg)?.domain.orEmpty()
+
+    /** Three letters in, and none of the logins offered here begins so: they are of no use for what is being typed. */
+    fun astray(pkg: String?, pass: Boolean, typed: String): Boolean {
+        if (typed.length < 3) return false
+        val l = pageItems(pkg)
+        return l.isNotEmpty() && l.none { (if (pass) it.pass else it.user).startsWith(typed, !pass) }
+    }
+
     /** The login used last: its code is the one the next page asks for. */
     private var last: Pair<String, Long>? = null
     fun used(id: String) { last = id to SystemClock.elapsedRealtime() }
@@ -78,7 +97,7 @@ internal object KbVault {
         val kind = box(i)
         if (kind == NONE) return emptyList()
         val all = VaultStore.all(c)
-        val own = VaultStore.matches(c, i.packageName, null).ifEmpty { hint }
+        val own = (VaultStore.matches(c, i.packageName, null) + hint).distinctBy { it.id }
         val web = isBrowser(c, i.packageName)
         val locked = AuthPrefs.biometric(c) && SystemClock.elapsedRealtime() > openUntil
         if (kind == CODE) {
@@ -99,7 +118,7 @@ internal object KbVault {
         if (kind == PASS && before.isNotEmpty()) return emptyList()
         val fit = own.filter { before.isEmpty() || it.user.startsWith(before, true) && !it.user.equals(before, true) }.distinctBy { it.user + "\n" + it.pass }.take(12)
         val chips = if (locked) (if (fit.isEmpty() && !web) emptyList() else listOf(VaultChip("Pulse", fit.firstOrNull()?.user.orEmpty(), "lock", "")))
-            else fit.map { VaultChip(it.user.ifBlank { it.name }, if (kind == PASS) "••••••" else it.name, "key", if (kind == PASS) it.pass else it.user) }
+            else fit.map { VaultChip(it.user.ifBlank { it.name }, if (kind == PASS) "••••••" else it.name, "key", if (kind == PASS) it.pass else it.user, runCatching { com.umutk.pulse.features.VaultIcons.kept(c, it) }.getOrNull() ?: com.umutk.pulse.features.VaultIcons.letter(it)) }
         // in a browser the page is not known to a keyboard: the vault's own list is one tap away
         return if (web && !locked && before.isEmpty() && all.any { it.type == 1 }) chips + VaultChip(tr("Passwords", "Şifreler"), "", "key", null) else chips
     }
@@ -121,7 +140,8 @@ class KbUnlockActivity : Activity() {
 @Composable
 internal fun VaultChipView(v: VaultChip, th: KbTheme, onClick: () -> Unit) {
     Row(androidx.compose.ui.Modifier.clip(RoundedCornerShape(20.dp)).background(lerp(th.key, Color(0xFF808080), .07f)).clickable(onClick = onClick).height(38.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-        com.umutk.pulse.extras.ucuzbul.PkIcon(when (v.icon) { "lock" -> R.drawable.vault_ic_lock; "timer" -> R.drawable.vault_ic_timer; else -> R.drawable.vault_ic_key }, th.text, 18.dp)
+        if (v.pic != null) androidx.compose.foundation.Image(v.pic.asImageBitmap(), null, Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)))
+        else com.umutk.pulse.extras.ucuzbul.PkIcon(when (v.icon) { "lock" -> R.drawable.vault_ic_lock; "timer" -> R.drawable.vault_ic_timer; else -> R.drawable.vault_ic_key }, th.text, 18.dp)
         Column(Modifier.widthIn(max = 150.dp)) {
             Text(v.title, color = th.text, fontSize = 13.sp, lineHeight = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             if (v.sub.isNotBlank()) Text(v.sub, color = th.sub, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)

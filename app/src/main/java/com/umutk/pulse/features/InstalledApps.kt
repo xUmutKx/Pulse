@@ -46,6 +46,20 @@ import java.io.File
 
 class AppEntry(val pkg: String, val name: String, val bytes: Long, val hidden: Boolean, val system: Boolean = false)
 
+/** The last measured list, in memory and on the phone: the page opens with it at once and the fresh one takes its place when it is ready. */
+internal object AppsKept {
+    @Volatile private var mem: List<AppEntry>? = null
+    private fun file(c: Context) = File(c.cacheDir, "apps_sizes.tsv")
+    fun get(c: Context): List<AppEntry>? = mem ?: runCatching {
+        file(c).takeIf { it.isFile }?.readLines()?.mapNotNull { l -> val p = l.split('\t'); if (p.size != 4) null else AppEntry(p[0], p[1], p[2].toLong(), 'h' in p[3], 's' in p[3]) }?.takeIf { it.isNotEmpty() }
+    }.getOrNull().also { if (it != null) mem = it }
+    fun put(c: Context, l: List<AppEntry>) {
+        if (l.isEmpty()) return
+        mem = l.sortedByDescending { it.bytes }
+        runCatching { file(c).writeText(mem!!.joinToString("\n") { "${it.pkg}\t${it.name.replace('\t', ' ').replace('\n', ' ')}\t${it.bytes}\t${if (it.hidden) "h" else ""}${if (it.system) "s" else ""}" }) }
+    }
+}
+
 /** Root has been looked for once in this run (a phone without it is not asked again on every measure). */
 @Volatile private var rootLooked = false
 
@@ -88,7 +102,9 @@ internal fun rootAppSizes(): Map<String, Long> {
  * (or removed for this user with their data kept) are not in the normal list, so they are read with the "uninstalled too" flag; their size, which the
  * system will not give, comes from their folders through root or Shizuku (program, data, OBB and media).
  */
-fun measureApps(ctx: Context): List<AppEntry> {
+fun measureApps(ctx: Context): List<AppEntry> = measureNow(ctx).also { AppsKept.put(ctx, it) }
+
+private fun measureNow(ctx: Context): List<AppEntry> {
     val pm = ctx.packageManager
     @Suppress("DEPRECATION")
     val all = runCatching { pm.getInstalledApplications(android.content.pm.PackageManager.MATCH_UNINSTALLED_PACKAGES) }.getOrDefault(emptyList())
@@ -179,7 +195,7 @@ fun InstalledAppsScreen(onBack: () -> Unit) {
         owner.lifecycle.addObserver(obs)
         onDispose { owner.lifecycle.removeObserver(obs) }
     }
-    val apps by produceState<List<AppEntry>?>(null, reload) { value = withContext(Dispatchers.IO) { measureApps(ctx).sortedByDescending { it.bytes } } }
+    val apps by produceState<List<AppEntry>?>(AppsKept.get(ctx), reload) { value = withContext(Dispatchers.IO) { measureApps(ctx).sortedByDescending { it.bytes } } }
     val next = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { _ ->
         queue = queue.drop(1)
         if (queue.isEmpty()) reload++
