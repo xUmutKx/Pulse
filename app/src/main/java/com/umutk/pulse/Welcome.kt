@@ -380,7 +380,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Ucuz Bul and Rota Bul answer much faster and show the same product or journey once.", "Ucuz Bul ve Rota Bul çok daha hızlı cevap veriyor, aynı ürün ya da sefer bir kez görünüyor."),
         tr("TC mini: its own e-Devlet sign-in with the SMS code read for you, favourites, icon buttons, and e-Nabız and MüzeKart through their own sites.", "TC mini: SMS kodunu kendi okuyan e-Devlet giriş ekranı, favoriler, ikonlu düğmeler; e-Nabız ve MüzeKart kendi siteleriyle açılıyor."),
     )),
-    Triple("panels", tr("Edge panel", "Kenar paneli"), listOf(
+    Triple("menu", tr("Edge panel", "Kenar paneli"), listOf(
         tr("A floating dot opens the panel; its size, opacity, colours, icon, shape and taps are yours to set.", "Yüzen nokta paneli açıyor; boyutu, opaklığı, renkleri, ikonu, şekli ve dokunuşları sana kalmış."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
@@ -389,7 +389,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("download", "Punk Store", listOf(
         tr("Search opens the keyboard at once and clears the old text.", "Ara'ya basınca klavye hemen açılıyor ve eski yazı siliniyor."),
     )),
-    Triple("office", "PDF", listOf(
+    Triple("edit", "PDF", listOf(
         tr("The floating button is off until you turn it on, and is a plain line pen.", "Yüzen düğme sen açana kadar kapalı; ikonu sade çizgi kalem."),
     )),
     Triple("settings", "A", listOf(

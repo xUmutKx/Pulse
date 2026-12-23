@@ -148,3 +148,8 @@
 -dontwarn com.hierynomus.**
 -dontwarn net.engio.mbassy.**
 -dontwarn javax.el.**
+
+# the YubiKey library names its annotations' packages, which are not in the app
+-dontwarn edu.umd.cs.findbugs.annotations.**
+-dontwarn javax.annotation.**
+-keep class com.yubico.yubikit.fido.** { *; }
