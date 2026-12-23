@@ -459,8 +459,15 @@ private fun rowKey(r: BuiltinRow): String {
 /** The rows of the Extra apps list the user hid (a long press on a row): kept by their place key, or the name when a row has none. */
 object ExtraRowsHidden {
     private fun sp(c: android.content.Context) = c.getSharedPreferences("store_rows", android.content.Context.MODE_PRIVATE)
-    /** The rows hidden with a long press: they leave Extra apps and the ⋮ menu; a first start shows everything. */
-    fun load(c: android.content.Context): Set<String> = sp(c).getStringSet("hidden", emptySet()).orEmpty().toSet()
+    /** The rows hidden with a long press: they leave Extra apps and the ⋮ menu. The TR apps row starts hidden (once; bringing it back keeps it). */
+    fun load(c: android.content.Context): Set<String> {
+        val p = sp(c)
+        val kept = p.getStringSet("hidden", emptySet()).orEmpty().toSet()
+        if (p.getBoolean("tr_hidden", false)) return kept
+        val now = kept + "app:TrApps"
+        p.edit().putStringSet("hidden", now).putBoolean("tr_hidden", true).apply()
+        return now
+    }
     fun save(c: android.content.Context, keys: Set<String>) { sp(c).edit().putStringSet("hidden", keys).apply() }
     /** The list of extra apps as tiles (icon and name) or as rows with their description. */
     fun grid(c: android.content.Context) = sp(c).getBoolean("grid", false)

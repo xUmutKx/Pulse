@@ -121,6 +121,7 @@ open class MainActivity : ComponentActivity() {
         Cfg.load(this); Opt.load(this); ToolPlace.attach(this); Downloads.load(this); Installer.load(this); SplashPic.load(this); com.umutk.pulse.features.GlassPrefs.load(this); Thread { com.umutk.pulse.features.Backdrop.load(this) }.start(); com.umutk.pulse.features.initThemeWall(this); Shell.watchShizuku()
         com.umutk.pulse.extras.messages.MsgNotifier.forgetOldShortcuts(this)
         // installer copies from an earlier run are dead weight: a fresh start clears them (a restored instance keeps its window)
+        if (savedInstanceState == null && this !is FilesActivity) com.umutk.pulse.features.AppsSearch.clear() // removed from recents and opened again
         if (savedInstanceState == null) File(cacheDir, "installer").deleteRecursively()
         disableExtraAppsOnFreshInstall(this)
         com.umutk.pulse.extras.store.LauncherGlass.startOnce(this) // a tablet's home-screen icons become glass, once
@@ -619,6 +620,7 @@ private fun App(page: String, onPage: (String) -> Unit, sub: String, onSub: (Str
     }
     // Back on the first page sends Pulse to the background (it keeps its state) instead of closing it
     androidx.activity.compose.BackHandler(sub.isEmpty()) { if (InnerBack.steps.isEmpty() && page == start && ctx !is FilesActivity) (ctx as? android.app.Activity)?.moveTaskToBack(true) else back() }
+    LaunchedEffect(page) { if (page != "apps") com.umutk.pulse.features.AppsSearch.clear() }
     LaunchedEffect(Downloads.wanted) { if (Downloads.wanted) { go("downloads"); Downloads.wanted = false } }
     LaunchedEffect(com.umutk.pulse.widgets.WidgetOpen.page) {
         val p = com.umutk.pulse.widgets.WidgetOpen.page

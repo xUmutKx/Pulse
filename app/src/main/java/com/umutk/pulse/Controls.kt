@@ -239,7 +239,10 @@ fun PField(value: String, onChange: (String) -> Unit, hint: String, modifier: Mo
         BasicTextField(value, onChange, modifier.heightIn(min = 40.dp).background(Color.White).bevel(false),
             singleLine = true, keyboardOptions = KeyboardOptions(imeAction = if (onDone != null) ImeAction.Send else ImeAction.Default), keyboardActions = KeyboardActions(onSend = { onDone?.invoke() }),
             textStyle = TextStyle(color = Color.Black, fontSize = 12.sp, fontFamily = androidx.compose.ui.text.font.FontFamily.SansSerif), cursorBrush = SolidColor(Color.Black),
-            decorationBox = { inner -> Box(Modifier.padding(horizontal = 6.dp, vertical = 11.dp), contentAlignment = Alignment.CenterStart) { if (value.isEmpty()) Text(hint, color = Color(0xFF808080), fontSize = 12.sp); inner() } })
+            decorationBox = { inner -> Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f).padding(vertical = 11.dp), contentAlignment = Alignment.CenterStart) { if (value.isEmpty()) Text(hint, color = Color(0xFF808080), fontSize = 12.sp); inner() }
+                if (value.isNotEmpty()) Box(Modifier.size(24.dp).clickable { onChange("") }, contentAlignment = Alignment.Center) { PIcon("close", Color.Black, 12.dp) }
+            } })
         return
     }
     val shape = if (t.material) CircleShape else if (xpAuthentic) RoundedCornerShape(0.dp) else RoundedCornerShape(t.radius.coerceAtMost(8.dp)) // M3 search / text field: full pill

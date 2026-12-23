@@ -72,6 +72,7 @@ fun ColorOsField(value: String, onChange: (String) -> Unit, hint: String, modifi
         decorationBox = { inner -> Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("search", t.sub, 18.dp); Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f)) { if (value.isEmpty()) Text(hint, color = t.sub, fontSize = 15.sp); inner() }
+            if (value.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(24.dp).clickable { onChange("") }, contentAlignment = Alignment.Center) { PIcon("close", t.sub, 16.dp) }
         } })
 }
 

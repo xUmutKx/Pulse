@@ -116,6 +116,20 @@ class DrawerController(
     private var reorderFolder: AppDrawerAdapter.FolderEntry? = null
     private var hoverFolderView: View? = null
     private var hoverFolder: AppDrawerAdapter.FolderEntry? = null
+    // Pulse: an app held over the middle of another app: let go there, the two become a folder
+    private var hoverAppView: View? = null
+    private var hoverApp: LaunchableApp? = null
+
+    /** Whether (cx, cy), the held tile's centre, is in the middle of [tile]: there it asks for a folder, past it for the tile's place. */
+    private fun inMiddle(tile: View, cx: Float, cy: Float): Boolean =
+        kotlin.math.abs(cx - (tile.left + tile.right) / 2f) < tile.width * FOLDER_ZONE &&
+            kotlin.math.abs(cy - (tile.top + tile.bottom) / 2f) < tile.height * FOLDER_ZONE
+
+    /** The top and the bottom 14% of the screen, where a held app goes on the home screen. */
+    private fun inHomeZone(y: Float): Boolean {
+        val hh = context.resources.displayMetrics.heightPixels
+        return y != 0f && (y > hh * 0.86f || y < hh * 0.14f)
+    }
     private val reorderHelper = ItemTouchHelper(object : ItemTouchHelper.Callback() {
         override fun isLongPressDragEnabled() = false
         override fun isItemViewSwipeEnabled() = false
@@ -140,6 +154,16 @@ class DrawerController(
         }
 
         override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) = Unit
+
+        // Pulse: over the middle of another app the tiles stay where they are (a folder is made there); past the middle they change places
+        override fun chooseDropTarget(
+            selected: RecyclerView.ViewHolder, dropTargets: MutableList<RecyclerView.ViewHolder>, curX: Int, curY: Int
+        ): RecyclerView.ViewHolder? {
+            val target = super.chooseDropTarget(selected, dropTargets, curX, curY) ?: return null
+            if (reorderApp == null) return target
+            val cx = curX + selected.itemView.width / 2f; val cy = curY + selected.itemView.height / 2f
+            return target.takeUnless { dropTargets.any { adapter.appAt(it.bindingAdapterPosition) != null && inMiddle(it.itemView, cx, cy) } }
+        }
 
         // Pulse: the tile changes place as soon as it is a third over the next one (half was needed: it felt stuck), and the list scrolls faster near its edges
         override fun getMoveThreshold(viewHolder: RecyclerView.ViewHolder) = .3f
@@ -173,6 +197,18 @@ class DrawerController(
                         hoverFolderView = over
                         hoverFolder = over?.let { adapter.folderAt(recyclerView.getChildAdapterPosition(it)) }
                     }
+                    var onApp: View? = null
+                    if (over == null && !inHomeZone(reorderCenterY)) for (k in 0 until recyclerView.childCount) {
+                        val ch = recyclerView.getChildAt(k)
+                        if (ch !== viewHolder.itemView && adapter.appAt(recyclerView.getChildAdapterPosition(ch)) != null && inMiddle(ch, cx, cy)) { onApp = ch; break }
+                    }
+                    if (onApp !== hoverAppView) {
+                        hoverAppView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
+                        onApp?.animate()?.scaleX(1.14f)?.scaleY(1.14f)?.setDuration(120)?.start()
+                        onApp?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        hoverAppView = onApp
+                        hoverApp = onApp?.let { adapter.appAt(recyclerView.getChildAdapterPosition(it)) }
+                    }
                 }
             }
         }
@@ -190,18 +226,26 @@ class DrawerController(
             reorderMoved = false
             reorderApp = null
             // the top or the bottom 14% of the screen: the app goes on the home screen (as on the home screen's own drag)
-            val hh = context.resources.displayMetrics.heightPixels
-            val toHome = app != null && reorderCenterY != 0f && (reorderCenterY > hh * 0.86f || reorderCenterY < hh * 0.14f)
+            val toHome = app != null && inHomeZone(reorderCenterY)
             reorderCenterY = 0f
             val folder = reorderFolder
             reorderFolder = null
             val into = hoverFolder
             hoverFolderView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
             hoverFolderView = null; hoverFolder = null
+            val onto = hoverApp
+            hoverAppView?.animate()?.scaleX(1f)?.scaleY(1f)?.setDuration(120)?.start()
+            hoverAppView = null; hoverApp = null
             // an app let go over a folder goes into it (the drawer's own order is left as it was)
             if (app != null && into != null) {
                 runCatching { heldMenu?.dismiss() }; heldMenu = null
                 viewModel.setGroupMembership(into.group.id, mapOf(com.supernova.launcher.data.GroupPick.App(app) to true))
+                return
+            }
+            // an app let go on another app: a folder with the two
+            if (app != null && onto != null) {
+                runCatching { heldMenu?.dismiss() }; heldMenu = null
+                viewModel.createFolderOf(onto, app, selectedTab as? DrawerGroup)
                 return
             }
             // the menu opened at the hold stays when the item was put down where it was
@@ -3331,6 +3375,8 @@ class DrawerController(
         const val KEYBOARD_TRIES = 10
         const val DRAG_SCALE = 1.12f
         const val DRAG_LIFT_MS = 120L
+        // Pulse: how far from a tile's centre (part of its size) a held app still asks for a folder
+        const val FOLDER_ZONE = .25f
         const val KEYBOARD_RETRY_MS = 50L
         const val KEYBOARD_FOCUS_WAIT_MS = 1500L
         // verifyKeyboard: how long after an accepted request the insets are

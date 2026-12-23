@@ -239,6 +239,9 @@ private fun comparatorFor(sort: AmSort): Comparator<AmRow> = when (sort) {
 }
 
 // survives leaving for the detail page; filter and sort also persist in prefs "p" (query never does)
+/** The Apps page's search text: emptied when another page of Pulse is opened and when Pulse starts anew. */
+object AppsSearch { fun clear() { AmKept.query = "" } }
+
 private object AmKept {
     var rows: List<AmRow>? = null
     var query = ""
@@ -305,8 +308,8 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
     remember { AmKept.enter(ctx); 0 }
     var pinFilter by remember { mutableStateOf(AmKept.pin) }
     var rows by remember { mutableStateOf(AmKept.rows) }
-    // the search box starts empty every time the page is shown (coming back from an app's page clears it)
-    var query by remember { mutableStateOf("") }
+    // the search stays while an app's page is opened and closed; another page, or a fresh start of Pulse, clears it (AppsSearch.clear)
+    var query by remember { mutableStateOf(AmKept.query) }
     var show by remember { mutableStateOf(AmKept.show) }
     var source by remember { mutableStateOf(AmKept.source) }
     var sort by remember { mutableStateOf(AmKept.sort) }
@@ -315,7 +318,7 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
     var showDisabled by remember { mutableStateOf(AmKept.showDisabled) }
     var hidePulse by remember { mutableStateOf(AmKept.hidePulse) }
     SideEffect {
-        AmKept.rows = rows; AmKept.query = ""; AmKept.show = show; AmKept.source = source; AmKept.sort = sort
+        AmKept.rows = rows; AmKept.query = query; AmKept.show = show; AmKept.source = source; AmKept.sort = sort
         AmKept.asc = asc; AmKept.showSystem = showSystem; AmKept.showDisabled = showDisabled; AmKept.hidePulse = hidePulse
     }
     LaunchedEffect(show, source, sort, asc, showSystem, showDisabled, hidePulse) { AmKept.save(ctx) }
@@ -467,9 +470,7 @@ fun AppManagerScreen(onOpen: (String) -> Unit) {
             }
             if (note.isNotEmpty()) Text(note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                PField(query, { query = it }, "Search", Modifier.weight(1f))
-                // one tap clears what was typed
-                if (query.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(36.dp).clickable { query = "" }, contentAlignment = Alignment.Center) { AmIc("close", T.sub, 18.dp) }
+                PField(query, { query = it }, tr("Search", "Ara"), Modifier.weight(1f)) // the field has its own ×
             }
         }
         items(shown, key = { it.pkg }) { a ->

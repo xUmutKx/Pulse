@@ -54,6 +54,7 @@ fun OneUiField(value: String, onChange: (String) -> Unit, hint: String, modifier
         decorationBox = { inner -> Row(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("search", t.sub, 18.dp); Spacer(Modifier.width(10.dp))
             Box(Modifier.weight(1f)) { if (value.isEmpty()) Text(hint, color = t.sub, fontSize = 16.sp); inner() }
+            if (value.isNotEmpty()) Box(Modifier.padding(start = 6.dp).size(24.dp).clickable { onChange("") }, contentAlignment = Alignment.Center) { PIcon("close", t.sub, 16.dp) }
         } })
 }
 

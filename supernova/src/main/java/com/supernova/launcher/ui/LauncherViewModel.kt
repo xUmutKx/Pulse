@@ -1603,6 +1603,28 @@ class LauncherViewModel(
         return group
     }
 
+    // Pulse: an app put down on another one in the drawer: a folder with both, named after their category when they share one. In a tab of the
+    // user's ([tab]) the folder is shown in that tab too. One edit of the stored list, so the folder never shows without its apps.
+    fun createFolderOf(first: LaunchableApp, second: LaunchableApp, tab: DrawerGroup? = null) {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val kinds = withContext(Dispatchers.Default) {
+                listOf(first, second).map {
+                    com.supernova.launcher.data.AppCategories.categoryOf(it.packageName, catalog.appCategory(it.packageName))
+                }
+            }
+            val shared = kinds[0]?.takeIf { it == kinds[1] }
+            val name = app.getString(shared?.let { com.supernova.launcher.ui.settings.EnumLabels.of(it) } ?: R.string.folder)
+            val folder = DrawerGroup(
+                groupName(name), setOf(hiddenKey(first), hiddenKey(second)),
+                type = DrawerGroupType.FOLDER, keepInMain = false, id = DrawerGroup.newId()
+            )
+            preferences.updateDrawerGroups { groups ->
+                groups.map { if (tab != null && it.id == tab.id) it.copy(members = it.members - folder.members + TabFolders.keyOf(folder.id)) else it } + folder
+            }
+        }
+    }
+
     fun removeGroup(group: DrawerGroup) {
         val id = group.id
         viewModelScope.launch {
