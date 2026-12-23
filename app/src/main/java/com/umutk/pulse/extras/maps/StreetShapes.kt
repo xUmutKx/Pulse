@@ -25,7 +25,7 @@ internal object K {
     // leaded windows, lit dials, green copper, carved figures, a flame, the flag, a row of dark windows. The style byte StreetMarks' MarkMaker.LIT floods them with warm light at night
     const val ASHLAR = 91f; const val ALMASIK = 92f; const val MARBLE = 93f; const val LEAD = 94f; const val GILT = 95f; const val LACE = 96f; const val IRON = 97f; const val IRONBAR = 98f; const val LATTICE = 99f; const val DIAL = 100f; const val COPPER = 101f; const val GLYPH = 102f; const val FLAME = 103f; const val FLAG = 104f; const val WINDOWS = 105f
     // a bridge's road (the style is its lanes, tenfold, and a railway in the middle), its painted steel, its towers (lit at night in the colour given) and its ropes (that shine in theirs), a wall of painted boards
-    const val DECK = 106f; const val CABLE = 107f; const val TOWER = 108f; const val ROPE = 109f; const val SIDING = 110f
+    const val DECK = 106f; const val CABLE = 107f; const val TOWER = 108f; const val ROPE = 109f; const val SIDING = 110f; /** Weathered rock, green and wet where the water reaches it. */ const val ROCK = 111f
 }
 
 /** Triangles for the graphics chip: eight words a corner (place, way it faces + part, colour + style, place on the surface, kind of surface). */
@@ -86,6 +86,12 @@ internal class SMesh(size: Int = 1 shl 12) {
         fun p(i: Int, j: Int) { val a = i * 2 * pi / sides; val e = -pi / 2 + pi * (from + (1 - from) * j / rings); val ce = cos(e); val nx = cos(a) * ce; val ny = sin(a) * ce; val nz = sin(e); v(x + nx * rx, y + ny * ry, z + nz * rz, nx, ny, nz, c, i.toFloat() / sides * 6, j.toFloat() / rings * 3, k) }
         for (i in 0 until sides) for (j in 0 until rings) { if (j > 0 || from > 0) { p(i, j); p(i + 1, j); p(i + 1, j + 1) }; if (j < rings - 1) { p(i, j); p(i + 1, j + 1); p(i, j + 1) } }
     }
+    /** A rock: no two alike, its faces flat and broken, sunk a little into the ground. */
+    fun rock(x: Float, y: Float, z: Float, rx: Float, ry: Float, rz: Float, c: Int, s: Int, k: Float = K.ROCK, sides: Int = 7) { val rows = 4; val pt = Array(rows + 1) { j -> Array(sides) { i -> val a = (i + (StreetShapes.mix(s + i, j * 7) % 60 - 30) / 110f + j % 2 * .5f) * 2 * PI.toFloat() / sides; val e = floatArrayOf(-.5f, -.05f, .42f, .72f, .78f)[j]; val f = .80f + StreetShapes.mix(s + j * 13, i) % 100 / 260f; val q = floatArrayOf(.92f, 1f, .88f, .60f, .05f)[j] * f; floatArrayOf(x + cos(a) * q * rx, y + sin(a) * q * ry, z + e * rz * (.82f + StreetShapes.mix(s, i * 3 + j) % 100 / 280f)) } }
+        fun face(a: FloatArray, b: FloatArray, d: FloatArray) { val ux = b[0] - a[0]; val uy = b[1] - a[1]; val uz = b[2] - a[2]; val wx = d[0] - a[0]; val wy = d[1] - a[1]; val wz = d[2] - a[2]; var nx = uy * wz - uz * wy; var ny = uz * wx - ux * wz; var nz = ux * wy - uy * wx; val l = kotlin.math.sqrt(nx * nx + ny * ny + nz * nz).coerceAtLeast(1e-6f); nx /= l; ny /= l; nz /= l
+            // softened a little towards the round shape, so an edge is an edge but no crystal
+            for (p in arrayOf(a, b, d)) { val ox = (p[0] - x) / rx; val oy = (p[1] - y) / ry; val oz = (p[2] - z) / rz; v(p[0], p[1], p[2], nx * .7f + ox * .3f, ny * .7f + oy * .3f, nz * .7f + oz * .3f, c, p[0] - x, p[2] - z, k) } }
+        for (j in 0 until rows) for (i in 0 until sides) { val n = (i + 1) % sides; face(pt[j][i], pt[j][n], pt[j + 1][n]); face(pt[j][i], pt[j + 1][n], pt[j + 1][i]) } }
     /** A wheel standing across x. */
     fun wheel(x: Float, y: Float, r: Float, w: Float, hub: Int = 0x9AA0A6) { val s = 12; val st = 2 * PI.toFloat() / s
         for (i in 0 until s) { val p = i * st; val q = p + st; val y0 = y + cos(p) * r; val z0 = r + sin(p) * r; val y1 = y + cos(q) * r; val z1 = r + sin(q) * r

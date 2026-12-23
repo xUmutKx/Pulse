@@ -331,8 +331,8 @@ internal object StreetMarks {
                 for (y in floatArrayOf(-11f, 11f)) { val xa = cos(a) * q; val xb = cos(b) * q; if (y < 0) m.quad(xb, y, 21f + sin(b) * q, xa, y, 21f + sin(a) * q, xa, y, 30f, xb, y, 30f, c, K.ASHLAR, xb, 0f, xa, 9f) else m.quad(xa, y, 21f + sin(a) * q, xb, y, 21f + sin(b) * q, xb, y, 30f, xa, y, 30f, c, K.ASHLAR, xa, 0f, xb, 9f) } }
             hall(0f, 0f, 45.4f, 22.6f, 30f, 38f, c, trim = t); block(0f, 0f, 46f, 23.2f, 32f, 34.4f, t, K.GLYPH); hall(0f, 0f, 44f, 21.4f, 38f, 49f, c, trim = t); for (i in -7..7) for (y in floatArrayOf(-10.8f, 10.8f)) m.block(i * 2.9f, y, 1f, 0f, 1.7f, .3f, 40f, 46f, t, K.MARBLE); for (e in floatArrayOf(-1f, 1f)) { for (y in floatArrayOf(-1f, 1f)) { m.block(e * 15.3f, y * 11.6f, 1f, 0f, 8f, 1.6f, 5f, 17f, t, K.GLYPH); m.block(e * 15.3f, y * 11.4f, 1f, 0f, 9f, 1.2f, 21f, 26f, t, K.GLYPH) }; arch(e * 22.45f, 0f, e, 0f, 8f, 17f, .2f, 0x6B604C, K.FLAT, t) }
         }, hisar) }
-    /** All of them: the buildings, the great bridges. */
-    val all: List<SFamed> by lazy { made + StreetBridges.all }
+    /** All of them: the buildings, the great bridges, the houses on the Bosphorus. */
+    val all: List<SFamed> by lazy { made + StreetBridges.all + StreetYali.all }
 
     /** The castle of 1452 on the slope: three great towers, the walls between them down to the shore, each part at the height of its own ground. */
     private val hisar: SFamed by lazy { val w = floatArrayOf(-99f, -98f, -81f, -54f, -85f, -15f, -76f, 72f, -82f, 100f, -56f, 106f, -40f, 89f, -34f, 96f, -28f, 93f, -35f, 31f, -24f, 13f, -4f, -2f, -4f, -116f, -64f, -102f, -87f, -108f, -99f, -98f)
