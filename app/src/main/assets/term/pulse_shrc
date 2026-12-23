@@ -16,7 +16,7 @@ termux() { _l=$("$PULSE_CMD" "$PULSE_LOOK" termux-line) && eval "$_l"; }
 
 # the phone's tools that need the shell user (pm, am, settings ...) run through Shizuku or root when this shell is the app's own
 if [ "$_uid" != 0 ] && [ "$_uid" != 2000 ]; then
-  for _t in pm am settings cmd dumpsys wm appops svc input content monkey bmgr dpm screencap screenrecord uiautomator; do
+  for _t in logcat pm am settings cmd dumpsys wm appops svc input content monkey bmgr dpm screencap screenrecord uiautomator; do
     eval "$_t() { \"\$PULSE_CMD\" \"\$PULSE_LOOK\" priv $_t \"\$@\"; _r=\$?; [ \$_r = 125 ] && { command $_t \"\$@\"; _r=\$?; }; return \$_r; }"
   done
 fi

@@ -128,7 +128,22 @@ internal object TermBridge {
             }
             "shizuku" -> return shizukuShell(cwd, input, out)
             // pm, am, settings, dumpsys … in the ordinary shell: run as the Shizuku shell user (or root); 125 asks the script to run the phone's own
-            "priv" -> return if (TermTools.privileged()) priv(rest.joinToString(" ") { quote(it) }, cwd, out) else 125
+            "priv" -> {
+                if (privileged()) return priv(rest.joinToString(" ") { quote(it) }, cwd, out)
+                if (rest.firstOrNull() == "logcat") out.err(TermTools.NEEDS)
+                return 125
+            }
+            // su in the Linux tab: the phone's su is not in sight there, so it is run here
+            "su" -> {
+                val i = rest.indexOfFirst { it == "-c" || it == "--command" }
+                val c = if (i >= 0) rest.drop(i + 1).joinToString(" ") else null
+                val root = com.umutk.pulse.Shell.root == true || com.umutk.pulse.Shell.detectRoot()
+                if (!root) {
+                    if (!com.umutk.pulse.Shell.shizukuOk()) { out.err("su: no root on this phone, or it was not given to Pulse"); return 1 }
+                    out.err("su: no root; run as the shell user (Shizuku)")
+                }
+                return if (c != null) priv(c, cwd, out, root) else shizukuShell(cwd, input, out, root)
+            }
             "launcher" -> {
                 if (rest.firstOrNull() != "look") { out.err("usage: launcher look [id]"); return 2 }
                 out.line(com.umutk.pulse.extras.launcher.LauncherPrefs.lookCommand(ctx, rest.drop(1).joinToString(" "))); return 0
@@ -153,32 +168,37 @@ internal object TermBridge {
     }
 
     /** Runs [cmd] as the Shizuku shell user, or as root, with its output streamed back; the exit code is the command's. */
-    private fun priv(cmd: String, cwd: String, out: Out): Int {
+    private fun privileged() = TermTools.privileged() || (com.umutk.pulse.Shell.root == null && com.umutk.pulse.Shell.detectRoot())
+
+    private fun priv(cmd: String, cwd: String, out: Out, asRoot: Boolean = false): Int {
         val line = "cd ${quote(cwd)} 2>/dev/null; $cmd"
         val p = when {
-            com.umutk.pulse.Shell.shizukuOk() -> rikka.shizuku.Shizuku.newProcess(arrayOf("sh", "-c", line), null, null)
+            !asRoot && com.umutk.pulse.Shell.shizukuOk() -> rikka.shizuku.Shizuku.newProcess(arrayOf("sh", "-c", line), null, null)
             com.umutk.pulse.Shell.root == true -> ProcessBuilder("su", "-c", line).start()
             else -> { out.err(TermTools.NEEDS); return 1 }
         }
         val t = Thread { pump(p.errorStream, out, true) }.apply { start() }
         pump(p.inputStream, out, false)
+        // the caller is gone (Ctrl+C on a log that never ends): the command ends too
+        if (out.closed) { runCatching { p.destroy() }; return 130 }
         t.join()
         return runCatching { p.waitFor() }.getOrDefault(1)
     }
 
     private fun pump(i: InputStream, out: Out, err: Boolean) {
         val b = ByteArray(8192)
-        while (true) { val n = try { i.read(b) } catch (e: Throwable) { -1 }; if (n < 0) break; out.bytes(b, n, err) }
+        while (true) { val n = try { i.read(b) } catch (e: Throwable) { -1 }; if (n < 0) break; out.bytes(b, n, err); if (out.closed) break }
     }
 
     /** The Shizuku shell user's own shell (what `adb shell` is), relayed: what is typed goes in, its output comes back, until it ends or the caller goes. */
-    private fun shizukuShell(cwd: String, input: InputStream, out: Out): Int {
+    private fun shizukuShell(cwd: String, input: InputStream, out: Out, asRoot: Boolean = false): Int {
         val p = when {
+            asRoot -> ProcessBuilder("su").start()
             com.umutk.pulse.Shell.shizukuOk() -> rikka.shizuku.Shizuku.newProcess(arrayOf("sh", "-i"), null, null)
             com.umutk.pulse.Shell.root == true -> ProcessBuilder("su").start().also { out.line("Shizuku is not running; this is the root shell.") }
             else -> { out.err(TermTools.NEEDS); return 1 }
         }
-        out.line("Shizuku shell (shell user): pm, am, settings, dumpsys, cmd work here. 'exit' comes back.")
+        if (!asRoot) out.line("Shizuku shell (shell user): pm, am, settings, dumpsys, cmd work here. 'exit' comes back.")
         runCatching { p.outputStream.apply { write("cd ${quote(cwd)} 2>/dev/null; ${TermBusybox.pathLine()}\n".toByteArray()); flush() } }
         out.wantInput()
         // what is typed goes to the shell; when the caller goes (Ctrl+C, the tab closed) the shell is ended

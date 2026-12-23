@@ -27,6 +27,7 @@ import com.termux.terminal.TerminalSessionClient
 import com.termux.view.TerminalView
 import com.termux.view.TerminalViewClient
 import com.umutk.pulse.Shell
+import kotlinx.coroutines.launch
 import com.umutk.pulse.tr
 
 /**
@@ -167,7 +168,10 @@ internal object PtyTerm {
                 val args: Array<String>? = when (kind) {
                     Kind.SH -> arrayOf("-sh")
                     Kind.ROOT -> arrayOf("sh", "-c", "exec su -c " + q("cd ${q(work ?: home)} 2>/dev/null; exec /system/bin/env $vars /system/bin/sh -i"))
-                    Kind.SHIZUKU -> arrayOf("sh", "-c", "exec \"\$PULSE_CMD\" \"\$PULSE_LOOK\" shizuku")
+                    Kind.SHIZUKU -> if (!Shell.shizukuOk() && Shell.root == true)
+                        // the shell user itself (2000, what adb shell and Shizuku are) through root, in a real terminal
+                        arrayOf("sh", "-c", "exec su 2000 -c " + q("cd ${q(work ?: "/data/local/tmp")} 2>/dev/null; export HOME=/data/local/tmp TERM=xterm-256color COLORTERM=truecolor; unset ENV; exec /system/bin/sh -i"))
+                        else arrayOf("sh", "-c", "exec \"\$PULSE_CMD\" \"\$PULSE_LOOK\" shizuku")
                     Kind.TERMUX -> TermuxBridge.shellLine()?.let { arrayOf("sh", "-c", "exec $it") }
                     Kind.LINUX -> if (LinuxEnv.ready(app) && LinuxEnv.supported(app)) arrayOf("sh", "-c", LinuxEnv.line(app, look, cmd, wd = work)) else null
                 }
@@ -307,9 +311,33 @@ fun PtyTerminalPage(windows: Boolean = false) {
         if (tabs.size < 2) PtyTerm.open(ctx, PtyTerm.Kind.SH, look) { t -> second = tabs.indexOf(t); split = true }
         else { second = tabs.indices.firstOrNull { it != current } ?: -1; split = true }
     }
-    val canRoot = Shell.root == true
-    val canShizuku = com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizukuOk()
-    val canTermux = canRoot && TermuxBridge.installed(ctx)
+    // every tab of the menu can be opened; what is missing for it is asked for, or the nearest thing opens
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    fun say(t: String) = android.widget.Toast.makeText(ctx, t, android.widget.Toast.LENGTH_LONG).show()
+    /** Runs [then] on the main thread with whether root answers (asked again when it was not given before). */
+    fun withRoot(then: (Boolean) -> Unit) {
+        if (Shell.root == true) { then(true); return }
+        scope.launch { then(kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Shell.detectRoot() }) }
+    }
+    fun openRoot() = withRoot { ok -> if (ok) openTab(PtyTerm.Kind.ROOT) else say(tr("Root was not given.", "Root verilmedi.")) }
+    fun openShizuku() {
+        if (Shell.shizukuOk()) { openTab(PtyTerm.Kind.SHIZUKU); return }
+        // Shizuku not running: root opens the same user's shell
+        withRoot { ok ->
+            if (ok) { openTab(PtyTerm.Kind.SHIZUKU); return@withRoot }
+            Shell.askShizuku(ctx); say(Shell.shizukuMsg)
+            // its question is on the screen: the tab opens once it is allowed
+            if (Shell.shizuku == 1) scope.launch { repeat(60) { kotlinx.coroutines.delay(1000); if (Shell.shizukuOk()) { openTab(PtyTerm.Kind.SHIZUKU); return@launch } } }
+        }
+    }
+    fun openTermux() {
+        // without the Termux app the Linux tab is Termux's own system
+        if (!TermuxBridge.installed(ctx)) { if (LinuxEnv.ready(ctx)) openTab(PtyTerm.Kind.LINUX) else linuxSetup = true; return }
+        withRoot { ok ->
+            if (ok) openTab(PtyTerm.Kind.TERMUX)
+            else runCatching { ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(TermuxBridge.PKG)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.onFailure { say(TermuxBridge.why(ctx)) }
+        }
+    }
 
     Column(Modifier.fillMaxSize().background(bg).imePadding()) {
         // the menu bar: QTerminal's on Kali (File, Actions, View, Help), a terminal's usual one elsewhere
@@ -326,9 +354,9 @@ fun PtyTerminalPage(windows: Boolean = false) {
                                 item(tr("New Tab", "Yeni Sekme")) { openTab(plainKind()) }
                                 item(tr("New Linux Tab (bash, pkg)", "Yeni Linux Sekmesi (bash, pkg)")) { if (LinuxEnv.ready(ctx)) openTab(PtyTerm.Kind.LINUX) else linuxSetup = true }
                                 item(tr("New Android Shell Tab", "Yeni Android Kabuğu Sekmesi")) { openTab(PtyTerm.Kind.SH) }
-                                item(tr("New Root Tab", "Yeni Root Sekmesi"), canRoot) { openTab(PtyTerm.Kind.ROOT) }
-                                item(tr("New Shizuku Tab", "Yeni Shizuku Sekmesi"), canShizuku) { openTab(PtyTerm.Kind.SHIZUKU) }
-                                item(tr("New Termux Tab", "Yeni Termux Sekmesi"), canTermux) { openTab(PtyTerm.Kind.TERMUX) }
+                                item(tr("New Root Tab", "Yeni Root Sekmesi")) { openRoot() }
+                                item(tr("New Shizuku Tab", "Yeni Shizuku Sekmesi")) { openShizuku() }
+                                item(tr("New Termux Tab", "Yeni Termux Sekmesi")) { openTermux() }
                                 item(tr("Close Tab", "Sekmeyi Kapat"), cur != null) { cur?.let { closeTab(it) } }
                             }
                             "actions" -> {
