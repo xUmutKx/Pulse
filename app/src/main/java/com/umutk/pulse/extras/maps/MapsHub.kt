@@ -875,18 +875,12 @@ private fun MapsHubBody(back: () -> Unit) {
     LaunchedEffect(route, style) {
         val st = style ?: return@LaunchedEffect
         route?.coords?.firstOrNull()?.let { CityBus.at(it[1], it[0]) }
-        val ride = route?.legs?.filter { it.mode == "bus" || it.mode == "minibus" || it.mode == "share_taxi" }.orEmpty()
+        val ride = route?.legs?.filter { it.line.isNotBlank() }.orEmpty()
         if (ride.isEmpty()) { runCatching { TransitMap.clear(st) }; return@LaunchedEffect }
         runCatching { if (st.getSource("pulse-tbus") == null) TransitMap.install(st) }
-        val lines = runCatching { Tekulas.init(ctx); Tekulas.lines() }.getOrDefault(emptyList())
         while (true) {
-            val found = ride.mapNotNull { lg ->
-                val l = lines.firstOrNull { it.short.equals(lg.line, true) } ?: return@mapNotNull null
-                val b = runCatching { Tekulas.live(Tekulas.detail(l)?.code.orEmpty()) }.getOrDefault(emptyList())
-                if (b.isEmpty()) null else Triple(l, b, lg)
-            }
-            val first = found.firstOrNull()
-            if (first != null) runCatching { TransitMap.vehicles(st, found.flatMap { it.second }, transitColor(first.first.kind), first.first.short, found.map { it.third.coords }, mini = first.first.kind != "bus") }
+            val f = Fleet.ofRides(ctx, ride)
+            if (f.isNotEmpty()) runCatching { TransitMap.fleet(st, f) }
             delay(15_000L)
         }
     }
