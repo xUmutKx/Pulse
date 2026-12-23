@@ -80,10 +80,22 @@ vec4 pave(vec2 g,float ty,float e){ vec2 q; vec2 i; vec2 f; vec2 sz;
   else if(ty<3.5){ sz=vec2(0.60,0.30); q=g/sz; q.x+=0.37*floor(q.y); i=floor(q); f=fract(q); }
   else { sz=vec2(0.105); q=g/sz; q.x+=0.5*mod(floor(q.y),2.0)+0.22*(vn(g*1.3)-0.5); i=floor(q); f=fract(q); }
   vec2 m=(0.5-abs(f-0.5))*sz; return vec4(seam(ty>3.5?min(m.x,m.y)*0.8+0.2*length(m)-0.003:min(m.x,m.y),ty>3.5?0.007:0.0032,e),h1(i+0.37),f-0.5); }
+// a shopping centre by its own lamps: small spots in rows along the galleries, bright shops each in their own colour, the day (or none) down the wells
+float spots(vec2 p,float h){ float dx=min(min(abs(p.x-11.5),abs(p.x-32.5)),1.0e3); float dy=(fract((p.y-5.0)/3.2+0.5)-0.5)*3.2; float R=0.20+0.42*h; float a=smoothstep(R,R*0.15,length(vec2(dx,dy)))*step(3.5,p.y)*step(p.y,48.0);
+  float mx=min(abs(p.x-18.0),min(abs(p.x-22.0),abs(p.x-26.0))); float my=min(min(abs(p.y-5.0),abs(p.y-12.0)),min(abs(p.y-29.0),abs(p.y-46.0))); return a+smoothstep(R,R*0.15,length(vec2(mx,my))); }
+vec3 tone1(float r){ return r<0.34?vec3(1.0,0.84,0.62):r<0.68?vec3(1.0,0.95,0.88):vec3(0.86,0.94,1.06); }
+float shopAt(vec2 p,float st,out vec3 t,out float d){ float u; float i; if(p.y>48.0){ d=p.y-48.0; u=(p.x-8.0)/9.33; i=20.0+floor(u); } else { d=max(8.0-p.x,p.x-36.0); u=(p.y-9.0)/9.5; i=floor(u)+(p.x<22.0?0.0:10.0); } float r=h1(vec2(i+0.5,st*7.0+3.5)); t=tone1(fract(r*13.0)); return r<0.09?0.05:(0.62+0.55*fract(r*7.0)); }
+vec3 mall(vec3 P,vec3 N,float day,float st){ float lz=mod(P.z+0.004,uStorey); float h=4.62-lz; vec3 t; float d; float s=shopAt(P.xy,st,t,d); vec3 o=vec3(0.095,0.090,0.092);
+  bool in0=d>0.0&&P.y>9.0; float face=N.z>0.5?1.0:N.z<-0.5?0.30:0.52;
+  if(in0){ float bars=0.72+0.28*cos((d-1.2)*3.307); o+=t*s*(0.98*face*mix(bars,1.0,clamp(1.0-h*0.3,0.0,1.0))+0.10)*(1.0-0.030*d); o*=0.55+0.45*smoothstep(0.0,0.7,lz); }
+  else { float sp=spots(P.xy,max(h,0.05)); if(N.z>0.5) o+=vec3(1.0,0.87,0.68)*sp*1.15; else if(N.z>-0.5) o+=vec3(1.0,0.87,0.68)*(0.10+0.42*sp); o+=t*s*0.55*exp(-max(0.0,-d)*0.62)*(N.z>0.5?1.0:0.5)*step(8.0,P.y)*exp(-lz*0.22);
+    float w=smoothstep(4.0,0.0,max(abs(P.x-22.0)-7.0,min(abs(P.y-21.5)-5.5,abs(P.y-37.0)-6.0))); o+=mix(vec3(0.05,0.06,0.09),vec3(0.42,0.46,0.52),day)*w*(N.z<-0.5?0.25:0.55+0.45*max(N.z,0.0)); o+=vec3(0.20,0.19,0.17)*smoothstep(9.0,0.0,P.y)*day; }
+  return o; }
 void main(){
   float k=floor(vT.z+0.5); vec3 c=vC.rgb; vec3 V=uEye-vP; float d=length(V); V/=d; vec3 N=normalize(vN); if(dot(N,V)<0.0) N=-N;
   float glow=0.0; float gloss=0.0; float shine=0.0; float flat1=step(0.7,N.z); float fine=clamp(1.0-d/45.0,0.0,1.0); vec2 g=vP.xy; vec3 rfl=vec3(0.0); float rfa=0.0; float dull=0.0; float px=d*0.0011/max(abs(V.z),0.06);
   if(k==85.0){ float w=1.0-abs(vT.y-0.5)*2.0; float n=nz(vec2(vT.x*1.7,vT.y*0.12)+vC.a).r; float a=w*smoothstep(0.0,0.06,vT.x)*smoothstep(1.0,0.35,vT.x); a*=mix(1.0,smoothstep(0.15,0.75,n+0.35*w),vT.x); gl_FragColor=vec4(tone(mix(uLow*0.96+uSunC*0.16,vec3(0.10,0.11,0.15),uNight*0.9)),a*uTint.r); return; }
+  if(k==113.0){ float a=vT.y*vT.y*(0.30+0.70*pow(abs(dot(normalize(vN),normalize(uEye-vP))),1.6)); float du=0.75+0.5*nz(vP.xz*0.35+vec2(uTime*0.012,uTime*0.02)).r; gl_FragColor=vec4(c*a*vC.a*du*smoothstep(0.6,3.5,d),0.0); return; }
   if(k==7.0||k==21.0){ float a=clamp(1.0-distance(vT.xy,vec2(0.5))*2.0,0.0,1.0); if(k==21.0) gl_FragColor=vec4(0.0,0.0,0.0,a*0.55*(1.0-uNight*0.6)); else gl_FragColor=vec4(c,a*a*0.55*uNight*clamp(1.0-d/140.0,0.0,1.0)); return; }
   if(k>77.5&&k<79.5){ if(k==78.0) gl_FragColor=vec4(0.02,0.02,0.02,vC.a/255.0*0.6*(0.7+0.3*vn(g*9.0))); else { float a=clamp(1.0-distance(vT.xy,vec2(0.5))*2.0,0.0,1.0); a*=0.55+0.75*vn(vT.xy*4.0+uTint2.g*9.0); gl_FragColor=vec4(tone(uTint*(uAmb*1.4+uSunC*0.42)),a*a*uTint2.r); } return; }
   if(k==70.0||k==87.0){ // a pane one sees through: a little dark, the sky or the street in it, more of it the flatter one looks
@@ -158,7 +170,7 @@ void main(){
       rm*=(1.0-0.09*min(t,6.0))*mix(0.62,1.25,uNight); vec3 rf=reflect(-V,N); vec3 sk=sky(vec3(rf.xy,abs(rf.z)+0.05)); sk=mix(sk,vec3(0.32,0.33,0.33),step(rf.z,0.04+0.10*vn(vec2(rf.x*9.0,rf.y*9.0)))*0.85); float fres=0.16+0.65*pow(1.0-into,3.0);
       c=mix(rm,sk,fres*(1.0-0.7*uNight)); glow=mix(0.55,1.0,uNight); gloss=0.6*(1.0-uNight); shine=1.0; }
   }
-  else if(k==4.0){ c=texture2D(uTex,vT.xy,-1.0).rgb; glow=0.12+0.88*uNight; }
+  else if(k==4.0){ c=texture2D(uTex,vT.xy,-1.0).rgb; float lh=h1(floor(vT.xy*vec2(4.0,32.0))+3.0); glow=0.12+(lh>0.38?0.88:0.30+0.25*smoothstep(0.55,0.95,max(c.r,max(c.g,c.b))))*max(uNight,uIn); }
   else if(k==5.0){ c=mix(vec3(dot(c,vec3(0.33))),c,0.35)*0.55; vec3 rf=reflect(-V,N); rfl=sky(rf)*mix(0.35,1.0,smoothstep(-0.05,0.12,rf.z)); rfa=0.10+0.80*pow(1.0-abs(dot(V,N)),4.0); gloss=0.8; shine=0.7; }
   else if(k==6.0){ glow=0.55+0.45*max(uNight,uIn); }
   else if(k==8.0){ c*=uTint; c*=0.93+0.07*sin(vP.z*90.0)*fine; }
@@ -255,6 +267,10 @@ void main(){
       c*=1.0-0.45*dep; }
     else { vec3 q=vP+r*D/dn; float t=uTime*0.5; vec2 al=vec2(dot(q.xy,vec2(-A.y,A.x)),u); vec2 p=vec2(al.x*0.7-t,al.y*1.6); float a=vn(p)+0.5*vn(p*2.7-t); float e=vn(p+vec2(0.15,0.0))+0.5*vn((p+vec2(0.15,0.0))*2.7-t); float o=vn(p+vec2(0.0,0.15))+0.5*vn((p+vec2(0.0,0.15))*2.7-t); vec3 w=normalize(vec3((a-e)*0.9,(a-o)*0.9,1.0)); vec3 rf=reflect(r,w); rf.z=abs(rf.z); float fr=0.10+0.75*pow(1.0-max(0.0,dot(-r,w)),3.0);
       float sh=smoothstep(0.0,0.9,vT.y-abs(u)); c=mix(vec3(0.10,0.17,0.13),vec3(0.13,0.29,0.31),sh)*(0.8+0.3*a); c=mix(c,sky(rf)*mix(0.45,1.0,sh),fr); gloss=0.7; shine=0.45; } }
+  if(uIn>0.5&&uStorey>0.0){ float st=floor((vP.z+0.004)/uStorey)+uGlowAt.x; float day=1.0-uWet; vec3 lit=c*mall(vP+N*0.02,N,day,st); float lz=mod(vP.z+0.004,uStorey);
+    if(N.z>0.9&&lz<0.06){ // the polished floor carries the lamps and the shops
+      vec3 rf=reflect(-V,N); float fr=0.05+0.75*pow(1.0-max(0.0,dot(V,N)),4.0); vec2 q=vP.xy+rf.xy/max(rf.z,0.05)*4.5; vec3 t; float dd; float sh=shopAt(q,st,t,dd); vec2 w=abs(vec2(min(abs(q.x-11.5),abs(q.x-32.5)),(fract((q.y-5.0)/3.2+0.5)-0.5)*3.2)); float lamp=smoothstep(0.55,0.12,max(w.x,w.y))*step(9.0,q.x)*step(q.x,35.0); vec2 q2=vP.xy+rf.xy/max(length(rf.xy),0.05)*min(14.0,1.6/max(rf.z,0.05)); vec3 t2; float d2; float s2=shopAt(q2,st,t2,d2); vec3 rl=vec3(1.0,0.92,0.78)*lamp*1.6+(d2>0.0&&q2.y>9.0?t2*s2*0.55:vec3(0.10)); lit+=rl*fr*(0.75+0.25*nz(vP.xy*0.6).r); }
+    c=mix(lit,c*(k==4.0?1.25:1.35),glow); if(k==6.0&&vC.b<0.5) c*=1.0; gl_FragColor=vec4(tone(c),0.0); return; }
   if(uIn>0.5){ // indoors: lamps from above, the window's light from the side, corners darker
     float l=0.72+0.13*N.z+0.13*N.x+0.07*N.y; if(N.z<-0.5) l=0.80; l*=0.80+0.20*clamp((uStorey>0.0?mod(vP.z+0.004,uStorey):vP.z)/1.2,0.0,1.0); vec3 lit=c*l*mix(vec3(0.98,0.99,1.02),vec3(1.12,0.98,0.80),uWet); if(uSunC.r>0.05&&uRay.z>0.03){ lit+=c*uSunC*beam(vP+N*0.01)*max(0.12,dot(N,uRay))*1.5; lit+=c*uSunC*0.07; } if(k==23.0||k==27.0){ vec3 rf=reflect(-V,N); lit+=vec3(0.16,0.14,0.11)*pow(max(0.0,rf.z),3.0)*gloss; } c=mix(lit,c*(k==24.0?1.0:1.15),glow); gl_FragColor=vec4(tone(c*(1.0-uNight)),0.0); return; }
   if(uSnow>0.0&&(k<69.5||k>79.5)&&k!=4.0&&k!=6.0&&k!=20.0&&k!=86.0&&k!=8.0&&k!=9.0&&k!=0.0||uSnow>0.0&&k==0.0&&N.z>0.8) c=mix(c,vec3(0.84,0.87,0.92),uSnow*flat1*(0.80+0.20*nz(g*0.4).g)*(k==10.0||k==84.0?0.62:1.0)*smoothstep(0.0,0.35,uSnow*1.25-0.5+0.6*nz(g*0.05).r));

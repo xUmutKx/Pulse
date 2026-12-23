@@ -63,9 +63,7 @@ internal class StreetPlay(private val dir: File?, private val models: () -> Stri
     fun retry() { failed = false; loading = true; load(x, y) }
     private fun load(cx: Float, cy: Float) { if (busy || closed) return; busy = true
         Thread({ try { SNoise.soft; SNoise.fine; StreetVehicles.all; StreetTrees.all; if (StreetRoofs.all.isEmpty()) runCatching { StreetRoofs.read(models()) }; val w = StreetWorld.load(dir, lat0, lon0, cx, cy, world == null, farI()); if (!closed) { board = boards(w.signs); came = w } } catch (e: Throwable) { if (world == null) { loading = false; failed = true } else again = 20f } finally { busy = false } }, "street").apply { priority = Thread.MIN_PRIORITY + 1 }.start() }
-    private fun boards(l: List<SSign>): Bitmap { val b = Bitmap.createBitmap(2048, 2048, Bitmap.Config.RGB_565); val c = android.graphics.Canvas(b); val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { textAlign = Paint.Align.CENTER; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD); letterSpacing = .045f }
-        l.take(StreetWorld.SIGNS).forEachIndexed { i, s -> val px = i % 4 * 512f; val py = i / 4 * 64f; p.color = s.bg or (0xFF shl 24); c.drawRect(px, py, px + 512, py + 64, p); p.color = s.fg or (0xFF shl 24); p.textSize = 46f; while (p.measureText(s.text) > 512 * s.part - 24 && p.textSize > 15f) p.textSize -= 1f; c.drawText(s.text, px + 256, py + 32 - (p.ascent() + p.descent()) / 2, p) }
-        return b }
+    private fun boards(l: List<SSign>): Bitmap = StreetBoards.picture(l)
 
     // ================================================================ playing
 
@@ -238,7 +236,7 @@ internal class StreetPlay(private val dir: File?, private val models: () -> Stri
         blob = buf(SMesh(64).apply { quad(-1f, -1f, .03f, 1f, -1f, .03f, 1f, 1f, .03f, -1f, 1f, .03f, 0, K.SHADE, 0f, 0f, 1f, 1f) })
         glGenBuffers(1, one, 0); tri = one[0]; glBindBuffer(GL_ARRAY_BUFFER, tri); val q = ByteBuffer.allocateDirect(24).order(ByteOrder.nativeOrder()); q.asFloatBuffer().put(floatArrayOf(-1f, -1f, 3f, -1f, -1f, 3f)); glBufferData(GL_ARRAY_BUFFER, 24, q, GL_STATIC_DRAW)
         for (q in famous) { q.near = null; q.far = null; q.made = null; q.asked = false }
-        glowTex = 0; ground = null; pools = null; solid = null; far = null; horizon = null; roomBuf = null; roomNew = room != null; stage.clear(); staged = null; signs = 0; picTex = 0; shadowTex = 0; picW = 0; shX = 1e9f; last = 0L
+        glowTex = 0; ground = null; pools = null; solid = null; far = null; horizon = null; roomBuf = null; airBuf = null; roomNew = room != null; stage.clear(); staged = null; signs = 0; picTex = 0; shadowTex = 0; picW = 0; shX = 1e9f; last = 0L
         // the drawing surface was lost with the town in it (its corners are let go once drawn): built again from the phone's copy
         if (world != null || !busy) load(world?.cx ?: x, world?.cy ?: y) }
     override fun onSurfaceChanged(g: GL10?, w: Int, h: Int) { vw = w; vh = h; picW = 0 }
@@ -271,7 +269,7 @@ internal class StreetPlay(private val dir: File?, private val models: () -> Stri
     private fun bind(b: Buf) { glBindBuffer(GL_ARRAY_BUFFER, b.id); glVertexAttribPointer(0, 3, GL_FLOAT, false, 32, 0); glVertexAttribPointer(1, 4, GL_BYTE, false, 32, 12); glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, false, 32, 16); glVertexAttribPointer(3, 3, GL_FLOAT, false, 32, 20) }
     private fun draw(b: Buf?) { if (b == null || b.n == 0) return; bind(b); glDrawArrays(GL_TRIANGLES, 0, b.n - b.see) }
     private fun put(p: Prog, x: Float, y: Float, h: Float, z: Float = 0f, swing: Float = 0f, knee: Float = 0f, pose: Float = 0f, size: Float = 1f) { glUniform4f(p["uAt"], x, y, sn(h), cs(h)); glUniform4f(p["uMove"], swing, knee, pose, size); glUniform1f(p["uZ"], z + rise); glUniform1f(p["uDeck"], if (rise > 20f || decked) .8f else 0f) }
-    private var decked = false; private var beam: Buf? = null
+    private var airBuf: Buf? = null; private var decked = false; private var beam: Buf? = null
     private fun col(p: Prog, n: String, c: Int) = glUniform3f(p[n], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
     /** The land under what is drawn next: on for all that stands in the town, off for what has its height already. */
     private fun lie(p: Prog, on: Boolean) = glUniform4f(p["uGrid"], land.ox, land.oy, 1f / SHills.STEP, if (on) 1f else 0f)
@@ -292,7 +290,7 @@ internal class StreetPlay(private val dir: File?, private val models: () -> Stri
         solid?.let { b -> bind(b); for (c in chunks) if (c.tier != 3 && hypot(c.x - x, c.y - y) < 105f) glDrawArrays(GL_TRIANGLES, c.first, c.count) }; for (c in life.cars) if (c.parked && c !== life.drive && hypot(c.x - x, c.y - y) < 60f) { put(p, c.x, c.y, c.head); draw(rides[c.type][2]) }; standing(p, 66f, true); if (famous.isNotEmpty()) { lie(p, false); fade(p); marks(p, null); lie(p, true) } }
 
     override fun onDrawFrame(g: GL10?) { val now = System.nanoTime(); val raw = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val dt = raw.coerceIn(.001f, .05f); take(); val r0 = world; if (r0 == null || ground == null) { glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(.62f, .76f, .9f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
-        step(dt); pace(raw); size(); if (roomNew) { roomNew = false; drop(roomBuf); roomBuf = room?.let { b -> buf(b.mesh).also { b.mesh.a = IntArray(0) } } }
+        step(dt); pace(raw); size(); if (roomNew) { roomNew = false; drop(airBuf); airBuf = room?.air?.let { buf(it) }; drop(roomBuf); roomBuf = room?.let { b -> buf(b.mesh).also { b.mesh.a = IntArray(0) } } }
         val h = hour(); val w = if (set.sky >= 0) SWeather.of(set.sky) else air; val sky = w.sky; val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR); val lk = "${(h * 20).toInt()} ${set.sky} ${if (set.sky < 0) System.identityHashCode(w) else 0}"; if (lk != lightKey) { lightKey = lk; val ms = System.currentTimeMillis(); val clock = ((ms / 3_600_000.0 + lon0 / 15) % 24).toFloat(); light = SLight.of(h, day, lat0.toFloat(), sky, w.power, w, SMoon.at(ms + ((h - clock) * 3_600_000).toLong(), lat0, lon0)) }
         val l = light; val r = room; val shade = l.sunC[0] + l.sunC[2] > .02f && r == null; drift[0] += l.wind[0] * dt * .0024f; drift[1] += l.wind[1] * dt * .0024f; drift[2] = l.passing; drift[3] = l.passFrom; hills.let { q -> if (q !== hillsShown) { hillsShown = q; if (hillTex != 0) { one[0] = hillTex; glDeleteTextures(1, one, 0) }; hillTex = made(q, 64, 1, false); domeKey = "" } }
         // lightning: twice in quick turn, now and then
@@ -392,10 +390,10 @@ internal class StreetPlay(private val dir: File?, private val models: () -> Stri
         val v = hypot(l.wind[0], l.wind[1]).coerceAtLeast(.1f); glUniform4f(g["uMid"], eye[0] + sn(yaw) * 9f, eye[1] + cs(yaw) * 9f, SGrass.HALF, l.snow); glUniform4f(g["uBlow"], l.wind[0] / v, l.wind[1] / v, min(1f, v / 12f), 0f); glUniform1f(g["uTime"], time); glUniform1f(g["uNight"], l.night); glUniform1f(g["uSnow"], l.snow); glUniform1f(g["uShade"], if (l.sunC[0] + l.sunC[2] > .02f) 1f else 0f); glUniform4f(g["uMask"], mX, mY, 1f / SGrass.MASK, 0f); glUniform4fv(g["uHill"], 81, land.h, 0); lie(g, true)
         on(6, mask); glows(g); glUniform1i(g["uGround"], 6); glUniform1i(g["uNoi"], 2); glUniform1i(g["uMap"], 1); bind(b); glDrawArrays(GL_TRIANGLES, 0, if (thrift > 0) b.n / 12 * 6 else b.n) }
 
-    private fun inRoom(p: Prog, r: SRoom, l: SLight) { val d = door!!; val n = min(8, r.panes.size / 6); val a = FloatArray(32); val zs = FloatArray(16); for (i in 0 until n) { for (j in 0..3) a[i * 4 + j] = r.panes[i * 6 + j]; zs[i * 2] = r.panes[i * 6 + 4]; zs[i * 2 + 1] = r.panes[i * 6 + 5] }; glUniform1f(p["uStorey"], r.storey)
+    private fun inRoom(p: Prog, r: SRoom, l: SLight) { val d = door!!; val n = min(8, r.panes.size / 6); val a = FloatArray(32); val zs = FloatArray(16); for (i in 0 until n) { for (j in 0..3) a[i * 4 + j] = r.panes[i * 6 + j]; zs[i * 2] = r.panes[i * 6 + 4]; zs[i * 2 + 1] = r.panes[i * 6 + 5] }; glUniform1f(p["uStorey"], r.storey); if (r.storey > 0f) glUniform3f(p["uGlowAt"], r.floor + d.b.seed % 50 * 10f, 0f, 1f)
         val fx = -d.nx; val fy = -d.ny; var u = l.sun[0] * fy - l.sun[1] * fx; var v = l.sun[0] * fx + l.sun[1] * fy; if (abs(u) < .02f) u = .02f; if (abs(v) < .02f) v = .02f
         glUniform4fv(p["uPane"], 8, a, 0); glUniform2fv(p["uPaneZ"], 8, zs, 0); glUniform1f(p["uPanes"], n.toFloat()); glUniform3f(p["uRay"], u, v, max(.18f, l.sun[2])); glEnable(GL_DEPTH_TEST); draw(roomBuf)
-        for (q in r.actors) person(p, q.who, q.tint, q.tint2, q.x, q.y, q.head, q.z, q.phase, if (q.walking) 1.1f else 0f, q.pose, q.size); riders(p, r) }
+        for (q in r.actors) person(p, q.who, q.tint, q.tint2, q.x, q.y, q.head, q.z, q.phase, if (q.walking) 1.1f else 0f, q.pose, q.size); riders(p, r); if (r.air != null && airBuf != null) { put(p, 0f, 0f, 0f); glEnable(GL_BLEND); glBlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); glDepthMask(false); draw(airBuf); glDepthMask(true); glDisable(GL_BLEND) } }
 
     private fun camera(r: SRoom?) { val rd = life.ride; val car = life.drive ?: rd?.car; val f = set.first; val hold = if (car != null) (if (f) 0f else car.hl * 1.5f + 3f) else if (f) 0f else if (r != null) 2.1f else 3.3f; val a = yaw; val e = pitch.coerceIn(-70f, 70f); val ce = cs(e); val se = sn(e)
         val tz = if (car != null) (if (!f) max(1.75f, StreetVehicles.high(car.type) * .95f) else if (rd == null) StreetVehicles.seat(car.type)[2] + .7f else StreetVehicles.floor(car.type) + (if (rd.seat < 0) set.eye - .05f + sin(phase * 2) * .02f else if (life.seats.walks(car.type)) 1.17f else 1.02f)) else set.eye - sunk * (1.32f - .1f * flow - .05f * sin(time * 1.7f)) + z - (if (sat != null) .42f else 0f) + (if (f && r == null) sin(phase * 2) * .02f * min(1f, hypot(vx, vy)) else 0f) + (if (f) 0f else .12f)

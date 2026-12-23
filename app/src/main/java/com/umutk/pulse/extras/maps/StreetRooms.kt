@@ -12,7 +12,7 @@ internal class SSpot(val x: Float, val y: Float, val head: Float, val pose: Int 
 /** Who lives or works there and where they go. [who] 0-7 is a person, 20 a cat, 21 a dog. */
 internal class SActor(val who: Int, val tint: Int, val tint2: Int, val spots: List<SSpot>, val size: Float = 1f) { var at = 0; var x = spots[0].x; var y = spots[0].y; var head = spots[0].head; var pose = spots[0].pose; var z = spots[0].z; var phase = 0f; var wait = 2f; var walking = false; var stuck = 0f }
 internal class SRoom(val mesh: SMesh, val walls: SWalls, val actors: List<SActor>, val w: Float, val d: Float, val floor: Int, val floors: Int, val event: Int, val panes: FloatArray, /** Where along the front wall the lift stands. */ val lx: Float, /** How high one sees inside. */ val high: Float = StreetRooms.HIGH,
-    /** Moving stairs: where they stand along x, from which y to which, from which height to which. */ val rides: List<FloatArray> = emptyList(), val storey: Float = 0f)
+    /** Moving stairs: where they stand along x, from which y to which, from which height to which. */ val rides: List<FloatArray> = emptyList(), val storey: Float = 0f, /** Cones of light under the lamps, drawn over the rest. */ val air: SMesh? = null)
 
 /** The insides: every door opens into a room of its own, the same one each time, with whoever is there at that hour. */
 internal object StreetRooms {
