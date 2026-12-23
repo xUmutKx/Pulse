@@ -407,7 +407,8 @@ fun ZipProgressLine(job: ZipJob) {
 @Composable
 fun FileJobLines() {
     var tick by remember { mutableStateOf(0) }
-    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { delay(250); tick++ } }
+    // only on screen, and slowly while nothing is being copied
+    com.umutk.pulse.LaunchedVisible(Unit) { while (true) { delay(if (FileJobs.running().isEmpty()) 1000L else 250L); tick++ } }
     val jobs = remember(tick) { FileJobs.running() }
     jobs.forEach { j ->
         val progress = if (j.total > 0) j.done.get().toFloat() / j.total else 0f

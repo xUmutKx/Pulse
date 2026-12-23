@@ -80,7 +80,11 @@ fun AppIcon(name: String, size: androidx.compose.ui.unit.Dp = 28.dp) {
     if (icon != null) Image(icon, null, Modifier.size(size)) else PIcon("processes", T.sub, size * 0.8f, Modifier.padding(2.dp))
 }
 
-fun labelOf(ctx: android.content.Context, name: String): String {
+// asked for every process each time the list refreshes: loading a label opens the app's resources, so each is asked once
+private val labels = java.util.concurrent.ConcurrentHashMap<String, String>()
+fun labelOf(ctx: android.content.Context, name: String): String = labels.getOrPut(java.util.Locale.getDefault().toString() + name) { readLabel(ctx, name) }
+
+private fun readLabel(ctx: android.content.Context, name: String): String {
     val pkg = name.substringBefore(':')
     return try { ctx.packageManager.getApplicationInfo(pkg, 0).loadLabel(ctx.packageManager).toString() + name.substringAfter(':', "").let { if (it.isEmpty()) "" else " ($it)" } } catch (e: Exception) { name }
 }

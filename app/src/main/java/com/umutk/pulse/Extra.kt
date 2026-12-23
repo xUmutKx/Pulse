@@ -160,8 +160,9 @@ object Extra {
 
     fun stopService(s: Svc) { Shell.run("am stopservice -n ${s.pkg}/${s.cls}") }
 
+    private val apps = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
     fun isApp(ctx: Context, name: String): Boolean {
         val p = name.substringBefore(':')
-        return try { ctx.packageManager.getLaunchIntentForPackage(p) != null } catch (e: Exception) { false }
+        return apps.getOrPut(p) { try { ctx.packageManager.getLaunchIntentForPackage(p) != null } catch (e: Exception) { false } }
     }
 }

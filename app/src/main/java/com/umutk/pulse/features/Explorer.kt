@@ -774,8 +774,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         onDispose { lifeOwner.lifecycle.removeObserver(obs); hd.removeCallbacks(drop) }
     }
     // a file that came into the folder from another app (a download, a picture taken) shows without leaving the page: the folder's own time is looked at every two seconds (one cheap stat)
-    LaunchedEffect(here, arcFile) {
-        if (arcFile != null) return@LaunchedEffect
+    com.umutk.pulse.LaunchedVisible(here, arcFile) {
+        if (arcFile != null) return@LaunchedVisible
         var last = withContext(Dispatchers.IO) { dir.lastModified() }
         while (true) {
             delay(2000)

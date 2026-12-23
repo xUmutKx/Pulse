@@ -50,10 +50,10 @@ object ProcStats {
     fun size(c: Context, uid: Int): Long? {
         if (uid < 10000 || !Extra.usageGranted(c)) return null
         if (android.os.Build.VERSION.SDK_INT < 26) return null
-        sizes[uid]?.let { return it }
+        sizes[uid]?.let { return it.takeIf { v -> v >= 0 } }
         val st = runCatching {
             (c.getSystemService(Context.STORAGE_STATS_SERVICE) as StorageStatsManager).queryStatsForUid(StorageManager.UUID_DEFAULT, uid)
-        }.getOrNull() ?: return null
+        }.getOrNull() ?: run { sizes[uid] = -1L; return null }
         return (st.appBytes + st.dataBytes).also { sizes[uid] = it }
     }
 }
