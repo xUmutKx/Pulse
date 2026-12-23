@@ -243,7 +243,8 @@ class FeedState(
 
     private suspend fun loadFresh(skip: Set<String> = emptySet()): FeedPage = kotlinx.coroutines.coroutineScope {
         // as Flow's home: next to the feed, the videos related to the last ones watched (asked at the same time), so a refresh always brings new ones
-        val near = async(Dispatchers.IO) { relatedToWatched() }
+        // (on its own, not a child of this load: a slow answer that is given up on would still have been waited for at the end)
+        val near = CoroutineScope(Dispatchers.IO).async { runCatching { relatedToWatched() }.getOrDefault(emptyList()) }
         val first = loader(null)
         val fresh = LinkedHashMap<String, VideoItem>()
         var token = first.next
