@@ -26,6 +26,7 @@ object ServiceJanitor {
     class Svc(val cls: String, val label: String, val needed: (Context) -> Boolean, val self: () -> android.accessibilityservice.AccessibilityService?, val night: Boolean = true)
 
     val SERVICES = listOf(
+        Svc("com.umutk.pulse.extras.ai.AiHands", "Pulse AI", { com.umutk.pulse.extras.ai.AiPhone.on(it) }, { com.umutk.pulse.extras.ai.AiHands.live }),
         Svc("com.umutk.pulse.features.AutoClickService", "Auto clicker", { AutoClick.running }, { AutoClickService.instance }),
         Svc("com.umutk.pulse.extras.keyboard.AccessKeyboardService", "Accessibility keyboard", { com.umutk.pulse.extras.keyboard.AccessKeyboard.on(it) }, { com.umutk.pulse.extras.keyboard.AccessKeyboardService.instance }),
         Svc("com.umutk.pulse.extras.blackout.AppWatch", "BlackOut watcher", ::blackoutNeeded, { com.umutk.pulse.extras.blackout.AppWatch.live }),

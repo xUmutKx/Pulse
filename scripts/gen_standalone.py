@@ -71,7 +71,7 @@ COMPONENTS = {
     "sms": [("receiver", "com.umutk.pulse.extras.messages.SmsDeliverReceiver"), ("receiver", "com.umutk.pulse.extras.messages.SmsReceivedReceiver"),
             ("receiver", "com.android.mms.transaction.PushReceiver"), ("receiver", "com.umutk.pulse.extras.messages.MmsInReceiver")],
     "shizuku": [("provider", "rikka.shizuku.ShizukuProvider")],
-    "a11y_autoclick": [("service", "com.umutk.pulse.features.AutoClickService")], "a11y_cover": [("service", "com.umutk.pulse.features.CoverAccessibilityService")],
+    "a11y_ai": [("service", "com.umutk.pulse.extras.ai.AiHands")], "a11y_autoclick": [("service", "com.umutk.pulse.features.AutoClickService")], "a11y_cover": [("service", "com.umutk.pulse.features.CoverAccessibilityService")],
     "a11y_cache": [("service", "com.umutk.pulse.applock.CacheCleanService")], "a11y_lock": [("service", "com.umutk.pulse.applock.LockService")],
     "a11y_cts": [("service", "com.umutk.pulse.extras.cts.CircleToSearchAccessibilityService")],
     "a11y_blackout": [("service", "com.umutk.pulse.extras.blackout.AppWatch")], "a11y_panels": [("service", "com.umutk.pulse.extras.panels.PanelsService")], "a11y_keyboard": [("service", "com.umutk.pulse.extras.keyboard.AccessKeyboardService")],
@@ -87,7 +87,7 @@ KEEP = {  # the groups each app keeps (everything else of the lists above is tak
     "keyboard": {"mic", "camera", "storage", "contacts", "listen_count", "shizuku"},  # no accessibility service and no SMS: banking apps take them for malware; shizuku keeps Pulse Keyboard the default
     "launcher": {"overlay", "usage", "packages", "contacts", "calendar", "storage", "listen_count", "listen_island", "secure", "dnd", "bluetooth", "location", "shizuku", "call"},
     "island": {"overlay", "listen_island", "bluetooth"}, "notifhist": {"listen_hist"}, "gamehub": {"usage", "overlay", "packages", "shizuku", "storage"},
-    "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage"}, "browser": {"storage"}, "tempmail": set(), "ucuzbul": set(),
+    "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage", "shizuku", "packages", "a11y_ai"}, "browser": {"storage"}, "tempmail": set(), "ucuzbul": set(),
     "extrastore": {"install", "packages"}, "camera": {"camera", "mic", "storage"}, "maps": {"location", "storage"}, "calculator": set(), "blackout": {"a11y_blackout", "usage", "shizuku", "overlay", "packages", "secure", "dnd"},
     "panels": {"a11y_panels", "usage", "packages", "contacts", "call", "bluetooth", "secure", "dnd"},
     # Pulse Core: the main app (task manager, settings, toolkit, App lock, cleaner) without the extra apps: no messages, calls, contacts or calendar

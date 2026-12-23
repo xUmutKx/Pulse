@@ -164,7 +164,7 @@
                 <data android:scheme="market" android:host="details" />
             </intent-filter>
         </activity>
-        <activity android:name=".MainActivity" android:exported="true" android:supportsPictureInPicture="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
+        <activity android:name=".MainActivity" android:windowSoftInputMode="adjustResize" android:exported="true" android:supportsPictureInPicture="true" android:launchMode="singleTop" android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode">
             <!-- "Share" a link from a browser: Pulse starts the download (see MainActivity.handleShare) -->
             <!-- long press on a Pulse Quick Settings tile opens that tile's page (see tilePage) -->
             <intent-filter>
@@ -332,7 +332,7 @@
                 <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
             </intent-filter>
         </provider>
-        <activity android:name=".FilesActivity" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
+        <activity android:name=".FilesActivity" android:windowSoftInputMode="adjustResize" android:process=":files" android:theme="@style/Theme.Pulse.Files" android:exported="true" android:label="@string/files_name" android:icon="@drawable/launch_files" android:roundIcon="@drawable/launch_files" android:launchMode="singleTask" android:taskAffinity="com.umutk.pulse.files" android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode">
                     <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -1645,6 +1645,13 @@
         <!-- Pulse AI lyrics for the songs that have none, in the background (extras/lyrics/LyricsBatch.kt) -->
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" android:exported="false" android:foregroundServiceType="dataSync" />
         <!-- Pulse AI's floating mascot over the other apps (extras/ai/AiBuddy.kt) -->
+        <!-- Pulse AI: answers that go on in the background (AiRuns.kt), and its eyes and hands for phone control (AiHands.kt) -->
+        <service android:name="com.umutk.pulse.extras.ai.AiRunService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name="com.umutk.pulse.extras.ai.AiHands" android:exported="true" android:label="Pulse · Pulse AI"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_ai" />
+        </service>
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" android:exported="false" android:foregroundServiceType="dataSync" />

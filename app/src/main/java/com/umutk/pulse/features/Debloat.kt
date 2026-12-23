@@ -565,3 +565,19 @@ private fun sizeText(b: Long): String = when {
     else -> "%d KB".format((b / 1024).coerceAtLeast(1))
 }
 
+
+/** What the list says about one app, for its App info page: how safe it is to remove, and the text about it. Blocking. */
+internal fun debloatInfo(ctx: Context, pkg: String): Pair<String, String> = debloatList(ctx)[pkg].let { safetyOf(it?.removal.orEmpty()) to it?.description.orEmpty() }
+
+/** Removes a system app for this user, remembered so the Debloat page can bring it back. Null when it worked, else what to tell. Blocking. */
+internal fun debloatRemove(ctx: Context, pkg: String): String? {
+    val P = com.umutk.pulse.extras.blackout.Privilege
+    if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) runCatching { P.detect() }
+    if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) return com.umutk.pulse.tr("Needs root or Shizuku", "Root ya da Shizuku gerekir")
+    val out = P.run("pm uninstall -k --user 0 $pkg").toString()
+    // (the answer's text differs between the ways to run it: the package list is what counts)
+    val gone = runCatching { ctx.packageManager.getApplicationInfo(pkg, 0); false }.getOrDefault(true)
+    if (!gone && !out.contains("Success")) return out.trim().take(120).ifEmpty { com.umutk.pulse.tr("Not removed", "Kaldırılamadı") }
+    saveRemoved(ctx, (removedOf(ctx) - pkg) + pkg)
+    return null
+}

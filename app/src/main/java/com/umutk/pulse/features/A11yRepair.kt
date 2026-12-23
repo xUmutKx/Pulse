@@ -20,6 +20,7 @@ object A11yRepair {
     private const val PREFS = "a11y_repair"
     private const val WORK = "a11y-repair"
     private val NAMES = listOf(
+        "com.umutk.pulse.extras.ai.AiHands",
         "com.umutk.pulse.features.AutoClickService",
         "com.umutk.pulse.features.CoverAccessibilityService",
         "com.umutk.pulse.applock.LockService",

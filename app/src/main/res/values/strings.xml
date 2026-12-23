@@ -5,6 +5,7 @@
     <!-- the name in other apps' "Open from" list: the phone has a Files of its own, so Pulse's is named in full -->
     <string name="files_pick_name">Pulse Files</string>
     <string name="contacts_name">Contacts</string>
+    <string name="ai_hands_desc">Lets Pulse AI read the screen and tap, type and scroll for you, only while you let it use the phone in a chat. It asks before it sends, pays or deletes anything.</string>
     <string name="autoclick_service_desc">Lets the Pulse auto clicker tap the spots you choose on the screen. It reads nothing from the screen.</string>
     <string name="cover_service_desc">Lets the Pulse screen cover draw above everything, including the status bar and the keyboard. It reads nothing from the screen.</string>
     <string name="access_keyboard_desc">Shows a movable keyboard over apps, writes into a focused text field, and lets you copy text where there is no field.</string>

@@ -154,7 +154,7 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
 }
 
 /** Keys with no Fluent path of their own: the nearest glyph that exists, so no look shows the "info" circle for them. */
-private val FL_ALIAS = mapOf("archive" to "zip", "attach" to "link", "bgwork" to "processes", "block" to "forceStop", "call" to "phone",
+private val FL_ALIAS = mapOf("archive" to "zip", "attach" to "link", "bgwork" to "processes", "call" to "phone",
     "chevronRight" to "forward", "columns" to "gridView", "convert" to "refresh", "function" to "code", "installer" to "apkPackage",
     "photos" to "image", "resize" to "fullscreen", "school" to "book", "shuffle" to "rotate",
     "layers" to "gridView", "navigation" to "compass",
@@ -412,7 +412,7 @@ object PageBg { var transparent by androidx.compose.runtime.mutableStateOf(false
 /** PIcon keys of the left-menu pages and their colour Fluent picture. */
 private val FC_PIC = mapOf("processes" to "processes", "performance" to "performance", "history" to "history", "startup" to "startup", "details" to "details",
     "services" to "services", "apps" to "apps", "download" to "download", "folder" to "files", "office" to "office", "recycle" to "recycle", "phone" to "device",
-    "heart" to "health", "run" to "terminal", "settings" to "settings")
+    "heart" to "health", "run" to "terminal", "settings" to "settings", "forceStop" to "forcestop", "block" to "block", "androidHead" to "android", "debloat" to "debloat")
 
 /** The extra apps that wear a many-colour gradient picture (fc_x_*.xml): one main colour and two or three accents. */
 val FC_GRADIENT = mapOf("extraClock" to "x_clock", "tool_clock" to "x_clock", "extraOffice" to "x_office", "tool_office" to "x_office", "extraStudio" to "x_studio", "extraGameHub" to "x_gamehub",

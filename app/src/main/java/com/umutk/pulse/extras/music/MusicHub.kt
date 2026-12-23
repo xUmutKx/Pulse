@@ -219,7 +219,12 @@ private fun MusicHubBody(onBack: () -> Unit) {
         // the Material look (its library and its player sheet) and Poweramp take the whole window: no inset, so the library seen under the
         // player while it is pulled down is the same one that stays when it closes (it used to jump in by the inset and lose the cover)
         val fullNow = look == MusicLook.POWERAMP || look == MusicLook.MATERIAL || look == MusicLook.BITCHORD || look == MusicLook.SPOTIFY || (look == MusicLook.WMP && prefs(ctx).getBoolean("wmp12", true))
-        Column(Modifier.fillMaxSize().padding(horizontal = if (fullNow) 0.dp else 12.dp, vertical = if (fullNow) 0.dp else 8.dp)) {
+        // the open player is never squeezed by the keyboard (it closes when the player opens); the lists make room for it
+        val keys = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+        val fm = androidx.compose.ui.platform.LocalFocusManager.current
+        LaunchedEffect(nowPlaying) { if (nowPlaying) { fm.clearFocus(); keys?.hide() } }
+        val lists = look == MusicLook.MATERIAL || look == MusicLook.SPOTIFY || look == MusicLook.BITCHORD || look == MusicLook.POWERAMP
+        Column(Modifier.fillMaxSize().then(if (lists && !nowPlaying) Modifier.imePadding() else Modifier).padding(horizontal = if (fullNow) 0.dp else 12.dp, vertical = if (fullNow) 0.dp else 8.dp)) {
             // the Winamp look has no bar: its window starts at the top and its SET button sits in the window
             Box(Modifier.weight(1f).fillMaxWidth()) {
               androidx.compose.runtime.key(rev) {

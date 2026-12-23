@@ -315,6 +315,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
     }
     val overview by androidx.compose.runtime.produceState<AppOverview?>(null, pkg, StorageTick.n) { value = withContext(Dispatchers.IO) { runCatching { loadOverview(ctx, pkg) }.getOrNull() } }
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    var askDebloat by remember(pkg) { mutableStateOf(false) }
     var appOn by remember(pkg) { mutableStateOf<Boolean?>(null) }
     LaunchedEffect(overview) { overview?.let { appOn = it.enabled } }
     Box(Modifier.fillMaxSize()) {
@@ -327,7 +328,7 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                 Text(tr("App info", "Uygulama bilgisi"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
                 @Composable fun top(icon: String, f: () -> Unit) = Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).clickable(onClick = f), contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon(icon, T.text, 22.dp) }
                 if (d != null && d.hidden) top("visibility") { val ok = com.umutk.pulse.extras.gamehub.setGameHidden(ctx, pkg, false, quiet = true); note = if (ok) tr("Shown again", "Yeniden gösterildi") else tr("Root or Shizuku is needed", "Root ya da Shizuku gerekli") }
-                top("apkPackage") { scope.launch { note = tr("Extracting…", "Çıkarılıyor…"); note = withContext(Dispatchers.IO) { extractApp(ctx, pkg) } } }
+                top("androidHead") { scope.launch { note = tr("Extracting…", "Çıkarılıyor…"); note = withContext(Dispatchers.IO) { extractApp(ctx, pkg) } } }
             }
             // a tap on the icon saves it as a picture (Pictures/Pulse)
             AppInfoHeader(pkg, d?.label ?: pkg, d?.version ?: "", overview) { scope.launch { note = withContext(Dispatchers.IO) { extractIcon(ctx, pkg) } } }
@@ -440,10 +441,33 @@ fun AppDetailsScreen(pkg: String, onBack: () -> Unit) {
                 if (P.mode == com.umutk.pulse.extras.blackout.Privilege.Mode.None) false else { P.run(if (on) "pm enable $pkg" else "pm disable-user --user 0 $pkg"); runCatching { ctx.packageManager.getApplicationInfo(pkg, android.content.pm.PackageManager.MATCH_DISABLED_COMPONENTS).enabled == on }.getOrDefault(false) }
             }
             if (ok) { appOn = on; note = if (on) tr("Enabled", "Etkinleştirildi") else tr("Disabled", "Devre dışı bırakıldı") } else note = tr("Needs root or Shizuku", "Root ya da Shizuku gerekir")
-        } })
+        } },
+        onDebloat = if (d != null && d.isSystem) ({ askDebloat = true }) else null)
     }
 
     asGesture?.let { (cls, action) -> GestureTargetDialog(pkg, cls, action, onDone = { note = it; asGesture = null }) { asGesture = null } }
+
+    // a system app: removed for this user, as the Debloat page does (it can be brought back there); what the list knows about it is said first
+    if (askDebloat && d != null) {
+        val about by androidx.compose.runtime.produceState<Pair<String, String>?>(null, pkg) { value = withContext(Dispatchers.IO) { runCatching { debloatInfo(ctx, pkg) }.getOrNull() } }
+        val go = {
+            askDebloat = false
+            scope.launch {
+                val out = withContext(Dispatchers.IO) { debloatRemove(ctx, pkg) }
+                if (out == null) onBack() else note = out
+            }
+            Unit
+        }
+        val winBtn = com.umutk.pulse.LocalWindowLook.current.id in com.umutk.pulse.winButtonLooks
+        WinAlert(
+            onDismissRequest = { askDebloat = false },
+            title = { Text("Debloat") },
+            text = { Text(d.label + (about?.let { (level, text) -> " · $level" + (if (text.isNotBlank()) "\n\n" + text.take(500) else "") } ?: ""), color = T.sub) },
+            confirmButton = { if (winBtn) androidx.compose.material3.TextButton(go) { Text(tr("Remove", "Kaldır")) } else PButton(tr("Remove", "Kaldır"), danger = true, onClick = go) },
+            dismissButton = { if (winBtn) androidx.compose.material3.TextButton({ askDebloat = false }) { Text(tr("Cancel", "Vazgeç")) } else PButton(tr("Cancel", "Vazgeç")) { askDebloat = false } },
+            warn = true,
+        )
+    }
 
     if (confirmUninstall && d != null) {
         val uninstall = {

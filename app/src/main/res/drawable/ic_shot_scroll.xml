@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Fluent-style line icon for the screenshot toolbar -->
+<!-- Fluent System Icons (MIT, Microsoft): arrow_autofit_down -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineCap="round" android:strokeLineJoin="round" android:fillColor="#00000000" android:pathData="M5.75,12 V4.5 A1.75,1.75 0 0 1 7.5,2.75 H16.5 A1.75,1.75 0 0 1 18.25,4.5 V12 M12,8 V20.25 M8,16.25 L12,20.25 L16,16.25"/>
+    <path android:fillColor="#FFFFFFFF" android:pathData="M16.75 3c.41 0 .75.34.75.75v14.69l1.22-1.22a.75.75 0 1 1 1.06 1.06l-2.5 2.5c-.27.27-.7.3-1 .05l-.06-.05-2.5-2.5a.75.75 0 0 1 1.06-1.06L16 18.44V3.75c0-.41.34-.75.75-.75m-3.5 1a.75.75 0 0 1 0 1.5h-7a.75.75 0 0 0-.75.75v11.5c0 .41.34.75.75.75h5a.75.75 0 0 1 0 1.5h-5C5.01 20 4 19 4 17.75V6.25C4 5.01 5 4 6.25 4z"/>
 </vector>

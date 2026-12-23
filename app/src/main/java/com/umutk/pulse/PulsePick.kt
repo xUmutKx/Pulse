@@ -15,6 +15,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.clickable
@@ -294,17 +295,27 @@ private fun noteFrequent(ctx: Context, dir: File) {
     ctx.getSharedPreferences("pulse_pick", Context.MODE_PRIVATE).edit().putString("frequent", list.joinToString("\n")).apply()
 }
 
+private fun forgetFrequent(ctx: Context, dir: File) =
+    ctx.getSharedPreferences("pulse_pick", Context.MODE_PRIVATE).edit().putString("frequent", frequent(ctx).map { it.path }.filter { it != dir.path }.joinToString("\n")).apply()
+
 /** The places of the side panel: the phone's storage, its usual folders and any memory card. */
-private class PickPlace(val name: String, val dir: File, val icon: String)
+private class PickPlace(val name: String, val dir: File, val icon: String, val recent: Boolean = false)
+
+/** The picture of a well-known folder in the side panel; a plain folder for the rest. */
+private val PLACE_ICON = mapOf("download" to "download", "dcim" to "camera", "camera" to "camera", "pictures" to "image", "screenshots" to "screenshot", "movies" to "video", "videos" to "video", "music" to "music",
+    "audio" to "music", "documents" to "document", "recordings" to "voice", "sounds" to "voice", "notifications" to "bell", "ringtones" to "bell", "alarms" to "clock", "podcasts" to "music", "whatsapp" to "chat", "telegram" to "chat")
+private fun placeIcon(d: File) = PLACE_ICON[d.name.lowercase()] ?: "folder"
 
 private fun places(ctx: Context): List<PickPlace> {
     val root = Environment.getExternalStorageDirectory()
     val out = ArrayList<PickPlace>()
     out += PickPlace(tr("Internal storage", "Dahili depolama"), root, "disk")
     listOf("Download" to tr("Downloads", "İndirilenler"), "DCIM" to tr("Camera", "Kamera"), "Pictures" to tr("Pictures", "Resimler"), "Movies" to tr("Videos", "Videolar"),
-        "Music" to tr("Music", "Müzik"), "Documents" to tr("Documents", "Belgeler"), "Pictures/Screenshots" to tr("Screenshots", "Ekran görüntüleri")).forEach { (d, n) -> File(root, d).takeIf { it.isDirectory }?.let { out += PickPlace(n, it, "folder") } }
+        "Music" to tr("Music", "Müzik"), "Documents" to tr("Documents", "Belgeler"), "Pictures/Screenshots" to tr("Screenshots", "Ekran görüntüleri")).forEach { (d, n) -> File(root, d).takeIf { it.isDirectory }?.let { out += PickPlace(n, it, placeIcon(it)) } }
     // the folders opened most lately, like the Frequent list of the file manager
-    frequent(ctx).forEach { d -> if (d.isDirectory) out += PickPlace(d.name, d, "history") }
+    // (one that is above already is not listed twice, and two of the same name say where they are)
+    val fr = frequent(ctx).filter { it.isDirectory && out.none { o -> o.dir == it } }
+    fr.forEach { d -> out += PickPlace(if (fr.count { it.name == d.name } > 1) d.name + " · " + d.parentFile?.name.orEmpty() else d.name, d, placeIcon(d), recent = true) }
     runCatching {
         File("/storage").listFiles().orEmpty().filter { it.isDirectory && it.name != "emulated" && it.name != "self" && it.canRead() }.forEach { out += PickPlace(tr("Memory card", "Hafıza kartı") + " " + it.name, it, "disk") }
     }
@@ -642,18 +653,24 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
         // the side panel of the three-line button: where to go
         if (drawer) {
             Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .45f)).clickable { drawer = false })
-            Column(Modifier.fillMaxHeight().width(260.dp).background(T.bg).padding(top = 8.dp)) {
+            Column(Modifier.fillMaxHeight().width(260.dp).background(T.bg).verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(top = 8.dp)) {
                 if (canRecent) Row(Modifier.fillMaxWidth().clickable { recents = true; search = null; drawer = false }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon("history", T.accent, 22.dp)
                     Spacer(Modifier.width(14.dp))
                     Text(tr("Recent", "Son eklenenler"), color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Text(tr("Places", "Konumlar"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
-                places(ctx).forEach { p ->
+                var forgot by remember { mutableStateOf(0) }
+                val all = remember(forgot, cur) { places(ctx) }
+                all.forEachIndexed { pi, p ->
+                    if (p.recent && !all[pi - 1].recent) Text(tr("Recent folders", "Son klasörler"), color = T.sub, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
                     Row(Modifier.fillMaxWidth().clickable { top = if (p.icon == "disk") p.dir else storage; cur = p.dir; recents = false; search = null; drawer = false; noteFrequent(ctx, p.dir) }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                         PIcon(p.icon, T.accent, 22.dp)
                         Spacer(Modifier.width(14.dp))
-                        Text(p.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(p.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (p.recent) Box(Modifier.size(28.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { forgetFrequent(ctx, p.dir); forgot++ }, contentAlignment = Alignment.Center) {
+                            androidx.compose.runtime.CompositionLocalProvider(LocalIconStyleOverride provides "line") { PIcon("close", T.sub, 14.dp) }
+                        }
                     }
                 }
             }

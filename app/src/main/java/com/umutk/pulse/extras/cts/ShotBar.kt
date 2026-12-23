@@ -33,8 +33,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * The screenshot toolbar (as Samsung's): a new screenshot flashes, shrinks into a preview at the bottom of the screen, and a black bar
- * under the preview gives long (scroll) capture, edit, share, delete and close. It goes by itself after a few seconds. Hosted by the Circle to Search
+ * The screenshot toolbar (as Samsung's): a new screenshot flashes, shrinks into a preview at the bottom left, and a black bar
+ * under it gives long (scroll) capture, edit, tag, share, delete and search. The next screenshot lands on the same bar. It goes by itself after a few seconds. Hosted by the Circle to Search
  * accessibility service, which can take screenshots and send scroll gestures for the long capture.
  */
 object ShotBar {
@@ -50,7 +50,9 @@ object ShotBar {
     private var busy = false
     private val main = Handler(Looper.getMainLooper())
     private val hideRun = Runnable { dismiss() }
-    private val lookRun = Runnable { Thread { findNew()?.let { (id, path) -> main.post { show(id, path) } } }.start() }
+    /** Looks for the new screenshot at once and again a moment later (its file is listed before it is finished on some phones). */
+    private var looks = 0
+    private val lookRun: Runnable = Runnable { reader.execute { val hit = findNew(); main.post { if (hit != null) { looks = 0; show(hit.first, hit.second) } else if (looks < 5) { looks++; main.postDelayed(lookRun, 60L * looks) } } } }
 
     /** Samsung's own capture toolbar (Smart capture) is there: Pulse's bar is off by default then, so the two do not stack. */
     fun samsungCapture(c: Context) = runCatching { c.packageManager.getPackageInfo("com.samsung.android.app.smartcapture", 0); true }.getOrDefault(false)
@@ -65,17 +67,13 @@ object ShotBar {
     const val SHARE_DEL = "shot_share_delete"
     fun shareDeletes(c: Context) = c.getSharedPreferences("app_prefs", Context.MODE_PRIVATE).getBoolean(SHARE_DEL, false)
 
-    /** The preview's share of the screen's width. */
-    private const val PREVIEW = 0.24f
-
     fun attach(s: AccessibilityService) {
         svc = s
         if (observer != null) return
         val o = object : ContentObserver(main) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
                 if (busy || !enabled(s)) return
-                // the file is finished a moment after it is listed
-                main.removeCallbacks(lookRun); main.postDelayed(lookRun, 280L)
+                looks = 0; main.removeCallbacks(lookRun); main.post(lookRun)
             }
         }
         runCatching { s.contentResolver.registerContentObserver(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, true, o); observer = o }
@@ -97,7 +95,7 @@ object ShotBar {
         val s = svc ?: return null
         val proj = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.DATA, MediaStore.Images.Media.DATE_ADDED)
         return runCatching {
-            s.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, proj, null, null, MediaStore.Images.Media.DATE_ADDED + " DESC")?.use { c ->
+            s.contentResolver.query(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, proj, null, null, MediaStore.Images.Media.DATE_ADDED + " DESC, " + MediaStore.Images.Media._ID + " DESC")?.use { c ->
                 if (!c.moveToFirst()) return@use null
                 val id = c.getLong(0)
                 val name = c.getString(1).orEmpty()
@@ -116,64 +114,78 @@ object ShotBar {
     private fun dp(c: Context, v: Int) = (v * c.resources.displayMetrics.density).toInt()
 
     private var fx: View? = null
+    /** Shots are read one after the other here; only the newest one is worth finishing. */
+    private val reader = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private var cur: Shot? = null
+    private var thumb: ImageView? = null
+    private var under: View? = null
+    private var count = 0
 
+    private class Shot(val id: Long, val path: String?, val uri: Uri, val name: String)
+
+    private fun name(id: Long, path: String?) = path?.let { File(it).name } ?: id.toString()
+
+    /**
+     * A new screenshot. The toolbar comes at once and stays: the next screenshot only changes the picture on it (it lands on top of the one before),
+     * nothing is torn down or waited for, so shots can follow each other as fast as the phone takes them.
+     */
     private fun show(id: Long, path: String?) {
         val s = svc ?: return
-        dismiss()
-        val uri = uriOf(id)
-        if (!effect(s)) { build(s, id, path, null); return }
-        // the picture first (a small copy is enough for the effect and the preview), then the flash, the shrink and the toolbar
-        Thread {
-            val dm = s.resources.displayMetrics
-            val bmp = runCatching {
-                if (Build.VERSION.SDK_INT >= 29) s.contentResolver.loadThumbnail(uri, android.util.Size(dm.widthPixels / 2, dm.heightPixels / 2), null)
-                else BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 2 })
-            }.getOrNull()
-            main.post { if (bmp == null) build(s, id, path, null) else play(s, bmp) { build(s, id, path, bmp) } }
-        }.start()
+        val shot = Shot(id, path, uriOf(id), name(id, path))
+        cur = shot
+        count = if (bar == null) 1 else count + 1
+        build(s)
+        reader.execute {
+            if (cur !== shot) return@execute
+            val bmp = picture(s, shot)
+            main.post { if (cur === shot && bmp != null) { if (effect(s)) play(s, bmp) else land(bmp) } }
+        }
     }
 
-    /** The capture effect over the whole screen (it takes no touch): a white flash, then the picture shrinks to where its preview sits. */
-    private fun play(s: AccessibilityService, bmp: Bitmap, then: () -> Unit) {
+    /** A small copy of the screenshot, read straight from its file (the media store's own thumbnail is made on the first ask, which is slow). */
+    private fun picture(s: Context, shot: Shot): Bitmap? = runCatching {
+        val o = BitmapFactory.Options().apply { inSampleSize = 4; inPreferredConfig = Bitmap.Config.RGB_565 }
+        shot.path?.let { BitmapFactory.decodeFile(it, o) } ?: s.contentResolver.openInputStream(shot.uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+    }.getOrNull()
+
+    private fun land(bmp: Bitmap) {
+        thumb?.setImageBitmap(bmp)
+        under?.visibility = if (count > 1) View.VISIBLE else View.INVISIBLE
+    }
+
+    /** The capture effect over the screen (it takes no touch): a short flash and the picture shrinking onto its place above the toolbar. */
+    private fun play(s: AccessibilityService, bmp: Bitmap) {
+        removeFx()
+        val to = thumb ?: return
+        val at = IntArray(2).also { to.getLocationOnScreen(it) }
+        if (to.width == 0) { land(bmp); return }
         val wm = s.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val dm = s.resources.displayMetrics
-        val h = dm.heightPixels.toFloat()
+        val dm = android.util.DisplayMetrics().also { @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(it) }
         val root = android.widget.FrameLayout(s)
         val pic = ImageView(s).apply {
-            setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_XY
-            clipToOutline = true
-            background = GradientDrawable().apply { setColor(0xFF000000.toInt()); cornerRadius = dp(s, 18).toFloat() }
+            setImageBitmap(bmp); scaleType = ImageView.ScaleType.FIT_XY; clipToOutline = true
+            background = GradientDrawable().apply { setColor(0xFF000000.toInt()); cornerRadius = dp(s, 28).toFloat() }
+            pivotX = 0f; pivotY = 0f
         }
         root.addView(pic, android.widget.FrameLayout.LayoutParams(dm.widthPixels, dm.heightPixels))
-        val flash = View(s).apply { setBackgroundColor(0xFFFFFFFF.toInt()); alpha = 0f }
+        val flash = View(s).apply { setBackgroundColor(0xFFFFFFFF.toInt()); alpha = .55f }
         root.addView(flash, android.widget.FrameLayout.LayoutParams(dm.widthPixels, dm.heightPixels))
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        val lp = WindowManager.LayoutParams(dm.widthPixels, dm.heightPixels, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.TOP or Gravity.START }
-        if (runCatching { wm.addView(root, lp) }.isFailure) { then(); return }
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+            PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        if (runCatching { wm.addView(root, lp) }.isFailure) { land(bmp); return }
         fx = root
-        // where the preview ends up: its left edge and its bottom (above the toolbar), at PREVIEW of the screen's size
-        val k = PREVIEW
-        val left = dp(s, 16).toFloat()
-        val bottom = h - dp(s, 72 + 56 + 8).toFloat()
-        pic.pivotX = left / (1f - k)
-        pic.pivotY = (bottom - h * k) / (1f - k)
-        flash.animate().alpha(0.7f).setDuration(70).withEndAction {
-            flash.animate().alpha(0f).setDuration(220).start()
-        }.start()
-        pic.animate().setStartDelay(160).scaleX(k).scaleY(k).setDuration(360)
-            .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
-            .withEndAction {
-                then()
-                // the toolbar's own preview is on screen now: the effect's copy goes a moment later, so nothing blinks
-                main.postDelayed({ removeFx() }, 90)
-            }.start()
+        outOfShots(root)
+        flash.animate().alpha(0f).setDuration(140).start()
+        pic.animate().x(at[0].toFloat()).y(at[1].toFloat()).scaleX(to.width / dm.widthPixels.toFloat()).scaleY(to.height / dm.heightPixels.toFloat()).setDuration(230)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.8f))
+            .withEndAction { if (fx === root) { land(bmp); main.postDelayed({ if (fx === root) removeFx() }, 40) } }.start()
         // never left behind (a stopped animation, the service going away)
-        main.postDelayed({ removeFx() }, 1600)
+        main.postDelayed({ if (fx === root) { land(bmp); removeFx() } }, 900)
     }
 
     private fun removeFx() {
@@ -182,86 +194,143 @@ object ShotBar {
         runCatching { (v.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeViewImmediate(v) }
     }
 
-    /** The toolbar (as Samsung's): the picture's preview, and under it long capture, edit, share, delete and close. */
-    private fun build(s: AccessibilityService, id: Long, path: String?, shot: Bitmap?) {
-        dismiss()
+    /**
+     * Keeps Pulse's own toolbar out of the next screenshot, as the system does with its own: the window's surface is marked "not in screenshots". It is a
+     * call Android does not list for apps; where it is refused the toolbar is simply in the picture.
+     */
+    @android.annotation.SuppressLint("BlockedPrivateApi", "PrivateApi", "SoonBlockedPrivateApi")
+    private fun outOfShots(v: View) {
+        if (Build.VERSION.SDK_INT < 31) return
+        v.post {
+            runCatching {
+                val root = v.rootView.parent ?: return@runCatching
+                val sc = root.javaClass.getMethod("getSurfaceControl").invoke(root) as android.view.SurfaceControl
+                val t = android.view.SurfaceControl.Transaction()
+                t.javaClass.getMethod("setSkipScreenshot", android.view.SurfaceControl::class.java, Boolean::class.javaPrimitiveType).invoke(t, sc, true)
+                t.apply()
+            }
+        }
+    }
+
+    /** The toolbar: the preview on the left, the text button on the right, and under them one wide bar: long capture, crop and draw, tag, share, delete, and search. */
+    private fun build(s: AccessibilityService) {
+        main.removeCallbacks(hideRun); main.postDelayed(hideRun, SHOW_MS)
+        if (bar != null) return
         val wm = s.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val dm = s.resources.displayMetrics
-        val uri = uriOf(id)
-        val col = LinearLayout(s).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.START }
-        val pw = (dm.widthPixels * PREVIEW).toInt()
-        val ph = (dm.heightPixels * PREVIEW).toInt()
+        val wide = minOf(dm.widthPixels, dm.heightPixels) - dp(s, 24)
+        fun act(f: (Shot) -> Unit) { cur?.let(f) }
+        val col = LinearLayout(s).apply { orientation = LinearLayout.VERTICAL }
+        val top = LinearLayout(s).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM; clipChildren = false; clipToPadding = false }
+        val pw = (minOf(dm.widthPixels, dm.heightPixels) * .15f).toInt()
+        val ph = pw * dm.heightPixels / dm.widthPixels.coerceAtLeast(1)
+        fun frame() = GradientDrawable().apply { setColor(0xFF1A1A1A.toInt()); cornerRadius = dp(s, 10).toFloat(); setStroke(dp(s, 2), 0xFF6B6B6B.toInt()) }
+        val stack = android.widget.FrameLayout(s).apply { clipChildren = false }
+        val back = View(s).apply { background = frame(); rotation = 5f; visibility = View.INVISIBLE }
+        stack.addView(back, android.widget.FrameLayout.LayoutParams(pw, ph))
         val preview = ImageView(s).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            clipToOutline = true
-            background = GradientDrawable().apply { setColor(0xFF1A1A1A.toInt()); cornerRadius = dp(s, 12).toFloat(); setStroke(dp(s, 2), 0xCCFFFFFF.toInt()) }
-            setPadding(dp(s, 2), dp(s, 2), dp(s, 2), dp(s, 2))
-            elevation = dp(s, 8).toFloat()
-            contentDescription = "screenshot"
-            setOnClickListener { open(s, uri, Intent.ACTION_VIEW); dismiss() }
+            scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true; background = frame()
+            setPadding(dp(s, 2), dp(s, 2), dp(s, 2), dp(s, 2)); elevation = dp(s, 6).toFloat()
+            contentDescription = com.umutk.pulse.tr("Screenshot", "Ekran görüntüsü")
+            setOnClickListener { act { open(s, it.uri, Intent.ACTION_VIEW); dismiss() } }
         }
-        col.addView(preview, LinearLayout.LayoutParams(pw, ph).apply { bottomMargin = dp(s, 8) })
-        if (shot != null) preview.setImageBitmap(shot)
-        else Thread {
-            val bmp = runCatching {
-                if (Build.VERSION.SDK_INT >= 29) s.contentResolver.loadThumbnail(uri, android.util.Size(pw, ph), null)
-                else BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })
-            }.getOrNull()
-            if (bmp != null) main.post { preview.setImageBitmap(bmp) }
-        }.start()
+        stack.addView(preview, android.widget.FrameLayout.LayoutParams(pw, ph))
+        top.addView(stack, LinearLayout.LayoutParams(pw, ph).apply { marginStart = dp(s, 8) })
+        top.addView(View(s), LinearLayout.LayoutParams(0, 1, 1f))
+        fun ripple(w: Int) = android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), null, GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(w) })
+        fun icon(res: Int, desc: String, f: () -> Unit) = ImageView(s).apply {
+            setImageResource(res); contentDescription = desc; scaleType = ImageView.ScaleType.CENTER; foreground = ripple(-1); isClickable = true; setOnClickListener { f() }
+        }
+        top.addView(icon(R.drawable.ic_shot_text, com.umutk.pulse.tr("Copy text", "Metni kopyala")) { act { copyText(s, it.uri) } }.apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xF2101010.toInt()); setStroke(dp(s, 1), 0x33FFFFFF) }
+        }, LinearLayout.LayoutParams(dp(s, 42), dp(s, 42)).apply { marginEnd = dp(s, 6) })
+        col.addView(top, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(s, 10) })
         val row = LinearLayout(s).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(s, 8), dp(s, 6), dp(s, 8), dp(s, 6))
-            background = GradientDrawable().apply {
-                setColor(0xF2000000.toInt()); cornerRadius = dp(s, 26).toFloat(); setStroke(dp(s, 1), 0x33FFFFFF)
-            }
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(s, 10), dp(s, 6), dp(s, 10), dp(s, 6))
+            background = GradientDrawable().apply { setColor(0xF2101010.toInt()); cornerRadius = dp(s, 28).toFloat(); setStroke(dp(s, 1), 0x33FFFFFF) }
             elevation = dp(s, 6).toFloat()
         }
-        fun button(icon: Int, desc: String, act: () -> Unit) {
-            row.addView(ImageView(s).apply {
-                setImageResource(icon)
-                contentDescription = desc
-                scaleType = ImageView.ScaleType.CENTER
-                background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0x00000000) }
-                foreground = s.getDrawable(android.R.drawable.list_selector_background)
-                setOnClickListener { act() }
-            }, LinearLayout.LayoutParams(dp(s, 44), dp(s, 44)))
+        fun button(v: View) { row.addView(android.widget.FrameLayout(s).apply { addView(v, android.widget.FrameLayout.LayoutParams(dp(s, 44), dp(s, 44), Gravity.CENTER)) }, LinearLayout.LayoutParams(0, dp(s, 44), 1f)) }
+        if (Build.VERSION.SDK_INT >= 30) button(icon(R.drawable.ic_shot_scroll, com.umutk.pulse.tr("Long capture", "Uzun yakala")) { act { longShot(it.id, it.path) } })
+        button(icon(R.drawable.ic_shot_edit, com.umutk.pulse.tr("Edit", "Düzenle")) { act { edit(s, it.uri, it.path, 0); dismiss() } })
+        button(icon(R.drawable.ic_shot_tag, com.umutk.pulse.tr("Tag", "Etiket")) { act { dismiss(); tag(s, it) } })
+        button(icon(if (shareDeletes(s)) R.drawable.ic_shot_share_delete else R.drawable.ic_shot_share, com.umutk.pulse.tr("Share", "Paylaş")) {
+            act { dismiss(); if (shareDeletes(s)) Thread { shareAndDelete(s, it.uri, it.path) }.start() else share(s, it.uri) }
+        })
+        button(icon(R.drawable.ic_shot_delete, com.umutk.pulse.tr("Delete", "Sil")) { act { dismiss(); Thread { delete(s, it.uri, it.path) }.start() } })
+        // Circle to Search on what is on the screen now
+        button(icon(R.drawable.ic_shot_search, com.umutk.pulse.tr("Search", "Ara")) { dismiss(); main.postDelayed({ CircleToSearchAccessibilityService.triggerCapture() }, 120) }.apply {
+            background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(0xFFFFFFFF.toInt()) }; setColorFilter(0xFF101010.toInt())
+        })
+        col.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+        // a swipe down or to a side on the bar puts it away; a touch keeps it a little longer
+        var x0 = 0f; var y0 = 0f
+        row.setOnTouchListener { _, e ->
+            when (e.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { x0 = e.rawX; y0 = e.rawY }
+                android.view.MotionEvent.ACTION_UP -> if (e.rawY - y0 > dp(s, 24) || kotlin.math.abs(e.rawX - x0) > dp(s, 70)) dismiss()
+            }
+            true
         }
-        if (Build.VERSION.SDK_INT >= 30) button(R.drawable.ic_shot_scroll, "scroll capture") { longShot(id, path) }
-        // the text of the picture (a long capture too: the whole scrolled page) goes to the clipboard
-        button(R.drawable.ic_shot_text, "copy text") { copyText(s, uri) }
-        button(R.drawable.ic_shot_crop, "crop") { edit(s, uri, path, 0); dismiss() }
-        button(R.drawable.ic_shot_edit, "draw") { edit(s, uri, path, 3); dismiss() }
-        button(if (shareDeletes(s)) R.drawable.ic_shot_share_delete else R.drawable.ic_shot_share, "share") {
-            dismiss()
-            if (shareDeletes(s)) Thread { shareAndDelete(s, uri, path) }.start() else share(s, uri)
+        val lp = WindowManager.LayoutParams(wide, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(s, 28) }
+        if (runCatching { wm.addView(col, lp) }.isFailure) return
+        bar = col; thumb = preview; under = back
+        outOfShots(col)
+        // the bar's ends reach the edges of the screen: a touch there is a button, not Android's back
+        if (Build.VERSION.SDK_INT >= 29) col.addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.systemGestureExclusionRects = listOf(Rect(0, 0, r - l, b - t)) }
+        row.alpha = 0f; row.translationY = dp(s, 16).toFloat()
+        row.animate().alpha(1f).translationY(0f).setDuration(120).start()
+    }
+
+    /** The words for a screenshot: a small black card over the keyboard. Pulse Photos finds the picture by them. */
+    private fun tag(s: AccessibilityService, shot: Shot) {
+        val wm = s.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        val col = LinearLayout(s).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(s, 16), dp(s, 14), dp(s, 16), dp(s, 14))
+            background = GradientDrawable().apply { setColor(0xFF101010.toInt()); cornerRadius = dp(s, 24).toFloat(); setStroke(dp(s, 1), 0x33FFFFFF) }
         }
-        button(R.drawable.ic_shot_delete, "delete") { dismiss(); Thread { delete(s, uri, path) }.start() }
-        button(R.drawable.ic_shot_close, "close") { dismiss() }
-        col.addView(row, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-            PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.BOTTOM or Gravity.START; x = dp(s, 16); y = dp(s, 72) }
-        runCatching { wm.addView(col, lp); bar = col }
-        if (shot == null) {
-            col.alpha = 0f; col.translationY = dp(s, 24).toFloat()
-            col.animate().alpha(1f).translationY(0f).setDuration(180).start()
-        } else {
-            // the preview is already where the effect put the picture: only the toolbar slides in under it
-            row.alpha = 0f; row.translationY = dp(s, 16).toFloat()
-            row.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        var gone = false
+        fun close() { if (!gone) { gone = true; runCatching { wm.removeViewImmediate(col) } } }
+        val field = android.widget.EditText(s).apply {
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF8A8A8A.toInt()); textSize = 17f; hint = "#"; maxLines = 1; isSingleLine = true
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE; background = null
+            setText(ShotTags.of(s, shot.name).let { if (it.isEmpty()) "" else "$it " }); setSelection(text.length)
+            setOnEditorActionListener { v, _, _ -> ShotTags.set(s, shot.name, v.text.toString()); close(); true }
+            setOnKeyListener { _, k, e -> if (k == android.view.KeyEvent.KEYCODE_BACK && e.action == android.view.KeyEvent.ACTION_UP) { close(); true } else false }
         }
-        main.removeCallbacks(hideRun); main.postDelayed(hideRun, SHOW_MS)
+        val line = LinearLayout(s).apply { gravity = Gravity.CENTER_VERTICAL }
+        line.addView(field, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        line.addView(ImageView(s).apply { setImageResource(R.drawable.ic_shot_close); scaleType = ImageView.ScaleType.CENTER; contentDescription = com.umutk.pulse.tr("Close", "Kapat"); setOnClickListener { close() } }, LinearLayout.LayoutParams(dp(s, 40), dp(s, 40)))
+        col.addView(line)
+        val known = ShotTags.known(s)
+        if (known.isNotEmpty()) {
+            val chips = LinearLayout(s)
+            known.forEach { k -> chips.addView(android.widget.TextView(s).apply {
+                text = k; setTextColor(0xFFFFFFFF.toInt()); textSize = 14f; setPadding(dp(s, 12), dp(s, 7), dp(s, 12), dp(s, 7))
+                background = GradientDrawable().apply { setColor(0xFF2A2A2A.toInt()); cornerRadius = dp(s, 16).toFloat() }
+                setOnClickListener { field.append((if (field.text.isEmpty() || field.text.endsWith(" ")) "" else " ") + k + " ") }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(s, 6) }) }
+            col.addView(android.widget.HorizontalScrollView(s).apply { isHorizontalScrollBarEnabled = false; addView(chips) })
+        }
+        col.setOnTouchListener { _, e -> if (e.actionMasked == android.view.MotionEvent.ACTION_OUTSIDE) { close(); true } else false }
+        val lp = WindowManager.LayoutParams(s.resources.displayMetrics.widthPixels - dp(s, 24), WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH, PixelFormat.TRANSLUCENT).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; y = dp(s, 12)
+            @Suppress("DEPRECATION") run { softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE }
+        }
+        if (runCatching { wm.addView(col, lp) }.isFailure) return
+        field.requestFocus()
+        field.postDelayed({ (s.getSystemService(Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(field, 0) }, 80)
     }
 
     fun dismiss() {
         main.removeCallbacks(hideRun)
+        removeFx()
         val v = bar ?: return
-        bar = null
+        bar = null; thumb = null; under = null; count = 0
         runCatching { (v.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeViewImmediate(v) }
     }
 
@@ -428,8 +497,7 @@ object ShotBar {
                         val s = svc
                         if (s != null) Thread { delete(s, uriOf(id), path) }.start()
                         lastId = newId
-                        // the long picture gets no effect (it is not the screen): straight to its preview and toolbar
-                        svc?.let { build(it, newId, null, null) }
+                        show(newId, null)
                     }
                 }
             }.start()

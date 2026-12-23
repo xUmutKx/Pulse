@@ -305,7 +305,7 @@ private fun PhotosGalleryInner(onOpen: (List<ImgSrc>, Int) -> Unit) {
     val visible = remember(base, tab, album, toks, favs, idxTick) {
         when {
             toks.isNotEmpty() -> {
-                val byName = base.filter { hit((it.src.name + " " + it.album + " " + fmtAll.format(Date(it.date))).lowercase(loc)) }
+                val byName = base.filter { hit((it.src.name + " " + com.umutk.pulse.extras.cts.ShotTags.of(ctx, it.src.name) + " " + it.album + " " + fmtAll.format(Date(it.date))).lowercase(loc)) }
                 val seen = byName.mapTo(HashSet()) { it.src.uri.toString() }
                 byName + PhotoIndex.search(q, base).filter { seen.add(it.src.uri.toString()) }
             }

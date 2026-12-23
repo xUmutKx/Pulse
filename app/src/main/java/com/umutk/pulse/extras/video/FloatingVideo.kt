@@ -102,10 +102,11 @@ object FloatingVideo {
         }
         val wm = app.getSystemService(Context.WINDOW_SERVICE) as WindowManager
         val d = app.resources.displayMetrics
-        val portrait = size != null && size.width > 0 && size.height > size.width
-        val w = if (portrait) (d.widthPixels * .24f).toInt() else (d.widthPixels * .32f).toInt()
-        val h = if (portrait) (w * 16f / 9f).toInt() else (w * 9f / 16f).toInt()
-        val ratio = h.toFloat() / w
+        // the window has the picture's own shape: a fixed 16:9 or 9:16 one left black bands around every other video
+        fun shape(s: VideoSize?): Float? = s?.takeIf { it.width > 0 && it.height > 0 }?.let { (it.height / (it.width * it.pixelWidthHeightRatio.coerceAtLeast(.01f))).coerceIn(.4f, 2.4f) }
+        var ratio = shape(p.videoSize) ?: shape(size) ?: (9f / 16f)
+        val w = (d.widthPixels * if (ratio > 1f) .24f else .32f).toInt()
+        val h = (w * ratio).toInt()
         val minW = (d.widthPixels * .18f).toInt(); val maxW = d.widthPixels
         val margin = (12 * d.density).toInt()
         val lp = WindowManager.LayoutParams(
@@ -123,7 +124,7 @@ object FloatingVideo {
             setViewTreeSavedStateRegistryOwner(o)
             setContent {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(24.dp)).background(Color(0xCC000000)), contentAlignment = Alignment.Center) {
-                    PIcon("close", Color.White, 20.dp)
+                    LineClose(20.dp)
                 }
             }
         }
@@ -184,6 +185,18 @@ object FloatingVideo {
                             }
                         },
                         cues = cues, cueDelay = cueDelay,
+                        onShape = { vs ->
+                            val n = shape(vs)
+                            if (n != null && abs(n - ratio) > .01f) {
+                                // the next video has another shape: about the same area, still on the screen
+                                val area = lp.width.toFloat() * lp.height
+                                ratio = n
+                                lp.width = kotlin.math.sqrt(area / n).toInt().coerceIn(minW, maxW); lp.height = (lp.width * n).toInt()
+                                lp.x = min(max(lp.x, 0), max(0, d.widthPixels - lp.width)); lp.y = min(max(lp.y, 0), max(0, d.heightPixels - lp.height))
+                                winSize.value = androidx.compose.ui.unit.IntSize(lp.width, lp.height)
+                                runCatching { wm.updateViewLayout(this, lp) }
+                            }
+                        },
                     )
                 }
             }
@@ -251,10 +264,14 @@ private fun animateSize(
     }
 }
 
+/** The close cross as a thin white line in every look, like the other buttons of the small window. */
+@Composable
+private fun LineClose(size: Dp) = androidx.compose.runtime.CompositionLocalProvider(com.umutk.pulse.LocalIconStyleOverride provides "line") { PIcon("close", Color.White, size) }
+
 @Composable
 private fun MiniBody(
     p: Player, w: Dp, h: Dp, onDragStart: () -> Unit, onDrag: (Float, Float) -> Unit, onEnd: (Float, Float) -> Unit,
-    onZoom: (Float) -> Unit, onPinchEnd: () -> Unit, onClose: () -> Unit, cues: List<SubCue>? = null, cueDelay: Long = 0L, onExpand: () -> Unit = {},
+    onZoom: (Float) -> Unit, onPinchEnd: () -> Unit, onClose: () -> Unit, cues: List<SubCue>? = null, cueDelay: Long = 0L, onExpand: () -> Unit = {}, onShape: (VideoSize) -> Unit = {},
 ) {
     // a narrow window (an upright video): only the main buttons, no time line, so nothing is cut at the sides
     val narrow = w < 170.dp
@@ -281,6 +298,7 @@ private fun MiniBody(
     DisposableEffect(p) {
         val l = object : Player.Listener {
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
+            override fun onVideoSizeChanged(videoSize: VideoSize) { onShape(videoSize) }
             override fun onMediaItemTransition(mediaItem: androidx.media3.common.MediaItem?, reason: Int) { title = readTitle() }
             override fun onMediaMetadataChanged(mediaMetadata: androidx.media3.common.MediaMetadata) { title = readTitle() }
         }
@@ -345,6 +363,7 @@ private fun MiniBody(
             factory = { c ->
                 PlayerView(c).apply {
                     useController = false
+                    resizeMode = androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
                     player = p
                     subtitleView?.applySubPrefs(VideoPrefs(c), pip = true)
@@ -370,7 +389,7 @@ private fun MiniBody(
                     Text(speedLabel(p.playbackParameters.speed), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.size(b).clip(RoundedCornerShape(b / 2)).background(Color(0x99000000)).clickable { onClose() },
-                    contentAlignment = Alignment.Center) { PIcon("close", Color.White, 16.dp) }
+                    contentAlignment = Alignment.Center) { LineClose(16.dp) }
             }
             // back 10 s, play / pause, forward 10 s in the middle; the time and a bar to seek with at the foot
             Row(Modifier.align(Alignment.Center), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {

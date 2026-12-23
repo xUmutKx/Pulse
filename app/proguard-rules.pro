@@ -113,6 +113,7 @@
 # the floating keyboard's key server, started by name through app_process as the shell user
 -keep class com.umutk.pulse.extras.keyboard.KeyServer { public static void main(java.lang.String[]); }
 -keep class com.umutk.pulse.extras.launcher.AppWinServer { public static void main(java.lang.String[]); }
+-keep class com.umutk.pulse.extras.ai.AiScreenServer { public static void main(java.lang.String[]); }
 
 # Punk Store (extras/punk): the Play library's models (AuthData is saved with kotlinx.serialization, App and PlayFile are Parcelable) stay whole;
 # protobuf-lite reads a message's fields by name, so every message keeps its fields. The rest of the library and of protobuf is shrunk like any code:

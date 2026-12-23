@@ -5,6 +5,9 @@ import android.media.MediaScannerConnection
 import android.os.Environment
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -380,8 +383,27 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
         onClose()
     }), onShare = if (shot == null) null else ({ del -> shareNow(del) }))
 
+    // the crop frame's corners sit at the screen's edges, where a drag was taken for Android's back: no back gesture around them. Android gives an app 200 dp
+    // of each edge for this, so it is the two corners; where the gesture still comes, one that starts by a corner does nothing
+    var area by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+    fun corner(size: IntSize, bottom: Boolean, half: Float): Rect {
+        val fit = imgFit(size.width.toFloat(), size.height.toFloat(), st.bmp.width, st.bmp.height)
+        val y = fit.top + (if (bottom) crop.bottom else crop.top) * fit.height
+        return Rect(-40f, y - half, size.width + 40f, y + half)
+    }
+    val half = with(androidx.compose.ui.platform.LocalDensity.current) { 48.dp.toPx() }
+    androidx.activity.compose.PredictiveBackHandler(tab == 0) { ev ->
+        var from: androidx.activity.BackEventCompat? = null
+        ev.collect { if (from == null) from = it }
+        val e = from; val a = area?.takeIf { it.isAttached }
+        val y = if (e != null && a != null) e.touchY - a.positionInWindow().y else null
+        val held = y != null && e != null && e.swipeEdge != 2 && listOf(false, true).any { b -> val c = corner(a!!.size, b, half * 1.5f); y in c.top..c.bottom }
+        if (!held) onClose()
+    }
     Box(Modifier.weight(1f).fillMaxWidth().padding(8.dp)) {
-        Canvas(Modifier.fillMaxSize().pointerInput(tab, st.bmp) {
+        Canvas(Modifier.fillMaxSize().onGloballyPositioned { area = it }
+            .then(if (tab == 0) Modifier.systemGestureExclusion { corner(it.size, false, half) }.systemGestureExclusion { corner(it.size, true, half) } else Modifier)
+            .pointerInput(tab, st.bmp) {
             val fit = imgFit(size.width.toFloat(), size.height.toFloat(), st.bmp.width, st.bmp.height)
             fun toN(p: Offset) = Offset(((p.x - fit.left) / fit.width).coerceIn(0f, 1f), ((p.y - fit.top) / fit.height).coerceIn(0f, 1f))
             if (tab == 0) {
@@ -390,7 +412,13 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
                         val cs = listOf(Offset(crop.left, crop.top), Offset(crop.right, crop.top), Offset(crop.left, crop.bottom), Offset(crop.right, crop.bottom))
                         val dist = cs.map { (Offset(fit.left + it.x * fit.width, fit.top + it.y * fit.height) - p).getDistance() }
                         val idx = dist.indices.minByOrNull { dist[it] } ?: 0
-                        dragMode = if (dist[idx] < 64f) idx + 2 else if (crop.contains(toN(p))) 1 else 0
+                        // a corner, else a side (6 left, 7 top, 8 right, 9 bottom; free shape only), else the whole frame
+                        val near = 30.dp.toPx()
+                        val l = fit.left + crop.left * fit.width; val r = fit.left + crop.right * fit.width
+                        val t = fit.top + crop.top * fit.height; val bt = fit.top + crop.bottom * fit.height
+                        val side = if (ratio > 0) 0 else listOf(6 to (if (p.y in t..bt) abs(p.x - l) else 9e9f), 7 to (if (p.x in l..r) abs(p.y - t) else 9e9f),
+                            8 to (if (p.y in t..bt) abs(p.x - r) else 9e9f), 9 to (if (p.x in l..r) abs(p.y - bt) else 9e9f)).filter { it.second < near * .8f }.minByOrNull { it.second }?.first ?: 0
+                        dragMode = if (dist[idx] < near) idx + 2 else if (side > 0) side else if (crop.contains(toN(p))) 1 else 0
                     },
                     onDragEnd = { dragMode = 0 }, onDragCancel = { dragMode = 0 },
                     onDrag = { ch, d ->
@@ -398,6 +426,16 @@ private fun ColumnScope.ImgEditBody(src: ImgSrc, b0: Bitmap, onClose: () -> Unit
                         val dn = Offset(d.x / fit.width, d.y / fit.height)
                         if (dragMode == 1) {
                             crop = crop.translate(dn.x.coerceIn(-crop.left, 1f - crop.right), dn.y.coerceIn(-crop.top, 1f - crop.bottom))
+                        } else if (dragMode >= 6) {
+                            val flat = dragMode == 6 || dragMode == 8
+                            val old = when (dragMode) { 6 -> crop.left; 7 -> crop.top; 8 -> crop.right; else -> crop.bottom }
+                            val sg = edges.suggest
+                            val ex = listOf(0f, 1f) + (if (sg == null) emptyList() else if (flat) listOf(sg.left, sg.right) else listOf(sg.top, sg.bottom))
+                            val v = imgSnap((old + if (flat) dn.x else dn.y).coerceIn(0f, 1f), if (flat) edges.cols else edges.rows, ex, 4.dp.toPx() / (if (flat) fit.width else fit.height))
+                            crop = when (dragMode) {
+                                6 -> crop.copy(left = min(v, crop.right - .04f)); 7 -> crop.copy(top = min(v, crop.bottom - .04f))
+                                8 -> crop.copy(right = max(v, crop.left + .04f)); else -> crop.copy(bottom = max(v, crop.top + .04f))
+                            }
                         } else if (dragMode >= 2) {
                             val mv = when (dragMode) { 2 -> Offset(crop.left, crop.top); 3 -> Offset(crop.right, crop.top); 4 -> Offset(crop.left, crop.bottom); else -> Offset(crop.right, crop.bottom) }
                             val fx = when (dragMode) { 2 -> Offset(crop.right, crop.bottom); 3 -> Offset(crop.left, crop.bottom); 4 -> Offset(crop.right, crop.top); else -> Offset(crop.left, crop.top) }

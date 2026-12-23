@@ -241,7 +241,7 @@ internal fun AppInfoGroups(ctx: Context, pkg: String, o: AppOverview, links: Int
         val df = DateFormat.getDateInstance(DateFormat.MEDIUM)
         InfoRow("download", tr("Installed from", "Yükleme kaynağı"), o.installer ?: tr("Unknown", "Bilinmiyor"))
         InfoRow("calendar", tr("Installed / updated", "Yüklendi / güncellendi"), df.format(Date(o.firstInstall)) + " · " + df.format(Date(o.lastUpdate)))
-        InfoRow("apkPackage", "APK", bytes(o.apkBytes) + " · Android ${o.min}–${o.target} · UID ${o.uid}")
+        InfoRow("androidHead", "APK", bytes(o.apkBytes) + " · Android ${o.min}–${o.target} · UID ${o.uid}")
         InfoRow("folder", tr("Data folder", "Veri klasörü"), o.dataDir)
         // the app's page in the Play Store (the store app, or its web page where the store is missing)
         InfoRow("store", "Play Store", tr("Open its page", "Sayfasını aç"), onClick = { openPlayStore(ctx, pkg) })
@@ -347,10 +347,10 @@ private fun AppNetSheet(pkg: String, close: () -> Unit) {
 
 /** The floating bar at the bottom: open, uninstall, force stop (as the system's app info). */
 @Composable
-internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -> Unit, onUninstall: () -> Unit, onStop: () -> Unit, enabled: Boolean? = null, onDisable: (() -> Unit)? = null) {
+internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -> Unit, onUninstall: () -> Unit, onStop: () -> Unit, enabled: Boolean? = null, onDisable: (() -> Unit)? = null, onDebloat: (() -> Unit)? = null) {
     // a small see-through bar (the rows show through it), thin icons, a hairline edge
     val shape = RoundedCornerShape(20.dp)
-    Row(modifier.padding(horizontal = 48.dp).clip(shape).background(T.panel.copy(alpha = .62f))
+    Row(modifier.padding(horizontal = if (onDebloat != null) 28.dp else 48.dp).clip(shape).background(T.panel.copy(alpha = .62f))
         .border(0.5.dp, T.text.copy(alpha = .14f), shape)
         .padding(horizontal = 4.dp, vertical = 1.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         @Composable fun b(icon: String, text: String, f: () -> Unit) {
@@ -359,8 +359,9 @@ internal fun AppInfoPill(modifier: Modifier, canUninstall: Boolean, onOpen: () -
             }
         }
         b("open", tr("Open", "Aç"), onOpen)
-        if (onDisable != null && enabled != null) b("block", if (enabled) tr("Disable", "Devre dışı") else tr("Enable", "Etkinleştir"), onDisable)
+        if (onDisable != null && enabled != null) b(if (enabled) "block" else "check", if (enabled) tr("Disable", "Devre dışı") else tr("Enable", "Etkinleştir"), onDisable)
         if (canUninstall) b("delete", tr("Uninstall", "Kaldır"), onUninstall)
+        if (onDebloat != null) b("debloat", "Debloat", onDebloat)
         b("forceStop", tr("Force stop", "Durdur"), onStop)
     }
 }
