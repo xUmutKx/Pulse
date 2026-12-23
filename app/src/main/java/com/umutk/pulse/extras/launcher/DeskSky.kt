@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +68,7 @@ internal object DeskSky {
     fun sat() = LauncherPrefs.lxOn("sky.sat", false)
     fun drone() = LauncherPrefs.lxOn("sky.drone", false)
     fun on(look: String) = look in LINUX_LOOKS && (sat() || drone())
+
     fun size() = when (LauncherPrefs.lxStr("sky.size", "s")) { "b" -> 1.5f; "x" -> 2.1f; else -> 1f }
     fun speed() = when (LauncherPrefs.lxStr("sky.speed", "n")) { "slow" -> .6f; "fast" -> 1.7f; else -> 1f }
 
@@ -87,7 +89,7 @@ internal object DeskSky {
     // ------------------------------------------------------------------ drawing, in units: the satellite is 100 wide, the drone 44, both about (0, 0)
 
     /** [roll] tilts it, [glint] (0..1) is the sunlight sliding over the panels, [lamp] the red light, [beam] the scan it sends down. */
-    fun DrawScope.satellite(accent: Color, roll: Float, glint: Float, lamp: Boolean, beam: Float) {
+    fun DrawScope.satellite(accent: Color, roll: Float, glint: Float, lamp: Boolean, beam: Float, kali: Boolean = false) {
         if (beam > 0f) {
             val p = Path().apply { moveTo(-3f, 16f); lineTo(3f, 16f); lineTo(30f, 100f); lineTo(-30f, 100f); close() }
             drawPath(p, Brush.verticalGradient(listOf(accent.copy(alpha = .34f * beam), accent.copy(alpha = 0f)), 14f, 100f))
@@ -105,8 +107,9 @@ internal object DeskSky {
                 if (glint > .01f && glint < .99f) drawRect(Brush.linearGradient(listOf(Color.Transparent, Color(0x99FFFFFF), Color.Transparent), Offset(gx - 8f, -8f), Offset(gx + 8f, 8f)), Offset(x0, -11f), Size(32f, 22f))
             }
             // the body in gold foil, with its creases
-            drawRoundRect(Brush.linearGradient(listOf(Color(0xFFFFE39A), Color(0xFFD59A2E), Color(0xFF7C5212)), Offset(-10f, -12f), Offset(10f, 13f)), Offset(-10f, -12f), Size(20f, 25f), CornerRadius(2.4f))
-            for ((a, b) in listOf(Offset(-10f, -5f) to Offset(-2f, -9f), Offset(-2f, -9f) to Offset(10f, -4f), Offset(-10f, 3f) to Offset(1f, 0f), Offset(1f, 0f) to Offset(10f, 5f), Offset(-6f, 13f) to Offset(1f, 0f))) drawLine(Color(0x40402806), a, b, .6f)
+            drawRoundRect(Brush.linearGradient(if (kali) listOf(Color(0xFF2B3340), Color(0xFF11151C), Color(0xFF05070B)) else listOf(Color(0xFFFFE39A), Color(0xFFD59A2E), Color(0xFF7C5212)), Offset(-10f, -12f), Offset(10f, 13f)), Offset(-10f, -12f), Size(20f, 25f), CornerRadius(2.4f))
+            if (kali) { drawContext.canvas.nativeCanvas.drawText("KALI", 0f, 8f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(46, 155, 255); textSize = 7f; textAlign = android.graphics.Paint.Align.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD }) }
+            if (!kali) for ((a, b) in listOf(Offset(-10f, -5f) to Offset(-2f, -9f), Offset(-2f, -9f) to Offset(10f, -4f), Offset(-10f, 3f) to Offset(1f, 0f), Offset(1f, 0f) to Offset(10f, 5f), Offset(-6f, 13f) to Offset(1f, 0f))) drawLine(Color(0x40402806), a, b, .6f)
             drawRoundRect(Color(0xFF23272F), Offset(-5f, -9f), Size(10f, 5f), CornerRadius(1f))
             drawCircle(if (lamp) Color(0xFFFF4A3D) else Color(0xFF5A1F1B), 1.3f, Offset(2.6f, -6.5f)); drawCircle(accent, 1f, Offset(-2.6f, -6.5f))
             if (lamp) drawCircle(Brush.radialGradient(listOf(Color(0x88FF4A3D), Color.Transparent), Offset(2.6f, -6.5f), 6f), 6f, Offset(2.6f, -6.5f))
@@ -151,12 +154,13 @@ private fun SkyNote(text: String, x: Float, y: Float, w: Float) {
 @Composable
 internal fun DeskSkyLayer(look: String) {
     if (!DeskSky.on(look)) return
-    if (LauncherSession.startOpen || DesktopWindows.list.any { it.max && !it.min && LinuxDesk.shows(it, look) }) return
+    // an app on its way keeps the sky up until it is open
+    if (SatSys.pending == null && (LauncherSession.startOpen || DesktopWindows.list.any { it.max && !it.min && LinuxDesk.shows(it, look) })) return
     val accent = distro(look).accent
     val lite = LauncherPrefs.lxOn("lite", false) || com.umutk.pulse.BuildConfig.ABI32
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
-        if (DeskSky.sat()) SkySatellite(accent, w, h, lite)
+        if (DeskSky.sat()) SatLayer(look, accent, w, h)
         if (DeskSky.drone()) SkyDrone(accent, w, h, lite)
     }
 }
@@ -165,42 +169,6 @@ internal fun DeskSkyLayer(look: String) {
 private suspend fun frames(lite: Boolean, step: (Float) -> Boolean) {
     val t0 = withFrameNanos { it }; var last = 0L
     while (true) { val now = withFrameNanos { it }; if (now - last < if (lite) 38_000_000L else 14_000_000L) continue; last = now; if (!step((now - t0) / 1e9f)) break }
-}
-
-@Composable
-private fun SkySatellite(accent: Color, w: Float, h: Float, lite: Boolean) {
-    val dens = LocalDensity.current
-    val u = with(dens) { .62.dp.toPx() } * DeskSky.size()
-    var f by remember { mutableFloatStateOf(-1f) }
-    var y0 by remember { mutableFloatStateOf(h * .16f) }
-    var toRight by remember { mutableStateOf(true) }
-    var beam by remember { mutableFloatStateOf(0f) }
-    var asked by remember { mutableIntStateOf(0) }
-    var note by remember { mutableStateOf("") }
-    val speed = DeskSky.speed()
-    LaunchedVisible(listOf(w, h, u, speed)) {
-        delay(1500)
-        while (true) {
-            toRight = Random.nextBoolean(); y0 = h * (.1f + Random.nextFloat() * .22f)
-            val t = 26f / speed; val scan = .25f + Random.nextFloat() * .4f
-            frames(lite) { s -> f = (s / t).coerceAtMost(1f); beam = if (f in scan..(scan + .2f)) sin((f - scan) / .2f * PI.toFloat()) else 0f; f < 1f }
-            // out of sight: nothing is drawn until the next pass
-            f = -1f; delay(((25_000L + Random.nextLong(50_000)) / speed).toLong())
-        }
-    }
-    LaunchedEffect(asked) { if (asked > 0) { note = "…"; note = DeskSky.net(); delay(3500); note = "" } }
-    if (f < 0f) return
-    val half = 56 * u
-    val bx = with(dens) { (112 * u).toDp() }; val by = with(dens) { (130 * u).toDp() }
-    fun px() = (if (toRight) f else 1 - f).let { -half + (w + 2 * half) * it }
-    fun py() = y0 - sin(f * PI.toFloat()) * h * .05f
-    Box(Modifier.offset { IntOffset((px() - half).toInt(), (py() - 26 * u).toInt()) }.size(bx, by)) {
-        Canvas(Modifier.matchParentSize()) {
-            translate(half, 26 * u) { scale(u, u, Offset.Zero) { with(DeskSky) { satellite(accent, (if (toRight) 1 else -1) * (10f - 20f * f) + 4f * sin(f * 24f), (f * 5f) % 1f, (f * 34f) % 1f < .3f, beam) } } }
-        }
-        Box(Modifier.size(bx, with(dens) { (52 * u).toDp() }).pointerInput(Unit) { detectTapGestures { asked++ } })
-    }
-    if (note.isNotEmpty()) SkyNote(note, px(), py() + 30 * u, w)
 }
 
 @Composable
@@ -260,10 +228,10 @@ private fun SkyDrone(accent: Color, w: Float, h: Float, lite: Boolean) {
 @Composable
 internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
     val ctx = LocalContext.current
-    @Composable fun Toggle(name: String, key: String) {
-        val on = LauncherPrefs.lxOn(key, false)
+    @Composable fun Toggle(name: String, key: String, def: Boolean = false) {
+        val on = LauncherPrefs.lxOn(key, def)
         Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.setLx(ctx, key, !on) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(44.dp, 26.dp)) { translate(size.width / 2, size.height / 2) { val u = size.height / 48f; scale(u, u, Offset.Zero) { with(DeskSky) { if (key == "sky.sat") satellite(d.accent, -8f, 0f, true, 0f) else drone(d.accent, Offset.Zero, 0f, 0f) } } } }
+            Canvas(Modifier.size(44.dp, 26.dp)) { translate(size.width / 2, size.height / 2) { val u = size.height / 48f; scale(u, u, Offset.Zero) { with(DeskSky) { if (key != "sky.drone") satellite(d.accent, -8f, 0f, true, 0f, d.id == "kali" && LauncherPrefs.lxOn("sky.kali", true)) else drone(d.accent, Offset.Zero, 0f, 0f) } } } }
             Text(name, color = ink, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
             Box(Modifier.size(38.dp, 20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) d.accent else Color(0xFF4A4D55)), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
                 Box(Modifier.padding(3.dp).size(14.dp).clip(RoundedCornerShape(7.dp)).background(Color.White))
@@ -277,8 +245,24 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
             list.forEach { (id, name) -> Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (cur == id) d.accent else Color(0xFF2E3138)).clickable { LauncherPrefs.setLx(ctx, key, id) }.padding(horizontal = 12.dp, vertical = 7.dp)) { Text(name, color = ink, fontSize = 13.sp) } }
         }
     }
-    Toggle(tr("Satellite", "Uydu"), "sky.sat")
+    Toggle(tr("Satellites", "Uydular"), "sky.sat")
     Toggle(tr("AI drone", "Yapay zekâ drone'u"), "sky.drone")
+    if (LauncherPrefs.lxOn("sky.sat", false)) {
+        Choice(tr("Number of satellites", "Uydu sayısı"), "sky.count", "4", listOf("1" to "1", "2" to "2", "3" to "3", "4" to "4"))
+        Choice(tr("Orbit", "Yörünge"), "sky.orbit", "ellipse", listOf("ellipse" to tr("Ellipse", "Elips"), "circle" to tr("Circle", "Daire"), "eight" to tr("Figure eight", "Sekiz"), "sky" to tr("Across the sky", "Gökte geçiş")))
+        Choice(tr("Direction", "Yön"), "sky.dir", "cw", listOf("cw" to tr("Clockwise", "Saat yönü"), "ccw" to tr("Counter", "Ters")))
+        Choice(tr("Brightness", "Parlaklık"), "sky.bright", "n", listOf("n" to tr("Full", "Tam"), "low" to tr("Soft", "Yumuşak"), "dim" to tr("Dim", "Kısık")))
+        Toggle(tr("Open apps by satellite", "Uygulamaları uydu açsın"), "sky.launch", true)
+        Toggle(tr("Follow the pointer", "İmleci takip etsin"), "sky.follow")
+        Toggle(tr("Docking station", "Yanaşma istasyonu"), "sky.dock", true)
+        Toggle(tr("Night mode", "Gece modu"), "sky.night", true)
+        Toggle(tr("Glow and hologram", "Parıltı ve hologram"), "sky.heavy", true)
+        if (d.id == "kali") Toggle(tr("Kali look", "Kali görünümü"), "sky.kali", true)
+        Toggle(tr("Sounds", "Sesler"), "sky.sound")
+        if (LauncherPrefs.lxOn("sky.sound", false)) Choice(tr("Volume", "Ses düzeyi"), "sky.vol", "m", listOf("l" to tr("Low", "Kısık"), "m" to tr("Medium", "Orta"), "h" to tr("Loud", "Yüksek")))
+        Toggle(tr("Lite mode (low memory)", "Hafif mod (az bellek)"), "sky.lite")
+        Toggle(tr("Battery saving", "Pil tasarrufu"), "sky.battery")
+    }
     Choice(tr("Size", "Boyut"), "sky.size", "s", listOf("s" to tr("Small", "Küçük"), "b" to tr("Big", "Büyük"), "x" to tr("Extra big", "Çok büyük")))
     Choice(tr("Speed", "Hız"), "sky.speed", "n", listOf("slow" to tr("Slow", "Yavaş"), "n" to tr("Normal", "Normal"), "fast" to tr("Fast", "Hızlı")))
 }

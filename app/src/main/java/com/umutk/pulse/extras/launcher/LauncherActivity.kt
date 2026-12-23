@@ -222,7 +222,13 @@ class LauncherActivity : ComponentActivity() {
     private var metaUsed = false
 
     // the pointer of the Windows and Linux desktops: a touch moves the cursor too, and with the touchpad setting the screen works as a touchpad
+    override fun dispatchGenericMotionEvent(ev: android.view.MotionEvent): Boolean {
+        if (ev.actionMasked == android.view.MotionEvent.ACTION_HOVER_MOVE) SatSys.note(ev.x, ev.y)
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
     override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+        SatSys.note(ev.x, ev.y)
         val lk = LauncherPrefs.look
         if (!DeskPointer.on(lk)) return super.dispatchTouchEvent(ev)
         if (DeskPointer.pad()) {
@@ -763,7 +769,7 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
     }
     var actionFor by remember { mutableStateOf<LaunchApp?>(null) }
     var deskItemFor by remember { mutableStateOf<LaunchApp?>(null) }
-    val open: (LaunchApp) -> Unit = { app ->
+    val launchNow: (LaunchApp) -> Unit = { app ->
         // the look's click when anything opens (the desktop shortcuts played it already)
         if (!app.pkg.startsWith("pulse:")) { LauncherSounds.prepare(ctx, look.id); LauncherSounds.click(look.id) }
         if (isFolder(app)) FolderUi.open = app.pkg.removePrefix(FOLDER_PREFIX)
@@ -781,6 +787,8 @@ private fun LauncherRoot(look: LauncherLook, apps: List<LaunchApp>) {
         else if (app.pkg.startsWith("pulse:")) openDesktopItem(ctx, app.pkg, look.id)
         else ctx.packageManager.getLaunchIntentForPackage(app.pkg)?.let { startApp(ctx, it, LauncherPrefs.windowed && look.id in WINDOWED_LOOKS && (AppWindows.running() || FreeformSetup.isOn(ctx))); LauncherPrefs.touch(ctx, app.pkg) }
     }
+    // on a Linux desktop a satellite goes to the app first and opens it (when that is on); a folder just opens
+    val open: (LaunchApp) -> Unit = { app -> if (isFolder(app) || !SatSys.intercept(look.id, app.pkg.contains("terminal") || app.label.contains("terminal", true)) { launchNow(app) }) launchNow(app) }
     // what was put on the home screen by hand: files, pictures, folders, apps
     val linkItems = remember(LauncherPrefs.links, apps, homeHidden) { LauncherPrefs.links.mapNotNull { linkApp(it, apps) }.filter { it.pkg !in homeHidden } }
     val state = LauncherState(drawer, vertical, LauncherPrefs.drawerColumns.coerceIn(2, 8), LauncherPrefs.drawerIconDp.takeIf { it > 0 }?.coerceIn(24, 72) ?: iconDp, dock, open) {

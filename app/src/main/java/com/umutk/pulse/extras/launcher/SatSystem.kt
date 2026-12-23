@@ -1,0 +1,308 @@
+package com.umutk.pulse.extras.launcher
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import com.umutk.pulse.LaunchedVisible
+import com.umutk.pulse.tr
+import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * The satellites of the Linux desktops: up to four of them, each with its own duty (apps, files, clock, widgets), flying their orbits,
+ * following the pointer, and, when an app is opened, going to it, scanning it with their beam, opening it out of themselves and
+ * going home to the dock.
+ */
+internal object SatSys {
+    /** Where the pointer or the finger last was, in the window. */
+    @Volatile var lastX = -1f
+    @Volatile var lastY = -1f
+    @Volatile var lastAt = 0L
+
+    class Launch(val x: Float, val y: Float, val terminal: Boolean, val run: () -> Unit) { var done = false; fun go() { if (!done) { done = true; run() } } }
+    var pending by mutableStateOf<Launch?>(null)
+
+    fun note(x: Float, y: Float) { lastX = x; lastY = y; lastAt = android.os.SystemClock.uptimeMillis() }
+
+    fun count() = LauncherPrefs.lxStr("sky.count", "4").toIntOrNull()?.coerceIn(1, 4) ?: 4
+    fun launchOn() = LauncherPrefs.lxOn("sky.launch", true)
+    fun follow() = LauncherPrefs.lxOn("sky.follow", false)
+    fun dock() = LauncherPrefs.lxOn("sky.dock", true)
+    fun sounds() = LauncherPrefs.lxOn("sky.sound", false)
+    fun volume() = when (LauncherPrefs.lxStr("sky.vol", "m")) { "l" -> .2f; "h" -> .8f; else -> .45f }
+    fun nightAuto() = LauncherPrefs.lxOn("sky.night", true)
+    fun heavy() = LauncherPrefs.lxOn("sky.heavy", true)
+    fun kali(look: String) = look == "kali" && LauncherPrefs.lxOn("sky.kali", true)
+    fun bright() = when (LauncherPrefs.lxStr("sky.bright", "n")) { "low" -> .6f; "dim" -> .4f; else -> 1f }
+    fun orbit() = LauncherPrefs.lxStr("sky.orbit", "ellipse")
+    fun turn() = if (LauncherPrefs.lxStr("sky.dir", "cw") == "cw") 1f else -1f
+
+    /** A small phone, a 32-bit build or the person's own choice: fewer satellites, fewer frames, no glow. */
+    fun lite(c: Context): Boolean = LauncherPrefs.lxOn("sky.lite", false) || LauncherPrefs.lxOn("lite", false) || com.umutk.pulse.BuildConfig.ABI32 ||
+        (c.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+    fun saving(c: Context): Boolean = LauncherPrefs.lxOn("sky.battery", false) || (c.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
+
+    /** Called as an app is opened from the desktop or a menu: true when a satellite takes it (and opens it itself). */
+    fun intercept(look: String, terminal: Boolean, run: () -> Unit): Boolean {
+        if (look !in LINUX_LOOKS || !DeskSky.sat() || !launchOn() || pending != null) return false
+        val fresh = android.os.SystemClock.uptimeMillis() - lastAt < 4000
+        val l = Launch(if (fresh) lastX else -1f, if (fresh) lastY else -1f, terminal, run)
+        pending = l
+        // whatever happens to the drawing, the app opens
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ l.go(); if (pending === l) pending = null }, 2600)
+        return true
+    }
+
+    // ------------------------------------------------------------------ the little sounds (made here, nothing bundled)
+
+    /** 0 flying, 1 scanning, 2 docking, 3 opening. */
+    fun sound(kind: Int) {
+        if (!sounds()) return
+        Thread {
+            runCatching {
+                val rate = 22050
+                val (from, to, ms) = when (kind) { 1 -> Triple(600.0, 1800.0, 420); 2 -> Triple(880.0, 660.0, 180); 3 -> Triple(520.0, 1040.0, 260); else -> Triple(180.0, 320.0, 300) }
+                val n = rate * ms / 1000
+                val pcm = ShortArray(n); var phase = 0.0
+                for (i in 0 until n) {
+                    val k = i.toDouble() / n
+                    phase += 2 * PI * (from + (to - from) * k) / rate
+                    val env = sin(PI * k)
+                    pcm[i] = (sin(phase) * env * 9000 * volume()).toInt().toShort()
+                }
+                val t = AudioTrack(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build(),
+                    AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build(),
+                    n * 2, AudioTrack.MODE_STATIC, android.media.AudioManager.AUDIO_SESSION_ID_GENERATE)
+                t.write(pcm, 0, n); t.play(); Thread.sleep(ms + 120L); t.release()
+            }
+        }.start()
+    }
+}
+
+/** One satellite's place and what it is at. */
+private class Sat(var x: Float, var y: Float, val role: Int, var a: Float) {
+    /** 0 on its orbit, 1 going to an app, 2 scanning it, 3 going home, 4 resting in the dock, 5 following the pointer. */
+    var state = 0
+    var since = 0f
+    var roll = 0f
+    var note = ""
+    var noteLeft = 0f
+}
+
+private fun roleName(r: Int) = when (r) { 0 -> tr("Apps", "Uygulamalar"); 1 -> tr("Files", "Dosyalar"); 2 -> tr("Clock", "Saat"); else -> tr("Widgets", "Bileşenler") }
+private val ROLE_TINT = listOf(Color(0xFF39A0FF), Color(0xFF43D67A), Color(0xFFFFB23E), Color(0xFFC07CFF))
+
+@Composable
+internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
+    val ctx = LocalContext.current; val dens = LocalDensity.current
+    val lite = SatSys.lite(ctx); val saving = SatSys.saving(ctx)
+    val n = minOf(SatSys.count(), if (saving) 1 else if (lite) 2 else 4)
+    val kali = SatSys.kali(look)
+    val u = with(dens) { .5.dp.toPx() } * DeskSky.size()
+    val speed = DeskSky.speed()
+    val orbit = SatSys.orbit(); val dir = SatSys.turn()
+    val heavy = SatSys.heavy() && !lite && !saving
+    var frame by remember { mutableIntStateOf(0) }
+    var origin by remember { mutableStateOf(Offset.Zero) }
+    val sats = remember(n, w, h) { Array(n) { Sat(w * .5f, h * .2f, it, (2 * PI * it / n).toFloat()) } }
+    var holo by remember { mutableStateOf<Pair<Offset, Float>?>(null) }   // where it comes from, how far open (0..1)
+    var holoTerm by remember { mutableStateOf(false) }
+    val dockAt = Offset(w - with(dens) { 34.dp.toPx() }, with(dens) { 74.dp.toPx() })
+
+    fun night(): Float { if (!SatSys.nightAuto()) return 1f; val hr = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY); return if (hr >= 20 || hr < 7) .55f else 1f }
+
+    fun orbitPoint(s: Sat): Offset {
+        val cx = w / 2; val cy = h * .4f
+        val k = 1f - s.role * .11f
+        return when (orbit) {
+            "circle" -> { val r = minOf(w, h) * .38f * k; Offset(cx + cos(s.a) * r, cy + sin(s.a) * r) }
+            "eight" -> Offset(cx + sin(s.a) * w * .42f * k, cy + sin(2 * s.a) * h * .16f * k)
+            "sky" -> Offset(((s.a / (2 * PI.toFloat())) % 1f + 1f) % 1f * (w + 140 * u) - 70 * u, h * (.1f + s.role * .07f) - sin(s.a) * h * .03f)
+            else -> Offset(cx + cos(s.a) * w * .42f * k, cy + sin(s.a) * h * .22f * k)
+        }
+    }
+
+    LaunchedVisible(listOf(n, w, h, orbit, dir, speed, lite, saving)) {
+        sats.forEach { val p = orbitPoint(it); it.x = p.x; it.y = p.y }
+        var last = withFrameNanos { it }; var t = 0f; var launch: SatSys.Launch? = null; var phase = 0; var phaseT = 0f
+        var target = Offset.Zero; var from = Offset.Zero
+        val gap = if (saving) 90_000_000L else if (lite) 40_000_000L else 16_000_000L
+        while (true) {
+            val now = withFrameNanos { it }
+            if (now - last < gap) continue
+            val dt = ((now - last) / 1e9f).coerceAtMost(.1f); last = now; t += dt
+            // a new app to open: the Apps satellite takes it
+            val p = SatSys.pending
+            if (p != null && p !== launch) {
+                launch = p; phase = 1; phaseT = 0f
+                target = if (p.x >= 0f) Offset(p.x - origin.x, p.y - origin.y) else Offset(w / 2, h / 2)
+                holoTerm = p.terminal; SatSys.sound(0)
+                sats[0].state = 1; from = Offset(sats[0].x, sats[0].y)
+            }
+            for (s in sats) {
+                s.since += dt
+                if (s.noteLeft > 0f) { s.noteLeft -= dt; if (s.noteLeft <= 0f) s.note = "" }
+                val l = launch
+                if (l != null && s === sats[0]) {
+                    phaseT += dt
+                    val hover = Offset(target.x, (target.y - 90 * u).coerceAtLeast(30 * u))
+                    when (phase) {
+                        1 -> { val k = (phaseT / .45f).coerceAtMost(1f); val e = k * k * (3 - 2 * k)
+                            val nx = from.x + (hover.x - from.x) * e; val ny = from.y + (hover.y - from.y) * e
+                            s.roll = ((nx - s.x) * .6f).coerceIn(-22f, 22f); s.x = nx; s.y = ny
+                            if (k >= 1f) { phase = 2; phaseT = 0f; s.state = 2; SatSys.sound(1) } }
+                        2 -> { s.roll *= .9f
+                            if (phaseT >= .55f) { phase = 3; phaseT = 0f; SatSys.sound(3) } }
+                        3 -> { val k = (phaseT / if (heavy) .32f else .01f).coerceAtMost(1f); holo = Offset(s.x, s.y + 16 * u) to k
+                            if (k >= 1f) { l.go(); if (SatSys.pending === l) SatSys.pending = null; phase = 4; phaseT = 0f; holo = null; s.state = 3; from = Offset(s.x, s.y) } }
+                        4 -> { val home = if (SatSys.dock()) dockAt else orbitPoint(s)
+                            val k = (phaseT / .9f).coerceAtMost(1f); val e = k * k * (3 - 2 * k)
+                            val nx = from.x + (home.x - from.x) * e; val ny = from.y + (home.y - from.y) * e
+                            s.roll = ((nx - s.x) * .5f).coerceIn(-20f, 20f); s.x = nx; s.y = ny
+                            if (k >= 1f) { if (SatSys.dock()) { s.state = 4; s.since = 0f; SatSys.sound(2) } else s.state = 0; launch = null } }
+                    }
+                    continue
+                }
+                when (s.state) {
+                    4 -> { s.x = dockAt.x; s.y = dockAt.y; s.roll = 0f; if (s.since > 3.5f) s.state = 0 }
+                    else -> {
+                        // the pointer draws the satellite for a while after it last moved
+                        val near = SatSys.follow() && s.role == 0 && android.os.SystemClock.uptimeMillis() - SatSys.lastAt < 2500 && SatSys.lastX >= 0
+                        if (!near) s.a += dt * (if (saving) .1f else .22f) * speed * dir * (1f - s.role * .08f)
+                        val goal = if (near) Offset(SatSys.lastX - origin.x + 40 * u, SatSys.lastY - origin.y - 60 * u) else orbitPoint(s)
+                        val k = if (orbit == "sky" && !near) 1f else (dt * (if (near) 3.5f else 2.5f)).coerceAtMost(1f)
+                        val nx = s.x + (goal.x - s.x) * k; val ny = s.y + (goal.y - s.y) * k
+                        s.roll += (((nx - s.x) / dt.coerceAtLeast(.001f) / 40f).coerceIn(-16f, 16f) - s.roll) * (dt * 4f).coerceAtMost(1f)
+                        s.x = nx; s.y = ny; s.state = if (near) 5 else 0
+                    }
+                }
+            }
+            frame++
+        }
+    }
+    DisposableEffect(Unit) { onDispose { SatSys.pending?.let { it.go(); SatSys.pending = null } } }
+
+    Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
+        Canvas(Modifier.fillMaxSize()) {
+            frame
+            val dim = SatSys.bright() * night()
+            // the docking station
+            if (SatSys.dock()) {
+                drawCircle(Color(0x66101722), 22 * u * 1.5f, dockAt)
+                drawCircle(accent.copy(alpha = .7f * dim), 22 * u * 1.5f, dockAt, style = Stroke(2.4f))
+                drawLine(accent.copy(alpha = .7f * dim), Offset(dockAt.x - 14 * u, dockAt.y + 20 * u), Offset(dockAt.x + 14 * u, dockAt.y + 20 * u), 3f)
+            }
+            for (s in sats) {
+                val tint = if (kali) Color(0xFF2E9BFF) else ROLE_TINT[s.role]
+                val at = Offset(s.x, s.y)
+                // the beam down onto the app it looks at (and a softer one onto a window that is open in front)
+                if (s.state == 2) SatSys.pending?.let { p ->
+                    val to = if (p.x >= 0f) Offset(p.x - origin.x, p.y - origin.y) else Offset(w / 2, h / 2)
+                    beam(at + Offset(0f, 14 * u), to, tint, dim, heavy, (s.since * 8f) % 1f)
+                }
+                if (heavy) drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .22f * dim), Color.Transparent), at, 46 * u), 46 * u, at)
+                translate(s.x, s.y) { scale(u, u, Offset.Zero) { with(DeskSky) { satellite(if (kali) tint else accent, s.roll, (frame % 160) / 160f, (frame / 20 + s.role) % 3 == 0, 0f, kali) } } }
+                drawCircle(tint.copy(alpha = dim), 3f * u, at + Offset(0f, -26 * u))
+                if (dim < 1f) drawCircle(Color.Black.copy(alpha = (1f - dim) * .45f), 40 * u, at)
+                if (s.note.isNotEmpty()) label(s.note, at + Offset(0f, 34 * u), u, tint)
+            }
+            holo?.let { (start, k) -> hologram(start, k, if (holoTerm && kali) Color(0xFF37FF8B) else Color(0xFF52C8FF), holoTerm && kali) }
+        }
+        // what each does when it is tapped
+        for (s in sats) Box(Modifier.offset { frame; IntOffset((s.x - 36 * u).toInt(), (s.y - 26 * u).toInt()) }.size(with(dens) { (72 * u).toDp() }, with(dens) { (52 * u).toDp() }).pointerInput(s) {
+            detectTapGestures(
+                onTap = {
+                    SatSys.sound(1)
+                    when (s.role) {
+                        0 -> LauncherSession.startOpen = true
+                        1 -> openDesktopItem(ctx, "pulse:x:page:filestabs", look)
+                        2 -> { s.note = java.text.SimpleDateFormat("HH:mm · d MMM", java.util.Locale.getDefault()).format(java.util.Date()); s.noteLeft = 4f }
+                        else -> { s.note = DeskSky.health(ctx); s.noteLeft = 4f }
+                    }
+                    if (s.role < 2) { s.note = roleName(s.role); s.noteLeft = 2f }
+                },
+                onLongPress = { DesktopWindows.open("linux:settings:sky", tr("Satellite control", "Uydu kontrolü")) })
+        })
+    }
+}
+
+
+private fun DrawScope.beam(from: Offset, to: Offset, c: Color, dim: Float, heavy: Boolean, pulse: Float) {
+    val d = Offset(to.x - from.x, to.y - from.y); val l = hypot(d.x, d.y).coerceAtLeast(1f)
+    val nx = -d.y / l; val ny = d.x / l
+    val wide = minOf(70f, l * .28f)
+    drawPath(Path().apply { moveTo(from.x, from.y); lineTo(to.x + nx * wide, to.y + ny * wide); lineTo(to.x - nx * wide, to.y - ny * wide); close() },
+        Brush.linearGradient(listOf(c.copy(alpha = .55f * dim), c.copy(alpha = .08f * dim)), from, to))
+    drawLine(Color.White.copy(alpha = .8f * dim), from, to, 2f)
+    if (heavy) for (i in 0..2) {
+        val k = (pulse + i / 3f) % 1f
+        drawCircle(c.copy(alpha = (1f - k) * dim), wide * (.3f + k * .7f), Offset(from.x + d.x * k, from.y + d.y * k), style = Stroke(2.5f))
+    }
+    drawCircle(c.copy(alpha = dim), wide * .9f, to, style = Stroke(3f))
+}
+
+/** A window coming out of the satellite: its outline grows from [start] to the middle of the screen. */
+private fun DrawScope.hologram(start: Offset, k: Float, c: Color, terminal: Boolean) {
+    val e = 1f - (1f - k) * (1f - k)
+    val tw = size.width * .82f; val th = size.height * .55f
+    val x = start.x + (size.width / 2 - tw / 2 - start.x) * e; val y = start.y + (size.height / 2 - th / 2 - start.y) * e
+    val ww = tw * e; val hh = th * e
+    if (ww < 2f) return
+    drawRect(c.copy(alpha = .12f), Offset(x, y), Size(ww, hh))
+    drawRect(c, Offset(x, y), Size(ww, hh), style = Stroke(3f))
+    drawRect(c.copy(alpha = .35f), Offset(x, y), Size(ww, hh * .09f))
+    var ly = y + hh * .12f
+    while (ly < y + hh) { drawLine(c.copy(alpha = .14f), Offset(x, ly), Offset(x + ww, ly), 1f); ly += 12f }
+    if (terminal && ww > 120f) {
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(55, 255, 139); textSize = ww / 24f; typeface = android.graphics.Typeface.MONOSPACE }
+        val line = "root@kali:~# ./launch"
+        drawContext.canvas.nativeCanvas.drawText(line.take((line.length * k * 1.4f).toInt().coerceIn(0, line.length)) + "▌", x + ww * .06f, y + hh * .2f, p)
+    }
+}
+
+private fun DrawScope.label(text: String, at: Offset, u: Float, c: Color) {
+    val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 13f * u * 1.6f; textAlign = android.graphics.Paint.Align.CENTER }
+    val w = p.measureText(text)
+    val half = w / 2 + 10f
+    val x = at.x.coerceIn(half, (size.width - half).coerceAtLeast(half))
+    drawRoundRect(Color(0xE6121822), Offset(x - half, at.y - p.textSize), Size(half * 2, p.textSize * 1.5f), androidx.compose.ui.geometry.CornerRadius(8f))
+    drawContext.canvas.nativeCanvas.drawText(text, x, at.y, p)
+}
