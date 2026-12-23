@@ -18,20 +18,23 @@ import java.util.zip.GZIPInputStream
 object FlowPack {
     // SHA-256 of the unpacked files of release flow-1 (from its notes and the build log); a rebuilt release needs new sums here
     private const val SHA_SO = "36579d5e78f3c51ac10cc44526b820d7e3304fda29cc666c5e04515f2de23c6f"
+    /** the same library for 32-bit phones (armeabi-v7a) */
+    private const val SHA_SO32 = "a0a824bda84b7f3adb54aaa8595150496af7a916faee0cee87f35cb5156b1ce0"
     private const val SHA_PARAM = "05262ed1bc68a3551ef5ddde9322f687d18e36d01f3c8b5bb04181b31c375e8f"
     private const val SHA_BIN = "aff91364cbb5a31ef18784a301a8f1a789357c19b86f3b7fd891a44c9989f16d"
     private const val BASE = "https://github.com/xUmutKx/Pulse/releases/download/flow-1/"
     /** asset name to (file on the phone, SHA-256 of the unpacked file) */
+    private val is64 get() = Build.VERSION.SDK_INT >= 23 && android.os.Process.is64Bit()
     private val FILES = listOf(
-        Triple("pulseflow-arm64-v8a.so.gz", "libpulseflow.so", SHA_SO),
+        if (is64) Triple("pulseflow-arm64-v8a.so.gz", "libpulseflow.so", SHA_SO) else Triple("pulseflow-armeabi-v7a.so.gz", "libpulseflow.so", SHA_SO32),
         Triple("flownet.param", "flownet.param", SHA_PARAM),
         Triple("flownet.bin.gz", "flownet.bin", SHA_BIN),
     )
     /** what the download weighs (the model unpacks to 43 MB) */
     const val SIZE_MB = 39
 
-    /** Only 64-bit ARM phones: the library is built for arm64-v8a. */
-    val supported get() = Build.SUPPORTED_ABIS.contains("arm64-v8a") && Build.VERSION.SDK_INT >= 24
+    /** ARM phones, 64-bit and 32-bit (a build of its own for each). */
+    val supported get() = Build.VERSION.SDK_INT >= 24 && Build.SUPPORTED_ABIS.contains(if (is64) "arm64-v8a" else "armeabi-v7a")
 
     fun dir(c: Context) = File(c.filesDir, "flownet")
     fun file(c: Context, name: String) = File(dir(c), name)

@@ -26,7 +26,7 @@ enum class CamMode(val en: String, val trName: String, val video: Boolean, val m
     TRAILS("Light trails", "Işık izi", false, true, "bolt"),
     DOUBLE("Dual exposure", "Çift pozlama", false, true, "copy"),
     SINGLETAKE("Single take", "Tek çekim", true, true, "record"),
-    DIRECTOR("Director's view", "Yönetmen görünümü", true, true, "video");
+    DIRECTOR("Dual recording", "Çift kayıt", true, true, "video");
 
     val label get() = tr(en, trName)
 
@@ -34,8 +34,8 @@ enum class CamMode(val en: String, val trName: String, val video: Boolean, val m
         /** The strip: only Pro, Photo and Video, then More (Samsung's order). */
         val strip = listOf(PRO, PHOTO, VIDEO)
         /** The More popup, in Samsung's order. */
-        val moreModes = listOf(NIGHT, PORTRAIT, PANORAMA, FOOD, PROVIDEO, HDRX, UNLIMITED, SLOWMO, SUPERSLOW, HYPERLAPSE,
-            ASTRO, STARTRAILS, TRAILS, DOUBLE, SINGLETAKE, DIRECTOR)
+        val moreModes = listOf(NIGHT, PORTRAIT, DIRECTOR, PANORAMA, FOOD, PROVIDEO, HDRX, UNLIMITED, SLOWMO, SUPERSLOW, HYPERLAPSE,
+            ASTRO, STARTRAILS, TRAILS, DOUBLE, SINGLETAKE)
     }
 }
 

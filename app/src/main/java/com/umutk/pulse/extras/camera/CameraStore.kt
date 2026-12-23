@@ -18,6 +18,23 @@ import java.util.Locale
 /** Where the camera's photos and videos go: DCIM/Pulse, so the phone's gallery and Pulse Photos list them. */
 object CameraStore {
     private const val DIR = "Pulse"
+    /** Pictures and videos go to the memory card (Android 10+, while one is in). */
+    @Volatile var card = false
+    @androidx.annotation.RequiresApi(29)
+    private fun volume(c: Context): String = (if (card) cardName(c) else null) ?: MediaStore.VOLUME_EXTERNAL_PRIMARY
+    @androidx.annotation.RequiresApi(29)
+    private fun cardName(c: Context) = runCatching { MediaStore.getExternalVolumeNames(c).firstOrNull { it != MediaStore.VOLUME_EXTERNAL_PRIMARY } }.getOrNull()
+    fun hasCard(c: Context) = Build.VERSION.SDK_INT >= 29 && cardName(c) != null
+
+    /** A picture as HEIF (Android 9+, half the size of a JPEG); null when this phone can't encode it. */
+    fun heif(c: Context, b: Bitmap, tag: String, q: Int): Uri? {
+        if (Build.VERSION.SDK_INT < 28) return null
+        val f = File(c.cacheDir, "h_${System.nanoTime()}.heic")
+        return try {
+            androidx.heifwriter.HeifWriter.Builder(f.absolutePath, b.width, b.height, androidx.heifwriter.HeifWriter.INPUT_MODE_BITMAP).setQuality(q).setMaxImages(1).build().use { w -> w.start(); w.addBitmap(b); w.stop(20_000) }
+            if (f.length() == 0L) null else save(c, "PULSE_${stamp()}${if (tag.isEmpty()) "" else "_$tag"}.heic", "image/heic") { o -> f.inputStream().use { it.copyTo(o) } }
+        } catch (e: Throwable) { null } finally { f.delete() }
+    }
     fun stamp(): String = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
 
     /** A new file in DCIM/Pulse; [write] fills it, and the gallery is told. Returns its address, or null when it could not be written. */
@@ -28,7 +45,7 @@ object CameraStore {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, mime)
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DCIM}/$DIR"); put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val coll = if (video) MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY) else MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+            val coll = if (video) MediaStore.Video.Media.getContentUri(volume(c)) else MediaStore.Images.Media.getContentUri(volume(c))
             val uri = c.contentResolver.insert(coll, v) ?: return null
             c.contentResolver.openOutputStream(uri)!!.use(write)
             c.contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
@@ -85,7 +102,7 @@ object CameraStore {
                 put(MediaStore.MediaColumns.DISPLAY_NAME, name); put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
                 put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DCIM}/$DIR"); put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
-            val uri = c.contentResolver.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v) ?: return null
+            val uri = c.contentResolver.insert(MediaStore.Video.Media.getContentUri(volume(c)), v) ?: return null
             val pfd = c.contentResolver.openFileDescriptor(uri, "rw") ?: return null
             VideoOut(pfd.fileDescriptor, null, uri) { ok ->
                 runCatching { pfd.close() }

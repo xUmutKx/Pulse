@@ -27,6 +27,10 @@ class InstallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // shared (not opened): the file is in the share, the rest is the same
+        if (intent.action == android.content.Intent.ACTION_SEND && intent.data == null)
+            androidx.core.content.IntentCompat.getParcelableExtra(intent, android.content.Intent.EXTRA_STREAM, Uri::class.java)?.let { u ->
+                intent = android.content.Intent(intent).setDataAndType(u, intent.type).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         // a browser that says "octet-stream" for every download sends all of them here: only a real package installs, any other file goes to the app that opens its kind
         if (intent.getStringArrayListExtra("apks").isNullOrEmpty() && intent.data?.let { notPackage(it) } == true) { handOn(intent.data!!); finish(); return }
         // the play build does not install APK files (no REQUEST_INSTALL_PACKAGES there)

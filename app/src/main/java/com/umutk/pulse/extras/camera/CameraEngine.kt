@@ -26,6 +26,7 @@ import android.view.Surface
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.android.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeout
@@ -53,6 +54,17 @@ class CamInfo(val id: String, val chars: CameraCharacteristics) {
     val rawSize: Size? = map?.getOutputSizes(ImageFormat.RAW_SENSOR)?.maxByOrNull { it.width.toLong() * it.height }
     val previewSizes: List<Size> = map?.getOutputSizes(SurfaceTexture::class.java)?.toList() ?: emptyList()
     val videoSizes: List<Size> = map?.getOutputSizes(MediaRecorder::class.java)?.toList() ?: emptyList()
+    /** The full pixels of a 50 or 200 megapixel sensor (Android 12+, where the phone gives them to other apps). */
+    val ultraSizes: List<Size> = if (Build.VERSION.SDK_INT >= 31 && CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_ULTRA_HIGH_RESOLUTION_SENSOR in caps)
+        chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP_MAXIMUM_RESOLUTION)?.let { m -> (m.getOutputSizes(ImageFormat.JPEG).orEmpty().toList() + m.getHighResolutionOutputSizes(ImageFormat.JPEG).orEmpty()) }
+            ?.sortedByDescending { it.width.toLong() * it.height } ?: emptyList() else emptyList()
+    /** Video in 10-bit HLG (Android 13+). */
+    val hlg = Build.VERSION.SDK_INT >= 33 && CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_DYNAMIC_RANGE_TEN_BIT in caps
+    /** The strongest steadying: the preview and the video both cut from the middle (Android 13+). */
+    val superSteady = Build.VERSION.SDK_INT >= 33 && chars.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)?.contains(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_PREVIEW_STABILIZATION) == true
+    val lensFix = Build.VERSION.SDK_INT >= 28 && chars.get(CameraCharacteristics.DISTORTION_CORRECTION_AVAILABLE_MODES)?.contains(CaptureRequest.DISTORTION_CORRECTION_MODE_HIGH_QUALITY) == true
+    val evRange: Range<Int> = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE) ?: Range(-8, 8)
+    val evStep = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: .5f
     val focal = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: 4f
     /** Lens zoom of a logical camera (0.6× to 10× on a Galaxy): moves between the wide, main and tele cameras by itself. */
     val zoom: Range<Float> = if (Build.VERSION.SDK_INT >= 30) chars.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE) ?: Range(1f, 1f) else Range(1f,
@@ -74,6 +86,10 @@ data class Manual(
     val iso: Int? = null, val exposureNs: Long? = null, val focus: Float? = null, val awb: Int = CaptureRequest.CONTROL_AWB_MODE_AUTO,
     val ev: Int = 0, val zoom: Float = 1f, val flash: Int = 0, // 0 off, 1 auto, 2 on, 3 torch
     val stabilise: Boolean = true,
+    val kelvin: Int? = null,      // the white balance as a colour temperature
+    val lockAe: Boolean = false,  // the exposure held where it is (a long press)
+    val metering: Int = 1,        // 0 centre-weighted, 1 the whole picture, 2 spot
+    val steady: Boolean = false, val lensFix: Boolean = false, val autoFps: Boolean = true,
 )
 
 /**
@@ -110,6 +126,19 @@ class CameraEngine(private val ctx: Context) {
     @Volatile private var tapFocus = false
     /** JPEG quality of the pictures (Settings > Picture quality). */
     @Volatile var jpegQuality = 97
+    /** Where the microphone listens: 0 all around, 1 the front, 2 the back, 3 a USB or Bluetooth microphone. */
+    @Volatile var mic = 0
+    /** The microphone narrows as the picture zooms in. */
+    @Volatile var zoomMic = false
+    /** 10-bit HLG video. */
+    @Volatile var hdrVideo = false
+    /** A place of the picture (0..1 of the sensor) kept in focus and exposed for; null: the camera decides. */
+    @Volatile private var spot: Pair<Float, Float>? = null
+    /** Auto framing: the part of the picture that is kept (0..1 of the sensor), null for all of it. */
+    @Volatile private var frame: android.graphics.RectF? = null
+    private var recFps = 30
+    // one camera opens at a time: a video started while the photo session was still opening closed the wrong one
+    private val gate = kotlinx.coroutines.sync.Mutex()
     /** Encode 1080p video as HEVC too (smaller files), not only 4K. */
     @Volatile var hevc = false
     /** The clip length of the motion photo: seconds before and after the shot. */
@@ -122,6 +151,7 @@ class CameraEngine(private val ctx: Context) {
     private val meter = object : CameraCaptureSession.CaptureCallback() {
         override fun onCaptureCompleted(s: CameraCaptureSession, r: CaptureRequest, res: TotalCaptureResult) {
             res.get(CaptureResult.CONTROL_AF_STATE)?.let { afState = it }
+            if (r.get(CaptureRequest.CONTROL_AWB_MODE) != CaptureRequest.CONTROL_AWB_MODE_OFF) res.get(CaptureResult.COLOR_CORRECTION_TRANSFORM)?.let { colour = it }
             if (r.get(CaptureRequest.CONTROL_AE_MODE) != CaptureRequest.CONTROL_AE_MODE_OFF) {
                 res.get(CaptureResult.SENSOR_SENSITIVITY)?.let { autoIso = it }
                 res.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { autoExp = it }
@@ -139,12 +169,21 @@ class CameraEngine(private val ctx: Context) {
     }
 
     @Suppress("DEPRECATION")
-    private suspend fun makeSession(d: CameraDevice, surfaces: List<Surface>, fast: Boolean): CameraCaptureSession = suspendCancellableCoroutine { k ->
+    private suspend fun makeSession(d: CameraDevice, surfaces: List<Surface>, fast: Boolean, hlg: Surface? = null, ultra: Surface? = null): CameraCaptureSession = suspendCancellableCoroutine { k ->
         val cb = object : CameraCaptureSession.StateCallback() {
             override fun onConfigured(s: CameraCaptureSession) { if (k.isActive) k.resume(s) }
             override fun onConfigureFailed(s: CameraCaptureSession) { if (k.isActive) k.resumeWithException(IllegalStateException("session")) }
         }
-        if (fast && Build.VERSION.SDK_INT >= 23) d.createConstrainedHighSpeedCaptureSession(surfaces, cb, h) else d.createCaptureSession(surfaces, cb, h)
+        if ((hlg != null && Build.VERSION.SDK_INT >= 33) || (ultra != null && Build.VERSION.SDK_INT >= 31)) {
+            // the outputs named one by one: which is 10-bit, which is the sensor's full pixels
+            val plain = Build.VERSION.SDK_INT < 33 || hlg == null || runCatching { info!!.chars.get(CameraCharacteristics.REQUEST_AVAILABLE_DYNAMIC_RANGE_PROFILES)!!
+                .getProfileCaptureRequestConstraints(android.hardware.camera2.params.DynamicRangeProfiles.HLG10).let { it.isEmpty() || android.hardware.camera2.params.DynamicRangeProfiles.STANDARD in it } }.getOrDefault(true)
+            val outs = surfaces.map { sf -> android.hardware.camera2.params.OutputConfiguration(sf).apply {
+                if (Build.VERSION.SDK_INT >= 33 && hlg != null && (sf === hlg || !plain)) dynamicRangeProfile = android.hardware.camera2.params.DynamicRangeProfiles.HLG10
+                if (Build.VERSION.SDK_INT >= 31 && sf === ultra) addSensorPixelModeUsed(CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
+            } }
+            d.createCaptureSession(android.hardware.camera2.params.SessionConfiguration(android.hardware.camera2.params.SessionConfiguration.SESSION_REGULAR, outs, java.util.concurrent.Executor { h.post(it) }, cb))
+        } else if (fast && Build.VERSION.SDK_INT >= 23) d.createConstrainedHighSpeedCaptureSession(surfaces, cb, h) else d.createCaptureSession(surfaces, cb, h)
     }
 
     /** The preview size: the largest of the picture's shape that is not bigger than the screen needs. */
@@ -153,11 +192,11 @@ class CameraEngine(private val ctx: Context) {
             ?: c.previewSizes.filter { it.width <= 1920 }.maxByOrNull { it.width * it.height } ?: Size(1280, 960)
 
     /** Opens [c] for pictures: preview on [tex], a JPEG reader of [picture] and, when [wantRaw], a RAW reader. */
-    suspend fun openPhoto(c: CamInfo, tex: SurfaceTexture, pv: Size, picture: Size, wantRaw: Boolean, motionOn: Boolean = false) = withContext(camThread) {
+    suspend fun openPhoto(c: CamInfo, tex: SurfaceTexture, pv: Size, picture: Size, wantRaw: Boolean, motionOn: Boolean = false) = gate.withLock { withContext(camThread) {
         close()
         motion = if (motionOn) runCatching { MotionRing(pv.width, pv.height, keepUs = motionBeforeUs + motionAfterMs * 1000 + 2_000_000L) }.getOrNull() else null
-        tapFocus = false
-        info = c
+        tapFocus = false; spot = null; frame = null
+        info = c; ultra = picture !in c.jpegSizes && picture in c.ultraSizes
         tex.setDefaultBufferSize(pv.width, pv.height)
         val p = Surface(tex); preview = p
         jpeg = ImageReader.newInstance(picture.width, picture.height, ImageFormat.JPEG, 3).apply {
@@ -167,39 +206,47 @@ class CameraEngine(private val ctx: Context) {
             setOnImageAvailableListener({ r -> r.acquireNextImage()?.let { rawOut.trySend(it) } }, h)
         } else null
         val d = openDevice(c.id); device = d
-        session = runCatching { makeSession(d, listOfNotNull(p, jpeg?.surface, rawReader?.surface, motion?.surface), false) }.getOrElse {
+        val big = if (ultra) jpeg?.surface else null
+        session = runCatching { makeSession(d, listOfNotNull(p, jpeg?.surface, rawReader?.surface, motion?.surface), false, ultra = big) }.getOrElse {
             // a camera that can't add the motion stream takes pictures without it
             motion?.release(); motion = null
-            runCatching { makeSession(d, listOfNotNull(p, jpeg?.surface, rawReader?.surface), false) }.getOrElse {
+            runCatching { makeSession(d, listOfNotNull(p, jpeg?.surface, rawReader?.surface), false, ultra = big) }.getOrElse {
                 // nor RAW beside the full-size JPEG: pictures without RAW (Expert RAW then merges JPEG frames) instead of no camera at all
                 runCatching { rawReader?.close() }; rawReader = null
-                makeSession(d, listOfNotNull(p, jpeg?.surface), false)
+                makeSession(d, listOfNotNull(p, jpeg?.surface), false, ultra = big)
             }
         }
         highSpeed = false
         repeat()
-    }
+    } }
+    /** The open picture size is the sensor's full pixels. */
+    @Volatile private var ultra = false
 
     /** Opens [c] for video, recording into [out] at [size]. [fps] above 60 uses the high-speed session (slow motion);
      *  [captureFps] below [fps] makes a time-lapse (Hyperlapse), above it a slow-motion file that plays at 30. */
     @Suppress("DEPRECATION")
-    suspend fun startVideo(c: CamInfo, tex: SurfaceTexture, size: Size, fps: Int, out: CameraStore.VideoOut, sound: Boolean, captureFps: Double?, bitrate: Int, snapshot: Size?) = withContext(camThread) {
+    suspend fun startVideo(c: CamInfo, tex: SurfaceTexture, size: Size, fps: Int, out: CameraStore.VideoOut, sound: Boolean, captureFps: Double?, bitrate: Int, snapshot: Size?, turn: Int = 0) = gate.withLock { withContext(camThread) {
         close()
-        info = c
+        info = c; recFps = fps; ultra = false; spot = null; frame = null
+        val hlg = hdrVideo && c.hlg && fps <= 60
         val fast = fps > 60
         val rec = (if (Build.VERSION.SDK_INT >= 31) MediaRecorder(ctx) else MediaRecorder()).apply {
             val lapse = captureFps != null
-            if (sound && !lapse) setAudioSource(MediaRecorder.AudioSource.CAMCORDER)
+            if (sound && !lapse) setAudioSource(if (mic == 3) MediaRecorder.AudioSource.MIC else MediaRecorder.AudioSource.CAMCORDER)
             setVideoSource(MediaRecorder.VideoSource.SURFACE)
             setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
             if (out.fd != null) setOutputFile(out.fd) else setOutputFile(out.path)
             setVideoEncodingBitRate(bitrate)
             setVideoSize(size.width, size.height)
             if (lapse) { setCaptureRate(captureFps!!); setVideoFrameRate(30) } else setVideoFrameRate(fps)
-            setVideoEncoder(if ((hevc || size.width * size.height > 1920 * 1088) && !fast && Build.VERSION.SDK_INT >= 24) MediaRecorder.VideoEncoder.HEVC else MediaRecorder.VideoEncoder.H264)
+            setVideoEncoder(if ((hevc || hlg || size.width * size.height > 1920 * 1088) && !fast && Build.VERSION.SDK_INT >= 24) MediaRecorder.VideoEncoder.HEVC else MediaRecorder.VideoEncoder.H264)
+            if (hlg && Build.VERSION.SDK_INT >= 33) runCatching { setVideoEncodingProfileLevel(android.media.MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10,
+                if (size.width >= 3840) android.media.MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel51 else android.media.MediaCodecInfo.CodecProfileLevel.HEVCMainTierLevel41) }
             if (sound && !lapse) { setAudioEncoder(MediaRecorder.AudioEncoder.AAC); setAudioEncodingBitRate(192_000); setAudioSamplingRate(48_000) }
-            setOrientationHint(if (c.front) (360 - c.orientation) % 360 else c.orientation)
+            // held sideways, the video is a sideways one too
+            setOrientationHint(if (c.front) (c.orientation - turn + 360) % 360 else (c.orientation + turn) % 360)
             prepare()
+            if (sound && !lapse) microphone(this)
         }
         recorder = rec; videoOut = out
         tex.setDefaultBufferSize(size.width, size.height)
@@ -208,18 +255,50 @@ class CameraEngine(private val ctx: Context) {
             setOnImageAvailableListener({ r -> r.acquireNextImage()?.use { img -> val b = img.planes[0].buffer; jpegOut.trySend(ByteArray(b.remaining()).also { b.get(it) }) } }, h)
         } }
         val d = openDevice(c.id); device = d
-        session = makeSession(d, listOfNotNull(p, rec.surface, jpeg?.surface), fast)
+        val ten = if (hlg) rec.surface else null
+        session = runCatching { makeSession(d, listOfNotNull(p, rec.surface, jpeg?.surface), fast, hlg = ten) }.getOrElse {
+            // no picture stream beside the video on this camera
+            runCatching { jpeg?.close() }; jpeg = null
+            makeSession(d, listOf(p, rec.surface), fast, hlg = ten)
+        }
         highSpeed = fast
         val b = d.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
             addTarget(p); addTarget(rec.surface)
-            set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(if (fast) fps else minOf(fps, 30).coerceAtLeast(fps / 2), fps))
             controls(this, video = true)
         }
         val s = session!!
         if (fast && Build.VERSION.SDK_INT >= 23) (s as CameraConstrainedHighSpeedCaptureSession).let { hs -> hs.setRepeatingBurst(hs.createHighSpeedRequestList(b.build()), null, h) }
         else s.setRepeatingRequest(b.build(), meter, h)
         rec.start()
+    } }
+
+    /** The direction of the phone's own microphones (Android 10+), or a microphone that is plugged in. */
+    private fun microphone(r: MediaRecorder) {
+        if (Build.VERSION.SDK_INT >= 29) {
+            if (mic == 1 || mic == 2) runCatching { r.setPreferredMicrophoneDirection(if (mic == 1) android.media.MicrophoneDirection.MIC_DIRECTION_TOWARDS_USER else android.media.MicrophoneDirection.MIC_DIRECTION_AWAY_FROM_USER) }
+            zoomSound(r)
+        }
+        if (mic == 3 && Build.VERSION.SDK_INT >= 28) runCatching {
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            am.getDevices(android.media.AudioManager.GET_DEVICES_INPUTS).firstOrNull { it.type in intArrayOf(android.media.AudioDeviceInfo.TYPE_USB_DEVICE, android.media.AudioDeviceInfo.TYPE_USB_HEADSET,
+                android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET, android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO, 26 /* TYPE_BLE_HEADSET */) }?.let { r.preferredDevice = it }
+        }
     }
+    private fun zoomSound(r: MediaRecorder) {
+        if (Build.VERSION.SDK_INT >= 29 && zoomMic) runCatching { r.setPreferredMicrophoneFieldDimension(((manual.zoom - 1f) / 5f).coerceIn(0f, 1f)) }
+    }
+
+    /** How loud the microphone is now, 0..1. */
+    fun loudness(): Float = runCatching { (recorder?.maxAmplitude ?: 0) / 32767f }.getOrDefault(0f)
+    fun pause(): Boolean = Build.VERSION.SDK_INT >= 24 && runCatching { recorder!!.pause() }.isSuccess
+    fun resume(): Boolean = Build.VERSION.SDK_INT >= 24 && runCatching { recorder!!.resume() }.isSuccess
+    /** A picture can be taken while the video records. */
+    val canSnap get() = recorder != null && jpeg != null && !highSpeed
+
+    /** Keeps [x], [y] sharp and well lit while it moves (tracking); null lets go. */
+    fun follow(x: Float?, y: Float = 0f) { spot = if (x == null) null else x to y; tapFocus = false; h.post { applyManual() } }
+    /** Auto framing: shows only [r] of the picture (0..1 of the sensor). */
+    fun framing(r: android.graphics.RectF?) { frame = r; h.post { applyManual() } }
 
     /** Ends the recording; true when a video was saved. */
     fun stopVideo(): Boolean {
@@ -238,8 +317,22 @@ class CameraEngine(private val ctx: Context) {
             b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, (m.exposureNs ?: autoExp).coerceIn(c.exposure.lower, if (video) minOf(c.exposure.upper, 33_000_000L) else c.exposure.upper))
         } else {
             b.set(CaptureRequest.CONTROL_AE_MODE, when (if (c.flash) m.flash else 0) { 1 -> CaptureRequest.CONTROL_AE_MODE_ON_AUTO_FLASH; 2 -> CaptureRequest.CONTROL_AE_MODE_ON_ALWAYS_FLASH; else -> CaptureRequest.CONTROL_AE_MODE_ON })
-            b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, m.ev)
+            b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, m.ev.coerceIn(c.evRange.lower, c.evRange.upper))
+            b.set(CaptureRequest.CONTROL_AE_LOCK, m.lockAe)
         }
+        if (video) b.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, Range(if (highSpeed || recFps > 60 || !m.autoFps) recFps else minOf(recFps, 30).coerceAtLeast(recFps / 2), recFps))
+        // where the light is measured, and what stays sharp
+        c.sensorRect?.let { r ->
+            fun box(x: Float, y: Float, k: Float): Array<android.hardware.camera2.params.MeteringRectangle> {
+                val hw = (r.width() * k / 2).toInt(); val hh = (r.height() * k / 2).toInt()
+                val cx = (r.left + x * r.width()).toInt().coerceIn(r.left + hw, r.right - hw); val cy = (r.top + y * r.height()).toInt().coerceIn(r.top + hh, r.bottom - hh)
+                return arrayOf(android.hardware.camera2.params.MeteringRectangle(cx - hw, cy - hh, hw * 2, hh * 2, android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX - 1))
+            }
+            val at = spot
+            if (at != null) box(at.first, at.second, .16f).let { b.set(CaptureRequest.CONTROL_AF_REGIONS, it); b.set(CaptureRequest.CONTROL_AE_REGIONS, it) }
+            else if (m.metering != 1) b.set(CaptureRequest.CONTROL_AE_REGIONS, box(.5f, .5f, if (m.metering == 0) .5f else .08f))
+        }
+        if (c.lensFix && Build.VERSION.SDK_INT >= 28) b.set(CaptureRequest.DISTORTION_CORRECTION_MODE, if (m.lensFix) CaptureRequest.DISTORTION_CORRECTION_MODE_HIGH_QUALITY else CaptureRequest.DISTORTION_CORRECTION_MODE_OFF)
         b.set(CaptureRequest.FLASH_MODE, if (m.flash == 3 && c.flash) CaptureRequest.FLASH_MODE_TORCH else CaptureRequest.FLASH_MODE_OFF)
         if (m.focus != null && c.minFocus > 0) {
             b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF); b.set(CaptureRequest.LENS_FOCUS_DISTANCE, m.focus * c.minFocus)
@@ -251,11 +344,32 @@ class CameraEngine(private val ctx: Context) {
         })
         // optical stabilisation for pictures (the lens moves against the hand), where the lens has it
         if (!video && c.ois) b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON)
-        b.set(CaptureRequest.CONTROL_AWB_MODE, m.awb)
-        if (video) b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, if (m.stabilise) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
+        if (m.kelvin != null && c.manual) {
+            b.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_OFF)
+            b.set(CaptureRequest.COLOR_CORRECTION_MODE, CaptureRequest.COLOR_CORRECTION_MODE_TRANSFORM_MATRIX)
+            b.set(CaptureRequest.COLOR_CORRECTION_GAINS, warmth(m.kelvin))
+            colour?.let { b.set(CaptureRequest.COLOR_CORRECTION_TRANSFORM, it) }
+        } else b.set(CaptureRequest.CONTROL_AWB_MODE, m.awb)
+        if (video) b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, if (m.steady && c.superSteady) 2 /* PREVIEW_STABILIZATION */ else if (m.stabilise) CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON else CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_OFF)
         if (Build.VERSION.SDK_INT >= 30) b.set(CaptureRequest.CONTROL_ZOOM_RATIO, m.zoom.coerceIn(c.zoom.lower, c.zoom.upper))
         else c.sensorRect?.let { r -> val z = m.zoom.coerceIn(1f, c.zoom.upper); val w = (r.width() / z).toInt(); val hh = (r.height() / z).toInt()
             b.set(CaptureRequest.SCALER_CROP_REGION, Rect(r.centerX() - w / 2, r.centerY() - hh / 2, r.centerX() + w / 2, r.centerY() + hh / 2)) }
+        frame?.let { f -> c.sensorRect?.let { r -> if (Build.VERSION.SDK_INT >= 30)
+            b.set(CaptureRequest.SCALER_CROP_REGION, Rect((r.left + f.left * r.width()).toInt(), (r.top + f.top * r.height()).toInt(), (r.left + f.right * r.width()).toInt(), (r.top + f.bottom * r.height()).toInt())) } }
+    }
+
+    /** The colour matrix the camera chose last: a set temperature keeps it. */
+    @Volatile private var colour: android.hardware.camera2.params.ColorSpaceTransform? = null
+
+    /** Red and blue gains for light of [k] kelvin: warm light needs more blue, a blue sky more red. */
+    private fun warmth(k: Int): android.hardware.camera2.params.RggbChannelVector {
+        val t = k / 100.0
+        val r = if (t <= 66) 255.0 else 329.698727446 * Math.pow(t - 60, -0.1332047592)
+        val g = if (t <= 66) 99.4708025861 * Math.log(t) - 161.1195681661 else 288.1221695283 * Math.pow(t - 60, -0.0755148492)
+        val b = if (t >= 66) 255.0 else if (t <= 19) 1.0 else 138.5177312231 * Math.log(t - 10) - 305.0447927307
+        // a sensor sees green about twice as strongly as red or blue in daylight
+        val rr = (g / r.coerceIn(1.0, 255.0) * 2.0).toFloat().coerceIn(1f, 4f); val bb = (g / b.coerceIn(1.0, 255.0) * 1.7).toFloat().coerceIn(1f, 4f)
+        return android.hardware.camera2.params.RggbChannelVector(rr, 1f, 1f, bb)
     }
 
     private fun repeat() {
@@ -274,7 +388,9 @@ class CameraEngine(private val ctx: Context) {
     fun set(m: Manual) {
         // a new focus distance, or a new lens, goes back to continuous focus; zoom and exposure keep a tapped focus point
         if (m.focus != manual.focus || m.zoom != manual.zoom) tapFocus = false
+        val z = m.zoom != manual.zoom
         manual = m
+        if (z && zoomMic) h.post { recorder?.let { zoomSound(it) } }
         if (setPending) return
         setPending = true
         h.post { setPending = false; applyManual() }
@@ -298,7 +414,7 @@ class CameraEngine(private val ctx: Context) {
         val d = device ?: return; val s = session ?: return; val p = preview ?: return; val r = info?.sensorRect ?: return
         if (highSpeed) return
         val cx = (r.left + x * r.width()).toInt(); val cy = (r.top + y * r.height()).toInt(); val half = r.width() / 12
-        tapFocus = manual.focus == null
+        tapFocus = manual.focus == null; spot = null
         val region = arrayOf(android.hardware.camera2.params.MeteringRectangle(maxOf(r.left, cx - half), maxOf(r.top, cy - half), half * 2, half * 2, android.hardware.camera2.params.MeteringRectangle.METERING_WEIGHT_MAX - 1))
         runCatching {
             val b = d.createCaptureRequest(if (recorder != null) CameraDevice.TEMPLATE_RECORD else CameraDevice.TEMPLATE_PREVIEW).apply {
@@ -324,6 +440,9 @@ class CameraEngine(private val ctx: Context) {
             controls(this, recorder != null)
             set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation(deviceDeg)); set(CaptureRequest.JPEG_QUALITY, jpegQuality.coerceIn(50, 100).toByte())
             if (still) { set(CaptureRequest.NOISE_REDUCTION_MODE, CaptureRequest.NOISE_REDUCTION_MODE_HIGH_QUALITY); set(CaptureRequest.EDGE_MODE, CaptureRequest.EDGE_MODE_HIGH_QUALITY) }
+            if (ultra && Build.VERSION.SDK_INT >= 31) { set(CaptureRequest.SENSOR_PIXEL_MODE, CaptureRequest.SENSOR_PIXEL_MODE_MAXIMUM_RESOLUTION)
+                // the full-pixel mode takes the whole sensor and only its own output
+                preview?.let { removeTarget(it) }; set(CaptureRequest.CONTROL_AF_REGIONS, null); set(CaptureRequest.CONTROL_AE_REGIONS, null) }
             tune(this)
         }
         s.capture(b.build(), null, h)

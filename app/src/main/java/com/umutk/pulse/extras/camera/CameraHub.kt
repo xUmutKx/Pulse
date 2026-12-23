@@ -101,6 +101,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -127,6 +128,8 @@ private fun CameraHubBody(back: () -> Unit) {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("camera", Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
+    val x = remember { CamX(prefs) }       // the further settings
+    val sight = remember { CamSight() }    // what the camera notices by itself
     val engine = remember { CameraEngine(ctx) }
     DisposableEffect(Unit) { onDispose { engine.release() } }
     val sound = remember { MediaActionSound() }
@@ -141,7 +144,8 @@ private fun CameraHubBody(back: () -> Unit) {
     }
 
     val cams = remember(camOk) { if (camOk) engine.cameras() else emptyList() }
-    var front by remember { mutableStateOf(false) }
+    var front by remember { mutableStateOf(x.keepFront && x.frontLast) }
+    LaunchedEffect(front) { x.frontLast = front }
     val cam = cams.firstOrNull { it.front == front } ?: cams.firstOrNull()
 
     // started by another app or by the system as the phone's camera: a capture request hands its picture or clip back and closes
@@ -159,7 +163,7 @@ private fun CameraHubBody(back: () -> Unit) {
         capture == null && prefs.getBoolean("keepmode", false) -> CamMode.entries.firstOrNull { it.name == prefs.getString("mode", null) } ?: CamMode.PHOTO
         else -> CamMode.PHOTO
     }) }
-    var ratio by remember { mutableStateOf((prefs.getString("ratio_v2", "Full") ?: "Full").let { if (it == "9:16") "Full" else it }) }      // Full (the whole screen), 3:4, 1:1
+    var ratio by remember { mutableStateOf(prefs.getString("ratio_v2", "Full") ?: "Full") }      // Full (the whole screen), 9:16, 3:4, 1:1
     var highRes by remember { mutableStateOf(prefs.getBoolean("hires", false)) }
     var flash by remember { mutableIntStateOf(prefs.getInt("flash", 0)) }
     var timer by remember { mutableIntStateOf(0) }
@@ -173,8 +177,6 @@ private fun CameraHubBody(back: () -> Unit) {
     // enhance: a light automatic touch-up of every saved picture (a little contrast, colour and clarity, like the phone camera's own); it can be turned off
     var enhance by remember { mutableStateOf(prefs.getBoolean("enhance", true)) }
     var rawToo by remember { mutableStateOf(prefs.getBoolean("rawtoo", false)) }
-    var video4k by remember { mutableStateOf(prefs.getBoolean("v4k", false)) }
-    var video60 by remember { mutableStateOf(prefs.getBoolean("v60", false)) }
     var stabilise by remember { mutableStateOf(prefs.getBoolean("stab", true)) }
     // Samsung Camera's other settings
     var keepMode by remember { mutableStateOf(prefs.getBoolean("keepmode", false)) }
@@ -187,6 +189,7 @@ private fun CameraHubBody(back: () -> Unit) {
     val jpegQ = when (quality) { 1 -> 92; 2 -> 85; else -> 97 }
     engine.jpegQuality = jpegQ
     engine.hevc = hevc
+    engine.mic = x.mic; engine.zoomMic = x.zoomMic; engine.hdrVideo = x.hdr; CameraStore.card = x.card
     engine.motionBeforeUs = when (motionLen) { 0 -> 1_500_000L; 2 -> 3_500_000L; else -> 2_500_000L }
     engine.motionAfterMs = when (motionLen) { 0 -> 1_000L; 2 -> 2_000L; else -> 1_500L }
     val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r.values.none { it }) geotag = false }
@@ -196,7 +199,7 @@ private fun CameraHubBody(back: () -> Unit) {
     var aiLoad by remember { mutableStateOf<Float?>(null) }
     fun saveSettings() = prefs.edit().putString("ratio_v2", ratio).putBoolean("hires", highRes).putInt("flash", flash).putBoolean("motion", motionOn)
         .putBoolean("grid", grid).putBoolean("level", level).putBoolean("peaking", peaking).putBoolean("histo", histo).putBoolean("sound", shutterSound)
-        .putBoolean("watermark", watermark).putBoolean("enhance", enhance).putBoolean("rawtoo", rawToo).putBoolean("v4k", video4k).putBoolean("v60", video60).putBoolean("stab", stabilise)
+        .putBoolean("watermark", watermark).putBoolean("enhance", enhance).putBoolean("rawtoo", rawToo).putBoolean("stab", stabilise)
         .putBoolean("keepmode", keepMode).putInt("volkey", volKey).putBoolean("mirror", mirror).putBoolean("geotag", geotag).putInt("motionlen", motionLen)
         .putInt("quality", quality).putBoolean("hevc", hevc).apply()
 
@@ -213,7 +216,21 @@ private fun CameraHubBody(back: () -> Unit) {
     var hyperSpeed by remember { mutableIntStateOf(10) }
     var doubleMix by remember { mutableFloatStateOf(.5f) }
     var doubleFirst by remember { mutableStateOf<Bitmap?>(null) }
-    var filter by remember { mutableIntStateOf(0) }
+    var mine by remember { mutableStateOf(MyFilters.list(ctx)) }
+    val filters = remember(mine) { CamFilters.all + mine }
+    var filter by remember { mutableIntStateOf(if (x.keepFilter) filters.indexOfFirst { it.en == x.filterName }.coerceAtLeast(0) else 0) }
+    LaunchedEffect(filter) { x.filterName = filters.getOrNull(filter)?.en.orEmpty() }
+    fun look() = x.tune.over(filters.getOrNull(filter)?.m)
+    var freeze by remember { mutableStateOf<Bitmap?>(null) }  // the last frame, held while the camera changes
+    var flipping by remember { mutableStateOf(false) }
+    var liveSince by remember { mutableStateOf(0L) }          // when the preview last began to move
+    var shots by remember { mutableIntStateOf(0) }            // the pictures of a burst so far
+    var bursting by remember { mutableStateOf(false) }
+    var locked by remember { mutableStateOf(false) }          // focus and exposure held
+    var paused by remember { mutableStateOf(0L) }             // when the recording was paused
+    var pausedSum by remember { mutableStateOf(0L) }
+    var bar by remember { mutableStateOf(false) }             // the quick settings are open
+    var dualRec by remember { mutableStateOf(false) }
 
     var manual by remember { mutableStateOf(Manual()) }
     var proParam by remember { mutableStateOf("iso") }
@@ -232,6 +249,7 @@ private fun CameraHubBody(back: () -> Unit) {
     var countdown by remember { mutableIntStateOf(0) }
     var roll by remember { mutableFloatStateOf(0f) }
     var hist by remember { mutableStateOf<IntArray?>(null) }
+    var wave by remember { mutableStateOf<Pair<Bitmap?, Bitmap?>?>(null) }   // the waveform, or zebra / false colour over the picture
     var peak by remember { mutableStateOf<Bitmap?>(null) }
     var deviceDeg by remember { mutableIntStateOf(0) }
 
@@ -247,11 +265,15 @@ private fun CameraHubBody(back: () -> Unit) {
         onDispose { o.disable(); sm.unregisterListener(l) }
     }
 
-    val wide = ratio == "Full" || mode.video
+    val turn = camTurn(deviceDeg)
+    val dual = mode == CamMode.DIRECTOR
+    val wide = ratio == "Full" || ratio == "9:16" || mode.video
     val full = ratio == "Full"
     val aspect = if (wide) 16f / 9f else 4f / 3f
     fun pictureSize(c: CamInfo): Size {
         val fit = c.jpegSizes.filter { abs(it.width.toFloat() / it.height - aspect) < .03f }.ifEmpty { c.jpegSizes }
+        // the sensor's full 50 or 200 megapixels, where the phone gives them
+        if (highRes && c.ultraSizes.isNotEmpty() && mode != CamMode.RAW && mode != CamMode.PANORAMA) c.ultraSizes.firstOrNull { abs(it.width.toFloat() / it.height - 4f / 3) < .03f }?.let { return it }
         return (if (highRes) fit.firstOrNull() else fit.firstOrNull { it.width.toLong() * it.height <= 13_000_000L }) ?: fit.firstOrNull() ?: Size(4000, 3000)
     }
     fun mpLabel(c: CamInfo?) = c?.let { val s = pictureSize(it); "${((s.width.toLong() * s.height) / 1_000_000.0).roundToInt()}M" } ?: "12M"
@@ -260,9 +282,11 @@ private fun CameraHubBody(back: () -> Unit) {
     val wantRaw = mode == CamMode.RAW || (mode == CamMode.PRO && rawToo)
     val wantMotion = motionOn && (mode == CamMode.PHOTO || (mode == CamMode.PRO && !rawToo))
     LaunchedEffect(mode, keepMode) { if (keepMode && capture == null) prefs.edit().putString("mode", mode.name).apply() }
-    LaunchedEffect(tex, cam?.id, wide, highRes, wantRaw, wantMotion, motionLen, running && mode.video) {
+    LaunchedEffect(tex, cam?.id, wide, highRes, wantRaw, wantMotion, motionLen, running && mode.video, dual) {
+        if (dual) { engine.closeAsync(); return@LaunchedEffect }
         val t = tex ?: return@LaunchedEffect; val c = cam ?: return@LaunchedEffect
         if (running && mode.video) return@LaunchedEffect
+        sight.tracker = null; sight.box = null; locked = false; liveSince = 0L
         runCatching { engine.openPhoto(c, t, engine.previewSize(c, aspect), pictureSize(c), wantRaw, wantMotion); engine.set(manual) }
             .onFailure { note = tr("Camera unavailable", "Kamera kullanılamıyor") }
     }
@@ -292,11 +316,15 @@ private fun CameraHubBody(back: () -> Unit) {
         }
     }
     LaunchedEffect(flash) { manual = manual.copy(flash = flash) }
-    LaunchedEffect(stabilise) { manual = manual.copy(stabilise = stabilise) }
+    LaunchedEffect(stabilise, x.metering, x.steady, x.lensFix, x.autoFps) { manual = manual.copy(stabilise = stabilise, metering = x.metering, steady = x.steady, lensFix = x.lensFix, autoFps = x.autoFps) }
+    // the last frame stays, out of focus, until the next camera shows its first
+    fun hold(flip: Boolean = false) { camSoft(texView[0])?.let { flipping = flip; liveSince = 0L; freeze = it } }
+    fun go(m: CamMode) { if (m != mode && !running) { if (m.video != mode.video || m == CamMode.DIRECTOR || mode == CamMode.DIRECTOR || ratio != "Full") hold(); mode = m; doubleFirst = null; locked = false; if (manual.lockAe) manual = manual.copy(lockAe = false) } }
+    fun turnOver() { if (!running && busy == null && !dual) { hold(true); zoomJob?.cancel(); front = !front; manual = manual.copy(zoom = 1f, lockAe = false, ev = 0); focusAt = null; locked = false } }
 
     // histogram and focus peaking from a small copy of the preview
-    LaunchedEffect(mode, peaking, histo) {
-        if (mode != CamMode.PRO && mode != CamMode.PROVIDEO && mode != CamMode.RAW) { hist = null; peak = null; return@LaunchedEffect }
+    LaunchedEffect(mode, peaking, histo, x.aid) {
+        if (mode != CamMode.PRO && mode != CamMode.PROVIDEO && mode != CamMode.RAW) { hist = null; peak = null; wave = null; return@LaunchedEffect }
         while (isActive) {
             delay(300)
             val small = texView[0]?.getBitmap(180, (180 * aspect).toInt()) ?: continue
@@ -306,6 +334,7 @@ private fun CameraHubBody(back: () -> Unit) {
                 val hg = IntArray(64); l.forEach { hg[it shr 2]++ }
                 val pk = if (peaking) IntArray(w * hh).also { o -> for (y in 1 until hh - 1) for (x in 1 until w - 1) { val i = y * w + x
                     val g = abs(l[i + 1] - l[i - 1]) + abs(l[i + w] - l[i - w]); if (g > 70) o[i] = 0xFFFF2D55.toInt() } }.let { Bitmap.createBitmap(it, w, hh, Bitmap.Config.ARGB_8888) } else null
+                when (x.aid) { CamAids.ZEBRA -> wave = null to CamAids.zebra(l, w, hh); CamAids.FALSE -> wave = null to CamAids.falseColour(l, w, hh); CamAids.WAVE -> wave = CamAids.wave(l, w, hh) to null; else -> wave = null }
                 hg to pk
             }
             hist = if (histo) h else null; peak = p
@@ -316,19 +345,64 @@ private fun CameraHubBody(back: () -> Unit) {
         var out = b
         if (cam?.front == true && mirror) out = mirrored(out)
         if (ratio == "1:1") { val s = minOf(out.width, out.height); out = Bitmap.createBitmap(out, (out.width - s) / 2, (out.height - s) / 2, s, s) }
-        out = Merge.filter(out, extraFilter ?: CamFilters.all[filter].m)
+        if (x.beauty.on && mode in setOf(CamMode.PHOTO, CamMode.PORTRAIT, CamMode.NIGHT, CamMode.SINGLETAKE)) out = x.beauty.apply(out)
+        out = Merge.filter(out, extraFilter ?: look())
+        if (extraFilter == null) out = MyFilters.grain(out, x.tune.grain)
         if (enhance && extraFilter == null && mode != CamMode.RAW) out = Merge.enhance(out)
         if (watermark) {
             if (!out.isMutable) out = out.copy(Bitmap.Config.ARGB_8888, true)
-            val c = android.graphics.Canvas(out); val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = out.width / 32f; setShadowLayer(4f, 0f, 0f, android.graphics.Color.BLACK) }
-            c.drawText("Pulse · " + SimpleDateFormat("d MMM yyyy HH:mm", Locale.getDefault()).format(Date()), out.width / 30f, out.height - out.width / 30f, p)
+            camMark(out, x)
         }
+        if (x.heif) CameraStore.heif(ctx, out, tag, jpegQ)?.let { u -> lastThumb = Bitmap.createScaledBitmap(out, 160, (160f * out.height / out.width).toInt().coerceAtLeast(1), true); lastUri = u; return u }
         val bytes = java.io.ByteArrayOutputStream().also { out.compress(Bitmap.CompressFormat.JPEG, jpegQ, it) }.toByteArray()
         val u = CameraStore.jpegBytes(ctx, if (geotag) CameraStore.geotag(ctx, bytes) else bytes, tag)
         lastThumb = Bitmap.createScaledBitmap(out, 160, (160f * out.height / out.width).toInt().coerceAtLeast(1), true); lastUri = u
         return u
     }
     fun click() { if (shutterSound) runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }; scope.launch { flashScreen = true; delay(90); flashScreen = false } }
+
+    // the shutter pulled down: pictures one after another for as long as it is held, or a GIF of them
+    fun burst() {
+        if (running || busy != null || bursting) return
+        bursting = true; shots = 0
+        scope.launch {
+            try {
+                if (x.swipeShutter == 0) {
+                    while (bursting && shots < 100) {
+                        val j = engine.shoot(deviceDeg, still = false) ?: break
+                        shots++; if (shutterSound) runCatching { sound.play(MediaActionSound.SHUTTER_CLICK) }
+                        val n = shots; val f = front && mirror
+                        lastThumb = withContext(Dispatchers.Default) { Merge.decode(j, 120_000) }
+                        camSaves.launch(Dispatchers.IO) { CameraStore.jpegBytes(ctx, if (f) java.io.ByteArrayOutputStream().also { mirrored(Merge.decode(j, 20_000_000)).compress(Bitmap.CompressFormat.JPEG, 94, it) }.toByteArray() else j, "BURST%03d".format(n))?.let { lastUri = it } }
+                    }
+                } else {
+                    val frames = ArrayList<Bitmap>(); val m = look()
+                    while (bursting && frames.size < 50) {
+                        val tv = texView[0] ?: break
+                        tv.getBitmap(400, (400f * tv.height / tv.width).toInt() and 1.inv())?.let { b -> frames += withContext(Dispatchers.Default) { Merge.filter(b, m) }; shots = frames.size }
+                        delay(100)
+                    }
+                    if (frames.size > 2) { busy = "GIF"; val u = withContext(Dispatchers.Default) { CameraStore.save(ctx, "PULSE_${CameraStore.stamp()}.gif", "image/gif") { o ->
+                        com.umutk.pulse.extras.mediatools.GifEncoder(o, frames[0].width, frames[0].height).let { g -> frames.forEach { g.add(it, 100) }; g.finish() } } }
+                        lastThumb = frames.last(); lastUri = u }
+                }
+            } catch (t: Throwable) { note = tr("Couldn't take it", "Çekilemedi") } finally { bursting = false; shots = 0; busy = null }
+        }
+    }
+    // a page in sight: taken, straightened along its edges and cleaned
+    fun scanPage() {
+        if (busy != null || running) return
+        scope.launch { try {
+            click(); busy = tr("Scanning", "Taranıyor")
+            val j = engine.shoot(deviceDeg, focusFirst = true) ?: return@launch
+            engine.releaseFocus()
+            withContext(Dispatchers.Default) {
+                val b = Merge.decode(j, 13_000_000); val q = com.umutk.pulse.docScanCorners(b)
+                val o = com.umutk.pulse.docScanColor(if (q != null) com.umutk.pulse.docScanWarp(b, q) else b)
+                val u = CameraStore.jpeg(ctx, o, "SCAN"); lastThumb = Bitmap.createScaledBitmap(o, 160, (160f * o.height / o.width).toInt().coerceAtLeast(1), true); lastUri = u
+            }
+        } catch (t: Throwable) { note = tr("Couldn't take it", "Çekilemedi") } finally { busy = null } }
+    }
     // the selfie flash (no flash on the front): the whole screen lit warm white at full brightness while the picture is taken
     suspend fun frontLight(c: CamInfo): Boolean {
         if (!c.front || flash == 0 || (flash == 1 && engine.autoIso < 640)) return false
@@ -367,7 +441,7 @@ private fun CameraHubBody(back: () -> Unit) {
                         if (capture == "image") { busy = tr("Saving", "Kaydediliyor"); withContext(Dispatchers.IO) { handBackPicture(act, j, captureOut) }; return@launch }
                         val ring = engine.motion
                         if (mode == CamMode.PRO && rawToo) withContext(Dispatchers.IO) { saveDng(ctx, engine, 1, deviceDeg) }
-                        if ((mode == CamMode.PHOTO || (mode == CamMode.PRO && ring != null)) && filter == 0 && !watermark && !enhance && ratio != "1:1") {
+                        if ((mode == CamMode.PHOTO || (mode == CamMode.PRO && ring != null)) && filter == 0 && x.tune.plain && !x.beauty.on && !x.heif && !watermark && !enhance && ratio != "1:1") {
                             // the thumbnail at once and the shutter free again: the clip (it waits for the frames after the press) and the file are made in the background
                             lastThumb = withContext(Dispatchers.Default) { Merge.decode(j, 200_000).let { t -> if (c.front && mirror) mirrored(t) else t } }
                             val orient = engine.jpegOrientation(deviceDeg); val before = engine.motionBeforeUs; val after = engine.motionAfterMs
@@ -558,19 +632,21 @@ private fun CameraHubBody(back: () -> Unit) {
                         val t = tex ?: return@launch
                         val hs = when (mode) { CamMode.SLOWMO -> c.highSpeedFor(120); CamMode.SUPERSLOW -> c.highSpeedFor(960); else -> null }
                         if ((mode == CamMode.SLOWMO || mode == CamMode.SUPERSLOW) && hs == null) { note = tr("This camera has no high-speed video", "Bu kamerada yüksek hızlı video yok"); return@launch }
-                        val size = hs?.first ?: run {
-                            val want = if (video4k && mode != CamMode.SINGLETAKE) Size(3840, 2160) else Size(1920, 1080)
+                        // 120 frames a second at normal speed goes through the high-speed session too
+                        val quick120 = if (hs == null && x.vfps == 120 && (mode == CamMode.VIDEO || mode == CamMode.PROVIDEO)) c.highSpeedFor(120)?.takeIf { it.second == 120 } else null
+                        val size = hs?.first ?: quick120?.first ?: run {
+                            val want = when { mode == CamMode.SINGLETAKE -> Size(1920, 1080); x.vres == 1 -> Size(3840, 2160); x.vres == 2 -> Size(7680, 4320); x.vres == 3 -> Size(1280, 720); else -> Size(1920, 1080) }
                             c.videoSizes.filter { it.width <= want.width && it.height <= want.height && abs(it.width.toFloat() / it.height - 16f / 9) < .03f }.maxByOrNull { it.width * it.height } ?: Size(1280, 720)
                         }
-                        val fps = hs?.second ?: if (video60 && mode != CamMode.HYPERLAPSE) 60 else 30
+                        val fps = hs?.second ?: quick120?.second ?: if (mode == CamMode.HYPERLAPSE || mode == CamMode.SINGLETAKE) 30 else x.vfps.coerceAtMost(60)
                         val out = (if (capture == "video" && captureOut != null) runCatching { ctx.contentResolver.openFileDescriptor(captureOut, "rw") }.getOrNull()
                             ?.let { pfd -> CameraStore.VideoOut(pfd.fileDescriptor, null, captureOut) { runCatching { pfd.close() } } } else null)
                             ?: CameraStore.video(ctx, mode.name) ?: return@launch
                         val captureFps = when (mode) { CamMode.HYPERLAPSE -> 30.0 / hyperSpeed; CamMode.SLOWMO, CamMode.SUPERSLOW -> fps.toDouble(); else -> null }
-                        val br = when { size.width >= 3840 -> 56_000_000; mode == CamMode.PROVIDEO -> 32_000_000; else -> (size.width * size.height * fps / 4).coerceAtMost(24_000_000) }
+                        val br = when { size.width >= 7680 -> 100_000_000; size.width >= 3840 -> 56_000_000; mode == CamMode.PROVIDEO -> 32_000_000; else -> (size.width * size.height * fps / 4).coerceAtMost(24_000_000) }.let { if (x.highBit) it * 2 else it }
                         if (shutterSound) runCatching { sound.play(MediaActionSound.START_VIDEO_RECORDING) }
-                        running = true; recStart = System.currentTimeMillis()
-                        engine.startVideo(c, t, size, fps, out, granted(Manifest.permission.RECORD_AUDIO), captureFps, br, if (mode == CamMode.SINGLETAKE) size else null)
+                        running = true; recStart = System.currentTimeMillis(); paused = 0L; pausedSum = 0L; val snapSize = c.jpegSizes.firstOrNull { it.width <= 1920 && abs(it.width.toFloat() / it.height - 16f / 9) < .03f }
+                        engine.startVideo(c, t, size, fps, out, granted(Manifest.permission.RECORD_AUDIO), captureFps, br, if (mode == CamMode.SINGLETAKE) size else snapSize, deviceDeg)
                         engine.set(manual)
                         val snaps = ArrayList<ByteArray>()
                         while (running) {
@@ -580,7 +656,11 @@ private fun CameraHubBody(back: () -> Unit) {
                                 if (System.currentTimeMillis() - recStart > 10_000) running = false
                             }
                         }
+                        paused = 0L
                         val saved = engine.stopVideo()
+                        // the first frame of the video goes into the gallery circle
+                        if (saved && capture == null) { lastUri = out.uri; camSaves.launch(Dispatchers.IO) { runCatching { android.media.MediaMetadataRetriever().run { setDataSource(ctx, out.uri); getFrameAtTime(0).also { release() } } }.getOrNull()
+                            ?.let { f -> lastThumb = Bitmap.createScaledBitmap(f, 160, (160f * f.height / f.width).toInt().coerceAtLeast(1), true) } } }
                         if (capture == "video") { act?.setResult(if (saved) android.app.Activity.RESULT_OK else android.app.Activity.RESULT_CANCELED,
                             Intent().setData(out.uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); act?.finish(); return@launch }
                         if (shutterSound) runCatching { sound.play(MediaActionSound.STOP_VIDEO_RECORDING) }
@@ -599,6 +679,16 @@ private fun CameraHubBody(back: () -> Unit) {
         }
     }
 
+    // a picture while the video goes on
+    fun snap() { scope.launch { engine.shoot(deviceDeg, still = false)?.let { j -> click(); withContext(Dispatchers.IO) { CameraStore.jpegBytes(ctx, j, "SNAP")?.let { lastUri = it }; lastThumb = Merge.decode(j, 120_000) } } } }
+    // the shutter held: a quick video, for as long as the finger stays
+    var quickVideo by remember { mutableStateOf(false) }
+    fun holdStart() { if (running || busy != null || mode != CamMode.PHOTO) return; quickVideo = true; mode = CamMode.VIDEO; shutter() }
+    fun holdEnd() { if (!quickVideo) return; scope.launch { var n = 0; while (!running && n++ < 40) delay(50); while (System.currentTimeMillis() - recStart < 1200) delay(50); running = false; n = 0; while (busy != null && n++ < 60) delay(50); delay(250); quickVideo = false; mode = CamMode.PHOTO } }
+    // by voice
+    val voice = remember { CamVoice(ctx, { if (!running) shutter() }, { if (!running) { scope.launch { if (!mode.video) { mode = CamMode.VIDEO; delay(300) }; shutter() } } }) }
+    DisposableEffect(x.voice, running, sheet, dual) { if (x.voice && !running && sheet == null && !dual && granted(Manifest.permission.RECORD_AUDIO)) voice.start() else voice.stop(); onDispose { voice.stop() } }
+
     // the modes of the strip (Pro, Photo, Video); a swipe on the preview moves one step, from a More mode it comes back to Photo
     // the bar's modes are the person's own list (held on a More mode to add it, held on a tab to take it off); Pro, Photo and Video at first
     var stripIds by remember { mutableStateOf(prefs.getString("strip", null)?.split(',')?.mapNotNull { id -> CamMode.values().firstOrNull { it.name == id } }?.takeIf { it.isNotEmpty() } ?: CamMode.strip) }
@@ -607,9 +697,9 @@ private fun CameraHubBody(back: () -> Unit) {
     fun stepMode(dir: Int) {
         if (running || capture != null || busy != null) return
         val order = stripModes(); val at = order.indexOf(mode)
-        if (at < 0) { mode = CamMode.PHOTO; doubleFirst = null; return }
+        if (at < 0) { go(CamMode.PHOTO); return }
         val i = at + dir
-        if (i in order.indices) { mode = order[i]; doubleFirst = null }
+        if (i in order.indices) go(order[i])
     }
     fun volumeKey(up: Boolean) {
         when (volKey) {
@@ -623,10 +713,13 @@ private fun CameraHubBody(back: () -> Unit) {
     BackHandler {
         when {
             sheet != null -> sheet = null
+            bar -> bar = false
+            dualRec -> {}
             quick -> quick = false
             running -> running = false
             doubleFirst != null -> doubleFirst = null
-            mode != CamMode.PHOTO -> mode = CamMode.PHOTO
+            locked -> { locked = false; focusAt = null; manual = manual.copy(lockAe = false); engine.follow(null) }
+            mode != CamMode.PHOTO -> go(CamMode.PHOTO)
             else -> back()
         }
     }
@@ -647,18 +740,28 @@ private fun CameraHubBody(back: () -> Unit) {
                         // one finger: a tap focuses there, a sideways swipe changes the mode; two fingers zoom
                         awaitEachGesture {
                             val down = awaitFirstDown(requireUnconsumed = false)
-                            var dx = 0f; var dy = 0f; var multi = false; var swiped = false
+                            var dx = 0f; var dy = 0f; var multi = false; var swiped = false; var long = false; val t0 = System.currentTimeMillis()
                             val slop = viewConfiguration.touchSlop
                             val swipeAt = 64.dp.toPx()
                             while (true) {
-                                val ev = awaitPointerEvent()
+                                // held still: the focus and the light stay as they are here
+                                val ev = if (!long && !multi && !swiped && abs(dx) < slop && abs(dy) < slop) withTimeoutOrNull((550 - (System.currentTimeMillis() - t0)).coerceAtLeast(1)) { awaitPointerEvent() } else awaitPointerEvent()
+                                if (ev == null) {
+                                    long = true; focusAt = down.position; locked = true
+                                    val n = camSpot(down.position, size, if (full) aspect else 0f)
+                                    if (cam?.front == true) engine.focusAt(1 - n.y, 1 - n.x) else engine.focusAt(n.y, 1 - n.x)
+                                    scope.launch { delay(700); if (locked) manual = manual.copy(lockAe = true) }
+                                    continue
+                                }
                                 val pressed = ev.changes.filter { it.pressed }
                                 if (pressed.isEmpty()) {
-                                    if (!multi && !swiped && abs(dx) < slop && abs(dy) < slop) {
+                                    if (bar) bar = false
+                                    else if (!multi && !swiped && !long && abs(dx) < slop && abs(dy) < slop) {
                                         val p = down.position
-                                        focusAt = p
-                                        val x = p.x / size.width; val y = p.y / size.height
-                                        if (cam?.front == true) engine.focusAt(1 - y, 1 - x) else engine.focusAt(y, 1 - x)
+                                        focusAt = p; locked = false; if (manual.ev != 0 && !mode.pro || manual.lockAe) manual = manual.copy(ev = if (mode.pro) manual.ev else 0, lockAe = false)
+                                        val n = camSpot(p, size, if (full) aspect else 0f)
+                                        if (x.track) sight.tracker = CamTracker(n.x, n.y)
+                                        else if (cam?.front == true) engine.focusAt(1 - n.y, 1 - n.x) else engine.focusAt(n.y, 1 - n.x)
                                     }
                                     break
                                 }
@@ -670,6 +773,8 @@ private fun CameraHubBody(back: () -> Unit) {
                                 } else if (!multi) {
                                     val ch = pressed.first(); val d = ch.positionChange(); dx += d.x; dy += d.y
                                     if (!swiped && abs(dx) > swipeAt && abs(dx) > abs(dy) * 1.5f) { swiped = true; stepMode(if (dx < 0) 1 else -1) }
+                                    // up or down changes between the back and the front camera
+                                    if (!swiped && x.swipeFlip && !running && abs(dy) > swipeAt * 1.4f && abs(dy) > abs(dx) * 1.5f) { swiped = true; turnOver() }
                                     if (swiped) ch.consume()
                                 }
                             }
@@ -683,12 +788,17 @@ private fun CameraHubBody(back: () -> Unit) {
                             override fun onSurfaceTextureAvailable(s: SurfaceTexture, w: Int, h: Int) { tex = s }
                             override fun onSurfaceTextureSizeChanged(s: SurfaceTexture, w: Int, h: Int) {}
                             override fun onSurfaceTextureDestroyed(s: SurfaceTexture): Boolean { tex = null; engine.close(); return true }
-                            override fun onSurfaceTextureUpdated(s: SurfaceTexture) {}
+                            override fun onSurfaceTextureUpdated(s: SurfaceTexture) { if (liveSince == 0L) liveSince = System.currentTimeMillis() }
                         }
                     } }, if (full) Modifier.requiredSize(cw, cw * aspect) else Modifier.fillMaxSize(), update = { tv ->
-                        val m = if (mode == CamMode.FOOD) CamFilters.food else CamFilters.all[filter].m
+                        val m = if (mode == CamMode.FOOD) CamFilters.food else look()
                         tv.setLayerType(android.view.View.LAYER_TYPE_HARDWARE, m?.let { Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(it) } })
                     })
+                    // what lies over the picture itself, in its own measure
+                    Box(if (full) Modifier.requiredSize(cw, cw * aspect) else Modifier.fillMaxSize()) {
+                        wave?.second?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = androidx.compose.ui.graphics.FilterQuality.None) }
+                        CamPage(sight.page); CamMarks(sight)
+                    }
                     }
                     // dual exposure: the first picture over the preview
                     doubleFirst?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize().alpha(doubleMix * .8f), contentScale = ContentScale.Crop) }
@@ -707,10 +817,11 @@ private fun CameraHubBody(back: () -> Unit) {
                             val a = Math.toRadians(tilt.toDouble())
                             drawLine(if (ok) Yellow else Color.White, Offset(cx - r * kotlin.math.cos(a).toFloat(), cy - r * kotlin.math.sin(a).toFloat()), Offset(cx + r * kotlin.math.cos(a).toFloat(), cy + r * kotlin.math.sin(a).toFloat()), 2.5f)
                         }
-                        focusAt?.let { drawCircle(Yellow, 60f, it, style = Stroke(3f)) }
                         if (mode == CamMode.FOOD) drawCircle(Color.White.copy(alpha = .6f), size.minDimension * .3f, center, style = Stroke(2f))
                     }
-                    LaunchedEffect(focusAt) { if (focusAt != null) { delay(1200); focusAt = null } }
+                    focusAt?.takeIf { sight.tracker == null }?.let { f -> CamFocus(f, locked, manual.ev, cam?.evRange?.lower ?: -8, cam?.evRange?.upper ?: 8) { manual = manual.copy(ev = it, lockAe = false) } }
+                    LaunchedEffect(focusAt, locked, manual.ev) { if (focusAt != null && !locked) { delay(3000); focusAt = null } }
+                    wave?.first?.let { Image(it.asImageBitmap(), null, Modifier.align(Alignment.TopStart).padding(start = 10.dp, top = 66.dp).size(150.dp, 80.dp), contentScale = ContentScale.FillBounds) }
                     hist?.let { hg ->
                         Canvas(Modifier.align(Alignment.TopStart).padding(10.dp).size(110.dp, 50.dp).background(Color(0x66000000))) {
                             val m = (hg.maxOrNull() ?: 1).coerceAtLeast(1); val bw = size.width / hg.size
@@ -718,12 +829,14 @@ private fun CameraHubBody(back: () -> Unit) {
                         }
                     }
                     if (flashScreen) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)))
-                    if (countdown > 0) Text("$countdown", color = Color.White, fontSize = 96.sp, fontWeight = FontWeight.Light, modifier = Modifier.align(Alignment.Center))
-                    (busy ?: note)?.let { Text(it, color = Color.White, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 14.dp, vertical = 6.dp)) }
+                    CamCount(countdown, turn, Modifier.align(Alignment.Center))
+                    CamFreeze(freeze, flipping, liveSince > 0L) { freeze = null; flipping = false }
+                    (busy ?: note)?.let { Text(it, color = Color.White, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = if (full) 90.dp else 12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 14.dp, vertical = 6.dp)) }
                     if (running && mode.video) {
-                        val s by androidx.compose.runtime.produceState(0L, recStart) { while (true) { value = (System.currentTimeMillis() - recStart) / 1000; delay(500) } }
-                        Text("● ${s / 60}:${"%02d".format(s % 60)}", color = Color(0xFFFF3B30), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.align(Alignment.TopCenter).padding(top = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 12.dp, vertical = 4.dp))
+                        val s by androidx.compose.runtime.produceState(0L, recStart, paused) { while (true) { value = ((if (paused > 0) paused else System.currentTimeMillis()) - recStart - pausedSum) / 1000; delay(500) } }
+                        Text((if (paused > 0) "❚❚ " else "● ") + "${s / 60}:${"%02d".format(s % 60)}", color = Color(0xFFFF3B30), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.align(Alignment.TopCenter).padding(top = if (full) 48.dp else 12.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xAA000000)).padding(horizontal = 12.dp, vertical = 4.dp))
+                        if (x.meterSound && mode != CamMode.HYPERLAPSE && mode != CamMode.SLOWMO && mode != CamMode.SUPERSLOW) CamLoud({ engine.loudness() }, Modifier.align(Alignment.TopEnd).padding(top = if (full) 84.dp else 48.dp, end = 12.dp))
                     }
                 }
     }
@@ -736,74 +849,70 @@ private fun CameraHubBody(back: () -> Unit) {
         if (ne.action == android.view.KeyEvent.ACTION_DOWN && (ne.repeatCount == 0 || volKey == 1)) volumeKey(code == android.view.KeyEvent.KEYCODE_VOLUME_UP)
         true
     }) {
-        if (full) previewUi(Modifier.fillMaxSize())
+        if (full && !dual) previewUi(Modifier.fillMaxSize())
+        CamWatch(x, sight, engine, { texView[0] }, mode, cam?.front == true, sheet == null && !running && busy == null && !dual && !bursting, running, { if (countdown == 0) { if (timer == 0) timer = 3; shutter() } })
         Column(Modifier.fillMaxSize()) {
-            // top: the quick-settings icons (flash, timer, shape, size, motion photo, settings), like Samsung's
-            Row(Modifier.fillMaxWidth().then(if (full) Modifier.background(Color(0x55000000)) else Modifier).statusBarsPadding().height(52.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Box(Modifier.size(44.dp).clickable { sheet = "settings" }, contentAlignment = Alignment.Center) { PIcon("settings", Color.White, 22.dp) }
-                if (cam?.flash == true || cam?.front == true) Box(Modifier.size(44.dp).clickable { flash = if (cam?.front == true) (flash.coerceAtMost(2) + 1) % 3 else (flash + 1) % 4; saveSettings() }, contentAlignment = Alignment.Center) {
-                    PIcon("flash", if (flash == 0) Color.White.copy(alpha = .6f) else Yellow, 22.dp)
-                    if (flash == 1) Text("A", color = Yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp))
-                }
-                Box(Modifier.size(44.dp).clickable { timer = when (timer) { 0 -> 3; 3 -> 10; else -> 0 } }, contentAlignment = Alignment.Center) {
-                    PIcon("timer", if (timer > 0) Yellow else Color.White, 22.dp)
-                    if (timer > 0) Text("$timer", color = Yellow, fontSize = 9.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp))
-                }
-                if (!mode.video) Text(if (ratio == "Full") tr("Full", "Tam") else ratio, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { ratio = when (ratio) { "Full" -> "3:4"; "3:4" -> "1:1"; else -> "Full" }; saveSettings() }.padding(8.dp))
-                if (!mode.video) Text(mpLabel(cam), color = if (highRes) Yellow else Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.clickable { highRes = !highRes; saveSettings() }.padding(8.dp))
-                Box(Modifier.size(44.dp).clickable { sheet = "filters" }, contentAlignment = Alignment.Center) { PIcon("palette", if (filter != 0) Yellow else Color.White, 22.dp) }
-                if (mode == CamMode.PHOTO || mode == CamMode.PRO) Box(Modifier.size(44.dp).clickable { motionOn = !motionOn; saveSettings() }, contentAlignment = Alignment.Center) {
-                    PIcon("play", if (motionOn) Yellow else Color.White.copy(alpha = .6f), 22.dp)
-                }
+            // top: small signs of what is on, nothing to press (Samsung's order: the settings themselves open from the bottom)
+            Row(Modifier.fillMaxWidth().then(if (full && !dual) Modifier.background(Color(0x33000000)) else Modifier).statusBarsPadding().height(40.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                @Composable fun sign(k: String, on: Boolean = true) = CamIcon(k, if (on) Yellow else Color.White, 18.dp, Modifier.graphicsLayer { rotationZ = turn })
+                if (flash > 0) sign(if (flash == 1) "flashauto" else "flash"); if (timer > 0) sign("timer"); if (motionOn && mode == CamMode.PHOTO) sign("motion"); if (filter != 0) sign("filters"); if (x.beauty.on) sign("face")
+                if (x.voice) sign("mic"); if (x.track) sign("track"); if (locked) sign("lock"); if (x.steady && mode.video) sign("steady"); if (x.framing && mode == CamMode.VIDEO) sign("frame")
+                Spacer(Modifier.weight(1f))
+                if (mode.video && !dual) Text(listOf("FHD", "UHD", "8K", "HD")[x.vres.coerceIn(0, 3)] + " · " + x.vfps + if (x.hdr && cam?.hlg == true) " · HDR" else "", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             }
 
+            if (dual) Box(Modifier.fillMaxWidth().weight(1f)) { CamDual(x, cams, deviceDeg, mirror, hevc, granted(Manifest.permission.RECORD_AUDIO), shutterSound, { u, b -> lastUri = u ?: lastUri; if (b != null) lastThumb = b }) { dualRec = it } }
             // the preview: the whole screen behind the controls in Full, else a box of the chosen shape
-            if (full) Spacer(Modifier.weight(1f)) else Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            else if (full) Spacer(Modifier.weight(1f)) else Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
                 previewUi(Modifier.fillMaxWidth().aspectRatio(if (ratio == "1:1" && !mode.video) 1f else 1f / aspect))
+            }
+
+            // what the camera noticed: a code to open, a page to scan, the dark
+            if (!dual) Box(Modifier.fillMaxWidth().padding(bottom = 6.dp), contentAlignment = Alignment.Center) {
+                val c = sight.code; var last by remember { mutableStateOf<CamCode?>(null) }; if (c != null) last = c
+                CamPill(c != null && !running, last?.icon ?: "globe", last?.label.orEmpty(), close = { sight.shut = c?.raw.orEmpty(); sight.code = null }) { last?.open?.invoke(ctx) }
+                CamPill(c == null && sight.page != null && !running && busy == null, "doc", tr("Scan", "Tara")) { scanPage() }
+                CamPill(c == null && sight.page == null && sight.dark && x.smart && mode == CamMode.PHOTO && !running && busy == null, "moon", tr("Night", "Gece")) { go(CamMode.NIGHT) }
             }
 
             // Pro: ISO, speed, EV, focus, white balance
             if (mode == CamMode.PRO || mode == CamMode.PROVIDEO || mode == CamMode.RAW) cam?.let { c -> ProPanel(c, manual, proParam, { proParam = it }) { manual = it } }
 
             // mode options
-            ModeOptions(mode, nightFrames, { nightFrames = it }, rawFrames, { rawFrames = it }, astroMin, { astroMin = it; prefs.edit().putInt("astro_min", it).apply() },
+            if (!running) ModeOptions(mode, nightFrames, { nightFrames = it }, rawFrames, { rawFrames = it }, astroMin, { astroMin = it; prefs.edit().putInt("astro_min", it).apply() },
                 starMin, { starMin = it; prefs.edit().putInt("star_min", it).apply() }, trailsSec, { trailsSec = it },
                 hyperSpeed, { hyperSpeed = it }, doubleMix, { doubleMix = it }, cam,
                 portraitFx, { portraitFx = it; prefs.edit().putInt("portrait_fx", it).apply() }, portraitLevel, { portraitLevel = it; prefs.edit().putInt("portrait_level", it).apply() })
 
-            // zoom stops (0.6×, 1×, 3×, 10× on a Galaxy, by what the camera offers); between or past the stops, the nearest lower stop shows the real zoom
-            cam?.let { c ->
-                val stops = listOf(0.6f, 1f, 2f, 3f, 5f, 10f).filter { it >= c.zoom.lower - .05f && it <= c.zoom.upper + .05f }
-                if (stops.size > 1) Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.Center) {
-                    val z = manual.zoom
-                    val at = stops.indexOfLast { it <= z + .05f }.coerceAtLeast(0)
-                    fun fmt(v: Float) = String.format(java.util.Locale.US, "%.1f", v).removeSuffix(".0")
-                    Row(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(0x33FFFFFF)).padding(3.dp).animateContentSize()) {
-                        stops.forEachIndexed { i, s ->
-                            val on = i == at
-                            val label = if (on) (if (abs(z - s) < .05f) fmt(s) else fmt(z)) + "×" else fmt(s)
-                            Box(Modifier.height(38.dp).widthIn(min = 38.dp).clip(CircleShape).background(if (on) Color(0x66000000) else Color.Transparent)
-                                .clickable { zoomTo(s.coerceIn(c.zoom.lower, c.zoom.upper)) }.padding(horizontal = if (on) 6.dp else 0.dp), contentAlignment = Alignment.Center) {
-                                Text(label, color = if (on) Yellow else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                            }
-                        }
-                    }
+            // the lens stops, and at their right the quick settings, which open into one bar over them
+            if (!dual) Box(Modifier.fillMaxWidth().height(60.dp).padding(horizontal = 12.dp)) {
+                androidx.compose.animation.AnimatedVisibility(!bar, enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)), exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(100))) {
+                    cam?.let { c -> CamZoom(c.zoom.lower, c.zoom.upper, manual.zoom, turn, x.haptic, { zoomTo(it) }) { zoomJob?.cancel(); manual = manual.copy(zoom = it) } }
+                }
+                if (!running) CamBar(bar, { bar = it }, turn, Modifier.align(Alignment.CenterEnd)) {
+                    CamButton("gear", false, turn, size = 40.dp) { bar = false; sheet = "settings" }
+                    if (cam?.flash == true || cam?.front == true) CamButton(when (flash) { 0 -> "flashoff"; 1 -> "flashauto"; else -> "flash" }, flash != 0, turn, if (flash == 3) "T" else null, 40.dp) { flash = if (cam?.front == true) (flash.coerceAtMost(2) + 1) % 3 else (flash + 1) % 4; saveSettings() }
+                    if (!mode.video) CamButton("timer", timer > 0, turn, if (timer > 0) "$timer" else null, 40.dp) { timer = when (timer) { 0 -> 2; 2 -> 5; 5 -> 10; else -> 0 } }
+                    if (!mode.video) CamWord(if (ratio == "Full") tr("Full", "Tam") else ratio, false, turn) { hold(); ratio = when (ratio) { "Full" -> "9:16"; "9:16" -> "3:4"; "3:4" -> "1:1"; else -> "Full" }; saveSettings() }
+                    if (!mode.video) CamWord(mpLabel(cam), highRes, turn) { highRes = !highRes; saveSettings() }
+                    if (mode.video) CamWord(listOf("FHD", "UHD", "8K", "HD")[x.vres.coerceIn(0, 3)], false, turn) { x.vres = when (x.vres) { 3 -> 0; 0 -> 1; 1 -> if (cam?.videoSizes?.any { it.width >= 7680 } == true) 2 else 3; else -> 3 } }
+                    if (mode.video) CamWord("${x.vfps}", false, turn) { x.vfps = when (x.vfps) { 24 -> 30; 30 -> 60; 60 -> if (cam?.highSpeedFor(120)?.second == 120 && x.vres == 0) 120 else 24; else -> 24 } }
+                    if (mode.video && cam?.superSteady == true) CamButton("steady", x.steady, turn, size = 40.dp) { x.steady = !x.steady }
+                    if (mode == CamMode.VIDEO) CamButton("frame", x.framing, turn, size = 40.dp) { x.framing = !x.framing }
+                    if (mode == CamMode.PHOTO || mode == CamMode.PRO) CamButton("motion", motionOn, turn, size = 40.dp) { motionOn = !motionOn; saveSettings() }
+                    CamButton("filters", filter != 0 || !x.tune.plain, turn, size = 40.dp) { bar = false; sheet = "filters" }
+                    if (!mode.video) CamButton("face", x.beauty.on, turn, size = 40.dp) { bar = false; sheet = "beauty" }
+                    CamButton("track", x.track, turn, size = 40.dp) { x.track = !x.track; if (!x.track) { sight.tracker = null; sight.box = null; engine.follow(null) } }
                 }
             }
 
-            // the mode strip: Pro, Photo, Video, and More (the rest, in a popup); a More mode in use takes More's place, highlighted
-            if (capture == null) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                    stripModes().forEach { m -> ModeTab(m.label, mode == m, hold = { if (!running && stripIds.size > 1) { saveStrip(stripIds - m); if (mode == m) mode = stripIds.first() } }) { if (!running) { mode = m; doubleFirst = null } } }
-                    ModeTab(if (mode.more && mode !in stripIds) mode.label else tr("More", "Daha fazla"), mode.more && mode !in stripIds) { if (!running) sheet = "more" }
-                }
-            }
-
-            // gallery, shutter, switch
-            Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 28.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                if (secure || capture != null) Spacer(Modifier.size(54.dp)) else Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF222222)).border(1.5.dp, Color.White.copy(alpha = .5f), CircleShape).clickable {
+            // gallery, shutter, switch; while a video records: pause, stop, and a picture
+            if (!dual) Row(Modifier.fillMaxWidth().padding(horizontal = 34.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                if (running && mode.video) {
+                    if (Build.VERSION.SDK_INT >= 24 && mode != CamMode.SINGLETAKE) CamButton(if (paused > 0) "play" else "pause", false, turn, size = 54.dp, back = true) {
+                        if (paused > 0) { if (engine.resume()) { pausedSum += System.currentTimeMillis() - paused; paused = 0L } } else if (engine.pause()) paused = System.currentTimeMillis()
+                    } else Spacer(Modifier.size(54.dp))
+                } else if (secure || capture != null) Spacer(Modifier.size(54.dp)) else CamThumb(lastThumb, turn) {
                     // Pulse's own viewer on the camera folder (the camera roll: swipe to the earlier shots); a video or an unknown file goes to its app
                     lastUri?.let { u ->
                         val f = runCatching { ctx.contentResolver.query(u, arrayOf(android.provider.MediaStore.MediaColumns.DATA), null, null, null)?.use { cu -> if (cu.moveToFirst()) cu.getString(0) else null } }.getOrNull()
@@ -811,17 +920,19 @@ private fun CameraHubBody(back: () -> Unit) {
                         if (f != null && f.extension.lowercase() in com.umutk.pulse.IMG_EXTS) com.umutk.pulse.imgOpen(ctx, f)
                         else runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
-                }, contentAlignment = Alignment.Center) { lastThumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } ?: PIcon("image", Color.White, 22.dp) }
-                val rec = mode.video
-                Box(Modifier.size(78.dp).clip(CircleShape).border(4.dp, Color.White, CircleShape).padding(7.dp).clip(CircleShape)
-                    .background(if (rec) Color(0xFFFF3B30) else Color.White).clickable { shutter() }, contentAlignment = Alignment.Center) {
-                    if (running) Box(Modifier.size(24.dp).clip(RoundedCornerShape(4.dp)).background(if (rec) Color.White else Color(0xFFFF3B30)))
                 }
-                Box(Modifier.size(54.dp).clip(CircleShape).background(Color(0xFF222222)).clickable { if (!running) { zoomJob?.cancel(); front = !front; manual = manual.copy(zoom = 1f) } }, contentAlignment = Alignment.Center) {
-                    PIcon("rotate", Color.White, 24.dp)
-                }
+                CamShutter(mode.video, running, busy != null && !running, shots, capture == null && x.holdVideo && mode == CamMode.PHOTO && !running, x.haptic, act = ShutterDo({ if (bursting) bursting = false else shutter() }, { holdStart() }, { holdEnd() }, { burst() }, { bursting = false }))
+                if (running && mode.video) { if (engine.canSnap && mode != CamMode.SINGLETAKE) Box(Modifier.size(54.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White).clickable { snap() }) } else Spacer(Modifier.size(54.dp)) }
+                else CamFlip(turn) { turnOver() }
             }
+
+            // the modes run along the foot of the screen, the one in use in a soft pill; the rest are under More
+            if (capture == null) Row(Modifier.fillMaxWidth().alpha(if (running || dualRec) 0f else 1f).navigationBarsPadding().padding(top = 7.dp, bottom = 8.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                stripModes().forEach { m -> ModeTab(m.label, mode == m, hold = { if (!running && stripIds.size > 1) { saveStrip(stripIds - m); if (mode == m) go(stripIds.first()) } }) { if (!dualRec) go(m) } }
+                ModeTab(if (mode.more && mode !in stripIds) mode.label else tr("More", "Daha fazla"), mode.more && mode !in stripIds) { if (!running && !dualRec) sheet = "more" }
+            } else Spacer(Modifier.navigationBarsPadding().height(14.dp))
         }
+        if (x.floating && !dual && sheet == null) CamFloat(x, mode.video) { shutter() }
         // the selfie flash: the whole screen warm white
         if (screenLight) Box(Modifier.fillMaxSize().background(Color(0xFFFFF3E0)))
 
@@ -832,24 +943,60 @@ private fun CameraHubBody(back: () -> Unit) {
                 var defRev by remember { mutableIntStateOf(0) }
                 val isDef = remember(defRev) { com.umutk.pulse.extraIsDefault(ctx, "CameraLauncher") }
                 val sections = listOf(
-                    CamSection(tr("Pictures", "Fotoğraflar"), listOf(
+                    CamSection(tr("Pictures", "Fotoğraflar"), listOfNotNull(
                         CamSet.Toggle(tr("Motion photo", "Hareketli fotoğraf"), null, motionOn) { motionOn = it; saveSettings() },
                         CamSet.Choice(tr("Motion photo length", "Hareketli fotoğraf uzunluğu"), listOf(tr("Short (2.5 s)", "Kısa (2,5 sn)"), tr("Standard (4 s)", "Standart (4 sn)"), tr("Long (5.5 s)", "Uzun (5,5 sn)")), motionLen) { motionLen = it; saveSettings() },
                         CamSet.Choice(tr("Picture quality", "Fotoğraf kalitesi"), listOf(tr("Maximum", "En yüksek"), tr("High", "Yüksek"), tr("Standard", "Standart")), quality) { quality = it; saveSettings() },
                         CamSet.Toggle(tr("Save selfies as previewed", "Özçekimleri önizlendiği gibi kaydet"), null, mirror) { mirror = it; saveSettings() },
                         CamSet.Toggle(tr("Save RAW copies (Pro)", "RAW kopyaları kaydet (Pro)"), null, rawToo) { rawToo = it; saveSettings() },
                         CamSet.Toggle(tr("Enhance", "İyileştirme"), null, enhance) { enhance = it; saveSettings() },
-                        CamSet.Toggle(tr("Watermark", "Filigran"), null, watermark) { watermark = it; saveSettings() },
+                        if (Build.VERSION.SDK_INT >= 28) CamSet.Toggle(tr("High efficiency pictures", "Yüksek verimli fotoğraflar"), "HEIF", x.heif) { x.heif = it } else null,
+                        CamSet.Toggle(tr("Scene optimiser", "Sahne iyileştirici"), null, x.smart) { x.smart = it },
+                        CamSet.Toggle(tr("Composition guide", "Kompozisyon kılavuzu"), null, x.guide) { x.guide = it },
+                        CamSet.Toggle(tr("Scan QR codes", "QR kodlarını tara"), null, x.codes) { x.codes = it },
+                        CamSet.Toggle(tr("Scan documents", "Belgeleri tara"), null, x.docs) { x.docs = it },
+                        if (cam?.lensFix == true) CamSet.Toggle(tr("Lens distortion correction", "Lens bozulmasını düzelt"), null, x.lensFix) { x.lensFix = it } else null,
                     )),
-                    CamSection(tr("Videos", "Videolar"), listOf(
-                        CamSet.Choice(tr("Video size", "Video boyutu"), listOf("FHD 1080p", "UHD 4K"), if (video4k) 1 else 0) { video4k = it == 1; saveSettings() },
-                        CamSet.Choice(tr("Frame rate", "Kare hızı"), listOf("30 fps", "60 fps"), if (video60) 1 else 0) { video60 = it == 1; saveSettings() },
+                    CamSection(tr("Watermark", "Filigran"), listOfNotNull(
+                        CamSet.Toggle(tr("Watermark", "Filigran"), null, watermark) { watermark = it; saveSettings() },
+                        if (watermark) CamSet.Toggle(tr("Model name", "Model adı"), Build.MODEL, x.markModel) { x.markModel = it } else null,
+                        if (watermark) CamSet.Toggle(tr("Date and time", "Tarih ve saat"), null, x.markDate) { x.markDate = it } else null,
+                        if (watermark) CamSet.Action(tr("Text", "Yazı"), null, content = { CamText(x.markText) { x.markText = it } }) {} else null,
+                        if (watermark) CamSet.Choice(tr("Place", "Yer"), listOf(tr("Bottom left", "Sol alt"), tr("Bottom centre", "Alt orta"), tr("Bottom right", "Sağ alt"), tr("Top left", "Sol üst")), x.markPlace) { x.markPlace = it } else null,
+                    )),
+                    CamSection(tr("Shutter", "Deklanşör"), listOf(
+                        CamSet.Choice(tr("Swipe shutter down to", "Deklanşörü aşağı kaydırınca"), listOf(tr("Take burst shots", "Seri çekim yap"), tr("Create GIF", "GIF oluştur")), x.swipeShutter) { x.swipeShutter = it },
+                        CamSet.Toggle(tr("Hold shutter for a quick video", "Basılı tutunca hızlı video"), null, x.holdVideo) { x.holdVideo = it },
+                        CamSet.Toggle(tr("Floating shutter button", "Hareketli deklanşör düğmesi"), null, x.floating) { x.floating = it },
+                        CamSet.Toggle(tr("Voice commands", "Sesli komutlar"), tr("Smile · Cheese · Record video", "Gülümse · Çek · Video çek"), x.voice) { x.voice = it },
+                        CamSet.Toggle(tr("Show palm (selfie)", "Avuç göster (özçekim)"), null, x.palm) { x.palm = it },
+                        CamSet.Toggle(tr("Vibration feedback", "Titreşim"), null, x.haptic) { x.haptic = it },
+                    )),
+                    CamSection(tr("Videos", "Videolar"), listOfNotNull(
+                        CamSet.Choice(tr("Video size", "Video boyutu"), listOf("FHD 1080p", "UHD 4K", "8K", "HD 720p"), x.vres) { x.vres = it },
+                        CamSet.Choice(tr("Frame rate", "Kare hızı"), listOf("24 fps", "30 fps", "60 fps", "120 fps"), listOf(24, 30, 60, 120).indexOf(x.vfps).coerceAtLeast(0)) { x.vfps = listOf(24, 30, 60, 120)[it] },
+                        CamSet.Toggle(tr("Auto FPS", "Otomatik kare hızı"), null, x.autoFps) { x.autoFps = it },
+                        CamSet.Toggle(tr("High bitrate", "Yüksek bit hızı"), null, x.highBit) { x.highBit = it },
+                        if (cam?.hlg == true) CamSet.Toggle(tr("HDR video", "HDR video"), "HLG · 10 bit", x.hdr) { x.hdr = it } else null,
+                        if (cam?.superSteady == true) CamSet.Toggle(tr("Super steady", "Süper sabit"), null, x.steady) { x.steady = it } else null,
+                        CamSet.Toggle(tr("Auto framing", "Otomatik kadraj"), null, x.framing) { x.framing = it },
                         CamSet.Toggle(tr("High efficiency video", "Yüksek verimli video"), "HEVC", hevc) { hevc = it; saveSettings() },
                         CamSet.Toggle(tr("Video stabilisation", "Video sabitleme"), null, stabilise) { stabilise = it; saveSettings() },
+                        CamSet.Choice(tr("Microphone", "Mikrofon"), listOf(tr("All around", "Her yön"), tr("Front", "Ön"), tr("Rear", "Arka"), tr("USB or Bluetooth", "USB veya Bluetooth")), x.mic) { x.mic = it },
+                        if (Build.VERSION.SDK_INT >= 29) CamSet.Toggle(tr("Zoom-in mic", "Yakınlaşan mikrofon"), null, x.zoomMic) { x.zoomMic = it } else null,
+                        CamSet.Toggle(tr("Audio level", "Ses düzeyi"), null, x.meterSound) { x.meterSound = it },
                     )),
-                    CamSection(tr("General", "Genel"), listOf(
+                    CamSection(tr("Settings to keep", "Korunacak ayarlar"), listOf(
+                        CamSet.Toggle(tr("Camera mode", "Kamera modu"), null, keepMode) { keepMode = it; saveSettings() },
+                        CamSet.Toggle(tr("Filters", "Filtreler"), null, x.keepFilter) { x.keepFilter = it },
+                        CamSet.Toggle(tr("Front or back camera", "Ön veya arka kamera"), null, x.keepFront) { x.keepFront = it },
+                    )),
+                    CamSection(tr("General", "Genel"), listOfNotNull(
+                        CamSet.Toggle(tr("Tracking auto-focus", "Takipli otomatik odak"), null, x.track) { x.track = it; if (!it) { sight.tracker = null; sight.box = null; engine.follow(null) } },
+                        CamSet.Choice(tr("Metering", "Ölçüm"), listOf(tr("Centre-weighted", "Merkez ağırlıklı"), tr("Matrix", "Matris"), tr("Spot", "Nokta")), x.metering) { x.metering = it },
+                        CamSet.Toggle(tr("Swipe up or down to switch cameras", "Yukarı/aşağı kaydırarak kamera değiştir"), null, x.swipeFlip) { x.swipeFlip = it },
+                        if (CameraStore.hasCard(ctx)) CamSet.Choice(tr("Storage location", "Depolama yeri"), listOf(tr("Internal storage", "Dahili depolama"), tr("SD card", "SD kart")), if (x.card) 1 else 0) { x.card = it == 1 } else null,
                         CamSet.Choice(tr("Volume keys", "Ses tuşları"), listOf(tr("Take pictures or record videos", "Fotoğraf çek veya video kaydet"), tr("Zoom in or out", "Yakınlaştır veya uzaklaştır"), tr("Control system volume", "Sistem sesini ayarla")), volKey) { volKey = it; saveSettings() },
-                        CamSet.Toggle(tr("Keep last mode", "Son modu koru"), null, keepMode) { keepMode = it; saveSettings() },
                         CamSet.Toggle(tr("Grid lines", "Kılavuz çizgileri"), null, grid) { grid = it; saveSettings() },
                         CamSet.Toggle(tr("Level", "Su terazisi"), null, level) { level = it; saveSettings() },
                         CamSet.Toggle(tr("Location tags", "Konum etiketleri"), null, geotag) { on ->
@@ -863,6 +1010,7 @@ private fun CameraHubBody(back: () -> Unit) {
                     CamSection(tr("Pro", "Pro"), listOfNotNull(
                         CamSet.Toggle(tr("Focus peaking", "Odak vurgusu"), null, peaking) { peaking = it; saveSettings() },
                         CamSet.Toggle(tr("Histogram", "Histogram"), null, histo) { histo = it; saveSettings() },
+                        CamSet.Choice(tr("Exposure monitor", "Pozlama monitörü"), listOf(tr("Off", "Kapalı"), tr("Zebra", "Zebra"), tr("False colour", "Yanlış renk"), tr("Waveform", "Dalga biçimi")), x.aid) { x.aid = it },
                         if (FlowPack.supported) CamSet.Action(tr("AI alignment (Night)", "Yapay zeka hizalama (Gece)"), content = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                             val load = aiLoad
@@ -895,7 +1043,7 @@ private fun CameraHubBody(back: () -> Unit) {
                         },
                         CamSet.Action(tr("Reset settings", "Ayarları sıfırla"), null, accent = false) {
                             motionOn = true; motionLen = 1; quality = 0; mirror = true; rawToo = false; watermark = false
-                            video4k = false; video60 = false; hevc = false; stabilise = true
+                            x.reset(); filter = 0; hevc = false; stabilise = true
                             volKey = 0; keepMode = false; grid = true; level = true; geotag = false; shutterSound = true
                             peaking = true; histo = true
                             saveSettings()
@@ -910,7 +1058,7 @@ private fun CameraHubBody(back: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
                         row.forEach { m ->
                             val on = mode == m
-                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).combinedClickable(onLongClick = { saveStrip(if (m in stripIds) stripIds - m else stripIds + m) }) { mode = m; doubleFirst = null; sheet = null }.padding(vertical = 6.dp),
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).combinedClickable(onLongClick = { saveStrip(if (m in stripIds) stripIds - m else stripIds + m) }) { go(m); sheet = null }.padding(vertical = 6.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally) {
                                 Box(Modifier.size(52.dp).clip(CircleShape).background(if (on) Yellow else Color(0x33FFFFFF)).then(if (m in stripIds) Modifier.border(2.dp, Yellow, CircleShape) else Modifier), contentAlignment = Alignment.Center) {
                                     PIcon(m.icon, if (on) Color.Black else Color.White, 24.dp)
@@ -924,22 +1072,25 @@ private fun CameraHubBody(back: () -> Unit) {
                 }
             }
             "filters" -> Sheet({ sheet = null }) {
-                Text(tr("Filters", "Filtreler"), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 8.dp))
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CamFilters.all.forEachIndexed { i, f ->
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { filter = i }) {
-                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).border(2.dp, if (filter == i) Yellow else Color.Transparent, RoundedCornerShape(12.dp))) {
-                                lastThumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
-                                    colorFilter = f.m?.let { m -> androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix(m.array)) }) }
-                                    ?: Box(Modifier.fillMaxSize().background(Color(0xFF333333)))
-                            }
-                            Text(f.label, color = if (filter == i) Yellow else Color.White, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
-                        }
-                    }
-                }
+                val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { u -> if (u != null) scope.launch {
+                    // the colours of any picture become a filter
+                    val l = withContext(Dispatchers.IO) { runCatching { ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = 8 }) }?.let { MyFilters.add(ctx, it) } }.getOrNull() }
+                    if (l != null) { mine = l; filter = CamFilters.all.size + l.size - 1 }
+                } }
+                CamFilterSheet(filters, filter, mine.size, x.tune, lastThumb, { filter = it }, { x.tune = it }, { pick.launch("image/*") }) { k -> mine = MyFilters.remove(ctx, k); filter = 0 }
             }
+            "beauty" -> Sheet({ sheet = null }) { CamBeautySheet(x.beauty) { x.beauty = it } }
         }
     }
+}
+
+private val CamMode.pro get() = this == CamMode.PRO || this == CamMode.PROVIDEO || this == CamMode.RAW
+
+/** A point of the preview box as 0..1 of the picture; [aspect] above 0 when the picture is wider than the box and cut at its sides. */
+private fun camSpot(p: Offset, box: androidx.compose.ui.unit.IntSize, aspect: Float): Offset {
+    if (aspect <= 0f) return Offset(p.x / box.width, p.y / box.height)
+    val w = maxOf(box.width.toFloat(), box.height / aspect); val h = w * aspect
+    return Offset(((p.x + (w - box.width) / 2) / w).coerceIn(0f, 1f), ((p.y + (h - box.height) / 2) / h).coerceIn(0f, 1f))
 }
 
 @Composable
@@ -947,9 +1098,8 @@ private fun CameraHubBody(back: () -> Unit) {
 private fun ModeTab(label: String, on: Boolean, hold: (() -> Unit)? = null, click: () -> Unit) {
     // the chosen mode brightens and grows a little, smoothly
     val k by androidx.compose.animation.core.animateFloatAsState(if (on) 1f else 0f, androidx.compose.animation.core.tween(220), label = "mode")
-    Text(label.uppercase(), color = Color.White.copy(alpha = .55f + .45f * k), fontSize = 14.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium,
-        modifier = Modifier.graphicsLayer { scaleX = 1f + .08f * k; scaleY = 1f + .08f * k }
-            .combinedClickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onLongClick = hold) { click() }.padding(horizontal = 12.dp, vertical = 6.dp))
+    Text(label, color = Color.White.copy(alpha = .7f + .3f * k), fontSize = 13.sp, fontWeight = if (on) FontWeight.Bold else FontWeight.Medium, maxLines = 1,
+        modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = .2f * k)).combinedClickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onLongClick = hold) { click() }.padding(horizontal = 14.dp, vertical = 7.dp))
 }
 
 @Composable
@@ -1012,9 +1162,9 @@ private fun ProPanel(c: CamInfo, m: Manual, param: String, setParam: (String) ->
     Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             listOf("iso" to ("ISO" to (m.iso?.toString() ?: "A")), "speed" to (tr("Speed", "Hız") to (m.exposureNs?.let { shutterText(it) } ?: "A")),
-                "ev" to ("EV" to "%+.1f".format(m.ev / 2f)), "focus" to (tr("Focus", "Odak") to (m.focus?.let { if (it == 0f) "∞" else "%.0f".format(it * 100) } ?: "AF")),
+                "ev" to ("EV" to "%+.1f".format(m.ev * c.evStep)), "focus" to (tr("Focus", "Odak") to (m.focus?.let { if (it == 0f) "∞" else "%.0f".format(it * 100) } ?: "AF")),
                 "wb" to ("WB" to when (m.awb) { CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT -> "☀"; CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT -> "☁"
-                    CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT -> "💡"; CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT -> "▤"; CaptureRequest.CONTROL_AWB_MODE_SHADE -> "⛱"; else -> "A" })
+                    CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT -> "💡"; CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT -> "▤"; CaptureRequest.CONTROL_AWB_MODE_SHADE -> "⛱"; else -> m.kelvin?.let { "${it}K" } ?: "A" })
             ).forEach { (id, p) ->
                 Column(Modifier.clickable { setParam(id) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(p.first, color = if (param == id) Yellow else Color.White.copy(alpha = .7f), fontSize = 11.sp)
@@ -1023,8 +1173,11 @@ private fun ProPanel(c: CamInfo, m: Manual, param: String, setParam: (String) ->
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
+            // the ready-made lights beside the temperature
+            if (param == "wb") Text("☀", color = Color.White, fontSize = 16.sp, modifier = Modifier.clickable { val l = listOf(CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT, CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT, CaptureRequest.CONTROL_AWB_MODE_SHADE, CaptureRequest.CONTROL_AWB_MODE_INCANDESCENT, CaptureRequest.CONTROL_AWB_MODE_FLUORESCENT)
+                set(m.copy(kelvin = null, awb = l[(l.indexOf(m.awb) + 1) % l.size])) }.padding(6.dp))
             Text("A", color = Yellow, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable {
-                set(when (param) { "iso" -> m.copy(iso = null); "speed" -> m.copy(exposureNs = null); "ev" -> m.copy(ev = 0); "focus" -> m.copy(focus = null); else -> m.copy(awb = CaptureRequest.CONTROL_AWB_MODE_AUTO) })
+                set(when (param) { "iso" -> m.copy(iso = null); "speed" -> m.copy(exposureNs = null); "ev" -> m.copy(ev = 0); "focus" -> m.copy(focus = null); else -> m.copy(awb = CaptureRequest.CONTROL_AWB_MODE_AUTO, kelvin = null) })
             }.padding(10.dp))
             Box(Modifier.weight(1f)) {
                 when (param) {
@@ -1032,8 +1185,9 @@ private fun ProPanel(c: CamInfo, m: Manual, param: String, setParam: (String) ->
                         PSlider(((ln((m.iso ?: 100).toFloat()) - lo) / (hi - lo)).coerceIn(0f, 1f), { v -> set(m.copy(iso = exp(lo + v * (hi - lo)).roundToInt())) }, 0f..1f) {} }
                     "speed" -> { val lo = ln(c.exposure.lower.toFloat()); val hi = ln(minOf(c.exposure.upper, 30_000_000_000L).toFloat())
                         PSlider(((ln((m.exposureNs ?: 10_000_000L).toFloat()) - lo) / (hi - lo)).coerceIn(0f, 1f), { v -> set(m.copy(exposureNs = exp(lo + v * (hi - lo)).toLong())) }, 0f..1f) {} }
-                    "ev" -> PSlider(m.ev.toFloat(), { v -> set(m.copy(ev = v.roundToInt())) }, -8f..8f) {}
+                    "ev" -> PSlider(m.ev.toFloat(), { v -> set(m.copy(ev = v.roundToInt())) }, c.evRange.lower.toFloat()..c.evRange.upper.toFloat().coerceAtLeast(c.evRange.lower + 1f)) {}
                     "focus" -> PSlider(m.focus ?: 0f, { v -> set(m.copy(focus = v)) }, 0f..1f) {}
+                    "wb" -> PSlider((m.kelvin ?: 5500).toFloat(), { v -> set(m.copy(kelvin = (v / 100).roundToInt() * 100)) }, 2300f..10000f) {}
                     else -> Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(CaptureRequest.CONTROL_AWB_MODE_AUTO to "Auto", CaptureRequest.CONTROL_AWB_MODE_DAYLIGHT to tr("Daylight", "Gün ışığı"),
                             CaptureRequest.CONTROL_AWB_MODE_CLOUDY_DAYLIGHT to tr("Cloudy", "Bulutlu"), CaptureRequest.CONTROL_AWB_MODE_SHADE to tr("Shade", "Gölge"),
