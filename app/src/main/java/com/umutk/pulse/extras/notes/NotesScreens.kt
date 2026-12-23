@@ -183,9 +183,10 @@ fun HomeView(
     Column(Modifier.fillMaxSize().padding(horizontal = pageGutter)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             if (selected.isEmpty()) {
-                // the list's icons: folders at the left, then the settings and the new note at the right
+                // Samsung Notes: the folders at the left, then grid/list, search, saved and settings
                 NIcon("menu", fg, tr("Folders", "Klasörler")) { drawer = true }
                 Spacer(Modifier.weight(1f))
+                NIcon(if (grid) "list" else "grid", fg, tr("View", "Görünüm")) { NotesPrefs.setView(ctx, if (grid) "list" else "grid"); onChanged() }
                 NIcon("search", fg, tr("Search", "Ara")) { searchOpen = !searchOpen }
                 NIcon("bookmark", fg, tr("Saved", "Kaydedilenler")) { onOpenSaved() }
                 NIcon("settings", fg, tr("Settings", "Ayarlar")) { onOpenSettings() }
@@ -201,7 +202,14 @@ fun HomeView(
                 NIcon("delete", fg, tr("Move to trash", "Çöpe taşı")) { onTrash() }
             }
         }
-        if (searchOpen || query.isNotBlank()) PField(query, onQuery, tr("Search", "Ara"), Modifier.fillMaxWidth())
+        // Samsung Notes' header: the name big at the left, the count under it
+        if (query.isBlank() && tag == null && folder == null && selected.isEmpty())
+            Column(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp)) {
+                Text(tr("Notes", "Notlar"), color = fg, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                Text(tr("${unlocked.size} notes", "${unlocked.size} not"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(top = 2.dp))
+            }
+        // the search field, a rounded pill like Samsung's
+        if (searchOpen || query.isNotBlank()) PField(query, onQuery, tr("Search notes", "Notlarda ara"), Modifier.fillMaxWidth().padding(top = 8.dp))
         if (newFolder) NInput(tr("New folder", "Yeni klasör"), tr("Folder path, e.g. School/Math", "Klasör yolu, ör. Okul/Matematik"), "", folders, { path ->
             NotesPrefs.addFolder(ctx, path); newFolder = false; onChanged()
         }, { newFolder = false })
@@ -234,13 +242,8 @@ fun HomeView(
                 .forEach { path -> PChip(false, path.substringAfterLast('/')) { onFolder(path) } }
             tags.forEach { t -> PChip(tag == t, "#$t") { onTag(t) } }
         }
-        if (sorted.isEmpty()) Text(tr("No notes", "Not yok"), color = sub, fontSize = 14.sp, modifier = Modifier.padding(8.dp))
-        // the start page, as the Samsung notes: a large title and the number of notes above the list
-        if (query.isBlank() && tag == null && folder == null) {
-            Column(Modifier.fillMaxWidth().padding(top = 28.dp, bottom = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(tr("All notes", "Tüm notlar"), color = fg, fontSize = 34.sp, fontWeight = FontWeight.Bold)
-                Text(tr("${unlocked.size} notes", "${unlocked.size} not"), color = sub, fontSize = 16.sp, modifier = Modifier.padding(top = 4.dp))
-            }
+        if (sorted.isEmpty()) Column(Modifier.fillMaxWidth().padding(top = 70.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            PIcon("notes", sub.copy(alpha = .5f), 56.dp); Text(if (query.isBlank()) tr("No notes yet", "Henüz not yok") else tr("No notes found", "Not bulunamadı"), color = sub, fontSize = 15.sp, modifier = Modifier.padding(top = 12.dp))
         }
         LazyVerticalGrid(
             // as many columns as the screen takes: two notes across on a phone, more on a tablet (the list gets wider rows there too)
@@ -306,16 +309,18 @@ private fun NoteCard(n: Note, query: String, grid: Boolean, showDates: Boolean, 
     // a coloured note tints its card; the pen drawing of the note shows small on the card, as in the Samsung notes
     val bg = when {
         selected -> T.accent.copy(alpha = .22f)
-        grid && n.color != 0 -> Color(n.color).copy(alpha = .2f).compositeOver(T.panel)
-        grid -> T.panel
+        grid && n.color != 0 -> Color(n.color).copy(alpha = .28f).compositeOver(if (NotesBg.black) Color(0xFF141414) else T.panel)
+        grid -> if (NotesBg.black) Color(0xFF141414) else T.panel
         else -> Color.Transparent
     }
     val strokes = remember(n.ink) { if (hidden || n.ink.isBlank()) emptyList() else NotesInk.decode(n.ink) }
     val inkBox = remember(strokes) { NotesInk.bounds(strokes) }
     Row(
         Modifier.fillMaxWidth()
-            .then(if (grid) Modifier.clip(RoundedCornerShape(22.dp)) else Modifier)
+            .then(if (grid) Modifier.clip(RoundedCornerShape(18.dp)) else Modifier)
             .background(bg)
+            .then(if (grid && n.color == 0 && !selected) Modifier.border(1.dp, T.line.copy(alpha = .6f), RoundedCornerShape(18.dp)) else Modifier)
+            .then(if (grid) Modifier.heightIn(min = 96.dp) else Modifier)
             .pointerInput(n, selected) { detectTapGestures(onTap = { onTap() }, onLongPress = { onLong() }) }
             // a swipe to the left of more than 160 px moves the note to the trash
             .pointerInput(n.id) {

@@ -287,11 +287,11 @@ fun NoteEditor(
     Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
         // the note's own actions: four icons up here; the rest is in the "+" row below, each with its name
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            MIcon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back", "Geri"), fg) { onBack() }
+            NIcon("back", fg, tr("Back", "Geri")) { onBack() }
             Box(Modifier.weight(1f))
             NIcon("pin", if (note.pinned) T.accent else fg, tr("Pin", "Sabitle")) { onEdit { it.copy(pinned = !it.pinned) } }
-            MIcon(Icons.Outlined.Share, tr("Share", "Paylaş"), fg) { shareNote(ctx, text) }
-            MIcon(if (more) Icons.Outlined.Close else Icons.Outlined.Add, tr("More", "Diğer"), if (more) T.accent else fg) { more = !more }
+            NIcon("share", fg, tr("Share", "Paylaş")) { shareNote(ctx, text) }
+            NIcon(if (more) "close" else "add", if (more) T.accent else fg, tr("More", "Diğer")) { more = !more }
         }
         // the tools sit under the title row, as in Samsung Notes: pen, marker, eraser, lasso, undo and redo, text, photo, more
         InkBar(
