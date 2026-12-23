@@ -47,12 +47,12 @@ object AppUninstall {
 
     /**
      * Removes [pkg] through root or Shizuku (call off the main thread, with [Privilege.mode] already found): a full "pm uninstall" first; a system app (Google, a
-     * carrier app ...) has no full removal, so it is removed for this user ("pm uninstall -k --user 0", then without -k), and when even that is refused it is switched off.
+     * carrier app ...) has no full removal, so it is removed for this user ("pm uninstall --user 0"), and when even that is refused it is switched off.
+     * Never with "-k": it keeps the data, so the app vanished and no room came free (a game of many gigabytes stayed on the phone).
      */
     fun forceRemove(pkg: String, hidden: Boolean): Result {
         if (hidden) Privilege.run("pm unhide $pkg")
         if (Privilege.run("pm uninstall $pkg").text.contains("Success", true)) return Result.REMOVED
-        if (Privilege.run("pm uninstall -k --user 0 $pkg").text.contains("Success", true)) return Result.REMOVED_FOR_USER
         if (Privilege.run("pm uninstall --user 0 $pkg").text.contains("Success", true)) return Result.REMOVED_FOR_USER
         val off = Privilege.run("pm disable-user --user 0 $pkg").text
         if (off.contains("disabled", true) && !off.contains("Error", true)) return Result.DISABLED
@@ -62,7 +62,6 @@ object AppUninstall {
     /** Removes [pkg] for this user only (pm uninstall --user 0; the system copy stays and can be put back). */
     fun removeForUser(pkg: String, hidden: Boolean): Result {
         if (hidden) Privilege.run("pm unhide $pkg")
-        if (Privilege.run("pm uninstall -k --user 0 $pkg").text.contains("Success", true)) return Result.REMOVED_FOR_USER
         if (Privilege.run("pm uninstall --user 0 $pkg").text.contains("Success", true)) return Result.REMOVED_FOR_USER
         return Result.FAILED
     }

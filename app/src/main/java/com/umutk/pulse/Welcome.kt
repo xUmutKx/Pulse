@@ -384,6 +384,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Every app and main feature is explained, with search.", "Her uygulama ve ana özellik anlatılıyor, arama var."),
     )),
     Triple("apps", tr("App manager", "Uygulama yöneticisi"), listOf(
+        tr("Fixed: uninstalling could keep the app's data, so it vanished but no room came free.", "Düzeltildi: kaldırma uygulamanın verisini bırakabiliyordu; uygulama kayboluyor ama yer açılmıyordu."),
         tr("Filter groups open on a press; search and filters stay when you come back from an app.", "Filtre grupları basınca açılıyor; uygulamadan dönünce arama ve filtre yerinde kalıyor."),
     )),
     Triple("shield", tr("Passwords", "Şifreler"), listOf(
