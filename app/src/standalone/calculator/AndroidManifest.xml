@@ -27,7 +27,6 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_MMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" tools:node="remove" />
-    <uses-permission android:name="android.permission.WRITE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" tools:node="remove" />
@@ -37,6 +36,7 @@
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:node="remove" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" tools:node="remove" />
     <application android:label="Calculator" tools:replace="android:label">
+        <service android:name="com.umutk.pulse.extras.ai.AiHands" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.AutoClickService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.blackout.AppWatch" tools:node="remove" />
         <service android:name="com.umutk.pulse.applock.CacheCleanService" tools:node="remove" />
@@ -99,6 +99,7 @@
         <activity android:name="com.umutk.pulse.features.ScreenLightActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.QrScanActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.island.IslandReplyActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.keyboard.LoginSaveActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.LockActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.AppLockGateActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.AppLockAuthActivity" tools:node="remove" />
@@ -539,6 +540,7 @@
         <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.ai.AiRunService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" tools:node="remove" />

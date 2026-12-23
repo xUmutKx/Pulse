@@ -47,6 +47,7 @@
         <activity android:name="com.umutk.pulse.features.ScreenLightActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.features.QrScanActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.island.IslandReplyActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.keyboard.LoginSaveActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.LockActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.AppLockGateActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.applock.AppLockAuthActivity" tools:node="remove" />
@@ -495,6 +496,8 @@
         <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.ai.AiRunService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.ai.AiHands" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" tools:node="remove" />

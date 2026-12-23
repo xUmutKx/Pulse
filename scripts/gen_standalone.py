@@ -52,7 +52,7 @@ apps.append(("core", "IconDefault", NAMES["core"]))
 P = "android.permission."
 GROUPS = {
     "storage": [P + x for x in ("READ_EXTERNAL_STORAGE", "READ_MEDIA_IMAGES", "READ_MEDIA_AUDIO", "READ_MEDIA_VIDEO", "MANAGE_EXTERNAL_STORAGE")],
-    "sms": [P + x for x in ("SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH", "WRITE_SMS")],
+    "sms": [P + x for x in ("SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH")],
     # reading the inbox only (the keyboard shows a fresh one-time code in its bar), without becoming an SMS app
     "sms_read": [P + "READ_SMS"],
     "call": [P + "CALL_PHONE", P + "READ_CALL_LOG"],

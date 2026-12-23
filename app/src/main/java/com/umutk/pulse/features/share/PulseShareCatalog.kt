@@ -33,7 +33,7 @@ object PulseShareCatalog {
         "tempmail" to ShareSpec(listOf("tempmail"), listOf()),
         "bookmarks" to ShareSpec(listOf("bookmarks"), listOf()),
         "keyboard" to ShareSpec(listOf("kbd_perf", "kbd_stats", "keyboard_default", "pulse_access_kb", "pulse_cts_guard", "pulse_kb_cur", "pulse_kb_domains", "pulse_kb_email_uses", "pulse_kb_emails", "pulse_kb_fullnames", "pulse_kb_hybrid", "pulse_kb_layouts", "pulse_kb_links", "pulse_kb_names", "pulse_kb_numbers", "pulse_kb_perapp", "pulse_kb_shortcuts", "pulse_kb_shots", "pulse_kb_speed", "pulse_kb_tile", "pulse_kb_tone", "pulse_keyboard"), listOf("clips", "kb_font", "kb_sound", "kb_picture.img", "kb_space.img", "kb_walker.img", "kbd", "kbd_banned.txt", "kbd_clips.json", "kbd_confusion.txt", "kbd_forms.txt", "kbd_keys.txt", "kbd_pairs.txt", "kbd_rejects.txt", "kbd_touch.txt", "kbd_typo_seen.txt", "kbd_typos.txt", "kbd_user.txt")),
-        "ai" to ShareSpec(listOf("ai_app", "ai_buddy", "ai_chat", "ai_mascot", "ai_memory", "ai_overlay", "models"), listOf()),
+        "ai" to ShareSpec(listOf("ai_app", "ai_buddy", "ai_chat", "ai_cloud", "ai_mascot", "ai_memory", "ai_overlay", "ai_phone", "models"), listOf()),
         "weather" to ShareSpec(listOf("weather", "weather_auto", "weather_report"), listOf()),
         "messages" to ShareSpec(listOf("msg"), listOf()),
         "screenrec" to ShareSpec(listOf("app_prefs", "screenrec", "screenrec_pen"), listOf()),
@@ -45,6 +45,6 @@ object PulseShareCatalog {
         "health" to ShareSpec(listOf(), listOf()),
         "panels" to ShareSpec(listOf("p", "panels_data"), listOf()),
         "blackout" to ShareSpec(listOf("blackout", "hookstatus"), listOf()),
-        "launcher" to ShareSpec(listOf("appwin", "gamehub", "home_keeper", "launcher", "launcher_look_walls", "launcher_note", "launcher_nova", "linux_edit", "pulse_app_actions", "pulse_device_accent", "pulse_news", "pulse_phone_wall", "pulse_quick_tiles", "terminal", "win_notepad", "win_tasks"), listOf()),
+        "launcher" to ShareSpec(listOf("appwin", "bird_life", "gamehub", "home_keeper", "launcher", "launcher_look_walls", "launcher_note", "launcher_nova", "linux_edit", "pulse_app_actions", "pulse_device_accent", "pulse_news", "pulse_phone_wall", "pulse_quick_tiles", "terminal", "win_notepad", "win_tasks"), listOf()),
     )
 }

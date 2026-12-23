@@ -11,7 +11,6 @@
     <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_MMS" tools:node="remove" />
     <uses-permission android:name="android.permission.RECEIVE_WAP_PUSH" tools:node="remove" />
-    <uses-permission android:name="android.permission.WRITE_SMS" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
     <application android:label="Pulse Core" tools:replace="android:label">
         <receiver android:name="com.umutk.pulse.extras.messages.SmsDeliverReceiver" tools:node="remove" />
@@ -39,6 +38,7 @@
         <activity android:name="com.umutk.pulse.extras.bookmarks.BookmarkShareActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.keyboard.ScanTextActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.island.IslandReplyActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.extras.keyboard.LoginSaveActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.music.widgets.PowerampWidgetConfig" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.gamehub.MegaGameActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.gamehub.HtmlGameActivity" tools:node="remove" />
@@ -449,6 +449,8 @@
         <service android:name="com.umutk.pulse.extras.lucid.service.StopwatchService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.ai.AiRunService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.ai.AiHands" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ai.AiBuddyService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.music.CoverRepairService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.gamehub.CoverService" tools:node="remove" />
