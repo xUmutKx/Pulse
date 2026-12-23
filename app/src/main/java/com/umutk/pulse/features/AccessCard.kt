@@ -111,7 +111,12 @@ fun visibleApps(ctx: Context): List<Proc> {
 /** The last process list that was read, kept so the page has something to show when a read fails. */
 object ProcCache {
     private fun sp(c: Context) = c.getSharedPreferences("proc_cache", Context.MODE_PRIVATE)
+    private var savedAt = 0L
     fun save(c: Context, l: List<Proc>) {
+        // only for the next opening of the page: not written at every refresh
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (savedAt != 0L && now - savedAt < 30_000L) return
+        savedAt = now
         val a = org.json.JSONArray()
         l.take(250).forEach { p -> a.put(org.json.JSONArray(listOf(p.pid, p.name, p.rssMb, p.cpu.toDouble(), p.user, p.state, p.vszMb, p.nice, p.ppid))) }
         sp(c).edit().putString("list", a.toString()).apply()
