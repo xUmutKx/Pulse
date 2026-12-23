@@ -2110,8 +2110,6 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
         }
     }
-    // every window and sheet of this screen: a composable of its own, or the screen's function passes the size one method may have
-    val dialogs: @Composable () -> Unit = dialogs@{
         resultsFor?.let { q ->
             Column(Modifier.fillMaxSize().background(T.bg)) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -2243,6 +2241,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
             if (sel.isNotEmpty() && arcFile == null && standalone && !(exColumnsFit() && FilesPrefs.columns && !recentView && resultsFor == null && !searchOpen && query.isBlank())) Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 56.dp, end = 4.dp).height(44.dp).background(T.bg), verticalAlignment = Alignment.CenterVertically) { selBar() }
         }
 
+    // every window and sheet of this screen: a composable of its own, or the screen's function passes the size one method may have
+    val dialogs: @Composable () -> Unit = dialogs@{
         LockPinDialog()
         if (about) WinAlert(onDismissRequest = { about = false }, title = { Text("Pulse Files") },
             text = { Text(tr("Files for Pulse. Browse, search, archives, bookmarks.", "Pulse için dosyalar. Gezin, arayın, arşivler, yer imleri."), color = T.sub, fontSize = 13.sp) },

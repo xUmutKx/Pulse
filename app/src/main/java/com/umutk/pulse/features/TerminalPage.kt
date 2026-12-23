@@ -441,7 +441,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
         if (c == "envinfo") {
             val backend = if (TermSession.asTermux) "Termux app (through root)" else if (TermSession.asShizuku) "Android shell through Shizuku (adb user)" else if (TermSession.asRoot) "Android root shell" else "Android app shell, with Pulse's own packages (pkg)"
             TermSession.echo(c); TermSession.appendOut("backend: $backend")
-            TermSession.send("echo \"uid: $(id -u)  arch: $(uname -m)  android: $(getprop ro.build.version.release)\"; echo \"HOME=$HOME\"; echo \"PREFIX=\${PREFIX:-none}\"; echo \"PATH=$PATH\"; for x in sh bash pkg apt python git busybox; do p=$(command -v $x 2>/dev/null) && echo \"$x: $p\"; done", echo = false)
+            TermSession.send("""echo "uid: $(id -u)  arch: $(uname -m)  android: $(getprop ro.build.version.release)"; echo "HOME=@HOME"; echo "PREFIX=@{PREFIX:-none}"; echo "PATH=@PATH"; for x in sh bash pkg apt python git busybox; do p=$(command -v @x 2>/dev/null) && echo "@x: @p"; done""".replace("@", "\$"), echo = false)
             return
         }
         // inside Termux every line is Termux's own (its pkg, its termux-setup-storage)
