@@ -2168,6 +2168,13 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
      * re-trigger over the open overlay keeps the previous seed.
      */
     fun seedForegroundPackageFromActiveWindow() {
+        val again = sessionActive
+        seedPackage()
+        // a new session: whose app it is (a search opened again over the open one keeps the answer)
+        if (!again) CtsReturn.look(applicationContext, lastForegroundPackage.takeIf { lastForegroundComponent == null })
+    }
+
+    private fun seedPackage() {
         sessionActive = true
         val pkg = rootInActiveWindow?.packageName?.toString() ?: return
         if (pkg == packageName) {
@@ -2625,6 +2632,8 @@ class CircleToSearchAccessibilityService : AccessibilityService() {
             android.util.Log.d("CircleToSearch", "close: no target, parked")
             return
         }
+        // the app belongs to another user of the phone (Secure Folder, a work profile, a second copy): its name alone would open this user's own copy
+        if (own == null && CtsReturn.other(pkg)) { CtsReturn.back(this, overlay); return }
         // From the overlay's own activity context (proven working for both our
         // own screens and other apps); reorder alone finds the EXISTING task.
         val launch = if (own != null) {

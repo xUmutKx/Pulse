@@ -118,7 +118,7 @@ fun VaultScreen(back: () -> Unit) {
     var sources by remember { mutableStateOf(false) }
     var sealed by remember { mutableStateOf<Pair<ByteArray, String>?>(null) }
     var locked by remember { mutableStateOf(AuthPrefs.biometric(ctx)) }
-    LaunchedEffect(rev) { entries = withContext(Dispatchers.IO) { VaultStore.all(ctx) } }
+    LaunchedEffect(rev) { entries = withContext(Dispatchers.IO) { runCatching { VaultStore.tidy(ctx) }; VaultStore.all(ctx) } }
     val autofillOn = remember(rev) {
         Build.VERSION.SDK_INT >= 26 && runCatching { ctx.getSystemService(android.view.autofill.AutofillManager::class.java)?.hasEnabledAutofillServices() == true }.getOrDefault(false)
     }
@@ -150,17 +150,16 @@ fun VaultScreen(back: () -> Unit) {
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item {
             PCard {
-                Row(verticalAlignment = Alignment.CenterVertically) { PIcon("shieldOk", T.accent, 22.dp, Modifier.padding(end = 10.dp)); Text(tr("Autofill", "Otomatik doldurma"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.Medium) }
-                Text(
-                    if (Build.VERSION.SDK_INT < 26) tr("Autofill needs Android 8 or newer.", "Otomatik doldurma Android 8 ve üstünü ister.")
-                    else if (autofillOn) tr("An autofill service is on. If it is not Pulse, pick Pulse in the settings: only one can be on at a time.", "Bir otomatik doldurma servisi açık. Pulse değilse ayarlardan Pulse'u seç: aynı anda yalnızca biri açık olabilir.")
-                    else tr("Pulse offers your logins and cards in other apps and in browsers, and offers to save new logins. Everything is sealed with a key of this phone; a card (and a login when the vault is behind the screen lock) shows only after the phone's lock is answered.",
-                        "Pulse girişlerini ve kartlarını diğer uygulamalarda ve tarayıcılarda önerir, yeni girişleri kaydetmeyi sorar. Her şey bu telefonun anahtarıyla şifrelenir; kart (ve kasa ekran kilidinin arkasındaysa giriş) yalnızca telefonun kilidi açılınca görünür."),
-                    color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp),
-                )
-                if (Build.VERSION.SDK_INT >= 26) PButton(tr("Use Pulse for autofill", "Pulse ile otomatik doldur")) {
-                    val i = Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${ctx.packageName}"))
-                    runCatching { ctx.startActivity(i) }.onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+                // the phone's one autofill service: on when it is Pulse (the phone answers only for the app that asks)
+                val pickFill = {
+                    if (autofillOn) { runCatching { ctx.getSystemService(android.view.autofill.AutofillManager::class.java)?.disableAutofillServices() }; rev++ }
+                    else runCatching { ctx.startActivity(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE, Uri.parse("package:${ctx.packageName}"))) }.onFailure { runCatching { ctx.startActivity(Intent(Settings.ACTION_SETTINGS)) } }
+                    Unit
+                }
+                if (Build.VERSION.SDK_INT >= 26) Row(Modifier.fillMaxWidth().clickable { pickFill() }.padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon("shieldOk", T.accent, 22.dp)
+                    Text(tr("Autofill", "Otomatik doldurma"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
+                    PSwitch(autofillOn, { pickFill() })
                 }
                 if (Build.VERSION.SDK_INT >= 34) ProviderRows(rev) { rev++ }
                 Row(Modifier.fillMaxWidth().clickable { locked = !locked; AuthPrefs.setBiometric(ctx, locked) }.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -170,10 +169,8 @@ fun VaultScreen(back: () -> Unit) {
                 }
                 // a card typed in a payment form is offered to the vault only when the person turns this on
                 Row(Modifier.fillMaxWidth().clickable { saveCards = !saveCards; AutofillPrefs.setSaveCards(ctx, saveCards) }.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tr("Offer to save card numbers", "Kart numaralarını kaydetmeyi sor"), color = T.text, fontSize = 15.sp)
-                        Text(tr("Off at first. A card is saved only when you say so after a payment form is sent, into this vault.", "Başta kapalı. Kart, ödeme formu gönderilince sen onaylarsan bu kasaya kaydedilir."), color = T.sub, fontSize = 12.sp)
-                    }
+                    PIcon("coin", T.sub, 22.dp)
+                    Text(tr("Offer to save card numbers", "Kart numaralarını kaydetmeyi sor"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
                     PSwitch(saveCards, { saveCards = it; AutofillPrefs.setSaveCards(ctx, it) })
                 }
             }
@@ -198,7 +195,7 @@ fun VaultScreen(back: () -> Unit) {
         item { PField(query, { query = it }, tr("Search", "Ara"), Modifier.fillMaxWidth()) }
         items(shown, key = { it.id }) { it2 ->
             Row(Modifier.fillMaxWidth().clickable { open = it2 }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PIcon(kindIcon(it2.type), T.sub, 22.dp, Modifier.padding(end = 12.dp))
+                androidx.compose.foundation.layout.Box(Modifier.padding(end = 12.dp)) { if (it2.type == 1 || it2.type == Passkeys.TYPE) VaultIcon(it2) { PIcon(kindIcon(it2.type), T.sub, 22.dp) } else PIcon(kindIcon(it2.type), T.sub, 22.dp) }
                 Column(Modifier.weight(1f)) {
                     Text(it2.name.ifBlank { "-" }, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val sub = when (it2.type) { 1, Passkeys.TYPE -> it2.user; 3 -> it2.fields["number"]?.takeLast(4)?.let { n -> "•••• $n" }.orEmpty(); else -> it2.folder }
@@ -321,7 +318,7 @@ private fun EditDialog(v: VItem, onClose: () -> Unit, onSave: (VItem) -> Unit) {
         confirmButton = {
             PButton(tr("Save", "Kaydet")) {
                 v.name = name.trim(); v.notes = notes
-                if (v.type == 1) { v.user = user.trim(); v.pass = pass; v.totp = totp; v.uris = if (uri.isBlank()) emptyList() else listOf(uri.trim()) }
+                if (v.type == 1) { v.user = user.trim(); v.pass = pass; v.totp = totp; v.uris = (listOf(uri.trim()).filter { it.isNotEmpty() } + v.uris.drop(1)).distinct() }
                 onSave(v)
             }
         },

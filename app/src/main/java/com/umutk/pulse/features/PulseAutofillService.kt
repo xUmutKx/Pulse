@@ -93,13 +93,18 @@ class PulseAutofillService : AutofillService() {
                 val view = RemoteViews(packageName, R.layout.autofill_item)
                 view.setTextViewText(R.id.af_title, m.name.ifBlank { m.user })
                 view.setTextViewText(R.id.af_sub, m.user)
+                // the site's small icon when it is kept; it is fetched for the next time otherwise
+                val pic = runCatching { VaultIcons.kept(this, m) }.getOrNull()
+                if (pic != null) { view.setImageViewBitmap(R.id.af_icon, pic); view.setViewVisibility(R.id.af_icon, View.VISIBLE) }
+                VaultIcons.fetch(this, m)
+                // the keyboard's own bar shows the suggestion (Android 11+), as other password managers do; behind the lock it carries the name only
+                val inline = if (Build.VERSION.SDK_INT >= 30) inlineFor(request, idx, m.name.ifBlank { m.user }, m.user, pic) else null
                 val ds = Dataset.Builder(view)
+                if (Build.VERSION.SDK_INT >= 30 && inline != null) ds.setInlinePresentation(inline)
                 if (locked) {
                     ds.setAuthentication(authSender(idx, m, form))
                     listOfNotNull(form.user, form.pass).forEach { ds.setValue(it, null) }
                 } else {
-                    // the keyboard's own bar shows the suggestion (Android 11+), as other password managers do
-                    if (Build.VERSION.SDK_INT >= 30) inlineFor(request, idx, m.name.ifBlank { m.user }, m.user)?.let { ds.setInlinePresentation(it) }
                     form.user?.let { ds.setValue(it, AutofillValue.forText(m.user)) }
                     form.pass?.let { ds.setValue(it, AutofillValue.forText(m.pass)) }
                 }
@@ -139,13 +144,14 @@ class PulseAutofillService : AutofillService() {
     }
 
     @RequiresApi(30)
-    private fun inlineFor(req: FillRequest, i: Int, title: String, sub: String): InlinePresentation? = runCatching {
+    private fun inlineFor(req: FillRequest, i: Int, title: String, sub: String, pic: android.graphics.Bitmap?): InlinePresentation? = runCatching {
         val specs = req.inlineSuggestionsRequest?.inlinePresentationSpecs ?: return null
         if (specs.isEmpty()) return null
         val spec = specs[minOf(i, specs.lastIndex)]
         if (!androidx.autofill.inline.UiVersions.getVersions(spec.style).contains(androidx.autofill.inline.UiVersions.INLINE_UI_VERSION_1)) return null
         val pi = PendingIntent.getActivity(this, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
-        val content = androidx.autofill.inline.v1.InlineSuggestionUi.newContentBuilder(pi).setTitle(title).also { if (sub.isNotBlank() && sub != title) it.setSubtitle(sub) }.build()
+        val content = androidx.autofill.inline.v1.InlineSuggestionUi.newContentBuilder(pi).setTitle(title).also { if (sub.isNotBlank() && sub != title) it.setSubtitle(sub)
+            if (pic != null) it.setStartIcon(android.graphics.drawable.Icon.createWithBitmap(pic).setTintMode(android.graphics.PorterDuff.Mode.DST)) }.build()
         InlinePresentation(content.slice, spec, false)
     }.getOrNull()
 

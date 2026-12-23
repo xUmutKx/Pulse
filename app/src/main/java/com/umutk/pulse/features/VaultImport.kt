@@ -62,6 +62,7 @@ internal object VaultImport {
             }
         }
         VaultStore.save(c, all)
+        runCatching { VaultStore.tidy(c) }
         return ImportResult(true, "", logins, notes, 0, 0, 0, same)
     }
 

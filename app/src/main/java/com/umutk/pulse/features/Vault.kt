@@ -102,12 +102,21 @@ internal object VaultStore {
     /** The logins that fit an app package and / or a web domain the screen shows. */
     fun matches(c: Context, pkg: String?, domain: String?): List<VItem> {
         val d = domain?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotBlank() }
-        return all(c).filter { it.type == 1 && it.pass.isNotEmpty() && it.uris.any { u ->
+        fun exact(v: VItem) = v.uris.any { u ->
             val p = packageOf(u)
-            if (p != null) pkg != null && p == pkg
-            else d != null && hostOf(u)?.let { h -> h == d || d.endsWith(".$h") || h.endsWith(".$d") } == true
-        } }.sortedBy { it.name.lowercase() }
+            if (p != null) pkg != null && p == pkg else d != null && hostOf(u)?.let { h -> h == d || d.endsWith(".$h") || h.endsWith(".$d") } == true
+        }
+        // the site's login in the site's own app, and the app's login on its site
+        fun kin(v: VItem) = v.uris.any { u ->
+            val p = packageOf(u)
+            if (d != null) p != null && VaultLink.appOnSite(c, p, d) else p == null && pkg != null && hostOf(u)?.let { VaultLink.siteInApp(c, it, pkg) } == true
+        }
+        return all(c).filter { it.type == 1 && it.pass.isNotEmpty() }.mapNotNull { v -> if (exact(v)) v to 0 else if (kin(v)) v to 1 else null }
+            .sortedWith(compareBy({ it.second }, { it.first.name.lowercase() })).map { it.first }.distinctBy { it.user.lowercase() + "\n" + it.pass }
     }
+
+    /** The same login kept more than once (for the site and for its app, or twice) becomes one entry with all its addresses. */
+    @Synchronized fun tidy(c: Context) { VaultLink.tidy(c, all(c))?.let { save(c, it) } }
 
     /** Reads a Bitwarden export (.json, not the encrypted kind): logins, secure notes, cards, identities and SSH keys. Entries that are already here (same id) are replaced. */
     fun importBitwarden(c: Context, text: String): ImportResult {
@@ -162,7 +171,13 @@ internal object VaultStore {
         if (pass.isEmpty()) return
         val l = all(c)
         val same = l.firstOrNull { it.type == 1 && it.user == user && it.uris.any { u -> u == uri || (hostOf(u) != null && hostOf(u) == hostOf(uri)) } }
-        if (same != null) { if (same.pass != pass) { same.pass = pass; upsert(c, same) } }
+            // the login of the site typed in its app, or the other way round: the same entry gets the new address
+            ?: matches(c, packageOf(uri), hostOf(uri)).firstOrNull { it.user == user && user.isNotEmpty() }
+        if (same != null) {
+            val more = same.uris.none { u -> u == uri || (hostOf(u) != null && hostOf(u) == hostOf(uri)) }
+            if (more) same.uris = same.uris + uri
+            if (same.pass != pass || more) { same.pass = pass; upsert(c, same) }
+        }
         else upsert(c, VItem(type = 1, name = label.ifBlank { uri }, user = user, pass = pass, uris = listOf(uri)))
     }
 }
