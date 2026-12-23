@@ -4431,7 +4431,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a one-time code that just came (SMS, a notification or a copy) is first in line, in the number pad too: it stands in the middle like a word, a tap types it
         otpShown = null
         st.vaultChips = if (currentInputConnection == null || st.incognito || !KeyboardPrefs.inlineAutofill || vaultTexts.isNotEmpty()) emptyList() else runCatching {
-            KbVault.chips(this, currentInputEditorInfo, currentInputConnection.getTextBeforeCursor(60, 0)?.toString().orEmpty(), emptyList())
+            KbVault.chips(this, currentInputEditorInfo, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty(), emptyList())
         }.getOrDefault(emptyList())
         if (showOtp() || showCodeAsk()) return
 

@@ -34,8 +34,12 @@ varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4
 float beam(vec3 p){ float s=0.0; for(int i=0;i<8;i++){ if(float(i)>=uPanes) break; vec4 w=uPane[i]; float t=w.x>0.5?(w.y-p.y)/uRay.y:(w.y-p.x)/uRay.x; if(t<0.02||t>40.0) continue; vec3 q=p+uRay*t; float a=w.x>0.5?q.x:q.y; float e=0.012+t*0.010; float m=smoothstep(w.z-e,w.z+e,a)*smoothstep(w.w+e,w.w-e,a)*smoothstep(uPaneZ[i].x-e,uPaneZ[i].x+e,q.z)*smoothstep(uPaneZ[i].y+e,uPaneZ[i].y-e,q.z); float b=abs(a-(w.z+w.w)*0.5); m*=smoothstep(0.018,0.018+e*1.4,b); s=max(s,m); } return s; }
 float h1(vec2 p){ p=fract(p*vec2(0.1031,0.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
 float vn(vec2 p){ vec2 i=floor(p); vec2 f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h1(i),h1(i+vec2(1.0,0.0)),f.x),mix(h1(i+vec2(0.0,1.0)),h1(i+vec2(1.0,1.0)),f.x),f.y); }
-vec3 tone(vec3 x){ return clamp(x*(1.0+x*0.10)/(1.0+x*0.40)*1.17,0.0,1.0); }
+// the colour of a lawn at a place: the ground and the blades that stand on it share it, so neither stands out
+vec3 turf(vec2 g){ float w=vn(g*0.11)*0.6+vn(g*0.47+5.0)*0.4; vec3 c=mix(vec3(0.125,0.235,0.070),vec3(0.230,0.330,0.115),smoothstep(0.25,0.80,w)); return mix(c,vec3(0.36,0.32,0.15),0.45*smoothstep(0.66,0.86,vn(g*0.33+11.0))); }
+vec3 tone(vec3 x){ return clamp(x*(1.0+x*0.055)/(1.0+x*0.56)*1.32,0.0,1.0); }
 vec3 sky(vec3 d){ return mix(uLow,uHigh,pow(clamp(d.z,0.0,1.0),0.55)); }
+// one leaf of a net of them: x over 0 outside it, y and z its own chance, w how far from its middle rib
+vec4 leafAt(vec2 q,float s){ vec2 i=floor(q); vec2 f=fract(q)-0.5; float r=h1(i+s); f+=0.22*vec2(r-0.5,h1(i+s+5.0)-0.5); float a=r*6.283; f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); return vec4(abs(f.y)*1.15+f.x*f.x*0.95-0.24-0.07*r,h1(i+3.0+s),h1(i+11.0+s),f.y); }
 float unpack(vec4 c){ return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)); }
 float sun(){ if(uShade<0.01) return 1.0; vec3 q=vL.xyz*0.5+0.5; vec2 e=abs(vL.xy); if(max(e.x,e.y)>0.98||q.z>0.999) return 1.0; float z=q.z-0.0012; float s=0.0; float t=1.0/2048.0;
   s+=step(z,unpack(texture2D(uMap,q.xy+vec2(-0.7,-0.3)*t))); s+=step(z,unpack(texture2D(uMap,q.xy+vec2(0.7,-0.5)*t))); s+=step(z,unpack(texture2D(uMap,q.xy+vec2(0.3,0.8)*t))); s+=step(z,unpack(texture2D(uMap,q.xy+vec2(-0.5,0.6)*t)));
@@ -44,10 +48,15 @@ void main(){
   float k=floor(vT.z+0.5); vec3 c=vC.rgb; vec3 V=uEye-vP; float d=length(V); V/=d; vec3 N=normalize(vN); if(dot(N,V)<0.0) N=-N;
   float glow=0.0; float gloss=0.0; float shine=0.0; float flat1=step(0.7,N.z); float fine=clamp(1.0-d/45.0,0.0,1.0); vec2 g=vP.xy;
   if(k==7.0||k==21.0){ float a=clamp(1.0-distance(vT.xy,vec2(0.5))*2.0,0.0,1.0); if(k==21.0) gl_FragColor=vec4(0.0,0.0,0.0,a*0.55*(1.0-uNight*0.6)); else gl_FragColor=vec4(c,a*a*0.55*uNight*clamp(1.0-d/140.0,0.0,1.0)); return; }
-  if(k==29.0){ float n=9.0; float i=floor(vT.x*n); float f=fract(vT.x*n)-0.5; float r=h1(vec2(i,vC.a+3.0)); float hh=0.45+0.55*r; f+=(r-0.5)*vT.y*0.9; float wd=0.40*(1.0-vT.y/hh); if(vT.y>hh||abs(f)>wd) { if(!(vC.a<0.95&&r>0.80&&length(vec2(f,(vT.y-0.85)*2.2))<0.42)) discard; c=vC.a<0.2?vec3(0.95,0.92,0.86):vC.a<0.5?vec3(0.95,0.78,0.22):vec3(0.80,0.32,0.45); } else c*=(0.55+0.65*vT.y)*(0.85+0.3*r); N=normalize(vec3(N.xy*0.25,1.0)); }
+  if(k==29.0){ // a tuft: fine bent blades in two rows, tall in its middle and thin at its sides, dark at the root and the colour of the lawn under it
+    float u=fract(vT.x); float env=1.0-pow(abs(u-0.5)*2.0,2.2); float hit=0.0; float r=0.0; float hh=1.0; vec3 fl=vec3(-1.0);
+    for(int j=0;j<2;j++){ float n=j==0?15.0:19.0; float bend=(j==0?0.10:-0.12)*vT.y*vT.y; float x=(u+bend)*n+float(j)*0.4; float i=floor(x); float f=fract(x)-0.5; float q=h1(vec2(i+floor(vT.x)*7.0,vC.a+3.0+float(j)*5.0)); float top=env*(0.35+0.65*q); f+=(q-0.5)*vT.y*1.5; float wd=0.40*(1.0-vT.y/max(top,0.01)); if(vT.y<top&&abs(f)<wd){ hit=1.0; r=q; hh=top; break; } if(vC.a<0.95&&q>0.84&&top>0.45&&length(vec2(f*0.8,(vT.y-top*0.98)*3.4))<0.40){ hit=1.0; fl=vC.a<0.2?vec3(0.93,0.91,0.86):vC.a<0.5?vec3(0.92,0.72,0.16):vec3(0.72,0.26,0.42); break; } }
+    if(hit<0.5) discard; if(fl.x>=0.0) c=fl; else { c=turf(g)*(0.50+0.75*vT.y/max(hh,0.3))*(0.82+0.36*r); c=mix(c,c*vec3(1.35,1.18,0.70),0.5*vT.y*r); } N=normalize(vec3(N.xy*0.18,1.0)); }
   if(k==15.0&&vC.a<0.02){ vec2 q=vT.xy; float sd=abs(fract(q.x/3.0)-0.5)*3.0; float ln=q.y*1.0+sd*0.9; float f=abs(fract(ln*5.5)-0.5); float r=h1(vec2(floor(ln*5.5),floor(q.x/3.0))); if(d<60.0&&sd>0.10&&(f>0.33||sd>1.05+0.45*r)) discard; c*=0.42+0.45*r+0.22*sd; if(sd<0.10) c=vec3(0.24,0.19,0.14); }
-  else if(k==15.0){ vec2 q=vT.xy*1.35; vec2 i=floor(q); vec2 f=fract(q)-0.5; float r=h1(i+vC.a); float a=r*6.283; f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); float leaf=abs(f.y)+f.x*f.x*0.9; if(d<70.0&&leaf>0.27+0.1*r) discard; if(h1(i+7.0)<0.16&&d<90.0) discard;
-    c*=0.62+0.62*h1(i+3.0); c=mix(c,c*vec3(1.35,1.12,0.6),0.35*h1(i+11.0)); c*=1.0-0.5*smoothstep(0.02,0.0,abs(f.y))*fine; }
+  else if(k==15.0){ // small leaves in two layers, the upper one lit, the one behind it in its shade; the card's edge is ragged so no square shows
+    vec2 mid=(fract(vT.xy/3.0)-0.5)*2.0; float rag=length(mid)+0.45*(vn(vT.xy*2.3+vC.a*9.0)-0.5); if(rag>1.0&&d<120.0) discard;
+    vec4 l=leafAt(vT.xy*2.5,vC.a); float back=0.0; if(l.x>0.0){ l=leafAt(vT.xy*2.5+vec2(0.47,0.53),vC.a+3.0); back=1.0; if(l.x>0.0){ if(d<60.0) discard; back=1.4; } }
+    c=mix(c,vec3(0.30,0.40,0.17),0.35)*(0.52+0.58*l.y)*(1.0-0.36*back); c=mix(c,c*vec3(1.45,1.16,0.55),0.42*l.z); c*=1.0-0.28*smoothstep(0.05,0.0,abs(l.w))*clamp(1.0-d/16.0,0.0,1.0); c*=0.80+0.34*vn(vP.xy*0.9+vP.z*0.7); }
   else if(k==2.0||k==3.0){
     vec3 T=normalize(vec3(-N.y,N.x,0.0001)); float st=floor(vC.a+0.5); float lookZ=-V.z; float into=max(0.05,dot(V,N)); float along=-dot(V,T);
     if(k==2.0){
@@ -97,11 +106,11 @@ void main(){
   else if(k==20.0){ c*=uTint; vec3 rf=reflect(-V,N); vec3 sk=sky(vec3(rf.xy,abs(rf.z)*0.9+0.02)); c=mix(c,sk,(0.10+0.55*pow(1.0-abs(dot(V,N)),4.0))*(1.0-0.6*uIn)); gloss=0.8; }
   else if(k==10.0){ float n=vn(g*0.35)*0.5+vn(g*1.7)*0.3+vn(g*0.09)*0.4; c*=0.80+0.28*n; c*=1.0+(h1(floor(g*42.0))-0.5)*0.30*fine; float cr=abs(vn(g*0.8+5.0)-0.5); c*=1.0-0.42*smoothstep(0.012,0.0,cr)*fine; vec2 pq=g*0.13; float patch1=step(0.88,h1(floor(pq)+0.5)); vec2 pf=abs(fract(pq)-0.5); c*=1.0-0.16*patch1*step(max(pf.x,pf.y),0.42)+0.10*patch1*step(abs(max(pf.x,pf.y)-0.42),0.012)*fine; c*=1.0-0.14*smoothstep(0.66,0.85,vn(g*0.55+9.0));
     vec2 mh=fract(g*0.083)-0.5; float mr=length(mh)*12.0; if(h1(floor(g*0.083))>0.55&&mr<0.42){ c=vec3(0.20,0.20,0.21)*(0.8+0.5*step(0.5,fract((g.x+g.y)*9.0))*step(0.5,fract((g.x-g.y)*9.0))); if(mr>0.36) c*=0.55; } gloss=0.12+uWet*0.6; }
-  else if(k==11.0){ vec2 q=g*2.5; vec2 i=floor(q); vec2 f=abs(fract(q)-0.5); float j=smoothstep(0.47,0.5,max(f.x,f.y)); vec2 b6=mod(i,8.0); float zn=h1(floor(g*0.028)+3.0);
+  else if(k==11.0){ c*=vec3(0.74,0.75,0.77); vec2 q=g*2.5; vec2 i=floor(q); vec2 f=abs(fract(q)-0.5); float j=smoothstep(0.47,0.5,max(f.x,f.y)); vec2 b6=mod(i,8.0); float zn=h1(floor(g*0.028)+3.0);
     if(b6.x<1.0||b6.y<1.0) c*=vec3(0.80,0.75,0.71); else if(zn>0.72){ vec2 dm=abs(b6-4.5); if(dm.x+dm.y<2.5) c*=vec3(0.95,0.78,0.70); } else if(zn>0.3){ if(mod(b6.x+b6.y,2.0)<1.0) c*=0.84; } else { float cr=length(b6-4.5); if(abs(cr-2.4)<0.6) c*=vec3(0.84,0.88,0.89); }
     c*=0.90+0.20*h1(i); c*=1.0-0.13*smoothstep(0.55,0.8,vn(g*0.9+4.0)); vec2 lf=fract(g*1.3)-0.5; float lh=h1(floor(g*1.3)); if(fine>0.2&&lh>0.93&&length((lf-0.3*(lh-0.96)*10.0)*vec2(1.0,1.8))<0.06) c=mix(vec3(0.55,0.42,0.16),vec3(0.34,0.42,0.16),h1(floor(g*1.3)+4.0)); c*=1.0-0.35*j*fine; c*=0.9+0.16*vn(g*0.7); gloss=0.08+uWet*0.4; }
-  else if(k==12.0){ vec2 q=g*vec2(3.6,5.4); q.x+=mod(floor(q.y),2.0)*0.5; vec2 i=floor(q); vec2 f=abs(fract(q)-0.5); float j=smoothstep(0.42,0.5,max(f.x,f.y)); float r=h1(i); c*=0.80+0.30*r; c=mix(c,c*vec3(1.16,0.86,0.80),step(0.55,vn(g*0.22))*0.8); c*=1.0-0.45*j*fine; gloss=0.06+uWet*0.4; }
-  else if(k==13.0){ float n=vn(g*0.5)*0.5+vn(g*3.0)*0.35+vn(g*17.0)*0.4*fine; c=mix(c*vec3(0.74,0.92,0.72),c*vec3(1.02,1.04,0.70),vn(g*0.21)); c*=0.62+0.50*n; float bl=vn(vec2(g.x*46.0+4.0*vn(g*5.0),g.y*13.0)); c*=0.80+0.42*bl*fine+0.10*(1.0-fine); c=mix(c,vec3(0.36,0.29,0.19),0.55*smoothstep(0.70,0.82,vn(g*0.9+7.0))*vn(g*6.0)); float fw=h1(floor(g*3.1)); if(fw>0.975&&length(fract(g*3.1)-0.5)<0.13&&fine>0.1) c=mix(vec3(0.95,0.93,0.86),vec3(0.95,0.80,0.25),step(0.99,fw)); }
+  else if(k==12.0){ c*=vec3(0.80,0.81,0.82); vec2 q=g*vec2(3.6,5.4); q.x+=mod(floor(q.y),2.0)*0.5; vec2 i=floor(q); vec2 f=abs(fract(q)-0.5); float j=smoothstep(0.42,0.5,max(f.x,f.y)); float r=h1(i); c*=0.80+0.30*r; c=mix(c,c*vec3(1.16,0.86,0.80),step(0.55,vn(g*0.22))*0.8); c*=1.0-0.45*j*fine; gloss=0.06+uWet*0.4; }
+  else if(k==13.0){ c=turf(g); float bl=vn(vec2(g.x*46.0+4.0*vn(g*5.0),g.y*13.0)); float b2=vn(vec2(g.x*15.0,g.y*44.0+3.0*vn(g*4.0))); c*=0.86+0.30*(vn(g*2.7)-0.5)+fine*0.75*(0.55*bl+0.45*b2-0.5); c=mix(c,vec3(0.24,0.18,0.11),0.6*smoothstep(0.76,0.88,vn(g*0.9+7.0))*vn(g*6.0)); vec2 cl=fract(g*2.2)-0.5; float ch=h1(floor(g*2.2)); if(ch>0.90&&fine>0.15&&length(cl)<0.17+0.05*sin(atan(cl.y,cl.x)*3.0)) c*=vec3(0.86,1.05,0.88); }
   else if(k==14.0){ vec2 q=g*0.35; float t=uTime*0.55; float e=0.12; float a=vn(q+t*0.7)+0.5*vn(q*2.3-t)+0.25*vn(q*5.1+t*1.6); float ax=vn(q+vec2(e,0.0)+t*0.7)+0.5*vn((q+vec2(e,0.0))*2.3-t)+0.25*vn((q+vec2(e,0.0))*5.1+t*1.6); float ay=vn(q+vec2(0.0,e)+t*0.7)+0.5*vn((q+vec2(0.0,e))*2.3-t)+0.25*vn((q+vec2(0.0,e))*5.1+t*1.6);
     float s=0.9/(1.0+d*0.012); N=normalize(vec3((a-ax)*s,(a-ay)*s,1.0)); vec3 rf=reflect(-V,N); vec3 sk=sky(vec3(rf.xy,abs(rf.z))); float fr=0.04+0.96*pow(1.0-max(0.0,dot(N,V)),5.0); vec3 body=mix(vec3(0.02,0.10,0.15),vec3(0.07,0.27,0.31),0.35+0.4*a*0.5)*(1.0-0.85*uNight); c=mix(body,sk,clamp(fr,0.0,0.92)); c+=uSunC*pow(max(0.0,dot(rf,uSun)),220.0)*1.4; c+=vec3(0.75)*smoothstep(1.32,1.5,a)*0.35*(1.0-uNight)*fine;
     float fg=clamp((d-uFog*0.25)/(uFog*0.75),0.0,1.0); gl_FragColor=vec4(tone(mix(c,uLow,fg*fg)),0.0); return; }
@@ -115,7 +124,7 @@ void main(){
   else if(k==25.0){ float a=fract(vT.x*7.5); if(d<60.0&&!(a<0.16||vT.y<0.06||vT.y>0.93)) discard; if(d>=60.0&&mod(gl_FragCoord.x+gl_FragCoord.y,3.0)>1.0) discard; }
   else if(k==26.0){ vec2 q=vec2(vT.x*4.4,vT.y*13.0); q.x+=mod(floor(q.y),2.0)*0.5; vec2 f=fract(q); c*=0.78+0.34*h1(floor(q)); if(f.y<0.13||f.x<0.05) c=mix(c,vec3(0.76,0.73,0.67),0.7*fine); }
   else if(k==27.0){ vec2 q=vT.xy*1.7; vec2 f=fract(q); c*=0.93+0.09*h1(floor(q)); c*=1.0-0.24*step(0.965,max(f.x,f.y)); gloss=0.45; }
-  else if(k==28.0){ float wd=smoothstep(0.30,0.52,vn(g*0.13)+0.25*vn(g*1.9)); float bl=vn(vec2(g.x*41.0,g.y*12.0)); c=mix(c*(0.85+0.2*vn(g*7.0)),vec3(0.30,0.42,0.17)*(0.70+0.55*vn(g*2.6))*(0.80+0.42*bl*fine),wd*0.94*(1.0-uIn)); c*=0.78+0.22*vn(g*0.4)+0.16*vn(g*2.1)+0.10*(h1(floor(g*24.0))-0.5)*fine; }
+  else if(k==28.0){ float wd=smoothstep(0.30,0.52,vn(g*0.13)+0.25*vn(g*1.9)); float bl=vn(vec2(g.x*41.0,g.y*12.0)); c=mix(c*(0.85+0.2*vn(g*7.0)),turf(g)*(0.80+0.40*vn(g*2.6))*(0.72+0.56*bl*fine+0.28*(1.0-fine)),wd*0.94*(1.0-uIn)); c*=0.78+0.22*vn(g*0.4)+0.16*vn(g*2.1)+0.10*(h1(floor(g*24.0))-0.5)*fine; }
   else if(k==30.0){ float sty=floor(vC.a*255.0+0.5); vec2 q=vT.xy; if(sty<1.5){ c*=0.94+0.12*step(0.5,fract(q.x*4.0)); c=mix(c,vec3(0.93,0.90,0.84),step(fract(q.x*4.0),0.05)*0.7); } else if(sty<2.5){ vec2 p=q*vec2(2.6,2.2); p.x+=mod(floor(p.y),2.0)*0.5; vec2 f=fract(p)-0.5; float a=atan(f.y,f.x); float l=length(f); float o=smoothstep(0.03,0.0,abs(l-0.26-0.09*cos(a*4.0)))+smoothstep(0.09,0.06,l); c=mix(c,c*0.72+0.06,o*0.65); } else if(sty<3.5){ if(q.y<1.02){ float pn=abs(fract(q.x*1.6)-0.5); c=vec3(0.93,0.91,0.87)*(1.0-0.16*step(0.42,pn)*step(pn,0.45)); c*=1.0-0.18*step(0.96,q.y); } } else if(sty<4.5){ vec2 p=q*vec2(5.0,5.0); vec2 f=fract(p)-0.5; float r=h1(floor(p)); c=mix(c,mix(vec3(0.55,0.66,0.45),vec3(0.80,0.52,0.48),r),step(length(f-vec2(r-0.5,0.2)*0.5),0.11+0.06*r)*0.7); } else { vec2 p=vec2(q.x+q.y,q.x-q.y)*3.0; vec2 f=abs(fract(p)-0.5); c*=1.0-0.14*step(0.455,max(f.x,f.y)); c=mix(c,vec3(0.93,0.88,0.74),step(length(fract(p+0.5)-0.5),0.075)*0.8); } c*=0.95+0.07*vn(q*1.4); }
   else if(k==1.0){ c*=0.93+0.10*vn(vec2(vT.x*1.7,vT.y*1.3)); }
   else if(k==31.0){ // a stream or canal: the ground is flat, so its bed is looked for along the way one looks: the far bank first, else the water below
@@ -130,12 +139,12 @@ void main(){
     float l=0.72+0.13*N.z+0.13*N.x+0.07*N.y; if(N.z<-0.5) l=0.80; l*=0.80+0.20*clamp(vP.z/1.2,0.0,1.0); vec3 lit=c*l*mix(vec3(0.98,0.99,1.02),vec3(1.12,0.98,0.80),uWet); if(uSunC.r>0.05&&uRay.z>0.03){ lit+=c*uSunC*beam(vP+N*0.01)*max(0.12,dot(N,uRay))*1.5; lit+=c*uSunC*0.07; } if(k==23.0||k==27.0){ vec3 rf=reflect(-V,N); lit+=vec3(0.16,0.14,0.11)*pow(max(0.0,rf.z),3.0)*gloss; } c=mix(lit,c*(k==24.0?1.0:1.15),glow); gl_FragColor=vec4(tone(c*(1.0-uNight)),0.0); return; }
   if(uSnow>0.0&&k!=4.0&&k!=6.0&&k!=20.0&&k!=8.0&&k!=9.0&&k!=0.0||uSnow>0.0&&k==0.0&&N.z>0.8) c=mix(c,vec3(0.90,0.92,0.95),uSnow*flat1*(0.72+0.28*vn(g*1.3))*(k==10.0?0.62:1.0));
   if(uWet>0.0&&flat1>0.5&&(k==10.0||k==11.0||k==12.0||k==28.0)){ c*=1.0-0.42*uWet; float pud=smoothstep(0.55,0.66,vn(g*0.33)); vec3 rf=reflect(-V,normalize(N+vec3(0.02*sin(g.x*9.0+uTime*7.0),0.02*sin(g.y*8.0+uTime*6.0),0.0)*pud)); c=mix(c,sky(rf),uWet*(0.10+0.55*pud)*(0.12+0.88*pow(1.0-max(0.0,V.z),3.0))); }
-  float nl=dot(N,uSun); if(k==15.0) nl=nl*0.6+0.4; float s=max(0.0,nl); if(s>0.0&&uSunC.r>0.02) s*=sun();
+  float nl=dot(N,uSun); if(k==15.0) nl=nl*0.66+0.34; float s=max(0.0,nl); if(s>0.0&&uSunC.r>0.02) s*=sun();
   vec3 amb=mix(uAmb*0.62,uAmb,N.z*0.5+0.5); amb*=0.80+0.20*clamp(vP.z*0.8,0.0,1.0)+0.2*flat1*step(vP.z,0.3);
-  amb+=uSunC*0.10*(0.5-0.5*N.z)*clamp(1.2-vP.z*0.12,0.0,1.0); vec3 li=amb+uSunC*s; if(k==15.0) li+=uSunC*vec3(0.55,0.62,0.12)*pow(max(0.0,dot(-V,uSun)),3.0)*0.55; float near1=uNight*0.42*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
+  amb+=uSunC*0.10*(0.5-0.5*N.z)*clamp(1.2-vP.z*0.12,0.0,1.0); vec3 li=amb+uSunC*s; if(k==15.0||k==29.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.60*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.42*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
   vec3 o=c*li; if(gloss>0.0){ vec3 hv=normalize(uSun+V); o+=uSunC*pow(max(0.0,dot(N,hv)),mix(24.0,160.0,shine))*gloss*(s>0.0?1.0:0.0)*0.8; }
   o=mix(o,c*(shine>0.5||k==4.0?mix(1.0,1.15,uNight):1.2),max(glow,shine*0.72*(1.0-uNight)));
-  float fog=clamp((d-uFog*0.22)/(uFog*0.78),0.0,1.0); fog=fog*fog*(3.0-2.0*fog); vec3 fc=uLow+uSunC*0.10*pow(max(0.0,dot(-V,uSun)),6.0);
+  float fog=clamp((d-uFog*0.22)/(uFog*0.78),0.0,1.0); fog=fog*fog*(3.0-2.0*fog); float tw=max(0.0,dot(-V,uSun)); vec3 fc=uLow+uSunC*vec3(1.0,0.86,0.62)*(0.16*pow(tw,5.0)+0.06*tw); fog=max(fog,0.30*tw*tw*smoothstep(12.0,140.0,d)*min(1.0,uSunC.r)*(1.0-uWet));
   o=mix(o,fc,fog); gl_FragColor=vec4(tone(o),0.0);
 }"""
 
@@ -143,7 +152,7 @@ void main(){
     const val DEPTH_FS = """
 precision highp float; varying vec4 vC; varying vec3 vT; varying vec4 vL;
 float h1(vec2 p){ p=fract(p*vec2(0.1031,0.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
-void main(){ float k=floor(vT.z+0.5); if(k==29.0) discard; if(k==15.0){ vec2 q=vT.xy*1.35; vec2 i=floor(q); vec2 f=fract(q)-0.5; float r=h1(i+vC.a); float a=r*6.283; f=vec2(f.x*cos(a)-f.y*sin(a),f.x*sin(a)+f.y*cos(a)); if(abs(f.y)+f.x*f.x*0.9>0.30+0.1*r) discard; } if(k==25.0&&fract(vT.x*7.5)>0.3) discard;
+void main(){ float k=floor(vT.z+0.5); if(k==29.0) discard; if(k==15.0){ vec2 mid=(fract(vT.xy/3.0)-0.5)*2.0; if(length(mid)>1.0) discard; vec2 q=vT.xy*1.7; vec2 i=floor(q); vec2 f=fract(q)-0.5; float r=h1(i+vC.a); if(length(f)>0.40+0.1*r) discard; } if(k==25.0&&fract(vT.x*7.5)>0.3) discard;
   float z=gl_FragCoord.z; vec4 e=fract(z*vec4(1.0,255.0,65025.0,16581375.0)); e-=e.yzww*vec4(1.0/255.0,1.0/255.0,1.0/255.0,0.0); gl_FragColor=e; }"""
 
     const val SKY_VS = "attribute vec2 aQ; uniform mat4 uInv; varying vec3 vD; void main(){ vec4 a=uInv*vec4(aQ,1.0,1.0); vD=a.xyz/a.w; gl_Position=vec4(aQ,0.9999,1.0); }"
@@ -177,8 +186,10 @@ void main(){ vec3 m=texture2D(uTex,vU).rgb; vec3 l=vec3(0.299,0.587,0.114);
   float a=dot(texture2D(uTex,vU+vec2(-1.0,-1.0)*uPx).rgb,l); float b=dot(texture2D(uTex,vU+vec2(1.0,-1.0)*uPx).rgb,l); float c=dot(texture2D(uTex,vU+vec2(-1.0,1.0)*uPx).rgb,l); float d=dot(texture2D(uTex,vU+vec2(1.0,1.0)*uPx).rgb,l); float e=dot(m,l);
   float lo=min(e,min(min(a,b),min(c,d))); float hi=max(e,max(max(a,b),max(c,d)));
   if(hi-lo>0.06){ vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float q=1.0/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03,0.008)); r=clamp(r*q,-6.0,6.0)*uPx; vec3 s=0.5*(texture2D(uTex,vU-r*0.1667).rgb+texture2D(uTex,vU+r*0.1667).rgb); vec3 t=s*0.5+0.25*(texture2D(uTex,vU-r*0.5).rgb+texture2D(uTex,vU+r*0.5).rgb); float y=dot(t,l); m=(y<lo||y>hi)?s:t; }
-  if(uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*s*0.052*uSunAt.z; }
-  float g=dot(m,l); m=mix(vec3(g),m,1.10); vec2 v=vU-0.5; m*=1.0-dot(v,v)*0.34; gl_FragColor=vec4(m*uFade,1.0); }"""
+  if(uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*s*0.066*uSunAt.z; }
+  // what is bright glows a little into what is beside it
+  vec3 gl=vec3(0.0); for(int i=0;i<8;i++){ float t=float(i)*0.785+0.4; gl+=max(vec3(0.0),texture2D(uTex,vU+vec2(cos(t),sin(t))*uPx*(i-(i/2)*2==0?5.0:12.0)).rgb-0.78); } m+=gl*vec3(0.17,0.145,0.105);
+  float g=dot(m,l); m=clamp(mix(vec3(g),m,1.08),0.0,1.0); m=mix(m,m*m*(3.0-2.0*m),0.22); m*=mix(vec3(0.97,1.0,1.05),vec3(1.035,1.005,0.95),smoothstep(0.15,0.75,g)); vec2 v=vU-0.5; m*=1.0-dot(v,v)*0.34; gl_FragColor=vec4(m*uFade,1.0); }"""
 }
 
 /** Where the sun stands and what light it gives, from the sun's own time of day, the day of the year and the weather. */
@@ -191,9 +202,9 @@ internal class SLight(val sun: FloatArray, val sunC: FloatArray, val amb: FloatA
         fun of(hour: Float, day: Int, lat: Float, sky: Int, power: Float): SLight {
             val r = Math.PI / 180; val dec = 23.44 * r * Math.sin(2 * Math.PI * (284 + day) / 365); val h = (hour - 12) * 15 * r; val la = lat * r
             val el = Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(h); val east = -Math.cos(dec) * Math.sin(h); val north = Math.cos(la) * Math.sin(dec) - Math.sin(la) * Math.cos(dec) * Math.cos(h); val e = el.toFloat()
-            val night = 1 - s(-.16f, .05f, e); val warm = 1 - s(.05f, .42f, e); val day1 = s(-.02f, .22f, e); val grey = when (sky) { 0 -> 0f; 1 -> .25f; else -> 1f }; val up = Math.max(el, .07); val n = Math.sqrt(east * east + north * north + up * up)
-            val sunC = m(c(2.02, 1.70, 1.22), c(2.05, 1.02, .44), warm).also { v -> val k = s(-.03f, .07f, e) * (1 - .93f * (if (sky >= 2) 1f else grey * .3f)); for (i in 0..2) v[i] *= k }
-            val dusk = c(.37, .35, .46); var amb = m(m(c(.12, .15, .25), dusk, s(-.2f, .02f, e)), c(.35, .43, .60), day1); if (sky >= 2) amb = m(amb, m(c(.14, .16, .22), if (sky == 3) c(.70, .73, .78) else c(.58, .61, .66), day1), .85f)
+            val night = 1 - s(-.16f, .05f, e); val warm = 1 - s(.05f, .66f, e); val day1 = s(-.02f, .22f, e); val grey = when (sky) { 0 -> 0f; 1 -> .25f; else -> 1f }; val up = Math.max(el, .07); val n = Math.sqrt(east * east + north * north + up * up)
+            val sunC = m(c(1.92, 1.56, 1.06), c(2.50, 1.24, .46), warm).also { v -> val k = s(-.03f, .07f, e) * (1 - .93f * (if (sky >= 2) 1f else grey * .3f)); for (i in 0..2) v[i] *= k }
+            val dusk = c(.37, .35, .46); var amb = m(m(c(.12, .15, .25), dusk, s(-.2f, .02f, e)), c(.31, .40, .58), day1); if (sky >= 2) amb = m(amb, m(c(.14, .16, .22), if (sky == 3) c(.70, .73, .78) else c(.58, .61, .66), day1), .85f)
             var low = m(m(c(.075, .095, .16), c(.98, .62, .40), s(-.18f, .0f, e)), c(.76, .86, .95), s(.03f, .32f, e)); var high = m(m(c(.012, .02, .055), c(.22, .28, .52), s(-.2f, .0f, e)), c(.17, .39, .76), s(.0f, .3f, e))
             if (sky >= 2) { low = m(low, m(c(.09, .10, .14), if (sky == 3) c(.80, .83, .87) else if (sky == 4) c(.74, .76, .78) else c(.63, .67, .71), day1), .92f); high = m(high, m(c(.04, .05, .08), if (sky == 3) c(.62, .66, .72) else if (sky == 4) c(.68, .70, .73) else c(.42, .46, .52), day1), .92f) }
             val a = (hour + 12) % 24; val ma = (a - 12) * 15 * r; val moon = doubleArrayOf(-Math.sin(ma) * .8, -.45, .35 + .5 * Math.cos(ma).coerceAtLeast(0.0)); val mn = Math.sqrt(moon.sumOf { it * it })
