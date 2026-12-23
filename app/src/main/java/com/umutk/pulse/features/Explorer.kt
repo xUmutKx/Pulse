@@ -2110,365 +2110,369 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         }
         }
     }
-    resultsFor?.let { q ->
-        Column(Modifier.fillMaxSize().background(T.bg)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).clickable { resultsFor = null; searchOpen = false; query = "" }, contentAlignment = Alignment.Center) { ExIcon("back", T.text, 22.dp) }
-                Text(q, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            val hits = found?.filterNot { FilesLock.hiddenFromSearch(it) }
-            if (hitSel.isNotEmpty()) SearchSelectBar(hitSel.size, hits.orEmpty().size, { hitSel = emptySet() }, { hitSel = hits.orEmpty().map { it.path }.toSet() },
-                onClip = { move -> val picked = hits.orEmpty().filter { it.path in hitSel }; clip = Clip(picked, move); hitSel = emptySet(); resultsFor = null; searchOpen = false; query = ""
-                    note = if (move) tr("${picked.size} cut", "${picked.size} öğe kesildi") else tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }) {
-                val pick = hits.orEmpty().filter { it.path in hitSel }; val kept = FilesKeep.blocked(pick)
-                val n = searchTrash(ctx, pick); found = found?.filterNot { it.path in hitSel && it !in kept }; hitSel = emptySet(); refresh++
-                note = tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı") + if (kept.isNotEmpty()) "  ·  " + FilesKeep.note(kept.size) else ""
-            }
-            Box(Modifier.fillMaxWidth().height(3.dp)) { if (finding) com.umutk.pulse.Busy(modifier = Modifier.fillMaxWidth()) }
-            if (hits.isNullOrEmpty()) Text(if (finding || hits == null) tr("Searching…", "Aranıyor…") else tr("Nothing found", "Bulunamadı"), Modifier.padding(16.dp), color = T.sub, fontSize = 13.sp)
-            else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
-                items(hits.size, key = { hits[it].path }) { i ->
-                    val f = hits[i]
-                    SearchHitRow(f, top, { if (hitSel.isNotEmpty()) hitSel = if (f.path in hitSel) hitSel - f.path else hitSel + f.path else if (f.isDirectory) { resultsFor = null; searchOpen = false; go(f.path) } else openFile(f) },
-                        { resultsFor = null; searchOpen = false; go(if (f.isDirectory) f.path else f.parentFile?.path ?: top.path) },
-                        onLong = { hitSel = if (f.path in hitSel) hitSel - f.path else hitSel + f.path }, picked = f.path in hitSel)
+    // every window and sheet of this screen: a composable of its own, or the screen's function passes the size one method may have
+    val dialogs: @Composable () -> Unit = dialogs@{
+        resultsFor?.let { q ->
+            Column(Modifier.fillMaxSize().background(T.bg)) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(44.dp).clickable { resultsFor = null; searchOpen = false; query = "" }, contentAlignment = Alignment.Center) { ExIcon("back", T.text, 22.dp) }
+                    Text(q, Modifier.weight(1f), color = T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                val hits = found?.filterNot { FilesLock.hiddenFromSearch(it) }
+                if (hitSel.isNotEmpty()) SearchSelectBar(hitSel.size, hits.orEmpty().size, { hitSel = emptySet() }, { hitSel = hits.orEmpty().map { it.path }.toSet() },
+                    onClip = { move -> val picked = hits.orEmpty().filter { it.path in hitSel }; clip = Clip(picked, move); hitSel = emptySet(); resultsFor = null; searchOpen = false; query = ""
+                        note = if (move) tr("${picked.size} cut", "${picked.size} öğe kesildi") else tr("${picked.size} copied", "${picked.size} öğe kopyalandı") }) {
+                    val pick = hits.orEmpty().filter { it.path in hitSel }; val kept = FilesKeep.blocked(pick)
+                    val n = searchTrash(ctx, pick); found = found?.filterNot { it.path in hitSel && it !in kept }; hitSel = emptySet(); refresh++
+                    note = tr("$n moved to the bin", "$n öğe geri dönüşüme taşındı") + if (kept.isNotEmpty()) "  ·  " + FilesKeep.note(kept.size) else ""
+                }
+                Box(Modifier.fillMaxWidth().height(3.dp)) { if (finding) com.umutk.pulse.Busy(modifier = Modifier.fillMaxWidth()) }
+                if (hits.isNullOrEmpty()) Text(if (finding || hits == null) tr("Searching…", "Aranıyor…") else tr("Nothing found", "Bulunamadı"), Modifier.padding(16.dp), color = T.sub, fontSize = 13.sp)
+                else androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 96.dp)) {
+                    items(hits.size, key = { hits[it].path }) { i ->
+                        val f = hits[i]
+                        SearchHitRow(f, top, { if (hitSel.isNotEmpty()) hitSel = if (f.path in hitSel) hitSel - f.path else hitSel + f.path else if (f.isDirectory) { resultsFor = null; searchOpen = false; go(f.path) } else openFile(f) },
+                            { resultsFor = null; searchOpen = false; go(if (f.isDirectory) f.path else f.parentFile?.path ?: top.path) },
+                            onLong = { hitSel = if (f.path in hitSel) hitSel - f.path else hitSel + f.path }, picked = f.path in hitSel)
+                    }
                 }
             }
         }
-    }
-    if (arcFile == null && !fsPage) ExSearchBar(false, searchOpen, { searchAll = false; searchDeep = FilesPrefs.searchDeep; searchOpen = true }, query, { query = it }, { if (query.isNotBlank()) resultsFor = query.trim() }, { searchOpen = false; query = ""; resultsFor = null; searchAll = false }, searchAll, deep = searchDeep, onDeep = { searchDeep = !searchDeep }, onLongOpen = { searchAll = false; searchDeep = true; searchOpen = true }) { searchAll = !searchAll; if (query.trim().length >= 2) resultsFor = query.trim() }
-    if (recentView) RecentScreen({ openFile(it) }, { recentView = false }, { f -> f.parentFile?.let { d -> com.umutk.pulse.files.home.FilesHomeNav.pendingDir = d.path; com.umutk.pulse.files.home.FilesHomeNav.pendingSelect = f.path; recentView = false } })
-    ExMiniPlayer()
-    if (fsPage) FilesSearchPage(top, showHidden, onOpen = { f -> fsPage = false; if (f.isDirectory) go(f.path) else { f.parentFile?.let { go(it.path) }; openFile(f) } }, onClose = { fsPage = false })
-    htmlView?.let { h -> ExHtmlViewer(h, { htmlView = null }) { htmlView = null; com.umutk.pulse.ofOpenText(ctx, h) } }
-    binView?.let { b -> ExBinViewer(b) { binView = null } }
-    imgView?.let { f -> ExImgOverlay(f, shown) { imgView = null; refresh++ } }
-    codeView?.let { c -> com.umutk.pulse.extras.code.CodeEditorDialog(c) { codeView = null } }
-    treeView?.let { (t, k) -> ExTreeViewer(t, k, { treeView = null }) { treeView = null; codeView = t } }
-    moreView?.let { (m, k) -> when (k) { "font" -> ExFontViewer(m) { moreView = null }; "db" -> ExDbViewer(m) { moreView = null }; else -> ExCertViewer(m) { moreView = null } } }
-    lrcView?.let { c -> com.umutk.pulse.extras.code.LrcEditorDialog(c) { lrcView = null } }
-    arcInfo?.let { p ->
-        val af = arcFile
-        val all = arcAll.orEmpty()
-        val e = all.firstOrNull { it.path == p }
-        val under = all.filter { it.path.startsWith("$p/") && !it.dir }
-        com.umutk.pulse.WinAlert({ arcInfo = null }, title = { Text(p.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(tr("Path", "Yol") + ": " + p, fontSize = 13.sp)
-                    if (af != null) Text(tr("In", "İçinde") + ": " + af.name, fontSize = 13.sp)
-                    if (e != null && !e.dir) {
-                        Text(tr("Size", "Boyut") + ": " + exSize(e.size), fontSize = 13.sp)
-                        Text(tr("Packed", "Sıkıştırılmış") + ": " + exSize(e.packed), fontSize = 13.sp)
+        if (arcFile == null && !fsPage) ExSearchBar(false, searchOpen, { searchAll = false; searchDeep = FilesPrefs.searchDeep; searchOpen = true }, query, { query = it }, { if (query.isNotBlank()) resultsFor = query.trim() }, { searchOpen = false; query = ""; resultsFor = null; searchAll = false }, searchAll, deep = searchDeep, onDeep = { searchDeep = !searchDeep }, onLongOpen = { searchAll = false; searchDeep = true; searchOpen = true }) { searchAll = !searchAll; if (query.trim().length >= 2) resultsFor = query.trim() }
+        if (recentView) RecentScreen({ openFile(it) }, { recentView = false }, { f -> f.parentFile?.let { d -> com.umutk.pulse.files.home.FilesHomeNav.pendingDir = d.path; com.umutk.pulse.files.home.FilesHomeNav.pendingSelect = f.path; recentView = false } })
+        ExMiniPlayer()
+        if (fsPage) FilesSearchPage(top, showHidden, onOpen = { f -> fsPage = false; if (f.isDirectory) go(f.path) else { f.parentFile?.let { go(it.path) }; openFile(f) } }, onClose = { fsPage = false })
+        htmlView?.let { h -> ExHtmlViewer(h, { htmlView = null }) { htmlView = null; com.umutk.pulse.ofOpenText(ctx, h) } }
+        binView?.let { b -> ExBinViewer(b) { binView = null } }
+        imgView?.let { f -> ExImgOverlay(f, shown) { imgView = null; refresh++ } }
+        codeView?.let { c -> com.umutk.pulse.extras.code.CodeEditorDialog(c) { codeView = null } }
+        treeView?.let { (t, k) -> ExTreeViewer(t, k, { treeView = null }) { treeView = null; codeView = t } }
+        moreView?.let { (m, k) -> when (k) { "font" -> ExFontViewer(m) { moreView = null }; "db" -> ExDbViewer(m) { moreView = null }; else -> ExCertViewer(m) { moreView = null } } }
+        lrcView?.let { c -> com.umutk.pulse.extras.code.LrcEditorDialog(c) { lrcView = null } }
+        arcInfo?.let { p ->
+            val af = arcFile
+            val all = arcAll.orEmpty()
+            val e = all.firstOrNull { it.path == p }
+            val under = all.filter { it.path.startsWith("$p/") && !it.dir }
+            com.umutk.pulse.WinAlert({ arcInfo = null }, title = { Text(p.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(tr("Path", "Yol") + ": " + p, fontSize = 13.sp)
+                        if (af != null) Text(tr("In", "İçinde") + ": " + af.name, fontSize = 13.sp)
+                        if (e != null && !e.dir) {
+                            Text(tr("Size", "Boyut") + ": " + exSize(e.size), fontSize = 13.sp)
+                            Text(tr("Packed", "Sıkıştırılmış") + ": " + exSize(e.packed), fontSize = 13.sp)
+                        } else {
+                            Text(tr("Files", "Dosya") + ": ${under.size}", fontSize = 13.sp)
+                            Text(tr("Size", "Boyut") + ": " + exSize(under.sumOf { it.size }), fontSize = 13.sp)
+                        }
+                        if (e != null && e.time > 0) Text(tr("Modified", "Değiştirilme") + ": " + exDate(e.time, FilesPrefs.dateFmt), fontSize = 13.sp)
+                    }
+                },
+                confirmButton = { androidx.compose.material3.TextButton({ arcInfo = null }) { Text(tr("Close", "Kapat")) } })
+        }
+        androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ExAudio.stop() } }
+        if (arcFile == null && resultsFor == null) clip?.let { c -> ExPasteFab(c.files.size, c.move, { doPaste() }) { clip = null } }
+        // inside an archive the same button writes into the archive (the bar's paste can be pushed out of view by its other buttons)
+        if (arcFile != null && resultsFor == null) clip?.let { c -> ExPasteFab(c.files.size, c.move, { arcPasteNow() }) { clip = null } }
+        // the + steps out of the way: gone while the list moves down and while something is picked (it covered the ⋮ of the rows under it), back on the way up
+        // the + stays in its corner while the list moves (it went away on the way down and was missed); it steps aside only while something is picked
+        val fabShown = true
+        if (arcFile == null && resultsFor == null && sel.isEmpty()) androidx.compose.animation.AnimatedVisibility(fabShown, Modifier.fillMaxSize(),
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = .6f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = .6f)) {
+            Box(Modifier.fillMaxSize()) { ExNewFab { k -> name = ""; if (k == "folder") dialog = "newfolder" to dir else { newExt = k; dialog = "newfile" to dir } } }
+        }
+        if (drawer) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { drawer = false })
+            Column(Modifier.fillMaxHeight().width(280.dp).background(T.panel).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                val pick: (String) -> Unit = { go(it); drawer = false }
+                var rm by remember { mutableStateOf<String?>(null) }
+                ExDrawerRow("disk", tr("Internal storage", "Dahili depolama"), here == top.path, sub = if (FilesPrefs.storageInfo) tr("${Guard.gb(free)} free of ${Guard.gb(total)}", "${Guard.gb(total)} içinde ${Guard.gb(free)} boş") else null,
+                    bar = if (FilesPrefs.storageInfo && total > 0) (total - free).toFloat() / total else null) { pick(top.path) }
+                // an inserted SD card or USB drive is a slot of its own: the other app-specific dirs sit on the removable volumes
+                ctx.getExternalFilesDirs(null).drop(1).filterNotNull().map { it.path.substringBefore("/Android") }.filter { File(it).canRead() }.forEach { v ->
+                    ExDrawerRow("disk", tr("SD card", "SD kart") + " · " + File(v).name, here.startsWith(v)) { pick(v) }
+                }
+                if (canRoot) ExDrawerRow("folder", tr("Root (/)", "Kök (/)"), here == "/") { pick("/") }
+                if (canRoot) ExDrawerRow("folder", tr("App data (/data/data)", "Uygulama verisi (/data/data)"), here == "/data/data") { pick("/data/data") }
+                // Termux's home (its files, scripts and packages): one tap, through root
+                val termux = remember { File("/data/data/com.termux/files/home").path.takeIf { runCatching { ctx.packageManager.getPackageInfo("com.termux", 0) }.isSuccess } }
+                if (canRoot && termux != null) ExDrawerRow("code", "Termux", here.startsWith("/data/data/com.termux")) { pick(termux) }
+                // Pulse's own shell home
+                val pshell = remember { File(ctx.filesDir, "home").takeIf { it.isDirectory }?.path }
+                if (pshell != null) ExDrawerRow("code", tr("Pulse shell home", "Pulse kabuk ana dizini"), here == pshell) { pick(pshell) }
+                else ExDrawerRow("folder", tr("Root: not available", "Kök: yok"), false, dim = true) { }
+                // the Library: the usual folders of internal storage; each one can be switched off in Files settings (Library)
+                val lib = FilesPrefs.libFolders.filter { it !in FilesPrefs.libHidden }.map { File(top, it).path }.filter { File(it).isDirectory }
+                if (FilesPrefs.stdFolders && lib.isNotEmpty()) { ExDrawerDivider(); ExDrawerHead(tr("Library", "Kütüphane")) }
+                if (FilesPrefs.stdFolders) lib.forEach { p ->
+                    ExDrawerRow("folderY", File(p).name, here == p, glyph = when (File(p).name) {
+                        "DCIM" -> Icons.Outlined.PhotoCamera; "Download" -> Icons.Outlined.Download; "Pictures" -> Icons.Outlined.Image
+                        "Screenshots" -> Icons.Outlined.Image; "Movies" -> Icons.Outlined.Movie; "Music" -> Icons.Outlined.MusicNote; else -> Icons.Outlined.Description }) { pick(p) }
+                }
+                if (FilesPrefs.bookmarks && marks.isNotEmpty()) {
+                    ExDrawerDivider(); ExDrawerHead(tr("Bookmarks", "Yer imleri"))
+                    marks.forEach { p -> Box {
+                        ExDrawerRow("bookmark", File(p).name.ifEmpty { "/" }, here == p, onLong = { rm = p }) { pick(p) }
+                        ThemedMenu(rm == p, { rm = null }) { ThemedMenuItem(tr("Remove", "Kaldır"), { rm = null; mark(p) }, leading = { ExIcon("delete", com.umutk.pulse.LocalMenuStyle.current.sub, 18.dp) }) }
+                    } }
+                }
+                // connections pinned from Connect (servers, Drive, Google Photos …): one tap opens them
+                val pins = com.umutk.pulse.files.remote.RemotePins.pinned(ctx)
+                if (pins.isNotEmpty()) {
+                    ExDrawerDivider(); ExDrawerHead(tr("Connected", "Bağlantılar"))
+                    pins.forEach { c -> ExDrawerRow("cloud", c.name.ifBlank { c.host.ifBlank { c.k.label } }, false) {
+                        drawer = false; com.umutk.pulse.files.remote.RemotePins.openNow = c.id; onTab("connect") } }
+                }
+                ExDrawerRow("recent", tr("Recent", "Son"), false) { drawer = false; sel = emptySet(); recentView = true }
+                // the most opened folders, apart from the fixed ones above
+                val defaults = listOf(File(top, "DCIM").path, File(top, "Download").path)
+                val often = freq.mapNotNull { l -> l.substringAfterLast('|').toIntOrNull()?.let { l.substringBeforeLast('|') to it } }
+                    .sortedByDescending { it.second }.map { it.first }.filter { it !in defaults }.take(6)
+                if (often.isNotEmpty()) ExDrawerHead(tr("Frequent", "Sık kullanılanlar"))
+                often.forEach { p -> ExDrawerRow("history", File(p).name.ifEmpty { "/" }, here == p) { pick(p) } }
+                ExDrawerDivider()
+                if (FilesPrefs.recycle) ExDrawerRow("delete", tr("Trash", "Çöp kutusu"), false) { drawer = false; onTab("bin") }
+                ExDrawerRow("settings", tr("Settings", "Ayarlar"), false) { drawer = false; openToolFn("files_settings") }
+                ExDrawerRow("info", tr("About", "Hakkında"), false) { drawer = false; about = true }
+                // the play build's ad at the foot of the side menu (nothing in the foss build)
+                if (com.umutk.pulse.ads.PulseAds.ENABLED) com.umutk.pulse.ads.PulseAds.Banner(Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
+        }
+            // the buttons of the picked files stand in the top row, to the right of the menu button (the path bar stays where it is, under them)
+            if (sel.isNotEmpty() && arcFile == null && standalone && !(exColumnsFit() && FilesPrefs.columns && !recentView && resultsFor == null && !searchOpen && query.isBlank())) Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 56.dp, end = 4.dp).height(44.dp).background(T.bg), verticalAlignment = Alignment.CenterVertically) { selBar() }
+        }
+
+        LockPinDialog()
+        if (about) WinAlert(onDismissRequest = { about = false }, title = { Text("Pulse Files") },
+            text = { Text(tr("Files for Pulse. Browse, search, archives, bookmarks.", "Pulse için dosyalar. Gezin, arayın, arşivler, yer imleri."), color = T.sub, fontSize = 13.sp) },
+            confirmButton = { TextButton({ about = false }) { Text(tr("Close", "Kapat")) } })
+        arc?.let { r ->
+            ArchiveHost(r, { arc = null }, { note = it }, { refresh++ }) { v ->
+                val tk = ExTree.kind(v)
+                if (tk != null) treeView = v to tk
+                else if (v.extension.lowercase() in TEXT_EXT || v.extension.lowercase() in IMAGE_EXT) viewing = v else Downloads.openFile(ctx, v)
+            }
+        }
+        // after the archive window, so a picture opened from inside a zip / 7z shows above that window
+        viewing?.let { f -> FileViewer(f, { openFile(it) }) { viewing = null } }
+
+        // the Windows looks: the same Properties window as the desktop's (General, Security, Details tabs)
+        // hide: which way, as a small window of its own (and "show again" when it is hidden)
+        hideAsk?.let { f ->
+            val now = remember(f.path) { exHideState(f) }
+            @Composable fun opt(mode: Int, icon: String, title: String, sub: String) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                    hideAsk = null; scope.launch { note = withContext(Dispatchers.IO) { runCatching { exHide(ctx, f, mode) }.getOrElse { it.message ?: "Error" } }; refresh++ }
+                }.padding(horizontal = 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ExIcon(icon, if (mode == now) Look.accent else T.text, 22.dp)
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(title, color = if (mode == now) Look.accent else T.text, fontSize = 15.sp)
+                        if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 12.sp)
+                    }
+                    if (mode == now) ExIcon("check", Look.accent, 18.dp)
+                }
+            }
+            com.umutk.pulse.WinAlert(onDismissRequest = { hideAsk = null }, title = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, iconKey = "eyeOff", text = {
+                Column {
+                    opt(0, "eyeOff", tr("Hide in Pulse Files", "Pulse Dosyalar'da gizle"), tr("Other apps still see it", "Diğer uygulamalar görür"))
+                    opt(1, "photos", tr("Hide from gallery and players", "Galeri ve oynatıcılardan gizle"), tr("Name stays the same", "Adı değişmez"))
+                    opt(2, "apps", tr("Hide from every app", "Tüm uygulamalardan gizle"), tr("A dot before the name", "Adın önüne nokta"))
+                    if (now >= 0) opt(-1, "view", tr("Show again", "Yeniden göster"), "")
+                }
+            }, confirmButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { hideAsk = null } })
+        }
+        // more than one locked folder: which one the file goes into
+        lockPick?.let { f ->
+            com.umutk.pulse.WinAlert(onDismissRequest = { lockPick = null }, title = { Text(tr("Move to locked folder", "Kilitli klasöre taşı")) }, iconKey = "lock", text = {
+                Column {
+                    FilesLock.locked.map(::File).filter { it.isDirectory && it.path != f.path && !f.path.startsWith(it.path + "/") }.forEach { b ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
+                            lockPick = null; scope.launch { note = withContext(Dispatchers.IO) { FilesLock.moveInto(ctx, f, b) }; refresh++ }
+                        }.padding(horizontal = 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box { ExIcon("folder", Look.accent, 24.dp); LockBadge(b, 12.dp, Modifier.align(Alignment.BottomEnd)) }
+                            Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                                Text(b.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(exRel(b, top), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                }
+            }, confirmButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { lockPick = null } })
+        }
+        verify?.let { (a, b) -> CompareHashDialog(a, b) { verify = null } }
+        chmodOf?.let { f -> ChmodDialog(f, { chmodOf = null }) { note = it; refresh++ } }
+        if (T.id in com.umutk.pulse.winButtonLooks) propsOf?.let { f -> com.umutk.pulse.extras.launcher.FilePropertiesDialog(f, { propsOf = null }) { refresh++ } }
+        else propsOf?.let { f -> ExPropsDialog(f) { propsOf = null } }
+
+        finder?.let { kind -> ExFinderDialog(kind, dir, top, { go(it) }) { finder = null } }
+
+        keepAsk?.let { files -> KeepAskDialog(files, { keepAsk = null }) { msg -> keepAsk = null; sel = emptySet(); note = msg } }
+        bulk?.let { files ->
+            val title = if (files.size > 1) "Delete Items" else if (files[0].isDirectory) "Delete Folder" else "Delete File"
+            val msg = if (FilesPrefs.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
+                else (if (files.size == 1) tr("Are you sure you want to permanently delete this item?", "Bu öğeyi kalıcı olarak silmek istediğinizden emin misiniz?") else tr("Are you sure you want to permanently delete these ${files.size} items?", "Bu ${files.size} öğeyi kalıcı olarak silmek istediğinizden emin misiniz?"))
+            if (T.material) MaterialDeleteDialog(title, msg, { bulk = null }) { bulk = null; deleteNow(files) }
+            else {
+            WinAlert(onDismissRequest = { bulk = null },
+                title = { Text(if (files.size > 1) "Delete Items" else if (files[0].isDirectory) "Delete Folder" else "Delete File") },
+                text = { Text(if (FilesPrefs.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
+                    else (if (files.size == 1) tr("Are you sure you want to permanently delete this item?", "Bu öğeyi kalıcı olarak silmek istediğinizden emin misiniz?") else tr("Are you sure you want to permanently delete these ${files.size} items?", "Bu ${files.size} öğeyi kalıcı olarak silmek istediğinizden emin misiniz?")), fontSize = 13.sp) },
+                // the Windows looks draw their own button, so the red text stays on Material only
+                confirmButton = { TextButton({ bulk = null; deleteNow(files) }) { Text("Delete", color = if (com.umutk.pulse.LocalWindowLook.current.id in com.umutk.pulse.winButtonLooks) Color.Unspecified else Color(0xFFC42B1C)) } },
+                dismissButton = { TextButton({ bulk = null }) { Text(tr("Cancel", "İptal")) } }, iconKey = if (FilesPrefs.recycle) "recycle" else "close")
+            }
+        }
+
+        splitAsk.takeIf { it.isNotEmpty() }?.let { fs ->
+            SplitAskDialog(fs, { splitAsk = emptyList() }) { part -> splitAsk = emptyList(); note = tr("Splitting…", "Bölünüyor…"); scope.launch {
+                note = if (fs.size == 1) withContext(Dispatchers.IO) { splitFile(fs[0], part, ctx) } else splitEach(fs, part, ctx) { i -> note = tr("Splitting…", "Bölünüyor…") + " ${i + 1}/${fs.size}  ${fs[i].name}" }
+                refresh++
+            } }
+        }
+        zipAsk?.let { files ->
+            ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }
+        }
+        ExCopyTree.dir?.let { d ->
+            // the screen's own scope: a scope remembered inside this box was cancelled the moment the box closed, so the tree was never copied
+            val copyTree: (Boolean) -> Unit = { paths ->
+                ExCopyTree.dir = null
+                note = tr("Copying…", "Kopyalanıyor…")
+                scope.launch {
+                    val t = withContext(Dispatchers.IO) { runCatching { if (paths) exTreePaths(d) else exTree(d) }.getOrDefault("") }
+                    if (t.isBlank()) note = tr("Could not read the folder", "Klasör okunamadı")
+                    else { exCopy(ctx, t); note = tr("Tree copied", "Ağaç kopyalandı") }
+                }
+            }
+            com.umutk.pulse.WinAlert(onDismissRequest = { ExCopyTree.dir = null }, title = { Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                text = { Column {
+                    ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { exCopy(ctx, d.path); note = tr("Path copied", "Yol kopyalandı"); ExCopyTree.dir = null }, leading = { ExIcon("link", T.text, 20.dp) })
+                    ThemedMenuItem(tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { copyTree(false) }, leading = { ExIcon("folder", T.text, 20.dp) })
+                    ThemedMenuItem(tr("Copy tree (full paths)", "Ağacı kopyala (tam yollar)"), { copyTree(true) }, leading = { ExIcon("link", T.text, 20.dp) })
+                } },
+                confirmButton = { androidx.compose.material3.TextButton({ ExCopyTree.dir = null }) { Text(tr("Close", "Kapat")) } })
+        }
+        if (ExMenuEdit.open) com.umutk.pulse.WinAlert(onDismissRequest = { ExMenuEdit.open = false }, title = { Text(tr("File menu", "Dosya menüsü")) },
+            text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) { ExMenuEditor() } },
+            confirmButton = { androidx.compose.material3.TextButton({ ExMenuEdit.open = false }) { Text(tr("Close", "Kapat")) } })
+        shareSheet?.let { picks ->
+            ExShareSheet(picks, { shareSheet = null }, { note = it })
+        }
+
+        openAsAsk?.let { f ->
+            val mat = T.material
+            // Material: quiet tonal rows with soft corners and a plain Cancel text button at the right; the Windows looks keep their own buttons
+            @Composable fun item(label: String, key: String, go: () -> Unit) {
+                if (mat) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.text.copy(alpha = .07f)).clickable(onClick = go).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ExIcon(key, T.accent, 20.dp)
+                    Text(label, color = T.text, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
+                } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    ExIcon(key, T.text, 18.dp)
+                    PButton(label, Modifier.weight(1f).padding(start = 8.dp), onClick = go)
+                }
+            }
+            WinAlert(onDismissRequest = { openAsAsk = null }, iconKey = "info",
+                title = { Text(tr("Open as", "Şu olarak aç")) },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(f.name, fontSize = 12.sp, color = T.sub, maxLines = 2, modifier = Modifier.padding(bottom = 4.dp))
+                    item(tr("Archive", "Arşiv"), "zip") { openAsAsk = null; ArcForce.paths += f.path; arcFile = f; arcCwd = ""; sel = emptySet() }
+                    item("HTML", "globe") { openAsAsk = null; recents = exAddRecent(ctx, f); htmlView = f }
+                    item(tr("Code editor", "Kod düzenleyici"), "code") { openAsAsk = null; recents = exAddRecent(ctx, f); codeView = f }
+                    item(tr("Text", "Metin"), "document") { openAsAsk = null; recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpenText(ctx, f) }
+                    item("JSON / XML", "list") { openAsAsk = null; recents = exAddRecent(ctx, f)
+                        val head = runCatching { FileDecode.read(f, ExTree.MAX)?.text?.trimStart()?.firstOrNull() }.getOrNull()
+                        treeView = f to (if (head == '{' || head == '[') "json" else "xml") }
+                    item("Hex", "info") { openAsAsk = null; recents = exAddRecent(ctx, f); binView = f }
+                    if (ExMore.isSqlite(f)) item("SQLite", "table") { openAsAsk = null; recents = exAddRecent(ctx, f); moreView = f to "db" }
+                    item(tr("Image", "Resim"), "image") { openAsAsk = null; recents = exAddRecent(ctx, f); com.umutk.pulse.imgOpen(ctx, f) }
+                    if (f.extension.lowercase() in EX_VIDEO) {
+                        item(tr("Video player", "Video oynatıcı"), "video") { openAsAsk = null; recents = exAddRecent(ctx, f); if (!exOpenInPulseVideo(ctx, f)) note = "Could not open ${f.name}" }
+                        item(tr("Gallery", "Galeri"), "image") { openAsAsk = null; recents = exAddRecent(ctx, f); if (!exOpenInGallery(ctx, f)) note = "Could not open ${f.name}" }
+                    }
+                    item(tr("Save as…", "Farklı kaydet…"), "save") { openAsAsk = null; saveAsFile = f }
+                    item(tr("Another app…", "Başka uygulama…"), "openWith") { openAsAsk = null; if (exHandOver(ctx, f, false)) recents = exAddRecent(ctx, f) else note = "Could not open ${f.name}" }
+                } },
+                confirmButton = { TextButton({ openAsAsk = null }) { Text(tr("Cancel", "İptal")) } })
+        }
+        // Save as: a copy under a name and in a folder the user picks (the file may have no known type to open it with)
+        saveAsFile?.let { f ->
+            var newName by remember(f) { mutableStateOf(f.name) }
+            val roots = listOf(dir, File(top, "Download"), File(top, "Documents"), File(top, "DCIM"), File(top, "Pictures"), File(top, "Music")).filter { it.isDirectory }.distinctBy { it.path }
+            var target by remember(f) { mutableStateOf(roots.first()) }
+            WinAlert(onDismissRequest = { saveAsFile = null }, title = { Text(tr("Save as", "Farklı kaydet")) },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    com.umutk.pulse.PNameField(newName, { newName = it }, tr("Name", "Ad"), Modifier.fillMaxWidth())
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        roots.forEach { d -> PChip(target.path == d.path, if (d.path == dir.path) tr("Here", "Burası") else d.name) { target = d } }
+                    }
+                } },
+                confirmButton = { TextButton({
+                    val clean = newName.trim().ifEmpty { f.name }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
+                    var out = File(target, clean); var n = 2
+                    while (out.exists()) out = File(target, clean.substringBeforeLast('.', clean) + " ($n)" + clean.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }.also { n++ })
+                    saveAsFile = null
+                    scope.launch { note = withContext(Dispatchers.IO) { runCatching { f.copyTo(out); tr("Saved ${out.name}", "${out.name} kaydedildi") }.getOrElse { tr("Could not save", "Kaydedilemedi") } }; refresh++ }
+                }) { Text(tr("Save", "Kaydet")) } },
+                dismissButton = { TextButton({ saveAsFile = null }) { Text(tr("Cancel", "İptal")) } })
+        }
+        apkAsk?.let { a -> ApkInfo(a, { apkAsk = null }) { arcFile = a; arcCwd = ""; apkAsk = null } }
+        bulkRen?.let { files -> ExBulkRenameDialog(files, { bulkRen = null }) { msg -> note = msg; bulkRen = null; sel = emptySet(); refresh++ } }
+
+        dialog?.let { (kind, f) ->
+            // OK, the Enter key and the keyboard's Send all make it
+            fun commit() {
+                if (kind == "newfile") {
+                    val (b, x) = newFileSplit(name, newExt)
+                    val made = runCatching { com.umutk.pulse.ofCreateIn(f, b.ifBlank { "New" }, x) }.getOrNull()
+                    note = if (made != null) tr("Made ${made.name}", "${made.name} oluşturuldu") else "Could not use that name"
+                    if (made != null) { sel = emptySet(); query = ""; fresh = made.path }
+                    dialog = null; refresh++
+                    return
+                }
+                val target = if (kind == "rename") File(f.parentFile, name.trim()) else File(f, name.trim())
+                val ok = name.isNotBlank() && !target.exists() && runCatching {
+                    if (kind == "rename") f.renameTo(target).also { if (it) FilesKeep.moved(f, target) } else target.mkdirs()
+                }.getOrDefault(false)
+                note = if (ok) "" else "Could not use that name"
+                // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
+                if (ok && kind != "rename") { sel = emptySet(); query = ""; fresh = target.path; note = tr("Made ${target.name}", "${target.name} oluşturuldu") }
+                dialog = null
+                refresh++
+            }
+            WinAlert(onDismissRequest = { dialog = null },
+                title = { Text(if (kind == "rename") "Rename" else if (kind == "newfile") tr("New file", "Yeni dosya") + " (." + newFileSplit(name, newExt).second + ")" else "New folder") },
+                text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (kind == "rename") {
+                        // the name is already selected (without its extension) and the keyboard is up: type to replace it
+                        var tv by remember(f) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(name, androidx.compose.ui.text.TextRange(0, name.lastIndexOf('.').let { if (it > 0) it else name.length }))) }
+                        val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+                        val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                        LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() }; kb?.show() }
+                        androidx.compose.material3.OutlinedTextField(tv, { tv = it; name = it.text }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(fr),
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { commit() }))
                     } else {
-                        Text(tr("Files", "Dosya") + ": ${under.size}", fontSize = 13.sp)
-                        Text(tr("Size", "Boyut") + ": " + exSize(under.sumOf { it.size }), fontSize = 13.sp)
+                        // a new folder or file: the field has the cursor and the keyboard is up at once
+                        val fr = remember { androidx.compose.ui.focus.FocusRequester() }
+                        val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+                        LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() }; kb?.show() }
+                        PField(name, { name = it }, tr("Name", "Ad"), Modifier.fillMaxWidth().focusRequester(fr), icon = if (kind == "newfile") "document" else "folder", onDone = { commit() })
                     }
-                    if (e != null && e.time > 0) Text(tr("Modified", "Değiştirilme") + ": " + exDate(e.time, FilesPrefs.dateFmt), fontSize = 13.sp)
-                }
-            },
-            confirmButton = { androidx.compose.material3.TextButton({ arcInfo = null }) { Text(tr("Close", "Kapat")) } })
-    }
-    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ExAudio.stop() } }
-    if (arcFile == null && resultsFor == null) clip?.let { c -> ExPasteFab(c.files.size, c.move, { doPaste() }) { clip = null } }
-    // inside an archive the same button writes into the archive (the bar's paste can be pushed out of view by its other buttons)
-    if (arcFile != null && resultsFor == null) clip?.let { c -> ExPasteFab(c.files.size, c.move, { arcPasteNow() }) { clip = null } }
-    // the + steps out of the way: gone while the list moves down and while something is picked (it covered the ⋮ of the rows under it), back on the way up
-    // the + stays in its corner while the list moves (it went away on the way down and was missed); it steps aside only while something is picked
-    val fabShown = true
-    if (arcFile == null && resultsFor == null && sel.isEmpty()) androidx.compose.animation.AnimatedVisibility(fabShown, Modifier.fillMaxSize(),
-        enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = .6f), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = .6f)) {
-        Box(Modifier.fillMaxSize()) { ExNewFab { k -> name = ""; if (k == "folder") dialog = "newfolder" to dir else { newExt = k; dialog = "newfile" to dir } } }
-    }
-    if (drawer) {
-        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .45f)).clickable(indication = null, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }) { drawer = false })
-        Column(Modifier.fillMaxHeight().width(280.dp).background(T.panel).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-            val pick: (String) -> Unit = { go(it); drawer = false }
-            var rm by remember { mutableStateOf<String?>(null) }
-            ExDrawerRow("disk", tr("Internal storage", "Dahili depolama"), here == top.path, sub = if (FilesPrefs.storageInfo) tr("${Guard.gb(free)} free of ${Guard.gb(total)}", "${Guard.gb(total)} içinde ${Guard.gb(free)} boş") else null,
-                bar = if (FilesPrefs.storageInfo && total > 0) (total - free).toFloat() / total else null) { pick(top.path) }
-            // an inserted SD card or USB drive is a slot of its own: the other app-specific dirs sit on the removable volumes
-            ctx.getExternalFilesDirs(null).drop(1).filterNotNull().map { it.path.substringBefore("/Android") }.filter { File(it).canRead() }.forEach { v ->
-                ExDrawerRow("disk", tr("SD card", "SD kart") + " · " + File(v).name, here.startsWith(v)) { pick(v) }
-            }
-            if (canRoot) ExDrawerRow("folder", tr("Root (/)", "Kök (/)"), here == "/") { pick("/") }
-            if (canRoot) ExDrawerRow("folder", tr("App data (/data/data)", "Uygulama verisi (/data/data)"), here == "/data/data") { pick("/data/data") }
-            // Termux's home (its files, scripts and packages): one tap, through root
-            val termux = remember { File("/data/data/com.termux/files/home").path.takeIf { runCatching { ctx.packageManager.getPackageInfo("com.termux", 0) }.isSuccess } }
-            if (canRoot && termux != null) ExDrawerRow("code", "Termux", here.startsWith("/data/data/com.termux")) { pick(termux) }
-            // Pulse's own shell home
-            val pshell = remember { File(ctx.filesDir, "home").takeIf { it.isDirectory }?.path }
-            if (pshell != null) ExDrawerRow("code", tr("Pulse shell home", "Pulse kabuk ana dizini"), here == pshell) { pick(pshell) }
-            else ExDrawerRow("folder", tr("Root: not available", "Kök: yok"), false, dim = true) { }
-            // the Library: the usual folders of internal storage; each one can be switched off in Files settings (Library)
-            val lib = FilesPrefs.libFolders.filter { it !in FilesPrefs.libHidden }.map { File(top, it).path }.filter { File(it).isDirectory }
-            if (FilesPrefs.stdFolders && lib.isNotEmpty()) { ExDrawerDivider(); ExDrawerHead(tr("Library", "Kütüphane")) }
-            if (FilesPrefs.stdFolders) lib.forEach { p ->
-                ExDrawerRow("folderY", File(p).name, here == p, glyph = when (File(p).name) {
-                    "DCIM" -> Icons.Outlined.PhotoCamera; "Download" -> Icons.Outlined.Download; "Pictures" -> Icons.Outlined.Image
-                    "Screenshots" -> Icons.Outlined.Image; "Movies" -> Icons.Outlined.Movie; "Music" -> Icons.Outlined.MusicNote; else -> Icons.Outlined.Description }) { pick(p) }
-            }
-            if (FilesPrefs.bookmarks && marks.isNotEmpty()) {
-                ExDrawerDivider(); ExDrawerHead(tr("Bookmarks", "Yer imleri"))
-                marks.forEach { p -> Box {
-                    ExDrawerRow("bookmark", File(p).name.ifEmpty { "/" }, here == p, onLong = { rm = p }) { pick(p) }
-                    ThemedMenu(rm == p, { rm = null }) { ThemedMenuItem(tr("Remove", "Kaldır"), { rm = null; mark(p) }, leading = { ExIcon("delete", com.umutk.pulse.LocalMenuStyle.current.sub, 18.dp) }) }
-                } }
-            }
-            // connections pinned from Connect (servers, Drive, Google Photos …): one tap opens them
-            val pins = com.umutk.pulse.files.remote.RemotePins.pinned(ctx)
-            if (pins.isNotEmpty()) {
-                ExDrawerDivider(); ExDrawerHead(tr("Connected", "Bağlantılar"))
-                pins.forEach { c -> ExDrawerRow("cloud", c.name.ifBlank { c.host.ifBlank { c.k.label } }, false) {
-                    drawer = false; com.umutk.pulse.files.remote.RemotePins.openNow = c.id; onTab("connect") } }
-            }
-            ExDrawerRow("recent", tr("Recent", "Son"), false) { drawer = false; sel = emptySet(); recentView = true }
-            // the most opened folders, apart from the fixed ones above
-            val defaults = listOf(File(top, "DCIM").path, File(top, "Download").path)
-            val often = freq.mapNotNull { l -> l.substringAfterLast('|').toIntOrNull()?.let { l.substringBeforeLast('|') to it } }
-                .sortedByDescending { it.second }.map { it.first }.filter { it !in defaults }.take(6)
-            if (often.isNotEmpty()) ExDrawerHead(tr("Frequent", "Sık kullanılanlar"))
-            often.forEach { p -> ExDrawerRow("history", File(p).name.ifEmpty { "/" }, here == p) { pick(p) } }
-            ExDrawerDivider()
-            if (FilesPrefs.recycle) ExDrawerRow("delete", tr("Trash", "Çöp kutusu"), false) { drawer = false; onTab("bin") }
-            ExDrawerRow("settings", tr("Settings", "Ayarlar"), false) { drawer = false; openToolFn("files_settings") }
-            ExDrawerRow("info", tr("About", "Hakkında"), false) { drawer = false; about = true }
-            // the play build's ad at the foot of the side menu (nothing in the foss build)
-            if (com.umutk.pulse.ads.PulseAds.ENABLED) com.umutk.pulse.ads.PulseAds.Banner(Modifier.fillMaxWidth().padding(top = 8.dp))
-        }
-    }
-        // the buttons of the picked files stand in the top row, to the right of the menu button (the path bar stays where it is, under them)
-        if (sel.isNotEmpty() && arcFile == null && standalone && !(exColumnsFit() && FilesPrefs.columns && !recentView && resultsFor == null && !searchOpen && query.isBlank())) Row(Modifier.align(Alignment.TopStart).fillMaxWidth().padding(start = 56.dp, end = 4.dp).height(44.dp).background(T.bg), verticalAlignment = Alignment.CenterVertically) { selBar() }
-    }
-
-    LockPinDialog()
-    if (about) WinAlert(onDismissRequest = { about = false }, title = { Text("Pulse Files") },
-        text = { Text(tr("Files for Pulse. Browse, search, archives, bookmarks.", "Pulse için dosyalar. Gezin, arayın, arşivler, yer imleri."), color = T.sub, fontSize = 13.sp) },
-        confirmButton = { TextButton({ about = false }) { Text(tr("Close", "Kapat")) } })
-    arc?.let { r ->
-        ArchiveHost(r, { arc = null }, { note = it }, { refresh++ }) { v ->
-            val tk = ExTree.kind(v)
-            if (tk != null) treeView = v to tk
-            else if (v.extension.lowercase() in TEXT_EXT || v.extension.lowercase() in IMAGE_EXT) viewing = v else Downloads.openFile(ctx, v)
-        }
-    }
-    // after the archive window, so a picture opened from inside a zip / 7z shows above that window
-    viewing?.let { f -> FileViewer(f, { openFile(it) }) { viewing = null } }
-
-    // the Windows looks: the same Properties window as the desktop's (General, Security, Details tabs)
-    // hide: which way, as a small window of its own (and "show again" when it is hidden)
-    hideAsk?.let { f ->
-        val now = remember(f.path) { exHideState(f) }
-        @Composable fun opt(mode: Int, icon: String, title: String, sub: String) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                hideAsk = null; scope.launch { note = withContext(Dispatchers.IO) { runCatching { exHide(ctx, f, mode) }.getOrElse { it.message ?: "Error" } }; refresh++ }
-            }.padding(horizontal = 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                ExIcon(icon, if (mode == now) Look.accent else T.text, 22.dp)
-                Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                    Text(title, color = if (mode == now) Look.accent else T.text, fontSize = 15.sp)
-                    if (sub.isNotEmpty()) Text(sub, color = T.sub, fontSize = 12.sp)
-                }
-                if (mode == now) ExIcon("check", Look.accent, 18.dp)
-            }
-        }
-        com.umutk.pulse.WinAlert(onDismissRequest = { hideAsk = null }, title = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis) }, iconKey = "eyeOff", text = {
-            Column {
-                opt(0, "eyeOff", tr("Hide in Pulse Files", "Pulse Dosyalar'da gizle"), tr("Other apps still see it", "Diğer uygulamalar görür"))
-                opt(1, "photos", tr("Hide from gallery and players", "Galeri ve oynatıcılardan gizle"), tr("Name stays the same", "Adı değişmez"))
-                opt(2, "apps", tr("Hide from every app", "Tüm uygulamalardan gizle"), tr("A dot before the name", "Adın önüne nokta"))
-                if (now >= 0) opt(-1, "view", tr("Show again", "Yeniden göster"), "")
-            }
-        }, confirmButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { hideAsk = null } })
-    }
-    // more than one locked folder: which one the file goes into
-    lockPick?.let { f ->
-        com.umutk.pulse.WinAlert(onDismissRequest = { lockPick = null }, title = { Text(tr("Move to locked folder", "Kilitli klasöre taşı")) }, iconKey = "lock", text = {
-            Column {
-                FilesLock.locked.map(::File).filter { it.isDirectory && it.path != f.path && !f.path.startsWith(it.path + "/") }.forEach { b ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable {
-                        lockPick = null; scope.launch { note = withContext(Dispatchers.IO) { FilesLock.moveInto(ctx, f, b) }; refresh++ }
-                    }.padding(horizontal = 6.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box { ExIcon("folder", Look.accent, 24.dp); LockBadge(b, 12.dp, Modifier.align(Alignment.BottomEnd)) }
-                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                            Text(b.name, color = T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(exRel(b, top), color = T.sub, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (kind == "newfile") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // a chip sets the extension; one already typed in the name is replaced by it
+                        (listOf("docx", "xlsx", "pptx", "pdf", "txt") + tr("Other…", "Diğer…")).forEachIndexed { i, e ->
+                            val other = i == 5
+                            PChip(if (other) newExt !in listOf("docx", "xlsx", "pptx", "pdf", "txt") else newExt == e, if (other) e else ".$e") {
+                                val (b, x) = newFileSplit(name, newExt)
+                                if (other) { newExt = "other" } else { newExt = e; if (name.trim().let { it.lastIndexOf('.') in 1 until it.length - 1 }) name = "$b.$e" }
+                            }
                         }
                     }
-                }
-            }
-        }, confirmButton = { com.umutk.pulse.PButton(tr("Cancel", "İptal")) { lockPick = null } })
-    }
-    verify?.let { (a, b) -> CompareHashDialog(a, b) { verify = null } }
-    chmodOf?.let { f -> ChmodDialog(f, { chmodOf = null }) { note = it; refresh++ } }
-    if (T.id in com.umutk.pulse.winButtonLooks) propsOf?.let { f -> com.umutk.pulse.extras.launcher.FilePropertiesDialog(f, { propsOf = null }) { refresh++ } }
-    else propsOf?.let { f -> ExPropsDialog(f) { propsOf = null } }
-
-    finder?.let { kind -> ExFinderDialog(kind, dir, top, { go(it) }) { finder = null } }
-
-    keepAsk?.let { files -> KeepAskDialog(files, { keepAsk = null }) { msg -> keepAsk = null; sel = emptySet(); note = msg } }
-    bulk?.let { files ->
-        val title = if (files.size > 1) "Delete Items" else if (files[0].isDirectory) "Delete Folder" else "Delete File"
-        val msg = if (FilesPrefs.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
-            else (if (files.size == 1) tr("Are you sure you want to permanently delete this item?", "Bu öğeyi kalıcı olarak silmek istediğinizden emin misiniz?") else tr("Are you sure you want to permanently delete these ${files.size} items?", "Bu ${files.size} öğeyi kalıcı olarak silmek istediğinizden emin misiniz?"))
-        if (T.material) MaterialDeleteDialog(title, msg, { bulk = null }) { bulk = null; deleteNow(files) }
-        else {
-        WinAlert(onDismissRequest = { bulk = null },
-            title = { Text(if (files.size > 1) "Delete Items" else if (files[0].isDirectory) "Delete Folder" else "Delete File") },
-            text = { Text(if (FilesPrefs.recycle) (if (files.size == 1) tr("Move this item to the Recycle Bin?", "Bu öğe Çöp Kutusuna taşınsın mı?") else tr("Move these ${files.size} items to the Recycle Bin?", "Bu ${files.size} öğe Çöp Kutusuna taşınsın mı?"))
-                else (if (files.size == 1) tr("Are you sure you want to permanently delete this item?", "Bu öğeyi kalıcı olarak silmek istediğinizden emin misiniz?") else tr("Are you sure you want to permanently delete these ${files.size} items?", "Bu ${files.size} öğeyi kalıcı olarak silmek istediğinizden emin misiniz?")), fontSize = 13.sp) },
-            // the Windows looks draw their own button, so the red text stays on Material only
-            confirmButton = { TextButton({ bulk = null; deleteNow(files) }) { Text("Delete", color = if (com.umutk.pulse.LocalWindowLook.current.id in com.umutk.pulse.winButtonLooks) Color.Unspecified else Color(0xFFC42B1C)) } },
-            dismissButton = { TextButton({ bulk = null }) { Text(tr("Cancel", "İptal")) } }, iconKey = if (FilesPrefs.recycle) "recycle" else "close")
+                } },
+                confirmButton = { TextButton({ commit() }) { Text(tr("OK", "Tamam")) } },
+                dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } })
         }
     }
-
-    splitAsk.takeIf { it.isNotEmpty() }?.let { fs ->
-        SplitAskDialog(fs, { splitAsk = emptyList() }) { part -> splitAsk = emptyList(); note = tr("Splitting…", "Bölünüyor…"); scope.launch {
-            note = if (fs.size == 1) withContext(Dispatchers.IO) { splitFile(fs[0], part, ctx) } else splitEach(fs, part, ctx) { i -> note = tr("Splitting…", "Bölünüyor…") + " ${i + 1}/${fs.size}  ${fs[i].name}" }
-            refresh++
-        } }
-    }
-    zipAsk?.let { files ->
-        ZipAskDialog(files, { zipAsk = null }) { name, kind, bytes, pw -> zipAsk = null; note = ""; ZipJobs.clearLast(); ZipJobs.start(ctx, files, name, dir, kind, bytes, pw) }
-    }
-    ExCopyTree.dir?.let { d ->
-        // the screen's own scope: a scope remembered inside this box was cancelled the moment the box closed, so the tree was never copied
-        val copyTree: (Boolean) -> Unit = { paths ->
-            ExCopyTree.dir = null
-            note = tr("Copying…", "Kopyalanıyor…")
-            scope.launch {
-                val t = withContext(Dispatchers.IO) { runCatching { if (paths) exTreePaths(d) else exTree(d) }.getOrDefault("") }
-                if (t.isBlank()) note = tr("Could not read the folder", "Klasör okunamadı")
-                else { exCopy(ctx, t); note = tr("Tree copied", "Ağaç kopyalandı") }
-            }
-        }
-        com.umutk.pulse.WinAlert(onDismissRequest = { ExCopyTree.dir = null }, title = { Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            text = { Column {
-                ThemedMenuItem(tr("Copy path", "Yolu kopyala"), { exCopy(ctx, d.path); note = tr("Path copied", "Yol kopyalandı"); ExCopyTree.dir = null }, leading = { ExIcon("link", T.text, 20.dp) })
-                ThemedMenuItem(tr("Copy tree (names)", "Ağacı kopyala (adlar)"), { copyTree(false) }, leading = { ExIcon("folder", T.text, 20.dp) })
-                ThemedMenuItem(tr("Copy tree (full paths)", "Ağacı kopyala (tam yollar)"), { copyTree(true) }, leading = { ExIcon("link", T.text, 20.dp) })
-            } },
-            confirmButton = { androidx.compose.material3.TextButton({ ExCopyTree.dir = null }) { Text(tr("Close", "Kapat")) } })
-    }
-    if (ExMenuEdit.open) com.umutk.pulse.WinAlert(onDismissRequest = { ExMenuEdit.open = false }, title = { Text(tr("File menu", "Dosya menüsü")) },
-        text = { Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState())) { ExMenuEditor() } },
-        confirmButton = { androidx.compose.material3.TextButton({ ExMenuEdit.open = false }) { Text(tr("Close", "Kapat")) } })
-    shareSheet?.let { picks ->
-        ExShareSheet(picks, { shareSheet = null }, { note = it })
-    }
-
-    openAsAsk?.let { f ->
-        val mat = T.material
-        // Material: quiet tonal rows with soft corners and a plain Cancel text button at the right; the Windows looks keep their own buttons
-        @Composable fun item(label: String, key: String, go: () -> Unit) {
-            if (mat) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(T.text.copy(alpha = .07f)).clickable(onClick = go).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                ExIcon(key, T.accent, 20.dp)
-                Text(label, color = T.text, fontSize = 15.sp, modifier = Modifier.padding(start = 14.dp))
-            } else Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ExIcon(key, T.text, 18.dp)
-                PButton(label, Modifier.weight(1f).padding(start = 8.dp), onClick = go)
-            }
-        }
-        WinAlert(onDismissRequest = { openAsAsk = null }, iconKey = "info",
-            title = { Text(tr("Open as", "Şu olarak aç")) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(f.name, fontSize = 12.sp, color = T.sub, maxLines = 2, modifier = Modifier.padding(bottom = 4.dp))
-                item(tr("Archive", "Arşiv"), "zip") { openAsAsk = null; ArcForce.paths += f.path; arcFile = f; arcCwd = ""; sel = emptySet() }
-                item("HTML", "globe") { openAsAsk = null; recents = exAddRecent(ctx, f); htmlView = f }
-                item(tr("Code editor", "Kod düzenleyici"), "code") { openAsAsk = null; recents = exAddRecent(ctx, f); codeView = f }
-                item(tr("Text", "Metin"), "document") { openAsAsk = null; recents = exAddRecent(ctx, f); com.umutk.pulse.ofOpenText(ctx, f) }
-                item("JSON / XML", "list") { openAsAsk = null; recents = exAddRecent(ctx, f)
-                    val head = runCatching { FileDecode.read(f, ExTree.MAX)?.text?.trimStart()?.firstOrNull() }.getOrNull()
-                    treeView = f to (if (head == '{' || head == '[') "json" else "xml") }
-                item("Hex", "info") { openAsAsk = null; recents = exAddRecent(ctx, f); binView = f }
-                if (ExMore.isSqlite(f)) item("SQLite", "table") { openAsAsk = null; recents = exAddRecent(ctx, f); moreView = f to "db" }
-                item(tr("Image", "Resim"), "image") { openAsAsk = null; recents = exAddRecent(ctx, f); com.umutk.pulse.imgOpen(ctx, f) }
-                if (f.extension.lowercase() in EX_VIDEO) {
-                    item(tr("Video player", "Video oynatıcı"), "video") { openAsAsk = null; recents = exAddRecent(ctx, f); if (!exOpenInPulseVideo(ctx, f)) note = "Could not open ${f.name}" }
-                    item(tr("Gallery", "Galeri"), "image") { openAsAsk = null; recents = exAddRecent(ctx, f); if (!exOpenInGallery(ctx, f)) note = "Could not open ${f.name}" }
-                }
-                item(tr("Save as…", "Farklı kaydet…"), "save") { openAsAsk = null; saveAsFile = f }
-                item(tr("Another app…", "Başka uygulama…"), "openWith") { openAsAsk = null; if (exHandOver(ctx, f, false)) recents = exAddRecent(ctx, f) else note = "Could not open ${f.name}" }
-            } },
-            confirmButton = { TextButton({ openAsAsk = null }) { Text(tr("Cancel", "İptal")) } })
-    }
-    // Save as: a copy under a name and in a folder the user picks (the file may have no known type to open it with)
-    saveAsFile?.let { f ->
-        var newName by remember(f) { mutableStateOf(f.name) }
-        val roots = listOf(dir, File(top, "Download"), File(top, "Documents"), File(top, "DCIM"), File(top, "Pictures"), File(top, "Music")).filter { it.isDirectory }.distinctBy { it.path }
-        var target by remember(f) { mutableStateOf(roots.first()) }
-        WinAlert(onDismissRequest = { saveAsFile = null }, title = { Text(tr("Save as", "Farklı kaydet")) },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                com.umutk.pulse.PNameField(newName, { newName = it }, tr("Name", "Ad"), Modifier.fillMaxWidth())
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    roots.forEach { d -> PChip(target.path == d.path, if (d.path == dir.path) tr("Here", "Burası") else d.name) { target = d } }
-                }
-            } },
-            confirmButton = { TextButton({
-                val clean = newName.trim().ifEmpty { f.name }.replace(Regex("[\\\\/:*?\"<>|]"), "_")
-                var out = File(target, clean); var n = 2
-                while (out.exists()) out = File(target, clean.substringBeforeLast('.', clean) + " ($n)" + clean.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }.also { n++ })
-                saveAsFile = null
-                scope.launch { note = withContext(Dispatchers.IO) { runCatching { f.copyTo(out); tr("Saved ${out.name}", "${out.name} kaydedildi") }.getOrElse { tr("Could not save", "Kaydedilemedi") } }; refresh++ }
-            }) { Text(tr("Save", "Kaydet")) } },
-            dismissButton = { TextButton({ saveAsFile = null }) { Text(tr("Cancel", "İptal")) } })
-    }
-    apkAsk?.let { a -> ApkInfo(a, { apkAsk = null }) { arcFile = a; arcCwd = ""; apkAsk = null } }
-    bulkRen?.let { files -> ExBulkRenameDialog(files, { bulkRen = null }) { msg -> note = msg; bulkRen = null; sel = emptySet(); refresh++ } }
-
-    dialog?.let { (kind, f) ->
-        // OK, the Enter key and the keyboard's Send all make it
-        fun commit() {
-            if (kind == "newfile") {
-                val (b, x) = newFileSplit(name, newExt)
-                val made = runCatching { com.umutk.pulse.ofCreateIn(f, b.ifBlank { "New" }, x) }.getOrNull()
-                note = if (made != null) tr("Made ${made.name}", "${made.name} oluşturuldu") else "Could not use that name"
-                if (made != null) { sel = emptySet(); query = ""; fresh = made.path }
-                dialog = null; refresh++
-                return
-            }
-            val target = if (kind == "rename") File(f.parentFile, name.trim()) else File(f, name.trim())
-            val ok = name.isNotBlank() && !target.exists() && runCatching {
-                if (kind == "rename") f.renameTo(target).also { if (it) FilesKeep.moved(f, target) } else target.mkdirs()
-            }.getOrDefault(false)
-            note = if (ok) "" else "Could not use that name"
-            // a new folder made while files were picked (or a filter typed) showed nowhere: the pick and the filter are let go, so the folder is in the list
-            if (ok && kind != "rename") { sel = emptySet(); query = ""; fresh = target.path; note = tr("Made ${target.name}", "${target.name} oluşturuldu") }
-            dialog = null
-            refresh++
-        }
-        WinAlert(onDismissRequest = { dialog = null },
-            title = { Text(if (kind == "rename") "Rename" else if (kind == "newfile") tr("New file", "Yeni dosya") + " (." + newFileSplit(name, newExt).second + ")" else "New folder") },
-            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (kind == "rename") {
-                    // the name is already selected (without its extension) and the keyboard is up: type to replace it
-                    var tv by remember(f) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(name, androidx.compose.ui.text.TextRange(0, name.lastIndexOf('.').let { if (it > 0) it else name.length }))) }
-                    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
-                    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-                    LaunchedEffect(Unit) { delay(150); runCatching { fr.requestFocus() }; kb?.show() }
-                    androidx.compose.material3.OutlinedTextField(tv, { tv = it; name = it.text }, singleLine = true, modifier = Modifier.fillMaxWidth().focusRequester(fr),
-                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Done), keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { commit() }))
-                } else {
-                    // a new folder or file: the field has the cursor and the keyboard is up at once
-                    val fr = remember { androidx.compose.ui.focus.FocusRequester() }
-                    val kb = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
-                    LaunchedEffect(Unit) { delay(120); runCatching { fr.requestFocus() }; kb?.show() }
-                    PField(name, { name = it }, tr("Name", "Ad"), Modifier.fillMaxWidth().focusRequester(fr), icon = if (kind == "newfile") "document" else "folder", onDone = { commit() })
-                }
-                if (kind == "newfile") Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    // a chip sets the extension; one already typed in the name is replaced by it
-                    (listOf("docx", "xlsx", "pptx", "pdf", "txt") + tr("Other…", "Diğer…")).forEachIndexed { i, e ->
-                        val other = i == 5
-                        PChip(if (other) newExt !in listOf("docx", "xlsx", "pptx", "pdf", "txt") else newExt == e, if (other) e else ".$e") {
-                            val (b, x) = newFileSplit(name, newExt)
-                            if (other) { newExt = "other" } else { newExt = e; if (name.trim().let { it.lastIndexOf('.') in 1 until it.length - 1 }) name = "$b.$e" }
-                        }
-                    }
-                }
-            } },
-            confirmButton = { TextButton({ commit() }) { Text(tr("OK", "Tamam")) } },
-            dismissButton = { TextButton({ dialog = null }) { Text("Cancel") } })
-    }
+    dialogs()
 }
 
 @Composable
