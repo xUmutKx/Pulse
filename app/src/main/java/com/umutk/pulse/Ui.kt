@@ -118,6 +118,8 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
     // Fluent colour: the colour pictures of the pages, then the coloured glyph
     if (fluent && colour) FC_PIC[k]?.let { n -> val id = remember(n) { drawableIdCached(ctx, "fc_${n.lowercase()}") }; if (id != 0) { Image(painterResource(id), null, modifier.size(size)); return } }
     if (fluent && colour) { val fk = if (k == "recycle") "trash" else k; if (FluentColor.map.containsKey(fk)) { FluentColorGlyph(fk, tint, size, modifier); return } }
+    // in the colour style a key with no colour picture still gets the filled glyph, not a thin outline among coloured ones
+    if (fluent && colour && FluentFilled.map.containsKey(k)) { FluentColorGlyph2(k, size, modifier); return }
     if (k == "recycle" && !T.material) {
         if (fluent) ThemeIcons.bitmap(ctx, "win11", "trash")?.let { Image(it, null, modifier.size(size)); return }
         BinIcon(tint, size, modifier); return
