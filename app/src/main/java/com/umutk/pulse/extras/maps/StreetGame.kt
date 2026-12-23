@@ -76,7 +76,7 @@ object StreetGame {
     fun View(at: Pair<Double, Double>) {
         val ctx = LocalContext.current; val app = ctx.applicationContext
         val set = remember { StreetSet(app.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE)) }
-        val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, { app.assets.open("map3d/models.txt").bufferedReader().use { it.readText() } }, at.first, at.second, set) }
+        val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set) }
         var gl by remember { mutableStateOf<GLSurfaceView?>(null) }; var menu by remember { mutableStateOf(false) }
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner, gl) {

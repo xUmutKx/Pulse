@@ -25,7 +25,7 @@ internal object K {
     // leaded windows, lit dials, green copper, carved figures, a flame, the flag, a row of dark windows. The style byte StreetMarks' MarkMaker.LIT floods them with warm light at night
     const val ASHLAR = 91f; const val ALMASIK = 92f; const val MARBLE = 93f; const val LEAD = 94f; const val GILT = 95f; const val LACE = 96f; const val IRON = 97f; const val IRONBAR = 98f; const val LATTICE = 99f; const val DIAL = 100f; const val COPPER = 101f; const val GLYPH = 102f; const val FLAME = 103f; const val FLAG = 104f; const val WINDOWS = 105f
     // a bridge's road (the style is its lanes, tenfold, and a railway in the middle), its painted steel, its towers (lit at night in the colour given) and its ropes (that shine in theirs), a wall of painted boards
-    const val DECK = 106f; const val CABLE = 107f; const val TOWER = 108f; const val ROPE = 109f; const val SIDING = 110f; /** Weathered rock, green and wet where the water reaches it. */ const val ROCK = 111f; /** The treads of moving stairs. */ const val STEPS = 112f; /** Lit air: a cone of light under a lamp, a shaft from a window. */ const val BEAM = 113f
+    const val DECK = 106f; const val CABLE = 107f; const val TOWER = 108f; const val ROPE = 109f; const val SIDING = 110f; /** Weathered rock, green and wet where the water reaches it. */ const val ROCK = 111f; /** The treads of moving stairs. */ const val STEPS = 112f; /** Lit air: a cone of light under a lamp, a shaft from a window. */ const val BEAM = 113f; /** A flat roof; its sort is told by the style. */ const val ROOF = 114f
 }
 
 /** Triangles for the graphics chip: eight words a corner (place, way it faces + part, colour + style, place on the surface, kind of surface). */
