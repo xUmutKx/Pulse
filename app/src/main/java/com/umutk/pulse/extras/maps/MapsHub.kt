@@ -735,8 +735,8 @@ private fun MapsHubBody(back: () -> Unit) {
         scope.launch {
             val heading = if (sp0 == null && from != null && from.hasBearing() && from.hasSpeed() && from.speed > 2f) from.bearing else null
             val a = if (sp0 != null) sp0.lat to sp0.lon else from!!.latitude to from.longitude
-            val r = if (via.isEmpty()) MapNav.route(a.first, a.second, p.lat, p.lon, profile, heading, leaveAt, avoidTolls)
-                else MapNav.chain(listOf(a) + via.map { it.lat to it.lon } + (p.lat to p.lon), profile, heading, leaveAt, avoidTolls)
+            // a way whose time the sheet already shows is drawn at once; while driving it is always planned anew
+            val r = RouteWays.route(Trip(a, via, p, leaveAt, avoidTolls), profile, heading, fresh = navigating)
             busy = false; route = r; stepIdx = 0; spoken = 0; progress = 0
             if (r != null && profile == "car" && via.isEmpty()) RouteAlts.load(scope, a.first, a.second, p.lat, p.lon, heading, r) else RouteAlts.clear()
             if (r == null) saveMsg = tr("No route found", "Rota bulunamadı")
@@ -1343,48 +1343,12 @@ private fun MapsHubBody(back: () -> Unit) {
                             }
                         }
                     }
-                    // the plan: a different start, stops on the way, when to leave, step-free or bike lanes; kept behind one button so the sheet stays simple
-                    var planning by remember(p) { mutableStateOf(startPlace != null || stops.isNotEmpty() || leaveAt != null) }
-                    // how to go is asked when Route is tapped, in its own window: the sheet keeps its room for the place itself
-                    var ask by remember(p) { mutableStateOf(false) }
-                    if (ask) RouteAsk(profile, avoidTolls, avoidFerry, avoidHwy, planning, close = { ask = false },
-                        go = { id -> ask = false; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) },
-                        tolls = { avoidTolls = it; RouteAvoid.tolls = it; sp.edit().putBoolean("avoid_tolls", it).apply(); if (route != null) routeTo(p) },
-                        ferries = { avoidFerry = it; RouteAvoid.ferries = it; sp.edit().putBoolean("avoid_ferries", it).apply(); if (route != null) routeTo(p) },
-                        motorways = { avoidHwy = it; RouteAvoid.highways = it; sp.edit().putBoolean("avoid_highways", it).apply(); if (route != null) routeTo(p) },
-                        plan = { planning = it })
+                    // how to go opens in the sheet itself when Route is pressed, over the buttons (RouteWaysRow)
+                    var ask by remember(p) { mutableStateOf(startPlace != null || stops.isNotEmpty()) }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (planning) RouteEnds(startPlace, stops, ink, pickStart = { pick("start", p) }, addStop = { pick("stop", p) },
-                        resetStart = { startPlace = null; if (route != null) routeTo(p) }, removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) })
-                    // on foot: the step-free way for a wheelchair or a pram; by bike: the bike lanes and quiet streets first
-                    if (planning && (profile == "foot" || profile == "bike")) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (profile == "foot") { var wc by remember { mutableStateOf(RouteAvoid.wheelchair) }
-                            PChip(wc, tr("Step-free (wheelchair)", "Engelsiz (tekerlekli sandalye)")) { wc = !wc; RouteAvoid.wheelchair = wc; sp.edit().putBoolean("wheelchair", wc).apply(); if (route != null) routeTo(p) } }
-                        if (profile == "bike") { var bl by remember { mutableStateOf(RouteAvoid.bikeLanes) }
-                            PChip(bl, tr("Prefer bike lanes", "Bisiklet yolu öncelikli")) { bl = !bl; RouteAvoid.bikeLanes = bl; sp.edit().putBoolean("bike_lanes", bl).apply(); if (route != null) routeTo(p) } }
-                    }
-                    // transit: when to leave (now, a little later, or any day and hour); late at night the next bus of the next day is found
-                    if (planning && profile == "transit") {
-                        val fmt = remember { java.text.SimpleDateFormat("d MMM HH:mm", if (tr("en", "tr") == "tr") Locale("tr", "TR") else Locale.getDefault()) }
-                        fun setLeave(c: java.util.Calendar?) { leaveAt = c; if (route != null) routeTo(p) }
-                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            PIcon("stopwatch", ink.copy(alpha = .7f), 18.dp)
-                            PChip(leaveAt == null, tr("Leave now", "Şimdi çık")) { setLeave(null) }
-                            PChip(false, "+30 " + tr("min", "dk")) { setLeave(java.util.Calendar.getInstance().apply { add(java.util.Calendar.MINUTE, 30) }) }
-                            PChip(false, "+1 " + tr("h", "sa")) { setLeave(java.util.Calendar.getInstance().apply { add(java.util.Calendar.HOUR_OF_DAY, 1) }) }
-                            PChip(leaveAt != null, leaveAt?.let { fmt.format(it.time) } ?: tr("Pick a time", "Saat seç")) {
-                                val c = leaveAt?.clone() as? java.util.Calendar ?: java.util.Calendar.getInstance()
-                                android.app.DatePickerDialog(ctx, { _, y, mo, d ->
-                                    android.app.TimePickerDialog(ctx, { _, h, mi ->
-                                        setLeave(java.util.Calendar.getInstance().apply { set(y, mo, d, h, mi, 0) })
-                                    }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), android.text.format.DateFormat.is24HourFormat(ctx)).show()
-                                }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).show()
-                            }
-                        }
-                    }
                     if (r != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // the way it goes; a tap asks again
-                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = .09f)).clickable { ask = true }, contentAlignment = Alignment.Center) { MapGlyph(r.profile, ink, 20.dp) }
+                        // the way it goes; a tap shows the others
+                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = .09f)).clickable { ask = !ask }, contentAlignment = Alignment.Center) { MapGlyph(r.profile, ink, 20.dp) }
                         Text("${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
                         // how much of it is traffic, and the tolls
                         val late = if (r.usual > 0) r.seconds - r.usual else 0.0
@@ -1516,8 +1480,16 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     }
+                    if (ask) RouteWaysRow((startPlace?.let { it.lat to it.lon } ?: me?.let { it.latitude to it.longitude })?.let { Trip(it, stops.toList(), p, leaveAt, avoidTolls) }, profile, r, busy, startPlace, stops, ink,
+                        avoidTolls, avoidFerry, avoidHwy,
+                        go = { id -> profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) },
+                        tolls = { avoidTolls = it; RouteAvoid.tolls = it; sp.edit().putBoolean("avoid_tolls", it).apply(); if (route != null) routeTo(p) },
+                        ferries = { avoidFerry = it; RouteAvoid.ferries = it; sp.edit().putBoolean("avoid_ferries", it).apply(); if (route != null) routeTo(p) },
+                        motorways = { avoidHwy = it; RouteAvoid.highways = it; sp.edit().putBoolean("avoid_highways", it).apply(); if (route != null) routeTo(p) },
+                        pickStart = { pick("start", p) }, addStop = { pick("stop", p) }, resetStart = { startPlace = null; if (route != null) routeTo(p) },
+                        removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) }, leaveAt = leaveAt, leave = { leaveAt = it; if (route != null) routeTo(p) }, again = { if (route != null) routeTo(p) })
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { ask = true }
+                        PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { ask = !ask }
                         // the route starts at the person by default; this one picks another place on the map to start from
                         Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (startPlace != null) T.accent.copy(alpha = .22f) else ink.copy(alpha = .08f)).clickable { pick("start", p) },
                             contentAlignment = Alignment.Center) { PIcon("location", if (startPlace != null) T.accent else ink.copy(alpha = .85f), 22.dp) }
@@ -2051,7 +2023,7 @@ private fun zoomGlide(m: MapLibreMap) {
 
 /** The route's start (the person's location unless another place was picked) and its stops on the way, each removable. */
 @Composable
-private fun RouteEnds(start: Place?, stops: List<Place>, ink: Color, pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, removeStop: (Int) -> Unit) {
+internal fun RouteEnds(start: Place?, stops: List<Place>, ink: Color, pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, removeStop: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("myLocation", ink.copy(alpha = .7f), 18.dp)
