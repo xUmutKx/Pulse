@@ -374,6 +374,9 @@ private fun StoreDetail(
 /** [place]: "app:<alias>" or "tool:<id>" when the row has a switch for being listed in the right-hand ⋮ menu (Extra apps). */
 private class BuiltinRow(val name: String, val sub: String, val icon: String, val place: String? = null, val cls: String = "com.umutk.pulse.ExtraToolActivity", val route: String? = null, val onClick: () -> Unit)
 
+/** The apps that only make sense in Turkey: listed under "TR apps", not among the others. */
+private val TR_APPS = setOf("app:UcuzBulLauncher", "app:RotaBulLauncher", "app:TtLiteLauncher", "app:TcMiniLauncher")
+
 /** Every extra app of the list (the built-in ones). */
 @Composable
 private fun builtinRows(): List<BuiltinRow> {
@@ -414,7 +417,6 @@ private fun builtinRows(): List<BuiltinRow> {
         BuiltinRow("Rota Bul", tr("Flights, buses and hotels in one search", "Uçak, otobüs ve otel tek aramada"), "compass", "app:RotaBulLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "rotabul") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "rotabul") },
         BuiltinRow("TT Lite", tr("Türk Telekom packages, usage and bills (unofficial)", "Türk Telekom paketleri, kullanım ve faturalar (resmî değildir)"), "speed", "app:TtLiteLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "ttlite") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "ttlite") },
         BuiltinRow("TC mini", tr("e-Devlet pages, light and quick (unofficial)", "e-Devlet sayfaları, hafif ve hızlı (resmî değildir)"), "flag", "app:TcMiniLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "tcmini") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "tcmini") },
-        BuiltinRow("A", tr("One UI tweaks: display, sound, side key, routines and more", "One UI ince ayarları: ekran, ses, yan tuş, rutinler ve dahası"), "tune", "app:AOneLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "aone") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "aone") },
         BuiltinRow(tr("Notes", "Notlar"), tr("Notes and lists", "Notlar ve listeler"), "notes", "app:NotesLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "notes") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "notes") },
         BuiltinRow(tr("Bookmarks", "Yer imleri"), tr("Saved links, summaries, web apps", "Kayıtlı bağlantılar, özetler, web uygulamaları"), "bookmark", "app:BookmarksLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "bookmarks") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "bookmarks") },
         BuiltinRow(tr("Code", "Kod"), tr("Code editor: syntax colours, folding, find and replace", "Kod düzenleyici: sözdizimi renkleri, katlama, bul ve değiştir"), "code", "app:CodeLauncher", cls = "com.umutk.pulse.ExtraToolActivity", route = "code") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "code") },
@@ -429,7 +431,6 @@ private fun builtinRows(): List<BuiltinRow> {
         BuiltinRow(tr("APK installer", "APK yükleyici"), tr("Installs an APK with its own window", "Bir APK'yı kendi penceresiyle kurar"), "download", "tool:installer", route = "installer") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "installer") },
         BuiltinRow("Good Lock", tr("Samsung's modules: installed versions and updates", "Samsung'un modülleri: kurulu sürümler ve güncellemeler"), "settings", "tool:goodlock", route = "goodlock") { launchExtra(ctx, "com.umutk.pulse.ExtraToolActivity", "goodlock") },
     ).filter { it.place != "app:ArtCraftLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE) }
-        .filter { it.place != "app:AOneLauncher" || !com.umutk.pulse.BuildConfig.SAFE }
         .filter { it.place != "app:PunkLauncher" || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE && android.os.Build.VERSION.SDK_INT >= 26) }
 }
 
@@ -478,7 +479,12 @@ private fun BuiltinRows() {
     val ctx = LocalContext.current
     var hidden by remember { mutableStateOf(ExtraRowsHidden.load(ctx)) }
     var showHidden by remember { mutableStateOf(false) }
-    val rows = builtinRows()
+    // the apps for Turkey stand behind one row of their own
+    var inTr by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val all = builtinRows()
+    val rows = if (inTr) all.filter { it.place in TR_APPS } else all.filter { it.place !in TR_APPS } +
+        BuiltinRow("TR apps", "Ucuz Bul, Rota Bul, TT Lite, TC mini", "flag", "app:TrApps") { inTr = true }
+    androidx.activity.compose.BackHandler(inTr) { inTr = false }
     // every app stays listed here, with or without its launcher icon; a long press hides a row, the eye shows the hidden ones
     // a tool switched off in Settings > Extra apps is not listed here either
     // the Tools / Apps / ⋮ menu placements only decide where a tool is listed outside this page; here it stays listed, even when it is set to hidden there
@@ -488,7 +494,11 @@ private fun BuiltinRows() {
     var grid by remember { mutableStateOf(ExtraRowsHidden.grid(ctx)) }
     // every row's icon wears the Apps style, also the rows whose icon is a general glyph (it would otherwise take the menus' style: half colour, half line)
     val appStyle = com.umutk.pulse.IconStyle.of(com.umutk.pulse.IconCat.APPS)
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        if (inTr) {
+            Box(Modifier.size(40.dp).clickable { inTr = false }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Text("TR apps", color = T.text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
+        }
         // the eye shows the hidden rows too (dimmed); a long press on a row hides it or brings it back
         Box(Modifier.size(40.dp).clickable { showHidden = !showHidden }, contentAlignment = Alignment.Center) { PIcon(if (showHidden) "eyeOn" else "eyeOff", T.text, 22.dp) }
         Box(Modifier.size(40.dp).clickable { grid = !grid; ExtraRowsHidden.setGrid(ctx, grid) }, contentAlignment = Alignment.Center) { PIcon(if (grid) "menu" else "apps", T.text, 22.dp) }

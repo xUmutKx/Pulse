@@ -14,7 +14,7 @@ HAND={
  'files':[(.55,'M31,36A6,6 0 0 1 37,30H47.5A6,6 0 0 1 51.8,31.8L56.5,36.5H71A6,6 0 0 1 77,42.5V44H31Z'),(1,'M31,47H77V71A6,6 0 0 1 71,77H37A6,6 0 0 1 31,71Z')],
  'messages':[(.55,'M46,27H58A17,17 0 0 1 74.6,40.5H50A17,17 0 0 0 33.5,57.5A17,17 0 0 1 29,44A17,17 0 0 1 46,27Z'),(1,'M50,43.5H65A14,14 0 0 1 79,57.5A14,14 0 0 1 65,71.5H62.5V80.5A1.5,1.5 0 0 1 60,81.6L49,71.5A14,14 0 0 1 50,43.5Z')],
 }
-FROMLINE=['books','browser','weather','ttlite','store','punk','ai','noise','keyboard','localsend','panels','rotabul','tcmini','tempmail','ucuzbul','aone']
+FROMLINE=['books','browser','weather','ttlite','store','punk','ai','noise','keyboard','localsend','panels','rotabul','tcmini','tempmail','ucuzbul']
 def num(p,fn):  # the line icon's path (absolute M C L Z only) moved into the smaller glass
     return re.sub(r'(-?[\d.]+),(-?[\d.]+)',lambda m:f(54+(float(m[1])-54)*fn)+','+f(54+(float(m[2])-54)*fn),p)
 def glyph(fn):

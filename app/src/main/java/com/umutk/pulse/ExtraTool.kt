@@ -333,7 +333,6 @@ open class ExtraToolActivity : ComponentActivity() {
             "rotabul" -> "launch_rotabul" to "Rota Bul"
             "ttlite" -> "launch_ttlite" to "TT Lite"
             "tcmini" -> "launch_tcmini" to "TC mini"
-            "aone" -> "launch_aone" to "A"
             "bookmarks" -> "launch_bookmarks" to tr("Bookmarks", "Yer imleri")
             "ebook" -> "launch_books" to tr("Books", "Kitaplar")
             "messages" -> "launch_messages" to tr("Messages", "Mesajlar")
@@ -405,7 +404,6 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("RotaBulLauncher") -> "rotabul"
             n.endsWith("TtLiteLauncher") -> "ttlite"
             n.endsWith("TcMiniLauncher") -> "tcmini"
-            n.endsWith("AOneLauncher") -> "aone"
             n.endsWith("TempMailLauncher") -> "tempmail"
             n.endsWith("BookmarksLauncher") -> "bookmarks"
             n.endsWith("EbookLauncher") -> "ebook"

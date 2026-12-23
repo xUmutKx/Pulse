@@ -118,8 +118,6 @@ class XposedInit : IXposedHookLoadPackage {
         sp.reload()
         // the real XSharedPreferences implements SharedPreferences; the local compile-time stub does not, hence the cast
         try { SystemTweaks.run(p.packageName, p.classLoader, sp as android.content.SharedPreferences) } catch (_: Throwable) { }
-        // A (extras/aone): its One UI hooks, each off until switched on there (some are in the system server, so before the line below); not in Pulse mini
-        if (!com.umutk.pulse.BuildConfig.SAFE) try { com.umutk.pulse.extras.aone.AOneHooks.run(p.packageName, p.classLoader, (XSharedPreferences("com.umutk.pulse", "aone_hooks") as Any) as android.content.SharedPreferences) } catch (_: Throwable) { }
         if (p.packageName == "android") return
         ModuleCore.run(p.packageName, sp as android.content.SharedPreferences)
     }

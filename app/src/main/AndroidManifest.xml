@@ -70,8 +70,6 @@
     <!-- only for the latency test (TCP connect to 1.1.1.1 / 8.8.8.8 / google.com) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- A (extras/aone): the global equaliser and the stream volumes -->
-    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- launcher: "Set as phone wallpaper" in the launcher settings -->
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
@@ -3917,60 +3915,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".AOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone" android:roundIcon="@drawable/launch_aone" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass" android:roundIcon="@drawable/launch_aone_glass" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassNavyAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_navy" android:roundIcon="@drawable/launch_aone_glass_navy" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassSkyAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_sky" android:roundIcon="@drawable/launch_aone_glass_sky" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassPurpleAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_purple" android:roundIcon="@drawable/launch_aone_glass_purple" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassPinkAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_pink" android:roundIcon="@drawable/launch_aone_glass_pink" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassCyanAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_cyan" android:roundIcon="@drawable/launch_aone_glass_cyan" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassGreenAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_green" android:roundIcon="@drawable/launch_aone_glass_green" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-        <activity-alias android:name=".GlassAmberAOneLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_aone_glass_amber" android:roundIcon="@drawable/launch_aone_glass_amber" android:label="A">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
         <!-- Rota Bul: the price alarms -->
         <service android:name="com.umutk.pulse.extras.rotabul.AlarmJob" android:permission="android.permission.BIND_JOB_SERVICE" android:exported="false" />
         <!-- TT Lite: its widgets -->
@@ -3994,35 +3938,6 @@
         <activity android:name="com.umutk.pulse.extras.ttlite.TtWidgetConfig" android:exported="true" android:label="TT Lite" android:theme="@style/Theme.Pulse" android:windowSoftInputMode="adjustResize">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" /></intent-filter>
         </activity>
-        <!-- 2. A (extras/aone) -->
-        <!-- off by default: per-app rules, screen curtain, keep on, volume keys and volume panel -->
-        <service android:name="com.umutk.pulse.extras.aone.AOneService" android:exported="true" android:label="Pulse · A" android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/aone_a11y" />
-        </service>
-        <!-- runs only while back-tap or the equaliser is switched on -->
-        <service android:name="com.umutk.pulse.extras.aone.AOneCoreService" android:exported="false" android:foregroundServiceType="specialUse">
-            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="back-tap sensor and global audio effects" />
-        </service>
-        <!-- started by the system when the side key is pressed (SemWindowManager); REBOOT is a system-only permission, so no other app can start it -->
-        <service android:name="com.umutk.pulse.extras.aone.AOneKeyService" android:exported="true" android:permission="android.permission.REBOOT" />
-        <service android:name="com.umutk.pulse.extras.aone.AOneHzTile" android:exported="true" android:label="Hz" android:icon="@drawable/aone_tile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-        </service>
-        <service android:name="com.umutk.pulse.extras.aone.AOneUiTile" android:exported="true" android:label="SystemUI" android:icon="@drawable/aone_tile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-        </service>
-        <service android:name="com.umutk.pulse.extras.aone.AOneFixTile" android:exported="true" android:label="A Fix" android:icon="@drawable/aone_tile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
-        </service>
-        <!-- the extra buttons of the power menu; only the system (SystemUI holds REBOOT) can open it -->
-        <activity android:name="com.umutk.pulse.extras.aone.AOneRebootActivity" android:exported="true" android:permission="android.permission.REBOOT" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:taskAffinity="" />
-        <receiver android:name="com.umutk.pulse.extras.aone.AOneRoutineReceiver" android:exported="false" />
-        <receiver android:name="com.umutk.pulse.extras.aone.AOneBootReceiver" android:exported="true">
-            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>
-        </receiver>
-        <!-- read only; openFile answers the launcher, SystemUI, Settings and the system, nobody else -->
-        <provider android:name="com.umutk.pulse.extras.aone.AOneIconProvider" android:authorities="${applicationId}.aone.icons" android:exported="true" />
         <activity-alias android:name=".TempMailLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_tempmail" android:roundIcon="@drawable/launch_tempmail" android:label="TempMail">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -152,7 +152,6 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "rotabul") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.rotabul.RotaBulHub(back)
         (id == "ttlite") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.ttlite.TtLiteHub(back)
         (id == "tcmini") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.tcmini.TcMiniHub(back)
-        (id == "aone") && (BuildConfig.APP_CORE && !BuildConfig.SAFE) -> com.umutk.pulse.extras.aone.AOneHub(back)
         (id == "tempmail") && (BuildConfig.APP_TEMPMAIL) -> com.umutk.pulse.extras.tempmail.TempMailHub(back)
         (id == "bookmarks") && (BuildConfig.APP_CORE || BuildConfig.APP_KEYBOARD) -> com.umutk.pulse.extras.bookmarks.BookmarksHub(back)
         (id == "ebook") && (BuildConfig.APP_EBOOK) -> com.umutk.pulse.extras.ebook.EbookHub(back)
