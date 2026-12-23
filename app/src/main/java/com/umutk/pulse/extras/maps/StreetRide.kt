@@ -62,3 +62,12 @@ internal class StreetRide(private val life: StreetLife, private val rnd: Random)
     /** Outside, before the nearest door. */
     fun off(r: SRide): FloatArray { val c = r.car; var y = -.6f; var bd = 1e9f; for (d in StreetVehicles.doors(c.type)) { val m = (d[0] + d[1]) / 2; if (abs(m - r.y) < bd) { bd = abs(m - r.y); y = m } }; spot(c, c.hw + .75f, y, out); val o = floatArrayOf(out[0], out[1]); life.body(o, .3f); return o }
 }
+
+/** The number plates of a place: a province's number and letters in Türkiye, elsewhere letters and numbers. */
+internal object StreetPlates {
+    private val AT = doubleArrayOf(34.0, 41.05, 28.95, 59.0, 40.98, 27.5, 6.0, 39.93, 32.85, 35.0, 38.42, 27.14, 1.0, 37.0, 35.32, 7.0, 36.9, 30.7, 16.0, 40.19, 29.06, 39.0, 41.73, 27.22, 22.0, 41.68, 26.56, 17.0, 40.15, 26.41, 41.0, 40.77, 29.94, 54.0, 40.77, 30.4, 55.0, 41.29, 36.33, 61.0, 41.0, 39.72, 42.0, 37.87, 32.48, 26.0, 39.77, 30.52, 27.0, 37.06, 37.38, 38.0, 38.73, 35.49, 48.0, 37.21, 28.36, 9.0, 37.85, 27.84, 10.0, 39.65, 27.88, 45.0, 38.61, 27.43, 33.0, 36.8, 34.63, 31.0, 36.2, 36.16, 44.0, 38.35, 38.31, 23.0, 38.67, 39.22, 25.0, 39.9, 41.27, 65.0, 38.5, 43.38, 21.0, 37.91, 40.23, 63.0, 37.16, 38.79, 58.0, 39.75, 37.02, 52.0, 40.98, 37.88, 67.0, 41.45, 31.79, 20.0, 37.78, 29.09)
+    /** The nearest province's number, 0 outside the country. */
+    fun town(lat: Double, lon: Double): Int { if (lat !in 35.8..42.2 || lon !in 25.6..44.9) return 0; var b = 0; var bd = 1e9; for (i in 0 until AT.size / 3) { val dx = (AT[i * 3 + 2] - lon) * .76; val dy = AT[i * 3 + 1] - lat; val d = dx * dx + dy * dy; if (d < bd) { bd = d; b = AT[i * 3].toInt() } }; return b }
+    fun text(town: Int, r: Random, taxi: Boolean): String { val l = "ABCDEFGHJKLMNPRSTUVYZ"; fun s(n: Int) = String(CharArray(n) { l[r.nextInt(l.length)] })
+        return if (town == 0) s(2) + " " + (100 + r.nextInt(900)) + " " + s(2) else "%02d ".format(town) + (if (taxi) "T" + s(1) else s(2 + r.nextInt(2))) + " " + (100 + r.nextInt(900)) }
+}

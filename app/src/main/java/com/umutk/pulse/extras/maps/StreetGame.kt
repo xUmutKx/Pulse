@@ -90,9 +90,17 @@ object StreetGame {
         // the real aeroplanes over the place, only while the game is before one's eyes
         LaunchedEffect(g) { while (true) { if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) { delay(3_000); continue }; withContext(Dispatchers.IO) { StreetPlanes.fetch(at.first, at.second) }?.let { g.fliers.got(it) }; delay(StreetPlanes.WAIT) } }
         LaunchedEffect(g) { if (!Tekulas.inArea(at.first, at.second)) return@LaunchedEffect
+            var known = "-"; var ways: List<SLine> = emptyList()
             while (true) { val w = g.world
                 if (w != null) withContext(Dispatchers.IO) { runCatching { Tekulas.init(app); val la = at.first + w.cy / g.ky; val lo = at.second + w.cx / g.kx
-                    g.live = Tekulas.linesAt(la, lo, 260.0).take(6).flatMap { (l, _) -> Tekulas.detail(l)?.code?.let { Tekulas.live(it) }.orEmpty() }.filter { it.at <= 0 || System.currentTimeMillis() - it.at < 180_000 }.distinctBy { it.plate }.map { Triple(it.plate, ((it.lon - at.second) * g.kx).toFloat(), ((it.lat - at.first) * g.ky).toFloat()) } } }
+                    val near = Tekulas.linesAt(la, lo, 260.0).take(6).map { it.first }.distinctBy { it.id }
+                    // the ways of these lines through the streets, so their buses drive them and stop where they really stop
+                    val key = near.joinToString { "${it.id}" }; if (key != known) { val out = ArrayList<SLine>(); for (l in near) { val q = Tekulas.route(l) ?: continue; for (d in 0..1) { val t = q.dir(d); if (t.path.size < 3) continue
+                                out += SLine("${l.id}|$d", l.short, t.stops.lastOrNull()?.name ?: t.label, FloatArray(t.path.size * 2) { i -> val p = t.path[i / 2]; if (i % 2 == 0) ((p[0] - at.second) * g.kx).toFloat() else ((p[1] - at.first) * g.ky).toFloat() }, FloatArray(t.stops.size * 2) { i -> val p = t.stops[i / 2]; if (i % 2 == 0) ((p.lon - at.second) * g.kx).toFloat() else ((p.lat - at.first) * g.ky).toFloat() }, t.stops.map { it.name }).also { it.board = out.size % 8 } } }
+                        if (out.isNotEmpty() || near.isEmpty()) { known = key; ways = out; g.lines = out } }
+                    val seen = HashSet<String>(); val out = ArrayList<SLive>()
+                    for (l in near) { val code = Tekulas.detail(l)?.code ?: continue; for (v in Tekulas.live(code)) { if (v.at > 0 && System.currentTimeMillis() - v.at > 180_000 || !seen.add(v.plate)) continue; val x = ((v.lon - at.second) * g.kx).toFloat(); val y = ((v.lat - at.first) * g.ky).toFloat(); val way = ways.filter { it.id.startsWith("${l.id}|") }.minByOrNull { off(it.p, x, y, if (v.known) v.heading else -1f) } ?: continue; out += SLive(v.plate, way.id, x, y) } }
+                    g.live = out } }
                 delay(if (w == null) 3_000 else 20_000) } }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -126,6 +134,8 @@ object StreetGame {
         }
     }
 
+    /** How badly a line's way fits a bus: metres off it, and more when it drives the other way. */
+    private fun off(p: FloatArray, x: Float, y: Float, head: Float): Float { var b = 1e9f; for (i in 0 until p.size / 2 - 1) { var d = StreetShapes.dist(x, y, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]); if (d > b) continue; if (head >= 0f) { val h = Math.toDegrees(kotlin.math.atan2(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]).toDouble()).toFloat(); if (kotlin.math.abs(StreetShapes.turn(h, head)) > 90f) d += 40f }; if (d < b) b = d }; return b }
     @Composable private fun Round(size: Int = 50, on: () -> Unit, c: @Composable () -> Unit) = Box(Modifier.size(size.dp).clip(CircleShape).background(glass).clickable(onClick = on), contentAlignment = Alignment.Center) { c() }
 
     /** What the aeroplane one looks at is: a thin mark round it, its flight, how high and how fast. */
@@ -137,7 +147,7 @@ object StreetGame {
     @Composable private fun BoxScope.Hud(g: StreetPlay, set: StreetSet, menu: () -> Unit) {
         // ---- the street's name, the hour, the settings
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { if (!g.indoors) Radar(g)
-            if (g.driving) Row(Modifier.clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.Bottom) { Text("${g.kmh}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(" km/h", color = dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp)) } }
+            if (g.driving || g.riding) Row(Modifier.clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 12.dp, vertical = 5.dp), verticalAlignment = Alignment.Bottom) { Text("${g.kmh}", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold); Text(" km/h", color = dim, fontSize = 11.sp, modifier = Modifier.padding(bottom = 3.dp)) } }
         if (g.place.isNotEmpty()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
@@ -146,11 +156,12 @@ object StreetGame {
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 98.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             if (g.lift and 1 != 0) Round(on = { g.ask { g.ride(true) } }) { PIcon("up", Color.White, 23.dp) }; if (g.lift and 2 != 0) Round(on = { g.ask { g.ride(false) } }) { PIcon("down", Color.White, 23.dp) }
             if (g.driving) Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) }
-            else if (g.lift == 0) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
+            else if (g.lift == 0 && !g.riding) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
+            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
-                when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand" -> MapGlyph("walk", ink, 30.dp); "stop" -> MapGlyph("bus", ink, 30.dp); else -> PIcon("down", ink, 28.dp) } } }
+                when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); else -> PIcon("down", ink, 28.dp) } } }
     }
-    private fun glyph(k: String) = when (k) { "restaurant" -> "food"; "cafe" -> "cafe"; "market", "shop" -> "market"; "pharmacy" -> "pharmacy"; "hotel" -> "hotel"; "hospital" -> "hospital"; "home" -> "home"; "" -> "road"; else -> "city" }
+    private fun glyph(k: String) = when (k) { "restaurant" -> "food"; "cafe" -> "cafe"; "market", "shop" -> "market"; "pharmacy" -> "pharmacy"; "hotel" -> "hotel"; "hospital" -> "hospital"; "home" -> "home"; "" -> "road"; "bus" -> "bus"; "ferry" -> "ferry"; else -> "city" }
 
     /** The town from above, turned the way one looks: streets, houses, stops, buses. */
     @Composable private fun Radar(g: StreetPlay) { val p = remember { Path() }
@@ -203,6 +214,7 @@ object StreetGame {
             slide({ PIcon("touch", Color.White, 20.dp) }, tr("Camera speed", "Kamera hızı"), "%.1f×".format(set.look), set.look, .3f..2.5f) { set.look = it }
             slide({ PIcon("scale", Color.White, 20.dp) }, tr("Eye height", "Göz yüksekliği"), "%.2f m".format(set.eye), set.eye, 1.1f..2.2f) { set.eye = it }
             slide({ PIcon("zoomIn", Color.White, 20.dp) }, tr("Field of view", "Görüş açısı"), "${set.fov.toInt()}°", set.fov, 45f..85f) { set.fov = it }
+            slide({ PIcon("eyeOn", Color.White, 20.dp) }, tr("View distance", "Görüş mesafesi"), "${set.far.toInt()} m", set.far, 150f..1500f) { set.far = Math.round(it / 25f) * 25f }
             slide({ MapGlyph("car", Color.White, 21.dp) }, tr("Crowd", "Kalabalık"), "%.1f×".format(set.crowd), set.crowd, 0f..2f) { set.crowd = it }
             head({ PIcon("person", Color.White, 20.dp) }, tr("Character", "Karakter"), "${set.who + 1} / ${StreetShapes.PEOPLE}"); PSlider(set.who.toFloat(), { set.who = Math.round(it).coerceIn(0, StreetShapes.PEOPLE - 1); touch() }, 0f..(StreetShapes.PEOPLE - 1f)) { set.keep() }
             head({ PIcon("settings", Color.White, 20.dp) }, tr("Picture", "Görüntü"), when (set.quality) { 1 -> tr("Light", "Hafif"); 2 -> tr("Full", "Tam"); else -> tr("Automatic", "Otomatik") })

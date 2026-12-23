@@ -107,6 +107,8 @@ internal object StreetTrees {
     const val STRIDE = 5; const val CYPRESS = 8; const val PINE = 9; const val PALM = 10; const val PALM2 = 11; const val POPLAR = 12; const val OLIVE = 13; const val PLANE = 14; const val FRUIT = 15; const val COUNT = 16
     private val seeds = intArrayOf(172, 177, 190, 199, 212, 442, 403, 421); private val high = floatArrayOf(6f, 7f, 5.5f, 6.5f, 6f, 5f, 7f, 5.6f, 7f, 8f, 5f, 6f, 11f, 3.4f, 9.5f, 3.2f)
     fun height(v: Int) = high[v]
+    /** Each kind twice: as seen close by, then plainer. Made once, away from the drawing. */
+    val all: Array<SMesh> by lazy { Array(COUNT * 2) { model(it / 2, it % 2 == 0) } }
     fun model(v: Int, near: Boolean): SMesh = SMesh(1 shl 12).apply { val h = high[v]
         when (v) { CYPRESS -> if (near) StreetShapes.conifer(this, 0f, 0f, h, 9, true) else cone(this, 0f, 0f, h, .16f, 0x35563A); PINE -> if (near) StreetShapes.conifer(this, 0f, 0f, h, 18, false) else cone(this, 0f, 0f, h, .27f, 0x3B6440); PALM -> StreetShapes.palm(this, 0f, 0f, h, 4); PALM2 -> StreetShapes.palm(this, 0f, 0f, h, 9)
             POPLAR -> { StreetShapes.tree(this, 0f, 0f, h, 617, near); for (i in 0 until n / SMesh.STRIDE) { val o = i * SMesh.STRIDE; a[o] = (Float.fromBits(a[o]) * .42f).toRawBits(); a[o + 1] = (Float.fromBits(a[o + 1]) * .42f).toRawBits() } }

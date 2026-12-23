@@ -27,6 +27,8 @@ internal object K {
 internal class SMesh(size: Int = 1 shl 12) {
     var a = IntArray(size); var n = 0
     val corners: Int get() = n / STRIDE
+    /** The same corners again, for whoever lets go of theirs once they are on the graphics chip. */
+    fun copy(): SMesh = SMesh(1).also { it.a = a.copyOf(n); it.n = n }
     /** The part (limb, wing) and the style byte of what is added next. */
     var part = 0; var style = 255
 
