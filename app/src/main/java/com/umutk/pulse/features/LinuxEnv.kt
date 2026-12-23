@@ -124,7 +124,7 @@ internal object LinuxEnv {
             |  done
             |  # what only root can do goes to root at once, with no "su" in front
             |  for _t in magisk resetprop ksud apd setenforce setprop reboot dmesg iptables ip6tables mount umount; do
-            |    eval "${'$'}_t() { su -c \"${'$'}_t \${'$'}(printf '%q ' \"\${'$'}@\")\"; }"
+            |    eval "${'$'}_t() { su -c \"${'$'}_t \${'$'}{*:+\${'$'}(printf '%q ' \"\${'$'}@\")}\"; }"
             |  done
             |fi
             |unset _t

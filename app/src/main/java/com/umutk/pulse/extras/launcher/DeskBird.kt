@@ -128,7 +128,11 @@ internal object DeskBird {
 
     /** Sings [k]'s song (made here from sweeps, no recording), quietly and on the system's sound stream: a silenced phone stays silent. Returns its length. */
     suspend fun sing(k: BirdKind, short: Boolean): Long {
-        val notes = if (short) k.song.take(2) else k.song
+        return play(if (short) k.song.take(2) else k.song)
+    }
+
+    /** Plays [notes] (see [BirdKind.song]) at [loud] of the song's loudness; nothing when something is sounding already. Returns their length. */
+    suspend fun play(notes: List<FloatArray>, loud: Float = 1f): Long {
         val ms = notes.sumOf { (it[2] + it[3]).toDouble() }.toLong()
         if (singing) return ms
         singing = true
@@ -146,7 +150,7 @@ internal object DeskBird {
                         // a raven's call is rough: strong harmonics and a flutter; the small birds whistle
                         val rough = if (nn[4] > .8f) .6 + .4 * sin(2 * PI * 70 * i / RATE) else 1.0
                         val v = (sin(phase) + nn[4] * .6 * sin(2 * phase) + nn[4] * .4 * sin(3 * phase)) * env * rough
-                        if (at + i < pcm.size) pcm[at + i] = (v * 5200).toInt().coerceIn(-32000, 32000).toShort()
+                        if (at + i < pcm.size) pcm[at + i] = (v * 5200 * loud).toInt().coerceIn(-32000, 32000).toShort()
                     }
                     at += len + (nn[3] * RATE / 1000).toInt()
                 }
@@ -201,7 +205,7 @@ internal object DeskBird {
      * The bird, facing right, in a box of 100 units a side that is [unit] pixels a unit; its feet stand at y = 92 and x = 56. Lit from the upper front: every part has its own light
      * and shade, the feathers are drawn over them.
      */
-    fun DrawScope.bird(k: BirdKind, st: Pose, unit: Float, right: Boolean) {
+    fun DrawScope.bird(k: BirdKind, st: Pose, unit: Float, right: Boolean, carry: Int = 0) {
         withTransform({ scale(if (right) unit else -unit, unit, Offset.Zero); if (!right) translate(-112f, 0f) }) {
             // the legs stand still under a leaning body
             if (!st.fly) for ((x, d) in listOf(50f to st.step, 57f to -st.step)) {
@@ -232,6 +236,9 @@ internal object DeskBird {
                     if (k.bib != 0L) drawPath(p(BIB), grad(76f, 40f, 72f, 56f, c(k.bib), sh(k.bib, .1f)))
                     rotate(st.beak * 14f, Offset(84f, 39f)) { drawPath(p(BEAK_LOW.getValue(k.beakShape)), grad(84f, 38f, 84f, 42f, c(k.beak), sh(k.beak, -.35f))) }
                     rotate(-st.beak * 12f, Offset(84f, 37f)) { drawPath(p(BEAK_UP.getValue(k.beakShape)), grad(84f, 31f, 86f, 39f, sh(k.beak, .35f), sh(k.beak, -.1f))) }
+                    // a twig or a worm across the beak
+                    if (carry == 1) { drawLine(Color(0xFF6B4A2B), Offset(82f, 50f), Offset(98f, 26f), 2.2f, StrokeCap.Round); drawLine(Color(0xFFA97C4A), Offset(82.6f, 49f), Offset(97.6f, 26.6f), 1f, StrokeCap.Round); drawLine(Color(0xFF6B4A2B), Offset(93f, 34f), Offset(99f, 34f), 1.2f, StrokeCap.Round) }
+                    else if (carry == 2) wormAt(Offset(91f, 41f))
                     if (st.blink) drawPath(p("M74 34.5 C75.5 36 78 36 79.4 34.5"), if (k.rim) Color(0xFF6C7FA6) else Color(0xB3000000), style = Stroke(1.2f, cap = StrokeCap.Round))
                     else {
                         val e = Offset(76.6f, 34f)
@@ -299,6 +306,9 @@ internal fun DeskBirdLayer(look: String) {
         val seeds = remember { mutableStateListOf<Offset>() }
         var held by remember { mutableStateOf(false) }
         var poked by remember { mutableStateOf(0) }
+        // a twig (1) or a worm (2) in the beak, on the way to the nest
+        var carry by remember { mutableStateOf(0) }
+        val family = BirdLife.on(look)
         val speed by rememberUpdatedState(DeskBird.speed())
         val margin = s * .5f
 
@@ -322,7 +332,24 @@ internal fun DeskBirdLayer(look: String) {
             return l to (l.x0 + (l.x1 - l.x0) * (LauncherPrefs.lxStr("bird.at", "0.78").toFloatOrNull() ?: .78f)).coerceIn(margin, w - margin)
         }
 
-        LaunchedVisible(listOf(w, h, s, kind.id, covered, LauncherPrefs.lxStr("bird.home", ""), LauncherPrefs.lxStr("bird.at", ""))) {
+        /** The nest: where it was carried to, else on the first ledge, on the side the bird does not live on. */
+        fun nestFoot(): Offset {
+            val own = LauncherPrefs.lxStr("bird.nestAt", "").split(',').mapNotNull { it.toFloatOrNull() }
+            val m = unit * 46f
+            if (own.size == 2) return Offset((own[0] * w).coerceIn(m, (w - m).coerceAtLeast(m)), (own[1] * h).coerceIn(unit * 60f, ground))
+            val l = ledges().first(); val here = LauncherPrefs.lxStr("bird.at", "0.78").toFloatOrNull() ?: .78f
+            val a = maxOf(l.x0 + unit * 40f, m); val b = minOf(l.x1 - unit * 40f, w - m)
+            return Offset(if (b <= a) (l.x0 + l.x1) / 2 else a + (b - a) * (if (here > .4f) .06f else .94f), l.y)
+        }
+        var nest by remember { mutableStateOf<Offset?>(null) }
+
+        LaunchedVisible(listOf(w, h, s, family, LauncherPrefs.lxStr("bird.at", ""), LauncherPrefs.lxStr("bird.nestAt", ""))) {
+            if (!family) { nest = null; BirdLife.spot = null; return@LaunchedVisible }
+            // the panels come and go (another desktop, a dock turned off): the nest is set on them again
+            while (true) { delay(300); val f = nestFoot(); if (f != nest) { nest = f; BirdLife.spot = f }; delay(3000) }
+        }
+
+        LaunchedVisible(listOf(w, h, s, kind.id, covered, family, LauncherPrefs.lxStr("bird.home", ""), LauncherPrefs.lxStr("bird.at", ""))) {
             if (covered) return@LaunchedVisible
             delay(300)   // the panels have been measured by then
             val lite = LauncherPrefs.lxOn("lite", false) || com.umutk.pulse.BuildConfig.ABI32
@@ -422,6 +449,62 @@ internal fun DeskBirdLayer(look: String) {
                 pose = DeskBird.Pose()
             }
 
+            /** To the side of the nest that has room, facing it. */
+            suspend fun toNest(n: Offset) {
+                val left = n.x > w * .5f
+                flyTo((n.x + (if (left) -1 else 1) * unit * 62f).coerceIn(margin * .6f, w - margin * .6f), n.y)
+                right = n.x > fx
+            }
+            /** One of the day's jobs of a parent; false when there is nothing to do now. */
+            suspend fun chore(): Boolean {
+                val n = nest ?: return false
+                val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+                if ((hour >= 23 || hour < 6) && LauncherPrefs.lxOn("bird.sleep", true)) {
+                    // the night: asleep beside the nest, its head drawn in
+                    if (hypot(fx - n.x, fy - n.y) > unit * 90f) { toNest(n); ledge = Ledge(n.y, fx - s * .6f, fx + s * .6f) }
+                    play(500f) { f -> pose = DeskBird.Pose(head = 20f * ease(f), lean = -5f * ease(f), blink = f > .6f) }
+                    val was = poked; val until = System.currentTimeMillis() + 60_000
+                    while (System.currentTimeMillis() < until && poked == was && !held) delay(400)
+                    if (poked != was) pose = DeskBird.Pose()
+                    return true
+                }
+                val st = BirdLife.get(ctx); val roll = Random.nextFloat()
+                when (st.phase) {
+                    NestState.Phase.BUILD -> {
+                        if (roll > .45f) return false
+                        // off over the edge of the screen for a twig, and back with it
+                        flyTo(if (fx > w / 2) w + s else -s, h * (.3f + Random.nextFloat() * .3f)); delay(500L + Random.nextLong(900))
+                        carry = 1; toNest(n)
+                        repeat(2) { play(260f) { f -> val a = sin(f * PI.toFloat()); pose = DeskBird.Pose(lean = 26f * a, head = 20f * a) }; carry = 0 }
+                        BirdLife.update(ctx) { it.addTwig() }
+                    }
+                    NestState.Phase.LAY, NestState.Phase.BROOD -> {
+                        if (roll > .22f) return false
+                        // its turn on the eggs
+                        toNest(n); hop(n.x - fx); BirdLife.sitting = true
+                        rest(9000L + Random.nextLong(12000)); blink(); rest(4000L)
+                        BirdLife.sitting = false; fy = n.y; hop((if (n.x > w * .5f) -1 else 1) * unit * 62f)
+                    }
+                    NestState.Phase.FEED -> {
+                        if (st.hungry() < .3f || roll > .75f) return false
+                        // finds a worm on the ground, a peck or two, and takes it to the hungriest
+                        val g = ledges().first(); val lo = maxOf(g.x0 + s * .4f, margin); val hi = minOf(g.x1 - s * .4f, w - margin)
+                        flyTo(if (hi > lo) lo + Random.nextFloat() * (hi - lo) else (lo + hi) / 2, g.y)
+                        repeat(1 + Random.nextInt(3)) { play(300f) { f -> val a = sin(f * PI.toFloat()); pose = DeskBird.Pose(lean = 40f * a, head = 34f * a, beak = .4f) } }
+                        carry = 2; play(260f) { f -> pose = DeskBird.Pose(head = -14f * sin(f * PI.toFloat()), beak = .2f) }
+                        toNest(n)
+                        val call = launch { BirdLife.peep() }
+                        play(420f) { f -> BirdLife.beg = f; pose = DeskBird.Pose(lean = 24f * ease(f), head = 16f * ease(f), beak = .3f * f) }
+                        carry = 0; BirdLife.update(ctx) { it.feed() }
+                        play(420f) { f -> BirdLife.beg = 1f - f; pose = DeskBird.Pose(lean = 24f * (1 - ease(f)), head = 16f * (1 - ease(f))) }
+                        BirdLife.beg = 0f; call.join()
+                    }
+                    NestState.Phase.YOUNG -> { if (roll > .2f) return false; eat() }
+                }
+                pose = DeskBird.Pose(); ledge = if (ledges().first().let { abs(it.y - fy) < s * .3f }) ledges().first() else Ledge(fy, fx - s * .6f, fx + s * .6f); return true
+            }
+
+            carry = 0; BirdLife.sitting = false
             seeds.clear(); pose = DeskBird.Pose()
             val (h0, x0) = home()
             var ledge = h0
@@ -442,6 +525,7 @@ internal fun DeskBirdLayer(look: String) {
                     else { val dx = if (fx > w / 2) -1 else 1; if (DeskBird.sound()) DeskBird.sing(DeskBird.voice(), true); flyTo((fx + dx * w * .5f).coerceIn(margin, w - margin), h * (.3f + Random.nextFloat() * .2f)); val (hl, hx) = home(); ledge = hl; flyTo(hx, hl.y); away = 0 }
                     continue
                 }
+                if (family && !saver && chore()) { if (abs(fy - home().first.y) > s * .3f) away = 1; rest(900L + Random.nextLong(2500)); continue }
                 if (saver) { rest(6000L + Random.nextLong(6000)); if (!held) blink(); continue }
                 when (Random.nextInt(100)) {
                     in 0..33 -> { turnHead(listOf(-16f, -8f, 8f, 14f).random()); rest(500L + Random.nextLong(900)); blink(); if (Random.nextInt(3) == 0) right = !right; turnHead(0f) }
@@ -465,11 +549,19 @@ internal fun DeskBirdLayer(look: String) {
                 }
                 if (away > 0) { away++; if (away > 4) { val (hl, hx) = home(); ledge = hl; if (!held) flyTo(hx, hl.y); away = 0 } }
                 rest(1200L + Random.nextLong(4200))
-                } catch (e: Caught) { seeds.clear(); away = 0 }
+                } catch (e: Caught) { seeds.clear(); away = 0; carry = 0; BirdLife.sitting = false; BirdLife.beg = 0f }
             }
         }
 
-        if (!covered && fx > -s * 2) {
+        val lite = LauncherPrefs.lxOn("lite", false) || com.umutk.pulse.BuildConfig.ABI32
+        val n = nest
+        if (!covered && family && n != null) {
+            val space = androidx.compose.ui.geometry.Size(w, ground)
+            BirdNestView(kind, unit, n, lite, space) { o -> nest = o; BirdLife.spot = o; LauncherPrefs.lx = LauncherPrefs.lx + ("bird.nestAt" to "%.3f,%.3f".format(java.util.Locale.US, o.x / w, o.y / h)) }
+            val l = ledges().first()
+            BirdYoung(kind, unit, maxOf(l.x0 + s * .3f, margin), minOf(l.x1 - s * .3f, w - margin), l.y, space, lite, speed)
+        }
+        if (!covered && fx > -s * 2 && !BirdLife.sitting) {
             // the seeds: hulls with a lit side
             Canvas(Modifier.fillMaxSize()) {
                 for (o in seeds) { drawOval(Color(0xFF7A5A2C), Offset(o.x - unit * 2.6f, o.y - unit * 2.6f), androidx.compose.ui.geometry.Size(unit * 5.2f, unit * 2.8f)); drawOval(Color(0xFFD9B06A), Offset(o.x - unit * 1.8f, o.y - unit * 2.5f), androidx.compose.ui.geometry.Size(unit * 3.2f, unit * 1.4f)) }
@@ -494,7 +586,7 @@ internal fun DeskBirdLayer(look: String) {
                     }
                 }
                 .pointerInput(Unit) { detectTapGestures(onTap = { poked++ }, onLongPress = { DesktopWindows.open("linux:settings:bird", tr("Desktop bird", "Masaüstü kuşu")) }) }) {
-                Canvas(Modifier.fillMaxSize()) { with(DeskBird) { bird(kind, pose, unit, right) } }
+                Canvas(Modifier.fillMaxSize()) { with(DeskBird) { bird(kind, pose, unit, right, carry) } }
             }
         }
     }
@@ -544,6 +636,21 @@ internal fun DeskBirdSettings(d: Distro, ink: Color, dim: Color) {
     Choice(tr("Animation speed", "Animasyon hızı"), "bird.speed", "n", listOf("slow" to tr("Slow", "Yavaş"), "n" to tr("Normal", "Normal"), "fast" to tr("Fast", "Hızlı")))
     Choice(tr("Place on the taskbar", "Görev çubuğundaki yeri"), "bird.at", "0.78", listOf("0.12" to tr("Left", "Sol"), "0.5" to tr("Middle", "Orta"), "0.78" to tr("Right", "Sağ"))) {
         LauncherPrefs.lx = LauncherPrefs.lx - "bird.home"; LauncherPrefs.save(ctx)
+    }
+    Toggle(tr("Nest and chicks", "Yuva ve yavrular"), "bird.nest", true)
+    if (LauncherPrefs.lxOn("bird.nest", true)) {
+        BirdLife.tick
+        androidx.compose.runtime.LaunchedEffect(Unit) { BirdLife.update(ctx) }
+        val s = BirdLife.get(ctx)
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(BirdLife.line(s), color = ink, fontSize = 14.sp)
+                if (s.families > 0) Text(tr("Families raised: ${s.families}", "Büyütülen aile: ${s.families}"), color = dim, fontSize = 12.sp)
+            }
+            Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E3138)).clickable { BirdLife.restart(ctx) }.padding(8.dp)) { com.umutk.pulse.PIcon("restore", ink, 18.dp) }
+        }
+        Choice(tr("Life", "Yaşam"), "bird.pace", "n", listOf("fast" to tr("A day", "Bir gün"), "n" to tr("Days", "Günler"), "slow" to tr("Weeks", "Haftalar")))
+        Toggle(tr("Sleeps at night", "Gece uyur"), "bird.sleep", true)
     }
     Toggle(tr("Chirping", "Ötme sesi"), "bird.sound", true)
     if (DeskBird.sound()) Choice(tr("Voice", "Ses"), "bird.voice", "", listOf("" to tr("Its own", "Kendi sesi")) + DeskBird.KINDS.map { it.id to tr(it.en, it.trName) }) {
