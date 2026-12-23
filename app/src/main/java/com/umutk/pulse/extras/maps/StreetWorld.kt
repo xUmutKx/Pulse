@@ -212,6 +212,7 @@ internal object StreetWorld {
         // ---- where the town ends: round every house and along the streets one lives in
         val landUse = things.filter { !it.node && !it.has("building") && !it.has("highway") && !it.has("waterway") && !it.has("railway") && !it.has("power") && !it.has("barrier") }
         for (l in listOf(wide, things)) for (t in l) { if (t.node) continue; if (t.s("landuse") == "residential") lay.fill(t.p, 1); if (home(t)) { var ax = 1e9f; var ay = 1e9f; var bx = -1e9f; var by = -1e9f; for (i in 0 until t.p.size / 2) { ax = min(ax, t.p[i * 2]); bx = max(bx, t.p[i * 2]); ay = min(ay, t.p[i * 2 + 1]); by = max(by, t.p[i * 2 + 1]) }; if (abs((ax + bx) / 2 - cx) < 720 && abs((ay + by) / 2 - cy) < 720) lay.seg(ax, (ay + by) / 2, bx, (ay + by) / 2, (by - ay) / 2 + 20f, 1) } else if (t.s("highway") in setOf("residential", "living_street", "pedestrian")) lay.line(t.p, 13f, 1) }
+        if (StreetPlace.city(lat0 + cy / 110540.0, lon0 + cx / mkx)) lay.a.fill(1)
         for (l in listOf(wide, landUse)) for (t in l) if (!t.node && t.s("landuse") in setOf("farmland", "farm", "orchard", "vineyard")) lay.fill(t.p, 0)
         // ---- the fields under it all, the town's bare earth between the houses
         val base = SMesh(1 shl 14); base.flat(hills.ox, hills.oy, hills.x1, hills.y1, 0f, 0x7C9450, K.GRASS); soil.a.fill(G.MEADOW.toByte())
@@ -258,7 +259,7 @@ internal object StreetWorld {
         // ---- roads
         val roads = ArrayList<SRoad>()
         fun road(t: Thing): SRoad? { val h = t.s("highway"); if (h.isEmpty() || t.s("tunnel") == "yes" || h == "proposed" || h == "construction" || h == "steps" || h == "corridor") return null
-            val w = t.s("width").toFloatOrNull()?.coerceIn(2f, 16f) ?: when (h) { "motorway", "trunk" -> 10.5f; "primary" -> 10f; "secondary" -> 8.6f; "tertiary" -> 7.6f; "residential", "unclassified", "living_street" -> 6.2f; "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link" -> 5.5f; "service" -> 4.4f; "pedestrian" -> 6f; "pier" -> 3.2f; else -> 2.2f }
+            val w = t.s("width").toFloatOrNull()?.coerceIn(2f, 16f) ?: when (h) { "motorway", "trunk" -> 10.5f; "primary" -> 10f; "secondary" -> 8.6f; "tertiary" -> 7.6f; "residential", "unclassified", "living_street" -> 6.2f; "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link" -> 5.5f; "service" -> 4.4f; "pedestrian" -> StreetPlace.broad(t.s("name")); "pier" -> 3.2f; else -> 2.2f }
             val sf = t.s("surface"); val stone = sf == "paving_stones" || sf == "sett" || sf == "cobblestone" || h == "living_street" || (sf.isEmpty() && h == "residential" && rough.not() && mix(t.s("name").hashCode(), 7) % 3 == 0)
             val drive = h in setOf("trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street") || h.endsWith("_link")
             return SRoad(t.p, w, drive, h != "motorway" && h != "trunk" && !h.endsWith("_link"), t.s("oneway") == "yes" || t.s("junction") == "roundabout" || h == "trunk" || h.endsWith("_link"), stone, when { h == "pedestrian" -> 1; w < 4f -> 0; h == "service" || h == "pier" -> 1; w < 7f -> 2; w < 8.5f -> 3; else -> 4 }, t.s("name"), t.n) }
@@ -309,6 +310,8 @@ internal object StreetWorld {
                 v(i, -1f); v(i + 1, -1f); v(i + 1, 1f); v(i, -1f); v(i + 1, 1f); v(i, 1f) }
             ground.style = 255 }
         for (c in canals) { soil.line(c.p, c.w / 2 + (if (c.wild) .4f else 3.6f), G.NONE); full.line(c.p, c.w / 2 + (if (c.wild) .8f else 3.6f), 1) }
+        // ---- squares that are paved all over, and the ways of the trams, which nothing grows on
+        StreetPlace.ground(lat0, lon0, cx, cy) { p, w, c, k -> soil.line(p, w / 2, G.NONE); full.line(p, w / 2 - 1f, 1); if (c != 0) strip(p, w, c, k) }
         // ---- railways: the bed under the roads, the rails over them
         val rails = (if (wide.any { it.has("railway") }) wide else things).filter { !it.node && it.has("railway") && it.s("tunnel") != "yes" }.map { it.s("railway") to it.p }
         for ((k, p) in rails) if (k != "tram") { soil.line(p, 2f, G.NONE); full.line(p, 3f, 1); strip(p, 3.6f, 0x8B8278, K.COBBLE); for (i in 0 until p.size / 2 - 1) { val l = hypot(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]); if (l < .1f) continue; val ux = (p[i * 2 + 2] - p[i * 2]) / l; val uy = (p[i * 2 + 3] - p[i * 2 + 1]) / l; var s = .3f
@@ -317,7 +320,7 @@ internal object StreetWorld {
         all.forEach { if (it.rank >= 2 && it.walk || it.rank == 4) strip(it.p, it.w + 4.8f, 0xB9B4A8, K.SLAB) }
         all.sortedBy { it.rank }.forEach { if (it.rank >= 1) strip(it.p, it.w, if (it.stone) 0xA49C90 else if (it.cars || it.rank == 1 && it.w < 6f) 0x5D5F63 else 0xB8AA98, if (it.stone || !it.cars && it.w >= 6f) K.COBBLE else K.ASPHALT) }
         for ((_, p) in rails) for (e in floatArrayOf(-.75f, .75f)) for (i in 0 until p.size / 2 - 1) { val l = hypot(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]); if (l < .1f || !close(p[i * 2], p[i * 2 + 1], 420f)) continue; val nx = -(p[i * 2 + 3] - p[i * 2 + 1]) / l; val ny = (p[i * 2 + 2] - p[i * 2]) / l; val a = e - .05f; val b = e + .05f
-            ground.quad(p[i * 2] + nx * a, p[i * 2 + 1] + ny * a, 0f, p[i * 2 + 2] + nx * a, p[i * 2 + 3] + ny * a, 0f, p[i * 2 + 2] + nx * b, p[i * 2 + 3] + ny * b, 0f, p[i * 2] + nx * b, p[i * 2 + 1] + ny * b, 0f, 0xA9AEB4) }
+            ground.quad(p[i * 2] + nx * a, p[i * 2 + 1] + ny * a, 0f, p[i * 2 + 2] + nx * a, p[i * 2 + 3] + ny * a, 0f, p[i * 2 + 2] + nx * b, p[i * 2 + 3] + ny * b, 0f, p[i * 2] + nx * b, p[i * 2 + 1] + ny * b, 0f, 0x74787C) }
         all.forEach { val h = it.w / 2 + if (it.rank >= 2 && it.walk || it.rank == 4) 2.4f else if (it.rank == 4) 1.2f else .1f; soil.line(it.p, h + .5f, G.NONE); full.line(it.p, h + .9f, 1) }
         // the middle of a roundabout is a green one
         val rounds = roads.mapNotNull { r -> val n = r.p.size / 2; if (n < 6 || !r.cars || hypot(r.p[0] - r.p[n * 2 - 2], r.p[1] - r.p[n * 2 - 1]) > 1f) return@mapNotNull null; var mx = 0f; var my = 0f; for (i in 0 until n - 1) { mx += r.p[i * 2] / (n - 1); my += r.p[i * 2 + 1] / (n - 1) }; val lo = (0 until n - 1).minOf { hypot(r.p[it * 2] - mx, r.p[it * 2 + 1] - my) }; val hi = (0 until n - 1).maxOf { hypot(r.p[it * 2] - mx, r.p[it * 2 + 1] - my) }; val rr = lo - r.w / 2 - .5f; if (hi > lo * 1.6f || rr !in 1.2f..40f) null else floatArrayOf(mx, my, rr) }

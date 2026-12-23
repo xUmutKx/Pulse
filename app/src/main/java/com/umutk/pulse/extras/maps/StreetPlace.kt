@@ -21,6 +21,16 @@ internal object StreetPlace {
     /** A shop of the sort one finds under the flats there. */
     fun shop(s: Int): Pair<String, String> = arrayOf("cafe" to "Çay Evi", "cafe" to "Öğrenci Kafe", "restaurant" to "Ev Yemekleri", "shop" to "Kırtasiye & Fotokopi", "restaurant" to "Tost & Ayran", "market" to "Bakkal", "cafe" to "Oyun Kafe", "shop" to "Berber", "restaurant" to "Tekirdağ Köftesi", "cafe" to "Börek & Poğaça", "shop" to "Kuaför", "market" to "Manav", "restaurant" to "Çiğ Köfte", "shop" to "Emlak", "cafe" to "Dondurma", "shop" to "Telefon Tamiri", "restaurant" to "Pide & Lahmacun", "cafe" to "Nargile & Kahve", "shop" to "Kuru Temizleme", "shop" to "Çiçekçi", "pharmacy" to "Eczane", "restaurant" to "Dürüm & Döner")[s % 22]
 
+    /** The inside of a great city, where no field lies between the houses whatever the map leaves out. */
+    fun city(a: Double, o: Double) = a in 40.965..41.115 && o in 28.86..29.115 || a in 38.395..38.475 && o in 27.10..27.20 || a in 39.89..39.96 && o in 32.80..32.89
+    /** How wide a street for walkers is where the map says nothing. */
+    fun broad(name: String) = when (name) { "İstiklal Caddesi" -> 11.5f; else -> 6f }
+    /** The tracks of the trams round a place, set by whoever knows the lines. */
+    @Volatile var tracks: ((Float, Float) -> List<FloatArray>)? = null
+    /** Squares paved from house to house: a middle line, how broad, colour. */
+    private val SQUARES = arrayOf(doubleArrayOf(41.03632, 28.98575, 41.03765, 28.98625, 78.0), doubleArrayOf(41.03640, 28.98445, 41.03700, 28.98560, 58.0), doubleArrayOf(41.02545, 28.97400, 41.02580, 28.97442, 26.0), doubleArrayOf(41.02853, 28.97385, 41.02835, 28.97415, 17.0))
+    fun ground(lat0: Double, lon0: Double, cx: Float, cy: Float, put: (FloatArray, Float, Int, Float) -> Unit) { val kx = 111320.0 * cos(Math.toRadians(lat0)); for (q in SQUARES) { val p = floatArrayOf(((q[1] - lon0) * kx).toFloat(), ((q[0] - lat0) * 110540).toFloat(), ((q[3] - lon0) * kx).toFloat(), ((q[2] - lat0) * 110540).toFloat()); if (StreetShapes.dist(cx, cy, p[0], p[1], p[2], p[3]) < 330f) put(p, q[4].toFloat(), 0xB9B2A6, K.SLAB) }; tracks?.invoke(cx, cy)?.forEach { put(it, 4.4f, 0, 0f) } }
+
     fun dress(lat0: Double, lon0: Double, cx: Float, cy: Float, o: Site) { if (lat(cy, lat0) !in 40.97..41.005 || lon(cx, lat0, lon0) !in 27.56..27.60) return
         val kx = 111320.0 * cos(Math.toRadians(lat0)); fun x(b: Double) = ((b - lon0) * kx).toFloat()
         fun y(a: Double) = ((a - lat0) * 110540).toFloat()

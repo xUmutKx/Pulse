@@ -28,6 +28,8 @@ internal class STrack(val p: FloatArray, stops: FloatArray, val names: List<Stri
         // past an end it goes straight on
         if (s0 != s) { o[0] += dx / l * (s0 - s); o[1] += dy / l * (s0 - s) }
     }
+    /** The stretches under the ground as one meets them the other way round. */
+    fun mirrored() = FloatArray(under.size) { len - under[under.size - 1 - it] }
     fun sunk(s: Float): Boolean { var i = 0; while (i < under.size) { if (s >= under[i] - 1f && s <= under[i + 1] + 1f) return true; i += 2 }; return false }
     /** How far the track is from a place, and where along it. */
     fun near(x: Float, y: Float, o: FloatArray? = null): Float { var b = 1e18f; var bs = 0f
@@ -50,7 +52,7 @@ internal class SRun(val way: SWay, val k: Int) {
 
 /** A line: where each of its vehicles is comes from the clock alone, as a timetable would have it. These are not live positions. */
 internal class SWay(val kind: Int, val ref: String, val name: String, val color: Int, val go: STrack, back: STrack?) {
-    val back: STrack = back ?: STrack(FloatArray(go.p.size) { i -> go.p[go.p.size - 2 - i / 2 * 2 + i % 2] }, FloatArray(go.stops.size) { go.len - go.stops[go.stops.size - 1 - it] }, go.names.reversed(), FloatArray(0))
+    val back: STrack = back ?: STrack(FloatArray(go.p.size) { i -> go.p[go.p.size - 2 - i / 2 * 2 + i % 2] }, FloatArray(go.stops.size) { go.len - go.stops[go.stops.size - 1 - it] }, go.names.reversed(), go.mirrored())
     fun dir(d: Int) = if (d == 0) go else back
     val sea get() = kind >= FERRY; val rail get() = kind < FERRY; val top = TOP[kind]; private val pull = PULL[kind]; private val wait = REST[kind]
     private val n0 = go.stops.size; private val n1 = this.back.stops.size
@@ -133,6 +135,9 @@ internal class SLines(text: String, lat0: Double, lon0: Double) {
         for (h in st) { val q = free.minByOrNull { hypot(it[0] - h.x, it[1] - h.y) }?.takeIf { hypot(it[0] - h.x, it[1] - h.y) < REACH }; if (q != null) { free.remove(q); make(q[0], q[1], h) } else { val a = (h.head + 90f) * PI.toFloat() / 180f; make(h.x + sin(a) * 24f, h.y + cos(a) * 24f, h) } }
         for (q in free) { if (out.any { hypot(it.x - q[0], it.y - q[1]) < 18f }) continue; make(q[0], q[1], st.minByOrNull { hypot(it.x - q[0], it.y - q[1]) } ?: continue) }
         return out }
+
+    /** The trams' ways through the streets round a place, cut to what lies near. */
+    fun tracks(x: Float, y: Float, r: Float): List<FloatArray> { val out = ArrayList<FloatArray>(); val q = FloatArray(3); val g = FloatArray(1); for (w in ways) if (w.kind == SWay.OLD || w.kind == SWay.TRAM) for (d in 0..1) { val t = w.dir(d); if (!t.within(x, y, r) || t.near(x, y, g) > r) continue; var s = maxOf(0f, g[0] - r * 1.5f); val end = min(t.len, g[0] + r * 1.5f); val p = ArrayList<Float>(); while (s < end) { if (!t.sunk(s)) { t.at(s, q); p += q[0]; p += q[1] }; s += 6f }; if (p.size >= 4) out += p.toFloatArray() }; return out }
 
     companion object { private const val FAR = 45_000f; private const val REACH = 260f
         /** The track packed as a polyline: latitude and longitude in turn. */
