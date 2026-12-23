@@ -440,7 +440,14 @@ object MapSources {
             // RainViewer draws "Zoom Level Not Supported" above zoom 7: the map enlarges the zoom-7 picture instead of asking for more
             val ts = org.maplibre.android.style.sources.TileSet("2.2.0", url).apply { maxZoom = 7f }
             style.addSource(org.maplibre.android.style.sources.RasterSource("pulse-weather", ts, 256))
-            style.addLayer(org.maplibre.android.style.layers.RasterLayer("pulse-weather", "pulse-weather").withProperties(PropertyFactory.rasterOpacity(.6f)))
+            // one point of that picture is over a kilometre of ground: close up a single one covered the whole screen, and the map stood under a flat
+            // blue veil (drizzle) or a yellow one (heavy rain). So the radar is for the wide view: it thins out past the district and is gone in the
+            // streets (there MapSky's own rain and snow fall), and it lies under the names at every zoom.
+            val radar = org.maplibre.android.style.layers.RasterLayer("pulse-weather", "pulse-weather").withProperties(
+                PropertyFactory.rasterOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(8, .6f), Expression.stop(10, .4f), Expression.stop(12, 0f))),
+                PropertyFactory.rasterFadeDuration(0f)).apply { maxZoom = 12f }
+            val label = style.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id
+            if (label != null) style.addLayerBelow(radar, label) else style.addLayer(radar)
         }
     }
 }
