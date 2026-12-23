@@ -195,6 +195,7 @@ fun PulseDiagCard() {
             }
             PSwitch(on, { on = it; PulseDiag.setOn(ctx, it) })
         }
+        PButton(tr("Lag report", "Kasma raporu"), Modifier.padding(top = 8.dp)) { LagReport.start(ctx) }
         if (!on) return@PCard
 
         @Composable fun Section(title: String, open0: Boolean = false, body: @Composable () -> Unit) {
