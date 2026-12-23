@@ -1,5 +1,11 @@
 package com.umutk.pulse.features
 
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.ime
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.composed
 import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -357,6 +363,19 @@ internal fun neofetchOut(ctx: android.content.Context, windowsLook: String? = nu
  * Terminal: an embedded shell session (sh, or su when root is on) running inside Pulse with live output, drawn as a terminal window: black, monospace, a prompt line at the foot.
  * `neofetch` is built in, so the phone answers it as if it were installed; the colour codes of any program are drawn.
  */
+/**
+ * Lifts the terminal by as much as the keyboard really covers it, so the line being typed stays in sight: on a full page, and also in a desktop
+ * window that reaches only partly (or not at all) under the keyboard.
+ */
+internal fun Modifier.aboveKeyboard(): Modifier = composed {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val ime = androidx.compose.foundation.layout.WindowInsets.ime.getBottom(density)
+    val view = androidx.compose.ui.platform.LocalView.current
+    var under by remember { mutableIntStateOf(0) }   // from this page's bottom edge to the window's
+    onGloballyPositioned { c -> under = (view.rootView.height - c.boundsInWindow().bottom.toInt()).coerceAtLeast(0) }
+        .padding(bottom = with(density) { (ime - under).coerceAtLeast(0).toDp() })
+}
+
 @Composable
 fun TerminalPage(windows: Boolean = false) {
     // the real terminal (Termux's emulator on a pseudo terminal); the line-by-line one is only for a phone where its library does not load
@@ -547,7 +566,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
     val cm = remember { ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager }
     LaunchedEffect(allSel) { if (allSel > 0) outputValue = outputValue.copy(selection = androidx.compose.ui.text.TextRange(0, coloured.length)) }
     val lx = termDistro()
-    Column(Modifier.fillMaxSize().background(if (lx != null) Color(bgInt).copy(alpha = if (glass) .7f else 1f) else Color.Black.copy(alpha = if (glass) .36f else .62f)).imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize().background(if (lx != null) Color(bgInt).copy(alpha = if (glass) .7f else 1f) else Color.Black.copy(alpha = if (glass) .36f else .62f)).aboveKeyboard().padding(horizontal = 10.dp, vertical = 8.dp)) {
         // the window's title line and its few buttons
         // (the buttons scroll sideways: with a large font or display size they went off the edge and pushed the title out)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -593,7 +612,10 @@ private fun ClassicTerminalPage(windows: Boolean) {
         else if (lx == null) Text(TermSession.cwd, color = Color(0xFF729FCF), fontSize = 11.sp, fontFamily = TermMono, maxLines = 1)
         // with nothing typed the favourites are on offer; typing offers the favourites, the history and the usual commands that start the same (a tap puts it in the line; hold a favourite to drop it)
         val sugg = if (cmd.isBlank()) favs.toList() else (favs + termHistory + TERM_COMMON).distinct().filter { it.startsWith(cmd, true) && !it.equals(cmd, true) }.take(8)
-        if (sugg.isNotEmpty()) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        // sideways with the keyboard up there is room for the line only, not the offers too
+        @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+        val tight = androidx.compose.foundation.layout.WindowInsets.isImeVisible && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (sugg.isNotEmpty() && !tight) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             sugg.forEach { sg ->
                 Text((if (sg in favs) "\u2605 " else "") + sg, color = fg, fontSize = 12.sp, fontFamily = TermMono, maxLines = 1,
                     modifier = Modifier.clip(RoundedCornerShape(12.dp)).background(Color(0x33FFFFFF))

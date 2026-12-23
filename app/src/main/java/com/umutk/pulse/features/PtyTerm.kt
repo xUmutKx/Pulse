@@ -336,7 +336,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
         }
     }
 
-    Column(Modifier.fillMaxSize().background(bg).imePadding()) {
+    Column(Modifier.fillMaxSize().background(bg).aboveKeyboard()) {
         // the menu bar: QTerminal's on Kali (File, Actions, View, Help), a terminal's usual one elsewhere
         Row(Modifier.fillMaxWidth().background(bar).horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             val names = if (lx == "kali") listOf("file" to tr("File", "Dosya"), "actions" to tr("Actions", "Eylemler"), "view" to tr("View", "Görünüm"), "help" to tr("Help", "Yardım"))
