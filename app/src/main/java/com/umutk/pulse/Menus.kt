@@ -286,6 +286,7 @@ private val EXTRA_APPS get() = tr("Apps", "Uygulamalar")
 /** Class-name launch so the menu compiles before the Calendar/Contacts activities exist. */
 // launches the target activity, not a launcher alias: a disabled alias cannot be started; [route] picks the page of ExtraToolActivity
 internal fun launchExtra(ctx: Context, cls: String, route: String? = null) {
+    if (route == "maps" && cls != "com.umutk.pulse.MapsActivity") return launchExtra(ctx, "com.umutk.pulse.MapsActivity", route)
     try { ctx.startActivity(Intent().setClassName(ctx, cls).also { i -> route?.let { i.putExtra("route", it) } }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) {}
 }
 

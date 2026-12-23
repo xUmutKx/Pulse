@@ -47,7 +47,8 @@ object MapBookmarks {
     val lists = listOf("star", "fav", "togo")
     fun listName(l: String) = when (l) { "fav" -> com.umutk.pulse.tr("Favourites", "Favoriler"); "togo" -> com.umutk.pulse.tr("Want to go", "Gidilecek yerler"); else -> com.umutk.pulse.tr("Starred", "Yıldızlı") }
     private class Kept(val p: Place, val l: String)
-    private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
+    // the watch link reads and keeps places too, from another process
+    @Suppress("DEPRECATION") private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
     private fun read(c: Context): List<Kept> = runCatching {
         val a = JSONArray(sp(c).getString("bookmarks", "[]"))
         (0 until a.length()).map { i -> a.getJSONObject(i).let { Kept(Place(it.optString("n"), it.optString("d"), it.getDouble("lat"), it.getDouble("lon")), it.optString("l", "star")) } }
@@ -77,7 +78,8 @@ object MapBookmarks {
 
 /** The last places the person opened from search: shown under the search box when it is empty, newest first, on the phone only. */
 object MapRecents {
-    private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
+    // the watch link reads and keeps places too, from another process
+    @Suppress("DEPRECATION") private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE or Context.MODE_MULTI_PROCESS)
     fun all(c: Context): List<Place> = runCatching {
         val a = JSONArray(sp(c).getString("recents", "[]"))
         (0 until a.length()).map { i -> a.getJSONObject(i).let { Place(it.optString("n"), it.optString("d"), it.getDouble("lat"), it.getDouble("lon")) } }

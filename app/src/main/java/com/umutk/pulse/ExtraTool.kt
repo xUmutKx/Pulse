@@ -182,13 +182,21 @@ open class ExtraToolActivity : ComponentActivity() {
     // the own look store of each tool (null: the shared ExtraToolLook)
     internal fun storeOf(start: String): ToolLook? = when (start) { "voice" -> VoiceLook; "notes" -> NotesLook; "bookmarks" -> BookmarksLook; "weather" -> WeatherLook; "ai" -> AiLook; "paint" -> PaintLook; "calculator" -> CalculatorLook; "localsend" -> LocalSendLook; "keyboard" -> KeyboardLook; "goodlock" -> GoodLockLook; "browser" -> BrowserLook; "office" -> OfficeLook; "panels" -> PanelsLook; "maps" -> MapsLook; else -> null }
 
+    private val plainPage get() = this::class == ExtraToolActivity::class || this is MapsActivity
+
     // Windows 11: the window is see-through and blurs what is behind it, in every tool (the theme is fixed at start; a look change restarts the page)
     private var glass = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // the first start of a standalone app: its own setup screen comes first
-        if (this::class == ExtraToolActivity::class && com.umutk.pulse.Standalone.on && !com.umutk.pulse.StandaloneSetup.done(this)) { super.onCreate(savedInstanceState); com.umutk.pulse.StandaloneSetup.gate(this); return }
-        if (this::class == ExtraToolActivity::class && intent.getStringExtra("frame") == null) {
+        // Maps has a process and a window of its own: whatever asks for it here (menu, store, launcher, shortcut) gets that one
+        if (this::class == ExtraToolActivity::class && intent.getStringExtra("frame") == null && routeOf(intent) == "maps") {
+            super.onCreate(savedInstanceState)
+            runCatching { startActivity(Intent(this, MapsActivity::class.java).also { i -> intent.extras?.let { i.putExtras(it) } }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            finishAndRemoveTask(); return
+        }
+        if (plainPage && com.umutk.pulse.Standalone.on && !com.umutk.pulse.StandaloneSetup.done(this)) { super.onCreate(savedInstanceState); com.umutk.pulse.StandaloneSetup.gate(this); return }
+        if (plainPage && intent.getStringExtra("frame") == null) {
             val r0 = routeOf(intent)
             // a look handed over by the launcher (the look that is on there) wins over the app's own saved one for this start
             val l0 = intent.getStringExtra("look")?.takeIf { it in ExtraToolLook.ids } ?: storeOf(r0)?.get(this) ?: ExtraToolLook.get(this)
@@ -256,7 +264,7 @@ open class ExtraToolActivity : ComponentActivity() {
             val back: () -> Unit = { if (route != start) route = start else finish() }
             val control = remember(look) {
                 ExtraLookControl(look) { look = it; intent.removeExtra("look"); if (store != null) store.set(this@ExtraToolActivity, it) else ExtraToolLook.set(this@ExtraToolActivity, it)
-                    if (this@ExtraToolActivity::class == ExtraToolActivity::class && (it == "win11") != glass) recreate()
+                    if (plainPage && (it == "win11") != glass) recreate()
                 }
             }
             CompositionLocalProvider(LocalExtraLook provides control) {
@@ -364,7 +372,7 @@ open class ExtraToolActivity : ComponentActivity() {
             // vector pictures are drawn into a bitmap too (BitmapFactory read them as nothing, so Office and Studio showed Pulse's logo)
             val pm = packageManager
             val entry = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setPackage(packageName), 0)
-                .firstOrNull { it.activityInfo.targetActivity?.endsWith("ExtraToolActivity") == true && routeOf(Intent().setClassName(packageName, it.activityInfo.name)) == route }
+                .firstOrNull { it.activityInfo.targetActivity?.let { t -> t.endsWith("ExtraToolActivity") || t.endsWith("MapsActivity") } == true && routeOf(Intent().setClassName(packageName, it.activityInfo.name)) == route }
             val dr = entry?.loadIcon(pm) ?: (if (id != 0) androidx.core.content.ContextCompat.getDrawable(this, id) else null) ?: return
             val bmp = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
             dr.setBounds(0, 0, 192, 192); dr.draw(android.graphics.Canvas(bmp))
@@ -464,6 +472,17 @@ class CameraActivity : ExtraToolActivity()
 
 /** Maps as the phone's map app: geo:, navigation and map links open here on their place or route. */
 class MapsActivity : ExtraToolActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        if (savedInstanceState == null && intent.getBooleanExtra("autostart", false)) com.umutk.pulse.features.watch.MapWatch.autoStart = true
+        super.onCreate(savedInstanceState)
+    }
+    /** Maps is open already and another place or route is asked for: the window starts over on it. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.data == null && intent.action != Intent.ACTION_SEND) return
+        if (intent.getBooleanExtra("autostart", false)) com.umutk.pulse.features.watch.MapWatch.autoStart = true
+        setIntent(intent); recreate()
+    }
     // a navigation in progress goes on in a small floating window when the person leaves, like Google Maps
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()

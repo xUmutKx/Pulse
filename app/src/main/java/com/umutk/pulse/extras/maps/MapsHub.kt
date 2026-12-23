@@ -87,7 +87,9 @@ import com.umutk.pulse.PSwitch
 import com.umutk.pulse.T
 import com.umutk.pulse.tr
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import org.json.JSONArray
 import org.json.JSONObject
 import org.maplibre.android.MapLibre
@@ -176,12 +178,14 @@ private fun MapsHubBody(back: () -> Unit) {
     var life by remember { mutableStateOf(sp.getBoolean("life2", true)) }   // people walking, fish and birds close up (on by default since 2.7.7)
     var rail by remember { mutableStateOf(sp.getBoolean("rail", true)) }
     var terrain by remember { mutableStateOf(sp.getBoolean("terrain", true)) }   // hills shaded from open elevation data   // İstanbul's metro, Marmaray, tram and metrobüs lines on the map
+    var greens by remember { mutableStateOf(sp.getBoolean("greens", false)) }   // parks, woods, fields and trees: off by default
+    MapProps.greens = greens
     var meModel by remember { mutableStateOf(MeMarker.get(ctx)) }   // the person's own marker: the purple blob, an arrow, a dot, a car, a motorbike, a bicycle
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
     Operators.dark = black
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putBoolean("greens", greens).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -302,7 +306,16 @@ private fun MapsHubBody(back: () -> Unit) {
         owner.lifecycle.addObserver(obs)
         if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) view.onStart()
         if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) view.onResume()
+        // short of memory: the kept tiles and the map's own spare ones go before Android closes Maps
+        val short = object : android.content.ComponentCallbacks2 {
+            override fun onConfigurationChanged(c: android.content.res.Configuration) {}
+            @Deprecated("Deprecated in Java") override fun onLowMemory() = drop()
+            override fun onTrimMemory(level: Int) { if (level == android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL || level >= android.content.ComponentCallbacks2.TRIM_MEMORY_BACKGROUND) drop() }
+            private fun drop() { CityTiles.forget(); runCatching { view.onLowMemory() } }
+        }
+        ctx.registerComponentCallbacks(short)
         onDispose {
+            ctx.unregisterComponentCallbacks(short)
             owner.lifecycle.removeObserver(obs)
             view.onPause(); view.onStop(); view.onDestroy()
             locationOffIfMapsTurnedItOn()
@@ -427,7 +440,7 @@ private fun MapsHubBody(back: () -> Unit) {
     }
 
     // style: reloaded when the source or a look switch changes, then Pulse's layers go on top
-    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer, facades, traffic, weather, rail, terrain, keysApplied) {
+    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer, facades, traffic, weather, rail, terrain, greens, keysApplied) {
         val m = map ?: return@LaunchedEffect
         // a keyed source (Google, Mapbox, Yandex) gets ready first; when it cannot be used now the free street map stands in
         val want = MapSources.byId(ctx, sourceId)
@@ -435,6 +448,7 @@ private fun MapsHubBody(back: () -> Unit) {
             (MapSources.googleWhy.takeIf { want.needs == "google" && it.isNotBlank() } ?: if (want.needs != null && MapKeys.get(ctx, want.needs).isBlank()) tr("it needs a key", "anahtar gerekiyor") else tr("no connection or the key was refused", "bağlantı yok ya da anahtar kabul edilmedi")); MapSources.all.first() }
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, black))) { s ->
             MapSources.decorate(s, threeD, black, night, facades)
+            if (sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) runCatching { MapThemes.greens(s, greens, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             // AMOLED on: a dark map is painted pure black (it read as grey with only its background black)
             runCatching { MapThemes.apply(s, if (black && sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) "amoled" else sourceId) }
             if (terrain && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story" && sourceId != "game") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
@@ -523,21 +537,23 @@ private fun MapsHubBody(back: () -> Unit) {
         val far = built[2] < 0 || builtOn[0] !== s || gone > (if (cam.zoom >= 16.3) 130.0 else 260.0)
         if (far) {
             val mid = t ?: bounds.center
-            val city = MapCustom3d.city(ctx, mid)
+            val city = MapCustom3d.turn.withLock {
+            val city = MapCustom3d.city(ctx, mid); kotlin.coroutines.coroutineContext.ensureActive()
             if (city != null) {
                 // a fixed square round the middle, whatever the zoom
                 val la = 420 / 110540.0; val lo = la / kotlin.math.cos(Math.toRadians(mid.latitude))
                 val area = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la, mid.longitude + lo, mid.latitude - la, mid.longitude - lo)
                 val wide = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la * 3, mid.longitude + lo * 3, mid.latitude - la * 3, mid.longitude - lo * 3)
-                runCatching { MapRoofs.update(s, wide, night || black, city) }
-                runCatching { MapCustom3d.update(s, ctx, mid, night || black, city) }
-                runCatching { MapProps.update(s, area, night || black, city) }
+                runCatching { MapRoofs.update(s, wide, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
+                runCatching { MapCustom3d.update(s, ctx, mid, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
+                runCatching { MapProps.update(s, area, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
             } else {
                 // no data of its own (no network, never been here): what the map itself has
                 runCatching { MapProps.update(s, bounds, night || black) }
                 runCatching { MapRoofs.update(s, bounds, night || black) }
                 MapCustom3d.clear(s); MapSources.boxes(s, true)
             }
+            city }
             built[0] = mid.latitude; built[1] = mid.longitude; built[2] = if (city == null || !city.whole) -1.0 else cam.zoom; builtOn[0] = s
         }
         if (!life || cam.zoom < 15.5) { MapLife.clear(s); return@LaunchedEffect }
@@ -790,11 +806,11 @@ private fun MapsHubBody(back: () -> Unit) {
     val shareIntent = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? android.app.Activity }?.intent }
     val sharedText = remember { shareIntent?.takeIf { it.action == android.content.Intent.ACTION_SEND }?.getStringExtra(android.content.Intent.EXTRA_TEXT) }
     val linkUri = remember { shareIntent?.data ?: sharedText?.let { MapLinks.fromText(it) } }
-    var linkDone by rememberSaveable { mutableStateOf(false) }
+    var linkDone by rememberSaveable { mutableStateOf("") }   // the link already opened: turning the phone does not open it again, a new one does
     LaunchedEffect(map) {
         val m = map ?: return@LaunchedEffect
-        if (linkDone || linkUri == null) return@LaunchedEffect
-        linkDone = true
+        if (linkUri == null || linkDone == linkUri.toString()) return@LaunchedEffect
+        linkDone = linkUri.toString()
         val k = MapLinks.parse(MapLinks.expand(linkUri)) ?: run { saveMsg = tr("This link has no place", "Bu bağlantıda yer yok"); return@LaunchedEffect }
         k.profile?.let { profile = it }
         val go = k.navigate || sharedText != null
@@ -1584,6 +1600,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("brick", tr("Textures", "Dokular"), facades, T.accent, T.text, T.sub, m) { facades = !facades; save() } },
                     { m -> MapTile("amoled", tr("Black ground", "Siyah zemin"), amoled, T.accent, T.text, T.sub, m) { amoled = !amoled; save() } },
                     { m -> MapTile("flat", tr("Hills", "Tepeler"), terrain, T.accent, T.text, T.sub, m) { terrain = !terrain; save() } },
+                    { m -> MapTile("leaf", tr("Parks, fields", "Parklar, tarlalar"), greens, T.accent, T.text, T.sub, m) { greens = !greens; save() } },
                 ))
                 if (traffic && MapKeys.ids.none { it != "yandex" && it != "apple" && MapKeys.get(ctx, it).isNotBlank() })
                     Text(tr("Live traffic needs a Google, Mapbox or TomTom key (Keys below).", "Canlı trafik için Google, Mapbox veya TomTom anahtarı gerekir (aşağıda Anahtarlar)."), color = T.sub, fontSize = 12.sp)
@@ -2056,12 +2073,13 @@ private fun PickBar(kind: String, ink: Color, glass: Color, shape: androidx.comp
 /** Pulse Watch's view of the navigation (its own function: MapsHub is near the JVM's method size). */
 @Composable
 private fun WatchNavBridge(navigating: Boolean, stepIdx: Int, me: Location?, route: Route?, place: Place?, start: (Route) -> Unit) {
+    val ctx = LocalContext.current.applicationContext
     LaunchedEffect(navigating, stepIdx, me, route) {
-        com.umutk.pulse.features.watch.MapWatch.publish(if (navigating) route else null, stepIdx, me?.latitude, me?.longitude, place?.name.orEmpty())
+        com.umutk.pulse.features.watch.MapWatch.publish(ctx, if (navigating) route else null, stepIdx, me?.latitude, me?.longitude, place?.name.orEmpty())
         if (route != null && !navigating && com.umutk.pulse.features.watch.MapWatch.autoStart) {
             com.umutk.pulse.features.watch.MapWatch.autoStart = false
             start(route)
         }
     }
-    DisposableEffect(Unit) { onDispose { com.umutk.pulse.features.watch.MapWatch.nav = null } }
+    DisposableEffect(Unit) { onDispose { com.umutk.pulse.features.watch.MapWatch.stop(ctx) } }
 }

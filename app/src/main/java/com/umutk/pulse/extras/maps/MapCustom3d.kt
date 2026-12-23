@@ -57,6 +57,9 @@ object MapCustom3d {
     /** How far the city is drawn round the middle of the view, in metres. */
     private fun small(ctx: Context) = (ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager).let { it.isLowRamDevice || it.memoryClass < 192 }
 
+    /** One city at a time: a quick drag across a town started the next one while the last was still being built, and both stood in memory. */
+    internal val turn = kotlinx.coroutines.sync.Mutex()
+
     /** The map's data round the view, the same at every zoom; null without a network where nothing is kept yet. */
     internal suspend fun city(ctx: Context, at: LatLng): CityTiles.City? = withContext(Dispatchers.IO) {
         runCatching { CityTiles.around(java.io.File(ctx.cacheDir, "city14"), at.latitude, at.longitude, if (small(ctx)) 700.0 else 1500.0) }.getOrNull()

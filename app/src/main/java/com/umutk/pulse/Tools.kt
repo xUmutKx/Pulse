@@ -133,7 +133,12 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "relay") && (BuildConfig.APP_LOCALSEND) -> com.umutk.pulse.extras.share.ShareHub(back)
         (id == "recap") && (BuildConfig.APP_MUSIC) -> com.umutk.pulse.extras.music.stats.RecapScreen(back)
         (id == "speedtest") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.speedtest.SpeedTestScreen(back)
-        (id == "maps") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.maps.MapsHub(back)
+        (id == "maps") && (BuildConfig.APP_CORE) -> {
+            // its own process and window; only there, and in a window of the launcher's desktop, the map itself is drawn
+            val at = com.umutk.pulse.extras.ucuzbul.activityOf(androidx.compose.ui.platform.LocalContext.current)
+            if (at is MapsActivity || com.umutk.pulse.extras.launcher.LocalDesktopWin.current != null || at is FramedToolActivity) com.umutk.pulse.extras.maps.MapsHub(back)
+            else androidx.compose.runtime.LaunchedEffect(Unit) { at?.let { launchExtra(it, "com.umutk.pulse.MapsActivity", "maps") }; back() }
+        }
         (id == "camera") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.camera.CameraHub(back)
         (id == "netlab") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.netlab.NetLabScreen(back)
         (id == "chargewatts") && (BuildConfig.APP_CORE) -> com.umutk.pulse.extras.charging.ChargingWattsScreen(back)

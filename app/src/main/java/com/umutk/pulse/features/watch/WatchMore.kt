@@ -30,29 +30,31 @@ import org.json.JSONObject
  * a search, a route for the watch to follow on its own, and "navigate there on the phone".
  */
 object MapWatch {
-    /** What Pulse Maps is navigating to now (written by the map while it navigates, null when it is not). */
-    @Volatile var nav: JSONObject? = null
-    @Volatile private var navAt = 0L
+    /** What Pulse Maps is navigating to now: Maps runs in a process of its own, so it leaves it in a small file here, and removes it when it stops. */
+    private fun navFile(c: Context) = java.io.File(c.cacheDir, "mapnav.json")
+    private var told = false
+    fun stop(c: Context) { if (told) { told = false; runCatching { navFile(c).delete() } } }
     /** A navigation asked for by the watch starts by itself once its route is planned. */
     @Volatile var autoStart = false
 
     /** Called by Pulse Maps on every fix while navigating, and with null when it stops. */
-    fun publish(r: Route?, stepIdx: Int, lat: Double?, lon: Double?, dest: String) {
-        if (r == null || lat == null || lon == null) { nav = null; return }
-        val st = r.steps.getOrNull(stepIdx) ?: run { nav = null; return }
+    fun publish(c: Context, r: Route?, stepIdx: Int, lat: Double?, lon: Double?, dest: String) {
+        if (r == null || lat == null || lon == null) { stop(c); return }
+        val st = r.steps.getOrNull(stepIdx) ?: run { stop(c); return }
         val toStep = MapNav.meters(lat, lon, st.lat, st.lon)
         var left = toStep
         for (k in stepIdx until r.steps.size - 1) left += MapNav.stepMeters(r, k)
         val secs = if (r.meters > 0) r.seconds * (left / r.meters).coerceIn(0.0, 1.0) else 0.0
-        nav = JSONObject().put("on", true).put("text", st.text).put("dist", toStep).put("left", left).put("secs", secs)
+        val nav = JSONObject().put("on", true).put("text", st.text).put("dist", toStep).put("left", left).put("secs", secs)
             .put("angle", MapNav.turnAngle(st).toDouble()).put("type", st.type).put("step", stepIdx).put("dest", dest)
             .put("next", r.steps.getOrNull(stepIdx + 1)?.text.orEmpty()).put("lat", lat).put("lon", lon)
-        navAt = System.currentTimeMillis()
+        told = true
+        runCatching { val f = navFile(c); val t = java.io.File(f.path + ".new"); t.writeText(nav.toString()); t.renameTo(f) }
     }
 
     fun answer(c: Context, t: String, b: JSONObject): JSONObject = when (t) {
         // a navigation not heard of for a minute is over (the map was closed)
-        "nav" -> nav?.takeIf { System.currentTimeMillis() - navAt < 60_000L } ?: JSONObject().put("on", false)
+        "nav" -> navFile(c).takeIf { System.currentTimeMillis() - it.lastModified() < 60_000L }?.let { runCatching { JSONObject(it.readText()) }.getOrNull() } ?: JSONObject().put("on", false)
         "loc" -> location(c)
         "map_places" -> places(c)
         "map_search" -> search(b.optString("q"), b.optDouble("lat").takeIf { !it.isNaN() }, b.optDouble("lon").takeIf { !it.isNaN() })
@@ -103,10 +105,8 @@ object MapWatch {
         val m = when (mode) { "foot" -> "w"; "bike" -> "b"; else -> "d" }
         val label = name.replace("(", "").replace(")", "")
         val i = Intent(Intent.ACTION_VIEW, Uri.parse("google.navigation:q=$lat,$lon($label)&mode=$m"))
-            .setComponent(ComponentName(c.packageName, "com.umutk.pulse.MapsActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        autoStart = true
+            .setComponent(ComponentName(c.packageName, "com.umutk.pulse.MapsActivity")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra("autostart", true)
         val ok = runCatching { c.startActivity(i) }.isSuccess
-        if (!ok) autoStart = false
         return JSONObject().put("ok", ok)
     }
 }

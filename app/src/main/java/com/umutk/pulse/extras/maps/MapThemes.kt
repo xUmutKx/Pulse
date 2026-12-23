@@ -35,6 +35,9 @@ object MapThemes {
     private fun amoled(style: Style) {
         style.layers.forEach { l ->
             val n = l.id.lowercase()
+            if (n.startsWith("pulse-")) return@forEach
+            // a picture of the whole earth (hills, forests) that some styles lay under the far view: black means black there too
+            if (l is org.maplibre.android.style.layers.RasterLayer) { l.setProperties(PropertyFactory.visibility(Property.NONE)); return@forEach }
             runCatching {
                 when (l) {
                     is BackgroundLayer -> l.setProperties(PropertyFactory.backgroundColor("#000000"))
@@ -55,6 +58,28 @@ object MapThemes {
                 }
             }
         }
+    }
+
+    /**
+     * Parks, woods, meadows and fields. The styles' own green goes (some of it is a picture that kept its colour on the black map); [on] draws them again in quiet colours,
+     * from town level on, so a map seen from far away stays plain (and an AMOLED one black).
+     */
+    fun greens(style: Style, on: Boolean, dark: Boolean) {
+        style.layers.forEach { l -> if (l is FillLayer && !l.id.startsWith("pulse-") && l.sourceLayer in setOf("park", "landcover", "landuse")) {
+            val n = l.id.lowercase(); if (!n.contains("glacier") && !n.contains("ice")) l.setProperties(PropertyFactory.visibility(Property.NONE)) }
+            else if (l is LineLayer && l.sourceLayer == "park") l.setProperties(PropertyFactory.visibility(Property.NONE)) }
+        if (!on) return
+        val src = style.sources.firstOrNull { it is VectorSource }?.id ?: return
+        val below = style.layers.firstOrNull { it.id.lowercase().contains("water") || it is LineLayer }?.id
+        fun add(id: String, layer: String, colour: Expression) { if (style.getLayer(id) != null) return
+            val l = FillLayer(id, src).withSourceLayer(layer).withProperties(PropertyFactory.fillColor(colour), PropertyFactory.fillAntialias(false),
+                PropertyFactory.fillOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0f), Expression.stop(11, 1f)))).apply { minZoom = 9f }
+            if (below != null) style.addLayerBelow(l, below) else style.addLayer(l) }
+        fun c(d: String, l: String) = Expression.color(android.graphics.Color.parseColor(if (dark) d else l))
+        add("pulse-green-park", "park", c("#08160C", "#DDEBD3"))
+        add("pulse-green-cover", "landcover", Expression.match(Expression.get("class"), Expression.color(0),
+            Expression.stop("wood", c("#0A1D10", "#CFE3C4")), Expression.stop("grass", c("#0C1A0E", "#DDEBD0")), Expression.stop("wetland", c("#0A1916", "#D2E4DA")),
+            Expression.stop("farmland", c("#17140A", "#F0E8CF")), Expression.stop("sand", c("#1B170E", "#F3EACB"))))
     }
 
     /**
@@ -205,6 +230,8 @@ object MapThemes {
                 PropertyFactory.hillshadeHighlightColor(arrayOf(if (dark) "#3A3D44" else "#FFFFFF")),
                 PropertyFactory.hillshadeAccentColor(if (dark) "#15171B" else "#9C8A6E"),
             )
+            // from far away the shading lies over the whole country as a grey veil: a black map keeps its black there
+            if (dark) layer.minZoom = 10f
             // over the land and water, under roads, buildings and names
             val below = style.layers.firstOrNull { l -> l.id.lowercase().let { it.contains("road") || it.contains("highway") || it.contains("transport") || it.contains("building") } }?.id
                 ?: style.layers.firstOrNull { it is SymbolLayer }?.id

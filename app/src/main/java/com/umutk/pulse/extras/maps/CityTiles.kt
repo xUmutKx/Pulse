@@ -26,6 +26,8 @@ internal object CityTiles {
         fun text(k: String) = tags[k]?.toString() ?: ""
         fun num(k: String, or: Double) = (tags[k] as? Number)?.toDouble() ?: or
     }
+    /** The only tags anything reads; a place in Helsinki or Brussels carries its name in dozens of languages. */
+    private val TAGS = setOf("class", "subclass", "brunnel", "name", "render_height", "render_min_height", "hide_3d", "oneway")
     private val WANTED = setOf("building", "transportation", "poi", "water", "park", "landcover", "landuse", "waterway")
 
     /** Everything within reach of a place. */
@@ -60,7 +62,16 @@ internal object CityTiles {
 
     private const val N = 16384.0   // tiles across the world at level 14
     private const val DAY = 86_400_000L
-    private val memory = object : LinkedHashMap<Long, Map<String, List<Shape>>>(16, .75f, true) { override fun removeEldestEntry(e: MutableMap.MutableEntry<Long, Map<String, List<Shape>>>?) = size > 12 }
+    // the tiles are smaller the farther north: the same place is 9 of them in İstanbul and 16 in Helsinki. With room for 12, every look at Helsinki read all of them again.
+    private val memory = LinkedHashMap<Long, Map<String, List<Shape>>>(32, .75f, true); private val sizes = HashMap<Long, Int>(); private var held = 0
+    private fun keep(k: Long, d: Map<String, List<Shape>>, size: Int) = synchronized(memory) {
+        memory[k] = d; held += size - (sizes.put(k, size) ?: 0); val i = memory.keys.iterator()
+        while (i.hasNext() && (memory.size > 25 || held > ROOM && memory.size > 1)) { val o = i.next(); if (o == k) break; i.remove(); held -= sizes.remove(o) ?: 0 }
+    }
+    /** Unpacked bytes of tiles kept in memory. */
+    private const val ROOM = 12_000_000
+    /** The phone runs short of memory: the tiles go (they are still on the phone). */
+    fun forget() = synchronized(memory) { memory.clear(); sizes.clear(); held = 0 }
     private val pool by lazy { Executors.newFixedThreadPool(4) { r -> Thread(r, "city-tiles").apply { priority = Thread.MIN_PRIORITY + 1; isDaemon = true } } }
     @Volatile private var template: String? = null
 
@@ -92,8 +103,9 @@ internal object CityTiles {
             val b = try { ask(false) } catch (_: java.io.FileNotFoundException) { ask(true) } catch (e: java.io.IOException) { if (e.message.orEmpty().startsWith("HTTP 4")) ask(true) else throw e }
             dir.mkdirs(); val t = File(dir, f.name + "." + Thread.currentThread().id); t.writeBytes(b); if (!t.renameTo(f)) t.delete(); b
         }.getOrElse { if (old) f.readBytes() else return null }
-        val d = runCatching { read(bytes, x, y) }.getOrElse { f.delete(); return null }
-        synchronized(memory) { memory[key(x, y)] = d }
+        val flat = plain(bytes)
+        val d = runCatching { read(flat, x, y) }.getOrElse { f.delete(); return null }
+        keep(key(x, y), d, flat.size)
         return d
     }
 
@@ -125,6 +137,7 @@ internal object CityTiles {
     }
 
     fun read(raw: ByteArray, tx: Int, ty: Int): Map<String, List<Shape>> {
+        val same = HashMap<Map<String, Any>, Map<String, Any>>()   // thousands of streets with the same few tags share them
         val out = HashMap<String, List<Shape>>(); val b = plain(raw); val t = Pb(b, 0, b.size)
         while (t.more()) { val k = t.num().toInt(); if (k shr 3 != 3) { t.skip(k and 7); continue }
             val at = t.sub(); val a = Pb(b, at.p, at.end); var name = ""; var extent = 4096.0; val keys = ArrayList<String>(); val vals = ArrayList<Any>()
@@ -138,9 +151,9 @@ internal object CityTiles {
             while (l.more()) { val f = l.num().toInt(); if (f shr 3 != 2) { l.skip(f and 7); continue }
                 val s = l.sub(); val tags = HashMap<String, Any>(); var kind = 0; var geo: Pb? = null
                 while (s.more()) { val q = s.num().toInt(); when (q shr 3) {
-                    2 -> { val g = s.sub(); while (g.more()) { val i = g.num().toInt(); val v = g.num().toInt(); if (i < keys.size && v < vals.size) tags[keys[i]] = vals[v] } }
+                    2 -> { val g = s.sub(); while (g.more()) { val i = g.num().toInt(); val v = g.num().toInt(); if (i < keys.size && v < vals.size && keys[i] in TAGS) tags[keys[i]] = vals[v] } }
                     3 -> kind = s.num().toInt(); 4 -> geo = s.sub(); else -> s.skip(q and 7) } }
-                geo?.let { list += Shape(kind, shape(it, kind, tx, ty, extent), tags) } }
+                geo?.let { list += Shape(kind, shape(it, kind, tx, ty, extent), same.getOrPut(tags) { tags }) } }
             out[name] = list }
         return out
     }

@@ -2,8 +2,6 @@ package com.umutk.pulse.extras.maps
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
-import org.json.JSONObject
 import org.maplibre.android.geometry.LatLngBounds
 import org.maplibre.android.maps.Style
 import org.maplibre.android.style.expressions.Expression
@@ -24,9 +22,17 @@ import kotlin.math.sqrt
  * extruded shapes, so they stand up in 3D like the buildings.
  */
 /** A water area on screen with its bounding box (a quick test first, the polygon only when inside the box). */
-internal class Wet(val poly: JSONArray, val w: Double, val e: Double, val s: Double, val n: Double)
+internal class Wet(val poly: List<DoubleArray>, val w: Double, val e: Double, val s: Double, val n: Double)
+
+/**
+ * One street, park or water area as plain numbers: [parts] are its lines (one array of lon, lat, lon, lat each) or its areas (the outer ring, then the holes).
+ * It used to go through JSON text and back, twice: near the sea and the woods (Helsinki) one look at the map made close to half a gigabyte of rubbish, and Maps ran out of memory.
+ */
+internal class Lay(val cls: String, val brunnel: String, val parts: List<List<DoubleArray>>)
 
 object MapProps {
+    /** Trees, parks and fields are drawn (Maps > layers > Parks, fields); off: only the streets and the buildings. */
+    @Volatile var greens = false
     /** The water areas the last rebuild found on screen (the fish swim in them). */
     @Volatile internal var lastWater: List<Wet> = emptyList()
     /** Footways, squares and side streets the last rebuild found on screen (lon, lat, lon, lat, sidewalk offset m): people walk on them. */
@@ -38,6 +44,18 @@ object MapProps {
     private const val MAX_TREES = 700   // fewer than before: thousands of little 3D shapes made crowded streets stutter while panning
     private val lampRoads = setOf("primary", "secondary", "tertiary", "minor")
     private val treeRoads = setOf("tertiary", "minor")
+    private val roadsUsed = lampRoads + setOf("path", "pedestrian", "footway", "service")
+
+    /** A shape of the map's own tiles as plain numbers. */
+    private fun lay(f: org.maplibre.geojson.Feature): Lay? = runCatching {
+        fun ring(l: List<org.maplibre.geojson.Point>) = DoubleArray(l.size * 2) { i -> l[i / 2].let { p -> if (i % 2 == 0) p.longitude() else p.latitude() } }
+        val parts = when (val g = f.geometry()) {
+            is org.maplibre.geojson.LineString -> listOf(listOf(ring(g.coordinates()))); is org.maplibre.geojson.MultiLineString -> g.coordinates().map { listOf(ring(it)) }
+            is org.maplibre.geojson.Polygon -> listOf(g.coordinates().map(::ring)); is org.maplibre.geojson.MultiPolygon -> g.coordinates().map { p -> p.map(::ring) }
+            else -> return null }
+        fun s(k: String) = if (f.hasNonNullValueForProperty(k)) f.getStringProperty(k) else ""
+        Lay(s("class"), s("brunnel"), parts)
+    }.getOrNull()
 
     /** The layers, added once after a style loads (under the 3D buildings' level, above the roads). */
     fun install(s: Style, night: Boolean) {
@@ -77,14 +95,10 @@ object MapProps {
             fun near(r: DoubleArray): Boolean { var w = 999.0; var e = -999.0; var so = 999.0; var n = -999.0
                 for (i in 0 until r.size / 2) { val x = r[i * 2]; val y = r[i * 2 + 1]; if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y }
                 return e > area.longitudeWest && w < area.longitudeEast && n > area.latitudeSouth && so < area.latitudeNorth }
-            fun ring(r: DoubleArray) = JSONArray().apply { for (i in 0 until r.size / 2) put(JSONArray().put(r[i * 2]).put(r[i * 2 + 1])) }
-            fun text(l: String, keep: (CityTiles.Shape) -> Boolean = { true }) = city.layer(l).filter(keep).mapNotNull { f ->
-                val ps = f.parts.filter { near(it[0]) }; if (ps.isEmpty() || f.kind == 1) return@mapNotNull null
-                val g = JSONArray(); ps.forEach { p -> if (f.kind == 2) g.put(ring(p[0])) else g.put(JSONArray().apply { p.forEach { put(ring(it)) } }) }
-                JSONObject().put("properties", JSONObject().put("class", f.text("class")).put("brunnel", f.text("brunnel")))
-                    .put("geometry", JSONObject().put("type", if (f.kind == 2) "MultiLineString" else "MultiPolygon").put("coordinates", g)).toString() }
+            fun lay(l: String, kind: Int, keep: (String) -> Boolean) = city.layer(l).mapNotNull { f -> val c = f.text("class")
+                if (f.kind != kind || !keep(c)) null else f.parts.filter { near(it[0]) }.takeIf { it.isNotEmpty() }?.let { Lay(c, f.text("brunnel"), it) } }
             val eats = setOf("cafe", "restaurant", "fast_food", "bar", "pub", "beer", "ice_cream", "bakery")
-            build(text("transportation"), text("park") + text("landcover") { it.text("class").let { c -> c == "wood" || c == "forest" } }, area, night, text("water"),
+            build(lay("transportation", 2) { it in roadsUsed }, if (!greens) emptyList() else lay("park", 3) { true } + lay("landcover", 3) { it == "wood" || it == "forest" }, area, night, lay("water", 3) { true },
                 city.layer("poi").filter { it.kind == 1 && it.text("class") in eats }.map { it.parts[0][0] }) { x, y, pad -> city.built(x, y, pad) }
         }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(props)
@@ -108,10 +122,9 @@ object MapProps {
             Expression.stop("cafe", true), Expression.stop("restaurant", true), Expression.stop("fast_food", true), Expression.stop("bar", true),
             Expression.stop("pub", true), Expression.stop("beer", true), Expression.stop("ice_cream", true), Expression.stop("bakery", true))) }.getOrDefault(emptyList())
         val (props, lights) = withContext(Dispatchers.Default) {
-            val roads = roadsF.mapNotNull { runCatching { it.toJson() }.getOrNull() }
-            val green = parkF.mapNotNull { runCatching { it.toJson() }.getOrNull() } +
-                coverF.mapNotNull { runCatching { it.toJson() }.getOrNull() }.filter { it.contains("\"wood\"") || it.contains("\"forest\"") }
-            val water = waterF.mapNotNull { runCatching { it.toJson() }.getOrNull() }
+            val roads = roadsF.mapNotNull(::lay).filter { it.cls in roadsUsed }
+            val green = if (!greens) emptyList() else parkF.mapNotNull(::lay) + coverF.mapNotNull(::lay).filter { it.cls == "wood" || it.cls == "forest" }
+            val water = waterF.mapNotNull(::lay)
             val eat = poiF.mapNotNull { f -> runCatching { (f.geometry() as? org.maplibre.geojson.Point)?.let { doubleArrayOf(it.longitude(), it.latitude()) } }.getOrNull() }
             build(roads, green, area, night, water, eat)
         }
@@ -119,25 +132,16 @@ object MapProps {
         (s.getSource(LIGHT_SRC) as? GeoJsonSource)?.setGeoJson(lights)
     }
 
-    private fun build(roads: List<String>, green: List<String>, area: LatLngBounds, night: Boolean, water: List<String> = emptyList(),
+    private fun build(roads: List<Lay>, green: List<Lay>, area: LatLngBounds, night: Boolean, water: List<Lay> = emptyList(),
                       eat: List<DoubleArray> = emptyList(), built: (Double, Double, Double) -> Boolean = { _, _, _ -> false }): Pair<String, String> {
-        val out = JSONArray(); val lights = JSONArray()
+        val out = StringBuilder(1 shl 18); val lights = StringBuilder(1 shl 14)
         // the water areas on screen with their bounding boxes (a quick test first, the polygon only when inside the box)
         val wet = ArrayList<Wet>()
-        for (j in water) {
-            val g = runCatching { JSONObject(j).optJSONObject("geometry") }.getOrNull() ?: continue
-            val polys = when (g.optString("type")) {
-                "Polygon" -> listOf(g.getJSONArray("coordinates"))
-                "MultiPolygon" -> g.getJSONArray("coordinates").let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
-                else -> emptyList()
-            }
-            for (poly in polys) {
-                val outer = poly.optJSONArray(0) ?: continue
-                var w = 180.0; var e = -180.0; var so = 90.0; var n = -90.0
-                for (i in 0 until outer.length()) { val p = outer.getJSONArray(i); w = minOf(w, p.getDouble(0)); e = maxOf(e, p.getDouble(0)); so = minOf(so, p.getDouble(1)); n = maxOf(n, p.getDouble(1)) }
-                if (e < area.longitudeWest || w > area.longitudeEast || n < area.latitudeSouth || so > area.latitudeNorth) continue
-                wet += Wet(poly, w, e, so, n)
-            }
+        for (l in water) for (poly in l.parts) {
+            val o = poly[0]; var w = 180.0; var e = -180.0; var so = 90.0; var n = -90.0
+            for (i in 0 until o.size / 2) { val x = o[i * 2]; val y = o[i * 2 + 1]; if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y }
+            if (e < area.longitudeWest || w > area.longitudeEast || n < area.latitudeSouth || so > area.latitudeNorth) continue
+            wet += Wet(poly, w, e, so, n)
         }
         lastWater = wet
         fun inWater(lon: Double, lat: Double) = wet.any { lon >= it.w && lon <= it.e && lat >= it.s && lat <= it.n && inPoly(lon, lat, it.poly) }
@@ -153,24 +157,21 @@ object MapProps {
         // the small shop signs that line a Turkish shopping street: a backlit board in a few local colours (bakkal/eczane/banka style)
         val signPalette = listOf(0xC8372D to 0xFFFFFF, 0x2E8B57 to 0xFFFFFF, 0x1F5FA8 to 0xFFE9A8, 0xE0A030 to 0x3A2A10, 0xB03060 to 0xFFF4E0)
 
+        fun round(v: Double) = Math.round(v * 1e7) / 1e7   // a centimetre
+        fun open() { if (out.isNotEmpty()) out.append(','); out.append("{\"type\":\"Feature\",\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[") }
+        fun at(first: Boolean, lon: Double, lat: Double) { if (!first) out.append(','); out.append('[').append(round(lon)).append(',').append(round(lat)).append(']') }
+        fun shut(b: Double, h: Double, c: String) { out.append("]]},\"properties\":{\"b\":").append(Math.round(b * 100) / 100.0).append(",\"h\":").append(Math.round(h * 100) / 100.0).append(",\"c\":\"").append(c).append("\"}}") }
         fun box(lon: Double, lat: Double, w: Double, d: Double, rot: Double, b: Double, h: Double, c: String) {
-            val ring = JSONArray()
-            val cr = cos(rot); val sr = sin(rot)
-            listOf(-1.0 to -1.0, 1.0 to -1.0, 1.0 to 1.0, -1.0 to 1.0, -1.0 to -1.0).forEach { (a, e) ->
-                val x = a * w / 2; val y = e * d / 2
-                ring.put(JSONArray().put(lon + (x * cr - y * sr) / mx).put(lat + (x * sr + y * cr) / my))
-            }
-            out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", h).put("c", c))
-                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring))))
+            val cr = cos(rot); val sr = sin(rot); open()
+            for (i in 0..4) { val x = (if (i == 1 || i == 2) w else -w) / 2; val y = (if (i == 2 || i == 3) d else -d) / 2; at(i == 0, lon + (x * cr - y * sr) / mx, lat + (x * sr + y * cr) / my) }
+            shut(b, h, c)
         }
         fun disc(lon: Double, lat: Double, r: Double, b: Double, h: Double, c: String) {
-            val ring = JSONArray()
-            for (i in 0..8) { val a = i * PI / 4; ring.put(JSONArray().put(lon + r * cos(a) / mx).put(lat + r * sin(a) / my)) }
-            out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", h).put("c", c))
-                .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring))))
+            open(); for (i in 0..8) { val a = (i % 8) * PI / 4; at(i == 0, lon + r * cos(a) / mx, lat + r * sin(a) / my) }
+            shut(b, h, c)
         }
         fun tree(lon: Double, lat: Double, seed: Int) {
-            if (trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || built(lon, lat, 1.8) || !fresh(lon, lat)) return
+            if (!greens || trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || built(lon, lat, 1.8) || !fresh(lon, lat)) return
             trees++
             val big = 1.0 + (seed and 3) * 0.18
             val crown = listOf("#2F6B34", "#3B7A3A", "#285E2E", "#4C8A3F")[seed and 3].let { if (night) "#1C3A20" else it }
@@ -191,49 +192,25 @@ object MapProps {
 
         // where people walk: footways and squares down the middle, streets on the pavement beside them
         val walks = ArrayList<DoubleArray>()
-        for (j in roads) {
+        for (f in roads) {
             if (walks.size >= 3000) break
-            val f = runCatching { JSONObject(j) }.getOrNull() ?: continue
-            val pr = f.optJSONObject("properties") ?: continue
-            val off = when (pr.optString("class")) { "path", "pedestrian", "footway" -> 0.0; "minor", "service" -> 4.0; "tertiary" -> 6.0; "secondary" -> 8.5; else -> continue }
-            if (pr.optString("brunnel") == "tunnel") continue
-            val g = f.optJSONObject("geometry") ?: continue
-            val lines = when (g.optString("type")) {
-                "LineString" -> listOf(g.getJSONArray("coordinates"))
-                "MultiLineString" -> g.getJSONArray("coordinates").let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
-                else -> emptyList()
-            }
-            for (line in lines) for (i in 0 until line.length() - 1) {
-                val a = line.getJSONArray(i); val b = line.getJSONArray(i + 1)
-                if (!inside(a.getDouble(0), a.getDouble(1))) continue
-                walks += doubleArrayOf(a.getDouble(0), a.getDouble(1), b.getDouble(0), b.getDouble(1), off)
-            }
+            val off = when (f.cls) { "path", "pedestrian", "footway" -> 0.0; "minor", "service" -> 4.0; "tertiary" -> 6.0; "secondary" -> 8.5; else -> continue }
+            if (f.brunnel == "tunnel") continue
+            for (p in f.parts) { val l = p[0]; for (i in 0 until l.size / 2 - 1) if (inside(l[i * 2], l[i * 2 + 1])) walks += doubleArrayOf(l[i * 2], l[i * 2 + 1], l[i * 2 + 2], l[i * 2 + 3], off) }
         }
         lastWalks = walks
 
-        for (j in roads) {
-            if (lamps >= MAX_LAMPS && trees >= MAX_TREES) break
-            val f = runCatching { JSONObject(j) }.getOrNull() ?: continue
-            val cls = f.optJSONObject("properties")?.optString("class") ?: continue
-            if (cls !in lampRoads) continue
-            val brunnel = f.optJSONObject("properties")?.optString("brunnel") ?: ""
-            if (brunnel == "tunnel" || brunnel == "bridge") continue
-            val g = f.optJSONObject("geometry") ?: continue
-            val lines = when (g.optString("type")) {
-                "LineString" -> listOf(g.getJSONArray("coordinates"))
-                "MultiLineString" -> g.getJSONArray("coordinates").let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
-                else -> emptyList()
-            }
+        for (f in roads) {
+            if (lamps >= MAX_LAMPS && (!greens || trees >= MAX_TREES)) break
+            val cls = f.cls
+            if (cls !in lampRoads || f.brunnel == "tunnel" || f.brunnel == "bridge") continue
             val half = when (cls) { "primary" -> 9.0; "secondary" -> 8.0; "tertiary" -> 6.5; else -> 5.0 }
-            if (segs.size < 6000) for (line in lines) for (i in 0 until line.length() - 1) {
-                val a = line.getJSONArray(i); val b = line.getJSONArray(i + 1)
-                segs += doubleArrayOf(a.getDouble(0), a.getDouble(1), b.getDouble(0), b.getDouble(1), half)
-            }
-            for (line in lines) {
+            if (segs.size < 6000) for (p in f.parts) { val l = p[0]; for (i in 0 until l.size / 2 - 1) segs += doubleArrayOf(l[i * 2], l[i * 2 + 1], l[i * 2 + 2], l[i * 2 + 3], half) }
+            for (part in f.parts) {
+                val line = part[0]
                 var carry = 17.5; var side = 1
-                for (i in 0 until line.length() - 1) {
-                    val a = line.getJSONArray(i); val b = line.getJSONArray(i + 1)
-                    val ax = a.getDouble(0); val ay = a.getDouble(1); val bx = b.getDouble(0); val by = b.getDouble(1)
+                for (i in 0 until line.size / 2 - 1) {
+                    val ax = line[i * 2]; val ay = line[i * 2 + 1]; val bx = line[i * 2 + 2]; val by = line[i * 2 + 3]
                     val dx = (bx - ax) * mx; val dy = (by - ay) * my; val len = sqrt(dx * dx + dy * dy)
                     if (len < 0.5) continue
                     val nx = -dy / len; val ny = dx / len; val rot = kotlin.math.atan2(dy, dx)
@@ -248,7 +225,8 @@ object MapProps {
                                 // the arm and the lamp head reach over the street
                                 box(lx - nx * side * 0.9 / mx, ly - ny * side * 0.9 / my, 0.4, 2.0, rot, 6.3, 6.6, pole)
                                 box(lx - nx * side * 1.7 / mx, ly - ny * side * 1.7 / my, 0.9, 0.5, rot, 6.0, 6.35, head)
-                                lights.put(MapNav.pointJson(ly - ny * side * 1.7 / my, lx - nx * side * 1.7 / mx))
+                                if (lights.isNotEmpty()) lights.append(',')
+                                lights.append("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Point\",\"coordinates\":[").append(round(lx - nx * side * 1.7 / mx)).append(',').append(round(ly - ny * side * 1.7 / my)).append("]}}")
                             }
                         }
                         if (cls in treeRoads) {
@@ -269,19 +247,12 @@ object MapProps {
         }
 
         // parks and woods: trees on a loose grid inside each area
-        for (j in green) {
+        for (f in green) {
             if (trees >= MAX_TREES) break
-            val f = runCatching { JSONObject(j) }.getOrNull() ?: continue
-            val g = f.optJSONObject("geometry") ?: continue
-            val polys = when (g.optString("type")) {
-                "Polygon" -> listOf(g.getJSONArray("coordinates"))
-                "MultiPolygon" -> g.getJSONArray("coordinates").let { a -> (0 until a.length()).map { a.getJSONArray(it) } }
-                else -> emptyList()
-            }
-            for (poly in polys) {
-                val outer = poly.optJSONArray(0) ?: continue
+            for (poly in f.parts) {
+                val outer = poly[0]
                 var w = 180.0; var e = -180.0; var so = 90.0; var n = -90.0
-                for (i in 0 until outer.length()) { val p = outer.getJSONArray(i); w = minOf(w, p.getDouble(0)); e = maxOf(e, p.getDouble(0)); so = minOf(so, p.getDouble(1)); n = maxOf(n, p.getDouble(1)) }
+                for (i in 0 until outer.size / 2) { val x = outer[i * 2]; val y = outer[i * 2 + 1]; if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y }
                 w = maxOf(w, area.longitudeWest); e = minOf(e, area.longitudeEast); so = maxOf(so, area.latitudeSouth); n = minOf(n, area.latitudeNorth)
                 if (w >= e || so >= n) continue
                 val step = 14.0
@@ -326,23 +297,23 @@ object MapProps {
             val seed = (abs(px * 1e6).toLong() xor abs(py * 1e6).toLong()).toInt() and 0x7fffffff
             val canopy = listOf("#C8372D", "#F2EDE4", "#2F6B4A", "#2B4C7E", "#E0A030", "#7A2E4A")[seed % 6].let { if (night) "#8A6A50" else it }
             val wood = if (night) "#5A4636" else "#8B6A4A"; val chair = if (night) "#6A6A70" else listOf("#3A3A3A", "#B5552E", "#6B8E5A")[seed % 3]
-            fun at(along: Double, across: Double) = doubleArrayOf(cx + (ux * along + nx * across) / mx, cy + (uy * along + ny * across) / my)
+            fun spot(along: Double, across: Double) = doubleArrayOf(cx + (ux * along + nx * across) / mx, cy + (uy * along + ny * across) / my)
             val n = 2 + seed % 3
             if (seed % 4 == 0) {
                 // an awning (gölgelik) on four posts over the whole terrace, striped
                 val w = n * 2.6
-                for ((a, b) in listOf(-w / 2 to -1.2, w / 2 to -1.2, -w / 2 to 1.2, w / 2 to 1.2)) at(a, b).let { box(it[0], it[1], 0.15, 0.15, rot, 0.0, 2.5, wood) }
+                for ((a, b) in listOf(-w / 2 to -1.2, w / 2 to -1.2, -w / 2 to 1.2, w / 2 to 1.2)) spot(a, b).let { box(it[0], it[1], 0.15, 0.15, rot, 0.0, 2.5, wood) }
                 var k = 0; var a = -w / 2
-                while (a < w / 2) { at(a + 0.4, 0.0).let { box(it[0], it[1], 0.8, 2.8, rot, 2.5, 2.65, if (k % 2 == 0) canopy else (if (night) "#9A948A" else "#FFFFFF")) }; a += 0.8; k++ }
+                while (a < w / 2) { spot(a + 0.4, 0.0).let { box(it[0], it[1], 0.8, 2.8, rot, 2.5, 2.65, if (k % 2 == 0) canopy else (if (night) "#9A948A" else "#FFFFFF")) }; a += 0.8; k++ }
             }
             for (i in 0 until n) {
-                val c = at((i - (n - 1) / 2.0) * 2.6, 0.0)
+                val c = spot((i - (n - 1) / 2.0) * 2.6, 0.0)
                 disc(c[0], c[1], 0.07, 0.0, 0.72, wood)                    // the table leg
                 disc(c[0], c[1], 0.45, 0.72, 0.78, if (night) "#7A7066" else "#EDE6DA")   // the table top
                 for (sgn in listOf(-1.0, 1.0)) {
-                    val ch = at((i - (n - 1) / 2.0) * 2.6 + sgn * 0.75, 0.0)
+                    val ch = spot((i - (n - 1) / 2.0) * 2.6 + sgn * 0.75, 0.0)
                     box(ch[0], ch[1], 0.42, 0.42, rot, 0.0, 0.45, chair)  // the seat
-                    at((i - (n - 1) / 2.0) * 2.6 + sgn * 0.98, 0.0).let { box(it[0], it[1], 0.06, 0.42, rot, 0.45, 0.95, chair) }   // the back
+                    spot((i - (n - 1) / 2.0) * 2.6 + sgn * 0.98, 0.0).let { box(it[0], it[1], 0.06, 0.42, rot, 0.45, 0.95, chair) }   // the back
                 }
                 if (seed % 4 != 0) {
                     // a parasol: its pole and a round canopy that slopes down to the edge
@@ -353,19 +324,17 @@ object MapProps {
                 }
             }
         }
-        fun fc(a: JSONArray) = JSONObject().put("type", "FeatureCollection").put("features", a).toString()
+        fun fc(a: StringBuilder) = "{\"type\":\"FeatureCollection\",\"features\":[" + a + "]}"
         return fc(out) to fc(lights)
     }
 
     /** Even-odd test against the outer ring and its holes. */
-    internal fun inPoly(x: Double, y: Double, poly: JSONArray): Boolean {
+    internal fun inPoly(x: Double, y: Double, poly: List<DoubleArray>): Boolean {
         var inside = false
-        for (r in 0 until poly.length()) {
-            val ring = poly.getJSONArray(r); var j = ring.length() - 1
-            for (i in 0 until ring.length()) {
-                val pi = ring.getJSONArray(i); val pj = ring.getJSONArray(j)
-                val xi = pi.getDouble(0); val yi = pi.getDouble(1); val xj = pj.getDouble(0); val yj = pj.getDouble(1)
-                if ((yi > y) != (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) inside = !inside
+        for (ring in poly) { val n = ring.size / 2; var j = n - 1
+            for (i in 0 until n) {
+                val yi = ring[i * 2 + 1]; val yj = ring[j * 2 + 1]
+                if ((yi > y) != (yj > y) && x < (ring[j * 2] - ring[i * 2]) * (y - yi) / (yj - yi) + ring[i * 2]) inside = !inside
                 j = i
             }
         }

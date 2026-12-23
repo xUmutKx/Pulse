@@ -101,6 +101,7 @@ fun MapGlyph(kind: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = M
             "air" -> { line(3f, 9f, 15f, 9f, 17.5f, 6.5f, 15.5f, 4f, 13f, 5.5f); line(3f, 13f, 19f, 13f, 21f, 15.5f, 19f, 18f, 16.5f, 16.5f); line(3f, 17f, 11f, 17f) }
             "card" -> { rect(3f, 6f, 21f, 18f, 2.5f); line(3f, 10f, 21f, 10f); line(6f, 14.5f, 10f, 14.5f); circle(17f, 14.5f, 1.5f) }
             "clock" -> { circle(12f, 12f, 8.5f); line(12f, 7f, 12f, 12f, 15.5f, 14f) }
+            "leaf" -> { line(5f, 19f, 13f, 11f); line(6.5f, 17.5f, 5.5f, 12f, 8.5f, 7f, 14f, 4.8f, 20f, 4f, 19.2f, 10f, 17f, 15.5f, 12f, 18.5f, 6.5f, 17.5f) }
             "mountain" -> { line(2.5f, 19f, 9f, 8f, 12.5f, 13f, 15.5f, 9f, 21.5f, 19f, 2.5f, 19f); line(7.3f, 11f, 9f, 12f, 10.6f, 10.8f) }
             else -> circle(12f, 12f, 3f, true)
         }

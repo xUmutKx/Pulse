@@ -1531,14 +1531,14 @@
             </intent-filter>
         </receiver>
         <!-- Maps: the home-screen widget (time home and to work, tonight's nearest on-duty pharmacy) -->
-        <receiver android:name="com.umutk.pulse.extras.maps.MapsWidgetProvider" android:label="Maps" android:exported="true">
+        <receiver android:name="com.umutk.pulse.extras.maps.MapsWidgetProvider" android:process=":maps" android:label="Maps" android:exported="true">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/maps_widget_info" />
         </receiver>
         <!-- Maps: the reminder before a parking time runs out (extras/maps/MapParkReminder.kt) -->
-        <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" android:exported="false" />
+        <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" android:process=":maps" android:exported="false" />
         <!-- Maps on Android Auto (extras/maps/MapCar.kt) -->
-        <service android:name="com.umutk.pulse.extras.maps.PulseCarService" android:exported="true">
+        <service android:name="com.umutk.pulse.extras.maps.PulseCarService" android:process=":maps" android:exported="true">
             <intent-filter>
                 <action android:name="androidx.car.app.CarAppService" />
                 <category android:name="androidx.car.app.category.NAVIGATION" />
@@ -2999,8 +2999,8 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- Maps as the phone's map app: geo:, navigation and map links -->
-        <activity android:name=".MapsActivity" android:exported="true" android:supportsPictureInPicture="true" android:launchMode="singleTop" android:theme="@style/Theme.Pulse.Tool" android:label="Maps" android:icon="@drawable/launch_maps" android:taskAffinity="com.umutk.pulse.tools"
+        <!-- Maps as the phone's map app: geo:, navigation and map links. A process and a task of its own: a heavy map neither slows Pulse nor takes it down -->
+        <activity android:name=".MapsActivity" android:process=":maps" android:exported="true" android:supportsPictureInPicture="true" android:launchMode="singleTop" android:theme="@style/Theme.Pulse.Tool" android:label="Maps" android:icon="@drawable/launch_maps" android:taskAffinity="com.umutk.pulse.maps"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -3044,55 +3044,55 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <activity-alias android:name=".MapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps" android:roundIcon="@drawable/launch_maps" android:label="Maps">
+        <activity-alias android:name=".MapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps" android:roundIcon="@drawable/launch_maps" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassMapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps_glass" android:roundIcon="@drawable/launch_maps_glass" android:label="Maps">
+        <activity-alias android:name=".GlassMapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps_glass" android:roundIcon="@drawable/launch_maps_glass" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassNavyMapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_navy" android:roundIcon="@drawable/launch_maps_glass_navy" android:label="Maps">
+        <activity-alias android:name=".GlassNavyMapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_navy" android:roundIcon="@drawable/launch_maps_glass_navy" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassSkyMapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_sky" android:roundIcon="@drawable/launch_maps_glass_sky" android:label="Maps">
+        <activity-alias android:name=".GlassSkyMapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_sky" android:roundIcon="@drawable/launch_maps_glass_sky" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPurpleMapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_purple" android:roundIcon="@drawable/launch_maps_glass_purple" android:label="Maps">
+        <activity-alias android:name=".GlassPurpleMapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_purple" android:roundIcon="@drawable/launch_maps_glass_purple" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassPinkMapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_pink" android:roundIcon="@drawable/launch_maps_glass_pink" android:label="Maps">
+        <activity-alias android:name=".GlassPinkMapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_pink" android:roundIcon="@drawable/launch_maps_glass_pink" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassCyanMapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_cyan" android:roundIcon="@drawable/launch_maps_glass_cyan" android:label="Maps">
+        <activity-alias android:name=".GlassCyanMapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_cyan" android:roundIcon="@drawable/launch_maps_glass_cyan" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassGreenMapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_green" android:roundIcon="@drawable/launch_maps_glass_green" android:label="Maps">
+        <activity-alias android:name=".GlassGreenMapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_green" android:roundIcon="@drawable/launch_maps_glass_green" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity-alias>
-        <activity-alias android:name=".GlassAmberMapsLauncher" android:enabled="false" android:targetActivity=".ExtraToolActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_amber" android:roundIcon="@drawable/launch_maps_glass_amber" android:label="Maps">
+        <activity-alias android:name=".GlassAmberMapsLauncher" android:enabled="false" android:targetActivity=".MapsActivity" android:exported="true" android:icon="@drawable/launch_maps_glass_amber" android:roundIcon="@drawable/launch_maps_glass_amber" android:label="Maps">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

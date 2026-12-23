@@ -106,6 +106,7 @@
         <activity android:name="com.umutk.pulse.PulsePickActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.YtxSeriesActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.music.SpotifyLoginActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.ExtraToolActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.messages.MsgComposeActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.messages.MsgBubbleActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.extras.ai.AiBubbleActivity" tools:node="remove" />
@@ -216,6 +217,10 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanCameraLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenCameraLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberCameraLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PhotoCraftLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.FilmCraftLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.SoundCraftLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.StudioLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.MusicLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassMusicLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleMusicLauncher" tools:node="remove" />

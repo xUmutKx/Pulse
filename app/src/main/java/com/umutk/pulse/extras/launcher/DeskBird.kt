@@ -449,6 +449,7 @@ internal fun DeskBirdLayer(look: String) {
                 pose = DeskBird.Pose()
             }
 
+            var ledge = home().first
             /** To the side of the nest that has room, facing it. */
             suspend fun toNest(n: Offset) {
                 val left = n.x > w * .5f
@@ -507,7 +508,7 @@ internal fun DeskBirdLayer(look: String) {
             carry = 0; BirdLife.sitting = false
             seeds.clear(); pose = DeskBird.Pose()
             val (h0, x0) = home()
-            var ledge = h0
+            ledge = h0
             try {
             if (!held) {
             if (fx < 0f) { fx = if (x0 > w / 2) w + s else -s; fy = h * .3f; if (saver) { fx = x0; fy = h0.y } else flyTo(x0, h0.y) }
