@@ -1789,6 +1789,14 @@
                 android:resource="@xml/credential_provider" />
         </service>
         <activity android:name="com.umutk.pulse.extras.keyboard.KbUnlockActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:noHistory="true" />
+        <activity android:name=".features.OtpLinkActivity" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:label="Pulse">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="otpauth" android:host="totp" />
+            </intent-filter>
+        </activity>
         <activity android:name=".features.PasskeyActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" android:taskAffinity="" android:windowSoftInputMode="adjustResize" />
         <receiver android:name="com.umutk.pulse.extras.keyboard.KbAnywhereReceiver" android:exported="false" />
         <service android:name="com.umutk.pulse.extras.keyboard.KeyboardTile" android:exported="true" android:label="Keyboard" android:icon="@drawable/ic_qs_keys"

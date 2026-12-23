@@ -359,34 +359,41 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Street game made anew: a sunlit town with pavements, grass, trees and birds, real shops and bus stops with live buses, cars to drive, people to meet, and homes and shops to walk into. Nobody walks through anything.", "Sokak oyunu baştan yapıldı: güneşli sokaklar, kaldırımlar, çimen, ağaçlar ve kuşlar, gerçek dükkânlar, canlı otobüslü duraklar, sürülecek arabalar, insanlar, girilebilen evler ve dükkânlar. Kimse bir şeyin içinden geçmiyor."),
-        tr("A place shows its opening hours, menu, photos and reviews from Google inside Maps. Its parts can be separate tabs, one long page or your own mix, and you choose how tall it opens.", "Bir yerin saatleri, menüsü, fotoğrafları ve Google yorumları Haritalar'ın içinde. Bölümler ayrı sekmeler, tek uzun sayfa ya da kendi karışımın olabilir; açılış boyunu sen seçersin."),
-        tr("Street view: drop the little person on the street you want to see.", "Sokak görünümü: küçük adamı görmek istediğin sokağa bırak."),
-        tr("Tekirdağ buses: they no longer look three hours old, and a line that does not answer is asked another way while the buses stay on the map.", "Tekirdağ otobüsleri: artık üç saat eskiymiş gibi görünmüyor; cevap vermeyen hat başka yoldan soruluyor, otobüsler haritada kalıyor."),
-        tr("The 3D city is built building by building and stays the same at every zoom.", "3D şehir bina bina kuruluyor ve her yakınlıkta aynı kalıyor."),
+    Triple("shield", tr("Passwords", "Şifreler"), listOf(
+        tr("Passkeys: sites and apps can make one in Pulse and sign in with your face, finger or PIN (Android 14 and later). A YubiKey works too, by NFC or USB.", "Passkey: siteler ve uygulamalar Pulse'ta passkey oluşturup yüz, parmak izi ya da PIN ile girebiliyor (Android 14 ve sonrası). YubiKey de NFC veya USB ile çalışıyor."),
+        tr("Import from anywhere: Samsung Pass (.spass, it asks for the password you gave the file), Chrome, Firefox, Bitwarden, 1Password and any other CSV. What is already there is not added twice.", "Her yerden içe aktarma: Samsung Pass (.spass, dosyaya verdiğin şifreyi sorar), Chrome, Firefox, Bitwarden, 1Password ve diğer tüm CSV'ler. Zaten olan ikinci kez eklenmiyor."),
+        tr("2FA: an entry shows its live code; add one by QR, photo or link. A strong password is one tap away.", "2FA: kayıt canlı kodunu gösteriyor; QR, fotoğraf ya da bağlantıyla ekleniyor. Güçlü şifre tek dokunuşta."),
+        tr("Works beside Samsung Pass or another manager, from the settings or in one tap with root.", "Samsung Pass ya da başka bir yöneticiyle aynı anda çalışıyor; ayarlardan veya root ile tek dokunuşta."),
     )),
     Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("Fast one-thumb Turkish typing is understood: the whole word is read from where the finger landed, with several slips in the base and the ending at once (göxğkmek → gözükmek).", "Tek elle hızlı Türkçe yazım anlaşılıyor: kelimenin tamamı parmağın değdiği yerlerden okunuyor, kökte ve ekte birden çok kayma olsa da (göxğkmek → gözükmek)."),
-        tr("Unknown words slow the keys down less.", "Bilinmeyen kelimeler tuşları daha az yavaşlatıyor."),
-        tr("A code from an SMS stands in the bar as a glowing chip; number boxes no longer get pictures.", "SMS ile gelen kod çubukta parlayan bir düğme olarak duruyor; sayı kutularına resim önerilmiyor."),
+        tr("Pulse's logins stand in the bar next to Samsung's own.", "Pulse şifreleri çubukta Samsung'unkilerin yanında duruyor."),
+        tr("Number boxes offer a code first, then logins, and no words.", "Sayı kutularında önce kod, sonra şifreler geliyor; kelime önerilmiyor."),
     )),
-    Triple("music", tr("Music", "Müzik"), listOf(
-        tr("Lyrics card: a smooth blurred cover, a blend of its colours, the cover itself, and three plain colours.", "Söz kartı: yumuşak bulanık kapak, kapağın renklerinden bir karışım, kapağın kendisi ve üç düz renk."),
-        tr("A tap on the track count (6 / 2317) opens the queue.", "Parça sayısına (6 / 2317) dokununca sıra açılıyor."),
+    Triple("location", tr("Maps", "Haritalar"), listOf(
+        tr("Street game: dense grass, leafy trees and bushes, warm sunlight, streams and canals under bridges, a seaside walk and railways. Walking and driving are faster.", "Sokak oyunu: sık çimen, yapraklı ağaçlar ve çalılar, sıcak gün ışığı, köprü altından geçen dere ve kanallar, sahil yolu ve raylar. Yürümek ve sürmek daha hızlı."),
+        tr("Route asks how you want to go. Coming buses and stops nearby are one line each until you open them.", "Rota nasıl gitmek istediğini soruyor. Yaklaşan otobüsler ve yakındaki duraklar açana kadar birer satır."),
+        tr("Google's tabs, photos and menu pictures come first, and Street View finds the nearest covered street.", "Google sekmeleri, fotoğraflar ve menü resimleri en üstte; Sokak Görünümü en yakın çekilmiş sokağı buluyor."),
+        tr("A simpler map: the menu is a grid of icons and the buttons are one slim strip.", "Daha sade harita: menü ikonlardan oluşuyor, düğmeler tek ince şeritte."),
     )),
-    Triple("video", "YTXTube", listOf(
-        tr("No more hitch every few seconds while the phone is busy: a leftover diagnostic paused the whole app.", "Telefon yoğunken birkaç saniyede bir takılma yok: kalmış bir tanı aracı bütün uygulamayı duraklatıyordu."),
+    Triple("apps", tr("TR apps", "TR uygulamaları"), listOf(
+        tr("Ucuz Bul, Rota Bul, TT Lite and TC mini stand behind one row in Extra apps.", "Ucuz Bul, Rota Bul, TT Lite ve TC mini, Ekstra uygulamalarda tek satırın arkasında."),
+        tr("Ucuz Bul and Rota Bul answer much faster and show the same product or journey once.", "Ucuz Bul ve Rota Bul çok daha hızlı cevap veriyor, aynı ürün ya da sefer bir kez görünüyor."),
+        tr("TC mini: its own e-Devlet sign-in with the SMS code read for you, favourites, icon buttons, and e-Nabız and MüzeKart through their own sites.", "TC mini: SMS kodunu kendi okuyan e-Devlet giriş ekranı, favoriler, ikonlu düğmeler; e-Nabız ve MüzeKart kendi siteleriyle açılıyor."),
     )),
-    Triple("home", tr("Launcher icons", "Uygulama ikonları"), listOf(
-        tr("Every extra app's icon is a line drawing now, sharp at every size, in all eight glass colours too, without the rough shine in the corner.", "Bütün ek uygulamaların ikonları artık çizim: her boyutta net, sekiz cam renginde de; köşedeki pürüzlü parıltı gitti."),
-        tr("Ucuz Bul, Rota Bul, TT Lite, TC mini and A have Fluent pictures.", "Ucuz Bul, Rota Bul, TT Lite, TC mini ve A'nın Fluent resimleri var."),
+    Triple("panels", tr("Edge panel", "Kenar paneli"), listOf(
+        tr("A floating dot opens the panel; its size, opacity, colours, icon, shape and taps are yours to set.", "Yüzen nokta paneli açıyor; boyutu, opaklığı, renkleri, ikonu, şekli ve dokunuşları sana kalmış."),
     )),
-    Triple("person", "TC mini", listOf(
-        tr("Stays signed in over restarts and updates when you turn that on.", "Açarsan, yeniden başlatma ve güncellemelerden sonra da oturum açık kalıyor."),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("Several files are split into parts at once, each into its own folder.", "Birden fazla dosya aynı anda parçalara bölünüyor, her biri kendi klasörüne."),
+    )),
+    Triple("download", "Punk Store", listOf(
+        tr("Search opens the keyboard at once and clears the old text.", "Ara'ya basınca klavye hemen açılıyor ve eski yazı siliniyor."),
+    )),
+    Triple("office", "PDF", listOf(
+        tr("The floating button is off until you turn it on, and is a plain line pen.", "Yüzen düğme sen açana kadar kapalı; ikonu sade çizgi kalem."),
     )),
     Triple("settings", "A", listOf(
-        tr("1.0.24: its own look with Material You, new One UI switches and a call recording check.", "1.0.24: Material You ile kendi görünümü, yeni One UI ayarları ve arama kaydı denetimi."),
+        tr("Removed from Pulse.", "Pulse'tan kaldırıldı."),
     )),
 )
 

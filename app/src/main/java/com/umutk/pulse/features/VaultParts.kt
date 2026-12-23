@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.activity.compose.setContent
 import androidx.annotation.RequiresApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
@@ -124,4 +125,24 @@ internal fun SourcesDialog(close: () -> Unit, file: () -> Unit) {
                 .forEach { (n, p) -> app(p)?.let { i -> PkRow("apps", n, tr("Export", "Dışa aktar")) { open(i) } } }
         }
     }, confirmButton = { PButton(tr("Close", "Kapat"), onClick = close) }, iconKey = "upload")
+}
+
+/** A site's "set up in your authenticator app" link (otpauth://): the account goes to the Authenticator after a yes. */
+class OtpLinkActivity : androidx.activity.ComponentActivity() {
+    override fun onCreate(b: android.os.Bundle?) {
+        super.onCreate(b)
+        val a = intent?.dataString?.let { runCatching { parseOtpauth(it) }.getOrNull() }?.takeIf { runCatching { Totp.base32Decode(it.secret).isNotEmpty() }.getOrDefault(false) }
+        if (a == null) { finish(); return }
+        com.umutk.pulse.Cfg.load(this); com.umutk.pulse.Opt.load(this)
+        val look = com.umutk.pulse.ExtraToolLook.get(this)
+        setContent { com.umutk.pulse.LookHost(lookId = look) {
+            WinAlert({ finish() }, title = { Text(a.issuer.ifBlank { "Authenticator" }, color = T.text) }, text = { Text(a.name, color = T.sub, fontSize = 14.sp) },
+                confirmButton = { PButton(tr("Add", "Ekle")) {
+                    val all = AuthStore.load(this@OtpLinkActivity)
+                    if (all.none { it.secret == a.secret }) AuthStore.save(this@OtpLinkActivity, all + a)
+                    finish()
+                } }, dismissButton = { PButton(tr("Cancel", "Vazgeç")) { finish() } }, iconKey = "tool_authenticator")
+        } }
+    }
+    override fun onStop() { super.onStop(); com.umutk.pulse.AppLookGuard.leave(this) }
 }
