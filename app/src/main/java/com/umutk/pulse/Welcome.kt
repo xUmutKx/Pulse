@@ -359,41 +359,45 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("shield", tr("Passwords", "Şifreler"), listOf(
-        tr("Passkeys: sites and apps can make one in Pulse and sign in with your face, finger or PIN (Android 14 and later). A YubiKey works too, by NFC or USB.", "Passkey: siteler ve uygulamalar Pulse'ta passkey oluşturup yüz, parmak izi ya da PIN ile girebiliyor (Android 14 ve sonrası). YubiKey de NFC veya USB ile çalışıyor."),
-        tr("Import from anywhere: Samsung Pass (.spass, it asks for the password you gave the file), Chrome, Firefox, Bitwarden, 1Password and any other CSV. What is already there is not added twice.", "Her yerden içe aktarma: Samsung Pass (.spass, dosyaya verdiğin şifreyi sorar), Chrome, Firefox, Bitwarden, 1Password ve diğer tüm CSV'ler. Zaten olan ikinci kez eklenmiyor."),
-        tr("2FA: an entry shows its live code; add one by QR, photo or link. A strong password is one tap away.", "2FA: kayıt canlı kodunu gösteriyor; QR, fotoğraf ya da bağlantıyla ekleniyor. Güçlü şifre tek dokunuşta."),
-        tr("Works beside Samsung Pass or another manager, from the settings or in one tap with root.", "Samsung Pass ya da başka bir yöneticiyle aynı anda çalışıyor; ayarlardan veya root ile tek dokunuşta."),
+    Triple("camera", tr("Camera", "Kamera"), listOf(
+        tr("New layout: a bigger shutter, a zoom dial, a focus ring with exposure, and dual recording with the front and back cameras together.", "Yeni düzen: büyük deklanşör, zoom kadranı, pozlamalı odak halkası ve ön ile arka kameradan aynı anda çift kayıt."),
+        tr("Filters, watermark, document and QR scanning, and Enhance: every photo is cleaned up in the background, far zoom joins several frames.", "Filtreler, filigran, belge ve QR tarama. Geliştirme açıkken her fotoğraf arka planda temizleniyor, uzak zoom birkaç kareyi birleştiriyor."),
+        tr("The AI motion pack works on 32-bit phones too.", "Yapay zekâ hareket paketi 32 bit telefonlarda da çalışıyor."),
     )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("Pulse's logins stand in the bar next to Samsung's own.", "Pulse şifreleri çubukta Samsung'unkilerin yanında duruyor."),
-        tr("Number boxes offer a code first, then logins, and no words.", "Sayı kutularında önce kod, sonra şifreler geliyor; kelime önerilmiyor."),
+    Triple("image", tr("Photos", "Fotoğraflar"), listOf(
+        tr("Stories, picture details with the camera's data, QR codes read from a picture, and new album layouts.", "Hikâyeler, kamera verileriyle resim ayrıntıları, resimdeki QR kodunu okuma ve yeni albüm düzenleri."),
+    )),
+    Triple("edit", tr("Notes", "Notlar"), listOf(
+        tr("New home and page design with softer movements.", "Yeni ana ekran ve sayfa tasarımı, daha yumuşak geçişler."),
+        tr("A sum written by hand or typed is answered at its =.", "Elle ya da klavyeyle yazılan işlem = işaretinde sonucunu gösteriyor."),
+        tr("A copy of every note is kept in Documents/Pulse Notes; it can be turned off. Locked notes are left out.", "Her notun bir kopyası Documents/Pulse Notes klasöründe tutuluyor; kapatılabilir. Kilitli notlar hariç."),
     )),
     Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("Street game: dense grass, leafy trees and bushes, warm sunlight, streams and canals under bridges, a seaside walk and railways. Walking and driving are faster.", "Sokak oyunu: sık çimen, yapraklı ağaçlar ve çalılar, sıcak gün ışığı, köprü altından geçen dere ve kanallar, sahil yolu ve raylar. Yürümek ve sürmek daha hızlı."),
-        tr("Route asks how you want to go. Coming buses and stops nearby are one line each until you open them.", "Rota nasıl gitmek istediğini soruyor. Yaklaşan otobüsler ve yakındaki duraklar açana kadar birer satır."),
-        tr("Google's tabs, photos and menu pictures come first, and Street View finds the nearest covered street.", "Google sekmeleri, fotoğraflar ve menü resimleri en üstte; Sokak Görünümü en yakın çekilmiş sokağı buluyor."),
-        tr("A simpler map: the menu is a grid of icons and the buttons are one slim strip.", "Daha sade harita: menü ikonlardan oluşuyor, düğmeler tek ince şeritte."),
+        tr("Maps is an app of its own in the recent apps, and the 3D city uses far less memory.", "Haritalar son uygulamalarda ayrı bir uygulama; 3B şehir çok daha az bellek kullanıyor."),
+        tr("Parks and fields are off until you turn them on, and AMOLED stays black from far away.", "Park ve tarla renkleri sen açana kadar kapalı; AMOLED uzaktan da siyah kalıyor."),
+        tr("Street game: ferries, trams and trains move along their real lines (made-up times).", "Sokak oyunu: vapurlar, tramvaylar ve trenler gerçek hatlarında ilerliyor (saatler temsilî)."),
+        tr("Street game: softer daylight, aged walls, old quarters, more kinds of roofs, homes, shops and signs, and an optional old-game look.", "Sokak oyunu: daha yumuşak gün ışığı, eskimiş duvarlar, eski mahalleler, daha çok çatı, ev, dükkân ve tabela çeşidi, isteğe bağlı eski oyun görünümü."),
+        tr("Route choices lie side by side with their times, and live buses follow their road.", "Rota seçenekleri süreleriyle yan yana; canlı otobüsler yolunu izliyor."),
     )),
-    Triple("apps", tr("TR apps", "TR uygulamaları"), listOf(
-        tr("Ucuz Bul, Rota Bul, TT Lite and TC mini stand behind one row in Extra apps.", "Ucuz Bul, Rota Bul, TT Lite ve TC mini, Ekstra uygulamalarda tek satırın arkasında."),
-        tr("Ucuz Bul and Rota Bul answer much faster and show the same product or journey once.", "Ucuz Bul ve Rota Bul çok daha hızlı cevap veriyor, aynı ürün ya da sefer bir kez görünüyor."),
-        tr("TC mini: its own e-Devlet sign-in with the SMS code read for you, favourites, icon buttons, and e-Nabız and MüzeKart drawn by the app: health records as cards, test results on their normal range, every museum with its hours.", "TC mini: SMS kodunu kendi okuyan e-Devlet giriş ekranı, favoriler, ikonlu düğmeler; e-Nabız ve MüzeKart uygulamanın kendi ekranlarında: sağlık kayıtları kart kart, tahliller normal aralığıyla, tüm müzeler saatleriyle."),
+    Triple("terminal", tr("Terminal", "Terminal"), listOf(
+        tr("One terminal: su, logcat and pm run in the Linux tab, and the root, Shizuku and Termux tabs can always be opened.", "Tek terminal: su, logcat ve pm Linux sekmesinde çalışıyor; root, Shizuku ve Termux sekmeleri hep açılabiliyor."),
+        tr("Ctrl+V pastes, and the keyboard bar offers commands.", "Ctrl+V yapıştırıyor, klavye çubuğu komut öneriyor."),
     )),
-    Triple("menu", tr("Edge panel", "Kenar paneli"), listOf(
-        tr("A floating dot opens the panel; its size, opacity, colours, icon, shape and taps are yours to set.", "Yüzen nokta paneli açıyor; boyutu, opaklığı, renkleri, ikonu, şekli ve dokunuşları sana kalmış."),
+    Triple("shield", tr("Passwords", "Şifreler"), listOf(
+        tr("Suggestions stand in the keyboard bar; several logins of one site are a list, recent ones first.", "Öneriler klavye çubuğunda; bir sitenin birden çok hesabı liste halinde, son kullanılan önde."),
+        tr("The save question comes only when there is a password.", "Kaydetme sorusu yalnızca şifre varken geliyor."),
+    )),
+    Triple("extraMusic", tr("Music", "Müzik"), listOf(
+        tr("Lyrics must match the song's name and artist, with Musixmatch as the last source.", "Sözler şarkının adı ve sanatçısıyla eşleşmek zorunda; son kaynak Musixmatch."),
     )),
     Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Several files are split into parts at once, each into its own folder.", "Birden fazla dosya aynı anda parçalara bölünüyor, her biri kendi klasörüne."),
+        tr("A tap on an APK, or sharing one to Pulse, opens the install window straight away.", "APK'ya dokununca ya da Pulse'a paylaşınca kurulum penceresi hemen açılıyor."),
     )),
-    Triple("download", "Punk Store", listOf(
-        tr("Search opens the keyboard at once and clears the old text.", "Ara'ya basınca klavye hemen açılıyor ve eski yazı siliniyor."),
+    Triple("extraLauncher", tr("Launcher", "Başlatıcı"), listOf(
+        tr("Kali desktop: the bird has a nest, eggs and chicks; a satellite and an AI drone fly over the Linux desktops.", "Kali masaüstü: kuşun yuvası, yumurtaları ve yavruları var; Linux masaüstlerinde uydu ve yapay zekâ dronu uçuyor."),
     )),
-    Triple("edit", "PDF", listOf(
-        tr("The floating button is off until you turn it on, and is a plain line pen.", "Yüzen düğme sen açana kadar kapalı; ikonu sade çizgi kalem."),
-    )),
-    Triple("settings", "A", listOf(
-        tr("Removed from Pulse.", "Pulse'tan kaldırıldı."),
+    Triple("notifications", tr("Notifications", "Bildirimler"), listOf(
+        tr("Pulse is one row in the phone's notification access list. If the island or history goes quiet, allow Pulse there once.", "Pulse, telefonun bildirim erişimi listesinde tek satır. Ada ya da geçmiş susarsa orada Pulse'a bir kez izin ver."),
     )),
 )
 

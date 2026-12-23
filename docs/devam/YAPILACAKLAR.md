@@ -64,10 +64,12 @@ Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
       ~100 tabela stili, canlı gemi konumları, ~100 market/dükkân çeşidi.
 - [ ] Brahma HUD stili cevabı (kullanıcıya yazılacak kısa açıklama).
 
-## RELEASE (en son)
-- [ ] versionName "2.8.31" → "2.8.32", versionCode → 1008 (`app/build.gradle.kts`).
-- [ ] `.github/notes/2.8.32.md` + `WHATS_NEW` (Welcome.kt) — ikisi de, EN+TR, yalnız app bazlı gruplar.
-- [ ] `docs/devam/` sil (bu dosya dahil), son kontrol, kullanıcı "derle" deyince build.
+## 2.8.32'den SONRA KALANLAR
+- [ ] **Pulse Print** (Prytinq): motor ve sürücü paketi (release print-1) hazır; ekran, menü, manifest ve lisans bağlantıları kaldı.
+- [ ] Sokak oyunu: vapur/tramvay/tren görünüyor ve ilerliyor; **binme, iskele/durak yapıları (StreetStops), yeraltı istasyonları (StreetSub), yolcular ve araçlara çarpma** henüz oyuna bağlı değil.
+- [ ] Sokak oyunu: canlı gemi konumları, saray/cami içleri, kampüs ayrıntıları.
+- [ ] Telefonda denenecek: kamera, harita süreci, 3B şehir belleği, tek bildirim dinleyicisi.
+- [ ] Brahma HUD stili hakkında kısa cevap.
 
 ## APK kaynakları (kalıcı, /.claude/uploads altında — tekrar atma)
 - Camera-16.5.03.2 (.001-.003) — kamera (alındı, devam)
