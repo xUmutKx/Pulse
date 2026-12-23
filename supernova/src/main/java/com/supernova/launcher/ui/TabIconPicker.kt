@@ -5,6 +5,7 @@ import android.widget.Toast
 import com.supernova.launcher.R
 import com.supernova.launcher.data.DrawerGroup
 import com.supernova.launcher.data.GalleryIconCodec
+import com.supernova.launcher.ui.theme.ThemeEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,13 +33,13 @@ object TabIconPicker {
             pickPhoto(fromFiles) { uri ->
                 if (uri != null) {
                     scope.launch {
-                        val encoded = withContext(Dispatchers.IO) {
-                            GalleryIconCodec.encode(context.applicationContext, uri)
-                        }
-                        if (encoded == null) {
+                        val picked = withContext(Dispatchers.IO) { GalleryIconCodec.read(context.applicationContext, uri) }
+                        if (picked == null) {
                             Toast.makeText(context, R.string.photo_load_failed, Toast.LENGTH_SHORT).show()
                         } else {
-                            save(null, null, encoded)
+                            IconAdjustSheet.show(context, picked, { null }, ThemeEngine.accentColor(context, viewModel.state.value.prefs)) { cut ->
+                                scope.launch { withContext(Dispatchers.IO) { GalleryIconCodec.encode(cut) }?.let { save(null, null, it) } }
+                            }
                         }
                     }
                 }

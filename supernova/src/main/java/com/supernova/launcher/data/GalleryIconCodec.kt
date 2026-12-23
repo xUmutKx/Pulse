@@ -32,6 +32,9 @@ object GalleryIconCodec {
         }
     }
 
+    // The picked image as it is, for the editor (which cuts it).
+    fun read(context: Context, uri: Uri): Bitmap? = decodeSampled(context, uri, ICON_SIZE * 2)
+
     // Snapshots a drawable (an activity or legacy-shortcut icon) to the same
     // inline base64 PNG an AppOverride uses, so home items keep their icon
     // across restarts and backups without touching external storage.
@@ -112,12 +115,12 @@ object GalleryIconCodec {
     // a camera-sized image never materializes at full resolution just to
     // become a 192px icon, and in software memory, which the crop's canvas
     // needs to read it.
-    private fun decodeSampled(context: Context, uri: Uri): Bitmap? = runLogged("read picked image") {
+    private fun decodeSampled(context: Context, uri: Uri, least: Int = ICON_SIZE): Bitmap? = runLogged("read picked image") {
         val source = android.graphics.ImageDecoder.createSource(context.contentResolver, uri)
         android.graphics.ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             val shortSide = minOf(info.size.width, info.size.height)
             var sample = 1
-            while (shortSide / (sample * 2) >= ICON_SIZE) sample *= 2
+            while (shortSide / (sample * 2) >= least) sample *= 2
             decoder.setTargetSampleSize(sample)
             decoder.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
         }

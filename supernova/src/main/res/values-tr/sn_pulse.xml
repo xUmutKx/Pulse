@@ -51,4 +51,11 @@
     <string name="picker_add_shortcuts">Uygulamalara ekle</string>
     <string name="widgets_row">Widget\'lar</string>
     <string name="wallpaper_pulse_default">Varsayılan duvar kağıdı</string>
+    <string name="icon_adjust">Simgeyi düzenle</string>
+    <string name="icon_adjust_size">Boyut</string>
+    <string name="icon_adjust_fit">Sığdır</string>
+    <string name="icon_adjust_fill">Doldur</string>
+    <string name="icon_adjust_turn">Döndür</string>
+    <string name="icon_adjust_flip">Aynala</string>
+    <string name="icon_adjust_colour">Arka plan rengi</string>
 </resources>

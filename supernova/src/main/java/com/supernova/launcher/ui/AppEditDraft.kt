@@ -42,7 +42,7 @@ internal class AppEditDraft(
 
     private val context = binding.root.context
     private val prefs: LauncherPrefs = viewModel.state.value.prefs
-    private val accent = ThemeEngine.accentColor(context, prefs)
+    val accent = ThemeEngine.accentColor(context, prefs)
     private val swatches = mutableListOf<Pair<IconShape?, ShapeSwatchView>>()
     private var savedEdit: AppOverride? = null
     private var previewJob: Job? = null
@@ -76,6 +76,10 @@ internal class AppEditDraft(
         binding.variantGroup.check(VARIANT_IDS[variant] ?: R.id.variantDefault)
         refresh()
     }
+
+    // The outline the icon is cut to, for the photo editor's frame.
+    fun outline(size: Float): android.graphics.Path? =
+        (shape?.let(IconShape::fromName) ?: prefs.iconShape).pathFor(size, CustomShapeSpec.decode(prefs.iconShapeCustom))
 
     val typedLabel: String get() = binding.editLabel.text?.toString().orEmpty().trim()
 

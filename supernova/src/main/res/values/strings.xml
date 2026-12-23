@@ -1221,4 +1221,11 @@
     <string name="popup_material_icons_summary">Menu icons in Material Symbols; off: Fluent</string>
     <string name="picker_add_shortcuts">Add to apps</string>
     <string name="wallpaper_pulse_default">Default wallpaper</string>
+    <string name="icon_adjust">Adjust icon</string>
+    <string name="icon_adjust_size">Size</string>
+    <string name="icon_adjust_fit">Fit</string>
+    <string name="icon_adjust_fill">Fill</string>
+    <string name="icon_adjust_turn">Turn</string>
+    <string name="icon_adjust_flip">Mirror</string>
+    <string name="icon_adjust_colour">Background colour</string>
 </resources>

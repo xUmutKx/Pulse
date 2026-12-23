@@ -11,6 +11,7 @@ import com.supernova.launcher.data.ItemType
 import com.supernova.launcher.data.LaunchableApp
 import com.supernova.launcher.data.LauncherItem
 import com.supernova.launcher.databinding.SheetAppEditBinding
+import com.supernova.launcher.ui.theme.ThemeEngine
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -198,17 +199,19 @@ object FolderEditSheet {
             pickPhoto(fromFiles) { uri ->
                 if (uri == null) return@pickPhoto
                 scope.launch {
-                    val encoded = withContext(Dispatchers.IO) {
-                        GalleryIconCodec.encode(context.applicationContext, uri)
-                    }
-                    if (encoded == null) {
+                    val picked = withContext(Dispatchers.IO) { GalleryIconCodec.read(context.applicationContext, uri) }
+                    if (picked == null) {
                         Toast.makeText(context, R.string.photo_load_failed, Toast.LENGTH_SHORT).show()
                         return@launch
                     }
-                    icon.photo = encoded
-                    icon.pack = null
-                    icon.name = null
-                    renderIcon()
+                    IconAdjustSheet.show(context, picked, { null }, ThemeEngine.accentColor(context, viewModel.state.value.prefs)) { cut ->
+                        scope.launch {
+                            icon.photo = withContext(Dispatchers.IO) { GalleryIconCodec.encode(cut) } ?: return@launch
+                            icon.pack = null
+                            icon.name = null
+                            renderIcon()
+                        }
+                    }
                 }
             }
         }

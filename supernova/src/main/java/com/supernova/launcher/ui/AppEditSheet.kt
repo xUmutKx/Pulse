@@ -238,6 +238,28 @@ object AppEditSheet {
         app: LaunchableApp?
     ) {
         val context = draft.binding.root.context
+        // The picked photo before it was cut, so a second edit starts from all of it.
+        var raw: android.graphics.Bitmap? = null
+        fun adjust(picture: android.graphics.Bitmap) = IconAdjustSheet.show(context, picture, draft::outline, draft.accent) { cut ->
+            scope.launch {
+                val encoded = withContext(Dispatchers.IO) { GalleryIconCodec.encode(cut) } ?: return@launch
+                draft.photo = encoded
+                draft.pack = null
+                draft.icon = null
+                draft.refresh()
+            }
+        }
+        // The icon as it is now (a photo, a pack's icon, the app's own) can be
+        // edited too: moved, sized, given a background.
+        val onAdjust = {
+            scope.launch {
+                val now = raw?.takeIf { draft.photo != null } ?: withContext(Dispatchers.Default) {
+                    draft.photo?.let(GalleryIconCodec::decode) ?: draft.preview?.invoke(draft.edit())?.forAdjust()
+                }
+                if (now != null) adjust(now)
+            }
+            Unit
+        }
         draft.binding.iconRow.setOnClickListener {
             val onPhoto = pickPhoto?.let { picker ->
                 { fromFiles: Boolean ->
@@ -247,27 +269,24 @@ object AppEditSheet {
                         // open and commits the result with Save like every
                         // other field.
                         scope.launch {
-                            val encoded = withContext(Dispatchers.IO) {
-                                GalleryIconCodec.encode(context.applicationContext, uri)
-                            }
-                            if (encoded == null) {
+                            val picked = withContext(Dispatchers.IO) { GalleryIconCodec.read(context.applicationContext, uri) }
+                            if (picked == null) {
                                 Toast.makeText(context, R.string.photo_load_failed, Toast.LENGTH_SHORT).show()
                                 return@launch
                             }
-                            draft.photo = encoded
-                            draft.pack = null
-                            draft.icon = null
-                            draft.refresh()
+                            raw = picked
+                            adjust(picked)
                         }
                     }
                 }
             }
             IconPickerSheet.show(
-                context, scope, viewModel, onPickPhoto = onPhoto, forApp = app
+                context, scope, viewModel, onPickPhoto = onPhoto, onAdjust = onAdjust, forApp = app
             ) { pack, name ->
                 draft.pack = pack
                 draft.icon = name
                 // A pack icon (or a reset to default) replaces any photo.
+                raw = null
                 draft.photo = null
                 draft.refresh()
             }
@@ -290,6 +309,8 @@ object IconPickerSheet {
         viewModel: LauncherViewModel,
         // When set, photo entries (gallery, files) hand the source back.
         onPickPhoto: ((fromFiles: Boolean) -> Unit)? = null,
+        // When set, the icon as it is now can be edited.
+        onAdjust: (() -> Unit)? = null,
         // The app being edited, if any: each pack's grid opens with that
         // pack's own icons for it.
         forApp: LaunchableApp? = null,
@@ -305,6 +326,7 @@ object IconPickerSheet {
             // App icons come first after Default: the built-in source.
             val entries = buildList<Pair<String, () -> Unit>> {
                 add(context.getString(R.string.option_default) to { onPick(null, null) })
+                onAdjust?.let { add(context.getString(R.string.icon_adjust) to it) }
                 add(
                     context.getString(R.string.icon_source_apps) to { showAppGrid(context, viewModel, leaders, onPick) }
                 )
