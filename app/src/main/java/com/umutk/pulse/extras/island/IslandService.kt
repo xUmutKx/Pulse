@@ -41,12 +41,12 @@ import com.umutk.pulse.QuietChannel
 import com.umutk.pulse.R
 import com.umutk.pulse.extras.lyrics.LyricsListenerService
 
-/** Gives the island the notifications other apps post, and a component the media sessions can be read with. Declared in the manifest. */
+/** Pulse's one notification listener (see ListenerAccess): the history, the count of the day, the icon badges and the watch are fed here too. Gives the island the notifications other apps post, and a component the media sessions can be read with. Declared in the manifest. */
 class IslandListenerService : NotificationListenerService() {
     companion object {
         @Volatile var live: IslandListenerService? = null
-        /** The listener is only needed while the island (or the watch link, which reads the notifications through it) is on. */
-        fun wanted(c: Context): Boolean { IslandPrefs.load(c); return IslandPrefs.on || com.umutk.pulse.features.watch.WatchLink.enabled(c) }
+        /** In an app on its own the listener is only needed while the island (or the watch link, which reads the notifications through it) is on. */
+        fun wanted(c: Context): Boolean { IslandPrefs.load(c); return com.umutk.pulse.ListenerAccess.one || IslandPrefs.on || com.umutk.pulse.features.watch.WatchLink.enabled(c) }
         /** The island was switched on: the system binds the listener again. */
         fun rebind(c: Context) { if (Build.VERSION.SDK_INT >= 24) runCatching { requestRebind(ComponentName(c, IslandListenerService::class.java)) } }
         /** The island was switched off: the listener lets go (the notification access stays granted, nothing runs in the background). */
@@ -56,16 +56,22 @@ class IslandListenerService : NotificationListenerService() {
         super.onListenerConnected()
         live = this
         // the access was granted for the island: while the island is off, the system had kept this listener running in the background for nothing
-        if (Build.VERSION.SDK_INT >= 24 && !wanted(this)) runCatching { requestUnbind() }
+        if (Build.VERSION.SDK_INT >= 24 && !wanted(this)) { runCatching { requestUnbind() }; return }
+        if (com.umutk.pulse.ListenerAccess.one) { com.umutk.pulse.features.watch.WatchNotifs.listener = this; runCatching { com.umutk.pulse.extras.launcher.LauncherBadges.request(this) } }
     }
-    override fun onListenerDisconnected() { live = null; super.onListenerDisconnected() }
+    override fun onListenerDisconnected() { live = null; if (com.umutk.pulse.features.watch.WatchNotifs.listener === this) com.umutk.pulse.features.watch.WatchNotifs.listener = null; super.onListenerDisconnected() }
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (com.umutk.pulse.ListenerAccess.one) runCatching {
+            com.umutk.pulse.extras.launcher.LauncherBadges.request(this, sbn)
+            com.umutk.pulse.extras.notifhist.NotifHist.onPosted(this, sbn)
+            if (sbn.packageName != packageName && !sbn.isOngoing) com.umutk.pulse.features.NoteCount.add(this)
+        }
         val imp = runCatching { currentRanking.let { r -> android.service.notification.NotificationListenerService.Ranking().also { x -> r.getRanking(sbn.key, x) }.importance } }.getOrDefault(3)
         IslandService.live?.let { it.light(sbn, imp); it.onNotification(sbn, imp) }
         // a one-time code in any notification reaches the keyboard's bar, whichever Pulse listener is on
         if (sbn.packageName != packageName) runCatching { val e = sbn.notification.extras; com.umutk.pulse.extras.keyboard.KbOtp.onNotification(this, sbn.packageName, (e.getCharSequence("android.title")?.toString().orEmpty() + " " + e.getCharSequence("android.text")?.toString().orEmpty() + " " + e.getCharSequence("android.bigText")?.toString().orEmpty())) }
     }
-    override fun onNotificationRemoved(sbn: StatusBarNotification) { IslandService.live?.let { it.remove("n:" + sbn.key); it.led?.remove(sbn.key); com.umutk.pulse.extras.island.ess.EssSources.onRemoved(it, sbn.key); it.countUnread() } }
+    override fun onNotificationRemoved(sbn: StatusBarNotification) { if (com.umutk.pulse.ListenerAccess.one) runCatching { com.umutk.pulse.extras.launcher.LauncherBadges.request(this, sbn) }; IslandService.live?.let { it.remove("n:" + sbn.key); it.led?.remove(sbn.key); com.umutk.pulse.extras.island.ess.EssSources.onRemoved(it, sbn.key); it.countUnread() } }
 }
 
 /** Starts the island again after a restart, when it was on. */

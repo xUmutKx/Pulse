@@ -2126,7 +2126,7 @@
         <service android:name="com.umutk.pulse.extras.island.IslandService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="a pill over the camera that shows what is going on" />
         </service>
-        <service android:name="com.umutk.pulse.extras.island.IslandListenerService" android:exported="true" android:label="Pulse · Island"
+        <service android:name="com.umutk.pulse.extras.island.IslandListenerService" android:exported="true" android:label="@string/app_name"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
@@ -2204,7 +2204,7 @@
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
-        <service android:name="com.umutk.pulse.features.NoteCounter" android:exported="true" android:label="Pulse · Notification counter"
+        <service android:name="com.umutk.pulse.features.NoteCounter" android:enabled="@bool/own_listeners" android:exported="true" android:label="Pulse · Notification counter"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
@@ -4621,12 +4621,12 @@
             <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/palette_live_wallpaper" />
         </service>
-        <service android:name="com.umutk.pulse.extras.lyrics.LyricsListenerService" android:exported="true"
+        <service android:name="com.umutk.pulse.extras.lyrics.LyricsListenerService" android:enabled="@bool/own_listeners" android:exported="true"
             android:label="Pulse · Lyrics from the music notification" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>
         <!-- notification history (extras/notifhist): saves received notifications to a JSON file -->
-        <service android:name="com.umutk.pulse.extras.notifhist.NotifHistListener" android:exported="true"
+        <service android:name="com.umutk.pulse.extras.notifhist.NotifHistListener" android:enabled="@bool/own_listeners" android:exported="true"
             android:label="Pulse · Notification history" android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService" /></intent-filter>
         </service>

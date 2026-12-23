@@ -57,6 +57,8 @@ android {
     // the app's launcher entry, from scripts/standalone_apps.txt (id|alias|name|repository|code)
     val pulseAlias = pulseApp?.let { id -> rootProject.file("scripts/standalone_apps.txt").readLines().map { it.split("|") }.firstOrNull { it.size > 1 && it[0] == id }?.get(1) } ?: ""
     defaultConfig.buildConfigField("String", "STANDALONE", "\"" + (pulseApp ?: "") + "\"")
+    // the full Pulse has one notification listener for everything (IslandListenerService); an app on its own has its own small one
+    defaultConfig.resValue("bool", "own_listeners", if (pulseApp != null) "true" else "false")
     defaultConfig.buildConfigField("String", "STANDALONE_ALIAS", "\"" + pulseAlias + "\"")
     // an app on its own (not Pulse Core): a constant, so the shrinker removes the code of Pulse Core's background work from it (PulseApp)
     defaultConfig.buildConfigField("boolean", "SOLO", if (pulseApp != null && pulseApp != "core") "true" else "false")

@@ -16,15 +16,14 @@ class NoteCounter : NotificationListenerService() {
         com.umutk.pulse.extras.launcher.LauncherBadges.request(this, sbn)
         if (sbn == null || sbn.packageName == packageName || sbn.isOngoing) return
         runCatching { val e = sbn.notification.extras; com.umutk.pulse.extras.keyboard.KbOtp.onNotification(this, sbn.packageName, (e.getCharSequence("android.title")?.toString().orEmpty() + " " + e.getCharSequence("android.text")?.toString().orEmpty() + " " + e.getCharSequence("android.bigText")?.toString().orEmpty())) }
-        val p = getSharedPreferences(NoteCount.PREFS, Context.MODE_PRIVATE)
-        val k = NoteCount.key()
-        p.edit().putInt(k, p.getInt(k, 0) + 1).apply()
+        NoteCount.add(this)
     }
 }
 
 object NoteCount {
     const val PREFS = "notes"
     fun key(): String = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
+    fun add(ctx: Context) { val p = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE); val k = key(); p.edit().putInt(k, p.getInt(k, 0) + 1).apply() }
     fun today(ctx: Context): Int = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(key(), 0)
-    fun enabled(ctx: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+    fun enabled(ctx: Context): Boolean = com.umutk.pulse.ListenerAccess.granted(ctx)
 }

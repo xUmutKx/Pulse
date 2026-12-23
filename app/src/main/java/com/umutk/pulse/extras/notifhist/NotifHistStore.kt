@@ -38,7 +38,7 @@ object NotifHist {
     fun setEnabled(ctx: Context, on: Boolean) {
         ctx.getSharedPreferences("notifhist", Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
         // a listener that was granted while the app was not running may stay unbound; ask the system to bind it again
-        if (android.os.Build.VERSION.SDK_INT >= 24 && on && hasAccess(ctx)) runCatching { NotificationListenerService.requestRebind(ComponentName(ctx, NotifHistListener::class.java)) }
+        if (android.os.Build.VERSION.SDK_INT >= 24 && on && hasAccess(ctx)) runCatching { NotificationListenerService.requestRebind(com.umutk.pulse.ListenerAccess.component(ctx, NotifHistListener::class.java)) }
     }
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("notifhist", Context.MODE_PRIVATE)
@@ -66,7 +66,7 @@ object NotifHist {
     }
 
     /** True when the user has allowed Pulse to read notifications (Settings > Notification access). */
-    fun hasAccess(ctx: Context): Boolean = NotificationManagerCompat.getEnabledListenerPackages(ctx).contains(ctx.packageName)
+    fun hasAccess(ctx: Context): Boolean = com.umutk.pulse.ListenerAccess.granted(ctx)
 
     /** Reads the saved list once, in the background. Every job calls it first, so nothing runs before the load. */
     fun load(ctx: Context) = io.launch { ensureLoaded(ctx.applicationContext); prune(ctx) }

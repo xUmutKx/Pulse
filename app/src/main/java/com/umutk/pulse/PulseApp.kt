@@ -100,6 +100,7 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         }
         // a crash is written to Download/Pulse/crash.txt, so it can be read on the phone
         CrashSaver.install(this)
+        if (procName() == packageName) com.umutk.pulse.features.StartupQueue.laterOnce("one-listener") { ListenerAccess.moveOver(this) }
         // Termux and the other tools are shown again at every start of Pulse (after a reboot too, once the shell is up): they are never hidden
         if (procName() == packageName) com.umutk.pulse.features.StartupQueue.laterOnce("unhide") { com.umutk.pulse.extras.gamehub.unhideTools(this, wait = true) }
         // the analyzer counts the frames of every Pulse screen while it is in front (only when it is on)

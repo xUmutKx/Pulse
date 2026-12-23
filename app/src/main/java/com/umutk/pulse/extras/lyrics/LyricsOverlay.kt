@@ -179,7 +179,7 @@ object MiniLyrics {
     val running get() = tv != null
 
     fun hasNotificationAccess(ctx: Context) =
-        Settings.Secure.getString(ctx.contentResolver, "enabled_notification_listeners")?.contains(ctx.packageName) == true
+        com.umutk.pulse.ListenerAccess.granted(ctx)
 
     fun openNotificationAccess(ctx: Context) =
         com.umutk.pulse.ListenerAccess.open(ctx)
@@ -226,7 +226,7 @@ object MiniLyrics {
     private fun fromSessions(ctx: Context): Playing? {
         val sm = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
         val list: List<MediaController> = try {
-            sm.getActiveSessions(ComponentName(ctx, LyricsListenerService::class.java))
+            sm.getActiveSessions(com.umutk.pulse.ListenerAccess.component(ctx, LyricsListenerService::class.java))
         } catch (e: SecurityException) { return null }
         val c = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING && it.packageName != ctx.packageName } ?: return null
         val m = c.metadata ?: return null
