@@ -19,7 +19,7 @@ internal object StreetBridges {
     /** A bridge between two points. [y0], [y1]: its towers along it; [hang]: what the cable carries besides the middle; [glow]: the light of the cables; [flood]: that of the towers. */
     private class Plan(val name: String, val la0: Double, val lo0: Double, val la1: Double, val lo1: Double, val t0: Double, val u0: Double, val t1: Double, val u1: Double, val half: Float, val mid: Float, val ramp: Float, val top: Float, val lanes: Int, val glow: Int, val flood: Int, val kind: Int)
     private val plans = listOf(
-        Plan("15 Temmuz Şehitler Köprüsü", 41.050985, 29.028665, 41.039995, 29.04011, 41.04958, 29.03045, 41.04193, 29.0384, 16.7f, 66f, 300f, 165f, 3, 0x2B63FF, 0xFF2414, 0),
+        Plan("15 Temmuz Şehitler Köprüsü", 41.050985, 29.028665, 41.039995, 29.04011, 41.04958, 29.03045, 41.04193, 29.0384, 16.7f, 66f, 300f, 165f, 3, 0xFFE2B8, 0xE8E2D8, 0),
         Plan("Fatih Sultan Mehmet Köprüsü", 41.090985, 29.05427, 41.09162, 29.068065, 41.0910, 29.054945, 41.0916, 29.067855, 19.7f, 66f, 60f, 156f, 4, 0xE9F0FF, 0xDCE6F5, 0),
         Plan("Yavuz Sultan Selim Köprüsü", 41.20768, 29.10166, 41.198495, 29.121865, 41.20629, 29.10466, 41.19976, 29.11906, 29.4f, 74f, 260f, 322f, 4, 0xF4F6FF, 0xE8EEFF, 1),
         Plan("Osmangazi Köprüsü", 40.770145, 29.518315, 40.741855, 29.513705, 40.761695, 29.51699, 40.74786, 29.51471, 18f, 68f, 700f, 252f, 3, 0xF2F4FF, 0xFF3B2A, 2),

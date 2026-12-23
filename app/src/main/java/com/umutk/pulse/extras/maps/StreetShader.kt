@@ -24,7 +24,8 @@ void main(){
     if(part<4.5){
       float side=(part<1.5||part>3.5)?1.0:-1.0; bool leg=part<2.5;
       float top=(leg?0.9:1.37)*uMove.w; float len=(leg?0.44:0.27)*uMove.w; float t=max(0.0,top-p.z); float a=min(t,len); float b=t-a; float r1; float r2;
-      if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; } else if(uMove.z>3.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { r1=side*uMove.x*0.5; r2=r1-max(0.0,-side*uMove.y)*0.95*step(0.01,abs(uMove.x)+abs(uMove.y)); } }
+      if(uMove.z<-4.5){ r1=leg?side*uMove.x*0.45:-(uMove.y+side*1.571); r2=leg?r1-0.12:r1+0.25; }
+      else if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; } else if(uMove.z>3.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { r1=side*uMove.x*0.5; r2=r1-max(0.0,-side*uMove.y)*0.95*step(0.01,abs(uMove.x)+abs(uMove.y)); } }
       else { r1=-side*uMove.x*0.42; r2=r1+0.3; if(uMove.z>0.5&&uMove.z<1.5){ r1=0.55; r2=1.45; } else if(uMove.z>1.5&&uMove.z<2.5){ r1=1.9+0.7*side*uMove.x; r2=2.6; } else if(uMove.z>3.5){ r1=0.80; r2=1.12; } else if(uMove.z>2.5){ if(part<3.5){ r1=0.75+0.18*uMove.x; r2=2.1+0.25*uMove.y; } } r1=-r1*-1.0; }
       if(t>0.0){ float y0=p.y; p.y=y0*cos(r1)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(r1); }
     } else if(part<6.5){ p.z+=abs(p.x)*uMove.x*0.75; p.x*=1.0-abs(uMove.x)*0.18; }
@@ -36,6 +37,7 @@ void main(){
       else { p.y+=(dir>0.5?0.62:-0.62)*uMove.z; p.x+=0.07*smoothstep(0.0,0.15,uMove.z); } }
     else { float s=part<7.5?1.0:-1.0; float h=max(0.0,0.24*uMove.w-p.z); p.y+=s*uMove.x*h*0.9; }
   }
+  if(uMove.z<-4.5&&part<9.5){ float t=1.40*clamp(-uMove.z-5.0,0.0,1.0); float s=sin(t); float c=cos(t); float h=p.z-1.0; float y=p.y; if(part<0.5&&p.z>1.42) y-=0.0; p.y=y*c+h*s; p.z=1.0+h*c-y*s; n.yz=vec2(n.y*c+n.z*s,n.z*c-n.y*s); }
   if(part<9.5||part>11.5&&part<19.5) p+=vec3(-p.z*uLean.x,-p.z*uLean.y,p.x*uLean.x+p.y*uLean.y);
   p.z+=p.x*uLean.z+p.y*uLean.w;
   p=vec3(p.x*uAt.w+p.y*uAt.z+uAt.x,-p.x*uAt.z+p.y*uAt.w+uAt.y,p.z+uZ);
@@ -44,7 +46,7 @@ void main(){
   if(part>19.5) p.z+=(part-130.0)*0.04;
   // small things sink away with the distance (or, with the two turned round, rise with it), and all of it stands on the land
   if(uFade.x!=uFade.y){ float q=clamp((uFade.y-distance(p.xy,uEye.xy))/(uFade.y-uFade.x),0.0,1.0); p.z=p.z*q-(1.0-q)*0.5; }
-  vG=uZ; if(uGrid.w>0.5){ vec2 f=clamp((p.xy-uGrid.xy)*uGrid.z,0.0,16.999); vec2 i=floor(f); f-=i; float o=i.y*18.0+i.x; float a=knot(o); float b=knot(o+1.0); float c=knot(o+18.0); float d=knot(o+19.0); vG=mix(mix(a,b,f.x),mix(c,d,f.x),f.y); p.z+=vG; vN.xy-=vec2(mix(b-a,d-c,f.y),mix(c-a,d-b,f.x))*uGrid.z*vN.z; }
+  vG=uZ; if(uGrid.w>0.5){ vec2 f=clamp((p.xy-uGrid.xy)*uGrid.z,0.0,16.999); vec2 i=floor(f); f-=i; float o=i.y*18.0+i.x; float a=knot(o); float b=knot(o+1.0); float c=knot(o+18.0); float d=knot(o+19.0); vG=mix(mix(a,b,f.x),mix(c,d,f.x),f.y); p.z+=vG; if(uZ>20.0) vG+=uZ; vN.xy-=vec2(mix(b-a,d-c,f.y),mix(c-a,d-b,f.x))*uGrid.z*vN.z; }
   vC=vec4(aC.rgb/255.0,aC.a); vT=aT; vP=p; vL=uLight*vec4(p+vN*0.05,1.0); gl_Position=uM*vec4(p,1.0);
 }"""
 
@@ -52,7 +54,7 @@ void main(){
 precision highp float;
 uniform vec3 uEye; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform vec3 uLow; uniform vec3 uHigh; uniform vec3 uTint; uniform vec3 uTint2;
 uniform float uNight; uniform float uFog; uniform float uTime; uniform float uWet; uniform float uIn; uniform float uShade; uniform float uSnow; uniform float uFine; uniform vec4 uDrift; uniform sampler2D uTex; uniform sampler2D uMap; uniform sampler2D uNoi; uniform sampler2D uDet; uniform sampler2D uDome;
-uniform vec4 uBoard; uniform vec4 uPane[8]; uniform vec2 uPaneZ[8]; uniform float uPanes; uniform vec3 uRay; uniform float uStorey;
+uniform vec4 uBoard; uniform vec4 uPane[8]; uniform vec2 uPaneZ[8]; uniform float uPanes; uniform vec3 uRay; uniform float uStorey; uniform sampler2D uGlow; uniform vec3 uGlowAt; uniform float uDeck;
 varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4 vL; varying float vG;$AIR$TURF
 // the way from this point to the sun, followed out through the windows of the room
 float beam(vec3 p){ float s=0.0; for(int i=0;i<8;i++){ if(float(i)>=uPanes) break; vec4 w=uPane[i]; float t=w.x>0.5?(w.y-p.y)/uRay.y:(w.y-p.x)/uRay.x; if(t<0.02||t>40.0) continue; vec3 q=p+uRay*t; float a=w.x>0.5?q.x:q.y; float e=0.012+t*0.010; float m=smoothstep(w.z-e,w.z+e,a)*smoothstep(w.w+e,w.w-e,a)*smoothstep(uPaneZ[i].x-e,uPaneZ[i].x+e,q.z)*smoothstep(uPaneZ[i].y+e,uPaneZ[i].y-e,q.z); float b=abs(a-(w.z+w.w)*0.5); m*=smoothstep(0.018,0.018+e*1.4,b); s=max(s,m); } return s; }
@@ -261,7 +263,8 @@ void main(){
     vec3 wn=normalize(vec3(N.xy*(1.0-pud)*0.6+rp*pud+0.012*vec2(sin(g.x*9.0+uTime*5.0),sin(g.y*8.0+uTime*4.0))*pud,1.0)); vec3 rf=reflect(-V,wn); float fr=pow(1.0-max(0.0,dot(V,wn)),4.0); rfl=sky(rf); rfa=uWet*mix(hard?0.05+0.42*fr:0.10*fr,0.12+0.80*fr,pud); gloss=max(gloss,uWet*(hard?0.5:0.1)); }
   float nl=dot(N,uSun); if(k==15.0) nl=nl*0.66+0.34; float s=max(0.0,nl); if(s>0.0&&uSunC.r+uSunC.b>0.02) s*=sun(); if(k==75.0) s*=0.38;
   vec3 amb=mix(uAmb*0.56,uAmb,N.z*0.5+0.5); amb*=0.76+0.24*clamp((vP.z-vG)*0.8,0.0,1.0)+0.24*flat1*step(vP.z-vG,0.3);
-  amb+=uSunC*0.075*(0.5-0.5*N.z)*clamp(1.2-(vP.z-vG)*0.12,0.0,1.0); vec3 li=amb+uSunC*s; if(k==15.0||k==29.0||k==62.0||k==63.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.60*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.42*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
+  amb+=uSunC*0.075*(0.5-0.5*N.z)*clamp(1.2-(vP.z-vG)*0.12,0.0,1.0); vec3 li=amb+uSunC*s; if(k==15.0||k==29.0||k==62.0||k==63.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.60*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.30*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
+  if(uNight>0.02){ vec3 gm=texture2D(uGlow,(vP.xy+N.xy*0.8-uGlowAt.xy)*uGlowAt.z+0.5).rgb; float hz=max(0.0,vP.z-vG); li+=uDeck*uNight*vec3(1.0,0.85,0.62)*(0.55+0.45*max(N.z,0.0)); li+=gm*gm*3.6*uNight*exp(-hz*hz*0.018)*(0.62+0.38*max(N.z,0.0)); li+=vec3(0.135,0.118,0.108)*uNight*exp(-hz*0.03); }
   vec3 o=c*li; if(gloss>0.0){ vec3 hv=normalize(uSun+V); o+=uSunC*pow(max(0.0,dot(N,hv)),dull>1.0?260.0:mix(24.0,160.0,shine))*gloss*min(1.0,s*4.0)*0.7; }
   o=mix(o,rfl,rfa); if(rfa<=0.0||glow>0.0) o=mix(o,c*(shine>0.5||k==4.0?mix(1.0,1.15,uNight):1.2),max(glow,shine*0.72*(1.0-uNight)));
   float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.22*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet));
@@ -317,12 +320,12 @@ float knot(float i){ float r=floor(i/4.0+0.01); vec4 q=uHill[int(r+0.1)]; float 
 float land(vec2 p){ vec2 f=clamp((p-uGrid.xy)*uGrid.z,0.0,16.999); vec2 i=floor(f); f-=i; float o=i.y*18.0+i.x; return mix(mix(knot(o),knot(o+1.0),f.x),mix(knot(o+18.0),knot(o+19.0),f.x),f.y); }
 void main(){ vec2 r=mod(aP.xy-uMid.xy+uMid.z,2.0*uMid.z)-uMid.z; float l=length(r)/uMid.z; vec2 w=uMid.xy+r; float up=aP.z*(1.0-smoothstep(0.62,0.98,l))*(1.0-0.75*uMid.w); float gu=sin(dot(w,uBlow.xy)*0.55-uTime*(1.2+1.5*uBlow.z))*0.5+0.5; gu*=0.6+0.4*sin(uTime*0.7+w.x*0.13); vec2 sw=uBlow.xy*(0.03+0.16*uBlow.z*gu)+vec2(sin(uTime*2.3+w.x*3.1+aT.z*9.0),cos(uTime*2.0+w.y*2.7))*0.012; vec3 p=vec3(w+aN.xy/127.0*0.36+sw*aT.y*aT.y,up); p.z+=land(p.xy); vT=aT; vG=vec4(w,l,aC.a); vP=p; vL=uLight*vec4(p,1.0); gl_Position=uM*vec4(p,1.0); }"""
     const val GRASS_FS = """
-precision highp float; uniform vec3 uEye; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform vec3 uLow; uniform vec3 uHigh; uniform float uNight; uniform float uShade; uniform float uSnow; uniform vec4 uMask; uniform sampler2D uGround; uniform sampler2D uNoi; uniform sampler2D uMap; varying vec4 vL; varying vec3 vT; varying vec4 vG; varying vec3 vP;$AIR$TURF
+precision highp float; uniform vec3 uEye; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform vec3 uLow; uniform vec3 uHigh; uniform float uNight; uniform float uShade; uniform float uSnow; uniform vec4 uMask; uniform sampler2D uGround; uniform sampler2D uNoi; uniform sampler2D uMap; uniform sampler2D uGlow; uniform vec3 uGlowAt; varying vec4 vL; varying vec3 vT; varying vec4 vG; varying vec3 vP;$AIR$TURF
 float unpack(vec4 c){ return dot(c,vec4(1.0,1.0/255.0,1.0/65025.0,1.0/16581375.0)); }
 void main(){ float m=texture2D(uGround,(vP.xy-uMask.xy)*uMask.z+0.5).r; if(m<0.35) discard; float u=vT.x; float env=1.0-pow(abs(u-0.5)*2.0,2.6); float ok=0.0; float r=0.0; float t=0.0;
   for(int j=0;j<2;j++){ float fj=float(j); float n=16.0+7.0*fj; float x=(u+(0.08-0.17*fj)*vT.y*vT.y)*n; float i=floor(x); float q=h1(vec2(i+fj*31.0,vT.z*61.0)); float f=fract(x)-0.5+(q-0.5)*vT.y*1.5; float top=env*(0.28+0.72*q)*(0.55+0.45*m); float w=0.25*(1.0-vT.y/max(top,0.01)); if(vT.y<top&&abs(f)<w){ ok=1.0; r=fract(q*13.0); t=vT.y/max(top,0.25); break; } }
   if(ok<0.5) discard; vec3 c=turf(texture2D(uNoi,vG.xy*0.0117),texture2D(uNoi,rot(vG.xy)*0.083))*mix(0.70,(0.66+0.80*t)*(0.74+0.52*r),smoothstep(0.0,0.35,t)); c=mix(c,c*vec3(1.50,1.24,0.72),0.55*t*r*r); if(uSnow>0.0) c=mix(c,vec3(0.84,0.87,0.92),min(0.9,uSnow));
-  float s=max(0.12,uSun.z*0.92); if(uShade>0.0&&max(abs(vL.x),abs(vL.y))<0.97) s*=step(vL.z*0.5+0.4985,unpack(texture2D(uMap,vL.xy*0.5+0.5))); vec3 V=normalize(uEye-vP); vec3 li=uAmb*(0.66+0.34*t)+uSunC*s+uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.5*t*min(1.0,s*2.0); li+=uNight*0.42*exp(-distance(uEye,vP)/7.0)*vec3(1.0,0.86,0.66); gl_FragColor=vec4(tone(c*li),0.0); }"""
+  float s=max(0.12,uSun.z*0.92); if(uShade>0.0&&max(abs(vL.x),abs(vL.y))<0.97) s*=step(vL.z*0.5+0.4985,unpack(texture2D(uMap,vL.xy*0.5+0.5))); vec3 V=normalize(uEye-vP); vec3 li=uAmb*(0.66+0.34*t)+uSunC*s+uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.5*t*min(1.0,s*2.0); li+=uNight*0.30*exp(-distance(uEye,vP)/7.0)*vec3(1.0,0.86,0.66); if(uNight>0.02){ vec3 gm=texture2D(uGlow,(vP.xy-uGlowAt.xy)*uGlowAt.z+0.5).rgb; li+=(gm*gm*3.6+vec3(0.135,0.118,0.108))*uNight; } gl_FragColor=vec4(tone(c*li),0.0); }"""
 
     /** Rain or snow before the eye, in three depths. */
     const val FALL_FS = """
