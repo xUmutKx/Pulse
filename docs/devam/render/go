@@ -1,0 +1,9 @@
+cd /tmp/claude-0/s/897111858058/scratchpad/sg3; o=$1; shift; rm -f s_$o*.png S_$o.png; timeout 110 node shots.js $o "$@" </dev/null 2>&1 | cut -c1-600
+python3 -I - $o $# <<'P'
+import sys
+from PIL import Image
+n=int(sys.argv[2]);o=sys.argv[1];c=2 if n>1 else 1
+S=Image.new('RGB',(900*c,600*((n+c-1)//c)))
+for i in range(n):S.paste(Image.open('s_%s%d.png'%(o,i)).convert('RGB').resize((900,600)),(i%c*900,i//c*600))
+S.save('S_'+o+'.png')
+P
