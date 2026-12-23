@@ -1,53 +1,80 @@
 # Pulse: performans, depolama ve eksik özellik raporu
 
-23.12.2026. "Var / yok" bilgisi koddaki aramaya dayanır, cihazda denenmedi. Diğer uygulamaların bilgisi web aramasından (çoğu ikinci el kaynak).
+23.12.2026. Dört alt ajan taradı: müzik oynatıcılar, dosya yöneticileri ve temizleyiciler, video ve YouTube uygulamaları, Pulse'un işlemci / RAM / pil kullanımı. Bulgular kod okumaya dayanır; hiçbiri cihazda ölçülmedi. İş boyu: K küçük, O orta, B büyük.
 
-## 1. Az önce bulunan arıza (düzeltildi, yeni APK gerekiyor)
+## 1. Düzeltilen arıza (yeni APK gerekiyor)
 
-Otomatik haftalık yedek, Pulse'un içindeki Linux/terminal programlarını ve klasör bağlantılarını da zip'e alıyordu; bitmeyince damga yazılmıyor, klavye her kapanışta bir yenisini sıraya sokuyordu (296 bekleyen iş, bir çekirdek sürekli dolu). Yeni hâli: tek iş, günde en çok bir deneme, bağlantılar izlenmez, programlar ve modeller dışarıda, en çok 500 MB, 2 GB'tan az boş yer varsa çalışmaz.
+Haftalık otomatik yedek Linux programlarını ve klasör bağlantılarını da zip'liyor, bitmiyor, klavye her kapanışta bir yenisini sıraya sokuyordu (296 bekleyen iş). Artık tek iş, günde en çok bir deneme, en çok 500 MB, 2 GB'tan az boş yerde çalışmıyor.
 
-## 2. Zaten olanlar (yeniden yapılmayacak)
+## 2. Hâlâ depo dolduranlar
 
-- Dosyalar: kopya bulucu, büyük dosyalar, boş klasörler, temizlik kuralları, önbellek temizleyici, depolama analizi, çöp kutusu, SMB / SFTP / FTP / WebDAV / Drive.
-- Müzik: ReplayGain, sessizliği atlama, yumuşak geçiş, uyku zamanlayıcı, hız / perde.
-- Video: kaldığı yerden devam, altyazı gecikmesi, pencere içinde pencere.
-- YouTube (YTX): SponsorBlock, beğenmeme sayısı.
-- Sistem: güç koruma modu, kasma raporu, arka plana geçince bellekten resim bırakma.
+Pulse'un kendi önbelleğini süpüren bir şey yok (temizleyici Pulse'u atlıyor). Açılışta yaş ve boyut sınırlı tek bir süpürge 1–5'i çözer.
 
-## 3. Eksikler ve öneriler (öncelik sırasıyla)
+| # | Ne birikiyor | Yer | İş |
+|---|---|---|---|
+| 1 | Studio / FilmCraft dışa aktarımlarının kopyası (büyük olasılıkla en büyüğü) | StudioMedia.kt:207, StudioPhoto.kt:502 | K |
+| 2 | Medya araçlarının geçici kopyaları | MediaTools.kt:123, CutTab.kt:61 | K |
+| 3 | Açılan ve uzaktan indirilen dosyaların tam kopyası | FilesActivity.kt:71, RemotePage.kt:126 | K |
+| 4 | Arşivden çıkarılanlar (`cache/arc`, `arcthumb`) | ExplorerArchive.kt, ExplorerArcThumb.kt:47 | K |
+| 5 | Sınırsız küçük resim ve paylaşım önbellekleri | FilePreview.kt:67, ImageViewer.kt:306, LyricsShare.kt:195 | K |
+| 6 | Çöp kutusu yalnız sayfası açılınca boşalıyor, boyut sınırı yok | RecycleBin.kt:78 | K |
+| 7 | Boyama geri alma dosyaları (1,5 GB'a kadar kalabiliyor) | PixelUndo.kt:133 | K |
+| 8 | Yedekler (2–3 tane, her biri 500 MB'a kadar); APK, kayıt, harita da giriyor | DataBackup.kt:26 | K |
+| 9 | Eski Poweramp yedekleri, indirilen Pulse APK'ları | PowerampImport.kt:34, PulseApps.kt:170 | K |
+| 10 | Şarkı başına kapak videosu (İndirilenler/Pulse/Data) | ArtCanvas.kt:190 | K |
 
-### Depolama koruması
-1. **"Pulse ne kadar yer tutuyor" ekranı**: yedekler, resim önbelleği, Linux, indirilen modeller, çevrimdışı harita; her satırda boyut ve sil. Bugünkü sorunu kendin görürdün. Küçük iş, en yararlısı.
-2. **Önbellek tavanı**: resim önbelleği her süreç için ayrı ve her biri 300 MB'a kadar büyüyebiliyor. Ortak tavan ve boş yer azalınca kırpma.
-3. **Depo doluyor uyarısı**: boş yer eşiğin altına inince bildirim, o hafta en çok büyüyen klasörlerle.
-4. **Kalıntı bulucu**: kaldırılmış uygulamaların Android/media ve kök klasör artıkları ([SD Maid SE](https://sdmse.darken.eu/)'deki CorpseFinder).
-5. **Kurulmuş APK'ları temizle**: zaten kurulu sürümün APK dosyaları.
-6. **Benzer fotoğraf bulucu** (birebir olmayan kopyalar).
+Yan hata: çöp kutusunda eski yer doluysa "geri yükle" `/restored/...` gibi geçersiz bir yola yazmaya çalışıyor (RecycleBin.kt:91).
 
-### Performans, 1–2 GB RAM
-Android'in [Go edition](https://developer.android.com/guide/topics/androidgo/optimize) ve [bellek](https://developer.android.com/guide/topics/androidgo/optimize-memory) rehberleri: arka plana geçince önbelleği bırak, küçük resimleri RGB_565 çöz, ağır işleri aynı anda başlatma.
-1. **Hafif mod (tek anahtar)**: RAM azsa bulanıklık, animasyon, canlı duvar kağıdı, uydular ve ses görselleştirici kapanır. Şu an kontrol birkaç özellikte dağınık.
-2. **Tek ağır iş sırası**: yedek, fotoğraf tarama, kapak onarma, sözlük kurma aynı anda çalışmasın; şarjda ve ekran kapalıyken çalışsın.
-3. **Süreç bekçisi**: bir Pulse süreci uzun süre yüksek işlemci yerse bildir ve kasma raporunu kendiliğinden hazırla.
-4. **Boşta süreç kapatma**: kullanılmayan ek uygulama süreçleri.
+Veri kaybı riski: Linux ortamını silerken, içinde telefonun klasörüne bağlantı varsa hedefin içi de silinebilir (LinuxEnv.kt:212, TermPkg.kt:83). Olasılık düşük, sonucu ağır.
 
-Not: 1 GB RAM'li telefonda tüm özelliklerin birlikte akıcı çalışacağını söyleyemem; o sınıf için ayrı küçük paket (fossLite) daha gerçekçi.
+## 3. İşlemci, pil, RAM
 
-### Müzik
-[Musicolet ve Poweramp](https://www.androidauthority.com/best-music-players-android-208990/) ile karşılaştırınca: birden çok kayıtlı sıra, çıkışa göre ayrı ekolayzer (kulaklık / hoparlör), A-B tekrarı.
+| # | Sorun | Yer | İş |
+|---|---|---|---|
+| 1 | Ada (island) ekran kapalıyken de 200–700 ms'de bir yokluyor | IslandService.kt:134 | K |
+| 2 | Boş bir işlev için 3 saniyede bir yeni iş parçacığı | ai/cc/Overlay.kt:435 | K |
+| 3 | Yüzen şarkı sözü 400 ms'de bir, müzik yokken de | LyricsOverlay.kt:251 | K |
+| 4 | Pulse öndeyken "bellek azaldı" uyarısı yok sayılıyor | PulseApp.kt:191 | K |
+| 5 | Resim önbellekleri sabit boyutlu (32 + 24 + 24 MB…), az RAM'de küçülmüyor | FilePreview.kt:39 ve diğerleri | O |
+| 6 | Depolama sayfası aynı anda dört tam tarama başlatıyor, çıkınca durmuyor | Guardians.kt:393 | O |
+| 7 | Her Dosyalar açılışında tüm depoyu gezen yeni iş parçacığı | FilesActivity.kt:97 | K |
+| 8 | Maskot animasyonu ekran kapalıyken sürüyor | ai/cc/Buddy.kt:523 | K |
+| 9 | Ses analizi (FFT) görselleştirici yokken de çalışıyor | music/MusicLevels | K |
+| 10 | Her süreç için ayrı 300 MB resim disk önbelleği | PulseApp.kt:49 | K |
+| 11 | Uzun listede her olayda tüm sıra yeniden kuruluyor ve dosyaya yazılıyor | MusicPlayerEngine.kt | K–O |
 
-### Video
-[mpv-android](https://f-droid.org/repository/browse/?fdid=is.xyz.mpv) ve [VLC](https://gadgets.beebom.com/guides/best-android-video-players) tarafında: A-B tekrarı, kare kare ilerleme, altyazı görünüm ayarlarının zenginliği (hangilerinin eksik olduğu cihazda tek tek bakılmalı).
+## 4. Müzik (diğer oynatıcılarda var, Pulse'ta yok)
 
-### YouTube istemcisi
-[LibreTube](https://f-droid.org/packages/com.github.libretube/) ve [PipePipe](https://f-droid.org/packages/InfinityLoop1309.NewPipeEnhanced/): DeArrow (tıklama tuzağı olmayan başlık ve kapak), abonelik grupları. İkisi de yok, ikisi de küçük iş.
+- **K:** her görünümde "sıradaki olarak çal"; aynı albümde yumuşak geçişi kapatma (gapless bozuluyor); sistem ekolayzerine bağlanma; A-B tekrarı.
+- **O:** Android Auto ve sesli arama; birden çok kayıtlı sıra; uzun parçada konum ve yer imi; disk / parça no ve albüm sanatçısı; çevrimiçi şarkı önbelleği; scrobbling; CUE; klasör ağacı; USB DAC.
+- **B:** parametrik EQ ve kulaklık profilleri; Cast / DLNA; kendi sunucun (Subsonic, Jellyfin, WebDAV).
 
-### Dosya yöneticisi
-[Solid Explorer / MiXplorer](https://sourceforge.net/software/file-managers/android): şifreli kasa (Dosyalar içinde doğrulanmadı), arşiv biçimi desteği zaten var.
+Kaynaklar: [Auxio](https://raw.githubusercontent.com/OxygenCobalt/Auxio/dev/README.md), [Gramophone](https://raw.githubusercontent.com/FoedusProgramme/Gramophone/beta/readme.md), [Metrolist](https://github.com/MetrolistGroup/Metrolist), [Symfonium](https://symfonium.app/), [Poweramp](https://powerampapp.com/).
 
-## 4. Önerdiğim sıra
+## 5. Video ve YouTube
 
-1. Pulse yer kullanımı ekranı ve önbellek tavanı
-2. Hafif mod ve tek ağır iş sırası
-3. Depo uyarısı, kalıntı ve APK temizliği
-4. DeArrow, abonelik grupları, A-B tekrarı, çıkışa göre ekolayzer
+- **K:** video oynarken en yüksek ekran hızını zorlamamak (YtxActivity.kt:310); az RAM'de tampon ve küçük resim sınırı; YTX'te uyku zamanlayıcı; A-B tekrarı.
+- **O:** ekran kapalıyken ses offload (pil); bölümler (chapters); kelimeyle engelleme ve Shorts gizleme; DeArrow; abonelik grupları; yeni video bildirimi; gece modu / diyalog güçlendirme; iki altyazı; ses gecikmesi; güç tasarrufu ve ısınma modu.
+- **B:** Google hesabı olmadan abonelik; Chromecast / DLNA; yerel oynatıcıda ağ paylaşımları; tam ASS altyazı.
+- AC3 / DTS seçenekleri şu an işe yaramıyor olabilir: FFmpeg ses çözücüsü bağımlılığı yok (VideoPlayer.kt:226).
+
+Kaynaklar: [NewPipe](https://github.com/TeamNewPipe/NewPipe/blob/dev/doc/README.md), [PipePipe](https://github.com/InfinityLoop1308/PipePipe), [LibreTube](https://github.com/libre-tube/LibreTube), [Just Player](https://github.com/moneytoo/Player), [Next Player](https://github.com/anilbeesetti/nextplayer), [mpv-android](https://github.com/mpv-android/mpv-android), [Media3 pil rehberi](https://developer.android.com/media/media3/exoplayer/battery-consumption).
+
+## 6. Dosyalar ve temizlik
+
+- **Zaten var:** kopya bulucu, büyük dosyalar, boş klasörler, temizlik kuralları, depolama analizi, çöp kutusu, SMB / SFTP / FTP / WebDAV / Drive.
+- **K:** temizleyicide hariç tutma listesi; kullanılmayan uygulama önerisi; eski ekran görüntüleri; regex ile toplu ad değiştirme.
+- **O:** "son taramadan beri ne büyüdü" (bugünkü sorunu anında gösterirdi); zamanlı temizlik; benzer ve bulanık fotoğraf; dosya içinde arama; klasör sekmeleri; chmod; PC'den erişim (FTP / web sunucusu).
+- **B:** çift panel.
+
+Kaynaklar: [SD Maid SE](https://github.com/d4rken-org/sdmaid-se), [Total Commander](https://www.ghisler.com/android.htm), [Material Files](https://github.com/zhanghai/MaterialFiles), [Amaze](https://github.com/TeamAmaze/AmazeFileManager), [Files by Google](https://support.google.com/files/answer/9848742).
+
+## 7. Önerilen sıra
+
+1. Önbellek süpürgesi, çöp kutusunun açılışta boşalması, yedekten APK / kayıt / harita çıkarma (bölüm 2)
+2. Ekran kapalıyken duran döngüler ve 3 saniyelik boş iş (bölüm 3, 1–3 ve 8)
+3. Az RAM paketi: önbellek boyutları, bellek uyarısı, depolama sayfasında tek tarama
+4. "Ne büyüdü" görünümü ve Pulse'un kendi yer kullanımı ekranı
+5. Küçük özellikler: sıradaki olarak çal, A-B, uyku zamanlayıcı, DeArrow
+
+1 GB RAM'li telefonda bütün özelliklerin birlikte akıcı çalışacağı söylenemez; o sınıf için küçük paket (fossLite) daha gerçekçi.
