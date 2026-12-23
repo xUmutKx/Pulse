@@ -1,0 +1,51 @@
+name: Printer drivers
+# Pulse Print's optional printer drivers (HP hpcups/hpps, Epson ESC/P-R, Gutenprint for Canon, Lexmark, PCL and more), from Prytinq (mmetem55/Prytinq, GPL-2.0-or-later).
+# The app downloads them only when a printer needs them; IPP / AirPrint / Mopria printers work without. The app pins the SHA-256 of these files (PrintPack.kt):
+# an existing release is never overwritten, so a rebuild needs a new TAG here and new sums there.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ccr-bb265349-4k1qwr]
+    paths: [.github/workflows/printcore.yml]
+permissions:
+  contents: write
+env:
+  PRYTINQ: ce630a182d10a242e6b561b18f6ebf69aaa5fc3d
+  TAG: print-1
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sources
+        run: |
+          git init -q p && git -C p fetch -q --depth 1 https://github.com/mmetem55/Prytinq.git $PRYTINQ && git -C p checkout -q FETCH_HEAD
+      - name: Rust core and engines
+        run: |
+          rustup target add aarch64-linux-android armv7-linux-androideabi
+          cargo install -q cargo-ndk --locked
+          export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME
+          M=$PWD/p/app/src/main
+          ( cd $M/rust && cargo ndk -t arm64-v8a -t armeabi-v7a --platform 26 build --release )
+          mkdir out
+          for ABI in arm64-v8a armeabi-v7a; do
+            cmake -S $M/cpp -B b-$ABI -G Ninja -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake -DANDROID_ABI=$ABI -DANDROID_PLATFORM=android-26 \
+              -DCMAKE_BUILD_TYPE=Release -DRUST_TARGET_DIR=$M/rust/target
+            cmake --build b-$ABI -j4 > $ABI.log 2>&1 || (tail -60 $ABI.log; exit 1)
+            $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip b-$ABI/libprytinq_core.so
+            $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf -d b-$ABI/libprytinq_core.so | grep NEEDED
+            cp b-$ABI/libprytinq_core.so prytinq_core-$ABI.so
+            gzip -9nc prytinq_core-$ABI.so > out/prytinq_core-$ABI.so.gz
+          done
+          ( cd $M/assets/gutenprint/xml && find . -type f | sort | zip -9qX $GITHUB_WORKSPACE/out/gutenprint-xml.zip -@ )
+          tar -C p --exclude=target -czf out/prytinq-src.tar.gz app/src/main/cpp app/src/main/rust LICENSE NOTICE.md docs/THIRD-PARTY.md
+          ( sha256sum prytinq_core-*.so; cd out && sha256sum gutenprint-xml.zip ) | tee sums.txt
+          ls -l out *.so
+          { echo '```'; cat sums.txt; ls -l out; echo '```'; } >> $GITHUB_STEP_SUMMARY
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          if gh release view $TAG > /dev/null 2>&1; then echo "$TAG exists: left as it is"; exit 0; fi
+          gh release create $TAG --title "Printer drivers" --latest=false --notes "Pulse Print's optional printer drivers, downloaded on request; not an app. From Prytinq (mmetem55/Prytinq @ $PRYTINQ, GPL-2.0-or-later) with HPLIP, Epson ESC/P-R and Gutenprint; the source is prytinq-src.tar.gz. SHA-256 of the unpacked files:
+          $(cat sums.txt)" out/*
