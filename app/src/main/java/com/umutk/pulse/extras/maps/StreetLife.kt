@@ -32,6 +32,9 @@ internal class SBird(var cx: Float, var cy: Float, val r: Float, var a: Float, v
 internal class StreetLife(private val rnd: Random = Random.Default) {
     val cars = ArrayList<SCar>(); val men = ArrayList<SWalker>(); val birds = ArrayList<SBird>(); private var w: SWorld? = null; private val at = FloatArray(2)
     /** The player's body, and the car they drive. */
+    /** The player is up on a bridge: what stands under it is not in the way. */
+    var aloft = false
+    private fun wall(o: SWorld, p: FloatArray, r: Float) = !aloft && o.walls.push(p, r)
     var px = 0f; var py = 0f; var inside = false; var drive: SCar? = null; var ride: SRide? = null
     /** Which way the player looks and how far they see: vehicles come and go only where they do not. */
     var look = 0f; var sees = 170f
@@ -82,7 +85,7 @@ internal class StreetLife(private val rnd: Random = Random.Default) {
             if (ou < ov) { val m = if (u >= 0) ou else -ou; p[0] += s * m; p[1] += k * m } else { val m = if (v >= 0) ov else -ov; p[0] += k * m; p[1] -= s * m } }
         return hit }
     /** Moves the player's body out of walls, cars and people. */
-    fun body(p: FloatArray, r: Float): Boolean { val o = w ?: return false; var hit = o.walls.push(p, r); if (cars(p, r, null)) hit = true; for (m in men) if (abs(m.z) < 1f) { val dx = p[0] - m.x; val dy = p[1] - m.y; val d = hypot(dx, dy); val q = r + (if (m.who >= 20) .18f else .26f); if (d < q && d > .001f) { val f = (q - d); if (m.seated) { p[0] += dx / d * f; p[1] += dy / d * f } else { p[0] += dx / d * f * .4f; p[1] += dy / d * f * .4f; m.x -= dx / d * f * .6f; m.y -= dy / d * f * .6f; m.wait = max(m.wait, .5f) } } }; if (o.walls.push(p, r)) hit = true; return hit }
+    fun body(p: FloatArray, r: Float): Boolean { val o = w ?: return false; var hit = wall(o, p, r); if (cars(p, r, null)) hit = true; for (m in men) if (abs(m.z) < 1f) { val dx = p[0] - m.x; val dy = p[1] - m.y; val d = hypot(dx, dy); val q = r + (if (m.who >= 20) .18f else .26f); if (d < q && d > .001f) { val f = (q - d); if (m.seated) { p[0] += dx / d * f; p[1] += dy / d * f } else { p[0] += dx / d * f * .4f; p[1] += dy / d * f * .4f; m.x -= dx / d * f * .6f; m.y -= dy / d * f * .6f; m.wait = max(m.wait, .5f) } } }; if (o.walls.push(p, r)) hit = true; return hit }
 
     private var begun = false; private var age = 0f
     fun step(dt: Float) { val o = w ?: return; if (dt <= 0f) return; traffic.time += dt; wantLive?.let { traffic.live(it); wantLive = null }; var i = 0; while (i < cars.size) { val c = cars[i++]; if (c.parked || c === drive) continue; if (c.line != null) traffic.keep(c, dt); traffic.step(c, dt) }
@@ -119,7 +122,7 @@ internal class StreetLife(private val rnd: Random = Random.Default) {
         c.v -= c.v.coerceIn(-1f, 1f) * (.25f + a * .02f + (if (soft && a > lim) 7f else 0f)) * dt; c.brake = brake && a > .1f || c.v * gas < -.05f
         val base = StreetVehicles.FRONT[t] - StreetVehicles.REAR[t]; val hold = if (soft) 4.2f else if (t in 6..7 || t == 13) 4.2f else 7.4f; val most = min(if (t == 9 || t == 8 || t == 14) .5f else .58f, atan2(hold * base, a * a + .01f)); val want = steer * abs(steer).coerceAtLeast(.35f) * most; c.steer += (want - c.steer) * min(1f, dt * (7.5f - min(4f, a * .12f)))
         val w0 = c.v * kotlin.math.tan(c.steer) / base; val side = w0 * c.v; val nh = c.head + Math.toDegrees(w0.toDouble()).toFloat() * dt; val h = Math.toRadians(nh.toDouble()); val s = sin(h).toFloat(); val k = cos(h).toFloat(); val rear = StreetVehicles.REAR[t]; val bx = c.x + c.sn * rear + s * c.v * dt - s * rear; val by = c.y + c.cs * rear + k * c.v * dt - k * rear; var cx = bx; var cy = by; val r = c.hw; val n = max(2, (c.hl / c.hw + .5f).toInt() + 1); var turn = 0f
-        for (pass in 0 until 2) for (j in 0 until n) { val e = -1f + 2f * j / (n - 1); val q = e * (c.hl - r); at[0] = cx + s * q; at[1] = cy + k * q; val ax = at[0]; val ay = at[1]; o.walls.push(at, r); cars(at, r, c); val mx = at[0] - ax; val my = at[1] - ay; if (abs(mx) + abs(my) > 0f) { cx += mx; cy += my; turn += (mx * k - my * s) * e * 9f } }
+        for (pass in 0 until 2) for (j in 0 until n) { val e = -1f + 2f * j / (n - 1); val q = e * (c.hl - r); at[0] = cx + s * q; at[1] = cy + k * q; val ax = at[0]; val ay = at[1]; wall(o, at, r); cars(at, r, c); val mx = at[0] - ax; val my = at[1] - ay; if (abs(mx) + abs(my) > 0f) { cx += mx; cy += my; turn += (mx * k - my * s) * e * 9f } }
         val pushed = hypot(cx - bx, cy - by); val ran = (cx - c.x) * s + (cy - c.y) * k; var hit = 0f; if (pushed > .002f) { val real = ran / dt.coerceAtLeast(.001f); hit = abs(c.v - real); c.v = if (abs(real) < abs(c.v)) real * .9f else c.v }
         c.x = cx; c.y = cy; c.head = nh + turn.coerceIn(-4f, 4f); c.spin += c.v * dt
         // the body leans out of the bend and nods; two wheels lean in

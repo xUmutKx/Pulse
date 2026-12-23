@@ -21,11 +21,16 @@ import kotlin.math.sqrt
  * +y the way it faces ([head], degrees from north). What the map has there is left out ([gone]: middle and half sides); [solid] is what one cannot walk through (the same, or with a fifth number a
  * wall from one point to another). [afloat]: it stands on its middle's own height, not on the highest of the ground under it.
  */
-internal class SFamed(val name: String, val lat: Double, val lon: Double, val head: Float, val reach: Float, val gone: List<FloatArray>, val solid: List<FloatArray>, val afloat: Boolean = false, val make: MarkMaker.() -> Unit) {
+internal class SFamed(val name: String, val lat: Double, val lon: Double, val head: Float, val reach: Float, val gone: List<FloatArray>, val solid: List<FloatArray>, val afloat: Boolean = false, /** The road over it, for a bridge. */ val span: SSpan? = null, /** From how far it is seen. */ val sight: Float = 6500f, val make: MarkMaker.() -> Unit) {
     private val s = sin(Math.toRadians(head.toDouble())).toFloat(); private val c = cos(Math.toRadians(head.toDouble())).toFloat()
     /** From its own frame to the town's. */
     fun ex(x: Float, y: Float) = x * c + y * s
     fun ey(x: Float, y: Float) = -x * s + y * c
+    /** And back: a point [dx], [dy] from its middle in its own frame. */
+    fun ix(dx: Float, dy: Float) = dx * c - dy * s
+    fun iy(dx: Float, dy: Float) = dx * s + dy * c
+    /** Whether something at [dx], [dy] going the way [ux], [uy] is on the bridge, not under it. */
+    fun over(dx: Float, dy: Float, ux: Float, uy: Float): Boolean { val q = span ?: return false; return abs(ix(dx, dy)) < q.half + 5f && abs(iy(dx, dy)) < q.long && abs(ux * s + uy * c) > .93f * hypot(ux, uy) }
     /** Whether a point [dx], [dy] from its middle (east, north) lies in what it stands on. */
     fun covers(dx: Float, dy: Float): Boolean { if (hypot(dx, dy) > reach) return false; val x = dx * c - dy * s; val y = dx * s + dy * c; return gone.any { abs(x - it[0]) < it[2] && abs(y - it[1]) < it[3] } }
     fun mesh(fine: Boolean, lift: (Float, Float) -> Float): SMesh = MarkMaker(SMesh(1 shl 15), fine) { x, y -> lift(ex(x, y), ey(x, y)) }.also { it.m.style = MarkMaker.LIT; it.make() }.m
@@ -181,7 +186,7 @@ internal object StreetMarks {
     private fun court(hx: Float, hy: Float, d: Float, w: Float = hx): List<FloatArray> { val y = -hy - d; val g = 3.2f; val q = (w - g) / 2; val s = (d / 2 - g) / 2; return listOf(r(0f, 0f, hx + 1f, hy + 1f), r(-g - q, y, q, .6f), r(g + q, y, q, .6f), r(-w, y + s, .6f, s), r(w, y + s, .6f, s), r(-w, y + d - s, .6f, s), r(w, y + d - s, .6f, s), r(0f, y + d / 2, 3.2f, 3.2f)) }
     private fun hourAt(zone: String): Float { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone(zone)); return c.get(java.util.Calendar.HOUR_OF_DAY) % 12 + c.get(java.util.Calendar.MINUTE) / 60f }
 
-    val all: List<SFamed> by lazy { listOf(
+    private val made: List<SFamed> by lazy { listOf(
         // ---------------------------------------------------------------- İstanbul: the old city
         SFamed("Sultanahmet Camii", 41.005238, 28.976888, 134f, 90f, listOf(r(0f, -30f, 36f, 64f)), court(32f, 27f, 56f)) {
             mosque(32f, 27f, 11.8f, 30f, 15, 56f, 15f, rowsN = 3); for (e in floatArrayOf(-1f, 1f)) { minaret(e * 30.5f, -28f, 64f, 3); minaret(e * 30.5f, 28f, 64f, 3); minaret(e * 30.5f, -82f, 54f, 2) }
@@ -326,6 +331,8 @@ internal object StreetMarks {
                 for (y in floatArrayOf(-11f, 11f)) { val xa = cos(a) * q; val xb = cos(b) * q; if (y < 0) m.quad(xb, y, 21f + sin(b) * q, xa, y, 21f + sin(a) * q, xa, y, 30f, xb, y, 30f, c, K.ASHLAR, xb, 0f, xa, 9f) else m.quad(xa, y, 21f + sin(a) * q, xb, y, 21f + sin(b) * q, xb, y, 30f, xa, y, 30f, c, K.ASHLAR, xa, 0f, xb, 9f) } }
             hall(0f, 0f, 45.4f, 22.6f, 30f, 38f, c, trim = t); block(0f, 0f, 46f, 23.2f, 32f, 34.4f, t, K.GLYPH); hall(0f, 0f, 44f, 21.4f, 38f, 49f, c, trim = t); for (i in -7..7) for (y in floatArrayOf(-10.8f, 10.8f)) m.block(i * 2.9f, y, 1f, 0f, 1.7f, .3f, 40f, 46f, t, K.MARBLE); for (e in floatArrayOf(-1f, 1f)) { for (y in floatArrayOf(-1f, 1f)) { m.block(e * 15.3f, y * 11.6f, 1f, 0f, 8f, 1.6f, 5f, 17f, t, K.GLYPH); m.block(e * 15.3f, y * 11.4f, 1f, 0f, 9f, 1.2f, 21f, 26f, t, K.GLYPH) }; arch(e * 22.45f, 0f, e, 0f, 8f, 17f, .2f, 0x6B604C, K.FLAT, t) }
         }, hisar) }
+    /** All of them: the buildings, the great bridges. */
+    val all: List<SFamed> by lazy { made + StreetBridges.all }
 
     /** The castle of 1452 on the slope: three great towers, the walls between them down to the shore, each part at the height of its own ground. */
     private val hisar: SFamed by lazy { val w = floatArrayOf(-99f, -98f, -81f, -54f, -85f, -15f, -76f, 72f, -82f, 100f, -56f, 106f, -40f, 89f, -34f, 96f, -28f, 93f, -35f, 31f, -24f, 13f, -4f, -2f, -4f, -116f, -64f, -102f, -87f, -108f, -99f, -98f)
@@ -338,5 +345,5 @@ internal object StreetMarks {
             val f = great[2]; flag(f[0], f[1], ground(f[0], f[1]) + f[3] + 7f, 11f, 6f) } }
 
     /** Those within [r] metres of a place. */
-    fun near(lat: Double, lon: Double, r: Double): List<SFamed> { val kx = 111320.0 * cos(Math.toRadians(lat)); return all.filter { hypot((it.lon - lon) * kx, (it.lat - lat) * 110540.0) < r } }
+    fun near(lat: Double, lon: Double, r: Double): List<SFamed> { val kx = 111320.0 * cos(Math.toRadians(lat)); return all.filter { hypot((it.lon - lon) * kx, (it.lat - lat) * 110540.0) < r + it.reach } }
 }

@@ -227,7 +227,9 @@ internal object StreetWorld {
                 n == "water" || u == "reservoir" || u == "basin" -> "water"; n == "island" -> "island"; n == "sand" || n == "beach" || n == "shingle" -> "beach"; n == "wood" || u == "forest" -> "wood"; n == "scrub" || n == "heath" -> "scrub"; n == "wetland" -> "wetland"; n == "bare_rock" || n == "scree" -> "rock"; n == "grassland" || u == "meadow" || u == "greenfield" -> "meadow"; u in setOf("grass", "village_green", "recreation_ground", "flowerbed") -> "grass"
                 u == "orchard" || u == "vineyard" || u == "plant_nursery" -> "rows"; u == "cemetery" || a == "grave_yard" -> "graves"; u in setOf("industrial", "commercial", "retail", "railway", "depot", "port") || t.s("man_made") == "wastewater_plant" -> "work"; u == "farmyard" -> "farm"; u == "construction" || u == "brownfield" || u == "quarry" || u == "landfill" -> "site"; t.s("man_made") == "pier" -> "pier"; else -> "" } }
         class Land(val t: Thing, val k: String, val r: FloatArray, val a: SBuilding)
-        val all0 = landUse + (if (rough) emptyList() else wide.filter { !it.node && !it.has("building") && !it.has("highway") && !it.has("waterway") && !it.has("railway") })
+        // (with a piece missing only its own things came over from the simple map: the water, woods and parks that merely begin elsewhere are added here)
+        val here = java.util.Collections.newSetFromMap(java.util.IdentityHashMap<Thing, Boolean>()).apply { addAll(landUse) }
+        val all0 = landUse + (if (rough) wide.filter { it !in here && !it.node && !it.has("building") && !it.has("highway") && !it.has("waterway") && !it.has("railway") } else wide.filter { !it.node && !it.has("building") && !it.has("highway") && !it.has("waterway") && !it.has("railway") })
         val land = all0.mapNotNull { t -> val k = kind(t); if (k.isEmpty()) null else ring(cut(t.p, cx, cy, 900f), false)?.let { Land(t, k, it, area(it)) } }
         // a walk along the sea, under whatever the map itself has there (a beach, a park, a road)
         for (g in land) if (g.k == "water" && g.t.s("class") in setOf("ocean", "lake", "river")) { val r = g.r; val n = r.size / 2
@@ -259,7 +261,15 @@ internal object StreetWorld {
             val x0 = p[i * 2]; val y0 = p[i * 2 + 1]; val x1 = p[i * 2 + 2]; val y1 = p[i * 2 + 3]; val l = hypot(x1 - x0, y1 - y0); if (l < .05f) continue
             val nx = -(y1 - y0) / l * w / 2; val ny = (x1 - x0) / l * w / 2; ground.quad(x0 - nx, y0 - ny, 0f, x1 - nx, y1 - ny, 0f, x1 + nx, y1 + ny, 0f, x0 + nx, y0 + ny, 0f, c, k)
             for (e in intArrayOf(0, 1)) { val ex = if (e == 0) x0 else x1; val ey = if (e == 0) y0 else y1; if (e == 0 && i > 0) continue; for (q in 0 until 8) { val a = q * PI.toFloat() / 4; val b = a + PI.toFloat() / 4; ground.v(ex, ey, 0f, 0f, 0f, 1f, c, 0f, 0f, k); ground.v(ex + cos(a) * w / 2, ey + sin(a) * w / 2, 0f, 0f, 0f, 1f, c, 0f, 0f, k); ground.v(ex + cos(b) * w / 2, ey + sin(b) * w / 2, 0f, 0f, 0f, 1f, c, 0f, 0f, k) } } } }
-        val all = roads + farRoads
+        // what runs over a great bridge is no part of the land: its own model carries that road, and the traffic on it
+        val spans = marks.filter { it.first.span != null }
+        fun ashore(l: List<SRoad>): List<SRoad> { if (spans.isEmpty()) return l; val out = ArrayList<SRoad>(); for (r in l) { val n = r.p.size / 2; var cut: Boolean? = null; var run = ArrayList<Float>()
+            fun close() { if (run.size > 3) { val q = SRoad(run.toFloatArray(), r.w, r.cars, r.walk && cut != true, r.oneway, r.stone, r.rank, r.name, r.id); if (cut != true) out += q }; run = ArrayList() }
+            for (i in 0 until n - 1) { val x0 = r.p[i * 2]; val y0 = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - x0; val dy = r.p[i * 2 + 3] - y0; val near = spans.any { (m, mx, my) -> StreetShapes.dist(mx, my, x0, y0, x0 + dx, y0 + dy) < m.reach + 20f }; val k = if (near) max(1, (hypot(dx, dy) / 8f).toInt()) else 1
+                for (j in 0 until k) { val ax = x0 + dx * j / k; val ay = y0 + dy * j / k; val bx = x0 + dx * (j + 1) / k; val by = y0 + dy * (j + 1) / k; val up = near && spans.any { (m, mx, my) -> m.over((ax + bx) / 2 - mx, (ay + by) / 2 - my, dx, dy) }; if (up != cut) { close(); cut = up; run.add(ax); run.add(ay) } else if (j > 0 && j < k - 1) { continue }; run.add(bx); run.add(by) } }
+            close() }; return out }
+        run { val a = ashore(roads); roads.clear(); roads += a }
+        val all = roads + ashore(farRoads)
         if (!rough) wide.filter { it.s("highway") == "pier" && close(it.p[0], it.p[1], 300f) }.mapNotNullTo(roads) { road(it) }
         // ---- streams and canals: the map cuts them into pieces, here each runs whole to the sea; a road over one is a bridge
         val flow = (if (wide.any { it.has("waterway") }) wide else things).filter { !it.node && it.has("waterway") && it.s("waterway") in setOf("river", "stream", "canal", "drain", "ditch") }
