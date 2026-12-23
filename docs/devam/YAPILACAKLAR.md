@@ -1,0 +1,81 @@
+# Pulse — Yapılacaklar (devam listesi)
+
+Bu oturumda token azaldı; buradan devam edilecek. Yüklenen APK'lar `/.claude/uploads` altında
+kalıcı; **tekrar atmana gerek yok** (aşağıda "APK kaynakları" bölümü). Dal: `ccr-bb265349-4k1qwr`.
+CLAUDE.md kuralları geçerli (her look, Fluent ikon, tr(en,tr), owner commit, attribution satırı YOK,
+Samsung kodu/görseli KOPYALANMAZ — kendi kodumla benzer tasarım/animasyon).
+
+## Bu oturumda BİTEN (push edildi, dalda)
+- **Şifreler**: öneriler klavye çubuğunda (pop-up opsiyonel), aynı sitenin birden çok girişi liste, kaydet sorusu ortada ve yalnız parola varken. (cb26c8df9)
+- **FlowNet 32-bit** (armeabi-v7a) derlendi + bağlandı; kamera AI artık 32-bit'te de çalışır. (91f55a685, flow-1 release'inde `pulseflow-armeabi-v7a.so.gz`)
+- **Kamera — Samsung düzeni + özellikler** (f0eb51851, CI yeşil): büyük deklanşör (basılı tut=hızlı video, aşağı çek=seri/GIF), dönen kamera-değiştir, kayan zoom kadranı, odak halkası+pozlama güneşi, mod pill şeridi, üst durum işaretleri; **çift kayıt (Dual recording/Director's view)** ön+arka PiP/bölünmüş/tek, foto+video, ayrı kayıt; QR/belge tarama; filigran; kendi filtrelerini oluştur + gren/kontrast/sıcaklık; güzelleştirme; takipli odak; otomatik kadraj; zebra/yanlış-renk/dalga; sesli komut; avuç; HEIF; 8K/120fps/HDR(HLG)/süper sabit; mikrofon yönü; SD karta kaydet; ölçüm; sıcaklık(K) beyaz ayarı.
+- **APK paylaş → yerinde kurulum**: SEND filtresi InstallActivity'ye taşındı; Pulse uygulamasını açmadan kurulum pop-up'ı çıkar. (f0eb51851)
+- **Notlar — Samsung-vari ana ekran** (a3248129e, CI yeşil): büyük "Notlar" başlığı + not sayısı, arama pill'i, kart yüzeyleri/kenarlık/18dp köşe, grid↔list düğmesi, boş-durum ikonu; editör üst çubuğu look-uyumlu (back/share/more PIcon).
+- **Notlar — Documents'ta sakla** (14fdf290d + 515ec6e74 düzeltme): "Notları Documents'ta tut" ayarı **varsayılan açık** → her not `Documents/Pulse Notes/<başlık> (id).md` olarak da yazılır (NotesDocs.kt, kaydederken arka planda; kilitli/linked notlar hariç). Samsung butonu "Samsung Notes'tan al" oldu.
+
+> NOT: 515ec6e74 (Notes düzeltme) için CI tetiklendi; **yeşil olunca main'e push** gerekiyor:
+> `git fetch -q origin main && git merge-base --is-ancestor origin/main 515ec6e74 && git push -q origin 515ec6e74:main`
+> (yeni commit'ler olduysa en son yeşil sha ile.)
+
+## REDDEDİLEN — tekrar istenirse yine reddet (güvenlik)
+- Banka root/güvenlik taramalarını atlatmak için **izin gizleme, string/identifier obfuscation ile tespit atlatma,
+  anti-root/anti-tamper/stealth, uygulama gizleme**. Hepsi tespit-atlatma; reddedildi.
+- Sahte **Samsung Hesabı girişi / bulut senkronu** taklidi: imkânsız + sahte olur, yapılmaz.
+- **Ay** gibi hazır doku yapıştırma (sahte içerik): yapılmaz. Yerine gerçek detay/keskinlik iyileştirme yapılır.
+- İzinde YASAL olan: bir flavor'ın **kullanmadığı** izni kaldırmak (örn. Play'den REQUEST_INSTALL_PACKAGES,
+  QUERY_ALL_PACKAGES, MANAGE_EXTERNAL_STORAGE). Bu özellik kaybettirmez; Play yine çalışır. (Bkz. #İZİN TEMİZLİĞİ)
+
+## KAMERA (devam)
+- [ ] **Hızlı tek-kare AI iyileştirme**: çok-kareli beklemeden, çekilen tek kareye hızlı iyileştirme
+      (unsharp/yerel kontrast + hafif denoise + doygunluk), "Enhance" açıkken. (`Merge.enhance` zaten var:
+      hızlı yol ekle; `finishPicture` CameraHub.kt:344, `Merge.kt:218`.)
+- [ ] **Yüksek-zoom detay iyileştirici** (ay/uzak özne): çok-kareli süper-çözünürlük + keskinleştirme; **gerçek** detay, uydurma yok.
+- [ ] Samsung Camera 16.5.03.2'den eksik kalan özellik/animasyonlar (androguard dökümleri `scratchpad/samcam/`):
+      çekim-sonrası işleme göstergesi, kalan mod/animasyon ince ayarları.
+- [ ] One UI Home kaldırınca sistemin kamera özelliklerini koruması (kullanıcının eski isteği).
+- NOT: Kamera galeri küçük-resmine basınca **seçtirmeye devam etsin** (kullanıcı bir kez varsayılan seçecek) — **değiştirme**.
+
+## NOTLAR (devam) — Samsung Notes 4.4.30.77'den
+- [ ] UI/animasyonları Samsung Notes'a daha da yaklaştır (kullanıcı "hâlâ az" dedi): kart grid aralıkları,
+      alt oluştur-çubuğu/FAB animasyonu, editör araç animasyonları.
+- [ ] **El yazısı matematik/hesaplama**: nota yazılan işlemi hesaplayıp sonucu nota işleyen özellik (Samsung "hesapla").
+- [ ] Tam özellik paritesi: kalem/çizim araçları (var), eksikleri tamamla; Samsung Notes verisini içe aktarma (root/.sdocx var) — tamamla.
+- [ ] Boyut endişesi: gereksiz bağımlılık/varlık şişmesini azalt.
+
+## GALERİ / PHOTOS — Samsung Gallery 15.8.00.84'ten (YENİ, APK alındı)
+- [ ] Pulse Photos'a Samsung Gallery özellik+tasarımları: EXIF/veri görüntüleme, görseldeki QR okuma,
+      farklı sanatçı tasarımları/düzenler, albümler, hikâye/anı görünümleri. (APK: `scratchpad/samgallery/gallery.apk`, 4102 dosya.)
+
+## KALİ / DESKTOP (YENİ istekler, 32-bit + itel A48 Android10 2GB uyumlu, hafif/pil dostu)
+- [ ] **Yaşayan kuş ekosistemi** (Kali teması masaüstünde): yuva yapma, yumurtlama, yavru büyütme/besleme,
+      yem bulma, günlük yaşam (uçma/uyuma/içme/tüy temizleme/ötme), yavruların büyümesi, bağımsız davranış,
+      yeniden başlatmada kalıcı yaşam, gerçekçi animasyon/ses, çevreyle etkileşim. Aç/kapa/özelleştir.
+- [ ] **Kali uçan uydu launcher** isteği (eski): masaüstünde uçan uydu/AI öğeleri.
+
+## İZİN TEMİZLİĞİ (yasal, CI yeşilken ayrı iş)
+- [ ] Her flavor'ın **kullanmadığı** riskli izinleri manifestten çıkar (Play: REQUEST_INSTALL_PACKAGES,
+      QUERY_ALL_PACKAGES, MANAGE_EXTERNAL_STORAGE vb.). Full sürüm APK kurmayı korur. Gizleme YOK.
+- [ ] Düzgün release imzası + net uygulama kimliği (banka false-positive'leri azaltmak için yasal yol).
+
+## HARİTA / SOKAK OYUNU (eski açık işler; ajan raporları scratchpad'de)
+- [ ] Sokak-oyunu foto kalitesi; AVM aydınlatma/tabela önizleme; oyun-dışı kat planları; iç mekânlar;
+      liminal/eski-oyun hissi; Değirmenaltı kampüsü (raporlar: `scratchpad/beyoglu.md`, `degirmenalti.md`, `sokak.md`, `vapur.md`, `tarih.md`).
+- [ ] B–H: saray/cami içleri, yalı renkleri, eski sokaklar, Beyoğlu/metro/Marmaray, vapur+iskeleler,
+      ~100 tabela stili, canlı gemi konumları, ~100 market/dükkân çeşidi.
+- [ ] Brahma HUD stili cevabı (kullanıcıya yazılacak kısa açıklama).
+
+## RELEASE (en son)
+- [ ] versionName "2.8.31" → "2.8.32", versionCode → 1008 (`app/build.gradle.kts`).
+- [ ] `.github/notes/2.8.32.md` + `WHATS_NEW` (Welcome.kt) — ikisi de, EN+TR, yalnız app bazlı gruplar.
+- [ ] `docs/devam/` sil (bu dosya dahil), son kontrol, kullanıcı "derle" deyince build.
+
+## APK kaynakları (kalıcı, /.claude/uploads altında — tekrar atma)
+- Camera-16.5.03.2 (.001-.003) — kamera (alındı, devam)
+- Samsung_Notes-4.4.30.77 (.001-.008) — notlar (alındı, devam)
+- Gallery-15.8.00.84 (.001-.003) — Photos (YENİ, alındı)
+- Samsung_Pass-5.2.10.10 / Autofill_with_Samsung_Pass-5.2.11.1 — şifre/autofill paritesi
+- Samsung_capture-6.1.80.31 — ekran görüntüsü/kayıt
+- System_UI-16, Settings-16, Wallpaper.zip — sistem UI/duvar kağıdı
+- Tekirdağ_Kart-6.10.0 — ulaşım kartı
+- Minecraft eklenti/zip'ler (Better With Backpacks, Caves&Cliffs, Extra Dyables, Old Default, floweringleaves, tlotd) — VoxelCraft içerik
+- lost-path_3.html, m2-res_1080p.mp4, 1001524866.mp4 — oyun/medya; crash-log.txt — hata
