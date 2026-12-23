@@ -1,30 +1,26 @@
 package com.umutk.pulse.features.doctor
 
-import java.util.concurrent.TimeUnit
+import com.umutk.pulse.extras.blackout.Privilege
 
-// Runs one catalog check as root. Port of AndroDoc's Shell and Guard, read-only: a command is refused unless it only reads state.
-// shortcut: no write rules at all (the catalog never writes), so a future fix must add its own guard, not reuse this.
+// Runs the read-only command behind "Technical details": with root or Shizuku when there is one (through Privilege), else as the app
+// itself. A command is refused unless it only reads state.
+// shortcut: no write rules at all (the details never write); a fix that writes is a Fix of the catalog, not a command here.
 internal object TroubleShell {
-    // Returns the output and the exit code as text, ready to show under the check.
+    // Returns the output as text, ready to show. Blocking: call off the main thread, and only on a press (the root manager may ask).
     fun run(cmd: String): String {
         if (!allowed(cmd)) return tx("Blocked by the safety filter", "Güvenlik filtresi engelledi")
         return try {
-            val p = ProcessBuilder(if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED) listOf("su", "-c", cmd) else listOf("sh", "-c", cmd)).redirectErrorStream(true).start()
+            if (hasShell()) return Privilege.run(cmd).text.trim().ifEmpty { tx("(no output)", "(çıktı yok)") }.take(8000)
+            val p = ProcessBuilder("sh", "-c", cmd).redirectErrorStream(true).start()
             // Read on a side thread: reading here first would block forever on a hung command, so the timeout never fired.
             var out = ""
             val reader = Thread { out = p.inputStream.bufferedReader().readText() }
             reader.start()
-            val limit = System.currentTimeMillis() + 20_000
-            var done = false
-            while (!done && System.currentTimeMillis() < limit) { done = runCatching { p.exitValue(); true }.getOrDefault(false); if (!done) Thread.sleep(100) }
-            if (!done) p.destroy()
-            reader.join(2000)
-            when {
-                !done -> tx("Command timed out", "Komut zaman aşımına uğradı")
-                else -> out.trim().ifEmpty { tx("(no output)", "(çıktı yok)") } + "\n[exit ${p.exitValue()}]"
-            }
+            reader.join(20_000)
+            if (reader.isAlive) { p.destroy(); tx("Command timed out", "Komut zaman aşımına uğradı") }
+            else out.trim().ifEmpty { tx("(no output)", "(çıktı yok)") }.take(8000)
         } catch (e: Exception) {
-            tx("Root shell could not open", "Root shell açılamadı") + " (${e.message ?: "su failed"})"
+            tx("Could not be read", "Okunamadı") + " (${e.message ?: e.javaClass.simpleName})"
         }
     }
 
