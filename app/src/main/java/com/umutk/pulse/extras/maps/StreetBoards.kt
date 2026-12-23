@@ -5,9 +5,13 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
 
-/** The boards over the shops: a hundred ways to be made, each with the sign of its trade. The signs are Fluent System Icons (MIT, Microsoft). */
+/** The boards over the shops: each made in one of the hundred ways of the table below, with the sign of its trade. The signs are Fluent System Icons (MIT, Microsoft). */
 internal object StreetBoards {
     private const val BOLD = Typeface.BOLD
+    /** How many boards a room may have of its own: their picture is half as high as the street's. */
+    const val WITHIN = 64
+    /** A board within a room, [half] of its width to either side. */
+    fun hang(m: SMesh, x: Float, y: Float, nx: Float, ny: Float, half: Float, z: Float, h: Float, id: Int, part: Float) { val rx = -ny * half; val ry = nx * half; val u = (id % 4) / 4f + (1 - part) / 8; val v = (id / 4) / 16f; m.wall(x - rx, y - ry, x + rx, y + ry, z, z + h, 0xFFFFFF, K.SIGN, u + .001f, u + .25f * part - .001f, v + .0606f, v + .002f) }
 
     /** The sign of a trade, by what the map says of the place; blank when it says nothing. */
     fun iconOf(t: Map<String, String>): String {
@@ -112,62 +116,108 @@ internal object StreetBoards {
         return (ch(16) shl 16) or (ch(8) shl 8) or ch(0) or (0xFF shl 24)
     }
 
-    /** All the boards on one picture, four in a row. */
-    fun picture(l: List<SSign>): Bitmap {
-        val b = Bitmap.createBitmap(2048, 2048, Bitmap.Config.RGB_565)
+    /** All the boards of the street on one picture, four in a row. */
+    fun picture(l: List<SSign>): Bitmap = sheet(l.take(StreetWorld.SIGNS), 2048)
+    /** Those within a room or a shopping centre. */
+    fun within(l: List<SSign>): Bitmap = sheet(l.take(WITHIN), 1024)
+    private fun sheet(l: List<SSign>, high: Int): Bitmap {
+        val b = Bitmap.createBitmap(2048, high, Bitmap.Config.RGB_565)
         val c = Canvas(b)
         val p = Paint(Paint.ANTI_ALIAS_FLAG)
-        val faces = listOf(Typeface.create("sans-serif-medium", BOLD), Typeface.create("sans-serif-condensed", BOLD), Typeface.create("serif", BOLD), Typeface.create("sans-serif-black", BOLD), Typeface.create("sans-serif-light", BOLD))
-        l.take(StreetWorld.SIGNS).forEachIndexed { i, s -> one(c, p, s, i % 4 * 512f, i / 4 * 64f, faces) }
+        l.forEachIndexed { i, s -> val x = i % 4 * 512f; val y = i / 4 * 64f; c.save(); c.clipRect(x, y, x + 512, y + 64); one(c, p, s, x, y); c.restore() }
         return b
     }
 
-    private fun one(c: Canvas, p: Paint, s: SSign, px: Float, py: Float, faces: List<Typeface>) {
-        val bg = s.bg or (0xFF shl 24)
-        val fg = s.fg or (0xFF shl 24)
-        val h = StreetShapes.mix(s.text.hashCode() and 0xffffff, 17)
-        val w = 512 * s.part
-        val x0 = px + 256 - w / 2
-        val x1 = px + 256 + w / 2
-        val look = if (s.icon.isBlank()) 0 else if (s.known) intArrayOf(0, 3, 4)[h % 3] else h % 10
-        p.color = bg
-        c.drawRect(px, py, px + 512, py + 64, p)
-        when (look) {
-            1 -> frame(c, p, x0 + 5, py + 5, x1 - 5, py + 59, 2f, fg)
-            2 -> { p.color = fg; c.drawRect(px, py + 57, px + 512, py + 64, p) }
-            5 -> for (k in 0 until 16) { p.color = mixed(s.bg, if (k < 8) 0xFFFFFF else 0, kotlin.math.abs(k - 7.5f) * .035f); c.drawRect(px, py + k * 4, px + 512, py + k * 4 + 4, p) }
-            6 -> { p.color = 0xFFB9BEC2.toInt(); c.drawRect(px, py, px + 512, py + 64, p); p.color = bg; c.drawRoundRect(x0 + 4, py + 4, x1 - 4, py + 60, 12f, 12f, p) }
-            7 -> { p.color = fg; c.drawRect(px, py + 4, px + 512, py + 6, p); c.drawRect(px, py + 58, px + 512, py + 60, p) }
-            8 -> { p.color = 0xFF0D0E12.toInt(); c.drawRect(px, py, px + 512, py + 64, p); frame(c, p, x0 + 6, py + 6, x1 - 6, py + 58, 3f, neon(s)) }
-            9 -> { p.color = mixed(s.bg, 0xFFFFFF, .22f); c.drawRect(px, py, px + 512, py + 22, p) }
+    /** How a board is made: what of, in which letters, with what round it, and how its words are set (n as written, C capitals, w wide, i leaning, t tall and narrow). */
+    private class Style(val make: String, val face: Int, val trim: String, val set: String)
+    private const val STYLES = """panel 0 none n;panel 1 line C;panel 2 under n;panel 3 none C;panel 4 rails w;panel 6 none n;panel 8 double n;light 0 none n;light 1 rim C;light 3 rim n;light 7 none n;light 5 under C;letters 0 none n;letters 1 none C;letters 2 none w;letters 3 under C;letters 4 none C;letters 8 rails i;halo 0 none n;halo 2 none C;halo 3 none n;halo 6 none n;halo 4 line w
+neon 0 none n;neon 6 frame n;neon 1 frame C;neon 4 twin C;neon 7 under n;neon 8 none i;tube 6 none n;tube 3 frame C;tube 0 twin n;enamel 2 rivets n;enamel 0 rivets C;enamel 1 double C;enamel 8 double i;enamel 5 rivets C;enamel 2 oval n;paint 2 none n;paint 6 none n;paint 7 line C;paint 8 under i;paint 5 none C;planks 2 none C;planks 6 none n;planks 1 line C;planks 7 rails n;planks 3 none C
+chalk 7 line n;chalk 6 none n;chalk 8 rails i;chalk 4 double C;steel 0 rivets n;steel 4 none w;steel 1 line C;steel 5 none C;brass 2 line C;brass 8 double i;brass 0 rivets C;brass 6 none n;copper 2 double n;copper 1 rivets C;copper 3 none C;led 5 none C;led 5 frame n;led 1 twin C;mosaic 2 line C;mosaic 0 none n;mosaic 3 rim C;stripes 0 plate n;stripes 2 plate C;stripes 7 plate n;stripes 6 plate n
+bulbs 3 dots C;bulbs 1 dots C;bulbs 2 dots n;ribbon 2 none n;ribbon 8 none i;ribbon 3 none C;ribbon 6 none n;split 0 none n;split 3 none C;split 1 none C;split 7 under n;leaf 2 line C;leaf 8 double i;leaf 6 none n;leaf 4 line w;faded 2 none C;faded 1 line C;faded 8 under i;faded 3 none n;tiles 2 line C;tiles 0 oval n;tiles 8 double i;marble 2 none C;marble 4 line w;marble 8 none i;glass 0 none n;glass 4 none w;glass 6 none n
+check 1 plate C;check 3 plate n;dots 7 plate n;dots 6 plate n;waves 0 plate n;waves 2 plate C;grain 2 burnt C;grain 3 burnt n;grain 7 burnt n;grain 5 burnt C;iron 2 rivets C;iron 5 rivets C;iron 1 line w"""
+    private val styles: List<Style> by lazy { STYLES.split(';', '\n').map { l -> val q = l.trim().split(' '); Style(q[0], q[1].toInt(), q[2], q[3]) } }
+    val ways: Int get() = styles.size
+    private val plain by lazy { listOf(Style("panel", 0, "none", "n"), Style("light", 0, "none", "n"), Style("letters", 0, "none", "n")) }
+    private val faces by lazy { listOf(Typeface.create("sans-serif-medium", BOLD), Typeface.create("sans-serif-condensed", BOLD), Typeface.create("serif", BOLD), Typeface.create("sans-serif-black", Typeface.NORMAL), Typeface.create("sans-serif-light", Typeface.NORMAL), Typeface.create("monospace", BOLD), Typeface.create("cursive", BOLD), Typeface.create("casual", BOLD), Typeface.create("serif", Typeface.BOLD_ITALIC)) }
+    private fun hash(s: SSign) = StreetShapes.mix(s.text.hashCode() and 0xffffff, 17)
+    private fun styleOf(s: SSign): Style { val h = hash(s); return if (s.known) plain[h % plain.size] else if (s.icon.isBlank()) plain[0] else styles[h % styles.size] }
+    /** What a board is made of, for whoever hangs it on a wall. */
+    fun make(s: SSign): String = styleOf(s).make
+
+    private val METAL = mapOf("steel" to intArrayOf(0xD9DEE1, 0x9FA7AC, 0x23282D), "brass" to intArrayOf(0xE8CE86, 0xA9812F, 0x3A2A10), "copper" to intArrayOf(0xDD9A6E, 0x8E4A2A, 0x2E140A), "iron" to intArrayOf(0x3A3D42, 0x1C1E22, 0xD8C9A0), "marble" to intArrayOf(0xF4F1EA, 0xDCD6CA, 0x8A6A2A))
+    private fun light(c: Int) = ((c shr 16 and 255) * 3 + (c shr 8 and 255) * 6 + (c and 255)) / 10
+
+    private fun one(c: Canvas, p: Paint, s: SSign, px: Float, py: Float) {
+        val st = styleOf(s); val h = hash(s); val w = 512 * s.part; val x0 = px + 256 - w / 2; val x1 = px + 256 + w / 2; val y1 = py + 64
+        var bg = s.bg and 0xFFFFFF; var fg = s.fg and 0xFFFFFF; val lit = neon(s) and 0xFFFFFF; fun r(n: Int, of: Int) = StreetShapes.mix(h, n) % of
+        fun fill(l: Float, t: Float, r: Float, b: Float, col: Int) { p.color = col or (0xFF shl 24); c.drawRect(l, t, r, b, p) }
+        fun fade(a: Int, b: Int, y0: Float = py, y2: Float = y1) { val n = 16; for (k in 0 until n) fill(px, y0 + (y2 - y0) * k / n, px + 512, y0 + (y2 - y0) * (k + 1) / n + .5f, mixed(a, b, k / (n - 1f))) }
+        // ---- what it is made of
+        when (st.make) {
+            "light" -> fade(mixed(bg, 0xFFFFFF, .20f), mixed(bg, 0, .10f)); "letters", "halo" -> fade(mixed(bg, 0xFFFFFF, .06f), mixed(bg, 0, .14f))
+            "neon", "tube" -> { bg = intArrayOf(0x0D0E12, 0x14101C, 0x101A1C)[h % 3]; fill(px, py, px + 512, y1, bg); fg = lit }
+            "enamel" -> { fade(mixed(bg, 0xFFFFFF, .10f), bg); fill(px, py, px + 512, py + 5, mixed(bg, 0xFFFFFF, .35f)) }
+            "paint", "faded" -> { val old = st.make == "faded"; if (old) { bg = mixed(bg, 0xCBBFA6, .45f) and 0xFFFFFF; fg = mixed(fg, bg, .22f) and 0xFFFFFF }; fill(px, py, px + 512, y1, bg); for (k in 0 until if (old) 90 else 34) { val x = px + r(k, 512); val y = py + r(k + 100, 64); fill(x, y, x + 4 + r(k + 200, if (old) 26 else 40), y + 1.5f + r(k + 300, 2), mixed(bg, if (k % 2 == 0) 0xFFFFFF else 0, if (old) .16f else .07f)) } }
+            "planks", "grain" -> { val wood = intArrayOf(0x8A5A34, 0x6A4228, 0xA87848, 0x5A4636, 0xB99368)[h % 5]; val n = if (st.make == "planks") 4 else 1; for (k in 0 until n) fill(px, py + 64f * k / n, px + 512, py + 64f * (k + 1) / n, mixed(wood, if (k % 2 == 0) 0xFFFFFF else 0, .05f * (k % 3))); for (k in 0 until 70) { val x = px + r(k, 512); val y = py + r(k + 100, 64); fill(x, y, x + 20 + r(k + 200, 90), y + 1f, mixed(wood, 0, .10f + r(k + 300, 14) / 100f)) }; for (k in 1 until n) fill(px, py + 64f * k / n - 1, px + 512, py + 64f * k / n + 1, mixed(wood, 0, .55f)); bg = wood; fg = if (light(wood) > 130) 0x2A1A10 else intArrayOf(0xF6EBD2, 0xF2C94A, 0xFFFFFF)[h / 5 % 3] }
+            "chalk" -> { bg = intArrayOf(0x23282A, 0x1F3A30)[h % 2]; fill(px, py, px + 512, y1, bg); for (k in 0 until 40) { val x = px + r(k, 512); val y = py + r(k + 100, 64); fill(x, y, x + 30 + r(k + 200, 60), y + 5f, mixed(bg, 0xFFFFFF, .035f)) }; fg = intArrayOf(0xF4F2EA, 0xF6E3A0, 0xF4C4CC)[h / 2 % 3] }
+            "steel", "brass", "copper", "iron" -> { val q = METAL.getValue(st.make); fade(q[0], q[1]); for (k in 0 until 60) { val y = py + r(k, 64); val x = px + r(k + 90, 400); fill(x, y, x + 60 + r(k + 200, 200), y + .8f, mixed(q[k % 2], 0xFFFFFF, .22f)) }; bg = q[1]; fg = if (st.make == "steel" && light(s.bg) < 120) s.bg and 0xFFFFFF else q[2] }
+            "marble" -> { val q = METAL.getValue("marble"); fill(px, py, px + 512, y1, q[0]); for (k in 0 until 12) { var x = px + r(k, 512); var y = py; p.strokeWidth = 1f + k % 3; p.color = mixed(q[0], 0x7A7468, .18f + k % 3 * .08f); while (y < y1) { val a = x + r(k + y.toInt(), 30) - 8; c.drawLine(x, y, a, y + 11, p); x = a; y += 11 } }; bg = q[0]; fg = intArrayOf(0x8A6420, 0x23262A, 0x5A1E22)[h % 3] }
+            "led" -> { bg = 0x0C0C0E; fill(px, py, px + 512, y1, bg); fg = intArrayOf(0xFF4A2E, 0xFFB52E, 0x4AF07A, 0x5AC8FF)[h % 4] }
+            "mosaic" -> { for (i in 0 until 64) for (j in 0 until 8) fill(px + i * 8, py + j * 8, px + i * 8 + 7, py + j * 8 + 7, mixed(bg, if (r(i * 8 + j, 2) == 0) 0xFFFFFF else 0, r(i * 8 + j + 600, 20) / 100f)); }
+            "stripes" -> { for (i in -1 until 22) { val q = android.graphics.Path(); val x = px + i * 24f; q.moveTo(x, py); q.lineTo(x + 12, py); q.lineTo(x + 12, y1); q.lineTo(x, y1); q.close(); fill(x, py, x + 24, y1, if (light(bg) > 200) 0xE9E4DA else 0xF6F2E8); p.color = bg or (0xFF shl 24); c.drawPath(q, p) } }
+            "check" -> for (i in 0 until 32) for (j in 0 until 4) fill(px + i * 16, py + j * 16, px + i * 16 + 16, py + j * 16 + 16, if ((i + j) % 2 == 0) bg else 0xF6F2E8)
+            "dots" -> { fill(px, py, px + 512, y1, bg); p.color = mixed(bg, 0xFFFFFF, .45f); for (i in 0 until 26) for (j in 0 until 4) c.drawCircle(px + i * 20 + j % 2 * 10, py + 8 + j * 16, 4f, p) }
+            "waves" -> { fill(px, py, px + 512, y1, bg); p.color = mixed(bg, 0xFFFFFF, .3f); for (j in 0 until 6) for (i in 0 until 33) c.drawCircle(px + i * 16 + j % 2 * 8, py + 6 + j * 12, 7f, p); p.color = bg or (0xFF shl 24); for (j in 0 until 6) for (i in 0 until 33) c.drawCircle(px + i * 16 + j % 2 * 8, py + 9 + j * 12, 7f, p) }
+            "bulbs" -> { fade(mixed(bg, 0xFFFFFF, .05f), mixed(bg, 0, .2f)) }
+            "ribbon" -> { val wall = mixed(bg, 0xFFFFFF, .78f); fill(px, py, px + 512, y1, wall); val q = android.graphics.Path(); q.moveTo(x0 + 2, py + 12); q.lineTo(x1 - 2, py + 12); q.lineTo(x1 - 14, py + 36); q.lineTo(x1 - 2, y1 - 4); q.lineTo(x0 + 2, y1 - 4); q.lineTo(x0 + 14, py + 36); q.close(); p.color = mixed(bg, 0, .3f); c.drawPath(q, p); fill(x0 + 18, py + 5, x1 - 18, y1 - 10, bg) }
+            "split" -> { fill(px, py, px + 512, y1, bg); val q = android.graphics.Path(); q.moveTo(px, py); q.lineTo(x0 + 66, py); q.lineTo(x0 + 50, y1); q.lineTo(px, y1); q.close(); p.color = fg or (0xFF shl 24); c.drawPath(q, p) }
+            "leaf" -> { bg = intArrayOf(0x101216, 0x1A2A24, 0x2A1418, 0x14203A)[h % 4]; fill(px, py, px + 512, y1, bg); for (k in 0 until 10) { val x = px + k * 56f; val q = android.graphics.Path(); q.moveTo(x, py); q.lineTo(x + 18, py); q.lineTo(x - 14, y1); q.lineTo(x - 32, y1); q.close(); p.color = mixed(bg, 0xFFFFFF, .05f); c.drawPath(q, p) }; fg = 0xE4C06A }
+            "tiles" -> { for (i in 0 until 16) for (j in 0 until 2) fill(px + i * 32, py + j * 32, px + i * 32 + 31, py + j * 32 + 31, mixed(0xF6F3EA, 0xC8C0AE, r(i * 2 + j, 30) / 100f)); bg = 0xF2EEE2; if (light(fg) > 130) fg = if (light(s.bg) < 120) s.bg and 0xFFFFFF else 0x1F4A8A }
+            "glass" -> { bg = mixed(0xC4D4DA, bg, .16f) and 0xFFFFFF; fade(mixed(bg, 0xFFFFFF, .3f), bg); if (light(fg) > 120) fg = if (light(s.bg) < 110) s.bg and 0xFFFFFF else 0x22272C }
+            else -> fill(px, py, px + 512, y1, bg)
         }
-        val ink = if (look == 8) neon(s) else fg
-        var left = x0 + 12
+        // ---- what runs round it
+        val rim = fg or (0xFF shl 24)
+        when (st.trim) {
+            "line" -> frame(c, p, x0 + 5, py + 5, x1 - 5, y1 - 5, 2f, rim); "double" -> { frame(c, p, x0 + 3, py + 3, x1 - 3, y1 - 3, 3f, rim); frame(c, p, x0 + 9, py + 9, x1 - 9, y1 - 9, 1.2f, rim) }; "under" -> fill(px, y1 - 7, px + 512, y1, fg); "rails" -> { fill(px, py + 4, px + 512, py + 6, fg); fill(px, y1 - 6, px + 512, y1 - 4, fg) }
+            "rim" -> { p.color = 0xFFB9BEC2.toInt(); frame(c, p, px, py, px + 512, y1, 4f, 0xFFB9BEC2.toInt()); frame(c, p, px + 4, py + 4, px + 508, y1 - 4, 1.5f, 0xFF6E757C.toInt()) }
+            "frame" -> { frame(c, p, x0 + 5, py + 5, x1 - 5, y1 - 5, 6f, mixed(bg, fg, .4f)); frame(c, p, x0 + 6.5f, py + 6.5f, x1 - 6.5f, y1 - 6.5f, 2.6f, rim) }; "twin" -> { val o = neon2(s) or (0xFF shl 24); for (y in floatArrayOf(py + 6, y1 - 9)) { fill(x0 + 8, y - 1.5f, x1 - 8, y + 4.5f, mixed(bg, o, .4f)); fill(x0 + 8, y, x1 - 8, y + 3, o) } }
+            "rivets" -> { frame(c, p, x0 + 2, py + 2, x1 - 2, y1 - 2, 1.5f, mixed(bg, 0, .4f)); for (x in floatArrayOf(x0 + 9, x1 - 9)) for (y in floatArrayOf(py + 9, y1 - 9)) { p.color = mixed(bg, 0, .5f); c.drawCircle(x + 1, y + 1, 4.5f, p); p.color = 0xFFD8DCDF.toInt(); c.drawCircle(x, y, 4f, p); p.color = 0xFFFFFFFF.toInt(); c.drawCircle(x - 1, y - 1, 1.5f, p) } }
+            "oval" -> { val base = if (st.make == "tiles") fg else mixed(bg, 0xFFFFFF, .85f); val f2 = if (st.make == "tiles") 0xF6F3EA else if (light(bg) < 150) bg else 0x23272C; p.color = mixed(base, 0, .25f); c.drawRoundRect(x0 + 3, py + 4, x1 - 3, y1 - 4, 28f, 28f, p); p.color = base or (0xFF shl 24); c.drawRoundRect(x0 + 6, py + 7, x1 - 6, y1 - 7, 25f, 25f, p); bg = base and 0xFFFFFF; fg = f2 }
+            "plate" -> { val base = if (light(bg) > 170) 0x2A2D32 else 0xFBF7EC; p.color = base or (0xFF shl 24); c.drawRoundRect(x0 + 10, py + 8, x1 - 10, y1 - 8, 8f, 8f, p); frame(c, p, x0 + 14, py + 12, x1 - 14, y1 - 12, 1.2f, bg or (0xFF shl 24)); fg = if (light(base) > 128) (if (light(bg) < 150) bg else 0x2A2D32) else 0xF6F2E8; bg = base }
+            "dots" -> { val y = floatArrayOf(py + 6, y1 - 6); var x = x0 + 8; while (x < x1 - 4) { for (z in y) { p.color = mixed(bg, 0xFFC04A, .5f); c.drawCircle(x, z, 5.5f, p); p.color = 0xFFFFF1C4.toInt(); c.drawCircle(x, z, 3.4f, p) }; x += 14 } }
+        }
+        // ---- the sign of the trade and the words
+        val ink = fg or (0xFF shl 24); val tight = st.trim in setOf("dots", "frame", "twin", "plate", "double"); var left = x0 + (if (tight) 18 else 12); val mid = if (st.make == "ribbon") py + 29.5f else if (st.trim == "under") py + 28.5f else py + 32
         shape(s.icon)?.let { icon ->
-            var tint = ink
-            if (look == 3) { p.color = fg; c.drawCircle(left + 24, py + 32, 25f, p); tint = bg }
-            if (look == 4) { p.color = fg; c.drawRect(x0, py, left + 50, py + 64, p); tint = bg }
-            val z = if (look == 3) 34f else 42f
-            p.color = tint
-            c.save(); c.translate(left + 24 - z / 2, py + 32 - z / 2); c.scale(z / 24f, z / 24f); c.drawPath(icon, p); c.restore()
-            left += 54
+            val badge = !tight && st.make !in setOf("neon", "tube", "led", "chalk", "ribbon", "split") && r(7, 3) == 0; var tint = ink; val z = if (badge) 32f else if (tight || st.make == "ribbon") 34f else 42f
+            if (badge) { p.color = ink; if (r(8, 2) == 0) c.drawCircle(left + 24, mid, 24f, p) else c.drawRoundRect(left + 1, mid - 22, left + 47, mid + 22, 6f, 6f, p); tint = bg or (0xFF shl 24) }; if (st.make == "split") tint = bg or (0xFF shl 24)
+            fun put(dx: Float, dy: Float, col: Int) { p.color = col; c.save(); c.translate(left + 24 - z / 2 + dx - (if (st.make == "split") 4 else 0), mid - z / 2 + dy); c.scale(z / 24f, z / 24f); c.drawPath(icon, p); c.restore() }
+            if (st.make == "neon" || st.make == "tube") for (q in listOf(-2f to 0f, 2f to 0f, 0f to -2f, 0f to 2f)) put(q.first, q.second, mixed(bg, neon2(s), .4f)); put(0f, 0f, if (st.make == "neon" || st.make == "tube") neon2(s) or (0xFF shl 24) else tint); left += if (st.make == "split") 60 else 54
         }
-        p.typeface = if (s.known || s.icon.isBlank()) faces[0] else faces[h / 10 % faces.size]
-        p.textAlign = Paint.Align.CENTER
-        p.letterSpacing = if (h / 50 % 3 == 0 && !s.known) .1f else .03f
-        val text = if (h / 150 % 3 == 0 && s.icon.isNotBlank() && !s.known) s.text.uppercase(java.util.Locale("tr")) else s.text
-        val room = x1 - 10 - left
-        p.textSize = if (look == 7 || look == 2 || look == 8) 38f else 44f
-        while (p.measureText(text) > room && p.textSize > 14f) p.textSize -= 1f
-        val mid = (left + x1 - 10) / 2
-        val base = py + (if (look == 2) 29f else 32f) - (p.ascent() + p.descent()) / 2
-        if (look == 8) { p.color = mixed(0x0D0E12, ink and 0xFFFFFF, .35f); for ((dx, dy) in listOf(-2f to 0f, 2f to 0f, 0f to -2f, 0f to 2f)) c.drawText(text, mid + dx, base + dy, p) }
-        else if (look == 9) { p.color = mixed(s.bg, 0, .45f); c.drawText(text, mid + 2, base + 2, p) }
-        p.color = ink
-        c.drawText(text, mid, base, p)
+        p.typeface = faces[st.face]; p.textAlign = Paint.Align.CENTER; p.letterSpacing = if ('w' in st.set) .16f else if (r(9, 3) == 0) .07f else .02f; p.textSkewX = if ('i' in st.set) -.18f else 0f
+        val text = if ('C' in st.set || 'w' in st.set) s.text.uppercase(java.util.Locale("tr")) else s.text; val right = x1 - (if (tight) 18 else 10); val room = right - left; p.textSize = if (tight || st.trim == "under" || st.trim == "rails" || st.make == "ribbon") 37f else 45f
+        while (p.measureText(text) > room && p.textSize > 13f) p.textSize -= 1f
+        val at = (left + right) / 2; val base = mid - (p.ascent() + p.descent()) / 2; fun say(dx: Float, dy: Float, col: Int) { p.color = col or (0xFF shl 24); c.drawText(text, at + dx, base + dy, p) }
+        when (st.make) {
+            "neon" -> { for (o in listOf(3f to .16f, 2f to .34f)) for (q in listOf(-1f to 0f, 1f to 0f, 0f to -1f, 0f to 1f)) say(q.first * o.first, q.second * o.first, mixed(bg, fg, o.second)); say(0f, 0f, mixed(fg, 0xFFFFFF, .35f)) }
+            "tube" -> { p.style = Paint.Style.STROKE; p.strokeJoin = Paint.Join.ROUND; p.strokeWidth = 7f; say(0f, 0f, mixed(bg, fg, .35f)); p.strokeWidth = 2.6f; say(0f, 0f, mixed(fg, 0xFFFFFF, .4f)); p.style = Paint.Style.FILL }
+            "letters", "bulbs" -> { say(3f, 3f, mixed(bg, 0, .5f)); say(1.5f, 1.5f, mixed(fg, 0, .4f)); say(0f, 0f, fg) }
+            "halo" -> { val g = if (light(bg) > 150) 0xFFB84A else mixed(bg, 0xFFFFFF, .7f); for (o in listOf(5f to .18f, 3f to .4f)) for (q in listOf(-1f to 0f, 1f to 0f, 0f to -1f, 0f to 1f)) say(q.first * o.first, q.second * o.first, mixed(bg, g, o.second)); say(0f, 0f, if (light(bg) > 150) 0x1E2024 else fg) }
+            "steel", "brass", "copper", "marble", "iron" -> { say(0f, 1.4f, mixed(bg, 0xFFFFFF, .55f)); say(0f, 0f, fg) }
+            "led" -> { say(0f, 0f, fg); p.strokeWidth = 1.1f; p.color = bg or (0xFF shl 24); var x = x0; while (x < x1) { c.drawLine(x, py, x, y1, p); x += 3.6f }; var y = py; while (y < y1) { c.drawLine(x0, y, x1, y, p); y += 3.6f } }
+            "grain" -> { say(0f, 1.2f, mixed(bg, 0xFFFFFF, .3f)); say(0f, 0f, mixed(bg, 0x120A04, .86f)) }
+            "leaf" -> { say(1.5f, 1.5f, 0x3A2A10); say(0f, 0f, fg) }
+            "light" -> say(0f, 0f, fg)
+            "mosaic" -> { say(1.5f, 1.5f, mixed(bg, 0, .55f)); say(0f, 0f, fg) }
+            else -> say(0f, 0f, fg)
+        }
+        p.textSkewX = 0f; p.letterSpacing = 0f; p.style = Paint.Style.FILL
     }
 
-    private fun neon(s: SSign) = intArrayOf(0xFF5AD8FF.toInt(), 0xFFFF5A8A.toInt(), 0xFFFFC85A.toInt(), 0xFF7AF09A.toInt(), 0xFFF4F4FF.toInt())[StreetShapes.mix(s.text.hashCode() and 0xffffff, 5) % 5]
+    private val TUBES = intArrayOf(0xFF5AD8FF.toInt(), 0xFFFF5A8A.toInt(), 0xFFFFC85A.toInt(), 0xFF7AF09A.toInt(), 0xFFF4F4FF.toInt())
+    private fun neon(s: SSign) = TUBES[StreetShapes.mix(s.text.hashCode() and 0xffffff, 5) % 5]
+    private fun neon2(s: SSign) = TUBES[(StreetShapes.mix(s.text.hashCode() and 0xffffff, 5) + 1 + StreetShapes.mix(s.text.hashCode() and 0xffffff, 6) % 4) % 5] and 0xFFFFFF
     private fun frame(c: Canvas, p: Paint, x0: Float, y0: Float, x1: Float, y1: Float, t: Float, col: Int) {
         p.color = col
         c.drawRect(x0, y0, x1, y0 + t, p); c.drawRect(x0, y1 - t, x1, y1, p); c.drawRect(x0, y0, x0 + t, y1, p); c.drawRect(x1 - t, y0, x1, y1, p)
