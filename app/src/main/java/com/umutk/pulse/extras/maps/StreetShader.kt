@@ -149,6 +149,25 @@ vec4 pave(vec2 g,float ty,float e){ vec2 q; vec2 i; vec2 f; vec2 sz;
 float spots(vec2 p,float h){ float dx=min(min(abs(p.x-11.5),abs(p.x-32.5)),1.0e3); float dy=(fract((p.y-5.0)/3.2+0.5)-0.5)*3.2; float R=0.20+0.42*h; float a=smoothstep(R,R*0.15,length(vec2(dx,dy)))*step(3.5,p.y)*step(p.y,48.0);
   float mx=min(abs(p.x-18.0),min(abs(p.x-22.0),abs(p.x-26.0))); float my=min(min(abs(p.y-5.0),abs(p.y-12.0)),min(abs(p.y-29.0),abs(p.y-46.0))); return a+smoothstep(R,R*0.15,length(vec2(mx,my))); }
 vec3 pal(float r){ return clamp(abs(fract(r+vec3(0.0,0.667,0.333))*6.0-3.0)-1.0,0.0,1.0)*0.62+0.24; }
+// what hangs on the wall of a room seen through its window: nothing, a mirror, a clock, or one to four framed pictures; no two rooms alike
+vec3 hang(vec2 a,vec2 id,vec3 wall){ float n=floor(h1(id+53.0)*10.0); if(n<1.0) return wall; vec2 p=a-vec2(1.0+0.95*h1(id+43.0),1.78+0.14*h1(id+57.0)); if(abs(p.x)>0.75||abs(p.y)>0.48) return wall;
+  float fr=h1(id+59.0); vec3 rim=fr<0.3?vec3(0.07):fr<0.55?vec3(0.34,0.21,0.11):fr<0.75?vec3(0.72,0.55,0.26):vec3(0.92); vec2 b=vec2(0.36,0.26); vec2 cell=vec2(0.0);
+  if(n<3.0){ float l=length(p); float R=n<2.0?0.30:0.17; if(l>R) return wall; if(l>R*0.88) return rim; if(n<2.0) return vec3(0.58,0.67,0.72)+0.22*smoothstep(0.02,0.0,abs(p.x-p.y*0.6)-0.04); return p.y>-0.01&&p.y<R*0.7&&abs(p.x)<0.012||p.x>-0.01&&p.x<R*0.5&&abs(p.y)<0.012?vec3(0.08):vec3(0.94); }
+  if(n<4.0){ cell.x=clamp(floor(p.x/0.45+0.5),-1.0,1.0); p.x-=cell.x*0.45; b=vec2(0.18,0.25); }
+  else if(n<5.0){ cell=step(vec2(0.0),p); p-=(cell-0.5)*vec2(0.50,0.44); b=vec2(0.22,0.18); }
+  else if(n<6.0) b=vec2(0.24,0.42);
+  else if(n<7.0){ cell.x=step(0.14,p.x); p.x-=mix(-0.20,0.42,cell.x); b=mix(vec2(0.29,0.36),vec2(0.20,0.17),cell.x); }
+  else if(n<8.0) b=vec2(0.62,0.25);
+  else b=vec2(0.22+0.22*h1(id+67.0),0.18+0.18*h1(id+69.0));
+  vec2 q=b-abs(p); float e=min(q.x,q.y); if(e<0.0) return wall; if(e<0.018+0.022*h1(id+73.0)) return rim; if(h1(id+79.0)<0.4&&e<0.075) return vec3(0.93,0.92,0.88);
+  vec2 s=id+cell*7.3; vec2 v=p/b; float k=floor(h1(s+61.0)*7.0); vec3 A=pal(h1(s+71.0)); vec3 B=pal(h1(s+83.0)); float o=h1(s+89.0);
+  if(k<1.0){ float hill=0.25*sin(v.x*2.6+o*6.0)-0.1; float low=0.16*sin(v.x*4.1+o*9.0)-0.5; return v.y<low?A*0.55:v.y<hill?mix(A,vec3(0.40,0.50,0.52),0.5):mix(vec3(0.90,0.80,0.64),vec3(0.46,0.66,0.84),v.y*0.6+0.4); }
+  if(k<2.0){ float sun=length(p-vec2((o-0.5)*b.x,b.y*0.18)); return v.y<-0.15?vec3(0.10,0.30,0.44)*(0.8+0.4*step(0.6,fract(v.y*7.0+v.x))):sun<b.y*0.26?vec3(1.0,0.82,0.42):mix(vec3(0.94,0.56,0.34),vec3(0.36,0.38,0.60),v.y); }
+  if(k<3.0){ float w=fract((v.x+v.y*(o*2.0-1.0))*(1.5+3.0*o)); return w<0.33?A:w<0.66?B:vec3(0.90,0.87,0.80); }
+  if(k<4.0){ float c1=length(v-vec2(o-0.5,0.2)); float c2=length(v+vec2(o*0.6,0.3)); return c1<0.42?A:c2<0.50?B:vec3(0.92,0.89,0.82); }
+  if(k<5.0){ float hd=length((v-vec2(0.0,0.22))*vec2(1.5,1.1)); return hd<0.42?(v.y>0.42?vec3(0.14,0.09,0.06):vec3(0.80,0.60,0.46)):v.y<-0.28-0.5*v.x*v.x?A*0.7:B*0.45; }
+  if(k<6.0){ vec2 f=v-vec2(0.0,0.25); float an=atan(f.y,f.x); float pt=0.34+0.14*cos(an*(5.0+floor(o*4.0))); float l=length(f); return l<0.12?vec3(0.94,0.74,0.24):l<pt?A:abs(v.x)<0.05&&v.y<0.0?vec3(0.22,0.42,0.20):vec3(0.90,0.90,0.84); }
+  vec2 g=floor((v+1.0)*vec2(1.5,1.0+floor(o*2.0))); float h=h1(s+g*3.7); vec2 fg=fract((v+1.0)*vec2(1.5,1.0+floor(o*2.0))); return min(fg.x,fg.y)<0.06?vec3(0.08):h<0.4?vec3(0.92,0.91,0.86):pal(h); }
 // a shop's wall, s in metres along and up, by the trade ty: 0 market, 1 bakery, 2 clothes, 3 books, 4 chemist, 5 electrics, 6 flowers, 7 food
 vec3 stock(vec2 s,float ty,float seed,vec3 wall){
   if(s.y<0.12) return wall*0.45;
@@ -244,16 +263,17 @@ void main(){
         float opn=texture2D(uGlow,(vP.xy+N.xy*1.5-uGlowAt.xy)*uGlowAt.z+0.5).a; sk=mix(vec3(0.60,0.55,0.49)*(1.0-0.88*uNight)*(0.75+0.5*h1(vec2(floor(rf.x*7.0),id.y))),sk,smoothstep(-0.02,0.10,rf.z-(1.0-clamp(opn*1.6-0.2,0.0,1.0))*0.9*exp(-max(0.0,vP.z-vG)*0.06))); float eve=smoothstep(1.7,2.3,uSunC.r/max(uSunC.b,0.05))*step(0.2,uSunC.r); if(eve>0.0){ vec3 mir=skyc(vec3(rf.xy+0.05*vec2(h1(id)-0.5,h1(id+4.0)-0.5),max(abs(rf.z),0.04))); sk=mix(sk,mir*(0.80+0.30*vn(vec2(rf.x*5.0+id.x,rf.z*8.0+id.y))),eve*smoothstep(0.3,4.5,vP.z-vG)*(0.55+0.45*opn)); } float fres=mix(0.12,0.66,eve*smoothstep(-1.0,6.0,vP.z-vG)*(0.75+0.5*h1(id+23.0)))+0.55*pow(1.0-into,3.0);
         // curtains, blinds or the room behind
         float cs=floor(h1(id+17.0)*5.0); vec3 rm=vec3(0.13,0.125,0.12)*(0.7+0.6*h1(id+31.0)); float cur=0.0; vec3 inr=vec3(0.6);
-        if(d<70.0){ vec3 rd=vec3(along,lookZ,into); vec3 o0=vec3(q.x*2.95,q.y*3.05,0.0); float tx=rd.x>0.0?(2.95-o0.x)/max(rd.x,0.0001):-o0.x/min(rd.x,-0.0001); float ty=rd.y>0.0?(2.85-o0.y)/max(rd.y,0.0001):(0.05-o0.y)/min(rd.y,-0.0001); float tz=2.4/rd.z; float t=max(0.0,min(tx,min(ty,tz))); vec3 at=o0+rd*t; float hr=h1(id+31.0);
+        if(win<2.5){ if(cs<2.0){ cur=max(step(m.x,0.24+0.12*r),step(0.76-0.12*r,m.x)); } else if(cs<3.0) cur=1.0; else if(cs<4.0) cur=step(1.0-0.55*r,m.y); }
+        if(d<70.0&&cur<0.5){ // nothing of the room is reckoned behind a drawn curtain
+          vec3 rd=vec3(along,lookZ,into); vec3 o0=vec3(q.x*2.95,q.y*3.05,0.0); float tx=rd.x>0.0?(2.95-o0.x)/max(rd.x,0.0001):-o0.x/min(rd.x,-0.0001); float ty=rd.y>0.0?(2.85-o0.y)/max(rd.y,0.0001):(0.05-o0.y)/min(rd.y,-0.0001); float tz=2.4/rd.z; float t=max(0.0,min(tx,min(ty,tz))); vec3 at=o0+rd*t; float hr=h1(id+31.0);
           vec3 wp=hr<0.25?vec3(0.86,0.76,0.58):hr<0.5?vec3(0.56,0.66,0.72):hr<0.75?vec3(0.80,0.58,0.48):vec3(0.84,0.84,0.78);
-          if(t==tz){ inr=wp*(0.93+0.07*step(0.5,fract(at.x*5.0))); float kd=h1(id+41.0); float px0=abs(at.x-0.7-1.4*h1(id+43.0)); if(px0<0.34&&abs(at.y-1.85)<0.25) inr=px0<0.29&&abs(at.y-1.85)<0.20?pal(kd)*(0.6+0.6*vn(at.xy*9.0)):vec3(0.25,0.16,0.09);
+          if(t==tz){ float kd=h1(id+41.0); inr=hang(at.xy,id,wp*(0.93+0.07*step(0.5,fract(at.x*5.0))));
             if(kd<0.4){ if(at.x>0.35&&at.x<2.3&&at.y<0.95) inr=pal(h1(id+47.0))*0.6*(at.y>0.55&&at.x>0.55&&at.x<2.1?0.8:1.1); }
             else if(kd<0.7){ if(at.x>1.7&&at.x<2.7&&at.y<2.05){ float row=floor(at.y/0.34); inr=fract(at.y/0.34)<0.1?vec3(0.24,0.15,0.08):pal(h1(vec2(floor(at.x*17.0),row)))*0.75; } }
             else { if(at.x>0.5&&at.x<2.1&&at.y<0.55) inr=vec3(0.30,0.19,0.11); if(at.x>0.75&&at.x<1.85&&at.y>0.62&&at.y<1.28) inr=vec3(0.03,0.04,0.05); } }
           else if(t==ty){ if(rd.y<0.0) inr=vec3(0.48,0.32,0.19)*(0.8+0.2*step(0.06,fract(at.x*6.0))); else { inr=vec3(0.90); if(length(vec2(at.x-1.47,at.z-1.2))<0.24) inr=vec3(1.6,1.45,1.1); } }
           else inr=wp*0.74;
           inr*=1.0-0.10*at.z; rm=inr*0.55; }
-        if(win<2.5){ if(cs<2.0){ cur=max(step(m.x,0.24+0.12*r),step(0.76-0.12*r,m.x)); } else if(cs<3.0) cur=1.0; else if(cs<4.0) cur=step(1.0-0.55*r,m.y); }
         vec3 cl=mix(vec3(0.93,0.91,0.86),mix(vec3(0.80,0.74,0.64),vec3(0.60,0.64,0.66),h1(id+2.0)),step(0.7,h1(id+9.0))); cl*=0.88+0.10*sin(m.x*46.0+3.0*sin(m.x*9.0))+0.04*sin(m.x*117.0); if(cs>=3.0) cl=vec3(0.86)*(0.85+0.15*step(0.3,fract(m.y*22.0)));
         rm=mix(rm,cl*(0.62*(1.0-uNight)+0.06),cur*0.9); if(win<2.5&&cs>=2.0&&cs<3.0) rm=mix(vec3(0.16),cl*0.66*(1.0-uNight)+0.05,0.75);
         vec3 warm=mix(vec3(1.0,0.78,0.46),vec3(1.0,0.92,0.76),h1(id+13.0)); rm=mix(rm,mix(inr*warm*1.25,cl*warm*0.75,cur*0.8),lit);
