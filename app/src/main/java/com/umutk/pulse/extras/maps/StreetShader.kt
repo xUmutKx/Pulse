@@ -173,8 +173,8 @@ void main(){
     else if(cr<7.5){ c*=0.78+0.22*a+0.20*vn(g*1.9); c=mix(c,vec3(0.30,0.36,0.10),0.25+w*0.4); }
     else if(cr<8.5){ float fu=sin(vT.x*9.0+0.8*vn(vec2(vT.x*0.7,vT.y*0.4))); c=so*(0.92+0.30*fu*(0.25+0.75*w)+0.35*(a-0.5)); c*=0.88+0.25*vn(g*7.0)*fine; N=normalize(N+vec3(vN.y,vN.x,0.0)*0.0); }
     else { float rw=abs(fract(vT.x/2.8)-0.5)*2.0; c=mix(turf(nz(g*0.0117),nz(rot(g)*0.083))*(0.9+0.3*a),so*1.25,smoothstep(0.55,0.72,rw)); } }
-  if(k==15.0&&vC.a<0.02){ vec2 q=vT.xy; float sd=abs(fract(q.x/3.0)-0.5)*3.0; float ln=q.y*1.0+sd*0.9; float f=abs(fract(ln*9.0)-0.5); float r=h1(vec2(floor(ln*9.0),floor(q.x/3.0))); if(d<60.0&&sd>0.08&&(f>0.36||sd>0.75+0.75*r)) discard; c*=0.55+0.34*r+0.18*sd; if(sd<0.04) c*=0.7; }
-  else if(k==15.0&&d<1.5&&uIn<0.5&&h1(gl_FragCoord.xy)>d-0.5) discard; // never a wall of leaves right before the eye
+  if(k==15.0&&uIn<0.5&&d<3.2&&h1(gl_FragCoord.xy)>(d-1.2)*0.5) discard; // never a wall of leaves right before the eye
+  if(k==15.0&&vC.a<0.02){ vec2 q=vT.xy*2.0; float sd=abs(fract(q.x/3.0)-0.5)*3.0; float ln=q.y*1.0+sd*0.9; float f=abs(fract(ln*9.0)-0.5); float r=h1(vec2(floor(ln*9.0),floor(q.x/3.0))); if(d<60.0&&sd>0.08&&(f>0.36||sd>0.75+0.75*r)) discard; c*=0.55+0.34*r+0.18*sd; if(sd<0.04) c*=0.7; }
   else if(k==15.0){ // small leaves in two layers, the upper one lit, the one behind it in its shade; the card's edge is ragged so no square shows
     vec2 mid=(fract(vT.xy/3.0)-0.5)*2.0; float rag=length(mid)+0.45*(vn(vT.xy*2.3+vC.a*9.0)-0.5); if(rag>1.0&&d<120.0) discard;
     vec4 l=leafAt(vT.xy*2.5,vC.a); float back=0.0; if(l.x>0.0){ l=leafAt(vT.xy*2.5+vec2(0.47,0.53),vC.a+3.0); back=1.0; if(l.x>0.0){ if(d<60.0) discard; back=1.4; } }
@@ -248,6 +248,7 @@ void main(){
   else if(k==124.0){ c*=texture2D(uScan,vT.xy).rgb*1.12; gloss=0.12; }
   else if(k==125.0){ vec4 t=texture2D(uShop,vT.xy,-0.7); if(t.a<0.5) discard; c*=t.rgb/t.a; glow=0.18; }
   else if(k==126.0){ c=texture2D(uShop,vT.xy,-0.9).rgb; glow=0.45; }
+  else if(k==120.0&&vC.a<0.5){ float fu=nz(vec2(vT.x*2.3,vT.y*0.9)).r*0.5+dt(vec2(vT.x*0.9,vT.y*0.5)).g*0.5; c*=0.72+0.55*fu; }
   else if(k==120.0){ float st=nz(vec2(vT.x*2.6,vT.y*0.35)).r*0.55+nz(vec2(vT.x*9.0,vT.y*0.8)).g*0.45; c*=0.55+1.05*st; float an=pow(max(0.0,1.0-abs(dot(N,normalize(uSun+V))-0.82)*3.2),2.0); c+=vec3(0.16,0.13,0.10)*an*st; gloss=0.10; }
   else if(k==121.0){ float bl=nz(vec2(vT.x*3.0,vT.y*4.0)).r; c*=vec3(1.0,0.965+0.05*bl,0.95+0.07*bl); c=mix(c,c*vec3(1.12,0.86,0.82),0.30*smoothstep(0.040,0.0,abs(vT.y-1.605))*step(1.5,vT.y)*step(vT.y,1.8)); float rim=pow(1.0-abs(dot(N,V)),2.0); c=mix(c,c*vec3(1.20,0.88,0.78),0.35*rim); gloss=0.10; }
   else if(k==123.0){ float gr=dt(vT.xy*vec2(1.7,2.3)).b; c*=0.80+0.36*gr; gloss=0.35; rfl=sky(reflect(-V,N)); rfa=0.03+0.12*pow(1.0-abs(dot(V,N)),3.0); }
