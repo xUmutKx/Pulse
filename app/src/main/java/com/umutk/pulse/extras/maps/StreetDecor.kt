@@ -37,7 +37,7 @@ internal object StreetDecor {
                 0 -> { face(0f, l, 0f, top, 0xE9E5DC, K.MARBLE); face(0f, l, top, top + .14f, 0xC9C3B6, K.MARBLE, .09f) }
                 1 -> { face(0f, l, 0f, top * .75f, 0x6E6A6C, K.ASHLAR); face(0f, l, top * .75f, top * .75f + .12f, 0x4C494C, K.FLAT, .09f) }
                 2 -> face(0f, l, 0f, top, 0xA9533A, K.BRICK)
-                3, 4 -> graffiti(::face, l, s)
+                3 -> { face(0f, l, 0f, top, intArrayOf(0xC9C2B4, 0xB9B6AE, 0xD8CDB8)[s / 9 % 3], K.PLASTER); face(0f, l, top, top + .1f, 0x9A948A, K.PLASTER, .09f); graffiti(m, { a, o -> floatArrayOf(px(a, o), py(a, o)) }, l, s) }
                 else -> {}
             }
             // posters pasted side by side
@@ -86,26 +86,14 @@ internal object StreetDecor {
         }
     }
 
-    private fun graffiti(face: (Float, Float, Float, Float, Int, Float, Float) -> Unit, l: Float, s: Int) {
-        // blocks of letters leaning into each other, each with its dark edge
-        var a = .3f; var k = 0
-        val base = .45f + s % 40 / 100f
-        while (a < l - .9f && k < 7) {
-            val h = StreetShapes.mix(s, k + 11)
-            val w = .35f + h % 30 / 100f
-            val high = .6f + h / 7 % 60 / 100f
-            val c = PAINTS[h % PAINTS.size]
-            face(a - .05f, a + w + .05f, base - .05f, base + high + .05f, 0x16161A, K.FLAT, .06f)
-            face(a, a + w, base, base + high, c, K.FLAT, .07f)
-            face(a + w * .3f, a + w * .72f, base + high * .32f, base + high * .6f, if (h % 2 == 0) 0x16161A else 0xFFFFFF, K.FLAT, .08f)
-            a += w + .02f; k++
-        }
-        // a few splashes over it
-        for (q in 0 until 5) {
-            val h = StreetShapes.mix(s, q + 71)
-            val x = .2f + (h % 1000) / 1000f * (l - .7f)
-            val z = .3f + h / 1000 % 160 / 100f
-            face(x, x + .12f + h % 3 * .08f, z, z + .08f, PAINTS[h / 3 % PAINTS.size], K.FLAT, .09f)
+    /** One or two names sprayed side by side on a bare wall. */
+    private fun graffiti(m: SMesh, wall: (Float, Float) -> FloatArray, l: Float, s: Int) {
+        var a = .35f; var k = 0
+        while (a < l - 1.4f && k < 3) {
+            val h = StreetShapes.mix(s, k + 11); val w = min(l - .3f - a, 1.5f + h % 5 * .5f); val z = .35f + h / 9 % 40 / 100f; val t = .85f + h / 5 % 40 / 100f
+            val p = wall(a, .06f); val q = wall(a + w, .06f); val u = (h % 60) * 4f
+            m.wall(p[0], p[1], q[0], q[1], z, z + t, PAINTS[h % PAINTS.size], K.SPRAY, u, u + w / t * 1.25f, 0f, 1f)
+            a += w + .3f + h % 7 * .4f; k++
         }
     }
 

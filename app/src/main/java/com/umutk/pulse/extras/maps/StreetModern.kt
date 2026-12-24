@@ -1,0 +1,115 @@
+package com.umutk.pulse.extras.maps
+
+import kotlin.math.max
+import kotlin.math.min
+import kotlin.math.sqrt
+
+/**
+ * The houses built since the eighties: apartment blocks, gated estates, towers and offices as they stand in Ataşehir, Tekirdağ, Adana or Çorlu.
+ * Each design is a way of building, not a colour: how the balconies run, what divides the front, what stands on the roof.
+ */
+internal object StreetModern {
+    /**
+     * [balcony]: 0 none, 1 running along the whole floor, 2 stacks in a frame, 3 at both ends, 4 deep ones with side walls and awnings, 5 to one side and the other by turns, 6 round ones.
+     * [pattern]: 0 none, 1 upright bands of colour, 2 a band at every floor, 3 a grid, 4 thin fins, 5 one great frame, 6 half of the front in another colour, 7 louvres beside the windows.
+     * [top]: 0 a parapet, 1 a set-back floor under a slab, 2 a crown of frames, 3 a tiled roof, 4 a pergola, 5 a lift house with the name's bar of light.
+     */
+    class Design(val name: String, val walls: IntArray, val accent: Int, val window: Int, val skin: Int, val panel: Int, val rail: Float, val balcony: Int, val pattern: Int, val top: Int, val cell: Float)
+    private const val SOURCE = """low|Tekirdağ cream|F0E6CF,E9DDC2,F2EAD8|B4654A|1|0|0|b|2|2|3|2.9
+low|Tekirdağ striped|F1EEE6,E6E9E8,F3E9D8|6E8FA6|0|0|0|g|3|1|3|2.9
+low|Değirmenaltı student block|F2EFE8,E3DDD0|C8703C|1|0|1|g|1|6|3|3.0
+low|Çorlu apricot|E9C39C,E2B78B|F4EFE4|1|0|0|b|5|2|3|2.9
+low|Süleymanpaşa sea front|F4F3EF,E8EDEF|4C7F99|2|0|0|g|1|0|4|2.8
+low|Thrace green|CBD5B9,C0CCAE|8A6A4C|0|0|2|p|3|5|3|2.9
+low|Adana beige|E4D3B4,DCC9A6|A3835A|0|0|0|p|4|2|0|3.0
+low|Adana white|EFEBE1,E8E2D4|7B8A5E|0|0|0|b|4|0|4|3.0
+low|Çukurova brick|D9C4A3,E6D9C2|9C4F3A|1|1|0|p|1|6|0|3.0
+low|Seyhan blue|DDE4E6,D0DBE0|3F6F8E|1|0|0|g|5|1|0|2.9
+low|Eighties tile|D8D4C8,C9CCC4|8E8B80|0|2|0|p|2|2|0|2.8
+low|Contractor grey|DADBD9,CFD1D0|4B5157|1|0|1|g|2|3|1|3.0
+low|Renewal block|EDEBE6,E2DFD8|6B4A35|2|0|2|g|5|5|1|2.7
+low|Renewal graphite|5D6266,6A6E70|D9A15A|2|0|2|g|2|3|1|2.7
+low|White terrace|F6F5F2,F1EFEA|A57C55|2|0|2|g|1|0|4|2.6
+low|Clinker block|F0EDE6,E6E0D6|7E4434|1|1|0|b|3|6|1|2.9
+low|Timber screens|E9E6DF,DAD6CC|8E6844|2|0|2|g|2|7|4|2.8
+low|Corner bows|EFE4D2,E7D8C6|B77B5B|1|0|0|b|6|2|3|2.9
+mid|Estate white|F1F0EC,E8E8E4|5F7F8C|1|0|1|g|2|1|5|3.0
+mid|Estate sand|E9DCC3,DFCFB2|8C5B3E|1|0|3|g|5|6|2|3.0
+mid|Estate terracotta|EFE9DF,E8E1D5|B8573C|1|0|3|p|2|1|2|3.0
+mid|Estate green|E8ECE2,DDE4D6|6F9A5B|1|0|0|g|3|6|5|3.0
+mid|Public housing|EDE3CE,E4E0D4,E9D5C0|C98A5E|0|0|0|p|2|2|0|3.0
+mid|Public housing blue|E6EAEC,DDE3E6|5D87A8|0|0|0|p|3|1|0|3.0
+mid|Ribbon balconies|F4F3F0,ECEBE7|2F3438|2|0|1|g|1|2|1|2.8
+mid|Dark frame|C9CBCB,BDC0C1|2C3034|2|0|1|g|2|5|2|2.8
+high|Glass tower|8FA3AD,7F96A3|E9ECEC|3|0|0|n|0|4|2|3.0
+high|Blue tower|7CA0B8,6F94AE|DDE6EA|3|0|0|n|0|2|5|3.0
+high|Bronze tower|9A8A74,8D7C66|3A332B|3|0|0|n|0|4|2|3.0
+high|White residence|F2F2EF,E9EAE8|4F6673|2|0|1|g|1|5|2|2.8
+high|Residence of boxes|E7E7E4,DADBD8|3E464C|2|0|1|g|5|3|5|2.9
+high|Finance grid|DADDDD,C9CDCF|515A60|3|0|1|n|0|3|2|3.0
+high|Copper corners|EDEAE4,E2DED6|A8643A|2|0|3|g|3|5|1|2.9
+high|Slate residence|5B646B,667078|C9CED0|2|0|1|g|2|4|2|2.8"""
+    private val SETS: Map<String, List<Design>> by lazy { SOURCE.lines().groupBy({ it.substringBefore('|') }) { l -> val p = l.split('|'); val n = { i: Int -> p[i].toInt() }
+        Design(p[1], p[2].split(',').map { it.toInt(16) }.toIntArray(), p[3].toInt(16), n(4), n(5), n(6), when (p[7]) { "g" -> K.GLASS; "b" -> K.RAIL; "p" -> K.PLASTER; else -> 0f }, n(8), n(9), n(10), p[11].toFloat()) } }
+
+    /** Which one a house is; the blocks of an estate, being as high as each other, are alike. [south]: the hot plain of Çukurova; [west]: Thrace. */
+    fun pick(b: SBuilding, x: Float, y: Float, south: Boolean, west: Boolean): Design {
+        val l = SETS.getValue(if (b.height > 45f || b.kind == "office" && b.height > 24f) "high" else if (b.height > 21f) "mid" else "low")
+        val estate = b.height > 24f; val q = if (estate) StreetShapes.mix(kotlin.math.floor(x / 160f).toInt() * 5 + b.levels / 3, kotlin.math.floor(y / 160f).toInt()) else StreetShapes.mix(b.seed, 41)
+        if (b.height <= 21f && q % 3 != 0) { if (south) return l[6 + q / 3 % 4]; if (west) return l[q / 3 % 6] }
+        return l[q / 7 % l.size] }
+    fun color(d: Design, s: Int) = d.walls[s % d.walls.size]
+    fun style(d: Design) = d.window or (d.panel shl 4) or (d.skin shl 6)
+    private fun dark(c: Int, f: Float) = StreetWorld.shade(c, f)
+
+    /** What is laid on a wall of length [l] between the ground floor [gf] and the top [h], [fl] floors of [fh]; [px], [py] lead along the wall and out of it. [room]: how far something may lean out. */
+    fun raise(d: Design, m: SMesh, x: SMesh, s: Int, l: Float, gf: Float, h: Float, fl: Int, fh: Float, cells: Int, px: (Float, Float) -> Float, py: (Float, Float) -> Float, room: Float, face: Boolean, fine: Boolean) {
+        val ux = (px(l, 0f) - px(0f, 0f)) / l; val uy = (py(l, 0f) - py(0f, 0f)) / l; val cw = l / cells
+        fun slab(o: SMesh, a: Float, e: Float, o0: Float, o1: Float, z0: Float, z1: Float, c: Int, k: Float = K.PLASTER) { if (e - a > .02f && z1 > z0) o.block(px((a + e) / 2, (o0 + o1) / 2), py((a + e) / 2, (o0 + o1) / 2), ux, uy, e - a, o1 - o0, z0, z1, c, k) }
+        fun side(a: Float, o1: Float, z0: Float, z1: Float, c: Int, k: Float) = x.wall(px(a, 0f), py(a, 0f), px(a, o1), py(a, o1), z0, z1, c, k, 0f, o1, 0f, 1f)
+        val wall = color(d, s); val acc = d.accent
+        // what divides the front: big things, seen from afar as well
+        when (d.pattern) {
+            1 -> for (q in 0..cells) if ((q + s) % 3 == 0) slab(m, max(0f, q * cw - .42f), min(l, q * cw + .42f), .0f, .07f, gf, h + .3f, acc)
+            2 -> for (f in 0..fl) slab(m, 0f, l, 0f, if (d.balcony == 1) .1f else .16f, gf + f * fh - .16f, min(h + .1f, gf + f * fh + .22f), acc)
+            3 -> { for (q in 0..cells) if (q % 2 == 0 || q == cells) slab(m, max(0f, q * cw - .16f), min(l, q * cw + .16f), 0f, .3f, gf - .1f, h + .2f, if (d.rail == 0f) wall else acc); for (f in 0..fl) if (f % 2 == 0 || f == fl) slab(m, 0f, l, 0f, .3f, gf + f * fh - .14f, gf + f * fh + .16f, if (d.rail == 0f) wall else acc) }
+            4 -> for (q in 0..cells * 2) slab(m, max(0f, q * cw / 2 - .05f), min(l, q * cw / 2 + .05f), 0f, .34f, gf, h + .8f, acc, K.PANEL)
+            5 -> if (l > 6f) { val a = l * (if (s % 2 == 0) .06f else .3f); val e = l * (if (s % 2 == 0) .7f else .94f); val z1 = min(h - .3f, gf + fh * max(2, fl - 1)); for (g in floatArrayOf(a, e)) slab(m, g - .2f, g + .2f, 0f, .55f, gf, z1, acc); slab(m, a - .2f, e + .2f, 0f, .55f, z1, z1 + .4f, acc); slab(m, a - .2f, e + .2f, 0f, .55f, gf - .1f, gf + .22f, acc) }
+            6 -> slab(m, if (s % 2 == 0) 0f else l * .58f, if (s % 2 == 0) l * .42f else l, 0f, .035f, gf, gf + .01f, acc)
+            7 -> if (fine) for (f in 0 until fl) for (q in 0 until cells) { val a = (q + (if ((q + f + s) % 3 == 0) .02f else .72f)) * cw; val z = gf + f * fh; for (i in 0 until 7) slab(x, a, a + cw * .26f, .02f, .09f, z + .5f + i * .28f, z + .68f + i * .28f, acc) } }
+        if (!face || room < 1.1f || d.balcony == 0 || l < 4.5f) return
+        val dp = min(room - .2f, if (d.balcony == 4) 1.7f else if (d.balcony == 1) 1.25f else 1.35f)
+        /** One balcony from [a] to [e] on floor [f]. */
+        fun one(a: Float, e: Float, f: Int, sides: Boolean) { val z = gf + f * fh; if (z + fh > h + .4f) return; val r = StreetShapes.mix(s, f * 31 + (a * 4).toInt())
+            slab(m, a, e, 0f, dp, z - .12f, z + .1f, if (d.pattern == 2) acc else 0xE8E6E1); val c = when (d.rail) { K.GLASS -> 0x6B8B96; K.RAIL -> 0x2B2F33; else -> if (d.pattern == 6 || d.pattern == 1) acc else dark(wall, .97f) }
+            // closed in with glass by those who live there, now and then
+            if (r % 9 == 0 && e - a < 5f) { x.wall(px(a, dp - .04f), py(a, dp - .04f), px(e, dp - .04f), py(e, dp - .04f), z + .1f, z + fh - .12f, 0x3A4A52, K.GLASS); side(a, dp - .04f, z + .1f, z + fh - .12f, 0x3A4A52, K.GLASS); side(e, dp - .04f, z + .1f, z + fh - .12f, 0x3A4A52, K.GLASS); return }
+            x.wall(px(a, dp - .04f), py(a, dp - .04f), px(e, dp - .04f), py(e, dp - .04f), z + .1f, z + 1.05f, c, d.rail, 0f, e - a, 0f, 1f); if (!sides) { side(a, dp - .04f, z + .1f, z + 1.05f, c, d.rail); side(e, dp - .04f, z + .1f, z + 1.05f, c, d.rail) }
+            slab(x, a, e, dp - .08f, dp, z + 1.04f, z + 1.1f, if (d.rail == K.PLASTER) 0xD6D3CB else 0x8A9095, K.PANEL); if (!fine) return
+            when (r / 9 % 8) {
+                0, 1 -> { var g = a + .3f; var i = 0; while (g + .4f < e && i < 6) { x.wall(px(g, dp + .02f), py(g, dp + .02f), px(g + .36f, dp + .02f), py(g + .36f, dp + .02f), z + .5f, z + 1.02f, intArrayOf(0xEDE9E0, 0x4F7AC9, 0xC94F4F, 0xE6C35A, 0x6FA38A, 0x2E3440)[(r + i) % 6], K.FLAT); g += .46f; i++ } }
+                2 -> StreetShapes.bush(x, px(a + .32f, dp - .3f), py(a + .32f, dp - .3f), z + .32f, .24f, r); 3 -> { slab(x, e - 1f, e - .5f, .4f, .9f, z + .55f, z + .6f, 0xF2F2EE); slab(x, e - .8f, e - .7f, .6f, .7f, z + .1f, z + .55f, 0xF2F2EE) }
+                4 -> slab(x, a + .1f, a + .95f, .06f, .4f, z + 1.7f, z + 2.25f, 0xECECE8, K.PANEL)
+                5, 6 -> if (d.balcony == 4 || d.balcony == 2) { val aw = intArrayOf(0xC0563C, 0x3F7A5C, 0xD9A441, 0x3D6A94)[s % 4]; x.quad(px(a, .06f), py(a, .06f), z + fh - .3f, px(e, .06f), py(e, .06f), z + fh - .3f, px(e, dp + .25f), py(e, dp + .25f), z + fh - .95f, px(a, dp + .25f), py(a, dp + .25f), z + fh - .95f, aw); x.quad(px(e, .06f), py(e, .06f), z + fh - .32f, px(a, .06f), py(a, .06f), z + fh - .32f, px(a, dp + .25f), py(a, dp + .25f), z + fh - .97f, px(e, dp + .25f), py(e, dp + .25f), z + fh - .97f, dark(aw, .7f)) } } }
+        when (d.balcony) {
+            1 -> for (f in 0 until fl) { val n = max(1, (l / (cw * 2)).toInt()); for (q in 0 until n) one(.08f + (l - .16f) * q / n, .08f + (l - .16f) * (q + 1) / n, f, q in 1 until n - 1); if (fine) for (q in 1 until cells) if (q % 2 == 0) slab(x, q * cw - .05f, q * cw + .05f, 0f, dp - .06f, gf + f * fh + .1f, gf + (f + 1) * fh - .12f, 0xDCDAD4) }
+            2, 4 -> { val per = if (cells < 3) 2 else 3; for (q in 0 until cells) if (q % per == (s + 1) % per || cells == 1) { val a = q * cw + .08f; val e = (q + 1) * cw - .08f; for (f in 0 until fl) one(a, e, f, true); for (g in floatArrayOf(a, e)) slab(m, g - .09f, g + .09f, 0f, dp, gf - .1f, min(h, gf + fl * fh), if (d.balcony == 4) wall else acc) } }
+            3 -> for (f in 0 until fl) { val w = min(cw * 1.1f, l * .4f); one(.05f, w, f, false); if (l > 8f) one(l - w, l - .05f, f, false) }
+            5 -> for (f in 0 until fl) { val w = l * .46f; if ((f + s) % 2 == 0) one(.1f, w, f, false) else one(l - w, l - .1f, f, false) }
+            6 -> { val q = min(l * .3f, 2.1f); for (f in 0 until fl) for (a in if (l > 9f) floatArrayOf(l * .25f, l * .75f) else floatArrayOf(l / 2)) { val z = gf + f * fh; if (z + fh > h + .4f) continue; val n = 8; for (i in 0 until n) { val t0 = Math.PI.toFloat() * i / n; val t1 = Math.PI.toFloat() * (i + 1) / n; val a0 = a - kotlin.math.cos(t0) * q; val a1 = a - kotlin.math.cos(t1) * q; val o0 = kotlin.math.sin(t0) * dp; val o1 = kotlin.math.sin(t1) * dp
+                m.wall(px(a0, o0), py(a0, o0), px(a1, o1), py(a1, o1), z - .12f, z + .1f, acc, K.PLASTER); x.wall(px(a0, o0), py(a0, o0), px(a1, o1), py(a1, o1), z + .1f, z + 1.05f, 0x2B2F33, K.RAIL, i * .6f, i * .6f + .6f, 0f, 1f)
+                m.quad(px(a, 0f), py(a, 0f), z + .1f, px(a1, o1), py(a1, o1), z + .1f, px(a0, o0), py(a0, o0), z + .1f, px(a, 0f), py(a, 0f), z + .1f, 0xD8D6D0, K.PLASTER); m.quad(px(a, 0f), py(a, 0f), z - .12f, px(a0, o0), py(a0, o0), z - .12f, px(a1, o1), py(a1, o1), z - .12f, px(a, 0f), py(a, 0f), z - .12f, 0xBDBAB2, K.PLASTER) } } } } }
+
+    /** What stands on the roof, in the middle of the box [q] round the house (its middle, direction, length, width). */
+    fun top(d: Design, b: SBuilding, q: FloatArray, m: SMesh, near: Boolean) { val h = b.height; val c = color(d, b.seed); val rr = sqrt(b.area)
+        fun has(u: Float, v: Float) = floatArrayOf(-1f, 1f).all { i -> floatArrayOf(-1f, 1f).all { j -> b.has(q[0] + q[2] * u * i - q[3] * v * j, q[1] + q[3] * u * i + q[2] * v * j) } }
+        var u = q[4] / 2 - 1.6f; var v = q[5] / 2 - 1.6f; var n = 0; while (!has(u, v) && n++ < 7) { u *= .85f; v *= .85f }; if (n > 7 || u < 1.4f || v < 1.4f || rr < 8f) return
+        fun at(a: Float, o: Float, f: (Float, Float) -> Unit) = f(q[0] + q[2] * a - q[3] * o, q[1] + q[3] * a + q[2] * o)
+        when (d.top) {
+            1 -> { at(0f, 0f) { x, y -> m.style = 3; for (i in 0 until 4) { val sx = if (i % 2 == 0) u else v; val sy = if (i % 2 == 0) v else u; val e = if (i < 2) 1f else -1f; val dx = if (i % 2 == 0) q[2] * e else -q[3] * e; val dy = if (i % 2 == 0) q[3] * e else q[2] * e
+                val ox = x + dy * sy; val oy = y - dx * sy; m.wall(ox - dx * sx, oy - dy * sx, ox + dx * sx, oy + dy * sx, h, h + 2.8f, dark(c, .9f), K.FACADE, 24f, 24f + max(1f, sx / 1.5f), 1f, 2f) }; m.style = 255; m.block(x, y, q[2], q[3], u * 2 + 1.5f, v * 2 + 1.5f, h + 2.8f, h + 3.05f, d.accent, K.PLASTER) } }
+            2 -> { val z = min(5f, 2.2f + h * .03f); for (e in floatArrayOf(-1f, 1f)) { for (i in -2..2) at(u * i / 2f, v * e) { x, y -> m.block(x, y, q[2], q[3], .3f, .3f, h, h + z, d.accent, K.PANEL) }; at(0f, v * e) { x, y -> m.block(x, y, q[2], q[3], u * 2 + .3f, .34f, h + z, h + z + .4f, d.accent, K.PANEL) }; at(u * e, 0f) { x, y -> m.block(x, y, q[2], q[3], .34f, v * 2, h + z, h + z + .4f, d.accent, K.PANEL) } }; at(0f, 0f) { x, y -> m.block(x, y, q[2], q[3], u, v, h, h + z * .8f, dark(c, .85f), K.PLASTER) } }
+            4 -> { for (i in 0 until 7) at(-u * .8f + u * 1.6f * i / 6f, 0f) { x, y -> m.block(x, y, q[2], q[3], .12f, v * 1.5f, h + 2.5f, h + 2.66f, 0x8A6446, K.WOOD) }; for (e in floatArrayOf(-1f, 1f)) for (g in floatArrayOf(-1f, 1f)) at(u * .8f * e, v * .7f * g) { x, y -> m.block(x, y, q[2], q[3], .16f, .16f, h, h + 2.5f, 0x8A6446, K.WOOD) }
+                if (near) for (i in 0 until 4) at(u * (.75f - i * .5f), v * .85f) { x, y -> m.block(x, y, q[2], q[3], .9f, .4f, h, h + .45f, 0xD8D5CD, K.PLASTER); StreetShapes.bush(m, x, y, h + .4f, .35f, b.seed + i) } }
+            5 -> at(0f, 0f) { x, y -> m.block(x, y, q[2], q[3], min(6f, u), min(4.5f, v), h, h + 3.4f, d.accent, K.PLASTER); m.block(x, y, q[2], q[3], min(6f, u) + .1f, min(4.5f, v) + .1f, h + 2.7f, h + 2.95f, 0xFFE2A8, K.GLOW) } } }
+}

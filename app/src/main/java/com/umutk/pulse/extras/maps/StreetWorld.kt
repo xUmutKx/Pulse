@@ -41,6 +41,7 @@ internal class SBuilding(val p: FloatArray, val kind: String, val name: String, 
     /** A shopping centre's boards: number among the signs, what is sold, how much of its cell the text takes. */ var boards: List<FloatArray> = emptyList()
     /** A house of an old quarter: timber or painted plaster, tiles on top, a room that leans out over the street. */ var old = false
     /** Its front among those of StreetFronts, or none; and which of its walls look at a street, a bit each. */ var front = -1; var faces = 0L
+    /** How it is built if it is a newer one, see StreetModern. */ var modern: StreetModern.Design? = null
     var x0 = 1e9f; var y0 = 1e9f; var x1 = -1e9f; var y1 = -1e9f; var mx = 0f; var my = 0f; val area: Float
     init { var s = 0f; val n = p.size / 2; for (i in 0 until n) { val j = (i + 1) % n; val x = p[i * 2]; val y = p[i * 2 + 1]; s += x * p[j * 2 + 1] - p[j * 2] * y; x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); mx += x / n; my += y / n }; area = abs(s) / 2 }
     fun has(x: Float, y: Float): Boolean { if (x < x0 || x > x1 || y < y0 || y > y1) return false; var r = false; val n = p.size / 2; var j = n - 1
@@ -391,7 +392,8 @@ internal object StreetWorld {
             val hgt = (fromHeight ?: (lv.coerceAtLeast(1) * 3.05f + .5f + (if (kind == "mall") lv * 1.2f else 0f))).coerceIn(2.6f, 200f)
             return SBuilding(p, if (roofOnly) "roof" else if (t.s("building") == "greenhouse") "glass" else kind, name, hgt, lv.coerceIn(1, 50), s, t.t).also { it.old = old
                 val crowd = quarters[quarter(probe.mx, probe.my)]; val dense = turkish && crowd != null && crowd[0] >= 5f && crowd[2] < crowd[0] * 380f
-                if (!old && !roofOnly && (kind == "home" || kind == "hotel" || kind == "shop" || kind == "restaurant" || kind == "cafe") && probe.area in 32f..1600f && hgt in 5.4f..25f && t.s("building") !in LOW && (tall > 0 && s / 13 % 10 < 9 || tall == 0 && dense && s / 13 % 10 < 4)) it.front = StreetFronts.pick(probe.mx, probe.my, s) } }
+                if (!old && !roofOnly && (kind == "home" || kind == "hotel" || kind == "shop" || kind == "restaurant" || kind == "cafe") && probe.area in 32f..1600f && hgt in 5.4f..25f && t.s("building") !in LOW && (tall > 0 && s / 13 % 10 < 9 || tall == 0 && dense && s / 13 % 10 < 4)) it.front = StreetFronts.pick(probe.mx, probe.my, s)
+                if (it.front < 0 && !old && !roofOnly && kind in FLATS && hgt > 5.4f && probe.area > 60f && t.s("building") !in LOW) { val la = lat0 + probe.my / 110540.0; val lo = lon0 + probe.mx / mkx; it.modern = StreetModern.pick(it, (lo * 84000).rem(1e5).toFloat(), (la * 110540).rem(1e5).toFloat(), la in 36.0..37.7 && lo in 31.5..36.6, la > 40.3 && lo < 28.4) } } }
         val outer = ArrayList<SBuilding>(); val buildings = ArrayList<SBuilding>(); for (t in things) if (home(t) && close(t.p[0], t.p[1], seen)) { val p = ring(t.p, true) ?: continue; val b = house(t, p); if (hypot(b.mx - cx, b.my - cy) < near + 30f) buildings += b else outer += b }
         for ((m, mx, my) in marks) if (hypot(mx - cx, my - cy) < near + m.reach) { for (q in m.gone) { val p = FloatArray(8); for (i in 0..3) { val x = q[0] + (if (i == 1 || i == 2) q[2] else -q[2]); val y = q[1] + (if (i > 1) q[3] else -q[3]); p[i * 2] = mx + m.ex(x, y); p[i * 2 + 1] = my + m.ey(x, y) }; full.fill(p, 1); soil.fill(p, G.NONE) }
             for (q in m.solid) if (q.size == 5) walls.add(mx + m.ex(q[0], q[1]), my + m.ey(q[0], q[1]), mx + m.ex(q[2], q[3]), my + m.ey(q[2], q[3])) else walls.block(mx + m.ex(q[0], q[1]), my + m.ey(q[0], q[1]), m.ex(1f, 0f), m.ey(1f, 0f), q[2] * 2, q[3] * 2) }
@@ -691,7 +693,7 @@ internal object StreetWorld {
 
     /** What a house wears on top: 0 flat, 1 sloping on every side, 2 a ridge between two gables. The map's own word comes first; else a quarter mostly keeps to one sort and some houses do as they like. */
     private fun roofSort(b: SBuilding): Int { if (b.kind == "mall" || b.kind == "mosque" || b.kind == "church" || b.area > 900 || b.area < 24 || b.height > 34) return 0; val l = longest(b); val box = b.area / (l[4] * l[5]).coerceAtLeast(1f) > .84f; val ok = box || b.p.size <= 24 && b.has(b.mx, b.my); if (!ok) return 0
-        if (b.front >= 0 && StreetFronts.flat(b)) return 0; when (b.tags["roof:shape"]) { "flat" -> return 0; "gabled", "gambrel", "saltbox" -> return if (box) 2 else 1; "hipped", "half-hipped", "pyramidal", "mansard" -> return 1 }
+        if (b.front >= 0 && StreetFronts.flat(b)) return 0; b.modern?.let { if (b.tags["roof:shape"] == null || it.top == 1 || it.top == 2) return if (it.top == 3) (if (box && b.seed % 4 == 0) 2 else 1) else 0 }; when (b.tags["roof:shape"]) { "flat" -> return 0; "gabled", "gambrel", "saltbox" -> return if (box) 2 else 1; "hipped", "half-hipped", "pyramidal", "mansard" -> return 1 }
         val two = if (box && b.seed / 3 % 5 > 2) 2 else 1; if (b.old) return if (b.seed / 29 % 9 == 0) 0 else two
         val quarter = mix(floor(b.mx / 90f).toInt() + zone, floor(b.my / 90f).toInt() - zone); val flat = if (b.levels > 5) 85 else intArrayOf(72, 48, 34, 60)[quarter % 4]; return if (b.seed / 7 % 100 < flat) 0 else two }
     private val COVER = intArrayOf(0x97604B, 0x8A5344, 0xA06C54, 0x7E584A, 0x8F6A58)
@@ -720,6 +722,7 @@ internal object StreetWorld {
         for (l in lights) g.add(l[0], l[1], l[2], if (mix((l[0] * 3).toInt(), 5) % 7 == 0) 0xFFF0DA else 0xFFC98A, l[3])
         for (d in doors) { val shop = d.kind != "home"; g.add(d.x + d.nx * 1.6f, d.y + d.ny * 1.6f, if (shop) 9f else 4.5f, if (shop) intArrayOf(0xFFF1DC, 0xFFE3BC, 0xEFF4FF)[d.seed % 3] else 0xFFD9A0, if (shop) .8f else .4f) }
         return g.bytes() }
+    private val FLATS = setOf("home", "hotel", "shop", "restaurant", "cafe", "market", "pharmacy", "office")
     private var zone = 0; const val SIGNS = 128; private val LOW = setOf("shed", "garage", "garages", "barn", "stable", "greenhouse", "industrial", "warehouse", "service", "hut", "kiosk", "house", "detached", "bungalow", "farm", "cabin")
     /** The box round a house along its longest wall: middle, direction, length, width. */
     private fun longest(b: SBuilding): FloatArray { var ux = 1f; var uy = 0f; var best = 0f; val n = b.p.size / 2; for (i in 0 until n) { val j = (i + 1) % n; val dx = b.p[j * 2] - b.p[i * 2]; val dy = b.p[j * 2 + 1] - b.p[i * 2 + 1]; val l = hypot(dx, dy); if (l > best) { best = l; ux = dx / l; uy = dy / l } }
@@ -732,11 +735,11 @@ internal object StreetWorld {
     private val TIMBER = intArrayOf(0x86644E, 0x705544, 0xA88A6A, 0xC4B494, 0xA3AE9F, 0xAEB8BE, 0x8A4A3E, 0xD5CBB8, 0x857D72, 0x665044, 0xE2DCD0)
     private val WASH = intArrayOf(0xC79486, 0xD8C08A, 0xA3B5C0, 0xAE7060, 0xDDD0B2, 0xAEB8A0, 0xCFB0AC, 0xE6E0D4, 0x8C9FAA, 0xC2A488)
     private fun sortOf(s: Int) = s / 31 % 5
-    private fun body(b: SBuilding) = if (b.front >= 0) StreetFronts.color(b) else if (!b.old) body(b.seed, b.kind) else if (sortOf(b.seed) < 2) TIMBER[b.seed % TIMBER.size] else if (sortOf(b.seed) < 4) WASH[b.seed % WASH.size] else 0xE2DAD0
-    private fun style(b: SBuilding, balconies: Boolean) = if (b.front >= 0) StreetFronts.style(b) else if (!b.old) style(b.seed, b.kind, balconies) else 2 or ((if (sortOf(b.seed) < 2) 3 else if (sortOf(b.seed) < 4) 0 else 1) shl 6)
+    private fun body(b: SBuilding) = if (b.front >= 0) StreetFronts.color(b) else if (b.modern != null) StreetModern.color(b.modern!!, b.seed) else if (!b.old) body(b.seed, b.kind) else if (sortOf(b.seed) < 2) TIMBER[b.seed % TIMBER.size] else if (sortOf(b.seed) < 4) WASH[b.seed % WASH.size] else 0xE2DAD0
+    private fun style(b: SBuilding, balconies: Boolean) = if (b.front >= 0) StreetFronts.style(b) else if (b.modern != null) StreetModern.style(b.modern!!) else if (!b.old) style(b.seed, b.kind, balconies) else 2 or ((if (sortOf(b.seed) < 2) 3 else if (sortOf(b.seed) < 4) 0 else 1) shl 6)
 
     private fun raise(b: SBuilding, m: SMesh, doors: List<SDoor>, walls: SWalls, free: (Float, Float) -> Boolean, near: Boolean, sea: Boolean, extra: SMesh, fine: Boolean = near) {
-        val n = b.p.size / 2; val c = body(b); val h = b.height; val s = b.seed; val accent = if (b.old) (if (sortOf(s) < 2 && s / 5 % 3 == 0) 0x4E3B2E else 0xE6E1D6) else ACCENT[style(b, false) shr 4 and 3]
+        val n = b.p.size / 2; val c = body(b); val h = b.height; val s = b.seed; val accent = if (b.old) (if (sortOf(s) < 2 && s / 5 % 3 == 0) 0x4E3B2E else 0xE6E1D6) else b.modern?.accent ?: ACCENT[style(b, false) shr 4 and 3]
         if (b.kind == "roof") { m.fill(b.p, h, 0xD9DCDD, K.PANEL); for (i in 0 until n) { val j = (i + 1) % n; m.wall(b.p[i * 2], b.p[i * 2 + 1], b.p[j * 2], b.p[j * 2 + 1], h - .5f, h, 0xC23A2A); m.post(b.p[i * 2], b.p[i * 2 + 1], .12f, 0f, h, 0xC9CDD0); walls.box(b.p[i * 2], b.p[i * 2 + 1], .3f, .3f) }; return }
         val shops = doors.any { it.kind in setOf("restaurant", "cafe", "shop", "market", "pharmacy") }; val gf = min(h, if (b.kind == "mall") 4.6f else if (shops) 3.55f else 3.1f); val fl = max(1, ((h - gf + .2f) / 3.05f).toInt()); val plain = b.kind == "mosque" || b.kind == "church"; var on = m; val sort = roofSort(b)
         for (i in 0 until n) { val j = (i + 1) % n; val x0 = b.p[i * 2]; val y0 = b.p[i * 2 + 1]; val x1 = b.p[j * 2]; val y1 = b.p[j * 2 + 1]; val l = hypot(x1 - x0, y1 - y0); if (l < .05f) continue; walls.add(x0, y0, x1, y1)
@@ -745,8 +748,8 @@ internal object StreetWorld {
             fun py(a: Float, o: Float) = y0 + uy * a + ny * o
             fun face(a: Float, e: Float, o: Float, z0: Float, z1: Float, col: Int, k: Float = 0f, u0: Float = 0f, u1: Float = e - a, v0: Float = z0, v1: Float = z1) = on.wall(px(a, o), py(a, o), px(e, o), py(e, o), z0, z1, col, k, u0, u1, v0, v1)
             fun slab(a: Float, e: Float, o0: Float, o1: Float, z0: Float, z1: Float, col: Int, k: Float = 0f) = on.block(px((a + e) / 2, (o0 + o1) / 2), py((a + e) / 2, (o0 + o1) / 2), ux, uy, e - a, o1 - o0, z0, z1, col, k)
-            val mine = doors.filter { it.wall == i }.sortedBy { it.at }; val out = free(px(l / 2, 2.4f), py(l / 2, 2.4f)); val street = out && (mine.isNotEmpty() || l > 6f); val parts = if (b.front >= 0 && l > 2.3f && h > gf + .3f && out) StreetFronts.parts(b, i, l) else null; val looks = parts != null && b.faces shr i and 1L == 1L; val balc = out && parts == null && !b.old && (b.kind == "home" || b.kind == "hotel") && l > 5.5f && h > 6f && (mine.isNotEmpty() || s / 5 % 3 != 0)
-            val cells = max(1, (l / 2.95f).toInt()); val cw = l / cells; val st = style(b, balc); val u0 = (mix(s, i) % 90) * 12f; val low = l < 2.3f || h < 2.7f || plain
+            val mine = doors.filter { it.wall == i }.sortedBy { it.at }; val out = free(px(l / 2, 2.4f), py(l / 2, 2.4f)); val street = out && (mine.isNotEmpty() || l > 6f); val parts = if (b.front >= 0 && l > 2.3f && h > gf + .3f && out) StreetFronts.parts(b, i, l) else null; val looks = parts != null && b.faces shr i and 1L == 1L; val balc = out && parts == null && !b.old && b.modern == null && (b.kind == "home" || b.kind == "hotel") && l > 5.5f && h > 6f && (mine.isNotEmpty() || s / 5 % 3 != 0)
+            val cells = max(1, (l / (b.modern?.cell ?: 2.95f)).toInt()); val cw = l / cells; val st = style(b, balc); val u0 = (mix(s, i) % 90) * 12f; val low = l < 2.3f || h < 2.7f || plain
             // the ground floor between the doors
             fun ground(a: Float, e: Float) { if (e - a < .02f) return; if (parts != null) { for (p in parts) { val a0 = max(a, p.a); val e0 = min(e, p.e); if (e0 - a0 < .02f) continue; val q = max(1, ((e0 - a0) / 2.95f).toInt()); m.style = p.style and 0xC0; face(a0, e0, 0f, 0f, gf, p.color, if (e0 - a0 < 2.2f) K.PLASTER else K.FACADE, p.u, p.u + q, 0f, 1f); m.style = 255; if (near && looks) StreetFronts.base(p, extra, a0, e0, gf, ::px, ::py) }; return }; val q = max(1, ((e - a) / 2.95f).toInt()); m.style = st and 0xF3; face(a, e, 0f, 0f, gf, if (shops && street) 0xC9C5BC else c, if (low || e - a < 2.2f || !out) K.PLASTER else K.FACADE, u0, u0 + q, 0f, 1f); m.style = 255; if (near && out) { on = extra; slab(a, e, 0f, .05f, 0f, .42f, 0x6E6C68, K.PLASTER); on = m } }
             var cur = 0f
@@ -758,6 +761,7 @@ internal object StreetWorld {
             else if (h > gf + .3f) { m.style = st; face(0f, l, 0f, gf, h, c, if (low || (!out && l < 8)) K.PLASTER else K.FACADE, u0, u0 + cells, 1f, 1f + fl + .1f); m.style = 255; on = extra
                 if (near && out && !plain) slab(0f, l, 0f, .06f, gf - .08f, gf + .06f, if (b.kind == "mall") 0x3C4046 else accent, K.PLASTER)
                 val fh = (h - gf) / (fl + .1f)
+                b.modern?.let { d -> if (!low && (out || h > 24f)) { var room = 0f; while (room < 2.4f && free(px(l / 2, room + .4f), py(l / 2, room + .4f)) && free(px(l * .1f, room + .4f), py(l * .1f, room + .4f)) && free(px(l * .9f, room + .4f), py(l * .9f, room + .4f))) room += .4f; StreetModern.raise(d, m, extra, s, l, gf, h, fl, fh, cells, ::px, ::py, room, near && (street || l > 7f), fine) } }
                 // the room that leans out over the street, on brackets, with its own small roof
                 if (b.old && street && !low && l > 3.4f && s / 3 % 5 != 0 && free(px(l / 2, 1.8f), py(l / 2, 1.8f))) { on = m; val dp = .7f + s % 3 * .15f; val wd = (l * (.46f + s / 41 % 3 * .12f)).coerceIn(2.6f, 6.2f).coerceAtMost(l - .5f); val c0 = l / 2 - wd / 2 + (if (l > 7f) (s / 47 % 3 - 1) * l * .14f else 0f); val c1 = c0 + wd; val q = max(1, (wd / 1.9f).toInt()); val z0 = gf - .02f; val z1 = h - (if (s / 43 % 3 == 0 && fl > 1) fh else .12f)
                     val vf = 1f + (z1 - z0) / fh; m.style = st; face(c0, c1, dp, z0, z1, c, K.FACADE, u0 + 100f, u0 + 100f + q, 1f, vf); m.style = 255; val side = if (st shr 6 == 3) K.SIDING else K.PLASTER
@@ -785,7 +789,7 @@ internal object StreetWorld {
         // the roof
         val long = longest(b)
         if (sort > 0) roof(b, sort, m, if (near) extra else null)
-        else if (!plain) { m.style = s / 5 % 252; m.fill(b.p, h + .02f, 0x8C8A86, K.ROOF); m.style = 255; clutter(b, long, extra.takeIf { near } ?: return)
+        else if (!plain) { m.style = s / 5 % 252; m.fill(b.p, h + .02f, 0x8C8A86, K.ROOF); m.style = 255; b.modern?.let { StreetModern.top(it, b, long, m, near) }; if (b.modern == null || b.modern!!.top == 0) clutter(b, long, extra.takeIf { near } ?: return)
             if (near && b.kind == "home" && b.area > 70 && b.has(b.mx, b.my)) when (s % 4) { 0 -> { m.box(b.mx, b.my, 2.6f, 2.6f, h, h + 2.3f, c, K.PLASTER) }   // the stairs come out
                 1 -> { val x = b.mx; val y = b.my; m.quad(x - 1f, y - .7f, h + .3f, x + 1f, y - .7f, h + .3f, x + 1f, y + .7f, h + 1.2f, x - 1f, y + .7f, h + 1.2f, 0x1C2A40, K.GLASS); m.limb(x - 1.1f, y + .85f, h + 1.35f, x + 1.1f, y + .85f, h + 1.36f, .28f, .28f, .28f, .28f, 8, 0xD9DCDD, K.PANEL); for (e in floatArrayOf(-.9f, .9f)) { m.post(x + e, y + .85f, .03f, h, h + 1.12f, 0x6E7276, K.FLAT, 4); m.post(x + e, y - .68f, .03f, h, h + .32f, 0x6E7276, K.FLAT, 4) } } }   // a sun heater
         }
@@ -801,11 +805,11 @@ internal object StreetWorld {
 
     /** A house seen from afar: the same walls, windows and colours as [raise] gives it, and a plain roof. */
     private fun shape(b: SBuilding, m: SMesh) { val n = b.p.size / 2; val c = body(b); val h = b.height; val s = b.seed; if (b.kind == "roof") { m.fill(b.p, h, 0xD9DCDD, K.PANEL); return }; val gf = min(h, if (b.kind == "mall") 4.6f else 3.1f); val fl = max(1, ((h - gf + .2f) / 3.05f).toInt()); val plain = b.kind == "mosque" || b.kind == "church" || b.kind == "glass"
-        for (i in 0 until n) { val j = (i + 1) % n; val x0 = b.p[i * 2]; val y0 = b.p[i * 2 + 1]; val x1 = b.p[j * 2]; val y1 = b.p[j * 2 + 1]; val l = hypot(x1 - x0, y1 - y0); if (l < .05f) continue; val cells = max(1, (l / 2.95f).toInt()); val u0 = (mix(s, i) % 90) * 12f; val low = l < 2.3f || h < 2.7f || plain; m.style = style(b, !b.old && (b.kind == "home" || b.kind == "hotel") && l > 5.5f && h > 6f && s / 5 % 3 != 0)
+        for (i in 0 until n) { val j = (i + 1) % n; val x0 = b.p[i * 2]; val y0 = b.p[i * 2 + 1]; val x1 = b.p[j * 2]; val y1 = b.p[j * 2 + 1]; val l = hypot(x1 - x0, y1 - y0); if (l < .05f) continue; val cells = max(1, (l / (b.modern?.cell ?: 2.95f)).toInt()); val u0 = (mix(s, i) % 90) * 12f; val low = l < 2.3f || h < 2.7f || plain; m.style = style(b, !b.old && b.modern == null && (b.kind == "home" || b.kind == "hotel") && l > 5.5f && h > 6f && s / 5 % 3 != 0)
             if (b.front >= 0 && h > gf + .3f && !low) { for (p in StreetFronts.parts(b, i, l)) { val ax = x0 + (x1 - x0) * p.a / l; val ay = y0 + (y1 - y0) * p.a / l; val bx = x0 + (x1 - x0) * p.e / l; val by = y0 + (y1 - y0) * p.e / l; m.wall(ax, ay, bx, by, 0f, gf, if (p.d.stone > 0) p.d.trim else p.color, K.PLASTER); m.style = p.style; m.wall(ax, ay, bx, by, gf, h + .5f, p.color, K.FACADE, p.u, p.u + p.cells, 1f, 1f + fl + .1f); m.style = 255 } }
             else if (h > gf + .3f && !low) { m.wall(x0, y0, x1, y1, 0f, gf, c, K.PLASTER); m.wall(x0, y0, x1, y1, gf, h + (if (h > 5f) .5f else 0f), c, K.FACADE, u0, u0 + cells, 1f, 1f + fl + .1f) } else m.wall(x0, y0, x1, y1, 0f, h, c, if (low) K.PLASTER else K.FACADE, u0, u0 + cells, 0f, 1f); m.style = 255 }
         val sort = roofSort(b); if (sort > 0) roof(b, sort, m, null)
-        else { m.style = s / 5 % 252; m.fill(b.p, h + .02f, 0x8C8A86, if (plain) K.PLASTER else K.ROOF); m.style = 255 }
+        else { m.style = s / 5 % 252; m.fill(b.p, h + .02f, 0x8C8A86, if (plain) K.PLASTER else K.ROOF); m.style = 255; b.modern?.let { if (it.top in 1..2 || it.top == 5) StreetModern.top(it, b, longest(b), m, false) } }
         if (b.kind == "mosque" && b.area > 60f) { val q = min(sqrt(b.area) * .36f, 12f); m.ball(b.mx, b.my, h + q * .2f, q, q, q, 0x6F8088, K.PANEL, 10, 4, .5f); val x = b.p[0] + (b.p[0] - b.mx) * .05f; val y = b.p[1] + (b.p[1] - b.my) * .05f; m.limb(x, y, 0f, x, y, h + 17, 1f, 1f, .8f, .8f, 7, 0xE4DECD, K.PLASTER, false); m.limb(x, y, h + 17, x, y, h + 21.5f, .95f, .95f, .02f, .02f, 7, 0x5C6E78, K.PANEL, false) } }
 
     /** The way into a house: a deep door with glass in it, a roof over it, bells and a lamp. */
