@@ -267,10 +267,8 @@ class MotionCueService : Service() {
                 cv.drawCircle(x, y, r, dot)
             }
             if (wave) drawWave(cv, width.toFloat(), height.toFloat(), dt, mv)
-            // a hand's small shaking is not a ride: the dots then rest and are looked at a few times a second. While they move, 30 frames a second
-            // are plenty (every frame of a 120 Hz screen kept the processor and the compositor busy for as long as the dots were on)
-            val calm = !wave && boost < .08f && kotlin.math.abs(gvx) < .012f && kotlin.math.abs(gvy) < .012f && kotlin.math.abs(mv.yawRate) < .05f && kotlin.math.abs(mv.pitchRate) < .05f
-            postInvalidateDelayed(if (calm) 250L else 33L)
+            val calm = !wave && boost < .01f && kotlin.math.abs(gvx) < 1e-4f && kotlin.math.abs(gvy) < 1e-4f && kotlin.math.abs(mv.yawRate) < 1e-3f && kotlin.math.abs(mv.pitchRate) < 1e-3f
+            if (calm) postInvalidateDelayed(100) else postInvalidateOnAnimation()
         }
 
         /** A flat surface, like liquid in a glass: it rises from the bottom every few seconds and fades out. Sideways motion tilts it, forward/back motion lifts it. */
