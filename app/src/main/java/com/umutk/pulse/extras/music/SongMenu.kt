@@ -98,7 +98,8 @@ fun SongMenuHost() {
         "servers" -> ServersDialog()
         "scrobble" -> ScrobbleDialog()
         "cast" -> CastDialog()
-        "menu" -> if (t != null) SongMenu(t)
+        "menu" -> if (t != null) { if (T.material) com.umutk.pulse.extras.music.poweramp.SongSheet(t) { SongMenus.close() } else SongMenu(t) }
+        "info" -> if (t != null) com.umutk.pulse.extras.music.poweramp.SongInfo(t) { SongMenus.close() }
         "ab" -> if (t != null) AbDialog(t)
         "marks" -> if (t != null) MarksDialog(t)
         "ring" -> if (t != null) RingDialog(t)
@@ -106,7 +107,7 @@ fun SongMenuHost() {
 }
 
 /** Plays [t] if it is not the song playing: the queue's copy when it is there, after the current song otherwise. */
-private fun makeCurrent(engine: MusicPlayerEngine, t: Track) {
+internal fun playThis(engine: MusicPlayerEngine, t: Track) {
     val p = engine.player
     if (p.currentMediaItem?.mediaId == t.path) return
     val at = (0 until p.mediaItemCount).firstOrNull { p.getMediaItemAt(it).mediaId == t.path }
@@ -121,29 +122,53 @@ private fun SongMenu(t: Track) {
     val engine = remember { MusicPlayerEngine.get(c) }
     val local = t.path.startsWith("/") || t.path.startsWith("content:") || OfflineCache.uriFor(Chapters.real(t.path)) != null
     val current = engine.player.currentMediaItem?.mediaId == t.path
+    val edit = com.umutk.pulse.extras.ui.rememberMenuEdit("music")
     WinAlert(
         onDismissRequest = { SongMenus.close() },
         title = { MenuTitle(t.songName()) },
         text = {
             Column(Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
-                MenuRow("forward", tr("Play next", "Sıradaki olarak çal")) { engine.playNext(t); SongMenus.close() }
-                MenuRow("add", tr("Add to queue", "Sıraya ekle")) { engine.addToQueue(t); SongMenus.close() }
-                MenuRow("compass", tr("Similar songs next", "Sırada benzer şarkılar")) {
-                    SongMenus.close()
-                    OnlineMusic.startSimilar(c, t.path, t.songName(), t.artist.orEmpty()) { ok -> if (!ok) toast(c, tr("No similar song found", "Benzer şarkı bulunamadı")) }
+                // key, icon, label, action: held, each one can be put away (extras/ui/MenuEdit.kt)
+                val rows = buildList<SongAct> {
+                    if (!current) {
+                        add(SongAct("next", "forward", tr("Play next", "Sıradaki olarak çal")) { engine.playNext(t); SongMenus.close() })
+                        add(SongAct("queue", "add", tr("Add to queue", "Sıraya ekle")) { engine.addToQueue(t); SongMenus.close() })
+                    }
+                    add(SongAct("similar", "compass", tr("Similar songs next", "Sırada benzer şarkılar")) {
+                        SongMenus.close()
+                        OnlineMusic.startSimilar(c, t.path, t.songName(), t.artist.orEmpty()) { ok -> if (!ok) toast(c, tr("No similar song found", "Benzer şarkı bulunamadı")) }
+                    })
+                    add(SongAct("ab", "rotate", tr("Repeat a part", "Bir bölümü tekrarla")) { playThis(engine, t); SongMenus.show("ab") })
+                    add(SongAct("marks", "bookmark", tr("Bookmarks", "Yer imleri")) { SongMenus.show("marks") })
+                    if (!Chapters.isChapter(t.path)) add(SongAct("split", "cut", tr("Split into songs", "Şarkılara ayır")) {
+                        SongMenus.close()
+                        engine.splitIntoSongs(t) { n -> toast(c, if (n == 0) tr("No song list found", "Şarkı listesi bulunamadı") else tr("$n songs", "$n şarkı")) }
+                    })
+                    if (local) add(SongAct("ring", "bell", tr("Set as ringtone", "Zil sesi yap")) { SongMenus.show("ring") })
+                    add(SongAct("cast", "wifi", if (Caster.active) Caster.device?.name.orEmpty() else tr("Play on TV or speaker", "TV veya hoparlörde çal")) { if (!current) playThis(engine, t); SongMenus.show("cast") })
                 }
-                MenuRow("rotate", tr("Repeat a part", "Bir bölümü tekrarla")) { makeCurrent(engine, t); SongMenus.show("ab") }
-                MenuRow("bookmark", tr("Bookmarks", "Yer imleri")) { SongMenus.show("marks") }
-                if (!Chapters.isChapter(t.path)) MenuRow("cut", tr("Split into songs", "Şarkılara ayır")) {
-                    SongMenus.close()
-                    engine.splitIntoSongs(t) { n -> toast(c, if (n == 0) tr("No song list found", "Şarkı listesi bulunamadı") else tr("$n songs", "$n şarkı")) }
-                }
-                if (local) MenuRow("bell", tr("Set as ringtone", "Zil sesi yap")) { SongMenus.show("ring") }
-                MenuRow("wifi", if (Caster.active) Caster.device?.name.orEmpty() else tr("Play on TV or speaker", "TV veya hoparlörde çal")) { if (!current) makeCurrent(engine, t); SongMenus.show("cast") }
+                val away = edit.putAway(rows) { it.key }
+                edit.shown(rows) { it.key }.forEach { SongActRow(it, edit) }
+                com.umutk.pulse.extras.ui.MenuEditBar(edit, away.size, T.text)
+                if (edit.editing || edit.showHidden) away.forEach { SongActRow(it, edit) }
             }
         },
         confirmButton = { PButton(tr("Close", "Kapat"), compact = true) { SongMenus.close() } },
     )
+}
+
+private class SongAct(val key: String, val icon: String, val label: String, val run: () -> Unit)
+
+@Composable
+@OptIn(ExperimentalFoundationApi::class)
+private fun SongActRow(a: SongAct, edit: com.umutk.pulse.extras.ui.MenuEdit) {
+    val closed = a.key in edit.hidden
+    Row(Modifier.fillMaxWidth().combinedClickable(onLongClick = { edit.editing = true }) { if (edit.editing) edit.toggle(a.key) else a.run() }.padding(vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+        PIcon(a.icon, if (closed) T.sub else T.text, 20.dp)
+        Spacer(Modifier.width(14.dp))
+        Text(a.label, Modifier.weight(1f), color = if (closed) T.sub else T.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (edit.editing) com.umutk.pulse.extras.ui.MenuEye(closed, T.text)
+    }
 }
 
 /** The whole song as a bar with the chosen part and two handles; the handle nearer to the finger moves. */
@@ -252,6 +277,7 @@ private fun MarksDialog(t: Track) {
     var rev by remember { mutableIntStateOf(0) }
     val marks = remember(rev) { Bookmarks.all(c, t.path) }
     val current = engine.player.currentMediaItem?.mediaId == t.path
+    val edit = com.umutk.pulse.extras.ui.rememberMenuEdit("music")
     WinAlert(
         onDismissRequest = { SongMenus.close() },
         title = { MenuTitle(t.songName()) },
@@ -260,7 +286,7 @@ private fun MarksDialog(t: Track) {
                 if (current) MenuRow("add", tr("Mark this place", "Burayı işaretle")) { Bookmarks.add(c, t.path, engine.player.currentPosition); rev++ }
                 for (m in marks) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(precise(m.ms) + if (m.note.isEmpty()) "" else "  " + m.note, color = T.text, fontSize = 15.sp,
-                        modifier = Modifier.weight(1f).clickable { makeCurrent(engine, t); engine.seekTo(m.ms.toInt()); engine.play(); SongMenus.close() }.padding(vertical = 12.dp))
+                        modifier = Modifier.weight(1f).clickable { playThis(engine, t); engine.seekTo(m.ms.toInt()); engine.play(); SongMenus.close() }.padding(vertical = 12.dp))
                     androidx.compose.foundation.layout.Box(Modifier.size(40.dp).clickable { Bookmarks.remove(c, t.path, m.ms); rev++ }, contentAlignment = Alignment.Center) { PIcon("delete", T.text, 18.dp) }
                 }
                 if (marks.isEmpty() && !current) Text(tr("No bookmarks", "Yer imi yok"), color = T.sub, fontSize = 14.sp)

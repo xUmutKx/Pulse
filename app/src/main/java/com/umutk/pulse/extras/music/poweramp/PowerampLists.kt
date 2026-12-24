@@ -131,6 +131,14 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+/** Where the library was left: closing the player or coming back to it shows the same page at the same row. */
+private object LibPlace {
+    var node: Any? = null
+    var sortBy = 0
+    var reversed = false
+    val rows = HashMap<String, Pair<Int, Int>>()
+}
+
 private sealed interface Lib {
     object Root : Lib
     object Songs : Lib
@@ -208,9 +216,10 @@ fun LibraryScreen(
     onPlayTracks: (List<Track>, Int) -> Unit = { _, _ -> },
 ) {
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    var sortBy by remember { mutableIntStateOf(0) } // 0 title, 1 folder, 2 library order, 3 year, 4 stars
-    var reversed by remember { mutableStateOf(false) }   // the other direction of the picked order
-    var node by remember { mutableStateOf<Lib>(Lib.Root) }
+    var sortBy by remember { mutableIntStateOf(LibPlace.sortBy) } // 0 title, 1 folder, 2 library order, 3 year, 4 stars
+    var reversed by remember { mutableStateOf(LibPlace.reversed) }   // the other direction of the picked order
+    var node by remember { mutableStateOf(LibPlace.node as? Lib ?: Lib.Root) }
+    androidx.compose.runtime.SideEffect { LibPlace.node = node; LibPlace.sortBy = sortBy; LibPlace.reversed = reversed }
     // the player's artist line opens that artist's page here (the group of the artists list)
     LaunchedEffect(com.umutk.pulse.extras.music.MusicNav.artist) {
         com.umutk.pulse.extras.music.MusicNav.artist?.let { node = Lib.Group(1, it); com.umutk.pulse.extras.music.MusicNav.artist = null }
@@ -333,7 +342,7 @@ fun LibraryScreen(
                     var menu by remember { mutableStateOf(false) }
                     var spoti by remember { mutableStateOf(com.umutk.pulse.extras.music.MusicSettings.spotiOnline(ctx)) }
                     Box {
-                        CatRow(ic, col, p.second, style, onLong = if (yt) ({ menu = true }) else null, trailing = if (p.first == Lib.WhiteNoise) ({ NoisePlay(style) }) else null) { node = p.first }
+                        CatRow(ic, col, p.second, style, onLong = if (yt) ({ menu = true }) else null) { node = p.first }
                         // hold YouTube Music: its look (the Spotify UI) is a switch right here
                         if (yt) androidx.compose.material3.DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Color.Black)) {
                             androidx.compose.material3.DropdownMenuItem(
@@ -365,7 +374,7 @@ fun LibraryScreen(
                 // an album is listed in its own order: disc, then track
                 val items = tracks.withIndex().filter { groupKey(it.value, n.kind) == n.key }.let { l -> if (n.kind == 0) l.sortedWith(compareBy(com.umutk.pulse.extras.music.AlbumIndex.order) { it.value }) else l }
                 val groupSongs = items.map { it.value }
-                SongList(items, current, style, onPlay, onPlayTracks, searchable = true, hidePlay = true,
+                SongList(items, current, style, onPlay, onPlayTracks, place = "songs", searchable = true, hidePlay = true,
                     top = { items.firstOrNull()?.value?.let { BigCover(it, style, artist = if (n.kind == 1) n.key else null, onPlay = { com.umutk.pulse.extras.music.PlayModes.inOrderNext(); onPlayTracks(groupSongs, 0) }, onShuffle = { com.umutk.pulse.extras.music.PlayModes.shuffleListNext(); onPlayTracks(groupSongs.shuffled(), 0) }) } })
             }
             Lib.Songs -> {
@@ -486,7 +495,7 @@ private fun CatChips(selected: Any?, root: String, style: PowerampStyle, onNode:
 /** A list of songs: icons on top play it in its order or shuffled; a tapped song starts this list from that song. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, onPlayTracks: (List<Track>, Int) -> Unit, stars: Map<String, Int>? = null, searchable: Boolean = false, hidePlay: Boolean = false, headerExtra: @Composable () -> Unit = {}, top: (@Composable () -> Unit)? = null) {
+private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style: PowerampStyle, onPlay: (Int) -> Unit, onPlayTracks: (List<Track>, Int) -> Unit, stars: Map<String, Int>? = null, searchable: Boolean = false, hidePlay: Boolean = false, headerExtra: @Composable () -> Unit = {}, top: (@Composable () -> Unit)? = null, place: String? = null) {
     // a page opened on its own (an artist, an album ...) has a search of its own over its songs
     var q by remember { mutableStateOf("") }
     val items = remember(itemsIn, q) { if (q.isBlank()) itemsIn else itemsIn.filter { (_, t) -> t.displayName().foldHas(q) || t.artist.foldHas(q) || t.album.foldHas(q) } }
@@ -576,7 +585,12 @@ private fun SongList(itemsIn: List<IndexedValue<Track>>, current: Track?, style:
         }
         }
     }
-    if (cols == 1) LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 8.dp)) {
+    val at = place?.let { LibPlace.rows[it] }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState(at?.first ?: 0, at?.second ?: 0)
+    if (place != null) androidx.compose.runtime.DisposableEffect(place) {
+        onDispose { LibPlace.rows[place] = listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset }
+    }
+    if (cols == 1) LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(bottom = 8.dp)) {
         top?.let { p -> item { p() } }
         item { header() }
         itemsIndexed(items) { pos, (_, t) -> TrackRow(t, t == current, style, onClick = { if (selecting) toggle(t) else onPlayTracks(songs, pos) }, onLongClick = { toggle(t) }, checked = t.path in picked, trailing = {
@@ -656,27 +670,6 @@ private fun CatRow(icon: ImageVector, color: Color, label: String, style: Powera
         trailing?.invoke()
         if (open) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = style.textDim)
     }
-}
-
-/** Play / pause of the white noise in its own row: the last mix, or the calm one the first time. */
-@Composable
-private fun NoisePlay(style: PowerampStyle) {
-    val ctx = LocalContext.current.applicationContext
-    val scope = rememberCoroutineScope()
-    val mixer = com.umutk.pulse.extras.ambient.AmbientMixer
-    val on = mixer.running.collectAsState().value.isNotEmpty()
-    Box(
-        Modifier.size(40.dp).clip(CircleShape).background(style.chip)
-            .semantics { contentDescription = if (on) tr("Pause", "Duraklat") else tr("Play", "Çal"); role = Role.Button }
-            .clickable {
-                if (on) mixer.stopAll() else scope.launch {
-                    val found = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { mixer.scan(ctx) }
-                    mixer.ensure(ctx, found)
-                    mixer.startFaded(com.umutk.pulse.extras.ambient.AmbientLast.load(ctx).ifEmpty { com.umutk.pulse.extras.whitenoise.DefaultPreset.levels }, 3)
-                }
-            },
-        contentAlignment = Alignment.Center,
-    ) { Icon(if (on) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = style.onBackdrop, modifier = Modifier.size(24.dp)) }
 }
 
 /** What a search found: the songs with their place in the library, the albums, the artists, and all of their songs once. */

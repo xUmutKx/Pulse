@@ -1,5 +1,7 @@
 package com.umutk.pulse.extras.video
 
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.material.icons.outlined.HighQuality
 import androidx.compose.material.icons.outlined.Shuffle
 import androidx.compose.material.icons.outlined.Headphones
@@ -1419,6 +1421,7 @@ private fun SkipPill(text: String, startKey: Long, onTap: () -> Unit, onTimeout:
 }
 
 @Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private fun MoreSheet(items: List<MoreItem>, onDismiss: () -> Unit, sk: VSkin, bottomLeft: Boolean = false, onPick: (String) -> Unit) {
     val d = LocalDensity.current
     val dx = with(d) { (if (bottomLeft) 12 else -12).dp.roundToPx() }
@@ -1428,17 +1431,26 @@ private fun MoreSheet(items: List<MoreItem>, onDismiss: () -> Unit, sk: VSkin, b
         val maxH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp - (if (bottomLeft) 120 else 76)).coerceAtLeast(160).dp
         Column(Modifier.width(230.dp).heightIn(max = maxH).clip(RoundedCornerShape(14.dp)).background(Color.Black).border(1.dp, Color.White.copy(alpha = .16f), RoundedCornerShape(14.dp))
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(6.dp)) {
-            items.forEach { item ->
-                Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp)).clickable { onPick(item.key) }.padding(horizontal = 10.dp),
+            val edit = com.umutk.pulse.extras.ui.rememberMenuEdit("video")
+            val row: @Composable (MoreItem) -> Unit = { item ->
+                val closed = item.key in edit.hidden
+                Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(10.dp))
+                    .combinedClickable(onLongClick = { edit.editing = true }) { if (edit.editing) edit.toggle(item.key) else onPick(item.key) }
+                    .alpha(if (closed) .55f else 1f).padding(horizontal = 10.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     if (item.key.startsWith("ctl_")) ControlGlyph(item.key.removePrefix("ctl_"), Color.White, sk, false)
                     else if (item.vec != null && com.umutk.pulse.T.material) androidx.compose.material3.Icon(item.vec, null, Modifier.size(22.dp), tint = Color.White)
                     else PIcon(item.icon, Color.White, 22.dp)
                     Spacer(Modifier.width(10.dp))
                     Text(item.name, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (item.state.isNotEmpty()) Text(item.state, color = Color(0xFFB0B0B0), fontSize = 11.sp, maxLines = 1)
+                    if (edit.editing) com.umutk.pulse.extras.ui.MenuEye(closed, Color.White)
+                    else if (item.state.isNotEmpty()) Text(item.state, color = Color(0xFFB0B0B0), fontSize = 11.sp, maxLines = 1)
                 }
             }
+            val away = edit.putAway(items) { it.key }
+            edit.shown(items) { it.key }.forEach { row(it) }
+            com.umutk.pulse.extras.ui.MenuEditBar(edit, away.size, Color.White)
+            if (edit.editing || edit.showHidden) away.forEach { row(it) }
         }
     }
 }

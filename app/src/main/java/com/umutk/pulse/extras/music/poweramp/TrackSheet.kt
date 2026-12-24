@@ -1,5 +1,12 @@
 package com.umutk.pulse.extras.music.poweramp
 
+import androidx.compose.material.icons.rounded.Cast
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.ContentCut
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.Repeat
+import androidx.compose.material.icons.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.ArrowForward
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -93,6 +100,7 @@ internal fun TrackSheet(
     val library by MusicLibrary.tracks.collectAsState()
     // "delete", "playlist", or a value list: "artist", "album", "genre", "folder"
     var pane by remember { mutableStateOf<String?>(null) }
+    val edit = com.umutk.pulse.extras.ui.rememberMenuEdit("music")
     val format = track.path.substringAfterLast('.', "").uppercase().takeIf { !track.path.contains("://") && it.length <= 5 }.orEmpty()
     val duration = track.durationSec.takeIf { it >= 0 }?.let { formatMs(it * 1000) }.orEmpty()
     val close = onDismiss
@@ -143,54 +151,72 @@ internal fun TrackSheet(
                 }
                 Spacer(Modifier.height(12.dp))
                 Line()
-                IconRow("forward", tr("Play next", "Sıradaki olarak çal")) { close(); com.umutk.pulse.extras.music.MusicPlayerEngine.get(ctx).playNext(track) }
-                // repeat a part, bookmarks, split into songs, ringtone, TV
-                IconRow("more", tr("Song menu", "Şarkı menüsü")) { close(); com.umutk.pulse.extras.music.SongMenus.open(track) }
-                SheetRow(Icons.Rounded.Delete, tr("Delete", "Sil")) { pane = "delete" }
-                SheetRow(Icons.Rounded.Add, tr("Add to Playlist", "Çalma listesine ekle")) { pane = "playlist" }
-                // the song into Studio's SoundCraft (local files only)
-                if (com.umutk.pulse.BuildConfig.APP_CORE && !com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) SheetRow(Icons.Rounded.GraphicEq, tr("Edit in Studio", "Studio'da düzenle")) {
-                    close(); com.umutk.pulse.extras.studio.studioLaunch(ctx, android.net.Uri.fromFile(java.io.File(track.path)))
-                }
-                // Save an online song through YTXTube's audio downloader so it is tagged and scanned into Music.
-                if (com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)) SheetRow(Icons.Rounded.Download, tr("Download", "İndir")) {
-                    close(); downloadOnlineTrack(ctx, track)
-                }
-                if (onFindArt != null) SheetRow(Icons.Rounded.Image, tr("Album Art", "Albüm kapağı")) { close(); onFindArt() }
-                Line()
-                Spacer(Modifier.height(10.dp))
-                // the rest as one even grid of tiles: icon over a short name
+                val engine = com.umutk.pulse.extras.music.MusicPlayerEngine.get(ctx)
+                val current = engine.player.currentMediaItem?.mediaId == track.path
                 val online = com.umutk.pulse.extras.music.OnlineArt.isOnline(track.path)
+                val local = track.path.startsWith("/") || track.path.startsWith("content:") || com.umutk.pulse.extras.music.OfflineCache.uriFor(com.umutk.pulse.extras.music.Chapters.real(track.path)) != null
+                // the sheet goes first: the pages of the song menu are drawn by the same host
+                fun page(p: String) { close(); com.umutk.pulse.extras.music.SongMenus.open(track, p) }
+                val rows = buildList<Tile> {
+                    // the song already playing cannot be "next"
+                    if (!current) {
+                        add(Tile(Icons.Rounded.ArrowForward, tr("Play next", "Sıradaki olarak çal"), "next", fluent = "forward") { close(); engine.playNext(track) })
+                        add(Tile(Icons.Rounded.QueueMusic, tr("Add to queue", "Sıraya ekle"), "queue") { close(); engine.addToQueue(track) })
+                    }
+                    add(Tile(Icons.Rounded.Add, tr("Add to Playlist", "Çalma listesine ekle"), "playlist") { pane = "playlist" })
+                    add(Tile(Icons.Rounded.Repeat, tr("Repeat a part", "Bir bölümü tekrarla"), "ab") { com.umutk.pulse.extras.music.playThis(engine, track); page("ab") })
+                    add(Tile(Icons.Rounded.Bookmark, tr("Bookmarks", "Yer imleri"), "marks") { page("marks") })
+                    if (!com.umutk.pulse.extras.music.Chapters.isChapter(track.path)) add(Tile(Icons.Rounded.ContentCut, tr("Split into songs", "Şarkılara ayır"), "split") {
+                        val app = ctx.applicationContext
+                        close(); engine.splitIntoSongs(track) { n -> Toast.makeText(app, if (n == 0) tr("No song list found", "Şarkı listesi bulunamadı") else tr("$n songs", "$n şarkı"), Toast.LENGTH_SHORT).show() }
+                    })
+                    if (local) add(Tile(Icons.Rounded.Notifications, tr("Set as ringtone", "Zil sesi yap"), "ring") { page("ring") })
+                    add(Tile(Icons.Rounded.Cast, tr("Play on TV or speaker", "TV veya hoparlörde çal"), "cast") { if (!current) com.umutk.pulse.extras.music.playThis(engine, track); page("cast") })
+                    add(Tile(Icons.Rounded.Delete, tr("Delete", "Sil"), "delete") { pane = "delete" })
+                    // the song into Studio's SoundCraft (local files only)
+                    if (com.umutk.pulse.BuildConfig.APP_CORE && !online) add(Tile(Icons.Rounded.GraphicEq, tr("Edit in Studio", "Studio'da düzenle"), "studio") {
+                        close(); com.umutk.pulse.extras.studio.studioLaunch(ctx, android.net.Uri.fromFile(java.io.File(track.path)))
+                    })
+                    // Save an online song through YTXTube's audio downloader so it is tagged and scanned into Music.
+                    if (online) add(Tile(Icons.Rounded.Download, tr("Download", "İndir"), "download") { close(); downloadOnlineTrack(ctx, track) })
+                    if (onFindArt != null) add(Tile(Icons.Rounded.Image, tr("Album Art", "Albüm kapağı"), "art") { close(); onFindArt() })
+                }
+                // the rest as one even grid of tiles: icon over a short name
                 val tiles = buildList<Tile> {
-                    add(Tile(Icons.Rounded.Info, tr("Info", "Bilgi")) { close(); onInfo() })
-                    add(Tile(Icons.Rounded.Movie, "Canvas") { pane = "canvas" })
+                    add(Tile(Icons.Rounded.Info, tr("Info", "Bilgi"), "info") { close(); onInfo() })
+                    add(Tile(Icons.Rounded.Movie, "Canvas", "canvas") { pane = "canvas" })
                     if (online) {
-                        add(Tile(Icons.Rounded.Image, tr("Cover", "Kapak")) { com.umutk.pulse.extras.music.VideoView.off = !com.umutk.pulse.extras.music.VideoView.off; close() })
+                        add(Tile(Icons.Rounded.Image, tr("Cover", "Kapak"), "cover") { com.umutk.pulse.extras.music.VideoView.off = !com.umutk.pulse.extras.music.VideoView.off; close() })
                     }
                     // songs of the same kind after this one (YouTube Music's radio of it), and the song sent on
-                    add(Tile(Icons.Rounded.Shuffle, tr("Similar", "Benzerleri")) {
+                    add(Tile(Icons.Rounded.Shuffle, tr("Similar", "Benzerleri"), "similar") {
                         val app = ctx.applicationContext
                         close(); com.umutk.pulse.extras.music.OnlineMusic.startSimilar(ctx, track.path, track.title ?: track.path.substringAfterLast('/').substringBeforeLast('.'), track.artist.orEmpty()) { ok ->
                             Toast.makeText(app, if (ok) tr("Similar songs come next", "Sıradakiler benzer şarkılar") else tr("No similar song found", "Benzer şarkı bulunamadı"), Toast.LENGTH_SHORT).show()
                         }
                     })
-                    add(Tile(Icons.Rounded.Share, tr("Share", "Paylaş")) {
+                    add(Tile(Icons.Rounded.Share, tr("Share", "Paylaş"), "share") {
                         close()
                         val id = com.umutk.pulse.extras.music.OnlineMusic.ofUrl(track.path)?.second
                         val send = if (id != null) android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, "${track.title.orEmpty()} – ${track.artist.orEmpty()}\nhttps://music.youtube.com/watch?v=$id")
                             else runCatching { android.content.Intent(android.content.Intent.ACTION_SEND).setType("audio/*").putExtra(android.content.Intent.EXTRA_STREAM, androidx.core.content.FileProvider.getUriForFile(ctx, ctx.packageName + ".files", java.io.File(track.path))).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }.getOrNull()
                         send?.let { runCatching { ctx.startActivity(android.content.Intent.createChooser(it, null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                     })
-                    add(Tile(Icons.Rounded.Mic, tr("Artist", "Sanatçı")) { val v = groupKey(track, 1); if (v.isNullOrBlank()) pane = "artist" else { close(); com.umutk.pulse.extras.music.MusicNav.artist = v } })
-                    add(Tile(Icons.Rounded.Album, tr("Album", "Albüm")) { val v = groupKey(com.umutk.pulse.extras.music.AlbumIndex.full(track), 0); if (v.isNullOrBlank()) pane = "album" else { close(); com.umutk.pulse.extras.music.MusicNav.album = v } })
-                    if (!online) add(Tile(Icons.Rounded.Folder, tr("Folder", "Klasör")) { pane = "folder" })
-                    add(Tile(Icons.Rounded.LibraryMusic, tr("Genre", "Tür")) { val v = groupKey(track, 2); if (v.isNullOrBlank()) pane = "genre" else { close(); com.umutk.pulse.extras.music.MusicNav.genre = v } })
+                    add(Tile(Icons.Rounded.Mic, tr("Artist", "Sanatçı"), "artist") { val v = groupKey(track, 1); if (v.isNullOrBlank()) pane = "artist" else { close(); com.umutk.pulse.extras.music.MusicNav.artist = v } })
+                    add(Tile(Icons.Rounded.Album, tr("Album", "Albüm"), "album") { val v = groupKey(com.umutk.pulse.extras.music.AlbumIndex.full(track), 0); if (v.isNullOrBlank()) pane = "album" else { close(); com.umutk.pulse.extras.music.MusicNav.album = v } })
+                    if (!online) add(Tile(Icons.Rounded.Folder, tr("Folder", "Klasör"), "folder") { pane = "folder" })
+                    add(Tile(Icons.Rounded.LibraryMusic, tr("Genre", "Tür"), "genre") { val v = groupKey(track, 2); if (v.isNullOrBlank()) pane = "genre" else { close(); com.umutk.pulse.extras.music.MusicNav.genre = v } })
                 }
-                tiles.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                        row.forEach { t -> SheetTile(t, Modifier.weight(1f).padding(horizontal = 4.dp)) }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
-                    }
+                val awayRows = edit.putAway(rows) { it.key }
+                val awayTiles = edit.putAway(tiles) { it.key }
+                edit.shown(rows) { it.key }.forEach { SheetRow(it, edit) }
+                Line()
+                Spacer(Modifier.height(10.dp))
+                TileGrid(edit.shown(tiles) { it.key }, edit)
+                com.umutk.pulse.extras.ui.MenuEditBar(edit, awayRows.size + awayTiles.size, Color.White)
+                if (edit.editing || edit.showHidden) {
+                    awayRows.forEach { SheetRow(it, edit) }
+                    TileGrid(awayTiles, edit)
                 }
             }
         }
@@ -304,36 +330,48 @@ internal fun TrackSheet(
 @Composable
 private fun Line() = Box(Modifier.fillMaxWidth().height(1.dp).background(SheetLine))
 
-@Composable
-private fun SheetRow(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(16.dp))
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-@Composable
-private fun IconRow(icon: String, label: String, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
-        com.umutk.pulse.PIcon(icon, Color.White, 22.dp)
-        Spacer(Modifier.width(16.dp))
-        Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-    }
-}
-
-private class Tile(val icon: ImageVector, val label: String, val onLong: (() -> Unit)? = null, val onClick: () -> Unit)
+private class Tile(val icon: ImageVector, val label: String, val key: String, val fluent: String? = null, val onClick: () -> Unit)
 
 @Composable
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private fun SheetTile(t: Tile, modifier: Modifier) {
-    Column(
-        modifier.clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .07f)).combinedClickable(onLongClick = t.onLong, onClick = t.onClick).padding(vertical = 12.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+private fun SheetRow(t: Tile, edit: com.umutk.pulse.extras.ui.MenuEdit) {
+    val closed = t.key in edit.hidden
+    Row(
+        Modifier.fillMaxWidth().combinedClickable(onLongClick = { edit.editing = true }) { if (edit.editing) edit.toggle(t.key) else t.onClick() }.alpha(if (closed) .55f else 1f).padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Icon(t.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.height(6.dp))
-        Text(t.label, color = Color.White.copy(alpha = .9f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (t.fluent != null) com.umutk.pulse.PIcon(t.fluent, Color.White, 22.dp) else Icon(t.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.width(16.dp))
+        Text(t.label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (edit.editing) com.umutk.pulse.extras.ui.MenuEye(closed, Color.White)
+    }
+}
+
+@Composable
+private fun TileGrid(tiles: List<Tile>, edit: com.umutk.pulse.extras.ui.MenuEdit) {
+    tiles.chunked(4).forEach { row ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            row.forEach { t -> SheetTile(t, edit, Modifier.weight(1f).padding(horizontal = 4.dp)) }
+            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+}
+
+@Composable
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+private fun SheetTile(t: Tile, edit: com.umutk.pulse.extras.ui.MenuEdit, modifier: Modifier) {
+    val closed = t.key in edit.hidden
+    Box(modifier) {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = .07f))
+                .combinedClickable(onLongClick = { edit.editing = true }) { if (edit.editing) edit.toggle(t.key) else t.onClick() }.alpha(if (closed) .55f else 1f).padding(vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(t.icon, null, tint = Color.White, modifier = Modifier.size(22.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(t.label, color = Color.White.copy(alpha = .9f), fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        if (edit.editing) Box(Modifier.align(Alignment.TopEnd).padding(2.dp)) { com.umutk.pulse.extras.ui.MenuEye(closed, Color.White) }
     }
 }
 

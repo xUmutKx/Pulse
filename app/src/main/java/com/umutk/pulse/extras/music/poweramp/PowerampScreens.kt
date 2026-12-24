@@ -1076,6 +1076,15 @@ private fun LyricsIcon(track: Track?, onClick: () -> Unit, modifier: Modifier) {
     }
 }
 
+/** The song menu opened from a list or another skin: the same sheet as the three dots on the cover. */
+@Composable
+internal fun SongSheet(track: Track, onDismiss: () -> Unit) {
+    TrackSheet(track, rememberTrackArt(track), onDismiss = onDismiss, onLyrics = null, onFindArt = null, onInfo = { com.umutk.pulse.extras.music.SongMenus.open(track, "info") })
+}
+
+@Composable
+internal fun SongInfo(track: Track, onClose: () -> Unit) = AudioInfoDialog(track, PowerampPrefs.style(LocalContext.current), onClose = onClose)
+
 /** Three dots on the cover: opens a centred panel with the cover, title and artist, and the track's actions. */
 @Composable
 private fun TrackMenu(
