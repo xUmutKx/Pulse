@@ -334,7 +334,13 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         if (deckAt2[0] != x || deckAt2[1] != y) { x = deckAt2[0]; y = deckAt2[1]; if (c != null) { c.x = x; c.y = y } }
     }
     /** How far over the land the player is: on a great bridge or on one over a road. */
-    private fun lifted(x: Float, y: Float) = aloft?.let { rise(it, x, y) } ?: deckHigh
+    private fun lifted(x: Float, y: Float) = aloft?.let { rise(it, x, y) } ?: max(deckHigh, paved(x, y))
+    /** How far over the land a great mosque's paving is here (it stands level on the highest of the ground, so a slope falls away under it); eased up over three metres of steps round it. */
+    private fun paved(x: Float, y: Float): Float {
+        for (q in famous) { val f = q.m.floor ?: continue; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > q.m.reach * 2f) continue
+            val out = max(0f, max(abs(q.m.ix(dx, dy) - f[0]) - f[2], abs(q.m.iy(dx, dy) - f[1]) - f[3])); if (out < 3f) return max(0f, q.z + f[4] - land.at(x, y)) * (1f - out / 3f) }
+        return 0f
+    }
     /** How far over the land a vehicle goes: on a bridge if it runs along one. */
     private fun riseOf(c: SCar): Float { if (c === life.drive) return lifted(c.x, c.y); if (c === life.ride?.car) return aloft?.let { rise(it, c.x, c.y) } ?: c.level; if (famous.isEmpty()) return c.level; val q = deckAt(c.x, c.y) ?: return c.level; return if (q.m.over(c.x - q.x, c.y - q.y, sn(c.head), cs(c.head))) rise(q, c.x, c.y) else c.level }
     private fun drop(b: Buf?) { if (b != null) { one[0] = b.id; glDeleteBuffers(1, one, 0) } }

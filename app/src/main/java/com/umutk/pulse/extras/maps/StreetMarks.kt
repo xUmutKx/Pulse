@@ -33,12 +33,15 @@ internal class SFamed(val name: String, val lat: Double, val lon: Double, val he
     fun over(dx: Float, dy: Float, ux: Float, uy: Float): Boolean { val q = span ?: return false; return abs(ix(dx, dy)) < q.half + 5f && abs(iy(dx, dy)) < q.long && abs(ux * s + uy * c) > .93f * hypot(ux, uy) }
     /** Whether a point [dx], [dy] from its middle (east, north) lies in what it stands on. */
     fun covers(dx: Float, dy: Float): Boolean { if (hypot(dx, dy) > reach) return false; val x = dx * c - dy * s; val y = dx * s + dy * c; return gone.any { abs(x - it[0]) < it[2] && abs(y - it[1]) < it[3] } }
-    fun mesh(fine: Boolean, lift: (Float, Float) -> Float): SMesh = MarkMaker(SMesh(1 shl 15), fine) { x, y -> lift(ex(x, y), ey(x, y)) }.also { it.m.style = MarkMaker.LIT; it.make() }.m
+    /** The paving it stands on, walked on like the ground: middle, half sides and height in its own frame; known once its mesh was made. */
+    @Volatile var floor: FloatArray? = null
+    fun mesh(fine: Boolean, lift: (Float, Float) -> Float): SMesh = MarkMaker(SMesh(1 shl 15), fine) { x, y -> lift(ex(x, y), ey(x, y)) }.also { it.m.style = MarkMaker.LIT; it.make(); it.floor?.let { f -> floor = f } }.m
 }
 
 /** The pieces the famous buildings are put together from. */
 internal class MarkMaker(val m: SMesh, val fine: Boolean, /** How high the land is there, over the ground the mark stands on. */ val ground: (Float, Float) -> Float = { _, _ -> 0f }) {
     var base = 0f
+    var floor: FloatArray? = null
     companion object { /** The style byte of stone that is lit from below at night. */ const val LIT = 200
         const val STONE = 0xCDC6B8; const val PALE = 0xDDD7CA; const val LEAD = 0x8D99A5; const val DARK = 0x2B3038; const val GOLD = 0xE2B84A; const val WARM = 0xFFD9A0; const val MARBLE = 0xE9E5DC
         private const val TAU = (PI * 2).toFloat() }
@@ -104,6 +107,7 @@ internal class MarkMaker(val m: SMesh, val fine: Boolean, /** How high the land 
      */
     fun mosque(hx: Float, hy: Float, r: Float, z: Float, halves: Int, court: Float, w1: Float, c: Int = STONE, rowsN: Int = 3, courtX: Float = hx) { val w2 = w1 + (z - w1) * .42f; val s = r * 1.13f
         block(0f, -court / 2, max(hx, courtX) * 2 + 5f, hy * 2 + court + 5f, -9f, .16f, 0xC9C3B6, K.SLAB)
+        floor = floatArrayOf(0f, -court / 2, max(hx, courtX) + 2.5f, hy + court / 2 + 2.5f, .16f)
         hall(0f, 0f, hx * 2, hy * 2, 0f, w1, c); for (q in 0 until rowsN) { val zz = 1.6f + q * (w1 - 2.2f) / rowsN; rows(0f, 0f, hx * 2, hy * 2, (hx * 2 / 4.6f).toInt(), (hy * 2 / 4.6f).toInt(), if (q == 0) 1.5f else 1.35f, (w1 - 3f) / rowsN - .7f, zz) }
         // buttresses between the windows
         for (i in -2..2) for (e in floatArrayOf(-1f, 1f)) { block(e * (hx + .5f), i * hy * .42f, 1.4f, 1.8f, 0f, w1 - 1.5f, c); if (e > 0) block(i * hx * .42f, hy + .5f, 1.8f, 1.4f, 0f, w1 - 1.5f, c) }
