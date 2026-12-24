@@ -81,7 +81,7 @@ import java.util.Locale
 val LINUX_LOOKS = setOf("kali", "debian", "ubuntu", "linuxmint")
 
 /** How each Linux desktop is drawn: where its panel sits, its colours, and which menu it opens. */
-internal enum class Distro(val id: String, val en: String, private val bg0: Color, private val panel0: Color, private val accent0: Color, private val text0: Color, val sub: Color, val top: Boolean, val gnome: Boolean, val fallback: Brush) {
+internal enum class Distro(val id: String, val en: String, private val bg0: Color, private val panel0: Color, private val accent0: Color, private val text0: Color, private val sub0: Color, val top: Boolean, val gnome: Boolean, val fallback: Brush) {
     // Kali (KDE Plasma): the panel at the foot, dark navy, Kali's blue; the Kickoff menu with its numbered tool groups and its tabs
     KALI("kali", "Kali Linux", Color(0xFF0E1117), Color(0xF21B2230), Color(0xFF367BF0), Color(0xFFE6E8EE), Color(0xFF8A93A6), false, false,
         Brush.radialGradient(listOf(Color(0xFF1B2433), Color(0xFF0B0D12)))),
@@ -97,10 +97,13 @@ internal enum class Distro(val id: String, val en: String, private val bg0: Colo
 
     /** Kali on Plasma has a colour scheme of its own (KaliDark). */
     private val kde get() = id == "kali" && LauncherPrefs.lxStr("kaliDesk", "xfce") == "kde"
-    val bg get() = if (kde) Plasma.well else bg0
-    val panel get() = if (kde) Plasma.bg else panel0
-    val accent get() = if (kde) Plasma.hi else accent0
-    val text get() = if (kde) Color.White else text0
+    /** Kali on Xfce wears the theme picked in Appearance: one of nine colours, dark or light. */
+    private val xf get() = id == "kali" && !kde
+    val bg get() = if (kde) Plasma.well else if (xf && KaliConf.light()) Color.White else bg0
+    val panel get() = if (kde) Plasma.bg else if (xf) KaliConf.title else panel0
+    val accent get() = if (kde) Plasma.hi else if (xf) KaliConf.accent else accent0
+    val text get() = if (kde) Color.White else if (xf && KaliConf.light()) Color(0xFF454850) else text0
+    val sub get() = if (xf && KaliConf.light()) Color(0xFF7A7F87) else sub0
 }
 
 internal fun distro(id: String) = Distro.values().first { it.id == id }
@@ -283,8 +286,9 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     /** Debian on GNOME (its default): GNOME's black top bar and overview, see DebianGnome.kt. */
     private val gnomeDeb get() = d == Distro.DEBIAN && debGnome()
     private val kde get() = Plasma.on(id)
-    private val top get() = d.top || xfce || gnomeDeb || (kde && Plasma.atTop())
-    override val taskbarHeight: Dp get() = if (kde) Plasma.height() else SpaceKit.barHeight(id, if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp)
+    private val top get() = d.top || (xfce && (d != Distro.KALI || KaliConf.panelTop())) || gnomeDeb || (kde && Plasma.atTop())
+    private val kaliX get() = xfce && d == Distro.KALI
+    override val taskbarHeight: Dp get() = if (kde) Plasma.height() else SpaceKit.barHeight(id, if (kaliX) KaliConf.panelSize() else if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp)
     override val taskbarTop get() = top
     override val navFill: Color? get() = if (kde) (if (top || Plasma.floating()) null else if (SpaceKit.bar(id)) SpaceKit.theme().deep else Plasma.bg.copy(alpha = Plasma.solid())) else if (top) null else if (SpaceKit.bar(id)) SpaceKit.theme().deep else d.panel.copy(alpha = 1f)
     override val ownSearch = true
@@ -300,11 +304,16 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         if (gnomeDeb) { if (space) Box(modifier.spaceGlass(true)) { DebianTopBar(Modifier.fillMaxSize(), edge, clear = true) } else DebianTopBar(modifier, edge); return }
         if (kde) { PlasmaPanel(state, d, modifier, edge); return }
         // solid grey by default; the see-through setting lets the wallpaper show through the panel
-        Row((if (space) modifier.spaceGlass(top) else modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else 1f))).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
+        Row((if (space) modifier.spaceGlass(top) else modifier.background(d.panel.copy(alpha = if (kaliX && KaliConf.panelAlpha() < 1f) KaliConf.panelAlpha() else if (LauncherPrefs.linuxGlass) .7f else 1f))).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             when {
                 xfce -> {
-                    KaliXfcePanel(state, d, wide)
-                    KaliXfceTray(d, wide)
+                    // the panel's row size grows everything on it, as in Xfce
+                    val den = androidx.compose.ui.platform.LocalDensity.current
+                    val k = if (kaliX && !space) KaliConf.panelScale() else 1f
+                    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(den.density * k, den.fontScale)) {
+                        KaliXfcePanel(state, d, wide)
+                        KaliXfceTray(d, wide)
+                    }
                 }
                 d == Distro.DEBIAN -> {
                     // Xfce's panel: the app finder, the workspaces, the window list, the tray and the long date
@@ -347,7 +356,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
 
     @Composable
     override fun StartMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
-        if (xfce) { KaliWhiskerMenu(state, onClose, modifier, taskbarHeight, d); return }
+        if (xfce) { KaliWhiskerMenu(state, onClose, modifier, if (top) taskbarHeight else 0.dp, d, if (top) 0.dp else taskbarHeight); return }
         if (gnomeDeb) { DebianOverview(state, onClose, modifier); return }
         when (d) {
             Distro.UBUNTU -> UbuntuOverview(state, onClose, modifier, if (LauncherPrefs.dockShown) taskbarHeight else 0.dp)

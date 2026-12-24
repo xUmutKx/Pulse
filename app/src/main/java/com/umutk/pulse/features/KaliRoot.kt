@@ -136,6 +136,51 @@ internal object KaliRoot {
         } finally { LinuxEnv.setBusy(false) }
     }
 
+    /** One of Kali's metapackages: [dl] MB to fetch, [mb] once unpacked (kali-rolling's own figures). */
+    class ToolSet(val pkg: String, val en: String, val trName: String, val dl: Int, val mb: Int) { fun size() = if (mb >= 1000) "%.1f GB".format(mb / 1000f) else "$mb MB" }
+    val SETS = listOf(
+        ToolSet("kali-linux-default", "Kali's default tools", "Kali'nin öntanımlı araçları", 2900, 10100),
+        ToolSet("kali-linux-headless", "Default tools without windows", "Penceresiz öntanımlı araçlar", 1700, 6900),
+        ToolSet("kali-tools-top10", "Top 10 tools", "En çok kullanılan 10 araç", 1100, 3300),
+        ToolSet("kali-linux-nethunter", "NetHunter", "NetHunter", 2000, 7700),
+        ToolSet("kali-linux-large", "Large set", "Büyük küme", 5900, 20100),
+        ToolSet("kali-linux-everything", "Everything", "Her şey", 13600, 39100),
+        ToolSet("kali-tools-information-gathering", "Information Gathering", "Bilgi Toplama", 1700, 5900),
+        ToolSet("kali-tools-vulnerability", "Vulnerability Analysis", "Zafiyet Analizi", 1800, 6800),
+        ToolSet("kali-tools-web", "Web Application Analysis", "Web Uygulaması Analizi", 2500, 8100),
+        ToolSet("kali-tools-database", "Database Assessment", "Veritabanı Değerlendirmesi", 400, 2200),
+        ToolSet("kali-tools-passwords", "Password Attacks", "Parola Saldırıları", 1400, 5800),
+        ToolSet("kali-tools-wireless", "Wireless Attacks", "Kablosuz Saldırıları", 1300, 5500),
+        ToolSet("kali-tools-reverse-engineering", "Reverse Engineering", "Tersine Mühendislik", 1400, 5200),
+        ToolSet("kali-tools-exploitation", "Exploitation Tools", "Sömürü Araçları", 800, 3000),
+        ToolSet("kali-tools-social-engineering", "Social Engineering", "Sosyal Mühendislik", 1500, 6000),
+        ToolSet("kali-tools-sniffing-spoofing", "Sniffing & Spoofing", "Dinleme ve Aldatma", 200, 800),
+        ToolSet("kali-tools-post-exploitation", "Post Exploitation", "Sömürü Sonrası", 1100, 5000),
+        ToolSet("kali-tools-forensics", "Forensics", "Adli Bilişim", 1100, 4300),
+        ToolSet("kali-tools-reporting", "Reporting Tools", "Raporlama Araçları", 1200, 4100),
+        ToolSet("kali-tools-crypto-stego", "Cryptography & Steganography", "Şifreleme ve Steganografi", 59, 260),
+        ToolSet("kali-tools-fuzzing", "Fuzzing", "Fuzzing", 228, 999),
+        ToolSet("kali-tools-bluetooth", "Bluetooth", "Bluetooth", 54, 162),
+        ToolSet("kali-tools-rfid", "RFID & NFC", "RFID ve NFC", 10, 100),
+        ToolSet("kali-tools-sdr", "Software Defined Radio", "Yazılım Tanımlı Radyo", 344, 1600),
+        ToolSet("kali-tools-voip", "VoIP", "VoIP", 174, 774),
+        ToolSet("kali-tools-hardware", "Hardware", "Donanım", 308, 1500),
+        ToolSet("kali-tools-windows-resources", "Windows Resources", "Windows Kaynakları", 381, 2000),
+    )
+
+    /** Puts one of [SETS] into Kali, as `apt install` on Kali does (what it recommends comes along). */
+    fun installSet(c: Context, t: ToolSet, out: (String) -> Unit): Boolean {
+        if (!ready(c) && !install(c, out)) return false
+        val need = t.dl + t.mb + 300
+        if (LinuxEnv.base(c).usableSpace < need * 1_000_000L) { out(tr("${t.en} needs ${need / 1000f} GB of free space.\n", "${t.trName} için ${need / 1000f} GB boş yer gerekiyor.\n")); return false }
+        File(dir(c), "usr/sbin/policy-rc.d").apply { delete(); writeText("#!/bin/sh\nexit 101\n"); setExecutable(true, false) }
+        LinuxEnv.setBusy(true)
+        return try {
+            exec(c, "export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a; apt-get update && apt-get install -y -o Dpkg::Options::=--force-confold ${t.pkg}; r=\$?; apt-get clean; exit \$r", out)
+            has(c, t.pkg).also { if (!it) out(tr("${t.pkg} could not be installed.\n", "${t.pkg} kurulamadı.\n")) }
+        } finally { LinuxEnv.setBusy(false) }
+    }
+
     private fun exec(c: Context, cmd: String, out: (String) -> Unit): Int {
         val pb = ProcessBuilder("/system/bin/sh", "-c", line(c, cmd)).redirectErrorStream(true); pb.environment()["PATH"] = "/system/bin"
         val p = pb.start(); p.outputStream.close()

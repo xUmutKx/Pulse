@@ -204,11 +204,11 @@ internal class Rfb(private val port: Int, private val host: String = "127.0.0.1"
             i.readFully(ByteArray(i.readInt()))
             // 32 bits a pixel, little-endian, red 16 / green 8 / blue 0: an int of ARGB once the alpha is set
             o.write(byteArrayOf(0, 0, 0, 0, 32, 24, 0, 1, 0, 255.toByte(), 0, 255.toByte(), 0, 255.toByte(), 16, 8, 0, 0, 0, 0))
-            o.write(byteArrayOf(2, 0)); o.writeShort(3); o.writeInt(1); o.writeInt(0); o.writeInt(-223)
+            o.write(byteArrayOf(2, 0)); o.writeShort(4); o.writeInt(1); o.writeInt(0); o.writeInt(-223); o.writeInt(-308)
             request(o, false)
             while (alive) {
                 when (i.readUnsignedByte()) {
-                    0 -> { update(i); onFrame(); request(o, true) }
+                    0 -> { val lw = w; val lh = h; update(i); onFrame(); request(o, lw == w && lh == h); ask() }
                     1 -> { i.readUnsignedByte(); i.readUnsignedShort(); val k = i.readUnsignedShort(); i.readFully(ByteArray(k * 6)) }
                     2 -> {}
                     3 -> { i.readFully(ByteArray(3)); val k = i.readInt(); val t = ByteArray(k); i.readFully(t); clip = String(t, Charsets.ISO_8859_1) }
@@ -260,9 +260,26 @@ internal class Rfb(private val port: Int, private val host: String = "127.0.0.1"
                     bitmap?.setPixels(px, y * w + x, w, x, y, rw, rh)
                 }
                 -223 -> resize(rw, rh)
+                -308 -> { // the screen's new size, or that this server lets it be set (x: who asked, y: 0 when it was done)
+                    val n = i.readUnsignedByte(); i.readFully(ByteArray(3)); repeat(n) { k -> val id = i.readInt(); if (k == 0) screen = id; i.readFully(ByteArray(12)) }
+                    canSize = true
+                    if (!(x == 1 && y != 0) && (rw != w || rh != h)) resize(rw, rh)
+                }
                 else -> throw java.io.IOException("encoding $enc")
             }
         }
+    }
+
+    private var canSize = false
+    private var screen = 0
+    private var wantW = 0; private var wantH = 0
+    /** Makes the server's screen [nw] × [nh] (the phone was turned, the window was resized), as soon as the server says it can. */
+    fun size(nw: Int, nh: Int) { wantW = nw; wantH = nh; ask() }
+    private fun ask() {
+        val nw = wantW; val nh = wantH
+        if (!canSize || nw == 0) return
+        wantW = 0; if (nw == w && nh == h) return
+        send { it.write(251); it.write(0); it.writeShort(nw); it.writeShort(nh); it.write(1); it.write(0); it.writeInt(screen); it.writeShort(0); it.writeShort(0); it.writeShort(nw); it.writeShort(nh); it.writeInt(0) }
     }
 
     private fun send(b: (DataOutputStream) -> Unit) {
@@ -355,13 +372,14 @@ fun LinuxXApp(apps: Boolean = false) {
     }
 
     // Kali's own desktop, out of Kali's repository (Kali and the Linux environment come first when they aren't there)
-    fun desk() {
+    fun desk(set: String = "") {
         if (busy) return
         busy = true; log = ""
         Thread {
-            val ok = try { KaliRoot.installDesk(ctx.applicationContext, KaliRoot.desk(full)) { l -> main.post { log = (log + l).takeLast(4000) } } }
+            val ok = try { if (set.isEmpty()) KaliRoot.installDesk(ctx.applicationContext, KaliRoot.desk(full)) { l -> main.post { log = (log + l).takeLast(4000) } }
+                else KaliRoot.installSet(ctx.applicationContext, KaliRoot.SETS.first { it.pkg == set }) { l -> main.post { log = (log + l).takeLast(4000) } } }
                 catch (e: Throwable) { main.post { log += (e.message ?: e.javaClass.simpleName) + "\n" }; false }
-            main.post { busy = false; envReady = LinuxEnv.ready(ctx); tick++; if (ok) showApps = false }
+            main.post { busy = false; envReady = LinuxEnv.ready(ctx); tick++; if (ok && set.isEmpty()) showApps = false }
         }.start()
     }
 
@@ -382,7 +400,7 @@ fun LinuxXApp(apps: Boolean = false) {
             }
             showApps -> XCatalog(tick, busy, log, full, onFull = { full = it; com.umutk.pulse.extras.launcher.LauncherPrefs.setLx(ctx, "x.session", it) },
                 onBase = { if (LinuxX.isKali(full)) desk() else work(if (full == "full") "tigervnc xfwm4 xfce4" else "tigervnc xfwm4") },
-                onInstall = { pkg -> work(pkg) },
+                onInstall = { pkg -> if (LinuxX.isKali(full)) desk(pkg) else work(pkg) },
                 onOpen = { cmd -> if (cmd != null) { pendingLaunch = cmd }; showApps = false })
             else -> XScreen(full)
         }
@@ -417,6 +435,18 @@ private fun XCatalog(tick: Int, busy: Boolean, log: String, full: String, onFull
                     else XButton(tr("Open the screen", "Ekranı aç"), on = true) { onOpen(null) }
                 }
                 if (log.isNotEmpty()) Text(log.lines().takeLast(6).joinToString("\n"), color = XDIM, fontSize = 11.sp, fontFamily = TermMono, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+        // Kali's own sets of tools: the one an installed Kali comes with first
+        if (kali) items(KaliRoot.SETS) { a ->
+            val has = remember(tick, a.pkg) { KaliRoot.has(ctx, a.pkg) }
+            Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                FlatRemixIcon(if (a.pkg.startsWith("kali-linux")) "kali" else "packages", 32.dp)
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Text(tr(a.en, a.trName), color = XFG, fontSize = 14.sp)
+                    Text(a.pkg + " · " + a.size(), color = XDIM, fontSize = 12.sp, fontFamily = TermMono)
+                }
+                if (has) com.umutk.pulse.PIcon("check", XACC, 18.dp) else XButton(tr("Install", "Kur"), enabled = !busy) { onInstall(a.pkg) }
             }
         }
         if (!kali) items(LinuxX.APPS) { a ->
@@ -473,8 +503,11 @@ private fun XScreen(full: String, host: String? = null, vncPort: Int = 0, pass: 
     Column(Modifier.fillMaxSize()) {
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().background(Color.Black)) {
             // a desktop-sized X screen: the window's size, about one and a half times as many pixels as density points
-            val sw = (constraints.maxWidth / density.density * 1.5f).toInt().coerceIn(800, 2560) and 0x7ffe
-            val sh = (constraints.maxHeight / density.density * 1.5f).toInt().coerceIn(600, 1600) and 0x7ffe
+            // (the short side has at least 720, and the shape is the window's own, upright and turned)
+            val wdp = constraints.maxWidth / density.density; val hdp = constraints.maxHeight / density.density
+            val by = maxOf(1.5f, 720f / minOf(wdp, hdp).coerceAtLeast(1f)).coerceAtMost(2560f / maxOf(wdp, hdp, 1f))
+            val sw = (wdp * by).toInt().coerceAtLeast(320) and 0x7ffc; val sh = (hdp * by).toInt().coerceAtLeast(240) and 0x7ffc
+            if (host == null) LaunchedEffect(sw, sh) { delay(350); rfb.size(sw, sh) }
             LaunchedEffect(Unit) {
                 // nothing here may take Pulse down: a server that doesn't start shows as failed
                 val ok = withContext(Dispatchers.IO) {
@@ -505,7 +538,7 @@ private fun XScreen(full: String, host: String? = null, vncPort: Int = 0, pass: 
                     }
                 }
                 .focusRequester(keys).focusable()
-                .pointerInput(rfb) {
+                .pointerInput(rfb, cw, ch) {
                     awaitPointerEventScope {
                         while (true) {
                             val e = awaitPointerEvent()

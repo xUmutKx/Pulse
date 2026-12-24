@@ -23,7 +23,7 @@ object FlatRemix {
      * The icon theme of the desktop in view: Debian's GNOME draws GNOME's own app icons and Adwaita's folders (assets/adwaita); Mint its Mint-Y; the others Flat Remix.
      * On Debian's GNOME an app GNOME has no icon of its own for keeps its own Android icon, as it would on Debian; only the distribution logos and the menu groups fall back.
      */
-    fun theme(): String = if (isDebGnome(LauncherPrefs.look)) "adwaita" else LauncherPrefs.look
+    fun theme(): String = if (isDebGnome(LauncherPrefs.look)) "adwaita" else if (LauncherPrefs.look == "kali") "kali" + KaliConf.iconColour() else LauncherPrefs.look
 
     fun bitmap(ctx: Context, key: String): ImageBitmap? {
         // Linux Mint draws its own Mint-Y pictures; the ones Mint-Y has no match for stay Flat Remix
@@ -31,8 +31,15 @@ object FlatRemix {
         if (isDebGnome(LauncherPrefs.look)) return synchronized(cache) {
             cache.getOrPut("adwaita/$key") { load(ctx, "adwaita", key) ?: if (key.startsWith("cat_") || key in DISTROS) load(ctx, "flatremix", key) else null }
         }
+        // Kali: the folders of the picked Flat Remix colour (Appearance, Icons)
+        if (LauncherPrefs.look == "kali" && kaliXfce()) KaliConf.iconColour().let { col -> if (col.isNotEmpty()) coloured(ctx, col, key)?.let { return it } }
         return flat(ctx, key)
     }
+    private fun coloured(ctx: Context, col: String, key: String): ImageBitmap? = synchronized(cache) {
+        cache.getOrPut("$col/$key") { runCatching { ctx.assets.open("flatremix/${col.lowercase()}/$key.webp").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
+    }
+    /** The home folder in [col] ("" the blue one), for the list in Appearance. */
+    internal fun sample(ctx: Context, col: String) = if (col.isEmpty()) flat(ctx, "folder") else coloured(ctx, col, "folder")
 
     private fun flat(ctx: Context, key: String): ImageBitmap? = synchronized(cache) {
         cache.getOrPut(key) { load(ctx, "flatremix", key) }

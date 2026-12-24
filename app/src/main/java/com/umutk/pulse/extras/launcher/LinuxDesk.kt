@@ -112,7 +112,7 @@ object LinuxDesk {
     var movedAt = 0L; var movedDir = 0
     fun go(i: Int) { val n = count(); val to = ((i % n) + n) % n; if (to != ws) { movedAt = android.os.SystemClock.uptimeMillis(); movedDir = if (i > ws) 1 else -1 }; ws = to }
     /** Whether [w] is on the workspace in view; the Windows looks have one desktop, every window shows. */
-    fun shows(w: DWin, lookId: String) = lookId !in LINUX_LOOKS || w.ws == ws
+    fun shows(w: DWin, lookId: String) = lookId !in LINUX_LOOKS || w.stick || w.ws == ws
     fun moveTo(w: DWin, i: Int) { w.ws = i.coerceIn(0, count() - 1) }
     fun front(lookId: String): DWin? = DesktopWindows.list.filter { !it.min && shows(it, lookId) }.maxByOrNull { it.z }
     /** Show Desktop: every window of this workspace is minimised; a second press brings them back. */
@@ -318,11 +318,13 @@ internal fun LinuxWindowMenu(w: DWin, onClose: () -> Unit) {
     LinuxMenu(onClose, 240.dp) {
         LxItem(null, tr("Minimize", "Simge durumuna küçült"), "Alt+F9") { onClose(); DesktopWindows.minimize(w) }
         LxItem(null, if (w.max) tr("Unmaximize", "Önceki boyut") else tr("Maximize", "Ekranı kapla"), "Alt+F10") { onClose(); w.max = !w.max }
+        LxItem(null, tr("Shade", "Topla"), checked = w.shade) { onClose(); w.shade = !w.shade }
+        LxItem(null, tr("Always on Visible Workspace", "Her zaman görünen çalışma alanında"), checked = w.stick) { onClose(); w.stick = !w.stick; w.ws = LinuxDesk.ws }
         LxItem(null, tr("Always on Top", "Her zaman üstte"), checked = w.above) { onClose(); w.above = !w.above; DesktopWindows.front(w) }
         if (LinuxDesk.count() > 1) {
             LxItem("forward", tr("Move to Another Workspace", "Başka çalışma alanına taşı"), more = true, open = sub) { sub = !sub }
             if (sub) LxSub {
-                (0 until LinuxDesk.count()).forEach { i -> LxItem(null, tr("Workspace ${i + 1}", "Çalışma alanı ${i + 1}"), checked = i == w.ws, enabled = i != w.ws) { onClose(); LinuxDesk.moveTo(w, i) } }
+                (0 until LinuxDesk.count()).forEach { i -> LxItem(null, if (LauncherPrefs.look == "kali") KaliConf.workspace(i) else tr("Workspace ${i + 1}", "Çalışma alanı ${i + 1}"), checked = i == w.ws, enabled = i != w.ws) { onClose(); LinuxDesk.moveTo(w, i) } }
             }
         }
         LxSep()
@@ -383,6 +385,8 @@ private fun browserOf(state: LauncherState): LaunchApp? = state.apps.firstOrNull
  */
 @Composable
 internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: LauncherState, d: Distro, wide: Boolean) {
+    // Kali's own Panel dialog takes items off and puts them back; the other distributions' panels are whole
+    fun has(p: String) = d != Distro.KALI || KaliConf.item(p)
     val ctx = LocalContext.current
     @Composable fun Sep() = Box(Modifier.padding(horizontal = 3.dp).width(1.dp).fillMaxHeight(.55f).background(Color(0x2EFFFFFF)))
     // 1 the Whisker menu, with Kali's own panel-menu picture
@@ -393,16 +397,16 @@ internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: La
         Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).clickable(onClick = go), contentAlignment = Alignment.Center) { DockPicture(key, fb, 19.dp, d) }
     }
     // 2 Show Desktop, 3 the directory menu, then the launchers: editor, browser, terminal (a long press offers the root terminal, as Kali's dropdown does)
-    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).clickable { LinuxDesk.showDesktop(d.id) }, contentAlignment = Alignment.Center) { KaliPicture("panel/user-desktop.png", 18.dp) { PIcon("home", d.text, 15.dp) } }
+    if (has("showdesktop")) Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).clickable { LinuxDesk.showDesktop(d.id) }, contentAlignment = Alignment.Center) { KaliPicture("panel/user-desktop.png", 18.dp) { PIcon("home", d.text, 15.dp) } }
     var dirs by remember { mutableStateOf(false) }
-    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).background(if (dirs) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { dirs = true }, contentAlignment = Alignment.Center) { DockPicture("filemanager", "folder", 19.dp, d) }
+    if (has("directorymenu")) Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).background(if (dirs) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { dirs = true }, contentAlignment = Alignment.Center) { DockPicture("filemanager", "folder", 19.dp, d) }
     if (dirs) KaliDirectoryMenu(d) { dirs = false }
     if (wide) {
-        Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:linux:edit", d.id) }
-        Launch("browser", "globe") { if (com.umutk.pulse.BuildConfig.APP_BROWSER) openWebWindow(ctx, null, d.id) else browserOf(state)?.let { b -> state.open(b) } }
+        if (has("editor")) Launch("editor", "notes") { openDesktopItem(ctx, "pulse:x:linux:edit", d.id) }
+        if (has("browser")) Launch("browser", "globe") { if (com.umutk.pulse.BuildConfig.APP_BROWSER) openWebWindow(ctx, null, d.id) else browserOf(state)?.let { b -> state.open(b) } }
     }
     var rootMenu by remember { mutableStateOf(false) }
-    Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).combinedClickable(onLongClick = { rootMenu = true }) { openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }, contentAlignment = Alignment.Center) {
+    if (has("terminal")) Box(Modifier.size(28.dp).clip(RoundedCornerShape(3.dp)).combinedClickable(onLongClick = { rootMenu = true }) { openDesktopItem(ctx, "pulse:x:page:terminal", d.id) }, contentAlignment = Alignment.Center) {
         DockPicture("terminal", "terminal", 19.dp, d)
     }
     if (rootMenu) LinuxMenu({ rootMenu = false }, 220.dp) {
@@ -411,9 +415,8 @@ internal fun androidx.compose.foundation.layout.RowScope.KaliXfcePanel(state: La
     }
     Sep()
     // 4 the workspaces as numbered buttons (miniature view off), 5 the window buttons as icons, grouped
-    LinuxPager(d, numbers = true, cellW = 22.dp, cellH = 20.dp)
-    Sep()
-    KaliTaskList(d, Modifier.weight(1f))
+    if (has("pager")) { LinuxPager(d, numbers = true, cellW = 22.dp, cellH = 20.dp); Sep() }
+    if (has("tasklist")) KaliTaskList(d, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
 }
 
 /** Xfce's Directory Menu plugin: the home folder and its usual folders, each opening in the file manager, and the home folder in a terminal. */
@@ -435,19 +438,22 @@ private fun KaliDirectoryMenu(d: Distro, onClose: () -> Unit) {
 /** Kali's task list: the open windows of this workspace as icon buttons only (show-labels off), the one in front lit up. */
 @Composable
 private fun KaliTaskList(d: Distro, modifier: Modifier) {
-    val list = DesktopWindows.list.filter { it.ws == LinuxDesk.ws }
+    val list = DesktopWindows.list.filter { it.stick || it.ws == LinuxDesk.ws }
     val topZ = list.filter { !it.min }.maxOfOrNull { it.z }
+    val labels = d == Distro.KALI && KaliConf.on("xfce4-panel/plugins/tasklist/show-labels"); val group = d != Distro.KALI || KaliConf.on("xfce4-panel/plugins/tasklist/grouping")
     Row(modifier.fillMaxHeight().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
         // grouped: one button for each app, its windows cycle on taps
-        list.groupBy { it.start }.forEach { (start, ws) ->
+        list.groupBy { if (group) it.start else it.id.toString() }.values.forEach { ws ->
+            val start = ws.first().start
             val front = ws.any { !it.min && it.z == topZ }
-            Box(Modifier.fillMaxHeight().width(34.dp).then(if (SpaceKit.bar(d.id)) Modifier.spacePad(front) else Modifier.background(if (front) Color(0x24FFFFFF) else Color.Transparent))
+            Box(Modifier.fillMaxHeight().width(if (labels) 130.dp else 34.dp).then(if (SpaceKit.bar(d.id)) Modifier.spacePad(front) else Modifier.background(if (front) Color(0x24FFFFFF) else Color.Transparent))
                 .clickable {
                     val w = if (front) ws.first { it.z == topZ } else ws.maxBy { it.z }
                     if (front && ws.size == 1) DesktopWindows.minimize(w) else { val next = if (front) ws[(ws.indexOf(w) + 1) % ws.size] else w; next.min = false; DesktopWindows.front(next) }
                 }, contentAlignment = Alignment.Center) {
                 val key = FlatRemix.keyOf("pulse:x:$start")
-                Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                if (labels) Text(ws.first().title, color = d.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.fillMaxWidth().padding(start = 30.dp, end = 6.dp))
+                Box((if (labels) Modifier.align(Alignment.CenterStart).padding(start = 5.dp) else Modifier).size(20.dp), contentAlignment = Alignment.Center) {
                     if (key != null) FlatRemixIcon(key, 20.dp) else Text(ws.first().title.take(1).uppercase(), color = d.text, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
                 if (ws.size > 1) Text("${ws.size}", color = d.text, fontSize = 8.sp, modifier = Modifier.align(Alignment.BottomEnd).padding(end = 3.dp, bottom = 2.dp))
@@ -470,6 +476,7 @@ internal fun KaliPicture(path: String, size: Dp, fallback: @Composable () -> Uni
  */
 @Composable
 internal fun KaliXfceTray(d: Distro, wide: Boolean) {
+    fun has(p: String) = d != Distro.KALI || KaliConf.item(p)
     val ctx = LocalContext.current
     var load by remember { mutableStateOf(List(24) { 0f }) }
     var vpn by remember { mutableStateOf<String?>(null) }
@@ -487,11 +494,11 @@ internal fun KaliXfceTray(d: Distro, wide: Boolean) {
             val bm = ctx.getSystemService(android.content.Context.BATTERY_SERVICE) as android.os.BatteryManager
             bat = bm.getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY); charging = android.os.Build.VERSION.SDK_INT >= 23 && bm.isCharging
             now = System.currentTimeMillis()
-            kotlinx.coroutines.delay(2_000L)
+            kotlinx.coroutines.delay(if ("%S" in KaliConf.str("xfce4-panel/plugins/clock/digital-time-format")) 1_000L else 2_000L)
         }
     }
     // xfce4-cpugraph: the load as bars, Kali's blue at the bottom, cyan at the top; the space taskbar has its dials there
-    if (SpaceKit.bar(d.id)) SpaceDials(d, wide, SpaceKit.barHeight(d.id, 30.dp)) else Canvas(Modifier.padding(horizontal = 4.dp).size(28.dp, 20.dp).background(Color(0xFF1A1C22)).border(1.dp, Color(0x33FFFFFF))) {
+    if (SpaceKit.bar(d.id)) SpaceDials(d, wide, SpaceKit.barHeight(d.id, 30.dp)) else if (has("cpugraph")) Canvas(Modifier.padding(horizontal = 4.dp).size(28.dp, 20.dp).background(Color(0xFF1A1C22)).border(1.dp, Color(0x33FFFFFF))) {
         val w = size.width / load.size
         load.forEachIndexed { i, v ->
             val h = size.height * v.coerceIn(0f, 1f)
@@ -509,24 +516,26 @@ internal fun KaliXfceTray(d: Distro, wide: Boolean) {
         caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET) -> "panel/network-wired.png"
         else -> "panel/network-wireless-signal-excellent.png"
     }
-    Icon(net, "wifi") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
-    if (vpn != null) Row(Modifier.clip(RoundedCornerShape(3.dp)).clickable {
+    if (has("systray")) Icon(net, "wifi") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
+    if (vpn != null && has("genmon")) Row(Modifier.clip(RoundedCornerShape(3.dp)).clickable {
             (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText("VPN IP", vpn))
         }.padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically) {
         KaliPicture("panel/network-vpn.png", 15.dp) { PIcon("lock", d.text, 13.dp) }
         Text(vpn ?: "", color = d.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(start = 3.dp))
     }
-    Icon("panel/audio-volume-high.png", "volume") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
-    Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:linux:notify", d.id) }
+    if (has("pulseaudio")) Icon("panel/audio-volume-high.png", "volume") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
+    if (has("notification-plugin")) Icon("panel/notification-active.png", "bell") { openDesktopItem(ctx, "pulse:x:linux:notify", d.id) }
     val batKey = when { bat >= 80 -> "full"; bat >= 40 -> "good"; bat >= 15 -> "low"; else -> "caution" }
-    Icon("panel/battery-$batKey${if (charging && batKey != "caution") "-charging" else ""}.png", "battery") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
-    val t = java.text.SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", java.util.Locale.getDefault()).format(java.util.Date(now))
-    Text(t, color = d.text, fontSize = 13.sp, maxLines = 1,
+    if (has("power-manager-plugin")) Icon("panel/battery-$batKey${if (charging && batKey != "caution") "-charging" else ""}.png", "battery") { LauncherSession.quickOpen = !LauncherSession.quickOpen }
+    if (d == Distro.KALI && KaliConf.str("xfce4-power-manager/show-panel-label") == "1") Text("$bat%", color = d.text, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(end = 3.dp))
+    val t = if (d == Distro.KALI && (LauncherPrefs.clock24 || KaliConf.changed("xfce4-panel/plugins/clock/digital-time-format"))) KaliConf.clock(now)
+        else java.text.SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", java.util.Locale.getDefault()).format(java.util.Date(now))
+    if (has("clock")) Text(t, color = d.text, fontSize = 13.sp, maxLines = 1,
         modifier = Modifier.clip(RoundedCornerShape(3.dp)).clickable { LauncherSession.clockOpen = !LauncherSession.clockOpen }.padding(horizontal = 6.dp, vertical = 3.dp))
     Box(Modifier.padding(horizontal = 3.dp).width(1.dp).fillMaxHeight(.55f).background(Color(0x2EFFFFFF)))
     // the Action Buttons plugin: Lock Screen and Log Out
-    Icon("panel/system-lock-screen.png", "lock") { LauncherSession.lockOpen = true }
-    PowerClick(onDone = {}, modifier = Modifier.size(26.dp)) { KaliPicture("panel/system-log-out.png", 16.dp) { PIcon("power", d.text, 14.dp) } }
+    if (has("actions")) Icon("panel/system-lock-screen.png", "lock") { LauncherSession.lockOpen = true }
+    if (has("actions")) PowerClick(onDone = {}, modifier = Modifier.size(26.dp)) { KaliPicture("panel/system-log-out.png", 16.dp) { PIcon("power", d.text, 14.dp) } }
     Spacer(Modifier.width(2.dp))
 }
 

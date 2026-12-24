@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -91,7 +92,8 @@ internal fun WhiskerPicture(key: String, size: Dp, d: Distro) {
  * right (switched by hovering, as hover-switch-category is on), the user at the foot with Settings Manager and Log Out.
  */
 @Composable
-internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier, panelH: Dp, d: Distro = Distro.KALI) {
+internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier, panelH: Dp, d: Distro = Distro.KALI, panelFoot: Dp = 0.dp) {
+    fun conf(k: String, def: Int) = if (d == Distro.KALI) KaliConf.int(KaliConf.whisker(k)) else def
     val ctx = LocalContext.current
     val kali = d == Distro.KALI
     // the other distributions' Xfce: the same menu with the usual favourites, their own web site and no Kali links or tools
@@ -102,11 +104,12 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
     // a menu inside one of Kali's numbered menus
     var shelf by remember(cat) { mutableStateOf("") }
     val found = remember(q, kali) { if (kali) KaliBook.find(ctx, q) else emptyList() }
-    val bg = if (kali) KaliArt.title else d.panel.copy(alpha = 1f); val sel = d.accent; val line = Color(0xFF2F323D)
-    Box(modifier.fillMaxSize().clickable(onClick = onClose).statusBarsPadding().navigationBarsPadding().padding(top = panelH), contentAlignment = Alignment.TopStart) {
-        Column(Modifier.padding(start = 2.dp).widthIn(max = 570.dp).fillMaxWidth(.97f).fillMaxHeight(.86f).background(bg).border(1.dp, line).clickable(enabled = false) {}) {
+    val bg = if (kali) KaliArt.title else d.panel.copy(alpha = 1f); val sel = d.accent; val line = if (kali) xfLine() else Color(0xFF2F323D)
+    val iconDp = conf("item-icon-size", 28).coerceIn(16, 48).dp; val catsRight = !kali || KaliConf.on(KaliConf.whisker("position-categories-alternate")); val notes = kali && KaliConf.on(KaliConf.whisker("launcher-show-description"))
+    Box(modifier.fillMaxSize().clickable(onClick = onClose).statusBarsPadding().navigationBarsPadding().padding(top = panelH, bottom = panelFoot), contentAlignment = if (panelFoot > 0.dp) Alignment.BottomStart else Alignment.TopStart) {
+        Column(Modifier.padding(start = 2.dp).widthIn(max = conf("menu-width", 570).coerceIn(280, 1200).dp).fillMaxWidth(.97f).then(if (kali) Modifier.heightIn(max = conf("menu-height", 700).coerceIn(240, 1600).dp).fillMaxHeight(.97f) else Modifier.fillMaxHeight(.86f)).background(bg.copy(alpha = conf("menu-opacity", 100).coerceIn(30, 100) / 100f)).border(1.dp, line).clickable(enabled = false) {}) {
             // the search
-            Row(Modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(Color(0xFF1A1C23)).border(1.dp, if (q.isEmpty()) line else sel, RoundedCornerShape(3.dp))
+            Row(Modifier.padding(8.dp).fillMaxWidth().clip(RoundedCornerShape(3.dp)).background(if (kali) xfWell() else Color(0xFF1A1C23)).border(1.dp, if (q.isEmpty()) line else sel, RoundedCornerShape(3.dp))
                 .padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 PIcon("search", d.sub, 15.dp)
                 Box(Modifier.padding(start = 8.dp).weight(1f)) {
@@ -119,40 +122,45 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
                 }
             }
             Row(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-                @Composable fun Item(pic: @Composable () -> Unit, label: String, onClick: () -> Unit) {
+                @Composable fun Item(pic: @Composable () -> Unit, label: String, note: String = "", onClick: () -> Unit) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
                         pic()
-                        Text(label, color = d.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(label, color = d.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (notes && note.isNotEmpty()) Text(note, color = d.sub, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
+                val appsPart: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {
                 LazyColumn(Modifier.weight(1f).fillMaxHeight()) {
                     when {
                         q.isNotBlank() -> {
                             items(state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") && it.label.contains(q.trim(), true) }, key = { it.pkg }) { app ->
-                                Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
+                                Item({ LaunchAppPicture(app, iconDp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
                             }
-                            items(found) { t -> Item({ KaliEntryPicture(t, "usual-applications", 28.dp, d) }, t.name) { onClose(); KaliBook.open(ctx, t) } }
+                            items(found) { t -> Item({ KaliEntryPicture(t, "usual-applications", iconDp, d) }, t.name, t.note) { onClose(); KaliBook.open(ctx, t) } }
                         }
                         cat == "fav" -> {
-                            items(favs) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
-                            items(state.dock, key = { "dock:" + it.pkg }) { app -> Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() } }
+                            items(favs) { f -> Item({ WhiskerPicture(f.key, iconDp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
+                            items(state.dock, key = { "dock:" + it.pkg }) { app -> Item({ LaunchAppPicture(app, iconDp, d.accent, Color.White) }, app.label) { state.open(app); onClose() } }
                         }
                         cat.startsWith("k:") -> {
                             val top = cat.removePrefix("k:")
-                            if (shelf.isEmpty()) items(KaliBook.inside(ctx, top), key = { "s:" + it.id }) { g -> Item({ WhiskerPicture("@menu/$top", 28.dp, d) }, g.label + "  ›") { shelf = g.id } }
+                            if (shelf.isEmpty()) items(KaliBook.inside(ctx, top), key = { "s:" + it.id }) { g -> Item({ WhiskerPicture("@menu/$top", iconDp, d) }, g.label + "  ›") { shelf = g.id } }
                             else item(key = "back") { Item({ PIcon("back", d.text, 18.dp) }, KaliBook.shelves(ctx).firstOrNull { it.id == shelf && it.top == top }?.label.orEmpty()) { shelf = "" } }
-                            items(KaliBook.of(ctx, shelf.ifEmpty { top }), key = { "t:" + it.name + it.cmd }) { t -> Item({ KaliEntryPicture(t, top, 28.dp, d) }, t.name) { onClose(); KaliBook.open(ctx, t) } }
+                            items(KaliBook.of(ctx, shelf.ifEmpty { top }), key = { "t:" + it.name + it.cmd }) { t -> Item({ KaliEntryPicture(t, top, iconDp, d) }, t.name, t.note) { onClose(); KaliBook.open(ctx, t) } }
                         }
-                        cat == "links" -> items(KALI_FAVS.drop(5)) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
+                        cat == "links" -> items(KALI_FAVS.drop(5)) { f -> Item({ WhiskerPicture(f.key, iconDp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
                         cat == "all" -> items(state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") }, key = { it.pkg }) { app ->
-                            Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
+                            Item({ LaunchAppPicture(app, iconDp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
                         }
                         else -> items(groups.firstOrNull { it.first.name == cat }?.second.orEmpty(), key = { it.pkg }) { app ->
-                            Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
+                            Item({ LaunchAppPicture(app, iconDp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
                         }
                     }
                 }
-                Box(Modifier.padding(horizontal = 6.dp).width(1.dp).fillMaxHeight().background(line))
+                }
+                val catsPart: @Composable () -> Unit = {
                 // the categories, on the right (position-categories-alternate)
                 LazyColumn(Modifier.width(170.dp).fillMaxHeight()) {
                     val rows = listOf(Triple("fav", "@menu/usual-applications", tr("Favorites", "Sık Kullanılanlar")), Triple("all", "@menu/usual-applications", tr("All Applications", "Tüm Uygulamalar"))) +
@@ -169,6 +177,10 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
                         }
                     }
                 }
+                }
+                if (catsRight) appsPart() else catsPart()
+                Box(Modifier.padding(horizontal = 6.dp).width(1.dp).fillMaxHeight().background(line))
+                if (catsRight) catsPart() else appsPart()
             }
             // the user at the foot (position-profile-alternate), with Settings Manager and Log Out
             Box(Modifier.fillMaxWidth().height(1.dp).background(line))

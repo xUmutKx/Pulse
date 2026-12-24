@@ -97,6 +97,9 @@ class DWin(val id: Long, val title: String, val start: String, x0: Float, y0: Fl
     var ws by mutableIntStateOf(LinuxDesk.ws)
     /** Always on top (the Linux window menu): drawn over the other windows. */
     var above by mutableStateOf(false)
+    /** xfwm's Shade (rolled up to its title bar) and Stick (on every workspace). */
+    var shade by mutableStateOf(false)
+    var stick by mutableStateOf(false)
 }
 
 /** The window the page is in (null outside the desktop's windows). */
@@ -184,7 +187,7 @@ object DesktopWindows {
 /** Draws every open window over the desktop, the newest on top. [bottom] keeps them above the taskbar. */
 @Composable
 fun DesktopWindowLayer(lookId: String, bottom: Dp) {
-    val skin = remember(lookId, lxXfce(lookId), isDebGnome(lookId)) { frameSkin(lookId) }
+    val skin = remember(lookId, lxXfce(lookId), isDebGnome(lookId), KaliConf.theme()) { frameSkin(lookId) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottom)) {
         if (Plasma.on(lookId)) PlasmaOverview(lookId)
         // the windows keep their place in the layout and are stacked by zIndex: moving a window's node to the end while a finger was on it
@@ -241,14 +244,16 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
     val view by androidx.compose.animation.core.animateFloatAsState(if (viewing) 1f else 0f, androidx.compose.animation.core.tween(if (plasma) 220 else 0), label = "view")
     val spot = if (view > 0f) PlasmaView.place(w, lookId, areaW.value, areaH.value, fw.value, fh.value) else Triple(0f, 0f, 1f)
     var home by remember(w.id) { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
-    val inFront = skin.kind != "kde" || DesktopWindows.list.none { it !== w && !it.min && it.z > w.z && LinuxDesk.shows(it, lookId) }
+    val kaliX = skin.kind == "xfce" && lookId == "kali"
+    val inFront = (skin.kind != "kde" && !kaliX) || DesktopWindows.list.none { it !== w && !it.min && it.z > w.z && LinuxDesk.shows(it, lookId) }
     val slide = remember(w.id) { if (android.os.SystemClock.uptimeMillis() - LinuxDesk.movedAt < 400) LinuxDesk.movedDir else 0 }
     androidx.compose.runtime.LaunchedEffect(w.id, w.leave) {
         if (w.leave == 0) { if (shown.value < 1f) shown.animateTo(1f, androidx.compose.animation.core.tween(if (slide != 0) 240 else 190)); w.fromTask = false }
         else { val how = w.leave; shown.animateTo(0f, androidx.compose.animation.core.tween(130)); if (how == 2) DesktopWindows.list.remove(w) else { w.fromTask = true; w.min = true; w.leave = 0 } }
     }
     Box(
-        Modifier.zIndex(w.z.toFloat() + if (w.above) 100_000f else 0f).offset(if (w.max) 0.dp else w.x.dp, if (w.max) 0.dp else w.y.dp).size(fw, fh)
+        Modifier.zIndex(w.z.toFloat() + if (w.above) 100_000f else 0f).offset(if (w.max) 0.dp else w.x.dp, if (w.max) 0.dp else w.y.dp).size(fw, if (w.shade && skin.kind in LINUX_KINDS) 32.dp else fh)
+            .then(if (kaliX && !inFront && KaliConf.int("xfwm4/general/inactive_opacity") < 100) Modifier.graphicsLayer { alpha = KaliConf.int("xfwm4/general/inactive_opacity").coerceIn(20, 100) / 100f } else Modifier)
             .onGloballyPositioned { if (home == null || (view == 0f && w.leave == 0 && shown.value == 1f)) home = it.positionInRoot() }.then(if (plasma || view > 0f) Modifier.graphicsLayer {
                 val k = shown.value
                 if (slide != 0 && w.leave == 0) translationX = (1f - k) * slide * size.width else { val sc = .9f + .1f * k; scaleX = sc; scaleY = sc; alpha = k; 
@@ -275,7 +280,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
                 // a double tap or a long press on the title bar switches between the window and the full screen, as on Windows
                 .onGloballyPositioned { titleAt = it.positionInRoot() }
                 // Linux: a long press or a right click opens xfwm's window menu (a double tap still maximises)
-                .pointerInput(w.id) { detectTapGestures(onPress = { DesktopWindows.front(w) }, onDoubleTap = { w.max = !w.max }, onLongPress = { at -> if (linux) { LauncherSession.pressAt = titleAt + at; LinuxDesk.winMenu = w } else w.max = !w.max }) }
+                .pointerInput(w.id) { detectTapGestures(onPress = { DesktopWindows.front(w) }, onDoubleTap = { when (if (kaliX) KaliConf.str("xfwm4/general/double_click_action") else "maximize") { "shade" -> w.shade = !w.shade; "hide" -> DesktopWindows.minimize(w); "none" -> {}; else -> w.max = !w.max } }, onLongPress = { at -> if (linux) { LauncherSession.pressAt = titleAt + at; LinuxDesk.winMenu = w } else w.max = !w.max }) }
                 .then(if (linux) Modifier.rightClick({ titleAt }) { LinuxDesk.winMenu = w } else Modifier)
                 .pointerInput(w.id, areaW, areaH) {
                     // a snapped window dragged by its title comes off the side at the size it had before
@@ -294,16 +299,19 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Xfce's window menu button at the left of the title (Kali's and Debian's xfwm themes)
-            if (skin.kind == "xfce" || skin.kind == "kde") Box(Modifier.size(26.dp).clickable { LauncherSession.pressAt = titleAt + androidx.compose.ui.geometry.Offset(0f, 30f * d); LinuxDesk.winMenu = w }, contentAlignment = Alignment.Center) {
+            val sides = if (kaliX) KaliConf.str("xfwm4/general/button_layout") else ""
+            fun act(k: Char) { when (k) { 'T' -> { w.stick = !w.stick; w.ws = LinuxDesk.ws }; 'S' -> w.shade = !w.shade; 'H' -> DesktopWindows.minimize(w); 'M' -> { w.shade = false; w.max = !w.max }; 'C' -> DesktopWindows.close(w) } }
+            val menuButton: @Composable () -> Unit = { Box(Modifier.size(26.dp).clickable { LauncherSession.pressAt = titleAt + androidx.compose.ui.geometry.Offset(0f, 30f * d); LinuxDesk.winMenu = w }, contentAlignment = Alignment.Center) {
                 val key = FlatRemix.keyOf("pulse:x:" + w.start)
                 if (key != null) FlatRemixIcon(key, 16.dp) else PIcon("apps", skin.titleInk, 14.dp)
-            }
+            } }
+            if (kaliX) KaliTitleButtons(sides.substringBefore('|'), menuButton, ::act) else if (skin.kind == "xfce" || skin.kind == "kde") menuButton()
             if (w.route != w.start) Box(Modifier.size(28.dp).clickable { w.route = w.start }, contentAlignment = Alignment.Center) { PIcon("back", skin.titleInk, 16.dp) }
-            Text(w.title, color = if (inFront) skin.titleInk else Color(0xFF787878), fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,
+            Text(w.title, color = if (inFront) skin.titleInk else if (kaliX) KaliConf.idleInk else Color(0xFF787878), fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), textAlign = linuxTitleAlign(skin))
-            Caption(skin, 0) { DesktopWindows.minimize(w) }; SnapCaption(skin, w); Caption(skin, 2) { DesktopWindows.close(w) }
+            if (kaliX) KaliTitleButtons(sides.substringAfter('|', ""), menuButton, ::act) else { Caption(skin, 0) { DesktopWindows.minimize(w) }; SnapCaption(skin, w); Caption(skin, 2) { DesktopWindows.close(w) } }
         }
-        Box(Modifier.weight(1f).fillMaxWidth().background(when {
+        if (!w.shade || !linux) Box(Modifier.weight(1f).fillMaxWidth().background(when {
             // a tool that tints itself (Windows 7 Explorer, Windows 11 Settings) gets a bare body; every other tool's body is see-through too, over the blurred desktop
             // (as the Translucent Windows mod of Windhawk does on a real PC: File Explorer, Task Manager, Control Panel all show the picture behind them)
             (skin.kind == "7" || skin.kind == "11" || skin.kind in LINUX_KINDS) && w.glass -> Color.Transparent
@@ -325,7 +333,8 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
                     val p = m.measure(androidx.compose.ui.unit.Constraints.fixed((c.maxWidth / fit).toInt(), (c.maxHeight / fit).toInt()))
                     layout(c.maxWidth, c.maxHeight) { p.placeWithLayer(0, 0) { scaleX = fit; scaleY = fit; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f) } }
                 } else Modifier)) {
-                    CompositionLocalProvider(LocalOpenTool provides { id -> w.route = if (id.isNotEmpty()) id else w.start }, LocalDesktopWin provides w) {
+                    CompositionLocalProvider(LocalOpenTool provides { id -> w.route = if (id.isNotEmpty()) id else w.start }, LocalDesktopWin provides w,
+                        LocalDensity provides (if (kaliX) LocalDensity.current.let { androidx.compose.ui.unit.Density(it.density * KaliConf.int("xsettings/Gdk/WindowScalingPercent").coerceIn(60, 200) / 100f, it.fontScale) } else LocalDensity.current)) {
                         if (w.route.startsWith("props:")) LinuxDialogLook { FilePropertiesDialog(java.io.File(w.route.removePrefix("props:")), { DesktopWindows.close(w) }, asPage = true) { DesktopWindows.propsChanged?.invoke(it) } }
                         else if (w.extraLook != null) {
                             LookHost(lookId = w.extraLook) { _ ->

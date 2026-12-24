@@ -31,22 +31,26 @@ object KaliArt {
         cache.getOrPut(path) { runCatching { ctx.assets.open("kali/$path").use { BitmapFactory.decodeStream(it)?.asImageBitmap() } }.getOrNull() }
     }
     /** xfwm4's Kali-Dark title bar colour and its active / inactive title text, from its themerc and title PNGs. */
-    val title = androidx.compose.ui.graphics.Color(0xFF23252E)
-    val activeText = androidx.compose.ui.graphics.Color.White
-    val inactiveText = androidx.compose.ui.graphics.Color(0xFF8C8F94)
+    val title get() = KaliConf.title
+    val activeText get() = KaliConf.titleInk
+    val inactiveText get() = KaliConf.idleInk
 }
 
 /** One of xfwm4 Kali-Dark's caption buttons (0 hide, 1 maximise, 2 close), its active, prelight and pressed pictures as the real theme swaps them. */
 @Composable
-internal fun KaliXfwmButton(i: Int, onClick: () -> Unit) {
+internal fun KaliXfwmButton(i: Int, onClick: () -> Unit) = KaliXfwmButton(when (i) { 0 -> "hide"; 1 -> "maximize"; else -> "close" }, onClick)
+
+/** The same by the button's name (stick and shade too), in the picked theme's colour and light or dark set. */
+@Composable
+internal fun KaliXfwmButton(name: String, onClick: () -> Unit) {
     val ctx = LocalContext.current
     val src = remember { MutableInteractionSource() }
     val hover by src.collectIsHoveredAsState()
     val press by src.collectIsPressedAsState()
-    val name = when (i) { 0 -> "hide"; 1 -> "maximize"; else -> "close" }
     val state = when { press -> "pressed"; hover -> "prelight"; else -> "active" }
     Box(Modifier.size(28.dp, 30.dp).hoverable(src).clickable(src, null, onClick = onClick), contentAlignment = Alignment.Center) {
-        val b = KaliArt.bitmap(ctx, "xfwm4/$name-$state.png") ?: KaliArt.bitmap(ctx, "xfwm4/$name-active.png")
+        val col = if (name == "close") KaliConf.colour().lowercase() else ""
+        val b = (if (col.isNotEmpty()) KaliArt.bitmap(ctx, "xfwm4/$name-$state-$col.png") else if (KaliConf.light()) KaliArt.bitmap(ctx, "xfwm4/light/$name-$state.png") else null) ?: KaliArt.bitmap(ctx, "xfwm4/$name-$state.png") ?: KaliArt.bitmap(ctx, "xfwm4/$name-active.png")
         if (b != null) Image(b, null, Modifier.size(20.dp), filterQuality = FilterQuality.Medium)
     }
 }

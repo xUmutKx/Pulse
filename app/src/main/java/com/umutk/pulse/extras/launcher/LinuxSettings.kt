@@ -51,7 +51,10 @@ fun LinuxSettingsManager(start: String = "") {
     var page by remember { mutableStateOf(start) }
     // Mint's System Settings are Mint-Y-Dark grey; the others keep the dark blue-grey
     val mint = look == "linuxmint"
-    val bg = if (mint) Color(0xFF2B2B2B) else Color(0xFF1B1E24); val ink = Color(0xFFEDEDED); val dim = Color(0xFF9A9A9A); val tile = if (mint) Color(0xFF353535) else Color(0xFF262A32)
+    // Kali on Xfce: its own Settings Manager (KaliSettings.kt), in the picked theme
+    val kaliX = look == "kali" && lxXfce(d)
+    if (kaliX) KALI_OLD[page]?.let { page = it }
+    val bg = if (mint) Color(0xFF2B2B2B) else if (kaliX) xfBody() else Color(0xFF1B1E24); val ink = if (kaliX) xfInk() else Color(0xFFEDEDED); val dim = if (kaliX) xfDim() else Color(0xFF9A9A9A); val tile = if (mint) Color(0xFF353535) else Color(0xFF262A32)
 
     @Composable fun Toggle(name: String, on: Boolean, set: (Boolean) -> Unit) {
         Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -62,7 +65,7 @@ fun LinuxSettingsManager(start: String = "") {
         }
     }
     @Composable fun Btn(name: String, enabled: Boolean = true, on: Boolean = false, click: () -> Unit) {
-        Box(Modifier.padding(end = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (on) d.accent else Color(0xFF2E3138)).clickable(enabled = enabled, onClick = click)
+        Box(Modifier.padding(end = 6.dp, bottom = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (on) d.accent else (if (d == Distro.KALI && lxXfce(d)) xfButton() else Color(0xFF2E3138))).clickable(enabled = enabled, onClick = click)
             .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(name, color = if (enabled) ink else dim, fontSize = 13.sp) }
     }
     fun open(route: String, title: String) = DesktopWindows.open(route, title)
@@ -85,12 +88,18 @@ fun LinuxSettingsManager(start: String = "") {
     Column(Modifier.fillMaxSize().background(bg)) {
         Row(Modifier.fillMaxWidth().background(d.panel.copy(alpha = 1f)).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             if (page.isNotEmpty()) { Text("‹ " + tr("All Settings", "Tüm ayarlar"), color = d.accent, fontSize = 14.sp, modifier = Modifier.clickable { page = "" }.padding(end = 12.dp)) }
-            Text(tiles.firstOrNull { it.id == page }?.let { tr(it.en, it.trName) } ?: if (mint) tr("System Settings", "Sistem Ayarları") else tr("Settings", "Ayarlar"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(tiles.firstOrNull { it.id == page }?.let { tr(it.en, it.trName) } ?: kaliPageTitle(page) ?: if (mint) tr("System Settings", "Sistem Ayarları") else tr("Settings", "Ayarlar"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
-        val listScroll = rememberScrollState(); val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
-        Column(Modifier.fillMaxSize().verticalScroll(if (page.isEmpty()) listScroll else pageScroll).padding(14.dp)) {
-            when (page) {
-                "" -> {
+        @Composable fun TilePicture(t: Tile, size0: androidx.compose.ui.unit.Dp) {
+                                    if (t.id == "bird") androidx.compose.foundation.Canvas(Modifier.size(size0)) { with(DeskBird) { bird(DeskBird.kind(), DeskBird.Pose(), this@Canvas.size.width / 112f, true) } }
+                                    else if (t.id == "sky") androidx.compose.foundation.Canvas(Modifier.size(size0)) { translate(size.width / 2, size.height / 2) { scale(size.width / 104f, size.width / 104f, Offset.Zero) { with(DeskSky) { satellite(d.accent, -14f, 0f, true, 0f) } } } }
+                                    else FlatRemixIcon(if (mint) mintSettingsIcon(t.id, t.flat) else t.flat, size0)
+        }
+        @Composable fun Page(p: String) {
+            when (p) {
+                "" -> if (kaliX) KaliSettingsHome(tiles.filter { it.id in setOf("bird", "sky", "term", "apps", "about") }.map { t ->
+                    KaliExtra(tr(t.en, t.trName), { TilePicture(t, 34.dp) }) { if (t.id == "apps") open("linux:apps", tr("Linux Programs", "Linux Programları")) else page = t.id }
+                }) { page = it } else {
                     tiles.chunked(3).forEach { row ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             row.forEach { t ->
@@ -101,9 +110,7 @@ fun LinuxSettingsManager(start: String = "") {
                                         else -> page = t.id
                                     }
                                 }.padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                    if (t.id == "bird") androidx.compose.foundation.Canvas(Modifier.size(40.dp)) { with(DeskBird) { bird(DeskBird.kind(), DeskBird.Pose(), this@Canvas.size.width / 112f, true) } }
-                                    else if (t.id == "sky") androidx.compose.foundation.Canvas(Modifier.size(40.dp)) { translate(size.width / 2, size.height / 2) { scale(size.width / 104f, size.width / 104f, Offset.Zero) { with(DeskSky) { satellite(d.accent, -14f, 0f, true, 0f) } } } }
-                                    else FlatRemixIcon(if (mint) mintSettingsIcon(t.id, t.flat) else t.flat, 40.dp)
+                                    TilePicture(t, 40.dp)
                                     Text(tr(t.en, t.trName), color = ink, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
                                     Text(tr(t.enDesc, t.trDesc), color = dim, fontSize = 11.sp, maxLines = 2)
                                 }
@@ -161,7 +168,7 @@ fun LinuxSettingsManager(start: String = "") {
                     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.clickable { pick.launch("image/*") }) { LinuxUser.Avatar(56.dp) }
                         Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E3138)).padding(horizontal = 10.dp, vertical = 8.dp)) {
+                            Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(6.dp)).background((if (d == Distro.KALI && lxXfce(d)) xfButton() else Color(0xFF2E3138))).padding(horizontal = 10.dp, vertical = 8.dp)) {
                                 if (uname.isEmpty()) Text(LinuxUser.name(look), color = dim, fontSize = 14.sp)
                                 androidx.compose.foundation.text.BasicTextField(uname, { uname = it.take(32); LinuxUser.setName(ctx, uname) }, singleLine = true,
                                     textStyle = androidx.compose.ui.text.TextStyle(color = ink, fontSize = 14.sp), cursorBrush = androidx.compose.ui.graphics.SolidColor(d.accent), modifier = Modifier.fillMaxWidth())
@@ -217,8 +224,15 @@ fun LinuxSettingsManager(start: String = "") {
                 }
             }
         }
+        val listScroll = rememberScrollState(); val pageScroll = remember(page) { androidx.compose.foundation.ScrollState(0) }
+        Column(Modifier.fillMaxSize().verticalScroll(if (page.isEmpty()) listScroll else pageScroll).padding(14.dp)) {
+            if (page.startsWith("xf:")) KaliSettingsPage(page) { Page(it) } else Page(page)
+        }
     }
 }
+
+/** The launcher's own page names, as the menus open them, in Kali's dialogs. */
+private val KALI_OLD = mapOf("look" to "xf:appearance", "desk" to "xf:desktop", "panel" to "xf:panel", "ws" to "xf:workspaces", "session" to "xf:session")
 
 /** All of the launcher's settings, as a screen of their own (the windowed one is drawn as Windows' Personalization). */
 private fun openLinuxLauncherSettings(ctx: android.content.Context) {
@@ -254,7 +268,7 @@ private fun LinuxDeskPage(look: String, d: Distro, ink: Color, dim: Color) {
     Text(tr("Icon size", "Simge boyutu"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     Row(Modifier.padding(top = 6.dp, bottom = 14.dp)) {
         listOf(36 to tr("Small", "Küçük"), 48 to tr("Medium", "Orta"), 60 to tr("Large", "Büyük"), 76 to tr("Extra large", "Çok büyük")).forEach { (v, n) ->
-            Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (LauncherPrefs.iconDp == v) d.accent else Color(0xFF2E3138)).clickable { LauncherPrefs.iconDp = v; LauncherPrefs.save(ctx) }
+            Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (LauncherPrefs.iconDp == v) d.accent else (if (d == Distro.KALI && lxXfce(d)) xfButton() else Color(0xFF2E3138))).clickable { LauncherPrefs.iconDp = v; LauncherPrefs.save(ctx) }
                 .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(n, color = ink, fontSize = 13.sp) }
         }
     }
@@ -276,9 +290,9 @@ private fun LinuxDeskPage(look: String, d: Distro, ink: Color, dim: Color) {
         }
     }
     Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (own) d.accent else Color(0xFF2E3138)).clickable { pick.launch("image/*") }
+        Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (own) d.accent else (if (d == Distro.KALI && lxXfce(d)) xfButton() else Color(0xFF2E3138))).clickable { pick.launch("image/*") }
             .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(tr("Own picture…", "Kendi resmin…"), color = ink, fontSize = 13.sp) }
-        if (own) Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E3138)).clickable { choose(sel) }
+        if (own) Box(Modifier.clip(RoundedCornerShape(6.dp)).background((if (d == Distro.KALI && lxXfce(d)) xfButton() else Color(0xFF2E3138))).clickable { choose(sel) }
             .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(tr("Back to the distribution's", "Dağıtımınkine dön"), color = ink, fontSize = 13.sp) }
     }
     Text("${tr("Darken", "Karart")}: ${LauncherPrefs.wallDim}%", color = dim, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
