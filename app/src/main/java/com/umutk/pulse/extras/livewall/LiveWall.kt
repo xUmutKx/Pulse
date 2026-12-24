@@ -140,7 +140,7 @@ class LiveWallService : WallpaperService() {
                     }
                 }.onFailure { stop() }
                 else -> runCatching {
-                    anim = if (Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(f)) { d, _, _ -> d.setTargetSampleSize(if (f.length() > 8_000_000) 2 else 1) }
+                    anim = if (Build.VERSION.SDK_INT >= 28) android.graphics.ImageDecoder.decodeDrawable(android.graphics.ImageDecoder.createSource(f)) { d, _, _ -> d.setTargetSampleSize(if (f.length() > 8_000_000) 2 else 1); d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE }   // the wallpaper's canvas is a software one: a hardware picture cannot be drawn on it
                     else android.graphics.drawable.BitmapDrawable(resources, android.graphics.BitmapFactory.decodeFile(f.path))
                     asAnim(anim)?.let { it.repeatCount = AnimatedImageDrawable.REPEAT_INFINITE; if (visible) it.start() }
                     if (visible) h.post(tick)
@@ -166,7 +166,7 @@ class LiveWallService : WallpaperService() {
                 val s = maxOf(w / iw, hh / ih)
                 c.drawColor(android.graphics.Color.BLACK)
                 c.save(); c.translate((w - iw * s) / 2f, (hh - ih * s) / 2f); c.scale(s, s)
-                d.setBounds(0, 0, iw.toInt(), ih.toInt()); d.draw(c); c.restore()
+                d.setBounds(0, 0, iw.toInt(), ih.toInt()); runCatching { d.draw(c) }.onFailure { android.util.Log.w("LiveWall", "draw", it) }; c.restore()
             } finally { runCatching { holder.unlockCanvasAndPost(c) } }
         }
     }
