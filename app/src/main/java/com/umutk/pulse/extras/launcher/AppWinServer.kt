@@ -46,27 +46,42 @@ object AppWinServer {
                 if (line.trim() == "Q") break
                 runCatching { command(line.trim()) }.onFailure { say("L ${line.take(40)}: ${it.cause ?: it}") }
                 dirty = true
+                synchronized(wake) { wake.notifyAll() }
             }
             System.exit(0)
         }.apply { isDaemon = true }.start()
         var last = ""
         var idle = 0
+        var still = 0
+        // the screen's state: nobody sees a window while it is off
+        val power = runCatching {
+            val b = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, "power") as IBinder
+            Class.forName("android.os.IPowerManager\$Stub").getMethod("asInterface", IBinder::class.java).invoke(null, b)!!
+        }.getOrNull()
+        val lit = power?.let { pm -> runCatching { pm.javaClass.getMethod("isInteractive") }.getOrNull() }
         while (true) {
+            if (lit != null && runCatching { lit.invoke(power) as Boolean }.getOrDefault(true) == false) { synchronized(wake) { wake.wait(3000) }; continue }
             val snap = runCatching { snapshot() }.getOrElse { say("L tasks: ${it.cause ?: it}"); "" }
+            if (snap != last) still = 0 else still++
             if (snap != last || idle > 40) { synchronized(out) { out.print(snap); out.print("E\n"); out.flush() }; last = snap; idle = 0 } else idle++
-            // quicker right after a command, slower while nothing moves
-            val wait = if (dirty) 60L else 220L
+            // quicker right after a command, slower while nothing moves: this loop ran all day and took most of a core
+            val wait = if (dirty) 60L else if (still < 20) 220L else if (still < 120) 500L else 1000L
+            if (dirty) still = 0
             dirty = false
-            Thread.sleep(wait)
+            synchronized(wake) { if (!dirty) wake.wait(wait) }
         }
     }
+
+    private val wake = Object()
 
     private fun say(s: String) = synchronized(out) { out.print(s.replace('\n', ' ') + "\n"); out.flush() }
 
     private fun field(o: Any, name: String): Any? = runCatching { o.javaClass.getField(name).get(o) }.getOrNull()
 
+    private var getTasks: java.lang.reflect.Method? = null
+
     private fun tasks(): List<Any> {
-        val m = atm.javaClass.methods.filter { it.name == "getTasks" }.maxByOrNull { it.parameterTypes.size } ?: return emptyList()
+        val m = getTasks ?: atm.javaClass.methods.filter { it.name == "getTasks" }.maxByOrNull { it.parameterTypes.size }?.also { getTasks = it } ?: return emptyList()
         val a: List<Any?> = m.parameterTypes.mapIndexed { i, t -> when {
             i == 0 -> 64
             t == Boolean::class.javaPrimitiveType -> false
