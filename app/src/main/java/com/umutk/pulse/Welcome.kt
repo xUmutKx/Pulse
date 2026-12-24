@@ -379,6 +379,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("doc", tr("Office", "Office"), listOf(
         tr("Tabs and menus in Turkish too.", "Sekmeler ve menüler Türkçe de var."),
     )),
+    Triple("person", tr("Contacts", "Kişiler"), listOf(
+        tr("The right person opens from the phone app.", "Telefon uygulamasından doğru kişi açılıyor."),
+    )),
     Triple("quick", tr("Toolkit", "Araç kutusu"), listOf(
         tr("The Root manager is gone; hidden apps come back.", "Root yöneticisi kaldırıldı; gizlenen uygulamalar geri geliyor."),
     )),

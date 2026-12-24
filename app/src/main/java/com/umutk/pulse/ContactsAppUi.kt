@@ -120,6 +120,9 @@ private fun ctIdOf(ctx: Context, u: Uri): Long = runCatching {
         "lookup" in seg -> android.provider.ContactsContract.Contacts.lookupContact(cr, u)?.let { android.content.ContentUris.parseId(it) } ?: 0L
         seg.firstOrNull() == "data" && u.authority == android.provider.ContactsContract.AUTHORITY ->
             cr.query(u, arrayOf(android.provider.ContactsContract.Data.CONTACT_ID), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else 0L } ?: 0L
+        // a raw contact (one account's part of a person): its own number is not the person's
+        seg.firstOrNull() == "raw_contacts" && u.authority == android.provider.ContactsContract.AUTHORITY ->
+            cr.query(u, arrayOf(android.provider.ContactsContract.RawContacts.CONTACT_ID), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else 0L } ?: 0L
         else -> cr.query(u, arrayOf("_id"), null, null, null)?.use { if (it.moveToFirst()) it.getLong(0) else 0L } ?: 0L
     }
 }.getOrDefault(0L)
