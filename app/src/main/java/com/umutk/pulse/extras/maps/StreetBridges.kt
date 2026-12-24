@@ -25,6 +25,12 @@ internal object StreetBridges {
         Plan("Osmangazi Köprüsü", 40.770145, 29.518315, 40.741855, 29.513705, 40.761695, 29.51699, 40.74786, 29.51471, 18f, 68f, 700f, 252f, 3, 0xF2F4FF, 0xFF3B2A, 2),
         Plan("1915 Çanakkale Köprüsü", 40.35031, 26.615485, 40.32752, 26.66076, 40.34484, 26.62696, 40.33483, 26.64684, 22.5f, 72f, 600f, 318f, 3, 0xFFFFFF, 0xFF2A1C, 3))
     val all: List<SFamed> by lazy { plans.map(::made) + galata }
+    /** A great bridge's towers, for a plain drawing of it: where they stand along it, how high they are, their colour and that of the cables. */
+    class Towers(val a: Float, val b: Float, val top: Float, val stone: Int, val glow: Int)
+    fun towers(name: String): Towers? { val p = plans.firstOrNull { it.name == name } ?: return null
+        val la = (p.la0 + p.la1) / 2; val lo = (p.lo0 + p.lo1) / 2; val kx = 111320.0 * cos(Math.toRadians(la)); val dx = ((p.lo1 - p.lo0) * kx).toFloat(); val dy = ((p.la1 - p.la0) * 110540.0).toFloat(); val l = hypot(dx, dy)
+        fun along(at: Double, o: Double) = (((o - lo) * kx).toFloat() * dx + ((at - la) * 110540.0).toFloat() * dy) / l
+        return Towers(along(p.t0, p.u0), along(p.t1, p.u1), p.top, p.flood, p.glow) }
     private fun made(p: Plan): SFamed { val la = (p.la0 + p.la1) / 2; val lo = (p.lo0 + p.lo1) / 2; val kx = 111320.0 * cos(Math.toRadians(la)); val dx = ((p.lo1 - p.lo0) * kx).toFloat(); val dy = ((p.la1 - p.la0) * 110540.0).toFloat(); val l = hypot(dx, dy)
         fun along(a: Double, o: Double) = (((o - lo) * kx).toFloat() * dx + ((a - la) * 110540.0).toFloat() * dy) / l
         val a = along(p.t0, p.u0); val b = along(p.t1, p.u1); val span = SSpan(l / 2, p.half, p.mid, p.ramp, min(abs(a), abs(b)) - 60f)

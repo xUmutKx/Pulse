@@ -10,7 +10,9 @@ import org.maplibre.android.style.layers.PropertyFactory
 import org.maplibre.android.style.sources.GeoJsonOptions
 import org.maplibre.android.style.sources.GeoJsonSource
 import kotlin.math.cos
+import kotlin.math.abs
 import kotlin.math.floor
+import kotlin.math.min
 import kotlin.math.max
 
 /**
@@ -61,6 +63,7 @@ internal object MapMarks {
     private data class Run(val lo: Int, val hi: Int, val color: Int)
 
     private fun blocks(m: SFamed, night: Boolean): List<String> {
+        if (m.span != null) return bridge(m, night)
         val mesh = m.mesh(true) { _, _ -> 0f }
         // a tower or a fountain is cut finer than a whole palace
         val cell = (m.reach / 70f).coerceIn(if (m.reach < 30f) .55f else .9f, 3.5f)
@@ -126,6 +129,38 @@ internal object MapMarks {
                 }
             }
         }
+        return out
+    }
+
+    /** A great bridge drawn plainly: a smooth deck, two towers, the cables and what hangs from them. Cut into cubes like the buildings it came out as a row of dots. */
+    private fun bridge(m: SFamed, night: Boolean): List<String> {
+        val s = m.span ?: return emptyList()
+        val kx = 111320.0 * cos(Math.toRadians(m.lat)); val ky = 110540.0; val out = ArrayList<String>()
+        fun colour(c: Int, k: Float) = "#%02x%02x%02x".format(((c shr 16 and 255) * k).toInt(), ((c shr 8 and 255) * k).toInt(), ((c and 255) * k).toInt())
+        val dim = if (night) .55f else 1f
+        fun box(x0: Float, x1: Float, y0: Float, y1: Float, z0: Float, z1: Float, c: String) {
+            if (z1 <= 0f || z1 - z0 < .05f) return
+            fun p(x: Float, y: Float) = "[" + (m.lon + m.ex(x, y) / kx) + "," + (m.lat + m.ey(x, y) / ky) + "]"
+            out += "{\"type\":\"Feature\",\"properties\":{\"c\":\"$c\",\"b\":${max(0f, z0)},\"h\":$z1},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[" +
+                p(x0, y0) + "," + p(x1, y0) + "," + p(x1, y1) + "," + p(x0, y1) + "," + p(x0, y0) + "]]}}"
+        }
+        fun z(y: Float) = s.high(y, 0f, 0f, 0f)
+        val h = s.half; val road = colour(0x5A5F66, dim); val edge = colour(0xC9CED2, dim)
+        val n = max(24, (s.long * 2 / 14f).toInt())
+        for (i in 0 until n) { val a = -s.long + s.long * 2 * i / n; val b = -s.long + s.long * 2 * (i + 1) / n; val za = z(a); val zb = z(b); val lo = min(za, zb); val hi = max(za, zb)
+            box(-h + .8f, h - .8f, a, b, lo - 2.6f, hi, road)
+            for (q in floatArrayOf(-1f, 1f)) box(if (q < 0) -h else h - .8f, if (q < 0) -h + .8f else h, a, b, lo - 2.6f, hi + 1.1f, edge) }
+        val t = StreetBridges.towers(m.name) ?: return out
+        val stone = colour(t.stone, dim); val rope = colour(t.glow, if (night) 1f else .8f)
+        for (y in floatArrayOf(t.a, t.b)) { for (q in floatArrayOf(-1f, 1f)) { val x = q * (h + 3.2f); box(x - 2.6f, x + 2.6f, y - 3.6f, y + 3.6f, 0f, t.top, stone) }
+            for (zz in floatArrayOf(z(y) - 7f, t.top - 7f)) box(-h - .7f, h + .7f, y - 2.4f, y + 2.4f, zz, zz + 4f, stone) }
+        val mid = (t.a + t.b) / 2; val half = (t.b - t.a) / 2; val low = z(mid) + 3.5f; val head = t.top - 1f
+        fun cable(y: Float) = low + (head - low) * ((y - mid) / half) * ((y - mid) / half)
+        for (q in floatArrayOf(-1f, 1f)) { val x0 = q * (h + .4f) - .7f; val x1 = q * (h + .4f) + .7f
+            fun run(from: Float, to: Float, at: (Float) -> Float) { val k = max(1, (abs(to - from) / 6f).toInt()); for (i in 0 until k) { val a = from + (to - from) * i / k; val b = from + (to - from) * (i + 1) / k; val za = at(a); val zb = at(b); box(x0, x1, min(a, b), max(a, b), min(za, zb) - .7f, max(za, zb) + .7f, rope) } }
+            run(t.a, t.b, ::cable)
+            for ((tower, end) in listOf(t.a to -s.long, t.b to s.long)) run(tower, end) { y -> val f = (y - tower) / (end - tower); head + (z(end) + 1f - head) * f }
+            val k = max(2, ((t.b - t.a) / 26f).toInt()); for (i in 1 until k) { val y = t.a + (t.b - t.a) * i / k; box(x0 + .45f, x1 - .45f, y - .25f, y + .25f, z(y), cable(y), edge) } }
         return out
     }
 

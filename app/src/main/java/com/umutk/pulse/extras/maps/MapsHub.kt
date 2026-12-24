@@ -549,6 +549,8 @@ private fun MapsHubBody(back: () -> Unit) {
         val t = c.target ?: return@LaunchedEffect
         skyNow = if (c.zoom < 9.5) null else MapSky.at(t.latitude, t.longitude)
     }
+    // the pools of light go out the moment the city's lights are switched off, not at the next rebuild
+    LaunchedEffect(style, night) { (style?.getLayer("pulse-lamp-light") as? org.maplibre.android.style.layers.CircleLayer)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.circleOpacity(if (night) 0.68f else 0f)) }
     LaunchedEffect(style, idleTick, threeD, life, m3Rev) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         // the map rests a moment before the buildings and the street things are read (in İstanbul's dense tiles that read is long,
