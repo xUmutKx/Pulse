@@ -335,7 +335,8 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
     /** A model's colour on this building: a shade of its own, and in the dark dimmed, with some windows lit. */
     private fun tone(c: Int, tint: Double, lit: Boolean, pane: Boolean): Int {
         val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255
-        if (!night) return rgb(r * tint, g * tint, b * tint)
+        // by day a fuller colour than the paint chart's, which the light washes out
+        if (!night) { val m = (r + g + b) / 3.0; return rgb((m + (r - m) * 1.22) * tint, (m + (g - m) * 1.22) * tint, (m + (b - m) * 1.22) * tint) }
         val glass = pane && b > r + 14 && r + g + b < 480 && b >= g
         // lit windows stand out more clearly at night, a dark one stays properly dark beside them
         if (glass) return if (lit && glow) 0xE8B45C else 0x141B24
@@ -656,6 +657,23 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         var k = 1L; repeat(dec) { k *= 10 }
         var n = (v * k).roundToLong(); if (n < 0) { sb.append('-'); n = -n }
         sb.append(n / k).append('.'); var f = n % k; k /= 10; while (k > 0) { sb.append('0' + (f / k).toInt()); f %= k; k /= 10 }
+    }
+
+    /** The shadow every building within [reach] throws on the ground: [sx], [sy] metres for each metre of its height. */
+    fun shades(sx: Double, sy: Double, reach: Double): String {
+        val sb = StringBuilder("{\"type\":\"FeatureCollection\",\"features\":["); var first = true
+        fun put(p: List<DoubleArray>) { if (p.size < 3) return; if (!first) sb.append(','); first = false; sb.append("{\"type\":\"Feature\",\"properties\":{},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":["); ring(sb, p.toTypedArray()); sb.append("]}}") }
+        for (b in all) { if (b.dist > reach || b.min > 3) continue
+            val h = minOf(b.h, 60.0); val dx = sx * h; val dy = sy * h
+            if (b.fill > .8 || b.pts.size > 24) { put(hull(b.pts.toList() + b.pts.map { doubleArrayOf(it[0] + dx, it[1] + dy) })); continue }
+            put(b.pts.map { doubleArrayOf(it[0] + dx, it[1] + dy) })
+            for (i in b.pts.indices) { val p = b.pts[i]; val q = b.pts[(i + 1) % b.pts.size]; if (abs((q[0] - p[0]) * dy - (q[1] - p[1]) * dx) < .5) continue; put(hull(listOf(p, q, doubleArrayOf(q[0] + dx, q[1] + dy), doubleArrayOf(p[0] + dx, p[1] + dy)))) } }
+        return sb.append("]}").toString()
+    }
+    private fun hull(p: List<DoubleArray>): List<DoubleArray> {
+        val s = p.sortedWith(compareBy({ it[0] }, { it[1] })); val o = ArrayList<DoubleArray>()
+        fun half(l: List<DoubleArray>) { val from = o.size; for (q in l) { while (o.size >= from + 2) { val a = o[o.size - 2]; val b = o[o.size - 1]; if ((b[0] - a[0]) * (q[1] - a[1]) - (b[1] - a[1]) * (q[0] - a[0]) <= 1e-9) o.removeAt(o.size - 1) else break }; o += q }; o.removeAt(o.size - 1) }
+        half(s); half(s.reversed()); return o
     }
 
     fun mainJson() = "{\"type\":\"FeatureCollection\",\"features\":[$main]}"

@@ -24,6 +24,7 @@ object MapCustom3d {
     private const val SRC = "pulse-custom3d"
     private const val WALLS = "pulse-city-walls"
     private const val EMPTY = "{\"type\":\"FeatureCollection\",\"features\":[]}"
+    private const val SHADE = "pulse-city-shade"
     /** How many wall colours and fronts [MapSources] paints. */
     private const val WALL_COLOURS = 15
     private const val WALL_FRONTS = 10
@@ -37,6 +38,11 @@ object MapCustom3d {
         fun put(l: FillExtrusionLayer) = when { s.getLayer("pulse-3d-roof") != null -> s.addLayerAbove(l, "pulse-3d-roof"); else -> s.addLayer(l) }
         // cut once at a fixed level and never thinned out: the shapes are not made anew (or simplified) at every zoom step
         fun options(z: Int) = GeoJsonOptions().withMaxZoom(z).withTolerance(0f).withBuffer(16)
+        // the shadows lie on the ground, under everything that stands
+        fun low(l: org.maplibre.android.style.layers.Layer) { val under = s.getLayer("pulse-3d")?.id ?: s.layers.firstOrNull { it is org.maplibre.android.style.layers.SymbolLayer }?.id; if (under != null) s.addLayerBelow(l, under) else s.addLayer(l) }
+        if (s.getSource(SHADE) == null) s.addSource(GeoJsonSource(SHADE, EMPTY, options(16)))
+        // thin slabs, not plain areas: where two shadows meet the ground gets no darker
+        if (s.getLayer(SHADE) == null) low(FillExtrusionLayer(SHADE, SHADE).withProperties(PropertyFactory.fillExtrusionColor(0xFF141C30.toInt()), PropertyFactory.fillExtrusionHeight(.08f), PropertyFactory.fillExtrusionBase(0f), PropertyFactory.fillExtrusionOpacity(.30f), PropertyFactory.fillExtrusionVerticalGradient(false)).apply { minZoom = 15f })
         if (s.getSource(SRC) == null) s.addSource(GeoJsonSource(SRC, EMPTY, options(17)))
         if (s.getSource(WALLS) == null) s.addSource(GeoJsonSource(WALLS, EMPTY, options(16)))
         if (s.getLayer(SRC) == null) put(layer(SRC).withProperties(PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c")))))
@@ -51,7 +57,7 @@ object MapCustom3d {
         MapSources.boxes(s, false)
         if (empty === s) return
         empty = s
-        listOf(SRC, WALLS).forEach { (s.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) }
+        listOf(SRC, WALLS, SHADE).forEach { (s.getSource(it) as? GeoJsonSource)?.setGeoJson(EMPTY) }
     }
 
     /** How far the city is drawn round the middle of the view, in metres. */
@@ -71,11 +77,20 @@ object MapCustom3d {
     }
     internal fun metres(f: Feature, key: String, or: Double): Double = runCatching { f.getNumberProperty(key)?.toDouble() }.getOrNull()?.takeIf { !it.isNaN() } ?: or
 
+    /** Where the sun stands now at a place, as east, north and up; by [night] a high moon. */
+    private fun sun(at: LatLng, night: Boolean): SLight { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+        val h = if (night) 0f else ((c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f + at.longitude.toFloat() / 15f) + 24f) % 24f
+        return SLight.of(h, c.get(java.util.Calendar.DAY_OF_YEAR), at.latitude.toFloat(), 0, 0f) }
+    /** The light on all that stands on the map: from the sun's own side, whiter at noon and golden when it is low; pale and blue at night. */
+    private fun light(s: Style, l: SLight, night: Boolean) = runCatching { val v = l.sol; val az = Math.toDegrees(kotlin.math.atan2(v[0], v[1]).toDouble()).toFloat().let { if (night) 210f else (it + 360f) % 360f }; val low = (1f - v[2] / .5f).coerceIn(0f, 1f)
+        s.light?.apply { setAnchor(org.maplibre.android.style.layers.Property.ANCHOR_MAP); setPosition(org.maplibre.android.style.light.Position(1.4f, az, if (night) 35f else (90f - Math.toDegrees(kotlin.math.asin(v[2].coerceIn(-1f, 1f)).toDouble()).toFloat()).coerceIn(22f, 66f)))
+            setColor(if (night) 0xFFC4D2FF.toInt() else android.graphics.Color.rgb(255, (250 - 34 * low).toInt(), (240 - 78 * low).toInt())); setIntensity(if (night) .38f else .62f) } }
+
     internal suspend fun update(s: Style, ctx: Context, at: LatLng, night: Boolean, city: CityTiles.City, lit: Boolean = night) {
         val small = small(ctx)
         val sfx = if (night) "_n" else ""
         val pictures = s.getImage("pv0_0$sfx") != null
-        val holy = MapRoofs.sacred
+        val holy = MapRoofs.sacred; val sun = sun(at, lit); val reach = if (small) 300.0 else 480.0
         val plan = withContext(Dispatchers.Default) {
             Map3d.loadStock(ctx)
             val c = CityPlan(at.longitude, at.latitude, night, pictures, lit)
@@ -90,15 +105,20 @@ object MapCustom3d {
             c.bigRoofs(people, cars, budget / 3)
             c.place(Map3d.stock, { Map3d.of(it) }, { Map3d.density[it] ?: 85 }, roads, budget)
             c.plain(WALL_COLOURS, WALL_FRONTS)
-            c.mainJson() to c.wallsJson()
+            // the lower the sun, the longer the shadows, up to twice the height; none when it is down
+            val up = sun.sol[2].toDouble(); val flat = kotlin.math.hypot(sun.sol[0], sun.sol[1]).toDouble().coerceAtLeast(1e-6); val long = minOf(flat / maxOf(up, .05), 2.0)
+            val shade = if (lit || up < .02) EMPTY else c.shades(-sun.sol[0] / flat * long, -sun.sol[1] / flat * long, reach)
+            listOf(c.mainJson(), c.wallsJson(), shade)
         }
         val walls = s.getLayer(WALLS) as? FillExtrusionLayer ?: return
         // the pictures of the walls, or their plain colours when the textures are off
         if (pictures) walls.setProperties(PropertyFactory.fillExtrusionPattern(Expression.get("p")))
         else walls.setProperties(PropertyFactory.fillExtrusionColor(MapSources.wallColours(Expression.toNumber(Expression.get("w")), night)))
         empty = null
-        (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(plan.first)
-        (s.getSource(WALLS) as? GeoJsonSource)?.setGeoJson(plan.second)
+        (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(plan[0])
+        (s.getSource(WALLS) as? GeoJsonSource)?.setGeoJson(plan[1])
+        (s.getSource(SHADE) as? GeoJsonSource)?.setGeoJson(plan[2])
+        light(s, sun, lit)
         MapSources.boxes(s, false)
     }
 }
