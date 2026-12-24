@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
@@ -62,7 +63,7 @@ internal object SatSys {
 
     fun note(x: Float, y: Float) { lastX = x; lastY = y; lastAt = android.os.SystemClock.uptimeMillis() }
 
-    fun count() = LauncherPrefs.lxStr("sky.count", "4").toIntOrNull()?.coerceIn(1, 4) ?: 4
+    fun count() = LauncherPrefs.lxStr("sky.count", "5").toIntOrNull()?.coerceIn(1, SkyFleet.DUTIES) ?: 5
     fun launchOn() = LauncherPrefs.lxOn("sky.launch", true)
     fun follow() = LauncherPrefs.lxOn("sky.follow", false)
     fun dock() = LauncherPrefs.lxOn("sky.dock", true)
@@ -79,9 +80,10 @@ internal object SatSys {
     fun neon(look: String): Color? = if (look in LINUX_LOOKS && DeskSky.sat() && LauncherPrefs.lxOn("sky.neon", true)) colour() ?: Color(0xFF2E9BFF) else null
     fun turn() = if (LauncherPrefs.lxStr("sky.dir", "cw") == "cw") 1f else -1f
 
-    /** A small phone, a 32-bit build or the person's own choice: fewer satellites, fewer frames, no glow. */
-    fun lite(c: Context): Boolean = LauncherPrefs.lxOn("sky.lite", false) || LauncherPrefs.lxOn("lite", false) || com.umutk.pulse.BuildConfig.ABI32 ||
-        (c.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+    /** A small phone or a 32-bit build. */
+    fun small(c: Context): Boolean = com.umutk.pulse.BuildConfig.ABI32 || (c.getSystemService(Context.ACTIVITY_SERVICE) as? android.app.ActivityManager)?.isLowRamDevice == true
+    /** Low graphics (a small phone's own setting, or the person's choice): fewer frames, no glow. */
+    fun lite(c: Context): Boolean = LauncherPrefs.lxOn("sky.lite", false) || LauncherPrefs.lxOn("lite", false) || SkyFleet.quality(c) == "low"
     fun saving(c: Context): Boolean = LauncherPrefs.lxOn("sky.battery", false) || (c.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager)?.isPowerSaveMode == true
 
     /** Called as an app is opened from the desktop or a menu: true when a satellite takes it (and opens it itself). */
@@ -122,7 +124,7 @@ internal object SatSys {
 }
 
 /** One satellite's place and what it is at. */
-private class Sat(var x: Float, var y: Float, val role: Int, var a: Float) {
+private class Sat(var x: Float, var y: Float, val role: Int, var a: Float, val extra: Int = -1) {
     /** 0 on its orbit, 1 going to an app, 2 scanning it, 3 going home, 4 resting in the dock, 5 following the pointer. */
     var state = 0
     var since = 0f
@@ -131,14 +133,16 @@ private class Sat(var x: Float, var y: Float, val role: Int, var a: Float) {
     var noteLeft = 0f
 }
 
-private fun roleName(r: Int) = when (r) { 0 -> tr("Apps", "Uygulamalar"); 1 -> tr("Files", "Dosyalar"); 2 -> tr("Clock", "Saat"); else -> tr("Widgets", "Bileşenler") }
-private val ROLE_TINT = listOf(Color(0xFF39A0FF), Color(0xFF43D67A), Color(0xFFFFB23E), Color(0xFFC07CFF))
-
 @Composable
 internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
     val ctx = LocalContext.current; val dens = LocalDensity.current
     val lite = SatSys.lite(ctx); val saving = SatSys.saving(ctx)
-    val n = minOf(SatSys.count(), if (saving) 1 else if (lite) 2 else 4)
+    val n = if (saving) 1 else SatSys.count()
+    // the ones the person launched and left in orbit
+    val own = if (saving) emptyList() else SkyFleet.extras().filter { it.on }.take(if (lite) 6 else 20)
+    val ids = own.map { it.id }
+    val ultra = SkyFleet.quality(ctx) == "ultra" && !lite && !saving
+    val ship = SkyFleet.shuttle()
     val kali = SatSys.kali(look)
     val u = with(dens) { .5.dp.toPx() } * DeskSky.size()
     val speed = DeskSky.speed()
@@ -146,7 +150,12 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
     val heavy = SatSys.heavy() && !lite && !saving
     var frame by remember { mutableIntStateOf(0) }
     var origin by remember { mutableStateOf(Offset.Zero) }
-    val sats = remember(n, w, h) { Array(n) { Sat(w * .5f, h * .2f, it, (2 * PI * it / n).toFloat()) } }
+    val all = n + ids.size
+    val sats = remember(n, ids, w, h) { Array(all) { Sat(w * .5f, h * .2f, it, (2 * PI * it / all).toFloat(), ids.getOrElse(it - n) { -1 }) } }
+    // the shuttle: where it is, which way it faces, its engines
+    val shipAt = remember { floatArrayOf(w * .5f, h * .2f, 1f, 0f, 0f) }
+    var clock by remember { mutableStateOf(0f) }
+    var liftT by remember { mutableStateOf(-1f) }
     var holo by remember { mutableStateOf<Pair<Offset, Float>?>(null) }   // where it comes from, how far open (0..1)
     var holoTerm by remember { mutableStateOf(false) }
     val dockAt = Offset(w - with(dens) { 34.dp.toPx() }, with(dens) { 74.dp.toPx() })
@@ -155,16 +164,16 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
 
     fun orbitPoint(s: Sat): Offset {
         val cx = w / 2; val cy = h * .4f
-        val k = 1f - s.role * .11f
+        val k = 1f - (s.role % 6) * .09f
         return when (orbit) {
             "circle" -> { val r = minOf(w, h) * .38f * k; Offset(cx + cos(s.a) * r, cy + sin(s.a) * r) }
             "eight" -> Offset(cx + sin(s.a) * w * .42f * k, cy + sin(2 * s.a) * h * .16f * k)
-            "sky" -> Offset(((s.a / (2 * PI.toFloat())) % 1f + 1f) % 1f * (w + 140 * u) - 70 * u, h * (.1f + s.role * .07f) - sin(s.a) * h * .03f)
+            "sky" -> Offset(((s.a / (2 * PI.toFloat())) % 1f + 1f) % 1f * (w + 140 * u) - 70 * u, h * (.1f + (s.role % 7) * .06f) - sin(s.a) * h * .03f)
             else -> Offset(cx + cos(s.a) * w * .42f * k, cy + sin(s.a) * h * .22f * k)
         }
     }
 
-    LaunchedVisible(listOf(n, w, h, orbit, dir, speed, lite, saving)) {
+    LaunchedVisible(listOf(n, ids, ship, w, h, orbit, dir, speed, lite, saving)) {
         sats.forEach { val p = orbitPoint(it); it.x = p.x; it.y = p.y }
         var last = withFrameNanos { it }; var t = 0f; var launch: SatSys.Launch? = null; var phase = 0; var phaseT = 0f
         var target = Offset.Zero; var from = Offset.Zero
@@ -172,7 +181,18 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
         while (true) {
             val now = withFrameNanos { it }
             if (now - last < gap) continue
-            val dt = ((now - last) / 1e9f).coerceAtMost(.1f); last = now; t += dt
+            val dt = ((now - last) / 1e9f).coerceAtMost(.1f); last = now; t += dt; clock = t
+            // the shuttle crosses to and fro, slowly; its engines burn as it turns
+            if (ship) {
+                val ph = t * .09f * speed * dir; val nx = w * .5f + sin(ph) * w * .3f; val ny = h * .22f + sin(ph * 2.3f) * h * .035f
+                val v = nx - shipAt[0]; shipAt[0] = nx; shipAt[1] = ny
+                shipAt[2] += ((if (v >= 0f) 1f else -1f) - shipAt[2]) * (dt * 1.6f).coerceAtMost(1f); shipAt[3] = cos(ph * 2.3f) * -3f; shipAt[4] = 1f - kotlin.math.abs(shipAt[2])
+            }
+            // a launch: the rocket, then the new satellite joins the others
+            SkyFleet.going?.let { g ->
+                if (liftT < 0f) { liftT = 0f; SatSys.sound(0) } else liftT += dt
+                if (liftT >= SkyFleet.LAUNCH) { liftT = -1f; SkyFleet.going = null; SkyFleet.add(ctx, g.name, g.colour); SatSys.sound(2) }
+            }
             // a new app to open: the Apps satellite takes it
             val p = SatSys.pending
             if (p != null && p !== launch) {
@@ -210,7 +230,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                     else -> {
                         // the pointer draws the satellite for a while after it last moved
                         val near = SatSys.follow() && s.role == 0 && android.os.SystemClock.uptimeMillis() - SatSys.lastAt < 2500 && SatSys.lastX >= 0
-                        if (!near) s.a += dt * (if (saving) .1f else .22f) * speed * dir * (1f - s.role * .08f)
+                        if (!near) s.a += dt * (if (saving) .1f else .22f) * speed * dir * (1f - (s.role % 6) * .06f)
                         val goal = if (near) Offset(SatSys.lastX - origin.x + 40 * u, SatSys.lastY - origin.y - 60 * u) else orbitPoint(s)
                         val k = if (orbit == "sky" && !near) 1f else (dt * (if (near) 3.5f else 2.5f)).coerceAtMost(1f)
                         val nx = s.x + (goal.x - s.x) * k; val ny = s.y + (goal.y - s.y) * k
@@ -222,7 +242,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
             frame++
         }
     }
-    DisposableEffect(Unit) { onDispose { SatSys.pending?.let { it.go(); SatSys.pending = null } } }
+    DisposableEffect(Unit) { onDispose { SkyFleet.going = null; SatSys.pending?.let { it.go(); SatSys.pending = null } } }
 
     Box(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInWindow() }) {
         Canvas(Modifier.fillMaxSize()) {
@@ -234,8 +254,18 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                 drawCircle(accent.copy(alpha = .7f * dim), 22 * u * 1.5f, dockAt, style = Stroke(2.4f))
                 drawLine(accent.copy(alpha = .7f * dim), Offset(dockAt.x - 14 * u, dockAt.y + 20 * u), Offset(dockAt.x + 14 * u, dockAt.y + 20 * u), 3f)
             }
+            fun tintOf(s: Sat): Color = if (s.extra >= 0) own.firstOrNull { it.id == s.extra }?.let { SkyFleet.COLOURS[it.colour % SkyFleet.COLOURS.size] } ?: accent else SatSys.colour() ?: SkyFleet.COLOURS[s.role % SkyFleet.COLOURS.size]
+            if (ship) {
+                val at = Offset(shipAt[0], shipAt[1])
+                for (s in sats) with(SkyFleet) { link(at, Offset(s.x, s.y), tintOf(s).copy(alpha = dim), clock + s.role * .37f, ultra) }
+                if (heavy) drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .16f * dim), Color.Transparent), at, 110 * u), 110 * u, at)
+                val f = shipAt[2].let { if (kotlin.math.abs(it) < .12f) (if (it < 0f) -.12f else .12f) else it }
+                translate(at.x, at.y) { scale(u * f, u, Offset.Zero) { rotate(shipAt[3], Offset.Zero) { with(SkyFleet) { shuttle(accent, clock, (clock * 1.4f).toInt() % 2 == 0, ultra, .35f + shipAt[4] * .65f) } } } }
+            }
+            if (liftT >= 0f) SkyFleet.going?.let { g -> with(SkyFleet) { launch(liftT, Offset(w * .5f, h * .94f), Offset(w * .62f, h * .3f), u * 1.2f, SkyFleet.COLOURS[g.colour % SkyFleet.COLOURS.size], heavy) }
+                if (liftT > 4.2f) { val p = SkyFleet.place(liftT, Offset(w * .5f, h * .94f), Offset(w * .62f, h * .3f)); val k = (liftT - 4.2f) / (SkyFleet.LAUNCH - 4.2f); translate(p.x, p.y - 30 * u) { scale(u * k, u, Offset.Zero) { with(DeskSky) { satellite(accent, 0f, k, true, 0f, kali) } } } } }
             for (s in sats) {
-                val own = SatSys.colour(); val tint = own ?: if (kali) Color(0xFF2E9BFF) else ROLE_TINT[s.role]
+                val own = SatSys.colour(); val tint = tintOf(s)
                 val at = Offset(s.x, s.y)
                 // the beam down onto the app it looks at (and a softer one onto a window that is open in front)
                 if (s.state == 2) SatSys.pending?.let { p ->
@@ -243,8 +273,10 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                     beam(at + Offset(0f, 14 * u), to, tint, dim, heavy, (s.since * 8f) % 1f)
                 }
                 if (heavy) drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .22f * dim), Color.Transparent), at, 46 * u), 46 * u, at)
-                translate(s.x, s.y) { scale(u, u, Offset.Zero) { with(DeskSky) { satellite(if (kali || own != null) tint else accent, s.roll, (frame % 160) / 160f, (frame / 20 + s.role) % 3 == 0, 0f, kali) } } }
+                translate(s.x, s.y) { scale(u, u, Offset.Zero) { with(DeskSky) { satellite(if (kali || own != null) tint else accent, s.roll, (frame % 160) / 160f, if (s.role == 4 && s.extra < 0) true else (frame / 20 + s.role) % 3 == 0, 0f, kali) } } }
                 drawCircle(tint.copy(alpha = dim), 3f * u, at + Offset(0f, -26 * u))
+                // the security one keeps its light on all the time
+                if (s.role == 4 && s.extra < 0) drawCircle(Brush.radialGradient(listOf(tint.copy(alpha = .75f), Color.Transparent), at + Offset(0f, -26 * u), 13 * u), 13 * u, at + Offset(0f, -26 * u))
                 if (dim < 1f) drawCircle(Color.Black.copy(alpha = (1f - dim) * .45f), 40 * u, at)
                 if (s.note.isNotEmpty()) label(s.note, at + Offset(0f, 34 * u), u, tint)
             }
@@ -253,18 +285,13 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
         // what each does when it is tapped
         for (s in sats) Box(Modifier.offset { frame; IntOffset((s.x - 36 * u).toInt(), (s.y - 26 * u).toInt()) }.size(with(dens) { (72 * u).toDp() }, with(dens) { (52 * u).toDp() }).pointerInput(s) {
             detectTapGestures(
-                onTap = {
-                    SatSys.sound(1)
-                    when (s.role) {
-                        0 -> LauncherSession.startOpen = true
-                        1 -> openDesktopItem(ctx, "pulse:x:page:filestabs", look)
-                        2 -> { s.note = java.text.SimpleDateFormat("HH:mm · d MMM", java.util.Locale.getDefault()).format(java.util.Date()); s.noteLeft = 4f }
-                        else -> { s.note = DeskSky.health(ctx); s.noteLeft = 4f }
-                    }
-                    if (s.role < 2) { s.note = roleName(s.role); s.noteLeft = 2f }
-                },
+                onTap = { SatSys.sound(1); SkyFleet.panel = if (s.extra >= 0) 100 + s.extra else s.role },
                 onLongPress = { DesktopWindows.open("linux:settings:sky", tr("Satellite control", "Uydu kontrolü")) })
         })
+        if (ship) Box(Modifier.offset { frame; IntOffset((shipAt[0] - 84 * u).toInt(), (shipAt[1] - 44 * u).toInt()) }.size(with(dens) { (168 * u).toDp() }, with(dens) { (72 * u).toDp() }).pointerInput(Unit) {
+            detectTapGestures(onTap = { SatSys.sound(1); SkyFleet.panel = -2 }, onLongPress = { DesktopWindows.open("linux:settings:sky", tr("Satellite control", "Uydu kontrolü")) })
+        })
+        SkyPanel(look, accent)
     }
 }
 

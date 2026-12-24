@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -523,6 +524,9 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int, links: List<Laun
     var renaming by remember { mutableStateOf<LaunchApp?>(null) }
     var adding by remember { mutableStateOf(false) }
     val cellW = iconDp + 40; val cellH = iconDp + 50
+    // the Desktop satellite's ripple: the icons hop one after another
+    val hop = remember { androidx.compose.animation.core.Animatable(1f) }
+    androidx.compose.runtime.LaunchedEffect(SkyFleet.ripple) { if (SkyFleet.ripple > 0) { hop.snapTo(0f); hop.animateTo(1f, androidx.compose.animation.core.tween(1600, easing = androidx.compose.animation.core.LinearEasing)) } }
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
         val perCol = ((maxHeight.value - 16) / cellH).toInt().coerceAtLeast(1)
         items.forEachIndexed { i, a ->
@@ -533,7 +537,8 @@ internal fun LinuxDesktopIcons(look: LauncherLook, iconDp: Int, links: List<Laun
             var menu by remember { mutableStateOf(false) }
             var origin by remember { mutableStateOf(Offset.Zero) }
             val dens = androidx.compose.ui.platform.LocalDensity.current.density
-            Box(Modifier.offset(x.dp, y.dp).width(cellW.dp).birdPlace("icon:" + a.pkg).onGloballyPositioned { origin = it.positionInRoot() }
+            Box(Modifier.offset(x.dp, y.dp).width(cellW.dp).birdPlace("icon:" + a.pkg)
+                .graphicsLayer { val k = (hop.value * 2.4f - i.toFloat() / items.size.coerceAtLeast(1) * 1.4f).coerceIn(0f, 1f); val e = kotlin.math.sin(k * Math.PI).toFloat(); translationY = -e * 18.dp.toPx(); scaleX = 1 + e * .14f; scaleY = 1 + e * .14f; rotationZ = kotlin.math.sin(k * 2 * Math.PI).toFloat() * 9f }.onGloballyPositioned { origin = it.positionInRoot() }
                 .pointerInput(a.pkg) {
                     detectDragGestures(onDragEnd = {
                         // the icon stays where it was let go, inside the desktop

@@ -155,7 +155,7 @@ private fun SkyNote(text: String, x: Float, y: Float, w: Float) {
 internal fun DeskSkyLayer(look: String) {
     if (!DeskSky.on(look)) return
     // an app on its way keeps the sky up until it is open
-    if (SatSys.pending == null && (LauncherSession.startOpen || DesktopWindows.list.any { it.max && !it.min && LinuxDesk.shows(it, look) })) return
+    if (SatSys.pending == null && SkyFleet.going == null && (LauncherSession.startOpen || DesktopWindows.list.any { it.max && !it.min && LinuxDesk.shows(it, look) })) return
     val accent = distro(look).accent
     val lite = LauncherPrefs.lxOn("lite", false) || com.umutk.pulse.BuildConfig.ABI32
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -248,7 +248,9 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
     Toggle(tr("Satellites", "Uydular"), "sky.sat")
     Toggle(tr("AI drone", "Yapay zekâ drone'u"), "sky.drone")
     if (LauncherPrefs.lxOn("sky.sat", false)) {
-        Choice(tr("Number of satellites", "Uydu sayısı"), "sky.count", "4", listOf("1" to "1", "2" to "2", "3" to "3", "4" to "4"))
+        Choice(tr("Number of satellites", "Uydu sayısı"), "sky.count", "5", listOf("1" to "1", "2" to "2", "3" to "3", "4" to "4", "5" to "5"))
+        Toggle(tr("Space shuttle", "Uzay mekiği"), "sky.shuttle", true)
+        Choice(tr("Graphics", "Grafik"), "sky.q", if (SatSys.small(ctx)) "low" else "mid", listOf("low" to tr("Low", "Düşük"), "mid" to tr("Medium", "Orta"), "ultra" to "Ultra"))
         Choice(tr("Orbit", "Yörünge"), "sky.orbit", "ellipse", listOf("ellipse" to tr("Ellipse", "Elips"), "circle" to tr("Circle", "Daire"), "eight" to tr("Figure eight", "Sekiz"), "sky" to tr("Across the sky", "Gökte geçiş")))
         Choice(tr("Colour", "Renk"), "sky.color", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "blue" to tr("Blue", "Mavi"), "green" to tr("Green", "Yeşil"), "orange" to tr("Orange", "Turuncu"), "purple" to tr("Purple", "Mor"), "red" to tr("Red", "Kırmızı"), "white" to tr("White", "Beyaz")))
         Toggle(tr("Neon window frames", "Neon pencere çerçevesi"), "sky.neon", true)

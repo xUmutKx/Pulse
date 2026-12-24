@@ -97,9 +97,9 @@ import kotlin.math.sin
  *  - a long press: hide it, its settings.
  */
 object DeskBuddy {
-    val KINDS = listOf("dog", "dragon", "cat", "robot", "owl", "rover")
-    fun kindName(k: String) = when (k) { "rover" -> tr("Rover the retriever", "Av köpeği Rover"); "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
-    private fun short(k: String) = when (k) { "rover" -> "Rover"; "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
+    val KINDS = listOf("aria", "kai", "dog", "dragon", "cat", "robot", "owl", "rover")
+    fun kindName(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "rover" -> tr("Rover the retriever", "Av köpeği Rover"); "dog" -> tr("Pip the dog", "Köpek Pip"); "dragon" -> tr("Ember the dragon", "Ejderha Ember"); "cat" -> tr("Miso the cat", "Kedi Miso"); "robot" -> tr("Bolt the robot", "Robot Bolt"); else -> tr("Hoot the owl", "Baykuş Hoot") }
+    private fun short(k: String) = when (k) { "aria" -> "Aria"; "kai" -> "Kai"; "rover" -> "Rover"; "dog" -> "Pip"; "dragon" -> "Ember"; "cat" -> "Miso"; "robot" -> "Bolt"; else -> "Hoot" }
 
     fun on() = LauncherPrefs.lxOn("buddy.on", false)
     // Kali's own character is the dragon; the other desktops start with the dog
@@ -109,6 +109,15 @@ object DeskBuddy {
     fun speaks() = LauncherPrefs.lxOn("buddy.speak", false)
     fun useAi() = LauncherPrefs.lxOn("buddy.ai", true)
     fun name() = short(kind())
+    fun human(k: String = kind()) = k == "aria" || k == "kai"
+    /** How big it is on the desktop. */
+    fun sizeDp() = when (LauncherPrefs.lxStr("buddy.size", "m")) { "s" -> 60; "l" -> 104; "xl" -> 140; else -> 76 } + if (human()) 14 else 0
+    /** Voice activation: it listens while the desktop is in sight and answers when its name is said first. */
+    fun wakes() = LauncherPrefs.lxOn("buddy.wake", false)
+    /** When the last win was: paper falls for a moment. */
+    var party by mutableLongStateOf(0L)
+    /** The voice is talking now (the mouth moves with it). */
+    var voicing by mutableStateOf(false)
 
     /** Hidden until the next start of the launcher (the long-press menu's Hide); the setting turns it off for good. */
     var hidden by mutableStateOf(false)
@@ -119,6 +128,9 @@ object DeskBuddy {
     var lastTouch by mutableLongStateOf(System.currentTimeMillis())
     /** The conversation: (from the person, text). */
     val lines = mutableStateListOf<Pair<Boolean, String>>()
+
+    /** What was said after its name while its window was shut: the window answers it as it opens ("" only opens it). */
+    var heard by mutableStateOf<String?>(null)
 
     fun poke() { lastTouch = System.currentTimeMillis(); if (pose == "sleep") pose = "idle" }
 
@@ -136,8 +148,8 @@ object DeskBuddy {
         return when {
             t.isEmpty() -> null
             has(t, "help", "yardım", "neler yapabil", "what can you") -> tr(
-                "Try: open terminal, files, task manager, system monitor, settings, mouse, open <app>, time, date, battery, sit, walk, fly, sleep, hide. Anything else I ask Pulse AI.",
-                "Deneyin: terminal aç, dosyalar, görev yöneticisi, sistem izleyici, ayarlar, fare, <uygulama> aç, saat, tarih, pil, otur, yürü, uç, uyu, gizlen. Gerisini Pulse AI'a sorarım.")
+                "Try: a joke, a story, a game (guess, quiz, memory), open terminal, files, task manager, system monitor, settings, mouse, open <app>, time, date, battery, sit, walk, fly, sleep, hide. Anything else I ask Pulse AI.",
+                "Deneyin: fıkra, hikâye, oyun (tahmin, bilgi yarışması, hafıza), terminal aç, dosyalar, görev yöneticisi, sistem izleyici, ayarlar, fare, <uygulama> aç, saat, tarih, pil, otur, yürü, uç, uyu, gizlen. Gerisini Pulse AI'a sorarım.")
             has(t, "terminal", "uçbirim", "konsol", "console", "shell", "kabuk") -> open("page:terminal", lx("term")?.let { tr(it.en, it.trName) } ?: "Terminal")
             has(t, "task manager", "görev yönet", "processes", "işlemler") -> open("page:taskmgr", tr("Task Manager", "Görev Yöneticisi"))
             has(t, "system monitor", "sistem izle", "monitor", "performans", "performance", "cpu", "ram ") ->
@@ -211,13 +223,19 @@ object DeskBuddy {
 
     /** A question for Pulse AI: the answer, or why there is none. */
     internal suspend fun ask(ctx: Context, text: String): String = withContext(Dispatchers.IO) {
+        val cloud = if (useAi()) runCatching { com.umutk.pulse.extras.ai.AiCloud.active(ctx) }.getOrNull() else null
         val ready = com.umutk.pulse.extras.ai.aiSupported && android.os.Process.is64Bit() && runCatching { com.umutk.pulse.extras.ai.AiEngine.chosenId(ctx) != null }.getOrDefault(false)
-        if (!useAi() || !ready) return@withContext tr(
-            "I only know my commands for that (say \"help\"). Set up a Pulse AI model and I can answer questions too.",
-            "Bunun için yalnızca komutlarımı biliyorum (\"yardım\" deyin). Bir Pulse AI modeli kurulursa soruları da yanıtlarım.")
+        if (!useAi() || (!ready && cloud == null)) return@withContext tr(
+            "I only know my commands for that (say \"help\"). Set up a Pulse AI model, on the phone or online, and I can answer questions too.",
+            "Bunun için yalnızca komutlarımı biliyorum (\"yardım\" deyin). Telefonda ya da çevrimiçi bir Pulse AI modeli kurulursa soruları da yanıtlarım.")
         val sys = tr(
             "You are ${name()}, a friendly desktop assistant character in the Pulse launcher on an Android phone. Answer in the user's language, in at most three short sentences, plain text, no Markdown.",
-            "Sen ${name()}'sin, Android telefondaki Pulse başlatıcısında masaüstünde yaşayan sevimli bir asistan karakterisin. Kullanıcının dilinde, en fazla üç kısa cümleyle, düz metinle yanıt ver, Markdown kullanma.")
+            "Sen ${name()}'sin, Android telefondaki Pulse başlatıcısında masaüstünde yaşayan sevimli bir asistan karakterisin. Kullanıcının dilinde, en fazla üç kısa cümleyle, düz metinle yanıt ver, Markdown kullanma.") + " " + BuddyMind.manner()
+        // the online model the person chose in Pulse AI (32-bit phones have only that one)
+        if (cloud != null) return@withContext runCatching {
+            val msgs = org.json.JSONArray().put(org.json.JSONObject().put("role", "system").put("content", sys)).put(org.json.JSONObject().put("role", "user").put("content", text.take(1500)))
+            com.umutk.pulse.extras.ai.AiCloud.chat(ctx, cloud, msgs).text.trim()
+        }.getOrNull()?.takeIf { it.isNotBlank() } ?: tr("Pulse AI couldn't answer just now.", "Pulse AI şu an yanıt veremedi.")
         runCatching { com.umutk.pulse.extras.ai.AiEngine.once(ctx, sys, text.take(1500), 320) }.getOrNull()?.takeIf { it.isNotBlank() }
             ?: tr("Pulse AI couldn't answer just now.", "Pulse AI şu an yanıt veremedi.")
     }
@@ -225,18 +243,51 @@ object DeskBuddy {
     // ---- voice ----
 
     private var tts: android.speech.tts.TextToSpeech? = null
+    private var ttsReady = false
+    private var waiting: String? = null
     fun say(ctx: Context, text: String) {
         if (!speaks()) return
         val t = tts
-        if (t != null) { t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "buddy"); return }
-        var made: android.speech.tts.TextToSpeech? = null
-        made = android.speech.tts.TextToSpeech(ctx.applicationContext) { st -> if (st == android.speech.tts.TextToSpeech.SUCCESS) made?.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "buddy") }
-        tts = made
+        if (t != null && ttsReady) { speak(t, text); return }
+        waiting = text
+        if (t != null) return
+        tts = android.speech.tts.TextToSpeech(ctx.applicationContext) { st ->
+            val made = tts
+            if (st != android.speech.tts.TextToSpeech.SUCCESS || made == null) { tts = null; return@TextToSpeech }
+            ttsReady = true
+            made.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                override fun onStart(id: String?) { voicing = true }
+                override fun onDone(id: String?) { voicing = false }
+                @Deprecated("Deprecated in Java") override fun onError(id: String?) { voicing = false }
+                override fun onStop(id: String?, cut: Boolean) { voicing = false }
+            })
+            waiting?.let { speak(made, it) }; waiting = null
+        }
     }
+    /** A woman's or a man's voice of the language, by the names the engines give theirs; where there is none, the pitch does it. */
+    private fun speak(t: android.speech.tts.TextToSpeech, text: String) {
+        val tag = if (text.any { it in '\u0900'..'\u097F' }) "hi-IN" else BuddyMind.tag()
+        val loc = java.util.Locale.forLanguageTag(tag)
+        runCatching { t.language = loc }
+        val want = LauncherPrefs.lxStr("buddy.voice", "auto").let { if (it != "auto") it else if (kind() == "kai") "m" else if (kind() == "aria") "f" else "" }
+        val hit = if (want.isEmpty()) null else runCatching {
+            t.voices.orEmpty().filter { it.locale.language == loc.language && !it.isNetworkConnectionRequired }.firstOrNull { v ->
+                val n = v.name.lowercase()
+                if (want == "f") n.contains("female") || n.contains("-sfg-") || n.contains("-tpf-") || n.contains("-iob-") || n.contains("-hia-") || n.contains("-efu-")
+                else (n.contains("male") && !n.contains("female")) || n.contains("-tpd-") || n.contains("-iom-") || n.contains("-iol-") || n.contains("-hie-") || n.contains("-ama-")
+            }
+        }.getOrNull()
+        if (hit != null) runCatching { t.voice = hit }
+        t.setPitch(when { hit != null -> 1f; want == "m" -> .78f; want == "f" -> 1.12f; else -> 1.2f })
+        t.setSpeechRate(when (BuddyMind.mood()) { "calm" -> .9f; "cheer" -> 1.08f; else -> 1f })
+        t.speak(text, android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "buddy")
+    }
+    /** Stops talking. */
+    fun hush() { waiting = null; voicing = false; runCatching { tts?.stop() } }
 
     private var rec: android.speech.SpeechRecognizer? = null
     /** Listens once with the phone's speech recogniser; [heard] gets the words. */
-    fun listen(ctx: Context, heard: (String) -> Unit, fail: (String) -> Unit) {
+    fun listen(ctx: Context, quiet: Boolean = false, heard: (String) -> Unit, fail: (String) -> Unit) {
         val act = generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity
         if (androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             if (act != null) androidx.core.app.ActivityCompat.requestPermissions(act, arrayOf(android.Manifest.permission.RECORD_AUDIO), 4711)
@@ -245,7 +296,7 @@ object DeskBuddy {
         if (!android.speech.SpeechRecognizer.isRecognitionAvailable(ctx)) { fail(tr("This phone has no speech recognition.", "Bu telefonda konuşma tanıma yok.")); return }
         val r = rec ?: android.speech.SpeechRecognizer.createSpeechRecognizer(ctx.applicationContext).also { rec = it }
         r.setRecognitionListener(object : android.speech.RecognitionListener {
-            override fun onReadyForSpeech(p: android.os.Bundle?) { listening = true }
+            override fun onReadyForSpeech(p: android.os.Bundle?) { listening = !quiet }
             override fun onBeginningOfSpeech() {}
             override fun onRmsChanged(v: Float) {}
             override fun onBufferReceived(b: ByteArray?) {}
@@ -257,11 +308,13 @@ object DeskBuddy {
         })
         val i = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, tr("en-US", "tr-TR"))
+            .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, BuddyMind.tag())
             .putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1)
-        runCatching { listening = true; r.startListening(i) }.onFailure { listening = false; fail(tr("Listening could not start.", "Dinleme başlatılamadı.")) }
+        hush()
+        runCatching { listening = !quiet; r.startListening(i) }.onFailure { listening = false; fail(tr("Listening could not start.", "Dinleme başlatılamadı.")) }
     }
     fun stopListening() { runCatching { rec?.stopListening() }; listening = false }
+    fun cancelListening() { runCatching { rec?.cancel() }; listening = false }
 
     // ---- drawing ----
 
@@ -290,6 +343,7 @@ object DeskBuddy {
      * [right] faces right.
      */
     internal fun DrawScope.drawBuddy(kind: String, look: String, pose: String, ph: Float, blink: Boolean, right: Boolean, talking: Boolean) {
+        if (human(kind)) { with(BuddyMind) { person(kind, if (look in LINUX_LOOKS) distro(look).accent else Color(0xFF2F7FE0), pose, ph, blink, right, talking && !thinking, thinking && kind == kind(), listening && kind == kind()) }; return }
         val p = pal(kind, look)
         val u = size.minDimension / 100f
         val s = (ph * 2f * Math.PI).toFloat()
@@ -456,6 +510,7 @@ object DeskBuddy {
             val f = (ph + k / 3f) % 1f
             drawCircle(Color.White.copy(alpha = (1f - f) * .8f), (1.5f + k) * u, Offset((70 + f * 14) * u, (30 - f * 22 - k * 6) * u), style = Stroke(1.2f * u))
         }
+        if (listening) for (k in 0..2) { val f = (ph + k / 3f) % 1f; drawCircle(p.accent.copy(alpha = (1 - f) * .7f), (12 + f * 26) * u, Offset(50 * u, 46 * u), style = Stroke(1.2f * u)) }
         if (thinking) for (k in 0..2) drawCircle(p.accent.copy(alpha = if (((ph * 3).toInt()) == k) 1f else .35f), 2.4f * u, Offset((40 + k * 9) * u, 6 * u))
     }
 }
@@ -471,7 +526,7 @@ fun DeskBuddyLayer(look: String) {
     val linux = look in LINUX_LOOKS
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wPx = with(dens) { maxWidth.toPx() }; val hPx = with(dens) { maxHeight.toPx() }
-        val sz = 76.dp; val szPx = with(dens) { sz.toPx() }
+        val sz = DeskBuddy.sizeDp().dp; val szPx = with(dens) { sz.toPx() }
         val x = remember { Animatable((LauncherPrefs.lxStr("buddy.x", "0.78").toFloatOrNull() ?: .78f) * wPx) }
         val y = remember { Animatable((LauncherPrefs.lxStr("buddy.y", "0.7").toFloatOrNull() ?: .7f) * hPx) }
         var right by remember { mutableStateOf(false) }
@@ -481,6 +536,30 @@ fun DeskBuddyLayer(look: String) {
         val inf = rememberInfiniteTransition(label = "buddy")
         val ph by inf.animateFloat(0f, 1f, infiniteRepeatable(tween(if (DeskBuddy.pose == "walk") 520 else if (DeskBuddy.pose == "fly") 380 else 1400, easing = LinearEasing), RepeatMode.Restart), label = "ph")
         fun keep() = LauncherPrefs.setLx(ctx, "buddy.x", (x.value / wPx).coerceIn(0f, 1f)).also { LauncherPrefs.setLx(ctx, "buddy.y", (y.value / hPx).coerceIn(0f, 1f)) }
+        val party = remember { Animatable(1f) }
+        LaunchedEffect(DeskBuddy.party) { if (System.currentTimeMillis() - DeskBuddy.party < 1500) { party.snapTo(0f); party.animateTo(1f, tween(2200, easing = LinearEasing)) } }
+        // another size, or a turned screen: it stays on the desktop
+        LaunchedEffect(szPx, wPx, hPx) { x.snapTo(x.value.coerceIn(0f, (wPx - szPx).coerceAtLeast(0f))); y.snapTo(y.value.coerceIn(0f, (hPx - szPx).coerceAtLeast(0f))) }
+        // voice activation: only while the desktop is in sight, nothing is open over it and the permission was given; its name first, then the words
+        com.umutk.pulse.LaunchedVisible(DeskBuddy.wakes(), DeskBuddy.chat) {
+            if (!DeskBuddy.wakes() || DeskBuddy.chat || androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) return@LaunchedVisible
+            try {
+                while (true) {
+                    if (DeskBuddy.voicing || DeskBuddy.thinking || LauncherSession.startOpen) { delay(700); continue }
+                    var over = false; var words: String? = null
+                    DeskBuddy.listen(ctx, quiet = true, heard = { words = it; over = true }, fail = { over = true })
+                    var n = 0; while (!over && n++ < 120) delay(150)
+                    val w = words?.trim().orEmpty()
+                    val names = listOf(DeskBuddy.name().lowercase(), when (DeskBuddy.kind()) { "aria" -> "आरिया"; "kai" -> "काई"; else -> "\u0000" })
+                    val hit = names.firstOrNull { w.lowercase().contains(it) }
+                    if (hit != null) {
+                        val said = w.lowercase().substringAfter(hit).trim(' ', ',', '.', '!', '?')
+                        DeskBuddy.poke(); DeskBuddy.chat = true; DeskBuddy.heard = said
+                    }
+                    delay(500)
+                }
+            } finally { DeskBuddy.cancelListening() }
+        }
         // blinking
         LaunchedEffect(Unit) { while (true) { delay(2600L + (Math.random() * 3000).toLong()); blink = true; delay(140); blink = false } }
         // a life of its own: a walk now and then, a sit after it, sleep when left alone for a minute
@@ -534,7 +613,8 @@ fun DeskBuddyLayer(look: String) {
                         "Merhaba, ben ${DeskBuddy.name()}! Bir şey sorun ya da bir düğmeye dokunun. Neler yapabildiğim için \"yardım\" deyin.") },
                     onLongPress = { DeskBuddy.poke(); menu = true }, onDoubleTap = { DeskBuddy.poke(); DeskBuddy.pose = if (DeskBuddy.pose == "sit") "idle" else "sit" })
             }) {
-            Canvas(Modifier.fillMaxSize()) { with(DeskBuddy) { drawBuddy(kind, look, DeskBuddy.pose, ph, blink, right, talking || DeskBuddy.thinking) } }
+            Canvas(Modifier.fillMaxSize()) { with(DeskBuddy) { drawBuddy(kind, look, DeskBuddy.pose, ph, blink, right, talking || DeskBuddy.voicing || DeskBuddy.thinking) } }
+            if (party.value < 1f) Canvas(Modifier.fillMaxSize()) { with(BuddyMind) { confetti(party.value) } }
         }
         // the long-press menu
         if (menu) {
@@ -581,8 +661,17 @@ private fun BuddyChat(look: String, modifier: Modifier, onTalk: (Boolean) -> Uni
         val text = raw.trim(); if (text.isEmpty() || DeskBuddy.thinking) return
         DeskBuddy.poke(); input = ""
         DeskBuddy.lines += true to text
-        val now = DeskBuddy.command(ctx, look, text)
-        if (now != null) { DeskBuddy.lines += false to now; DeskBuddy.say(ctx, now); return }
+        val now = BuddyMind.reply(ctx, look, text)
+        if (now != null) {
+            DeskBuddy.lines += false to now; DeskBuddy.say(ctx, now)
+            // the memory game: the digits are shown for a moment, then taken away
+            BuddyMind.hide?.let { row -> scope.launch {
+                delay(1500L + row.length * 350L)
+                val i = DeskBuddy.lines.indexOfLast { !it.first && it.second.contains(row) }
+                if (i >= 0 && BuddyMind.hide == row) DeskBuddy.lines[i] = false to DeskBuddy.lines[i].second.replace(row, row.map { if (it == ' ') ' ' else '•' }.joinToString(""))
+            } }
+            return
+        }
         DeskBuddy.thinking = true
         scope.launch {
             val a = DeskBuddy.ask(ctx, text)
@@ -593,15 +682,20 @@ private fun BuddyChat(look: String, modifier: Modifier, onTalk: (Boolean) -> Uni
             onTalk(true); delay(1600); onTalk(false)
         }
     }
+    LaunchedEffect(DeskBuddy.heard) { DeskBuddy.heard?.let { h -> DeskBuddy.heard = null; if (h.isNotEmpty()) send(h) else DeskBuddy.listen(ctx, heard = { send(it) }, fail = { DeskBuddy.lines += false to it }) } }
     Column(modifier.clip(shape).background(bg).border(1.dp, if (linux) accent.copy(alpha = .6f) else Color(0xFF7A7A5A), shape)) {
         // title bar
         Row(Modifier.fillMaxWidth().background(if (linux) Color(0xFF1B2030) else Color(0xFFF7F2C4)).padding(start = 10.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(if (linux) "${DeskBuddy.name().lowercase()} — " + tr("assistant", "asistan") else DeskBuddy.kindName(DeskBuddy.kind()), color = if (linux) accent else ink, fontSize = 12.sp,
                 fontFamily = mono, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+            // the voice on or off
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(4.dp)).clickable { val on = !DeskBuddy.speaks(); LauncherPrefs.setLx(ctx, "buddy.speak", on); if (!on) DeskBuddy.hush() }, contentAlignment = Alignment.Center) {
+                com.umutk.pulse.PIcon("volume", if (DeskBuddy.speaks()) accent else dim, 16.dp)
+            }
             Box(Modifier.size(28.dp).clip(RoundedCornerShape(4.dp)).clickable { DesktopWindows.open("page:buddy", tr("Desktop assistant", "Masaüstü asistanı")) }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Settings, tr("Settings", "Ayarlar"), Modifier.size(16.dp), tint = dim)
             }
-            Box(Modifier.size(28.dp).clip(RoundedCornerShape(4.dp)).clickable { DeskBuddy.chat = false; DeskBuddy.stopListening() }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(28.dp).clip(RoundedCornerShape(4.dp)).clickable { DeskBuddy.chat = false; DeskBuddy.stopListening(); DeskBuddy.hush() }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Close, tr("Close", "Kapat"), Modifier.size(16.dp), tint = dim)
             }
         }
@@ -617,6 +711,11 @@ private fun BuddyChat(look: String, modifier: Modifier, onTalk: (Boolean) -> Uni
         }
         // quick actions: the desktop's tools
         val acts = buildList {
+            add(tr("Joke", "Fıkra") to "joke")
+            add(tr("Story", "Hikâye") to "story")
+            add(tr("Guess", "Tahmin") to "guess")
+            add(tr("Quiz", "Bilgi yarışması") to "quiz")
+            add(tr("Memory", "Hafıza") to "memory game")
             add(tr("Terminal", "Terminal") to "terminal")
             add(tr("Files", "Dosyalar") to "files")
             add(tr("Task Manager", "Görev Yöneticisi") to "task manager")
@@ -645,7 +744,7 @@ private fun BuddyChat(look: String, modifier: Modifier, onTalk: (Boolean) -> Uni
             }
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(if (DeskBuddy.listening) accent.copy(alpha = .3f) else Color.Transparent).clickable {
                 if (DeskBuddy.listening) DeskBuddy.stopListening()
-                else DeskBuddy.listen(ctx, { heard -> send(heard) }, { why -> DeskBuddy.lines += false to why })
+                else DeskBuddy.listen(ctx, heard = { heard -> send(heard) }, fail = { why -> DeskBuddy.lines += false to why })
             }, contentAlignment = Alignment.Center) { Icon(Icons.Outlined.Mic, tr("Listen", "Dinle"), Modifier.size(18.dp), tint = if (DeskBuddy.listening) accent else dim) }
             Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).clickable { send(input) }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Outlined.Send, tr("Send", "Gönder"), Modifier.size(18.dp), tint = accent)
@@ -695,11 +794,23 @@ fun DeskBuddySettingsPage() {
                 }
             }
         }
+        @Composable fun Pick(title: String, key: String, def: String, list: List<Pair<String, String>>) {
+            Text(title, color = dim, fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState())) {
+                list.forEach { (id, n) -> Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (LauncherPrefs.lxStr(key, def) == id) accent else Color(0xFF2E3138)).clickable { LauncherPrefs.setLx(ctx, key, id) }.padding(horizontal = 12.dp, vertical = 7.dp)) { Text(n, color = ink, fontSize = 13.sp) } }
+            }
+        }
+        Pick(tr("Size", "Boyut"), "buddy.size", "m", listOf("s" to tr("Small", "Küçük"), "m" to tr("Medium", "Orta"), "l" to tr("Large", "Büyük"), "xl" to tr("Extra large", "Çok büyük")))
+        Pick(tr("Personality", "Kişilik"), "buddy.mood", "friendly", listOf("friendly" to tr("Friendly", "Arkadaş canlısı"), "funny" to tr("Funny", "Şakacı"), "calm" to tr("Calm", "Sakin"), "cheer" to tr("Cheerful", "Neşeli")))
+        Pick(tr("Language", "Dil"), "buddy.lang", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "en" to "English", "hi" to "हिन्दी", "tr" to "Türkçe"))
+        Pick(tr("Voice", "Ses"), "buddy.voice", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "f" to tr("Woman", "Kadın"), "m" to tr("Man", "Erkek")))
+        Toggle(tr("Wakes when its name is said", "Adı söylenince uyansın"), tr("Listens with the phone's speech recogniser while the desktop is on the screen; uses more battery", "Masaüstü ekrandayken telefonun konuşma tanımasıyla dinler; daha çok pil harcar"), "buddy.wake", false) { on ->
+            if (on && androidx.core.content.ContextCompat.checkSelfPermission(ctx, android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+                (generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstOrNull { it is android.app.Activity } as? android.app.Activity)?.let { androidx.core.app.ActivityCompat.requestPermissions(it, arrayOf(android.Manifest.permission.RECORD_AUDIO), 4711) }
+        }
         Toggle(tr("Walks around", "Etrafta dolaşsın"), tr("Now and then it walks, sits and naps when left alone", "Ara sıra yürür, oturur, yalnız kalınca uyuklar"), "buddy.walk", true)
-        Toggle(tr("Answer with Pulse AI", "Pulse AI ile yanıtlasın"), tr("Questions that aren't commands go to the Pulse AI model on the phone", "Komut olmayan sorular telefondaki Pulse AI modeline gider"), "buddy.ai", true)
+        Toggle(tr("Answer with Pulse AI", "Pulse AI ile yanıtlasın"), tr("Questions that aren't commands go to the model chosen in Pulse AI", "Komut olmayan sorular Pulse AI'da seçili modele gider"), "buddy.ai", true)
         Toggle(tr("Read answers aloud", "Yanıtları sesli okusun"), tr("With the phone's text-to-speech", "Telefonun metin okuma özelliğiyle"), "buddy.speak", false)
-        Text(tr("Tap it to talk, press and hold for its menu, double-tap to sit, drag it anywhere. The microphone in its window listens once.",
-            "Konuşmak için dokunun, menüsü için basılı tutun, oturması için iki kez dokunun, istediğiniz yere sürükleyin. Penceresindeki mikrofon bir kez dinler."),
-            color = dim, fontSize = 12.sp, modifier = Modifier.padding(top = 12.dp, bottom = 16.dp))
+        Spacer(Modifier.size(16.dp))
     }
 }
