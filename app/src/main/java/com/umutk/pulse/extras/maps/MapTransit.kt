@@ -939,19 +939,28 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             val railShown = iRail.orEmpty().filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) || it.stops.any { s -> s.name.lowercase(Locale("tr", "TR")).contains(ql) } }
                 .distinctBy { it.ref + "|" + it.name }
                 .sortedWith(compareBy({ listOf("subway", "light_rail", "monorail", "train", "tram", "funicular", "ferry").indexOf(it.kind).let { i -> if (i < 0) 99 else i } }, { it.ref.filter(Char::isDigit).toIntOrNull() ?: 9999 }, { it.ref }))
+            // buses come first: the rail lines are on the map already (and are tapped there); a search looks through all of them
+            var sort by remember { mutableStateOf("bus") }
+            if (ql.isEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.umutk.pulse.PChip(sort == "bus", tr("Bus", "Otobüs")) { sort = "bus" }
+                com.umutk.pulse.PChip(sort == "ferry", tr("Ferry", "Vapur")) { sort = "ferry" }
+                com.umutk.pulse.PChip(sort == "rail", tr("Metro and tram", "Metro ve tramvay")) { sort = "rail" }
+            }
+            val buses = if (ql.isNotEmpty() || sort == "bus") shown else emptyList()
+            val others = if (ql.isNotEmpty()) railShown.sortedBy { if (it.kind == "ferry") 0 else 1 } else railShown.filter { sort != "bus" && (it.kind == "ferry") == (sort == "ferry") }
             LazyColumn(Modifier.fillMaxWidth().weight(1f, fill = false)) {
-                items(railShown) { l ->
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LineBadge(l.ref.ifBlank { if (l.kind == "ferry") tr("Ferry", "Vapur") else "•" }, l.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.of(l.operator, l.kind, "ist")); Spacer(Modifier.size(8.dp))
-                        Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        if (favs.any { it.src == "o" && it.key == l.ref + "|" + l.name }) PIcon("star", Color(0xFFF5B301), 14.dp)
-                    }
-                }
-                items(shown, key = { it.code }) { l ->
+                items(buses, key = { it.code }) { l ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { dirN = 0; selI = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         LineBadge(l.code, l.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.of("", l.kind, "ist")); Spacer(Modifier.size(8.dp))
                         Text(l.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         if (favs.any { it.src == "i" && it.key == l.code }) PIcon("star", Color(0xFFF5B301), 14.dp)
+                    }
+                }
+                items(others) { l ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { selO = l }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LineBadge(l.ref.ifBlank { if (l.kind == "ferry") tr("Ferry", "Vapur") else "•" }, l.kind); Spacer(Modifier.size(6.dp)); Operators.Mark(Operators.of(l.operator, l.kind, "ist")); Spacer(Modifier.size(8.dp))
+                        Text(l.name.ifBlank { l.ref }, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        if (favs.any { it.src == "o" && it.key == l.ref + "|" + l.name }) PIcon("star", Color(0xFFF5B301), 14.dp)
                     }
                 }
             }
@@ -981,12 +990,12 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
             }
         } else {
             val list = if (tab == "city") cLines else osm
-            // a city's rail lines (metro, light rail, tram) first, then its buses by number
-            val railFirst = listOf("subway", "light_rail", "monorail", "tram", "train", "funicular", "ferry")
+            // buses by number first, then the ferries, then the rail lines (those are on the map already)
+            val order = listOf("bus", "trolleybus", "share_taxi", "minibus", "ferry", "subway", "light_rail", "monorail", "tram", "train", "funicular")
             val shown = list.orEmpty()
                 .filter { ql.isEmpty() || (it.ref + " " + it.name).lowercase(Locale("tr", "TR")).contains(ql) || it.stops.any { s -> s.name.lowercase(Locale("tr", "TR")).contains(ql) } }
                 .distinctBy { it.ref + "|" + it.name }
-                .sortedWith(compareBy({ railFirst.indexOf(it.kind).let { i -> if (i < 0) 99 else i } }, { it.ref.filter(Char::isDigit).toIntOrNull() ?: 9999 }, { it.ref }))
+                .sortedWith(compareBy({ order.indexOf(it.kind).let { i -> if (i < 0) 99 else i } }, { it.ref.filter(Char::isDigit).toIntOrNull() ?: 9999 }, { it.ref }))
             when {
                 list == null -> Text(if (tab == "city") tr("Getting the lines…", "Hatlar alınıyor…") else "…", color = T.sub, fontSize = 13.sp)
                 shown.isEmpty() && tab == "city" -> Text(tr("The lines could not be fetched.", "Hatlar alınamadı."), color = T.sub, fontSize = 13.sp)
