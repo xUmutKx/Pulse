@@ -277,6 +277,8 @@ fun DebloatScreen(onBack: () -> Unit) {
         }
         installed = withContext(Dispatchers.IO) { installedPkgs() }
         installed?.let { rememberSeen(ctx, it) }
+        // what is back on the phone (Google brought back, a store put it there again) is an app like any other again
+        installed?.let { inst -> if (removed.any { it in inst }) { removed = removed - inst; saveRemoved(ctx, removed) } }
         sys = withContext(Dispatchers.IO) { systemPkgs(ctx) }
     }
 
