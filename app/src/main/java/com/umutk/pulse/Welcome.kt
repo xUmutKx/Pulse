@@ -359,11 +359,28 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+    Triple("map", tr("Maps", "Haritalar"), listOf(
+        tr("Fifty old apartment fronts in the street game and on the 3D map, with bay windows, balconies and joined row houses.", "Sokak oyununda ve 3B haritada 50 eski apartman cephesi: cumbalar, balkonlar, birleşik sıra evler."),
+        tr("The 3D map has sunlight from the sun's real side, shadows on the ground and fuller colours.", "3B haritada güneşin gerçek yönünden ışık, yere düşen gölgeler ve daha canlı renkler."),
+        tr("Windows of the old houses look the same near and far, and the city is rebuilt less often while you move.", "Eski evlerin camları yakında ve uzakta aynı; harita kayarken şehir daha seyrek yeniden kuruluyor."),
+        tr("Street game: light beams, scanned brick and stone, rooms behind windows, more shops.", "Sokak oyunu: ışık huzmeleri, gerçekçi tuğla ve taş, camların arkasında odalar, daha çok dükkan."),
+        tr("Street game: great buildings stand at ground level, and you are never dropped inside a building.", "Sokak oyunu: büyük yapılar zemine oturuyor, artık bir binanın içine düşmüyorsun."),
+        tr("Ferries stay on the water; live ships of the world; cleaner bridges.", "Vapurlar suda kalıyor; dünyadaki gemiler canlı; köprüler daha düzgün."),
+    )),
     Triple("shieldOk", tr("Root manager", "Root yöneticisi"), listOf(
-        tr("Smart hide fix: a hidden app stays in the launcher and opens when tapped in Pulse; only \"Also remove from the launcher\" takes it off the home screen.", "Akıllı gizleme düzeltmesi: gizli uygulama başlatıcıda kalıyor ve Pulse'ta dokununca açılıyor; sadece \"Başlatıcıdan da kaldır\" onu ana ekrandan kaldırıyor."),
-        tr("Restore all: brings back every app that would not reappear (your own HMA-OSS settings are restored, pm hide/suspend undone in every user).", "Hepsini geri getir: geri gelmeyen her uygulamayı geri getiriyor (kendi HMA-OSS ayarların geri yükleniyor, pm gizle/askı her kullanıcıda kaldırılıyor)."),
-        tr("Hide and show take effect without a reboot where possible, with Apply now and a soft reboot as fallbacks.", "Gizle ve göster mümkün olduğunca reboot'suz etkili oluyor; Şimdi uygula ve hızlı yeniden başlatma yedek olarak var."),
-        tr("Per-app device ID: a hidden app can read a different Android ID, so an app-specific identifier no longer follows you.", "Uygulama başına cihaz kimliği: gizli bir uygulama farklı bir Android ID görebiliyor, böylece uygulamaya özel kimlik seni izlemiyor."),
+        tr("Smart hide fix: a hidden app stays in the launcher and opens when tapped in Pulse.", "Akıllı gizleme düzeltmesi: gizli uygulama başlatıcıda kalıyor ve Pulse'ta dokununca açılıyor."),
+        tr("Restore all brings back every app that would not reappear; no reboot where possible.", "Hepsini geri getir, geri gelmeyen her uygulamayı getiriyor; mümkünse yeniden başlatma gerekmiyor."),
+    )),
+    Triple("apps", tr("Debloat", "Debloat"), listOf(
+        tr("Secure Folder's apps are listed on their own; an app installed again no longer stands as removed.", "Güvenli Klasör uygulamaları ayrı listeleniyor; yeniden kurulan uygulama artık silinmiş görünmüyor."),
+        tr("Bringing Google back is asked first and can be undone.", "Google'ı geri getirmek önce soruluyor ve geri alınabiliyor."),
+    )),
+    Triple("shield", tr("Passwords", "Şifreler"), listOf(
+        tr("Only the logins of the page or app in front are offered; a fresh SMS code stands in the keyboard's bar.", "Sadece öndeki sayfanın veya uygulamanın girişleri öneriliyor; yeni gelen SMS kodu klavye şeridinde çıkıyor."),
+        tr("Passkeys: the last sign-in tries are listed.", "Passkey: son giriş denemeleri listeleniyor."),
+    )),
+    Triple("phone", tr("Launcher", "Launcher"), listOf(
+        tr("Launcher windows use far less battery; the live wallpaper no longer crashes on some pictures.", "Launcher pencereleri çok daha az pil harcıyor; canlı duvar kağıdı bazı resimlerde artık çökmüyor."),
     )),
 )
 
