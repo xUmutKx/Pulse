@@ -901,7 +901,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 .target(LatLng(loc.latitude, loc.longitude))
                 .zoom(if (navigating) 16.8 - 1.2 * (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f) - (if (inPip) 1.0 else 0.0) else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
                 .tilt(if (navigating) 60.0 else m.cameraPosition.tilt)
-                .bearing(if (navigating && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing).build()
+                .bearing(if (navigating) route?.let { ahead(it, loc.latitude, loc.longitude) } ?: if (loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing else m.cameraPosition.bearing).build()
             // the first fix on a map still showing the whole country jumps straight to the person (it flew in from far away before)
             if (!navigating && m.cameraPosition.zoom < 10) m.moveCamera(CameraUpdateFactory.newCameraPosition(cp))
             // while driving the camera moves at one speed with the mark (no speeding up and braking at every fix)
@@ -1284,7 +1284,18 @@ private fun MapsHubBody(back: () -> Unit) {
                 val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }; tools = false; if (t != null) street = t }
             // the lines and buses: their own button again, as before
             if ("bus" !in hiddenBtns) Box(Modifier.size(46.dp).clip(shape).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
-                .clickable { showBus = !showBus; tools = false }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { showBus = !showBus; tools = false }, onLongPress = {
+                        tools = false
+                        val c = map?.cameraPosition?.target; val all = TransitFavs.all(ctx)
+                        val favs = if (c == null) all else TransitFavs.of(ctx, TransitCities.group(c.latitude, c.longitude))
+                        if (favs.isEmpty()) saveMsg = tr("No favourite lines here", "Burada favori hat yok")
+                        else {
+                            val allOn = favs.all { ExtraLines.colour(it) != null }
+                            favs.forEach { f -> if ((ExtraLines.colour(f) != null) == allOn) ExtraLines.toggle(f) }
+                        }
+                    })
+                }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
             // the small window, asked for by hand
             val small = pipAct
             if (route != null && android.os.Build.VERSION.SDK_INT >= 26 && small is com.umutk.pulse.MapsActivity) Box(Modifier.size(46.dp).clip(shape).clickable {
@@ -1428,7 +1439,13 @@ private fun MapsHubBody(back: () -> Unit) {
                             avoidTolls, avoidFerry, avoidHwy) { id -> askFor = p; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) }
                     } else {
                     Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    if (p.detail.isNotBlank()) Text(p.detail.replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (p.detail.isNotBlank()) Row(Modifier.fillMaxWidth().clickable {
+                        (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(p.name, p.detail))
+                        saveMsg = tr("Address copied", "Adres kopyalandı")
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.detail.replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        PIcon("copy", ink.copy(alpha = .6f), 16.dp)
+                    }
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { PlaceRating(p, ink) }
                         // share the place: its name and a link any phone opens
@@ -1457,7 +1474,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     if (listsOpen) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MapBookmarks.lists.forEach { l ->
                             PChip(keptVer >= 0 && MapBookmarks.inList(ctx, p, l), MapBookmarks.listName(l)) {
-                                val on = MapBookmarks.toggle(ctx, p, l); keptVer++; MapLayers.refreshSaved(style, ctx)
+                                val on = MapBookmarks.toggle(ctx, p, l); keptVer++; listsOpen = false; MapLayers.refreshSaved(style, ctx)
                                 saveMsg = if (on) tr("Saved to ", "Eklendi: ") + MapBookmarks.listName(l) else tr("Taken out of ", "Çıkarıldı: ") + MapBookmarks.listName(l)
                             }
                         }
@@ -2203,4 +2220,29 @@ private fun WatchNavBridge(navigating: Boolean, stepIdx: Int, me: Location?, rou
         }
     }
     DisposableEffect(Unit) { onDispose { com.umutk.pulse.features.watch.MapWatch.stop(ctx) } }
+}
+
+/** The heading of the road ahead: from where the person is to about 35 m further along the route; null when they are off it. */
+private fun ahead(r: Route, lat: Double, lon: Double): Double? {
+    if (r.coords.size < 2) return null
+    val kx = 111_320.0 * Math.cos(Math.toRadians(lat)); val ky = 110_540.0
+    var best = Double.MAX_VALUE; var at = 0; var px = 0.0; var py = 0.0
+    for (i in 0 until r.coords.size - 1) {
+        val ax = (r.coords[i][0] - lon) * kx; val ay = (r.coords[i][1] - lat) * ky
+        val dx = (r.coords[i + 1][0] - lon) * kx - ax; val dy = (r.coords[i + 1][1] - lat) * ky - ay
+        val l2 = dx * dx + dy * dy
+        val t = if (l2 == 0.0) 0.0 else (-(ax * dx + ay * dy) / l2).coerceIn(0.0, 1.0)
+        val d = Math.hypot(ax + dx * t, ay + dy * t)
+        if (d < best) { best = d; at = i; px = ax + dx * t; py = ay + dy * t }
+    }
+    if (best > 60.0) return null
+    var x = px; var y = py; var left = 35.0; var i = at + 1
+    while (i < r.coords.size) {
+        val nx = (r.coords[i][0] - lon) * kx; val ny = (r.coords[i][1] - lat) * ky
+        val seg = Math.hypot(nx - x, ny - y)
+        if (seg >= left) { x += (nx - x) * left / seg; y += (ny - y) * left / seg; break }
+        left -= seg; x = nx; y = ny; i++
+    }
+    if (Math.hypot(x - px, y - py) < 3.0) return null
+    return (Math.toDegrees(Math.atan2(x - px, y - py)) + 360.0) % 360.0
 }

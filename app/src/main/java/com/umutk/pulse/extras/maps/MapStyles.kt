@@ -206,9 +206,11 @@ object MapSources {
                 l is org.maplibre.android.style.layers.FillLayer && (id.contains("landuse") || id.contains("landcover")) ->
                     l.setProperties(PropertyFactory.fillColor("#0A0B0C"))
                 l is org.maplibre.android.style.layers.FillLayer && id.contains("building") -> l.setProperties(PropertyFactory.fillColor("#17171B"))
+                // squares, pedestrian areas, airports and the rest of the ground: black, not the dark style's grey
+                l is org.maplibre.android.style.layers.FillLayer && !id.startsWith("pulse-") -> l.setProperties(PropertyFactory.fillColor("#000000"))
             }
         }
-        squares(style, amoled || night)
+        squares(style, amoled || night, amoled)
         // the style's own 3D layer is replaced by Pulse's, so the colour follows the night and AMOLED switches
         style.layers.filter { it is FillExtrusionLayer }.forEach { style.removeLayer(it) }
         if (!threeD) return
@@ -273,11 +275,11 @@ object MapSources {
     }
 
     /** Squares and pedestrian streets: a plain paving instead of the styles' black and white pattern, which flickers when the map is tilted. */
-    private fun squares(style: Style, dark: Boolean) {
+    private fun squares(style: Style, dark: Boolean, black: Boolean = false) {
         style.layers.filterIsInstance<org.maplibre.android.style.layers.FillLayer>().filter { it.id.contains("area_pattern") || it.id.contains("pedestrian") }.forEach { l ->
             runCatching {
                 val n = org.maplibre.android.style.layers.FillLayer(l.id + "-plain", l.sourceId).withSourceLayer(l.sourceLayer)
-                    .withProperties(PropertyFactory.fillColor(if (dark) "#1E2025" else "#E6E0D6"), PropertyFactory.fillAntialias(true))
+                    .withProperties(PropertyFactory.fillColor(if (black) "#000000" else if (dark) "#1E2025" else "#E6E0D6"), PropertyFactory.fillAntialias(true))
                 l.filter?.let { n.setFilter(it) }; n.minZoom = l.minZoom; n.maxZoom = l.maxZoom
                 style.addLayerAbove(n, l.id); style.removeLayer(l)
             }

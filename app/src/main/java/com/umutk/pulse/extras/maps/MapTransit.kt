@@ -760,6 +760,7 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
     LaunchedEffect(selI, dirN, style, tracking) {
         val l = selI ?: return@LaunchedEffect
         selT = null; selO = null
+        buses = emptyList()
         var r = Iett.route(l); info = r
         fun way() = r?.dir(dirN)?.takeIf { it.stops.size >= 2 } ?: r?.dir(1 - dirN)
         val d = way()
@@ -770,7 +771,8 @@ fun TransitSheet(map: MapLibreMap?, style: Style?, amoled: Boolean, me: Pair<Dou
         if (!tracking) { buses = emptyList(); TransitMap.vehicles(style, emptyList(), transitColor(l.kind), l.code, emptyList()); return@LaunchedEffect }
         while (true) {
             val seen = refreshN
-            buses = Iett.live(l)
+            // an ask that fails or is limited answers nothing: the buses already shown stay until the next one
+            buses = Iett.live(l).ifEmpty { buses }
             TransitMap.vehicles(style, buses, transitColor(l.kind), l.code, listOfNotNull(r?.go?.path, r?.back?.path), body = "#F5C518", kind = l.kind)
             val until = System.currentTimeMillis() + 15_000L
             while (System.currentTimeMillis() < until && refreshN == seen) { tick = ((until - System.currentTimeMillis() + 999) / 1000).toInt(); delay(250) }
