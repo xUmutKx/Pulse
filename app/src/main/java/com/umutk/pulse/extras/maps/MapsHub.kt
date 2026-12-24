@@ -589,12 +589,14 @@ private fun MapsHubBody(back: () -> Unit) {
             city }
             built[0] = mid.latitude; built[1] = mid.longitude; built[2] = if (city == null || !city.whole) -1.0 else cam.zoom; builtOn[0] = s
         }
-        if (!life || cam.zoom < 15.5) { MapLife.clear(s); return@LaunchedEffect }
+        // very close in every step of the life redraws the whole 3D scene at its heaviest: from 17.8 on it rests
+        if (!life || cam.zoom < 15.5 || cam.zoom >= 17.8) { MapLife.clear(s); return@LaunchedEffect }
         runCatching { MapLife.seed(bounds, night || black) }
-        // fish and birds move about 12 times a second, and stand still while the map is being moved
+        // fish and birds move about 12 times a second (half as often close in), and stand still while the map is being moved
+        val step = if (cam.zoom >= 16.8) 170L else 80L
         var last = System.nanoTime()
         while (true) {
-            delay(80)
+            delay(step)
             val now = System.nanoTime()
             if (!moving[0]) runCatching { MapLife.tick(s, ((now - last) / 1e9).coerceAtMost(0.3)) }
             last = now
@@ -608,7 +610,7 @@ private fun MapsHubBody(back: () -> Unit) {
         val on = m.projection.visibleRegion.latLngBounds
         while (true) {
             if (!moving[0]) runCatching { Boats.tick(m, s, on, night || black, z > 15.3) }
-            delay(if (z > 15.3) 220 else 450)
+            delay(if (z >= 17.3) 700 else if (z > 15.3) 220 else 450)
         }
     }
     // Maps opens with the phone's location on: switched on at once with root or Shizuku (it stayed off before and the dot never came)
