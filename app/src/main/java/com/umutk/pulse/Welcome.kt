@@ -359,39 +359,15 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
+    Triple("shieldOk", tr("Root manager", "Root yöneticisi"), listOf(
+        tr("Smart hide: pick an app and it is hidden at once, no templates or presets; works in every user, Secure Folder included.", "Akıllı gizleme: uygulamayı seç, hemen gizlensin; şablon ya da preset yok; Secure Folder dahil her kullanıcıda çalışıyor."),
+        tr("With HMA-OSS, apps are hidden from other apps and still open; otherwise they leave every list (root) or are suspended (Shizuku).", "HMA-OSS ile uygulamalar diğer uygulamalardan gizleniyor ve yine açılıyor; yoksa tüm listelerden kalkıyor (root) ya da askıya alınıyor (Shizuku)."),
+        tr("Works with Duck Detector: the apps a scan names become suggestions, and a new scan shows whether the hiding holds.", "Duck Detector ile birlikte: taramanın bulduğu uygulamalar öneri oluyor, yeni tarama gizlemenin tutup tutmadığını gösteriyor."),
+        tr("Duck Detector scan with its results.", "Duck Detector taraması ve sonuçları."),
+    )),
     Triple("map", tr("Maps", "Haritalar"), listOf(
-        tr("Offline areas have no size limit; a way is found and streets are searched with no connection.", "Çevrimdışı alanlarda boyut sınırı yok; internet olmadan yol bulunuyor ve sokak aranıyor."),
-        tr("Rail lines anywhere in the world; a tapped line shows its stations.", "Dünyanın her yerinde raylı hatlar; dokunulan hattın durakları açılıyor."),
-        tr("Public transport abroad with changes, and new transport and railway map views.", "Yurt dışında aktarmalı toplu taşıma, yeni toplu taşıma ve demiryolu görünümleri."),
-        tr("Navigation stays on in the back, has a small window and shows more of the road.", "Yol tarifi arkada kapanmıyor, küçük penceresi var ve daha geniş alan gösteriyor."),
-        tr("The place name is whole, ways to go come with Route, and buses come first among the lines.", "Yer adı tam okunuyor, gidiş seçenekleri Rota ile geliyor, hatlarda otobüsler önde."),
-        tr("Famous buildings stand with their own shapes; fixed: Maps closing for lack of memory.", "Ünlü yapılar kendi şekliyle duruyor; bellek yetmeyip kapanma düzeldi."),
-        tr("Street game: bridges and underpasses, motorway lights, coaches, a bus tour and a horn; fixed: stuck buses and endless loading.", "Sokak oyunu: köprü ve alt geçitler, otoyol ışıkları, şehirlerarası otobüs, otobüs turu ve korna; takılan otobüs ve bitmeyen yükleme düzeldi."),
-    )),
-    Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("Ready commands such as crash and ANR logs, matched as you type.", "Çökme ve ANR logu gibi hazır komutlar, yazdıkça çıkıyor."),
-        tr("No wake lock unless asked from the notification; opens as root when there is root.", "Bildirimden istenmedikçe wake lock yok; root varsa root açılıyor."),
-    )),
-    Triple("folder", tr("Storage", "Depolama"), listOf(
-        tr("Fixed: the terminal's shortcut was counted twice, and deleting it could reach your real files.", "Düzeltildi: terminalin kısayolu iki kez sayılıyordu ve silmek gerçek dosyalarına uzanabiliyordu."),
-        tr("One automatic backup is kept, under 500 MB.", "Tek otomatik yedek tutuluyor, 500 MB'ın altında."),
-    )),
-    Triple("shield", tr("Passwords", "Şifreler"), listOf(
-        tr("Fixed: holding a fill suggestion closed the app being filled.", "Düzeltildi: doldurma önerisine basılı tutunca uygulama kapanıyordu."),
-    )),
-    Triple("play", tr("YTXTube", "YTXTube"), listOf(
-        tr("Search among all subscriptions, with the ones kept on this phone.", "Tüm aboneliklerde arama; bu telefondaki abonelikler de orada."),
-        tr("Replacement titles also in the queue, up next, end screen and Downloads.", "Değiştirilmiş başlıklar sırada, sıradaki kartında, bitiş ekranında ve İndirilenler'de de."),
-    )),
-    Triple("extraMusic", tr("Music", "Müzik"), listOf(
-        tr("Menus can be edited, there is one song menu, and the library stays where you left it.", "Menüler düzenlenebiliyor, tek şarkı menüsü var, kütüphane bıraktığın yerde kalıyor."),
-        tr("White noise plays from its own page.", "Beyaz gürültü kendi sayfasından çalıyor."),
-    )),
-    Triple("video", tr("Video", "Video"), listOf(
-        tr("Menus are less crowded and can be edited.", "Menüler daha sade ve düzenlenebiliyor."),
-    )),
-    Triple("shieldOk", tr("Toolkit", "Araç kutusu"), listOf(
-        tr("Root manager: root and Shizuku state, and a Duck Detector scan with its results.", "Root yöneticisi: root ve Shizuku durumu, Duck Detector taraması ve sonuçları."),
+        tr("Search shows two places at a time; the list scrolls and the map pins follow it.", "Arama aynı anda iki yer gösteriyor; liste kayıyor, haritadaki iğneler onu izliyor."),
+        tr("Street lamps, signs and lit windows only with City lights on.", "Sokak lambaları, tabelalar ve ışıklı pencereler yalnızca Şehir ışıkları açıkken."),
     )),
 )
 
