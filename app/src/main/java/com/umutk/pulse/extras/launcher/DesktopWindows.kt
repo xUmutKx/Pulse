@@ -85,6 +85,8 @@ class DWin(val id: Long, val title: String, val start: String, x0: Float, y0: Fl
     var min by mutableStateOf(false)
     /** Plasma's leaving animation: 1 it is being minimised, 2 closed. */
     var leave by mutableIntStateOf(0)
+    /** Minimised by that animation: it comes back out of its button on the panel. */
+    var fromTask = false
     /** Size in dp; 0 = the default share of the screen. Changed by the grip at the bottom right. */
     var wDp by mutableFloatStateOf(0f)
     var hDp by mutableFloatStateOf(0f)
@@ -184,6 +186,7 @@ object DesktopWindows {
 fun DesktopWindowLayer(lookId: String, bottom: Dp) {
     val skin = remember(lookId, lxXfce(lookId), isDebGnome(lookId)) { frameSkin(lookId) }
     BoxWithConstraints(Modifier.fillMaxSize().padding(bottom = bottom)) {
+        if (Plasma.on(lookId)) PlasmaOverview(lookId)
         // the windows keep their place in the layout and are stacked by zIndex: moving a window's node to the end while a finger was on it
         // cancelled that touch, so a tap on a window behind did not always bring it up
         DesktopWindows.list.filter { !it.min && LinuxDesk.shows(it, lookId) && !AppWindows.isTask(it) }.forEach { w -> key(w.id) { DesktopWindowFrame(w, skin, lookId, maxWidth, maxHeight) } }
@@ -233,18 +236,28 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
     // Plasma: a window grows in (or slides in with its workspace), shrinks away, and casts a shadow
     val plasma = Plasma.anim(lookId)
     val shown = remember(w.id) { androidx.compose.animation.core.Animatable(if (plasma) 0f else 1f) }
+    // the overview: the window goes to its place among the others
+    val viewing = PlasmaView.open(lookId)
+    val view by androidx.compose.animation.core.animateFloatAsState(if (viewing) 1f else 0f, androidx.compose.animation.core.tween(if (plasma) 220 else 0), label = "view")
+    val spot = if (view > 0f) PlasmaView.place(w, lookId, areaW.value, areaH.value, fw.value, fh.value) else Triple(0f, 0f, 1f)
+    var home by remember(w.id) { mutableStateOf<androidx.compose.ui.geometry.Offset?>(null) }
+    val inFront = skin.kind != "kde" || DesktopWindows.list.none { it !== w && !it.min && it.z > w.z && LinuxDesk.shows(it, lookId) }
     val slide = remember(w.id) { if (android.os.SystemClock.uptimeMillis() - LinuxDesk.movedAt < 400) LinuxDesk.movedDir else 0 }
     androidx.compose.runtime.LaunchedEffect(w.id, w.leave) {
-        if (w.leave == 0) { if (shown.value < 1f) shown.animateTo(1f, androidx.compose.animation.core.tween(if (slide != 0) 240 else 170)) }
-        else { val how = w.leave; shown.animateTo(0f, androidx.compose.animation.core.tween(130)); if (how == 2) DesktopWindows.list.remove(w) else { w.min = true; w.leave = 0 } }
+        if (w.leave == 0) { if (shown.value < 1f) shown.animateTo(1f, androidx.compose.animation.core.tween(if (slide != 0) 240 else 190)); w.fromTask = false }
+        else { val how = w.leave; shown.animateTo(0f, androidx.compose.animation.core.tween(130)); if (how == 2) DesktopWindows.list.remove(w) else { w.fromTask = true; w.min = true; w.leave = 0 } }
     }
     Box(
         Modifier.zIndex(w.z.toFloat() + if (w.above) 100_000f else 0f).offset(if (w.max) 0.dp else w.x.dp, if (w.max) 0.dp else w.y.dp).size(fw, fh)
-            .then(if (plasma) Modifier.graphicsLayer {
+            .onGloballyPositioned { if (home == null || (view == 0f && w.leave == 0 && shown.value == 1f)) home = it.positionInRoot() }.then(if (plasma || view > 0f) Modifier.graphicsLayer {
                 val k = shown.value
-                if (slide != 0 && w.leave == 0) translationX = (1f - k) * slide * size.width else { val sc = .9f + .1f * k; scaleX = sc; scaleY = sc; alpha = k; if (w.leave == 1) translationY = (1f - k) * size.height * .25f }
+                if (slide != 0 && w.leave == 0) translationX = (1f - k) * slide * size.width else { val sc = .9f + .1f * k; scaleX = sc; scaleY = sc; alpha = k; 
+                    // KWin's squash: into the button on the panel, and out of it again
+                    val task = if (w.leave == 1 || (w.leave == 0 && w.fromTask)) Plasma.taskAt[w.start] else null
+                    if (task != null && home != null) { val h = home!!; translationX = (task.x - h.x - size.width / 2) * (1f - k); translationY = (task.y - h.y - size.height / 2) * (1f - k); scaleX = .06f + .94f * k; scaleY = .04f + .96f * k; alpha = (k * 1.6f).coerceAtMost(1f) } }
+                if (view > 0f) { val (cx, cy, z) = spot; translationX = (cx - (if (w.max) 0f else w.x) - fw.value / 2) * d * view; translationY = (cy - (if (w.max) 0f else w.y) - fh.value / 2) * d * view; val sc = 1f + (z - 1f) * view; scaleX = sc; scaleY = sc }
             } else Modifier)
-            .then(if (skin.kind == "kde" && !w.max && !LauncherPrefs.linuxGlass) Modifier.shadow(10.dp, shape, clip = false) else Modifier)
+            .then(if (skin.kind == "kde" && !w.max && !LauncherPrefs.linuxGlass) Modifier.shadow(if (inFront) 22.dp else 10.dp, shape, clip = false).border(1.dp, Color(0x33FFFFFF), shape) else Modifier)
             // a touch anywhere on the window brings it to the front, without taking the touch from what is inside
             .pointerInput(w.id, areaW, areaH) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); DesktopWindows.front(w) } }
             .clip(shape).clipToBounds()
@@ -281,12 +294,12 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Xfce's window menu button at the left of the title (Kali's and Debian's xfwm themes)
-            if (skin.kind == "xfce") Box(Modifier.size(26.dp).clickable { LauncherSession.pressAt = titleAt + androidx.compose.ui.geometry.Offset(0f, 30f * d); LinuxDesk.winMenu = w }, contentAlignment = Alignment.Center) {
+            if (skin.kind == "xfce" || skin.kind == "kde") Box(Modifier.size(26.dp).clickable { LauncherSession.pressAt = titleAt + androidx.compose.ui.geometry.Offset(0f, 30f * d); LinuxDesk.winMenu = w }, contentAlignment = Alignment.Center) {
                 val key = FlatRemix.keyOf("pulse:x:" + w.start)
                 if (key != null) FlatRemixIcon(key, 16.dp) else PIcon("apps", skin.titleInk, 14.dp)
             }
             if (w.route != w.start) Box(Modifier.size(28.dp).clickable { w.route = w.start }, contentAlignment = Alignment.Center) { PIcon("back", skin.titleInk, 16.dp) }
-            Text(w.title, color = skin.titleInk, fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,
+            Text(w.title, color = if (inFront) skin.titleInk else Color(0xFF787878), fontSize = 13.sp, fontWeight = if (skin.kind == "xp" || skin.kind == "95" || skin.kind == "gnome") FontWeight.Bold else FontWeight.Normal,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f), textAlign = linuxTitleAlign(skin))
             Caption(skin, 0) { DesktopWindows.minimize(w) }; SnapCaption(skin, w); Caption(skin, 2) { DesktopWindows.close(w) }
         }
@@ -356,6 +369,7 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
             }
         }
     }
+    if (viewing) PlasmaWindowCover(w, spot.third)
     }
 }
 
@@ -383,6 +397,7 @@ private fun darkGlassEffect(): androidx.compose.ui.graphics.RenderEffect {
 private fun TaskView() {
     val alt = LauncherSession.altTabIdx
     if (!LauncherSession.taskViewOpen && alt < 0) return
+    if (alt < 0 && Plasma.on(LauncherPrefs.look)) return // Plasma: the windows themselves make the overview
     val wins = DesktopWindows.list.toList().sortedByDescending { it.z }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .6f)).clickable(interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) { LauncherSession.taskViewOpen = false; LauncherSession.altTabIdx = -1 },
         contentAlignment = Alignment.Center) {

@@ -172,10 +172,15 @@ internal object Undercover {
  * Xfce's log-out window as Kali has it (xfce4-session-logout): "Log out <user>", a row of big buttons (Log Out, Restart, Shut Down, Suspend,
  * Hibernate, Hybrid Sleep, Switch User), "Save session for future logins" and Cancel, in the Kali-Dark colours.
  */
-internal object LinuxLogout { var open by androidx.compose.runtime.mutableStateOf(false) }
+internal object LinuxLogout {
+    var open by androidx.compose.runtime.mutableStateOf(false)
+    /** The way out Plasma counts down to ("" = none yet). */
+    var pick by androidx.compose.runtime.mutableStateOf("")
+}
 
 @Composable @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 internal fun LinuxLogoutDialog(lookId: String) {
+    if (Plasma.on(lookId)) { PlasmaLeave(lookId); return }
     val ctx = LocalContext.current
     val d = distro(lookId)
     var save by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(LauncherPrefs.lxOn("logout.save", true)) }

@@ -1,6 +1,7 @@
 package com.umutk.pulse.extras.launcher
 
 import android.content.Context
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -54,9 +55,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -90,7 +94,9 @@ internal object Plasma {
     /** Whether [look] is Kali on KDE Plasma. */
     fun on(look: String) = look == "kali" && lxDesk(Distro.KALI) == "kde"
     fun atTop() = LauncherPrefs.lxStr("kde.pos", "bottom") == "top"
-    fun floating() = LauncherPrefs.lxOn("kde.float", false)
+    /** Plasma 6: the panel floats, and settles against the edge while a window fills the screen. */
+    fun floats() = LauncherPrefs.lxOn("kde.float", true)
+    fun floating() = floats() && DesktopWindows.list.none { it.max && !it.min && it.ws == LinuxDesk.ws }
     fun centred() = LauncherPrefs.lxOn("kde.center", false)
     /** How solid the panel is, 0..1. */
     fun solid(): Float = when (LauncherPrefs.lxStr("kde.see", "0")) { "25" -> .75f; "50" -> .5f; "75" -> .25f; else -> 1f }
@@ -98,7 +104,13 @@ internal object Plasma {
     fun height(): Dp = bar() + if (floating()) 12.dp else 0.dp
     /** The windows' animations; none in the light mode. */
     fun anim(look: String) = on(look) && LauncherPrefs.lxOn("kde.anim", true) && !LauncherPrefs.lxOn("lite", false)
-    val bg = Color(0xFF1B2028); val card = Color(0xFF252B36); val line = Color(0xFF39424F)
+    // Kali's own colour scheme (kali-themes: KaliDark.colors): one grey for everything, the blue of the highlight; the raised and the sunken parts are Breeze's shades of it
+    val bg = Color(0xFF23252E); val card = Color(0xFF2D3039); val line = Color(0xFF43464F); val well = Color(0xFF1B1D24)
+    val hi = Color(0xFF2777FF); val dim = Color(0xFF9A9FAA)
+    /** KRunner is open. */
+    var runner by mutableStateOf(false)
+    /** Where each program's button stands on the panel: a window that is minimised flies there and comes back from there. */
+    val taskAt = HashMap<String, Offset>()
     /** The desktops whose tray and clock open these pop-ups. */
     fun flyouts(look: String) = look in LINUX_LOOKS && (look == "kali" || lxXfce(look) || (look == "debian" && !isDebGnome(look)))
 }
@@ -109,7 +121,7 @@ internal object Plasma {
 private fun PanelButton(d: Distro, on: Boolean, modifier: Modifier = Modifier, onLong: (() -> Unit)? = null, onClick: () -> Unit, content: @Composable () -> Unit) {
     val src = remember { MutableInteractionSource() }
     val hover by src.collectIsHoveredAsState()
-    Box(modifier.fillMaxHeight().padding(vertical = 3.dp).clip(RoundedCornerShape(5.dp)).background(if (on) d.accent.copy(alpha = .32f) else if (hover) Color(0x26FFFFFF) else Color.Transparent)
+    Box(modifier.fillMaxHeight().padding(vertical = 2.dp).clip(RoundedCornerShape(4.dp)).background(if (on) Color(0x38FFFFFF) else if (hover) Color(0x1FFFFFFF) else Color.Transparent)
         .hoverable(src).combinedClickable(interactionSource = src, indication = null, onLongClick = onLong, onClick = onClick), contentAlignment = Alignment.Center) { content() }
 }
 
@@ -121,13 +133,13 @@ internal fun PlasmaPanel(state: LauncherState, d: Distro, modifier: Modifier, ed
     Box(modifier.then(if (Plasma.floating()) Modifier.padding(horizontal = 8.dp, vertical = 6.dp).shadow(if (Plasma.solid() == 1f) 6.dp else 0.dp, shape) else Modifier)
         .clip(shape).background(Plasma.bg.copy(alpha = Plasma.solid())).then(if (Plasma.floating()) Modifier.border(1.dp, Plasma.line, shape) else Modifier)) {
         Row(Modifier.fillMaxSize().padding(horizontal = if (Plasma.floating()) 4.dp else maxOf(4.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
-            PanelButton(d, LauncherSession.startOpen, Modifier.width(40.dp), onClick = { LauncherSession.quickOpen = false; LauncherSession.clockOpen = false; LauncherSession.startOpen = !LauncherSession.startOpen }) {
-                XfceMenuPicture(d, 26.dp)
+            PanelButton(d, LauncherSession.startOpen, Modifier.width(40.dp), onLong = { Plasma.runner = true }, onClick = { LauncherSession.quickOpen = false; LauncherSession.clockOpen = false; LauncherSession.startOpen = !LauncherSession.startOpen }) {
+                KaliPicture("kde-start.png", (Plasma.bar() - 14.dp).coerceIn(24.dp, 36.dp)) { XfceMenuPicture(d, 26.dp) }
             }
+            if (LinuxDesk.count() > 1 && LauncherPrefs.lxOn("kde.pager", true)) PlasmaPager(Plasma.bar())
             if (Plasma.centred()) Spacer(Modifier.weight(1f))
             PlasmaTasks(state, d, if (Plasma.centred()) Modifier.weight(6f, fill = false) else Modifier.weight(1f))
             if (Plasma.centred()) Spacer(Modifier.weight(1f))
-            if (wide || LauncherPrefs.lxOn("kde.pager", true)) LinuxPager(d, numbers = false, cellW = if (wide) 26.dp else 15.dp, cellH = if (wide) 18.dp else 12.dp)
             PlasmaTray(d, wide)
         }
     }
@@ -145,13 +157,13 @@ private fun PlasmaTasks(state: LauncherState, d: Distro, modifier: Modifier) {
     val icon = (Plasma.bar() - 18.dp).coerceIn(20.dp, 34.dp)
     @Composable fun Item(open: DWin?, active: Boolean, click: () -> Unit, long: (() -> Unit)?, picture: @Composable () -> Unit) {
         var at by remember { mutableStateOf(Offset.Zero) }
-        Box(Modifier.width(icon + 12.dp).fillMaxHeight().onGloballyPositioned { at = it.positionInRoot() }) {
+        Box(Modifier.width(icon + 12.dp).fillMaxHeight().onGloballyPositioned { at = it.positionInRoot(); if (open != null) Plasma.taskAt[open.start] = at + Offset(it.size.width / 2f, it.size.height / 2f) }) {
             PanelButton(d, active, Modifier.fillMaxSize(), onLong = {
                 LauncherSession.pressAt = at
                 if (open != null) LinuxDesk.winMenu = open else long?.invoke()
             }, onClick = click) { picture() }
-            if (open != null) Box(Modifier.align(if (Plasma.atTop()) Alignment.BottomCenter else Alignment.TopCenter).fillMaxWidth(if (active) .9f else .45f).height(2.5.dp).clip(CircleShape)
-                .background(if (open.min) d.sub else d.accent))
+            if (open != null) Box(Modifier.align(if (Plasma.atTop()) Alignment.BottomCenter else Alignment.TopCenter).fillMaxWidth(if (active) 1f else .5f).height(2.dp)
+                .background(if (active) Plasma.hi else if (open.min) Color(0x66FFFFFF) else Color(0xAAFFFFFF)))
         }
     }
     Row(modifier.fillMaxHeight().horizontalScroll(rememberScrollState()).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -205,6 +217,7 @@ private fun PlasmaTray(d: Distro, wide: Boolean) {
             val s = t
             val net = when { s == null || s.wifi < 0 -> "network-wireless-signal-none"; s.wired -> "network-wired"; s.wifi == 4 -> "network-wireless-signal-excellent"; s.wifi == 3 -> "network-wireless-signal-good"; s.wifi == 2 -> "network-wireless-signal-ok"; else -> "network-wireless-signal-weak" }
             KaliPicture("panel/$net.png", 16.dp) { PIcon("wifi", d.text, 15.dp) }
+            if (wide) PIcon(if (Plasma.atTop()) "chevron" else "up", d.text, 11.dp)
             if (s?.bt == true && wide) PIcon("tool_buds", d.text, 14.dp)
             KaliPicture("panel/audio-volume-${when (s?.vol) { 0 -> "muted"; 1 -> "low"; 2 -> "medium"; else -> "high" }}.png", 16.dp) { PIcon("volume", d.text, 15.dp) }
             val b = s?.bat ?: 100; val key = when { b >= 80 -> "full"; b >= 40 -> "good"; b >= 15 -> "low"; else -> "caution" }
@@ -215,12 +228,18 @@ private fun PlasmaTray(d: Distro, wide: Boolean) {
     PanelButton(d, false, onClick = { openDesktopItem(ctx, "pulse:x:linux:notify", d.id) }) { Box(Modifier.padding(horizontal = 5.dp)) { KaliPicture("panel/notification-active.png", 16.dp) { PIcon("bell", d.text, 15.dp) } } }
     PanelButton(d, LauncherSession.clockOpen, onClick = { LauncherSession.quickOpen = false; LauncherSession.clockOpen = !LauncherSession.clockOpen }) {
         Column(Modifier.padding(horizontal = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(now)), color = d.text, fontSize = 13.sp, lineHeight = 15.sp, maxLines = 1)
-            if (Plasma.bar() > 40.dp) Text(SimpleDateFormat("d MMM", Locale.getDefault()).format(Date(now)), color = d.sub, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1)
+            Text(SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(now)), color = d.text, fontSize = 14.sp, lineHeight = 16.sp, maxLines = 1)
+            if (Plasma.bar() > 40.dp) Text(java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT).format(Date(now)), color = d.text, fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1)
         }
     }
-    // Plasma's Show Desktop sliver at the end of the panel
-    Box(Modifier.fillMaxHeight().width(8.dp).clickable { LinuxDesk.showDesktop(d.id) }.padding(vertical = 8.dp)) { Box(Modifier.fillMaxHeight().width(1.dp).background(Color(0x40FFFFFF))) }
+    // Peek at Desktop, the last button of Kali's panel: a small screen
+    PanelButton(d, false, Modifier.width(30.dp), onLong = { LauncherSession.taskViewOpen = true }, onClick = { LinuxDesk.showDesktop(d.id) }) {
+        Canvas(Modifier.size(14.dp)) {
+            val t = 1.2.dp.toPx()
+            drawRoundRect(d.text, Offset(t / 2, t / 2), Size(size.width - t, size.height - t), CornerRadius(1.5.dp.toPx()), style = Stroke(t))
+            drawRect(d.text, Offset(t, size.height - 4.dp.toPx()), Size(size.width - 2 * t, t))
+        }
+    }
 }
 
 /** The pop-ups of the tray (the quick settings) and of the clock (the calendar), over the desktop beside its panel. */
@@ -332,91 +351,149 @@ private fun CalendarPage(d: Distro) {
     }
 }
 
-/** Plasma's application launcher: the person and the search at the head, the categories at the left, the programs beside them (favourites as a grid), places and the ways out at the foot. */
+/**
+ * Kickoff as Kali sets it: the person at the head of the categories (Kali's numbered tool groups among them), the search over the programs, Applications and
+ * Places with the ways out at the foot. A category that holds others (Usual Applications) opens them one level down.
+ */
 @Composable
 internal fun PlasmaMenu(state: LauncherState, d: Distro, onClose: () -> Unit, modifier: Modifier) {
     val ctx = LocalContext.current
     var q by remember { mutableStateOf("") }
     var cat by remember { mutableStateOf("fav") }
+    var group by remember { mutableStateOf<String?>(null) }
     var places by remember { mutableStateOf(false) }
     val phone = remember(state.apps) { state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") } }
     val own = remember(LauncherPrefs.lx) { LinuxApps.entries("kali") }
     val groups = remember(state.apps) { groupedApps(state.apps) }
     val usage = LauncherPrefs.usage
     fun run(a: LaunchApp) { onClose(); if (a.pkg.startsWith("pulse:x:")) openDesktopItem(ctx, a.pkg, "kali") else state.open(a) }
-    val shown = remember(q, cat, state.apps, state.dock, own, usage) {
+    val shown = remember(q, cat, group, state.apps, state.dock, own, usage) {
         when {
             q.isNotBlank() -> (own + phone).filter { it.label.contains(q.trim(), true) }.distinctBy { it.pkg }
             cat == "fav" -> (state.dock + own.filter { LinuxApps.entries("kali", deskOnly = true).any { e -> e.pkg == it.pkg } }).distinctBy { it.pkg }
             cat == "all" -> (own + phone).distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
             cat == "recent" -> phone.filter { (usage[it.pkg] ?: 0L) > 0L }.sortedByDescending { usage[it.pkg] ?: 0L }.take(20)
-            cat == "linux" -> own
-            else -> groups.firstOrNull { it.first.name == cat }?.second.orEmpty()
+            group == "own" -> own
+            else -> groups.firstOrNull { it.first.name == group }?.second.orEmpty()
         }
     }
-    val top = Plasma.atTop()
-    Box(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } }.statusBarsPadding().navigationBarsPadding().padding(top = if (top) Plasma.height() else 0.dp, bottom = if (top) 0.dp else Plasma.height()).padding(6.dp),
+    val top = Plasma.atTop(); val gap = if (Plasma.floating()) 6.dp else 0.dp
+    val narrow = LocalConfiguration.current.screenWidthDp < 520
+    val side = if (narrow) 138.dp else 190.dp
+    Box(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onClose() } }.statusBarsPadding().navigationBarsPadding().padding(top = if (top) Plasma.height() else 0.dp, bottom = if (top) 0.dp else Plasma.height()).padding(horizontal = gap * 1.35f),
         contentAlignment = if (top) Alignment.TopStart else Alignment.BottomStart) {
-        val shape = RoundedCornerShape(8.dp)
-        Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().fillMaxHeight(.8f).shadow(14.dp, shape).clip(shape).background(Plasma.bg).border(1.dp, Plasma.line, shape).pointerInput(Unit) { detectTapGestures { } }) {
-            Row(Modifier.fillMaxWidth().background(Plasma.card).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                LinuxUser.Avatar(36.dp)
-                Text(LinuxUser.name("kali"), color = d.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp).widthIn(max = 90.dp))
-                Row(Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(Color(0xFF141920)).border(1.dp, if (q.isEmpty()) Plasma.line else d.accent, RoundedCornerShape(5.dp)).padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("search", d.sub, 14.dp)
-                    Box(Modifier.padding(start = 8.dp).weight(1f)) {
-                        if (q.isEmpty()) Text(tr("Search…", "Ara…"), color = d.sub, fontSize = 13.sp)
-                        BasicTextField(q, { q = it; places = false }, singleLine = true, textStyle = TextStyle(color = d.text, fontSize = 13.sp), cursorBrush = SolidColor(d.accent), modifier = Modifier.fillMaxWidth(),
+        val shape = RoundedCornerShape(if (gap > 0.dp) 8.dp else 0.dp)
+        Column(Modifier.widthIn(max = 600.dp).fillMaxWidth().fillMaxHeight(.8f).shadow(16.dp, shape).clip(shape).background(Plasma.bg).border(1.dp, Plasma.line, shape).pointerInput(Unit) { detectTapGestures { } }) {
+            Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.width(side).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PlasmaUser(28.dp)
+                    Text(LinuxUser.name("kali"), color = d.text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp))
+                }
+                Box(Modifier.fillMaxHeight().width(1.dp).background(Plasma.line.copy(alpha = .5f)))
+                Row(Modifier.padding(start = 8.dp).weight(1f).height(32.dp).clip(RoundedCornerShape(3.dp)).background(Plasma.well).border(1.dp, if (q.isEmpty()) Plasma.line else Plasma.hi, RoundedCornerShape(3.dp)).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) {
+                        if (q.isEmpty()) Text(tr("Search…", "Ara…"), color = Plasma.dim, fontSize = 13.sp)
+                        BasicTextField(q, { q = it; places = false }, singleLine = true, textStyle = TextStyle(color = d.text, fontSize = 13.sp), cursorBrush = SolidColor(Plasma.hi), modifier = Modifier.fillMaxWidth(),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { shown.firstOrNull()?.let { run(it) } }))
                     }
                 }
-                Box(Modifier.padding(start = 6.dp).size(34.dp).clip(RoundedCornerShape(5.dp)).clickable { onClose(); openLinuxSettings(ctx, "kali") }, contentAlignment = Alignment.Center) { PIcon("settings", d.text, 17.dp) }
+                Box(Modifier.padding(horizontal = 4.dp).size(34.dp).clip(RoundedCornerShape(4.dp)).clickable { onClose(); openLinuxSettings(ctx, "kali") }, contentAlignment = Alignment.Center) { PIcon("tune", d.text, 17.dp) }
             }
-            @Composable fun AppRow(a: LaunchApp) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).appTap(state, a, !a.pkg.startsWith("pulse:x:")) { run(a) }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                LaunchAppPicture(a, 28.dp, d.accent, Color.White)
+            // a row of either side: its picture, its name, an arrow when it leads on
+            @Composable fun Line(on: Boolean, label: String, arrow: Boolean, click: () -> Unit, picture: @Composable () -> Unit) =
+                Row(Modifier.fillMaxWidth().plasmaPick(on).clickable(onClick = click).padding(horizontal = 7.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    picture()
+                    Text(label, color = d.text, fontSize = 13.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 9.dp).weight(1f))
+                    if (arrow) PIcon("forward", if (on) d.text else Plasma.dim, 9.dp)
+                }
+            @Composable fun AppRow(a: LaunchApp) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).appTap(state, a, !a.pkg.startsWith("pulse:x:")) { run(a) }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                LaunchAppPicture(a, 26.dp, Plasma.hi, Color.White)
                 Text(a.label, color = d.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
             }
+            @Composable fun Head(t: String) = Text(t, color = Plasma.dim, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp))
             Row(Modifier.weight(1f)) {
-                if (places) LazyColumn(Modifier.weight(1f).padding(8.dp)) {
-                    items(listOf("home" to tr("Home", "Ev"), "downloads" to tr("Downloads", "İndirilenler"), "drive" to tr("Internal storage", "Dahili depolama"), "terminal" to tr("Terminal", "Uçbirim"), "settings" to tr("System Settings", "Sistem Ayarları"))) { (k, label) ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).clickable { onClose(); when (k) { "settings" -> openLinuxSettings(ctx, "kali"); "terminal" -> openDesktopItem(ctx, "pulse:x:page:terminal", "kali"); else -> openDesktopItem(ctx, "pulse:x:page:filestabs", "kali") } }
-                            .padding(horizontal = 8.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { FlatRemixIcon(k, 28.dp); Text(label, color = d.text, fontSize = 13.sp, modifier = Modifier.padding(start = 10.dp)) }
-                    }
-                } else if (cat == "tools" && q.isBlank()) Column(Modifier.weight(1f)) {
-                    Row(Modifier.clickable { cat = "fav" }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("back", d.accent, 14.dp); Text(tr("Kali Tools", "Kali Araçları"), color = d.accent, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp)) }
-                    KaliMenuTools(d)
-                } else {
-                    val cats = listOf(Triple("fav", "cat_usual", tr("Favorites", "Favoriler")), Triple("all", "cat_other", tr("All Applications", "Tüm uygulamalar")), Triple("recent", "cat_productivity", tr("Recent", "Son kullanılan")),
-                        Triple("tools", "kali", tr("Kali Tools", "Kali Araçları")), Triple("linux", "packages", tr("Desktop", "Masaüstü"))) + groups.map { Triple(it.first.name, FlatRemix.groupKey(it.first), tr(it.first.en, it.first.tr)) }
-                    LazyColumn(Modifier.width(136.dp).fillMaxHeight().padding(6.dp)) {
-                        items(cats, key = { it.first }) { (k, pic, label) ->
-                            val on = k == cat && q.isBlank()
-                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(5.dp)).background(if (on) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { cat = k; q = "" }.padding(horizontal = 6.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                                FlatRemixIcon(pic, 20.dp); Text(label, color = d.text, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 7.dp))
+                Box(Modifier.width(side).fillMaxHeight()) {
+                    if (places) Column(Modifier.padding(6.dp)) {
+                        Line(true, tr("Computer", "Bilgisayar"), true, {}) { FlatRemixIcon("drive", 20.dp) }
+                    } else {
+                        val cats = listOf(Triple("fav", "bookmarks", tr("Favorites", "Sık kullanılanlar")), Triple("all", "cat_other", tr("All Applications", "Tüm uygulamalar")), Triple("recent", "clock", tr("Recent", "Son kullanılan"))) +
+                            KALI_MENU.map { Triple("k:" + it.num, "@menu/" + it.pic, it.num + " - " + tr(it.en, it.trName)) } +
+                            listOf(Triple("usual", "@menu/usual-applications", tr("Usual Applications", "Olağan uygulamalar")), Triple("settings", "settings", tr("Settings", "Ayarlar")))
+                        LazyColumn(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
+                            items(cats, key = { it.first }) { (k, pic, label) ->
+                                Line(k == cat && q.isBlank(), label, !narrow, { if (k == "settings") { onClose(); openLinuxSettings(ctx, "kali") } else { cat = k; q = ""; group = null } }) { WhiskerPicture(pic, 20.dp, d) }
                             }
                         }
                     }
-                    Box(Modifier.fillMaxHeight().width(1.dp).background(Plasma.line))
-                    if (cat == "fav" && q.isBlank()) LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.weight(1f).fillMaxHeight().padding(6.dp)) {
-                        items(shown, key = { it.pkg }) { a ->
-                            Column(Modifier.clip(RoundedCornerShape(6.dp)).appTap(state, a, !a.pkg.startsWith("pulse:x:")) { run(a) }.padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                                LaunchAppPicture(a, 38.dp, d.accent, Color.White)
-                                Text(a.label, color = d.text, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 5.dp))
+                }
+                Box(Modifier.fillMaxHeight().width(1.dp).background(Plasma.line.copy(alpha = .5f)))
+                Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 8.dp)) {
+                    when {
+                        places -> LazyColumn(Modifier.fillMaxSize()) {
+                            items(listOf("home" to tr("Home", "Ev"), "downloads" to tr("Downloads", "İndirilenler"), "drive" to tr("Internal storage", "Dahili depolama"), "terminal" to tr("Terminal", "Uçbirim"), "settings" to tr("System Settings", "Sistem Ayarları"))) { (k, label) ->
+                                Line(false, label, false, { onClose(); when (k) { "settings" -> openLinuxSettings(ctx, "kali"); "terminal" -> openDesktopItem(ctx, "pulse:x:page:terminal", "kali"); else -> openDesktopItem(ctx, "pulse:x:page:filestabs", "kali") } }) { FlatRemixIcon(k, 24.dp) }
                             }
                         }
-                    } else LazyColumn(Modifier.weight(1f).fillMaxHeight().padding(6.dp)) { items(shown, key = { it.pkg }) { AppRow(it) } }
+                        q.isNotBlank() -> LazyColumn(Modifier.fillMaxSize()) { items(shown, key = { it.pkg }) { AppRow(it) } }
+                        cat.startsWith("k:") -> KALI_MENU.firstOrNull { "k:" + it.num == cat }?.let { g ->
+                            LazyColumn(Modifier.fillMaxSize()) {
+                                item { Head(tr(g.en, g.trName)) }
+                                items(g.tools) { t ->
+                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { onClose(); openKaliTool(ctx, t) }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        WhiskerPicture("@menu/" + g.pic, 26.dp, d)
+                                        Column(Modifier.padding(start = 10.dp)) {
+                                            Text(t.name, color = d.text, fontSize = 13.sp, maxLines = 1)
+                                            Text(tr(t.en, t.trName), color = Plasma.dim, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        cat == "usual" && group == null -> LazyColumn(Modifier.fillMaxSize()) {
+                            item { Head(tr("Usual Applications", "Olağan uygulamalar")) }
+                            item { Line(false, tr("Desktop", "Masaüstü"), true, { group = "own" }) { FlatRemixIcon("packages", 24.dp) } }
+                            items(groups, key = { it.first.name }) { (g, _) -> Line(false, tr(g.en, g.tr), true, { group = g.name }) { FlatRemixIcon(FlatRemix.groupKey(g), 24.dp) } }
+                        }
+                        cat == "usual" -> Column(Modifier.fillMaxSize()) {
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { group = null }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                PIcon("back", d.text, 12.dp)
+                                Text(if (group == "own") tr("Desktop", "Masaüstü") else groups.firstOrNull { it.first.name == group }?.first?.let { tr(it.en, it.tr) }.orEmpty(), color = d.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+                            }
+                            LazyColumn(Modifier.weight(1f)) { items(shown, key = { it.pkg }) { AppRow(it) } }
+                        }
+                        cat == "fav" -> LazyVerticalGrid(GridCells.Adaptive(76.dp), Modifier.fillMaxSize()) {
+                            items(shown, key = { it.pkg }) { a ->
+                                Column(Modifier.clip(RoundedCornerShape(4.dp)).appTap(state, a, !a.pkg.startsWith("pulse:x:")) { run(a) }.padding(vertical = 9.dp, horizontal = 3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    LaunchAppPicture(a, 40.dp, Plasma.hi, Color.White)
+                                    Text(a.label, color = d.text, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 5.dp))
+                                }
+                            }
+                        }
+                        // the whole list, under its letters
+                        else -> LazyColumn(Modifier.fillMaxSize()) {
+                            fun first(a: LaunchApp) = a.label.trim().firstOrNull()?.takeIf { it.isLetter() }?.uppercaseChar()?.toString() ?: "#"
+                            items(shown.size, key = { shown[it].pkg }) { i -> Column { if (cat == "all" && (i == 0 || first(shown[i]) != first(shown[i - 1]))) Head(first(shown[i])); AppRow(shown[i]) } }
+                        }
+                    }
                 }
             }
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Plasma.line))
-            Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                @Composable fun Foot(icon: String, label: String, on: Boolean, click: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(5.dp)).background(if (on) d.accent.copy(alpha = .35f) else Color.Transparent).clickable(onClick = click).padding(horizontal = 9.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    PIcon(icon, d.text, 15.dp); Text(label, color = d.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Plasma.line.copy(alpha = .5f)))
+            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+                @Composable fun Tab(icon: String, label: String, on: Boolean, click: () -> Unit) = Box(Modifier.fillMaxHeight().clickable(onClick = click)) {
+                    if (on) Box(Modifier.matchParentSize(), contentAlignment = Alignment.TopCenter) { Box(Modifier.fillMaxWidth().height(2.dp).background(Plasma.hi)) }
+                    Row(Modifier.fillMaxHeight().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) { PIcon(icon, d.text, 15.dp); Text(label, color = d.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp)) }
                 }
-                Foot("apps", tr("Applications", "Uygulamalar"), !places) { places = false }
-                Foot("folder", tr("Places", "Yerler"), places) { places = true; q = "" }
+                Tab("gridView", tr("Applications", "Uygulamalar"), !places) { places = false }
+                Tab("compass", tr("Places", "Yerler"), places) { places = true; q = "" }
                 Spacer(Modifier.weight(1f))
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(5.dp)).clickable { onClose(); LauncherSession.lockOpen = true }, contentAlignment = Alignment.Center) { PIcon("lock", d.text, 16.dp) }
-                Box(Modifier.size(34.dp).clip(RoundedCornerShape(5.dp)).clickable { onClose(); LinuxLogout.open = true }, contentAlignment = Alignment.Center) { PIcon("power", d.text, 16.dp) }
+                @Composable fun Out(icon: String, label: String, click: () -> Unit) = Row(Modifier.clip(RoundedCornerShape(4.dp)).clickable { onClose(); click() }.padding(horizontal = if (narrow) 9.dp else 7.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PIcon(icon, d.text, 16.dp); if (!narrow && label.isNotEmpty()) Text(label, color = d.text, fontSize = 12.sp, maxLines = 1, modifier = Modifier.padding(start = 6.dp))
+                }
+                Out("sleep", tr("Sleep", "Uyku")) { powerAction(ctx, "sleep") }
+                Out("refresh", tr("Restart", "Yeniden başlat")) { LinuxLogout.pick = "restart"; LinuxLogout.open = true }
+                Out("power", tr("Shut Down", "Kapat")) { LinuxLogout.pick = "off"; LinuxLogout.open = true }
+                Out("signout", "") { LinuxLogout.pick = ""; LinuxLogout.open = true }
+                Spacer(Modifier.width(4.dp))
             }
         }
     }
@@ -433,7 +510,7 @@ internal fun PlasmaPanelSettings(d: Distro, ink: Color, dim: Color, btn: @Compos
     Pick(tr("Position", "Konum"), "kde.pos", "bottom", listOf("bottom" to tr("Bottom", "Alt"), "top" to tr("Top", "Üst")))
     Pick(tr("Size", "Boyut"), "kde.size", "m", listOf("s" to tr("Small", "Küçük"), "m" to tr("Medium", "Orta"), "l" to tr("Large", "Büyük")))
     Pick(tr("See-through", "Şeffaflık"), "kde.see", "0", listOf("0" to "0%", "25" to "25%", "50" to "50%", "75" to "75%"))
-    toggle(tr("Floating panel", "Yüzen panel"), Plasma.floating()) { LauncherPrefs.setLx(ctx, "kde.float", it) }
+    toggle(tr("Floating panel", "Yüzen panel"), Plasma.floats()) { LauncherPrefs.setLx(ctx, "kde.float", it) }
     toggle(tr("Programs in the middle", "Programlar ortada"), Plasma.centred()) { LauncherPrefs.setLx(ctx, "kde.center", it) }
     toggle(tr("Workspaces on the panel", "Panelde çalışma alanları"), LauncherPrefs.lxOn("kde.pager", true)) { LauncherPrefs.setLx(ctx, "kde.pager", it) }
     toggle(tr("Window animations", "Pencere animasyonları"), LauncherPrefs.lxOn("kde.anim", true)) { LauncherPrefs.setLx(ctx, "kde.anim", it) }

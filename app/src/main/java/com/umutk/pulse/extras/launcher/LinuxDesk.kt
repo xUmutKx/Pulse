@@ -206,7 +206,7 @@ internal fun LinuxMenu(onDismiss: () -> Unit, width: Dp = 250.dp, content: @Comp
     val radius = if (gnome) 14.dp else if (d == Distro.UBUNTU) 10.dp else if (d == Distro.DEBIAN && debGnome()) 12.dp else 4.dp
     Popup(popupPositionProvider = remember(at) { AtPoint(at.x.toInt(), at.y.toInt()) }, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Column(Modifier.widthIn(min = 180.dp, max = width).shadow(10.dp, RoundedCornerShape(radius)).clip(RoundedCornerShape(radius)).background(if (gnome) Yaru.popover else if (mint) MintY.menu else d.panel.copy(alpha = 1f))
-            .border(1.dp, if (d == Distro.KALI) d.accent.copy(alpha = .45f) else if (mint) MintY.line else Color(0x33FFFFFF), RoundedCornerShape(radius))
+            .border(1.dp, if (Plasma.on(d.id)) Plasma.line else if (d == Distro.KALI) d.accent.copy(alpha = .45f) else if (mint) MintY.line else Color(0x33FFFFFF), RoundedCornerShape(radius))
             .verticalScroll(rememberScrollState()).padding(vertical = 4.dp, horizontal = if (gnome) 6.dp else 0.dp), content = content)
     }
 }
@@ -227,7 +227,7 @@ internal fun LxItem(icon: String?, label: String, keys: String = "", more: Boole
         }
         return
     }
-    Row(Modifier.fillMaxWidth().height(34.dp).background(if (open) d.accent.copy(alpha = .3f) else Color.Transparent).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp),
+    Row(Modifier.fillMaxWidth().then(if (Plasma.on(d.id)) Modifier.padding(horizontal = 4.dp).height(32.dp).plasmaPick(open) else Modifier.height(34.dp).background(if (open) d.accent.copy(alpha = .3f) else Color.Transparent)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(26.dp), contentAlignment = Alignment.CenterStart) {
             when {
@@ -247,7 +247,7 @@ internal fun LxSep() { Box(Modifier.padding(vertical = 3.dp).fillMaxWidth().heig
 
 /** The rows of a sub-menu, set in under its row. */
 @Composable
-private fun LxSub(content: @Composable ColumnScope.() -> Unit) {
+internal fun LxSub(content: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxWidth().background(Color(0x1AFFFFFF)).padding(start = 12.dp), content = content)
 }
 
@@ -260,6 +260,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
     if (lookId == "linuxmint" && !lxXfce(lookId)) { MintDesktopMenu(onClose); return }
     if (ubuntuGnome(lookId)) { UbuntuDesktopMenu(lookId, onClose); return }
     if (isDebGnome(lookId)) { DebianDeskMenu(onClose); return }
+    if (Plasma.on(lookId)) { PlasmaDesktopMenu(lookId, onClose); return }
     val ctx = LocalContext.current
     var sub by remember { mutableStateOf("") }
     fun toggle(k: String) { sub = if (sub == k) "" else k }
@@ -312,6 +313,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
 /** xfwm4's window menu (the title bar held, right-clicked, or the button at its left): minimise, maximise, always on top, another workspace, close. */
 @Composable
 internal fun LinuxWindowMenu(w: DWin, onClose: () -> Unit) {
+    if (Plasma.on(LauncherPrefs.look)) { PlasmaWindowMenu(w, onClose); return }
     var sub by remember { mutableStateOf(false) }
     LinuxMenu(onClose, 240.dp) {
         LxItem(null, tr("Minimize", "Simge durumuna küçült"), "Alt+F9") { onClose(); DesktopWindows.minimize(w) }
@@ -333,6 +335,7 @@ internal fun LinuxWindowMenu(w: DWin, onClose: () -> Unit) {
 internal fun LinuxDeskOverlays(lookId: String) {
     val ctx = LocalContext.current
     PlasmaFlyouts(lookId)
+    if (Plasma.on(lookId)) PlasmaRunner(lookId)
     if (LinuxDesk.deskMenu) LinuxDesktopMenu(lookId) { LinuxDesk.deskMenu = false }
     LinuxDesk.winMenu?.let { w -> if (w in DesktopWindows.list) LinuxWindowMenu(w) { LinuxDesk.winMenu = null } else LinuxDesk.winMenu = null }
     if (LinuxDesk.wallPick) LinuxWallDialog(lookId, onDismiss = { LinuxDesk.wallPick = false }) { i -> LauncherPrefs.setWallIndex(lookId, i); LauncherPrefs.save(ctx); LinuxDesk.wallPick = false }
@@ -340,7 +343,7 @@ internal fun LinuxDeskOverlays(lookId: String) {
 
 /** The Linux settings: Pulse's launcher settings until the Linux settings manager has its own window. */
 internal fun openLinuxSettings(@Suppress("UNUSED_PARAMETER") ctx: android.content.Context, lookId: String) {
-    DesktopWindows.open("linux:settings", if (lookId == "linuxmint") tr("System Settings", "Sistem Ayarları") else if (ubuntuGnome(lookId)) tr("Settings", "Ayarlar") else tr("Settings Manager", "Ayarlar yöneticisi"))
+    DesktopWindows.open("linux:settings", if (lookId == "linuxmint" || Plasma.on(lookId)) tr("System Settings", "Sistem Ayarları") else if (ubuntuGnome(lookId)) tr("Settings", "Ayarlar") else tr("Settings Manager", "Ayarlar yöneticisi"))
 }
 
 // ---------------------------------------------------------------- Xfce (Kali's, and the other distributions' Xfce desktops)

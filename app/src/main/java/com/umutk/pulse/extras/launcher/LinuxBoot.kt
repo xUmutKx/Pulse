@@ -151,6 +151,7 @@ internal fun LinuxGreeter(lookId: String, lock: Boolean = false, onUnlock: () ->
     if (lookId == "linuxmint") { MintGreeter(lock = LauncherSession.lockOpen && !MintSession.logout, onUnlock = onUnlock); return }
     if (ubuntuGnome(lookId)) { UbuntuGreeter(onUnlock); return }
     if (isDebGnome(lookId)) { DebianGdm(lock, onUnlock); return }
+    if (Plasma.on(lookId)) { PlasmaLock(lookId, lock, onUnlock); return }
     val ctx = LocalContext.current
     val d = distro(lookId)
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE

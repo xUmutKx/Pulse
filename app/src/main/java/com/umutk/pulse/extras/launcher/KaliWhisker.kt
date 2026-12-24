@@ -81,7 +81,7 @@ private fun xfceFavs(d: Distro): List<WhiskerFav> {
 }
 
 @Composable
-private fun WhiskerPicture(key: String, size: Dp, d: Distro) {
+internal fun WhiskerPicture(key: String, size: Dp, d: Distro) {
     if (key.startsWith("@")) KaliPicture(key.removePrefix("@") + ".png", size) { PIcon("apps", d.text, size * .8f) }
     else if (FlatRemix.bitmap(LocalContext.current, key) != null) FlatRemixIcon(key, size) else PIcon("apps", d.text, size * .8f)
 }

@@ -40,9 +40,9 @@ import com.umutk.pulse.features.TermMono
 
 /** The colours of the shared Linux apps (store, editor, disk usage ...): the distribution's own accent on its dark window. */
 internal class LxKit(val d: Distro) {
-    val body = Color(0xFF1E1F24)
-    val panel = Color(0xFF2A2B31)
-    val line = Color(0xFF3A3B42)
+    val body = if (Plasma.on(d.id)) Plasma.bg else Color(0xFF1E1F24)
+    val panel = if (Plasma.on(d.id)) Plasma.card else Color(0xFF2A2B31)
+    val line = if (Plasma.on(d.id)) Plasma.line else Color(0xFF3A3B42)
     val text = d.text
     val sub = d.sub
     val accent = d.accent
@@ -51,7 +51,7 @@ internal class LxKit(val d: Distro) {
 }
 
 @Composable
-internal fun lxKit(): LxKit = remember(LauncherPrefs.look) { LxKit(distro(LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali")) }
+internal fun lxKit(): LxKit = remember(LauncherPrefs.look, Plasma.on(LauncherPrefs.look)) { LxKit(distro(LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali")) }
 
 /** A button of the shared Linux apps: [primary] fills it with the accent. */
 @Composable

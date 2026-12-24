@@ -8,6 +8,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +81,7 @@ import java.util.Locale
 val LINUX_LOOKS = setOf("kali", "debian", "ubuntu", "linuxmint")
 
 /** How each Linux desktop is drawn: where its panel sits, its colours, and which menu it opens. */
-internal enum class Distro(val id: String, val en: String, val bg: Color, val panel: Color, val accent: Color, val text: Color, val sub: Color, val top: Boolean, val gnome: Boolean, val fallback: Brush) {
+internal enum class Distro(val id: String, val en: String, private val bg0: Color, private val panel0: Color, private val accent0: Color, private val text0: Color, val sub: Color, val top: Boolean, val gnome: Boolean, val fallback: Brush) {
     // Kali (KDE Plasma): the panel at the foot, dark navy, Kali's blue; the Kickoff menu with its numbered tool groups and its tabs
     KALI("kali", "Kali Linux", Color(0xFF0E1117), Color(0xF21B2230), Color(0xFF367BF0), Color(0xFFE6E8EE), Color(0xFF8A93A6), false, false,
         Brush.radialGradient(listOf(Color(0xFF1B2433), Color(0xFF0B0D12)))),
@@ -91,7 +93,14 @@ internal enum class Distro(val id: String, val en: String, val bg: Color, val pa
         Brush.linearGradient(listOf(Color(0xFF2C001E), Color(0xFF77216F), Color(0xFFE95420)))),
     // Linux Mint (Cinnamon): the panel at the foot with the menu, the pinned apps, the tray and the clock; graphite and mint green, Mint-Y-like
     MINT("linuxmint", "Linux Mint", Color(0xFF2B2B2B), Color(0xF2303030), Color(0xFF35A854), Color(0xFFEDEDED), Color(0xFFA8A8A8), false, false,
-        Brush.verticalGradient(listOf(Color(0xFF3B4A3F), Color(0xFF1F2621)))),
+        Brush.verticalGradient(listOf(Color(0xFF3B4A3F), Color(0xFF1F2621))));
+
+    /** Kali on Plasma has a colour scheme of its own (KaliDark). */
+    private val kde get() = id == "kali" && LauncherPrefs.lxStr("kaliDesk", "xfce") == "kde"
+    val bg get() = if (kde) Plasma.well else bg0
+    val panel get() = if (kde) Plasma.bg else panel0
+    val accent get() = if (kde) Plasma.hi else accent0
+    val text get() = if (kde) Color.White else text0
 }
 
 internal fun distro(id: String) = Distro.values().first { it.id == id }
@@ -507,7 +516,9 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     @Composable
     override fun IconCell(app: LaunchApp, iconDp: Int, modifier: Modifier) {
         if (d == Distro.UBUNTU && !xfce) { UbuntuIconCell(app, iconDp, modifier); return }
-        Column(modifier.padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        val src = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+        val hover by src.collectIsHoveredAsState()
+        Column(modifier.then(if (kde) Modifier.hoverable(src).plasmaPick(hover) else Modifier).padding(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             LaunchAppPicture(app, iconDp.dp, d.accent, Color.White)
             if (LauncherPrefs.labels) Text(app.label, color = Color.White, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                 style = TextStyle(shadow = Shadow(Color.Black, blurRadius = 4f)), modifier = Modifier.padding(top = 4.dp))

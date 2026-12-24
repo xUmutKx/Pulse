@@ -55,12 +55,12 @@ internal fun frameSkin(look: String): WinSkin = when (look) {
     // Ubuntu, GNOME's Yaru: one dark header, the title in the middle, round buttons, the close one in Ubuntu orange; the selected place in Files is orange too
     "ubuntu" -> WinSkin("gnome", SolidColor(Color(0xFF303030)), Color(0xFFF2F2F2), Color(0xFF303030), 0.dp, 12.dp,
         Color(0xFF242424), Color(0xFF2C2C2C), Color(0xFF383838), Color(0xFFF2F2F2), Color(0xFFAAAAAA), Color(0xFFE95420), Color.White, Color(0xFFE95420))
-    // Kali, KDE Plasma's Breeze dark: the title in the middle, minimise / maximise as chevrons, close as a cross in a ring
+    // Kali on Plasma: Kali's own window style (kwin-style-kali, a Breeze with its colours): the program's picture at the left, the title in the middle, a line, a square and the cross on a blue disc
     // Kali on Xfce: xfwm4's Kali-Dark (#23252E bar and border, white title, its own round button pictures), the window menu button at the left, the title and the glyph buttons, Kali's blue for the picked row
     "kali" -> if (kaliXfce()) WinSkin("xfce", SolidColor(KaliArt.title), KaliArt.activeText, KaliArt.title, 1.dp, 4.dp,
         Color(0xFF111318), Color(0xFF181A20), Color(0xFF23262E), Color(0xFFE6E8EE), Color(0xFF8A93A6), Color(0xFF1F3A66), Color.White, Color(0xFF367BF0))
-    else WinSkin("kde", SolidColor(Color(0xFF1F2530)), Color(0xFFE6E8EE), Color(0xFF1F2530), 1.dp, 5.dp,
-        Color(0xFF14181F), Color(0xFF1A1F28), Color(0xFF232A36), Color(0xFFE6E8EE), Color(0xFF8A93A6), Color(0xFF243A5E), Color.White, Color(0xFF367BF0))
+    else WinSkin("kde", SolidColor(Plasma.bg), Color.White, Plasma.bg, 1.dp, 5.dp,
+        Plasma.bg, Plasma.bg, Plasma.card, Color.White, Plasma.dim, Plasma.hi, Color.White, Plasma.hi)
     // Debian on GNOME (its default): libadwaita's dark headerbar, the title in the middle, round grey buttons
     "debian" -> if (debGnome()) WinSkin("gnome", SolidColor(Adw.headerbar), Adw.ink, Adw.headerbar, 0.dp, 12.dp,
         Adw.view, Adw.headerbar, Adw.button, Adw.ink, Color(0xFFAAAAAA), Color(0xFF26456E), Color.White, Adw.accent)

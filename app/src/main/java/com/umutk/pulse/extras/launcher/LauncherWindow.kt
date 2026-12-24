@@ -237,6 +237,21 @@ internal val LINUX_KINDS = setOf("gnome", "kde", "xfce", "mint")
 private fun LinuxCaption(skin: WinSkin, i: Int, onClick: () -> Unit) {
     if (skin.kind == "xfce" && LauncherPrefs.look == "kali") { KaliXfwmButton(i, onClick); return }
     if (i != 2 && isDebGnome(LauncherPrefs.look)) return // GNOME as Debian ships it: the close button alone (button-layout appmenu:close)
+    if (skin.kind == "kde") {
+        // drawn as kwin-style-kali does it, in its 20 x 20 space: a line, a square, and the cross in the title bar's colour on a disc of the highlight
+        Box(Modifier.size(30.dp, 34.dp).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(20.dp)) {
+                val u = size.width / 20f; fun p(x: Float, y: Float) = Offset((x + 1) * u, (y + 1) * u)
+                val t = 1.5f * u; val cap = androidx.compose.ui.graphics.StrokeCap.Round
+                when (i) {
+                    0 -> drawLine(skin.titleInk, p(6f, 12f), p(12f, 12f), t, cap)
+                    1 -> drawRect(skin.titleInk, p(6f, 6f), androidx.compose.ui.geometry.Size(6 * u, 6 * u), style = androidx.compose.ui.graphics.drawscope.Stroke(t))
+                    else -> { drawCircle(Plasma.hi, 9 * u, p(9f, 9f)); drawLine(Plasma.bg, p(6f, 6f), p(12f, 12f), t, cap); drawLine(Plasma.bg, p(6f, 12f), p(12f, 6f), t, cap) }
+                }
+            }
+        }
+        return
+    }
     val ink = skin.titleInk
     val disc: Color? = when (skin.kind) {
         "gnome" -> if (i == 2 && LauncherPrefs.look == "ubuntu") Color(0xFFE95420) else Color(0x1FFFFFFF)
@@ -249,13 +264,10 @@ private fun LinuxCaption(skin: WinSkin, i: Int, onClick: () -> Unit) {
             val s = size.width; val c = Offset(s / 2, s / 2)
             val mark = if (disc != null && (i == 2 || skin.kind == "gnome")) Color.White else ink
             if (disc != null) drawCircle(disc, s / 2, c)
-            if (skin.kind == "kde" && i == 2) drawCircle(ink, s * .42f, c, style = androidx.compose.ui.graphics.drawscope.Stroke(s * .07f))
             val g = s * (if (skin.kind == "xfce") .26f else .2f); val t = s * .085f
             when (i) {
-                0 -> if (skin.kind == "kde") { drawLine(mark, Offset(c.x - g, c.y - g * .5f), Offset(c.x, c.y + g * .5f), t); drawLine(mark, Offset(c.x, c.y + g * .5f), Offset(c.x + g, c.y - g * .5f), t) }
-                     else drawLine(mark, Offset(c.x - g, c.y + g * .7f), Offset(c.x + g, c.y + g * .7f), t)
-                1 -> if (skin.kind == "kde") { drawLine(mark, Offset(c.x - g, c.y + g * .5f), Offset(c.x, c.y - g * .5f), t); drawLine(mark, Offset(c.x, c.y - g * .5f), Offset(c.x + g, c.y + g * .5f), t) }
-                     else drawRect(mark, Offset(c.x - g, c.y - g), androidx.compose.ui.geometry.Size(g * 2, g * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(t))
+                0 -> drawLine(mark, Offset(c.x - g, c.y + g * .7f), Offset(c.x + g, c.y + g * .7f), t)
+                1 -> drawRect(mark, Offset(c.x - g, c.y - g), androidx.compose.ui.geometry.Size(g * 2, g * 2), style = androidx.compose.ui.graphics.drawscope.Stroke(t))
                 else -> { drawLine(mark, Offset(c.x - g, c.y - g), Offset(c.x + g, c.y + g), t); drawLine(mark, Offset(c.x + g, c.y - g), Offset(c.x - g, c.y + g), t) }
             }
         }

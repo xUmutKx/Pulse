@@ -83,11 +83,12 @@ private class DolphinPane(root: File) {
 
 /** The colours of the file manager in the distribution that is on: its dark theme, the view a shade lighter than the desktop, the places a shade lighter still. */
 private class DolphinColors(val d: Distro) {
-    val view = lerp(d.bg, Color.White, if (d == Distro.KALI) .07f else .05f)
-    val pane = lerp(d.bg, Color.White, if (d == Distro.KALI) .11f else .09f)
-    val bar = lerp(d.bg, Color.White, if (d == Distro.KALI) .14f else .12f)
-    val line = lerp(d.bg, Color.White, .2f)
-    val sel = d.accent.copy(alpha = .32f)
+    private val kde = Plasma.on(d.id)
+    val view = if (kde) Plasma.bg else lerp(d.bg, Color.White, if (d == Distro.KALI) .07f else .05f)
+    val pane = if (kde) Plasma.bg else lerp(d.bg, Color.White, if (d == Distro.KALI) .11f else .09f)
+    val bar = if (kde) Plasma.bg else lerp(d.bg, Color.White, if (d == Distro.KALI) .14f else .12f)
+    val line = if (kde) Plasma.line else lerp(d.bg, Color.White, .2f)
+    val sel = if (kde) Plasma.hi else d.accent.copy(alpha = .32f)
 }
 
 /** The folders that have their own picture in Flat Remix, by their name. */
@@ -105,7 +106,7 @@ fun LinuxExplorer() {
     if (ubuntuGnome()) { UbuntuFiles(); return }
     val d = distro(LauncherPrefs.look.takeIf { it in LINUX_LOOKS } ?: "kali")
     if (d == Distro.MINT) { MintNemo(); return }
-    val c = remember(d) { DolphinColors(d) }
+    val c = remember(d, Plasma.on(d.id)) { DolphinColors(d) }
     val root = remember { Environment.getExternalStorageDirectory() }
     val left = remember { DolphinPane(root) }
     val right = remember { DolphinPane(root) }

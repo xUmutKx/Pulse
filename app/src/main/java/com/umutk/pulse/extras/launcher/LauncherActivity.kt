@@ -255,7 +255,7 @@ class LauncherActivity : ComponentActivity() {
                     e.keyCode == android.view.KeyEvent.KEYCODE_TAB && e.isAltPressed && LauncherPrefs.blockAltTab -> { if (e.repeatCount == 0) DesktopWindows.altTabStep(); return true }
                     e.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE && e.isCtrlPressed && e.repeatCount == 0 -> { LauncherSession.startOpen = !LauncherSession.startOpen; return true }
                     e.keyCode == android.view.KeyEvent.KEYCODE_ESCAPE && menuOpen -> {
-                        LauncherSession.startOpen = false; LauncherSession.winXOpen = false; LauncherSession.runOpen = false; LauncherSession.w11SearchOpen = false; LauncherSession.quickOpen = false; LauncherSession.taskViewOpen = false; LauncherSession.clipOpen = false; LauncherSession.keysOpen = false; return true
+                        LauncherSession.startOpen = false; Plasma.runner = false; LauncherSession.winXOpen = false; LauncherSession.runOpen = false; LauncherSession.w11SearchOpen = false; LauncherSession.quickOpen = false; LauncherSession.taskViewOpen = false; LauncherSession.clipOpen = false; LauncherSession.keysOpen = false; return true
                     }
                 }
             }
@@ -324,6 +324,19 @@ class LauncherActivity : ComponentActivity() {
             ctrlAlt && code == android.view.KeyEvent.KEYCODE_L -> { LauncherSession.lockOpen = true; return true }
             ctrlAlt && code == android.view.KeyEvent.KEYCODE_ESCAPE -> { LauncherSession.startOpen = false; return true }
             e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F1 -> { LauncherSession.startOpen = !LauncherSession.startOpen; return true }
+            Plasma.on(look) && ((e.isAltPressed && (code == android.view.KeyEvent.KEYCODE_F2 || code == android.view.KeyEvent.KEYCODE_SPACE)) || (e.isMetaPressed && code == android.view.KeyEvent.KEYCODE_R)) -> { Plasma.runner = !Plasma.runner; return true }
+            Plasma.on(look) && ctrlAlt && code == android.view.KeyEvent.KEYCODE_FORWARD_DEL -> { LinuxLogout.pick = ""; LinuxLogout.open = true; return true }
+            Plasma.on(look) && e.isMetaPressed -> when (code) {
+                android.view.KeyEvent.KEYCODE_W, android.view.KeyEvent.KEYCODE_TAB -> { LauncherSession.taskViewOpen = !LauncherSession.taskViewOpen; return true }
+                android.view.KeyEvent.KEYCODE_D -> { LinuxDesk.showDesktop(look); return true }
+                android.view.KeyEvent.KEYCODE_L -> { LauncherSession.lockOpen = true; return true }
+                android.view.KeyEvent.KEYCODE_E -> { openDesktopItem(this, "pulse:x:page:filestabs", look); return true }
+                android.view.KeyEvent.KEYCODE_PAGE_UP -> { front?.let { it.max = !it.max }; return true }
+                android.view.KeyEvent.KEYCODE_PAGE_DOWN -> { front?.let { DesktopWindows.minimize(it) }; return true }
+                android.view.KeyEvent.KEYCODE_DPAD_LEFT, android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> { front?.let { DesktopWindows.snap(it, if (code == android.view.KeyEvent.KEYCODE_DPAD_LEFT) -1 else 1, resources.displayMetrics.run { widthPixels / density }) }; return true }
+                else -> return false
+            }
+            code == android.view.KeyEvent.KEYCODE_ESCAPE && (Plasma.runner || (Plasma.on(look) && LauncherSession.taskViewOpen)) -> { Plasma.runner = false; LauncherSession.taskViewOpen = false; return true }
             e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F2 -> { LauncherSession.startOpen = true; return true }
             e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F4 && front != null -> { DesktopWindows.close(front); return true }
             e.isAltPressed && code == android.view.KeyEvent.KEYCODE_F9 && front != null -> { DesktopWindows.minimize(front); return true }
