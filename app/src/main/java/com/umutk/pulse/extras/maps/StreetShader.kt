@@ -372,8 +372,10 @@ void main(){
   bool raw=k>9.5&&k<13.5||k==15.0||k==22.0||k>27.5&&k<29.5||k>59.5&&k<63.5||k>79.5&&k<84.5||k==88.0; vec3 al=raw?c*(0.27+0.56*c):c*(0.08+0.86*c);
   vec3 o=al*li; if(gloss>0.0){ vec3 hv=normalize(uSun+V); o+=uSunC*pow(max(0.0,dot(N,hv)),dull>1.0?260.0:mix(24.0,160.0,shine))*gloss*min(1.0,s*4.0)*0.7; }
   o=mix(o,rfl,rfa); if(rfa<=0.0||glow>0.0) o=mix(o,c*c*mix(1.0,1.7,uNight),max(glow,shine*0.72*(1.0-uNight)));
-  float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.22*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet));
-  o=mix(o,fc,fog); gl_FragColor=vec4(film(o),0.0);
+  float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.22*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet)); fog=max(fog,smoothstep(0.80,0.98,x));
+  o=mix(o,fc,fog);
+  if(uNight>0.2&&d>170.0&&abs(N.z)<0.35&&vP.z-vG>1.0){ vec2 w=vec2((vP.x+vP.y)/3.4,(vP.z-vG)/3.0); vec2 q=abs(fract(w)-0.5); float on=step(0.70,h1(floor(w)+7.0))*step(q.x,0.34)*step(q.y,0.34); o+=vec3(1.0,0.74,0.42)*on*0.85*uNight*(1.0-0.8*fog)*smoothstep(170.0,240.0,d)*(1.0-smoothstep(0.86,0.98,x)); }
+  gl_FragColor=vec4(film(o),0.0);
 }"""
 
     /** The street as the sun sees it: only how far everything is. */
