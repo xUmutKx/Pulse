@@ -432,7 +432,9 @@ internal object StreetWorld {
         fun post(x: Float, y: Float) = walls.box(x, y, .24f, .24f)
         /** A tree of sort [v]: near by its own model is drawn there, far away its crown alone. */
         fun plant(x: Float, y: Float, v: Int, size: Float, s: Int) { if (!close(x, y, near + 40f) || !free(x, y) || (canals.isNotEmpty() || waters.isNotEmpty()) && wet(x, y)) return; plants += x; plants += y; plants += (s % 360).toFloat(); plants += size; plants += v.toFloat(); StreetTrees.blob(cell(3, x, y), x, y, size, v); post(x, y); val r = StreetTrees.height(v) * size * .36f; pools.flat(x - r, y - r, x + r, y + r, 0f, 0x000000, K.SHADE) }
-        fun tree(x: Float, y: Float, s: Int) = plant(x, y, when { sea && s % 4 == 0 -> if (s % 8 == 0) StreetTrees.PALM else StreetTrees.PALM2; s % 13 == 0 -> StreetTrees.CYPRESS; s % 17 == 0 -> StreetTrees.PINE; s % 23 == 0 -> StreetTrees.POPLAR; else -> s / 5 % 8 }, .85f + s % 40 / 100f, s)
+        // each quarter has its own tree, with only now and then another among them
+        fun tree(x: Float, y: Float, s: Int) { val q = fields.hash(x, y, 160f) and 0x7fffffff; val main = when { sea && q % 6 == 0 -> StreetTrees.PALM; q % 11 == 1 -> StreetTrees.PINE; q % 13 == 2 -> StreetTrees.CYPRESS; q % 17 == 3 -> StreetTrees.POPLAR; else -> q % 8 }
+            plant(x, y, if (s % 9 == 0) q / 8 % 8 else main, .85f + s % 40 / 100f, s) }
         // the banks: coping and railing on a canal, stones and reeds on a stream, a row of trees on both; a road over it stays open
         for ((ci, c) in canals.withIndex()) for (sd in floatArrayOf(-1f, 1f)) { val p = c.p; var acc = 3f
             for (i in 0 until p.size / 2 - 1) { val l = hypot(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]); if (l < .1f) continue; if (StreetShapes.dist(cx, cy, p[i * 2], p[i * 2 + 1], p[i * 2 + 2], p[i * 2 + 3]) > 290f) { while (acc < l) acc += if (c.wild) 6.5f else 8.5f; acc -= l; continue }; val ux = (p[i * 2 + 2] - p[i * 2]) / l; val uy = (p[i * 2 + 3] - p[i * 2 + 1]) / l; val nx = -uy * sd; val ny = ux * sd; val o = c.w / 2

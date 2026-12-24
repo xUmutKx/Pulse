@@ -170,7 +170,7 @@ void main(){
     else if(cr<7.5){ c*=0.78+0.22*a+0.20*vn(g*1.9); c=mix(c,vec3(0.30,0.36,0.10),0.25+w*0.4); }
     else if(cr<8.5){ float fu=sin(vT.x*9.0+0.8*vn(vec2(vT.x*0.7,vT.y*0.4))); c=so*(0.92+0.30*fu*(0.25+0.75*w)+0.35*(a-0.5)); c*=0.88+0.25*vn(g*7.0)*fine; N=normalize(N+vec3(vN.y,vN.x,0.0)*0.0); }
     else { float rw=abs(fract(vT.x/2.8)-0.5)*2.0; c=mix(turf(nz(g*0.0117),nz(rot(g)*0.083))*(0.9+0.3*a),so*1.25,smoothstep(0.55,0.72,rw)); } }
-  if(k==15.0&&vC.a<0.02){ vec2 q=vT.xy; float sd=abs(fract(q.x/3.0)-0.5)*3.0; float ln=q.y*1.0+sd*0.9; float f=abs(fract(ln*5.5)-0.5); float r=h1(vec2(floor(ln*5.5),floor(q.x/3.0))); if(d<60.0&&sd>0.10&&(f>0.33||sd>1.05+0.45*r)) discard; c*=0.42+0.45*r+0.22*sd; if(sd<0.10) c=vec3(0.24,0.19,0.14); }
+  if(k==15.0&&vC.a<0.02){ vec2 q=vT.xy; float sd=abs(fract(q.x/3.0)-0.5)*3.0; float ln=q.y*1.0+sd*0.9; float f=abs(fract(ln*5.5)-0.5); float r=h1(vec2(floor(ln*5.5),floor(q.x/3.0))); if(d<60.0&&sd>0.10&&(f>0.41||sd>1.22+0.28*r)) discard; c*=0.55+0.34*r+0.18*sd; if(sd<0.04) c*=0.7; }
   else if(k==15.0){ // small leaves in two layers, the upper one lit, the one behind it in its shade; the card's edge is ragged so no square shows
     vec2 mid=(fract(vT.xy/3.0)-0.5)*2.0; float rag=length(mid)+0.45*(vn(vT.xy*2.3+vC.a*9.0)-0.5); if(rag>1.0&&d<120.0) discard;
     vec4 l=leafAt(vT.xy*2.5,vC.a); float back=0.0; if(l.x>0.0){ l=leafAt(vT.xy*2.5+vec2(0.47,0.53),vC.a+3.0); back=1.0; if(l.x>0.0){ if(d<60.0) discard; back=1.4; } }
