@@ -1083,7 +1083,7 @@ internal fun SongSheet(track: Track, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun SongInfo(track: Track, onClose: () -> Unit) = AudioInfoDialog(track, PowerampPrefs.style(LocalContext.current), onClose = onClose)
+internal fun SongInfo(track: Track, onClose: () -> Unit) = AudioInfoDialog(track, powerampSkin(PowerampPrefs.skin(LocalContext.current)).build(NeutralAccent, Color.Black).copy(backdrop = PowerampBackdrop.BLACK, solid = Color.Black, gradientTo = null), onClose = onClose)
 
 /** Three dots on the cover: opens a centred panel with the cover, title and artist, and the track's actions. */
 @Composable

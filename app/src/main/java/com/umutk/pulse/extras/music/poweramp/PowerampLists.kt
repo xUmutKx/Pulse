@@ -440,14 +440,14 @@ fun LibraryScreen(
                     else l.sortedBy { it.value.displayName().lowercase() }
                     if (favReversed) sorted.reversed() else sorted
                 }
-                SongList(items, current, style, onPlay, onPlayTracks, stars) {
+                SongList(items, current, style, onPlay, onPlayTracks, stars, headerExtra = {
                     Box(Modifier.size(40.dp).clip(CircleShape).background(style.chip).clickable { favReversed = !favReversed }, contentAlignment = Alignment.Center) {
                         Icon(if (favReversed) Icons.Rounded.ArrowUpward else Icons.Rounded.ArrowDownward, tr("Direction", "Yön"), tint = style.accent, modifier = Modifier.size(22.dp))
                     }
                     Box(Modifier.size(40.dp).clip(CircleShape).background(style.chip).clickable { byStars = !byStars }, contentAlignment = Alignment.Center) {
                         Icon(if (byStars) Icons.Rounded.Star else Icons.Rounded.SortByAlpha, tr("Sort", "Sırala"), tint = style.accent, modifier = Modifier.size(22.dp))
                     }
-                }
+                })
             }
             Lib.Folders -> {
                 val groups = remember(tracks) { tracks.groupBy { it.folderName() }.toList().sortedBy { it.first.lowercase() } }
