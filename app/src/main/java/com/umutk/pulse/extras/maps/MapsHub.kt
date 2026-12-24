@@ -182,14 +182,14 @@ private fun MapsHubBody(back: () -> Unit) {
     var life by remember { mutableStateOf(sp.getBoolean("life2", true)) }   // people walking, fish and birds close up (on by default since 2.7.7)
     var rail by remember { mutableStateOf(sp.getBoolean("rail", true)) }
     var terrain by remember { mutableStateOf(sp.getBoolean("terrain", true)) }   // hills shaded from open elevation data   // İstanbul's metro, Marmaray, tram and metrobüs lines on the map
-    var greens by remember { mutableStateOf(sp.getBoolean("greens", false)) }   // parks, woods, fields and trees: off by default
+    var greens by remember { mutableStateOf(sp.getBoolean("ground", true)) }   // the ground: grass, parks, woods, fields, sand and trees
     MapProps.greens = greens
     var meModel by remember { mutableStateOf(MeMarker.get(ctx)) }   // the person's own marker: the purple blob, an arrow, a dot, a car, a motorbike, a bicycle
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
     Operators.dark = black
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putBoolean("greens", greens).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putBoolean("ground", greens).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -1652,7 +1652,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("brick", tr("Textures", "Dokular"), facades, T.accent, T.text, T.sub, m) { facades = !facades; save() } },
                     { m -> MapTile("amoled", tr("Black ground", "Siyah zemin"), amoled, T.accent, T.text, T.sub, m) { amoled = !amoled; save() } },
                     { m -> MapTile("flat", tr("Hills", "Tepeler"), terrain, T.accent, T.text, T.sub, m) { terrain = !terrain; save() } },
-                    { m -> MapTile("leaf", tr("Parks, fields", "Parklar, tarlalar"), greens, T.accent, T.text, T.sub, m) { greens = !greens; save() } },
+                    { m -> MapTile("leaf", tr("Ground, green", "Zemin, yeşillik"), greens, T.accent, T.text, T.sub, m) { greens = !greens; save() } },
                 ))
                 if (traffic && MapKeys.ids.none { it != "yandex" && it != "apple" && MapKeys.get(ctx, it).isNotBlank() })
                     Text(tr("Live traffic needs a Google, Mapbox or TomTom key (Keys below).", "Canlı trafik için Google, Mapbox veya TomTom anahtarı gerekir (aşağıda Anahtarlar)."), color = T.sub, fontSize = 12.sp)

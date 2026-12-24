@@ -76,10 +76,15 @@ object MapThemes {
                 PropertyFactory.fillOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(9, 0f), Expression.stop(11, 1f)))).apply { minZoom = 9f }
             if (below != null) style.addLayerBelow(l, below) else style.addLayer(l) }
         fun c(d: String, l: String) = Expression.color(android.graphics.Color.parseColor(if (dark) d else l))
-        add("pulse-green-park", "park", c("#08160C", "#DDEBD3"))
+        // a dark map gets earth under the town, so that what is not a road or a house is not a hole
+        if (dark) style.layers.filterIsInstance<BackgroundLayer>().forEach { it.setProperties(PropertyFactory.backgroundColor("#0D100D")) }
+        add("pulse-green-use", "landuse", Expression.match(Expression.get("class"), Expression.color(0),
+            Expression.stop("residential", c("#131315", "#EEEBE4")), Expression.stop("cemetery", c("#14291A", "#D3E2CC")), Expression.stop("pitch", c("#173520", "#C8E2BC")),
+            Expression.stop("school", c("#1C1814", "#F1E6D8")), Expression.stop("industrial", c("#17151A", "#E6E2E8"))))
+        add("pulse-green-park", "park", c("#12301B", "#D2E8C4"))
         add("pulse-green-cover", "landcover", Expression.match(Expression.get("class"), Expression.color(0),
-            Expression.stop("wood", c("#0A1D10", "#CFE3C4")), Expression.stop("grass", c("#0C1A0E", "#DDEBD0")), Expression.stop("wetland", c("#0A1916", "#D2E4DA")),
-            Expression.stop("farmland", c("#17140A", "#F0E8CF")), Expression.stop("sand", c("#1B170E", "#F3EACB"))))
+            Expression.stop("wood", c("#153A1F", "#BBDAAB")), Expression.stop("grass", c("#1B3A1A", "#CFE8BC")), Expression.stop("wetland", c("#12302B", "#C6DED0")),
+            Expression.stop("farmland", c("#312A12", "#EFE2B8")), Expression.stop("sand", c("#373019", "#F1E3B8")), Expression.stop("rock", c("#24242A", "#DAD6CF"))))
     }
 
     /**
