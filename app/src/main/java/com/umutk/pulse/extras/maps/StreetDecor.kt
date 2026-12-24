@@ -13,7 +13,8 @@ internal object StreetDecor {
     private val LEAVES = intArrayOf(0x3E6B2A, 0x4F7F31, 0x2F5424, 0x5C8A38)
     private val PLAIN = setOf("mosque", "church", "mall", "glass", "roof")
 
-    fun dress(m: SMesh, b: SBuilding, doors: List<SDoor>, free: (Float, Float) -> Boolean) {
+    /** [roof] tells how high the house at a place reaches, over this one's foot; far below where there is none. */
+    fun dress(m: SMesh, b: SBuilding, doors: List<SDoor>, free: (Float, Float) -> Boolean, roof: (Float, Float) -> Float) {
         if (b.kind in PLAIN || b.height < 2.8f) return
         val n = b.p.size / 2
         for (i in 0 until n) {
@@ -68,10 +69,19 @@ internal object StreetDecor {
                 m.wall(px(l / 2 - .9f, .11f), py(l / 2 - .9f, .11f), px(l / 2 + .9f, .11f), py(l / 2 + .9f, .11f), z - 1.2f, z, 0xE30A17, K.FLAG, 0f, 1f, 0f, 1f)
             }
             // across the way to the house opposite
-            if (s / 5 % 6 == 0 && b.height > 4.4f) {
+            if (s / 5 % 3 == 0 && b.height > 4.4f) {
                 var d = 1.5f
                 while (d < 15f && free(px(l / 2, d), py(l / 2, d))) d += .5f
-                if (d in 4f..14.5f) across(m, px(l / 2, .05f), py(l / 2, .05f), nx, ny, d, min(b.height - .3f, 4.4f + s % 16 / 10f), s)
+                // it needs a wall to hold on to there, as high as here
+                val z = min(b.height - .3f, 4.4f + s % 16 / 10f)
+                if (d in 4f..14.5f && roof(px(l / 2, d + .3f), py(l / 2, d + .3f)) > z + .2f) across(m, px(l / 2, .05f), py(l / 2, .05f), nx, ny, d + .3f, z, s / 15)
+            }
+            // the lines run along the front from house to house, with a box where they come in
+            if (b.height > 4.2f && s / 3 % 4 != 0) {
+                val z = 3.35f + b.seed % 5 * .06f
+                for (q in 0..(s / 12 % 2)) { val o = z + q * .11f; val n2 = 4; for (g in 0 until n2) { val t0 = l * g / n2; val t1 = l * (g + 1) / n2; val d0 = if (g % 2 == 0) 0f else .07f; val d1 = if (g % 2 == 0) .07f else 0f
+                    m.quad(px(t0, .06f), py(t0, .06f), o - d0, px(t1, .06f), py(t1, .06f), o - d1, px(t1, .06f), py(t1, .06f), o - d1 + .028f, px(t0, .06f), py(t0, .06f), o - d0 + .028f, 0x2B2C30) } }
+                if (s % 2 == 0 && l > 3.4f) m.block(px(.7f, .09f), py(.7f, .09f), ux, uy, .3f, .12f, z - .2f, z + .2f, 0xB9BBB6, K.PANEL)
             }
         }
     }
@@ -108,6 +118,14 @@ internal object StreetDecor {
         fun both(t0: Float, t1: Float, a0: Float, b0: Float, b1: Float, a1: Float, c: Int, k: Float = K.FLAT) {
             m.quad(px(t0), py(t0), a0, px(t1), py(t1), b0, px(t1), py(t1), b1, px(t0), py(t0), a1, c, k)
             m.quad(px(t1), py(t1), b0, px(t0), py(t0), a0, px(t0), py(t0), a1, px(t1), py(t1), b1, c, k)
+        }
+        // a lamp over the middle of the street, or nothing but the lines themselves
+        if (s % 5 == 3 || s % 5 == 4) {
+            for (k in 0 until if (s % 5 == 3) 1 else 3) for (i in 0 until 8) { val a = i / 8f; val b = (i + 1f) / 8; val o = k * .16f; val g = 1f + k * .5f
+                fun qz(t: Float) = z - o - sin(t * 3.14159f) * .3f * g
+                both(a, b, qz(a), qz(b), qz(b) + .025f, qz(a) + .025f, 0x24262A) }
+            if (s % 5 == 3) { val lx = px(.5f); val ly = py(.5f); val h = z - .3f; m.limb(lx, ly, h - .16f, lx, ly, h + .02f, .24f, .24f, .05f, .05f, 10, 0x5B6064, K.PANEL); m.ball(lx, ly, h - .17f, .13f, .13f, .08f, 0xFFF0CC, K.GLOW, 8, 4) }
+            return
         }
         val parts = 10
         for (i in 0 until parts) { val a = i / parts.toFloat(); val b = (i + 1f) / parts; both(a, b, pz(a), pz(b), pz(b) + .03f, pz(a) + .03f, 0x2A2C30) }

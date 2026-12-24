@@ -219,7 +219,7 @@ void main(){
           else inr=wp*0.74;
           inr*=1.0-0.10*at.z; rm=inr*0.55; }
         if(win<2.5){ if(cs<2.0){ cur=max(step(m.x,0.24+0.12*r),step(0.76-0.12*r,m.x)); } else if(cs<3.0) cur=1.0; else if(cs<4.0) cur=step(1.0-0.55*r,m.y); }
-        vec3 cl=mix(vec3(0.93,0.91,0.86),vec3(0.62+0.3*h1(id+2.0),0.60,0.55+0.2*h1(id+5.0)),step(0.7,h1(id+9.0))); cl*=0.80+0.2*sin(m.x*70.0+3.0*sin(m.x*9.0)); if(cs>=3.0) cl=vec3(0.86)*(0.85+0.15*step(0.3,fract(m.y*22.0)));
+        vec3 cl=mix(vec3(0.93,0.91,0.86),mix(vec3(0.80,0.74,0.64),vec3(0.60,0.64,0.66),h1(id+2.0)),step(0.7,h1(id+9.0))); cl*=0.88+0.10*sin(m.x*46.0+3.0*sin(m.x*9.0))+0.04*sin(m.x*117.0); if(cs>=3.0) cl=vec3(0.86)*(0.85+0.15*step(0.3,fract(m.y*22.0)));
         rm=mix(rm,cl*(0.62*(1.0-uNight)+0.06),cur*0.9); if(win<2.5&&cs>=2.0&&cs<3.0) rm=mix(vec3(0.16),cl*0.66*(1.0-uNight)+0.05,0.75);
         vec3 warm=mix(vec3(1.0,0.78,0.46),vec3(1.0,0.92,0.76),h1(id+13.0)); rm=mix(rm,mix(inr*warm*1.25,cl*warm*0.75,cur*0.8),lit);
         c=mix(rm,sk,fres*(1.0-0.75*lit)); c=mix(c,win>2.5?vec3(0.2,0.21,0.23):vec3(0.86),bar); glow=lit*(1.0-bar)*0.95; gloss=(1.0-bar)*(1.0-uNight)*0.55; shine=1.0-bar; }
@@ -286,6 +286,7 @@ void main(){
     float fg=d/uFog; fg=clamp(1.0-exp(-3.2*fg*fg*fg-0.22*fg),0.0,1.0); gl_FragColor=vec4(film(mix(c,air(vec3(-V.xy,0.0)),fg)),0.0); return; }
   else if(k==16.0){ vec2 q=vec2(vT.x*0.62,vT.y*1.1); vec2 f=abs(fract(q)-0.5); c*=1.0-0.30*smoothstep(0.485,0.5,max(f.x,f.y))*fine; vec3 rf=reflect(-V,N); vec3 sk=skyc(vec3(rf.xy,abs(rf.z))); c=mix(c,mix(vec3(dot(sk,vec3(0.33))),sk,0.45),0.14); gloss=0.3; }
   else if(k==17.0){ float a=fract(vT.x*3.4); float b=fract(vT.y*2.6+0.5*mod(floor(vT.x*3.4),2.0)*0.0); c*=0.62+0.5*sin(a*3.1416); c*=1.0-0.30*smoothstep(0.86,1.0,b); c*=0.86+0.26*h1(floor(vec2(vT.x*3.4,vT.y*2.6))); }
+  else if(k==118.0){ float rg=vn(vec2(vT.x*9.0+2.2*vn(vec2(vT.x*2.0,vT.y*1.7)),vT.y*2.3)); float sm=vn(vec2(vT.x*31.0,vT.y*11.0)); float a=nz(vP.xy*0.9+vP.zz*0.31).r; c*=0.46+0.62*smoothstep(0.22,0.72,rg)+0.16*(sm-0.5)*fine; c=mix(c,vec3(dot(c,vec3(0.33)))*vec3(1.10,1.06,0.96)*1.18,0.45*smoothstep(0.50,0.75,a)); c=mix(c,c*vec3(0.80,1.02,0.66),0.5*smoothstep(1.4,0.1,vP.z-vG)); }
   else if(k==18.0){ float a=vn(vec2(vT.x*2.0,vT.y*26.0+vT.x*0.7)); c*=0.78+0.36*a; c*=1.0-0.25*step(0.965,fract(vT.y*5.5))*fine; gloss=0.12; }
   else if(k==19.0){ vec2 q=vT.xy; vec2 m=abs(q-0.5)*2.0; float e=max(m.x,m.y); vec3 a=c; vec3 b=vec3(0.86,0.76,0.56); vec3 z=c*0.45; float dm=abs(fract(q.x*5.0)-0.5)+abs(fract(q.y*7.0)-0.5); c=mix(a,b,step(dm,0.22)); c=mix(c,z,step(0.22,dm)*step(dm,0.30)); float md=length((q-0.5)*vec2(1.5,2.0)); c=mix(c,z,step(md,0.42)); c=mix(c,b,step(md,0.38)*step(0.33,md)); c=mix(c,a*1.15,step(md,0.33)); if(e>0.78) c=mix(b,z,step(0.5,fract((m.x>m.y?q.y:q.x)*16.0))); if(e>0.93) c=a*0.7; c*=0.88+0.22*h1(floor(q*150.0)); }
   else if(k==23.0){ vec2 q=vec2(vT.x*1.1+floor(vT.y*7.0)*0.37,vT.y*7.0); vec2 i=floor(q); c*=0.80+0.28*h1(i); c*=0.9+0.14*vn(vec2(q.x*2.0,q.y*9.0)); vec2 f=fract(q); c*=1.0-0.4*step(0.95,f.y)-0.3*step(0.985,f.x); gloss=0.25; }
@@ -369,16 +370,16 @@ void main(){
   vec3 amb=uAmb*(0.30+0.70*op)*(0.66+0.34*N.z)*(1.0+0.30*dot(N.xy,uSun.xy)); amb*=0.72+0.28*clamp(hz*0.9,0.0,1.0)+0.28*flat1*step(hz,0.3);
   amb+=uSunC*max(uSun.z,0.05)*(vec3(0.100,0.088,0.070)*(0.62-0.38*N.z)*exp(-hz*0.05)*(0.45+0.55*op)+vec3(0.050,0.044,0.036)*(1.0-op)); if(uFine<0.5) amb*=1.04;
   if(abs(vN.z)<0.5) amb*=0.66+0.34*smoothstep(0.0,1.9,hz);
-  vec3 li=amb*0.86+uSunC*s*(abs(vN.z)<0.6?1.16-0.42*smoothstep(0.42,0.85,dot(c,vec3(0.30,0.59,0.11))):1.10); if(k==15.0||k==29.0||k==62.0||k==63.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.42*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.30*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
+  vec3 li=amb*mix(1.16,0.92,uNight)+uSunC*s*(abs(vN.z)<0.6?1.16-0.42*smoothstep(0.42,0.85,dot(c,vec3(0.30,0.59,0.11))):1.10); if(k==15.0||k==29.0||k==62.0||k==63.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.42*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.30*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
   if(uNight>0.02){ vec3 gm=texture2D(uGlow,(vP.xy+N.xy*0.8-uGlowAt.xy)*uGlowAt.z+0.5).rgb; li+=uDeck*uNight*vec3(1.0,0.85,0.62)*(0.55+0.45*max(N.z,0.0)); li+=gm*gm*3.6*uNight*exp(-hz*hz*0.018)*(0.62+0.38*max(N.z,0.0)); li+=vec3(0.135,0.118,0.108)*uNight*exp(-hz*0.03); }
   // pale walls in full sun keep their colour and grain
   // paint and plaster are told as they look; earth, stone, asphalt and leaves by the light they give back
   bool raw=k>9.5&&k<13.5||k==15.0||k==22.0||k>27.5&&k<29.5||k>59.5&&k<63.5||k>79.5&&k<84.5||k==88.0; vec3 al=raw?c*(0.27+0.56*c):c*(0.08+0.86*c);
   vec3 o=al*li; if(gloss>0.0){ vec3 hv=normalize(uSun+V); o+=uSunC*pow(max(0.0,dot(N,hv)),dull>1.0?260.0:mix(24.0,160.0,shine))*gloss*min(1.0,s*4.0)*0.7; }
   o=mix(o,rfl,rfa); if(rfa<=0.0||glow>0.0) o=mix(o,c*c*mix(1.0,1.7,uNight),max(glow,shine*0.72*(1.0-uNight)));
-  float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.22*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet)); fog=max(fog,smoothstep(0.80,0.98,x));
+  float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.12*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet)); fog=max(fog,smoothstep(0.80,0.98,x));
   o=mix(o,fc,fog);
-  if(uFine>0.5&&uShade>0.5&&uIn<0.5&&uSunC.r>0.08){ float g=max(0.0,dot(vd,uSun)); o+=uSunC*vec3(1.0,0.86,0.64)*shafts(d)*(0.026+0.14*g*g+0.24*pow(g,8.0))*(1.0-0.6*uWet)*(1.0-0.7*uNight); }
+  if(uFine>0.5&&uShade>0.5&&uIn<0.5&&uSunC.r>0.08){ float g=max(0.0,dot(vd,uSun)); o+=uSunC*vec3(1.0,0.86,0.64)*shafts(d)*(0.014+0.05*g*g+0.13*pow(g,8.0))*(1.0-0.6*uWet)*(1.0-0.7*uNight); }
   if(uNight>0.2&&d>170.0&&abs(N.z)<0.35&&vP.z-vG>1.0){ vec2 w=vec2((vP.x+vP.y)/3.4,(vP.z-vG)/3.0); vec2 q=abs(fract(w)-0.5); float on=step(0.70,h1(floor(w)+7.0))*step(q.x,0.34)*step(q.y,0.34); o+=vec3(1.0,0.74,0.42)*on*0.85*uNight*(1.0-0.8*fog)*smoothstep(170.0,240.0,d)*(1.0-smoothstep(0.86,0.98,x)); }
   gl_FragColor=vec4(film(o),0.0);
 }"""
@@ -460,7 +461,7 @@ void main(){
   float a=dot(texture2D(uTex,vU+vec2(-1.0,-1.0)*uPx).rgb,l); float b=dot(texture2D(uTex,vU+vec2(1.0,-1.0)*uPx).rgb,l); float c=dot(texture2D(uTex,vU+vec2(-1.0,1.0)*uPx).rgb,l); float d=dot(texture2D(uTex,vU+vec2(1.0,1.0)*uPx).rgb,l); float e=dot(m,l);
   float lo=min(e,min(min(a,b),min(c,d))); float hi=max(e,max(max(a,b),max(c,d)));
   if(hi-lo>0.06){ vec2 r=vec2(-((a+b)-(c+d)),(a+c)-(b+d)); float q=1.0/(min(abs(r.x),abs(r.y))+max((a+b+c+d)*0.03,0.008)); r=clamp(r*q,-6.0,6.0)*uPx; vec3 s=0.5*(texture2D(uTex,vU-r*0.1667).rgb+texture2D(uTex,vU+r*0.1667).rgb); vec3 t=s*0.5+0.25*(texture2D(uTex,vU-r*0.5).rgb+texture2D(uTex,vU+r*0.5).rgb); float y=dot(t,l); m=(y<lo||y>hi)?s:t; }
-  if(uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*min(s,4.0)*0.036*uSunAt.z; }
+  if(uSunAt.z>0.0){ vec2 st=(uSunAt.xy-vU)/14.0; float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); vec2 p=vU+st*n; float s=0.0; float w=1.0; for(int i=0;i<13;i++){ vec2 o=step(vec2(0.0),p)*step(p,vec2(1.0)); s+=texture2D(uTex,p).a*w*o.x*o.y; w*=0.93; p+=st; } m+=uSunC*vec3(0.95,0.82,0.58)*min(s,3.0)*0.020*uSunAt.z; }
   // the grain of stone and brick stands out: a little sharpening where no hard edge is
   m=clamp(m+vec3((e-(a+b+c+d)*0.25)*0.5*(1.0-smoothstep(0.10,0.30,hi-lo))),0.0,1.0);
   // what is bright glows a little into what is beside it
@@ -485,7 +486,7 @@ internal class SLight(val sun: FloatArray, val sunC: FloatArray, val amb: FloatA
             val night = 1 - s(-.16f, .05f, e); val warm = 1 - s(.05f, .50f, e); val day1 = s(-.02f, .22f, e); val wx = sky >= 2; val grey = if (wx) 1f else s(.72f, 1f, at.low); val up = Math.max(el, .07); val n = Math.sqrt(east * east + north * north + up * up)
             // sunlight as the air lets it through: the lower the sun the more air, and the blue is lost first
             val eh = e.coerceIn(0f, 1f).toDouble(); val air = 1 / (eh + .15 * Math.pow(Math.toDegrees(Math.asin(eh)) + 3.885, -1.253)); val sunC = FloatArray(3) { i -> (floatArrayOf(4.05f, 4.0f, 4.0f)[i] * Math.exp(-doubleArrayOf(.115, .155, .265)[i] * minOf(air, 9.0))).toFloat() * s(-.03f, .07f, e) * (1 - .97f * grey) * (1 - .12f * at.high) }
-            var amb = m(m(c(.105, .135, .225), c(.36, .36, .50), s(-.22f, -.01f, e)), c(.52, .66, .92), s(-.01f, .40f, e))
+            var amb = m(m(c(.105, .135, .225), c(.36, .36, .50), s(-.22f, -.01f, e)), c(.60, .69, .86), s(-.01f, .40f, e))
             amb = m(amb, m(c(.10, .115, .16), if (sky == 3) c(1.25, 1.31, 1.40) else if (sky == 5) c(.60, .66, .74) else c(1.22, 1.30, 1.40), day1), .90f * grey)
             var low = m(m(c(.030, .042, .082), c(.70, .54, .48), s(-.18f, .0f, e)), c(.66, .90, 1.24), s(.03f, .36f, e)); var high = m(m(c(.004, .008, .024), c(.095, .150, .34), s(-.2f, .0f, e)), c(.085, .235, .72), s(.0f, .34f, e))
             low = m(low, m(c(.050, .056, .078), if (sky == 3) c(1.12, 1.17, 1.24) else if (sky == 4) c(1.0, 1.04, 1.09) else if (sky == 5) c(.38, .43, .49) else c(.92, .99, 1.08), day1), .94f * grey); high = m(high, m(c(.020, .025, .042), if (sky == 3) c(.62, .67, .74) else if (sky == 4) c(.90, .94, .99) else if (sky == 5) c(.17, .20, .25) else c(.52, .58, .67), day1), .94f * grey)

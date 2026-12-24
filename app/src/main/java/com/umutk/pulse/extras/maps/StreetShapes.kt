@@ -13,7 +13,7 @@ import kotlin.math.sqrt
 internal object K {
     const val FLAT = 0f; const val PLASTER = 1f; const val FACADE = 2f; const val SHOP = 3f; const val SIGN = 4f; const val GLASS = 5f; const val GLOW = 6f; const val POOL = 7f
     const val TINT = 8f; const val TINT2 = 9f; const val ASPHALT = 10f; const val SLAB = 11f; const val COBBLE = 12f; const val GRASS = 13f; const val SEA = 14f; const val LEAF = 15f
-    const val PANEL = 16f; const val TILE = 17f; const val WOOD = 18f; const val RUG = 19f; const val PAINT = 20f; const val SHADE = 21f; const val SAND = 22f; const val BOARDS = 23f
+    const val PANEL = 16f; const val TILE = 17f; const val WOOD = 18f; /** The bark of a tree. */ const val BARK = 118f; const val RUG = 19f; const val PAINT = 20f; const val SHADE = 21f; const val SAND = 22f; const val BOARDS = 23f
     const val WINDOW = 24f; const val RAIL = 25f; const val BRICK = 26f; const val TILES = 27f; const val EARTH = 28f; const val BLADE = 29f; const val PAPER = 30f; const val CANAL = 31f
     /** The land and what shines: ploughed [FIELD], [SOIL], [BEACH], [GRAVEL], paint [MARK]s worn on asphalt, a plane's [TRAIL], [CAR] paint (uTint) with the sky in it, glass with the inside behind it ([GLASS_SEE], drawn after everything else of its model), standing [CROP]. The style byte turns the rows of FIELD and CROP (0 to 254 is half a turn); on SLAB and COBBLE 0 to 4 picks the paving: slabs, interlocking, small squares, long slabs, setts. */
     const val FIELD = 80f; const val SOIL = 81f; const val BEACH = 82f; const val GRAVEL = 83f; const val MARK = 84f; const val TRAIL = 85f; const val CAR = 86f; const val GLASS_SEE = 87f; const val CROP = 88f
@@ -223,8 +223,8 @@ internal object StreetShapes {
     val GREENS = intArrayOf(0x5C8A3E, 0x4F7F3A, 0x6E9648, 0x3F6E38)
     /** A broad street tree of [h] metres; [near] gives it more leaves. */
     fun tree(m: SMesh, x: Float, y: Float, h: Float, seed: Int, near: Boolean) { val c = GREENS[seed % 4]; val t = h * .4f; val lx = (rnd(seed, 1) - .5f) * .3f; val ly = (rnd(seed, 2) - .5f) * .3f; val r = h * .3f
-        m.limb(x, y, 0f, x + lx, y + ly, t, .15f, .15f, .1f, .1f, if (near) 7 else 5, 0x6B5642, K.WOOD, false)
-        for (i in 0 until if (near) 4 else 2) { val a = i * 1.7f + seed % 6; m.limb(x + lx, y + ly, t - .05f, x + lx + cos(a) * r * .55f, y + ly + sin(a) * r * .55f, t + r * .9f, .08f, .08f, .03f, .03f, 5, 0x6B5642, K.WOOD, false) }
+        m.limb(x, y, 0f, x + lx, y + ly, t, .15f, .15f, .1f, .1f, if (near) 7 else 5, 0x5C4836, K.BARK, false)
+        for (i in 0 until if (near) 4 else 2) { val a = i * 1.7f + seed % 6; m.limb(x + lx, y + ly, t - .05f, x + lx + cos(a) * r * .55f, y + ly + sin(a) * r * .55f, t + r * .9f, .08f, .08f, .03f, .03f, 5, 0x5C4836, K.BARK, false) }
         val form = seed / 11 % 5; val bloom = seed / 57 % 17 == 0; val lc = if (bloom) intArrayOf(0xE7B4C6, 0xF1D7DE, 0xC48AC9)[seed / 3 % 3] else if (seed / 57 % 13 == 1) 0x9AA23E else c
         fun lump(dx: Float, dy: Float, dz: Float, rr: Float, rz: Float, cards: Int, k: Int) { val px = x + lx + dx; val py = y + ly + dy; val pz = t + dz; if (near) { m.ball(px, py, pz, rr * .62f, rr * .62f, rz * .62f, (c shr 1) and 0x7F7F7F, K.FLAT, 6, 4); m.leaves(px, py, pz, rr, rz, cards, h * .082f, lc, seed + k) } else { m.leaves(px, py, pz, rr, rz, cards / 4 + 3, h * .15f, lc, seed + k); m.ball(px, py, pz, rr * .72f, rr * .72f, rz * .74f, (lc shr 1) and 0x7F7F7F, K.FLAT, 6, 4) } }
         when (form) {
