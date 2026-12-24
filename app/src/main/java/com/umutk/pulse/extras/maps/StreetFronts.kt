@@ -198,14 +198,19 @@ Vakıf han|D5C8AE,C9BB9F|3F7F86|2|4|4|2|2|3|2|2|2.5"""
         if (d.bay == 3 && n >= 4) { bay(0, n / 3); bay(n - n / 3, n) } else if (to > from) bay(from, to)
         // the front's windows and doors, the back's plain ones
         val ww = cw * (if (d.window == 1) .68 else .44); val z0 = if (d.window == 2) .14 else .3
-        if (fine == 0) for (f in 0 until fl) { box(-w / 2 + cw * .25, w / 2 - cw * .25, y - (if (d.bay == 5) dp else 0.0) - .05, y, gf + (f + z0) * fh, gf + (f + .8) * fh, pane); if (back) box(-w / 2 + cw * .25, w / 2 - cw * .25, -y, -y + .05, gf + (f + z0) * fh, gf + (f + .8) * fh, pane) }
+        // the same windows near and far: a strip of glass for each floor and the wall's piers over it, far fewer pieces than a pane each
+        fun rows(q0: Int, q1: Int, face: Double, dir: Double, f0: Int, f1: Int, top: Double) { if (q1 <= q0 || f1 <= f0) return; val x0 = -w / 2 + q0 * cw; val x1 = -w / 2 + q1 * cw; val gap = (cw - ww) / 2
+            for (f in f0 until f1) box(x0 + gap, x1 - gap, min(face, face + dir * .06), max(face, face + dir * .06), gf + (f + z0) * fh, gf + (f + .8) * fh, pane)
+            for (q in q0 + 1 until q1) box(-w / 2 + q * cw - gap, -w / 2 + q * cw + gap, min(face, face + dir * .09), max(face, face + dir * .09), gf + f0 * fh + .02, top, c) }
+        if (fine < 2) { var q = 0; while (q < n) { val o = leans(q); var r = q; while (r < n && leans(r) == o) r++; if (o) { rows(q, r, y - dp, -1.0, 0, high, zt - .06); if (high < fl) rows(q, r, y, -1.0, high, fl, h - .04) } else rows(q, r, y, -1.0, 0, fl, h - .04); q = r }
+            box(-w / 2 + cw * .5 - ww / 2, w / 2 - cw * .5 + ww / 2, y - .06, y, gf * .28, gf * .78, pane); if (fine == 1) for (e in 1 until n) box(-w / 2 + e * cw - (cw - ww) / 2, -w / 2 + e * cw + (cw - ww) / 2, y - .09, y, .02, gf - .02, stone) }
         else for (q in 0 until n) { val m = -w / 2 + (q + .5) * cw; val skip = d.bay == 2 && to - from > 1 && (q == from || q == to - 1)
             box(m - ww / 2, m + ww / 2, y - .06, y, if (q == n / 2) .1 else gf * .28, gf * .78, if (q == n / 2) 0x4A3626 else pane)
             for (f in 0 until fl) { val o = if (leans(q) && f < high) dp else 0.0; val a = gf + (f + z0) * fh; val e = gf + (f + .8) * fh; val mx = if (skip && o > 0) m + (if (q == from) .22 else -.22) else m; val hw = if (skip && o > 0) ww * .42 else ww / 2; val yo = y - o
                 if (fine > 1 && d.frame != 0) { box(mx - hw - .13, mx + hw + .13, yo - .05, yo, a - .1, e + .13, t); if (d.frame == 2 || d.frame == 3 || d.frame == 7) box(mx - hw - .22, mx + hw + .22, yo - .2, yo, e + .16, e + .28, t); if (d.frame == 5) for (g in intArrayOf(-1, 1)) box(mx + g * (hw + .22) - .17, mx + g * (hw + .22) + .17, yo - .09, yo, a, e, SHUTTER[s % SHUTTER.size]) }
                 box(mx - hw, mx + hw, yo - .08, yo, a, e, pane)
                 if (fine > 1 && (d.balcony == 1 && f > 0 && o == 0.0 || d.balcony == 2 && q == n / 2 && f > 0 && o == 0.0)) { box(mx - hw - .2, mx + hw + .2, yo - .55, yo, a - .22, a - .08, t); box(mx - hw - .2, mx + hw + .2, yo - .55, yo - .5, a - .08, a + .75, 0x2A2E33) } } }
-        if (fine > 0 && back) for (f in 0 until fl) for (q in 0 until n) if (fine > 1 || q % 2 == 0) { val m = -w / 2 + (q + .5) * cw; box(m - ww / 2, m + ww / 2, -y, -y + .05, gf + (f + z0) * fh, gf + (f + .8) * fh, pane) }
+        if (back) rows(0, n, -y, 1.0, 0, fl, h - .04)
         if (fine > 0) { if (d.balcony == 3 && d.bay != 5) { box(-w / 2 + .15, w / 2 - .15, y - .95, y, gf - .1, gf + .06, t); box(-w / 2 + .15, w / 2 - .15, y - .95, y - .89, gf + .06, gf + .95, 0x2A2E33) }
             if (d.balcony == 5 && d.bay == 0) for (f in 0 until fl) { val a = if (s % 2 == 0) -w / 2 + .1 else .1; box(a, a + w / 2 - .2, y - 1.1, y, gf + f * fh, gf + f * fh + .95, t) }
             if (d.edge == 4 || fine > 1) box(-w / 2, w / 2, y - .1, y, gf - .1, gf + .1, t); if (d.edge == 2 || d.edge == 1) for (g in intArrayOf(-1, 1)) box(if (g < 0) -w / 2 else w / 2 - .32, if (g < 0) -w / 2 + .32 else w / 2, y - .09, y, gf, h, t)

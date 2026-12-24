@@ -291,7 +291,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
                 if (shapes > budget || b.dist > 520) { val d = StreetFronts.ALL[g]; b.plainWall = tone(d.walls[b.hash % d.walls.size], 1.0, false, false); b.plainRoof = tone(ROOFS_LOW[b.hash / 5 % 8], 1.0, false, false); continue }
                 b.taken = true; models++; val doors = if (front > 13) (front / 8.2).roundToInt().coerceIn(1, 9) else 1; val w = front / doors; val uc = (b.u0 + b.u1) / 2; val vc = (b.v0 + b.v1) / 2
                 for (k in 0 until doors) { val s = if (doors == 1) b.hash else mix(b.hash, k); val d = StreetFronts.ALL[if (doors == 1) g else (g + s % 17) % StreetFronts.ALL.size]; val off = (k - (doors - 1) / 2.0) * w; val lit = s / 13 % 100 < 58
-                    for (sh in StreetFronts.blocks(d, w, deep, b.h, s, if (b.dist < 48 && shapes < budget / 3) 2 else if (b.dist < 120 && shapes < budget * 3 / 5) 1 else 0, !back)) { val c = tone(sh.color, .95 + (s / 31 % 12) / 100.0, lit, sh.color == 0x34445E); open(sh.b, sh.h, c)
+                    for (sh in StreetFronts.blocks(d, w, deep, b.h, s, if (b.dist < 48 && shapes < budget / 3) 2 else if (b.dist < 120 && shapes < budget * 3 / 5) 1 else 0, !back)) { val c = tone(sh.color, .95 + (s / 31 % 12) / 100.0, lit, sh.color == 0x34445E).let { if (sh.color == 0x34445E) glass(it, b, turn, 0.0, sh.pts.sumOf { p -> p.second } / sh.pts.size, w, deep) else it }; open(sh.b, sh.h, c)
                         for (i in 0..sh.pts.size) { val p = sh.pts[i % sh.pts.size]; var x = p.first + off; var y = p.second; if (left) x = maxOf(x, -front / 2); if (right) x = minOf(x, front / 2); if (back) y = minOf(y, deep / 2)
                             val (u, v) = when (turn) { 0 -> x to y; 1 -> -y to x; 2 -> -x to -y; else -> y to -x }; point(b.x(uc + u, vc + v), b.y(uc + u, vc + v), i == 0) }
                         close() } }
@@ -310,9 +310,10 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
                 // only a pane set in a wall lights up; a glass or slate-blue roof stays a roof
                 val x0 = sh.pts.minOf { it.first }; val x1 = sh.pts.maxOf { it.first }; val y0 = sh.pts.minOf { it.second }; val y1 = sh.pts.maxOf { it.second }
                 val c = tone(sh.color, tint, lit, sh.h < b.h * .97 && (minOf(x1 - x0, y1 - y0) < 1.3 || sh.h - sh.b < 2.2 && sh.h < b.h * .9))
+                val shown = if (sh.h < b.h * .97) glass(c, b, turn, (x0 + x1) / 2, (y0 + y1) / 2, w, deep) else c
                 for (k in 0 until doors) {
                     val off = (k - (doors - 1) / 2.0) * w
-                    open(sh.b, sh.h, c)
+                    open(sh.b, sh.h, shown)
                     for (i in 0..sh.pts.size) {
                         val p = sh.pts[i % sh.pts.size]; var x = p.first + off; var y = p.second
                         // a saçak, balcony or roof edge that would reach past a touching side is cut at that side, so it never pokes into the neighbour
@@ -330,6 +331,17 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         val dx = r[2] - r[0]; val dy = r[3] - r[1]; val l = dx * dx + dy * dy
         val t = if (l < 1e-6) 0.0 else (((x - r[0]) * dx + (y - r[1]) * dy) / l).coerceIn(0.0, 1.0)
         return hypot(x - r[0] - dx * t, y - r[1] - dy * t)
+    }
+
+    /** Where the light comes from (east, north), told before the models are put down: glass on that side mirrors the bright sky, on the other it is dark. */
+    var sunX = 0.0; var sunY = 0.0
+    private fun glass(c: Int, b: CityBuilding, turn: Int, mx: Double, my: Double, w: Double, deep: Double): Int {
+        val r = c shr 16 and 255; val g = c shr 8 and 255; val q = c and 255
+        if (night || sunX == 0.0 && sunY == 0.0 || q <= r + 14 || r + g + q >= 480 || q < g) return c
+        val side = abs(mx) / maxOf(w, 1.0) > abs(my) / maxOf(deep, 1.0); val fx = if (side) (if (mx < 0) -1.0 else 1.0) else 0.0; val fy = if (side) 0.0 else if (my < 0) -1.0 else 1.0
+        val (u, v) = when (turn) { 0 -> fx to fy; 1 -> -fy to fx; 2 -> -fx to -fy; else -> fy to -fx }
+        val k = (b.x(u, v) * sunX + b.y(u, v) * sunY).let { if (it > 0) it * .55 else it * .25 }
+        return if (k > 0) rgb(r + (176 - r) * k, g + (204 - g) * k, q + (226 - q) * k) else rgb(r * (1 + k), g * (1 + k), q * (1 + k))
     }
 
     /** A model's colour on this building: a shade of its own, and in the dark dimmed, with some windows lit. */

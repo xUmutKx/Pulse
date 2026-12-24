@@ -567,7 +567,7 @@ private fun MapsHubBody(back: () -> Unit) {
         val t = cam.target
         // zooming never builds anew, and neither does a short move: only a view that went on some way (metres on the ground)
         val gone = if (t == null) 0.0 else kotlin.math.hypot((t.latitude - built[0]) * 110540.0, (t.longitude - built[1]) * 111320.0 * kotlin.math.cos(Math.toRadians(t.latitude)))
-        val far = built[2] < 0 || builtOn[0] !== s || gone > (if (cam.zoom >= 16.3) 130.0 else 260.0)
+        val far = built[2] < 0 || builtOn[0] !== s || gone > (if (cam.zoom >= 16.3) 170.0 else 280.0)
         if (far) {
             val mid = t ?: bounds.center
             val city = MapCustom3d.turn.withLock {

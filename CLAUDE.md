@@ -46,6 +46,8 @@ Looks: Windows 95, XP, 7, 10, 11, Material, AMOLED (+ One UI, ColorOS where they
 - Kotlin check: `/sdcard/Download/projects/_scripts/compile_check.sh Pulse` (~5 min).
   Full build: `_scripts/build_one.sh Pulse <version>` (bump `versionName`/`versionCode` in `app/build.gradle.kts`).
   Run long jobs with `nohup setsid sh … &`; wait for `=== Pulse <ver> OK|FAIL` as the LAST line of `_logs/build_seq.log`.
+- **Few checks (the owner's rule).** Do not start a Kotlin check or any CI run after every change. Collect the work and run ONE check, at the very end of it or right before a release;
+  a change to text, notes or a few lines gets none of its own. Never have two running: if work goes on, cancel the old one. In between, compile only the touched files on the computer.
 - Build cache is off globally (`org.gradle.caching=false`).
 - **Never use subagents (the Agent tool).** The owner wants every piece of work done directly in the main session.
 
