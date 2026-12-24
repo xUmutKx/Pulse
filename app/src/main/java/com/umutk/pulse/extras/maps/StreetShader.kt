@@ -64,7 +64,7 @@ void main(){
 precision highp float;
 uniform vec3 uEye; uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uAmb; uniform vec3 uLow; uniform vec3 uHigh; uniform vec3 uTint; uniform vec3 uTint2;
 uniform float uNight; uniform float uFog; uniform float uTime; uniform float uWet; uniform float uIn; uniform float uShade; uniform float uSnow; uniform float uFine; uniform vec4 uDrift; uniform sampler2D uTex; uniform sampler2D uMap; uniform sampler2D uNoi; uniform sampler2D uDet; uniform sampler2D uDome;
-uniform vec4 uBoard; uniform vec4 uPane[8]; uniform vec2 uPaneZ[8]; uniform float uPanes; uniform vec3 uRay; uniform float uStorey; uniform sampler2D uGlow; uniform vec3 uGlowAt; uniform float uDeck; uniform vec4 uAt;
+uniform mat4 uLight; uniform vec4 uBoard; uniform vec4 uPane[8]; uniform vec2 uPaneZ[8]; uniform float uPanes; uniform vec3 uRay; uniform float uStorey; uniform sampler2D uGlow; uniform vec3 uGlowAt; uniform float uDeck; uniform vec4 uAt;
 varying vec4 vC; varying vec3 vT; varying vec3 vP; varying vec3 vN; varying vec4 vL; varying float vG;$AIR$TURF
 // the way from this point to the sun, followed out through the windows of the room
 float beam(vec3 p){ float s=0.0; for(int i=0;i<8;i++){ if(float(i)>=uPanes) break; vec4 w=uPane[i]; float t=w.x>0.5?(w.y-p.y)/uRay.y:(w.y-p.x)/uRay.x; if(t<0.02||t>40.0) continue; vec3 q=p+uRay*t; float a=w.x>0.5?q.x:q.y; float e=0.012+t*0.010; float m=smoothstep(w.z-e,w.z+e,a)*smoothstep(w.w+e,w.w-e,a)*smoothstep(uPaneZ[i].x-e,uPaneZ[i].x+e,q.z)*smoothstep(uPaneZ[i].y+e,uPaneZ[i].y-e,q.z); float b=abs(a-(w.z+w.w)*0.5); m*=smoothstep(0.018,0.018+e*1.4,b); s=max(s,m); } return s; }
@@ -100,6 +100,9 @@ float four(vec2 p,float z){ float n=uFine>0.5?2048.0:1024.0; float t=1.0/n; vec2
 float sun(){ float cl=1.0; if(uDrift.z>0.0) cl=1.0-uDrift.z*smoothstep(uDrift.w,uDrift.w+0.22,nz(vP.xy*0.00045-uDrift.xy*4.0).r); if(uShade<0.01) return cl; vec3 q=vL.xyz*0.5+0.5; vec2 e=abs(vL.xy); if(max(e.x,e.y)>0.98||q.z>0.999) return cl; float z=q.z-0.0010; float s;
   if(uFine>0.5){ const float t=1.0/2048.0; s=0.28*four(q.xy,z)+0.18*(four(q.xy+vec2(1.6,0.7)*t,z)+four(q.xy+vec2(-0.7,1.6)*t,z)+four(q.xy+vec2(-1.6,-0.7)*t,z)+four(q.xy+vec2(0.7,-1.6)*t,z)); } else s=four(q.xy,z);
   float edge=smoothstep(0.80,0.98,max(e.x,e.y)); return cl*mix(1.0,mix(s,1.0,edge),uShade); }
+// how much of the air between the eye and this place the sun shines through: its beams stand in the gaps between houses and leaves
+float shafts(float d){ float far=min(d,46.0); vec4 a=uLight*vec4(uEye,1.0); vec4 b=uLight*vec4(uEye+(vP-uEye)*(far/max(d,0.01)),1.0); float n=fract(52.98*fract(dot(gl_FragCoord.xy,vec2(0.0671,0.00584)))); float s=0.0;
+  for(int i=0;i<7;i++){ vec3 q=mix(a.xyz,b.xyz,(float(i)+n)/7.0); vec3 p=q*0.5+0.5; s+=max(abs(q.x),abs(q.y))>0.98?1.0:hit(p.xy,p.z-0.0008); } return s/7.0*(1.0-exp(-far*0.030)); }
 // paving stones at g: x how near a joint (1 in it), y the stone's own chance, zw where on the stone
 vec4 pave(vec2 g,float ty,float e){ vec2 q; vec2 i; vec2 f; vec2 sz;
   if(ty<0.5){ sz=vec2(0.40); q=g/sz; q.x+=0.5*mod(floor(q.y),2.0); i=floor(q); f=fract(q); }
@@ -366,14 +369,16 @@ void main(){
   vec3 amb=uAmb*(0.30+0.70*op)*(0.66+0.34*N.z)*(1.0+0.30*dot(N.xy,uSun.xy)); amb*=0.72+0.28*clamp(hz*0.9,0.0,1.0)+0.28*flat1*step(hz,0.3);
   amb+=uSunC*max(uSun.z,0.05)*(vec3(0.100,0.088,0.070)*(0.62-0.38*N.z)*exp(-hz*0.05)*(0.45+0.55*op)+vec3(0.050,0.044,0.036)*(1.0-op)); if(uFine<0.5) amb*=1.04;
   if(abs(vN.z)<0.5) amb*=0.66+0.34*smoothstep(0.0,1.9,hz);
-  vec3 li=amb*0.86+uSunC*s*1.16; if(k==15.0||k==29.0||k==62.0||k==63.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.42*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.30*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
+  vec3 li=amb*0.86+uSunC*s*(abs(vN.z)<0.6?1.16-0.42*smoothstep(0.42,0.85,dot(c,vec3(0.30,0.59,0.11))):1.10); if(k==15.0||k==29.0||k==62.0||k==63.0) li+=uSunC*vec3(0.74,0.88,0.20)*pow(max(0.0,dot(-V,uSun)),2.5)*0.42*(0.35+0.65*min(1.0,s*2.0)); float near1=uNight*0.30*exp(-d/7.0); li+=near1*vec3(1.0,0.86,0.66);
   if(uNight>0.02){ vec3 gm=texture2D(uGlow,(vP.xy+N.xy*0.8-uGlowAt.xy)*uGlowAt.z+0.5).rgb; li+=uDeck*uNight*vec3(1.0,0.85,0.62)*(0.55+0.45*max(N.z,0.0)); li+=gm*gm*3.6*uNight*exp(-hz*hz*0.018)*(0.62+0.38*max(N.z,0.0)); li+=vec3(0.135,0.118,0.108)*uNight*exp(-hz*0.03); }
+  // pale walls in full sun keep their colour and grain
   // paint and plaster are told as they look; earth, stone, asphalt and leaves by the light they give back
   bool raw=k>9.5&&k<13.5||k==15.0||k==22.0||k>27.5&&k<29.5||k>59.5&&k<63.5||k>79.5&&k<84.5||k==88.0; vec3 al=raw?c*(0.27+0.56*c):c*(0.08+0.86*c);
   vec3 o=al*li; if(gloss>0.0){ vec3 hv=normalize(uSun+V); o+=uSunC*pow(max(0.0,dot(N,hv)),dull>1.0?260.0:mix(24.0,160.0,shine))*gloss*min(1.0,s*4.0)*0.7; }
   o=mix(o,rfl,rfa); if(rfa<=0.0||glow>0.0) o=mix(o,c*c*mix(1.0,1.7,uNight),max(glow,shine*0.72*(1.0-uNight)));
   float x=d/uFog; float fog=clamp(1.0-exp(-3.2*x*x*x-0.22*x),0.0,1.0); vec3 vd=-V; float tw=max(0.0,dot(vd,uSun)); vec3 fc=air(vec3(vd.xy,max(vd.z,0.0)*0.6)); fog=max(fog,0.22*tw*tw*smoothstep(12.0,160.0,d)*min(1.0,uSunC.r)*(1.0-uWet)); fog=max(fog,smoothstep(0.80,0.98,x));
   o=mix(o,fc,fog);
+  if(uFine>0.5&&uShade>0.5&&uIn<0.5&&uSunC.r>0.08){ float g=max(0.0,dot(vd,uSun)); o+=uSunC*vec3(1.0,0.86,0.64)*shafts(d)*(0.026+0.14*g*g+0.24*pow(g,8.0))*(1.0-0.6*uWet)*(1.0-0.7*uNight); }
   if(uNight>0.2&&d>170.0&&abs(N.z)<0.35&&vP.z-vG>1.0){ vec2 w=vec2((vP.x+vP.y)/3.4,(vP.z-vG)/3.0); vec2 q=abs(fract(w)-0.5); float on=step(0.70,h1(floor(w)+7.0))*step(q.x,0.34)*step(q.y,0.34); o+=vec3(1.0,0.74,0.42)*on*0.85*uNight*(1.0-0.8*fog)*smoothstep(170.0,240.0,d)*(1.0-smoothstep(0.86,0.98,x)); }
   gl_FragColor=vec4(film(o),0.0);
 }"""

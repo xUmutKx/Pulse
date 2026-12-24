@@ -32,7 +32,7 @@ internal object StreetDecor {
             val door = doors.any { it.wall == i }
             val top = min(3f, b.height - .2f)
             // the ground floor's own facing, where no door or shop front stands
-            if (!door) when (s % 9) {
+            if (!door && b.front < 0) when (s % 9) {
                 0 -> { face(0f, l, 0f, top, 0xE9E5DC, K.MARBLE); face(0f, l, top, top + .14f, 0xC9C3B6, K.MARBLE, .09f) }
                 1 -> { face(0f, l, 0f, top * .75f, 0x6E6A6C, K.ASHLAR); face(0f, l, top * .75f, top * .75f + .12f, 0x4C494C, K.FLAT, .09f) }
                 2 -> face(0f, l, 0f, top, 0xA9533A, K.BRICK)

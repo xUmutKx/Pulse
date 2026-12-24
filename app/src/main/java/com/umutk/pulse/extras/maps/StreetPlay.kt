@@ -101,7 +101,9 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         if (flying) { rise2 = min(220f, max(rise2, z) + 3f); return }
         if (sunk > .3f) { vz = 4.6f; hop = .9f } else if (z <= .001f) vz = 4.1f }
     /** Never come down inside a house. */
-    private fun land0() { val w = world ?: return; if (w.free(x, y)) return; for (i in 1..80) { val a = i * 2.4f; val r = i * .6f; val px = x + cos(a) * r; val py = y + sin(a) * r; if (w.free(px, py)) { x = px; y = py; return } } }
+    /** Whether one can stand here: in no house, and in none of the great buildings. */
+    private fun clear(w: SWorld, px: Float, py: Float) = w.free(px, py) && famous.none { q -> !q.m.afloat && q.m.span == null && hypot(px - q.x, py - q.y) < q.m.reach * 1.5f && q.m.solid.any { s -> s.size == 4 && abs(q.m.ix(px - q.x, py - q.y) - s[0]) < s[2] + .6f && abs(q.m.iy(px - q.x, py - q.y) - s[1]) < s[3] + .6f } }
+    private fun land0() { val w = world ?: return; if (clear(w, x, y)) return; for (i in 1..80) { val a = i * 2.4f; val r = i * .6f; val px = x + cos(a) * r; val py = y + sin(a) * r; if (clear(w, px, py)) { x = px; y = py; return } }; begin(w) }
     private fun stand() { sat = null; pose = 0 }
     private fun sit(s: SSpot) { sat = s; pose = 1; x = s.x; y = s.y; head = s.head; vx = 0f; vy = 0f }
     fun getIn(c: SCar) { life.mine(c); driving = true; goal = null; vx = 0f; vy = 0f; yaw = c.head; z = 0f }
@@ -237,7 +239,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     /** Where the point is set down: on the pavement of the nearest street, looking at it. */
     private fun begin(w: SWorld) { var bd = 1e9f; var bx = 0f; var by = 0f; for (pass in 0..1) { for (r in w.roads) if (r.walk || pass == 1) for (i in 0 until r.p.size / 2 - 1) { val x0 = r.p[i * 2]; val y0 = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - x0; val dy = r.p[i * 2 + 3] - y0; val l = hypot(dx, dy); if (l < .5f) continue; val t = (-(x0 * dx + y0 * dy) / l / l).coerceIn(0f, 1f); val qx = x0 + dx * t; val qy = y0 + dy * t; val s = if (dx * -qy + dy * qx > 0) 1f else -1f; val o = if (r.rank >= 2) r.w / 2 + 1.3f else .3f
-                for (e in floatArrayOf(-s, s)) { val ax = qx + dy / l * o * e; val ay = qy - dx / l * o * e; val d = hypot(ax, ay) + if (e == s) .5f else 0f; if (d < bd && w.free(ax, ay)) { bd = d; bx = ax; by = ay } } }; if (bd < 1e8f) break }
+                for (e in floatArrayOf(-s, s)) { val ax = qx + dy / l * o * e; val ay = qy - dx / l * o * e; val d = hypot(ax, ay) + if (e == s) .5f else 0f; if (d < bd && clear(w, ax, ay)) { bd = d; bx = ax; by = ay } } }; if (bd < 1e8f) break }
         at[0] = bx; at[1] = by; life.body(at, .3f); x = at[0]; y = at[1]; yaw = if (hypot(x, y) > 1.5f) Math.toDegrees(atan2(-x, -y).toDouble()).toFloat() else 0f
         // a wall right in front is not a view: the street is
         if (!w.free(x + sn(yaw) * 9, y + cs(yaw) * 9)) { val best = (0 until 12).map { it * 30f }.maxByOrNull { a -> var g = 0f; while (g < 45f && w.free(x + sn(a) * g, y + cs(a) * g)) g += 2f; g - abs(wrap(a - yaw)) * .08f } ?: yaw; yaw = best }
@@ -272,9 +274,9 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private class Mark(val m: SFamed, val x: Float, val y: Float) { var z = 0f; var g0 = Float.NaN; var g1 = 0f; var near: Buf? = null; var far: Buf? = null; @Volatile var made: Array<SMesh>? = null; var asked = false }
     private var drop = false
     private val famous = StreetMarks.near(lat0, lon0, 30_000.0).map { Mark(it, ((it.lon - lon0) * 111320.0 * kotlin.math.cos(Math.toRadians(lat0))).toFloat(), ((it.lat - lat0) * 110540.0).toFloat()) }
-    private val makers by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "street-marks").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } } }; private val markLand by lazy { SRelief(dir, lat0, lon0) }
+    private val makers by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "street-marks").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } } }; private val markLand by lazy { SRelief.of(dir, lat0, lon0) }
     private fun marks(p: Prog, l: SLight?) { var given = false; for (q in famous) { val d = hypot(q.x - x, q.y - y); if (d > q.m.sight + q.m.reach) { if (d > q.m.sight * 1.4f + q.m.reach && q.near != null) { drop(q.near); drop(q.far); q.near = null; q.far = null; q.asked = false }; continue }
-            if (!q.asked) { q.asked = true; makers.execute { runCatching { val m = q.m; val h = markLand; var t = h.at(q.x, q.y); if (!m.afloat) for (g in m.gone) for (a in -1..1) for (b in -1..1) { val e = g[0] + a * g[2] * .8f; val f = g[1] + b * g[3] * .8f; t = max(t, h.at(q.x + m.ex(e, f), q.y + m.ey(e, f))) }; if (m.span != null) { t = 0f; q.g1 = h.at(q.x + m.ex(0f, m.span.long), q.y + m.ey(0f, m.span.long)); q.g0 = h.at(q.x + m.ex(0f, -m.span.long), q.y + m.ey(0f, -m.span.long)) }; q.z = t; val up = { a: Float, b: Float -> h.at(q.x + a, q.y + b) - t }; q.made = arrayOf(m.mesh(true, up), m.mesh(false, up)) } } }
+            if (!q.asked) { q.asked = true; makers.execute { runCatching { val m = q.m; val h = markLand; val t = m.stands { a, b -> h.at(q.x + a, q.y + b) }; if (m.span != null) { q.g1 = h.at(q.x + m.ex(0f, m.span.long), q.y + m.ey(0f, m.span.long)); q.g0 = h.at(q.x + m.ex(0f, -m.span.long), q.y + m.ey(0f, -m.span.long)) }; q.z = t; val up = { a: Float, b: Float -> h.at(q.x + a, q.y + b) - t }; q.made = arrayOf(m.mesh(true, up), m.mesh(false, up)) } } }
             val w = q.made; if (w != null && !given) { given = true; q.near = buf(w[0]); q.far = buf(w[1]); q.made = null }; if (q.near == null || l == null && d > 140f + q.m.reach) continue; if (l != null && !inView(q.x, q.y, q.z + 60f, q.m.reach + 130f)) continue
             put(p, q.x, q.y, q.m.head, q.z); draw(if (d < (if (q.m.sight < 3000f) 130f else 260f) + q.m.reach) q.near else q.far); if (l != null && q.m.span != null && d < 3200f + q.m.reach) { decked = true; stream(p, q); decked = false; put(p, 0f, 0f, 0f) } } }
     // ---- trams, trains and ferries on their lines: each kind's body is made off the drawing thread the first time one is near
@@ -337,9 +339,9 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun lifted(x: Float, y: Float) = aloft?.let { rise(it, x, y) } ?: max(deckHigh, paved(x, y))
     /** How far over the land a great mosque's paving is here (it stands level on the highest of the ground, so a slope falls away under it); eased up over three metres of steps round it. */
     private fun paved(x: Float, y: Float): Float {
-        for (q in famous) { val f = q.m.floor ?: continue; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > q.m.reach * 2f) continue
-            val out = max(0f, max(abs(q.m.ix(dx, dy) - f[0]) - f[2], abs(q.m.iy(dx, dy) - f[1]) - f[3])); if (out < 3f) return max(0f, q.z + f[4] - land.at(x, y)) * (1f - out / 3f) }
-        return 0f
+        var up = 0f; for (q in famous) { val l = q.m.floors; if (l.isEmpty()) continue; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) > q.m.reach * 2f) continue; val lx = q.m.ix(dx, dy); val ly = q.m.iy(dx, dy)
+            for (f in l) { val out = max(0f, max(abs(lx - f[0]) - f[2], abs(ly - f[1]) - f[3])); if (out < 3f) up = max(up, max(0f, q.z + f[4] - land.at(x, y)) * (1f - out / 3f)) } }
+        return up
     }
     /** How far over the land a vehicle goes: on a bridge if it runs along one. */
     private fun riseOf(c: SCar): Float { if (c === life.drive) return lifted(c.x, c.y); if (c === life.ride?.car) return aloft?.let { rise(it, c.x, c.y) } ?: c.level; if (famous.isEmpty()) return c.level; val q = deckAt(c.x, c.y) ?: return c.level; return if (q.m.over(c.x - q.x, c.y - q.y, sn(c.head), cs(c.head))) rise(q, c.x, c.y) else c.level }

@@ -33,15 +33,21 @@ internal class SFamed(val name: String, val lat: Double, val lon: Double, val he
     fun over(dx: Float, dy: Float, ux: Float, uy: Float): Boolean { val q = span ?: return false; return abs(ix(dx, dy)) < q.half + 5f && abs(iy(dx, dy)) < q.long && abs(ux * s + uy * c) > .93f * hypot(ux, uy) }
     /** Whether a point [dx], [dy] from its middle (east, north) lies in what it stands on. */
     fun covers(dx: Float, dy: Float): Boolean { if (hypot(dx, dy) > reach) return false; val x = dx * c - dy * s; val y = dx * s + dy * c; return gone.any { abs(x - it[0]) < it[2] && abs(y - it[1]) < it[3] } }
-    /** The paving it stands on, walked on like the ground: middle, half sides and height in its own frame; known once its mesh was made. */
-    @Volatile var floor: FloatArray? = null
-    fun mesh(fine: Boolean, lift: (Float, Float) -> Float): SMesh = MarkMaker(SMesh(1 shl 15), fine) { x, y -> lift(ex(x, y), ey(x, y)) }.also { it.m.style = MarkMaker.LIT; it.make(); it.floor?.let { f -> floor = f } }.m
+    /** The pavings round it, walked on like the ground: middle, half sides and height of each in its own frame; known once its mesh was made. */
+    @Volatile var floors: List<FloatArray> = emptyList()
+    /** Whether an outline of the map ([p], in the town's frame) runs into what really stands here; [mx], [my] is its middle. */
+    fun meets(p: FloatArray, mx: Float, my: Float): Boolean { val n = p.size / 2; for (q in solid) { if (q.size != 4 || q[2] < 2f || q[3] < 2f) continue; for (i in 0 until n) { val j = (i + 1) % n; for (t in 0 until 6) { val x = p[i * 2] + (p[j * 2] - p[i * 2]) * t / 6 - mx; val y = p[i * 2 + 1] + (p[j * 2 + 1] - p[i * 2 + 1]) * t / 6 - my; if (abs(ix(x, y) - q[0]) < q[2] + 1.5f && abs(iy(x, y) - q[1]) < q[3] + 1.5f) return true } } }; return false }
+    /** Half its length and width and its middle, over all that is built. */
+    val ground: FloatArray? by lazy { val l = solid.filter { it.size == 4 }; if (afloat || span != null || l.isEmpty()) null else { val x0 = l.minOf { it[0] - it[2] }; val x1 = l.maxOf { it[0] + it[2] }; val y0 = l.minOf { it[1] - it[3] }; val y1 = l.maxOf { it[1] + it[3] }; floatArrayOf((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) / 2, (y1 - y0) / 2) } }
+    /** How high it stands, by the height [at] every place: on the highest of the ground under what is built, a bridge at the water, one that floats where its middle is. */
+    fun stands(at: (Float, Float) -> Float): Float { if (span != null) return 0f; var t = at(0f, 0f); if (!afloat) { val g = ground; for (q in if (g != null) listOf(g) else gone) for (a in -1..1) for (b in -1..1) { val e = q[0] + a * q[2] * .95f; val f = q[1] + b * q[3] * .95f; t = max(t, at(ex(e, f), ey(e, f))) } }; return t }
+    fun mesh(fine: Boolean, lift: (Float, Float) -> Float): SMesh = MarkMaker(SMesh(1 shl 15), fine) { x, y -> lift(ex(x, y), ey(x, y)) }.also { it.m.style = MarkMaker.LIT; it.make(); if (it.floors.size >= floors.size) floors = it.floors }.m
 }
 
 /** The pieces the famous buildings are put together from. */
 internal class MarkMaker(val m: SMesh, val fine: Boolean, /** How high the land is there, over the ground the mark stands on. */ val ground: (Float, Float) -> Float = { _, _ -> 0f }) {
     var base = 0f
-    var floor: FloatArray? = null
+    val floors = ArrayList<FloatArray>()
     companion object { /** The style byte of stone that is lit from below at night. */ const val LIT = 200
         const val STONE = 0xCDC6B8; const val PALE = 0xDDD7CA; const val LEAD = 0x8D99A5; const val DARK = 0x2B3038; const val GOLD = 0xE2B84A; const val WARM = 0xFFD9A0; const val MARBLE = 0xE9E5DC
         private const val TAU = (PI * 2).toFloat() }
@@ -56,7 +62,7 @@ internal class MarkMaker(val m: SMesh, val fine: Boolean, /** How high the land 
             if (lid) { m.v(x, y, z1, 0f, 0f, 1f, c, 0f, 0f, k); m.v(x + cos(a) * r1, y + sin(a) * r1, z1, 0f, 0f, 1f, c, r1, 0f, k); m.v(x + cos(b) * r1, y + sin(b) * r1, z1, 0f, 0f, 1f, c, r1, r1, k) } } }
     /** A shape turned round its axis: pairs of radius and height from below upwards. */
     fun turned(x: Float, y: Float, n: Int, c: Int, k: Float, vararg p: Float) { for (i in 0 until p.size / 2 - 1) if (p[i * 2] != p[i * 2 + 2] || p[i * 2 + 1] != p[i * 2 + 3]) tube(x, y, p[i * 2], p[i * 2 + 2], p[i * 2 + 1], p[i * 2 + 3], n, c, k) }
-    fun block(x: Float, y: Float, sx: Float, sy: Float, z0: Float, z1: Float, c: Int = STONE, k: Float = K.ASHLAR) { m.box(x, y, sx, sy, z0, z1, c, k) }
+    fun block(x: Float, y: Float, sx: Float, sy: Float, z0: Float, z1: Float, c: Int = STONE, k: Float = K.ASHLAR) { m.box(x, y, sx, sy, z0, z1, c, k); if (k == K.SLAB && z0 < -1f && z1 < 2.5f) floors += floatArrayOf(x, y, sx / 2, sy / 2, z1) }
     /** A block with a moulding under its top edge. */
     fun hall(x: Float, y: Float, sx: Float, sy: Float, z0: Float, z1: Float, c: Int = STONE, k: Float = K.ASHLAR, trim: Int = PALE) { block(x, y, sx, sy, z0, z1 - .5f, c, k); block(x, y, sx + .5f, sy + .5f, z1 - .5f, z1 - .2f, trim, K.MARBLE); block(x, y, sx + .9f, sy + .9f, z1 - .2f, z1, trim, K.MARBLE) }
     /** A lead dome with its ribs, a gilt finial on top. */
@@ -107,7 +113,6 @@ internal class MarkMaker(val m: SMesh, val fine: Boolean, /** How high the land 
      */
     fun mosque(hx: Float, hy: Float, r: Float, z: Float, halves: Int, court: Float, w1: Float, c: Int = STONE, rowsN: Int = 3, courtX: Float = hx) { val w2 = w1 + (z - w1) * .42f; val s = r * 1.13f
         block(0f, -court / 2, max(hx, courtX) * 2 + 5f, hy * 2 + court + 5f, -9f, .16f, 0xC9C3B6, K.SLAB)
-        floor = floatArrayOf(0f, -court / 2, max(hx, courtX) + 2.5f, hy + court / 2 + 2.5f, .16f)
         hall(0f, 0f, hx * 2, hy * 2, 0f, w1, c); for (q in 0 until rowsN) { val zz = 1.6f + q * (w1 - 2.2f) / rowsN; rows(0f, 0f, hx * 2, hy * 2, (hx * 2 / 4.6f).toInt(), (hy * 2 / 4.6f).toInt(), if (q == 0) 1.5f else 1.35f, (w1 - 3f) / rowsN - .7f, zz) }
         // buttresses between the windows
         for (i in -2..2) for (e in floatArrayOf(-1f, 1f)) { block(e * (hx + .5f), i * hy * .42f, 1.4f, 1.8f, 0f, w1 - 1.5f, c); if (e > 0) block(i * hx * .42f, hy + .5f, 1.8f, 1.4f, 0f, w1 - 1.5f, c) }
