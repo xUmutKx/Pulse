@@ -221,7 +221,9 @@ object WeatherApi {
                 d.copy(code = code, rain = maxOf(d.rain.coerceAtMost(100).let { if (heavy == null) minOf(it, hrs.maxOf { h -> h.rain } + 10) else it }, hrs.maxOf { it.rain }))
             }
         }
-        return f.copy(days = days)
+        // today's high and low take in the temperature that stands above them
+        val today = f.time.take(10)
+        return f.copy(days = days.map { if (it.date == today) it.copy(max = maxOf(it.max, f.temp), min = minOf(it.min, f.temp)) else it })
     }
 
     // ---- Several forecasts for the next 24 hours -------------------------------------------------------------------------------------------------
@@ -250,8 +252,20 @@ object WeatherApi {
         class Slot { val temps = ArrayList<Double>(); val codes = ArrayList<Int>(); val rain = ArrayList<Int>() }
         val slots = java.util.TreeMap<String, Slot>()
         var sources = 0
+        // what every voice says about now and about each day's high and low: one that is far off is outvoted here too
+        val nows = ArrayList<Double>(); val highs = java.util.TreeMap<String, ArrayList<Double>>(); val lows = java.util.TreeMap<String, ArrayList<Double>>()
+        fun day(d: String, max: Double, min: Double) { if (!max.isNaN() && !min.isNaN()) { highs.getOrPut(d) { ArrayList() } += max; lows.getOrPut(d) { ArrayList() } += min } }
         runCatching {
-            val j = JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&hourly=temperature_2m,weather_code,precipitation_probability&models=best_match,ecmwf_ifs025,gfs_seamless,icon_seamless&forecast_hours=30&timezone=auto".format(java.util.Locale.US, lat, lon))).getJSONObject("hourly")
+            val all = JSONObject(get("https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f&current=temperature_2m&hourly=temperature_2m,weather_code,precipitation_probability&daily=temperature_2m_max,temperature_2m_min&models=best_match,ecmwf_ifs025,gfs_seamless,icon_seamless&forecast_hours=30&forecast_days=6&timezone=auto".format(java.util.Locale.US, lat, lon)))
+            all.optJSONObject("current")?.let { c -> c.keys().asSequence().filter { it.startsWith("temperature_2m") && !c.isNull(it) }.forEach { nows += c.getDouble(it) } }
+            all.optJSONObject("daily")?.let { d ->
+                val t = d.getJSONArray("time")
+                d.keys().asSequence().filter { it.startsWith("temperature_2m_max") }.toList().forEach { k ->
+                    val hi = d.getJSONArray(k); val lo = d.optJSONArray(k.replace("_max", "_min")) ?: return@forEach
+                    for (i in 0 until t.length()) day(t.getString(i), hi.optDouble(i, Double.NaN), lo.optDouble(i, Double.NaN))
+                }
+            }
+            val j = all.getJSONObject("hourly")
             val times = j.getJSONArray("time")
             val keys = j.keys().asSequence().toList()
             val tk = keys.filter { it.startsWith("temperature_2m") }
@@ -264,8 +278,15 @@ object WeatherApi {
             }
         }
         // the other services, each read in the Open-Meteo shape; one that fails or has nothing is left out and the rest still count
-        fun addHourly(raw: String): Boolean {
-            val h = JSONObject(raw).optJSONObject("hourly") ?: return false
+        fun addHourly(raw: String, wholeToday: Boolean = false): Boolean {
+            val whole = JSONObject(raw)
+            whole.optJSONObject("current")?.optDouble("temperature_2m", Double.NaN)?.takeIf { !it.isNaN() }?.let { nows += it }
+            whole.optJSONObject("daily")?.let { d ->
+                // a service whose list starts at this hour knows only the rest of today, so its "today" is not counted
+                val t = d.optJSONArray("time"); val hi = d.optJSONArray("temperature_2m_max"); val lo = d.optJSONArray("temperature_2m_min")
+                if (t != null && hi != null && lo != null) for (i in (if (wholeToday) 0 else 1) until minOf(t.length(), 4)) day(t.getString(i), hi.optDouble(i, Double.NaN), lo.optDouble(i, Double.NaN))
+            }
+            val h = whole.optJSONObject("hourly") ?: return false
             val times = h.optJSONArray("time") ?: return false
             val temps = h.optJSONArray("temperature_2m"); val codes = h.optJSONArray("weather_code"); val rains = h.optJSONArray("precipitation_probability")
             var got = false
@@ -277,7 +298,7 @@ object WeatherApi {
             }
             return got
         }
-        runCatching { if (addHourly(WeatherProviders.wttr(lat, lon))) sources++ }
+        runCatching { if (addHourly(WeatherProviders.wttr(lat, lon), wholeToday = true)) sources++ }
         // Bright Sky (DWD) needs no key; the services with a key join when the key is set
         runCatching { if (addHourly(WeatherProviders.brightsky(lat, lon))) sources++ }
         appCtx?.let { WeatherStore.owmKey(it) }?.takeIf { it.isNotBlank() }?.let { key -> runCatching { if (addHourly(WeatherProviders.owm(lat, lon, key))) sources++ } }
@@ -294,12 +315,12 @@ object WeatherApi {
             }
             if (got) sources++
         }
+        mgm?.optJSONArray("days")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { day(it.getString("d"), it.optDouble("max", Double.NaN), it.optDouble("min", Double.NaN)) } }
         if (sources < 2) return null
         val out = JSONArray()
         for ((t, sl) in slots) {
             if (sl.temps.isEmpty()) continue
-            val sorted = sl.temps.sorted()
-            val temp = if (sorted.size >= 4) sorted.drop(1).dropLast(1).average() else if (sorted.size % 2 == 1) sorted[sorted.size / 2] else (sorted[sorted.size / 2 - 1] + sorted[sorted.size / 2]) / 2
+            val temp = middle(sl.temps)
             // the sky: the group most sources agree on; on a tie the heavier group wins
             val groups = sl.codes.groupBy { skyRank(it) }
             val top = groups.maxWithOrNull(compareBy<Map.Entry<Int, List<Int>>> { it.value.size }.thenBy { it.key })
@@ -312,7 +333,20 @@ object WeatherApi {
             }
             out.put(JSONObject().put("t", t).put("temp", temp).put("code", code).put("rain", rain).put("n", sl.temps.size))
         }
-        return if (out.length() > 0) JSONObject().put("hours", out).put("sources", sources) else null
+        if (out.length() == 0) return null
+        val res = JSONObject().put("hours", out).put("sources", sources)
+        // now: the station's own measurement when there is one, else the middle of what the services say
+        val station = mgm?.optJSONObject("cur")?.optDouble("temp", Double.NaN)?.takeIf { !it.isNaN() }
+        (station ?: nows.takeIf { it.size >= 2 }?.let { middle(it) })?.let { res.put("now", it) }
+        val ds = JSONArray()
+        for ((d, hi) in highs) if (hi.size >= 2) ds.put(JSONObject().put("d", d).put("max", middle(hi)).put("min", middle(lows.getValue(d))))
+        return res.put("days", ds)
+    }
+
+    /** The median; with four or more voices the average without the highest and the lowest. */
+    private fun middle(v: List<Double>): Double {
+        val s = v.sorted()
+        return if (s.size >= 4) s.drop(1).dropLast(1).average() else if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2
     }
 
     /** The groups of the sky, mildest to worst: clear, cloud, fog, rain, snow, storm. */
@@ -324,15 +358,19 @@ object WeatherApi {
         val hm = HashMap<String, JSONObject>()
         o.getJSONArray("hours").let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { hm[it.getString("t")] = it } }
         // the first hours lean on the reading of now, so the hour list never jumps away from the temperature shown above it
+        val now = o.optDouble("now", f.temp)
+        val dm = HashMap<String, JSONObject>()
+        o.optJSONArray("days")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { dm[it.getString("d")] = it } }
+        val days = f.days.map { d -> dm[d.date]?.let { d.copy(max = it.getDouble("max"), min = it.getDouble("min")) } ?: d }
         fun over(i: Int, h: Hour): Hour {
             val e = hm[h.time.take(16)] ?: return h
             if (e.optInt("n", 1) < 2) return h
             val w = (i / 3f).coerceIn(0f, 1f)
             val t = e.optDouble("temp", h.temp)
-            val temp = if (i < 3) f.temp * (1 - w) + t * w else t
+            val temp = if (i < 3) now * (1 - w) + t * w else t
             return h.copy(temp = temp, code = e.optInt("code", -1).takeIf { it >= 0 } ?: h.code, rain = e.optInt("rain", -1).takeIf { it >= 0 } ?: h.rain)
         }
-        return f.copy(hours = f.hours.mapIndexed(::over), hours48 = f.hours48.mapIndexed(::over), sources = o.optInt("sources", 1))
+        return f.copy(temp = now, feels = f.feels + (now - f.temp), days = days, hours = f.hours.mapIndexed(::over), hours48 = f.hours48.mapIndexed(::over), sources = o.optInt("sources", 1))
     }
 
     // ---- MGM (Turkish State Meteorological Service) ---------------------------------------------------------------------------------------------
@@ -360,12 +398,13 @@ object WeatherApi {
     /** Station values near the place as a small JSON object (cur, hours), or null when the place has no MGM station or the service does not answer. */
     fun mgmOverlay(lat: Double, lon: Double): JSONObject? {
         if (lat !in 35.5..42.5 || lon !in 25.5..45.0) return null
-        val near = JSONArray(mgmGet("https://servis.mgm.gov.tr/web/merkezler/yakin?lat=%.4f&lon=%.4f".format(java.util.Locale.US, lat, lon))).optJSONObject(0) ?: return null
+        val near = JSONObject(mgmGet("https://servis.mgm.gov.tr/web/merkezler/lokasyon?enlem=%.4f&boylam=%.4f".format(java.util.Locale.US, lat, lon)))
         val out = JSONObject()
-        val obsNo = near.optString("merkezId").ifBlank { near.optString("sondurumIstNo") }
+        val obsNo = near.optString("merkezId")
         if (obsNo.isNotBlank()) runCatching {
             val o = JSONArray(mgmGet("https://servis.mgm.gov.tr/web/sondurumlar?merkezid=$obsNo")).optJSONObject(0)
-            if (o != null) {
+            // a station that has not reported for three hours does not speak for now
+            if (o != null && runCatching { System.currentTimeMillis() - java.time.Instant.parse(o.getString("veriZamani")).toEpochMilli() < 3 * 3_600_000L }.getOrDefault(false)) {
                 fun v(k: String): Double? = o.optDouble(k, -9999.0).takeIf { it > -9000.0 }
                 val cur = JSONObject()
                 v("sicaklik")?.let { cur.put("temp", it) }; v("hissedilenSicaklik")?.let { cur.put("feels", it) }; v("nem")?.let { cur.put("hum", it) }
@@ -376,16 +415,35 @@ object WeatherApi {
                 if (cur.length() > 0) out.put("cur", cur)
             }
         }
+        val dayNo = near.optString("gunlukTahminIstNo")
+        if (dayNo.isNotBlank() && dayNo != "null") runCatching {
+            val o = JSONArray(mgmGet("https://servis.mgm.gov.tr/web/tahminler/gunluk?istno=$dayNo")).getJSONObject(0)
+            val ds = JSONArray()
+            for (i in 0..5) {
+                val t = o.optString("tarihGun$i"); val hi = o.optDouble("enYuksekGun$i", -9999.0); val lo = o.optDouble("enDusukGun$i", -9999.0)
+                if (t.length >= 10 && hi > -90 && lo > -90) ds.put(JSONObject().put("d", t.take(10)).put("max", hi).put("min", lo))
+            }
+            out.put("days", ds)
+        }
         val hourNo = near.optString("saatlikTahminIstNo")
-        if (hourNo.isNotBlank()) runCatching {
+        if (hourNo.isNotBlank() && hourNo != "null") runCatching {
             val arr = JSONArray(mgmGet("https://servis.mgm.gov.tr/web/tahminler/saatlik?istno=$hourNo")).optJSONObject(0)?.optJSONArray("tahmin")
             if (arr != null) {
                 val hs = JSONArray()
+                var lastT: java.time.LocalDateTime? = null; var lastTemp = Double.NaN
                 for (i in 0 until arr.length()) {
                     val e = arr.getJSONObject(i)
                     val t = java.time.Instant.parse(e.getString("tarih")).atZone(java.time.ZoneId.systemDefault()).toLocalDateTime().withMinute(0).withSecond(0).withNano(0)
                     val o = JSONObject().put("t", t.toString().take(16)).put("code", mgmCode(e.optString("hadise")))
-                    e.optDouble("sicaklik", Double.NaN).takeIf { !it.isNaN() && it > -90 }?.let { o.put("temp", it) }
+                    val temp = e.optDouble("sicaklik", Double.NaN).takeIf { !it.isNaN() && it > -90 }
+                    temp?.let { o.put("temp", it) }
+                    // MGM gives every third hour: the two between are filled in, so the row does not jump between two sources
+                    val before = lastT
+                    if (before != null && temp != null && !lastTemp.isNaN()) {
+                        val gap = java.time.Duration.between(before, t).toHours().toInt()
+                        for (k in 1 until gap.coerceAtMost(6)) hs.put(JSONObject().put("t", before.plusHours(k.toLong()).toString().take(16)).put("code", -1).put("temp", lastTemp + (temp - lastTemp) * k / gap))
+                    }
+                    lastT = t; lastTemp = temp ?: Double.NaN
                     hs.put(o)
                 }
                 out.put("hours", hs)
@@ -400,7 +458,10 @@ object WeatherApi {
         val hm = HashMap<String, JSONObject>()
         m.optJSONArray("hours")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { hm[it.getString("t")] = it } }
         fun over(h: Hour): Hour { val e = hm[h.time.take(16)] ?: return h; return h.copy(temp = if (e.has("temp") && !e.isNull("temp")) e.optDouble("temp", h.temp) else h.temp, code = e.optInt("code", -1).takeIf { it >= 0 } ?: h.code) }
+        val dm = HashMap<String, JSONObject>()
+        m.optJSONArray("days")?.let { a -> for (i in 0 until a.length()) a.getJSONObject(i).let { dm[it.getString("d")] = it } }
         return f.copy(
+            days = f.days.map { d -> dm[d.date]?.let { d.copy(max = it.optDouble("max", d.max), min = it.optDouble("min", d.min)) } ?: d },
             temp = c?.optDouble("temp", f.temp) ?: f.temp, feels = c?.optDouble("feels", f.feels) ?: f.feels, code = c?.optInt("code", f.code) ?: f.code,
             wind = c?.optDouble("wind", f.wind) ?: f.wind, windDir = c?.optInt("dir", f.windDir) ?: f.windDir, humidity = c?.optInt("hum", f.humidity) ?: f.humidity,
             pressure = c?.optDouble("press", f.pressure) ?: f.pressure, visKm = c?.optDouble("vis", f.visKm) ?: f.visKm,

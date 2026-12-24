@@ -536,7 +536,15 @@ private fun PlacesPage(order: List<Place>, current: Place?, fg: Color, sub: Colo
                     value = withContext(Dispatchers.IO) {
                         runCatching {
                             val s = if (p.device) (if (hasLoc) deviceLocation(ctx)?.let { Place(p.name, it.latitude, it.longitude, true) } else null) else p
-                            s?.let { WeatherApi.parse(p.name, WeatherApi.forecast(it.lat, it.lon), System.currentTimeMillis()) }
+                            s?.let {
+                                // the saved copy of the last hour, else a fetch with the same extras the page of the place reads
+                                WeatherStore.cachedFor(ctx, it.lat, it.lon)?.takeIf { c -> System.currentTimeMillis() - c.second < 3_600_000L }?.first ?: run {
+                                    val raw = WeatherApi.forecast(it.lat, it.lon); val aqi = WeatherApi.airQuality(it.lat, it.lon)
+                                    val extras = WeatherApi.extras(it.lat, it.lon, WeatherStore.source(ctx) == "mgm", WeatherStore.combine(ctx))
+                                    WeatherStore.saveFor(ctx, it.lat, it.lon, p.name, raw, aqi, extras)
+                                    WeatherApi.parse(p.name, raw, System.currentTimeMillis(), aqi, extras)
+                                }
+                            }
                         }.getOrNull()
                     }
                 }

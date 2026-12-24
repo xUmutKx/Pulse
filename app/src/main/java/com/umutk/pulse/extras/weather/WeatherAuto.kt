@@ -27,7 +27,7 @@ class WeatherRefreshWorker(private val app: Context, params: WorkerParameters) :
             WeatherStore.saveCache(app, place.name, raw, aqi, extras)
             WeatherStore.saveFor(app, place.lat, place.lon, place.name, raw, aqi, extras)
             // every saved city is read again with the same pass
-            WeatherStore.cities(app).forEach { c0 -> if (!(c0.lat == place.lat && c0.lon == place.lon)) runCatching { WeatherStore.saveFor(app, c0.lat, c0.lon, c0.name, WeatherApi.forecast(c0.lat, c0.lon), WeatherApi.airQuality(c0.lat, c0.lon), null) } }
+            WeatherStore.cities(app).forEach { c0 -> if (!(c0.lat == place.lat && c0.lon == place.lon)) runCatching { WeatherStore.saveFor(app, c0.lat, c0.lon, c0.name, WeatherApi.forecast(c0.lat, c0.lon), WeatherApi.airQuality(c0.lat, c0.lon), WeatherApi.extras(c0.lat, c0.lon, WeatherStore.source(app) == "mgm", WeatherStore.combine(app))) } }
             WeatherWidgets.refreshAll(app)
             WeatherReport.maybePost(app)
         }
