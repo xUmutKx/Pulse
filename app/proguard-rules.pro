@@ -155,5 +155,3 @@
 -dontwarn javax.annotation.**
 -keep class com.yubico.yubikit.fido.** { *; }
 
-# Duck Detector (Root manager): the engine is found by name (duck/DuckEngine.kt)
--keep class com.umutk.pulse.duck.DuckEngineImpl { <init>(); }

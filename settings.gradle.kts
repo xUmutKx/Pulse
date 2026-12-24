@@ -3,8 +3,8 @@ pluginManagement {
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-    // jitpack: NewPipeExtractor (YTXTube); duck-sdk: Duck Detector's SDK, made by the build workflow (absent in other builds)
-    repositories { google(); mavenCentral(); maven { url = uri("https://jitpack.io") }; maven { url = uri("duck-sdk/repository") } }
+    // jitpack: NewPipeExtractor (YTXTube)
+    repositories { google(); mavenCentral(); maven { url = uri("https://jitpack.io") } }
 }
 rootProject.name = "Pulse"
 include(":app")

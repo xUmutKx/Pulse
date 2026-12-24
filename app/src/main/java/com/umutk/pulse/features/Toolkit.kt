@@ -422,8 +422,6 @@ fun ToolkitPage() {
                 }
             }
         }
-        // Pulse's own tiles of the quick panel (none of them needs root)
-        if (android.os.Build.VERSION.SDK_INT >= 33 && q.isBlank()) QuickPanelTiles()
         // in its own window as an extra app: the look and the home-screen icon
         com.umutk.pulse.ExtraLookRow()
         Spacer(Modifier.height(12.dp))
@@ -1502,39 +1500,4 @@ private fun torchCallback(cm: CameraManager, id: String, max: Int, onState: (Boo
     }
     override fun onTorchModeUnavailable(cameraId: String) { if (cameraId == id) onBusy() }
     override fun onTorchStrengthLevelChanged(cameraId: String, newStrengthLevel: Int) { if (cameraId == id) onLevel(newStrengthLevel) }
-}
-
-/** Every quick-panel tile Pulse has, in a section that opens; a tap on one asks the phone to add it to the quick panel. */
-@androidx.annotation.RequiresApi(33)
-@Composable
-private fun QuickPanelTiles() {
-    val ctx = LocalContext.current
-    var open by rememberSaveable { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        PIcon("quick", T.text, 22.dp)
-        Text(tr("Quick panel", "Hızlı panel"), color = T.text, fontSize = 16.sp, modifier = Modifier.padding(start = 12.dp).weight(1f))
-        PIcon(if (open) "up" else "down", T.sub, 16.dp)
-    }
-    if (!open) return
-    val tiles = remember {
-        runCatching {
-            @Suppress("DEPRECATION")
-            ctx.packageManager.getPackageInfo(ctx.packageName, android.content.pm.PackageManager.GET_SERVICES).services.orEmpty()
-                .filter { it.permission == "android.permission.BIND_QUICK_SETTINGS_TILE" }
-                .map { it to it.loadLabel(ctx.packageManager).toString() }.sortedBy { it.second.lowercase() }
-        }.getOrDefault(emptyList())
-    }
-    tiles.forEach { (info, label) ->
-        val pic = remember(info.name) { runCatching { info.loadIcon(ctx.packageManager).toBitmap(72, 72).asImageBitmap() }.getOrNull() }
-        Row(Modifier.fillMaxWidth().clickable {
-            runCatching {
-                ctx.getSystemService(android.app.StatusBarManager::class.java).requestAddTileService(android.content.ComponentName(ctx.packageName, info.name), label,
-                    android.graphics.drawable.Icon.createWithResource(ctx, info.icon.takeIf { it != 0 } ?: ctx.applicationInfo.icon), ctx.mainExecutor) { }
-            }
-        }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape).background(T.panel), contentAlignment = Alignment.Center) { pic?.let { androidx.compose.foundation.Image(it, null, Modifier.size(20.dp), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(T.text)) } }
-            Text(label, color = T.text, fontSize = 15.sp, maxLines = 1, modifier = Modifier.padding(start = 12.dp).weight(1f))
-            PIcon("add", T.sub, 18.dp)
-        }
-    }
 }

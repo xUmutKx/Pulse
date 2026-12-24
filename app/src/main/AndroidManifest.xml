@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <!-- Pulse AI's engines are built for Android 9+, Maps (MapLibre) for 6+; Pulse checks the version before it loads them -->
-    <uses-sdk tools:overrideLibrary="androidx.heifwriter, com.arm.aichat, com.umutk.pulse.ai.stt, com.supernova.launcher, org.maplibre.android, androidx.car.app, com.google.ai.edge.litertlm, com.google.ai.edge.litert, com.google.ai.edge.litert.gpu, com.google.ai.edge.litert.gpu.api, com.google.ai.edge.litert.api, com.google.ai.edge.litert.support, com.google.ai.edge.litert.metadata, com.google.ai.edge.litert.acceleration, com.google.ai.edge.litert.npu, com.eltavine.duckdetector.sdk, com.eltavine.duckdetector.sdk.aar" />
+    <uses-sdk tools:overrideLibrary="androidx.heifwriter, com.arm.aichat, com.umutk.pulse.ai.stt, com.supernova.launcher, org.maplibre.android, androidx.car.app, com.google.ai.edge.litertlm, com.google.ai.edge.litert, com.google.ai.edge.litert.gpu, com.google.ai.edge.litert.gpu.api, com.google.ai.edge.litert.api, com.google.ai.edge.litert.support, com.google.ai.edge.litert.metadata, com.google.ai.edge.litert.acceleration, com.google.ai.edge.litert.npu" />
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
     <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />

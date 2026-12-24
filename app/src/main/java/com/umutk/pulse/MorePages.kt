@@ -144,21 +144,6 @@ fun DashboardPage(onOpen: (String) -> Unit = {}) {
                 }
             }
         }
-        // the Root manager stands under Security: root and Shizuku, then the Duck Detector scan in full, on the page itself
-        if (BuildConfig.ROOT_ALLOWED) {
-            var rootOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-            PCard(Modifier.fillMaxWidth().clickable { rootOpen = !rootOpen }) {
-                androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
-                    PIcon("shieldOk", T.accent, 20.dp)
-                    Column(Modifier.weight(1f).padding(start = 8.dp)) {
-                        Text(tr("Root manager", "Root yöneticisi"), color = T.text, fontSize = 15.sp)
-                        Text("Duck Detector", color = T.sub, fontSize = 12.sp)
-                    }
-                    PIcon(if (rootOpen) "up" else "down", T.sub, 20.dp)
-                }
-            }
-            if (rootOpen) com.umutk.pulse.features.RootManagerTool()
-        }
         PCard {
             Text("Processor history (60 s)", color = T.sub, fontSize = 12.sp)
             Graph(listOf(h["cpu"].orEmpty()), listOf(resColor("cpu")), 100f, height = 70.dp)

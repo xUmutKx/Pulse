@@ -44,8 +44,6 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onCreate() {
         super.onCreate()
-        // the helper processes of the Duck Detector scan (Root manager) run this class too: nothing of Pulse starts in them
-        if (com.umutk.pulse.duck.isDuckProcess(runCatching { procName() }.getOrDefault(packageName))) return
         // the delete locks of Files are checked by every delete in Pulse, in both processes
         runCatching { com.umutk.pulse.features.FilesKeep.init(this) }
         Compat.app = this
@@ -158,6 +156,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
             runCatching { Updates.schedule(this) }
         }
         // the APKs of Pulse's own updates that stayed in Download/Pulse/Updates and are not newer than this version are deleted (an old one was left there); nothing is downloaded by itself
+        // apps hidden by the old Root manager are shown again (the page is gone)
+        if (procName() == packageName) com.umutk.pulse.features.StartupQueue.later("smart-hide-undo") { com.umutk.pulse.features.SmartHide.undo(this) }
         if (procName() == packageName) com.umutk.pulse.features.StartupQueue.later("old-updates") {
             runCatching {
                 val cur = BuildConfig.VERSION_NAME.split('.').mapNotNull { it.toIntOrNull() }
