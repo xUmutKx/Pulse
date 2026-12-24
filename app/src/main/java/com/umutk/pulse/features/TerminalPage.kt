@@ -595,6 +595,9 @@ private fun ClassicTerminalPage(windows: Boolean) {
             Text("A+", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { size = (size + 1).coerceAtMost(24) }.padding(4.dp))
             Text("^C", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.interrupt() }.padding(4.dp))
             Text("clear", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.text = "" }.padding(4.dp))
+            var commands by remember { mutableStateOf(false) }
+            Text("cmd", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { commands = true }.padding(4.dp))
+            if (commands) TermCommandsDialog(onPick = { cmd = it.lineFor(TermSession.asRoot) }, onDismiss = { commands = false })
             // the Termux key rows under the output, shown or hidden
             Text(if (xkeys) "keys\u2713" else "keys", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { xkeys = !xkeys; tp.edit().putBoolean("xkeys", xkeys).apply() }.padding(4.dp))
             if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))
@@ -622,7 +625,8 @@ private fun ClassicTerminalPage(windows: Boolean) {
         }, fontSize = 13.sp, fontFamily = TermMono, maxLines = 1)
         else if (lx == null) Text(TermSession.cwd, color = Color(0xFF729FCF), fontSize = 11.sp, fontFamily = TermMono, maxLines = 1)
         // with nothing typed the favourites are on offer; typing offers the favourites, the history and the usual commands that start the same (a tap puts it in the line; hold a favourite to drop it)
-        val sugg = if (cmd.isBlank()) favs.toList() else (favs + termHistory + TERM_COMMON).distinct().filter { it.startsWith(cmd, true) && !it.equals(cmd, true) }.take(8)
+        val kept = if (cmd.trim().length < 3) emptyList() else TermCommands.all.filter { it.matches(cmd.trim()) && (!it.root || com.umutk.pulse.BuildConfig.ROOT_ALLOWED) }.map { it.lineFor(TermSession.asRoot) }.filter { it != cmd }.take(4)
+        val sugg = if (cmd.isBlank()) favs.toList() else (kept + (favs + termHistory + TERM_COMMON).filter { it.startsWith(cmd, true) && !it.equals(cmd, true) }).distinct().take(8)
         // sideways with the keyboard up there is room for the line only, not the offers too
         @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
         val tight = androidx.compose.foundation.layout.WindowInsets.isImeVisible && androidx.compose.ui.platform.LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE

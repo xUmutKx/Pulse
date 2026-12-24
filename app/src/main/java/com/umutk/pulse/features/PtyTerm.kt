@@ -273,6 +273,9 @@ fun PtyTerminalPage(windows: Boolean = false) {
         PtyTerm.open(ctx, k, look, cwd, cmd, onFail = { opening = false; fails++ }) { t -> opening = false; current = tabs.indexOf(t).coerceAtLeast(0) }
     }
     var linuxSetup by remember { mutableStateOf(false) }
+    // the kept commands: the chosen one is typed at the prompt, without Enter
+    var commands by remember { mutableStateOf(false) }
+    if (commands) TermCommandsDialog(onPick = { c -> tabs.getOrNull(current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))?.let { t -> t.session.write(c.lineFor(t.kind == PtyTerm.Kind.ROOT)) } }, onDismiss = { commands = false })
     // new tabs open in the Linux environment once it is set up, unless the Android shell was chosen
     var linuxFirst by remember { mutableStateOf(tp.getBoolean("linuxFirst", true)) }
     // with root the window opens as root (unless another shell was chosen last): no switching every time
@@ -366,6 +369,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
                                 item(tr("Clear", "Temizle"), cur != null) { cur?.session?.let { it.reset(); it.write("\u000c") } }
                                 item(if (split) tr("Close Split", "Bölmeyi Kapat") else tr("Split Terminal", "Uçbirimi Böl")) { doSplit() }
                                 item(tr("Send Ctrl+C", "Ctrl+C Gönder"), cur != null) { cur?.session?.write("\u0003") }
+                                item(tr("Commands…", "Komutlar…"), cur != null) { commands = true }
                             }
                             "view" -> {
                                 item(tr("Zoom In", "Yakınlaştır")) { setSize(sizeSp + 1) }
