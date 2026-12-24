@@ -97,7 +97,6 @@ fun RootManagerTool() {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         RootSettings()
-        SmartHideCard()
         PCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PIcon("shieldOk", T.accent, 22.dp)
@@ -124,12 +123,14 @@ fun RootManagerTool() {
         }
         // the worst findings first
         DuckScan.results.sortedBy { it.level }.forEach { item -> androidx.compose.runtime.key(item.id) { DuckCard(item) } }
+        SmartHideCard()
     }
 }
 
 @Composable
 private fun DuckCard(item: DuckItem) {
-    var open by androidx.compose.runtime.saveable.rememberSaveable(item.id) { mutableStateOf(false) }
+    // what is wrong is shown with its details at once
+    var open by androidx.compose.runtime.saveable.rememberSaveable(item.id) { mutableStateOf(item.level == DuckLevel.DANGER || item.level == DuckLevel.WARNING) }
     PCard(Modifier.clickable { open = !open }) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(item.title, color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))

@@ -1,5 +1,8 @@
 package com.umutk.pulse.features
 
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.umutk.pulse.boundedHeight
 import android.app.ActivityManager
 import android.app.AlarmManager
@@ -213,10 +216,7 @@ private val tools = listOf(
         ToolGroup(Part(tr("Dice", "Zar")) { Dice() }, Part(tr("Coin flip", "Yazı tura")) { CoinFlip() }, Part(tr("Magic 8 ball", "Sihirli 8 topu")) { EightBallTool() },
             Part(tr("Rock paper scissors", "Taş kâğıt makas")) { RpsTool() }, Part(tr("Spin the bottle", "Şişe çevirme")) { SpinBottle() }, Part(tr("Wheel of names", "İsim çarkı")) { WheelTool() })
     },
-) + (if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED) listOf(
-    // root and Shizuku state, and the Duck Detector scan (features/RootManager.kt)
-    Tool("Root manager", "Root yöneticisi", "shieldOk", wide = true, flow = true) { RootManagerTool() },
-) else emptyList())
+)
 
 /** The photo tools: their own group in the Toolkit, in a wide window (a picture, its settings and Save to the gallery). */
 private val photoTools = listOf(
@@ -292,7 +292,7 @@ private fun FloatingKeyboardTool() {
 
 /** A Toolkit tile: it sinks a little while it is pressed and springs back on release, then opens its tool. */
 @Composable
-private fun ToolTile(modifier: Modifier, icon: String, label: String, onLong: () -> Unit = {}, onClick: () -> Unit) {
+private fun ToolTile(modifier: Modifier, icon: String, label: String, onClick: () -> Unit) {
     val press = remember { androidx.compose.animation.core.Animatable(1f) }
     val scope = rememberCoroutineScope()
     PCard(modifier.clip(RoundedCornerShape(T.radius))
@@ -305,7 +305,6 @@ private fun ToolTile(modifier: Modifier, icon: String, label: String, onLong: ()
                     scope.launch { press.animateTo(1f, androidx.compose.animation.core.spring(dampingRatio = .45f, stiffness = 500f)) }
                 },
                 onTap = { onClick() },
-                onLongPress = { onLong() },
             )
         }) {
         PIcon(icon, Look.accent, 28.dp, Modifier.align(Alignment.CenterHorizontally))
@@ -341,38 +340,84 @@ fun ToolkitPage() {
             dismissButton = if (ToolkitAction.label.isNotEmpty()) ({ androidx.compose.material3.TextButton({ ToolkitAction.run?.invoke() }) { Text(ToolkitAction.label) } }) else null,
         )
     }
-    Column(Modifier.fillMaxSize().boundedHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val scroll = rememberScrollState()
+    Column(Modifier.fillMaxSize().boundedHeight().verticalScroll(scroll).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PHead(tr("Toolkit", "Araç kutusu"), guide = "toolkit")
         // a search over the tools' names (English and Turkish)
         var q by rememberSaveable { mutableStateOf("") }
         com.umutk.pulse.PField(q, { q = it }, tr("Search tools", "Araçlarda ara"), Modifier.fillMaxWidth())
         val kp = remember { ctx0.getSharedPreferences("toolkit", Context.MODE_PRIVATE) }
         var hidden by remember { mutableStateOf(kp.getStringSet("hidden", emptySet())!!.toSet()) }
-        var showHidden by rememberSaveable { mutableStateOf(false) }
-        var ask by remember { mutableStateOf<Tool?>(null) }
-        ask?.let { t ->
-            val isHidden = t.label in hidden
-            com.umutk.pulse.WinAlert(onDismissRequest = { ask = null }, title = { Text(tr(t.label, t.trLabel)) },
-                confirmButton = { androidx.compose.material3.TextButton({
-                    hidden = if (isHidden) hidden - t.label else hidden + t.label
-                    kp.edit().putStringSet("hidden", hidden).apply(); ask = null
-                }) { Text(if (isHidden) tr("Show", "Göster") else tr("Hide", "Gizle")) } },
-                dismissButton = { androidx.compose.material3.TextButton({ ask = null }) { Text(tr("Cancel", "İptal")) } })
+        // arranging: holding a tile opens it, the same hold drags the tile to its new place; the eye on a tile hides or shows it
+        var arrange by rememberSaveable { mutableStateOf(false) }
+        var order by remember { mutableStateOf(kp.getString("order", "")!!.split("\n").filter { it.isNotEmpty() }) }
+        var dragged by remember { mutableStateOf<String?>(null) }
+        var at by remember { mutableStateOf(Offset.Zero) }
+        var grid by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+        val cells = remember { HashMap<String, androidx.compose.ui.geometry.Rect>() }
+        androidx.activity.compose.BackHandler(arrange) { arrange = false }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { arrange = !arrange }.padding(6.dp)) { PIcon(if (arrange) "check" else "edit", if (arrange) Look.accent else T.sub, 20.dp) }
         }
-        if (hidden.isNotEmpty()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Box(Modifier.clip(RoundedCornerShape(8.dp)).clickable { showHidden = !showHidden }.padding(6.dp)) { PIcon(if (showHidden) "eye" else "eyeOff", if (showHidden) Look.accent else T.sub, 20.dp) }
+        val shown = allTools.withIndex().filter { (_, t) -> (q.isNotBlank() || !t.inGroup) && (arrange || q.isNotBlank() || t.label !in hidden) && (q.isBlank() || t.label.contains(q.trim(), true) || t.trLabel.contains(q.trim(), true) || t.icon.contains(q.trim(), true)) }
+        // one grid for every tool, in the order the person left it (a new tool goes to the end)
+        val sorted = if (order.isEmpty()) shown else shown.sortedBy { (_, t) -> order.indexOf(t.label).let { if (it < 0) Int.MAX_VALUE else it } }
+        /** Puts the held tile where the finger is. */
+        fun carry() {
+            val from = dragged ?: return
+            val over = cells.entries.firstOrNull { it.key != from && it.value.contains(at) }?.key ?: return
+            val all = (order + allTools.map { it.label }).distinct().filter { l -> allTools.any { it.label == l } }.toMutableList()
+            val to = all.indexOf(over)
+            if (to < 0 || !all.remove(from)) return
+            all.add(to.coerceAtMost(all.size), from)
+            cells.clear()
+            order = all
         }
-        val shown = allTools.withIndex().filter { (_, t) -> (q.isNotBlank() || !t.inGroup) && (showHidden || q.isNotBlank() || t.label !in hidden) && (q.isBlank() || t.label.contains(q.trim(), true) || t.trLabel.contains(q.trim(), true) || t.icon.contains(q.trim(), true)) }
-        // one grid for every tool (the photo tools follow the others in the same rows of three, no short row of one before them)
-        shown.chunked(3).forEachIndexed { _, row ->
-            // a short last row is centred: the empty room is split evenly on both sides, no gap is left on one side
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val side = (3 - row.size) / 2f
-                if (row.size < 3) Spacer(Modifier.weight(side))
-                row.forEach { (i, t) ->
-                    ToolTile(Modifier.weight(1f).graphicsLayer { alpha = if (t.label in hidden) .45f else 1f }, t.icon, tr(t.label, t.trLabel), onLong = { ask = t }) { if (t.action != null) t.action.invoke(ctx0) else open = i }
+        // near the top or the bottom of the screen the page runs under the finger
+        val edge = with(androidx.compose.ui.platform.LocalDensity.current) { 96.dp.toPx() }
+        val tall = androidx.compose.ui.platform.LocalView.current.height
+        LaunchedEffect(dragged != null) {
+            while (dragged != null) {
+                val y = grid?.takeIf { it.isAttached }?.localToWindow(at)?.y
+                if (y != null) {
+                    val by = if (y < edge * 1.6f) -18f else if (y > tall - edge) 18f else 0f
+                    if (by != 0f) { val moved = scroll.scrollBy(by); at = at.copy(y = at.y + moved); carry() }
                 }
-                if (row.size < 3) Spacer(Modifier.weight(side))
+                delay(16)
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().onGloballyPositioned { grid = it }.pointerInput(q) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { o -> if (q.isBlank()) { arrange = true; dragged = cells.entries.firstOrNull { it.value.contains(o) }?.key; at = o } },
+                    onDrag = { change, _ -> if (dragged != null) { change.consume(); at = change.position; carry() } },
+                    onDragEnd = { dragged = null; kp.edit().putString("order", order.joinToString("\n")).apply() },
+                    onDragCancel = { dragged = null; kp.edit().putString("order", order.joinToString("\n")).apply() },
+                )
+            },
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            sorted.chunked(3).forEach { row ->
+                // a short last row is centred: the empty room is split evenly on both sides, no gap is left on one side
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val side = (3 - row.size) / 2f
+                    if (row.size < 3) Spacer(Modifier.weight(side))
+                    row.forEach { (i, t) ->
+                        key(t.label) {
+                            val off = t.label in hidden
+                            Box(Modifier.weight(1f).onGloballyPositioned { c -> grid?.takeIf { it.isAttached && c.isAttached }?.let { g -> cells[t.label] = g.localBoundingBoxOf(c) } }
+                                .graphicsLayer { alpha = if (dragged == t.label) .7f else if (off) .4f else 1f; scaleX = if (dragged == t.label) 1.08f else 1f; scaleY = scaleX }) {
+                                val press by rememberUpdatedState({ if (!arrange) { if (t.action != null) t.action.invoke(ctx0) else open = i } })
+                                ToolTile(Modifier.fillMaxWidth(), t.icon, tr(t.label, t.trLabel)) { press() }
+                                if (arrange) Box(Modifier.align(Alignment.TopEnd).padding(4.dp).clip(RoundedCornerShape(8.dp)).clickable {
+                                    hidden = if (off) hidden - t.label else hidden + t.label
+                                    kp.edit().putStringSet("hidden", hidden).apply()
+                                }.padding(5.dp)) { PIcon(if (off) "eyeOff" else "eye", if (off) T.sub else Look.accent, 18.dp) }
+                            }
+                        }
+                    }
+                    if (row.size < 3) Spacer(Modifier.weight(side))
+                }
             }
         }
         Spacer(Modifier.height(12.dp))
