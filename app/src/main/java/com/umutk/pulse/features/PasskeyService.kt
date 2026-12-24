@@ -119,6 +119,7 @@ class PasskeyService : CredentialProviderService() {
                 }
                 else -> Unit
             }
+            PasskeyLog.add(this, "sign-in asked by ${caller?.packageName} (${request.beginGetCredentialOptions.joinToString { it.javaClass.simpleName }}), page ${host ?: "none"}, passkeys kept ${all.count { Passkeys.isKey(it) }}, fitting ${request.beginGetCredentialOptions.filterIsInstance<BeginGetPublicKeyCredentialOption>().sumOf { Passkeys.fitting(all, it.requestJson).size }}")
             if (key) b.addAction(Action("YubiKey", go("do" to "get", "hard" to "1"), tr("Security key: hold it to the phone or plug it in", "Güvenlik anahtarı: telefona dokundur ya da tak")))
             b.build()
         }.onSuccess { callback.onResult(it) }.onFailure { PasskeyLog.add(this, "sign-in list failed: $it"); callback.onError(GetCredentialUnknownException(it.message)) }

@@ -187,7 +187,7 @@ private fun AddPasskey(close: () -> Unit) {
         Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
             if (!PasskeyService.on(ctx)) PkRow("key", "Pulse", tr("Off in the phone's settings", "Telefon ayarlarında kapalı")) { providerSettings(ctx) }
             // why nothing appeared: the steps of the last tries, to copy
-            if (PasskeyLog.read(ctx).isNotBlank()) PkRow("notes", tr("Last tries", "Son denemeler"), PasskeyLog.read(ctx).lines().last()) {
+            PkRow("notes", tr("Last tries", "Son denemeler"), PasskeyLog.read(ctx).lines().last().ifBlank { tr("The phone has not asked Pulse yet", "Telefon Pulse'a henüz hiç sormadı") }) {
                 ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("passkey", "Android ${Build.VERSION.SDK_INT}, ${Build.MODEL}, on=${PasskeyService.on(ctx)}\n" + PasskeyLog.read(ctx)))
                 android.widget.Toast.makeText(ctx, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
             }
