@@ -97,7 +97,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
     // ---------------------------------------------------------------- the buildings
 
     /** Takes the buildings within [reach] metres, nearest first, [most] of them; [holy] are places of worship and castles (x, y, radius), which keep their own look. */
-    fun read(raw: List<RawBuilding>, reach: Double, most: Int, holy: List<DoubleArray>) {
+    fun read(raw: List<RawBuilding>, reach: Double, most: Int, holy: List<DoubleArray>, gone: (CityBuilding) -> Boolean = { false }) {
         val outlines = ArrayList<CityBuilding>(); val list = ArrayList<CityBuilding>()
         for (r in raw) {
             val n = r.ring.size / 2
@@ -105,7 +105,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             val fx = xOf(r.ring[0]); val fy = yOf(r.ring[1])
             if (abs(fx) > reach + 200 || abs(fy) > reach + 200) continue
             val b = CityBuilding(metres(r.ring) ?: continue, r.holes.mapNotNull { metres(it) }, if (r.height <= 0) 5.0 else r.height, maxOf(0.0, r.min), hashOf(r.ring))
-            if (b.area < 6 || b.dist > reach) continue
+            if (b.area < 6 || b.dist > reach || gone(b)) continue
             if (r.outline) outlines += b else list += b
         }
         // tiles overlap at their edges: the same building comes twice, sometimes cut; the largest piece stays

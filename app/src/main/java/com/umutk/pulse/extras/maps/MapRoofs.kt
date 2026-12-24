@@ -135,6 +135,10 @@ object MapRoofs {
                 else -> null
             } ?: continue
             if (ring.length() < 4) continue
+            // nothing is put on a building a famous one's own model stands for
+            var mx = 0.0; var my = 0.0
+            for (i in 0 until ring.length()) { val q = ring.getJSONArray(i); mx += q.getDouble(0) / ring.length(); my += q.getDouble(1) / ring.length() }
+            if (MapMarks.covered(mx, my)) continue
             val id = f.opt("id")?.toString() ?: (pr.optString("osm_id").ifBlank { ring.optJSONArray(0)?.toString().orEmpty() })
             if (!seen.add(id)) continue
             val hash = (id.hashCode() and 0x7fffffff)

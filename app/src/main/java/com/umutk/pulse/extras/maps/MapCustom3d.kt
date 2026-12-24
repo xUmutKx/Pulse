@@ -79,7 +79,8 @@ object MapCustom3d {
         val plan = withContext(Dispatchers.Default) {
             Map3d.loadStock(ctx)
             val c = CityPlan(at.longitude, at.latitude, night, pictures, lit)
-            c.read(city.buildings, if (small) 700.0 else 1500.0, if (small) 1100 else 4200, (holy.filter { h -> StreetMarks.near(h[1], h[0], 5.0).isEmpty() } + MapMarks.taken(at)).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2]) })
+            val stand = MapMarks.middles(at).map { c.xOf(it[0]) to c.yOf(it[1]) }
+            c.read(city.buildings, if (small) 700.0 else 1500.0, if (small) 1100 else 4200, gone = { b -> MapMarks.covered(c.lonOf(b.cx), c.latOf(b.cy)) || stand.any { b.has(it.first, it.second) } }, holy = (holy.filter { h -> StreetMarks.near(h[1], h[0], 5.0).isEmpty() } + MapMarks.taken(at)).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2]) })
             val roads = CityRoads.lines(city).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), c.xOf(it[2]), c.yOf(it[3]), it[4]) }
             val people = Map3d.of("person") + Map3d.stockOf("person")
             val cars = Map3d.of("car") + Map3d.stockOf("car")

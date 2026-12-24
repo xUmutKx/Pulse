@@ -62,7 +62,8 @@ internal object MapMarks {
 
     private fun blocks(m: SFamed, night: Boolean): List<String> {
         val mesh = m.mesh(true) { _, _ -> 0f }
-        val cell = (m.reach / 70f).coerceIn(.9f, 3.5f)
+        // a tower or a fountain is cut finer than a whole palace
+        val cell = (m.reach / 70f).coerceIn(if (m.reach < 30f) .55f else .9f, 3.5f)
         // every triangle of the model marks the cells it goes through
         val filled = HashMap<Long, HashMap<Int, Int>>()
         val a = mesh.a
@@ -128,7 +129,15 @@ internal object MapMarks {
         return out
     }
 
-    /** Circles (lon, lat, metres) over what the models stand on: the plain buildings there are left out. */
+    /** Whether the point lies in what a famous building stands on: no plain box, wall or roof is drawn there, or it covers the model. */
+    fun covered(lon: Double, lat: Double): Boolean = StreetMarks.near(lat, lon, 700.0).any { m ->
+        m.covers(((lon - m.lon) * 111320.0 * cos(Math.toRadians(m.lat))).toFloat(), ((lat - m.lat) * 110540.0).toFloat())
+    }
+
+    /** The middles (lon, lat) of the models in view: a building drawn round one of them is left out too. */
+    fun middles(at: LatLng): List<DoubleArray> = StreetMarks.near(at.latitude, at.longitude, ROUND).filter { it.gone.isNotEmpty() }.map { doubleArrayOf(it.lon, it.lat) }
+
+    /** Circles (lon, lat, metres) over what the models stand on: nothing is set down there. */
     fun taken(at: LatLng): List<DoubleArray> = StreetMarks.near(at.latitude, at.longitude, ROUND).flatMap { m ->
         val kx = 111320.0 * cos(Math.toRadians(m.lat))
         m.gone.map { g -> doubleArrayOf(m.lon + m.ex(g[0], g[1]) / kx, m.lat + m.ey(g[0], g[1]) / 110540.0, max(g[2], g[3]) * 1.05) }
