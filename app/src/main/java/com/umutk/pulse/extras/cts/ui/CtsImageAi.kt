@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -260,8 +261,9 @@ internal object CtsImageAsk {
         if (u.host?.contains("google.") != true || u.path != "/search" || u.getQueryParameter("vsrid") == null) return null
         if (u.getQueryParameter("udm") == "50" && u.getQueryParameter("q") == q) return null
         val b = u.buildUpon().clearQuery()
-        u.queryParameterNames.filter { it != "udm" && it != "q" }.forEach { k -> u.getQueryParameters(k).forEach { v -> b.appendQueryParameter(k, v) } }
-        return b.appendQueryParameter("udm", "50").appendQueryParameter("q", q).build().toString()
+        u.queryParameterNames.filter { it != "udm" && it != "q" && it != "lns_mode" && it != "vit" }.forEach { k -> u.getQueryParameters(k).forEach { v -> b.appendQueryParameter(k, v) } }
+        // "mu" + "img": the picture and the words together (as Chrome asks it); left at "un" Google answered the words alone and never saw the picture
+        return b.appendQueryParameter("lns_mode", "mu").appendQueryParameter("vit", "img").appendQueryParameter("udm", "50").appendQueryParameter("q", q).build().toString()
     }
 }
 
@@ -292,6 +294,13 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     var aiView by remember { mutableStateOf<WebView?>(null) }
     var lensView by remember { mutableStateOf<WebView?>(null) }
     var bingView by remember { mutableStateOf<WebView?>(null) }
+    // the picture itself (JPEG), given to whichever AI is asked
+    var shot by remember(bmp) { mutableStateOf<String?>(null) }
+    var retry by remember(q) { mutableStateOf(0) }
+    // 0: the picture is added on Google's AI page; 1: that gave nothing, so it goes through Lens
+    var alt by remember(bmp, q, retry) { mutableStateOf(0) }
+    // the question and its picture are sent: only then is the page read (its suggestions before that are not an answer)
+    var asked by remember(bmp, q, retry, alt) { mutableStateOf(false) }
     var page by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
     var bingPage by remember(bmp) { mutableStateOf<Pair<String, String>?>(null) }
     var again by remember(bmp) { mutableStateOf(0) }
@@ -331,6 +340,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             if (read.isNotBlank() && CtsOwnData.isTurkish(read)) { turkish = true; q = CtsImageAsk.prompt(ask, true) }
         }
         val enc = withContext(Dispatchers.Default) { ImageSearchUploader.encode(bmp) }
+        shot = enc.base64
         page = withContext(Dispatchers.Default) { ImageSearchUploader.uploadPage(SearchEngine.Google, enc, if (turkish) "tr" else "en") }
         // Bing's visual search too: it finds pages Lens leaves out (forums, Reddit and the like)
         bingPage = withContext(Dispatchers.Default) { runCatching { ImageSearchUploader.uploadPage(SearchEngine.Bing, enc, if (turkish) "tr" else "en") }.getOrNull() }
@@ -342,21 +352,23 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
         bingPage?.let { pg -> bingView?.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) }
     }
     DisposableEffect(Unit) { onDispose { CtsSpeak.stop(); aiView?.destroy(); lensView?.destroy(); bingView?.destroy() } }
-    // the Lens page the picture lands on is turned into the AI answer (once per question); a new question asks again with the same picture
-    LaunchedEffect(aiView, q, page, CtsOpt.aiSource) {
+    // Google: the picture and the question go in together on its AI page; when it does not take them, the picture's Lens page is turned into the AI answer
+    LaunchedEffect(aiView, q, shot, page, CtsOpt.aiSource, retry, alt) {
         val w = aiView ?: return@LaunchedEffect
-        // Pulse's own AI chosen (or Google refused for a while): the picture is not sent to Google at all
-        if (!CtsOpt.googleAi()) return@LaunchedEffect
+        // another AI chosen: this page is not used
+        if (!CtsOpt.googleAi() || asked) return@LaunchedEffect
+        val pic = shot ?: return@LaunchedEffect
         val pg = page ?: return@LaunchedEffect
-        val cur = w.url
-        if (cur != null && cur.contains("vsrid=")) { CtsImageAsk.toAi(cur, q)?.let { w.loadUrl(it) } }
-        else if (cur == null || !cur.startsWith("http")) w.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null)
+        if (alt == 0) { if (CtsWebAi.askGoogle(w, q, pic, turkish)) asked = true else alt = 1; return@LaunchedEffect }
+        runCatching { w.onResume(); w.visibility = android.view.View.VISIBLE }
+        w.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null)
         repeat(60) {
             delay(400)
             val to = CtsImageAsk.toAi(w.url, q)
-            if (to != null) { w.loadUrl(to); return@LaunchedEffect }
-            if (w.url?.contains("udm=50") == true) return@LaunchedEffect
+            if (to != null) { w.loadUrl(to); asked = true; return@LaunchedEffect }
+            if (w.url?.contains("/sorry/") == true) { asked = true; return@LaunchedEffect }
         }
+        asked = true
     }
     val lensMatches = rememberLensMatches(if (useWeb) lensView else null, key = again)
     val bingMatches = rememberLensMatches(if (useWeb) bingView else null, BING_JS, again)
@@ -368,14 +380,10 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     LaunchedEffect(CtsAsk.pending) { val p = CtsAsk.pending; if (p.isNotBlank()) { CtsAsk.pending = ""; ask = p; if (CtsOwnData.isTurkish(p)) turkish = true; send() } }
 
     // the AI answer's state lives here, outside the list: a row scrolled away and back never asks again
-    var retry by remember(q) { mutableStateOf(0) }
-    // 1: the picture's answer was slow, so the question goes again in words (the text read from the picture), which needs no upload
-    var alt by remember(q) { mutableStateOf(0) }
-    // the question as Google gets it (the instruction, plus the picture's text on the second try): its lines are never shown as the answer
-    var sentQ by remember(q) { mutableStateOf(q) }
-    val ans0 = rememberCtsAnswer(aiView, "img:" + q + "#" + retry + "#" + alt + "#" + CtsOpt.aiSource, sentQ)
+    val ans0 = rememberCtsAnswer(if (asked) aiView else null, "img:" + q + "#" + retry + "#" + alt + "#" + CtsOpt.aiSource, q)
+    LaunchedEffect(ans0.failed, asked) { if (ans0.failed && asked && alt == 0 && CtsOpt.googleAi() && aiView?.url?.contains("/sorry/") != true) alt = 1 }
     // ChatGPT or DeepSeek chosen: the question goes to its site unseen and its reply is shown here
-    val webAns = rememberWebAiAnswer(CtsOpt.aiSource, q, retry)
+    val webAns = rememberWebAiAnswer(CtsOpt.aiSource, q, retry, shot, shot == null)
     // the words read from the picture (empty when none): the picture sits beside the answer
     val pictureWords by androidx.compose.runtime.produceState<List<com.umutk.pulse.ai.OcrWordBox>?>(null, bmp) {
         value = withContext(Dispatchers.IO) { runCatching { com.umutk.pulse.ai.Ocr.words(ctx.applicationContext, bmp) }.getOrNull() } ?: emptyList()
@@ -389,29 +397,11 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
             val w = pictureWords.orEmpty().joinToString(" ") { it.text }.take(1500)
             if (w.isNotBlank()) append("Text read from the picture: ").append(w).append("\n")
             val m = matchesNow.orEmpty().take(10)
-            if (m.isNotEmpty()) append("Pages showing the same picture:\n").append(m.joinToString("\n") { "- " + it.title.ifBlank { it.host } + " (" + it.href + ")" })
+            if (m.isNotEmpty()) append("Pages showing the same picture:\n").append(m.joinToString("\n") { "- " + it.title.ifBlank { it.host } + (if (it.href.length < 160) " (" + it.href + ")" else "") })
         }
     }
     val pulseAns = rememberPulseAiAnswer(pulseReady, q, bmp, pulseFound, matchesNow.orEmpty().take(6).map { it.href to it.title.ifBlank { it.host } }, retry)
     val ans = when { CtsWebAi.isWeb(CtsOpt.aiSource) -> webAns; CtsOpt.pulseAi() -> pulseAns; else -> ans0 }
-    val ansNow by androidx.compose.runtime.rememberUpdatedState(ans)
-    val wordsNow by androidx.compose.runtime.rememberUpdatedState(pictureWords)
-    LaunchedEffect(q, retry) {
-        if (alt > 0 || !CtsOpt.googleAi()) return@LaunchedEffect
-        // a few seconds for the picture's own answer; nothing yet: the other way
-        delay(8000)
-        repeat(10) {
-            if (ansNow.text.isNotEmpty()) return@LaunchedEffect
-            val words = wordsNow?.joinToString(" ") { it.text }?.take(1500).orEmpty()
-            if (words.isNotBlank()) {
-                sentQ = (q + "\n\nText read from the picture (may have reading errors): " + words).take(1800)
-                aiView?.loadUrl("https://www.google.com/search?udm=50&hl=" + (if (turkish) "tr" else "en") + "&q=" + Uri.encode(sentQ))
-                alt = 1
-                return@LaunchedEffect
-            }
-            delay(1500)
-        }
-    }
     // the web about what the picture shows: the best match's title searched on Google, DuckDuckGo, Brave and Mojeek, woven together
     // the thing's own name when the search knows it (searched with "price", so shops come up), else the best match's title
     val about = thing ?: matches?.firstOrNull { it.title.length > 3 }?.title
@@ -431,8 +421,11 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
     // the whole view is one layer: dragging the sheet moves it without drawing every card again
     Box(Modifier.fillMaxSize().background(Color.Black).graphicsLayer()) {
         // the pages that work unseen sit outside the list (a list row scrolled away would destroy them); they fetch no pictures and are never drawn
+        // the AI's own page is drawn in a 1 dp corner: a page that is never drawn stops its animation frames, and the picture's upload with them
+        Box(Modifier.size(1.dp).clipToBounds()) {
+            AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.requiredSize(412.dp, 760.dp).graphicsLayer { alpha = 0.01f })
+        }
         Box(Modifier.fillMaxWidth().height(0.dp).clipToBounds()) {
-            AndroidView(factory = { c -> makeWeb(c).also { it.settings.blockNetworkImage = true; aiView = it } }, modifier = Modifier.fillMaxWidth().requiredHeight(760.dp).graphicsLayer { alpha = 0f })
             // only made when the light way found nothing
             val pg = page
             if (useWeb && pg != null) AndroidView(factory = { c -> makeWeb(c).also { lensView = it; it.settings.blockNetworkImage = true; it.loadDataWithBaseURL(pg.first, pg.second, "text/html", "utf-8", null) } },
@@ -510,7 +503,7 @@ internal fun CtsImageAi(bmp: Bitmap, onOpen: ((String) -> Unit)? = null, makeWeb
                 CIc(if (aiTall) "up" else "down", sub, 16.dp)
             }
             // the picture is a small photo at the answer's top left (the answer's lines run beside it)
-            CtsAiBody(ans, q, "", aiTall, thumbBmp) { retry++; if (CtsOpt.googleAi()) aiView?.url?.let { u -> aiView?.loadUrl(u) } }
+            CtsAiBody(ans, q, "", aiTall, thumbBmp) { retry++ }
         }
         }
         // the thing found, with the prices the web names for it

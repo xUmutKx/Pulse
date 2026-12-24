@@ -67,46 +67,98 @@ internal object CtsWebAi {
         webChromeClient = android.webkit.WebChromeClient()
     }
 
-    /** One step of the flow, run again and again on the page: closes the "log in" prompts, types the question once, sends it, then reports the newest reply. */
-    fun script(src: String, prompt: String): String {
-        val p = org.json.JSONObject.quote(prompt)
-        val t = org.json.JSONObject.quote(src)
-        return "(function(){var P=$p,T=$t;var S=window.__ctsAi||(window.__ctsAi={sent:false,base:-1,at:0,t0:Date.now()});" +
-            "var C={chatgpt:{box:'#prompt-textarea,div.ProseMirror[contenteditable=true],textarea[name=prompt-textarea],textarea',send:'#composer-submit-button,button[data-testid=\"send-button\"],button[aria-label*=\"Send\" i],button[aria-label*=\"önder\" i]',ans:'[data-message-author-role=\"assistant\"]',busy:'button[data-testid=\"stop-button\"],#composer-submit-button[aria-label*=\"Stop\" i],button[aria-label*=\"Stop streaming\" i],button[aria-label*=\"durdur\" i]'}," +
-            "deepseek:{box:'textarea#chat-input,textarea',send:'div[role=button][aria-disabled=\"false\"],button[type=submit]',ans:'.ds-markdown',busy:''}," +
-            "gemini:{box:'rich-textarea .ql-editor,div.ql-editor[contenteditable=true],div[contenteditable=true][role=textbox],textarea',send:'button.send-button:not(.stop),button[aria-label*=\"Send\" i],button[aria-label*=\"önder\" i]',ans:'message-content .markdown,message-content,model-response .markdown,.model-response-text',busy:'button.send-button.stop,button[aria-label*=\"Stop\" i],button[aria-label*=\"durdur\" i]'}}[T];" +
-            "function q(s){try{return document.querySelector(s)}catch(e){return null}}function qa(s){try{return Array.prototype.slice.call(document.querySelectorAll(s))}catch(e){return []}}" +
-            "function seen(e){return !!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length))}" +
-            // the guest prompts ("Log in or sign up" with "Stay logged out", "Try Gemini without signing in"): the stay-out / not-now choice
-            "var no=/^(stay logged out|oturumu kapal. tut|[çc].k.[şs] yapm[ıi][şs] olarak kal|oturum açmadan devam et|continue (without|as guest)|not now|[şs]imdi de[ğg]il|maybe later|daha sonra|no thanks|hay[ıi]r,? te[şs]ekk[üu]rler|dismiss|try without signing in|use without (an )?account|hesap olmadan (dene|kullan))$/i;" +
-            "qa('[role=dialog] a,[role=dialog] button,[role=dialog] [role=button],a,button').some(function(x){var w=(x.innerText||x.getAttribute('aria-label')||'').trim().replace(/\\s+/g,' ');if(w.length<40&&no.test(w)&&seen(x)){x.click();return true}return false});" +
-            "var u=location.href;if(/\\/auth\\/(login|signin)|auth\\.openai\\.com|sign_in|\\/log-?in|accounts\\.google\\.com\\/(v3\\/)?signin|ServiceLogin/i.test(u))return JSON.stringify({s:'login'});" +
-            "if(!S.sent){var b=qa(C.box).filter(seen)[0]||q(C.box);" +
-            "if(!b){if(Date.now()-S.t0>15000&&q('input[type=password],input[type=email]'))return JSON.stringify({s:'login'});return JSON.stringify({s:'wait'})}" +
-            "if(!S.typed){if(S.base<0)S.base=qa(C.ans).length;b.focus();if(b.tagName=='TEXTAREA'){var d=Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value');d.set.call(b,P);b.dispatchEvent(new Event('input',{bubbles:true}))}" +
-            "else{document.execCommand('selectAll',false,null);document.execCommand('insertText',false,P);if(!(b.innerText||'').trim()){b.textContent=P}b.dispatchEvent(new InputEvent('input',{bubbles:true,data:P,inputType:'insertText'}))}S.typed=Date.now();return JSON.stringify({s:'typed'})}" +
-            "if(Date.now()-S.typed<900)return JSON.stringify({s:'typed'});" +
-            "var sb=qa(C.send).filter(function(x){return seen(x)&&!x.disabled&&x.getAttribute('aria-disabled')!='true'&&!(C.busy&&x.matches&&(function(){try{return x.matches(C.busy)}catch(e){return false}})())})[0];" +
-            "if(sb){sb.click()}else{var o={key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true};b.dispatchEvent(new KeyboardEvent('keydown',o));b.dispatchEvent(new KeyboardEvent('keypress',o));b.dispatchEvent(new KeyboardEvent('keyup',o))}" +
-            "S.sent=true;S.at=Date.now();return JSON.stringify({s:'sent'})}" +
-            "var a=qa(C.ans);if(a.length<=S.base){if(Date.now()-S.at>12000&&S.retry!=1){S.retry=1;var sb2=qa(C.send).filter(function(x){return seen(x)&&!x.disabled})[0];if(sb2)sb2.click();else{var b3=q(C.box);if(b3){var o2={key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true};b3.dispatchEvent(new KeyboardEvent('keydown',o2))}}}return JSON.stringify({s:'sent'})}" +
-            "var l=a[a.length-1];var tx=(l.innerText||'').trim().replace(/^(ChatGPT said:|ChatGPT dedi ki:|Gemini said|Gemini dedi ki)\\s*/i,'');return JSON.stringify({s:'read',t:tx,busy:C.busy?!!qa(C.busy).filter(seen)[0]:false})})()"
+    /**
+     * One step of the flow, run again and again on the page: closes the "log in" prompts, puts the picture in the site's own file field (when there is one to
+     * send), types the question once, sends it, then reports the newest reply. With a picture the question never goes without it: the page says "pic" until
+     * [picture] has given it, and "nopic" when the site would not take it.
+     */
+    fun script(src: String, prompt: String, pic: Boolean = false): String =
+        STEP.replace("__PIC__", pic.toString()).replace("__T__", org.json.JSONObject.quote(src)).replace("__P__", org.json.JSONObject.quote(prompt))
+
+    /** Hands the page the picture (JPEG, base64) once; [script] attaches it. */
+    fun picture(b64: String) = "window.__ctsPic='$b64';1"
+
+    /**
+     * The picture [b64] and the question put into Google's own AI Mode page in [w], as a person adds a photo there; true once it is sent. The page's
+     * own upload makes the picture part of the question (an address with only the picture's number gave answers that never saw it).
+     */
+    suspend fun askGoogle(w: WebView, prompt: String, b64: String, turkish: Boolean): Boolean {
+        runCatching { w.onResume(); w.resumeTimers(); w.visibility = android.view.View.VISIBLE }
+        w.loadUrl("https://www.google.com/search?udm=50&hl=" + (if (turkish) "tr" else "en"))
+        val js = script("google", prompt, true)
+        repeat(45) { n ->
+            delay(if (n == 0) 1500 else 700)
+            // the page before this one is still up for a moment: nothing is typed into it
+            if (w.url?.contains("udm=50") != true && w.url?.contains("/sorry/") != true) return@repeat
+            val got = kotlinx.coroutines.withTimeoutOrNull(3000) { suspendCancellableCoroutine<String> { cont ->
+                runCatching { w.evaluateJavascript(js) { raw -> if (cont.isActive) cont.resumeWith(Result.success(runCatching { org.json.JSONArray("[" + raw + "]").getString(0) }.getOrDefault(""))) } }
+                    .onFailure { if (cont.isActive) cont.resumeWith(Result.success("")) }
+            } } ?: ""
+            when (runCatching { org.json.JSONObject(got).optString("s") }.getOrDefault("")) {
+                "pic" -> w.evaluateJavascript(picture(b64), null)
+                "sent" -> return true
+                "login", "nopic" -> return false
+            }
+        }
+        return false
     }
+
+    private const val STEP = """(function(){var P=__P__,T=__T__,PIC=__PIC__;
+var S=window.__ctsAi||(window.__ctsAi={sent:false,base:-1,at:0,t0:Date.now()});
+var C={chatgpt:{box:'#prompt-textarea,div.ProseMirror[contenteditable=true],textarea[name=prompt-textarea],textarea',send:'#composer-submit-button,button[data-testid="send-button"],button[aria-label*="Send" i],button[aria-label*="önder" i]',ans:'[data-message-author-role="assistant"]',busy:'button[data-testid="stop-button"],#composer-submit-button[aria-label*="Stop" i],button[aria-label*="Stop streaming" i],button[aria-label*="durdur" i]'},
+google:{box:'textarea,[contenteditable=true]',send:'button[aria-label="Send"],button[aria-label*="önder" i],button[data-xid*="send" i]',ans:'#ctsNoAnswer',busy:''},
+deepseek:{box:'textarea#chat-input,textarea',send:'div[role=button][aria-disabled="false"],button[type=submit]',ans:'.ds-markdown',busy:''}}[T];
+function q(s){try{return document.querySelector(s)}catch(e){return null}}
+function qa(s){try{return Array.prototype.slice.call(document.querySelectorAll(s))}catch(e){return []}}
+function seen(e){return !!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length))}
+function say(o){return JSON.stringify(o)}
+var no=/^(stay logged out|oturumu kapal. tut|[çc].k.[şs] yapm[ıi][şs] olarak kal|oturum açmadan devam et|continue (without|as guest)|not now|[şs]imdi de[ğg]il|maybe later|daha sonra|no thanks|hay[ıi]r,? te[şs]ekk[üu]rler|dismiss|try without signing in|use without (an )?account|hesap olmadan (dene|kullan))$/i;
+qa('[role=dialog] a,[role=dialog] button,[role=dialog] [role=button],a,button').some(function(x){var w=(x.innerText||x.getAttribute('aria-label')||'').trim().replace(/\s+/g,' ');if(w.length<40&&no.test(w)&&seen(x)){x.click();return true}return false});
+if(/\/auth\/(login|signin)|auth\.openai\.com|sign_in|\/log-?in|accounts\.google\.com\/(v3\/)?signin|ServiceLogin|google\.[a-z.]+\/sorry/i.test(location.href))return say({s:'login'});
+function send(){return qa(C.send).filter(function(x){return seen(x)&&!x.disabled&&x.getAttribute('aria-disabled')!='true'&&!(C.busy&&(function(){try{return x.matches(C.busy)}catch(e){return false}})())})[0]}
+function enter(b){var o={key:'Enter',code:'Enter',keyCode:13,which:13,bubbles:true,cancelable:true};b.dispatchEvent(new KeyboardEvent('keydown',o));b.dispatchEvent(new KeyboardEvent('keypress',o));b.dispatchEvent(new KeyboardEvent('keyup',o))}
+function thumbs(){return qa('img').filter(function(i){return /^(blob:|data:image\/(jpe?g|png|webp))/.test(i.src||'')&&seen(i)}).length+qa('[style*="blob:"]').filter(seen).length}
+function data(){var s=atob(window.__ctsPic),y=new Uint8Array(s.length);for(var k=0;k<s.length;k++)y[k]=s.charCodeAt(k);var d=new DataTransfer();d.items.add(new File([y],'picture.jpg',{type:'image/jpeg'}));return d}
+function field(){var l=qa('input[type=file]').filter(function(i){return !i.disabled});return l.filter(function(i){return /image/.test(i.accept)&&!i.capture})[0]||l.filter(function(i){return !i.accept})[0]}
+function attach(b){var i=field();if(i&&!S.paste){i.files=data().files;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}))}
+else{b.focus();b.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data(),bubbles:true,cancelable:true}))}}
+if(!S.sent){var b=qa(C.box).filter(seen)[0]||q(C.box);
+if(!b){if(Date.now()-S.t0>15000&&q('input[type=password],input[type=email]'))return say({s:'login'});return say({s:'wait'})}
+if(PIC&&!S.has){
+if(!window.__ctsPic)return say({s:'pic'});
+if(!S.att){if(!field()&&Date.now()-S.t0<5000)return say({s:'wait'});S.th=thumbs();S.att=S.a0=Date.now();attach(b);return say({s:'pic+'})}
+if(thumbs()>S.th){S.has=Date.now();return say({s:'pic+'})}
+if(Date.now()-S.a0>24000)return say({s:'nopic'});
+if(Date.now()-S.att>6000){S.att=Date.now();S.paste=!S.paste;attach(b)}
+return say({s:'pic+'})}
+if(!S.typed){if(S.base<0)S.base=qa(C.ans).length;b.focus();
+if(b.tagName=='TEXTAREA'){Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(b,P);b.dispatchEvent(new Event('input',{bubbles:true}))}
+else{document.execCommand('selectAll',false,null);document.execCommand('insertText',false,P);if(!(b.innerText||'').trim()){b.textContent=P}b.dispatchEvent(new InputEvent('input',{bubbles:true,data:P,inputType:'insertText'}))}
+S.typed=Date.now();return say({s:'typed'})}
+if(Date.now()-S.typed<(PIC?2500:900))return say({s:'typed'});
+var sb=send();
+if(PIC&&(!sb||qa('[role=progressbar]').some(seen))&&Date.now()-S.typed<20000)return say({s:'typed'});
+if(sb)sb.click();else enter(b);
+S.sent=true;S.at=Date.now();return say({s:'sent'})}
+var a=qa(C.ans);
+if(a.length<=S.base){if(T!='google'&&Date.now()-S.at>12000&&S.retry!=1){S.retry=1;var s2=send();if(s2)s2.click();else{var b3=q(C.box);if(b3)enter(b3)}}return say({s:'sent'})}
+var l=a[a.length-1];var tx=(l.innerText||'').trim().replace(/^(ChatGPT said:|ChatGPT dedi ki:)\s*/i,'');
+return say({s:'read',t:tx,busy:C.busy?!!qa(C.busy).filter(seen)[0]:false})})()"""
 }
 
 /**
  * The reply of [src] to [prompt], read from its page opened unseen (no account needed for ChatGPT and Gemini). A site that only works
- * signed in (DeepSeek), or that gives nothing, hands the question to the next one that works signed out; the answer says which one answered.
+ * signed in (DeepSeek), or that gives nothing (or does not take [pic], the picture asked about; [wait]: it is still being made), hands the question to the next one that works signed out; the answer says which one answered.
  */
 @Composable
-internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int): CtsAnswer {
+internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int, pic: String? = null, wait: Boolean = false): CtsAnswer {
     var text by remember(src, prompt, retry) { mutableStateOf("") }
     var failed by remember(src, prompt, retry) { mutableStateOf(false) }
     var done by remember(src, prompt, retry) { mutableStateOf(false) }
     var site by remember(src, prompt, retry) { mutableStateOf(src) }
     var tried by remember(src, prompt, retry) { mutableStateOf(setOf(src)) }
     var view by remember(src, prompt, retry) { mutableStateOf<WebView?>(null) }
-    val on = CtsWebAi.isWeb(src) && prompt.isNotBlank() && !done
+    val on = CtsWebAi.isWeb(src) && prompt.isNotBlank() && !done && !wait
     // drawn in a 1 dp corner at almost no opacity: a page that is never drawn (alpha 0, height 0) stops its animation frames and the
     // reply never appeared; this one runs like a page on screen and still cannot be seen
     if (on) Box(Modifier.size(1.dp).clipToBounds()) {
@@ -116,11 +168,11 @@ internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int): CtsAn
                 modifier = Modifier.requiredSize(412.dp, 760.dp).graphicsLayer { alpha = 0.01f })
         }
     }
-    LaunchedEffect(view, site, prompt, retry) {
+    LaunchedEffect(view, site, prompt, retry, pic) {
         val w = view ?: return@LaunchedEffect
-        if (!CtsWebAi.isWeb(src) || prompt.isBlank()) return@LaunchedEffect
+        if (!CtsWebAi.isWeb(src) || prompt.isBlank() || wait) return@LaunchedEffect
         runCatching { w.onResume(); w.resumeTimers() }
-        val js = CtsWebAi.script(site, prompt)
+        val js = CtsWebAi.script(site, prompt, pic != null)
         var same = 0; var last = ""; var seenAny = false
         // the next site that works signed out, or the end (then Pulse's own answer is shown)
         fun giveUp() {
@@ -137,15 +189,16 @@ internal fun rememberWebAiAnswer(src: String, prompt: String, retry: Int): CtsAn
             } } ?: ""
             val o = runCatching { org.json.JSONObject(got) }.getOrNull()
             when (o?.optString("s")) {
-                "login" -> { giveUp(); return@LaunchedEffect }
+                "pic" -> pic?.let { w.evaluateJavascript(CtsWebAi.picture(it), null) }
+                "login", "nopic" -> { giveUp(); return@LaunchedEffect }
                 "read" -> {
                     val t = o.optString("t")
                     if (t.isNotEmpty()) { seenAny = true; if (t != text) text = t; if (t == last && !o.optBoolean("busy")) same++ else same = 0; last = t }
                     if (same >= 3) { done = true; runCatching { w.stopLoading(); w.onPause() }; return@LaunchedEffect }
                 }
             }
-            // a slow site: after 15 s with no word of an answer the next source is asked
-            if (n >= 15 && !seenAny) { giveUp(); return@LaunchedEffect }
+            // a slow site: after 15 s (45 with a picture to upload) with no word of an answer the next source is asked
+            if (n >= (if (pic != null) 45 else 15) && !seenAny) { giveUp(); return@LaunchedEffect }
         }
         failed = text.isEmpty()
         done = true

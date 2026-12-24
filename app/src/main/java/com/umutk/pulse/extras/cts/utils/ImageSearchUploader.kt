@@ -48,13 +48,15 @@ data class EncodedImage(val base64: String)
 object ImageSearchUploader {
 
     /**
-     * Encodes a bitmap for direct delivery: scales the longest side to ≤1600px,
-     * JPEG q90, NO_WRAP base64. Runs synchronously — callers are already on a
+     * Encodes a bitmap for direct delivery: scales the longest side to ≤1400px,
+     * JPEG q78, NO_WRAP base64. Runs synchronously — callers are already on a
      * background dispatcher or accept the small encode cost.
      */
     fun encode(bitmap: Bitmap): EncodedImage {
-        // 800 px at q78 is enough to read and recognise; anything bigger only made the upload slow
-        val resized = ImageUtils.resizeBitmap(bitmap, 800)
+        // 1400 px: a whole phone screen is tall, at 800 it was 370 px wide and its text could not be read; a tiny selection is made bigger (the sites refuse very small pictures)
+        val big = maxOf(bitmap.width, bitmap.height)
+        val resized = if (big in 1..319) runCatching { Bitmap.createScaledBitmap(bitmap, (bitmap.width * 480 / big).coerceAtLeast(1), (bitmap.height * 480 / big).coerceAtLeast(1), true) }.getOrDefault(bitmap)
+            else ImageUtils.resizeBitmap(bitmap, 1400)
         val outputStream = ByteArrayOutputStream()
         resized.compress(Bitmap.CompressFormat.JPEG, 78, outputStream)
         return EncodedImage(Base64.encodeToString(outputStream.toByteArray(), Base64.NO_WRAP))
