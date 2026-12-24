@@ -212,6 +212,8 @@ private fun MapsHubBody(back: () -> Unit) {
     var railLine by remember { mutableStateOf<IstRail.RLine?>(null) }
     var startPlace by remember { mutableStateOf<Place?>(null) }   // where the route starts; null: the person's own location
     val stops = remember { mutableStateListOf<Place>() }            // stops on the way, in order
+    var askFor by remember { mutableStateOf<Place?>(null) }         // the place whose sheet shows how to go there (Route pressed, or a town's name on the map)
+    val routeAsk = remember { intArrayOf(0) }                       // the newest route asked for: an older answer that comes late is dropped
     var picking by remember { mutableStateOf<String?>(null) }       // "start" / "stop": the next place opened (search or map) fills it
     var target by remember { mutableStateOf<Place?>(null) }         // the destination, kept while a start or a stop is picked
     // a route starts by public transport unless another way was picked last time (the last pick is kept, transit too)
@@ -450,11 +452,12 @@ private fun MapsHubBody(back: () -> Unit) {
                     val st = if (rail && m.cameraPosition.zoom >= 11) runCatching { IstRail.stationAt(m, tap.x, tap.y, 14 * dens) }.getOrNull() else null
                     val hitPlace = if (st != null) Place(st.name, st.lines.take(3).joinToString(" · ") { IstRail.lineText(it.kind, it.ref) } +
                         (if (st.lines.size > 3) " +${st.lines.size - 3}" else ""), st.lat, st.lon)
-                        else if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 16 * dens) else null
+                        else (if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 16 * dens) else null) ?: MapLayers.areaAt(m, tap.x, tap.y, 10 * dens)
                     val line = if (hitPlace == null && rail && m.cameraPosition.zoom >= 9) runCatching { IstRail.lineAt(m, tap.x, tap.y, 14 * dens) }.getOrNull() else null
                     railLine = line
                     if (line != null) { place = null; route = null; follow = false; true }
-                    else if (hitPlace != null) { place = hitPlace; route = null; follow = false; true } else false
+                    // a neighbourhood's, a district's or a town's name: straight to how to go there
+                    else if (hitPlace != null) { place = hitPlace; route = null; follow = false; if (picking == null && MapLayers.isArea(hitPlace)) askFor = hitPlace; true } else false
                 }
             }
             m.addOnMapLongClickListener { p ->
@@ -795,25 +798,34 @@ private fun MapsHubBody(back: () -> Unit) {
     fun routeTo(p: Place) {
         val sp0 = startPlace
         val from = me
-        if (sp0 == null && from == null) { if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)); return }
+        if (sp0 == null && from == null) { if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) else saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
         busy = true
+        val mine = ++routeAsk[0]
         val via = stops.toList()
         scope.launch {
             val heading = if (sp0 == null && from != null && from.hasBearing() && from.hasSpeed() && from.speed > 2f) from.bearing else null
             val a = if (sp0 != null) sp0.lat to sp0.lon else from!!.latitude to from.longitude
             // a way whose time the sheet already shows is drawn at once; while driving it is always planned anew
             val r = RouteWays.route(Trip(a, via, p, leaveAt, avoidTolls), profile, heading, fresh = navigating)
-            busy = false; route = r; stepIdx = 0; spoken = 0; progress = 0
+            // another way was chosen meanwhile, or the sheet was shut or shows another place
+            if (mine != routeAsk[0]) return@launch
+            busy = false
+            if (!navigating && place !== p) return@launch
+            route = r; stepIdx = 0; spoken = 0; progress = 0
             if (r != null && profile == "car" && via.isEmpty()) RouteAlts.load(scope, a.first, a.second, p.lat, p.lon, heading, r) else RouteAlts.clear()
             if (r == null) saveMsg = tr("No route found", "Rota bulunamadı")
             else if (!navigating) map?.let { m ->
                 val b = LatLngBounds.Builder(); r.coords.forEach { b.include(LatLng(it[1], it[0])) }
-                // the sheet covers the bottom third: the route is fitted into the map above it
-                val pad = (60 * dens).toInt(); val below = (ctx.resources.displayMetrics.heightPixels * 0.34f).toInt() + pad / 2
+                // the sheet covers the lower half: the route is fitted into the map above it
+                val pad = (60 * dens).toInt(); val below = (ctx.resources.displayMetrics.heightPixels * 0.56f).toInt() + pad / 2
                 runCatching { m.animateCamera(CameraUpdateFactory.newLatLngBounds(b.build(), pad, pad * 2, pad, below), 900) }
             }
         }
     }
+
+    // how to go was asked: the route is planned at once (or as soon as the phone knows where it is)
+    LaunchedEffect(askFor, me == null) { askFor?.let { a -> if (place === a && route == null) routeTo(a) } }
+    fun endRoute() { routeAsk[0]++; busy = false; route = null; askFor = null; startPlace = null; stops.clear(); RouteAlts.clear() }
 
     // a driving route: lanes and exit numbers from OSRM, speed cameras from OpenStreetMap, in the background
     LaunchedEffect(route) {
@@ -830,13 +842,14 @@ private fun MapsHubBody(back: () -> Unit) {
     // picking a start or a stop: the place opened next goes there, and the destination's route is planned again
     LaunchedEffect(place) {
         val p = place ?: return@LaunchedEffect
+        if (picking == null && askFor !== p) askFor = null
         val t = target ?: return@LaunchedEffect
         val k = picking ?: return@LaunchedEffect
         if (p === t) return@LaunchedEffect
         if (k == "start") startPlace = p else stops += p
         picking = null; target = null; place = t; routeTo(t)
     }
-    fun pick(kind: String, dest: Place) { picking = kind; target = dest; place = null; route = null }
+    fun pick(kind: String, dest: Place) { askFor = dest; picking = kind; target = dest; place = null; route = null }
     fun cancelPick() { val t = target; picking = null; target = null; if (t != null) { place = t; routeTo(t) } }
 
     // a geo:, navigation or map link handed in by another app (Maps as the phone's map app): its place opens, a navigation link plans the route
@@ -969,6 +982,7 @@ private fun MapsHubBody(back: () -> Unit) {
             panel != null -> panel = null
             egg != null -> egg = null
             navigating -> { navigating = false; tts[0]?.stop() }
+            place != null && (askFor === place || route != null) -> endRoute()
             place != null || route != null -> { place = null; route = null }
             results.isNotEmpty() -> results.clear()
             else -> back()
@@ -1343,7 +1357,8 @@ private fun MapsHubBody(back: () -> Unit) {
         // its own method (MapsHub alone is over the JVM method size)
         Split {
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding().padding(10.dp)) {
-            val p = place; val r = route
+            // (a route of the way chosen before is not shown while the new one is being planned)
+            val p = place; val r = route?.takeIf { navigating || !busy || it.profile == profile }
             if (navigating && r != null) {
                 val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
                 NavStepsLeft(r, stepIdx, ink, glass, shape, screenH)
@@ -1382,19 +1397,38 @@ private fun MapsHubBody(back: () -> Unit) {
                 val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
                 // three heights: a peek, half the screen and almost all of it; the bar's drag (or a tap) moves between them
                 var tall by remember(p) { PlaceLayout.load(ctx); mutableStateOf(PlaceLayout.height) }
-                Column(Modifier.fillMaxWidth().heightIn(max = (screenH * when (tall) { 0 -> 0.47f; 1 -> 0.66f; else -> 0.86f }).dp).clip(shape).background(glass).padding(horizontal = 14.dp).padding(bottom = 14.dp),
+                // how to go there: the sheet holds that alone (the ways, the plan), the place's own texts and buttons step aside
+                val going = askFor === p || route != null
+                LaunchedEffect(going) { if (going && tall == 0) tall = 1 }
+                var options by remember(p) { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth().heightIn(max = (screenH * when (tall) { 0 -> 0.47f; 1 -> if (going) 0.58f else 0.66f; else -> 0.86f }).dp).clip(shape).background(glass.copy(alpha = 1f)).padding(horizontal = 14.dp).padding(bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.fillMaxWidth().height(22.dp).clickable { tall = (tall + 1) % 3 }.pointerInput(p) {
                         var dy = 0f
                         detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
-                            if (dy < -30) tall = minOf(2, tall + if (dy < -220) 2 else 1) else if (dy > 30) { if (tall == 0) { place = null; route = null } else tall = maxOf(0, tall - if (dy > 220) 2 else 1) }
+                            if (dy < -30) tall = minOf(2, tall + if (dy < -220) 2 else 1) else if (dy > 30) { if (tall == 0) { if (going) endRoute() else { place = null; route = null } } else tall = maxOf(0, tall - if (dy > 220) 2 else 1) }
                         }) { _, d -> dy += d }
                     }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = .35f)))
                     }
                     // the name has the whole width: beside the buttons only its first letters were left to read
+                    if (going) {
+                        val set = (if (startPlace != null) 1 else 0) + stops.size + (if (leaveAt != null && profile == "transit") 1 else 0) + (if (profile == "car") listOf(avoidTolls, avoidFerry, avoidHwy).count { it } else 0)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(p.name, color = ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (r != null) Text("${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}", color = ink.copy(alpha = .8f), fontSize = 14.sp, maxLines = 1)
+                            }
+                            // where it starts, the stops on the way, when it leaves, what is kept off
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(10.dp)).background(if (options) ink.copy(alpha = .1f) else Color.Transparent).clickable { options = !options }, contentAlignment = Alignment.Center) {
+                                PIcon("stopwatch", if (set > 0) T.accent else ink, 20.dp) }
+                            Box(Modifier.size(40.dp).clickable { endRoute() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+                        }
+                        RouteWaysRow((startPlace?.let { it.lat to it.lon } ?: me?.let { it.latitude to it.longitude })?.let { Trip(it, stops.toList(), p, leaveAt, avoidTolls) }, profile, r, busy, stops.size, leaveAt, ink,
+                            avoidTolls, avoidFerry, avoidHwy) { id -> askFor = p; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) }
+                    } else {
                     Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (p.detail.isNotBlank()) Text(p.detail.replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) { PlaceRating(p, ink) }
                         // share the place: its name and a link any phone opens
@@ -1428,13 +1462,15 @@ private fun MapsHubBody(back: () -> Unit) {
                             }
                         }
                     }
-                    // how to go opens in the sheet itself when Route is pressed, over the buttons (RouteWaysRow)
-                    var ask by remember(p) { mutableStateOf(false) }
+                    }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (r != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // the way it goes; a tap shows the others
-                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = .09f)).clickable { ask = !ask }, contentAlignment = Alignment.Center) { MapGlyph(r.profile, ink, 20.dp) }
-                        Text("${MapNav.timeText(r.seconds)} · ${MapNav.distText(r.meters)}", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                    if (going && options) RouteOptions(profile, startPlace, stops, ink, avoidTolls, avoidFerry, avoidHwy,
+                        tolls = { avoidTolls = it; RouteAvoid.tolls = it; sp.edit().putBoolean("avoid_tolls", it).apply(); routeTo(p) },
+                        ferries = { avoidFerry = it; RouteAvoid.ferries = it; sp.edit().putBoolean("avoid_ferries", it).apply(); routeTo(p) },
+                        motorways = { avoidHwy = it; RouteAvoid.highways = it; sp.edit().putBoolean("avoid_highways", it).apply(); routeTo(p) },
+                        pickStart = { pick("start", p) }, addStop = { pick("stop", p) }, resetStart = { startPlace = null; routeTo(p) },
+                        removeStop = { i -> stops.removeAt(i); routeTo(p) }, leaveAt = leaveAt, leave = { leaveAt = it; routeTo(p) }, again = { routeTo(p) })
+                    if (r != null && (r.usual > 0 || r.toll.isNotBlank() || r.via.isNotBlank())) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         // how much of it is traffic, and the tolls
                         val late = if (r.usual > 0) r.seconds - r.usual else 0.0
                         if (late >= 60) Text(tr("+${MapNav.timeText(late)} traffic", "+${MapNav.timeText(late)} trafik"), color = Color.White, fontSize = 12.sp,
@@ -1447,18 +1483,11 @@ private fun MapsHubBody(back: () -> Unit) {
                     }
                     if (r != null && r.profile == "car") RouteAlts.Chips(r, ink) { route = it }
                     // transit: the other lines that go there, each with its time; a tap shows that one
-                    val choices = if (r?.profile == "transit") MapNav.transitChoices else emptyList()
-                    if (choices.size > 1) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        choices.forEach { c ->
-                            val rides = c.legs.filter { it.mode != "walk" }
-                            val ride = rides.firstOrNull()
-                            val label = rides.joinToString(" › ") { MapProviders.kindName(it.mode) + " " + it.line } + (ride?.dep?.takeIf { it.isNotBlank() }?.let { " · $it" } ?: "")
-                            PChip(c === r, "$label · ${MapNav.timeText(c.seconds)}") { route = c }
-                        }
-                    }
+                    if (r?.profile == "transit") TripChoices(MapNav.transitChoices, r, ink) { route = it }
                     // transit: the plan, step by step with its times (walk, take this line at this time, get off, walk)
                     if (r?.profile == "transit" && r.legs.any { it.mode != "walk" }) TripSteps(r, ink)
                     if (r != null) { RouteHeights.Card(r, ink, T.accent); RouteSteps(r, ink) }
+                    if (!going) {
                     // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
                     PlaceGoogle(p, ink) { street = p.lat to p.lon }
                     // a station in İzmir: its next trains, metros and trams from the operators' own timetables
@@ -1509,7 +1538,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     var here by remember(p) { mutableStateOf<List<Pair<Tekulas.TLine, Double>>>(emptyList()) }
                     LaunchedEffect(p) { if (Tekulas.inArea(p.lat, p.lon)) here = Tekulas.linesAt(p.lat, p.lon) }
                     var hereOpen by remember(p) { mutableStateOf(false) }
-                    if (here.isNotEmpty() && r?.profile != "transit") {
+                    if (here.isNotEmpty()) {
                         val uniq = here.distinctBy { it.first.short + it.first.kind }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1553,23 +1582,11 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     }
-                    if (ask) RouteWaysRow((startPlace?.let { it.lat to it.lon } ?: me?.let { it.latitude to it.longitude })?.let { Trip(it, stops.toList(), p, leaveAt, avoidTolls) }, profile, r, busy, startPlace, stops, ink,
-                        avoidTolls, avoidFerry, avoidHwy,
-                        go = { id -> profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) },
-                        tolls = { avoidTolls = it; RouteAvoid.tolls = it; sp.edit().putBoolean("avoid_tolls", it).apply(); if (route != null) routeTo(p) },
-                        ferries = { avoidFerry = it; RouteAvoid.ferries = it; sp.edit().putBoolean("avoid_ferries", it).apply(); if (route != null) routeTo(p) },
-                        motorways = { avoidHwy = it; RouteAvoid.highways = it; sp.edit().putBoolean("avoid_highways", it).apply(); if (route != null) routeTo(p) },
-                        pickStart = { pick("start", p) }, addStop = { pick("stop", p) }, resetStart = { startPlace = null; if (route != null) routeTo(p) },
-                        removeStop = { i -> stops.removeAt(i); if (route != null) routeTo(p) }, leaveAt = leaveAt, leave = { leaveAt = it; if (route != null) routeTo(p) }, again = { if (route != null) routeTo(p) })
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PButton(if (busy) "…" else tr("Route", "Rota"), Modifier.weight(1f)) { ask = !ask }
-                        // the route starts at the person by default; this one picks another place on the map to start from
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).background(if (startPlace != null) T.accent.copy(alpha = .22f) else ink.copy(alpha = .08f)).clickable { pick("start", p) },
-                            contentAlignment = Alignment.Center) { PIcon("location", if (startPlace != null) T.accent else ink.copy(alpha = .85f), 22.dp) }
-                        if (r != null) PButton(tr("Start", "Başlat"), Modifier.weight(1f)) {
-                            navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) }
-                            r.steps.firstOrNull()?.let { say(it.text) }
-                        }
+                    }
+                    if (!going) PButton(tr("Route", "Rota"), Modifier.fillMaxWidth()) { askFor = p }
+                    else if (r != null) PButton(tr("Start", "Başlat"), Modifier.fillMaxWidth()) {
+                        navigating = true; follow = true; stepIdx = 0; spoken = 0; place?.let { MapTrips.add(ctx, it) }
+                        r.steps.firstOrNull()?.let { say(it.text) }
                     }
                 }
             }

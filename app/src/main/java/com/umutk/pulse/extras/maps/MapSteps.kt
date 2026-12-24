@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.PIcon
+import com.umutk.pulse.T
 import com.umutk.pulse.tr
 
 /*
@@ -90,6 +91,32 @@ private fun Between(color: Color, dotted: Boolean, content: @Composable () -> Un
         Rail(color, dotted, Modifier.width(22.dp).fillMaxHeight())
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f).padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    }
+}
+
+/** The ways there by transit, one under the other: the lines ridden, when it leaves and arrives, how long it takes. Three are shown, the rest on a tap; a tap on one draws it. */
+@Composable
+internal fun TripChoices(all: List<Route>, now: Route, ink: Color, pick: (Route) -> Unit) {
+    if (all.size < 2) return
+    var open by remember(all) { mutableStateOf(false) }
+    val shown = if (open) all else all.take(3).let { l -> if (all.any { it === now } && l.none { it === now }) l.take(2) + now else l }
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        shown.forEach { c ->
+            val on = c === now; val rides = c.legs.filter { it.mode != "walk" }
+            val dep = rides.firstOrNull()?.dep.orEmpty(); val arr = rides.lastOrNull()?.arr.orEmpty()
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (on) T.accent.copy(alpha = .16f) else ink.copy(alpha = .06f)).clickable { pick(c) }.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        rides.take(3).forEach { l -> MapGlyph(glyphOf(l.mode), ink, 16.dp); LineBadge(l.line.ifBlank { MapProviders.kindName(l.mode) }, l.mode, color = l.color) }
+                        if (rides.size > 3) Text("+${rides.size - 3}", color = ink.copy(alpha = .7f), fontSize = 12.sp)
+                    }
+                    if (dep.isNotBlank()) Text(if (arr.isNotBlank()) "$dep – $arr" else dep, color = ink.copy(alpha = .75f), fontSize = 12.sp, maxLines = 1)
+                }
+                Spacer(Modifier.width(8.dp)); Text(MapNav.timeText(c.seconds), color = if (on) T.accent else ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            }
+        }
+        if (all.size > 3) Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { open = !open }.padding(vertical = 4.dp), contentAlignment = Alignment.Center) { PIcon(if (open) "up" else "down", ink.copy(alpha = .6f), 16.dp) }
     }
 }
 

@@ -7,14 +7,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,56 +71,47 @@ object RouteWays {
 }
 
 /**
- * How to go, in the place's own sheet: car, transit, on foot and by bike side by side, each with its time and distance once known; a press draws that
- * route. What fits the chosen way (a car keeps off tolls, ferries and motorways; when transit leaves; step-free, bike lanes) and the start and the
- * stops are folded away under it.
+ * How to go, in the place's own sheet and only here: car, transit, on foot and by bike side by side, each with its time once known; a press draws that route.
  */
 @Composable
-internal fun RouteWaysRow(
-    trip: Trip?, now: String, shown: Route?, busy: Boolean, start: Place?, stops: List<Place>, ink: Color,
-    noTolls: Boolean, noFerries: Boolean, noMotorways: Boolean,
-    go: (String) -> Unit, tolls: (Boolean) -> Unit, ferries: (Boolean) -> Unit, motorways: (Boolean) -> Unit,
-    pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, removeStop: (Int) -> Unit, leaveAt: Calendar?, leave: (Calendar?) -> Unit, again: () -> Unit,
-) {
+internal fun RouteWaysRow(trip: Trip?, now: String, shown: Route?, busy: Boolean, stops: Int, leaveAt: Calendar?, ink: Color, noTolls: Boolean, noFerries: Boolean, noMotorways: Boolean, go: (String) -> Unit) {
     val t = T; val shape = RoundedCornerShape(if (t.radius > 12.dp) 12.dp else t.radius)
     // the times of the other ways come in one by one (from anew when the start, a stop or a switch changes)
-    if (trip != null) LaunchedEffect(Math.round(trip.from.first * 1000), Math.round(trip.from.second * 1000), trip.to, stops.size, leaveAt, noTolls, noFerries, noMotorways) { RouteWays.load(trip, now) }
-    var open by remember(trip?.to) { mutableStateOf(start != null || stops.isNotEmpty() || leaveAt != null) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            RouteWays.all.forEach { id ->
-                val on = shown?.profile == id || shown == null && busy && now == id
-                val r = if (shown?.profile == id) shown else trip?.let { RouteWays.of(it, id) }
-                val c = if (on) t.accent else ink
-                Column(Modifier.weight(1f).clip(shape).background(if (on) t.accent.copy(alpha = .16f) else ink.copy(alpha = .06f)).border(1.dp, if (on) t.accent else Color.Transparent, shape)
-                    .clickable { go(id) }.padding(vertical = 7.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    MapGlyph(id, c, 24.dp)
-                    Text(if (busy && now == id) "…" else r?.let { MapNav.timeText(it.seconds) } ?: name(id), color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    Text(r?.let { MapNav.distText(it.meters) } ?: "", color = ink.copy(alpha = .6f), fontSize = 10.sp, maxLines = 1)
-                }
+    if (trip != null) LaunchedEffect(Math.round(trip.from.first * 1000), Math.round(trip.from.second * 1000), trip.to, stops, leaveAt, noTolls, noFerries, noMotorways) { RouteWays.load(trip, now) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        RouteWays.all.forEach { id ->
+            val on = now == id
+            val r = if (shown?.profile == id) shown else trip?.let { RouteWays.of(it, id) }
+            val c = if (on) t.accent else ink
+            Column(Modifier.weight(1f).clip(shape).background(if (on) t.accent.copy(alpha = .16f) else ink.copy(alpha = .06f)).border(1.dp, if (on) t.accent else Color.Transparent, shape)
+                .clickable { go(id) }.padding(vertical = 6.dp, horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                MapGlyph(id, c, 22.dp)
+                Text(if (busy && on) "…" else r?.let { MapNav.timeText(it.seconds) } ?: name(id), color = c, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
             }
         }
-        val count = (if (start != null) 1 else 0) + stops.size + (if (now == "transit" && leaveAt != null) 1 else 0) +
-            (if (now == "car") listOf(noTolls, noFerries, noMotorways).count { it } else 0)
-        Row(Modifier.fillMaxWidth().clip(shape).clickable { open = !open }.padding(vertical = 4.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            PIcon("stopwatch", ink.copy(alpha = .7f), 18.dp); Spacer(Modifier.width(8.dp))
-            Text(tr("Start, stops and time", "Başlangıç, duraklar ve saat") + if (count > 0) "  ·  $count" else "", color = ink.copy(alpha = .8f), fontSize = 13.sp, maxLines = 1, modifier = Modifier.weight(1f))
-            PIcon(if (open) "up" else "down", ink.copy(alpha = .7f), 18.dp)
+    }
+}
+
+/** The trip's details, folded away behind the clock: where it starts and its stops, when transit leaves, what a car keeps off, step-free, bike lanes. */
+@Composable
+internal fun RouteOptions(
+    now: String, start: Place?, stops: List<Place>, ink: Color, noTolls: Boolean, noFerries: Boolean, noMotorways: Boolean,
+    tolls: (Boolean) -> Unit, ferries: (Boolean) -> Unit, motorways: (Boolean) -> Unit,
+    pickStart: () -> Unit, addStop: () -> Unit, resetStart: () -> Unit, removeStop: (Int) -> Unit, leaveAt: Calendar?, leave: (Calendar?) -> Unit, again: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RouteEnds(start, stops, ink, pickStart, addStop, resetStart, removeStop)
+        if (now == "transit") LeaveRow(leaveAt, ink, leave)
+        if (now == "car") {
+            Keep(tr("No toll roads", "Paralı yol yok"), noTolls, ink, tolls)
+            Keep(tr("No ferries", "Feribot yok"), noFerries, ink, ferries)
+            Keep(tr("No motorways", "Otoyol yok"), noMotorways, ink, motorways)
         }
-        if (open) Column(Modifier.fillMaxWidth().heightIn(max = 230.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            RouteEnds(start, stops, ink, pickStart, addStop, resetStart, removeStop)
-            if (now == "transit") LeaveRow(leaveAt, ink, leave)
-            if (now == "car") {
-                Keep(tr("No toll roads", "Paralı yol yok"), noTolls, ink, tolls)
-                Keep(tr("No ferries", "Feribot yok"), noFerries, ink, ferries)
-                Keep(tr("No motorways", "Otoyol yok"), noMotorways, ink, motorways)
-            }
-            val ctx = LocalContext.current; val sp = remember { ctx.getSharedPreferences("maps", android.content.Context.MODE_PRIVATE) }
-            if (now == "foot") { var wc by remember { mutableStateOf(RouteAvoid.wheelchair) }
-                Keep(tr("Step-free", "Engelsiz"), wc, ink) { wc = it; RouteAvoid.wheelchair = it; sp.edit().putBoolean("wheelchair", it).apply(); again() } }
-            if (now == "bike") { var bl by remember { mutableStateOf(RouteAvoid.bikeLanes) }
-                Keep(tr("Prefer bike lanes", "Bisiklet yolu öncelikli"), bl, ink) { bl = it; RouteAvoid.bikeLanes = it; sp.edit().putBoolean("bike_lanes", it).apply(); again() } }
-        }
+        val ctx = LocalContext.current; val sp = remember { ctx.getSharedPreferences("maps", android.content.Context.MODE_PRIVATE) }
+        if (now == "foot") { var wc by remember { mutableStateOf(RouteAvoid.wheelchair) }
+            Keep(tr("Step-free", "Engelsiz"), wc, ink) { wc = it; RouteAvoid.wheelchair = it; sp.edit().putBoolean("wheelchair", it).apply(); again() } }
+        if (now == "bike") { var bl by remember { mutableStateOf(RouteAvoid.bikeLanes) }
+            Keep(tr("Prefer bike lanes", "Bisiklet yolu öncelikli"), bl, ink) { bl = it; RouteAvoid.bikeLanes = it; sp.edit().putBoolean("bike_lanes", it).apply(); again() } }
     }
 }
 

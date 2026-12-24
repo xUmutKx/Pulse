@@ -245,4 +245,18 @@ object MapLayers {
         val cls = runCatching { f.getStringProperty("subclass") ?: f.getStringProperty("class") }.getOrNull().orEmpty().replace('_', ' ')
         return Place(f.getStringProperty("name"), cls, pt.latitude(), pt.longitude())
     }
+
+    private val AREAS = setOf("city", "town", "village", "hamlet", "suburb", "quarter", "neighbourhood", "neighborhood", "borough", "isolated dwelling", "locality", "island", "province", "state", "district", "municipality")
+
+    /** Is this place a neighbourhood, a district, a town or a province (a name on the map, not one door)? */
+    fun isArea(p: Place) = p.detail.lowercase(java.util.Locale.ROOT) in AREAS
+
+    /** The neighbourhood, district, town or province whose name is under a tap, at any zoom, or null. */
+    fun areaAt(m: MapLibreMap, x: Float, y: Float, r: Float): Place? = runCatching { m.queryRenderedFeatures(android.graphics.RectF(x - r, y - r, x + r, y + r)) }.getOrDefault(emptyList())
+        .firstNotNullOfOrNull { f ->
+            val cls = runCatching { f.getStringProperty("class") }.getOrNull().orEmpty().replace('_', ' ')
+            val name = runCatching { f.getStringProperty("name") }.getOrNull().orEmpty()
+            val pt = f.geometry() as? org.maplibre.geojson.Point
+            if (pt != null && name.isNotBlank() && cls in AREAS) Place(name, cls, pt.latitude(), pt.longitude()) else null
+        }
 }
