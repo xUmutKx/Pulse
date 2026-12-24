@@ -53,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -82,6 +83,8 @@ class DWin(val id: Long, val title: String, val start: String, x0: Float, y0: Fl
     var z by mutableIntStateOf(z0)
     /** Sent to the taskbar strip: hidden until its chip is tapped. */
     var min by mutableStateOf(false)
+    /** Plasma's leaving animation: 1 it is being minimised, 2 closed. */
+    var leave by mutableIntStateOf(0)
     /** Size in dp; 0 = the default share of the screen. Changed by the grip at the bottom right. */
     var wDp by mutableFloatStateOf(0f)
     var hDp by mutableFloatStateOf(0f)
@@ -166,8 +169,14 @@ object DesktopWindows {
         w.min = false; front(w)
     }
     fun front(w: DWin) { if (w.z != top) w.z = ++top }
-    fun minimize(w: DWin) { w.min = true }
-    fun close(w: DWin) { list.remove(w) }
+    /** On Plasma the window shrinks away first (the frame finishes it); a second call, or a window out of sight, goes at once. */
+    private fun leaves(w: DWin, how: Int): Boolean {
+        val l = LauncherPrefs.look
+        if (!Plasma.anim(l) || w.min || w.leave != 0 || !LinuxDesk.shows(w, l) || AppWindows.isTask(w)) return false
+        w.leave = how; return true
+    }
+    fun minimize(w: DWin) { if (!leaves(w, 1)) { w.leave = 0; w.min = true } }
+    fun close(w: DWin) { if (!leaves(w, 2)) list.remove(w) }
 }
 
 /** Draws every open window over the desktop, the newest on top. [bottom] keeps them above the taskbar. */
@@ -221,8 +230,21 @@ private fun DesktopWindowFrame(w: DWin, skin: WinSkin, lookId: String, areaW: Dp
     val wall = remember(lookId, land, LauncherPrefs.wallFile, LauncherPrefs.wallFileLand, LauncherPrefs.wallIndex(lookId)) {
         if (blurred) launcherWallpaperBitmap(ctx, lookId, land) else null
     }
+    // Plasma: a window grows in (or slides in with its workspace), shrinks away, and casts a shadow
+    val plasma = Plasma.anim(lookId)
+    val shown = remember(w.id) { androidx.compose.animation.core.Animatable(if (plasma) 0f else 1f) }
+    val slide = remember(w.id) { if (android.os.SystemClock.uptimeMillis() - LinuxDesk.movedAt < 400) LinuxDesk.movedDir else 0 }
+    androidx.compose.runtime.LaunchedEffect(w.id, w.leave) {
+        if (w.leave == 0) { if (shown.value < 1f) shown.animateTo(1f, androidx.compose.animation.core.tween(if (slide != 0) 240 else 170)) }
+        else { val how = w.leave; shown.animateTo(0f, androidx.compose.animation.core.tween(130)); if (how == 2) DesktopWindows.list.remove(w) else { w.min = true; w.leave = 0 } }
+    }
     Box(
         Modifier.zIndex(w.z.toFloat() + if (w.above) 100_000f else 0f).offset(if (w.max) 0.dp else w.x.dp, if (w.max) 0.dp else w.y.dp).size(fw, fh)
+            .then(if (plasma) Modifier.graphicsLayer {
+                val k = shown.value
+                if (slide != 0 && w.leave == 0) translationX = (1f - k) * slide * size.width else { val sc = .9f + .1f * k; scaleX = sc; scaleY = sc; alpha = k; if (w.leave == 1) translationY = (1f - k) * size.height * .25f }
+            } else Modifier)
+            .then(if (skin.kind == "kde" && !w.max && !LauncherPrefs.linuxGlass) Modifier.shadow(10.dp, shape, clip = false) else Modifier)
             // a touch anywhere on the window brings it to the front, without taking the touch from what is inside
             .pointerInput(w.id, areaW, areaH) { awaitEachGesture { awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial); DesktopWindows.front(w) } }
             .clip(shape).clipToBounds()

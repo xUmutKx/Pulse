@@ -133,6 +133,7 @@ fun LinuxSettingsManager(start: String = "") {
                     Text(tr("Desktop environment", "Masaüstü ortamı"), color = dim, fontSize = 13.sp)
                     Row(Modifier.padding(top = 6.dp)) { lxDesks(d).forEach { (k, n) -> Btn(n, on = lxDesk(d) == k) { setLxDesk(ctx, d, k) } } }
                     if (lxXfce(d)) Toggle(tr("Bottom dock", "Alt dok"), LauncherPrefs.lxOn("dock", true)) { LauncherPrefs.setLx(ctx, "dock", it) }
+                    if (Plasma.on(look)) PlasmaPanelSettings(d, ink, dim, { n, on, click -> Btn(n, on = on, click = click) }, { n, on, set -> Toggle(n, on, set) })
                 }
                 "ws" -> {
                     Text(tr("Number of workspaces", "Çalışma alanı sayısı"), color = dim, fontSize = 13.sp)
@@ -249,6 +250,14 @@ private fun LinuxDeskPage(look: String, d: Distro, ink: Color, dim: Color) {
     }
     fun choose(i: Int) { LauncherPrefs.setWallIndex(look, i); LauncherPrefs.wallFileLand = ""; LauncherPrefs.save(ctx); PhoneWall.sync(ctx, look) }
 
+    // the size of the desktop's icons
+    Text(tr("Icon size", "Simge boyutu"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    Row(Modifier.padding(top = 6.dp, bottom = 14.dp)) {
+        listOf(36 to tr("Small", "Küçük"), 48 to tr("Medium", "Orta"), 60 to tr("Large", "Büyük"), 76 to tr("Extra large", "Çok büyük")).forEach { (v, n) ->
+            Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (LauncherPrefs.iconDp == v) d.accent else Color(0xFF2E3138)).clickable { LauncherPrefs.iconDp = v; LauncherPrefs.save(ctx) }
+                .padding(horizontal = 12.dp, vertical = 7.dp)) { Text(n, color = ink, fontSize = 13.sp) }
+        }
+    }
     Text(tr("Background", "Arka plan"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     Text(d.en, color = dim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
     (0 until LinuxWalls.count(look)).chunked(3).forEach { row ->

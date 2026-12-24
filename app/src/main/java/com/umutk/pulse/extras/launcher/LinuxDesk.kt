@@ -108,7 +108,9 @@ object LinuxDesk {
     var wallPick by mutableStateOf(false)
 
     fun count() = LauncherPrefs.lxInt("ws", 4).coerceIn(1, 8)
-    fun go(i: Int) { val n = count(); ws = ((i % n) + n) % n }
+    /** When and which way the last switch went (the windows of Plasma slide in from there). */
+    var movedAt = 0L; var movedDir = 0
+    fun go(i: Int) { val n = count(); val to = ((i % n) + n) % n; if (to != ws) { movedAt = android.os.SystemClock.uptimeMillis(); movedDir = if (i > ws) 1 else -1 }; ws = to }
     /** Whether [w] is on the workspace in view; the Windows looks have one desktop, every window shows. */
     fun shows(w: DWin, lookId: String) = lookId !in LINUX_LOOKS || w.ws == ws
     fun moveTo(w: DWin, i: Int) { w.ws = i.coerceIn(0, count() - 1) }
@@ -299,6 +301,7 @@ internal fun LinuxDesktopMenu(lookId: String, onClose: () -> Unit) {
         LxItem("tune", tr("Desktop Environment", "Masaüstü ortamı"), more = true, open = sub == "kde") { toggle("kde") }
         if (sub == "kde") LxSub {
             lxDesks(dd).forEach { (k, n) -> LxItem(null, n, checked = lxDesk(dd) == k) { onClose(); setLxDesk(ctx, dd, k) } }
+            if (Plasma.on(lookId)) LxItem(null, tr("Panel…", "Panel…")) { onClose(); DesktopWindows.open("linux:settings:panel", "Panel") }
             if (lxXfce(dd)) LxItem(null, tr("Bottom Dock", "Alt dok"), checked = LauncherPrefs.lxOn("dock", true)) { LauncherPrefs.setLx(ctx, "dock", !LauncherPrefs.lxOn("dock", true)) }
         }
         LxSep()
@@ -329,6 +332,7 @@ internal fun LinuxWindowMenu(w: DWin, onClose: () -> Unit) {
 @Composable
 internal fun LinuxDeskOverlays(lookId: String) {
     val ctx = LocalContext.current
+    PlasmaFlyouts(lookId)
     if (LinuxDesk.deskMenu) LinuxDesktopMenu(lookId) { LinuxDesk.deskMenu = false }
     LinuxDesk.winMenu?.let { w -> if (w in DesktopWindows.list) LinuxWindowMenu(w) { LinuxDesk.winMenu = null } else LinuxDesk.winMenu = null }
     if (LinuxDesk.wallPick) LinuxWallDialog(lookId, onDismiss = { LinuxDesk.wallPick = false }) { i -> LauncherPrefs.setWallIndex(lookId, i); LauncherPrefs.save(ctx); LinuxDesk.wallPick = false }

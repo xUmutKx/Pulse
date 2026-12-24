@@ -271,10 +271,11 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     private val xfce get() = lxXfce(d)
     /** Debian on GNOME (its default): GNOME's black top bar and overview, see DebianGnome.kt. */
     private val gnomeDeb get() = d == Distro.DEBIAN && debGnome()
-    private val top get() = d.top || xfce || gnomeDeb
-    override val taskbarHeight: Dp get() = if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp
+    private val kde get() = Plasma.on(id)
+    private val top get() = d.top || xfce || gnomeDeb || (kde && Plasma.atTop())
+    override val taskbarHeight: Dp get() = if (kde) Plasma.height() else if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp
     override val taskbarTop get() = top
-    override val navFill: Color? get() = if (top) null else d.panel.copy(alpha = 1f)
+    override val navFill: Color? get() = if (kde) (if (top || Plasma.floating()) null else Plasma.bg.copy(alpha = Plasma.solid())) else if (top) null else d.panel.copy(alpha = 1f)
     override val ownSearch = true
 
     @Composable
@@ -285,35 +286,13 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         val edge = LocalLauncherEdge.current
         val wide = LocalConfiguration.current.screenWidthDp >= 600
         if (gnomeDeb) { DebianTopBar(modifier, edge); return }
+        if (kde) { PlasmaPanel(state, d, modifier, edge); return }
         // solid grey by default; the see-through setting lets the wallpaper show through the panel
         Row(modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else 1f)).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             when {
                 xfce -> {
                     KaliXfcePanel(state, d, wide)
                     KaliXfceTray(d, wide)
-                }
-                d == Distro.KALI -> {
-                    // KDE Plasma's panel: the application launcher (the dragon's blue button), the pinned apps as task buttons, the pager, the tray and the clock
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(4.dp)).background(if (LauncherSession.startOpen) d.accent.copy(alpha = .45f) else Color.Transparent)
-                        .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }, contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(24.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF5AA0FF), Color(0xFF1F5FCB)))), contentAlignment = Alignment.Center) { PIcon("apps", Color.White, 14.dp) }
-                    }
-                    Spacer(Modifier.width(4.dp))
-                    state.dock.take(3).forEach { app ->
-                        Row(Modifier.padding(horizontal = 2.dp).fillMaxHeight().widthIn(max = if (wide) 160.dp else 40.dp).clip(RoundedCornerShape(3.dp)).appTap(state, app) { state.open(app) }
-                            .padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            LaunchAppPicture(app, 20.dp, d.accent, Color.White)
-                            // upright the panel is narrow: the task buttons are icons only (Plasma's icon task manager), no name cut in half
-                            if (wide) Text(app.label, color = d.text, fontSize = 12.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 6.dp))
-                        }
-                    }
-                    LinuxWindowList(d, wide)
-                    Spacer(Modifier.weight(1f))
-                    // Plasma's pager: the workspaces, with the windows on each drawn small
-                    LinuxPager(d, numbers = false)
-                    Spacer(Modifier.width(6.dp))
-                    Tray(d)
-                    PanelClock(d.text, false)
                 }
                 d == Distro.DEBIAN -> {
                     // Xfce's panel: the app finder, the workspaces, the window list, the tray and the long date
@@ -359,7 +338,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
         if (gnomeDeb) { DebianOverview(state, onClose, modifier); return }
         when (d) {
             Distro.UBUNTU -> UbuntuOverview(state, onClose, modifier, if (LauncherPrefs.dockShown) taskbarHeight else 0.dp)
-            Distro.KALI -> KdeMenu(state, onClose, modifier)
+            Distro.KALI -> PlasmaMenu(state, d, onClose, modifier)
             Distro.DEBIAN -> XfceFinder(state, onClose, modifier)
             Distro.MINT -> MintMenu(state, onClose, modifier, taskbarHeight)
         }
@@ -477,91 +456,6 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                         }
                     }
                     if (kali) { Spacer(Modifier.width(6.dp)); Cats() }
-                }
-            }
-        }
-    }
-
-    /**
-     * KDE's Kickoff (Kali): the user and the search at the head, the numbered groups with their arrows (01 - Information Gathering ...),
-     * the apps of a group in place of the list, and the tabs at the foot: Favorites, Applications, Computer, History, Leave.
-     */
-    @Composable
-    private fun KdeMenu(state: LauncherState, onClose: () -> Unit, modifier: Modifier) {
-        val ctx = LocalContext.current
-        var q by remember { mutableStateOf("") }
-        var tab by remember { mutableIntStateOf(1) }
-        var group by remember { mutableStateOf<String?>(null) }
-        val groups = remember(state.apps) { groupedApps(state.apps) }
-        val recent = remember(state.apps) { state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") }.take(12) }
-        val bg = Color(0xF2232B3A); val sel = Color(0xFF2E5FAE)
-        Box(modifier.fillMaxSize().clickable(onClick = onClose).statusBarsPadding().navigationBarsPadding().padding(bottom = taskbarHeight), contentAlignment = Alignment.BottomStart) {
-            Column(Modifier.widthIn(max = 470.dp).fillMaxWidth(.97f).fillMaxHeight(.84f).background(bg).border(1.dp, Color(0xFF39445A)).clickable(enabled = false) {}) {
-                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    LinuxUser.Avatar(48.dp)
-                    Column(Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text(LinuxUser.name("kali"), color = d.text, fontSize = 15.sp)
-                        Box(Modifier.padding(top = 4.dp).fillMaxWidth().border(1.dp, d.accent, RoundedCornerShape(2.dp)).background(Color(0xFF151A24)).padding(horizontal = 6.dp, vertical = 5.dp)) {
-                            if (q.isEmpty()) Text(tr("Search...", "Ara..."), color = d.sub, fontSize = 13.sp)
-                            BasicTextField(q, { q = it; group = null }, singleLine = true, textStyle = TextStyle(color = d.text, fontSize = 13.sp), cursorBrush = SolidColor(d.accent), modifier = Modifier.fillMaxWidth())
-                        }
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF39445A)))
-                @Composable fun AppRow(app: LaunchApp) {
-                    Row(Modifier.fillMaxWidth().appTap(state, app) { state.open(app); onClose() }.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        LaunchAppPicture(app, 30.dp, d.accent, Color.White)
-                        Text(app.label, color = d.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp))
-                    }
-                }
-                LazyColumn(Modifier.weight(1f).fillMaxWidth()) {
-                    when {
-                        q.isNotBlank() -> items(state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") && it.label.contains(q.trim(), true) }, key = { it.pkg }) { AppRow(it) }
-                        tab == 0 -> items(state.dock, key = { it.pkg }) { AppRow(it) }
-                        tab == 3 -> items(recent, key = { it.pkg }) { AppRow(it) }
-                        tab == 2 -> item {
-                            listOf(Triple("home", tr("Home", "Ev"), "files"), Triple("downloads", tr("Downloads", "İndirilenler"), "files"), Triple("drive", tr("Internal storage", "Dahili depolama"), "files"), Triple("settings", tr("System Settings", "Sistem Ayarları"), "settings")).forEach { (ic, label, what) ->
-                                Row(Modifier.fillMaxWidth().clickable { onClose(); if (what == "settings") openLauncherSettings(ctx) else com.umutk.pulse.launchExtra(ctx, "com.umutk.pulse.FilesActivity") }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    FlatRemixIcon(ic, 26.dp); Text(label, color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp))
-                                }
-                            }
-                        }
-                        tab == 4 -> item {
-                            Row(Modifier.fillMaxWidth().clickable { onClose(); LauncherSession.lockOpen = true }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("lock", d.text, 26.dp); Text(tr("Lock", "Kilitle"), color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp)) }
-                            PowerClick(onDone = onClose, modifier = Modifier.fillMaxWidth()) {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("power", d.text, 26.dp); Text(tr("Shut Down / Restart", "Kapat / Yeniden başlat"), color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp)) }
-                            }
-                        }
-                        group != null -> {
-                            item { Row(Modifier.fillMaxWidth().clickable { group = null }.padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("back", d.accent, 16.dp); Text(group!!, color = d.accent, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp)) } }
-                            items(groups.firstOrNull { it.first.name == group }?.second.orEmpty(), key = { it.pkg }) { AppRow(it) }
-                        }
-                        else -> {
-                            item {
-                                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp).border(1.dp, d.accent, RoundedCornerShape(2.dp)).background(sel.copy(alpha = .35f)).clickable { tab = 0 }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    FlatRemixIcon("cat_usual", 26.dp); Text(tr("Usual Applications", "Sık Uygulamalar"), color = d.text, fontSize = 14.sp, modifier = Modifier.padding(start = 12.dp).weight(1f)); PIcon("chevron", d.text, 12.dp)
-                                }
-                            }
-                            items(groups.size) { i ->
-                                val g = groups[i].first
-                                Row(Modifier.fillMaxWidth().clickable { group = g.name }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    FlatRemixIcon(FlatRemix.groupKey(g), 26.dp)
-                                    Text("%02d - %s".format(i + 1, tr(g.en, g.tr)), color = d.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
-                                    PIcon("chevron", d.sub, 12.dp)
-                                }
-                            }
-                        }
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFF39445A)))
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-                    listOf("bookmark" to tr("Favorites", "Favoriler"), "apps" to tr("Applications", "Uygulamalar"), "disk" to tr("Computer", "Bilgisayar"), "history" to tr("History", "Geçmiş"), "back" to tr("Leave", "Çık")).forEachIndexed { i, (ic, label) ->
-                        Column(Modifier.weight(1f).clickable { tab = i; group = null; q = "" }.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            PIcon(ic, if (tab == i) d.accent else d.text, 22.dp)
-                            Text(label, color = d.text, fontSize = 10.sp, maxLines = 1, modifier = Modifier.padding(top = 3.dp))
-                            Box(Modifier.padding(top = 3.dp).size(width = 36.dp, height = 2.dp).background(if (tab == i) d.accent else Color.Transparent))
-                        }
-                    }
                 }
             }
         }
