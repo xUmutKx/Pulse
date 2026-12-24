@@ -83,7 +83,7 @@ object StreetGame {
             val o = LifecycleEventObserver { _, e -> if (e == Lifecycle.Event.ON_PAUSE) gl?.onPause() else if (e == Lifecycle.Event.ON_RESUME) gl?.onResume() }
             owner.lifecycle.addObserver(o); onDispose { owner.lifecycle.removeObserver(o) }
         }
-        DisposableEffect(g) { onDispose { g.close() } }
+        DisposableEffect(g) { onDispose { g.close(); StreetHorn.release() } }
         // the weather there now, and the real buses of the lines that stop near by
         LaunchedEffect(g) { while (true) { runCatching { MapSky.at(at.first, at.second) }.getOrNull()?.let { n -> g.air = SWeather.of(n) }; delay(600_000) } }
         LaunchedEffect(g) { withContext(Dispatchers.IO) { runCatching { SRidge.of(File(app.cacheDir, "maps"), at.first, at.second) }.getOrNull()?.let { g.hills = it } } }
@@ -152,6 +152,17 @@ object StreetGame {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
             Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
+        // ---- aboard: the line's stops, the next one lit
+        if (g.riding && g.routeNames.isNotEmpty()) {
+            var all by remember { mutableStateOf(false) }
+            val names = g.routeNames; val at = g.routeAt.coerceIn(0, names.lastIndex)
+            Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = 16.dp).widthIn(max = 230.dp).heightIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(glass).clickable { all = !all }.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                for (i in if (all) names.indices else at..minOf(names.lastIndex, at + 2)) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Box(Modifier.size(if (i == at) 10.dp else 6.dp).clip(CircleShape).background(if (i == at) Color(0xFFFFC83D) else if (i < at) dim.copy(alpha = .35f) else Color.White))
+                    Text(names[i], color = if (i == at) Color.White else dim, fontSize = if (i == at) 13.5.sp else 12.sp, fontWeight = if (i == at) FontWeight.Bold else FontWeight.Normal, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
         // ---- what can be done here
         Column(Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 18.dp, bottom = 98.dp), verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             var pick by remember(g.floorNow) { mutableStateOf(false) }
@@ -160,6 +171,8 @@ object StreetGame {
             if (g.lift and 1 != 0) Round(on = { g.ask { g.ride(true) } }) { PIcon("up", Color.White, 23.dp) }; if (g.lift and 2 != 0) Round(on = { g.ask { g.ride(false) } }) { PIcon("down", Color.White, 23.dp) }
             if (g.driving) Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) }
             else if (g.lift == 0 && !g.riding) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
+            if (g.riding || g.driving) Round(54, { g.honk() }) { PIcon("volume", Color.White, 25.dp) }
+            else if (!g.indoors && g.act2 != "hail") Round(54, { g.ask { g.tour() } }) { PIcon("compass", Color.White, 25.dp) }
             if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
                 when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); else -> PIcon("down", ink, 28.dp) } } }

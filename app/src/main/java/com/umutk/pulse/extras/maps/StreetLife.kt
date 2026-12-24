@@ -17,7 +17,7 @@ internal fun groundAt(x: Float, y: Float): Float = 0f
 internal class SCar(val type: Int, val tint: Int, var x: Float, var y: Float, head: Float) { var sn = 0f; var cs = 1f
     var head = 0f; set(v) { field = v; val h = v * .017453292f; sn = sin(h); cs = cos(h) }
     init { this.head = head }
-    val hl = StreetShapes.HALF[type].first; val hw = StreetShapes.HALF[type].second; var v = 0f; var top = 14f; var parked = false; var mine = false; var tag = ""; var plate = ""; var board = 0; var spin = 0f
+    val hl = StreetShapes.HALF[type].first; val hw = StreetShapes.HALF[type].second; var v = 0f; var top = 14f; var parked = false; var mine = false; /** Seconds a stuck bus may still edge past what stands in its way. */ var squeeze = 0f; var tag = ""; var plate = ""; var board = 0; var spin = 0f
     // ---- the way it goes
     var path: SPath? = null; var line: SLine? = null; var road = 0; var seg = 0; var dir = 1; var lane = 0f; var s = 0f; var pi = 0; var end = false; var side = 0f; var sideEnd = 0f; var dodge = 0f; var slide = 0f; var offX = 0f; var offY = 0f; var nx = 0f; var ny = 0f; var nh = 0f
     // ---- how it feels

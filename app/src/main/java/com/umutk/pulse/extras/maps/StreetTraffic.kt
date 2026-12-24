@@ -125,7 +125,7 @@ internal class StreetTraffic(private val life: StreetLife, private val rnd: Rand
     private fun gather(c: SCar, far: Float) { nn = 0; mn = 0; for (i in cars.indices) { val q = cars[i]; if (q === c || nn >= near.size) continue; val dx = q.x - c.x; val dy = q.y - c.y; val r = far + q.hl; if (dx * dx + dy * dy < r * r) near[nn++] = q }; for (i in life.men.indices) { val m = life.men[i]; if (mn >= men.size) break; val dx = m.x - c.x; val dy = m.y - c.y; if (dx * dx + dy * dy < far * far) men[mn++] = m } }
     /** How far the way is free, looked at with the car's own width; [hit] is who stands in it (null for people). */
     private fun gap(c: SCar, far: Float, off: Float, still: Boolean = false): Float { hit = null; val p = c.path!!; val r = c.hw + .07f - min(.22f, c.jam * .03f); var d = .1f; var i = c.pi; val s0 = c.s + c.hl; val last = p.end - s0; while (d < far && d < last) { i = spot(p, s0 + d, i, off, o); val x = o[0] + c.offX; val y = o[1] + c.offY
-            for (k in 0 until nn) { val q = near[k]!!; if (still && !q.parked && q.v > .3f && q.sn * o[2] + q.cs * o[3] > 0) continue; if (inBox(q, x, y, r)) { hit = q; return max(0f, d) } }
+            for (k in 0 until nn) { val q = near[k]!!; if (still && !q.parked && q.v > .3f && q.sn * o[2] + q.cs * o[3] > 0) continue; if (c.squeeze > 0f && q !== life.drive && (q.parked || q.v < .3f)) continue; if (inBox(q, x, y, r)) { hit = q; return max(0f, d) } }
             for (k in 0 until mn) { val m = men[k]!!; val dx = m.x - x; val dy = m.y - y; if (dx * dx + dy * dy < (r + .32f) * (r + .32f)) return max(0f, d) }
             if (!life.inside && life.drive == null && life.ride == null) { val dx = life.px - x; val dy = life.py - y; if (dx * dx + dy * dy < (r + .4f) * (r + .4f)) return max(0f, d) }
             d += 1.1f }; return far }
@@ -149,6 +149,8 @@ internal class StreetTraffic(private val life: StreetLife, private val rnd: Rand
         if (c.door > .02f) ok = 0f
         // who is in the way
         gather(c, far + c.hl + 6f); val space = gap(c, far + 4f, c.dodge); val q = hit; if (space < far + 4f) { why?.invoke(c, "gap $space behind ${q?.let { "t${it.type}@${it.x.toInt()},${it.y.toInt()}${if (it.parked) "p" else ""}" }}"); if (q != null) { val to = q.sn * c.sn + q.cs * c.cs; val vl = if (q.path != null || q === life.drive) max(0f, q.v * to) else 0f; val room = if (q.parked || q === life.drive && vl < .3f) 4.2f else 1.7f; ok = min(ok, if (space <= room) min(vl * .9f, max(0f, space - .7f)) else sqrt(vl * vl + 2 * b * (space - room))); if (vl < .2f && (q.parked || q.path == null) && space < 16f && !c.end) round(c, q) } else ok = min(ok, stopIn(space - .8f, b * 1.8f)) }
+        // a bus or a truck with no way round (parked cars on a narrow street, two nose to nose) edges past after a while instead of standing for ever
+        if (c.squeeze > 0f) c.squeeze -= dt else if (big(c.type) && c.jam > 6f && q != null && q !== life.drive) c.squeeze = 5f
         // back into its own lane once by
         if (c.side != 0f && c.s > c.sideEnd && gap(c, 14f, 0f, true) >= min(14f, p.end - c.s - c.hl)) c.side = 0f
         if (life.ride?.car === c && life.edge()) ok = 0f
@@ -158,7 +160,7 @@ internal class StreetTraffic(private val life: StreetLife, private val rnd: Rand
         advance(c, dt) }
     /** The step itself; one that would put it into another is not taken. */
     private fun advance(c: SCar, dt: Float) { val s0 = c.s; val d0 = c.dodge; val dv = c.v * dt; val want = (c.side - c.dodge).coerceIn(-dv * .32f, dv * .32f); val sl = if (dv > 1e-5f) want / dv else 0f; c.slide += (sl - c.slide) * min(1f, dv * .55f); if (dv <= 0f) return; c.dodge += want; c.s += dv; if (c.offX != 0f || c.offY != 0f) { val f = 1 - min(1f, dt * .9f); c.offX *= f; c.offY *= f; if (abs(c.offX) + abs(c.offY) < .01f) { c.offX = 0f; c.offY = 0f } }; val oh = c.head; pose(c, dv)
-        val less = min(.3f, .04f + c.stuck * .03f); for (k in 0 until nn) { val q = near[k]!!; if ((q.x - c.x) * c.sn + (q.y - c.y) * c.cs < -c.hl * .4f) continue; if (life.over(q, c.nx, c.ny, c.nh, c.hl - less, c.hw - less) && !life.over(q, c.x, c.y, c.head, c.hl - less, c.hw - less)) { c.v = 0f; c.s = s0; c.dodge = d0; return } }
+        val less = min(.3f, .04f + c.stuck * .03f); for (k in 0 until nn) { val q = near[k]!!; if ((q.x - c.x) * c.sn + (q.y - c.y) * c.cs < -c.hl * .4f) continue; if (c.squeeze > 0f && q !== life.drive && (q.parked || q.v < .3f)) continue; if (life.over(q, c.nx, c.ny, c.nh, c.hl - less, c.hw - less) && !life.over(q, c.x, c.y, c.head, c.hl - less, c.hw - less)) { c.v = 0f; c.s = s0; c.dodge = d0; return } }
         settle(c); c.spin += dv; val w = StreetShapes.turn(oh, c.head) / dt * .01745f; c.roll += ((w * c.v * .012f).coerceIn(-.05f, .05f) - c.roll) * min(1f, dt * 4f) }
     /** Someone who drives on a greater road and is nearly there goes first. */
     private fun yields(c: SCar, n: SNode, p: SPath, e: Int, d: Float): Boolean { if (n.signal != null || c.stuck > 7f || d > 6f && c.v > 5f) return true; val rank = p.ew[e]; for (q in cars) { if (q === c || q.path == null || q.v < 2f) continue; val dx = n.x - q.x; val dy = n.y - q.y; val l = dx * dx + dy * dy; if (l > 22f * 22f || dx * q.sn + dy * q.cs < 0f) continue; val qp = q.path!!; for (k in 0 until qp.en) if (qp.er[k] === n && qp.ew[k] > rank + .5f) return false }; return true }
