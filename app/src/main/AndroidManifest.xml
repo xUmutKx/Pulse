@@ -84,6 +84,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- Maps: navigation goes on while Maps is in the back -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <!-- music, video and ambient playback services (extras/watchdog, extras/music) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
@@ -1538,6 +1540,7 @@
         </receiver>
         <!-- Maps: the reminder before a parking time runs out (extras/maps/MapParkReminder.kt) -->
         <receiver android:name="com.umutk.pulse.extras.maps.ParkReminderReceiver" android:process=":maps" android:exported="false" />
+        <service android:name="com.umutk.pulse.extras.maps.NavKeepService" android:process=":maps" android:foregroundServiceType="location" android:exported="false" />
         <!-- Maps on Android Auto (extras/maps/MapCar.kt) -->
         <service android:name="com.umutk.pulse.extras.maps.PulseCarService" android:process=":maps" android:exported="true">
             <intent-filter>

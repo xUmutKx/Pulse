@@ -56,12 +56,48 @@ object MapNavNotif {
             } else {
                 b.setProgress(1000, prog, false)
             }
-            nm.notify(ID, b.build())
+            val n = b.build()
+            last = n
+            nm.notify(ID, n)
+            NavKeepService.start(c)
         }
     }
     private fun hav(a: DoubleArray, b: DoubleArray): Double {
         val dy = (b[1] - a[1]) * 110540.0; val dx = (b[0] - a[0]) * 111320.0 * Math.cos(Math.toRadians(a[1]))
         return Math.hypot(dx, dy)
     }
-    fun cancel(c: Context) { active = false; runCatching { c.getSystemService(NotificationManager::class.java).cancel(ID) } }
+    internal const val NOTE = ID
+    @Volatile internal var last: Notification? = null
+    fun cancel(c: Context) { active = false; NavKeepService.stop(c); runCatching { c.getSystemService(NotificationManager::class.java).cancel(ID) } }
+}
+
+/** Keeps Maps alive with its GPS while a way is being navigated: without it the phone closed Maps soon after it went to the back. */
+class NavKeepService : android.app.Service() {
+    override fun onBind(i: android.content.Intent?) = null
+    override fun onStartCommand(i: android.content.Intent?, flags: Int, id: Int): Int {
+        val n = MapNavNotif.last
+        val ok = n != null && runCatching {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(MapNavNotif.NOTE, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION) else startForeground(MapNavNotif.NOTE, n)
+        }.isSuccess
+        if (!ok) { running = false; stopSelf() }
+        return START_NOT_STICKY
+    }
+    // Maps swiped away from the recent apps: the navigation is over
+    override fun onTaskRemoved(rootIntent: android.content.Intent?) { MapNavNotif.cancel(this) }
+    override fun onDestroy() { running = false; super.onDestroy() }
+
+    companion object {
+        @Volatile private var running = false
+        fun start(c: Context) {
+            if (running) return
+            val may = listOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION)
+                .any { c.checkSelfPermission(it) == android.content.pm.PackageManager.PERMISSION_GRANTED }
+            if (may) running = runCatching { androidx.core.content.ContextCompat.startForegroundService(c, android.content.Intent(c, NavKeepService::class.java)) }.isSuccess
+        }
+        fun stop(c: Context) {
+            if (!running) return
+            running = false
+            runCatching { c.stopService(android.content.Intent(c, NavKeepService::class.java)) }
+        }
+    }
 }

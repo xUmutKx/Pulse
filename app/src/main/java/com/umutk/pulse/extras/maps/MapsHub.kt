@@ -212,6 +212,9 @@ private fun MapsHubBody(back: () -> Unit) {
     var route by remember { mutableStateOf<Route?>(null) }
     var busy by remember { mutableStateOf(false) }
     var navigating by remember { mutableStateOf(false) }
+    val pipAct = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? androidx.activity.ComponentActivity } }
+    var inPip by remember { mutableStateOf(false) }
+    var voiceDialog by remember { mutableStateOf(false) }
     var arrived by remember { mutableStateOf(false) }
     var stepIdx by remember { mutableIntStateOf(0) }
     var walking by remember { mutableStateOf(false) }     // the street-level walk with a stick
@@ -222,6 +225,18 @@ private fun MapsHubBody(back: () -> Unit) {
     val camWarned = remember { HashSet<Int>() }
     var lanesTick by remember { mutableIntStateOf(0) }
     var muted by remember { mutableStateOf(NavExtras.muted(ctx)) }
+    DisposableEffect(pipAct) {
+        val l = androidx.core.util.Consumer<androidx.core.app.PictureInPictureModeChangedInfo> { inPip = it.isInPictureInPictureMode; if (inPip) { follow = true; navFree = false } }
+        pipAct?.addOnPictureInPictureModeChangedListener(l)
+        onDispose { pipAct?.removeOnPictureInPictureModeChangedListener(l) }
+    }
+    // Android 12 and later: leaving by a gesture makes the small window too
+    LaunchedEffect(navigating) {
+        val a = pipAct
+        if (android.os.Build.VERSION.SDK_INT >= 31 && a is com.umutk.pulse.MapsActivity) runCatching {
+            a.setPictureInPictureParams(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(3, 4)).setAutoEnterEnabled(navigating).build())
+        }
+    }
     var panel by remember { mutableStateOf<String?>(null) }   // "layers" or null
     var menu by remember { mutableStateOf(false) }            // the ⋮ menu
     var street by remember { mutableStateOf<Pair<Double, Double>?>(null) }   // the street-level view, where it was opened
@@ -301,7 +316,8 @@ private fun MapsHubBody(back: () -> Unit) {
         val obs = LifecycleEventObserver { _, e ->
             when (e) {
                 Lifecycle.Event.ON_START -> view.onStart(); Lifecycle.Event.ON_RESUME -> view.onResume()
-                Lifecycle.Event.ON_PAUSE -> view.onPause(); Lifecycle.Event.ON_STOP -> view.onStop()
+                // the small window of a navigation is a "paused" one: the map goes on being drawn there
+                Lifecycle.Event.ON_PAUSE -> if (!MapNavNotif.active) view.onPause(); Lifecycle.Event.ON_STOP -> view.onStop()
                 else -> {}
             }
         }
@@ -854,7 +870,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (follow || (navigating && !navFree)) {
             val cp = CameraPosition.Builder()
                 .target(LatLng(loc.latitude, loc.longitude))
-                .zoom(if (navigating) 16.8 - 1.2 * (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f) else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
+                .zoom(if (navigating) 16.8 - 1.2 * (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f) - (if (inPip) 1.0 else 0.0) else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
                 .tilt(if (navigating) 60.0 else m.cameraPosition.tilt)
                 .bearing(if (navigating && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing).build()
             // the first fix on a map still showing the whole country jumps straight to the person (it flew in from far away before)
@@ -949,6 +965,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(if (amoled) Color.Black else T.bg)) {
         AndroidView({ view }, Modifier.fillMaxSize())
+        if (inPip) Split { PipTurn(route, stepIdx, me, Modifier.align(Alignment.TopCenter)) } else Split {
         // walking: the block person, and a stick under the finger wherever it touches (under the buttons, so they still work)
         // its own method: MapsHub alone is over the JVM method size
         Split {
@@ -1321,7 +1338,9 @@ private fun MapsHubBody(back: () -> Unit) {
                             (to?.let { "\n" + tr("Going to: ", "Gittiğim yer: ") + "https://www.google.com/maps/search/?api=1&query=$it" } ?: "")
                         runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }, contentAlignment = Alignment.Center) { PIcon("share", ink, 22.dp) }
-                    Box(Modifier.size(44.dp).clip(shape).clickable { muted = !muted; NavExtras.setMuted(ctx, muted); if (muted) tts[0]?.stop() }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(44.dp).clip(shape).pointerInput(Unit) {
+                        androidx.compose.foundation.gestures.detectTapGestures(onLongPress = { voiceDialog = true }, onTap = { muted = !muted; NavExtras.setMuted(ctx, muted); if (muted) tts[0]?.stop() })
+                    }, contentAlignment = Alignment.Center) {
                         PIcon("volume", ink.copy(alpha = if (muted) .45f else 1f), 22.dp)
                         if (muted) androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
                             drawLine(ink, androidx.compose.ui.geometry.Offset(size.width * .12f, size.height * .12f), androidx.compose.ui.geometry.Offset(size.width * .88f, size.height * .88f), 2.4f * density)
@@ -1813,6 +1832,29 @@ private fun MapsHubBody(back: () -> Unit) {
         MapStreet.Carried(map)
         street?.let { at -> MapStreet.View(at) { street = null } }
         interiorAt?.let { at -> MapInterior.View(at) { interiorAt = null } }
+        if (voiceDialog) androidx.compose.ui.window.Dialog({ voiceDialog = false }) {
+            Row(Modifier.clip(RoundedCornerShape(T.radius.coerceAtMost(20.dp))).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("volume", ink, 22.dp)
+                PSlider(navVol, { navVol = it; sp.edit().putFloat("nav_vol", it).apply() }, 0.05f..1f, modifier = Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    tts[0]?.speak(NavVoice.t("Next stop", "Sonraki durak"), TextToSpeech.QUEUE_FLUSH, volBundle(), "pulse-vol")
+                }
+                Box(Modifier.size(40.dp).clip(shape).clickable {
+                    voiceLang = if (voiceLang == "tr") "en" else "tr"; NavVoice.set(ctx, voiceLang)
+                    tts[0]?.let { com.umutk.pulse.Voice.prepare(ctx, it, NavVoice.locale) }
+                }, contentAlignment = Alignment.Center) { Text(voiceLang.uppercase(), color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold) }
+            }
+        }
+        }
+    }
+}
+
+/** The next turn as the small window shows it: how far, and what to do. */
+@Composable
+private fun PipTurn(r: Route?, stepIdx: Int, me: Location?, modifier: Modifier) {
+    val st = r?.steps?.getOrNull(stepIdx) ?: return
+    Column(modifier.fillMaxWidth().background(Color(0xE6000000)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+        if (me != null) Text(MapNav.distText(MapNav.meters(me.latitude, me.longitude, st.lat, st.lon)), color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        Text(st.text, color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
