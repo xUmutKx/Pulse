@@ -27,9 +27,10 @@ void main(){
     if(part<4.5){
       float side=(part<1.5||part>3.5)?1.0:-1.0; bool leg=part<2.5;
       float top=(leg?0.9:1.37)*uMove.w; float len=(leg?0.44:0.27)*uMove.w; float t=max(0.0,top-p.z); float a=min(t,len); float b=t-a; float r1; float r2;
-      if(uMove.z<-4.5){ r1=leg?side*uMove.x*0.45:-(uMove.y+side*1.571); r2=leg?r1-0.12:r1+0.25; }
-      else if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; } else if(uMove.z>3.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { r1=side*uMove.x*0.5; r2=r1-max(0.0,-side*uMove.y)*0.95*step(0.01,abs(uMove.x)+abs(uMove.y)); } }
-      else { r1=-side*uMove.x*0.42; r2=r1+0.3; if(uMove.z>0.5&&uMove.z<1.5){ r1=0.55; r2=1.45; } else if(uMove.z>1.5&&uMove.z<2.5){ r1=1.9+0.7*side*uMove.x; r2=2.6; } else if(uMove.z>3.5){ r1=0.80; r2=1.12; } else if(uMove.z>2.5){ if(part<3.5){ r1=0.75+0.18*uMove.x; r2=2.1+0.25*uMove.y; } } r1=-r1*-1.0; }
+      if(uMove.z>4.5&&uMove.z<6.5&&!leg){ float g=uMove.z<5.5?0.0:1.0; r1=0.62+g*(0.10+0.42*uMove.x*side*0.35+0.22*uMove.x); r2=1.18+g*0.30*uMove.x; }
+      else if(uMove.z<-4.5){ r1=leg?side*uMove.x*0.45:-(uMove.y+side*1.571); r2=leg?r1-0.12:r1+0.25; }
+      else if(leg){ if(uMove.z>0.5&&uMove.z<1.5){ r1=1.52; r2=0.05; } else if(uMove.z>3.5&&uMove.z<4.5){ r1=1.02+0.36*side*uMove.x; r2=r1-1.12-0.18*side*uMove.x; } else { float sw=uMove.z>5.5||uMove.z>2.5&&uMove.z<3.5&&uMove.y>8.5?0.0:uMove.x; r1=side*sw*0.5; r2=r1-max(0.0,-side*uMove.y)*0.95*step(0.01,abs(sw)+abs(uMove.y)); if(uMove.z>5.5||uMove.z>2.5&&uMove.z<3.5&&uMove.y>8.5) r2=r1; } }
+      else { r1=-side*uMove.x*0.42; r2=r1+0.3; if(uMove.z>0.5&&uMove.z<1.5){ r1=0.55; r2=1.45; } else if(uMove.z>1.5&&uMove.z<2.5){ r1=1.9+0.7*side*uMove.x; r2=2.6; } else if(uMove.z>3.5){ r1=0.80; r2=1.12; } else if(uMove.z>2.5){ if(part<3.5){ r1=0.75+0.18*uMove.x; r2=2.1+0.25*(uMove.y>8.5?uMove.x:uMove.y); } } r1=-r1*-1.0; }
       if(t>0.0){ float y0=p.y; p.y=y0*cos(r1)+sin(r1)*a+sin(r2)*b; p.z=top-cos(r1)*a-cos(r2)*b+y0*sin(r1); }
     } else if(part<6.5){ p.z+=abs(p.x)*uMove.x*0.75; p.x*=1.0-abs(uMove.x)*0.18; }
     else if(part>9.5){ // a vehicle's own moving parts: 10 rolls, 11 rolls and steers, 12 the steering wheel, 13 a needle, 14 a door's leaf

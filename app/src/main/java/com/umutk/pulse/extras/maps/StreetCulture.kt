@@ -48,6 +48,14 @@ internal object StreetCulture {
     /** What is on a shirt: 0 plain, 1 stripes, 2 checks, 3 a band over the chest, 4 pinstripes, 5 dots, 6 other shoulders, 7 a print. */
     fun shirt(seed: Int): Float { val h = StreetShapes.mix(seed, 76) % 24; return if (h < 8) h.toFloat() else 0f }
 
+    /** The flag of the land in patches: x0, y0, x1, y1 (0 to 1) and the colour; none where it is not told apart. */
+    fun flag(): List<FloatArray> { fun down(vararg c: Int): List<FloatArray> { return c.mapIndexed { i, q -> floatArrayOf(i / c.size.toFloat(), 0f, (i + 1f) / c.size, 1f, q.toFloat()) } }
+        fun flat(vararg c: Int): List<FloatArray> { return c.mapIndexed { i, q -> floatArrayOf(0f, 1f - (i + 1f) / c.size, 1f, 1f - i / c.size.toFloat(), q.toFloat()) } }
+        fun cross(bg: Int, a: Int, b: Int, x: Float): List<FloatArray> { return listOf(floatArrayOf(0f, 0f, 1f, 1f, bg.toFloat()), floatArrayOf(0f, .36f, 1f, .64f, a.toFloat()), floatArrayOf(x - .09f, 0f, x + .09f, 1f, a.toFloat()), floatArrayOf(0f, .42f, 1f, .58f, b.toFloat()), floatArrayOf(x - .055f, 0f, x + .055f, 1f, b.toFloat())) }
+        return when (land) { Land.FRANCE -> down(0x21409A, 0xF4F4F2, 0xD0202E); Land.ITALY -> down(0x2F8A4A, 0xF4F4F2, 0xC8303A); Land.GERMAN -> if (lat > 47.8 && lon < 14.9) flat(0x17181A, 0xC8202A, 0xF2C020) else emptyList(); Land.BRITAIN -> if (lat < 55.0 && lon > -3.2) cross(0xF4F4F2, 0xC8202E, 0xC8202E, .5f) else emptyList()
+            Land.IBERIA -> if (lon > -6.9) listOf(floatArrayOf(0f, 0f, 1f, 1f, 0xC0202A.toFloat()), floatArrayOf(0f, .25f, 1f, .75f, 0xF2BE1A.toFloat())) else emptyList(); Land.NORTH -> if (lon in 11.0..24.0 && lat < 69.0) cross(0x1F5FA8, 0xF2C81E, 0xF2C81E, .36f) else emptyList()
+            else -> emptyList() } }
+
     // ---- buses: the body's colour, the second one, and how it is laid on (0 none, 1 the skirt, 2 a band under the windows, 3 the back slanting, 4 the roof's edge, 5 skirt and roof's edge)
     class Livery(val c: Int, val c2: Int, val how: Int)
     private val RED = Livery(0xB3141B, 0x8E1016, 1)

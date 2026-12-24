@@ -63,7 +63,11 @@ internal object StreetDecor {
                 }
             }
             // a flag hung out of an upper floor
-            if (s / 11 % 13 == 0 && b.height > 5.5f && l > 3f) {
+            val land = StreetCulture.flag()
+            if (s / 11 % 13 == 0 && b.height > 5.5f && l > 3f && StreetCulture.land != StreetCulture.Land.TURKEY) {
+                val z = min(b.height - .5f, 5.4f)
+                land.forEachIndexed { g, f -> face(l / 2 - .9f + 1.8f * f[0], l / 2 - .9f + 1.8f * f[2], z - 1.2f + 1.2f * f[1], z - 1.2f + 1.2f * f[3], f[4].toInt(), K.FLAT, .1f + g * .006f) }
+            } else if (s / 11 % 13 == 0 && b.height > 5.5f && l > 3f) {
                 val z = min(b.height - .5f, 5.4f)
                 face(l / 2 - .9f, l / 2 + .9f, z - 1.2f, z, 0xE30A17, K.FLAT, .1f)
                 m.wall(px(l / 2 - .9f, .11f), py(l / 2 - .9f, .11f), px(l / 2 + .9f, .11f), py(l / 2 + .9f, .11f), z - 1.2f, z, 0xE30A17, K.FLAG, 0f, 1f, 0f, 1f)
