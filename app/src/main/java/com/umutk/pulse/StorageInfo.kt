@@ -36,6 +36,12 @@ import java.io.File
 /** One thing Pulse keeps on the phone: where it is, its size, what it is for. */
 private class StoreRow(val name: String, val path: String, val bytes: Long, val what: String, val file: File, val count: Int = 1, val parts: List<String> = emptyList(), val entries: List<Pair<File, Long>> = emptyList(), val members: List<File>? = null)
 
+/** The files really in [f]: a link (the terminal's ~/Pulse leads to Download/Pulse) is neither Pulse's data nor to be followed. */
+private fun ownFiles(f: File) = f.walkTopDown().onEnter { !Compat.isLink(it) }.filter { !Compat.isLink(it) && it.isFile }
+
+/** Deletes [f] and what is in it; of a link only the link goes, never what it leads to. */
+private fun wipe(f: File) { if (!Compat.isLink(f) && f.isDirectory) f.listFiles()?.forEach { wipe(it) }; f.delete() }
+
 /** Everything Pulse keeps in its data (files) and its cache, largest first. */
 private fun storeRows(ctx: Context): List<StoreRow> {
     val base = ctx.applicationInfo.dataDir
@@ -44,13 +50,14 @@ private fun storeRows(ctx: Context): List<StoreRow> {
     val side = java.io.File(base).listFiles()?.filter { it.isDirectory && it.name !in setOf("files", "cache", "lib") }.orEmpty().map { it.name to it }
     val ext = listOfNotNull(ctx.getExternalFilesDir(null)?.let { "external" to it }, ctx.externalCacheDir?.let { "external-cache" to it })
     (listOf("files" to ctx.filesDir, "cache" to ctx.cacheDir) + side + ext).forEach { (group, dir) ->
-        dir.listFiles()?.forEach { f ->
-            val files = runCatching { f.walkTopDown().filter { it.isFile }.map { it.relativeTo(f).path.replace('\\', '/') to it.length() }.toList() }.getOrDefault(emptyList())
+        dir.listFiles()?.forEach each@{ f ->
+            if (Compat.isLink(f)) return@each
+            val files = runCatching { ownFiles(f).map { it.relativeTo(f).path.replace('\\', '/') to it.length() }.toList() }.getOrDefault(emptyList())
             val bytes = files.sumOf { it.second }
             // what the folder holds, by kind: how many files of each and how much they take (the biggest kinds first)
             val parts = if (f.isDirectory) files.groupBy { kindOf(f.name, it.first) }.map { (k, l) -> Triple(k, l.size, l.sumOf { it.second }) }
                 .sortedByDescending { it.third }.take(6).map { (k, n, b) -> "$k  ·  $n  ·  ${sizeText(b)}" } else emptyList()
-            val abs = if (f.isDirectory) f.walkTopDown().filter { it.isFile }.toList() else listOf(f)
+            val abs = if (f.isDirectory) ownFiles(f).toList() else listOf(f)
             val entries = abs.map { it to it.length() }.sortedByDescending { it.second }.take(300)
             if (f.name == "covers") {
                 // the folder is shared: book covers are named by a 32-letter MD5, the music covers by a 40-letter SHA-1; the "found nothing" marks belong to whichever made them
@@ -260,7 +267,7 @@ fun StorageCard() {
                 "${row.what}. Telefondan silinir; Pulse gerektiğinde yeniden oluşturur."),
             confirm = tr("Delete", "Sil"),
             onConfirm = {
-                runCatching { if (row.members != null) row.members.forEach { it.delete() } else if (row.file.isDirectory) row.file.deleteRecursively() else row.file.delete() }
+                runCatching { if (row.members != null) row.members.forEach { it.delete() } else wipe(row.file) }
                 askDelete = null
                 reload++
             },

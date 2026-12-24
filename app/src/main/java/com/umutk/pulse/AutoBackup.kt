@@ -12,8 +12,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * A copy of the data every week without asking (on by default): two zips in Download/Pulse backup, one of the app (DataBackup) and one of the keyboard (KeyboardBackup),
- * the newest [keep] of each (the user picks how many). They live outside the app's own folders, so they stay when the app is removed and installed again.
+ * A copy of the data every week without asking (on by default): two zips in Download/Pulse/Backup, one of the app (DataBackup) and one of the keyboard (KeyboardBackup):
+ * each new one takes the old one's place (the user may keep more), and all together never pass 500 MB. They live outside the app's own folders, so they stay when the app is removed and installed again.
  * On/off and the time of the last run are plain marker files in filesDir, so every process (Pulse, the keyboard, the extra apps) sees the same.
  */
 object AutoBackup {
@@ -31,7 +31,7 @@ object AutoBackup {
     /** How many backups of each kind stay; a marker file like the others, so every process reads the same number. */
     val KEEP_CHOICES = listOf(1, 2, 3, 5, 10)
     private fun keepFile(c: Context) = File(c.filesDir, "autobackup.keep")
-    fun keep(c: Context): Int = runCatching { keepFile(c).readText().trim().toInt() }.getOrDefault(3).coerceIn(1, 50)
+    fun keep(c: Context): Int = runCatching { keepFile(c).readText().trim().toInt() }.getOrDefault(1).coerceIn(1, 50)
     fun setKeep(c: Context, n: Int) { runCatching { keepFile(c).writeText(n.toString()) } }
 
     /** Deletes the older backups now (after the number was lowered). Blocking. */
@@ -39,7 +39,13 @@ object AutoBackup {
         val n = keep(c)
         // newest first; the app's and the keyboard's zips are counted apart
         list(c).sortedByDescending { it.name }.groupBy { it.name.startsWith("pulse-keyboard-") }.values.forEach { l -> l.drop(n).forEach { delete(c, it) } }
+        // and all of them together stay under [MOST]: the oldest go first, the newest of each kind always stays
+        val left = list(c).sortedByDescending { it.name.substringAfter("pulse-").removePrefix("keyboard-") }
+        val newest = left.groupBy { it.name.startsWith("pulse-keyboard-") }.values.mapNotNull { it.firstOrNull() }.map { it.id }.toSet()
+        var total = 0L
+        for (b in left) { total += b.bytes; if (total > MOST && b.id !in newest) delete(c, b) }
     }
+    private const val MOST = 500L * 1024 * 1024
 
     private val busy = java.util.concurrent.atomic.AtomicBoolean(false)
     private const val RETRY = 24 * 3600_000L
