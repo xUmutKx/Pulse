@@ -110,12 +110,14 @@ internal object CityTiles {
     }
 
     /** The place and [reach] metres round it, or null when the tile under it is neither on the phone nor to be had. Blocking. */
-    fun around(dir: File, lat: Double, lon: Double, reach: Double): City? {
+    fun around(dir: File, lat: Double, lon: Double, reach: Double, waitMs: Long = 30_000L): City? {
         val gx = (lon + 180) / 360 * N; val r = Math.toRadians(lat); val gy = (1 - ln(tan(r) + 1 / cos(r)) / PI) / 2 * N
         val d = reach / (40075016.7 * cos(r) / N)
         val spots = ArrayList<IntArray>(); for (x in floor(gx - d).toInt()..floor(gx + d).toInt()) for (y in floor(gy - d).toInt()..floor(gy + d).toInt()) spots += intArrayOf(x, y)
         spots.sortBy { abs(it[0] + .5 - gx) + abs(it[1] + .5 - gy) }
-        val got = spots.map { p -> pool.submit(Callable { tile(dir, p[0], p[1]) }) }.map { f -> runCatching { f.get() }.getOrNull() }
+        // all of them share one stretch of time: one slow tile held the caller for minutes. A tile that is late goes on downloading and is there next time.
+        val until = System.currentTimeMillis() + waitMs
+        val got = spots.map { p -> pool.submit(Callable { tile(dir, p[0], p[1]) }) }.map { f -> runCatching { f.get((until - System.currentTimeMillis()).coerceAtLeast(1L), java.util.concurrent.TimeUnit.MILLISECONDS) }.getOrNull() }
         if (got.firstOrNull() == null) return null
         trim(dir)
         return City(got.filterNotNull(), got.none { it == null })

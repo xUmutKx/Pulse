@@ -178,7 +178,7 @@ internal object StreetWorld {
         val need = around(lat, lon, kx, ky, SView.REACH.toDouble()); val until = System.currentTimeMillis() + (if (first) 6500L else 10_000L)
         val lie = java.util.concurrent.FutureTask { SRelief.of(dir, lat0, lon0).also { it.net(cx, cy) } }; Thread(lie, "street-lie").start()
         val waits = if (dir == null) emptyList() else need.mapNotNull { (i, j) -> val f = file(dir, i, j); if (f.exists() && System.currentTimeMillis() - f.lastModified() < KEEP) null else fetch(dir, i, j) to f.exists() }
-        val city = dir?.let { runCatching { CityTiles.around(File(it, "city14"), lat, lon, SView.town[far.coerceIn(0, 3)].toDouble().coerceAtLeast(700.0)) }.getOrNull() }
+        val city = dir?.let { runCatching { CityTiles.around(File(it, "city14"), lat, lon, SView.town[far.coerceIn(0, 3)].toDouble().coerceAtLeast(700.0), if (first) 10_000L else 20_000L) }.getOrNull() }
         for ((w, old) in waits) if (w != null && !old) runCatching { w.get(max(1L, until - System.currentTimeMillis()), java.util.concurrent.TimeUnit.MILLISECONDS) }
         late = false; missing = if (dir == null) emptySet() else need.map { file(dir, it.first, it.second) }.filter { !it.exists() }.map { it.path }.toSet(); val got = need.map { (i, j) -> dir?.let { piece(it, i, j, kx, ky, lat0, lon0) } }; val rough = got.any { it == null }
         val wide = city?.let { town(it, kx, ky, lat0, lon0) } ?: emptyList(); if (got.all { it == null } && wide.isEmpty()) throw java.io.IOException("no map")
