@@ -478,6 +478,7 @@ private fun WeatherMapScreen(onBack: () -> Unit, at: Place? = null) {
     // the dot that shows where the place is (none while the phone's place has no fix yet)
     val homePlace = remember(at) { (at ?: WeatherStore.savedPlace(ctx))?.takeIf { !(it.device && it.lat == 0.0 && it.lon == 0.0) }?.let { Place(if (it.device) tr("My location", "Konumum") else it.name, it.lat, it.lon, it.device) } }
     // the map opens on the chosen place (or the phone's place), zoomed in; without a place it shows the world, zoomed so it fills the whole screen
+    val globe = remember { com.umutk.pulse.extras.maps.GlobeState(256.0) }
     fun place(sz: Size) {
         if (placed || sz.width <= 0f || sz.height <= 0f) return
         placed = true
@@ -557,11 +558,11 @@ private fun WeatherMapScreen(onBack: () -> Unit, at: Place? = null) {
                         // the point under the fingers stays under them while zooming; then the drag moves the map
                         val wxAt = p.cx + (centroid.x - s.width / 2) / ppu
                         val wyAt = p.cy + (centroid.y - s.height / 2) / ppu
-                        val nz = (p.zoom + ln(zoomChange.toDouble()) / ln(2.0)).coerceIn(1.0, BASE_MAX_ZOOM.toDouble())
+                        val nz = (p.zoom + ln(zoomChange.toDouble()) / ln(2.0)).coerceIn(0.4, BASE_MAX_ZOOM.toDouble())
                         val np = pxPerWorld(nz, density)
                         val ncx = wxAt - (centroid.x + pan.x - s.width / 2) / np
                         val ncy = wyAt - (centroid.y + pan.y - s.height / 2) / np
-                        pos = MapPos(ncx, ncy.coerceIn(0.0, 1.0), nz)
+                        pos = MapPos(ncx, ncy.coerceIn(0.0, 1.0), nz); globe.follow(Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1 - 2 * pos.cy)))), pos.cx * 360 - 180, nz)
                     }
                 }
                 .pointerInput(Unit) {
@@ -639,7 +640,8 @@ private fun WeatherMapScreen(onBack: () -> Unit, at: Place? = null) {
             }
         }
 
-        if (layer.isGrid()) ScaleLegend(layer, Modifier.align(Alignment.CenterEnd))
+        com.umutk.pulse.extras.maps.EarthGlobe(globe, true, homePlace?.let { it.lat to it.lon }) { la, lo, z -> pos = MapPos(wx(lo), wy(la), z) }
+        if (layer.isGrid() && !globe.on) ScaleLegend(layer, Modifier.align(Alignment.CenterEnd))
 
         // the controls float over the map: back and the layers at the top
         Column(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
@@ -648,10 +650,10 @@ private fun WeatherMapScreen(onBack: () -> Unit, at: Place? = null) {
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 homeView?.let { home ->
-                    LayerChip(Icons.Outlined.MyLocation, false) { pos = home; info = null }
+                    LayerChip(Icons.Outlined.MyLocation, false) { pos = home; info = null; globe.leave() }
                 }
                 MapLayer.entries.forEach { l ->
-                    LayerChip(layerIcon(l), l == layer) { layer = l; info = null; prefs.edit().putString("layer", l.name).apply() }
+                    LayerChip(layerIcon(l), l == layer) { globe.leave(); layer = l; info = null; prefs.edit().putString("layer", l.name).apply() }
                 }
                 Box(Modifier.size(40.dp).background(Color.Black.copy(alpha = .6f), CircleShape).clickable { ships = true }, contentAlignment = Alignment.Center) { com.umutk.pulse.extras.maps.MapGlyph("ferry", Color.White, 22.dp) }
             }

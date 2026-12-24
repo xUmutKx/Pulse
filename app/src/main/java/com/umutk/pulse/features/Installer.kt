@@ -633,6 +633,13 @@ object Installer {
         }
     }
 
+    /** Installs started in the window run here, so they outlive it. */
+    val work = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** The app a window is installing right now. */
+    @Volatile var windowBusy: String? = null
+    /** The window is hidden while it installs: Pulse is kept alive (with the "Installing" notification) until the result is in. */
+    fun hold(c: Context) { if (windowBusy != null) runCatching { androidx.core.content.ContextCompat.startForegroundService(c.applicationContext, Intent(c.applicationContext, InstallService::class.java)) } }
+
     /** Installs one package with [eng]. Root and "none" return at once; a session returns when its result arrives. */
     suspend fun run(c: Context, pk: Picked, eng: String, down: Boolean, user: Int, background: Boolean, dex: Boolean = false, drop: Boolean = false): Boolean {
         if (pk.pkg in black) { status = "Blacklisted, not installed: ${pk.pkg}"; return false }
@@ -682,7 +689,7 @@ object Installer {
 
     /** Called on the main thread with the final result of an install. */
     fun finish(c: Context, ok: Boolean, msg: String) {
-        cancelInstalling(c)
+        cancelInstalling(c); windowBusy = null
         val p = pending; pending = null
         val by = if (ok && p != null) runCatching { c.packageManager.getInstallerPackageName(p.pkg) }.getOrNull() else null
         status = if (ok) "Installed ${p?.label.orEmpty()}" + (by?.let { " (installer: $it)" }.orEmpty()) else "Failed: ${msg.ifEmpty { "no message from the installer" }}"
@@ -757,7 +764,7 @@ class InstallService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (android.os.Build.VERSION.SDK_INT >= 26) getSystemService(NotificationManager::class.java).createNotificationChannel(com.umutk.pulse.QuietChannel(CH_INST, com.umutk.pulse.tr("Installs", "Kurulumlar"), NotificationManager.IMPORTANCE_LOW)) else Unit
         val n = NotificationCompat.Builder(this, CH_INST).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_download)
-            .setContentTitle(com.umutk.pulse.tr("Installing", "Kuruluyor")).setOngoing(true).build()
+            .setContentTitle(com.umutk.pulse.tr("Installing", "Kuruluyor")).setContentText(Installer.windowBusy).setProgress(0, 0, Installer.windowBusy != null).setSilent(true).setOngoing(true).build()
         if (Build.VERSION.SDK_INT >= 34) startForeground(ID_INST, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE) else startForeground(ID_INST, n)
         lastStart = startId
         // one runner takes the queue one package at a time; a batch added while it runs joins the queue instead of starting a second runner
@@ -776,6 +783,8 @@ class InstallService : Service() {
                     catch (e: Throwable) { if (e is kotlinx.coroutines.CancellationException) throw e; Installer.pending = pk; Installer.finish(this@InstallService, false, e.message ?: e.javaClass.simpleName) }
                     InstallProgress.step()
                 }
+                // a hidden window's install (ten minutes at most, for a system screen nobody answered)
+                var n = 0; while (Installer.windowBusy != null && n++ < 1200) kotlinx.coroutines.delay(500)
             } finally {
                 ticker.cancel()
                 InstallProgress.reset()

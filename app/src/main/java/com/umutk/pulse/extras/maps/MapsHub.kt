@@ -351,6 +351,7 @@ private fun MapsHubBody(back: () -> Unit) {
             locationOffIfMapsTurnedItOn()
         }
     }
+    val globe = remember { GlobeState(512.0) }
     LaunchedEffect(view) {
         view.getMapAsync { m ->
             m.uiSettings.setLogoEnabled(false)
@@ -407,6 +408,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 .target(when { here != null -> LatLng(here.latitude, here.longitude); last != null && last.size >= 3 -> LatLng(last[0], last[1]); else -> LatLng(39.0, 35.0) })
                 .zoom(if (here != null) 16.5 else last?.getOrNull(2) ?: 5.0).tilt(if (threeD) 50.0 else 0.0).build()))
             m.addOnCameraMoveStartedListener { reason -> moving[0] = true; if (reason == MapLibreMap.OnCameraMoveStartedListener.REASON_API_GESTURE) { follow = false; navFree = true; navGest++ } }
+            m.addOnCameraMoveListener { m.cameraPosition.let { c -> c.target?.let { globe.follow(it.latitude, it.longitude, c.zoom) } } }
             m.addOnCameraIdleListener {
                 moving[0] = false
                 val c = m.cameraPosition; bearing = c.bearing.toFloat()
@@ -1000,6 +1002,7 @@ private fun MapsHubBody(back: () -> Unit) {
 
     Box(Modifier.fillMaxSize().background(if (amoled) Color.Black else T.bg)) {
         AndroidView({ view }, Modifier.fillMaxSize())
+        if (!inPip) Split { EarthGlobe(globe, false, me?.let { it.latitude to it.longitude }) { la, lo, z -> map?.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(la, lo), z)) } }
         if (inPip) Split { PipTurn(route, stepIdx, me, Modifier.align(Alignment.TopCenter)) } else Split {
         // walking: the block person, and a stick under the finger wherever it touches (under the buttons, so they still work)
         // its own method: MapsHub alone is over the JVM method size

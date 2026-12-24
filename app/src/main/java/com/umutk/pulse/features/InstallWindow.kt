@@ -706,13 +706,15 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
         busy = true; installing = true; error = ""
         Installer.outcome = null
         InstallProgress.part = 0f
-        scope.launch {
+        // not in the window's own scope: hidden, the window is gone and the install (and the word that it is done) goes on
+        Installer.windowBusy = pk.label
+        Installer.work.launch {
             try {
                 Installer.pending = pk
-                withContext(Dispatchers.IO) { Installer.commit(ctx, pk) }
+                withContext(Dispatchers.IO) { Installer.commit(ctx.applicationContext, pk) }
                 // the window stays on screen; InstallReceiver's result comes back through Installer.outcome
             } catch (e: Exception) {
-                Installer.finish(ctx, false, e.message.orEmpty())
+                Installer.finish(ctx.applicationContext, false, e.message.orEmpty())
                 error = e.message ?: "Install failed"
                 busy = false; installing = false
             }
@@ -724,7 +726,7 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
     LaunchedEffect(outcome) {
         val o = outcome ?: return@LaunchedEffect
         val pk = p ?: return@LaunchedEffect
-        if (o.pkg != pk.pkg) return@LaunchedEffect
+        if (o.pkg != pk.pkg || !installing) return@LaunchedEffect
         val installed = o.ok && withContext(Dispatchers.IO) { Installer.installedCode(ctx, pk.pkg) } != null
         if (installed) doneOk = true else error = o.msg.ifEmpty { "Install failed" }
         busy = false; installing = false
@@ -738,16 +740,17 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
         busy = true
         InstallProgress.part = 0f
         pk.drop = Installer.cur.dropSrc
-        scope.launch {
+        val app = ctx.applicationContext
+        Installer.pending = pk; Installer.windowBusy = pk.label
+        Installer.work.launch {
             // Shizuku (shell) cannot open Pulse's private cache folder, so the install goes through a session fed from a shared folder; only the root path keeps the plain command (it supports the dex option)
-            val out = withContext(Dispatchers.IO) { Shell.run(if (Installer.cur.dex && Shell.root == true) Installer.silentCmd(pk, down, 0, true) else Installer.silentScript(ctx, pk, down, 0)).also { Installer.dropCopies(ctx) } }
-            if (out.contains("Success")) {
-                Installer.dropCache(ctx, pk)
-                if (pk.drop) Installer.dropSource(ctx, pk)
-                // a module stays on screen so the LSPosed button can follow the install
-                if (pk.xposed) moduleDone = true else doneOk = true
-                busy = false
-            } else { error = out.trim().ifEmpty { "Install failed" }; busy = false }
+            val out = runCatching { withContext(Dispatchers.IO) { Shell.run(if (Installer.cur.dex && Shell.root == true) Installer.silentCmd(pk, down, 0, true) else Installer.silentScript(app, pk, down, 0)).also { Installer.dropCopies(app) } } }.getOrElse { it.message.orEmpty() }
+            val ok = out.contains("Success")
+            // the notification comes from here, the window may be hidden by now
+            Installer.finish(app, ok, out.trim())
+            // a module stays on screen so the LSPosed button can follow the install
+            if (!ok) error = out.trim().ifEmpty { "Install failed" } else if (pk.xposed) moduleDone = true else doneOk = true
+            busy = false
         }
     }
 
@@ -755,9 +758,14 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
         busy = true
         InstallProgress.part = 0f
         pk.drop = Installer.cur.dropSrc
-        scope.launch {
-            val msg = withContext(Dispatchers.IO) { removeAndRestore(pk, ctx) }
-            if (msg.startsWith("Restored")) { if (pk.drop) Installer.dropSource(ctx, pk); doneOk = true; busy = false } else { error = msg; busy = false }
+        val app = ctx.applicationContext
+        Installer.pending = pk; Installer.windowBusy = pk.label
+        Installer.work.launch {
+            val msg = runCatching { withContext(Dispatchers.IO) { removeAndRestore(pk, app) } }.getOrElse { it.message.orEmpty() }
+            val ok = msg.startsWith("Restored")
+            Installer.finish(app, ok, msg)
+            if (ok) doneOk = true else error = msg.ifEmpty { "Install failed" }
+            busy = false
         }
     }
 
@@ -784,7 +792,7 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
     fun gate(f: () -> Unit) = BioGate.run(ctx, f)
     // the window stays until the install is really done; only a finished or idle window can be closed
     // closing while it installs only hides the window: the install goes on (its notification shows the result)
-    val dismiss = { if (!installing && InstallShow.cancelOnDismiss) BioGate.pending?.cancel(); onDone() }
+    val dismiss = { if (!installing && InstallShow.cancelOnDismiss) BioGate.pending?.cancel(); if (busy) Installer.hold(ctx); onDone() }
     val body: @Composable () -> Unit = {
             Column(Modifier.fillMaxWidth().heightIn(max = 560.dp).verticalScroll(rememberScrollState()).graphicsLayer {
                 if (fancy) { alpha = enter.value; scaleX = .92f + .08f * enter.value; scaleY = .92f + .08f * enter.value }
@@ -862,9 +870,9 @@ private fun InstallWindowBody(file: File, onDone: () -> Unit) {
                         IButton(tr("Downloads", "İndirilenler"), Modifier.weight(1f)) {
                             runCatching { ctx.startActivity(Intent(ctx, com.umutk.pulse.MainActivity::class.java).putExtra("downloads", true)
                                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)) }
-                            onDone()
+                            Installer.hold(ctx); onDone()
                         }
-                        IButton(tr("Hide", "Gizle"), Modifier.weight(1f), primary = true) { onDone() }
+                        IButton(tr("Hide", "Gizle"), Modifier.weight(1f), primary = true) { Installer.hold(ctx); onDone() }
                     }
                     return@Column
                 }
