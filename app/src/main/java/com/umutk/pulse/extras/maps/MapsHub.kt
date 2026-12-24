@@ -268,6 +268,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var saveMsg by remember { mutableStateOf("") }
     fun reloadSaved() = MapOffline.list(ctx) { l -> saved.clear(); saved.addAll(l) }
 
+    remember { MapOffline.roadsDir(ctx); 0 }
     remember { NavVoice.load(ctx); 0 }
     var voiceLang by remember { mutableStateOf(NavVoice.lang) }
     val tts = remember { arrayOfNulls<TextToSpeech>(1) }
@@ -1717,8 +1718,11 @@ private fun MapsHubBody(back: () -> Unit) {
                         PIcon("download", if (a.done) T.accent else T.sub, 18.dp)
                         Column(Modifier.weight(1f).padding(start = 10.dp)) {
                             Text(a.name, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("%.1f MB".format(a.bytes / 1048576.0) + if (a.done) "" else tr(" · incomplete", " · yarım"), color = T.sub, fontSize = 12.sp)
+                            val got = OfflineRoads.progress[a.roads]
+                            Text("%.1f MB".format(a.bytes / 1048576.0) + (if (a.done) "" else tr(" · incomplete", " · yarım")) +
+                                (if (got != null) tr(" · roads ", " · yollar ") + "${got.first}/${got.second}" else ""), color = T.sub, fontSize = 12.sp)
                         }
+                        if (OfflineRoads.progress[a.roads] == null && (!a.done || (a.roads.isNotBlank() && !OfflineRoads.complete(a.roads)))) Box(Modifier.size(36.dp).clickable { MapOffline.resume(ctx, a) }, contentAlignment = Alignment.Center) { PIcon("download", T.accent, 18.dp) }
                         Box(Modifier.size(36.dp).clickable { MapOffline.delete(a.region) { reloadSaved() } }, contentAlignment = Alignment.Center) { PIcon("delete", T.sub, 18.dp) }
                     }
                 }
@@ -1735,7 +1739,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     val name = "${tr(src.en, src.trName)} · ${"%.3f".format(b.center.latitude)}, ${"%.3f".format(b.center.longitude)}"
                     MapOffline.save(ctx, MapSources.styleUri(ctx, src, amoled), b, z, name, src.id, ctx.resources.displayMetrics.density,
                         { if (saving != null) saving = it },
-                        { ok, err -> if (saving != null || dlRegion != null) { saving = null; dlRegion = null; saveMsg = if (ok) tr("Saved down to zoom $z", "Yakınlaştırma $z'e kadar kaydedildi") else (err ?: tr("Couldn't save", "Kaydedilemedi")) }; reloadSaved() },
+                        { ok, err -> if (saving != null || dlRegion != null) { saving = null; dlRegion = null; saveMsg = if (ok) tr("Map saved", "Harita kaydedildi") else (err ?: tr("Couldn't save", "Kaydedilemedi")) }; reloadSaved() },
                         onRegion = { dlRegion = it })
                 },
                 pause = { dlRegion?.let { r -> dlPaused = !dlPaused; r.setDownloadState(if (dlPaused) org.maplibre.android.offline.OfflineRegion.STATE_INACTIVE else org.maplibre.android.offline.OfflineRegion.STATE_ACTIVE) } },

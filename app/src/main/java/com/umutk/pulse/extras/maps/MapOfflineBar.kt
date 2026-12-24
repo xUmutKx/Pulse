@@ -41,8 +41,7 @@ fun OfflineBar(map: MapLibreMap?, idleTick: Int, maxZ: Int, glass: Color, ink: C
             // choosing: what is on the screen now, with its size
             val est = remember(idleTick, map) {
                 val b = map?.projection?.visibleRegion?.latLngBounds ?: return@remember null
-                val z = MapOffline.fitZoom(b, 0, maxZ); val n = MapOffline.tiles(b, 0, z)
-                Triple(b, z, n)
+                Triple(b, maxZ, MapOffline.tiles(b, 0, maxZ))
             }
             Text(tr("Save an area offline", "Bir alanı çevrimdışı kaydet"), color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text(tr("Move and zoom the map until the area you want fills the screen.", "Haritayı kaydırıp yakınlaştır; istediğin alan ekranı doldursun."), color = ink.copy(alpha = .7f), fontSize = 13.sp)

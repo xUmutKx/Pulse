@@ -73,6 +73,8 @@ object MapNav {
                     o.getString("lat").toDouble(), o.getString("lon").toDouble())
             }
         }.getOrDefault(emptyList())
+            // no connection: the street names kept with the saved areas
+            .ifEmpty { runCatching { OfflineRoads.search(q, nearLat, nearLon) }.getOrDefault(emptyList()) }
     }
 
     /** The address under a point (a long press on the map). */
