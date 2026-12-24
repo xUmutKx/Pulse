@@ -17,7 +17,7 @@ internal fun groundAt(x: Float, y: Float): Float = 0f
 internal class SCar(val type: Int, val tint: Int, var x: Float, var y: Float, head: Float) { var sn = 0f; var cs = 1f
     var head = 0f; set(v) { field = v; val h = v * .017453292f; sn = sin(h); cs = cos(h) }
     init { this.head = head }
-    val hl = StreetShapes.HALF[type].first; val hw = StreetShapes.HALF[type].second; var v = 0f; var top = 14f; var parked = false; var mine = false; /** Seconds a stuck bus may still edge past what stands in its way. */ var squeeze = 0f; var tag = ""; var plate = ""; var board = 0; var spin = 0f
+    val hl = StreetShapes.HALF[type].first; val hw = StreetShapes.HALF[type].second; var v = 0f; var top = 14f; var parked = false; var mine = false; /** Seconds a stuck bus may still edge past what stands in its way. */ var squeeze = 0f; /** How high it runs, on a bridge over a road. */ var level = 0f; var tag = ""; var plate = ""; var board = 0; var spin = 0f
     // ---- the way it goes
     var path: SPath? = null; var line: SLine? = null; var road = 0; var seg = 0; var dir = 1; var lane = 0f; var s = 0f; var pi = 0; var end = false; var side = 0f; var sideEnd = 0f; var dodge = 0f; var slide = 0f; var offX = 0f; var offY = 0f; var nx = 0f; var ny = 0f; var nh = 0f
     // ---- how it feels
@@ -53,6 +53,8 @@ internal class StreetLife(private val rnd: Random = Random.Default) {
         for (c in cars) if (!c.parked && c !== drive && c.line == null && ride?.car !== c && hypot(c.x - o.cx, c.y - o.cy) > 235f) traffic.place(c)
         val first = !begun; begun = true; val far = o.buildings.size < 90; val big = net.drive.any { o.roads[it].rank >= 3 }; var tries = 0
         while (net.drive.isNotEmpty() && cars.count { !it.parked && it !== drive && it.line == null } < movers && tries++ < movers * 3) { var t = KINDS[rnd.nextInt(KINDS.size)]; if (t == StreetShapes.TRACTOR && !far || t == StreetShapes.BUS && (!big || cars.count { it.type == StreetShapes.BUS && !it.parked } > 2)) t = 0; if (big && traffic.lines.isEmpty() && cars.none { it.type == StreetShapes.BUS && !it.parked }) t = StreetShapes.BUS; val c = SCar(t, StreetShapes.paint(t, rnd.nextInt(1000)), 0f, 0f, 0f); c.top = when (t) { 6, 7 -> 10.5f; 9 -> 4.5f; 13 -> 6.5f; 11 -> 11f; 8 -> 10f; else -> 11f + rnd.nextFloat() * 5f }; c.board = rnd.nextInt(8); dress(c); if (traffic.place(c, first)) cars += c }
+        // coaches between towns, on the motorways and the trunk roads only
+        if (o.roads.any { it.cars && !it.walk && it.rank >= 4 }) for (k in cars.count { it.tag == "coach" } until 3) { val c = SCar(StreetShapes.BUS, intArrayOf(0xF1F1EE, 0xB0252C, 0x23314F)[k % 3], 0f, 0f, 0f); c.tag = "coach"; c.top = 22f; c.board = 7; dress(c); if (traffic.place(c, first)) cars += c }
         // people wait where the buses stop
         for (q in o.stops) if (hypot(q.x - o.cx, q.y - o.cy) < 150f && men.none { it.stop != null && hypot(it.x - q.x, it.y - q.y) < 7f }) wait(q, 1 + rnd.nextInt(3), first)
         for (m in men) m.cross = null; men.removeAll { (it.seated || it.stop != null) && hypot(it.x - o.cx, it.y - o.cy) > 170f }; for (m in men) if (!m.seated && m.stop == null && (hypot(m.x - o.cx, m.y - o.cy) > 170f || !snap(m))) place(m)

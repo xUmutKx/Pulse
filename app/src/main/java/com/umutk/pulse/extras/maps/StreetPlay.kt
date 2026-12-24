@@ -168,7 +168,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         val w0 = world; val over = r == null && car == null && life.ride == null && aloft == null && z < .4f && w0 != null && w0.wet(x, y); sunk += ((if (over) 1f else 0f) - sunk) * min(1f, dt * 5f); if (sunk < .004f) sunk = 0f; if (over) phase += dt * 1.6f; flow += ((if (hypot(vx, vy) > .5f) 1f else 0f) - flow) * min(1f, dt * 4f)
         // a car stops at the edge of the water
         if (car != null && w0 != null && aloft == null && w0.wet(car.x + sn(car.head) * car.hl * (if (car.v < 0) -1f else 1f), car.y + cs(car.head) * car.hl * (if (car.v < 0) -1f else 1f))) { if (!wasX.isNaN()) { car.x = wasX; car.y = wasY; x = wasX; y = wasY }; car.v *= -.25f } else if (car != null) { wasX = car.x; wasY = car.y } else wasX = Float.NaN
-        onBridge(); life.px = x; life.py = y; life.look = yaw; life.sees = min(170f, sees(light)); if (r == null) life.step(dt) else actors(r, dt)
+        onBridge(); onDeck(); life.px = x; life.py = y; life.look = yaw; life.sees = min(170f, sees(light)); if (r == null) life.step(dt) else actors(r, dt)
         if (r != null && r.actors.isEmpty().not() && goal == null && y < .34f && abs(x - r.w / 2) < .6f && stickY != 0f && vy < -.2f) goOut()
         lines?.let { life.boards = it.sortedBy { l -> l.board }.map { l -> l.label to l.toward }; life.lines(it); lines = null; platesOf = null }; live?.let { life.live(it); live = null }
         // a new piece of town once the edge comes near
@@ -263,12 +263,24 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun deckAt(x: Float, y: Float): Mark? { for (q in famous) { val s = q.m.span ?: continue; if (q.g0.isNaN()) continue; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) < q.m.reach * 1.5f && abs(q.m.ix(dx, dy)) < s.half + 2f && abs(q.m.iy(dx, dy)) < s.long) return q }; return null }
     private fun rise(q: Mark, x: Float, y: Float): Float { val g = land.at(x, y); return q.m.span!!.high(q.m.iy(x - q.x, y - q.y), q.g0, q.g1, g) - g }
     /** The height of what the player walks on. */
-    private fun floorAt(x: Float, y: Float) = land.at(x, y) + (aloft?.let { rise(it, x, y) } ?: 0f)
+    private fun floorAt(x: Float, y: Float) = land.at(x, y) + lifted(x, y)
     /** Keeps those on a bridge between its railings, and knows when one goes on or off it. */
     private fun onBridge() { if (famous.isEmpty() || room != null) { aloft = null; life.aloft = false; return }; val c = life.drive; val q = deckAt(x, y); if (q == null) aloft = null else if (aloft !== q) { val s = q.m.span!!; if (rise(q, x, y) < 3f || abs(q.m.iy(x - q.x, y - q.y)) < s.sea) aloft = q }; life.aloft = aloft != null
         val a = aloft ?: return; val m = a.m; val s = m.span!!; if (life.ride != null) return; val lx = m.ix(x - a.x, y - a.y); val ly = m.iy(x - a.x, y - a.y); val w = s.half - (if (c != null) c.hw + .35f else .6f); if (abs(lx) > w) { val e = lx.coerceIn(-w, w); x = a.x + m.ex(e, ly); y = a.y + m.ey(e, ly); if (c != null) { c.x = x; c.y = y } } }
+    /** The bridge over a road the player is on, and how high up it is. */
+    private var deck: SDeck? = null; private var deckHigh = 0f; private val deckAt2 = FloatArray(2)
+    private fun onDeck() {
+        val w = world; if (w == null || room != null || life.ride != null) { deck = null; deckHigh = 0f; return }
+        val d = deck ?: w.decks.foot(x, y); if (d == null) { deckHigh = 0f; return }
+        val c = life.drive; val h = w.decks.hold(d, x, y, if (c != null) c.hw + .2f else .5f, deckAt2)
+        if (h < 0f || d !in w.decks.all) { deck = null; deckHigh = 0f; return }
+        deck = d; deckHigh = h
+        if (deckAt2[0] != x || deckAt2[1] != y) { x = deckAt2[0]; y = deckAt2[1]; if (c != null) { c.x = x; c.y = y } }
+    }
+    /** How far over the land the player is: on a great bridge or on one over a road. */
+    private fun lifted(x: Float, y: Float) = aloft?.let { rise(it, x, y) } ?: deckHigh
     /** How far over the land a vehicle goes: on a bridge if it runs along one. */
-    private fun riseOf(c: SCar): Float { if (c === life.drive || c === life.ride?.car) return aloft?.let { rise(it, c.x, c.y) } ?: 0f; if (famous.isEmpty()) return 0f; val q = deckAt(c.x, c.y) ?: return 0f; return if (q.m.over(c.x - q.x, c.y - q.y, sn(c.head), cs(c.head))) rise(q, c.x, c.y) else 0f }
+    private fun riseOf(c: SCar): Float { if (c === life.drive) return lifted(c.x, c.y); if (c === life.ride?.car) return aloft?.let { rise(it, c.x, c.y) } ?: c.level; if (famous.isEmpty()) return c.level; val q = deckAt(c.x, c.y) ?: return c.level; return if (q.m.over(c.x - q.x, c.y - q.y, sn(c.head), cs(c.head))) rise(q, c.x, c.y) else c.level }
     private fun drop(b: Buf?) { if (b != null) { one[0] = b.id; glDeleteBuffers(1, one, 0) } }
 
     override fun onSurfaceCreated(g: GL10?, c: EGLConfig?) { ps = prog(StreetShader.VS, StreetShader.FS); pd = prog(StreetShader.VS, StreetShader.DEPTH_FS); pk = prog(StreetShader.SKY_VS, StreetShader.SKY_FS); pf = prog(StreetShader.SKY_VS, StreetShader.FALL_FS); pp = prog(StreetShader.POST_VS, StreetShader.POST_FS); po = prog(StreetShader.POST_VS, StreetShader.DOME_FS); pm = prog(StreetShader.VS, StreetShader.MASK_FS); pg = prog(StreetShader.GRASS_VS, StreetShader.GRASS_FS)
@@ -347,7 +359,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         glActiveTexture(GL_TEXTURE1); glBindTexture(GL_TEXTURE_2D, shadowTex); glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, signs); col(p, "uTint", 0xFFFFFF); col(p, "uTint2", 0x33404F); ground(p); if (r != null) lie(p, false); put(p, 0f, 0f, 0f)
         if (r != null) inRoom(p, r, l) else inStreet(p, l, lush)
         // the player, unless seen through their own eyes or sitting in a car
-        val rd = life.ride; if (r == null && (life.drive != null || rd != null)) { rise = aloft?.let { rise(it, x, y) } ?: 0f; sitters(p); rise = 0f } else if (!set.first && cam > .75f) { val v = hypot(vx, vy); rise = aloft?.let { rise(it, x, y) } ?: 0f; if (sunk > .4f) { col(p, "uTint", 0x2F5D9E); col(p, "uTint2", 0x2A2E38); put(p, x, y, head, -1.35f + .42f * flow + .05f * sin(time * 1.7f), sin(phase * 2.4f), (phase * 1.15f) % 6.2831855f, -5f - flow); draw(people[set.who.coerceIn(0, people.size - 1)]) } else person(p, set.who, 0x2F5D9E, 0x2A2E38, x, y, head, z, phase, if (sat != null) 0f else v, if (z > .05f && sat == null) 0 else pose, 1f); rise = 0f }
+        val rd = life.ride; if (r == null && (life.drive != null || rd != null)) { rise = life.ride?.car?.let { riseOf(it) } ?: lifted(x, y); sitters(p); rise = 0f } else if (!set.first && cam > .75f) { val v = hypot(vx, vy); rise = lifted(x, y); if (sunk > .4f) { col(p, "uTint", 0x2F5D9E); col(p, "uTint2", 0x2A2E38); put(p, x, y, head, -1.35f + .42f * flow + .05f * sin(time * 1.7f), sin(phase * 2.4f), (phase * 1.15f) % 6.2831855f, -5f - flow); draw(people[set.who.coerceIn(0, people.size - 1)]) } else person(p, set.who, 0x2F5D9E, 0x2A2E38, x, y, head, z, phase, if (sat != null) 0f else v, if (z > .05f && sat == null) 0 else pose, 1f); rise = 0f }
         if (r == null) above(p, l)
         if (r == null && l.fall > 0) { glDisable(GL_DEPTH_TEST); glEnable(GL_BLEND); glBlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE); screen(pf!!, l, floatArrayOf(l.fall - 1f, (l.wind[0] * cs(yaw) - l.wind[1] * sn(yaw)) * .05f, 0f), l.power); glDisable(GL_BLEND) }
         finish(l, r != null) }
