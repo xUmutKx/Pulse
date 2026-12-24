@@ -106,6 +106,7 @@ object MapGoogleWeb {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun web(c: Context, light: Boolean) = WebView(c).apply {
+        layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT) // else pages that ask for the full height get none
         settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.userAgentString = UA; settings.useWideViewPort = false; settings.loadWithOverviewMode = false
         settings.textZoom = 100; settings.cacheMode = WebSettings.LOAD_DEFAULT; settings.setSupportMultipleWindows(false)
         CookieManager.getInstance().apply { setAcceptCookie(true); setCookie("https://www.google.com", "SOCS=CAESHAgBEhIaAB; path=/; secure") }

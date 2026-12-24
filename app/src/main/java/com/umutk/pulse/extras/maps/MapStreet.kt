@@ -164,7 +164,7 @@ object MapStreet {
     }
     private const val BARE = "(function(){if(top===self)return;setInterval(function(){if(!document.getElementById('pgs')&&document.head){var s=document.createElement('style');s.id='pgs';" +
         "s.textContent='.gm-iv-address{opacity:0!important;pointer-events:none!important}.gm-bundled-control,.gm-compass,.gm-iv-back,.gm-fullscreen-control,.gm-style-cc button{display:none!important}';document.head.appendChild(s)}" +
-        "var a=document.querySelector('.gm-iv-address');if(a&&!window.__k){window.__k=1;try{PulseStreet.ready()}catch(e){}}var t=a?(a.innerText||a.textContent||'').trim().split(/\\n|\\s{3,}/).map(function(x){return x.trim()}).filter(Boolean):[];" +
+        "var a=document.querySelector('.gm-iv-address');if(a&&!window.__k&&innerHeight>50&&document.querySelector('canvas')){window.__k=1;try{PulseStreet.ready()}catch(e){}}var t=a?(a.innerText||a.textContent||'').trim().split(/\\n|\\s{3,}/).map(function(x){return x.trim()}).filter(Boolean):[];" +
         "var r=t[0]||'';if(r&&r!==window.__r){window.__r=r;try{PulseStreet.road(r)}catch(e){}}},600)})()"
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -194,6 +194,8 @@ object MapStreet {
         Box(Modifier.fillMaxSize().zIndex(30f).background(Color.Black)) {
             if (src == "game") StreetGame.View(at) else androidx.compose.runtime.key(gone, src, at) { AndroidView({ ctx ->
                 WebView(ctx).apply {
+                    // without a size of its own the web view lays pages out with no height at all: Google's frame (100% high) stood black and Mapillary never came
+                    layoutParams = android.view.ViewGroup.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
                     setBackgroundColor(android.graphics.Color.BLACK)
                     // Google's own boxes over the picture go (its name and terms stay); the address is told to the bar above
                     addJavascriptInterface(Teller({ t -> post { road = t } }, { post { shown = tag as? String ?: "" } }), "PulseStreet")
