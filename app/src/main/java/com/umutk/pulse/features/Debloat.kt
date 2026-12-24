@@ -265,7 +265,7 @@ fun DebloatScreen(onBack: () -> Unit) {
     // only the apps this phone has had (seen on it) and that are gone now, plus the ones removed here
     val removedShown = remember(removed, installed, data) {
         // the apps the system itself says are removed for this user come first of all (Canta's own list), then the ones Pulse saw leave, then the ones removed here
-        (removed + gone.keys.filter { it !in removed } + (installed?.let { inst -> seenPkgs(ctx).filter { it !in inst && it !in removed && it !in gone } } ?: emptyList()))
+        (removed + gone.keys.filter { it !in removed } + (installed?.let { inst -> seenPkgs(ctx).filter { it !in inst && it !in removed && it !in gone } } ?: emptyList())).filter { installed?.contains(it) != true }
     }
     LaunchedEffect(Unit) {
         data = withContext(Dispatchers.IO) { warmDebloat(ctx); debloatData }
