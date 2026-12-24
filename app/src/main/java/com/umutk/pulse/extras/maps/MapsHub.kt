@@ -976,10 +976,13 @@ private fun MapsHubBody(back: () -> Unit) {
     // Pulse Watch: the turn being navigated to is kept for the watch; a navigation the watch asked for starts once its route is there
     WatchNavBridge(navigating, stepIdx, me, route, place) { r -> navigating = true; follow = true; stepIdx = 0; spoken = 0; r.steps.firstOrNull()?.let { say(it.text) } }
 
+    val searchFocus = androidx.compose.ui.platform.LocalFocusManager.current
     BackHandler {
         when {
             street != null -> street = null
             menu -> menu = false
+            // an open search closes first: the box is left, its text and its list go
+            searchFocused -> { searchFocus.clearFocus(true); searchFocused = false; query = ""; results.clear() }
             showBus -> showBus = false
             panel != null -> panel = null
             egg != null -> egg = null
@@ -1165,17 +1168,12 @@ private fun MapsHubBody(back: () -> Unit) {
                 if (results.isNotEmpty()) LazyColumn(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 120.dp), state = resultsList) {
                     items(results.size) { i -> PlaceRow(results[i], "location", T.accent) }
                 }
-                // nothing typed and the box is focused: show recent places and starred places to tap straight away
+                // nothing typed and the box is focused: show recent places to tap straight away (the kept ones are on the map already)
                 else if (searchFocused && query.isBlank()) {
                     var placesTick by remember { mutableStateOf(0) }
                     val recents = remember(searchFocused, placesTick) { MapRecents.all(ctx) }
-                    val stars = remember(searchFocused, placesTick) { MapBookmarks.all(ctx) }
-                                    if (recents.isNotEmpty() || stars.isNotEmpty())
+                    if (recents.isNotEmpty())
                         Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 340.dp).verticalScroll(rememberScrollState())) {
-                            if (stars.isNotEmpty()) {
-                                Text(tr("Starred", "Yıldızlı"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.padding(start = 14.dp, top = 10.dp, bottom = 2.dp))
-                                stars.take(6).forEach { p -> PlaceRow(p, "star", Color(0xFFF2B705)) }
-                            }
                             if (recents.isNotEmpty()) {
                                 Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(tr("Recent", "Son bakılanlar"), color = ink.copy(alpha = .55f), fontSize = 12.sp, modifier = Modifier.weight(1f))
