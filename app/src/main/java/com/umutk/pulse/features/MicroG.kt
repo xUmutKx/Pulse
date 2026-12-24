@@ -31,6 +31,7 @@ import com.umutk.pulse.PIcon
 import com.umutk.pulse.PProgress
 import com.umutk.pulse.Shell
 import com.umutk.pulse.T
+import com.umutk.pulse.WinAlert
 import com.umutk.pulse.tr
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -174,12 +175,29 @@ internal fun GoogleSignInRows(onChange: () -> Unit = {}) {
                 runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/nift4/microg_installer_revived/releases")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             }
         }
-        if (!ready && part < 0f) PButton(if (system) tr("Bring Google back", "Google'ı geri getir") else tr("Set up microG", "microG'yi kur"), Modifier.fillMaxWidth(), compact = true) {
+        // switching the phone's own Google back on is asked first: it was one touch, and Google was back with its notices
+        var askGoogle by remember { mutableStateOf(false) }
+        fun setUp() {
             note = ""; part = 0f
             scope.launch {
                 val err = if (system) withContext(Dispatchers.IO) { if (PushNoGoogle.restoreGoogle(ctx)) null else tr("Root is needed", "Root gerekli") } else MicroG.install(ctx) { part = it }
                 part = -1f; note = err.orEmpty(); n++
             }
+        }
+        if (!ready && part < 0f) PButton(if (system) tr("Bring Google back", "Google'ı geri getir") else tr("Set up microG", "microG'yi kur"), Modifier.fillMaxWidth(), compact = true) {
+            if (system) askGoogle = true else setUp()
+        }
+        if (askGoogle) WinAlert(
+            onDismissRequest = { askGoogle = false },
+            title = { Text(tr("Bring Google back?", "Google geri getirilsin mi?"), color = T.text) },
+            text = { Text(tr("Google Play services, Services Framework and Play Store that are on the phone are switched on again. Google's notices start again.", "Telefonda duran Google Play Hizmetleri, Hizmet Çerçevesi ve Play Store yeniden açılır. Google bildirimleri yeniden gelir."), color = T.sub, fontSize = 13.sp) },
+            confirmButton = { PButton(tr("Bring back", "Geri getir")) { askGoogle = false; setUp() } },
+            dismissButton = { PButton(tr("Cancel", "Vazgeç")) { askGoogle = false } },
+            warn = true,
+        )
+        var undo by remember(n) { mutableStateOf(PushNoGoogle.broughtBack(ctx)) }
+        if (undo && part < 0f) PButton(tr("Put Google back as it was", "Google'ı eski haline döndür"), Modifier.fillMaxWidth(), compact = true) {
+            scope.launch { val ok = withContext(Dispatchers.IO) { PushNoGoogle.takeBack(ctx) }; note = if (ok) "" else tr("Root is needed", "Root gerekli"); undo = !ok; n++ }
         }
         if (micro) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Add account", "Hesap ekle"), Modifier.weight(1f), compact = true) { MicroG.addAccount(ctx) }

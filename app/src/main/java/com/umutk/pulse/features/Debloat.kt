@@ -252,6 +252,12 @@ fun DebloatScreen(onBack: () -> Unit) {
     var picked by remember { mutableStateOf(pickedOf(ctx)) }
     LaunchedEffect(picked) { savePicked(ctx, picked) }
     var askBatch by remember { mutableStateOf(false) }
+    // Secure Folder is a user of its own: which ones there are, and what is installed in them
+    var secure by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var secureApps by remember { mutableStateOf<List<Pair<Int, String>>?>(null) }
+    var askSecure by remember { mutableStateOf<Pair<Int, String>?>(null) }
+    LaunchedEffect(Unit) { secure = withContext(Dispatchers.IO) { secureUsers() } }
+    LaunchedEffect(tab, secure) { if (tab == "secure" && secureApps == null) secureApps = withContext(Dispatchers.IO) { secure.flatMap { u -> Regex("(?m)^package:([A-Za-z0-9_.]+)").findAll(Shell.run("pm list packages --user $u")).map { u to it.groupValues[1] }.toList() } } }
     // search: by app name or package, on both the uninstall and the reinstall lists
     var query by remember { mutableStateOf("") }
     var sys by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -410,6 +416,25 @@ fun DebloatScreen(onBack: () -> Unit) {
         dismissButton = { PButton("Reset") { scope0 = "Any"; levels = emptySet(); flags = emptySet() } },
     )
 
+    askSecure?.let { (user, pkg) ->
+        WinAlert(
+            onDismissRequest = { askSecure = null },
+            title = { Text(tr("Remove ${labels[pkg] ?: pkg} from Secure Folder?", "${labels[pkg] ?: pkg} Güvenli Klasör'den kaldırılsın mı?"), color = T.text) },
+            text = { Text(tr("Only Secure Folder's copy goes, with its data there.", "Yalnız Güvenli Klasör'deki kopyası, oradaki verisiyle birlikte gider."), color = T.sub, fontSize = 13.sp) },
+            confirmButton = { PButton(tr("Remove", "Kaldır"), danger = true) {
+                askSecure = null; busy = true
+                scope.launch {
+                    val out = withContext(Dispatchers.IO) { Shell.run("pm uninstall --user $user $pkg") }
+                    if (out.contains("Success")) secureApps = secureApps?.minus(user to pkg)
+                    note = if (out.contains("Success")) "Removed ${labels[pkg] ?: pkg}" else "Failed: ${out.trim().take(120)}"
+                    busy = false
+                }
+            } },
+            dismissButton = { PButton(tr("Cancel", "Vazgeç")) { askSecure = null } },
+            warn = true,
+        )
+    }
+
     ask?.let { pkg ->
         val info = list[pkg]
         WinAlert(
@@ -456,6 +481,7 @@ fun DebloatScreen(onBack: () -> Unit) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 PChip(tab == "uninstall", "Uninstall") { tab = "uninstall" }
                 PChip(tab == "reinstall", "Reinstall") { tab = "reinstall" }
+                if (secure.isNotEmpty()) PChip(tab == "secure", tr("Secure Folder", "Güvenli Klasör")) { tab = "secure" }
             }
         }
         item {
@@ -472,7 +498,25 @@ fun DebloatScreen(onBack: () -> Unit) {
         if (data == null) item { Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = Look.accent) } }
         else if (list.isEmpty()) item { Text("No list yet. Press Update list to download it.", color = T.sub, fontSize = 13.sp) }
 
-        if (tab == "uninstall") {
+        if (tab == "secure") {
+            // the other side of the phone: its own copies of the apps, removed there without touching the ones out here
+            val there = secureApps
+            if (there == null) item { Box(Modifier.fillMaxWidth().padding(36.dp), contentAlignment = Alignment.Center) { androidx.compose.material3.CircularProgressIndicator(color = Look.accent) } }
+            else if (there.isEmpty()) item { Text(tr("Secure Folder did not let its apps be read: it needs root.", "Güvenli Klasör uygulamalarını okutmadı: root gerekiyor."), color = T.sub, fontSize = 13.sp) }
+            else items(there.filter { matchesQuery(it.second, labels, query) }.sortedBy { (labels[it.second] ?: it.second).lowercase() }, key = { "s_" + it.first + "_" + it.second }) { (user, pkg) ->
+                PCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(pkg, 36.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(labels[pkg] ?: pkg, color = T.text, fontSize = 14.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            LevelBadge(safetyOf(list[pkg]?.removal.orEmpty()))
+                        }
+                        PButton(tr("Remove", "Kaldır"), danger = true) { askSecure = user to pkg }
+                    }
+                }
+            }
+        } else if (tab == "uninstall") {
             items(candidates.distinct(), key = { it }) { pkg ->
                 val info = list[pkg]
                 val level = safetyOf(info?.removal.orEmpty())
@@ -529,6 +573,12 @@ fun DebloatScreen(onBack: () -> Unit) {
     }
     }
 }
+
+/** The numbers of the users that are a Secure Folder (Samsung names them so, and starts them at 150). */
+private fun secureUsers(): List<Int> = runCatching {
+    Regex("UserInfo\\{(\\d+):([^:}]*):").findAll(Shell.run("pm list users")).mapNotNull { m -> val id = m.groupValues[1].toInt(); val name = m.groupValues[2]
+        id.takeIf { it != 0 && (it >= 150 || name.contains("Secure", true) || name.contains("Güvenli", true) || name.contains("Knox", true)) } }.toList()
+}.getOrDefault(emptyList())
 
 /** A filter choice with its colour dot; picked ones get an edge in that colour. */
 @Composable

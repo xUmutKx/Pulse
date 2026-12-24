@@ -162,6 +162,11 @@ internal fun PasskeyPart(all: List<VItem>, open: (VItem) -> Unit) {
             Text("Passkeys · ${all.size}", color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
             PIcon("add", T.accent, 22.dp)
         }
+        // none yet: why is said right here, not only behind the "+"
+        if (all.isEmpty()) {
+            Text(tr("None yet. A passkey is made by a site, in its security settings; the \"+\" opens them.", "Henüz yok. Passkey'i site kendi güvenlik ayarlarında oluşturur; \"+\" oraları açar."), color = T.sub, fontSize = 12.sp)
+            PasskeyState()
+        }
         all.sortedBy { it.name.lowercase() }.forEach { v ->
             Row(Modifier.fillMaxWidth().clickable { open(v) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 VaultIcon(v) { PkIcon(R.drawable.vault_ic_key, T.sub, 22.dp) }
@@ -176,6 +181,19 @@ internal fun PasskeyPart(all: List<VItem>, open: (VItem) -> Unit) {
     if (adding) AddPasskey { adding = false }
 }
 
+/** Whether the phone's sheet has Pulse, and what happened the last time it asked (a touch copies the steps). */
+@RequiresApi(34)
+@Composable
+private fun PasskeyState() {
+    val ctx = LocalContext.current
+    if (!PasskeyService.on(ctx)) PkRow("key", "Pulse", tr("Off in the phone's settings", "Telefon ayarlarında kapalı")) { providerSettings(ctx) }
+    // why nothing appeared: the steps of the last tries, to copy
+    PkRow("notes", tr("Last tries", "Son denemeler"), PasskeyLog.read(ctx).lines().last().ifBlank { tr("The phone has not asked Pulse yet", "Telefon Pulse'a henüz hiç sormadı") }) {
+        ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("passkey", "Android ${Build.VERSION.SDK_INT}, ${Build.MODEL}, on=${PasskeyService.on(ctx)}\n" + PasskeyLog.read(ctx)))
+        android.widget.Toast.makeText(ctx, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
+    }
+}
+
 /** Only a site can make a passkey: the page where it does so opens in the browser, and Pulse is in the phone's sheet there. */
 @RequiresApi(34)
 @Composable
@@ -185,12 +203,7 @@ private fun AddPasskey(close: () -> Unit) {
     fun go(u: String) { openSite(ctx, u); close() }
     WinAlert(close, title = { Text(tr("New passkey", "Yeni passkey"), color = T.text) }, text = {
         Column(Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState())) {
-            if (!PasskeyService.on(ctx)) PkRow("key", "Pulse", tr("Off in the phone's settings", "Telefon ayarlarında kapalı")) { providerSettings(ctx) }
-            // why nothing appeared: the steps of the last tries, to copy
-            PkRow("notes", tr("Last tries", "Son denemeler"), PasskeyLog.read(ctx).lines().last().ifBlank { tr("The phone has not asked Pulse yet", "Telefon Pulse'a henüz hiç sormadı") }) {
-                ctx.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("passkey", "Android ${Build.VERSION.SDK_INT}, ${Build.MODEL}, on=${PasskeyService.on(ctx)}\n" + PasskeyLog.read(ctx)))
-                android.widget.Toast.makeText(ctx, tr("Copied", "Kopyalandı"), android.widget.Toast.LENGTH_SHORT).show()
-            }
+            PasskeyState()
             com.umutk.pulse.extras.ucuzbul.PkField(addr, { addr = it }, tr("Site address", "Site adresi"), Modifier.fillMaxWidth(), androidx.compose.ui.text.input.KeyboardType.Uri) { if (addr.isNotBlank()) go(addr) }
             listOf("Google" to "https://myaccount.google.com/signinoptions/passkeys", "Microsoft" to "https://account.live.com/proofs/manage/additional", "GitHub" to "https://github.com/settings/security",
                 "PayPal" to "https://www.paypal.com/myaccount/security/", "LinkedIn" to "https://www.linkedin.com/mypreferences/d/passkeys", "Facebook" to "https://accountscenter.facebook.com/password_and_security",

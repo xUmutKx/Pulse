@@ -103,10 +103,26 @@ object PushNoGoogle {
      */
     fun restoreGoogle(c: Context): Boolean {
         if (Shell.root != true && !Shell.detectRoot()) return false
-        Shell.runRoot(listOf(GMS, GSF, "com.android.vending", "com.google.android.gsf.login").joinToString("; ") { "pm install-existing --user 0 $it >/dev/null 2>&1; pm enable --user 0 $it >/dev/null 2>&1; pm unsuspend --user 0 $it >/dev/null 2>&1" })
+        // what was gone or off before is written down, so that it can be put back that way
+        val all = listOf(GMS, GSF, "com.android.vending", "com.google.android.gsf.login")
+        val gone = all.filter { !installed(c, it) }; val off = all.filter { installed(c, it) && !enabled(c, it) }
+        c.getSharedPreferences(SP, 0).edit().putStringSet("wasGone", gone.toSet()).putStringSet("wasOff", off.toSet()).apply()
+        Shell.runRoot(all.joinToString("; ") { "pm install-existing --user 0 $it >/dev/null 2>&1; pm enable --user 0 $it >/dev/null 2>&1; pm unsuspend --user 0 $it >/dev/null 2>&1" })
         slim(c, false)
         Shell.runRoot("cmd appops set $GMS RUN_ANY_IN_BACKGROUND allow; cmd deviceidle whitelist +$GMS")
         return installed(c, GMS) && enabled(c, GMS)
+    }
+
+    fun broughtBack(c: Context): Boolean = c.getSharedPreferences(SP, 0).let { it.getStringSet("wasGone", null).orEmpty().isNotEmpty() || it.getStringSet("wasOff", null).orEmpty().isNotEmpty() }
+
+    /** Root: Google as it was before [restoreGoogle]: what was removed for this user goes again, what was off is off again. */
+    fun takeBack(c: Context): Boolean {
+        if (Shell.root != true && !Shell.detectRoot()) return false
+        val sp = c.getSharedPreferences(SP, 0)
+        val cmds = sp.getStringSet("wasGone", null).orEmpty().map { "pm uninstall -k --user 0 $it" } + sp.getStringSet("wasOff", null).orEmpty().map { "pm disable-user --user 0 $it" }
+        if (cmds.isNotEmpty()) Shell.runRoot(cmds.joinToString("; "))
+        sp.edit().remove("wasGone").remove("wasOff").apply()
+        return true
     }
 
     /** UnifiedPush distributors (ntfy, NextPush, Sunup ...) on the phone. */
