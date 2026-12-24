@@ -99,7 +99,7 @@ internal object SkyFleet {
     // ------------------------------------------------------------------ drawing, in units
 
     /** The orbiter from the side, 170 long, its nose to the right, about (0, 0): white tiles above, black below, the open payload bay, the tail, the engines. */
-    fun DrawScope.shuttle(accent: Color, t: Float, lamp: Boolean, ultra: Boolean, plume: Float) {
+    fun DrawScope.shuttle(accent: Color, t: Float, lamp: Boolean, ultra: Boolean, plume: Float, flip: Boolean = false) {
         // the engines' glow
         if (plume > 0f) for ((y, l) in listOf(-9f to 26f, 1f to 32f, 10f to 24f)) {
             val len = l * plume * (.85f + .15f * sin(t * 31 + y))
@@ -139,7 +139,8 @@ internal object SkyFleet {
         drawPath(Path().apply { moveTo(20f, 9f); lineTo(-30f, 14f); lineTo(-64f, 25f); lineTo(-80f, 25f); lineTo(-78f, 11f); close() }, Brush.verticalGradient(listOf(Color(0xFFF2F4F8), Color(0xFF9BA4B2)), 9f, 25f))
         drawPath(Path().apply { moveTo(20f, 9f); lineTo(-30f, 14f); lineTo(-64f, 25f); lineTo(-60f, 25f); lineTo(-27f, 15.6f); lineTo(20f, 11f); close() }, Color(0xFF23272F)); drawLine(Color(0x66404A5A), Offset(-70f, 13f), Offset(-70f, 25f), .8f)
         // its name, a stripe in the desktop's colour, the lights
-        drawContext.canvas.nativeCanvas.drawText("PULSE", -14f, 4f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(32, 38, 48); textSize = 9f; typeface = android.graphics.Typeface.DEFAULT_BOLD; letterSpacing = .12f })
+// (read the right way round when it flies to the left)
+        scale(if (flip) -1f else 1f, 1f, Offset(2f, 0f)) { drawContext.canvas.nativeCanvas.drawText("PULSE", -14f, 4f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(32, 38, 48); textSize = 9f; typeface = android.graphics.Typeface.DEFAULT_BOLD; letterSpacing = .12f }) }
         drawRect(accent, Offset(-72f, -1f), Size(12f, 2f)); drawRect(Color(0xFFE0453A), Offset(-72f, 2f), Size(12f, 1.4f))
         fun light(at: Offset, c: Color, on: Boolean) { if (on) drawCircle(Brush.radialGradient(listOf(c.copy(alpha = .6f), Color.Transparent), at, 9f), 9f, at); drawCircle(if (on) c else c.copy(alpha = .3f), 1.6f, at) }
         light(Offset(-83f, -48f), Color.White, lamp); light(Offset(-77f, 25f), Color(0xFFFF4A3D), !lamp); light(Offset(66f, -5f), Color(0xFF4BE08A), true)

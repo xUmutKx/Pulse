@@ -260,7 +260,7 @@ internal fun SatLayer(look: String, accent: Color, w: Float, h: Float) {
                 for (s in sats) with(SkyFleet) { link(at, Offset(s.x, s.y), tintOf(s).copy(alpha = dim), clock + s.role * .37f, ultra) }
                 if (heavy) drawCircle(Brush.radialGradient(listOf(accent.copy(alpha = .16f * dim), Color.Transparent), at, 110 * u), 110 * u, at)
                 val f = shipAt[2].let { if (kotlin.math.abs(it) < .12f) (if (it < 0f) -.12f else .12f) else it }
-                translate(at.x, at.y) { scale(u * f, u, Offset.Zero) { rotate(shipAt[3], Offset.Zero) { with(SkyFleet) { shuttle(accent, clock, (clock * 1.4f).toInt() % 2 == 0, ultra, .35f + shipAt[4] * .65f) } } } }
+                translate(at.x, at.y) { scale(u * f, u, Offset.Zero) { rotate(shipAt[3], Offset.Zero) { with(SkyFleet) { shuttle(accent, clock, (clock * 1.4f).toInt() % 2 == 0, ultra, .35f + shipAt[4] * .65f, f < 0f) } } } }
             }
             if (liftT >= 0f) SkyFleet.going?.let { g -> with(SkyFleet) { launch(liftT, Offset(w * .5f, h * .94f), Offset(w * .62f, h * .3f), u * 1.2f, SkyFleet.COLOURS[g.colour % SkyFleet.COLOURS.size], heavy) }
                 if (liftT > 4.2f) { val p = SkyFleet.place(liftT, Offset(w * .5f, h * .94f), Offset(w * .62f, h * .3f)); val k = (liftT - 4.2f) / (SkyFleet.LAUNCH - 4.2f); translate(p.x, p.y - 30 * u) { scale(u * k, u, Offset.Zero) { with(DeskSky) { satellite(accent, 0f, k, true, 0f, kali) } } } } }
