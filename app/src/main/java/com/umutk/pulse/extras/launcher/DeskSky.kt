@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -228,10 +229,10 @@ private fun SkyDrone(accent: Color, w: Float, h: Float, lite: Boolean) {
 @Composable
 internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
     val ctx = LocalContext.current
-    @Composable fun Toggle(name: String, key: String, def: Boolean = false) {
+    @Composable fun Toggle(name: String, key: String, def: Boolean = false, pic: Int = -1) {
         val on = LauncherPrefs.lxOn(key, def)
         Row(Modifier.fillMaxWidth().clickable { LauncherPrefs.setLx(ctx, key, !on) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.size(44.dp, 26.dp)) { translate(size.width / 2, size.height / 2) { val u = size.height / 48f; scale(u, u, Offset.Zero) { with(DeskSky) { if (key != "sky.drone") satellite(d.accent, -8f, 0f, true, 0f, d.id == "kali" && LauncherPrefs.lxOn("sky.kali", true)) else drone(d.accent, Offset.Zero, 0f, 0f) } } } }
+            Canvas(Modifier.size(44.dp, 26.dp)) { translate(size.width / 2, size.height / 2) { val u = size.height / 48f; scale(u, u, Offset.Zero) { if (pic >= 0) with(SpaceArt) { sat(pic, SkyFleet.COLOURS[pic], -8f, 0f, true, 0f, 1, false) } else if (pic == -2) scale(.42f, .42f, Offset.Zero) { with(SpaceArt) { station(24f, 58f, -10f, true, 0, 15f) } } else with(DeskSky) { if (key != "sky.drone") satellite(d.accent, -8f, 0f, true, 0f, d.id == "kali" && LauncherPrefs.lxOn("sky.kali", true)) else drone(d.accent, Offset.Zero, 0f, 0f) } } } }
             Text(name, color = ink, fontSize = 14.sp, modifier = Modifier.weight(1f).padding(start = 12.dp))
             Box(Modifier.size(38.dp, 20.dp).clip(RoundedCornerShape(10.dp)).background(if (on) d.accent else Color(0xFF4A4D55)), contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
                 Box(Modifier.padding(3.dp).size(14.dp).clip(RoundedCornerShape(7.dp)).background(Color.White))
@@ -245,12 +246,25 @@ internal fun DeskSkySettings(d: Distro, ink: Color, dim: Color) {
             list.forEach { (id, name) -> Box(Modifier.padding(end = 6.dp).clip(RoundedCornerShape(6.dp)).background(if (cur == id) d.accent else Color(0xFF2E3138)).clickable { LauncherPrefs.setLx(ctx, key, id) }.padding(horizontal = 12.dp, vertical = 7.dp)) { Text(name, color = ink, fontSize = 13.sp) } }
         }
     }
+    // space: the live wallpaper and the taskbar
+    Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).height(130.dp).clip(RoundedCornerShape(8.dp)).then(if (SpaceKit.wall()) Modifier.border(2.dp, d.accent, RoundedCornerShape(8.dp)) else Modifier)
+        .clickable { LauncherPrefs.setLx(ctx, "sky.wall", !SpaceKit.wall()) }) { SpacePicture() }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(tr("Space wallpaper", "Uzay duvar kâğıdı"), color = ink, fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Box(Modifier.clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E3138)).clickable { SpaceWallService.choose(ctx) }.padding(horizontal = 10.dp, vertical = 7.dp)) { com.umutk.pulse.PIcon("phone", ink, 16.dp) }
+    }
+    Toggle(tr("Space taskbar", "Uzay görev çubuğu"), "sky.bar")
+    if (LauncherPrefs.lxOn("sky.bar", false)) {
+        Box(Modifier.fillMaxWidth().height(38.dp).clip(RoundedCornerShape(6.dp)).spaceGlass(false))
+        Choice(tr("Taskbar size", "Görev çubuğu boyutu"), if (Plasma.on(d.id)) "kde.size" else "sky.barSize", "m", listOf("s" to tr("Small", "Küçük"), "m" to tr("Medium", "Orta"), "l" to tr("Large", "Büyük")))
+    }
+    if (LauncherPrefs.lxOn("sky.bar", false) || SpaceKit.wall()) Choice(tr("Space theme", "Uzay teması"), "sky.theme", "kali", SpaceKit.THEMES.map { it.id to tr(it.en, it.trName) })
+    Choice(tr("Graphics", "Grafik"), "sky.q", if (SatSys.small(ctx)) "low" else "mid", listOf("low" to "Lite", "mid" to tr("Balanced", "Dengeli"), "ultra" to "Ultra"))
     Toggle(tr("Satellites", "Uydular"), "sky.sat")
     Toggle(tr("AI drone", "Yapay zekâ drone'u"), "sky.drone")
     if (LauncherPrefs.lxOn("sky.sat", false)) {
-        Choice(tr("Number of satellites", "Uydu sayısı"), "sky.count", "5", listOf("1" to "1", "2" to "2", "3" to "3", "4" to "4", "5" to "5"))
-        Toggle(tr("Space shuttle", "Uzay mekiği"), "sky.shuttle", true)
-        Choice(tr("Graphics", "Grafik"), "sky.q", if (SatSys.small(ctx)) "low" else "mid", listOf("low" to tr("Low", "Düşük"), "mid" to tr("Medium", "Orta"), "ultra" to "Ultra"))
+        (0 until SkyFleet.DUTIES).forEach { r -> Toggle(SkyFleet.dutyName(r), "sky.s$r", SatSys.flies(r), r) }
+        Toggle(tr("Space station (ISS)", "Uzay istasyonu (ISS)"), "sky.shuttle", true, -2)
         Choice(tr("Orbit", "Yörünge"), "sky.orbit", "ellipse", listOf("ellipse" to tr("Ellipse", "Elips"), "circle" to tr("Circle", "Daire"), "eight" to tr("Figure eight", "Sekiz"), "sky" to tr("Across the sky", "Gökte geçiş")))
         Choice(tr("Colour", "Renk"), "sky.color", "auto", listOf("auto" to tr("Automatic", "Otomatik"), "blue" to tr("Blue", "Mavi"), "green" to tr("Green", "Yeşil"), "orange" to tr("Orange", "Turuncu"), "purple" to tr("Purple", "Mor"), "red" to tr("Red", "Kırmızı"), "white" to tr("White", "Beyaz")))
         Toggle(tr("Neon window frames", "Neon pencere çerçevesi"), "sky.neon", true)

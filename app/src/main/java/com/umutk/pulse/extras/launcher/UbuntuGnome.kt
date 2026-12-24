@@ -294,7 +294,7 @@ internal fun GnSymbol(kind: String, tint: Color, size: Dp) {
 internal fun UbuntuTopBar(state: LauncherState) {
     var date by remember { mutableStateOf(false) }
     var quick by remember { mutableStateOf(false) }
-    val barPx = with(LocalDensity.current) { 32.dp.roundToPx() }
+    val barPx = with(LocalDensity.current) { SpaceKit.barHeight("ubuntu", 32.dp).roundToPx() }
     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.weight(1f)) { WorkspaceIndicator() }
         Box {
@@ -304,9 +304,12 @@ internal fun UbuntuTopBar(state: LauncherState) {
             }
         }
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+            if (SpaceKit.bar("ubuntu")) SpaceDials(distro("ubuntu"), false, SpaceKit.barHeight("ubuntu", 32.dp))
             Row(Modifier.clip(RoundedCornerShape(50)).background(if (quick) Color(0x40FFFFFF) else Color.Transparent).clickable { quick = !quick; date = false }
                 .padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 PIcon("wifi", Yaru.text, 15.dp); PIcon("volume", Yaru.text, 15.dp); PIcon("battery", Yaru.text, 15.dp); PIcon("power", Yaru.text, 14.dp)
+            }
             }
             if (quick) Popup(alignment = Alignment.TopEnd, offset = IntOffset(0, barPx), onDismissRequest = { quick = false }, properties = PopupProperties(focusable = true)) {
                 GnomeQuickSettings { quick = false }

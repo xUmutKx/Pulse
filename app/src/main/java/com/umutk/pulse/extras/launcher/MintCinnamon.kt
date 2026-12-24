@@ -172,7 +172,7 @@ internal fun RowScope.MintPanel(state: LauncherState, d: Distro, wide: Boolean) 
         windows.forEach { w ->
             val front = !w.min && w.z == topZ
             val key = mintPicture("pulse:x:" + w.start)
-            Box(Modifier.fillMaxHeight().widthIn(min = 42.dp).background(if (front) Color(0x24FFFFFF) else Color.Transparent)
+            Box(Modifier.fillMaxHeight().widthIn(min = 42.dp).then(if (SpaceKit.bar("linuxmint") && !wide) Modifier.spacePad(front) else Modifier.background(if (front) Color(0x24FFFFFF) else Color.Transparent))
                 .clickable { if (front) DesktopWindows.minimize(w) else { w.min = false; DesktopWindows.front(w) } }.padding(horizontal = 8.dp), contentAlignment = Alignment.Center) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (key != null) MintIcon(key, 26.dp)
@@ -188,6 +188,7 @@ internal fun RowScope.MintPanel(state: LauncherState, d: Distro, wide: Boolean) 
         }
     }
     if (wide) { LinuxPager(d, numbers = true, cellW = 20.dp, cellH = 20.dp); Spacer(Modifier.width(4.dp)) }
+    if (SpaceKit.bar("linuxmint")) SpaceDials(d, wide, SpaceKit.barHeight("linuxmint", 44.dp))
     MintTray(wide)
     MintClock(wide)
     // the corner bar: a thin strip at the very end; a tap shows the desktop
@@ -201,7 +202,7 @@ internal fun RowScope.MintPanel(state: LauncherState, d: Distro, wide: Boolean) 
 private fun MintTray(wide: Boolean) {
     val ctx = LocalContext.current
     var open by remember { mutableStateOf("") }
-    val up = with(LocalDensity.current) { -(50.dp).roundToPx() }
+    val up = with(LocalDensity.current) { -(SpaceKit.barHeight("linuxmint", 44.dp) + 6.dp).roundToPx() }
     Box {
         Row(Modifier.fillMaxHeight(), verticalAlignment = Alignment.CenterVertically) {
             listOf("wifi" to "net", "volume" to "sound", "battery" to "power").forEach { (icon, k) ->
@@ -278,7 +279,7 @@ private fun MintClock(wide: Boolean) {
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedVisible(Unit) { while (true) { now = System.currentTimeMillis(); delay(15_000L) } }
     var open by remember { mutableStateOf(false) }
-    val up = with(LocalDensity.current) { -(50.dp).roundToPx() }
+    val up = with(LocalDensity.current) { -(SpaceKit.barHeight("linuxmint", 44.dp) + 6.dp).roundToPx() }
     val t = SimpleDateFormat(if (LauncherPrefs.clock24) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(now))
     Box {
         Text(if (wide) SimpleDateFormat("EEE d MMM", Locale.getDefault()).format(Date(now)) + ", " + t else t, color = MintY.text, fontSize = 13.sp, maxLines = 1,

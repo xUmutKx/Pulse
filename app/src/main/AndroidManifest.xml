@@ -4653,6 +4653,10 @@
             <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/palette_live_wallpaper" />
         </service>
+        <service android:name="com.umutk.pulse.extras.launcher.SpaceWallService" android:label="Pulse Space" android:exported="true" android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/palette_live_wallpaper" />
+        </service>
         <service android:name="com.umutk.pulse.extras.livewall.LiveWallService" android:label="Pulse live wallpaper" android:exported="true" android:permission="android.permission.BIND_WALLPAPER">
             <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
             <meta-data android:name="android.service.wallpaper" android:resource="@xml/palette_live_wallpaper" />

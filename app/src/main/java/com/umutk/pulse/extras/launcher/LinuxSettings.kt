@@ -242,7 +242,7 @@ private fun LinuxDeskPage(look: String, d: Distro, ink: Color, dim: Color) {
                 ctx.contentResolver.openInputStream(uri)?.use { i -> out.outputStream().use { o -> i.copyTo(o) } }
                 val prev = LauncherPrefs.wallFile
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
-                    LauncherPrefs.wallFile = out.path; LauncherPrefs.wallFileLand = ""; LauncherPrefs.save(ctx); PhoneWall.sync(ctx, look)
+                    LauncherPrefs.wallFile = out.path; LauncherPrefs.wallFileLand = ""; LauncherPrefs.setLx(ctx, "sky.wall", false); LauncherPrefs.save(ctx); PhoneWall.sync(ctx, look)
                     if (prev.contains("launcher_custom_wall_") && prev != out.path) runCatching { java.io.File(prev).delete() }
                 }
             }
@@ -260,11 +260,13 @@ private fun LinuxDeskPage(look: String, d: Distro, ink: Color, dim: Color) {
     }
     Text(tr("Background", "Arka plan"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
     Text(d.en, color = dim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp))
+    // the live one: space
+    Box(Modifier.fillMaxWidth().padding(bottom = 8.dp).height(110.dp).clip(RoundedCornerShape(6.dp)).then(if (SpaceKit.wall()) Modifier.border(3.dp, d.accent, RoundedCornerShape(6.dp)) else Modifier).clickable { LauncherPrefs.setLx(ctx, "sky.wall", true) }) { SpacePicture() }
     (0 until LinuxWalls.count(look)).chunked(3).forEach { row ->
         Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             row.forEach { i ->
                 val bmp = remember(look, i, LinuxWalls.rev) { LinuxWalls.bitmap(ctx, look, false, 300, i) }
-                val on = !own && i == sel
+                val on = !own && !SpaceKit.wall() && i == sel
                 Box(Modifier.weight(1f).height(150.dp).clip(RoundedCornerShape(6.dp)).background(d.fallback)
                     .then(if (on) Modifier.border(3.dp, d.accent, RoundedCornerShape(6.dp)) else Modifier).clickable { choose(i) }) {
                     if (bmp != null) androidx.compose.foundation.Image(bmp, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)

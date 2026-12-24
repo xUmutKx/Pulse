@@ -160,6 +160,8 @@ object LinuxWalls {
 /** The background of a Linux look: the person's own picture when they chose one, else the distribution's wallpaper, else its gradient. */
 @Composable
 private fun LinuxBackground(d: Distro, modifier: Modifier, content: @Composable () -> Unit) {
+    if (SpaceKit.wall()) { Box(modifier.fillMaxSize().background(Color(0xFF02040A))) { SpaceBackground(d.id)
+        if (LauncherPrefs.wallDim > 0) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = LauncherPrefs.wallDim / 100f))); content() }; return }
     if (LauncherPrefs.wallFile.isNotEmpty() || LauncherPrefs.wallFileLand.isNotEmpty()) { LauncherWallpaper(d.id, d.fallback, modifier, content); return }
     val ctx = LocalContext.current
     val land = LocalConfiguration.current.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
@@ -282,9 +284,9 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     private val gnomeDeb get() = d == Distro.DEBIAN && debGnome()
     private val kde get() = Plasma.on(id)
     private val top get() = d.top || xfce || gnomeDeb || (kde && Plasma.atTop())
-    override val taskbarHeight: Dp get() = if (kde) Plasma.height() else if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp
+    override val taskbarHeight: Dp get() = if (kde) Plasma.height() else SpaceKit.barHeight(id, if (xfce) 30.dp else if (d.top || gnomeDeb) 32.dp else 44.dp)
     override val taskbarTop get() = top
-    override val navFill: Color? get() = if (kde) (if (top || Plasma.floating()) null else Plasma.bg.copy(alpha = Plasma.solid())) else if (top) null else d.panel.copy(alpha = 1f)
+    override val navFill: Color? get() = if (kde) (if (top || Plasma.floating()) null else if (SpaceKit.bar(id)) SpaceKit.theme().deep else Plasma.bg.copy(alpha = Plasma.solid())) else if (top) null else if (SpaceKit.bar(id)) SpaceKit.theme().deep else d.panel.copy(alpha = 1f)
     override val ownSearch = true
 
     @Composable
@@ -294,10 +296,11 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
     override fun Taskbar(state: LauncherState, modifier: Modifier) {
         val edge = LocalLauncherEdge.current
         val wide = LocalConfiguration.current.screenWidthDp >= 600
-        if (gnomeDeb) { DebianTopBar(modifier, edge); return }
+        val space = SpaceKit.bar(id)
+        if (gnomeDeb) { if (space) Box(modifier.spaceGlass(true)) { DebianTopBar(Modifier.fillMaxSize(), edge, clear = true) } else DebianTopBar(modifier, edge); return }
         if (kde) { PlasmaPanel(state, d, modifier, edge); return }
         // solid grey by default; the see-through setting lets the wallpaper show through the panel
-        Row(modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else 1f)).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
+        Row((if (space) modifier.spaceGlass(top) else modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else 1f))).padding(horizontal = maxOf(6.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             when {
                 xfce -> {
                     KaliXfcePanel(state, d, wide)
@@ -323,6 +326,7 @@ class LinuxLauncherLook(override val id: String) : LauncherLook {
                     }
                     LinuxWindowList(d, wide)
                     Spacer(Modifier.weight(1f))
+                    if (space) SpaceDials(d, wide, taskbarHeight)
                     Tray(d)
                     PanelClock(d.text, false, xfce = wide)
                 }

@@ -131,7 +131,7 @@ internal fun PlasmaPanel(state: LauncherState, d: Distro, modifier: Modifier, ed
     val wide = LocalConfiguration.current.screenWidthDp >= 600
     val shape = RoundedCornerShape(if (Plasma.floating()) 10.dp else 0.dp)
     Box(modifier.then(if (Plasma.floating()) Modifier.padding(horizontal = 8.dp, vertical = 6.dp).shadow(if (Plasma.solid() == 1f) 6.dp else 0.dp, shape) else Modifier)
-        .clip(shape).background(Plasma.bg.copy(alpha = Plasma.solid())).then(if (Plasma.floating()) Modifier.border(1.dp, Plasma.line, shape) else Modifier)) {
+        .clip(shape).then(if (SpaceKit.bar(d.id)) Modifier.spaceGlass(Plasma.atTop(), if (Plasma.floating()) 10.dp else 0.dp) else Modifier.background(Plasma.bg.copy(alpha = Plasma.solid()))).then(if (Plasma.floating()) Modifier.border(1.dp, Plasma.line, shape) else Modifier)) {
         Row(Modifier.fillMaxSize().padding(horizontal = if (Plasma.floating()) 4.dp else maxOf(4.dp, edge)), verticalAlignment = Alignment.CenterVertically) {
             PanelButton(d, LauncherSession.startOpen, Modifier.width(40.dp), onLong = { Plasma.runner = true }, onClick = { LauncherSession.quickOpen = false; LauncherSession.clockOpen = false; LauncherSession.startOpen = !LauncherSession.startOpen }) {
                 KaliPicture("kde-start.png", (Plasma.bar() - 14.dp).coerceIn(24.dp, 36.dp)) { XfceMenuPicture(d, 26.dp) }
@@ -140,6 +140,7 @@ internal fun PlasmaPanel(state: LauncherState, d: Distro, modifier: Modifier, ed
             if (Plasma.centred()) Spacer(Modifier.weight(1f))
             PlasmaTasks(state, d, if (Plasma.centred()) Modifier.weight(6f, fill = false) else Modifier.weight(1f))
             if (Plasma.centred()) Spacer(Modifier.weight(1f))
+            if (SpaceKit.bar(d.id)) SpaceDials(d, wide, Plasma.bar())
             PlasmaTray(d, wide)
         }
     }
@@ -161,7 +162,7 @@ private fun PlasmaTasks(state: LauncherState, d: Distro, modifier: Modifier) {
             PanelButton(d, active, Modifier.fillMaxSize(), onLong = {
                 LauncherSession.pressAt = at
                 if (open != null) LinuxDesk.winMenu = open else long?.invoke()
-            }, onClick = click) { picture() }
+            }, onClick = click) { if (open != null && SpaceKit.bar(d.id)) Box(Modifier.fillMaxSize().spacePad(active)); picture() }
             if (open != null) Box(Modifier.align(if (Plasma.atTop()) Alignment.BottomCenter else Alignment.TopCenter).fillMaxWidth(if (active) 1f else .5f).height(2.dp)
                 .background(if (active) Plasma.hi else if (open.min) Color(0x66FFFFFF) else Color(0xAAFFFFFF)))
         }
@@ -248,7 +249,7 @@ internal fun PlasmaFlyouts(look: String) {
     if (!Plasma.flyouts(look) || (!LauncherSession.quickOpen && !LauncherSession.clockOpen)) return
     val d = distro(look); val kde = Plasma.on(look)
     val top = if (kde) Plasma.atTop() else lxXfce(look)
-    val h = if (kde) Plasma.height() else if (lxXfce(look)) 30.dp else 44.dp
+    val h = if (kde) Plasma.height() else SpaceKit.barHeight(look, if (lxXfce(look)) 30.dp else 44.dp)
     fun shut() { LauncherSession.quickOpen = false; LauncherSession.clockOpen = false }
     androidx.activity.compose.BackHandler { shut() }
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { shut() } }.statusBarsPadding().navigationBarsPadding()

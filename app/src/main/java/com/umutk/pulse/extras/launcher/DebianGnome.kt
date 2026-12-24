@@ -160,11 +160,11 @@ private fun rememberNow(step: Long = 10_000L): Long {
 
 /** GNOME's top bar: Activities as the workspace dots, the clock in the middle (it opens the calendar), the status icons (they open the quick settings). */
 @Composable
-internal fun DebianTopBar(modifier: Modifier, edge: Dp) {
+internal fun DebianTopBar(modifier: Modifier, edge: Dp, clear: Boolean = false) {
     val now = rememberNow()
     var cal by remember { mutableStateOf(false) }
     var quick by remember { mutableStateOf(false) }
-    Box(modifier.background(Adw.bar.copy(alpha = if (LauncherPrefs.linuxGlass) .75f else 1f)).padding(horizontal = maxOf(4.dp, edge))) {
+    Box(modifier.background(if (clear) Color.Transparent else Adw.bar.copy(alpha = if (LauncherPrefs.linuxGlass) .75f else 1f)).padding(horizontal = maxOf(4.dp, edge))) {
         // Activities: a pill for the workspace in view, a dot for each other one
         Row(Modifier.align(Alignment.CenterStart).clip(RoundedCornerShape(50)).background(if (LauncherSession.startOpen) Color(0x33FFFFFF) else Color.Transparent)
             .clickable { LauncherSession.startOpen = !LauncherSession.startOpen }.wheelWorkspaces().padding(horizontal = 12.dp, vertical = 9.dp),
@@ -177,9 +177,12 @@ internal fun DebianTopBar(modifier: Modifier, edge: Dp) {
         Text(gnomeClock(now), color = Adw.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1,
             modifier = Modifier.align(Alignment.Center).clip(RoundedCornerShape(50)).background(if (cal) Color(0x33FFFFFF) else Color.Transparent)
                 .clickable { cal = !cal; quick = false }.padding(horizontal = 12.dp, vertical = 5.dp))
-        Row(Modifier.align(Alignment.CenterEnd).clip(RoundedCornerShape(50)).background(if (quick) Color(0x33FFFFFF) else Color.Transparent)
+        Row(Modifier.align(Alignment.CenterEnd), verticalAlignment = Alignment.CenterVertically) {
+        if (clear) SpaceDials(distro("debian"), false, SpaceKit.barHeight("debian", 32.dp))
+        Row(Modifier.clip(RoundedCornerShape(50)).background(if (quick) Color(0x33FFFFFF) else Color.Transparent)
             .clickable { quick = !quick; cal = false }.padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PIcon("wifi", Adw.ink, 15.dp); PIcon("volume", Adw.ink, 15.dp); PIcon("battery", Adw.ink, 16.dp)
+        }
         }
         if (cal) Popup(alignment = Alignment.TopCenter, offset = IntOffset(0, 96), onDismissRequest = { cal = false }, properties = PopupProperties(focusable = true)) { DateMenu(now) }
         if (quick) Popup(alignment = Alignment.TopEnd, offset = IntOffset(0, 96), onDismissRequest = { quick = false }, properties = PopupProperties(focusable = true)) { QuickSettings { quick = false } }

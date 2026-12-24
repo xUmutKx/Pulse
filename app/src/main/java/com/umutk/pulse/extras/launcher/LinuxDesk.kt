@@ -441,7 +441,7 @@ private fun KaliTaskList(d: Distro, modifier: Modifier) {
         // grouped: one button for each app, its windows cycle on taps
         list.groupBy { it.start }.forEach { (start, ws) ->
             val front = ws.any { !it.min && it.z == topZ }
-            Box(Modifier.fillMaxHeight().width(34.dp).background(if (front) Color(0x24FFFFFF) else Color.Transparent)
+            Box(Modifier.fillMaxHeight().width(34.dp).then(if (SpaceKit.bar(d.id)) Modifier.spacePad(front) else Modifier.background(if (front) Color(0x24FFFFFF) else Color.Transparent))
                 .clickable {
                     val w = if (front) ws.first { it.z == topZ } else ws.maxBy { it.z }
                     if (front && ws.size == 1) DesktopWindows.minimize(w) else { val next = if (front) ws[(ws.indexOf(w) + 1) % ws.size] else w; next.min = false; DesktopWindows.front(next) }
@@ -490,8 +490,8 @@ internal fun KaliXfceTray(d: Distro, wide: Boolean) {
             kotlinx.coroutines.delay(2_000L)
         }
     }
-    // xfce4-cpugraph: the load as bars, Kali's blue at the bottom, cyan at the top
-    Canvas(Modifier.padding(horizontal = 4.dp).size(28.dp, 20.dp).background(Color(0xFF1A1C22)).border(1.dp, Color(0x33FFFFFF))) {
+    // xfce4-cpugraph: the load as bars, Kali's blue at the bottom, cyan at the top; the space taskbar has its dials there
+    if (SpaceKit.bar(d.id)) SpaceDials(d, wide, SpaceKit.barHeight(d.id, 30.dp)) else Canvas(Modifier.padding(horizontal = 4.dp).size(28.dp, 20.dp).background(Color(0xFF1A1C22)).border(1.dp, Color(0x33FFFFFF))) {
         val w = size.width / load.size
         load.forEachIndexed { i, v ->
             val h = size.height * v.coerceIn(0f, 1f)
@@ -536,7 +536,7 @@ internal fun KaliXfceDock(state: LauncherState, lookId: String, modifier: Modifi
     val ctx = LocalContext.current
     val d = distro(lookId)
     Box(modifier.fillMaxWidth().navigationBarsPadding(), contentAlignment = Alignment.BottomCenter) {
-        Row(Modifier.padding(bottom = 4.dp).birdPlace("dock").height(48.dp).clip(RoundedCornerShape(6.dp)).background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else .94f))
+        Row(Modifier.padding(bottom = 4.dp).birdPlace("dock").height(48.dp).clip(RoundedCornerShape(6.dp)).then(if (SpaceKit.bar(lookId)) Modifier.spaceGlass(true, 6.dp) else Modifier.background(d.panel.copy(alpha = if (LauncherPrefs.linuxGlass) .7f else .94f)))
             .border(1.dp, Color(0x22FFFFFF), RoundedCornerShape(6.dp)).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             @Composable fun Item(key: String, fb: String, go: () -> Unit) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(4.dp)).clickable(onClick = go), contentAlignment = Alignment.Center) { DockPicture(key, fb, 32.dp, d) }
