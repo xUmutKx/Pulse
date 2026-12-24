@@ -364,6 +364,7 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Kept places are a star, heart or flag.", "Kayıtlı yerler yıldız, kalp veya bayrak."),
         tr("Street view: richer streets, shops, rooms and people; other countries look like themselves.", "Sokak görünümü: daha zengin sokaklar, dükkanlar, odalar ve insanlar; her ülke kendine benziyor."),
         tr("Walk into the metro, ride trams and ferries, find 50 hidden things.", "Metroya in, tramvaya ve vapura bin, 50 gizli şeyi bul."),
+        tr("A Full black layer; tap an address to copy it.", "Tam siyah katmanı; adrese dokununca kopyalanıyor."),
     )),
     Triple("search", tr("Circle to Search", "Circle to Search"), listOf(
         tr("HD: a larger copy of the selected picture, to share or save.", "HD: seçilen resmin daha büyük hali; paylaş veya kaydet."),
@@ -390,7 +391,12 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
         tr("Two pure black themes: white outline or no keys.", "İki saf siyah tema: beyaz çizgili veya tuşsuz."),
         tr("Darken all of the keyboard or one side.", "Klavyenin tamamını veya bir yanını karart."),
     )),
+    Triple("folder", tr("Files", "Dosyalar"), listOf(
+        tr("A .vcf opens as its people; add only the missing ones.", ".vcf kişi listesi olarak açılıyor; yalnız eksikler ekleniyor."),
+        tr("Dark previews on dark looks.", "Koyu temalarda koyu önizleme."),
+    )),
     Triple("quick", tr("Toolkit", "Araç kutusu"), listOf(
+        tr("Toolkit and Widgets have APKs of their own.", "Araç kutusu ve Widget'ların kendi APK'ları var."),
         tr("The Root manager is gone; hidden apps come back.", "Root yöneticisi kaldırıldı; gizlenen uygulamalar geri geliyor."),
     )),
 )
