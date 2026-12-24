@@ -191,14 +191,17 @@ object StreetGame {
 
     /** The town from above, turned the way one looks: streets, houses, stops, buses. */
     @Composable private fun Radar(g: StreetPlay) { val p = remember { Path() }
-        Canvas(Modifier.size(104.dp).clip(CircleShape).background(Color(0xE61B2024))) { g.tick; val w = g.world ?: return@Canvas; val s = size.width / 150f; val c = Offset(size.width / 2, size.height / 2)
+        // a touch makes the little map large and shows much more of the town
+        var big by remember { mutableStateOf(false) }
+        Canvas(Modifier.size(if (big) 320.dp else 104.dp).clip(if (big) RoundedCornerShape(28.dp) else CircleShape).background(Color(0xE61B2024)).clickable { big = !big }) { g.tick; val w = g.world ?: return@Canvas; val s = size.width / if (big) 420f else 150f; val c = Offset(size.width / 2, size.height / 2)
             rotate(-g.yaw) { fun o(x: Float, y: Float) = Offset(c.x + (x - g.x) * s, c.y - (y - g.y) * s)
                 for (r in w.water) { p.reset(); for (i in 0 until r.size / 2) { val q = o(r[i * 2], r[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, Color(0xFF2A6F97)) }
+                for (r in w.isles) { p.reset(); for (i in 0 until r.size / 2) { val q = o(r[i * 2], r[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, Color(0xFF1B2024)) }
                 for (k in w.canals) for (i in 0 until k.p.size / 2 - 1) { val a = o(k.p[i * 2], k.p[i * 2 + 1]); val b = o(k.p[i * 2 + 2], k.p[i * 2 + 3]); if ((a - c).getDistance() < size.width * 1.5f || (b - c).getDistance() < size.width * 1.5f) drawLine(Color(0xFF3C8DBB), a, b, k.w * s, StrokeCap.Round) }
-                for (b in w.buildings) if (hypot(b.mx - g.x, b.my - g.y) < 95f) { p.reset(); for (i in 0 until b.p.size / 2) { val q = o(b.p[i * 2], b.p[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, if (b.kind == "home") Color(0xFF3A4249) else Color(0xFF55606A)) }
+                for (b in w.buildings) if (hypot(b.mx - g.x, b.my - g.y) < if (big) 300f else 95f) { p.reset(); for (i in 0 until b.p.size / 2) { val q = o(b.p[i * 2], b.p[i * 2 + 1]); if (i == 0) p.moveTo(q.x, q.y) else p.lineTo(q.x, q.y) }; p.close(); drawPath(p, if (b.kind == "home") Color(0xFF3A4249) else Color(0xFF55606A)) }
                 for (r in w.roads) for (i in 0 until r.p.size / 2 - 1) { val a = o(r.p[i * 2], r.p[i * 2 + 1]); val b = o(r.p[i * 2 + 2], r.p[i * 2 + 3]); if ((a - c).getDistance() > size.width && (b - c).getDistance() > size.width) continue; drawLine(if (r.cars) Color(0xFF9AA5AE) else Color(0xFF6E7A70), a, b, (if (r.cars) r.w else 1.6f) * s, StrokeCap.Round) }
                 for (q in w.stops) drawCircle(Color(0xFF49A6FF), 3.4.dp.toPx(), o(q.x, q.y)); for (q in g.life.cars.toTypedArray()) if (q != null && q.tag == "live") drawCircle(Color(0xFFFFC83D), 3.8.dp.toPx(), o(q.x, q.y)) }
-            p.reset(); val r = 6.5.dp.toPx(); p.moveTo(c.x, c.y - r); p.lineTo(c.x + r * .72f, c.y + r * .8f); p.lineTo(c.x, c.y + r * .4f); p.lineTo(c.x - r * .72f, c.y + r * .8f); p.close(); drawPath(p, Color.White); drawCircle(Color(0x66FFFFFF), size.width / 2 - 1.dp.toPx(), c, style = Stroke(1.5.dp.toPx())) } }
+            p.reset(); val r = 6.5.dp.toPx(); p.moveTo(c.x, c.y - r); p.lineTo(c.x + r * .72f, c.y + r * .8f); p.lineTo(c.x, c.y + r * .4f); p.lineTo(c.x - r * .72f, c.y + r * .8f); p.close(); drawPath(p, Color.White); if (!big) drawCircle(Color(0x66FFFFFF), size.width / 2 - 1.dp.toPx(), c, style = Stroke(1.5.dp.toPx())) } }
 
     /** What one line shows once it is opened. */
     private class Line(val toward: String, val next: List<String>, val stops: List<String>)

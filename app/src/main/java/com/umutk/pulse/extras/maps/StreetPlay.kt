@@ -92,7 +92,16 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun riders(p: Prog, r: SRoom) { for ((i, g) in r.rides.withIndex()) { val l = abs(g[2] - g[1]); for (k in 0 until 3) { val h = StreetShapes.mix(luck + i, k); if (h % 3 == 0) continue; val s = (time * StreetMall.PACE / l + k / 3f + h % 20 / 100f) % 1f; if (glide != null && abs(s - glideS) < .09f && glide!![0] == g[0] && g[3] == 0f) continue; val c = StreetMall.climb(if (g[4] > g[3]) s else 1f - s); val z0 = min(g[3], g[4]); person(p, h % 7, StreetRooms.TOPS[h / 7 % StreetRooms.TOPS.size], StreetRooms.LOWS[h / 11 % StreetRooms.LOWS.size], g[0] + (if (h % 2 == 0) .2f else -.2f), g[1] + (g[2] - g[1]) * s, if (g[2] > g[1]) 0f else 180f, z0 + StreetMall.H * c + .02f, 0f, 0f, 0, 1f) } } }
     var floors by mutableIntStateOf(0); var floorNow by mutableIntStateOf(0)
     fun goOut() { val d = door ?: return; through { room = null; door = null; indoors = false; life.inside = false; at[0] = d.x + d.nx * .9f; at[1] = d.y + d.ny * .9f; life.body(at, .3f); x = at[0]; y = at[1]; yaw = Math.toDegrees(atan2(d.nx, d.ny).toDouble()).toFloat(); head = yaw; vx = 0f; vy = 0f; sat = null; pose = 0 } }
-    fun jump() { if (sat != null) { stand(); return }; if (z <= .001f && life.drive == null) vz = 4.1f }
+    /** Five quick taps on the jump button: one flies; five more: one comes down. */
+    var flying = false; private set
+    private var taps = 0; private var tapAt = 0L; private var hop = 0f; private var rise2 = 0f
+    fun jump() { if (sat != null) { stand(); return }; if (life.drive != null) return
+        val now = System.currentTimeMillis(); taps = if (now - tapAt < 450L) taps + 1 else 1; tapAt = now
+        if (taps >= 5 && room == null && life.ride == null) { taps = 0; flying = !flying; if (flying) { rise2 = max(6f, z + 5f); vz = 0f } else { land0(); vz = 0f }; return }
+        if (flying) { rise2 = min(220f, max(rise2, z) + 3f); return }
+        if (sunk > .3f) { vz = 4.6f; hop = .9f } else if (z <= .001f) vz = 4.1f }
+    /** Never come down inside a house. */
+    private fun land0() { val w = world ?: return; if (w.free(x, y)) return; for (i in 1..80) { val a = i * 2.4f; val r = i * .6f; val px = x + cos(a) * r; val py = y + sin(a) * r; if (w.free(px, py)) { x = px; y = py; return } } }
     private fun stand() { sat = null; pose = 0 }
     private fun sit(s: SSpot) { sat = s; pose = 1; x = s.x; y = s.y; head = s.head; vx = 0f; vy = 0f }
     fun getIn(c: SCar) { life.mine(c); driving = true; goal = null; vx = 0f; vy = 0f; yaw = c.head; z = 0f }
@@ -181,14 +190,19 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         else if (life.ride != null) aboard(life.ride!!, dt)
         else if (r != null && glide != null) glide(r, glide!!, dt)
         else { val m = min(1f, hypot(stickX, stickY)); var wx = 0f; var wy = 0f
+            if (flying && r != null) flying = false
+            if (hop > 0f) { hop -= dt; if (hop <= 0f) land0() }
             if (r != null && z <= 0f) r.rides.firstOrNull { it[3] == 0f && abs(x - it[0]) < .55f && (y - it[1]) * (if (it[2] > it[1]) 1f else -1f) in -.45f..1f && vy * (if (it[2] > it[1]) 1f else -1f) > .2f }?.let { glide = it; glideS = 0f }
-            if (m > .06f) { goal = null; if (sat != null) stand(); val sp = (if (m < .72f) m / .72f * 2.4f else 2.4f + (m - .72f) / .28f * 5f) * set.speed * (if (r != null) .72f else 1f - .62f * sunk); val a = yaw * PI.toFloat() / 180f; val nx = stickX / hypot(stickX, stickY); val ny = stickY / hypot(stickX, stickY); wx = (sin(a) * ny + cos(a) * nx) * sp; wy = (cos(a) * ny - sin(a) * nx) * sp }
+            if (m > .06f) { goal = null; if (sat != null) stand(); val sp = (if (m < .72f) m / .72f * 2.4f else 2.4f + (m - .72f) / .28f * 5f) * set.speed * (if (flying) 3.2f else if (r != null) .72f else if (hop > 0f) 1.3f else 1f - .62f * sunk); val a = yaw * PI.toFloat() / 180f; val nx = stickX / hypot(stickX, stickY); val ny = stickY / hypot(stickX, stickY); wx = (sin(a) * ny + cos(a) * nx) * sp; wy = (cos(a) * ny - sin(a) * nx) * sp }
             else goal?.let { g -> goalAge += dt; val dx = g[0] - x; val dy = g[1] - y; val d = hypot(dx, dy); val f = after; if (d < .25f || f != null && d < .5f || goalAge > 1f && hypot(vx, vy) < .25f || goalAge > 40f) { goal = null; after = null; if (f != null && d < 7f) f() } else { val sp = min(if (d > 9) 5.4f else 2.6f, d * 3f + .4f) * set.speed; wx = dx / d * sp; wy = dy / d * sp } }
-            if (sat == null) { val e = min(1f, dt * (if (z > .01f) 2.5f else 13f)); vx += (wx - vx) * e; vy += (wy - vy) * e; if (sunk > .3f) vz = min(vz, 0f); vz -= 11.5f * dt; z += vz * dt; if (z <= 0f) { z = 0f; vz = 0f }
+            if (sat == null) { val e = min(1f, dt * (if (z > .01f) 2.5f else 13f)); vx += (wx - vx) * e; vy += (wy - vy) * e
+                if (flying) { // going forward, one goes where one looks: up or down
+                    if (m > .06f) rise2 += sn(pitch) * stickY * 14f * dt; rise2 = rise2.coerceIn(.0f, 220f); vz = 0f; z += (rise2 - z) * min(1f, dt * 3f) }
+                else { if (sunk > .3f && hop <= 0f) vz = min(vz, 0f); vz -= 11.5f * dt; z += vz * dt; if (z <= 0f) { z = 0f; vz = 0f } }
                 val ox = x; val oy = y; val n = max(1, (hypot(vx, vy) * dt / .2f).toInt() + 1); at[0] = x; at[1] = y
-                for (i in 0 until n) { at[0] += vx * dt / n; at[1] += vy * dt / n; if (r != null) { r.walls.push(at, .27f); at[0] = at[0].coerceIn(.25f, r.w - .25f); at[1] = at[1].coerceIn(.22f, r.d - .25f); for (q in r.actors) { val dx = at[0] - q.x; val dy = at[1] - q.y; val d = hypot(dx, dy); if (d < .5f && d > .001f) { at[0] += dx / d * (.5f - d); at[1] += dy / d * (.5f - d) } }; r.walls.push(at, .27f) } else life.body(at, .3f) }
+                for (i in 0 until n) { at[0] += vx * dt / n; at[1] += vy * dt / n; if (r != null) { r.walls.push(at, .27f); at[0] = at[0].coerceIn(.25f, r.w - .25f); at[1] = at[1].coerceIn(.22f, r.d - .25f); for (q in r.actors) { val dx = at[0] - q.x; val dy = at[1] - q.y; val d = hypot(dx, dy); if (d < .5f && d > .001f) { at[0] += dx / d * (.5f - d); at[1] += dy / d * (.5f - d) } }; r.walls.push(at, .27f) } else if (!(flying && z > 2.5f) && hop <= 0f) life.body(at, .3f) }
                 x = at[0]; y = at[1]; run = if (dt > 0) hypot(x - ox, y - oy) / dt else 0f; if (run < hypot(vx, vy) * .6f) { vx *= .8f; vy *= .8f }; phase += run * dt * (if (run > 2.6f) 2.9f else 4.3f); if (hypot(wx, wy) > .1f) head = wrap(head + wrap(Math.toDegrees(atan2(wx, wy).toDouble()).toFloat() - head) * min(1f, dt * 11f)) else if (set.first) head = yaw } }
-        val w0 = world; val over = r == null && car == null && life.ride == null && aloft == null && z < .4f && w0 != null && w0.wet(x, y); sunk += ((if (over) 1f else 0f) - sunk) * min(1f, dt * 5f); if (sunk < .004f) sunk = 0f; if (over) phase += dt * 1.6f; flow += ((if (hypot(vx, vy) > .5f) 1f else 0f) - flow) * min(1f, dt * 4f)
+        val w0 = world; val over = r == null && car == null && life.ride == null && aloft == null && z < .4f && hop <= 0f && w0 != null && w0.wet(x, y); sunk += ((if (over) 1f else 0f) - sunk) * min(1f, dt * 5f); if (sunk < .004f) sunk = 0f; if (over) phase += dt * 1.6f; flow += ((if (hypot(vx, vy) > .5f) 1f else 0f) - flow) * min(1f, dt * 4f)
         // a car stops at the edge of the water
         if (car != null && w0 != null && aloft == null && w0.wet(car.x + sn(car.head) * car.hl * (if (car.v < 0) -1f else 1f), car.y + cs(car.head) * car.hl * (if (car.v < 0) -1f else 1f))) { if (!wasX.isNaN()) { car.x = wasX; car.y = wasY; x = wasX; y = wasY }; car.v *= -.25f } else if (car != null) { wasX = car.x; wasY = car.y } else wasX = Float.NaN
         onBridge(); onDeck(); life.px = x; life.py = y; life.look = yaw; life.sees = min(170f, sees(light)); if (r == null) life.step(dt) else actors(r, dt)
