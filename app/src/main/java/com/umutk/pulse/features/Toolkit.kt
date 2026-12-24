@@ -213,7 +213,10 @@ private val tools = listOf(
         ToolGroup(Part(tr("Dice", "Zar")) { Dice() }, Part(tr("Coin flip", "Yazı tura")) { CoinFlip() }, Part(tr("Magic 8 ball", "Sihirli 8 topu")) { EightBallTool() },
             Part(tr("Rock paper scissors", "Taş kâğıt makas")) { RpsTool() }, Part(tr("Spin the bottle", "Şişe çevirme")) { SpinBottle() }, Part(tr("Wheel of names", "İsim çarkı")) { WheelTool() })
     },
-)
+) + (if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED) listOf(
+    // root and Shizuku state, and the Duck Detector scan (features/RootManager.kt)
+    Tool("Root manager", "Root yöneticisi", "shieldOk", wide = true, flow = true) { RootManagerTool() },
+) else emptyList())
 
 /** The photo tools: their own group in the Toolkit, in a wide window (a picture, its settings and Save to the gallery). */
 private val photoTools = listOf(

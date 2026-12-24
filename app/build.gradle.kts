@@ -10,6 +10,9 @@ val standaloneVersionName = (project.findProperty("standaloneVersionName") as St
 val standaloneVersionCode = (project.findProperty("standaloneVersionCode") as String?)
     ?.toIntOrNull()
 
+val withDuck = (project.findProperty("pulseApp") as String?).isNullOrBlank() &&
+    rootProject.file("duck-sdk/repository/com/eltavine/duckdetector/duckdetector-sdk").isDirectory
+
 android {
     namespace = "com.umutk.pulse"
     compileSdk = 36
@@ -103,6 +106,8 @@ android {
     }
     // Pulse itself (full, lite, mini, 32-bit): the stock wallpapers that have a full-size pack hold only a small picture too; the pack comes on the first start
     if (pulseApp == null) for (fl in listOf("full", "lite", "mini")) sourceSets.getByName(fl).res.srcDir("src/standalone_walls/res")
+    // Duck Detector (Root manager): in Pulse's full build, when the workflow has made its SDK into duck-sdk/repository (see .github/workflows/build.yml)
+    if (withDuck) sourceSets.maybeCreate("fossFull").apply { java.srcDir("src/duck/java"); assets.srcDir("src/duck/assets") }
     // the mini app runs on lite's code (the AI stand-ins), with a manifest of its own
     sourceSets.getByName("mini").java.srcDir("src/lite/java")
     buildTypes {
@@ -151,6 +156,7 @@ dependencies {
     // the lite and the Google Play builds have the empty stand-in (src/lite, src/playFull)
     // (the foss+full configuration is created by the Android plugin after this block, so it is filled in when it appears)
     configurations.matching { it.name == "fossFullImplementation" }.configureEach {
+        if (withDuck) project.dependencies.add(name, "com.eltavine.duckdetector:duckdetector-sdk:1.0.0") // Duck Detector's headless SDK (Apache 2.0)
         project.dependencies.add(name, "org.libtorrent4j:libtorrent4j:2.1.0-38")
         // Circle to Search's instant words (and every "read the text" of the app): ML Kit's bundled Latin model, the fast reader TextGrab uses, on the phone
         // Circle to Search's instant words (and every "read the text" of the app): ML Kit's bundled Latin model, no Play services needed;

@@ -390,6 +390,9 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("video", tr("Video", "Video"), listOf(
         tr("Menus are less crowded and can be edited.", "Menüler daha sade ve düzenlenebiliyor."),
     )),
+    Triple("shieldOk", tr("Toolkit", "Araç kutusu"), listOf(
+        tr("Root manager: root and Shizuku state, and a Duck Detector scan with its results.", "Root yöneticisi: root ve Shizuku durumu, Duck Detector taraması ve sonuçları."),
+    )),
 )
 
 /** After an update: what is new in this version, nothing to set up again (permissions and terms were done on the first start). */

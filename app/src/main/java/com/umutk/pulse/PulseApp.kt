@@ -44,6 +44,8 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
 
     override fun onCreate() {
         super.onCreate()
+        // the helper processes of the Duck Detector scan (Root manager) run this class too: nothing of Pulse starts in them
+        if (com.umutk.pulse.duck.isDuckProcess(runCatching { procName() }.getOrDefault(packageName))) return
         // the delete locks of Files are checked by every delete in Pulse, in both processes
         runCatching { com.umutk.pulse.features.FilesKeep.init(this) }
         Compat.app = this

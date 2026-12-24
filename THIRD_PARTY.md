@@ -216,3 +216,9 @@ draw the Kali look and is not made or endorsed by OffSec.
 Online providers with the person's own key, the agent that reads and uses the phone's screen, its questions before anything is sent, paid or deleted, and working on
 a hidden display follow the ideas of [Buddy](https://github.com/ghorbelhamdi/buddy-android) (Apache-2.0). The way the hidden display is made follows
 [scrcpy](https://github.com/Genymobile/scrcpy) (Apache-2.0). The code is Pulse's own.
+
+## Duck Detector (Root manager)
+
+The scan of the Root manager is the headless SDK of [Duck Detector](https://github.com/eltavine/Duck-Detector-Refactoring) by eltavine and contributors, Apache 2.0
+(its licence ships in the APK, `assets/licenses/duck-detector-LICENSE.txt`). Its code is not in this repository: the build workflow makes the AAR from a pinned
+commit and only the full APK of Pulse takes it. Pulse only shows the findings; `duck/DuckEngine.kt` and `DuckEngineImpl.kt` are Pulse's own.

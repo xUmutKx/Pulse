@@ -68,9 +68,64 @@ jobs:
           echo "app_ids=$APP_IDS" >> "$GITHUB_OUTPUT"
           echo "baseline=$BASE" >> "$GITHUB_OUTPUT"
 
+  # Duck Detector's SDK (Root manager > scan), built from its pinned source with its own newer toolchain, in a job of its own that holds no key or token of Pulse.
+  # It never fails the run: without it the full APK is built without Duck Detector.
+  duck:
+    needs: plan
+    runs-on: ubuntu-24.04
+    permissions: {}
+    timeout-minutes: 60
+    env:
+      DUCK_COMMIT: 754c57b72570cc7f586308a666573419fd313a77
+    steps:
+      - id: cache
+        continue-on-error: true
+        if: contains(needs.plan.outputs.variants, '"full"')
+        uses: actions/cache@v4
+        with:
+          path: repository
+          key: duck-sdk-${{ env.DUCK_COMMIT }}-1
+      - name: Source
+        if: contains(needs.plan.outputs.variants, '"full"') && steps.cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        run: |
+          git clone -q https://github.com/eltavine/Duck-Detector-Refactoring.git duck
+          git -C duck checkout -q "$DUCK_COMMIT"
+          git -C duck submodule update -q --init --recursive
+      - uses: actions/setup-java@v5
+        continue-on-error: true
+        if: contains(needs.plan.outputs.variants, '"full"') && steps.cache.outputs.cache-hit != 'true'
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        continue-on-error: true
+        if: contains(needs.plan.outputs.variants, '"full"') && steps.cache.outputs.cache-hit != 'true'
+        with:
+          packages: platform-tools
+      - name: Build the SDK
+        timeout-minutes: 40
+        if: contains(needs.plan.outputs.variants, '"full"') && steps.cache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        shell: bash
+        run: |
+          cd duck
+          P() { grep "^$1=" gradle.properties | cut -d= -f2; }
+          sdkmanager --install "platforms;android-$(P duckdetector.android.compileSdk).$(P duckdetector.android.compileSdkMinor)" "build-tools;$(P duckdetector.android.buildTools)" "cmake;$(P duckdetector.android.cmake)" "ndk;$(P duckdetector.android.ndk)" > /dev/null
+          GITHUB_SHA="$DUCK_COMMIT" ./gradlew :sdk:aar:publish -Pduckdetector.sdk.version=1.0.0 -Dorg.gradle.jvmargs='-Xmx5g -Dfile.encoding=UTF-8' -Pkotlin.daemon.jvmargs=-Xmx2g
+          cp -r sdk/aar/build/repository ../repository
+      - uses: actions/upload-artifact@v5
+        if: contains(needs.plan.outputs.variants, '"full"')
+        continue-on-error: true
+        with:
+          name: duck-sdk
+          path: repository
+          if-no-files-found: warn
+
   # the builds run side by side on their own machines
   build:
-    needs: plan
+    needs: [plan, duck]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     # the Google Play bundle never holds the release back: when it fails the two APKs are still published
     # the Play bundle, the watch app and the standalone apps never hold the release back: the ones that fail are left out of it
@@ -218,6 +273,13 @@ jobs:
           cp ../shelf3d/target/armv7-linux-androideabi/release/libpulse_shelf.so ../../app/src/main/jniLibs/armeabi-v7a/
           cp target/aarch64-linux-android/release/libpulse_lm.so ../../app/src/main/jniLibs/arm64-v8a/
           cp target/armv7-linux-androideabi/release/libpulse_lm.so ../../app/src/main/jniLibs/armeabi-v7a/
+      - name: Duck Detector SDK
+        if: matrix.variant == 'full'
+        continue-on-error: true
+        uses: actions/download-artifact@v5
+        with:
+          name: duck-sdk
+          path: duck-sdk/repository
       - uses: gradle/actions/setup-gradle@v5
         if: steps.chg.outputs.skip != 'true'
         with:
@@ -239,7 +301,15 @@ jobs:
           case "$VARIANT" in
             full)
               # Pulse AI inside (LiteRT-LM: chat, pictures and speech): the longer build
-              G assembleFossFullRelease -x lintVitalAnalyzeFossFullRelease -x lintVitalReportFossFullRelease -x lintVitalFossFullRelease
+              F() { G assembleFossFullRelease -x lintVitalAnalyzeFossFullRelease -x lintVitalReportFossFullRelease -x lintVitalFossFullRelease; }
+              if ! F; then
+                # Duck Detector never holds Pulse back: a failed build with it is made again without it
+                [ -d duck-sdk ] || exit 1
+                echo "::warning::the build with Duck Detector failed: built without it"
+                grep -E '^e: |What went wrong|Manifest merger|Duplicate class' -A3 build.log | head -30 | while IFS= read -r l; do echo "::warning::duck: ${l}"; done
+                rm -rf duck-sdk
+                F
+              fi
               cp "$(find app/build/outputs/apk -name '*-release.apk' | head -1)" "out/Pulse-$VER.apk" ;;
             lite)
               # the same app without Pulse AI: no native code to build, so it is the quick one
