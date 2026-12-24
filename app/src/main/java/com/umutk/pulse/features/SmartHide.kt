@@ -33,7 +33,7 @@ object SmartHide {
     )
 
     class App(val pkg: String, val label: String, val users: List<Int>)
-    class Hidden(val pkg: String, val label: String, val users: List<Int>, val hma: Boolean, val full: Boolean)
+    class Hidden(val pkg: String, val label: String, val users: List<Int>, val hma: Boolean, val full: Boolean, val spoofId: Boolean = false)
 
     val apps = mutableStateListOf<App>()
     val hidden = mutableStateListOf<Hidden>()
@@ -45,9 +45,11 @@ object SmartHide {
     var hmaMode by mutableStateOf(0)
     /** user id to its name ("Secure Folder", "Owner" ...) */
     val userNames = mutableMapOf<Int, String>()
+    /** The home launcher(s) and other UI that must keep seeing every app, so a hidden app stays in the app drawer and can be opened. Filled on each scan. */
+    private val launcherPkgs = mutableSetOf<String>()
     var full by mutableStateOf(false)
-    /** Also hide from Pulse itself, so a new Duck Detector scan (it runs as Pulse) shows whether the hiding holds. Pulse lists apps through the shell, so it keeps working. */
-    var testSelf by mutableStateOf(true)
+    /** Also hide from Pulse itself, so a new Duck Detector scan (it runs as Pulse) shows whether the hiding holds. Off by default: Pulse can then still open and list hidden apps normally. */
+    var testSelf by mutableStateOf(false)
     /** Installed apps that the last Duck Detector scan named. */
     val duckFound = mutableStateListOf<String>()
 
@@ -83,9 +85,23 @@ object SmartHide {
     /** root when there is root, else Shizuku (shell uid) */
     private fun priv(cmd: String) = if (Shell.root == true) Shell.runRoot(cmd, rootMode) else Shell.run(cmd)
 
-    /** Writes [text] into [path] in place through su's stdin (the watched file keeps its inode, so HMA's FileObserver sees CLOSE_WRITE). */
+    /**
+     * Writes [text] into [path] in place through su's stdin. Two things matter so HMA picks it up without a reboot:
+     *  - the inode is kept (cat truncates and rewrites, no rename), so HMA's FileObserver on the path stays alive and fires;
+     *  - the owner, mode and SELinux label are set back to the data dir's, because HMA's service reads config.json as the
+     *    system user (uid 1000) in system_server. A plain root write can leave it root-owned or mislabelled, and then the
+     *    service silently cannot read it and keeps the old (hidden) config until a reboot. The chmod/chcon also fire ATTRIB,
+     *    HMA's second reload trigger.
+     */
     private fun rootWrite(path: String, text: String): Boolean = try {
-        val p = ProcessBuilder(Shell.rootArgs("cat > '$path' && echo __OK", rootMode)).redirectErrorStream(true).start()
+        val dir = path.substringBeforeLast('/')
+        val d = "'$dir'"; val f = "'$path'"
+        val script = "cat > $f && " +
+            "OWN=\$(stat -c '%u:%g' $d 2>/dev/null); [ -n \"\$OWN\" ] && chown \"\$OWN\" $f 2>/dev/null; " +
+            "chmod 660 $f 2>/dev/null; " +
+            "CTX=\$(stat -c '%C' $d 2>/dev/null); case \"\$CTX\" in ?*[!?]*) chcon \"\$CTX\" $f 2>/dev/null;; esac; " +
+            "restorecon $f 2>/dev/null; echo __OK"
+        val p = ProcessBuilder(Shell.rootArgs(script, rootMode)).redirectErrorStream(true).start()
         p.outputStream.use { it.write(text.toByteArray()) }
         val out = p.inputStream.bufferedReader().readText()
         p.waitFor()
@@ -96,7 +112,7 @@ object SmartHide {
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun loadState(c: Context) = runCatching { JSONObject(prefs(c).getString("state", "{}")!!) }.getOrDefault(JSONObject())
     private fun saveState(c: Context, o: JSONObject) { prefs(c).edit().putString("state", o.toString()).apply() }
-    fun loadFull(c: Context) { full = prefs(c).getBoolean("full", false); testSelf = prefs(c).getBoolean("testSelf", true) }
+    fun loadFull(c: Context) { full = prefs(c).getBoolean("full", false); testSelf = prefs(c).getBoolean("testSelf", false) }
     fun setTestSelf(c: Context, v: Boolean) { testSelf = v; prefs(c).edit().putBoolean("testSelf", v).apply() }
     fun setFull(c: Context, v: Boolean) { full = v; prefs(c).edit().putBoolean("full", v).apply() }
 
@@ -105,7 +121,7 @@ object SmartHide {
         hidden.clear()
         st.keys().forEach { k ->
             val o = st.getJSONObject(k)
-            hidden.add(Hidden(k, o.optString("label", k), o.optJSONArray("users").ints(), o.optBoolean("hma"), o.optBoolean("full")))
+            hidden.add(Hidden(k, o.optString("label", k), o.optJSONArray("users").ints(), o.optBoolean("hma"), o.optBoolean("full"), o.optBoolean("spoofId")))
         }
         hidden.sortBy { it.label.lowercase() }
     }
@@ -123,6 +139,7 @@ object SmartHide {
             refreshHidden(c)
             findHma()
             readUsers()
+            readLaunchers(c)
             readApps(c)
             note = ""
         } catch (e: Throwable) { note = e.message ?: e.javaClass.simpleName } finally { busy = false }
@@ -146,6 +163,28 @@ object SmartHide {
         // UserInfo{0:Owner:c13} running / UserInfo{150:Secure Folder:...}
         Regex("""UserInfo\{(\d+):([^:}]*)""").findAll(priv("pm list users 2>/dev/null")).forEach { userNames[it.groupValues[1].toInt()] = it.groupValues[2] }
         if (userNames.isEmpty()) userNames[0] = "Owner"
+    }
+
+    /** The current home launcher(s) and the always-on UI, so the Pulse template is never put on them (a hidden app stays in the drawer and opens normally). */
+    private fun readLaunchers(c: Context) {
+        launcherPkgs.clear()
+        val pm = c.packageManager
+        val home = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_HOME)
+        runCatching { pm.queryIntentActivities(home, 0).forEach { it.activityInfo?.packageName?.let(launcherPkgs::add) } }
+        runCatching { pm.resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName?.let(launcherPkgs::add) }
+        // the system UI, settings and the active input method also keep their full view
+        launcherPkgs.add("com.android.systemui")
+        runCatching { android.provider.Settings.Secure.getString(c.contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/')?.let { if (it.isNotEmpty()) launcherPkgs.add(it) } }
+        runCatching { pm.resolveActivity(android.content.Intent(android.provider.Settings.ACTION_SETTINGS), 0)?.activityInfo?.packageName?.let(launcherPkgs::add) }
+    }
+
+    /** Opens a hidden app (works even when it is hidden from most apps, as long as it is not pm-hidden): root launches its main activity, else Pulse's own intent. */
+    fun openApp(c: Context, pkg: String, user: Int = 0): Boolean {
+        if (Shell.root == true) {
+            val r = Shell.runRoot("monkey -p $pkg --user $user -c android.intent.category.LAUNCHER 1 2>&1 || am start --user $user $(cmd package resolve-activity --brief --user $user $pkg | tail -1) 2>&1", rootMode)
+            if (!r.contains("Error") && !r.contains("No activities")) return true
+        }
+        return runCatching { c.packageManager.getLaunchIntentForPackage(pkg)?.let { c.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)); true } ?: false }.getOrDefault(false)
     }
 
     private fun readApps(c: Context) {
@@ -284,33 +323,34 @@ object SmartHide {
         }
     }
 
-    /** Puts the Pulse template on every user app (all users) except the hidden ones and [keepSeeing], and on the default config for new apps. */
+    /**
+     * Puts the Pulse blacklist template on the installed user apps that should NOT see the hidden ones, and takes it off everything else.
+     * Never on the home launcher, the system UI, the input method, Settings, [keepSeeing], or a hidden app itself, so a hidden app stays in
+     * the app drawer and opens normally. Pulse only when the Duck test switch is on. No defaultConfig is used: the template is set explicitly
+     * per app, so an unlisted app (the launcher included) is never silently made to hide the target. New installs are covered by "Cover new apps".
+     */
     private fun applyScope(c: Context, cfg: JSONObject, st: JSONObject, hiddenSet: Set<String>) {
         val scope = obj(cfg, "scope")
         val created = st.optJSONArray("created").strs()
-        val targets = apps.map { it.pkg }.toSet() - hiddenSet - keepSeeing + (if (testSelf) setOf(c.packageName) else emptySet())
+        val safe = keepSeeing + launcherPkgs + hiddenSet + (if (testSelf) emptySet() else setOf(c.packageName))
+        val targets = apps.map { it.pkg }.toSet() - safe
         for (p in targets) {
             val a = scope.optJSONObject(p) ?: JSONObject().also { scope.put(p, it); created.add(p) }
             if (a.optBoolean("useWhitelist")) continue
             val t = a.optJSONArray("applyTemplates").strs()
             if (t.add(TEMPLATE)) a.put("applyTemplates", JSONArray(t.sorted()))
         }
-        // a hidden app must not lose its own view of the others
-        for (p in hiddenSet) scope.optJSONObject(p)?.let { a ->
-            val t = a.optJSONArray("applyTemplates").strs()
-            if (t.remove(TEMPLATE)) a.put("applyTemplates", JSONArray(t.sorted()))
-        }
-        // Pulse in or out of the list, as the Duck test switch says
-        if (!testSelf) scope.optJSONObject(c.packageName)?.let { a ->
+        // everything that must keep its full view loses the template (launcher, UI, hidden apps, and Pulse when not testing)
+        for (p in safe) scope.optJSONObject(p)?.let { a ->
             val t = a.optJSONArray("applyTemplates").strs()
             if (t.remove(TEMPLATE)) a.put("applyTemplates", JSONArray(t.sorted()))
         }
         st.put("created", JSONArray(created.sorted()))
-        val def = cfg.optJSONObject("defaultConfig")
-        if (def == null) { cfg.put("defaultConfig", JSONObject().put("applyTemplates", JSONArray(listOf(TEMPLATE)))); st.put("defaultByPulse", true) }
-        else if (!def.optBoolean("useWhitelist")) {
-            val t = def.optJSONArray("applyTemplates").strs()
-            if (t.add(TEMPLATE)) def.put("applyTemplates", JSONArray(t.sorted()))
+        // never leave a defaultConfig that Pulse made in an older version (it hid the target from every unlisted app, launcher included)
+        if (st.optBoolean("defaultByPulse")) { cfg.put("defaultConfig", JSONObject.NULL); st.remove("defaultByPulse") }
+        else cfg.optJSONObject("defaultConfig")?.let { d ->
+            val t = d.optJSONArray("applyTemplates").strs()
+            if (t.remove(TEMPLATE)) d.put("applyTemplates", JSONArray(t.sorted()))
         }
     }
 
@@ -343,20 +383,139 @@ object SmartHide {
             if (p in created && t.isEmpty() && a.optJSONArray("applyPresets").strs().isEmpty() && a.optJSONArray("extraAppList").strs().isEmpty() && a.optJSONArray("applySettingTemplates").strs().isEmpty()) scope.remove(p)
         }
         st.remove("created")
-        cfg.optJSONObject("defaultConfig")?.let { d ->
+        if (st.optBoolean("defaultByPulse")) { cfg.put("defaultConfig", JSONObject.NULL); st.remove("defaultByPulse") }
+        else cfg.optJSONObject("defaultConfig")?.let { d ->
             val t = d.optJSONArray("applyTemplates").strs()
-            t.remove(TEMPLATE)
-            if (st.optBoolean("defaultByPulse") && t.isEmpty()) cfg.put("defaultConfig", JSONObject.NULL) else d.put("applyTemplates", JSONArray(t.sorted()))
+            if (t.remove(TEMPLATE)) d.put("applyTemplates", JSONArray(t.sorted()))
         }
-        st.remove("defaultByPulse")
     }
 
-    /** Puts the Pulse template on apps installed since the last hide (HMA's default config covers new installs only while HMA runs). */
+    /** Re-applies the Pulse template to every installed user app that should hide the current hidden set (covers apps installed since the last hide). */
     fun refreshHma(c: Context): Boolean {
         if (hmaDir.isEmpty()) return false
         val list = hidden.filter { it.hma }.map { it.pkg }.toSet()
         if (list.isEmpty()) return true
         return editHma(c) { cfg, st -> applyScope(c, cfg, st, list) }
+    }
+
+    // ---- per-app device identifier (Android ID) ----
+
+    /** A stable-looking 16 hex digits for [pkg], so the app sees the same spoofed id every time until it is turned off. */
+    private fun fakeAndroidId(pkg: String): String {
+        var h = 0x811c9dc5.toInt()
+        for (ch in (pkg + "pulse").toCharArray()) { h = h xor ch.code; h *= 0x01000193 }
+        return String.format("%08x%08x", h, h * 0x2545F49 + 0x9E3779B1.toInt())
+    }
+
+    fun spoofsId(pkg: String) = hidden.any { it.pkg == pkg && it.spoofId }
+
+    /**
+     * Turns per-app Android ID spoofing on/off for a hidden app, using HMA-OSS's own settings replacement (ContentProviderHook): the app
+     * reads a different `android_id` from Settings.Secure, so an app-specific device identifier no longer follows them. One settings template
+     * per app ("Pulse-id-<pkg>"), applied only to that app's scope. IMEI / serial are not spoofable this way; only the Settings.Secure id.
+     */
+    fun setSpoofId(c: Context, pkg: String, on: Boolean): String {
+        if (hmaDir.isEmpty()) return tr("Needs HMA-OSS.", "HMA-OSS gerekir.")
+        val name = "Pulse-id-$pkg"
+        val ok = editHma(c) { cfg, _ ->
+            val sett = obj(cfg, "settingsTemplates")
+            val scope = obj(cfg, "scope")
+            val a = scope.optJSONObject(pkg) ?: JSONObject().also { scope.put(pkg, it) }
+            val applied = a.optJSONArray("applySettingTemplates").strs()
+            if (on) {
+                sett.put(name, JSONObject().put("settingsList", JSONArray().put(
+                    JSONObject().put("name", "android_id").put("value", fakeAndroidId(pkg)).put("database", "secure").put("connectToHook", false))))
+                if (applied.add(name)) a.put("applySettingTemplates", JSONArray(applied.sorted()))
+            } else {
+                sett.remove(name)
+                if (applied.remove(name)) a.put("applySettingTemplates", JSONArray(applied.sorted()))
+            }
+        }
+        if (ok) {
+            val st = loadState(c); st.optJSONObject("apps")?.optJSONObject(pkg)?.put("spoofId", on); saveState(c, st); refreshHidden(c)
+        }
+        return if (ok) (if (on) tr("This app now reads a different device ID.", "Bu uygulama artık farklı bir cihaz kimliği görüyor.") else tr("Device ID back to normal.", "Cihaz kimliği normale döndü."))
+        else tr("HMA config could not be written.", "HMA ayarı yazılamadı.")
+    }
+
+    // ---- emergency recovery ----
+
+    /**
+     * Brings every app Pulse hid back into view, without a reboot where possible.
+     * 1) If a backup of the user's own HMA config from before Pulse first touched it exists, it is restored whole; otherwise every Pulse
+     *    entry (the template, the per-app scope and settings templates Pulse added, any Pulse defaultConfig) is stripped.
+     * 2) pm-hidden / suspended apps are unhidden / unsuspended in every user.
+     * 3) Pulse's own record is cleared.
+     * The write fixes the config's owner, mode and SELinux label so HMA can read it again (a past root write may have left it unreadable,
+     * which is why hidden apps did not come back). [reboot] then restarts the framework so the change is certain to take effect.
+     */
+    fun recoverAll(c: Context, reboot: Boolean): String {
+        busy = true
+        val out = StringBuilder()
+        try {
+            if (Shell.root == null) Shell.detectRoot()
+            Shell.refreshShizuku()
+            readUsers()
+            if (hmaDir.isEmpty()) findHma()
+            // 1) HMA config back to the user's own, or stripped of everything Pulse added
+            if (hmaDir.isNotEmpty()) {
+                val file = "$hmaDir/config.json"
+                val bak = root("[ -f '$file.pulse.bak' ] && echo yes").contains("yes")
+                if (bak) {
+                    val raw = root("cat '$file.pulse.bak' 2>/dev/null")
+                    out.append(if (rootWrite(file, raw)) tr("HMA restored to your own settings. ", "HMA kendi ayarlarına döndürüldü. ") else tr("HMA config could not be written. ", "HMA ayarı yazılamadı. "))
+                    root("rm -f '$file.pulse.bak'")
+                } else {
+                    val raw = root("cat '$file' 2>/dev/null").trim()
+                    val cfg = runCatching { JSONObject(raw) }.getOrNull() ?: JSONObject().put("configVersion", 95)
+                    stripPulse(cfg)
+                    out.append(if (rootWrite(file, cfg.toString())) tr("HMA entries from Pulse removed. ", "Pulse'un HMA kayıtları silindi. ") else tr("HMA config could not be written. ", "HMA ayarı yazılamadı. "))
+                }
+            }
+            // 2) unhide / unsuspend anything full-hidden, in every user, for every app Pulse recorded
+            val recorded = loadState(c).optJSONObject("apps")
+            val pkgs = recorded?.keys()?.asSequence()?.toList().orEmpty()
+            if ((Shell.root == true || Shell.shizukuOk()) && (pkgs.isNotEmpty() || userNames.isNotEmpty())) {
+                var n = 0
+                for (pkg in pkgs) for (u in userNames.keys) {
+                    if (Shell.root == true) { Shell.runRoot("pm unhide --user $u $pkg; pm unsuspend --user $u $pkg", rootMode); n++ }
+                    else Shell.run("pm unsuspend --user $u $pkg").also { n++ }
+                }
+                if (n > 0) out.append(tr("Removed pm hide/suspend. ", "pm gizle/askı kaldırıldı. "))
+            }
+            // 3) forget Pulse's record
+            prefs(c).edit().remove("state").apply()
+            hidden.clear()
+            out.append(tr("Pulse's hide list cleared. ", "Pulse'un gizleme listesi temizlendi. "))
+        } catch (e: Throwable) { out.append(e.message ?: e.javaClass.simpleName) } finally { busy = false }
+        if (reboot) { out.append(tr("Restarting…", "Yeniden başlatılıyor…")); Thread { softReboot() }.start() }
+        return out.toString().trim()
+    }
+
+    /** Removes everything Pulse adds from an HMA config object, leaving the user's own entries untouched. */
+    private fun stripPulse(cfg: JSONObject) {
+        cfg.optJSONObject("templates")?.remove(TEMPLATE)
+        val sett = cfg.optJSONObject("settingsTemplates")
+        sett?.keys()?.asSequence()?.toList()?.forEach { if (it.startsWith("Pulse-id-")) sett.remove(it) }
+        cfg.optJSONObject("scope")?.let { scope ->
+            scope.keys().asSequence().toList().forEach { p ->
+                val a = scope.getJSONObject(p)
+                a.optJSONArray("applyTemplates")?.let { arr -> a.put("applyTemplates", JSONArray(arr.strs().apply { remove(TEMPLATE) }.sorted())) }
+                a.optJSONArray("applySettingTemplates")?.let { arr -> a.put("applySettingTemplates", JSONArray(arr.strs().filterNot { it.startsWith("Pulse-id-") }.sorted())) }
+            }
+        }
+        cfg.optJSONObject("defaultConfig")?.optJSONArray("applyTemplates")?.let { arr ->
+            cfg.getJSONObject("defaultConfig").put("applyTemplates", JSONArray(arr.strs().apply { remove(TEMPLATE) }.sorted()))
+        }
+    }
+
+    /** Nudges HMA to re-read its config now (rewrites in place to fire the file watcher, and opens the HMA app, which reloads on connect). */
+    fun poke(c: Context) {
+        if (hmaDir.isEmpty()) return
+        val file = "$hmaDir/config.json"
+        val raw = root("cat '$file' 2>/dev/null")
+        if (raw.isNotBlank()) rootWrite(file, raw.trim())
+        runCatching { c.packageManager.getLaunchIntentForPackage("org.frknkrc44.hma_oss")?.let { c.startActivity(it.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
     /** Restarts the Android framework (soft reboot) so HMA reloads its config when its file watcher missed a change. */

@@ -360,14 +360,10 @@ private fun PermissionsCard() {
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("shieldOk", tr("Root manager", "Root yöneticisi"), listOf(
-        tr("Smart hide: pick an app and it is hidden at once, no templates or presets; works in every user, Secure Folder included.", "Akıllı gizleme: uygulamayı seç, hemen gizlensin; şablon ya da preset yok; Secure Folder dahil her kullanıcıda çalışıyor."),
-        tr("With HMA-OSS, apps are hidden from other apps and still open; otherwise they leave every list (root) or are suspended (Shizuku).", "HMA-OSS ile uygulamalar diğer uygulamalardan gizleniyor ve yine açılıyor; yoksa tüm listelerden kalkıyor (root) ya da askıya alınıyor (Shizuku)."),
-        tr("Works with Duck Detector: the apps a scan names become suggestions, and a new scan shows whether the hiding holds.", "Duck Detector ile birlikte: taramanın bulduğu uygulamalar öneri oluyor, yeni tarama gizlemenin tutup tutmadığını gösteriyor."),
-        tr("Duck Detector scan with its results.", "Duck Detector taraması ve sonuçları."),
-    )),
-    Triple("map", tr("Maps", "Haritalar"), listOf(
-        tr("Search shows two places at a time; the list scrolls and the map pins follow it.", "Arama aynı anda iki yer gösteriyor; liste kayıyor, haritadaki iğneler onu izliyor."),
-        tr("Street lamps, signs and lit windows only with City lights on.", "Sokak lambaları, tabelalar ve ışıklı pencereler yalnızca Şehir ışıkları açıkken."),
+        tr("Smart hide fix: a hidden app stays in the launcher and opens when tapped in Pulse; only \"Also remove from the launcher\" takes it off the home screen.", "Akıllı gizleme düzeltmesi: gizli uygulama başlatıcıda kalıyor ve Pulse'ta dokununca açılıyor; sadece \"Başlatıcıdan da kaldır\" onu ana ekrandan kaldırıyor."),
+        tr("Restore all: brings back every app that would not reappear (your own HMA-OSS settings are restored, pm hide/suspend undone in every user).", "Hepsini geri getir: geri gelmeyen her uygulamayı geri getiriyor (kendi HMA-OSS ayarların geri yükleniyor, pm gizle/askı her kullanıcıda kaldırılıyor)."),
+        tr("Hide and show take effect without a reboot where possible, with Apply now and a soft reboot as fallbacks.", "Gizle ve göster mümkün olduğunca reboot'suz etkili oluyor; Şimdi uygula ve hızlı yeniden başlatma yedek olarak var."),
+        tr("Per-app device ID: a hidden app can read a different Android ID, so an app-specific identifier no longer follows you.", "Uygulama başına cihaz kimliği: gizli bir uygulama farklı bir Android ID görebiliyor, böylece uygulamaya özel kimlik seni izlemiyor."),
     )),
 )
 

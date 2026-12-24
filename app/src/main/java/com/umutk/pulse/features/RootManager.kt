@@ -155,6 +155,7 @@ private fun SmartHideCard() {
     var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
     var msg by androidx.compose.runtime.remember { mutableStateOf("") }
     var askReboot by androidx.compose.runtime.remember { mutableStateOf(false) }
+    var askRecover by androidx.compose.runtime.remember { mutableStateOf(false) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         if (SmartHide.apps.isEmpty() && !SmartHide.busy) kotlinx.coroutines.withContext(Dispatchers.IO) { SmartHide.scan(ctx) }
     }
@@ -215,23 +216,34 @@ private fun SmartHideCard() {
                 }
             }
         }
+
         if (SmartHide.note.isNotEmpty()) Text(SmartHide.note, color = levelColor(DuckLevel.DANGER, T.sub), fontSize = 12.sp)
 
-        // the hidden apps, each with its way back
+        // the hidden apps: tap the row to open the app, a switch for a per-app device id, and Show to bring it back
+        if (SmartHide.hidden.isNotEmpty()) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Hidden", "Gizli") + " · ${SmartHide.hidden.size}", color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            PButton(tr("Restore all", "Hepsini geri getir"), compact = true) { askRecover = true }
+        }
         SmartHide.hidden.toList().forEach { h ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                com.umutk.pulse.AppIcon(h.pkg, 32.dp)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(h.label, color = T.text, fontSize = 14.sp, maxLines = 1)
-                    Text(listOfNotNull(if (h.hma) "HMA" else null, if (h.full) tr("full", "tam") else null).joinToString(" + ") + "  ·  " + h.users.joinToString(", ") { SmartHide.userNames[it] ?: it.toString() }, color = T.sub, fontSize = 11.sp, maxLines = 1)
+            Column(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.foundation.layout.Box(Modifier.clickable(enabled = !SmartHide.busy) { work { if (SmartHide.openApp(ctx, h.pkg, h.users.firstOrNull() ?: 0)) "" else tr("Could not open it.", "Açılamadı.") } }) { com.umutk.pulse.AppIcon(h.pkg, 32.dp) }
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f).clickable(enabled = !SmartHide.busy) { work { if (SmartHide.openApp(ctx, h.pkg, h.users.firstOrNull() ?: 0)) "" else tr("Could not open it.", "Açılamadı.") } }) {
+                        Text(h.label, color = T.text, fontSize = 14.sp, maxLines = 1)
+                        Text(listOfNotNull(if (h.hma) "HMA" else null, if (h.full) tr("launcher", "başlatıcı") else null, if (h.spoofId) "ID" else null).joinToString(" + ").ifEmpty { h.pkg } + "  ·  " + h.users.joinToString(", ") { SmartHide.userNames[it] ?: it.toString() }, color = T.sub, fontSize = 11.sp, maxLines = 1)
+                    }
+                    PButton(tr("Show", "Göster"), compact = true) { work { SmartHide.show(ctx, h) } }
                 }
-                PButton(tr("Show", "Göster"), compact = true) { work { SmartHide.show(ctx, h) } }
+                if (hma) Row(Modifier.fillMaxWidth().padding(start = 42.dp, top = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(tr("Different device ID for this app", "Bu uygulamaya farklı cihaz kimliği"), color = T.sub, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                    com.umutk.pulse.PSwitch(h.spoofId, { v -> work { SmartHide.setSpoofId(ctx, h.pkg, v) } })
+                }
             }
         }
         if (hma && SmartHide.hidden.any { it.hma }) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             PButton(tr("Cover new apps", "Yeni uygulamaları kapsa"), Modifier.weight(1f), compact = true) { work { if (SmartHide.refreshHma(ctx)) tr("Applied to every app.", "Tüm uygulamalara uygulandı.") else tr("HMA config could not be written.", "HMA ayarı yazılamadı.") } }
-            PButton(tr("Soft reboot", "Hızlı yeniden başlat"), Modifier.weight(1f), compact = true) { askReboot = true }
+            PButton(tr("Apply now", "Şimdi uygula"), Modifier.weight(1f), compact = true) { work { SmartHide.poke(ctx); tr("Nudged HMA to reload.", "HMA'ya yeniden yükletildi.") } }
         }
 
         com.umutk.pulse.PField(query, { query = it }, tr("Search apps", "Uygulama ara"), Modifier.fillMaxWidth())
@@ -258,5 +270,12 @@ private fun SmartHideCard() {
         tr("Restart", "Yeniden başlat"),
         onConfirm = { askReboot = false; Thread { SmartHide.softReboot() }.start() },
         onDismiss = { askReboot = false },
+    )
+    if (askRecover) com.umutk.pulse.PDialog(
+        tr("Restore all apps", "Tüm uygulamaları geri getir"),
+        tr("Every app Pulse hid is brought back: the HMA-OSS config goes back to your own, pm hide/suspend is undone in every user, and the framework restarts so it takes effect right away. Open apps close.", "Pulse'un gizlediği her uygulama geri gelir: HMA-OSS ayarı kendi ayarına döner, pm gizle/askı her kullanıcıda kaldırılır ve hemen etkili olması için çerçeve yeniden başlar. Açık uygulamalar kapanır."),
+        tr("Restore and restart", "Geri getir ve başlat"),
+        onConfirm = { askRecover = false; work { SmartHide.recoverAll(ctx, reboot = true) } },
+        onDismiss = { askRecover = false },
     )
 }
