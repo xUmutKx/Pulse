@@ -70,6 +70,8 @@ object MapProps {
             PropertyFactory.circleOpacity(if (night) 0.68f else 0f), PropertyFactory.circlePitchAlignment("map"),
             PropertyFactory.circleRadius(Expression.interpolate(Expression.exponential(2), Expression.zoom(),
                 Expression.stop(16, 4), Expression.stop(20, 60)))).let { l ->
+            // from farther out the pools are a few pixels wide and lie about as loose yellow dots: street level only
+            l.minZoom = 15.6f
             val under = s.layers.firstOrNull { it is FillExtrusionLayer }?.id
             if (under != null) s.addLayerBelow(l, under) else s.addLayer(l)
         }

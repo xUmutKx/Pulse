@@ -155,7 +155,7 @@ internal object StreetCarpet {
 
 internal object StreetGround {
     /** The painted ground cut along the net of the hills (and finer where the land twists), in squares that are drawn the far ones first; [base] is how many of its corners lie lowest and cover everything. */
-    fun cut(layers: List<SMesh>, h: SHills): Pair<SMesh, List<SChunk>> { val n = SHills.N - 1; val s = SHills.STEP; val cells = Array(n * n) { SMesh(256) }; val fine = IntArray(n * n) { val i = it % n; val j = it / n; val o = j * SHills.N + i; val t = abs(h.h[o] + h.h[o + SHills.N + 1] - h.h[o + 1] - h.h[o + SHills.N]) / 4; var q = 1; while (q < 8 && t / (q * q) > .05f) q *= 2; q }
+    fun cut(layers: List<SMesh>, h: SHills, sink: Float = 0f): Pair<SMesh, List<SChunk>> { val n = SHills.N - 1; val s = SHills.STEP; val cells = Array(n * n) { SMesh(256) }; val fine = IntArray(n * n) { val i = it % n; val j = it / n; val o = j * SHills.N + i; val t = abs(h.h[o] + h.h[o + SHills.N + 1] - h.h[o + 1] - h.h[o + SHills.N]) / 4; var q = 1; while (q < 8 && t / (q * q) > .05f) q *= 2; q }
         val base = IntArray(n * n); val v = Array(12) { FloatArray(4) }; val w = Array(12) { FloatArray(4) }; var pv = v; var pw = w; var cnt: Int
         for ((li, m) in layers.withIndex()) { var o = 0; val a = m.a; val e = m.n; val st = SMesh.STRIDE
             while (o < e) { val ax = Float.fromBits(a[o]); val ay = Float.fromBits(a[o + 1]); val bx = Float.fromBits(a[o + st]); val by = Float.fromBits(a[o + st + 1]); val cx = Float.fromBits(a[o + 2 * st]); val cy = Float.fromBits(a[o + 2 * st + 1])
@@ -170,7 +170,8 @@ internal object StreetGround {
                             cnt = m2; val x = pv; pv = pw; pw = x; if (cnt < 3) break }
                         for (c in 1 until cnt - 1) for (y in intArrayOf(0, c, c + 1)) t.corner(pv[y][0], pv[y][1], pv[y][2], pv[y][3], a, o) } }
                 o += 3 * st }
-            if (li == 0) for (i in cells.indices) base[i] = cells[i].corners }
+            // the lowest layer lies a little under the paint: on a slope the two are cut differently, and at one height the grass came through the road as one walked up
+            if (li == 0) for (i in cells.indices) { val c = cells[i]; base[i] = c.corners; if (sink > 0f) { var q = 0; while (q < c.n) { c.a[q + 2] = (Float.fromBits(c.a[q + 2]) - sink).toRawBits(); q += st } } } }
         val out = SMesh(cells.sumOf { it.n } + 8); val l = ArrayList<SChunk>(); for ((i, m) in cells.withIndex()) if (m.n > 0) { l += SChunk(h.ox + (i % n + .5f) * s, h.oy + (i / n + .5f) * s, out.corners, m.corners, 0, base[i]); out.add(m) }
         return out to l }
 
