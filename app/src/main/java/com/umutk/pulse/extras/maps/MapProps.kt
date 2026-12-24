@@ -65,9 +65,9 @@ object MapProps {
         // the pools of light lie on the street under the buildings' level: a building in front hides them (they showed through the
         // walls and over the roofs before, as loose yellow blobs)
         if (s.getLayer("pulse-lamp-light") == null) CircleLayer("pulse-lamp-light", LIGHT_SRC).withProperties(
-            // the warm, saturated amber of a sodium street lamp (the usual light of a Turkish street at night), brighter than before
-            PropertyFactory.circleColor("#FFB347"), PropertyFactory.circleBlur(1f),
-            PropertyFactory.circleOpacity(if (night) 0.68f else 0f), PropertyFactory.circlePitchAlignment("map"),
+            // the warm, saturated amber of a sodium street lamp (the usual light of a Turkish street at night)
+            PropertyFactory.circleColor("#FFC98A"), PropertyFactory.circleBlur(1f),
+            PropertyFactory.circleOpacity(if (night) 0.4f else 0f), PropertyFactory.circlePitchAlignment("map"),
             PropertyFactory.circleRadius(Expression.interpolate(Expression.exponential(2), Expression.zoom(),
                 Expression.stop(16, 4), Expression.stop(20, 60)))).let { l ->
             // from farther out the pools are a few pixels wide and lie about as loose yellow dots: street level only
@@ -75,7 +75,7 @@ object MapProps {
             val under = s.layers.firstOrNull { it is FillExtrusionLayer }?.id
             if (under != null) s.addLayerBelow(l, under) else s.addLayer(l)
         }
-        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (night) 0.68f else 0f))
+        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (night) 0.4f else 0f))
         if (s.getLayer("pulse-props") == null) {
             val layer = FillExtrusionLayer("pulse-props", SRC).withProperties(
                 PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))),
@@ -94,7 +94,7 @@ object MapProps {
 
     /** The lamps, trees and terraces of a city Pulse draws itself, in [area]; none of them stands in or on a building. */
     internal suspend fun update(s: Style, area: LatLngBounds, night: Boolean, city: CityTiles.City, lit: Boolean = night) {
-        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (lit) 0.68f else 0f))
+        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (lit) 0.4f else 0f))
         val (props, lights) = withContext(Dispatchers.Default) {
             fun near(r: DoubleArray): Boolean { var w = 999.0; var e = -999.0; var so = 999.0; var n = -999.0
                 for (i in 0 until r.size / 2) { val x = r[i * 2]; val y = r[i * 2 + 1]; if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y }
@@ -113,7 +113,7 @@ object MapProps {
     suspend fun update(s: Style, area: LatLngBounds, night: Boolean, lit: Boolean = night) {
         // the glow's own opacity is a paint property, not part of the data: without this it stayed at whatever it was when the style first
         // loaded, so switching night on or off later never actually turned the street lights on or off
-        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (lit) 0.68f else 0f))
+        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (lit) 0.4f else 0f))
         val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
         // the features are read on the main thread (MapLibre wants that), turned into text and built on a worker, so the map keeps moving
         val roadsF = runCatching { vs.querySourceFeatures(arrayOf("transportation"), null) }.getOrDefault(emptyList())

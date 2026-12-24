@@ -71,7 +71,7 @@ object MapBookmarks {
     fun remove(c: Context, p: Place, l: String? = null) = write(c, read(c).filterNot { (l == null || it.l == l) && same(it.p, p) })
     fun geoJson(c: Context): String {
         val f = JSONArray()
-        all(c).forEach { f.put(MapNav.pointJson(it.lat, it.lon, JSONObject().put("name", it.name))) }
+        all(c).forEach { f.put(MapNav.pointJson(it.lat, it.lon, JSONObject().put("name", it.name).put("l", lists.firstOrNull { l -> inList(c, it, l) } ?: "star"))) }
         return JSONObject().put("type", "FeatureCollection").put("features", f).toString()
     }
 }
@@ -180,10 +180,31 @@ object MapLayers {
             }
         }
         if (s.getSource("pulse-saved") == null) s.addSource(GeoJsonSource("pulse-saved", MapBookmarks.geoJson(c)))
-        if (s.getLayer("pulse-saved") == null) s.addLayer(CircleLayer("pulse-saved", "pulse-saved").withProperties(
-            PropertyFactory.circleColor("#F2B705"), PropertyFactory.circleRadius(7f),
-            PropertyFactory.circleStrokeColor(if (dark) "#000000" else "#FFFFFF"), PropertyFactory.circleStrokeWidth(2.5f)))
+        for (l in MapBookmarks.lists) if (s.getImage("pulse-kept-$l") == null) s.addImage("pulse-kept-$l", mark(l, c.resources.displayMetrics.density, dark))
+        // a real star (heart, flag), not a dot; small from afar and gone once whole countries are in view
+        if (s.getLayer("pulse-saved") == null) s.addLayer(SymbolLayer("pulse-saved", "pulse-saved").withProperties(
+            PropertyFactory.iconImage(Expression.concat(Expression.literal("pulse-kept-"), Expression.get("l"))),
+            PropertyFactory.iconAllowOverlap(true), PropertyFactory.iconIgnorePlacement(true),
+            PropertyFactory.iconSize(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(7, .45f), Expression.stop(11, .7f), Expression.stop(15, 1f))),
+            PropertyFactory.iconOpacity(Expression.interpolate(Expression.linear(), Expression.zoom(), Expression.stop(7, 0f), Expression.stop(8, 1f)))).apply { minZoom = 7f })
     }
+
+    /** The sign of a list on the map: a star, a heart or a flag with a thin edge round it. */
+    private fun mark(l: String, dens: Float, dark: Boolean): android.graphics.Bitmap {
+        val n = (26 * dens).toInt().coerceAtLeast(26); val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888); b.density = (160 * dens).toInt()
+        val u = n / 24f; val path = android.graphics.Path()
+        when (l) {
+            "fav" -> { path.moveTo(12 * u, 20.5f * u); path.cubicTo(-3 * u, 11 * u, 5 * u, -1 * u, 12 * u, 7 * u); path.cubicTo(19 * u, -1 * u, 27 * u, 11 * u, 12 * u, 20.5f * u); path.close() }
+            "togo" -> { path.moveTo(6 * u, 3 * u); path.lineTo(19 * u, 3 * u); path.lineTo(16 * u, 7.5f * u); path.lineTo(19 * u, 12 * u); path.lineTo(8 * u, 12 * u); path.lineTo(8 * u, 21 * u); path.lineTo(6 * u, 21 * u); path.close() }
+            else -> { for (i in 0 until 10) { val r = if (i % 2 == 0) 10f else 4.6f; val a = Math.PI * i / 5 - Math.PI / 2; val x = (12 + r * Math.cos(a)).toFloat() * u; val y = (12.6 + r * Math.sin(a)).toFloat() * u; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }; path.close() }
+        }
+        val p = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { strokeJoin = android.graphics.Paint.Join.ROUND }
+        val cv = android.graphics.Canvas(b)
+        p.style = android.graphics.Paint.Style.STROKE; p.strokeWidth = 2.6f * u; p.color = if (dark) 0xFF000000.toInt() else 0xFFFFFFFF.toInt(); cv.drawPath(path, p)
+        p.style = android.graphics.Paint.Style.FILL_AND_STROKE; p.strokeWidth = .8f * u; p.color = when (l) { "fav" -> 0xFFE53935.toInt(); "togo" -> 0xFF43A047.toInt(); else -> 0xFFF2B705.toInt() }; cv.drawPath(path, p)
+        return b
+    }
+
     /**
      * The city layer: the borders of provinces, districts and neighbourhoods as dashed lines and the names of cities,
      * towns, districts and neighbourhoods in large letters (from the map's own tiles), shown with its switch.
