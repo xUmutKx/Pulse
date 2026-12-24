@@ -111,4 +111,78 @@ internal object KaliRoot {
         return (if (need.isEmpty()) "" else "if ! dpkg -s $need >/dev/null 2>&1; then $say ${q(tr("Installing $name from Kali …", "$name Kali'den kuruluyor …"))}; apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y $need || printf '\\033[91m[!]\\033[0m %s\\n' ${q(tr("$name could not be installed", "$name kurulamadı"))}; fi; ") +
             (if (windows) "dpkg -s $need >/dev/null 2>&1 && $say ${q(tr("$name is installed", "$name kuruldu"))}; " else "echo; echo ${q("$ $cmd")}; $cmd; echo; ") + "exec /usr/bin/zsh -l"
     }
+
+    /** A desktop of Kali on the X screen: [id] is kept, [need] is the package that shows it is there, [mb] what it takes once unpacked. */
+    class Desk(val id: String, val label: String, val need: String, val pkgs: String, val mb: Int, val run: String)
+    val DESKS = listOf(
+        Desk("xfce", "Kali Xfce", "xfce4-session", "xfce4 kali-themes kali-menu qterminal thunar mousepad ristretto xfce4-whiskermenu-plugin xfce4-cpugraph-plugin xfce4-genmon-plugin " +
+            "xfce4-pulseaudio-plugin xfce4-notifyd xfce4-power-manager xfce4-power-manager-plugins xfce4-taskmanager firefox-esr", 1100, "startxfce4"),
+        Desk("kde", "Kali KDE Plasma", "kwin-x11", "plasma-desktop plasma-workspace kwin-x11 kali-themes kali-menu dolphin qterminal konsole kate firefox-esr kde-spectacle systemsettings plasma-pa", 2100, "startplasma-x11"))
+    fun desk(id: String) = DESKS.firstOrNull { it.id == id } ?: DESKS[0]
+    fun deskReady(c: Context, d: Desk) = ready(c) && has(c, "tigervnc-standalone-server") && has(c, d.need)
+
+    /** Puts [d] into Kali from Kali's own repository (Kali itself first, when it isn't there); true when it can be opened. */
+    fun installDesk(c: Context, d: Desk, out: (String) -> Unit): Boolean {
+        if (!ready(c) && !install(c, out)) return false
+        if (LinuxEnv.base(c).usableSpace < (d.mb + 500) * 1_000_000L) { out(tr("${d.label} needs ${d.mb + 500} MB of free space.\n", "${d.label} için ${d.mb + 500} MB boş yer gerekiyor.\n")); return false }
+        // no service may start in here: there is no init to look after it
+        File(dir(c), "usr/sbin/policy-rc.d").apply { delete(); writeText("#!/bin/sh\nexit 101\n"); setExecutable(true, false) }
+        LinuxEnv.setBusy(true)
+        return try {
+            out(tr("Installing ${d.label} …\n", "${d.label} kuruluyor …\n"))
+            val code = exec(c, "export DEBIAN_FRONTEND=noninteractive; dpkg --configure -a; apt-get update && apt-get install -y --no-install-recommends -o Dpkg::Options::=--force-confold tigervnc-standalone-server dbus-x11 ${d.pkgs} 2>&1", out)
+            if (code != 0 && !deskReady(c, d)) out(tr("${d.label} could not be installed.\n", "${d.label} kurulamadı.\n"))
+            deskReady(c, d)
+        } finally { LinuxEnv.setBusy(false) }
+    }
+
+    private fun exec(c: Context, cmd: String, out: (String) -> Unit): Int {
+        val pb = ProcessBuilder("/system/bin/sh", "-c", line(c, cmd)).redirectErrorStream(true); pb.environment()["PATH"] = "/system/bin"
+        val p = pb.start(); p.outputStream.close()
+        p.inputStream.bufferedReader().use { r -> while (true) { val l = r.readLine() ?: break; out(l + "\n") } }
+        return p.waitFor()
+    }
+
+    private fun pid(c: Context) = File(dir(c), "tmp/pulse-x.pid")
+
+    /** Starts [d] with Kali's own X server on the screen Pulse shows ([port]); the session ends with that server. */
+    fun startDesk(c: Context, d: Desk, w: Int, h: Int, port: Int): Process {
+        File(dir(c), "usr/local/bin/pulse-desktop").apply { parentFile?.mkdirs(); delete(); writeText(DESKTOP); setExecutable(true, false) }
+        pid(c).delete()
+        val pb = ProcessBuilder("/system/bin/sh", "-c", line(c, "exec /usr/local/bin/pulse-desktop ${d.id} ${w}x$h $port ${d.run}")).redirectErrorStream(true); pb.environment()["PATH"] = "/system/bin"
+        val p = pb.start()
+        Thread { runCatching { p.inputStream.use { i -> val b = ByteArray(4096); while (i.read(b) >= 0) {} } } }.start()
+        return p
+    }
+    /** Ends the desktop: its X server is told to close, and everything on it goes with it (PRoot itself takes no notice of a plain stop). */
+    fun stopDesk(c: Context, p: Process?) {
+        runCatching { pid(c).readText().trim().toInt() }.getOrNull()?.takeIf { it > 1 && runCatching { "vnc" in File("/proc/$it/cmdline").readText() }.getOrDefault(false) }?.let { android.os.Process.sendSignal(it, 15) }
+        pid(c).delete()
+        if (p != null) Thread { runCatching { if (!p.waitFor(3, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly() } }.start()
+    }
+
+    /** pulse-desktop <id> <width>x<height> <port> <session>: tried with Kali's own packages (Xfce 4.20 and Plasma 6 of kali-rolling). */
+    private val DESKTOP = """#!/bin/bash
+id=${'$'}1 size=${'$'}2 port=${'$'}3; shift 3
+export DISPLAY=:1 XDG_RUNTIME_DIR=/tmp/run-root XDG_SESSION_TYPE=x11 NO_AT_BRIDGE=1 LIBGL_ALWAYS_SOFTWARE=1 GTK_USE_PORTAL=0 MOZ_DISABLE_CONTENT_SANDBOX=1 MOZ_DISABLE_GMP_SANDBOX=1 MOZ_DISABLE_RDD_SANDBOX=1 MOZ_DISABLE_SOCKET_PROCESS_SANDBOX=1
+rm -rf /tmp/.X1-lock /tmp/.X11-unix/X1 ${'$'}XDG_RUNTIME_DIR; mkdir -p -m 700 ${'$'}XDG_RUNTIME_DIR ~/.config
+if [ "${'$'}id" = kde ]; then
+  export XDG_CURRENT_DESKTOP=KDE QT_QUICK_BACKEND=software
+  [ -f ~/.config/startkderc ] || printf '[General]\nsystemdBoot=false\n' > ~/.config/startkderc
+  # the search index reads the whole phone otherwise
+  [ -f ~/.config/baloofilerc ] || printf '[Basic Settings]\nIndexing-Enabled=false\n' > ~/.config/baloofilerc
+else
+  export XDG_CURRENT_DESKTOP=XFCE
+  f=~/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-desktop.xml
+  # Kali names its picture for real monitors only; this one is called VNC-0
+  if [ ! -f ${'$'}f ]; then mkdir -p ${'$'}{f%/*}
+    printf '<?xml version="1.0"?>\n<channel name="xfce4-desktop" version="1.0"><property name="backdrop" type="empty"><property name="screen0" type="empty"><property name="monitorVNC-0" type="empty"><property name="workspace0" type="empty"><property name="last-image" type="string" value="/usr/share/backgrounds/kali-16x9/default"/><property name="image-style" type="int" value="5"/></property></property></property></property></channel>\n' > ${'$'}f
+  fi
+fi
+Xtigervnc :1 -geometry ${'$'}size -depth 24 -SecurityTypes None -localhost -rfbport ${'$'}port -AlwaysShared -ac >/tmp/pulse-x.log 2>&1 &
+x=${'$'}!; echo ${'$'}x > /tmp/pulse-x.pid
+n=0; while [ ! -S /tmp/.X11-unix/X1 ] && [ ${'$'}n -lt 80 ]; do sleep .25; n=${'$'}((n+1)); done
+dbus-launch --exit-with-session "${'$'}@" >/tmp/pulse-desktop.log 2>&1 &
+wait ${'$'}x
+"""
 }

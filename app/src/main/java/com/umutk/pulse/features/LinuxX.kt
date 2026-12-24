@@ -82,7 +82,10 @@ import java.io.File
 object LinuxX {
     const val PORT = 5901
     private var proc: Process? = null
-    var session by mutableStateOf(false); private set
+    /** What is on the screen: "" single windows, "full" Termux's Xfce, "xfce"/"kde" Kali's own desktops ([KaliRoot.DESKS]). */
+    var session by mutableStateOf(""); private set
+    fun isKali(s: String) = s == "xfce" || s == "kde"
+    fun ready(c: Context, s: String) = if (isKali(s)) KaliRoot.deskReady(c, KaliRoot.desk(s)) else serverInstalled(c) && (s != "full" || has(c, "xfce4-session"))
 
     private fun alive(p: Process?) = p != null && try { p.exitValue(); false } catch (_: IllegalThreadStateException) { true }
 
@@ -94,22 +97,24 @@ object LinuxX {
     fun install(c: Context, pkgs: String, out: (String) -> Unit): Int =
         LinuxEnv.exec(c, "linux", "yes | pkg install -y x11-repo >/dev/null 2>&1; yes | pkg install -y $pkgs", out)
 
-    /** Starts the X server at [w] × [h] (when it isn't running), with xfwm4, or with a whole Xfce session when [full]. */
-    fun start(c: Context, w: Int, h: Int, full: Boolean) {
-        if (running() && full == session) return
-        stop()
-        val wm = if (full) "dbus-launch --exit-with-session xfce4-session" else "xfwm4"
+    /** Starts the X server at [w] × [h] (when it isn't running) with [what] ([session]) on it. */
+    fun start(c: Context, w: Int, h: Int, what: String) {
+        if (running() && what == session) return
+        val was = running() && isKali(session); stop(c)
+        if (was) Thread.sleep(1500) // the old server lets go of its port
+        if (isKali(what)) { proc = KaliRoot.startDesk(c, KaliRoot.desk(what), w, h, PORT); session = what; return }
+        val wm = if (what == "full") "dbus-launch --exit-with-session xfce4-session" else "xfwm4"
         val cmd = "rm -f \$PREFIX/tmp/.X1-lock \$PREFIX/tmp/.X11-unix/X1; " +
             "Xvnc :1 -geometry ${w}x${h} -depth 24 -SecurityTypes None -localhost -rfbport $PORT -AlwaysShared -ac & " +
             "sleep 2; export DISPLAY=:1; $wm & wait"
         proc = LinuxEnv.spawn(c, "linux", cmd)
-        session = full
+        session = what
     }
 
     /** Runs [cmd] on the X server's screen. */
     fun launch(c: Context, cmd: String) { if (cmd.startsWith(KaliRoot.MARK)) { KaliRoot.spawn(c, cmd.removePrefix(KaliRoot.MARK), mapOf("DISPLAY" to ":1")); return }; LinuxEnv.spawn(c, "linux", "$cmd", mapOf("DISPLAY" to ":1")) }
 
-    fun stop() { proc?.destroy(); proc = null }
+    fun stop(c: Context) { val p = proc; proc = null; if (isKali(session)) KaliRoot.stopDesk(c, p) else p?.destroy() }
 
     /** The programs offered for one tap; anything else of Termux's repositories can be put in by name. */
     data class XApp(val pkg: String, val bin: String, val cmd: String, val en: String, val trName: String, val icon: String)
@@ -332,11 +337,11 @@ fun LinuxXApp(apps: Boolean = false) {
     val ctx = LocalContext.current
     var envReady by remember { mutableStateOf(LinuxEnv.ready(ctx)) }
     var setup by remember { mutableStateOf(false) }
-    var showApps by remember { mutableStateOf(apps || (!LinuxX.running() && (pendingLaunch == null || !LinuxX.serverInstalled(ctx)))) }
+    var showApps by remember { mutableStateOf(apps || (!LinuxX.running() && (pendingLaunch == null || !LinuxX.ready(ctx, full)))) }
     var log by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var tick by remember { mutableIntStateOf(0) }
-    var full by remember { mutableStateOf(LinuxX.session) }
+    var full by remember { mutableStateOf(pendingDesk?.also { pendingDesk = null } ?: LinuxX.session.ifEmpty { com.umutk.pulse.extras.launcher.LauncherPrefs.lxStr("x.session", "") }.let { if (pendingLaunch != null && !LinuxX.ready(ctx, it)) "" else it }) }
     val main = remember { android.os.Handler(android.os.Looper.getMainLooper()) }
 
     fun work(pkgs: String, then: () -> Unit = {}) {
@@ -349,23 +354,34 @@ fun LinuxXApp(apps: Boolean = false) {
         }.start()
     }
 
+    // Kali's own desktop, out of Kali's repository (Kali and the Linux environment come first when they aren't there)
+    fun desk() {
+        if (busy) return
+        busy = true; log = ""
+        Thread {
+            val ok = try { KaliRoot.installDesk(ctx.applicationContext, KaliRoot.desk(full)) { l -> main.post { log = (log + l).takeLast(4000) } } }
+                catch (e: Throwable) { main.post { log += (e.message ?: e.javaClass.simpleName) + "\n" }; false }
+            main.post { busy = false; envReady = LinuxEnv.ready(ctx); tick++; if (ok) showApps = false }
+        }.start()
+    }
+
     if (setup) LinuxSetupDialog { ok -> setup = false; if (ok) envReady = true }
 
     Column(Modifier.fillMaxSize().background(XBG)) {
         Row(Modifier.fillMaxWidth().background(XBAR).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             XButton(tr("Programs", "Programlar"), on = showApps) { showApps = true }
-            XButton(tr("Screen", "Ekran"), on = !showApps, enabled = envReady && LinuxX.serverInstalled(ctx)) { showApps = false }
+            XButton(tr("Screen", "Ekran"), on = !showApps, enabled = envReady && LinuxX.ready(ctx, full)) { showApps = false }
             Spacer(Modifier.weight(1f))
-            if (LinuxX.running()) XButton(tr("Shut down", "Kapat")) { LinuxX.stop(); tick++; showApps = true }
+            if (LinuxX.running()) XButton(tr("Shut down", "Kapat")) { LinuxX.stop(ctx.applicationContext); tick++; showApps = true }
         }
         when {
-            !envReady -> Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+            !envReady && !LinuxX.isKali(full) -> Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(tr("Linux programs need the Linux environment first.", "Linux programları için önce Linux ortamı gerekiyor."), color = XFG, fontSize = 15.sp)
                 Spacer(Modifier.height(12.dp))
                 XButton(tr("Set up the Linux environment", "Linux ortamını kur"), on = true) { setup = true }
             }
-            showApps -> XCatalog(tick, busy, log, full, onFull = { full = it },
-                onBase = { work(if (full) "tigervnc xfwm4 xfce4" else "tigervnc xfwm4") },
+            showApps -> XCatalog(tick, busy, log, full, onFull = { full = it; com.umutk.pulse.extras.launcher.LauncherPrefs.setLx(ctx, "x.session", it) },
+                onBase = { if (LinuxX.isKali(full)) desk() else work(if (full == "full") "tigervnc xfwm4 xfce4" else "tigervnc xfwm4") },
                 onInstall = { pkg -> work(pkg) },
                 onOpen = { cmd -> if (cmd != null) { pendingLaunch = cmd }; showApps = false })
             else -> XScreen(full)
@@ -377,28 +393,33 @@ fun LinuxXApp(apps: Boolean = false) {
 /** A program to start on the Linux screen once it is up (the store's Open sets it too). */
 internal var pendingLaunch: String? = null
 
+/** The desktop the Linux screen opens on next ([LinuxX.session]). */
+internal var pendingDesk: String? = null
+
 @Composable
-private fun XCatalog(tick: Int, busy: Boolean, log: String, full: Boolean, onFull: (Boolean) -> Unit, onBase: () -> Unit, onInstall: (String) -> Unit, onOpen: (String?) -> Unit) {
+private fun XCatalog(tick: Int, busy: Boolean, log: String, full: String, onFull: (String) -> Unit, onBase: () -> Unit, onInstall: (String) -> Unit, onOpen: (String?) -> Unit) {
     val ctx = LocalContext.current
-    val base = remember(tick) { LinuxX.serverInstalled(ctx) }
+    val base = remember(tick) { LinuxX.serverInstalled(ctx) }; val open = remember(tick, full) { LinuxX.ready(ctx, full) }; val kali = LinuxX.isKali(full)
     var name by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 10.dp)) {
         item {
             Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                 Text(tr("X screen", "X ekranı"), color = XFG, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text(tr("TigerVNC's X server with the Xfwm4 window manager, from Termux's repositories.", "Termux depolarından TigerVNC X sunucusu ve Xfwm4 pencere yöneticisi."), color = XDIM, fontSize = 13.sp)
-                Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    XButton(tr("Windows only", "Yalnız pencereler"), on = !full) { onFull(false) }
-                    XButton(tr("Whole Xfce desktop", "Tam Xfce masaüstü"), on = full) { onFull(true) }
+                Text(if (kali) KaliRoot.desk(full).let { it.label + " · " + tr("from Kali's repository", "Kali deposundan") + " · " + "%.1f GB".format(it.mb / 1000f) }
+                    else tr("TigerVNC's X server with the Xfwm4 window manager, from Termux's repositories.", "Termux depolarından TigerVNC X sunucusu ve Xfwm4 pencere yöneticisi."), color = XDIM, fontSize = 13.sp)
+                Row(Modifier.padding(top = 8.dp).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    KaliRoot.DESKS.forEach { d -> XButton(d.label, on = full == d.id, enabled = !busy) { onFull(d.id) } }
+                    XButton(tr("Windows only", "Yalnız pencereler"), on = full == "", enabled = !busy) { onFull("") }
+                    XButton("Xfce", on = full == "full", enabled = !busy) { onFull("full") }
                 }
                 Row(Modifier.padding(top = 8.dp)) {
-                    if (!base || (full && !LinuxX.has(ctx, "xfce4-session"))) XButton(if (busy) tr("Installing …", "Kuruluyor …") else tr("Install", "Kur"), on = true, enabled = !busy) { onBase() }
+                    if (!open) XButton(if (busy) tr("Installing …", "Kuruluyor …") else tr("Install", "Kur"), on = true, enabled = !busy) { onBase() }
                     else XButton(tr("Open the screen", "Ekranı aç"), on = true) { onOpen(null) }
                 }
                 if (log.isNotEmpty()) Text(log.lines().takeLast(6).joinToString("\n"), color = XDIM, fontSize = 11.sp, fontFamily = TermMono, modifier = Modifier.padding(top = 8.dp))
             }
         }
-        items(LinuxX.APPS) { a ->
+        if (!kali) items(LinuxX.APPS) { a ->
             val has = remember(tick, a.bin) { LinuxX.has(ctx, a.bin) }
             Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 FlatRemixIcon(a.icon, 32.dp)
@@ -410,7 +431,7 @@ private fun XCatalog(tick: Int, busy: Boolean, log: String, full: Boolean, onFul
                 else XButton(tr("Install", "Kur"), enabled = !busy && base) { onInstall(a.pkg) }
             }
         }
-        item {
+        if (!kali) item {
             Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicTextField(name, { name = it.trim() }, singleLine = true, textStyle = TextStyle(color = XFG, fontSize = 14.sp, fontFamily = TermMono), cursorBrush = SolidColor(XACC),
                     modifier = Modifier.weight(1f).clip(RoundedCornerShape(5.dp)).background(Color(0xFF21262D)).padding(10.dp),
@@ -424,10 +445,10 @@ private fun XCatalog(tick: Int, busy: Boolean, log: String, full: Boolean, onFul
 }
 
 @Composable
-internal fun RemoteDesktop(host: String, port: Int, password: String) = XScreen(false, host, port, password)
+internal fun RemoteDesktop(host: String, port: Int, password: String) = XScreen("", host, port, password)
 
 @Composable
-private fun XScreen(full: Boolean, host: String? = null, vncPort: Int = 0, pass: String = "") {
+private fun XScreen(full: String, host: String? = null, vncPort: Int = 0, pass: String = "") {
     val ctx = LocalContext.current
     val density = LocalDensity.current
     var frame by remember { mutableIntStateOf(0) }
@@ -461,7 +482,7 @@ private fun XScreen(full: Boolean, host: String? = null, vncPort: Int = 0, pass:
                     runCatching {
                         LinuxX.start(ctx.applicationContext, sw, sh, full)
                         pendingLaunch?.let { cmd -> pendingLaunch = null; Thread { Thread.sleep(2500); runCatching { LinuxX.launch(ctx.applicationContext, cmd) } }.start() }
-                        rfb.run(25_000)
+                        rfb.run(if (LinuxX.isKali(full)) 60_000 else 25_000)
                     }.getOrDefault(false)
                 }
                 if (!ok) failed = true

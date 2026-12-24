@@ -646,6 +646,8 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
         if (route == "undercover") { Undercover.toggle(ctx); return }
         // Kali itself: its shell, and its own kali-tweaks (the prompt, the login shell, the repositories, the hardening)
         if (route == "kaliroot") { KaliBook.kali(ctx); return }
+        // Kali's own desktop on the X screen, the same one the launcher is dressed as
+        if (route == "kalidesk") { com.umutk.pulse.features.pendingDesk = LauncherPrefs.lxStr("kaliDesk", "xfce").let { if (it == "kde") "kde" else "xfce" }; openDesktopItem(ctx, "pulse:x:linux:x", lookId.ifEmpty { "kali" }); return }
         if (route == "kalitweaks") { KaliBook.kali(ctx, com.umutk.pulse.features.KaliRoot.script("Kali Tweaks", "kali-tweaks", "kali-tweaks", false)); return }
         val title = (desktopItems() + LinuxApps.entries(lookId)).firstOrNull { it.pkg == id }?.label ?: route
         if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, title)
