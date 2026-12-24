@@ -63,6 +63,8 @@ private object DuckScan {
                 error = e.message ?: e.javaClass.simpleName
             } finally {
                 running = false
+                // the apps the scan names go to Smart hide's suggestions
+                SmartHide.takeDuck(results.map { it.text() })
             }
         }
     }
@@ -187,7 +189,31 @@ private fun SmartHideCard() {
             Text(tr("Also remove from the launcher", "Başlatıcıdan da kaldır"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
             com.umutk.pulse.PSwitch(SmartHide.full || !hma, { SmartHide.setFull(ctx, it) }, enabled = hma)
         }
+        if (hma) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Hide from Duck Detector too", "Duck Detector'dan da gizle"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            com.umutk.pulse.PSwitch(SmartHide.testSelf, { v -> SmartHide.setTestSelf(ctx, v); work { if (SmartHide.refreshHma(ctx)) "" else tr("HMA config could not be written.", "HMA ayarı yazılamadı.") } })
+        }
         if (msg.isNotEmpty()) Text(msg, color = T.sub, fontSize = 12.sp)
+
+        // what detectors look for, and what the last Duck Detector scan named
+        val sugg = SmartHide.suggestions()
+        if (sugg.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PIcon("shieldOk", T.accent, 18.dp)
+                Spacer(Modifier.width(8.dp))
+                Text(tr("Suggested", "Önerilen") + " · ${sugg.size}" + if (SmartHide.duckFound.isNotEmpty()) "  ·  Duck ${SmartHide.duckFound.count { !SmartHide.isHidden(it) }}" else "", color = T.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (hma) PButton(tr("Hide all", "Hepsini gizle"), compact = true) { work { SmartHide.hideMany(ctx, sugg, allowFull = false) } }
+            }
+            sugg.forEach { a ->
+                Row(Modifier.fillMaxWidth().clickable(enabled = !SmartHide.busy) { work { SmartHide.hide(ctx, a) } }.padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                    com.umutk.pulse.AppIcon(a.pkg, 28.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(a.label, color = T.text, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                    if (a.pkg in SmartHide.duckFound) Text("Duck", color = levelColor(DuckLevel.WARNING, T.sub), fontSize = 11.sp, modifier = Modifier.padding(end = 6.dp))
+                    PIcon("eyeOff", T.sub, 18.dp)
+                }
+            }
+        }
         if (SmartHide.note.isNotEmpty()) Text(SmartHide.note, color = levelColor(DuckLevel.DANGER, T.sub), fontSize = 12.sp)
 
         // the hidden apps, each with its way back

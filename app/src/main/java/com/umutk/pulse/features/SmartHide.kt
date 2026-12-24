@@ -46,6 +46,36 @@ object SmartHide {
     /** user id to its name ("Secure Folder", "Owner" ...) */
     val userNames = mutableMapOf<Int, String>()
     var full by mutableStateOf(false)
+    /** Also hide from Pulse itself, so a new Duck Detector scan (it runs as Pulse) shows whether the hiding holds. Pulse lists apps through the shell, so it keeps working. */
+    var testSelf by mutableStateOf(true)
+    /** Installed apps that the last Duck Detector scan named. */
+    val duckFound = mutableStateListOf<String>()
+
+    /** Apps that root and hook detectors look for first. */
+    val riskyApps = setOf(
+        "com.topjohnwu.magisk", "io.github.huskydg.magisk", "io.github.vvb2060.magisk", "me.weishu.kernelsu", "com.rifsxd.ksunext", "me.bmax.apatch",
+        "org.lsposed.manager", "org.lsposed.lspatch", "de.robv.android.xposed.installer", "org.meowcat.edxposed.manager", "com.sukisu.ultra",
+        "org.frknkrc44.hma_oss", "com.tsng.hidemyapplist", "com.android.vending.billing.InAppBillingService.LUCK", "ru.zdevs.zarchiver.pro.patched",
+        "com.chelpus.lackypatch", "com.dimonvideo.luckypatcher", "eu.chainfire.supersu", "com.koushikdutta.superuser", "com.kingroot.kinguser",
+        "bin.mt.plus", "com.reveny.nativecheck", "io.github.vvb2060.mahoshojo", "com.byxiaorun.detector", "icu.nullptr.applistdetector",
+        "com.zhenxi.hunter", "io.github.rabehx.securify", "com.studio.duckdetector", "com.eltavine.duckdetector", "luna.safe.luna", "com.junge.algorithmAide",
+        "com.termux", "com.omarea.vtools", "com.fox2code.mmm", "com.dergoogler.mmrl", "com.rikka.shizuku", "dev.utils.zyg",
+    )
+
+    /** What to hide first: the detector-bait apps that are installed, and the ones Duck Detector named. */
+    fun suggestions(): List<App> = apps.filter { (it.pkg in riskyApps || it.pkg in duckFound) && !isHidden(it.pkg) }
+
+    private val pkgRx = Regex("""\b[a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+){1,}\b""")
+
+    /** Reads every finding of a Duck Detector scan for package names of installed apps. */
+    private var duckTexts: List<String> = emptyList()
+
+    fun takeDuck(texts: List<String>) {
+        duckTexts = texts
+        val installed = apps.map { it.pkg }.toSet()
+        val found = texts.flatMap { t -> pkgRx.findAll(t).map { it.value }.toList() }.filter { it in installed && it != "com.umutk.pulse" }.toSet()
+        duckFound.clear(); duckFound.addAll(found.sorted())
+    }
 
     private var rootMode = 0
 
@@ -66,7 +96,8 @@ object SmartHide {
     private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private fun loadState(c: Context) = runCatching { JSONObject(prefs(c).getString("state", "{}")!!) }.getOrDefault(JSONObject())
     private fun saveState(c: Context, o: JSONObject) { prefs(c).edit().putString("state", o.toString()).apply() }
-    fun loadFull(c: Context) { full = prefs(c).getBoolean("full", false) }
+    fun loadFull(c: Context) { full = prefs(c).getBoolean("full", false); testSelf = prefs(c).getBoolean("testSelf", true) }
+    fun setTestSelf(c: Context, v: Boolean) { testSelf = v; prefs(c).edit().putBoolean("testSelf", v).apply() }
     fun setFull(c: Context, v: Boolean) { full = v; prefs(c).edit().putBoolean("full", v).apply() }
 
     private fun refreshHidden(c: Context) {
@@ -133,6 +164,7 @@ object SmartHide {
         byPkg.remove(c.packageName)
         val list = byPkg.map { (p, us) -> App(p, labelFor(c, p, us), us) }.sortedBy { it.label.lowercase() }
         apps.clear(); apps.addAll(list)
+        if (duckTexts.isNotEmpty()) takeDuck(duckTexts)
     }
 
     /** The label from Pulse's own user, else from the APK of another user (Secure Folder apps are not visible to Pulse). */
@@ -150,35 +182,37 @@ object SmartHide {
     fun isHidden(pkg: String) = hidden.any { it.pkg == pkg }
 
     /** Hides [app] the smartest way available; returns a short result line. */
-    fun hide(c: Context, app: App): String {
+    fun hide(c: Context, app: App): String = hideMany(c, listOf(app))
+
+    /** Hides [list] in one HMA write (and pm hide / suspend each when full). */
+    fun hideMany(c: Context, list: List<App>, allowFull: Boolean = true): String {
+        if (list.isEmpty()) return ""
         val useHma = hmaDir.isNotEmpty()
-        val doFull = full || !useHma
+        val doFull = allowFull && (full || !useHma)
         val out = StringBuilder()
         var hmaOk = false
-        var fullOk = false
         if (useHma) {
-            hmaOk = editHma(c) { cfg, st -> addToHma(cfg, st, app.pkg) }
+            hmaOk = editHma(c) { cfg, st -> list.forEach { addToHma(c, cfg, st, it.pkg) } }
             out.append(if (hmaOk) tr("Hidden from other apps (HMA-OSS). ", "Diğer uygulamalardan gizlendi (HMA-OSS). ") else tr("HMA config could not be written. ", "HMA ayarı yazılamadı. "))
         }
-        if (doFull) {
-            val r = fullHide(app, true)
-            fullOk = r.first
-            out.append(r.second)
+        val st = loadState(c)
+        val a = st.optJSONObject("apps") ?: JSONObject().also { st.put("apps", it) }
+        var fullMsg = ""
+        for (app in list) {
+            var fullOk = false
+            if (doFull) { val r = fullHide(app, true); fullOk = r.first; fullMsg = r.second }
+            if (hmaOk || fullOk) a.put(app.pkg, JSONObject().put("label", app.label).put("users", JSONArray(app.users)).put("hma", hmaOk).put("full", fullOk))
         }
-        if (hmaOk || fullOk) {
-            val st = loadState(c)
-            val a = st.optJSONObject("apps") ?: JSONObject().also { st.put("apps", it) }
-            a.put(app.pkg, JSONObject().put("label", app.label).put("users", JSONArray(app.users)).put("hma", hmaOk).put("full", fullOk))
-            saveState(c, st)
-            refreshHidden(c)
-        }
-        return out.toString().trim()
+        saveState(c, st)
+        refreshHidden(c)
+        if (list.size > 1) out.append("${list.size} ")
+        return (out.toString() + fullMsg).trim()
     }
 
     fun show(c: Context, h: Hidden): String {
         val out = StringBuilder()
         if (h.hma && hmaDir.isNotEmpty()) {
-            val ok = editHma(c) { cfg, st -> removeFromHma(cfg, st, h.pkg) }
+            val ok = editHma(c) { cfg, st -> removeFromHma(c, cfg, st, h.pkg) }
             out.append(if (ok) tr("Visible to other apps again. ", "Diğer uygulamalara yeniden görünür. ") else tr("HMA config could not be written. ", "HMA ayarı yazılamadı. "))
         }
         if (h.full) out.append(fullHide(App(h.pkg, h.label, h.users), false).second)
@@ -228,13 +262,13 @@ object SmartHide {
 
     private fun obj(o: JSONObject, k: String) = o.optJSONObject(k) ?: JSONObject().also { o.put(k, it) }
 
-    private fun addToHma(cfg: JSONObject, st: JSONObject, pkg: String) {
+    private fun addToHma(c: Context, cfg: JSONObject, st: JSONObject, pkg: String) {
         val templates = obj(cfg, "templates")
         val tpl = templates.optJSONObject(TEMPLATE) ?: JSONObject().put("isWhitelist", false).put("appList", JSONArray())
         val list = tpl.optJSONArray("appList").strs().apply { add(pkg) }
         tpl.put("isWhitelist", false).put("appList", JSONArray(list.sorted()))
         templates.put(TEMPLATE, tpl)
-        applyScope(cfg, st, list)
+        applyScope(c, cfg, st, list)
         // the apps that were not caught by a blacklist: a whitelist app hides everything not on its list, but its extra "opposite" list hides on top
         val scope = obj(cfg, "scope")
         val opp = obj(st, "opp")
@@ -251,10 +285,10 @@ object SmartHide {
     }
 
     /** Puts the Pulse template on every user app (all users) except the hidden ones and [keepSeeing], and on the default config for new apps. */
-    private fun applyScope(cfg: JSONObject, st: JSONObject, hiddenSet: Set<String>) {
+    private fun applyScope(c: Context, cfg: JSONObject, st: JSONObject, hiddenSet: Set<String>) {
         val scope = obj(cfg, "scope")
         val created = st.optJSONArray("created").strs()
-        val targets = apps.map { it.pkg }.toSet() - hiddenSet - keepSeeing
+        val targets = apps.map { it.pkg }.toSet() - hiddenSet - keepSeeing + (if (testSelf) setOf(c.packageName) else emptySet())
         for (p in targets) {
             val a = scope.optJSONObject(p) ?: JSONObject().also { scope.put(p, it); created.add(p) }
             if (a.optBoolean("useWhitelist")) continue
@@ -263,6 +297,11 @@ object SmartHide {
         }
         // a hidden app must not lose its own view of the others
         for (p in hiddenSet) scope.optJSONObject(p)?.let { a ->
+            val t = a.optJSONArray("applyTemplates").strs()
+            if (t.remove(TEMPLATE)) a.put("applyTemplates", JSONArray(t.sorted()))
+        }
+        // Pulse in or out of the list, as the Duck test switch says
+        if (!testSelf) scope.optJSONObject(c.packageName)?.let { a ->
             val t = a.optJSONArray("applyTemplates").strs()
             if (t.remove(TEMPLATE)) a.put("applyTemplates", JSONArray(t.sorted()))
         }
@@ -275,7 +314,7 @@ object SmartHide {
         }
     }
 
-    private fun removeFromHma(cfg: JSONObject, st: JSONObject, pkg: String) {
+    private fun removeFromHma(c: Context, cfg: JSONObject, st: JSONObject, pkg: String) {
         val templates = obj(cfg, "templates")
         val tpl = templates.optJSONObject(TEMPLATE)
         val list = tpl?.optJSONArray("appList").strs().apply { remove(pkg) }
@@ -291,7 +330,7 @@ object SmartHide {
         }
         if (list.isNotEmpty()) {
             tpl!!.put("appList", JSONArray(list.sorted()))
-            applyScope(cfg, st, list)
+            applyScope(c, cfg, st, list)
             return
         }
         // nothing hidden any more: Pulse leaves HMA as it found it
@@ -317,7 +356,7 @@ object SmartHide {
         if (hmaDir.isEmpty()) return false
         val list = hidden.filter { it.hma }.map { it.pkg }.toSet()
         if (list.isEmpty()) return true
-        return editHma(c) { cfg, st -> applyScope(cfg, st, list) }
+        return editHma(c) { cfg, st -> applyScope(c, cfg, st, list) }
     }
 
     /** Restarts the Android framework (soft reboot) so HMA reloads its config when its file watcher missed a change. */
