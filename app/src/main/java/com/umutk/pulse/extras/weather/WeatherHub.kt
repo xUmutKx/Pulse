@@ -273,7 +273,6 @@ fun WeatherHub(onBack: () -> Unit) {
         item {
             Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(tr("Weather", "Hava durumu"), color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp))
-                com.umutk.pulse.ExtraLookIcon(fg)
                 Box(Modifier.size(40.dp).clickable { showMap = true }, contentAlignment = Alignment.Center) { PIcon("globe", fg, 22.dp) }
                 Box(Modifier.size(40.dp).clickable { showList = true }, contentAlignment = Alignment.Center) { PIcon("details", fg, 22.dp) }
                 Box(Modifier.size(40.dp).clickable { place?.let { load(it) } }, contentAlignment = Alignment.Center) { PIcon("refresh", fg, 22.dp) }
@@ -622,6 +621,7 @@ private fun WeatherSettings(fg: Color, sub: Color, bg: Brush, skin: String, imp:
             PIcon("back", fg, 22.dp, Modifier.clickable(onClick = onBack))
             Text(tr("Weather settings", "Hava durumu ayarları"), color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
         }
+        com.umutk.pulse.ExtraLookRow(fg)
         Row2(tr("Colours", "Renkler"), skins.first { it.first == skin }.second) { ask = "skin" }
         Row2(tr("Scenery", "Manzara"), lands.first { it.first == land }.second) { ask = "land" }
         Row2(tr("Temperature unit", "Sıcaklık birimi"), if (imp) "°F" else "°C") { ask = "units" }

@@ -64,44 +64,48 @@ android {
     defaultConfig.resValue("bool", "own_listeners", if (pulseApp != null) "true" else "false")
     defaultConfig.buildConfigField("String", "STANDALONE_ALIAS", "\"" + pulseAlias + "\"")
     // an app on its own (not Pulse Core): a constant, so the shrinker removes the code of Pulse Core's background work from it (PulseApp)
-    defaultConfig.buildConfigField("boolean", "SOLO", if (pulseApp != null && pulseApp != "core") "true" else "false")
+    defaultConfig.buildConfigField("boolean", "SOLO", if (pulseApp != null && pulseApp !in setOf("core", "widgets", "toolkit")) "true" else "false")
+    // Widgets and Toolkit are pages of the main app: their builds are Core's build (every page, the background work) under their own name and launcher entry
+    val coreLike = pulseApp == "core" || pulseApp == "widgets" || pulseApp == "toolkit"
     // one constant for each app and for Pulse Core's own pages: true in Pulse and in Pulse Core's build, true only for its own app in an app on its own
     // (the screen router in Tools.kt and the main screen read them, so the shrinker drops every other app's screens from an app on its own)
     run {
-        val soloOf = if (pulseApp != null && pulseApp != "core") pulseApp else null
+        val soloOf = if (coreLike) null else pulseApp
         val ids = rootProject.file("scripts/standalone_apps.txt").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.substringBefore("|") }.filter { it != "core" }
         for (id in ids) defaultConfig.buildConfigField("boolean", "APP_" + id.uppercase(), if (soloOf == null || soloOf == id) "true" else "false")
         defaultConfig.buildConfigField("boolean", "APP_CORE", if (soloOf == null) "true" else "false")
     }
     if (pulseApp != null) {
         defaultConfig.applicationIdSuffix = ".$pulseApp"
+        // Widgets and Toolkit take what Core takes
+        val assetId = if (coreLike) "core" else pulseApp
         // what an app does not use stays out of its APK: the assets and the native libraries of the other apps (the packs a look or an app needs are downloaded when it is used)
         val assetOwners = mapOf("boxshelf" to listOf<String>(), "cases" to listOf("gamehub"), "mega" to listOf("gamehub"), "megacovers" to listOf("gamehub"), "kb" to listOf("keyboard"), "kbd" to listOf("keyboard"),
             "artcraft" to listOf<String>(), "textmate" to listOf("code", "files"), "wmskins" to listOf("music"), "skins" to listOf("music"), "photoai" to listOf("photos"),
             "notes" to listOf("notes", "core", "launcher"), "debloat" to listOf("core", "launcher"), "guide" to listOf("core", "launcher"), "map3d" to listOf("maps", "core"))
         // (tom_roush: PDFBox's fonts and character maps, 4.6 MB, only for the apps that read PDFs)
-        val skipAssets = assetOwners.filter { pulseApp !in it.value }.keys + (if (pulseApp in setOf("ebook", "office", "files", "core", "launcher")) emptySet() else setOf("tom_roush"))
+        val skipAssets = assetOwners.filter { assetId !in it.value }.keys + (if (assetId in setOf("ebook", "office", "files", "core", "launcher")) emptySet() else setOf("tom_roush"))
             // BlackOut's LSPosed / Vector entry: only Pulse itself and the BlackOut app are modules (the xposed meta-data is removed in src/standalone/<id>, see scripts/gen_standalone.py)
-            .plus(if (pulseApp == "blackout") emptySet() else setOf("xposed_init"))
+            .plus(if (assetId == "blackout") emptySet() else setOf("xposed_init"))
         if (skipAssets.isNotEmpty()) android.androidResources.ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~" + cjkMaps.joinToString("") { ":!$it" } + skipAssets.joinToString("") { ":!$it" }
         // the code editor's regular expressions (joni's character tables, 3 MB of Java resources) only in Pulse Code
-        if (pulseApp !in setOf("code", "files")) packaging.resources.excludes += "tables/**"
+        if (assetId !in setOf("code", "files")) packaging.resources.excludes += "tables/**"
         val libOwners = mapOf("libpulse_shelf.so" to listOf("gamehub"), "libtensorflowlite_jni.so" to listOf("photos"), "libpulse_lm.so" to listOf("keyboard"), "libpulse_search.so" to listOf("files", "launcher"), "libpulse_ytfeed.so" to listOf("ytx"), "libmaplibre.so" to listOf("maps", "core"))  // Pulse Core opens Maps too (issue #146)
-        libOwners.filter { pulseApp !in it.value }.keys.forEach { packaging.jniLibs.excludes += "**/$it" }
+        libOwners.filter { assetId !in it.value }.keys.forEach { packaging.jniLibs.excludes += "**/$it" }
         // lite for every app; Pulse AI is built from the full flavour (it needs the AI engines)
         for (fl in listOf("lite", "full")) {
             sourceSets.getByName(fl).manifest.srcFile("src/standalone/$pulseApp/AndroidManifest.xml")
             sourceSets.getByName(fl).res.srcDir("src/standalone/$pulseApp/res")
             // the stock wallpapers that have a full-size pack hold only a small picture (360 px) here: the pack comes on the first start (PackAuto.firstRun)
             // and is used in their place; Pulse Core and the launcher keep the pictures inside
-            if (pulseApp !in setOf("core", "launcher")) sourceSets.getByName(fl).res.srcDir("src/standalone_walls/res")
+            if (assetId !in setOf("core", "launcher")) sourceSets.getByName(fl).res.srcDir("src/standalone_walls/res")
             // the screen covers' clock fonts in full only where the covers are (Core, the launcher, the clock, Game hub); the other apps keep a small static Latin copy of each
-            if (pulseApp !in setOf("core", "launcher", "clock", "gamehub")) sourceSets.getByName(fl).res.srcDir("src/standalone_fonts/res")
+            if (assetId !in setOf("core", "launcher", "clock", "gamehub")) sourceSets.getByName(fl).res.srcDir("src/standalone_fonts/res")
             // small copies of the pictures an app on its own does not show at full size (widget previews, wallpapers, login and splash pictures, launcher icons,
             // clock dials, Winamp skin previews): made by scripts/gen_slim_res.py; the app that owns a group keeps the originals
             val slimOwners = mapOf("widgets" to listOf<String>(), "walls" to listOf<String>(), "launch" to listOf<String>(), "clock" to listOf("clock", "gamehub"),
                 "skins" to listOf("music"), "cts" to listOf<String>())
-            if (pulseApp !in setOf("core", "launcher")) for ((g, owners) in slimOwners) if (pulseApp !in owners) sourceSets.getByName(fl).res.srcDir("src/standalone_slim/$g/res")
+            if (assetId !in setOf("core", "launcher")) for ((g, owners) in slimOwners) if (assetId !in owners) sourceSets.getByName(fl).res.srcDir("src/standalone_slim/$g/res")
         }
     }
     // Pulse itself (full, lite, mini, 32-bit): the stock wallpapers that have a full-size pack hold only a small picture too; the pack comes on the first start

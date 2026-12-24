@@ -15,10 +15,13 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
        "blackout": J + "extras/blackout", "panels": J + "extras/panels", "island": J + "extras/island", "notifhist": J + "extras/notifhist", "gamehub": J + "extras/gamehub", "health": J + "health",
        "ytx": J + "extras/ytx", "localsend": J + "extras/localsend", "tempmail": J + "extras/tempmail", "ucuzbul": J + "extras/ucuzbul", "extrastore": J + "extras/store",
        "camera": J + "extras/camera", "maps": J + "extras/maps",
+       "widgets": J + "widgets", "toolkit": J + "features/Toolkit*.kt",
        "launcher": J + "extras/launcher", "core": J + "*.kt"}
+# Widgets and Toolkit are pages of the main app: their builds hold what Pulse Core holds, under their own name and launcher entry (app/build.gradle.kts, coreLike)
+CORELIKE = ("core", "widgets", "toolkit")
 NAMES = {"ucuzbul": "Ucuz Bul", "ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
          "whitenoise": "Pulse White Noise", "ai": "Pulse AI", "launcher": "Pulse Launcher", "core": "Pulse Core"}
-SKIP = {"rotabul", "ttlite", "tcmini", "artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts", "widgets", "toolkit"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
+SKIP = {"rotabul", "ttlite", "tcmini", "artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
 # the launcher entries got shorter names (Pulse Music ...): the long ones still make the names of the repositories
 OLD_LABEL = {"music": "Music Player", "video": "Video Player", "voice": "Voice Recorder", "screenrec": "Screen recorder", "notifhist": "Notification history"}
 # the name under the icon on the phone: at most 12 characters, so a launcher never cuts it with "..." (Pulse X when it fits, else the app's own word)
@@ -27,7 +30,7 @@ SHORT = {"files": "Pulse Files", "calendar": "Calendar", "contacts": "Contacts",
          "browser": "Browser", "office": "Pulse Office", "code": "Pulse Code", "terminal": "Terminal", "calculator": "Calculator", "clock": "Pulse Clock",
          "ebook": "Pulse Books", "tempmail": "TempMail", "ucuzbul": "Ucuz Bul", "keyboard": "Keyboard", "ai": "Pulse AI", "weather": "Weather", "messages": "Messages",
          "screenrec": "Screen Rec", "notifhist": "Notif. log", "extrastore": "Pulse Store", "localsend": "LocalSend", "palette": "Palette", "gamehub": "Game Hub",
-         "health": "Pulse Health", "blackout": "BlackOut", "panels": "Pulse Panels", "camera": "Pulse Camera", "maps": "Pulse Maps", "launcher": "Launcher", "core": "Pulse Core"}
+         "health": "Pulse Health", "blackout": "BlackOut", "panels": "Pulse Panels", "camera": "Pulse Camera", "maps": "Pulse Maps", "widgets": "Widgets", "toolkit": "Toolkit", "launcher": "Launcher", "core": "Pulse Core"}
 def short(i, name):
     n = SHORT.get(i) or (name if len(name) <= 12 else name.replace("Pulse ", "")[:12])
     assert len(n) <= 12, n
@@ -90,6 +93,8 @@ KEEP = {  # the groups each app keeps (everything else of the lists above is tak
     "health": {"activity", "location", "bluetooth"}, "localsend": {"storage", "location", "camera"}, "ai": {"mic", "storage", "shizuku", "packages", "a11y_ai"}, "browser": {"storage"}, "tempmail": set(), "ucuzbul": set(),
     "extrastore": {"install", "packages"}, "camera": {"camera", "mic", "storage"}, "maps": {"location", "storage"}, "calculator": set(), "blackout": {"a11y_blackout", "usage", "shizuku", "overlay", "packages", "secure", "dnd"},
     "panels": {"a11y_panels", "usage", "packages", "contacts", "call", "bluetooth", "secure", "dnd"},
+    "widgets": {"location", "calendar", "contacts", "usage", "packages", "activity", "bluetooth", "storage", "secure", "dnd", "wallpaper"},
+    "toolkit": {"location", "mic", "camera", "storage", "overlay", "usage", "packages", "bluetooth", "secure", "dnd", "shizuku", "wallpaper", "install", "a11y_autoclick"},
     # Pulse Core: the main app (task manager, settings, toolkit, App lock, cleaner) without the extra apps: no messages, calls, contacts or calendar
     "core": ALL_SENSITIVE - {"sms", "sms_read", "call", "contacts", "calendar"},
 }
@@ -189,10 +194,12 @@ def others(i, already):
     out = ""
     for tag, n in ALL_COMPONENTS:
         o = owner_of(tag, n)
-        if i != "core" and o is None and n not in already and (core_only(i, tag, n) or core_root(i, tag, n)):
+        if i not in CORELIKE and o is None and n not in already and (core_only(i, tag, n) or core_root(i, tag, n)):
             out += f'        <{tag} android:name="{n}" tools:node="remove" />\n'
             continue
         if o is None or n in already: continue
+        # the Widgets app keeps the widgets that belong to other apps too (weather, photo, contacts, voice, clock, health); not the players', which need their player
+        if i == "widgets" and o in ("weather", "photos", "contacts", "voice", "clock", "health") and ("Widget" in n.split(".")[-1] or n.startswith("com.umutk.pulse.widgets.")): continue
         # Pulse Core keeps no app of its own; an app keeps its own components; the launcher app keeps its own folder
         if i == "core" or o != i:
             out += f'        <{tag} android:name="{n}" tools:node="remove" />\n'
@@ -310,6 +317,8 @@ D = {
            [("Pro controls, RAW and focus peaking", "Pro ayarlar, RAW ve odak vurgusu"), ("Night, HDR and astro shots", "Gece, HDR ve astro çekimleri"), ("Motion photos and slow motion", "Hareketli fotoğraf ve ağır çekim")]),
  "maps": ("A 3D map with routes, voice navigation and offline areas.", "Rotalı, sesli yol tarifli ve çevrimdışı bölgeli 3D harita.",
            [("3D buildings and satellite", "3D binalar ve uydu"), ("Routes and voice navigation", "Rotalar ve sesli yol tarifi"), ("Maps saved for offline", "Çevrimdışı kaydedilen haritalar")]),
+ "widgets": ("Every home-screen widget of Pulse.", "Pulse'un tüm ana ekran widget'ları.", [("Clock, weather, system and more", "Saat, hava, sistem ve fazlası"), ("In every look", "Her görünümde"), ("Its own app", "Kendi uygulaması")]),
+ "toolkit": ("A drawer of small utilities.", "Küçük araçların çekmecesi.", [("Ruler, level, flashlight and more", "Cetvel, su terazisi, fener ve fazlası"), ("Quick-panel tiles", "Hızlı panel kutucukları"), ("Its own app", "Kendi uygulaması")]),
  "launcher": ("A home screen in the style of Windows: taskbar, start menu, desktop.", "Windows tarzı ana ekran: görev çubuğu, başlat menüsü, masaüstü.",
            [("Windows 95 to 11 looks", "Windows 95'ten 11'e görünümler"), ("Task manager and widgets", "Görev yöneticisi ve widget'lar"), ("Notification panel", "Bildirim paneli")]),
 }

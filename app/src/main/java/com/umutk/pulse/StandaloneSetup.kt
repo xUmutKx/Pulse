@@ -119,6 +119,7 @@ object StandaloneSetup {
         "office" -> listOf(files(), notifications)
         "paint" -> listOf(Item("image", tr("Photos", "Fotoğraflar"), tr("Open and save pictures.", "Resim açma ve kaydetme."), media("IMAGES")))
         "palette" -> listOf(Item("image", tr("Photos", "Fotoğraflar"), tr("Pictures for wallpapers and icons.", "Duvar kağıdı ve simgeler için resimler."), media("IMAGES")))
+        "widgets" -> listOf(Item("weather", tr("Location", "Konum"), tr("For the weather widgets.", "Hava durumu widget'ları için."), listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)), notifications)
         "weather" -> listOf(Item("weather", tr("Location", "Konum"), tr("The weather where you are.", "Bulunduğun yerin hava durumu."), listOf(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)), notifications)
         "voice" -> listOf(mic(tr("Record your voice.", "Sesini kaydetme.")), notifications)
         "screenrec" -> listOf(mic(tr("Record the sound with the screen.", "Ekranla birlikte sesi kaydetme.")), notifications, overlay(tr("The small control over the screen while recording.", "Kayıt sırasında ekranın üstündeki küçük kontrol.")))

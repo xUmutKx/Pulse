@@ -45,6 +45,8 @@ object PulseShareCatalog {
         "health" to ShareSpec(listOf(), listOf()),
         "panels" to ShareSpec(listOf("p", "panels_data"), listOf()),
         "blackout" to ShareSpec(listOf("blackout", "hookstatus"), listOf()),
+        "widgets" to ShareSpec(listOf("music_hub", "music_widget", "photo_widget", "video_player", "video_widget", "weather_clear_widget", "widget_look", "widget_over", "widget_styles", "widget_text", "widgets", "winamp_widget"), listOf()),
+        "toolkit" to ShareSpec(listOf("p", "timer", "toolkit"), listOf()),
         "launcher" to ShareSpec(listOf("appwin", "bird_life", "gamehub", "home_keeper", "launcher", "launcher_look_walls", "launcher_note", "launcher_nova", "linux_edit", "pulse_app_actions", "pulse_device_accent", "pulse_news", "pulse_phone_wall", "pulse_quick_tiles", "terminal", "win_notepad", "win_tasks"), listOf()),
     )
 }

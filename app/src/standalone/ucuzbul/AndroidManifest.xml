@@ -520,6 +520,24 @@
         <activity-alias android:name="com.umutk.pulse.GlassSkyPaletteLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyGameHubLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyGameHubLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.WidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassWidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleWidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkWidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanWidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenWidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberWidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyWidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyWidgetsLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.ToolkitLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassToolkitLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPurpleToolkitLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassPinkToolkitLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassCyanToolkitLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassGreenToolkitLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassAmberToolkitLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassNavyToolkitLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.GlassSkyToolkitLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyBlackOutLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyBlackOutLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.CtsLauncher" tools:node="remove" />
