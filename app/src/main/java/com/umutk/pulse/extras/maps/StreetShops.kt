@@ -351,6 +351,6 @@ internal object StreetShops {
         val fr = arrayListOf(floatArrayOf(.3f, w / 2 - .75f, .5f, 2.4f)); val e = if (sh.lift) w - 2.2f else w - .3f; if (e - w / 2 - .75f > .7f) fr += floatArrayOf(w / 2 + .75f, e, .5f, 2.4f)
         sh.holed(true, 0f, w, 1f, fr, -1, 0x2B2E32); sh.side(0f, 0f, 0f, d, 0f, high); sh.side(w, d, w, 0f, 0f, high); sh.side(0f, d, w, d, 0f, high); sh.ring(); sh.ways(true)
         val fit = ShopFit(SKit(sh.m, sh.q, w / 2, 0f, 1f, 0f, 0f, fine), w, d, high, t, s, who, signs, sh.lift, false, if (night > .9f) 1 else 3); fit.fit(); for (q in fit.places) sh.stands += floatArrayOf(w / 2 + q[0], w / 2 + q[1], q[2], q[3])
-        sh.close(if (t.wall == "dark" || t.wall == "wine") 0x3E4046 else 0xF6F4EF); return SRoom(sh.m, sh.q, who, w, d, floor, max(1, b.levels), 0, sh.panes.toFloatArray(), sh.lx, high, signs = signs)
+        sh.close(if (t.wall == "dark" || t.wall == "wine" || t.lamp == "neon") 0x3E4046 else if (t.lamp == "many" && s % 2 == 0) 0x6A4A32 else 0xF6F4EF); return SRoom(sh.m, sh.q, who, w, d, floor, max(1, b.levels), 0, sh.panes.toFloatArray(), sh.lx, high, signs = signs)
     }
 }

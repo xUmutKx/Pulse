@@ -205,7 +205,7 @@ bowl|Pool hall|Bilardo salonu|ball|shop|carp green pend|bar:soda,glass|stand:bat
         val l = sorts[kind] ?: sorts.getValue("shop"); return l[StreetShapes.mix(seed, 41) % l.size]
     }
     private val sorts by lazy { all.filter { it.id != "cinema" && it.id != "cars" }.groupBy { it.kind } }
-    fun door(d: SDoor): STrade = of(d.trade) ?: of(d.name, d.kind, d.seed)
+    fun door(d: SDoor): STrade = StreetMoods.dress(of(d.trade) ?: of(d.name, d.kind, d.seed), d.seed)
 
     /** The trades a shopping centre has, in an order of its own; food and film are put where they belong by the centre itself. */
     fun mall(seed: Int): List<STrade> { val no = setOf("grocer", "greens", "butcher", "fish", "waterd", "tyres", "parts", "hardware", "plumb", "electr", "hunt", "garden", "frozen", "eggs", "kebab", "doner", "pide", "kofte", "soup", "lokanta", "fishr", "steak", "burger", "pizza", "noodle", "sushi", "cigk", "break", "tavern", "chicken", "kokorec", "vegan", "teahouse", "hookah", "netcafe", "pub", "games", "cinema", "laundry", "cobbler", "bank", "cars", "moto", "vet", "tattoo", "lottery", "bowl", "driving", "fabric", "haber", "workw", "cups", "exchange", "post", "news", "offlic"); return all.filter { it.id !in no }.sortedBy { StreetShapes.mix(seed, it.n * 13) } }

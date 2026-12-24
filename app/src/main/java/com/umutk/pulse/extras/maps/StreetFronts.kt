@@ -72,9 +72,37 @@ Sixties tile|7FA0A0,B07F5C|ECE8DC|3|0|0|5|0|3|1|1|3.0
 Seventies|D9D6CC,CCC7BA|7B5B45|5|5|0|5|0|0|0|0|3.0
 Han of the traders|B9A488,A99478|E0D3BA|1|0|6|0|1|1|2|2|2.5
 Şehzadebaşı|CDBB98,C0AD89|6A4F3A|1|1|1|0|2|2|2|3|2.0
-Vakıf han|D5C8AE,C9BB9F|3F7F86|2|4|4|2|2|3|2|2|2.5"""
+Vakıf han|D5C8AE,C9BB9F|3F7F86|2|4|4|2|2|3|2|2|2.5
+London stock brick|A08A66,8F7A59|E9E4D8|5|0|6|0|0|4|2|1|2.3
+London sooty brick|6E6252,7A6A56|E9E6DE|5|0|6|0|1|0|2|1|2.2
+London red mansion|9A4A38,8C4232|EADFCB|4|2|3|0|4|4|2|1|2.5
+London gothic red|A3513A,94452F|E6D6B8|1|3|4|0|4|3|2|1|2.4
+Regency stucco|F0EBDD,E8E1CF|FAF8F1|6|6|1|3|3|2|2|0|2.5
+Georgian white|EFECE4,DDD8CB|F8F6F0|5|0|1|1|1|0|2|0|2.3
+Portland stone|D9D5C8,CBC6B8|EAE7DD|6|0|7|0|3|3|2|0|2.5
+Portland arcade|D3CEBF,C4BEAD|E9E5D9|1|2|4|2|5|2|2|0|2.6
+London arts brick|8E5540,A5694A|DCCFB2|1|1|3|0|4|4|2|1|2.4
+Soho painted|3E4A52,5A4A44|E6E2D8|5|0|1|0|1|0|2|0|2.1
+Haussmann cream|DDD3BD,D3C8B0|EEE8DA|6|0|7|3|6|4|2|0|2.1
+Haussmann grey|CFCABD,C2BDB0|E6E2D8|6|0|1|1|6|1|2|0|2.1
+Haussmann corner|E0D7C4,D5CBB5|F1ECE0|1|6|4|3|6|3|2|0|2.2
+Faubourg plaster|E6DECB,D8CEB8|F3EFE4|5|0|5|0|6|0|2|0|2.0
+Paris brick|B07A58,A56E4E|EADFC8|1|0|3|1|6|4|2|1|2.2
+Belle époque|D6CCB6,CBC0A8|F0EADB|6|6|4|2|6|2|2|0|2.3
+Vienna yellow|E2C98A,D8BD7C|F5EEDC|6|0|2|0|2|4|2|0|2.4
+Vienna white|E9E5DA,DAD5C8|F7F4EC|6|3|4|2|3|3|2|0|2.4
+Prague green|B4BFA0,A3B08E|F0ECDD|1|1|2|0|5|4|2|0|2.3
+Prague rose|D8A898,CC9A88|F4EADF|1|0|1|0|5|2|2|0|2.3
+Amsterdam brick|6B3E30,7C4A38|EDE8DC|5|0|1|0|5|0|2|1|1.9
+Amsterdam black|2F2C2A,3B3734|EFECE4|5|0|1|0|4|0|2|1|1.9
+Rome ochre|CF9A5E,C58C50|EADBBE|6|0|2|0|2|1|2|0|2.6
+Rome red|B9694A,AE5E42|E9D8BC|1|0|5|0|2|1|2|0|2.6
+Lisbon tile|8FB2C4,C9D3C4|F3F0E6|1|0|1|1|1|4|2|0|2.1
+Ensanche|D8C6A6,C9B592|EFE6D2|1|3|7|1|3|1|2|0|2.3"""
     val ALL: List<Design> by lazy { SOURCE.lines().map { l -> val p = l.split('|'); val n = { i: Int -> p[i].toInt() }; Design(p[0], p[1].split(',').map { it.toInt(16) }.toIntArray(), p[2].toInt(16), n(3), n(4), n(5), n(6), n(7), n(8), n(9), n(10), p[11].toFloat()) } }
 
+    /** How many of them are Istanbul's; the others belong to old towns elsewhere. */
+    const val HOME = 50
     /** Where fronts like these stand from corner to corner: 2 tall apartment houses, 1 lower and older ones, 0 elsewhere. */
     fun quarter(lat: Double, lon: Double): Int = when {
         lat in 41.0215..41.0630 && lon in 28.9660..29.0130 -> 2
@@ -83,9 +111,18 @@ Vakıf han|D5C8AE,C9BB9F|3F7F86|2|4|4|2|2|3|2|2|2.5"""
         lat in 41.0000..41.0420 && lon in 28.9330..28.9850 -> 1
         lat in 41.0130..41.0500 && lon in 29.0080..29.0500 -> 1
         lat in 41.0440..41.0860 && lon in 29.0130..29.0480 -> 1
-        else -> 0 }
+        else -> if (town(lat, lon) != null) 2 else 0 }
+    /** An old town elsewhere: its middle, how far it goes (km) and the designs, from and to, its houses have. */
+    private class Town(val lat: Double, val lon: Double, val km: Double, val from: Int, val to: Int)
+    private val TOWNS = listOf(Town(51.5125, -.128, 6.5, 50, 59), Town(48.8600, 2.342, 6.0, 60, 65), Town(48.2085, 16.371, 4.0, 66, 69), Town(50.0850, 14.424, 3.5, 66, 69), Town(47.4985, 19.060, 3.5, 66, 69), Town(52.5250, 13.410, 4.5, 66, 69), Town(48.1380, 11.575, 2.5, 66, 69), Town(50.0610, 19.938, 2.0, 66, 69),
+        Town(52.3715, 4.893, 3.0, 70, 71), Town(50.8470, 4.353, 2.5, 60, 65), Town(41.8980, 12.480, 3.5, 72, 73), Town(43.7700, 11.255, 2.0, 72, 73), Town(45.4650, 9.190, 3.0, 72, 75), Town(38.7140, -9.139, 2.5, 74, 75), Town(41.3900, 2.166, 3.5, 74, 75), Town(40.4170, -3.703, 3.0, 72, 75),
+        Town(55.9500, -3.195, 2.5, 55, 58), Town(53.3440, -6.262, 2.5, 50, 55), Town(53.4800, -2.243, 1.8, 50, 58), Town(45.7600, 4.835, 2.0, 60, 65), Town(43.2960, 5.375, 2.0, 60, 65), Town(55.6800, 12.575, 2.5, 66, 71), Town(59.3260, 18.070, 2.5, 66, 69), Town(37.9750, 23.728, 1.5, 72, 74))
+    private fun town(lat: Double, lon: Double): Town? = TOWNS.firstOrNull { val y = (lat - it.lat) * 110.5; val x = (lon - it.lon) * 111.3 * kotlin.math.cos(Math.toRadians(lat)); x * x + y * y < it.km * it.km }
+    fun abroad(lat: Double, lon: Double) = town(lat, lon) != null
+    /** The design of a house at [x], [y] of an old town elsewhere, where terraces of one kind are common, or as in Istanbul. */
+    fun pick(x: Float, y: Float, s: Int, lat: Double, lon: Double): Int { val t = town(lat, lon) ?: return pick(x, y, s); val n = t.to - t.from + 1; val q = StreetShapes.mix(floor(x / 55f).toInt() * 7 + 5, floor(y / 55f).toInt()); return t.from + (if (q % 5 < 2) q / 5 % n else StreetShapes.mix(s, 77) % n) }
     /** The design of a house at [x], [y]: a whole block is one terrace now and then, else each has its own. */
-    fun pick(x: Float, y: Float, s: Int): Int { val q = StreetShapes.mix(floor(x / 70f).toInt() * 7 + 3, floor(y / 70f).toInt()); return if (q % 5 == 0) q / 5 % ALL.size else StreetShapes.mix(s, 77) % ALL.size }
+    fun pick(x: Float, y: Float, s: Int): Int { val q = StreetShapes.mix(floor(x / 70f).toInt() * 7 + 3, floor(y / 70f).toInt()); return if (q % 5 == 0) q / 5 % HOME else StreetShapes.mix(s, 77) % HOME }
 
     /** One house of a wall: from [a] to [e], its windows, what it is painted. */
     class Part(val a: Float, val e: Float, val d: Design, val color: Int, val seed: Int, val cells: Int, val style: Int, val u: Float)

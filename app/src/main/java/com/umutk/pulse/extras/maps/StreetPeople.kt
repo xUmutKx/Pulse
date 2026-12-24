@@ -16,7 +16,7 @@ internal object StreetPeople {
     const val COUNT = 14
     fun woman(i: Int) = i == 3 || i == 4 || i == 5 || i == 6 || i == 9 || i == 11
     private val SKIN = intArrayOf(0xE2B391, 0xC98F69, 0xD9A680, 0xEBC3A4, 0xDDA884, 0xE6BC9C, 0xD29C76, 0xEBC3A4, 0xD8A27C, 0xE4B594, 0xE0AE8A, 0xEDC8AC, 0xB97F58, 0xDBA782)
-    private val HAIR = intArrayOf(0x2A1C14, 0x35261C, 0x9A9692, 0x5B3A22, 0x1D1512, 0x9C6A3A, 0x3A2A5A, 0x4A2E1C, 0x17120F, 0x8A5A30, 0x3B3633, 0xB98A4E, 0x120E0C, 0x33221A)
+    private val HAIR = intArrayOf(0x2A1C14, 0x35261C, 0x9A9692, 0x5B3A22, 0x1D1512, 0x9C6A3A, 0x33211A, 0x4A2E1C, 0x17120F, 0x8A5A30, 0x3B3633, 0xB98A4E, 0x120E0C, 0x33221A)
     private val SHOES = intArrayOf(0xE9E7E2, 0x1C1917, 0x4A3222, 0x8A5A3C, 0xB03A3A, 0x2A2422, 0xF0EEE9, 0xD9483B, 0xF2F2F0, 0xE77FA0, 0x2B1C14, 0x1A1A1C, 0x22262B, 0xF4F4F2)
     /** Heights up the head with its middle and half widths there: chin to crown. */
     private val HEAD = floatArrayOf(1.512f, .046f, .024f, .024f, 1.522f, .036f, .042f, .046f, 1.545f, .020f, .059f, .070f, 1.580f, .009f, .069f, .088f, 1.620f, .004f, .0765f, .0955f, 1.660f, .000f, .081f, .1005f, 1.700f, -.005f, .0805f, .1005f, 1.735f, -.009f, .070f, .088f, 1.760f, -.011f, .046f, .060f, 1.774f, -.012f, .004f, .005f)
