@@ -118,6 +118,9 @@ private fun kindOf(dir: String, rel: String): String {
 }
 
 private fun whatIs(group: String, name: String): String = when {
+    name.startsWith("mbgl-offline") -> tr("Maps: the map pieces you have looked at (and the areas saved for offline), so they are not downloaded again. Deleting it loses the offline areas.",
+        "Haritalar: baktığın harita parçaları (ve çevrimdışı kaydettiğin bölgeler), tekrar indirilmesin diye. Silersen çevrimdışı bölgeler gider.")
+    name == "linux" -> tr("The terminal's Linux: its programs and your home folder there.", "Terminalin Linux'u: programları ve oradaki ev klasörün.")
     name == "gamehub" -> tr("Game Hub: pictures of your games (covers, wide backgrounds, logos, screenshots), their boxes in the case styles, guides and icons. Fetched from the net and made again when needed.",
         "Game Hub: oyunlarının resimleri (kapaklar, geniş arka planlar, logolar, ekran görüntüleri), kılıf stillerindeki kutuları, rehberleri ve simgeleri. Ağdan indirilir, gerektiğinde yeniden yapılır.")
     name == "torrent" -> tr("The torrent engine (libtorrent, about 16 MB), fetched once when you first download a torrent or a series. It is not part of the app.",

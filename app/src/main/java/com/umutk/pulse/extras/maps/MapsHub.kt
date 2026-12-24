@@ -328,7 +328,7 @@ private fun MapsHubBody(back: () -> Unit) {
             // so moving back over a street does not load it again like a web page
             runCatching { m.prefetchesTiles = true; m.setPrefetchZoomDelta(4) }
             runCatching {
-                org.maplibre.android.offline.OfflineManager.getInstance(ctx).setMaximumAmbientCacheSize(512L * 1024 * 1024,
+                org.maplibre.android.offline.OfflineManager.getInstance(ctx).setMaximumAmbientCacheSize(128L * 1024 * 1024,
                     object : org.maplibre.android.offline.OfflineManager.FileSourceCallback { override fun onSuccess() {}; override fun onError(message: String) {} })
             }
             m.uiSettings.setCompassEnabled(false)

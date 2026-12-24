@@ -26,7 +26,7 @@ object DataBackup {
     private val DROP = setOf("covers", "artist_art", "lyrics-cache", "lyrics-hits", "lyrics_index.gz", "music_library.tsv", "widget_blur_bg.jpg", "store", "kbd", "restore", "extras/ambient", "extras/skins",
         // the Linux and terminal programs (gigabytes, installed again from the Store) and downloaded models
         "linux", "usr", "pkg", "erase", "photoai", "hwocr", "maplib", "torrent-work", "toolkit_cache", "linuxwalls2", "cache",
-        "photo_scan.tsv", "growth_now.tsv", "growth_prev.tsv", "care.sweep")
+        "mbgl-offline.db", "mbgl-offline.db-journal", "photo_scan.tsv", "growth_now.tsv", "growth_prev.tsv", "care.sweep")
     /** Punk Store keeps its library, wishlist, Steam games and price history in punk.xml and steam_games.tsv, which go in. Its catalogues are
      *  downloaded again, and its Google Play sign-in stays on this phone like the other logins. */
     private fun punkDrop(rel: String) = rel == "play-auth.json" || rel == "play-google.txt" || rel == "extra-cache.json" || rel == "widget_icon.png" ||
