@@ -11,6 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.Player
 
@@ -66,10 +67,36 @@ object YtxPerf {
     fun set(c: android.content.Context, v: Boolean) { surfaceView = v; c.getSharedPreferences("ytx_perf", 0).edit().putBoolean("surfaceView", v).apply() }
 }
 
+/**
+ * The picture's view follows its place in the page. Moved from the page to full screen (and back) the same view keeps living, and its surface could stay
+ * at the size it had before: a small picture in the corner of a black screen. After each change of size it is measured again and its surface made anew at that size.
+ */
+@Composable
+private fun KeepSize(view: View?, size: androidx.compose.ui.unit.IntSize) {
+    LaunchedEffect(view, size) {
+        val v = view ?: return@LaunchedEffect
+        if (size.width <= 0 || size.height <= 1) return@LaunchedEffect
+        // once the move is laid out, and again when the screen has finished turning
+        for (wait in longArrayOf(50, 400)) {
+            kotlinx.coroutines.delay(wait)
+            if (!v.isAttachedToWindow) continue
+            if (v.width != size.width || v.height != size.height) { v.forceLayout(); (v.parent as? View)?.forceLayout(); v.requestLayout(); }
+            runCatching {
+                when (v) {
+                    is android.view.SurfaceView -> { v.holder.setFixedSize(size.width, size.height - 1); kotlinx.coroutines.delay(34); v.holder.setSizeFromLayout(); v.invalidate() }
+                    is TextureView -> { v.setTransform(android.graphics.Matrix()); v.surfaceTexture?.setDefaultBufferSize(size.width, size.height); v.invalidate() }
+                }
+            }.onFailure { if (it is kotlinx.coroutines.CancellationException) { (v as? android.view.SurfaceView)?.holder?.setSizeFromLayout(); throw it } }
+        }
+    }
+}
+
 @Composable
 private fun SurfaceVideo(player: Player?, modifier: Modifier) {
     var view by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<android.view.SurfaceView?>(null) }
-    AndroidView(modifier = modifier, factory = { ctx -> android.view.SurfaceView(ctx).also { view = it } })
+    var stage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    AndroidView(modifier = modifier.onSizeChanged { stage = it }, factory = { ctx -> android.view.SurfaceView(ctx).also { view = it } })
+    KeepSize(view, stage)
     androidx.compose.runtime.DisposableEffect(player, view) {
         val v = view; val p = player
         if (v != null && p != null) runCatching { p.setVideoSurfaceView(v) }
@@ -86,11 +113,14 @@ object StageMorph { var settled by androidx.compose.runtime.mutableStateOf(true)
 @Composable
 fun VideoSurface(player: Player?, modifier: Modifier = Modifier) {
     if (YtxPerf.surfaceView && StageMorph.settled && player != null) { SurfaceVideo(player, modifier); return }
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<TextureView?>(null) }
+    var stage by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
+    KeepSize(shown, stage)
     AndroidView(
-        modifier = modifier,
+        modifier = modifier.onSizeChanged { stage = it },
         factory = { context ->
             TextureView(context).apply {
-
+                shown = this
                 SharedVideoTexture.texture?.let { runCatching { setSurfaceTexture(it) } }
                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, width: Int, height: Int) = SharedVideoTexture.adopt(this@apply, st)
