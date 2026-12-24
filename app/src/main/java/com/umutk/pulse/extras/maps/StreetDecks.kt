@@ -9,7 +9,7 @@ import kotlin.math.min
  * Roads over roads: where the map has a bridge (or a short underpass) the upper road really goes up over the lower one, with ramps on both
  * sides. One drives up it, the traffic does too, and what passes under it is not in its way.
  */
-internal class SDeck(val p: FloatArray, val s: FloatArray, val w: Float, var from: Float, var to: Float, var up: Float, var down: Float) {
+internal class SFlyover(val p: FloatArray, val s: FloatArray, val w: Float, var from: Float, var to: Float, var up: Float, var down: Float) {
     private var x0 = p[0]; private var x1 = p[0]; private var y0 = p[1]; private var y1 = p[1]
     init { for (i in 0 until p.size / 2) { x0 = min(x0, p[i * 2]); x1 = max(x1, p[i * 2]); y0 = min(y0, p[i * 2 + 1]); y1 = max(y1, p[i * 2 + 1]) } }
     /** How high the road is, [d] metres along it: flat between [from] and [to], sloping down over [up] before and [down] after. */
@@ -28,16 +28,16 @@ internal class SDeck(val p: FloatArray, val s: FloatArray, val w: Float, var fro
     companion object { const val HIGH = 5.2f; const val RAMP = 42f }
 }
 
-internal class SDecks(val all: List<SDeck>) {
+internal class SFlyovers(val all: List<SFlyover>) {
     private val o = FloatArray(6)
     /** How far over the ground something at x, y heading hx, hy (east, north) runs: 0 under a bridge, for it crosses it. */
     @Synchronized fun rise(x: Float, y: Float, hx: Float, hy: Float): Float { for (d in all) if (d.find(x, y, o) && abs(hx * o[2] + hy * o[3]) > .8f) return d.high(o[1]); return 0f }
     /** Whether a lifted stretch goes over this spot (no lamp or tree is put there). */
     @Synchronized fun covers(x: Float, y: Float): Boolean { for (d in all) if (d.find(x, y, o) && d.high(o[1]) > .2f) return true; return false }
     /** The stretch one gets on to from x, y: only at the foot of a ramp, one does not jump up from under it. */
-    @Synchronized fun foot(x: Float, y: Float): SDeck? = all.firstOrNull { it.find(x, y, o) && o[0] <= it.w / 2 && it.high(o[1]).let { h -> h > .01f && h < 1.1f } }
+    @Synchronized fun foot(x: Float, y: Float): SFlyover? = all.firstOrNull { it.find(x, y, o) && o[0] <= it.w / 2 && it.high(o[1]).let { h -> h > .01f && h < 1.1f } }
     /** How high [d] is at x, y; keeps x, y between its parapets while high up (put into [at]). Below 0: one has left it. */
-    @Synchronized fun hold(d: SDeck, x: Float, y: Float, side: Float, at: FloatArray): Float {
+    @Synchronized fun hold(d: SFlyover, x: Float, y: Float, side: Float, at: FloatArray): Float {
         at[0] = x; at[1] = y
         if (!d.find(x, y, o)) return -1f
         val h = d.high(o[1]); if (h <= .01f) return -1f
@@ -47,7 +47,7 @@ internal class SDecks(val all: List<SDeck>) {
     }
 
     companion object {
-        val NONE = SDecks(emptyList())
+        val NONE = SFlyovers(emptyList())
         fun length(p: FloatArray): Float { var l = 0f; for (i in 0 until p.size / 2 - 1) l += hypot(p[i * 2 + 2] - p[i * 2], p[i * 2 + 3] - p[i * 2 + 1]); return l }
 
         /** Where two roads cross in the middle of both: how far along [a], or below 0; only at an angle wide enough to pass under. */
@@ -108,19 +108,19 @@ internal class SDecks(val all: List<SDeck>) {
             return p to s
         }
 
-        fun make(roads: List<SRoad>, bridges: Set<Int>, tunnels: Set<Int>): SDecks {
-            val out = ArrayList<SDeck>()
+        fun make(roads: List<SRoad>, bridges: Set<Int>, tunnels: Set<Int>): SFlyovers {
+            val out = ArrayList<SFlyover>()
             val cars = roads.filter { it.cars && it.p.size >= 4 }
             fun add(upper: SRoad, lower: SRoad, at: Float) {
                 if (out.size >= 24) return
                 val flat = lower.w / 2 + 3.5f
-                val (p, c) = longer(upper, cars, at, flat + SDeck.RAMP)
+                val (p, c) = longer(upper, cars, at, flat + SFlyover.RAMP)
                 val len = length(p)
-                val up = min(SDeck.RAMP, c - flat); val down = min(SDeck.RAMP, len - c - flat)
+                val up = min(SFlyover.RAMP, c - flat); val down = min(SFlyover.RAMP, len - c - flat)
                 // too little room for a ramp: it stays level with the other one
                 if (up < 16f || down < 16f) return
                 val s = FloatArray(p.size / 2); for (i in 1 until s.size) s[i] = s[i - 1] + hypot(p[i * 2] - p[i * 2 - 2], p[i * 2 + 1] - p[i * 2 - 1])
-                val deck = SDeck(p, s, upper.w, c - flat, c + flat, up, down)
+                val deck = SFlyover(p, s, upper.w, c - flat, c + flat, up, down)
                 // the same road crossing two close by: one longer bridge
                 val x = FloatArray(6)
                 for (d in out) {
@@ -134,7 +134,7 @@ internal class SDecks(val all: List<SDeck>) {
                 if (a.id in bridges) for (b in cars) { if (b === a || b.id in bridges) continue; val at = crossing(a, b); if (at >= 0f) { add(a, b, at); break } }
                 if (a.id in tunnels) for (b in cars) { if (b === a || b.id in tunnels) continue; val at = crossing(b, a); if (at >= 0f) add(b, a, at) }
             }
-            return SDecks(out)
+            return SFlyovers(out)
         }
     }
 }

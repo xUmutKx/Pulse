@@ -268,7 +268,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun onBridge() { if (famous.isEmpty() || room != null) { aloft = null; life.aloft = false; return }; val c = life.drive; val q = deckAt(x, y); if (q == null) aloft = null else if (aloft !== q) { val s = q.m.span!!; if (rise(q, x, y) < 3f || abs(q.m.iy(x - q.x, y - q.y)) < s.sea) aloft = q }; life.aloft = aloft != null
         val a = aloft ?: return; val m = a.m; val s = m.span!!; if (life.ride != null) return; val lx = m.ix(x - a.x, y - a.y); val ly = m.iy(x - a.x, y - a.y); val w = s.half - (if (c != null) c.hw + .35f else .6f); if (abs(lx) > w) { val e = lx.coerceIn(-w, w); x = a.x + m.ex(e, ly); y = a.y + m.ey(e, ly); if (c != null) { c.x = x; c.y = y } } }
     /** The bridge over a road the player is on, and how high up it is. */
-    private var deck: SDeck? = null; private var deckHigh = 0f; private val deckAt2 = FloatArray(2)
+    private var deck: SFlyover? = null; private var deckHigh = 0f; private val deckAt2 = FloatArray(2)
     private fun onDeck() {
         val w = world; if (w == null || room != null || life.ride != null) { deck = null; deckHigh = 0f; return }
         val d = deck ?: w.decks.foot(x, y); if (d == null) { deckHigh = 0f; return }

@@ -54,7 +54,7 @@ internal class SCanal(val p: FloatArray, val w: Float, val wild: Boolean)
 
 internal class SWorld(val ground: SMesh, val pools: SMesh, val solid: SMesh, val chunks: List<SChunk>, val far: SMesh, val walls: SWalls, val buildings: List<SBuilding>, val doors: List<SDoor>, val roads: List<SRoad>, val parked: List<SParked>,
     val signs: List<SSign>, val stops: List<SStop>, val seats: List<SSpot>, val cx: Float, val cy: Float, val sea: Boolean, val rough: Boolean, val water: List<FloatArray> = emptyList(), val canals: List<SCanal> = emptyList(),
-    val hills: SHills = SHills.NONE, val squares: List<SChunk> = emptyList(), val horizon: SMesh = SMesh(8), val plants: FloatArray = FloatArray(0), val soil: SLay? = null, val fields: SFields? = null, val signals: List<FloatArray> = emptyList(), val zebras: List<FloatArray> = emptyList(), val beacons: List<FloatArray> = emptyList(), val glow: ByteArray? = null, /** 1 where there is water one can fall into. */ val sea0: SLay? = null, /** The roads that go over other roads. */ val decks: SDecks = SDecks.NONE) {
+    val hills: SHills = SHills.NONE, val squares: List<SChunk> = emptyList(), val horizon: SMesh = SMesh(8), val plants: FloatArray = FloatArray(0), val soil: SLay? = null, val fields: SFields? = null, val signals: List<FloatArray> = emptyList(), val zebras: List<FloatArray> = emptyList(), val beacons: List<FloatArray> = emptyList(), val glow: ByteArray? = null, /** 1 where there is water one can fall into. */ val sea0: SLay? = null, /** The roads that go over other roads. */ val decks: SFlyovers = SFlyovers.NONE) {
     fun wet(x: Float, y: Float) = sea0?.at(x, y) == 1
     fun free(x: Float, y: Float) = buildings.none { it.has(x, y) }
 }
@@ -259,7 +259,7 @@ internal object StreetWorld {
         val laid = ground.n   // the land; the streets come over it, and between the two the slabs round the houses
         // ---- roads
         val roads = ArrayList<SRoad>()
-        fun road(t: Thing): SRoad? { val h = t.s("highway"); if (h.isEmpty() || t.s("tunnel") == "yes" && SDecks.length(t.p) > 250f || h == "proposed" || h == "construction" || h == "steps" || h == "corridor") return null
+        fun road(t: Thing): SRoad? { val h = t.s("highway"); if (h.isEmpty() || t.s("tunnel") == "yes" && SFlyovers.length(t.p) > 250f || h == "proposed" || h == "construction" || h == "steps" || h == "corridor") return null
             val w = t.s("width").toFloatOrNull()?.coerceIn(2f, 16f) ?: when (h) { "motorway", "trunk" -> 10.5f; "primary" -> 10f; "secondary" -> 8.6f; "tertiary" -> 7.6f; "residential", "unclassified", "living_street" -> 6.2f; "motorway_link", "trunk_link", "primary_link", "secondary_link", "tertiary_link" -> 5.5f; "service" -> 4.4f; "pedestrian" -> StreetPlace.broad(t.s("name")); "pier" -> 3.2f; else -> 2.2f }
             val sf = t.s("surface"); val stone = sf == "paving_stones" || sf == "sett" || sf == "cobblestone" || h == "living_street" || (sf.isEmpty() && h == "residential" && rough.not() && mix(t.s("name").hashCode(), 7) % 3 == 0)
             val drive = h in setOf("motorway", "trunk", "primary", "secondary", "tertiary", "residential", "unclassified", "living_street") || h.endsWith("_link")
@@ -280,7 +280,7 @@ internal object StreetWorld {
         run { val a = ashore(roads); roads.clear(); roads += a }
         val all = roads + ashore(farRoads)
         fun tagged(k: String) = things.filter { !it.node && it.s(k).let { v -> v.isNotEmpty() && v != "no" } && it.has("highway") }.mapTo(HashSet()) { it.n }
-        val decks = SDecks.make(roads, tagged("bridge"), tagged("tunnel"))
+        val decks = SFlyovers.make(roads, tagged("bridge"), tagged("tunnel"))
         if (!rough) wide.filter { it.s("highway") == "pier" && close(it.p[0], it.p[1], 300f) }.mapNotNullTo(roads) { road(it) }
         // ---- streams and canals: the map cuts them into pieces, here each runs whole to the sea; a road over one is a bridge
         val flow = (if (wide.any { it.has("waterway") }) wide else things).filter { !it.node && it.has("waterway") && it.s("waterway") in setOf("river", "stream", "canal", "drain", "ditch") }
