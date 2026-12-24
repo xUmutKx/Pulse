@@ -422,6 +422,21 @@ object IstRail {
             PropertyFactory.textOffset(arrayOf(0f, 1.25f)), PropertyFactory.textAnchor(Property.TEXT_ANCHOR_TOP), PropertyFactory.textOptional(true)).apply { minZoom = 13f })
     }
 
+    /** One line drawn wide and bright over the others (none with null). */
+    fun light(s: Style?, line: RLine?) {
+        s ?: return
+        val path = line?.dirs?.maxByOrNull { it.path.size }?.path.orEmpty()
+        val data = if (line == null || path.size < 2) EMPTY else JSONObject().put("type", "Feature").put("properties", JSONObject().put("c", line.color))
+            .put("geometry", JSONObject().put("type", "LineString").put("coordinates", JSONArray().apply { path.forEach { put(JSONArray().put(it[0]).put(it[1])) } })).toString()
+        val src = s.getSource("pulse-rail-pick") as? GeoJsonSource
+        if (src != null) { src.setGeoJson(data); return }
+        s.addSource(GeoJsonSource("pulse-rail-pick", data))
+        s.addLayer(LineLayer("pulse-rail-pick-edge", "pulse-rail-pick").withProperties(PropertyFactory.lineColor("#FFFFFF"), PropertyFactory.lineWidth(11f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+        s.addLayer(LineLayer("pulse-rail-pick-line", "pulse-rail-pick").withProperties(PropertyFactory.lineColor(Expression.toColor(Expression.get("c"))), PropertyFactory.lineWidth(7f),
+            PropertyFactory.lineCap(Property.LINE_CAP_ROUND), PropertyFactory.lineJoin(Property.LINE_JOIN_ROUND)))
+    }
+
     /** Puts the network on the map (or takes it off). */
     fun show(s: Style?, on: Boolean) {
         s ?: return

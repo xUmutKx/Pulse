@@ -202,6 +202,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var searchFocused by remember { mutableStateOf(false) }
     val results = remember { mutableStateListOf<Place>() }
     var place by remember { mutableStateOf<Place?>(null) }
+    var railLine by remember { mutableStateOf<IstRail.RLine?>(null) }
     var startPlace by remember { mutableStateOf<Place?>(null) }   // where the route starts; null: the person's own location
     val stops = remember { mutableStateListOf<Place>() }            // stops on the way, in order
     var picking by remember { mutableStateOf<String?>(null) }       // "start" / "stop": the next place opened (search or map) fills it
@@ -426,7 +427,10 @@ private fun MapsHubBody(back: () -> Unit) {
                     val hitPlace = if (st != null) Place(st.name, st.lines.take(3).joinToString(" · ") { IstRail.lineText(it.kind, it.ref) } +
                         (if (st.lines.size > 3) " +${st.lines.size - 3}" else ""), st.lat, st.lon)
                         else if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 16 * dens) else null
-                    if (hitPlace != null) { place = hitPlace; route = null; follow = false; true } else false
+                    val line = if (hitPlace == null && rail && m.cameraPosition.zoom >= 9) runCatching { IstRail.lineAt(m, tap.x, tap.y, 14 * dens) }.getOrNull() else null
+                    railLine = line
+                    if (line != null) { place = null; route = null; follow = false; true }
+                    else if (hitPlace != null) { place = hitPlace; route = null; follow = false; true } else false
                 }
             }
             m.addOnMapLongClickListener { p ->
@@ -495,7 +499,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 PropertyFactory.circleStrokeColor("#0B3D91"), PropertyFactory.circleStrokeWidth(3f)))
             s.addLayer(org.maplibre.android.style.layers.SymbolLayer("pulse-stops-label", "pulse-stops").withProperties(
                 PropertyFactory.textField(Expression.get("t")), PropertyFactory.textFont(arrayOf("Noto Sans Bold")), PropertyFactory.textSize(13f), PropertyFactory.textColor("#FFFFFF"),
-                PropertyFactory.textHaloColor("#0B3D91"), PropertyFactory.textHaloWidth(2.5f), PropertyFactory.textOffset(arrayOf(0f, -1.6f)), PropertyFactory.textAllowOverlap(true)))
+                PropertyFactory.textHaloColor("#0B3D91"), PropertyFactory.textHaloWidth(2.5f), PropertyFactory.textOffset(arrayOf(0f, -1.6f)), PropertyFactory.textAllowOverlap(false)))
             TransitMap.install(s)
             Pharmacy.install(s, dens, night || black || sourceId == "dark")
             NavExtras.install(s, dens)
@@ -1343,12 +1347,11 @@ private fun MapsHubBody(back: () -> Unit) {
                     }, contentAlignment = Alignment.Center) {
                         Box(Modifier.size(width = 36.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(ink.copy(alpha = .35f)))
                     }
+                    // the name has the whole width: beside the buttons only its first letters were left to read
+                    Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            PlaceRating(p, ink)
-                            if (p.detail.isNotBlank()) Text(p.detail, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+                        Column(Modifier.weight(1f)) { PlaceRating(p, ink) }
                         // share the place: its name and a link any phone opens
                         Box(Modifier.size(36.dp).clickable {
                             val link = "https://www.google.com/maps/search/?api=1&query=" + "%.6f,%.6f".format(Locale.US, p.lat, p.lon)
@@ -1381,7 +1384,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                     // how to go opens in the sheet itself when Route is pressed, over the buttons (RouteWaysRow)
-                    var ask by remember(p) { mutableStateOf(startPlace != null || stops.isNotEmpty()) }
+                    var ask by remember(p) { mutableStateOf(false) }
                     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (r != null) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                         // the way it goes; a tap shows the others
@@ -1730,6 +1733,16 @@ private fun MapsHubBody(back: () -> Unit) {
         }
         }
 
+        LaunchedEffect(railLine, style) { runCatching { IstRail.light(style, railLine) } }
+        railLine?.let { l ->
+            if (place == null && route == null) RailLineCard(l, glass, ink, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
+                station = { s -> railLine = null; place = Place(s.name, IstRail.lineText(l.kind, l.ref), s.lat, s.lon); map?.animateCamera(CameraUpdateFactory.newLatLngZoom(LatLng(s.lat, s.lon), 14.5)) },
+                whole = {
+                    val pts = l.dirs.maxByOrNull { it.path.size }?.path.orEmpty()
+                    if (pts.size > 1) map?.animateCamera(CameraUpdateFactory.newLatLngBounds(org.maplibre.android.geometry.LatLngBounds.Builder().apply { pts.forEach { include(LatLng(it[1], it[0])) } }.build(), 90))
+                },
+                close = { railLine = null })
+        }
         // saving an area offline: choose it, then download with pause and cancel
         if (areaPick || saving != null) {
             val src = MapSources.byId(ctx, sourceId)
