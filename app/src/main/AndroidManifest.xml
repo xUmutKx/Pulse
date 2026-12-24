@@ -131,6 +131,7 @@
     </queries>
     <application
         android:name=".PulseApp"
+        android:largeHeap="true"
         android:hardwareAccelerated="true"
         android:requestLegacyExternalStorage="true"
         android:allowBackup="false"

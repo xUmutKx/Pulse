@@ -455,7 +455,7 @@ private fun MapsHubBody(back: () -> Unit) {
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night || black)
-            Map3d.load(ctx); MapRoofs.install(s); MapCustom3d.install(s)
+            Map3d.load(ctx); MapRoofs.install(s); MapCustom3d.install(s); MapMarks.install(s)
             MapLife.install(s); Boats.install(s)
             MapLayers.install(s, ctx, night || black || sourceId == "dark")
             MapLayers.city(s, cityLayer, night || black || sourceId == "dark")
@@ -527,7 +527,9 @@ private fun MapsHubBody(back: () -> Unit) {
         delay(350)
         if (moving[0]) return@LaunchedEffect
         val cam = m.cameraPosition
-        if (!threeD) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
+        if (!threeD) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapMarks.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
+        // the famous buildings show from farther out than the rest of the city, and need no map data of their own
+        if (cam.zoom >= MapMarks.FROM) cam.target?.let { at -> runCatching { MapMarks.update(s, at, night || black) }; kotlin.coroutines.coroutineContext.ensureActive() }
         // zoomed out the city only goes out of sight: back in, the very same one stands there at once
         if (cam.zoom < MapCustom3d.FROM) { MapLife.clear(s); return@LaunchedEffect }
         val bounds = m.projection.visibleRegion.latLngBounds
