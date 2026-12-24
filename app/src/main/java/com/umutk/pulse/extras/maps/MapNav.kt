@@ -97,6 +97,8 @@ object MapNav {
             ?: (if (profile == "transit") google(fromLat, fromLon, toLat, toLon, at) else null)
             ?: (if (profile == "transit") istanbul(fromLat, fromLon, toLat, toLon, at) else null)
             ?: (if (profile == "transit") tekirdag(fromLat, fromLon, toLat, toLon, at) else null)
+            // abroad: the agencies' own timetables, with changes between metro, bus and train
+            ?: (if (profile == "transit") abroad(fromLat, fromLon, toLat, toLon, at) else null)
             ?: (if (profile == "transit") intercity(fromLat, fromLon, toLat, toLon, heading) else null)
             ?: (if (profile == "transit") transit(fromLat, fromLon, toLat, toLon, heading) else null)
             ?: valhalla(fromLat, fromLon, toLat, toLon, profile, heading)
@@ -354,6 +356,15 @@ object MapNav {
      * (a station up to 6 km away), and the intercity bus from the bus station (otogar) nearest the start to the one nearest the end.
      * All of them become the transit choices, quickest first.
      */
+    private suspend fun abroad(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, at: java.util.Calendar?): Route? = withContext(Dispatchers.IO) {
+        fun turkey(a: Double, o: Double) = a in 35.8..42.2 && o in 25.6..44.9
+        if ((turkey(fromLat, fromLon) && turkey(toLat, toLon)) || dist(fromLat, fromLon, toLat, toLon) < 700) return@withContext null
+        val rs = runCatching { Transitous.plan(fromLat, fromLon, toLat, toLon, at) }.getOrDefault(emptyList())
+        if (rs.isEmpty()) return@withContext null
+        transitChoices = rs
+        rs.first()
+    }
+
     private suspend fun intercity(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double, heading: Float?): Route? = withContext(Dispatchers.IO) {
         if (dist(fromLat, fromLon, toLat, toLon) < 35_000) return@withContext null
         val out = ArrayList<Route>()
