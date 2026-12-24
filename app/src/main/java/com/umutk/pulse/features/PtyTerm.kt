@@ -46,10 +46,12 @@ internal object PtyTerm {
     fun cmdPath(c: Context): String? = java.io.File(c.applicationInfo.nativeLibraryDir, "libpulse_cmd.so").takeIf { it.isFile }?.path
 
 
-    enum class Kind { SH, ROOT, SHIZUKU, TERMUX, LINUX }
+    enum class Kind { SH, ROOT, SHIZUKU, TERMUX, LINUX, KALI }
+    /** A terminal of Kali itself to open next, running this ("" for just its shell). */
+    var pendingKali by mutableStateOf<String?>(null)
 
     class Tab(val kind: Kind, val look: String, val session: TerminalSession) {
-        var title by mutableStateOf(when (kind) { Kind.SH -> "sh"; Kind.ROOT -> "root"; Kind.SHIZUKU -> "shizuku"; Kind.TERMUX -> "termux"; Kind.LINUX -> "bash" })
+        var title by mutableStateOf(when (kind) { Kind.SH -> "sh"; Kind.ROOT -> "root"; Kind.SHIZUKU -> "shizuku"; Kind.TERMUX -> "termux"; Kind.LINUX -> "bash"; Kind.KALI -> "kali" })
     }
 
     val tabs = mutableStateListOf<Tab>()
@@ -171,10 +173,11 @@ internal object PtyTerm {
                         else arrayOf("sh", "-c", "exec \"\$PULSE_CMD\" \"\$PULSE_LOOK\" shizuku")
                     Kind.TERMUX -> TermuxBridge.shellLine()?.let { arrayOf("sh", "-c", "exec $it") }
                     Kind.LINUX -> if (LinuxEnv.ready(app) && LinuxEnv.supported(app)) arrayOf("sh", "-c", LinuxEnv.line(app, look, cmd, wd = work)) else null
+                    Kind.KALI -> if (KaliRoot.ready(app) && LinuxEnv.supported(app)) arrayOf("sh", "-c", KaliRoot.line(app, cmd, work = work)) else null
                 }
                 main.post {
                     try {
-                        if (args == null) { onFail(); android.widget.Toast.makeText(app, if (kind == Kind.LINUX) tr("The Linux environment isn't set up yet", "Linux ortamı henüz kurulmadı") else TermuxBridge.why(app), android.widget.Toast.LENGTH_LONG).show(); return@post }
+                        if (args == null) { onFail(); android.widget.Toast.makeText(app, if (kind == Kind.LINUX || kind == Kind.KALI) tr("The Linux environment isn't set up yet", "Linux ortamı henüz kurulmadı") else TermuxBridge.why(app), android.widget.Toast.LENGTH_LONG).show(); return@post }
                         val s = TerminalSession("/system/bin/sh", work?.takeIf { java.io.File(it).isDirectory } ?: home, args, env.map { "${it.key}=${it.value}" }.toTypedArray(), if (Runtime.getRuntime().maxMemory() < 200L * 1024 * 1024) 1500 else 5000, client)
                         val t = Tab(kind, look, s)
                         tabs.add(t)
@@ -273,6 +276,8 @@ fun PtyTerminalPage(windows: Boolean = false) {
         PtyTerm.open(ctx, k, look, cwd, cmd, onFail = { opening = false; fails++ }) { t -> opening = false; current = tabs.indexOf(t).coerceAtLeast(0) }
     }
     var linuxSetup by remember { mutableStateOf(false) }
+    var kaliSetup by remember { mutableStateOf(false) }
+    var kaliGone by remember { mutableStateOf(false) }
     // the kept commands: the chosen one is typed at the prompt, without Enter
     var commands by remember { mutableStateOf(false) }
     if (commands) TermCommandsDialog(onPick = { c -> tabs.getOrNull(current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))?.let { t -> t.session.write(c.lineFor(t.kind == PtyTerm.Kind.ROOT)) } }, onDismiss = { commands = false })
@@ -293,8 +298,12 @@ fun PtyTerminalPage(windows: Boolean = false) {
         val p = PtyTerm.pending ?: return@LaunchedEffect
         if (LinuxEnv.ready(ctx)) { PtyTerm.pending = null; openTab(PtyTerm.Kind.LINUX, cmd = p) } else linuxSetup = true
     }
+    LaunchedEffect(PtyTerm.pendingKali) {
+        val p = PtyTerm.pendingKali ?: return@LaunchedEffect
+        if (KaliRoot.ready(ctx)) { PtyTerm.pendingKali = null; openTab(PtyTerm.Kind.KALI, cmd = p.ifEmpty { null }) } else kaliSetup = true
+    }
     // an empty window (at the start, or the last tab closed with exit): a new tab opens, as a terminal window does
-    LaunchedEffect(tabs.size, opening, PtyTerm.pending, linuxSetup, rootAsked) { if (rootAsked && tabs.isEmpty() && !opening && PtyTerm.pending == null && !linuxSetup && fails < 3) openTab(if (fails > 0) PtyTerm.Kind.SH else plainKind()) }
+    LaunchedEffect(tabs.size, opening, PtyTerm.pending, PtyTerm.pendingKali, linuxSetup, kaliSetup, rootAsked) { if (rootAsked && tabs.isEmpty() && !opening && PtyTerm.pending == null && PtyTerm.pendingKali == null && !linuxSetup && !kaliSetup && fails < 3) openTab(if (fails > 0) PtyTerm.Kind.SH else plainKind()) }
     val cur = tabs.getOrNull(current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))
     val other = if (split) tabs.getOrNull(second)?.takeIf { it !== cur } else null
 
@@ -357,6 +366,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
                             "file" -> {
                                 item(tr("New Tab", "Yeni Sekme")) { openTab(plainKind()) }
                                 item(tr("New Linux Tab (bash, pkg)", "Yeni Linux Sekmesi (bash, pkg)")) { if (LinuxEnv.ready(ctx)) openTab(PtyTerm.Kind.LINUX) else linuxSetup = true }
+                                item(tr("New Kali Linux Tab (zsh, apt)", "Yeni Kali Linux Sekmesi (zsh, apt)")) { PtyTerm.pendingKali = "" }
                                 item(tr("New Android Shell Tab", "Yeni Android Kabuğu Sekmesi")) { startRoot = false; tp.edit().putBoolean("startRoot", false).apply(); openTab(PtyTerm.Kind.SH) }
                                 item(tr("New Root Tab", "Yeni Root Sekmesi")) { startRoot = true; tp.edit().putBoolean("startRoot", true).apply(); openRoot() }
                                 item(tr("New Shizuku Tab", "Yeni Shizuku Sekmesi")) { openShizuku() }
@@ -370,6 +380,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
                                 item(if (split) tr("Close Split", "Bölmeyi Kapat") else tr("Split Terminal", "Uçbirimi Böl")) { doSplit() }
                                 item(tr("Send Ctrl+C", "Ctrl+C Gönder"), cur != null) { cur?.session?.write("\u0003") }
                                 item(tr("Commands…", "Komutlar…"), cur != null) { commands = true }
+                                if (KaliRoot.ready(ctx)) item(tr("Remove Kali Linux…", "Kali Linux'u Kaldır…")) { kaliGone = true }
                             }
                             "view" -> {
                                 item(tr("Zoom In", "Yakınlaştır")) { setSize(sizeSp + 1) }
@@ -413,6 +424,15 @@ fun PtyTerminalPage(windows: Boolean = false) {
             val p = PtyTerm.pending; PtyTerm.pending = null
             if (ok) openTab(PtyTerm.Kind.LINUX, cmd = p)
         })
+        if (kaliGone) androidx.compose.material3.AlertDialog(onDismissRequest = { kaliGone = false },
+            title = { Text(tr("Remove Kali Linux?", "Kali Linux kaldırılsın mı?")) }, text = { Text(tr("Everything inside it goes too, its home folder included.", "Ev klasörüyle birlikte içindeki her şey silinir.")) },
+            dismissButton = { androidx.compose.material3.TextButton({ kaliGone = false }) { Text(tr("Cancel", "Vazgeç")) } },
+            confirmButton = { androidx.compose.material3.TextButton({ kaliGone = false; tabs.filter { it.kind == PtyTerm.Kind.KALI }.forEach { closeTab(it) }; Thread { KaliRoot.remove(ctx.applicationContext) }.start() }) { Text(tr("Remove", "Kaldır")) } })
+        if (kaliSetup) LinuxSetupDialog(kali = true) { ok ->
+            kaliSetup = false
+            val p = PtyTerm.pendingKali; PtyTerm.pendingKali = null
+            if (ok) openTab(PtyTerm.Kind.KALI, cmd = p?.ifEmpty { null })
+        }
         if (prefs) androidx.compose.material3.AlertDialog(onDismissRequest = { prefs = false }, confirmButton = { androidx.compose.material3.TextButton({ prefs = false }) { Text(tr("Close", "Kapat")) } },
             title = { Text(tr("Terminal Preferences", "Uçbirim Tercihleri")) },
             text = {

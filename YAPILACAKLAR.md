@@ -2646,3 +2646,13 @@ Hepsi kodda hazır; hiçbiri cihazda denenmedi. Bir derleme (`derle`) sonrası h
 - Music: Karaoke (Sing) bar under the lyrics in every player look (Material, Poweramp, BitChord, Spotify, Winamp, Lyrics), not only the hub lyrics page (derlenmedi)
 - Music: Poweramp/Material lyrics: karaoke (Sing) button beside Share; the slider and key show under the lyrics only while it is on (derlenmedi)
 - [derlenmedi] Root yöneticisi (Araç kutusu): root/Shizuku durumu ve Duck Detector taraması + sonuç ekranı (yalnız tespit). SDK depoda yok; build.yml 'duck' işi sabit commit'ten AAR üretir, yalnız full APK'ya girer, kurulamazsa Pulse onsuz derlenir. Telefonda derlemede girmez.
+
+## 2026-12-24 Sokak görünümü, Kali, Office (derlenmedi)
+- 🟢 Kali: menünün tamamı Kali'nin kendi kali-menu paketinden (17 grup, alt menüler, 544 araç, kendi simgeleri); Xfce, Plasma ve Kali Araçları aynı listeyi kullanır, aramada da çıkar
+- 🟢 Kali: gerçek Kali Linux (kali.download, ~130 MB, SHA-256 denetimli) PRoot ile terminalde: zsh, apt, kali-tweaks; menüdeki araçlar ilk açılışta Kali deposundan kurulur, pencereli olanlar X ekranında açılır
+- 🟢 Kali: Xfce'nin kendi klavye kısayolları (Super+T/E/F/W/L/R, Ctrl+Alt+1..8, Ctrl+Alt+Home/End, Alt+Insert/Delete …)
+- 🟢 Kali Plasma: kendi tema dosyalarına göre renkler, pencere, Kickoff, genel bakış, KRunner, kilit ve çıkış
+- 🟢 Sokak: Ucuz Bul'un gerçek ürünleri fiyatlarıyla raflarda, gerçek menüler panolarda; taranmış mobilya ve yiyecek (Poly Haven, CC0); AVM dükkânları dışarıda görünmez
+- 🟢 Sokak: bütün gövdeli insanlar, tüylü kediler ve köpekler (kapı önlerinde oturan kediler), yeni apartmanlar, her zaman kendi renginde akşam (kapatılabilir)
+- 🟢 Office: sekmeler ve menüler Türkçe
+- 🟡 Telefonda denenmedi: Kali kurulumu ve X ekranı, market resimleri, sokak hızı

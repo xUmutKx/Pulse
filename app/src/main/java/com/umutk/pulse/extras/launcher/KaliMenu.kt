@@ -180,26 +180,32 @@ internal fun KaliMenuTools(d: Distro) {
     var group by remember { mutableIntStateOf(0) }
     val mono = TermMono
     val blue = Color(0xFF5FB3FF)
+    val tops = remember { KaliBook.tops(ctx) }
+    val g = tops.getOrNull(group) ?: return
     Row(Modifier.fillMaxWidth().fillMaxHeight().background(Color(0xFF0E1117))) {
         LazyColumn(Modifier.width(190.dp).fillMaxHeight().background(Color(0xFF10141B))) {
-            items(KALI_MENU.size) { i ->
-                val g = KALI_MENU[i]; val on = i == group
+            items(tops.size) { i ->
+                val on = i == group
                 Row(Modifier.fillMaxWidth().background(if (on) d.accent.copy(alpha = .35f) else Color.Transparent).clickable { group = i }.padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    KaliPicture("menu/${g.pic}.png", 20.dp) { FlatRemixIcon("kali", 20.dp) }
+                    KaliPicture("menu/${tops[i].id}.png", 20.dp) { FlatRemixIcon("kali", 20.dp) }
                     Spacer(Modifier.width(8.dp))
-                    Text("${g.num} - ${tr(g.en, g.trName)}", color = if (on) Color.White else d.sub, fontSize = 12.sp, maxLines = 2)
+                    Text(tops[i].label, color = if (on) Color.White else d.sub, fontSize = 12.sp, maxLines = 2)
                 }
             }
         }
+        // the group's own tools, then those of each menu inside it under its name
         LazyColumn(Modifier.weight(1f).fillMaxHeight().padding(4.dp)) {
-            items(KALI_MENU[group].tools) { t ->
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { openKaliTool(ctx, t) }.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(t.name, color = blue, fontFamily = mono, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(tr(t.en, t.trName), color = d.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            (listOf(g) + KaliBook.inside(ctx, g.id)).forEach { s ->
+                if (s !== g) item { Text(s.label, color = d.sub, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp, top = 12.dp, bottom = 4.dp)) }
+                items(KaliBook.of(ctx, s.id)) { t ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { KaliBook.open(ctx, t) }.padding(horizontal = 8.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        KaliEntryPicture(t, g.id, 28.dp, d)
+                        Column(Modifier.padding(start = 10.dp).weight(1f)) {
+                            Text(t.name, color = blue, fontFamily = mono, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            if (t.note.isNotEmpty()) Text(t.note, color = d.text, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
-                    if (t.root) Text("root", color = Color(0xFFFFB454), fontSize = 11.sp, fontFamily = mono)
                 }
             }
         }

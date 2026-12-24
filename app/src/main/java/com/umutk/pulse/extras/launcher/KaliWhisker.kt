@@ -99,6 +99,9 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
     var q by remember { mutableStateOf("") }
     var cat by remember { mutableStateOf("fav") }
     val groups = remember(state.apps) { groupedApps(state.apps) }
+    // a menu inside one of Kali's numbered menus
+    var shelf by remember(cat) { mutableStateOf("") }
+    val found = remember(q, kali) { if (kali) KaliBook.find(ctx, q) else emptyList() }
     val bg = if (kali) KaliArt.title else d.panel.copy(alpha = 1f); val sel = d.accent; val line = Color(0xFF2F323D)
     Box(modifier.fillMaxSize().clickable(onClick = onClose).statusBarsPadding().navigationBarsPadding().padding(top = panelH), contentAlignment = Alignment.TopStart) {
         Column(Modifier.padding(start = 2.dp).widthIn(max = 570.dp).fillMaxWidth(.97f).fillMaxHeight(.86f).background(bg).border(1.dp, line).clickable(enabled = false) {}) {
@@ -124,15 +127,21 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
                 }
                 LazyColumn(Modifier.weight(1f).fillMaxHeight()) {
                     when {
-                        q.isNotBlank() -> items(state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") && it.label.contains(q.trim(), true) }, key = { it.pkg }) { app ->
-                            Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
+                        q.isNotBlank() -> {
+                            items(state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") && it.label.contains(q.trim(), true) }, key = { it.pkg }) { app ->
+                                Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() }
+                            }
+                            items(found) { t -> Item({ KaliEntryPicture(t, "usual-applications", 28.dp, d) }, t.name) { onClose(); KaliBook.open(ctx, t) } }
                         }
                         cat == "fav" -> {
                             items(favs) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
                             items(state.dock, key = { "dock:" + it.pkg }) { app -> Item({ LaunchAppPicture(app, 28.dp, d.accent, Color.White) }, app.label) { state.open(app); onClose() } }
                         }
-                        cat.startsWith("k:") -> KALI_MENU.firstOrNull { "k:" + it.num == cat }?.let { g ->
-                            items(g.tools) { t -> Item({ WhiskerPicture("@menu/" + g.pic, 28.dp, d) }, t.name + "  ·  " + tr(t.en, t.trName)) { onClose(); openKaliTool(ctx, t) } }
+                        cat.startsWith("k:") -> {
+                            val top = cat.removePrefix("k:")
+                            if (shelf.isEmpty()) items(KaliBook.inside(ctx, top), key = { "s:" + it.id }) { g -> Item({ WhiskerPicture("@menu/$top", 28.dp, d) }, g.label + "  ›") { shelf = g.id } }
+                            else item(key = "back") { Item({ PIcon("back", d.text, 18.dp) }, KaliBook.shelves(ctx).firstOrNull { it.id == shelf && it.top == top }?.label.orEmpty()) { shelf = "" } }
+                            items(KaliBook.of(ctx, shelf.ifEmpty { top }), key = { "t:" + it.name + it.cmd }) { t -> Item({ KaliEntryPicture(t, top, 28.dp, d) }, t.name) { onClose(); KaliBook.open(ctx, t) } }
                         }
                         cat == "links" -> items(KALI_FAVS.drop(5)) { f -> Item({ WhiskerPicture(f.key, 28.dp, d) }, tr(f.en, f.trName)) { onClose(); f.go(ctx) } }
                         cat == "all" -> items(state.apps.filter { !it.pkg.startsWith("pulse:x:win:fun:") }, key = { it.pkg }) { app ->
@@ -147,7 +156,7 @@ internal fun KaliWhiskerMenu(state: LauncherState, onClose: () -> Unit, modifier
                 // the categories, on the right (position-categories-alternate)
                 LazyColumn(Modifier.width(170.dp).fillMaxHeight()) {
                     val rows = listOf(Triple("fav", "@menu/usual-applications", tr("Favorites", "Sık Kullanılanlar")), Triple("all", "@menu/usual-applications", tr("All Applications", "Tüm Uygulamalar"))) +
-                        (if (kali) listOf(Triple("tools", "kali", tr("Kali Tools", "Kali Araçları"))) + KALI_MENU.map { Triple("k:" + it.num, "@menu/" + it.pic, it.num + " - " + tr(it.en, it.trName)) } else emptyList()) +
+                        (if (kali) listOf(Triple("tools", "kali", tr("Kali Tools", "Kali Araçları"))) + KaliBook.tops(ctx).map { Triple("k:" + it.id, "@menu/" + it.id, it.label) } else emptyList()) +
                         groups.map { Triple(it.first.name, FlatRemix.groupKey(it.first), tr(it.first.en, it.first.tr)) } +
                         (if (kali) listOf(Triple("links", "@menu/kali-offsec-links", "Kali & OffSec Links")) else emptyList())
                     items(rows) { (k, pic, label) ->

@@ -107,7 +107,7 @@ object LinuxX {
     }
 
     /** Runs [cmd] on the X server's screen. */
-    fun launch(c: Context, cmd: String) { LinuxEnv.spawn(c, "linux", "$cmd", mapOf("DISPLAY" to ":1")) }
+    fun launch(c: Context, cmd: String) { if (cmd.startsWith(KaliRoot.MARK)) { KaliRoot.spawn(c, cmd.removePrefix(KaliRoot.MARK), mapOf("DISPLAY" to ":1")); return }; LinuxEnv.spawn(c, "linux", "$cmd", mapOf("DISPLAY" to ":1")) }
 
     fun stop() { proc?.destroy(); proc = null }
 

@@ -1,0 +1,610 @@
+#	0	reconnaissance	01	Reconnaissance	Keşif
+#	1	host-information		Host Information	Makine Bilgisi
+#	1	identity-information		Identity Information	Kimlik Bilgisi
+#	1	network-information		Network Information	Ağ Bilgisi
+#	1	network-information-dns		Network Information: DNS	Ağ Bilgisi: DNS
+#	1	web-scanning		Web Scanning	Web Tarama
+#	1	vulnerability-scanning		Vulnerability Scanning	Zafiyet Tarama
+#	1	web-vulnerability-scanning		Web Vulnerability Scanning	Web Zafiyet Tarama
+#	1	bluetooth		Bluetooth	Bluetooth
+#	1	wifi		WiFi	WiFi
+#	1	radio-frequency		Radio Frequency	Radyo Frekansı
+#	0	resource-development	02	Resource Development	Kaynak Geliştirme
+#	0	initial-access	03	Initial Access	İlk Erişim
+#	0	execution	04	Execution	Yürütme
+#	0	persistence	05	Persistence	Kalıcılık
+#	0	privilege-escalation	06	Privilege Escalation	Yetki Yükseltme
+#	0	defense-evasion	07	Defense Evasion	Savunmadan Kaçınma
+#	1	pass-the-hash		Pass-the-Hash	Pass-the-Hash
+#	0	credential-access	08	Credential Access	Kimlik Bilgisi Erişimi
+#	1	os-credential-dumping		OS Credential Dumping	Sistem Parolaları
+#	1	hash-identification		Hash Identification	Özet Tanıma
+#	1	password-profiling-wordlists		Password Profiling & Wordlists	Parola Listeleri
+#	1	brute-force		Brute Force	Kaba Kuvvet
+#	1	password-cracking		Password Cracking	Parola Kırma
+#	1	unsecured-credentials		Unsecured Credentials	Korumasız Parolalar
+#	1	wifi-credential-access		WiFi	WiFi
+#	1	keylogger		Keylogger	Keylogger
+#	1	voip-credential-access		VoIP	VoIP
+#	1	nfc		NFC	NFC
+#	1	kerberoasting		Kerberoasting	Kerberoasting
+#	0	discovery	09	Discovery	Ağ İçi Keşif
+#	1	network-service-discovery		Network Service Discovery	Ağ Hizmetleri
+#	1	ssl-tls		SSL / TLS	SSL / TLS
+#	1	snmp		SNMP	SNMP
+#	1	network-sniffing		Network Sniffing	Ağ Dinleme
+#	1	remote-system-discovery		Remote System Discovery	Uzak Sistemler
+#	1	account-discovery		Account Discovery	Hesaplar
+#	1	network-share-discovery		Network Share Discovery	Ağ Paylaşımları
+#	1	process-discovery		Process Discovery	Süreçler
+#	1	system-network-configuration-discovery		System Network Configuration Discovery	Ağ Yapılandırması
+#	1	network-security-appliances		Network Security Appliances	Ağ Güvenlik Cihazları
+#	1	databases		Databases	Veritabanları
+#	1	smtp		SMTP	SMTP
+#	1	cisco-tools		Cisco Tools	Cisco Araçları
+#	1	active-directory		Active Directory	Active Directory
+#	1	voip		VoIP	VoIP
+#	0	lateral-movement	10	Lateral Movement	Yanal Hareket
+#	1	pass-the-hash		Pass-the-Hash	Pass-the-Hash
+#	0	collection	11	Collection	Toplama
+#	0	command-and-control	12	Command and Control	Komuta ve Kontrol
+#	1	application-layer-protocol		Application Layer Protocol	Uygulama Katmanı
+#	1	non-application-layer-protocol		Non-Application Layer Protocol	Alt Katmanlar
+#	1	protocol-tunneling		Protocol Tunneling	Protokol Tünelleme
+#	0	exfiltration	13	Exfiltration	Veri Sızdırma
+#	0	impact	14	Impact	Etki
+#	0	forensics	15	Forensics	Adli Bilişim
+#	1	digital-forensics		Digital Forensics	Dijital Adli Bilişim
+#	1	forensic-carving-tools		Forensic Carving Tools	Dosya Kurtarma
+#	1	forensic-imaging-tools		Forensic Imaging Tools	Disk Görüntüsü
+#	1	pdf-forensics-tools		PDF Forensics Tools	PDF İnceleme
+#	1	sleuth-kit-suite		Sleuth Kit Suite	Sleuth Kit
+#	0	services-and-other-tools	16	Services and Other Tools	Hizmetler ve Diğer Araçlar
+#	1	reporting-tools		Reporting Tools	Raporlama
+#	1	laboratories		Laboratories	Laboratuvarlar
+#	1	system-services		System Services	Sistem Hizmetleri
+#	1	kali-offsec-links		Kali & OffSec Links	Kali ve OffSec Bağlantıları
+0trace.sh	traceroute tool that can run within an existing TCP connection	0trace	t	4	system-network-configuration-discovery	0trace.sh
+above	Network security sniffer for finding vulnerabilities in the network	above	t	6	network-sniffing	above -h
+adaptixclient	extensible post-exploitation and adversarial emulation framework	adaptixc2	g	7	command-and-control	adaptixclient
+adaptixserver	extensible post-exploitation and adversarial emulation framework	adaptixc2	t	8	command-and-control	adaptixserver -h
+affcat	Output contents of an image file to stdout.	afflib-tools	t	9	forensic-imaging-tools	affcat
+afl-fuzz	instrumentation-driven fuzzer for binary formats	afl++	t	10	resource-development	afl-fuzz -h
+aircrack-ng	A 802.11 WEP / WPA-PSK key cracker	aircrack-ng	t	11	wifi-credential-access	aircrack-ng --help
+airgeddon	multi-use bash script for Linux systems to audit wireless networks	airgeddon	t	12	wifi-credential-access	sudo airgeddon
+amass	In-depth DNS Enumeration and Network Mapping	amass	t	13	network-information,network-service-discovery,discovery	amass -h
+apache-users	Enumerate usernames on systems with Apache UserDir module	apache-users	t	14	account-discovery	apache-users
+apktool	Tool for reverse engineering Android apk files	apktool	t	15	resource-development	apktool
+arjun	HTTP parameter discovery suite	arjun	t	16	web-scanning	arjun -h
+armitage	Cyber attack management for Metasploit	armitage	g	17	execution,command-and-control	/usr/share/kali-menu/helper-scripts/armitage.sh
+arp-scan	Send ARP requests to target hosts and display responses	arp-scan	t	18	remote-system-discovery	arp-scan -h
+arping	Sends arp and/or ip pings to a given host	arping	t	19	remote-system-discovery,discovery	arping --help
+arping	Sends arp and/or ip pings to a given host	iputils-arping	t	19	remote-system-discovery	arping
+arpspoof	Intercept packets on a switched LAN	dsniff	t	20	network-sniffing	sudo arpspoof
+arpwatch	Keep track of ethernet/ip address pairings	arpwatch	t	5	remote-system-discovery	arpwatch -h
+arsenal-ng	Go-based command library equipped with 200+ cybersecurity cheat-sheets	arsenal-ng	t	21	services-and-other-tools	arsenal-ng
+asleap	A tool for exploiting Cisco LEAP networks	asleap	t	22	wifi-credential-access	asleap -h
+ass	Autonomous system scanner	irpas	t	5	system-network-configuration-discovery	ass
+assetfinder	Find domains and subdomains related to a given domain	assetfinder	t	5	web-scanning	assetfinder -h
+atk6-thcping6	The Hacker Choice's IPv6 Attack Toolkit	thc-ipv6	t	23	remote-system-discovery	atk6-thcping6 -h
+autopsy	Autopsy Forensic Browser	autopsy	t	24	sleuth-kit-suite,forensics	sudo autopsy
+autorecon	Multi-threaded network reconnaissance tool	autorecon	t	25	network-information,network-service-discovery	autorecon --help
+azurehound	BloodHound data collector for Microsoft Azure (program)	azurehound	t	5	active-directory	azurehound
+backdoor-factory	Patch 32/64 bits ELF & win32/64 binaries with shellcode	backdoor-factory	t	26	persistence	backdoor-factory -h
+bed	A network protocol fuzzer	bed	t	27	resource-development	bed
+beef-xss-start	Browser Exploitation Framework (BeEF)	beef-xss	t	28	execution,system-services	beef-xss-start
+beef-xss-stop	Browser Exploitation Framework (BeEF)	beef-xss	t	29	system-services	beef-xss-stop
+bettercap	Complete, modular, portable and easily extensible MITM framework	bettercap	t	30	bluetooth,wifi,reconnaissance	bettercap -h
+binwalk	Tool for searching binary images for embedded files and executable code	binwalk	t	31	forensics	binwalk -h
+binwalk3	tool library for analyzing binary blobs and executable code	binwalk3	t	32	forensics	binwalk3 -h
+blkcalc	Converts between unallocated disk unit numbers and regular disk unit numbers.	sleuthkit	t	33	sleuth-kit-suite	blkcalc
+blkcat	Display the contents of file system data unit in a disk image.	sleuthkit	t	34	sleuth-kit-suite	blkcat
+blkls	List or output file system data units.	sleuthkit	t	35	sleuth-kit-suite	blkls
+blkstat	Display details of a file system data unit (i.e. block or sector)	sleuthkit	t	36	sleuth-kit-suite	blkstat
+bloodhound-ce-python	Python based ingestor for BloodHound CE	bloodhound-ce-python	t	37	active-directory	bloodhound-ce-python -h
+bloodhound-python	ingestor for BloodHound, based on Impacket (Python 3)	bloodhound.py	t	38	active-directory	bloodhound-python -h
+bloodhound-start	Six Degrees of Domain Admin, BloodHound CE	bloodhound	t	39	active-directory,discovery,system-services	bloodhound-start
+bloodhound-stop	Six Degrees of Domain Admin, BloodHound CE	bloodhound	t	40	system-services	bloodhound-stop
+bloodyad	Active Directory privilege escalation framework	bloodyad	t	41	privilege-escalation	bloodyad -h
+bluelog	Bluetooth Scanner and Logger	bluelog	t	5	bluetooth	bluelog -h
+blueranger	Simple Bash script to locate Bluetooth devices	blueranger	t	5	bluetooth	blueranger
+bluesnarfer	Bluesnarfing utility	bluesnarfer	t	42	bluetooth	bluesnarfer
+bopscrk	Generate smart and powerful wordlists	bopscrk	t	43	password-profiling-wordlists	bopscrk -h
+braa	Mass SNMP scanner	braa	t	5	snmp	braa -h
+btscanner	Ncurses-based scanner for Bluetooth devices	btscanner	t	5	bluetooth	btscanner --help
+bulk_extractor	Scans a disk image for regular expressions and other content.	bulk-extractor	t	45	forensics	bulk_extractor -h
+bully	Implementation of the WPS brute force attack, written in C	bully	t	46	wifi-credential-access	bully -h
+burpsuite	platform for security testing of web applications	burpsuite	g	47	web-vulnerability-scanning,reconnaissance	burpsuite
+bytecode-viewer	Java 8+ Jar & Android APK Reverse Engineering Suite	bytecode-viewer	g	48	resource-development	bytecode-viewer
+cadaver	A command-line WebDAV client for Unix.	cadaver	t	49	application-layer-protocol	cadaver
+caido	security auditing toolkit (desktop)	caido	g	0	web-vulnerability-scanning,reconnaissance	caido
+caido-cli	security auditing toolkit (CLI)	caido-cli	t	50	web-vulnerability-scanning	caido-cli -h
+CAT	Concatenate files and print on the standard output	cisco-auditing-tool	t	5	vulnerability-scanning,brute-force	CAT --help
+ccrypt	Encrypt and decrypt files and streams	ccrypt	t	5	defense-evasion	ccrypt -h
+cdp	Cdp packet generator	irpas	t	5	system-network-configuration-discovery	cdp
+cewl	Custom word list generator	cewl	t	51	password-profiling-wordlists,credential-access	cewl -h
+cge.pl	Simple and fast Cisco exploitation tool	cisco-global-exploiter	t	5	cisco-tools	cge.pl
+chainsaw	Rapidly search and hunt through Windows forensic artefacts	chainsaw	t	52	digital-forensics	chainsaw -h
+cherrytree	A hierarchical note taking application	cherrytree	g	-1	reporting-tools	cherrytree
+chirpw	A tool for programming two-way radio equipment	chirp	g	-1	radio-frequency	chirpw
+chisel	fast TCP/UDP tunnel over HTTP (program)	chisel	t	54	protocol-tunneling	chisel --help
+chisel-common-binaries	Prebuilt binaries for chisel	chisel-common-binaries	t	53	protocol-tunneling	chisel-common-binaries
+chkrootkit	Scan the system for signs of rootkits	chkrootkit	t	55	forensics	chkrootkit -h
+chntpw	Utility to overwrite passwords of Windows systems	chntpw	t	56	os-credential-dumping	chntpw -h
+cisco-ocs	Mass Cisco scanner	cisco-ocs	t	5	cisco-tools	cisco-ocs
+cisco-torch	Cisco device scanner	cisco-torch	t	5	cisco-tools	cisco-torch --help
+clang	The Clang C, C++, and Objective-C compiler	clang	t	58	resource-development	clang --help
+clang++	C, C++ and Objective-C compiler (LLVM based), clang binary	clang	t	57	resource-development	clang++ --help
+cmospwd	A cmos/bios password recovery tool	cmospwd	t	5	password-cracking	cmospwd -h
+code-oss	Open Source package of vscode	code-oss	g	59	resource-development,services-and-other-tools	code-oss
+commix	Automated All-in-One OS Command Injection and Exploitation Tool	commix	t	60	initial-access	commix --wizard
+copy-router-config.pl	Copies Cisco configs via SNMP	copy-router-config	t	5	cisco-tools,collection	copy-router-config.pl
+cowpatty	Brute-force dictionary attack against WPA-PSK	cowpatty	t	61	wifi-credential-access	cowpatty -h
+crackle	Crack and decrypt BLE encryption	crackle	t	5	password-cracking	crackle
+crackmapexec	Swiss army knife for pentesting networks	crackmapexec	t	62	pass-the-hash,brute-force,network-share-discovery,pass-the-hash,lateral-movement,application-layer-protocol	crackmapexec -h
+creddump7	Python tool to extract credentials and secrets from Windows registry hives	creddump7	t	63	os-credential-dumping	creddump7
+crlfuzz	Fast tool to scan CRLF vulnerability written in Go	crlfuzz	t	5	web-vulnerability-scanning	crlfuzz -h
+crowbar	Brute forcing tool	crowbar	t	64	brute-force	crowbar --help
+crunch	Generate wordlists from a character set	crunch	t	65	password-profiling-wordlists,credential-access	crunch
+cstool	lightweight multi-architecture disassembly framework - command line tool	capstone-tool	t	66	resource-development	cstool -h
+cutter	reverse engineering platform powered by rizin	rizin-cutter	g	-1	resource-development	cutter
+cutycapt	Utility to capture WebKit's rendering of a web page	cutycapt	t	67	reporting-tools	cutycapt --help
+cymothoa	Stealth backdooring tool	cymothoa	t	5	persistence	cymothoa -h
+d2j-dex2jar	Tools to work with android .dex and java .class files	dex2jar	t	68	resource-development	d2j-dex2jar -h
+dalfox	Powerful open-source XSS scanner	dalfox	t	69	web-vulnerability-scanning	dalfox -h
+darkstat	Network statistics gatherer	darkstat	t	5	network-sniffing	darkstat --help
+davtest	Testing tool for WebDAV servers	davtest	t	70	web-vulnerability-scanning	davtest
+dbd	Netcat clone with encryption	dbd	t	71	non-application-layer-protocol	dbd -h
+dc3dd	Convert and copy a file	dc3dd	t	5	digital-forensics,forensic-imaging-tools	dc3dd --help
+dcfldd	Enhanced version of dd for forensics and security	dcfldd	t	5	digital-forensics,forensic-imaging-tools	dcfldd --help
+dd_rescue	Data recovery and protection tool	ddrescue	t	5	forensic-imaging-tools	dd_rescue -h
+defectdojo-start	security orchestration and vulnerability management platform	defectdojo	t	72	system-services	defectdojo-start
+defectdojo-stop	security orchestration and vulnerability management platform	defectdojo	t	73	system-services	defectdojo-stop
+detect-it-easy	Program for determining types of files	detect-it-easy	g	3	digital-forensics	die
+dhcpig	DHCP exhaustion script using scapy network library	dhcpig	t	5	impact	dhcpig -h
+dirb	Web Content Scanner	dirb	t	74	web-scanning,reconnaissance	dirb
+dirbuster	Web server directory brute-forcer	dirbuster	g	75	web-scanning,reconnaissance	dirbuster
+dirsearch	An advanced command-line tool designed to brute force directories and files in webservers	dirsearch	t	76	web-scanning	dirsearch -h
+dmitry	Deepmagic Information Gathering Tool	dmitry	t	77	network-information	dmitry
+dns-rebind	DNS rebinding tool	rebind	t	78	initial-access	dns-rebind
+dns2tcpc	A tunneling tool that encapsulate TCP traffic over DNS.	dns2tcp	t	79	protocol-tunneling	dns2tcpc
+dns2tcpd	A tunneling tool that encapsulate TCP traffic over DNS.	dns2tcp	t	80	protocol-tunneling	dns2tcpd
+dnscat	DNS tunnel, the client part	dnscat2-client	t	81	protocol-tunneling	dnscat -h
+dnschef	DNS proxy for penetration testers	dnschef	t	82	network-sniffing	dnschef -h
+dnsenum	- multithread script to enumerate information on a domain and to discover non-contiguous IP blocks	dnsenum	t	83	network-information-dns	dnsenum -h
+dnsmap	Scan for subdomains using bruteforcing techniques	dnsmap	t	84	network-information-dns	dnsmap
+dnsrecon	DNS Enumeration and Scanning Tool	dnsrecon	t	85	network-information-dns	dnsrecon -h
+dnstracer	Trace a chain of DNS servers to the source	dnstracer	t	86	network-information-dns	dnstracer
+dnswalk	A DNS database debugger	dnswalk	t	5	network-information-dns	dnswalk --help
+dnsx	perform multiple dns queries	dnsx	t	87	network-information-dns	dnsx -h
+donut	Generates position-independent shellcode from memory and runs them	donut	t	89	resource-development,defense-evasion	donut
+dradis-start	Collaboration tools for penetration testing	dradis	t	90	reporting-tools,system-services	dradis-start
+dradis-stop	Collaboration tools for penetration testing	dradis	t	91	system-services	dradis-stop
+driftnet	Capture images from network traffic and display them in an X window; optionally, capture audio streams and play them.	driftnet	t	-1	network-sniffing	driftnet -h
+dsniff	Password sniffer	dsniff	t	92	network-sniffing	dsniff -h
+dvwa-start	Damn Vulnerable Web Application	dvwa	t	93	laboratories,system-services	dvwa-start
+dvwa-stop	Damn Vulnerable Web Application	dvwa	t	94	system-services	dvwa-stop
+eapmd5pass	Tool for extracting and cracking EAP-MD5	eapmd5pass	t	5	wifi-credential-access	eapmd5pass -h
+edb	Graphical debugger and disassembler for executables	edb-debugger	g	-1	resource-development	edb
+email2phonenumber	OSINT tool to obtain a target's phone number by having their email address	email2phonenumber	t	5	identity-information	email2phonenumber -h
+emailharvester	Email addresses harvester	emailharvester	t	5	identity-information	emailharvester -h
+enum4linux	Enumerates info from Windows and Samba systems	enum4linux	t	96	network-share-discovery,discovery	enum4linux -h
+enum4linux-ng	Next generation version of enum4linux	enum4linux-ng	t	95	network-share-discovery	enum4linux-ng -h
+enumiax	IAX protocol username enumerator	enumiax	t	5	voip-credential-access	enumiax -h
+ettercap	Multipurpose sniffer/content filter for man in the middle attacks	ettercap-text-only	t	1	collection	ettercap -h
+ettercap-pkexec	Graphical pkexec-based launcher for ettercap	ettercap-graphical	g	-1	collection	ettercap-pkexec -G
+evil-winrm	ultimate WinRM shell for hacking/pentesting	evil-winrm	t	98	pass-the-hash,pass-the-hash,lateral-movement,application-layer-protocol	evil-winrm -h
+evil-winrm-py	Execute commands on remote Windows machines using WinRM	evil-winrm-py	t	97	pass-the-hash,pass-the-hash	evil-winrm-py -h
+evilginx2	man-in-the-middle attack framework	evilginx2	t	5	collection	evilginx2
+evilgrade	Evilgrade framework	isr-evilgrade	t	5	execution	evilgrade
+ewfacquire	Acquires data in the EWF format	ewf-tools	t	5	forensic-imaging-tools	ewfacquire -h
+exe2hex	Convert EXE to bat	exe2hexbat	t	99	defense-evasion	exe2hex -h
+Exploit Database	Archive of public exploits that is CVE compliant	kali-menu	w	-1	kali-offsec-links	https://www.exploit-db.com/
+exploitdb-papers	The Exploit Database's archive of papers & ezines	exploitdb-papers	t	100	resource-development	exploitdb-papers
+ext3grep	Ext3 file recovery tool	ext3grep	t	5	forensic-carving-tools	ext3grep --help
+ext4magic	Recover deleted files on ext3/4 filesystems	ext4magic	t	5	forensic-carving-tools	ext4magic
+extundelete	Utility to undelete files from an ext3 or ext4 partition.	extundelete	t	5	forensic-carving-tools	extundelete --help
+eyewitness	Rapid web application triage tool	eyewitness	t	101	reporting-tools	eyewitness -h
+fang	Locates non-discoverable bluetooth devices	redfang	t	5	bluetooth	fang -h
+faraday-start	Collaborative Penetration Test IDE	faraday	t	102	reporting-tools,system-services	faraday-start
+faraday-stop	Collaborative Penetration Test IDE	faraday	t	103	system-services	faraday-stop
+fcrackzip	A Free/Fast Zip Password Cracker	fcrackzip	t	5	password-cracking	fcrackzip -h
+fern-wifi-cracker	Automated Wi-Fi cracker	fern-wifi-cracker	g	104	wifi-credential-access	pkexec fern-wifi-cracker
+feroxbuster	Manual page for feroxbuster 2.13.1	feroxbuster	t	105	web-scanning	feroxbuster -h
+ferret-sidejack	Monitors data and extracts interesting data	ferret-sidejack	t	106	collection	ferret-sidejack -h
+ffind	Finds the name of the file or directory using a given inode	sleuthkit	t	107	sleuth-kit-suite	ffind
+ffuf	Fast web fuzzer written in Go	ffuf	t	108	web-scanning,reconnaissance	ffuf -h
+fierce	DNS scanner that helps locate non-contiguous IP space and hostnames against specified domains.	fierce	t	109	remote-system-discovery,discovery	fierce -h
+fiked	A fake IKE PSK+XAUTH daemon based on vpnc	fiked	t	5	collection	fiked -h
+finalrecon	fast and simple Python script for web reconnaissance	finalrecon	t	110	web-scanning	finalrecon -h
+findomain	Fastest and most complete solution for domain recognition	findomain	t	111	web-scanning	findomain -h
+firewalk	Active Reconnaissance Network Security Tool with Extreme Prejudice	firewalk	t	5	network-security-appliances	firewalk -h
+fls	List file and directory names in a disk image.	sleuthkit	t	112	sleuth-kit-suite	fls
+fluxion	Fluxion is a security auditing and social-engineering research tool	fluxion	t	113	collection	sudo fluxion
+foremost	Recover files using their headers, footers, and data structures	foremost	t	114	forensic-carving-tools,forensics	foremost -h
+fping	Send ICMP ECHO_REQUEST packets to network hosts	fping	t	116	remote-system-discovery	fping -h
+fragrouter	Network intrusion detection evasion toolkit	fragrouter	t	5	defense-evasion	fragrouter
+freeradius	Authentication, Authorization and Accounting server	freeradius	t	5	wifi-credential-access	freeradius -h
+fsstat	Display general details of a file system	sleuthkit	t	117	sleuth-kit-suite	fsstat
+ftest	Tool for testing firewalls and Intrusion Detection System (IDS)	ftester	t	5	defense-evasion	ftest
+galleta	Tool to extract information from MSIE cookie files	galleta	t	118	forensics	galleta
+gdb	GNU Debugger	gdb	t	119	resource-development	gdb
+gef	modern experience for GDB with advanced debugging capabilities	gef	t	120	resource-development	gef
+gemini-cli	open-source AI agent	gemini-cli	t	121	services-and-other-tools	gemini-cli -h
+generic_chunked	Network protocol fuzzer	spike	t	122	resource-development	generic_chunked
+generic_listen_tcp	Network protocol fuzzer	spike	t	123	resource-development	generic_listen_tcp
+generic_send_tcp	Network protocol fuzzer	spike	t	124	resource-development	generic_send_tcp
+generic_send_udp	Network protocol fuzzer	spike	t	125	resource-development	generic_send_udp
+ghidra	Software Reverse Engineering Framework	ghidra	g	126	resource-development	ghidra
+gitxray	Scan GitHub repositories and contributors to collect data	gitxray	t	127	reconnaissance	gitxray
+gnuradio-companion	GNU Radio Companion (GRC) is a graphical tool for creating GNU Radio signal flowgraphs.	gnuradio	g	-1	radio-frequency	gnuradio-companion
+gobuster	Directory/file, DNS and virtual host brute-forcing tool written in Go	gobuster	t	128	web-scanning,reconnaissance	gobuster help
+goldeneye	HTTP DoS test tool	goldeneye	t	129	impact	goldeneye -h
+gophish-start	Open-Source Phishing Toolkit	gophish	t	130	initial-access,system-services	gophish-start
+gophish-stop	Open-Source Phishing Toolkit	gophish	t	131	system-services	gophish-stop
+goshs	SimpleHTTPServer written in Go	goshs	t	132	exfiltration	goshs -h
+gospider	Fast web spider written in Go	gospider	t	5	web-scanning	gospider -h
+gqrx	Software Defined Radio GUI application	gqrx-sdr	g	-1	radio-frequency	gqrx
+grokevt-addlog	A tool for adding a raw event log to an existing GrokEVT database.	grokevt	t	5	digital-forensics	grokevt-addlog
+grokevt-builddb	Builds a database tree based on a single windows system for the purpose of event log conversion.	grokevt	t	5	digital-forensics	grokevt-builddb
+grokevt-findlogs	Attempts to find log file fragments in raw binary files, such as memory dumps and disk images.	grokevt	t	5	digital-forensics	grokevt-findlogs
+grokevt-parselog	Parse a windows event log and generate human-readable output based on message resources stored in a database.	grokevt	t	5	digital-forensics	grokevt-parselog
+grokevt-ripdll	A tool for extracting message resources from a PE-formatted file.	grokevt	t	5	digital-forensics	grokevt-ripdll
+guymager	A forensic acquisition program	guymager	g	-1	forensic-imaging-tools	pkexec guymager
+gvm-check-setup	remote network security auditor - metapackage and useful scripts	gvm	t	133	system-services	sudo gvm-check-setup
+gvm-setup	remote network security auditor - metapackage and useful scripts	gvm	t	134	system-services	sudo gvm-setup
+gvm-start	remote network security auditor - metapackage and useful scripts	gvm	t	135	vulnerability-scanning,system-services	sudo gvm-start
+gvm-stop	remote network security auditor - metapackage and useful scripts	gvm	t	136	system-services	sudo gvm-stop
+hackrf_info	Probe device and show configuration	hackrf	t	5	radio-frequency	hackrf_info
+hamster-sidejack	Sidejacking tool	hamster-sidejack	t	137	collection	hamster-sidejack
+hash-identifier	Tool to identify hash types	hash-identifier	t	138	hash-identification	hash-identifier
+hashcat	Advanced CPU-based password recovery utility	hashcat	t	139	password-cracking,credential-access	hashcat -h
+hashdeep	Compute, compare, or audit multiple message digests	hashdeep	t	140	forensics	hashdeep -h
+hashid	Identify the different types of hashes used to encrypt data	hashid	t	141	hash-identification	hashid -h
+havoc	Modern and malleable post-exploitation C2 framework	havoc	t	142	command-and-control	/usr/share/kali-menu/helper-scripts/havoc.sh
+heartleech	Exploits OpenSSL heartbleed vulnerability	heartleech	t	5	vulnerability-scanning	heartleech
+hexinject	Versatile packet injector and sniffer	hexinject	t	5	network-sniffing	hexinject -h
+hexstrike_server	AI-Powered MCP Cybersecurity Automation Platform	hexstrike-ai	t	143	services-and-other-tools	hexstrike_server -h
+hexwalk	Hex analyzer, editor and viewer	hexwalk	g	144	digital-forensics	hexwalk
+hfind	Lookup a hash value in a hash database	sleuthkit	t	145	sleuth-kit-suite	hfind
+hoaxshell	Windows reverse shell payload generator and handler that abuses http(s)	hoaxshell	t	146	command-and-control	hoaxshell -h
+hping3	Send (almost) arbitrary TCP/IP packets to network hosts	hping3	t	147	remote-system-discovery,discovery	hping3 -h
+httrack	Offline browser : copy websites to a local directory	httrack	t	5	collection	httrack
+hydra	A very fast network logon cracker which supports many different services	hydra	t	148	brute-force,credential-access	/usr/share/kali-menu/helper-scripts/hydra.sh
+iaxflood	VoIP flooder tool	iaxflood	t	5	impact	iaxflood
+icat	Output the contents of a file based on its inode number.	sleuthkit	t	149	sleuth-kit-suite	icat
+ifind	Find the meta-data structure that has allocated a given disk unit or file name.	sleuthkit	t	150	sleuth-kit-suite	ifind
+ike-scan	Discover and fingerprint IKE hosts (IPsec VPN servers)	ike-scan	t	151	network-service-discovery	ike-scan -h
+ils	List inode information	sleuthkit	t	152	sleuth-kit-suite	ils
+img_cat	Output contents of an image file.	sleuthkit	t	153	sleuth-kit-suite	img_cat
+img_stat	Display details of an image file	sleuthkit	t	154	sleuth-kit-suite	img_stat
+impacket-mssqlclient	Python3 module to easily build and dissect network protocols	python3-impacket	t	155	databases	impacket-mssqlclient -h
+impacket-psexec	Python3 module to easily build and dissect network protocols	python3-impacket	t	156	lateral-movement	impacket-psexec -h
+impacket-scripts	Links to useful impacket scripts examples	impacket-scripts	t	157	pass-the-hash,pass-the-hash,application-layer-protocol	/usr/share/kali-menu/helper-scripts/impacket-scripts.sh
+impacket-smbexec	Python3 module to easily build and dissect network protocols	python3-impacket	t	158	lateral-movement	impacket-smbexec -h
+impacket-smbserver	Python3 module to easily build and dissect network protocols	python3-impacket	t	159	exfiltration	impacket-smbserver -h
+instaloader	Instagram automatic photo downloader	instaloader	t	5	identity-information	instaloader --help
+intrace	Traceroute-like application piggybacking on existing TCP connections	intrace	t	5	system-network-configuration-discovery	intrace
+inviteflood	SIP/SDP INVITE message flooding over UDP/IP	inviteflood	t	5	impact	inviteflood -h
+iodine-client-start	Start an iodine IPv4-over-DNS tunnel	iodine	t	160	protocol-tunneling	iodine-client-start
+istat	Display details of a meta-data structure (i.e. inode)	sleuthkit	t	161	sleuth-kit-suite	istat
+jadx-gui	Dex to Java decompiler	jadx	g	162	resource-development	jadx-gui
+javasnoop	Intercept Java applications locally	javasnoop	g	163	resource-development	javasnoop
+jboss-linux	JBoss script for obtaining remote shell access	jboss-autopwn	t	164	initial-access	jboss-linux -h
+jboss-win	JBoss script for obtaining remote shell access	jboss-autopwn	t	165	initial-access	jboss-win -h
+jcat	Show the contents of a block in the file system journal.	sleuthkit	t	166	sleuth-kit-suite	jcat
+jd-gui	GUI Java .class decompiler	jd-gui	g	167	resource-development	jd-gui
+jls	List the contents of a file system journal	sleuthkit	t	168	sleuth-kit-suite	jls
+john	A tool to find weak passwords of your users	john	t	169	password-cracking,credential-access	/usr/share/kali-menu/helper-scripts/john.sh
+johnny	GUI for John the Ripper	johnny	g	170	password-cracking	johnny
+joomscan	OWASP Joomla Vulnerability Scanner Project	joomscan	t	5	web-vulnerability-scanning	joomscan -h
+jsql	Java tool for automatic database injection	jsql-injection	g	171	initial-access	jsql
+juice-shop-start	insecure web application	juice-shop	t	5	laboratories,system-services	juice-shop-start
+juice-shop-stop	insecure web application	juice-shop	t	5	system-services	juice-shop-stop
+Kali Bugs	The Kali Linux bug tracker	kali-menu	w	44	kali-offsec-links	https://bugs.kali.org/
+Kali Docs	Official Kali Linux documentation website	kali-menu	w	88	kali-offsec-links	https://www.kali.org/docs/
+Kali Forums	Get community support on forums	kali-menu	w	115	kali-offsec-links	https://forums.kali.org/
+Kali Linux	The official web site of Kali Linux	kali-menu	w	368	kali-offsec-links	https://www.kali.org/
+Kali Tools	Discover tools available in Kali Linux	kali-menu	w	336	kali-offsec-links	https://www.kali.org/tools/
+Kali Tweaks	Tool to adjust advanced configuration settings for Kali Linux	kali-tweaks	g	341	services-and-other-tools	x-terminal-emulator -e kali-tweaks -title "Kali Tweaks"
+kali-server-mcp	Kali Linux MCP API Server	mcp-kali-server	t	280	services-and-other-tools	kali-server-mcp -h
+katana	Next-generation crawling and spidering framework.	katana	t	172	web-scanning	katana -h
+kerberoast	tools for attacking MS Kerberos implementations	kerberoast	t	173	kerberoasting	kerberoast
+kismet	Wireless sniffer and monitor	kismet-core	t	174	wifi	kismet -h
+koadic	Windows post-exploitation rootkit	koadic	t	175	command-and-control	koadic
+krbrelayx	Kerberos relaying and unconstrained delegation abuse toolkit	krbrelayx	t	5	lateral-movement	krbrelayx -h
+laudanum	Collection of injectable web files	laudanum	t	176	persistence	laudanum
+lbd	Load balancer detector	lbd	t	177	web-scanning	lbd
+ldeep	In-depth ldap enumeration utility	ldeep	t	5	active-directory	ldeep -h
+legba	Multiprotocol credentials bruteforcer / password sprayer and enumerator	legba	t	178	brute-force	legba -h
+legion	semi-automated network penetration testing tool	legion	g	179	network-information,reconnaissance	pkexec legion
+ligolo-agent	Advanced, yet simple, tunneling/pivoting tool that uses a TUN interface	ligolo-ng	t	180	protocol-tunneling	ligolo-agent -h
+ligolo-mp	Multiplayer pivoting solution	ligolo-mp	t	182	protocol-tunneling	ligolo-mp -h
+ligolo-mp-client	Multiplayer pivoting solution	ligolo-mp	t	181	protocol-tunneling	ligolo-mp-client -h
+ligolo-ng-common-binaries	Prebuilt binaries for Advanced ligolo-ng	ligolo-ng-common-binaries	t	183	protocol-tunneling	ligolo-ng-common-binaries
+ligolo-proxy	Advanced, yet simple, tunneling/pivoting tool that uses a TUN interface	ligolo-ng	t	184	protocol-tunneling	ligolo-proxy -h
+linkedin2username	Generate username lists for companies on LinkedIn	linkedin2username	t	5	identity-information	linkedin2username -h
+linpeas	Privilege Escalation Awesome Scripts SUITE	peass	t	185	privilege-escalation	linpeas
+lynis	System and security auditing tool	lynis	t	375	privilege-escalation	sudo lynis audit system
+macchanger	MAC Changer	macchanger	t	186	defense-evasion	macchanger -h
+mactime	Create an ASCII time line of file activity	sleuthkit	t	187	sleuth-kit-suite	mactime
+magicrescue	Scans a block device and extracts known file types by looking at magic bytes.	magicrescue	t	188	forensic-carving-tools	magicrescue
+maltego	Open source intelligence and forensics application	maltego	g	189	reconnaissance,reporting-tools	maltego
+maltego (installer)	Open source intelligence and forensics application	maltego	t	189	reconnaissance,reporting-tools	/usr/share/kali-menu/install-packages maltego
+maskgen	Password analysis and cracking kit	pack	t	5	password-profiling-wordlists	maskgen -h
+masscan	Fast scan of the Internet	masscan	t	190	network-service-discovery,discovery	masscan --help
+massdns	High-performance DNS stub resolver for bulk lookups and reconnaissance	massdns	t	5	network-information-dns	massdns -h
+mdb-sql	SQL interface to MDB Tools	mdbtools	t	191	databases	mdb-sql -h
+mdk3	Wireless attack tool for IEEE 802.11 networks	mdk3	t	192	impact	sudo mdk3 --help
+medusa	Parallel Network Login Auditor	medusa	t	193	brute-force,credential-access	medusa
+merge-router-config.pl	Copies Cisco configs via SNMP	copy-router-config	t	5	cisco-tools,collection	merge-router-config.pl
+metagoofil	Tool designed for extracting metadata of public documents	metagoofil	t	194	host-information	metagoofil -h
+metasploit-framework	Framework for exploit development and vulnerability research	metasploit-framework	t	195	initial-access,execution,privilege-escalation,command-and-control	/usr/share/kali-menu/helper-scripts/metasploit-framework.sh
+metasploitmcp	MCP Server for Metasploit	metasploitmcp	t	196	services-and-other-tools	metasploitmcp -h
+mfcuk	MiFare Classic Universal toolKit	mfcuk	t	5	nfc	mfcuk
+mfoc	MIFARE Classic offline cracker	mfoc	t	197	nfc	mfoc -h
+mfterm	Terminal for working with Mifare Classic 1-4k Tags	mfterm	t	198	nfc	mfterm -h
+mifare-classic-format	MIFARE card manipulations binaries	libfreefare-bin	t	5	nfc	mifare-classic-format -h
+mimikatz	Uses admin rights on Windows to display passwords in plaintext	mimikatz	t	199	pass-the-hash,os-credential-dumping,pass-the-hash	mimikatz
+minicom	Friendly serial communication program	minicom	t	376	application-layer-protocol	minicom -h
+miredo	Teredo IPv6 tunneling for Unix	miredo	t	200	protocol-tunneling	miredo -h
+missidentify	Find executable files without an executable extension	missidentify	t	5	digital-forensics	missidentify -h
+mitm6	pwning IPv4 via IPv6	mitm6	t	201	collection	mitm6 -h
+mitmproxy	SSL-capable man-in-the-middle HTTP proxy	mitmproxy	t	202	collection	mitmproxy -h
+mmcat	Output the contents of a partition to stdout	sleuthkit	t	203	sleuth-kit-suite	mmcat
+mmls	Display the partition layout of a volume system (partition tables)	sleuthkit	t	204	sleuth-kit-suite	mmls
+mmstat	Display details about the volume system (partition tables)	sleuthkit	t	205	sleuth-kit-suite	mmstat
+msf-nasm_shell	Framework for exploit development and vulnerability research	metasploit-framework	t	206	resource-development	msf-nasm_shell
+msfpc	MSFvenom Payload Creator (MSFPC)	msfpc	t	207	resource-development	msfpc
+msfvenom	Payload Generator and Encoder	metasploit-framework	t	208	resource-development,defense-evasion	msfvenom -h
+mxcheck	Info and security scanner for e-mail servers	mxcheck	t	209	smtp	mxcheck -h
+myrescue	Harddisc Rescue	myrescue	t	5	forensic-carving-tools	myrescue -h
+mysql	The MariaDB command-line tool (mysql is now a symlink to mariadb)	mariadb-client-core	t	210	databases	mysql -h
+naabu	fast port scanner with a focus on reliability and simplicity	naabu	t	211	network-information,network-service-discovery	naabu -h
+nbtscan	Scan networks for NetBIOS name information	nbtscan	t	212	network-share-discovery	nbtscan
+ncat	Concatenate and redirect sockets	ncat	t	213	non-application-layer-protocol	ncat -h
+ncrack	Network authentication cracking tool	ncrack	t	214	brute-force,credential-access	ncrack -h
+netcat	TCP/IP swiss army knife	netcat-traditional	t	215	non-application-layer-protocol,exfiltration	netcat -h
+netdiscover	Active/passive ARP reconnaissance tool	netdiscover	t	216	system-network-configuration-discovery,discovery	netdiscover -h
+netexec	Network Execution Tool	netexec	t	217	pass-the-hash,brute-force,credential-access,network-share-discovery,pass-the-hash,lateral-movement,application-layer-protocol	netexec -h
+NetHunter	Penetration testing tools on mobile devices	kali-menu	w	218	kali-offsec-links	https://www.kali.org/kali-nethunter/
+netmask	A netmask generation and conversion program	netmask	t	219	system-network-configuration-discovery	netmask -h
+netsniff-ng	The packet sniffing beast	netsniff-ng	t	220	network-sniffing	netsniff-ng -h
+nfc-list	List NFC targets	libnfc-bin	t	5	nfc	nfc-list -h
+nfc-mfclassic	MIFARE Classic command line tool	libnfc-bin	t	5	nfc	nfc-mfclassic
+nikto	Scan web server for known vulnerabilities	nikto	t	221	web-vulnerability-scanning	nikto --Help
+nishang	Collection of PowerShell scripts and payloads	nishang	t	222	execution	nishang
+nmap	Network exploration tool and security / port scanner	nmap	t	223	network-information,vulnerability-scanning,reconnaissance,network-service-discovery,discovery	nmap -h
+nuclei	Fast and customizable vulnerability scanner based on simple YAML based DSL	nuclei	t	224	web-vulnerability-scanning	nuclei -h
+obsidian	Private and flexible writing app that adapts to the way you think	obsidian	g	377	reporting-tools	obsidian
+OffSec Training	Follow courses and get certified to show off your skills	kali-menu	w	378	kali-offsec-links	https://www.offsec.com/courses-and-certifications/?utm_source=kali&utm_medium=os&utm_campaign=desktop
+ohrwurm	RTP fuzzer	ohrwurm	t	5	voip	sudo ohrwurm
+olefile	analyze MS OLE2 files and MS Office documents	oletools	t	225	resource-development	olefile -h
+olevba	analyze MS OLE2 files and MS Office documents	oletools	t	226	resource-development	olevba -h
+ollydbg	32-bit assembler level analysing debugger	ollydbg	t	227	resource-development	ollydbg
+onesixtyone	Fast and simple SNMP scanner	onesixtyone	t	228	snmp	onesixtyone
+openocd	A free and open on-chip debugging, in-system programming and boundary-scan testing tool for ARM and MIPS systems	openocd	t	229	resource-development	openocd -h
+ophcrack	A Microsoft Windows password cracker using rainbow tables.	ophcrack	g	-1	password-cracking,credential-access	ophcrack
+ophcrack-cli	A Microsoft Windows password cracker using rainbow tables.	ophcrack-cli	t	230	password-cracking	ophcrack-cli -h
+oscanner	Oracle assessment framework	oscanner	t	231	databases	oscanner
+outguess	Universal steganographic tool	outguess	t	5	defense-evasion	outguess -h
+owasp-mantra-ff	Web application security testing framework built on top of Firefox	owasp-mantra-ff	t	5	vulnerability-scanning	owasp-mantra-ff
+p0f	Identify remote systems passively	p0f	t	232	remote-system-discovery	p0f -h
+padbuster	Script for performing Padding Oracle attacks	padbuster	t	5	initial-access	padbuster
+paros	Web application proxy	paros	g	233	web-vulnerability-scanning	paros
+parsero	Robots.txt audit tool	parsero	t	234	web-scanning	parsero -h
+pasco	Tool to extract information from MS IE cache files	pasco	t	5	digital-forensics	pasco
+passing-the-hash	Patched tools to use password hashes as authentication input	passing-the-hash	t	235	pass-the-hash,pass-the-hash	/usr/share/kali-menu/helper-scripts/passing-the-hash.sh
+patator	Multi-purpose brute-forcer	patator	t	236	brute-force	patator
+pdf-parser	Parses PDF files to identify fundamental elements	pdf-parser	t	237	pdf-forensics-tools	pdf-parser -h
+pdfid	Scans PDF files for certain PDF keywords	pdfid	t	238	pdf-forensics-tools	pdfid -h
+peass	Privilege Escalation Awesome Scripts SUITE	peass	t	239	privilege-escalation	peass
+penelope	Advanced shell handler for penetration testing and CTFs	penelope	t	240	non-application-layer-protocol	penelope
+phishery	Basic Auth Credential Harvester with Word Doc Template Injector	phishery	t	241	initial-access	phishery -h
+photon	Incredibly fast crawler designed for open source intelligence	photon	t	5	identity-information,reconnaissance	photon -h
+photorec	Recover lost files from harddisk, digital camera and cdrom	testdisk	t	242	forensic-carving-tools	photorec -h
+phpggc	Generate payloads that exploit unsafe object deserialization	phpggc	t	5	resource-development	phpggc -h
+pipal	Statistical analysis on password dumps	pipal	t	243	password-profiling-wordlists	pipal -h
+pixiewps	Offline Wi-Fi Protected Setup bruteforce tool	pixiewps	t	244	wifi-credential-access	pixiewps --help
+policygen	Password analysis and cracking kit	pack	t	5	password-profiling-wordlists	policygen --help
+pompem	Exploit and Vulnerability Finder	pompem	t	245	resource-development	pompem -h
+portspoof-start	enhance OS security through a set of techniques	portspoof	t	5	system-services	portspoof-start
+portspoof-stop	enhance OS security through a set of techniques	portspoof	t	5	system-services	portspoof-stop
+powercat	netcat features all in powershell v2	powercat	t	246	non-application-layer-protocol	powercat -h
+PowerShell	PowerShell command-line shell and .NET REPL	powershell	t	254	services-and-other-tools	pwsh
+powershell-empire	PowerShell and Python post-exploitation agent	powershell-empire	t	247	command-and-control	powershell-empire -h
+powersploit	PowerShell Post-Exploitation Framework	powersploit	t	248	execution	powersploit
+protos-sip	SIP test suite	protos-sip	t	5	voip	protos-sip -help
+proxychains4	Redirect connections through proxy servers	proxychains4	t	249	protocol-tunneling	proxychains4
+proxytunnel	Program to tunnel a connection through a standard HTTPS proxy	proxytunnel	t	250	protocol-tunneling	proxytunnel -h
+pspy	Monitor Linux processes without root permissions	pspy	t	251	process-discovery	pspy -h
+pspy-binaries	Monitor Linux processes without root permissions	pspy	t	5	process-discovery	pspy-binaries
+ptunnel	Tunnel TCP connections over ICMP echo request/reply packets.	ptunnel	t	252	protocol-tunneling	ptunnel -h
+pwnat	Proxy server that works behind both client and server NATs	pwnat	t	253	protocol-tunneling	pwnat -h
+pyinstaller	Bundle a Python application and all its dependencies into a single package	pyinstaller	t	255	resource-development	pyinstaller -h
+qsreplace	Accept URLs on stdin, replace all query string values with a user-supplied value	qsreplace	t	256	web-vulnerability-scanning	qsreplace -h
+radare2	Advanced command-line hexadecimal editor, disassembler and debugger	radare2	t	257	resource-development	radare2 -h
+raven	Python tool that extends the capabilities of the http.server Python module	raven	t	5	exfiltration	raven -h
+rcrack	Rainbow table password cracker	rainbowcrack	t	258	password-cracking	rcrack
+rcracki_mt	Version of rcrack that supports hybrid and indexed tables	rcracki-mt	t	259	password-cracking	rcracki_mt
+rdesktop	Remote Desktop Protocol client	rdesktop	t	260	lateral-movement	rdesktop
+readpe	Displays information about PE files	readpe	t	5	digital-forensics	/usr/share/kali-menu/helper-scripts/readpe.sh
+readpst	Convert PST (MS Outlook Personal Folders) files to mbox and other formats	pst-utils	t	5	digital-forensics	readpst -h
+reaver	WPS Cracker	reaver	t	261	wifi-credential-access	reaver -h
+recon-ng	Web Reconnaissance framework	recon-ng	t	262	web-scanning,reconnaissance	recon-ng
+recordmydesktop	Record desktop sessions to an Ogg Theora video file with Vorbis audio	recordmydesktop	t	263	reporting-tools	recordmydesktop -h
+recoverdm	Recover files on disks with damaged sectors	recoverdm	t	5	forensic-carving-tools	recoverdm
+recoverjpeg	Recover jpeg pictures from a filesystem image	recoverjpeg	t	5	forensic-carving-tools	recoverjpeg -h
+recstudio	Interactive decompiler	recstudio	g	265	resource-development	recstudio
+recstudio-cli	Interactive decompiler	recstudio	t	264	resource-development	recstudio-cli
+redeye-start	tool to help you manage your data during a pentest operation	redeye	t	5	reporting-tools,system-services	redeye-start
+redeye-stop	tool to help you manage your data during a pentest operation	redeye	t	5	system-services	redeye-stop
+reglookup	Windows NT+ registry reader/lookup tool	reglookup	t	5	digital-forensics	reglookup
+regripper	Forensic analysis of Registry hives	regripper	t	5	digital-forensics	regripper -h
+rekono	offensive security platform that automates attack surface discovery	rekono	t	-1	reconnaissance,network-information,vulnerability-scanning,web-scanning,web-vulnerability-scanning,network-service-discovery,discovery	rekono start --keep-open
+responder	LLMNR/NBT-NS/mDNS Poisoner	responder	t	266	credential-access	responder -h
+rfcat	Swiss army knife of sub-GHz radio	rfcat	t	5	radio-frequency	rfcat -h
+rifiuti	Tool to extract information from MS recycle bins info2 files.	rifiuti	t	5	digital-forensics	rifiuti
+rifiuti2	Windows recycle bin analysis tool	rifiuti2	t	5	digital-forensics	rifiuti2 -h
+rizin	Advanced commandline hexadecimal editor, disassembler and debugger	rizin	t	267	resource-development	rizin -h
+rkhunter	RootKit Hunter	rkhunter	t	268	forensics	rkhunter -h
+Root Terminal Emulator	Opens a terminal as the root user, using sudo to ask for the password	kali-menu	g	379	services-and-other-tools	pkexec x-terminal-emulator
+rsmangler	Wordlist mangling tool	rsmangler	t	269	password-profiling-wordlists	rsmangler -h
+rtpbreak	Detects, reconstructs, and analyzes RTP sessions	rtpbreak	t	5	voip	rtpbreak -h
+rtpflood	Tool to flood any RTP device	rtpflood	t	5	impact	rtpflood
+rtpinsertsound	Inserts audio into a specified stream	rtpinsertsound	t	5	voip	rtpinsertsound -h
+rtpmixsound	Mixes pre-recorded audio in real-time	rtpmixsound	t	5	voip	rtpmixsound -h
+rubeus	Raw Kerberos interaction and abuses	rubeus	t	270	pass-the-hash,os-credential-dumping,pass-the-hash	rubeus
+rustscan	Modern Port Scanner	rustscan	t	271	network-information,network-service-discovery	rustscan -h
+safecopy	Rescue data from a source that causes IO errors	safecopy	t	5	forensic-carving-tools	safecopy -h
+samdump2	Retrieves syskey and extract hashes from Windows 2k/NT/XP/Vista SAM.	samdump2	t	272	os-credential-dumping	samdump2 -h
+sara	RouterOS Security Inspector	sara	t	273	system-network-configuration-discovery	sara -h
+sbd	Secure backdoor for Linux and Windows	sbd	t	274	non-application-layer-protocol	sbd -h
+scalpel	Recover files using a header/footer database	scalpel	t	275	forensic-carving-tools	scalpel -h
+scapy	Interactive packet manipulation tool	python3-scapy	t	276	network-sniffing,impact	scapy
+scrounge-ntfs	Helps retrieve data from corrupted NTFS partitions	scrounge-ntfs	t	277	forensic-carving-tools	scrounge-ntfs -h
+sctpscan	SCTP network scanner for discovery and security	sctpscan	t	5	network-service-discovery	sctpscan
+sdrangel	Qt-based SDR front-end for various devices	sdrangel	g	-1	radio-frequency	sdrangel
+searchsploit	Exploit Database Archive Search	exploitdb	t	278	resource-development	searchsploit -h
+seclists	Collection of multiple types of security lists	seclists	t	279	persistence,password-profiling-wordlists	seclists
+setoolkit	Social-Engineer Toolkit	set	t	281	initial-access	sudo setoolkit
+sfuzz	Black Box testing utilities	sfuzz	t	5	resource-development	sfuzz -h
+sharphound	C# Data Collector for BloodHound	sharphound	t	282	active-directory	sharphound
+shell-gpt	Command-line productivity tool powered by AI large language models	shell-gpt	t	283	services-and-other-tools	shell-gpt
+shellnoob	Shellcode writing toolkit	shellnoob	t	284	resource-development	shellnoob -i
+shellter	Dynamic shellcode injection tool and dynamic PE infector	shellter	t	285	defense-evasion	shellter
+sherlock	Find usernames across social networks	sherlock	t	286	identity-information	sherlock -h
+sickle-pdk	Payload development kit	sickle-pdk	t	287	resource-development	sickle-pdk -h
+sidguess	Guesses sids against an Oracle database	sidguesser	t	288	databases	sidguess
+siege	An HTTP/FTP load tester and benchmarking utility.	siege	t	5	impact	siege -h
+sigfind	Find a binary signature in a file	sleuthkit	t	289	sleuth-kit-suite	sigfind
+siparmyknife	SIP fuzzing tool	siparmyknife	t	5	voip	siparmyknife
+sipcrack	A suite of tools to sniff and crack the digest authentications within the SIP protocol.	sipcrack	t	5	password-cracking	sipcrack
+sipp	Traffic generator for the SIP protocol	sipp	t	5	voip	sipp
+sippts	Set of tools to audit SIP based VoIP Systems	sippts	t	290	voip	sippts -h
+sipsak	A utility for various tests on sip servers and user agents	sipsak	t	5	voip	sipsak -h
+skipfish	Web application security scanner	skipfish	t	291	web-vulnerability-scanning	skipfish -h
+sliver-client	Implant framework	sliver	t	292	command-and-control	sliver-client
+sliver-server	Implant framework	sliver	t	293	command-and-control	sliver-server
+slowhttptest	Denial Of Service attacks simulator	slowhttptest	t	5	impact	slowhttptest -h
+smbclient	Ftp-like client to access SMB/CIFS resources on servers	smbclient	t	294	network-share-discovery,application-layer-protocol	smbclient
+smbmap	SMB enumeration tool	smbmap	t	295	pass-the-hash,network-share-discovery,pass-the-hash	smbmap -h
+smtp-user-enum	Username guessing tool for the SMTP service	smtp-user-enum	t	296	account-discovery,smtp	smtp-user-enum -h
+snaffler	Discover credentials and sensitive data on SMB shares	snaffler-ng	t	297	network-share-discovery	snaffler --help
+snapper-gui	graphical user interface for snapper	snapper-gui	g	-1	services-and-other-tools	pkexec snapper-gui
+sniffjoke	Transparent TCP connection scrambler	sniffjoke	t	5	defense-evasion	sudo sniffjoke --help
+snmp-check	SNMP device enumerator	snmpcheck	t	298	snmp	snmp-check -h
+socat	Multipurpose relay (SOcket CAT)	socat	t	299	non-application-layer-protocol	socat -h
+sorter	Sort files in an image into categories based on file type	sleuthkit	t	300	sleuth-kit-suite	sorter
+sparrow-wifi	Graphical Wi-Fi Analyzer for Linux	sparrow-wifi	g	301	wifi	pkexec sparrow-wifi
+spiderfoot	OSINT collection and reconnaissance tool	spiderfoot	t	303	host-information	spiderfoot -h
+spiderfoot-cli	OSINT collection and reconnaissance tool	spiderfoot	t	302	host-information	spiderfoot-cli
+sploitscan	A tool to fetch and display vulnerability information and public exploits for given CVE IDs.	sploitscan	t	304	resource-development	sploitscan -h
+spooftooph	Automates spoofing or cloning Bluetooth devices	spooftooph	t	305	bluetooth	spooftooph -h
+sqldict	Dictionary attack tool for SQL Server	sqldict	t	306	brute-force	sqldict
+sqlitebrowser	Light GUI editor for SQLite databases	sqlitebrowser	g	-1	databases	sqlitebrowser
+sqlmap	Automatic SQL injection tool	sqlmap	t	307	initial-access	sqlmap --wizard
+sqlninja	SQL server injection and takeover tool	sqlninja	t	308	initial-access	sqlninja
+sqlsus	MySQL injection tool	sqlsus	t	309	initial-access	sqlsus -h
+srch_strings	Display printable strings in files	sleuthkit	t	310	sleuth-kit-suite	srch_strings -h
+ssdeep	Computes context triggered piecewise hashes (fuzzy hashes)	ssdeep	t	311	forensics	ssdeep -h
+sshuttle	Sshuttle documentation	sshuttle	t	5	protocol-tunneling	sshuttle -h
+ssldump	Dump SSL traffic on a network	ssldump	t	312	collection	ssldump -h
+sslh	Protocol demultiplexer	sslh	t	313	protocol-tunneling	sslh -h
+sslscan	Fast SSL/TLS scanner	sslscan	t	314	ssl-tls	sslscan --help
+sslsniff	SSL/TLS man-in-the-middle attack tool	sslsniff	t	5	collection	sslsniff
+sslsplit	- transparent SSL/TLS interception	sslsplit	t	315	collection	sslsplit -h
+sslyze	Fast and full-featured SSL scanner	sslyze	t	316	ssl-tls	sslyze -h
+sstimap	Automatic SSTI detection tool with interactive interface	sstimap	t	317	web-vulnerability-scanning	sstimap -h
+starkiller-start	PowerShell and Python post-exploitation agent	powershell-empire	t	318	command-and-control,system-services	starkiller-start
+starkiller-stop	PowerShell and Python post-exploitation agent	powershell-empire	t	319	system-services	starkiller-stop
+statsgen	Password analysis and cracking kit	pack	t	5	password-profiling-wordlists	statsgen -h
+steghide	A steganography program	steghide	t	320	defense-evasion	steghide -h
+stegosuite	A steganography tool	stegosuite	g	-1	defense-evasion	stegosuite gui
+stegsnow	Whitespace steganography program	stegsnow	t	5	defense-evasion	stegsnow -h
+stunnel4	TLS offloading and load-balancing proxy	stunnel	t	321	protocol-tunneling	stunnel4 -help
+subfinder	subdomain discovery tool	subfinder	t	322	web-scanning	subfinder -h
+subjack	Subdomain Takeover tool	subjack	t	5	web-vulnerability-scanning	subjack
+sublist3r	Tool designed to enumerate subdomains of websites using OSINT	sublist3r	t	323	web-scanning	sublist3r -h
+sucrack	Is a multithreaded Linux/UNIX tool for brute-force cracking of local user accounts via su.	sucrack	t	5	brute-force	sucrack -h
+svcrack	Online password guessing tool for SIP devices	sipvicious	t	5	voip-credential-access	svcrack -h
+svcrash	Stop unauthorized scans from svcrack/svwar tool	sipvicious	t	5	voip	svcrash -h
+svmap	Scanner that searches for SIP devices on a given network	sipvicious	t	5	voip	svmap -h
+svreport	Report engine manage sessions from previous scans with SIPVicious	sipvicious	t	5	voip	svreport -h
+svwar	Extension line scanner	sipvicious	t	5	voip	svwar -h
+swaks	Swiss Army Knife SMTP, the all-purpose SMTP transaction tester	swaks	t	324	smtp	swaks --help
+syft	CLI tool for generating a SBOM from container images and filesystems	syft	t	325	vulnerability-scanning	syft -h
+t50	Network packet injector	t50	t	5	impact	t50 --help
+tailscale	secure connectivity platform	tailscale	t	326	services-and-other-tools	tailscale
+tcpdump	Dump traffic on a network	tcpdump	t	327	network-sniffing,discovery	tcpdump -h
+tcpflow	TCP flow recorder	tcpflow	t	5	network-sniffing	tcpflow -h
+tcpreplay	Replay network traffic stored in pcap files	tcpreplay	t	328	network-security-appliances	tcpreplay -h
+termineter	Smart meter testing framework	termineter	t	329	non-application-layer-protocol	termineter
+testdisk	Scan and repair disk partitions	testdisk	t	330	forensic-carving-tools	testdisk -h
+thc-pptp-bruter	THC PPTP Brute Force	thc-pptp-bruter	t	331	brute-force	thc-pptp-bruter
+thc-ssl-dos	Stress tester for the SSL handshake	thc-ssl-dos	t	5	impact	thc-ssl-dos -h
+theHarvester	tool for gathering e-mail accounts and subdomain names from public sources	theharvester	t	332	network-information	theHarvester -h
+thehive-start	3-in-1 Security Incident Response Platform	thehive	t	5	system-services	thehive-start
+thehive-stop	3-in-1 Security Incident Response Platform	thehive	t	5	system-services	thehive-stop
+tinja	CLI tool for testing web pages for template injection	tinja	t	333	web-vulnerability-scanning	tinja
+tlssled	Evaluates the security of a target SSL/TLS (HTTPS) server	tlssled	t	5	ssl-tls	tlssled
+tnscmd10g	Tool to prod the oracle tnslsnr process	tnscmd10g	t	334	databases	tnscmd10g
+tookie-osint	OSINT information gathering tool for finding social media accounts	tookie-osint	t	335	identity-information	tookie-osint -h
+truecrack	Brute-force password cracker for TrueCrypt (Copyright) volumes.	truecrack	t	5	password-cracking	truecrack -h
+trufflehog	Searches through git repositories for secrets	trufflehog	t	5	unsecured-credentials	trufflehog
+tsk_comparedir	Compare the contents of a directory with the contents of an image or local device.	sleuthkit	t	337	sleuth-kit-suite	tsk_comparedir
+tsk_gettimes	Collect MAC times from a disk image into a body file.	sleuthkit	t	338	sleuth-kit-suite	tsk_gettimes
+tsk_loaddb	Populate a SQLite database with metadata from a disk image	sleuthkit	t	339	sleuth-kit-suite	tsk_loaddb
+tsk_recover	Export files from an image into a local directory	sleuthkit	t	340	sleuth-kit-suite	tsk_recover
+twofi	Twitter words of interest	twofi	t	5	password-profiling-wordlists	twofi -h
+ubertooth-util	General purpose Ubertooth utility	ubertooth	t	5	bluetooth	ubertooth-util
+udptunnel	Tunnel UDP packets over a TCP connection	udptunnel	t	342	protocol-tunneling	udptunnel -h
+undbx	A tool to extract e-mails from Outlook Express .dbx files.	undbx	t	5	digital-forensics	undbx -h
+unhide	Forensic tool to find hidden processes	unhide	t	5	forensics	sudo unhide -h
+unicornscan	Userland distributed TCP/IP stack	unicornscan	t	343	network-information,network-service-discovery	unicornscan -h
+uniscan-gui	LFI, RFI, and RCE vulnerability scanner	uniscan	g	5	web-vulnerability-scanning	uniscan-gui
+unix-privesc-check	Script to check for simple privilege escalation vectors	unix-privesc-check	t	344	privilege-escalation	unix-privesc-check
+urlcrazy	Domain typo generator	urlcrazy	t	5	web-scanning	urlcrazy -h
+uro	Declutter URLs for crawling/pentesting	uro	t	345	web-scanning	uro -h
+veil	Generates payloads to bypass anti-virus solutions	veil	t	346	defense-evasion	veil
+villain	High level C2 framework	villain	t	347	command-and-control	villain
+vinetto	Extract thumbnails and associated metadata from Thumbs.db files	vinetto	t	5	digital-forensics	vinetto -h
+voiphopper	Runs a VLAN hop security test	voiphopper	t	348	voip	voiphopper -h
+vopono	Run applications through VPN tunnels with temporary network namespaces	vopono	t	349	protocol-tunneling	vopono -h
+VulnHub	Vulnerable by design - lab to download virtual machines to test your skills	kali-menu	w	380	kali-offsec-links	https://www.vulnhub.com/
+wafw00f	Identify and fingerprint Web Application Firewall products	wafw00f	t	350	network-security-appliances	wafw00f -h
+wapiti	A web application vulnerability scanner in Python	wapiti	t	351	web-vulnerability-scanning	wapiti -h
+wash	brute force attack tool against Wi-Fi Protected Setup PIN number	reaver	t	352	wifi	wash -h
+watobo	Semi-automated web application scanner	watobo	g	353	web-vulnerability-scanning	watobo
+waybackpy	Access Wayback Machine's API using Python	waybackpy	t	354	web-scanning	waybackpy --help
+wcvs	Go-based CLI tool for testing for web cache poisoning	web-cache-vulnerability-scanner	t	355	web-vulnerability-scanning	wcvs -h
+webacoo	Web backdoor cookie script kit	webacoo	t	5	persistence	webacoo -h
+webscarab	Web application review tool	webscarab	g	356	web-vulnerability-scanning	webscarab
+webshells	Collection of webshells	webshells	t	357	persistence	webshells
+weevely	Weaponized web shell	weevely	t	358	persistence	weevely terminal -h
+wfuzz	A web application bruteforcer	wfuzz	t	359	web-scanning	wfuzz -h
+whatweb	Next generation Web scanner. Identify technologies used by websites.	whatweb	t	360	web-scanning	whatweb -h
+wifi-honey	Wi-Fi honeypot	wifi-honey	t	5	wifi-credential-access	wifi-honey -h
+wifiphisher	Automated phishing attacks against Wi-Fi networks	wifiphisher	t	361	wifi-credential-access	wifiphisher -h
+wifipumpkin3	Powerful framework for rogue access point attack	wifipumpkin3	t	362	collection	wifipumpkin3 -h
+wifite	Python script to automate wireless auditing using aircrack-ng tools	wifite	t	363	wifi-credential-access	wifite -h
+winpeas	Privilege Escalation Awesome Scripts SUITE	peass	t	364	privilege-escalation	winpeas
+wireshark	Interactively dump and analyze network traffic	wireshark	g	-1	network-sniffing,discovery	/usr/share/kali-menu/helper-scripts/wireshark.sh
+witnessme	Web Inventory tool	witnessme	t	5	reporting-tools	witnessme -h
+wixl	Build Windows Installer packages	wixl	t	5	resource-development	wixl -h
+wmic	DCOM/WMI client implementation	wmi-client	t	5	execution	wmic --help
+wmis	DCOM/WMI client implementation	wmi-client	t	5	execution	wmis --help
+wordlists	Contains the rockyou wordlist	wordlists	t	365	password-profiling-wordlists,credential-access	wordlists
+wpprobe	Fast WordPress plugin enumeration tool	wpprobe	t	366	web-scanning	wpprobe -h
+wpscan	WordPress Security Scanner	wpscan	t	367	web-vulnerability-scanning	wpscan -h
+xfreerdp	FreeRDP X11 client	freerdp-x11	t	-1	pass-the-hash,pass-the-hash,lateral-movement,application-layer-protocol	xfreerdp
+xhydra	Gtk+3 frontend for thc-hydra	hydra-gtk	g	2	brute-force,credential-access	xhydra
+xplico-webui-start	Network Forensic Analysis Tool (NFAT)	xplico	t	369	forensics,system-services	xplico-webui-start
+xplico-webui-stop	Network Forensic Analysis Tool (NFAT)	xplico	t	370	system-services	xplico-webui-stop
+xspy	X server sniffer	xspy	t	5	keylogger	xspy
+xsser	XSS testing framework	xsser	g	381	execution	xsser --gtk
+xsstrike	Most advanced XSS scanner	xsstrike	t	371	execution	xsstrike -h
+yara	Find files matching patterns and rules written in a special-purpose language.	yara	t	372	forensics	yara --help
+yersinia	A Framework for layer 2 attacks	yersinia	t	373	system-network-configuration-discovery	sudo yersinia -I
+zaproxy	Testing tool for finding vulnerabilities in web applications	zaproxy	g	374	web-vulnerability-scanning	zaproxy
+zenmap	Graphical Nmap frontend and results viewer	zenmap	g	382	network-information,vulnerability-scanning,reconnaissance,network-service-discovery,discovery	pkexec zenmap

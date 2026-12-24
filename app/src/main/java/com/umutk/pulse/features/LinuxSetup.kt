@@ -53,7 +53,7 @@ import com.umutk.pulse.tr
  * the app's own theme elsewhere. [onDone] gets true when it is ready.
  */
 @Composable
-internal fun LinuxSetupDialog(onDone: (Boolean) -> Unit) {
+internal fun LinuxSetupDialog(kali: Boolean = false, onDone: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     var log by remember { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
@@ -79,7 +79,8 @@ internal fun LinuxSetupDialog(onDone: (Boolean) -> Unit) {
         running = true; failed = false; log = ""
         Thread {
             val ok = try {
-                LinuxEnv.install(ctx.applicationContext) { l -> main.post { log = (log + l).takeLast(3000) } }
+                val say = { l: String -> main.post { log = (log + l).takeLast(3000) }; Unit }
+                if (kali) KaliRoot.install(ctx.applicationContext, say) else LinuxEnv.install(ctx.applicationContext, say)
             } catch (e: Throwable) { main.post { log += (e.message ?: e.javaClass.simpleName) + "\n" }; false }
             main.post { running = false; if (ok) onDone(true) else failed = true }
         }.start()
@@ -92,19 +93,21 @@ internal fun LinuxSetupDialog(onDone: (Boolean) -> Unit) {
             Row(Modifier.fillMaxWidth().background(bar).padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (d != null) com.umutk.pulse.extras.launcher.FlatRemixIcon("terminal", 16.dp) else PIconSafe("terminal", barText)
                 Spacer(Modifier.width(8.dp))
-                Text(tr("Linux environment", "Linux ortamı"), color = barText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(if (kali) "Kali Linux" else tr("Linux environment", "Linux ortamı"), color = barText, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (!running) Box(Modifier.size(22.dp).clip(RoundedCornerShape(4.dp)).clickable { onDone(false) }, contentAlignment = Alignment.Center) {
                     Text("✕", color = barText, fontSize = 13.sp)
                 }
             }
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
-                    if (d != null) com.umutk.pulse.extras.launcher.FlatRemixIcon(if (d.id == "kali") "kali" else "terminal", 48.dp)
+                    if (d != null) com.umutk.pulse.extras.launcher.FlatRemixIcon(if (kali || d.id == "kali") "kali" else "terminal", 48.dp)
                     else Box(Modifier.size(48.dp).clip(RoundedCornerShape(radius)).background(accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) { PIconSafe("terminal", accent, 28) }
                     Spacer(Modifier.width(12.dp))
                     Column {
-                        Text(tr("Termux packages inside Pulse", "Pulse'un içinde Termux paketleri"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(tr("bash, apt, pkg and every package of Termux's repositories, the graphical ones too. It downloads about 30 MB once and takes about 100 MB.",
+                        Text(if (kali) tr("The real Kali Linux", "Gerçek Kali Linux") else tr("Termux packages inside Pulse", "Pulse'un içinde Termux paketleri"), color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(if (kali) tr("Kali's own system from kali.download, with zsh, apt and every tool of its menu. It downloads about 130 MB once and takes about 850 MB.",
+                            "kali.download'dan Kali'nin kendi sistemi: zsh, apt ve menüsündeki her araç. Bir kez yaklaşık 130 MB indirir, yaklaşık 850 MB yer kaplar.")
+                            else tr("bash, apt, pkg and every package of Termux's repositories, the graphical ones too. It downloads about 30 MB once and takes about 100 MB.",
                             "bash, apt, pkg ve Termux depolarındaki her paket, grafik olanlar da. Bir kez yaklaşık 30 MB indirir, yaklaşık 100 MB yer kaplar."),
                             color = dim, fontSize = 13.sp, modifier = Modifier.padding(top = 3.dp))
                     }

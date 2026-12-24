@@ -410,6 +410,13 @@ internal fun PlasmaMenu(state: LauncherState, d: Distro, onClose: () -> Unit, mo
                 LaunchAppPicture(a, 26.dp, Plasma.hi, Color.White)
                 Text(a.label, color = d.text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
             }
+            @Composable fun Tool(t: KaliEntry, top: String) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { onClose(); KaliBook.open(ctx, t) }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                KaliEntryPicture(t, top, 26.dp, d)
+                Column(Modifier.padding(start = 10.dp)) {
+                    Text(t.name, color = d.text, fontSize = 13.sp, maxLines = 1)
+                    if (t.note.isNotEmpty()) Text(t.note, color = Plasma.dim, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
             @Composable fun Head(t: String) = Text(t, color = Plasma.dim, fontSize = 12.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp, bottom = 4.dp))
             Row(Modifier.weight(1f)) {
                 Box(Modifier.width(side).fillMaxHeight()) {
@@ -417,7 +424,7 @@ internal fun PlasmaMenu(state: LauncherState, d: Distro, onClose: () -> Unit, mo
                         Line(true, tr("Computer", "Bilgisayar"), true, {}) { FlatRemixIcon("drive", 20.dp) }
                     } else {
                         val cats = listOf(Triple("fav", "bookmarks", tr("Favorites", "Sık kullanılanlar")), Triple("all", "cat_other", tr("All Applications", "Tüm uygulamalar")), Triple("recent", "clock", tr("Recent", "Son kullanılan"))) +
-                            KALI_MENU.map { Triple("k:" + it.num, "@menu/" + it.pic, it.num + " - " + tr(it.en, it.trName)) } +
+                            KaliBook.tops(ctx).map { Triple("k:" + it.id, "@menu/" + it.id, it.label) } +
                             listOf(Triple("usual", "@menu/usual-applications", tr("Usual Applications", "Olağan uygulamalar")), Triple("settings", "settings", tr("Settings", "Ayarlar")))
                         LazyColumn(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
                             items(cats, key = { it.first }) { (k, pic, label) ->
@@ -434,19 +441,15 @@ internal fun PlasmaMenu(state: LauncherState, d: Distro, onClose: () -> Unit, mo
                                 Line(false, label, false, { onClose(); when (k) { "settings" -> openLinuxSettings(ctx, "kali"); "terminal" -> openDesktopItem(ctx, "pulse:x:page:terminal", "kali"); else -> openDesktopItem(ctx, "pulse:x:page:filestabs", "kali") } }) { FlatRemixIcon(k, 24.dp) }
                             }
                         }
-                        q.isNotBlank() -> LazyColumn(Modifier.fillMaxSize()) { items(shown, key = { it.pkg }) { AppRow(it) } }
-                        cat.startsWith("k:") -> KALI_MENU.firstOrNull { "k:" + it.num == cat }?.let { g ->
+                        q.isNotBlank() -> LazyColumn(Modifier.fillMaxSize()) { items(shown, key = { it.pkg }) { AppRow(it) }; items(KaliBook.find(ctx, q)) { t -> Tool(t, "usual-applications") } }
+                        cat.startsWith("k:") -> {
+                            val top = cat.removePrefix("k:"); val shelf = group?.removePrefix("s:")
                             LazyColumn(Modifier.fillMaxSize()) {
-                                item { Head(tr(g.en, g.trName)) }
-                                items(g.tools) { t ->
-                                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { onClose(); openKaliTool(ctx, t) }.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        WhiskerPicture("@menu/" + g.pic, 26.dp, d)
-                                        Column(Modifier.padding(start = 10.dp)) {
-                                            Text(t.name, color = d.text, fontSize = 13.sp, maxLines = 1)
-                                            Text(tr(t.en, t.trName), color = Plasma.dim, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                        }
-                                    }
-                                }
+                                if (shelf == null) { item { Head(KaliBook.tops(ctx).firstOrNull { it.id == top }?.label.orEmpty()) }
+                                    items(KaliBook.inside(ctx, top), key = { "s:" + it.id }) { g -> Line(false, g.label, true, { group = "s:" + g.id }) { WhiskerPicture("@menu/$top", 24.dp, d) } } }
+                                else item { Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(3.dp)).clickable { group = null }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    PIcon("back", d.text, 12.dp); Text(KaliBook.shelves(ctx).firstOrNull { it.id == shelf && it.top == top }?.label.orEmpty(), color = d.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp)) } }
+                                items(KaliBook.of(ctx, shelf ?: top), key = { "t:" + it.name + it.cmd }) { t -> Tool(t, top) }
                             }
                         }
                         cat == "usual" && group == null -> LazyColumn(Modifier.fillMaxSize()) {

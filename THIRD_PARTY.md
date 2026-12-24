@@ -195,6 +195,15 @@ icons (Flat-Remix-Blue-Dark), `menu/` the category icons of Kali's menu. The Kal
 follow Kali's own config files in those packages. "Kali Linux" and the Kali dragon are trademarks of OffSec Services Limited; Pulse uses them only to
 draw the Kali look and is not made or endorsed by OffSec.
 
+`tools.txt` and `tools.webp` are the whole menu of the kali-menu package (its groups, tools, commands and pictures, GPL-3.0+), put into one list and one sheet.
+The window buttons and corners of the Plasma look follow Kali's kwin-style-kali. When the user sets it up, Pulse downloads Kali's own root file system
+(NetHunter "minimal") from kali.download to the phone and runs it with PRoot; it is not part of the APK.
+
+## Poly Haven scans (street view)
+
+`app/src/main/assets/map3d/scans.bin` and `scans.jpg` are scanned furniture, food and plants from [Poly Haven](https://polyhaven.com), CC0 1.0, reduced to few
+triangles and baked into one picture.
+
 ## Kite Maps (place details from Google Maps' web pages)
 
 - Source: https://github.com/MatteoFX1/kite-maps

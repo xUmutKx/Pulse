@@ -38,8 +38,8 @@ internal object LinuxEnv {
         private set
     // the setup runs on a thread of its own; Compose's state is only changed on the main thread
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    private fun setBusy(b: Boolean) = main.post { busy = b }
-    private fun setProgress(p: String) = main.post { progress = p }
+    fun setBusy(b: Boolean) = main.post { busy = b }
+    fun setProgress(p: String) = main.post { progress = p }
 
     private fun q(s: String) = "'" + s.replace("'", "'\\''") + "'"
 

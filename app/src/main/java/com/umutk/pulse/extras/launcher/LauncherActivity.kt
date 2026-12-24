@@ -319,6 +319,19 @@ class LauncherActivity : ComponentActivity() {
                 LinuxDesk.go(to); return true
             }
             e.isCtrlPressed && !e.isAltPressed && code in fkeys && fkeys.indexOf(code) < LinuxDesk.count() -> { LinuxDesk.go(fkeys.indexOf(code)); return true }
+            // Kali's own xfce4-keyboard-shortcuts.xml
+            !Plasma.on(look) && ctrlAlt && code in android.view.KeyEvent.KEYCODE_1..android.view.KeyEvent.KEYCODE_8 && code - android.view.KeyEvent.KEYCODE_1 < LinuxDesk.count() -> { LinuxDesk.go(code - android.view.KeyEvent.KEYCODE_1); return true }
+            !Plasma.on(look) && ctrlAlt && front != null && (code == android.view.KeyEvent.KEYCODE_MOVE_HOME || code == android.view.KeyEvent.KEYCODE_MOVE_END) -> { val n = LinuxDesk.count(); val to = (LinuxDesk.ws + (if (code == android.view.KeyEvent.KEYCODE_MOVE_HOME) -1 else 1) + n) % n; LinuxDesk.moveTo(front, to); LinuxDesk.go(to); return true }
+            !Plasma.on(look) && ctrlAlt && code == android.view.KeyEvent.KEYCODE_F -> { openDesktopItem(this, "pulse:x:page:filestabs", look); return true }
+            !Plasma.on(look) && ctrlAlt && code == android.view.KeyEvent.KEYCODE_FORWARD_DEL -> { LinuxLogout.pick = ""; LinuxLogout.open = true; return true }
+            !Plasma.on(look) && e.isCtrlPressed && e.isShiftPressed && code == android.view.KeyEvent.KEYCODE_ESCAPE -> { openDesktopItem(this, "pulse:x:linux:sysmon", look); return true }
+            !Plasma.on(look) && e.isAltPressed && !e.isCtrlPressed && code == android.view.KeyEvent.KEYCODE_INSERT -> { LinuxDesk.setCount(this, LinuxDesk.count() + 1); return true }
+            !Plasma.on(look) && e.isAltPressed && !e.isCtrlPressed && code == android.view.KeyEvent.KEYCODE_FORWARD_DEL -> { LinuxDesk.setCount(this, LinuxDesk.count() - 1); return true }
+            lxXfce(look) && e.isMetaPressed && !e.isCtrlPressed && code == android.view.KeyEvent.KEYCODE_T -> { openDesktopItem(this, "pulse:x:page:terminal", look); return true }
+            lxXfce(look) && e.isMetaPressed && !e.isCtrlPressed && (code == android.view.KeyEvent.KEYCODE_E || code == android.view.KeyEvent.KEYCODE_F) -> { openDesktopItem(this, "pulse:x:page:filestabs", look); return true }
+            lxXfce(look) && e.isMetaPressed && !e.isCtrlPressed && code == android.view.KeyEvent.KEYCODE_W -> { openWebWindow(this, null, look); return true }
+            lxXfce(look) && e.isMetaPressed && !e.isCtrlPressed && code == android.view.KeyEvent.KEYCODE_L -> { LauncherSession.lockOpen = true; return true }
+            lxXfce(look) && e.isMetaPressed && !e.isCtrlPressed && code == android.view.KeyEvent.KEYCODE_R -> { LauncherSession.startOpen = true; return true }
             ctrlAlt && code == android.view.KeyEvent.KEYCODE_T -> { openDesktopItem(this, "pulse:x:page:terminal", look); return true }
             ctrlAlt && code == android.view.KeyEvent.KEYCODE_D -> { LinuxDesk.showDesktop(look); return true }
             ctrlAlt && code == android.view.KeyEvent.KEYCODE_L -> { LauncherSession.lockOpen = true; return true }
@@ -631,6 +644,9 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
     if (id.startsWith("pulse:x:")) {
         val route = id.removePrefix("pulse:x:")
         if (route == "undercover") { Undercover.toggle(ctx); return }
+        // Kali itself: its shell, and its own kali-tweaks (the prompt, the login shell, the repositories, the hardening)
+        if (route == "kaliroot") { KaliBook.kali(ctx); return }
+        if (route == "kalitweaks") { KaliBook.kali(ctx, com.umutk.pulse.features.KaliRoot.script("Kali Tweaks", "kali-tweaks", "kali-tweaks", false)); return }
         val title = (desktopItems() + LinuxApps.entries(lookId)).firstOrNull { it.pkg == id }?.label ?: route
         if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, title)
         // the app opens in the look that is on in the launcher (when it has that look)
