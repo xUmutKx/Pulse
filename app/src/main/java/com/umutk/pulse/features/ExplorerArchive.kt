@@ -1551,6 +1551,7 @@ fun FilesSettings() {
     var page by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     if (page != null) androidx.activity.compose.BackHandler { page = null }
     if (page == null) com.umutk.pulse.PField(find, { find = it }, tr("Search settings", "Ayarlarda ara"), Modifier.fillMaxWidth())
+    if (page == null) com.umutk.pulse.AppIconRow(T.text)
     @Composable
     fun Ic(k: String) = FilesIc(k, T.text, 22.dp)
     @Composable

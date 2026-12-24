@@ -812,6 +812,8 @@ private fun ExtraAppsCard() {
         Triple("PanelsLauncher", R.drawable.ic_ad_panels_fg, "Panels"),
         Triple("IslandLauncher", R.drawable.ic_ad_island_fg, "Island"),
         Triple("GameHubLauncher", R.drawable.ic_ad_gamehub, "Game Hub"),
+        Triple("WidgetsLauncher", R.drawable.launch_widgets, tr("Widgets", "Widget'lar")),
+        Triple("ToolkitLauncher", R.drawable.launch_toolkit, tr("Toolkit", "Araç kutusu")),
         Triple("HealthLauncher", R.drawable.ic_ad_health_fg, tr("Health", "Sağlık")),
         Triple("TerminalLauncher", R.drawable.launch_terminal, "Terminal"),
         Triple("YtxLauncher", R.drawable.launch_ytx, "YTXTube"),
@@ -836,13 +838,13 @@ private fun ExtraAppsCard() {
     val catalog = listOf(
         (tr("Files and documents", "Dosyalar ve belgeler")) to listOf("FilesLauncher", "PhotosLauncher", "NotesLauncher", "BookmarksLauncher", "EbookLauncher", "VoiceLauncher"),
         (tr("Media", "Medya")) to listOf("MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "ScreenRecLauncher", "PaintLauncher", "ArtCraftLauncher", "YtxLauncher", "CameraLauncher"),
-        (tr("Tools and life", "Araçlar ve günlük")) to listOf("GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "MapsLauncher", "TerminalLauncher", "PunkLauncher"),
+        (tr("Tools and life", "Araçlar ve günlük")) to listOf("ToolkitLauncher", "WidgetsLauncher", "GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "MapsLauncher", "TerminalLauncher", "PunkLauncher"),
         "TR apps" to listOf("UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher"),
         (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "SetEditLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
     )
     val routeOf = mapOf("UcuzBulLauncher" to "ucuzbul", "RotaBulLauncher" to "rotabul", "TtLiteLauncher" to "ttlite", "TcMiniLauncher" to "tcmini",
         "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "BookmarksLauncher" to "bookmarks", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
-        "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "PanelsLauncher" to "panels", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health", "CameraLauncher" to "camera", "MapsLauncher" to "maps", "SetEditLauncher" to "setedit")
+        "CalculatorLauncher" to "calculator", "TerminalLauncher" to "terminal", "ClockLauncher" to "clock", "WeatherLauncher" to "weather", "MessagesLauncher" to "messages", "ScreenRecLauncher" to "screenrec", "NotifHistLauncher" to "notifhist", "LocalSendLauncher" to "localsend", "KeyboardLauncher" to "keyboard", "PaletteLauncher" to "palette", "BlackOutLauncher" to "blackout", "PanelsLauncher" to "panels", "GameHubLauncher" to "gamehub", "IslandLauncher" to "island", "HealthLauncher" to "health", "CameraLauncher" to "camera", "MapsLauncher" to "maps", "SetEditLauncher" to "setedit", "WidgetsLauncher" to "widgets", "ToolkitLauncher" to "toolkit")
     val ownActivity = mapOf("FilesLauncher" to "FilesActivity", "MapsLauncher" to "MapsActivity", "CalendarLauncher" to "CalendarActivity", "ContactsLauncher" to "ContactsActivity", "ArtCraftLauncher" to "ArtCraftActivity", "PunkLauncher" to "extras.punk.PunkActivity", "YtxLauncher" to "extras.ytx.YtxActivity", "CtsLauncher" to "extras.cts.CtsActivity")
     /** Asks the launcher to put this app on the home screen; the shortcut opens the app directly, whether or not its app-drawer icon is switched on. */
     fun pinToHome(alias: String, label: String, icon: Int) {
@@ -1096,6 +1098,7 @@ internal fun ExtraDefaultRow(alias: String) {
     val ctx = LocalContext.current
     var rev by remember { mutableStateOf(0) }
     val isDef = remember(rev) { extraIsDefault(ctx, alias) }
+    com.umutk.pulse.AppIconRow(T.text, alias)
     Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(tr("Default app", "Varsayılan uygulama"), color = T.text, fontSize = 15.sp, modifier = Modifier.weight(1f))
         Text(if (isDef) tr("Yes", "Evet") else tr("No", "Hayır"), color = T.sub, fontSize = 13.sp)

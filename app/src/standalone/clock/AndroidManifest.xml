@@ -531,6 +531,7 @@
         <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ytx.PlaybackService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.maps.NavKeepService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" tools:node="remove" />

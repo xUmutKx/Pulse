@@ -18,7 +18,7 @@ SRC = {"files": J + "features/Explorer*.kt," + J + "files," + J + "FilesActivity
        "launcher": J + "extras/launcher", "core": J + "*.kt"}
 NAMES = {"ucuzbul": "Ucuz Bul", "ytx": "YTXTube", "ebook": "Pulse Books", "extrastore": "Pulse Store", "notifhist": "Pulse Notification history", "screenrec": "Pulse Screen recorder",
          "whitenoise": "Pulse White Noise", "ai": "Pulse AI", "launcher": "Pulse Launcher", "core": "Pulse Core"}
-SKIP = {"rotabul", "ttlite", "tcmini", "artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
+SKIP = {"rotabul", "ttlite", "tcmini", "artcraft", "punk", "photocraft", "filmcraft", "soundcraft", "studio", "cts", "widgets", "toolkit"}  # (the Studio apps and Circle to Search: not yet apps of their own)  # another project's apps (they install APKs): only inside Pulse itself
 # the launcher entries got shorter names (Pulse Music ...): the long ones still make the names of the repositories
 OLD_LABEL = {"music": "Music Player", "video": "Video Player", "voice": "Voice Recorder", "screenrec": "Screen recorder", "notifhist": "Notification history"}
 # the name under the icon on the phone: at most 12 characters, so a launcher never cuts it with "..." (Pulse X when it fits, else the app's own word)

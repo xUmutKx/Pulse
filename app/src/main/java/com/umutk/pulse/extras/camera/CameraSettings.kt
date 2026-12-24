@@ -78,6 +78,7 @@ fun CameraSettingsPage(title: String, sections: List<CamSection>, onBack: () -> 
                 Text(title, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp).navigationBarsPadding()) {
+                com.umutk.pulse.AppIconRow(Color.White)
                 sections.forEach { sec ->
                     if (sec.rows.isEmpty()) return@forEach
                     Text(sec.title, color = Head, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 10.dp, top = 18.dp, bottom = 8.dp))

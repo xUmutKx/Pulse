@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AMOLED launcher icon: a white line drawing on the black rounded square (vector, sharp at every size) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FF000000" android:pathData="M54,0 C96,0 108,12 108,54 C108,96 96,108 54,108 C12,108 0,96 0,54 C0,12 12,0 54,0 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M30,26 H46 Q50,26 50,30 V46 Q50,50 46,50 H30 Q26,50 26,46 V30 Q26,26 30,26 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M30,58 H46 Q50,58 50,62 V78 Q50,82 46,82 H30 Q26,82 26,78 V62 Q26,58 30,58 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M62,58 H78 Q82,58 82,62 V78 Q82,82 78,82 H62 Q58,82 58,78 V62 Q58,58 62,58 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="5.5" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M70,21 L87,38 L70,55 L53,38 Z" />
+</vector>

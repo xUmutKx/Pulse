@@ -662,5 +662,6 @@ private fun OfficeSettingsPage(onBack: () -> Unit) {
             }
         }
         OfficeSettings()
+        com.umutk.pulse.AppIconRow()
     }
 }

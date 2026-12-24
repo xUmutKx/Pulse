@@ -53,6 +53,18 @@ class PulseApp : Application(), androidx.work.Configuration.Provider, coil.Image
         runCatching { Opt.loadLang(this) }
         // the password service is asked for an answer within three seconds: its process starts with nothing else in it
         if (runCatching { procName().endsWith(":pass") }.getOrDefault(false)) return
+        // an extra app left with two home-screen icons goes back to one; a standalone app gets "App icon" on a long press of its icon
+        Thread {
+            runCatching { com.umutk.pulse.extras.store.LauncherGlass.fixTwins(this) }
+            runCatching {
+                val alias = Standalone.ALIAS
+                if (android.os.Build.VERSION.SDK_INT >= 25 && Standalone.on && alias in com.umutk.pulse.extras.store.LauncherGlass.ALIASES) {
+                    val i = android.content.Intent(android.content.Intent.ACTION_VIEW).setClassName(this, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "appicon")
+                    getSystemService(android.content.pm.ShortcutManager::class.java).addDynamicShortcuts(listOf(android.content.pm.ShortcutInfo.Builder(this, "appicon")
+                        .setShortLabel(tr("App icon", "Uygulama ikonu")).setIcon(android.graphics.drawable.Icon.createWithResource(this, R.drawable.launch_palette)).setIntent(i).build()))
+                }
+            }
+        }.start()
         // Android 10 and older: the storage permission is asked from the first screen (files, folders and picked pictures need it)
         if (android.os.Build.VERSION.SDK_INT in 23..29) registerActivityLifecycleCallbacks(object : android.app.Application.ActivityLifecycleCallbacks {
             override fun onActivityCreated(a: android.app.Activity, b: android.os.Bundle?) {}

@@ -517,6 +517,7 @@
         <service android:name="com.umutk.pulse.extras.lucid.service.AlarmAudioService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.TimerService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lucid.service.StopwatchService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.maps.NavKeepService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.maps.PulseCarService" tools:node="remove" />
         <service android:name="com.umutk.pulse.features.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.lyrics.LyricsBatchService" tools:node="remove" />

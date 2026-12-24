@@ -192,6 +192,7 @@ fun SettingsScreen(
                 SettingsLivePreview()
                 Spacer(Modifier.height(8.dp))
             }
+            com.umutk.pulse.AppIconRow(c.onSurface)
             Section("look", "palette", I18n.t("appearance_theme", "Appearance & Theme"), YtxLook.name(YtxLook.id), appearanceKeys()) { AppearanceThemeContent(context) }
             Section("bar", "sizes", com.umutk.pulse.tr("Progress bar", "İlerleme çubuğu"), fillName(ScrubberStyle.fill), progressKeys()) { ProgressBarContent() }
             Section("play", "play", com.umutk.pulse.tr("Player & downloads", "Oynatıcı ve indirmeler"), QualityPreference.videoQualityDisplay, playerKeys()) { GeneralModificationContent(context) }

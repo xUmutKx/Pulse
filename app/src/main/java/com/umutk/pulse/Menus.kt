@@ -13,6 +13,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Handyman
 import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.LocalOffer
 import androidx.compose.material.icons.outlined.Flag
@@ -239,6 +240,8 @@ object AppPlace {
         App("IslandLauncher", "Island", "Ada", "phone", Icons.Outlined.PhoneAndroid) { _, o -> o("island") },
         App("NotifHistLauncher", "Notification history", "Bildirim geçmişi", "history", Icons.Outlined.History) { _, o -> o("notifhist") },
         App("GameHubLauncher", "Game Hub", "Game Hub", "phone", Icons.Outlined.SportsEsports) { c, _ -> launchExtra(c, TOOL, "gamehub") },
+        App("WidgetsLauncher", "Widgets", "Widget'lar", "widgets", Icons.Outlined.Widgets) { c, _ -> launchExtra(c, TOOL, "widgets") },
+        App("ToolkitLauncher", "Toolkit", "Araç kutusu", "quick", Icons.Outlined.Handyman) { c, _ -> launchExtra(c, TOOL, "toolkit") },
         App("HealthLauncher", "Health", "Sağlık", "heart", Icons.Outlined.Favorite) { c, _ -> launchExtra(c, TOOL, "health") },
         App("YtxLauncher", "YTXTube", "YTXTube", "video", Icons.Outlined.PlayCircle) { c, _ -> launchExtra(c, "com.umutk.pulse.extras.ytx.YtxActivity") },
         App("CameraLauncher", "Camera", "Kamera", "camera", Icons.Outlined.PhotoCamera) { c, _ -> launchExtra(c, TOOL, "camera") },
@@ -262,7 +265,7 @@ object AppPlace {
     /** Every app from the calculator on only lives in the Extra apps list at first; Settings > Apps puts them in the ⋮ menu. */
     private val quiet = setOf("CalculatorLauncher", "ArtCraftLauncher", "MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "WeatherLauncher",
         "MessagesLauncher", "ScreenRecLauncher", "KeyboardLauncher", "LocalSendLauncher", "NotifHistLauncher", "BrowserLauncher", "OfficeLauncher", "GameHubLauncher", "HealthLauncher", "YtxLauncher", "CameraLauncher", "MapsLauncher", "PunkLauncher",
-        "UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher")
+        "UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher", "WidgetsLauncher", "ToolkitLauncher")
     fun load(c: Context) {
         // Game Hub lives in the Extra apps list (once, for everyone: a place chosen before this stays only in Settings > Apps)
         if (!sp(c).getBoolean("gamehub_extra", false)) { sp(c).edit().putString("GameHubLauncher", "hidden").putBoolean("gamehub_extra", true).apply() }

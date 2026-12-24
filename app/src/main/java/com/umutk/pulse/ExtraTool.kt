@@ -129,6 +129,7 @@ val LocalExtraLook = staticCompositionLocalOf<ExtraLookControl?> { null }
 /** A settings row "App look" that opens the look picker; draws nothing outside the standalone tools. */
 @Composable
 fun ExtraLookRow(ink: Color = T.text) {
+    AppIconRow(ink)
     val c = LocalExtraLook.current ?: return
     var open by remember { mutableStateOf(false) }
     if (open) SetLookDialog(tr("Look", "Görünüm"), ExtraToolLook.ids, c.id, { ExtraToolLook.name(it) }, { c.set(it) }) { open = false }
@@ -140,9 +141,73 @@ fun ExtraLookRow(ink: Color = T.text) {
     }
 }
 
+/** The launcher entry of the extra app on this screen: a standalone app's own one, else the one of the window it runs in; null on Pulse's own pages. */
+@Composable
+internal fun iconAliasHere(): String? {
+    com.umutk.pulse.Standalone.ALIAS?.let { a -> return a.takeIf { com.umutk.pulse.Standalone.on && it in com.umutk.pulse.extras.store.LauncherGlass.ALIASES } }
+    var c: android.content.Context? = androidx.compose.ui.platform.LocalContext.current
+    while (c != null && c !is android.app.Activity) c = (c as? android.content.ContextWrapper)?.baseContext
+    val a = c as? android.app.Activity ?: return null
+    val cls = a.componentName.className.substringAfterLast('.')
+    if (cls == "MainActivity") return null
+    val route = a.intent?.getStringExtra("route")?.substringBefore(':')
+    return com.umutk.pulse.extras.store.LauncherGlass.ALIASES.firstOrNull { al ->
+        cls.endsWith(al) || cls == al.removeSuffix("Launcher") + "Activity" || route.equals(al.removeSuffix("Launcher"), true)
+    }
+}
+
+@Composable
+private fun AppIconDialog(alias: String, onDone: () -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var look by remember { mutableStateOf(com.umutk.pulse.extras.store.LauncherGlass.lookOf(ctx, alias)) }
+    WinAlert(onDismissRequest = onDone, title = { Text(tr("App icon", "Uygulama ikonu")) },
+        text = { com.umutk.pulse.extras.store.HomeIconLooks(alias, look) { l -> look = l; com.umutk.pulse.extras.store.LauncherGlass.apply(ctx, alias, l) } },
+        confirmButton = { androidx.compose.material3.TextButton(onDone) { Text(tr("Close", "Kapat")) } })
+}
+
+/** A settings row "App icon" of an extra app: the home-screen icon, changed at any time (not only at the first start). */
+@Composable
+fun AppIconRow(ink: Color = T.text, alias: String? = iconAliasHere()) {
+    if (alias == null) return
+    var open by remember { mutableStateOf(false) }
+    if (open) AppIconDialog(alias) { open = false }
+    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        PIcon("apps", ink, 22.dp)
+        Spacer(Modifier.width(12.dp))
+        Text(tr("App icon", "Uygulama ikonu"), color = ink, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        PIcon("forward", ink.copy(alpha = .6f), 14.dp)
+    }
+}
+
+/** The page behind the "App icon" shortcut of a standalone app (a long press on its icon). */
+@Composable
+fun AppIconPage(back: () -> Unit) {
+    androidx.activity.compose.BackHandler { back() }
+    val alias = iconAliasHere()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    var look by remember { mutableStateOf(alias?.let { com.umutk.pulse.extras.store.LauncherGlass.lookOf(ctx, it) }) }
+    Column(Modifier.fillMaxSize().padding(16.dp)) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
+            Text(tr("App icon", "Uygulama ikonu"), color = T.text, fontSize = 20.sp, modifier = Modifier.padding(start = 8.dp))
+        }
+        if (alias != null) com.umutk.pulse.extras.store.HomeIconLooks(alias, look) { l -> look = l; com.umutk.pulse.extras.store.LauncherGlass.apply(ctx, alias, l) }
+    }
+}
+
+/** The same as a small header button. */
+@Composable
+fun AppIconButton(tint: Color = T.text) {
+    val alias = iconAliasHere() ?: return
+    var open by remember { mutableStateOf(false) }
+    if (open) AppIconDialog(alias) { open = false }
+    Box(Modifier.size(40.dp).clickable { open = true }, contentAlignment = Alignment.Center) { PIcon("apps", tint, 22.dp) }
+}
+
 /** A small palette button for the headers of the standalone tools; draws nothing inside Pulse. */
 @Composable
 fun ExtraLookIcon(tint: Color = T.text) {
+    AppIconButton(tint)
     val c = LocalExtraLook.current ?: return
     var open by remember { mutableStateOf(false) }
     if (open) SetLookDialog(tr("Look", "Görünüm"), ExtraToolLook.ids, c.id, { ExtraToolLook.name(it) }, { c.set(it) }) { open = false }
@@ -354,6 +419,8 @@ open class ExtraToolActivity : ComponentActivity() {
             "blackout" -> "launch_blackout" to "BlackOut"
             "panels" -> "launch_panels" to tr("Panels", "Paneller")
             "gamehub" -> "launch_gamehub" to "Game Hub"
+            "widgets" -> "launch_widgets" to tr("Widgets", "Widget'lar")
+            "toolkit" -> "launch_toolkit" to tr("Toolkit", "Araç kutusu")
             "island" -> "launch_island" to "Island"
             "keyboard" -> "launch_keyboard" to tr("Keyboard", "Klavye")
             "studio:photo" -> "launch_photocraft" to "PhotoCraft"
@@ -427,6 +494,8 @@ open class ExtraToolActivity : ComponentActivity() {
             n.endsWith("PanelsLauncher") -> "panels"
             n.endsWith("GameHubLauncher") -> "gamehub"
             n.endsWith("HealthLauncher") -> "health"
+            n.endsWith("WidgetsLauncher") -> "widgets"
+            n.endsWith("ToolkitLauncher") -> "toolkit"
             n.endsWith("IslandLauncher") -> "island"
             n.endsWith("SetEditLauncher") -> "setedit"
             n.endsWith("KeyboardLauncher") || n.endsWith("KeyboardSettingsActivity") -> "keyboard"

@@ -1189,6 +1189,7 @@ private fun MessagesSettings(names: Boolean, unreadFirst: Boolean, blocks: Set<S
                              onNames: (Boolean) -> Unit, onUnread: (Boolean) -> Unit, onUnblock: (String) -> Unit, onUnarchive: (String) -> Unit, onOpenBlocked: () -> Unit = {},
                              incomingBubbleColor: Int, outgoingBubbleColor: Int, onBubbleColor: (Boolean, Int) -> Unit, onOpenAppearance: () -> Unit, onBackup: () -> Unit = {}) {
     Column(Modifier.fillMaxSize().padding(horizontal = 16.dp).verticalScroll(rememberScrollState())) {
+        com.umutk.pulse.AppIconRow()
         Row(Modifier.fillMaxWidth().clickable(enabled = !isDefault, onClick = onDefault).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("chat", T.text, 22.dp)
             Spacer(Modifier.width(12.dp))

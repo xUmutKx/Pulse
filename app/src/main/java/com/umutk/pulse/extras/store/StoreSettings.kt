@@ -68,6 +68,7 @@ fun StoreSettingsScreen(modules: List<ExtraModule>, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         StoreHeader(tr("Settings", "Ayarlar"), onBack)
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
+            com.umutk.pulse.AppIconRow()
             SRow("download", tr("Download source", "İndirme kaynağı"), if (src == 0) "GitHub" else "jsDelivr", { open = if (open == "src") "" else "src" }) {
                 if (open == "src") {
                     Opt("GitHub", src == 0) { StoreInstaller.setSource(ctx, 0); tick++ }

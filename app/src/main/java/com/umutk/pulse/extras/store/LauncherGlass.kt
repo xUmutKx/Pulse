@@ -34,7 +34,7 @@ object LauncherGlass {
         "FilesLauncher", "CalendarLauncher", "ContactsLauncher", "ArtCraftLauncher", "PhotosLauncher", "IslandLauncher", "MusicLauncher", "VideoLauncher",
         "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "PaintLauncher", "BrowserLauncher", "OfficeLauncher", "CalculatorLauncher", "ClockLauncher",
         "EbookLauncher", "TempMailLauncher", "KeyboardLauncher", "AiLauncher", "WeatherLauncher", "MessagesLauncher", "ScreenRecLauncher",
-        "CodeLauncher", "HealthLauncher", "NotifHistLauncher", "ExtraStoreLauncher", "LocalSendLauncher", "PaletteLauncher", "GameHubLauncher", "BlackOutLauncher", "PanelsLauncher",
+        "CodeLauncher", "HealthLauncher", "NotifHistLauncher", "ExtraStoreLauncher", "LocalSendLauncher", "PaletteLauncher", "GameHubLauncher", "BlackOutLauncher", "PanelsLauncher", "WidgetsLauncher", "ToolkitLauncher",
         "YtxLauncher", "CtsLauncher", "TerminalLauncher", "CameraLauncher", "MapsLauncher", "PunkLauncher",
         "UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher",
     ).filter { (it != "ArtCraftLauncher" && it != "PunkLauncher") || (com.umutk.pulse.BuildConfig.APK_INSTALL && !com.umutk.pulse.BuildConfig.SAFE && (it != "PunkLauncher" || android.os.Build.VERSION.SDK_INT >= 26)) } // the Play build has no ArtCraft (its icons are not in its manifest)
@@ -64,8 +64,20 @@ object LauncherGlass {
     /** On when switched on, or never touched and on in the manifest (only Pulse's default icon is; every other alias starts off). */
     private fun enabled(c: Context, a: String): Boolean = runCatching {
         val st = c.packageManager.getComponentEnabledSetting(cn(c, a))
-        st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && (a == "IconDefault" || a == COMPOSE))
+        // never touched: what the manifest says (a standalone app's own line icon is on there; counting it as off left it beside the glass one: two icons)
+        st == PackageManager.COMPONENT_ENABLED_STATE_ENABLED || (st == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT && (a == COMPOSE || onInManifest(c, a)))
     }.getOrDefault(false)
+
+    private fun onInManifest(c: Context, a: String): Boolean = runCatching {
+        @Suppress("DEPRECATION")
+        val flags = if (android.os.Build.VERSION.SDK_INT >= 24) PackageManager.MATCH_DISABLED_COMPONENTS else PackageManager.GET_DISABLED_COMPONENTS
+        c.packageManager.getActivityInfo(cn(c, a), flags).enabled
+    }.getOrDefault(a == "IconDefault")
+
+    /** An app left with two icons on the home screen (its line one beside the chosen glass one) goes back to the chosen one. */
+    fun fixTwins(c: Context) {
+        (ALIASES + MAIN).forEach { al -> if (variants(al).count { enabled(c, it) } > 1) only(c, al, nameFor(al, lookOf(c, al))) }
+    }
 
     private fun set(c: Context, a: String, on: Boolean, swap: Boolean = false) {
         // a standalone app: Pulse's icons stay off, and its own icon is never switched off, except for its own glass twin that is already on in its place ([swap])

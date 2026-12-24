@@ -364,6 +364,7 @@ private fun CalcMenu(mode: String, onMode: (String) -> Unit, sides: List<String>
                         }
                     }
                 }
+                com.umutk.pulse.AppIconRow()
                 if (c != null) Row(Modifier.fillMaxWidth().clickable { look = true }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     PIcon("palette", T.text, 22.dp); Spacer(Modifier.size(12.dp)); Text(tr("Look", "Görünüm"), color = T.text, fontSize = 16.sp)
                 }

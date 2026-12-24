@@ -159,7 +159,7 @@ fun PIcon(k0: String, tint: Color, size: Dp = 22.dp, modifier: Modifier = Modifi
 private val FL_ALIAS = mapOf("archive" to "zip", "attach" to "link", "bgwork" to "processes", "call" to "phone",
     "chevronRight" to "forward", "columns" to "gridView", "convert" to "refresh", "function" to "code", "installer" to "apkPackage",
     "photos" to "image", "resize" to "fullscreen", "school" to "book", "shuffle" to "rotate",
-    "layers" to "gridView", "navigation" to "compass",
+    "layers" to "gridView", "navigation" to "compass", "quick" to "tune", "widgets" to "gridView",
     // the extra apps and tools named by their own key (Settings, the ⋮ menu): the glyph of what they are, never the "info" circle
     "tool_setedit" to "tune", "extraSetEdit" to "tune", "setedit" to "tune", "tool_studio" to "video", "extraStudio" to "video", "studio" to "video",
     "extraUcuzBul" to "tag", "extraRotaBul" to "compass", "extraTtLite" to "speed", "extraTcMini" to "flag", "extraTrApps" to "flag",

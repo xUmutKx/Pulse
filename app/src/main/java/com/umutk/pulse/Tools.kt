@@ -65,6 +65,7 @@ import com.umutk.pulse.features.TypeBreakdownScreen
 fun SubScreen(id: String, back: () -> Unit) {
     val root = Environment.getExternalStorageDirectory()
     when {
+        id == "appicon" -> com.umutk.pulse.AppIconPage(back)
         (id.startsWith("app:")) && (BuildConfig.APP_CORE) -> AppDetailsScreen(id.removePrefix("app:"), back)
         (id == "typebreak") && (BuildConfig.APP_CORE) -> TypeBreakdownScreen(root, back)
         (id == "folders") && (BuildConfig.APP_CORE) -> FolderTreeScreen(root, back)
@@ -73,6 +74,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "battery") && (BuildConfig.APP_CORE) -> BatteryHealthScreen(back)
         (id == "health") && (BuildConfig.APP_HEALTH || BuildConfig.APP_CORE) -> HealthScreen(onBack = back)
         (id == "qr") && (BuildConfig.APP_CORE) -> { com.umutk.pulse.features.QrPage(back) }
+        (id == "widgets") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.widgets.WidgetsPage() }
         (id == "toolkit") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.ToolkitPage() }
         (id == "downloads") && (BuildConfig.APP_CORE) -> { androidx.activity.compose.BackHandler { back() }; com.umutk.pulse.features.DownloadsPage() }
         // the App lock page: opened from the More menu and the Extra apps group (it had no route, so it showed a blank screen)
