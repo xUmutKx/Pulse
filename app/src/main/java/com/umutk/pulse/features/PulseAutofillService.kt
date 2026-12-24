@@ -182,7 +182,9 @@ class PulseAutofillService : AutofillService() {
         if (specs.isEmpty()) return null
         val spec = specs[minOf(i, specs.lastIndex)]
         if (!androidx.autofill.inline.UiVersions.getVersions(spec.style).contains(androidx.autofill.inline.UiVersions.INLINE_UI_VERSION_1)) return null
-        val pi = PendingIntent.getActivity(this, 0, Intent(), PendingIntent.FLAG_IMMUTABLE)
+        // what a long press on the suggestion opens. It must lead somewhere: the app being filled starts it, and an empty one crashed that app
+        val open = packageManager.getLaunchIntentForPackage(packageName) ?: Intent(android.provider.Settings.ACTION_SETTINGS)
+        val pi = PendingIntent.getActivity(this, 7702, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val content = androidx.autofill.inline.v1.InlineSuggestionUi.newContentBuilder(pi).setTitle(title).also { if (sub.isNotBlank() && sub != title) it.setSubtitle(sub)
             if (pic != null) it.setStartIcon(android.graphics.drawable.Icon.createWithBitmap(pic).setTintMode(android.graphics.PorterDuff.Mode.DST)) }.build()
         InlinePresentation(content.slice, spec, false)
