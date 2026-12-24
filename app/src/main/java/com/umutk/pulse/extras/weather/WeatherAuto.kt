@@ -19,7 +19,7 @@ class WeatherRefreshWorker(private val app: Context, params: WorkerParameters) :
         com.umutk.pulse.features.PulseDiag.wake(applicationContext, "Weather")
         // a widget asking only for the transparent clock-weather widget's places (its minute alarm) skips the main forecast
         val clearOnly = inputData.getBoolean(CLEAR_ONLY, false)
-        val place = WeatherStore.savedPlace(app)
+        val place = WeatherStore.savedPlace(app)?.let { if (it.device && (it.lat != 0.0 || it.lon != 0.0)) it.copy(name = WeatherStore.nameDevice(app, it.lat, it.lon) ?: it.name) else it }
         if (!clearOnly && place != null) runCatching {
             val raw = WeatherApi.forecast(place.lat, place.lon)
             val aqi = WeatherApi.airQuality(place.lat, place.lon)

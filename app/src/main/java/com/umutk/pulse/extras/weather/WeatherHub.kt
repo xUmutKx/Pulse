@@ -119,15 +119,18 @@ fun WeatherHub(onBack: () -> Unit) {
         scope.launch {
             error = ""
             // the place is on the screen at once from the short-lived copy, so a switch costs nothing; only a copy older than ten minutes asks the services again
-            val quick = if (p.device) WeatherStore.lastDevice(ctx)?.let { Place(p.name, it.first, it.second, true) } else p
+            val quick = if (p.device) WeatherStore.lastDevice(ctx)?.let { Place(WeatherStore.deviceName(ctx) ?: p.name, it.first, it.second, true) } else p
             var fresh = false
             quick?.let { q -> WeatherStore.cachedFor(ctx, q.lat, q.lon)?.let { (f, at) -> fc = f; place = q; WeatherStore.setPlace(ctx, q); WeatherStore.makeLast(ctx, q.lat, q.lon); WeatherWidgets.refreshAllAsync(ctx); fresh = System.currentTimeMillis() - at < 60_000L } }
             if (fresh) return@launch
             busy = true
             // the phone's place is waited for 5 s at most; then the last place it gave, else the first saved city, stands in (a real fix replaces it next time)
-            val spot = if (p.device) (kotlinx.coroutines.withTimeoutOrNull(5000) { deviceLocation(ctx) }?.let { Place(p.name, it.latitude, it.longitude, true) }
+            var spot = if (p.device) (kotlinx.coroutines.withTimeoutOrNull(5000) { deviceLocation(ctx) }?.let { Place(p.name, it.latitude, it.longitude, true) }
                 ?: WeatherStore.lastDevice(ctx)?.let { Place(p.name, it.first, it.second, true) } ?: cities.firstOrNull { !it.device }) else p
-            if (spot == null) {
+            // the phone's place is written by its own name
+            spot?.takeIf { it.device }?.let { d -> withContext(Dispatchers.IO) { WeatherStore.nameDevice(ctx, d.lat, d.lon) }?.let { spot = d.copy(name = it) } }
+            val here = spot
+            if (here == null) {
                 if (fc == null) error = tr("No location fix yet. Search a city.", "Konum henüz alınamadı. Bir şehir arayın.")
             } else {
                 val res = runCatching {
@@ -135,7 +138,7 @@ fun WeatherHub(onBack: () -> Unit) {
                         // three tries, a little longer apart each time; the services in turn are inside forecast()
                         var last: Throwable? = null
                         for (i in 0 until 3) {
-                            runCatching { fetchPlace(ctx, spot, source, true) }.onSuccess { return@withContext it }.onFailure { last = it }
+                            runCatching { fetchPlace(ctx, here, source, true) }.onSuccess { return@withContext it }.onFailure { last = it }
                             // a rate-limited service is paused, not retried: the other services were already tried inside forecast()
                             if (WeatherApi.pausedFor("https://api.open-meteo.com/")) break
                             kotlinx.coroutines.delay(2000L * (i + 1))
@@ -144,15 +147,15 @@ fun WeatherHub(onBack: () -> Unit) {
                     }
                 }
                 res.onSuccess {
-                    fc = it; place = spot; WeatherStore.setPlace(ctx, spot)
-                    if (spot.device) WeatherStore.setLastDevice(ctx, spot.lat, spot.lon)
+                    fc = it; place = here; WeatherStore.setPlace(ctx, here)
+                    if (here.device) WeatherStore.setLastDevice(ctx, here.lat, here.lon)
                     WeatherWidgets.refreshAllAsync(ctx)
                     // one place refreshed: the saved cities are read again too, so none of them is left behind
-                    scope.launch { cities.forEach { c0 -> if (!(c0.lat == spot.lat && c0.lon == spot.lon)) runCatching { fetchPlace(ctx, c0, source, false) } } }
+                    scope.launch { cities.forEach { c0 -> if (!(c0.lat == here.lat && c0.lon == here.lon)) runCatching { fetchPlace(ctx, c0, source, false) } } }
                 }.onFailure {
                     // when no source answers, the copy saved for this place is shown with its own time, never an empty screen
-                    val saved = WeatherStore.cachedFor(ctx, spot.lat, spot.lon)?.first ?: WeatherStore.cached(ctx) ?: fc
-                    if (saved != null) { fc = saved; place = spot; error = "" }
+                    val saved = WeatherStore.cachedFor(ctx, here.lat, here.lon)?.first ?: WeatherStore.cached(ctx) ?: fc
+                    if (saved != null) { fc = saved; place = here; error = "" }
                     else error = tr("Could not load the weather.", "Hava durumu alınamadı.") + WeatherApi.lastError.let { if (it.isBlank()) "" else "\n$it" }
                 }
             }
@@ -300,7 +303,7 @@ fun WeatherHub(onBack: () -> Unit) {
                 item {
                     val on = place?.device == true
                     Row(Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(if (on) T.accent.copy(alpha = .22f) else WxTheme.panel).clickable { useDevice() }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        PIcon("compass", if (on) T.accent else fg, 16.dp); Spacer(Modifier.width(6.dp)); Text(tr("My location", "Konumum"), color = if (on) T.accent else fg, fontSize = 14.sp)
+                        PIcon("location", if (on) T.accent else fg, 16.dp); Spacer(Modifier.width(6.dp)); Text(WeatherStore.deviceName(ctx) ?: tr("My location", "Konumum"), color = if (on) T.accent else fg, fontSize = 14.sp)
                     }
                 }
                 itemsIndexed(cities, key = { i, it -> "$i|" + it.lat.toString() + it.lon }) { _, c ->
@@ -552,10 +555,10 @@ private fun PlacesPage(order: List<Place>, current: Place?, fg: Color, sub: Colo
                 Row(Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(26.dp)).background(WxTheme.panel).clickable { onPick(p) }.padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (p.device) { PIcon("compass", fg, 16.dp); Spacer(Modifier.width(6.dp)) }
-                            Text(if (p.device) (f?.place ?: p.name) else p.name.substringBefore(','), color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            if (p.device) { PIcon("location", fg, 16.dp); Spacer(Modifier.width(6.dp)) }
+                            Text(if (p.device) (WeatherStore.deviceName(ctx) ?: f?.place ?: p.name) else p.name.substringBefore(','), color = fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         }
-                        Text(if (p.device) tr("My location", "Konumum") else p.name.substringAfter(',', "").trim(), color = sub, fontSize = 13.sp, maxLines = 1)
+                        if (!p.device) Text(p.name.substringAfter(',', "").trim(), color = sub, fontSize = 13.sp, maxLines = 1)
                         f?.let { Text(clock.format(Date(it.at)), color = sub, fontSize = 12.sp) }
                     }
                     f?.let { x ->

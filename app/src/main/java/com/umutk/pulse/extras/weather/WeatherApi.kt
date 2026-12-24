@@ -683,6 +683,17 @@ object WeatherStore {
 
     /** Where the phone was when its place was last found: the page can show the saved forecast of "My location" before a new fix comes. */
     fun lastDevice(c: Context): Pair<Double, Double>? = p(c).takeIf { it.contains("dev_lat") }?.let { it.getFloat("dev_lat", 0f).toDouble() to it.getFloat("dev_lon", 0f).toDouble() }
+    /** The name of the place the phone is at, as the page and the widgets write it (null until it was once found). */
+    fun deviceName(c: Context): String? = p(c).getString("dev_name", null)?.takeIf { it.isNotBlank() }
+    /** Asks the phone's own geocoder for the name of where it is (district or town, else the province); not for the main thread. */
+    fun nameDevice(c: Context, lat: Double, lon: Double): String? {
+        runCatching {
+            @Suppress("DEPRECATION")
+            val a = android.location.Geocoder(c, java.util.Locale.getDefault()).getFromLocation(lat, lon, 1)?.firstOrNull()
+            (a?.locality ?: a?.subAdminArea ?: a?.adminArea)?.takeIf { it.isNotBlank() }?.let { p(c).edit().putString("dev_name", it).apply() }
+        }
+        return deviceName(c)
+    }
     fun setLastDevice(c: Context, lat: Double, lon: Double) = p(c).edit().putFloat("dev_lat", lat.toFloat()).putFloat("dev_lon", lon.toFloat()).apply()
 
     /** The data source: "om" Open-Meteo alone, "mgm" MGM station values for places in Turkey on top of Open-Meteo. */

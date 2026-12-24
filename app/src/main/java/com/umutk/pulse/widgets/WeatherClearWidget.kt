@@ -138,6 +138,7 @@ class WeatherClearWidget : PulseWidget() {
                         ?: return@runCatching
                 } else pl
                 if (pl.device && here0(ctx, spot)) com.umutk.pulse.extras.weather.WeatherStore.setLastDevice(ctx, spot.lat, spot.lon)
+                if (pl.device) com.umutk.pulse.extras.weather.WeatherStore.nameDevice(ctx, spot.lat, spot.lon)
                 val raw = WeatherApi.forecast(spot.lat, spot.lon)
                 // the same extras as the page (MGM station values, the combined hours), so the widget shows the numbers of the chosen source
                 val ex = WeatherApi.extras(spot.lat, spot.lon, com.umutk.pulse.extras.weather.WeatherStore.source(ctx) == "mgm", com.umutk.pulse.extras.weather.WeatherStore.combine(ctx))
@@ -173,7 +174,7 @@ class WeatherClearWidget : PulseWidget() {
         val tt = f?.let { WeatherFmt.temp(it.temp, imp) } ?: "--"
         c.drawText(tt, left(temp, tt), h * .34f, temp)
         val name = paint(.075f, false, 190)
-        val nm = (f?.place?.ifBlank { null } ?: pl.name).take(18)
+        val nm = ((if (pl.device) com.umutk.pulse.extras.weather.WeatherStore.deviceName(ctx) else null) ?: f?.place?.ifBlank { null } ?: pl.name).take(18)
         val pinS = (h * .085f).toInt(); val pinTop = (h * .405f).toInt()
         ContextCompat.getDrawable(ctx, R.drawable.wi_pin)?.mutate()?.let { d ->
             d.setTint(android.graphics.Color.WHITE); d.alpha = 190

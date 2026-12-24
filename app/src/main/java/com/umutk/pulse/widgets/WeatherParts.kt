@@ -42,7 +42,7 @@ object WeatherParts {
         val top = if (!now) 0 else if (rows.isEmpty()) h else (h * .52f).toInt()
         if (now) {
             // the same layout as the "Weather and clock" widget, in the top part (or the whole widget when there are no rows)
-            val place = Place(WeatherStore.savedPlace(ctx)?.name ?: tr("My location", "Konumum"), 0.0, 0.0, true)
+            val place = Place(WeatherStore.savedPlace(ctx)?.let { if (it.device) WeatherStore.deviceName(ctx) ?: it.name else it.name } ?: tr("My location", "Konumum"), 0.0, 0.0, true)
             c.drawBitmap(WeatherClearWidget().draw(ctx, f, place, w, top), 0f, 0f, null)
         } else if (f == null) {
             c.drawText(tr("No data yet", "Henüz veri yok"), w * .04f, h * .3f, textPaint(h * .14f, true))
