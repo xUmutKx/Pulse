@@ -790,6 +790,7 @@ private fun ExtraAppsCard() {
         Triple("PhotosLauncher", R.drawable.ic_photos, tr("Photos", "Fotoğraflar")),
         Triple("CalendarLauncher", R.drawable.ic_calendar, tr("Calendar", "Takvim")),
         Triple("ContactsLauncher", R.drawable.ic_contacts, tr("Contacts", "Kişiler")),
+        Triple("PhoneLauncher", R.drawable.launch_phone, tr("Phone", "Telefon")),
         Triple("PaintLauncher", R.drawable.mat_palette, "Paint"),
         Triple("CalculatorLauncher", R.drawable.ic_qs_calc, tr("Calculator", "Hesap makinesi")),
         Triple("ClockLauncher", R.drawable.ic_ad_clock_fg, tr("Clock", "Saat")),
@@ -840,7 +841,7 @@ private fun ExtraAppsCard() {
         (tr("Media", "Medya")) to listOf("MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "ScreenRecLauncher", "PaintLauncher", "ArtCraftLauncher", "YtxLauncher", "CameraLauncher"),
         (tr("Tools and life", "Araçlar ve günlük")) to listOf("ToolkitLauncher", "WidgetsLauncher", "GameHubLauncher", "CalculatorLauncher", "ClockLauncher", "WeatherLauncher", "HealthLauncher", "CalendarLauncher", "ContactsLauncher", "MapsLauncher", "TerminalLauncher", "PunkLauncher"),
         "TR apps" to listOf("UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher"),
-        (tr("Communication and system", "İletişim ve sistem")) to listOf("MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "SetEditLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
+        (tr("Communication and system", "İletişim ve sistem")) to listOf("PhoneLauncher", "MessagesLauncher", "NotifHistLauncher", "LocalSendLauncher", "KeyboardLauncher", "CtsLauncher", "SetEditLauncher", "PaletteLauncher", "BlackOutLauncher", "PanelsLauncher", "IslandLauncher"),
     )
     val routeOf = mapOf("UcuzBulLauncher" to "ucuzbul", "RotaBulLauncher" to "rotabul", "TtLiteLauncher" to "ttlite", "TcMiniLauncher" to "tcmini",
         "MusicLauncher" to "music", "VideoLauncher" to "video", "WhiteNoiseLauncher" to "whitenoise", "VoiceLauncher" to "voice", "NotesLauncher" to "notes", "BookmarksLauncher" to "bookmarks", "EbookLauncher" to "ebook", "PaintLauncher" to "paint",
@@ -866,7 +867,7 @@ private fun ExtraAppsCard() {
     }
     // Windows 11 glyph per app (FluentPaths keys; Fluent UI System Icons, MIT License, Microsoft)
     val fluent = mapOf("UcuzBulLauncher" to "tag", "RotaBulLauncher" to "compass", "TtLiteLauncher" to "speed", "TcMiniLauncher" to "flag",
-        "YtxLauncher" to "extraYtx", "PunkLauncher" to "extraStore", "FilesLauncher" to "extraFiles", "PhotosLauncher" to "extraPhotos", "CalendarLauncher" to "extraCalendar", "ContactsLauncher" to "extraContacts",
+        "YtxLauncher" to "extraYtx", "PunkLauncher" to "extraStore", "FilesLauncher" to "extraFiles", "PhotosLauncher" to "extraPhotos", "CalendarLauncher" to "extraCalendar", "ContactsLauncher" to "extraContacts", "PhoneLauncher" to "dialpad",
         "PaintLauncher" to "extraPaint", "ClockLauncher" to "extraClock", "CalculatorLauncher" to "extraCalculator", "ArtCraftLauncher" to "extraArtCraft", "MusicLauncher" to "extraMusic", "VideoLauncher" to "extraVideo", "WhiteNoiseLauncher" to "extraWhiteNoise",
         "VoiceLauncher" to "extraVoice", "NotesLauncher" to "extraNotes", "EbookLauncher" to "book", "WeatherLauncher" to "extraWeather", "MessagesLauncher" to "extraMessages",
         "ScreenRecLauncher" to "extraScreenRec", "NotifHistLauncher" to "extraNotifHist", "LocalSendLauncher" to "extraLocalSend", "KeyboardLauncher" to "extraKeyboard", "PaletteLauncher" to "extraPalette", "BlackOutLauncher" to "extraBlackOut", "PanelsLauncher" to "extraPanels", "IslandLauncher" to "extraIsland", "ExtraStoreLauncher" to "extraStore", "HealthLauncher" to "tool_health", "GameHubLauncher" to "extraGameHub", "CtsLauncher" to "extraCts", "CameraLauncher" to "camera", "MapsLauncher" to "location", "TerminalLauncher" to "run", "BookmarksLauncher" to "bookmark", "SetEditLauncher" to "tune")

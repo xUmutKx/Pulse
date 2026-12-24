@@ -14,7 +14,7 @@ class ContactsActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (com.umutk.pulse.StandaloneSetup.gate(this)) return
         Cfg.load(this); Opt.load(this)
-        CtPrefs.load(this); CtPrefs.apply()
+        CtPrefs.load(this); CtPrefs.apply(); CtPhone.load(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION") overridePendingTransition(0, 0) // standalone start: no open animation
         ctHandle(intent)

@@ -21,6 +21,7 @@
         <activity android:name="com.umutk.pulse.FilesActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.CalendarActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ContactsActivity" tools:node="remove" />
+        <activity android:name="com.umutk.pulse.CtCallActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.ImageViewActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.OfficeTextActivity" tools:node="remove" />
         <activity android:name="com.umutk.pulse.OfficeViewActivity" tools:node="remove" />
@@ -72,6 +73,7 @@
         <activity-alias android:name="com.umutk.pulse.GlassCyanCalendarLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassGreenCalendarLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassAmberCalendarLauncher" tools:node="remove" />
+        <activity-alias android:name="com.umutk.pulse.PhoneLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.ContactsLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassContactsLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassPurpleContactsLauncher" tools:node="remove" />
@@ -459,6 +461,7 @@
         <activity-alias android:name="com.umutk.pulse.GlassSkyToolkitLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassNavyBlackOutLauncher" tools:node="remove" />
         <activity-alias android:name="com.umutk.pulse.GlassSkyBlackOutLauncher" tools:node="remove" />
+        <service android:name="com.umutk.pulse.CtCallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.DownloadService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.punk.UpdateJobService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.ytx.PlaybackService" tools:node="remove" />

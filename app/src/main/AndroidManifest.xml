@@ -589,7 +589,34 @@
                 <action android:name="android.intent.action.DIAL" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+            <!-- a missed call's notification and other apps' "call log" -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="vnd.android.cursor.dir/calls" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="tel" />
+            </intent-filter>
         </activity>
+        <!-- Pulse Phone: the keypad and the recent calls of Pulse Contacts with an icon of their own, the call screen, and the calls themselves (only while Pulse is the phone app) -->
+        <activity-alias android:name=".PhoneLauncher" android:enabled="false" android:targetActivity=".ContactsActivity" android:exported="true" android:icon="@drawable/launch_phone" android:roundIcon="@drawable/launch_phone" android:label="@string/phone_name">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+        <activity android:name=".CtCallActivity" android:process=":contacts" android:exported="false" android:label="@string/phone_name" android:icon="@drawable/launch_phone" android:theme="@style/Theme.Pulse" android:launchMode="singleInstance" android:taskAffinity="com.umutk.pulse.call" android:excludeFromRecents="true" android:showOnLockScreen="true" android:configChanges="orientation|screenSize|keyboardHidden|uiMode|screenLayout|smallestScreenSize" />
+        <service android:name=".CtCallService" android:process=":contacts" android:permission="android.permission.BIND_INCALL_SERVICE" android:exported="true">
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_UI" android:value="true" />
+            <meta-data android:name="android.telecom.IN_CALL_SERVICE_RINGING" android:value="false" />
+            <intent-filter>
+                <action android:name="android.telecom.InCallService" />
+            </intent-filter>
+        </service>
         <activity-alias android:name=".ContactsLauncher" android:enabled="false" android:targetActivity=".ContactsActivity" android:exported="true" android:icon="@drawable/launch_contacts" android:roundIcon="@drawable/launch_contacts" android:label="@string/contacts_name">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

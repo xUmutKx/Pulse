@@ -44,6 +44,7 @@ import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.Calculate
+import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
@@ -213,6 +214,7 @@ object AppPlace {
         App("PhotosLauncher", "Photos", "Fotoğraflar", "image", Icons.Outlined.Image) { c, _ -> launchExtra(c, "com.umutk.pulse.ImageViewActivity") },
         App("CalendarLauncher", "Calendar", "Takvim", "calendar", Icons.Outlined.CalendarMonth) { c, _ -> launchExtra(c, "com.umutk.pulse.CalendarActivity") },
         App("ContactsLauncher", "Contacts", "Kişiler", "person", Icons.Outlined.Person) { c, _ -> launchExtra(c, "com.umutk.pulse.ContactsActivity") },
+        App("PhoneLauncher", "Phone", "Telefon", "dialpad", Icons.Outlined.Dialpad) { c, _ -> runCatching { c.startActivity(Intent(Intent.ACTION_DIAL).setClassName(c, "com.umutk.pulse.ContactsActivity").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         App("PaintLauncher", "Paint", "Paint", "palette", Icons.Outlined.Brush) { c, _ -> launchExtra(c, TOOL, "paint") },
         // opened from inside Pulse the calculator is an inner screen of the same window (no second entry in the recent apps; Back returns to Pulse)
         App("CalculatorLauncher", "Calculator", "Hesap makinesi", "calc", Icons.Outlined.Calculate) { _, open -> open("calculator") },
@@ -263,7 +265,7 @@ object AppPlace {
     private fun sp(c: Context) = c.getSharedPreferences("app_place", Context.MODE_PRIVATE)
     // an app that is switched on in Settings > Apps is listed in the top-right Apps menu; the chevron there can move it to the left menu or hide it
     /** Every app from the calculator on only lives in the Extra apps list at first; Settings > Apps puts them in the ⋮ menu. */
-    private val quiet = setOf("CalculatorLauncher", "ArtCraftLauncher", "MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "WeatherLauncher",
+    private val quiet = setOf("PhoneLauncher", "CalculatorLauncher", "ArtCraftLauncher", "MusicLauncher", "VideoLauncher", "WhiteNoiseLauncher", "VoiceLauncher", "NotesLauncher", "WeatherLauncher",
         "MessagesLauncher", "ScreenRecLauncher", "KeyboardLauncher", "LocalSendLauncher", "NotifHistLauncher", "BrowserLauncher", "OfficeLauncher", "GameHubLauncher", "HealthLauncher", "YtxLauncher", "CameraLauncher", "MapsLauncher", "PunkLauncher",
         "UcuzBulLauncher", "RotaBulLauncher", "TtLiteLauncher", "TcMiniLauncher", "WidgetsLauncher", "ToolkitLauncher")
     fun load(c: Context) {

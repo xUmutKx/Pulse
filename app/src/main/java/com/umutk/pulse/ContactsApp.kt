@@ -192,15 +192,26 @@ internal fun ctDelete(ctx: Context, id: Long) {
     runCatching { ctx.contentResolver.delete(android.content.ContentUris.withAppendedId(CC.Contacts.CONTENT_URI, id), null, null) }
 }
 
-/** Longest edge 720 px, JPEG. */
-internal fun ctPhotoBitmap(ctx: Context, uri: Uri): Bitmap? = runCatching {
+/** A picture with its longest edge at most [edge] px. */
+internal fun ctPhotoBitmap(ctx: Context, uri: Uri, edge: Int = 720): Bitmap? = runCatching {
     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
-    var s = 1; while (maxOf(o.outWidth, o.outHeight) / s > 1440) s *= 2
+    var s = 1; while (maxOf(o.outWidth, o.outHeight) / s > edge * 2) s *= 2
     val b = ctx.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, BitmapFactory.Options().apply { inSampleSize = s }) } ?: return@runCatching null
-    val k = 720f / maxOf(b.width, b.height)
+    val k = edge.toFloat() / maxOf(b.width, b.height)
     if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).toInt().coerceAtLeast(1), (b.height * k).toInt().coerceAtLeast(1), true) else b
 }.getOrNull()
+
+/** The largest picture any account keeps of this person: the one Android shows is often the small copy of another account. */
+internal fun ctBestPhoto(ctx: Context, d: CtDetail): Bitmap? {
+    val uris = d.raws.map { Uri.withAppendedPath(android.content.ContentUris.withAppendedId(CC.RawContacts.CONTENT_URI, it), CC.RawContacts.DisplayPhoto.CONTENT_DIRECTORY) } + listOfNotNull(d.photo?.let { Uri.parse(it) })
+    fun edge(u: Uri): Int = runCatching {
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        ctx.contentResolver.openInputStream(u)?.use { BitmapFactory.decodeStream(it, null, o) }; minOf(o.outWidth, o.outHeight)
+    }.getOrDefault(0)
+    val best = uris.map { it to edge(it) }.filter { it.second > 0 }.maxByOrNull { it.second }?.first ?: return null
+    return ctPhotoBitmap(ctx, best, 1440)
+}
 
 internal fun ctJpeg(b: Bitmap): ByteArray = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
 
@@ -300,15 +311,15 @@ internal fun ctSave(ctx: Context, d: CtDetail, photo: ByteArray?, clearPhoto: Bo
 // ------------------------------------------------------------------------------------------------------------ call log
 
 /** type: CallLog.Calls.TYPE (1 in, 2 out, 3 missed, 5 rejected...). */
-class CtCall(val number: String, val name: String?, val type: Int, val date: Long)
+class CtCall(val number: String, val name: String?, val type: Int, val date: Long, val secs: Long = 0)
 
 /** Needs READ_CALL_LOG. Newest 300. */
 internal fun ctLoadCalls(ctx: Context): List<CtCall> {
     val out = ArrayList<CtCall>()
     runCatching {
         ctx.contentResolver.query(android.provider.CallLog.Calls.CONTENT_URI, arrayOf(android.provider.CallLog.Calls.NUMBER, android.provider.CallLog.Calls.CACHED_NAME,
-            android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE), null, null, "${android.provider.CallLog.Calls.DATE} DESC")?.use { c ->
-            while (c.moveToNext() && out.size < 300) out.add(CtCall(c.getString(0) ?: "", c.getString(1)?.takeIf { it.isNotBlank() }, c.getInt(2), c.getLong(3)))
+            android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE, android.provider.CallLog.Calls.DURATION), null, null, "${android.provider.CallLog.Calls.DATE} DESC")?.use { c ->
+            while (c.moveToNext() && out.size < 300) out.add(CtCall(c.getString(0) ?: "", c.getString(1)?.takeIf { it.isNotBlank() }, c.getInt(2), c.getLong(3), c.getLong(4)))
         }
     }
     return out

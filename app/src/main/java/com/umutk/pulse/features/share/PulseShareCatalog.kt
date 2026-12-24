@@ -9,7 +9,7 @@ object PulseShareCatalog {
     val specs = mapOf(
         "files" to ShareSpec(listOf("files_home_cache", "pulse_share", "pulse_types"), listOf()),
         "calendar" to ShareSpec(listOf("pulse_calendar"), listOf()),
-        "contacts" to ShareSpec(listOf("contacts_app"), listOf()),
+        "contacts" to ShareSpec(listOf("contacts_app", "contacts_phone"), listOf()),
         "photos" to ShareSpec(listOf(), listOf()),
         "ytx" to ShareSpec(listOf("appearance", "downloads", "language_settings", "music_dislikes", "playback", "recent_music", "resume", "sponsorblock", "watched_log", "ytx_channel_names", "ytx_dearrow", "ytx_dearrow_prefs", "ytx_extras", "ytx_hdr", "ytx_home_feed", "ytx_home_preview", "ytx_look", "ytx_neuro", "ytx_perf", "ytx_play", "ytx_scrub", "ytx_seen_feed", "ytx_subs", "ytx_taste"), listOf()),
         "setedit" to ShareSpec(listOf(), listOf()),
