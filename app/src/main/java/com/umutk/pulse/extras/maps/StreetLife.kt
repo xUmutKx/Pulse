@@ -73,6 +73,13 @@ internal class StreetLife(private val rnd: Random = Random.Default) {
     fun hidden(x: Float, y: Float): Boolean { val dx = x - px; val dy = y - py; val d = hypot(dx, dy); if (d > sees) return true; if (d < 30f) return false; if (d > 45f && abs(wrap(deg(dx, dy) - look)) > 100f) return true; val o = w ?: return true; var q = 4f; while (q < d - 2f) { if (!o.free(px + dx / d * q, py + dy / d * q)) return true; q += 3.5f }; return false }
     /** The end of the town that is there: nothing lies beyond it yet. */
     fun edge(): Boolean { val o = w ?: return true; return hypot(px - o.cx, py - o.cy) > 170f }
+    /** A bus of the line [label] towards [toward]: the nearest one on the road, else a new one. */
+    fun busOn(label: String, toward: String): SCar? {
+        fun its(c: SCar) = !c.parked && c.path != null && c.line?.let { it.label == label && it.toward == toward } == true
+        cars.filter { its(it) }.minByOrNull { hypot(it.x - px, it.y - py) }?.let { return it }
+        val l = traffic.lines.firstOrNull { it.label == label && it.toward == toward && it.p.size >= 6 } ?: return null
+        return if (traffic.spawn(l, true)) cars.lastOrNull() else null
+    }
     fun lines(l: List<SLine>) { traffic.lines = l; if (net == null) return; val was = cars.filter { it.tag == "line" }.size; if (l.none { it.p.size >= 6 }) return; if (was == 0 && cars.none { it.tag == "live" }) for (q in l.filter { it.p.size >= 6 }.shuffled(rnd).take(2)) traffic.spawn(q, false) }
     private fun place(m: SWalker): Boolean { val o = w ?: return false; val l = o.roads.filter { it.walk }; if (l.isEmpty()) return false
         for (g in 0 until 30) { val r = l[rnd.nextInt(l.size)]; val i = rnd.nextInt(r.p.size / 2 - 1); val x0 = r.p[i * 2]; val y0 = r.p[i * 2 + 1]; val dx = r.p[i * 2 + 2] - x0; val dy = r.p[i * 2 + 3] - y0; val q = hypot(dx, dy); if (q < 1f) continue; val t = rnd.nextFloat(); m.side = if (rnd.nextBoolean()) 1f else -1f; m.dir = if (rnd.nextBoolean()) 1 else -1; val so = kerb(r, m); at[0] = x0 + dx * t - dy / q * m.side * so; at[1] = y0 + dy * t + dx / q * m.side * so

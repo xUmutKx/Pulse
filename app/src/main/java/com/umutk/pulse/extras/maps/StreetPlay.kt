@@ -95,10 +95,33 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     private fun stand() { sat = null; pose = 0 }
     private fun sit(s: SSpot) { sat = s; pose = 1; x = s.x; y = s.y; head = s.head; vx = 0f; vy = 0f }
     fun getIn(c: SCar) { life.mine(c); driving = true; goal = null; vx = 0f; vy = 0f; yaw = c.head; z = 0f }
-    fun getOut() { val c = life.drive ?: return; if (abs(c.v) > 4f) { c.v *= .5f; return }; val p = life.leave(c); c.v = 0f; c.parked = true; life.drive = null; driving = false; x = p[0]; y = p[1]; head = c.head }
+    fun getOut() { val c = life.drive ?: return; if (abs(c.v) > 4f) { c.v *= .5f; return }; wheelLine = null; val p = outside(c, life.leave(c)); c.v = 0f; c.parked = true; life.drive = null; driving = false; x = p[0]; y = p[1]; head = c.head }
     /** On and off a bus, a minibus or a taxi of the others. */
     private fun board(c: SCar) { life.ride = life.seats.on(c); driving = false; goal = null; vx = 0f; vy = 0f; z = 0f; yaw = c.head; head = c.head - 90f }
-    private fun alight() { val r = life.ride ?: return; if (!life.seats.stands(r.car)) { life.seats.hail(r.car); return }; val p = life.seats.off(r); life.ride = null; x = p[0]; y = p[1]; head = r.car.head + 90f; yaw = head; pose = 0; vx = 0f; vy = 0f }
+    private var wantOff = false
+    private fun alight() { val r = life.ride ?: return; if (!life.seats.stands(r.car)) { wantOff = true; life.seats.hail(r.car); return }; wantOff = false; val p = outside(r.car, life.seats.off(r)); life.ride = null; x = p[0]; y = p[1]; head = r.car.head + 90f; yaw = head; pose = 0; vx = 0f; vy = 0f }
+    /** [p] as it is when it is in the open, else the first free place beside the vehicle: nobody steps out into a house. */
+    private fun outside(c: SCar, p: FloatArray): FloatArray {
+        val w = world ?: return p
+        fun open(a: Float, b: Float) = w.free(a, b) && w.free(a + .4f, b) && w.free(a - .4f, b) && w.free(a, b + .4f) && w.free(a, b - .4f)
+        if (open(p[0], p[1])) return p
+        val o = FloatArray(2)
+        for (side in floatArrayOf(1f, -1f)) for (along in floatArrayOf(0f, 2f, -2f, 4f, -4f, 6f, -6f)) { life.seats.spot(c, side * (c.hw + .75f), along, o); if (open(o[0], o[1])) return o }
+        life.seats.spot(c, -(c.hw + .7f), 0f, o); return o
+    }
+    /** The line of the bus whose wheel was taken, kept so that its stops stay on the screen. */
+    private var wheelLine: SLine? = null
+    /** From a seat to the wheel: the bus is one's own to drive. */
+    fun takeWheel() { val r = life.ride ?: return; val c = r.car; if (!life.seats.walks(c.type)) return; wheelLine = c.line; wantOff = false; life.ride = null; getIn(c) }
+    /** A tour on a chosen line: its bus that is near, else one of it is put on the road. */
+    fun tourOn(label: String, toward: String): Boolean {
+        if (room != null || life.drive != null || life.ride != null) return false
+        val c = life.busOn(label, toward) ?: return false
+        sat = null; pose = 0; wantOff = false; board(c); c.hold = 0f
+        val r = life.ride ?: return true
+        (0 until StreetVehicles.places(c.type).size).firstOrNull { !life.seats.taken(c, it) }?.let { life.seats.sit(r, it) }
+        return true
+    }
     /** A bus tour: aboard the nearest bus that is on its way, on a free seat. */
     fun tour(): Boolean {
         if (room != null || life.drive != null || life.ride != null) return false
@@ -112,8 +135,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     fun honk() { StreetHorn.play() }
     /** The stops of the line one is riding, and the one that comes next. */
     var routeNames by mutableStateOf<List<String>>(emptyList()); var routeAt by mutableIntStateOf(0)
-    private fun followRoute(c: SCar) {
-        val l = c.line
+    private fun followRoute(c: SCar, l: SLine? = c.line) {
         if (l == null) { if (routeNames.isNotEmpty()) routeNames = emptyList(); return }
         if (routeNames !== l.names) routeNames = l.names
         var best = 0; var bd = Float.MAX_VALUE
@@ -169,11 +191,14 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         // a car stops at the edge of the water
         if (car != null && w0 != null && aloft == null && w0.wet(car.x + sn(car.head) * car.hl * (if (car.v < 0) -1f else 1f), car.y + cs(car.head) * car.hl * (if (car.v < 0) -1f else 1f))) { if (!wasX.isNaN()) { car.x = wasX; car.y = wasY; x = wasX; y = wasY }; car.v *= -.25f } else if (car != null) { wasX = car.x; wasY = car.y } else wasX = Float.NaN
         onBridge(); onDeck(); life.px = x; life.py = y; life.look = yaw; life.sees = min(170f, sees(light)); if (r == null) life.step(dt) else actors(r, dt)
+        // the bus has moved since the walk inside it was taken: the eye goes with where it stands now, or it trails a frame behind and shakes
+        life.ride?.let { rd -> val b = rd.car; life.seats.spot(b, rd.x, rd.y, at); x = at[0]; y = at[1]; yaw = wrap(yaw + wrap(b.head - rd.was)); rd.was = b.head; if (wantOff && life.seats.stands(b)) alight() }
+        if (life.ride == null) wantOff = false
         if (r != null && r.actors.isEmpty().not() && goal == null && y < .34f && abs(x - r.w / 2) < .6f && stickY != 0f && vy < -.2f) goOut()
         lines?.let { life.boards = it.sortedBy { l -> l.board }.map { l -> l.label to l.toward }; life.lines(it); lines = null; platesOf = null }; live?.let { life.live(it); live = null }
         // a new piece of town once the edge comes near
         val w = world; if (w != null && w.rough && StreetWorld.late && r == null && came == null && !busy && stage.isEmpty()) { StreetWorld.late = false; load(w.cx, w.cy) }
-        if (w != null && r == null && came == null && !busy && stage.isEmpty() && again <= 0f && hypot(x - w.cx, y - w.cy) > (if (car != null) 62f else 75f)) { again = 3f; val h = car?.head ?: head; val f = if (car != null) min(45f, abs(car.v) * 3f) else 12f; load(x + sn(h) * f, y + cs(h) * f) }
+        if (w != null && r == null && came == null && !busy && stage.isEmpty() && again <= 0f && hypot(x - w.cx, y - w.cy) > (if (car != null) 62f else if (life.ride != null) 68f else 75f)) { again = 3f; val on = car ?: life.ride?.car; val h = on?.head ?: head; val f = if (on != null) min(45f, abs(on.v) * 3f) else 12f; load(x + sn(h) * f, y + cs(h) * f) }
         said -= dt; if (said <= 0f) { said = .1f; tell(run) } }
 
     /** Inside a vehicle of the others: one walks up and down in it, sits, and goes along. */
@@ -184,7 +209,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     private fun tell(run: Float) { tick++; hourNow = hour(); val r = room; val w = world; val c = life.drive; kmh = ((c?.v ?: life.ride?.car?.v ?: 0f).let { abs(it) } * 3.6f).toInt(); riding = life.ride != null
         if (r != null) { val d = door!!; floors = r.floors; floorNow = floor; act = if (y < 2.2f && abs(x - r.w / 2) < 1.2f) "out" else ""; lift = if (r.floors > 1 && hypot(x - r.lx, y) < 2f) (if (floor < r.floors - 1) 1 else 0) or (if (floor > 0) 2 else 0) else 0; place = d.name.ifBlank { StreetWorld.kindName(if (r.storey > 0f) "mall" else if (floor > 0 && d.kind in setOf("shop", "cafe", "restaurant", "market", "pharmacy")) "home" else d.kind) } + (if (r.floors > 1) "  ${if (floor == 0) com.umutk.pulse.tr("G", "Z") else floor}" else ""); kind = d.kind; return }
-        lift = 0; if (w == null) return; val rd = life.ride; if (rd == null && routeNames.isNotEmpty()) routeNames = emptyList(); if (rd != null) { followRoute(rd.car); act = if (life.seats.stands(rd.car)) "off" else "ring"; act2 = if (rd.seat >= 0 && life.seats.walks(rd.car.type)) "stand" else if (rd.seat < 0 && life.seats.seat(rd) >= 0) "sit" else ""; place = life.boards.getOrNull(rd.car.board)?.takeIf { rd.car.line != null }?.let { (it.first + "  " + it.second).trim() } ?: ""; kind = "bus"; return }
+        lift = 0; if (w == null) return; val rd = life.ride; val own = life.drive; if (rd == null && own != null && wheelLine != null) followRoute(own, wheelLine) else if (rd == null && routeNames.isNotEmpty()) routeNames = emptyList(); if (rd != null) { followRoute(rd.car); act = if (life.seats.stands(rd.car)) "off" else "ring"; act2 = if (rd.seat >= 0 && life.seats.walks(rd.car.type)) "stand" else if (rd.seat < 0 && life.seats.seat(rd) >= 0) "sit" else ""; place = life.boards.getOrNull(rd.car.board)?.takeIf { rd.car.line != null }?.let { (it.first + "  " + it.second).trim() } ?: ""; kind = "bus"; return }
         act2 = if (c == null && nearDoor() == null && near(26f)?.let { it.v > .4f && it.hold <= 0f } == true) "hail" else ""
         act = if (c != null) "leave" else if (sat != null) "stand" else if (nearDoor() != null) "in" else if (near(1.6f)?.let { life.seats.stands(it) } == true) "board" else if (nearStop() != null) "stop" else if (life.near(x, y) != null) "car" else if (nearSeat() != null) "sit" else ""
         var bd = 22f; var n = aloft?.m?.name ?: ""; if (n.isEmpty()) for (q in w.roads) if (q.name.isNotBlank()) { val d = StreetShapes.near(q.p, x, y); if (d < bd) { bd = d; n = q.name } }; place = n; kind = "" }

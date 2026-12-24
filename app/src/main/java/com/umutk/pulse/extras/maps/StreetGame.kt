@@ -153,7 +153,7 @@ object StreetGame {
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
             Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
         // ---- aboard: the line's stops, the next one lit
-        if (g.riding && g.routeNames.isNotEmpty()) {
+        if ((g.riding || g.driving) && g.routeNames.isNotEmpty()) {
             var all by remember { mutableStateOf(false) }
             val names = g.routeNames; val at = g.routeAt.coerceIn(0, names.lastIndex)
             Column(Modifier.align(Alignment.BottomStart).navigationBarsPadding().padding(start = 12.dp, bottom = 16.dp).widthIn(max = 230.dp).heightIn(max = 300.dp).clip(RoundedCornerShape(18.dp)).background(glass).clickable { all = !all }.verticalScroll(rememberScrollState()).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -172,7 +172,17 @@ object StreetGame {
             if (g.driving) Box(Modifier.size(58.dp).clip(CircleShape).background(glass).pointerInput(g) { awaitEachGesture { awaitFirstDown().consume(); g.brake = true; do { val e = awaitPointerEvent(); e.changes.forEach { it.consume() } } while (e.changes.any { it.pressed }); g.brake = false } }, contentAlignment = Alignment.Center) { PIcon("stop", Color(0xFFFF6B5E), 26.dp) }
             else if (g.lift == 0 && !g.riding) Round(54, { g.ask { g.jump() } }) { MapGlyph("jump", Color.White, 28.dp) }
             if (g.riding || g.driving) Round(54, { g.honk() }) { PIcon("volume", Color.White, 25.dp) }
-            else if (!g.indoors && g.act2 != "hail") Round(54, { g.ask { g.tour() } }) { PIcon("compass", Color.White, 25.dp) }
+            else if (!g.indoors && g.act2 != "hail") {
+                // the tour: the lines that run here are offered, so that one knows which bus one gets on and where it goes
+                var lineList by remember { mutableStateOf(false) }
+                val lines = g.life.boards.distinct()
+                if (lineList && lines.isNotEmpty()) Column(Modifier.widthIn(max = 250.dp).heightIn(max = 260.dp).clip(RoundedCornerShape(22.dp)).background(glass).verticalScroll(rememberScrollState()).padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for ((label, toward) in lines) Row(Modifier.clip(RoundedCornerShape(14.dp)).clickable { lineList = false; g.ask { if (!g.tourOn(label, toward)) g.tour() } }.padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        LineBadge(label, "bus"); Text(toward, color = Color.White, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                }
+                Round(54, { if (lines.isEmpty()) g.ask { g.tour() } else lineList = !lineList }) { MapGlyph("bus", Color.White, 26.dp) }
+            }
+            if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
             if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
                 when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); else -> PIcon("down", ink, 28.dp) } } }
