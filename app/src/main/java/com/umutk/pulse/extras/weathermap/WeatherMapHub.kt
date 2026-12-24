@@ -454,6 +454,7 @@ private fun WeatherMapScreen(onBack: () -> Unit, at: Place? = null) {
     var placed by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf<List<String>?>(null) }
     var refresh by remember { mutableStateOf(0) }
+    var ships by remember { mutableStateOf(false) }
     val grids = remember { mutableStateMapOf<MapLayer, List<Sample>>() }
     val stamps = remember { mutableStateMapOf<MapLayer, Long>() }
     val baseTiles = remember { mutableStateMapOf<String, ImageBitmap>() }
@@ -652,6 +653,7 @@ private fun WeatherMapScreen(onBack: () -> Unit, at: Place? = null) {
                 MapLayer.entries.forEach { l ->
                     LayerChip(layerIcon(l), l == layer) { layer = l; info = null; prefs.edit().putString("layer", l.name).apply() }
                 }
+                Box(Modifier.size(40.dp).background(Color.Black.copy(alpha = .6f), CircleShape).clickable { ships = true }, contentAlignment = Alignment.Center) { com.umutk.pulse.extras.maps.MapGlyph("ferry", Color.White, 22.dp) }
             }
         }
 
@@ -684,6 +686,7 @@ private fun WeatherMapScreen(onBack: () -> Unit, at: Place? = null) {
                 modifier = Modifier.background(Color.Black.copy(alpha = .6f), RoundedCornerShape(50)).clickable { refresh++ }.padding(horizontal = 12.dp, vertical = 4.dp))
             Text("© OpenStreetMap contributors", color = Color.White.copy(alpha = .5f), fontSize = 9.sp, modifier = Modifier.padding(top = 2.dp))
         }
+        if (ships) com.umutk.pulse.extras.maps.ShipsMap(Math.toDegrees(kotlin.math.atan(kotlin.math.sinh(Math.PI * (1 - 2 * pos.cy)))), pos.cx * 360 - 180, pos.zoom.toInt()) { ships = false }
     }
 }
 

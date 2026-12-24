@@ -261,6 +261,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var btnDialog by remember { mutableStateOf(false) }
     var m3Rev by remember { mutableIntStateOf(0) }
     var m3Studio by remember { mutableStateOf(false) }
+    var ships by remember { mutableStateOf(false) }   // the live ships of the world over the map
     LaunchedEffect(Unit) { Map3d.load(ctx) }
     val ovOn = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>().apply { MapOverlays.KINDS.forEach { put(it, sp.getBoolean("ov_$it", false)) } } }
     var airOn by remember { mutableStateOf(sp.getBoolean("air", false)) }   // air quality and pollen where the map is
@@ -1312,6 +1313,7 @@ private fun MapsHubBody(back: () -> Unit) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(50)).clickable { measuring = false; measure.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
         }
         if (m3Studio) Map3dStudio(onChange = { m3Rev++; built[2] = -1.0 }, onClose = { m3Studio = false })
+        if (ships) { val cam = remember { map?.cameraPosition }; ShipsMap(cam?.target?.latitude ?: 41.0, cam?.target?.longitude ?: 29.0, (cam?.zoom ?: 9.0).toInt()) { ships = false } }
         if (btnDialog) androidx.compose.ui.window.Dialog({ btnDialog = false }) {
             Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color(if (T.dark || amoled) 0xFF111113 else 0xFFFFFFFF)).padding(vertical = 8.dp)) {
                 listOf(
@@ -1636,6 +1638,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     { m -> MapTile("traffic", tr("Traffic", "Trafik"), traffic, T.accent, T.text, T.sub, m) { traffic = !traffic; save() } },
                     { m -> MapTile("cube", tr("Buildings", "Binalar"), threeD, T.accent, T.text, T.sub, m) { threeD = !threeD; save() } },
                     { m -> MapTile("rail", tr("Rail", "Raylı"), rail, T.accent, T.text, T.sub, m) { rail = !rail; save() } },
+                    { m -> MapTile("ferry", tr("Ships", "Gemiler"), ships, T.accent, T.text, T.sub, m) { ships = true } },
                     { m -> MapTile("bus", tr("Bus lines", "Otobüs hatları"), busLines, T.accent, T.text, T.sub, m) { busLines = !busLines; save(); if (busLines && (map?.cameraPosition?.zoom ?: 0.0) < 13.5) saveMsg = tr("Zoom in to see the lines", "Hatları görmek için yakınlaş") } },
                     { m -> MapTile("cloud", tr("Weather", "Hava"), weather, T.accent, T.text, T.sub, m) { weather = !weather; save() } },
                     { m -> MapTile("quake", tr("Earthquakes", "Depremler"), quakes, T.accent, T.text, T.sub, m) { quakes = !quakes; save() } },
