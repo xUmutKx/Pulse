@@ -275,7 +275,11 @@ fun PtyTerminalPage(windows: Boolean = false) {
     var linuxSetup by remember { mutableStateOf(false) }
     // new tabs open in the Linux environment once it is set up, unless the Android shell was chosen
     var linuxFirst by remember { mutableStateOf(tp.getBoolean("linuxFirst", true)) }
-    fun plainKind() = if (linuxFirst && LinuxEnv.ready(ctx)) PtyTerm.Kind.LINUX else PtyTerm.Kind.SH
+    // with root the window opens as root (unless another shell was chosen last): no switching every time
+    var startRoot by remember { mutableStateOf(tp.getBoolean("startRoot", true) && com.umutk.pulse.BuildConfig.ROOT_ALLOWED) }
+    var rootAsked by remember { mutableStateOf(!startRoot || Shell.root == true) }
+    LaunchedEffect(Unit) { if (!rootAsked) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Shell.detectRoot() }; rootAsked = true } }
+    fun plainKind() = if (startRoot && Shell.root == true) PtyTerm.Kind.ROOT else if (linuxFirst && LinuxEnv.ready(ctx)) PtyTerm.Kind.LINUX else PtyTerm.Kind.SH
     LaunchedEffect(Unit) {
         // the Root Terminal of the Kali menus asks for a root tab
         if (TermSession.asRoot && Shell.root == true) { TermSession.asRoot = false; openTab(PtyTerm.Kind.ROOT) }
@@ -287,7 +291,7 @@ fun PtyTerminalPage(windows: Boolean = false) {
         if (LinuxEnv.ready(ctx)) { PtyTerm.pending = null; openTab(PtyTerm.Kind.LINUX, cmd = p) } else linuxSetup = true
     }
     // an empty window (at the start, or the last tab closed with exit): a new tab opens, as a terminal window does
-    LaunchedEffect(tabs.size, opening, PtyTerm.pending, linuxSetup) { if (tabs.isEmpty() && !opening && PtyTerm.pending == null && !linuxSetup && fails < 3) openTab(if (fails > 0) PtyTerm.Kind.SH else plainKind()) }
+    LaunchedEffect(tabs.size, opening, PtyTerm.pending, linuxSetup, rootAsked) { if (rootAsked && tabs.isEmpty() && !opening && PtyTerm.pending == null && !linuxSetup && fails < 3) openTab(if (fails > 0) PtyTerm.Kind.SH else plainKind()) }
     val cur = tabs.getOrNull(current.coerceIn(0, (tabs.size - 1).coerceAtLeast(0)))
     val other = if (split) tabs.getOrNull(second)?.takeIf { it !== cur } else null
 
@@ -350,8 +354,8 @@ fun PtyTerminalPage(windows: Boolean = false) {
                             "file" -> {
                                 item(tr("New Tab", "Yeni Sekme")) { openTab(plainKind()) }
                                 item(tr("New Linux Tab (bash, pkg)", "Yeni Linux Sekmesi (bash, pkg)")) { if (LinuxEnv.ready(ctx)) openTab(PtyTerm.Kind.LINUX) else linuxSetup = true }
-                                item(tr("New Android Shell Tab", "Yeni Android Kabuğu Sekmesi")) { openTab(PtyTerm.Kind.SH) }
-                                item(tr("New Root Tab", "Yeni Root Sekmesi")) { openRoot() }
+                                item(tr("New Android Shell Tab", "Yeni Android Kabuğu Sekmesi")) { startRoot = false; tp.edit().putBoolean("startRoot", false).apply(); openTab(PtyTerm.Kind.SH) }
+                                item(tr("New Root Tab", "Yeni Root Sekmesi")) { startRoot = true; tp.edit().putBoolean("startRoot", true).apply(); openRoot() }
                                 item(tr("New Shizuku Tab", "Yeni Shizuku Sekmesi")) { openShizuku() }
                                 item(tr("New Termux Tab", "Yeni Termux Sekmesi")) { openTermux() }
                                 item(tr("Close Tab", "Sekmeyi Kapat"), cur != null) { cur?.let { closeTab(it) } }
@@ -420,9 +424,9 @@ fun PtyTerminalPage(windows: Boolean = false) {
                             Text(PtyTerm.presetName(id), fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
                         }
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 12.dp).clickable { linuxFirst = !linuxFirst; tp.edit().putBoolean("linuxFirst", linuxFirst).apply() }, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(top = 12.dp).clickable { linuxFirst = !linuxFirst; if (linuxFirst) startRoot = false; tp.edit().putBoolean("linuxFirst", linuxFirst).putBoolean("startRoot", startRoot).apply() }, verticalAlignment = Alignment.CenterVertically) {
                         Text(tr("New tabs open in the Linux environment", "Yeni sekmeler Linux ortamında açılsın"), fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        androidx.compose.material3.Switch(linuxFirst, { linuxFirst = it; tp.edit().putBoolean("linuxFirst", it).apply() })
+                        androidx.compose.material3.Switch(linuxFirst, { linuxFirst = it; if (it) startRoot = false; tp.edit().putBoolean("linuxFirst", it).putBoolean("startRoot", startRoot).apply() })
                     }
                     Text("${tr("See-through", "Şeffaflık")} $see%", fontSize = 13.sp, modifier = Modifier.padding(top = 12.dp))
                     androidx.compose.material3.Slider(see / 80f, { see = (it * 8).toInt() * 10 }, onValueChangeFinished = { tp.edit().putInt("ptySee", see).apply() })

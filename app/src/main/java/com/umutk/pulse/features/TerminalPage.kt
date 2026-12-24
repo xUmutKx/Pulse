@@ -395,8 +395,12 @@ private fun ClassicTerminalPage(windows: Boolean) {
     var tAlt by remember { mutableStateOf(false) }
     var outH by remember { mutableIntStateOf(0) }
     val scroll = rememberScrollState()
+    val tpStart = remember { ctx.getSharedPreferences("terminal", android.content.Context.MODE_PRIVATE) }
     LaunchedEffect(Unit) {
-        if (!TermSession.alive) TermSession.start(home, false)
+        if (!TermSession.alive) {
+            val root = tpStart.getBoolean("startRoot", true) && com.umutk.pulse.BuildConfig.ROOT_ALLOWED && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Shell.root == true || Shell.detectRoot() }
+            if (!TermSession.alive) TermSession.start(home, root)
+        }
         // the session goes on in the background, with its notification and wake lock
         runCatching { androidx.core.content.ContextCompat.startForegroundService(ctx, android.content.Intent(ctx, TermService::class.java)) }
     }
@@ -594,7 +598,7 @@ private fun ClassicTerminalPage(windows: Boolean) {
             // the Termux key rows under the output, shown or hidden
             Text(if (xkeys) "keys\u2713" else "keys", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { xkeys = !xkeys; tp.edit().putBoolean("xkeys", xkeys).apply() }.padding(4.dp))
             if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED && Shell.shizuku == 2) Text(if (TermSession.asShizuku) "sh" else "shz", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, false, !TermSession.asShizuku) }.padding(4.dp))
-            if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
+            if (Shell.root == true) Text(if (TermSession.asRoot) "sh" else "su", color = fg, fontSize = 13.sp, fontFamily = TermMono, modifier = Modifier.clickable { tp.edit().putBoolean("startRoot", !TermSession.asRoot).apply(); TermSession.start(TermSession.cwd.ifEmpty { home }, !TermSession.asRoot) }.padding(4.dp))
             }
         }
         Column(Modifier.weight(1f).fillMaxWidth().onSizeChanged { outW = it.width; outH = it.height }.verticalScroll(scroll).padding(top = 6.dp)) {
@@ -673,40 +677,41 @@ private fun ClassicTerminalPage(windows: Boolean) {
 }
 
 /**
- * Keeps the terminal's shell running while Pulse is in the background, as Termux does: a notification says a session is open (with a Stop button) and a partial wake lock keeps
- * the processor awake for it. It ends with the shell (or at Stop), and the lock goes with it.
+ * Keeps the terminal's shell running while Pulse is in the background, as Termux does: a notification says a session is open, with Exit and Wake lock on it.
+ * No wake lock is taken unless it is asked for there; it goes with the shell (or at Exit).
  */
 class TermService : android.app.Service() {
     private var wl: android.os.PowerManager.WakeLock? = null
     private val h = android.os.Handler(android.os.Looper.getMainLooper())
     private val check: Runnable = object : Runnable {
         override fun run() {
-            when {
-                !TermSession.alive && !PtyTerm.running -> stopSelf()
-                // ten minutes with nothing typed and no output: the session is ended (the service, its notification and the wake lock go with it)
-                android.os.SystemClock.elapsedRealtime() - TermSession.lastActive > IDLE_MS -> { TermSession.stop(); PtyTerm.closeAll(); stopSelf() }
-                else -> { runCatching { wl?.acquire(LOCK_MS) }; h.postDelayed(this, 5000) }
-            }
+            if (!TermSession.alive && !PtyTerm.running) stopSelf() else h.postDelayed(this, 5000)
         }
     }
-    private companion object { const val IDLE_MS = 10 * 60 * 1000L; const val LOCK_MS = 60 * 1000L }
     override fun onBind(i: android.content.Intent?): android.os.IBinder? = null
     override fun onStartCommand(i: android.content.Intent?, f: Int, id: Int): Int {
         if (i?.action == "stop") { TermSession.stop(); PtyTerm.closeAll(); stopSelf(); return START_NOT_STICKY }
+        if (i?.action == "wake") {
+            if (wl == null) wl = (getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pulse:terminal").apply { setReferenceCounted(false); acquire() }
+            else { runCatching { wl?.release() }; wl = null }
+        }
         val nm = getSystemService(android.app.NotificationManager::class.java)
         val channel = "terminal_silent"
         if (android.os.Build.VERSION.SDK_INT >= 26) nm.createNotificationChannel(com.umutk.pulse.QuietChannel(channel, "Terminal", android.app.NotificationManager.IMPORTANCE_LOW).apply { setSound(null, null); enableVibration(false) })
-        val stop = android.app.PendingIntent.getService(this, 0, android.content.Intent(this, TermService::class.java).setAction("stop"), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        fun action(name: String, code: Int) = android.app.PendingIntent.getService(this, code, android.content.Intent(this, TermService::class.java).setAction(name), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val held = wl != null
         val n = androidx.core.app.NotificationCompat.Builder(this, channel).setSmallIcon(com.umutk.pulse.R.drawable.ic_notif_terminal)
-            .setContentTitle(com.umutk.pulse.tr("Terminal session open", "Terminal oturumu açık")).setContentText(com.umutk.pulse.tr("The shell keeps running in the background", "Kabuk arka planda çalışmaya devam ediyor"))
-            .setOngoing(true).setSilent(true).addAction(0, com.umutk.pulse.tr("Stop", "Durdur"), stop).build()
+            .setContentTitle(com.umutk.pulse.tr("Terminal session open", "Terminal oturumu açık")).setContentText(if (held) com.umutk.pulse.tr("Wake lock held", "Uyanık tutuluyor") else com.umutk.pulse.tr("No wake lock", "Wake lock yok"))
+            .setOngoing(true).setSilent(true).setOnlyAlertOnce(true)
+            .addAction(0, com.umutk.pulse.tr("Exit", "Çıkış"), action("stop", 0))
+            .addAction(0, if (held) com.umutk.pulse.tr("Release wake lock", "Wake lock bırak") else com.umutk.pulse.tr("Wake lock", "Wake lock al"), action("wake", 1))
+            .build()
         // Android may refuse a foreground service (started while Pulse was in the background, or held back by the system): the terminal goes on
         // without it rather than taking Pulse down
         try {
             if (android.os.Build.VERSION.SDK_INT >= 34) androidx.core.app.ServiceCompat.startForeground(this, 7301, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(7301, n)
         } catch (e: Throwable) { stopSelf(); return START_NOT_STICKY }
-        if (wl == null) wl = (getSystemService(POWER_SERVICE) as android.os.PowerManager).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "pulse:terminal").apply { setReferenceCounted(false); acquire(LOCK_MS) }   // a minute at a time, renewed while the session is in use (it used to be held for ever)
         h.removeCallbacks(check); h.postDelayed(check, 5000)
         return START_NOT_STICKY
     }
