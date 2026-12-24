@@ -854,7 +854,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (follow || (navigating && !navFree)) {
             val cp = CameraPosition.Builder()
                 .target(LatLng(loc.latitude, loc.longitude))
-                .zoom(if (navigating) 17.5 else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
+                .zoom(if (navigating) 16.8 - 1.2 * (((if (loc.hasSpeed()) loc.speed else 0f) - 8f) / 20f).coerceIn(0f, 1f) else if (m.cameraPosition.zoom < 14) 16.5 else m.cameraPosition.zoom)
                 .tilt(if (navigating) 60.0 else m.cameraPosition.tilt)
                 .bearing(if (navigating && loc.hasBearing()) loc.bearing.toDouble() else m.cameraPosition.bearing).build()
             // the first fix on a map still showing the whole country jumps straight to the person (it flew in from far away before)
