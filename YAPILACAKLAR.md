@@ -1,29 +1,31 @@
 # AÇIK İŞLER (2026-12-24) — sıradaki oturum buradan başlasın
 
+[x] olanlar yazıldı, **cihazda denenmedi** (dal `ccr-bb265349-4k1qwr`).
+
 Kurallar: CLAUDE.md. Dal `ccr-08391553-4zk6u9`. Release yalnız "derle" denince. Aşağıdakilerin hiçbiri cihazda denenmedi.
 Derleme kontrolü: GitHub Actions "Kotlin check" (run 51518529983, e69c34529). ÖNCE ONUN SONUCUNA BAK; hata varsa düzelt.
 e69c34529 sonrası iki commit (passkey kaydı, zemin/lamba düzeltmesi) derleme kontrolünden geçmedi.
 
 ## Çökmeler (kullanıcının gönderdiği çıkış kaydı)
-- [ ] Canlı duvar kâğıdı art arda çöküyor (2.8.28/2.8.31): "Software rendering doesn't support hardware bitmaps".
+- [x] Canlı duvar kâğıdı art arda çöküyor (2.8.28/2.8.31): "Software rendering doesn't support hardware bitmaps".
       extras/livewall, `onSurfaceChanged` içindeki çizim: görseli software bitmap olarak çöz (allowHardware=false / ImageDecoder ALLOCATOR_SOFTWARE) ya da lockHardwareCanvas kullan.
-- [ ] 2.8.31, 2026-12-23 16:00: NullPointerException `Number.floatValue()` null (Compose çizimi, com.umutk.pulse.wa). R8 map ile çöz; muhtemelen bir animasyon/`Map<..,Float>` değeri.
-- [ ] `:launcher` süreci: EXCESSIVE CPU, alt süreçten (child process) — 2.8.28. Başlattığı shell komutlarını (top/logcat/su döngüsü) bul, durdur.
-- [ ] 2.8.3–2.8.12: `String.format` UnknownFormatConversionException (features) — güncel sürümde hâlâ var mı bak (metinde tek "%").
+- [x] 2.8.31, 2026-12-23 16:00: NullPointerException `Number.floatValue()` null (Compose çizimi, com.umutk.pulse.wa). R8 map ile çöz; muhtemelen bir animasyon/`Map<..,Float>` değeri.
+- [x] `:launcher` süreci: EXCESSIVE CPU, alt süreçten (child process) — 2.8.28. Başlattığı shell komutlarını (top/logcat/su döngüsü) bul, durdur.
+- [x] 2.8.3–2.8.12: `String.format` UnknownFormatConversionException (features) — güncel sürümde hâlâ var mı bak (metinde tek "%").
 
 ## Sokak oyunu (extras/maps)
 - [x] Yol yürüdükçe çimene dönüşüyordu / uzaktan yer, yakından su: en alt zemin katmanı 9 cm aşağı alındı (StreetGround.cut `sink`). Cihazda doğrula.
-- [ ] Köprü üstünde kocaman bina var: açıklık (span) altında/ucunda kalan OSM binaları köprüye giriyorsa çizme (StreetWorld.kt ~275, `SFamed.over`).
-- [ ] Köprüde karakter ve her şey yamuluyor: StreetShader VS `uGrid` (arazi takibi) + `rise` birlikte; köprüdeyken araziyi köşe başına değil nesne merkezinden al.
-- [ ] Köprü geçilemiyor: hem üstünden (bağlantı yolları, StreetPlay.onBridge/deckAt) hem yüzerek altından geçilebilsin; görünmez duvar kalmasın.
-- [ ] Köprüdeki arabalar düz gidiyor, yolun üstünden gitmiyor, binilemiyor: `stream()` süs arabaları yerine gerçek trafik / binilebilir yap.
-- [ ] Köprüler piksel piksel görünüyor (halat, korkuluk noktalı): kalın halat, uzakta RAIL dokusu yerine düz şerit; "tam çizim gibi" temiz olsun.
-- [ ] Ağaçlar rastgele: StreetWorld.kt:430 `tree()` türü s yerine konuma göre seçsin (`fields.hash(x,y,140f)`), bir mahallede tek ana tür.
-- [ ] Çam (StreetShapes.conifer) düz tahta yaprak yığını gibi: yaprakları sık ve küçük yap, iç koni dolu görünsün.
-- [ ] Uzaktaki yalılar/binalar sisin arkasından kesik kesik görünüyor: ya tam görünsün ya hiç; gece ışıkları yansın (StreetPlay.marks, sis mesafesi).
+- [x] Köprü üstünde kocaman bina var: açıklık (span) altında/ucunda kalan OSM binaları köprüye giriyorsa çizme (StreetWorld.kt ~275, `SFamed.over`).
+- [x] Köprüde karakter ve her şey yamuluyor: StreetShader VS `uGrid` (arazi takibi) + `rise` birlikte; köprüdeyken araziyi köşe başına değil nesne merkezinden al.
+- [x] Köprü geçilemiyor: hem üstünden (bağlantı yolları, StreetPlay.onBridge/deckAt) hem yüzerek altından geçilebilsin; görünmez duvar kalmasın.
+- [x] Köprüdeki arabalar düz gidiyor, yolun üstünden gitmiyor, binilemiyor: `stream()` süs arabaları yerine gerçek trafik / binilebilir yap.
+- [x] Köprüler piksel piksel görünüyor (halat, korkuluk noktalı): kalın halat, uzakta RAIL dokusu yerine düz şerit; "tam çizim gibi" temiz olsun.
+- [x] Ağaçlar rastgele: StreetWorld.kt:430 `tree()` türü s yerine konuma göre seçsin (`fields.hash(x,y,140f)`), bir mahallede tek ana tür.
+- [x] Çam (StreetShapes.conifer) düz tahta yaprak yığını gibi: yaprakları sık ve küçük yap, iç koni dolu görünsün.
+- [x] Uzaktaki yalılar/binalar sisin arkasından kesik kesik görünüyor: ya tam görünsün ya hiç; gece ışıkları yansın (StreetPlay.marks, sis mesafesi).
 
 ## Normal harita (extras/maps)
-- [ ] Köprüler pikselli küp model (MapMarks.blocks köprüleri de kesiyor): köprüleri (span != null) MapMarks'tan çıkar, düz/temiz köprü çiz (tabliye + kule + halat çizgileri); köprü her yakınlıkta görünsün.
+- [x] Köprüler pikselli küp model (MapMarks.blocks köprüleri de kesiyor): köprüleri (span != null) MapMarks'tan çıkar, düz/temiz köprü çiz (tabliye + kule + halat çizgileri); köprü her yakınlıkta görünsün.
 - [x] Sarı ışık noktaları: sokak lambası ışığı artık yalnız zoom 15.6+ (MapProps). Şehir ışıkları kapanınca da hemen sönüyor mu doğrula
       (MapsHub ~550 LaunchedEffect yalnız yeniden kurunca opaklığı güncelliyor).
 
