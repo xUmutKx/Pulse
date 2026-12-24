@@ -83,7 +83,7 @@ COMPONENTS = {
 }
 ALL_SENSITIVE = set(GROUPS) | set(COMPONENTS)
 KEEP = {  # the groups each app keeps (everything else of the lists above is taken out)
-    "files": {"storage", "install", "packages", "shizuku", "usage"}, "photos": {"storage", "wallpaper"}, "calendar": {"calendar"}, "contacts": {"contacts", "call"},
+    "files": {"storage", "install", "packages", "shizuku", "usage", "contacts"}, "photos": {"storage", "wallpaper"}, "calendar": {"calendar"}, "contacts": {"contacts", "call"},
     "messages": {"sms", "sms_read", "contacts"}, "music": {"storage", "bluetooth", "listen_lyrics"}, "video": {"storage", "overlay"}, "ytx": {"install"},
     "code": {"storage"}, "terminal": {"storage", "shizuku"}, "ebook": {"storage"}, "office": {"storage"}, "paint": {"storage"}, "palette": {"storage", "wallpaper"},
     "weather": {"location"}, "voice": {"mic", "storage"}, "screenrec": {"mic", "overlay", "storage", "shizuku"}, "whitenoise": set(), "notes": set(), "bookmarks": set(), "clock": {"overlay"},

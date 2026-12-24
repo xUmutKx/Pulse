@@ -502,6 +502,7 @@
         <service android:name="com.umutk.pulse.extras.keyboard.PulseKeyboardService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.rotabul.AlarmJob" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.palette.wallpaper.LivePaletteWallpaperService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.launcher.SpaceWallService" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.localsend.LocalSendActionReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.InstallReceiver" tools:node="remove" />
         <receiver android:name="com.umutk.pulse.extras.punk.DlActionReceiver" tools:node="remove" />

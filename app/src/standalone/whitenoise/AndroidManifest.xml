@@ -662,6 +662,7 @@
         <service android:name="com.umutk.pulse.extras.keyboard.PulseKeyboardService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.rotabul.AlarmJob" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.palette.wallpaper.LivePaletteWallpaperService" tools:node="remove" />
+        <service android:name="com.umutk.pulse.extras.launcher.SpaceWallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.livewall.LiveWallService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.cts.CircleToSearchVoiceService" tools:node="remove" />
         <service android:name="com.umutk.pulse.extras.cts.AssistSessionService" tools:node="remove" />

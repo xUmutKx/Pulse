@@ -603,6 +603,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
     var arcInfo by remember { mutableStateOf<String?>(null) }
     // an HTML page shown in the app
     var htmlView by remember { mutableStateOf<File?>(null) }
+    var vcfView by remember { mutableStateOf<File?>(null) }
     var binView by remember { mutableStateOf<File?>(null) }
     var imgView by remember { mutableStateOf<File?>(null) }
     var hitSel by remember { mutableStateOf(emptySet<String>()) }
@@ -953,6 +954,8 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         if (!FilesPrefs.openAsk && f.extension.lowercase() in EX_VIDEO) { recents = exAddRecent(ctx, f); if (exOpenInPulseVideo(ctx, f)) return }
         // web pages open as a page straight away (before "Open as"; the code view stays in its menu) (a file with no extension that holds a page too; SVG and MHTML pages too)
         if (f.extension.lowercase() in setOf("html", "htm", "xhtml", "svg", "mht", "mhtml") || (f.extension.isEmpty() && exLooksHtml(f))) { recents = exAddRecent(ctx, f); htmlView = f; return }
+        // a contacts file: the people in it, with a button that adds the missing ones
+        if (f.extension.lowercase() == "vcf" && f.length() <= 8_000_000L) { recents = exAddRecent(ctx, f); vcfView = f; return }
         if (FilesPrefs.openAsk) { recents = exAddRecent(ctx, f); if (exHandOver(ctx, f, false)) return }
         // JSON and XML (an AndroidManifest.xml taken out of an APK is binary XML: it is turned into readable XML): a tree that folds open, and the text
         ExTree.kind(f)?.let { k -> recents = exAddRecent(ctx, f); treeView = f to k; return }
@@ -2140,6 +2143,7 @@ private fun ExplorerTab(full: Boolean, onTab: (String) -> Unit, onToggleFull: ()
         if (recentView) RecentScreen({ openFile(it) }, { recentView = false }, { f -> f.parentFile?.let { d -> com.umutk.pulse.files.home.FilesHomeNav.pendingDir = d.path; com.umutk.pulse.files.home.FilesHomeNav.pendingSelect = f.path; recentView = false } })
         ExMiniPlayer()
         if (fsPage) FilesSearchPage(top, showHidden, onOpen = { f -> fsPage = false; if (f.isDirectory) go(f.path) else { f.parentFile?.let { go(it.path) }; openFile(f) } }, onClose = { fsPage = false })
+        vcfView?.let { v -> VcfView(v) { vcfView = null } }
         htmlView?.let { h -> ExHtmlViewer(h, { htmlView = null }) { htmlView = null; com.umutk.pulse.ofOpenText(ctx, h) } }
         binView?.let { b -> ExBinViewer(b) { binView = null } }
         imgView?.let { f -> ExImgOverlay(f, shown) { imgView = null; refresh++ } }
