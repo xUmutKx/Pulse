@@ -219,27 +219,40 @@ internal object Boats {
     }
 
     /** Draws the boats in view. */
-    suspend fun tick(s: Style, on: LatLngBounds, night: Boolean, fine: Boolean) {
-        val json = withContext(Dispatchers.Default) { runCatching { frame(on, night, fine) }.getOrNull() }
-        if (json == null) clear(s) else { shown = true; (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(json) }
+    suspend fun tick(m: org.maplibre.android.maps.MapLibreMap, s: Style, on: LatLngBounds, night: Boolean, fine: Boolean) {
+        val boats = withContext(Dispatchers.Default) { runCatching { frame(on, night, fine) }.getOrNull() }
+        // a boat is drawn only where the map has water under it: a route's line cuts across a quay or a whole block here and there
+        val water = s.layers.filter { (it as? org.maplibre.android.style.layers.FillLayer)?.sourceLayer == "water" }.map { it.id }.toTypedArray()
+        val out = JSONArray()
+        for ((at, parts) in boats.orEmpty()) if (water.isEmpty() || wet(m, at.first, at.second, water)) parts.forEach { out.put(it) }
+        if (out.length() == 0) clear(s) else { shown = true; (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(JSONObject().put("type", "FeatureCollection").put("features", out).toString()) }
     }
 
-    @Synchronized private fun frame(on: LatLngBounds, night: Boolean, fine: Boolean): String? {
-        val now = System.currentTimeMillis() / 1000.0; val out = JSONArray(); var n = 0
+    /** Whether the map shows water at the spot; a spot off the screen cannot be asked and is taken for water. Main thread. */
+    private fun wet(m: org.maplibre.android.maps.MapLibreMap, lat: Double, lon: Double, water: Array<String>): Boolean = runCatching {
+        val p = m.projection.toScreenLocation(org.maplibre.android.geometry.LatLng(lat, lon))
+        p.x < 0 || p.y < 0 || p.x > m.width || p.y > m.height || m.queryRenderedFeatures(p, *water).isNotEmpty()
+    }.getOrDefault(true)
+
+    @Synchronized private fun frame(on: LatLngBounds, night: Boolean, fine: Boolean): List<Pair<Pair<Double, Double>, List<JSONObject>>> {
+        val now = System.currentTimeMillis() / 1000.0; val all = ArrayList<Pair<Pair<Double, Double>, List<JSONObject>>>(); var n = 0
         fun draw(kind: Int, p: Triple<Double, Double, Double>) {
+            val out = ArrayList<JSONObject>()
             val a = Math.toRadians(p.third); val fx = kotlin.math.sin(a); val fy = kotlin.math.cos(a); val kx = kotlin.math.cos(Math.toRadians(p.first)) * 111320.0
             VehicleShapes.boatBoxes(kind, fine) { poly, b, h, c ->
                 val ring = JSONArray(); (poly + poly.first()).forEach { q -> ring.put(JSONArray().put(p.second + (fx * q.first + fy * q.second) / kx).put(p.first + (fy * q.first - fx * q.second) / 110540.0)) }
-                out.put(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", h).put("c", if (night) dim(c) else c))
+                out.add(JSONObject().put("type", "Feature").put("properties", JSONObject().put("b", b).put("h", h).put("c", if (night) dim(c) else c))
                     .put("geometry", JSONObject().put("type", "Polygon").put("coordinates", JSONArray().put(ring))))
             }
+            all += (p.first to p.second) to out
         }
         val la = 60 / 110540.0; val lo = 80 / 111320.0; val taken = ArrayList<Pair<Double, Double>>()
         for (w in ways()) for (k in 0..(if (w.track.cum.last() > 5000) 1 else 0)) {
             if (n >= MAX) break
             val (m, back) = where(w, now + w.seed * 7.0 + k * (w.track.cum.last() / SPEED))
             // it keeps to the right of its way, so two boats pass each other
-            val p = w.track.at(m, back, 22.0)
+            // at a pier it lies on the line itself: kept to the side there it stood on the quay
+            val p = w.track.at(m, back, 22.0 * (w.stops.minOf { kotlin.math.abs(it - m) } / 250.0).coerceIn(0.0, 1.0))
             if (p.first !in on.latitudeSouth - la..on.latitudeNorth + la || p.second !in on.longitudeWest - lo..on.longitudeEast + lo) continue
             if (taken.any { Tekulas.m(it.first, it.second, p.first, p.second) < 65 }) continue
             taken += p.first to p.second; n++
@@ -251,7 +264,7 @@ internal object Boats {
             if (q.first !in on.latitudeSouth..on.latitudeNorth || q.second !in on.longitudeWest..on.longitudeEast) continue
             n++; draw(4, Triple(q.first, q.second, (w.seed % 360 + 12 * kotlin.math.sin(now / 9 + w.seed) + 360) % 360))
         }
-        return if (n == 0) null else JSONObject().put("type", "FeatureCollection").put("features", out).toString()
+        return all
     }
 
     /** At night the hull is dim and the windows are lit. */

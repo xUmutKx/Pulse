@@ -607,7 +607,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (!threeD || !life || z < 13.2 || c == null || !IstRail.inArea(c.latitude, c.longitude)) { runCatching { Boats.clear(s) }; return@LaunchedEffect }
         val on = m.projection.visibleRegion.latLngBounds
         while (true) {
-            if (!moving[0]) runCatching { Boats.tick(s, on, night || black, z > 15.3) }
+            if (!moving[0]) runCatching { Boats.tick(m, s, on, night || black, z > 15.3) }
             delay(if (z > 15.3) 220 else 450)
         }
     }
