@@ -61,9 +61,6 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     fun close() { closed = true }
     fun ask(f: () -> Unit) { asks += f }
-    val quest = StreetQuest()
-    fun startQuest(kind: Int) { val w = world ?: return; if (room == null) quest.begin(kind, w, x, y) }
-    private var coinBuf: Buf? = null; private var beaconBuf: Buf? = null; private var balloons = emptyArray<Buf>(); private var sparks = emptyArray<Buf>()
     fun retry() { failed = false; loading = true; tries = 0; load(x, y) }
     private var tries = 0
     @Volatile private var retryAt = 0L
@@ -210,7 +207,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         else if (r.seat >= 0) head = c.head + StreetVehicles.places(c.type)[r.seat][2]
         life.seats.spot(c, r.x, r.y, at); x = at[0]; y = at[1]; pose = if (r.seat >= 0) 1 else 0 }
 
-    private fun tell(run: Float) { if (room == null) quest.step(run, x, y, life.drive != null || life.ride != null); tick++; hourNow = hour(); val r = room; val w = world; val c = life.drive; kmh = ((c?.v ?: life.ride?.car?.v ?: 0f).let { abs(it) } * 3.6f).toInt(); riding = life.ride != null
+    private fun tell(run: Float) { tick++; hourNow = hour(); val r = room; val w = world; val c = life.drive; kmh = ((c?.v ?: life.ride?.car?.v ?: 0f).let { abs(it) } * 3.6f).toInt(); riding = life.ride != null
         if (r != null) { val d = door!!; floors = r.floors; floorNow = floor; act = if (y < 2.2f && abs(x - r.w / 2) < 1.2f) "out" else ""; lift = if (r.floors > 1 && hypot(x - r.lx, y) < 2f) (if (floor < r.floors - 1) 1 else 0) or (if (floor > 0) 2 else 0) else 0; place = d.name.ifBlank { StreetWorld.kindName(if (r.storey > 0f) "mall" else if (floor > 0 && d.kind in setOf("shop", "cafe", "restaurant", "market", "pharmacy")) "home" else d.kind) } + (if (r.floors > 1) "  ${if (floor == 0) com.umutk.pulse.tr("G", "Z") else floor}" else ""); kind = d.kind; return }
         lift = 0; if (w == null) return; val rd = life.ride; val own = life.drive; if (rd == null && own != null && wheelLine != null) followRoute(own, wheelLine) else if (rd == null && routeNames.isNotEmpty()) routeNames = emptyList(); if (rd != null) { followRoute(rd.car); act = if (life.seats.stands(rd.car)) "off" else "ring"; act2 = if (rd.seat >= 0 && life.seats.walks(rd.car.type)) "stand" else if (rd.seat < 0 && life.seats.seat(rd) >= 0) "sit" else ""; place = life.boards.getOrNull(rd.car.board)?.takeIf { rd.car.line != null }?.let { (it.first + "  " + it.second).trim() } ?: ""; kind = "bus"; return }
         act2 = if (c == null && nearDoor() == null && near(26f)?.let { it.v > .4f && it.hold <= 0f } == true) "hail" else ""
@@ -315,7 +312,6 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         soft = made(SNoise.soft, SNoise.N, SNoise.N, true); fine = made(SNoise.fine, SNoise.D, SNoise.D, true); hillTex = 0; hillsShown = null; dome = 0; domeAt = 0; mask = 0; mX = 1e9f; blades = buf(SGrass.mesh(4600)); flat = buf(SMesh(64).apply { flat(-1f, -1f, 1f, 1f, 0f, 0) }); liner = buf(StreetPlanes.liner()); light1 = buf(StreetPlanes.light()); lamps = Array(4) { buf(StreetPlanes.lamps(it >= 2, it % 2 == 1)) }; trail = buf(StreetPlanes.trail())
         people = Array(StreetShapes.PEOPLE) { buf(StreetShapes.person(it)) }; rides = Array(StreetShapes.RIDES) { StreetVehicles.all[it].let { v -> arrayOf(buf(v.near.copy()), buf(v.glass.copy()), buf(v.far.copy())) } }; trees = Array(StreetTrees.COUNT * 2) { buf(StreetTrees.all[it].copy()) }; plates = 0; platesOf = null; carpet = IntArray(StreetCarpet.SIDE * StreetCarpet.SIDE); carpetN = IntArray(carpet.size); carpetKey = LongArray(carpet.size) { Long.MIN_VALUE }; marksBuf = 0
         bulbs = Array(3) { i -> buf(SMesh().apply { for (e in floatArrayOf(-.145f, .145f)) ball(0f, e, 2.63f + i * .25f, .085f, .085f, .085f, intArrayOf(0x3CFF7A, 0xFFC23A, 0xFF3A2C)[i], K.GLOW, 8, 5) }) }; puff = buf(SMesh(64).apply { quad(-.5f, 0f, -.5f, .5f, 0f, -.5f, .5f, 0f, .5f, -.5f, 0f, .5f, 0xFFFFFF, K.PUFF) })
-        coinBuf = buf(StreetQuest.coin()); beaconBuf = buf(StreetQuest.beacon()); balloons = Array(3) { buf(StreetQuest.balloon(it)) }; sparks = Array(StreetQuest.SPARK_KINDS) { buf(StreetQuest.spark(it)) }
         birds = arrayOf(buf(StreetShapes.bird(0xF2F2F0, 0xC9CDD2, 0x3A3D42, 0xE8B23A)), buf(StreetShapes.bird(0x8A8F98, 0x9AA0A8, 0x3A3D42, 0x6A5A4A)), buf(StreetShapes.bird(0x2B2D33, 0x35383F, 0x1C1D21, 0x3A3A3A))); cat = buf(StreetShapes.pet(false, 0xC98A4A, 0xF0E4D2)); dog = buf(StreetShapes.pet(true, 0xB59468, 0xE8DCC8))
         beam = buf(SMesh(256).apply { for (i in 0 until 6) quad(-2.6f, i * 2f - 1f, .02f, 2.6f, i * 2f - 1f, .02f, 2.6f, i * 2f + 1f, .02f, -2.6f, i * 2f + 1f, .02f, 0xFFE9C4, K.POOL, 0f, i / 6f, 1f, (i + 1) / 6f) })
         blob = buf(SMesh(64).apply { quad(-1f, -1f, .03f, 1f, -1f, .03f, 1f, 1f, .03f, -1f, 1f, .03f, 0, K.SHADE, 0f, 0f, 1f, 1f) })
@@ -427,31 +423,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         glActiveTexture(GL_TEXTURE0); glBindTexture(GL_TEXTURE_2D, platesNow()); for (c in life.cars) { val d = hypot(c.x - x, c.y - y); if (d > reach) continue; rise = riseOf(c); if (!seen(c.x, c.y, 1f + rise, c.hl + .5f)) continue; pose(p, c); draw(rides[c.type][if (d < NEAR * (if (low) .5f else 1f)) 0 else 2]) }; rise = 0f
         lean(p); glBindTexture(GL_TEXTURE_2D, signs); for (c in life.cars) if (!c.parked && c !== life.drive && hypot(c.x - x, c.y - y) < 42f && seen(c.x, c.y, 1f + riseOf(c), c.hl)) { rise = riseOf(c); if (c.man >= 0) driver(p, c, c.man, 0x46566A, 0x2A2E38); for (q in c.riders) { life.seats.spot(c, q.x, q.y, at); person(p, q.who, q.tint, q.tint2, at[0], at[1], c.head + q.head, StreetVehicles.floor(c.type) - (if (life.seats.walks(c.type)) 0f else .15f), q.phase, q.pace, q.pose, q.size) } }
         rise = 0f; for (m in life.men) { val d = hypot(m.x - x, m.y - y); if (d > (if (low) 60f else 105f) || !seen(m.x, m.y, 1f, 1.2f)) continue; person(p, m.who, m.tint, m.tint2, m.x, m.y, m.head, m.z, m.phase, m.pace, if (m.hail > 0f) (if (m.seated) 1 else 3) else m.pose, m.size) }
-        for (b in life.birds) if (seen(b.x, b.y, b.z, .8f)) { put(p, b.x, b.y, b.head, b.z, if (b.ground) -1.2f else sin(b.flap), 0f, 0f, if (b.kind == 0) 1f else .62f); draw(birds[b.kind]) }; extras(p) }
-
-    /** What one plays for, and the sky's own show: balloons by day, fireworks by night. */
-    private fun extras(p: Prog) {
-        coinBuf?.let { b -> for (c in quest.coins) if (seen(c[0], c[1], 1f, .6f)) { put(p, c[0], c[1], (time * 140f + c[0] * 40f) % 360f, 1f + sin(time * 3f + c[0]) * .12f); draw(b) } }
-        if (quest.kind == StreetQuest.PARCEL || quest.kind == StreetQuest.PLACE) beaconBuf?.let { put(p, quest.tx, quest.ty, time * 40f % 360f); draw(it) }
-        if (room != null) return
-        if (light.night < .4f) for (i in balloons.indices) {
-            val a = i * 2.3f + time * .006f
-            val bx = x + sin(a) * (110f + i * 45f); val by = y + cos(a) * (110f + i * 45f)
-            put(p, bx, by, 0f, 55f + i * 14f + sin(time * .2f + i) * 3f); draw(balloons[i])
-        } else if (light.night > .7f && sparks.isNotEmpty()) for (k in 0 until 2) {
-            // one burst every few seconds, far off over the roofs
-            val t = time + k * 2.9f; val turn = (t / 5.8f).toInt(); val age = t % 5.8f
-            if (age > 2.4f) continue
-            val h = StreetShapes.mix(turn, k * 31 + 7)
-            val a = h % 628 / 100f; val bx = x + sin(a) * 170f; val by = y + cos(a) * 170f; val bz = 62f + h / 1000 % 30
-            val b = sparks[h % sparks.size]
-            val r = 17f * (1f - (1f - age / 2.4f) * (1f - age / 2.4f))
-            for (i in 0 until 36) {
-                val el = -1.3f + (i % 6) * .52f; val az = i / 6 * 1.047f + (i % 6) * .5f
-                put(p, bx + cos(el) * sin(az) * r, by + cos(el) * cos(az) * r, 0f, bz + sin(el) * r - age * age * 1.6f, size = (1f - age / 2.6f).coerceAtLeast(.15f)); draw(b)
-            }
-        }
-    }
+        for (b in life.birds) if (seen(b.x, b.y, b.z, .8f)) { put(p, b.x, b.y, b.head, b.z, if (b.ground) -1.2f else sin(b.flap), 0f, 0f, if (b.kind == 0) 1f else .62f); draw(birds[b.kind]) } }
 
     /** Someone at the wheel, or astride. */
     private fun driver(p: Prog, c: SCar, who: Int, t: Int, t2: Int) { val q = StreetVehicles.seat(c.type); val two = c.type == StreetShapes.SCOOTER || c.type == StreetShapes.BIKE || c.type == StreetShapes.MOTO; life.seats.spot(c, q[0], q[1], at); person(p, who, t, t2, at[0], at[1], c.head, if (two) q[2] - .86f else q[2] - .45f, c.spin * .8f, if (c.type == StreetShapes.BIKE) min(1f, c.v) else 0f, if (two) 4 else 1, .97f) }
