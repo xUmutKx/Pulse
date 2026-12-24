@@ -1438,22 +1438,22 @@ private fun MapsHubBody(back: () -> Unit) {
                         RouteWaysRow((startPlace?.let { it.lat to it.lon } ?: me?.let { it.latitude to it.longitude })?.let { Trip(it, stops.toList(), p, leaveAt, avoidTolls) }, profile, r, busy, stops.size, leaveAt, ink,
                             avoidTolls, avoidFerry, avoidHwy) { id -> askFor = p; profile = id; sp.edit().putString("profile_v2", id).apply(); routeTo(p) }
                     } else {
-                    Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    if (p.detail.isNotBlank()) Row(Modifier.fillMaxWidth().clickable {
-                        (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(p.name, p.detail))
-                        saveMsg = tr("Address copied", "Adres kopyalandı")
-                    }, verticalAlignment = Alignment.CenterVertically) {
-                        Text(p.detail.replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = .6f), fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        PIcon("copy", ink.copy(alpha = .6f), 16.dp)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) { PlaceRating(p, ink) }
+                    // the name with share, keep and close beside it; the stars under it; the address waits further down
+                    Row(verticalAlignment = Alignment.Top) {
+                        Text(p.name, color = ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(top = 5.dp))
                         // share the place: its name and a link any phone opens
                         Box(Modifier.size(36.dp).clickable {
                             val link = "https://www.google.com/maps/search/?api=1&query=" + "%.6f,%.6f".format(Locale.US, p.lat, p.lon)
                             runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
                                 .putExtra(android.content.Intent.EXTRA_TEXT, p.name + "\n" + link), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                         }, contentAlignment = Alignment.Center) { PIcon("share", ink, 20.dp) }
+                        // keep the place (a gold dot on the map, listed under Map > Saved places)
+                        // a tap opens the lists (starred, favourites, want to go) under the name
+                        Box(Modifier.size(36.dp).clickable { listsOpen = !listsOpen }, contentAlignment = Alignment.Center) { PIcon("star", if (keptVer >= 0 && MapBookmarks.has(ctx, p)) Color(0xFFF2B705) else ink, 20.dp) }
+                        Box(Modifier.size(36.dp).clickable { place = null; route = null; startPlace = null; stops.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
+                    }
+                    PlaceRating(p, ink)
+                    if (listsOpen) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         // this place as home or work (a second tap takes it off)
                         listOf("home", "work").forEach { id ->
                             var isIt by remember(p) { mutableStateOf(MapHomeWork.isIt(ctx, id, p)) }
@@ -1462,16 +1462,6 @@ private fun MapsHubBody(back: () -> Unit) {
                                 saveMsg = if (isIt) (if (id == "home") tr("Set as home", "Ev olarak kaydedildi") else tr("Set as work", "İş olarak kaydedildi")) else tr("Taken off", "Kaldırıldı")
                             }, contentAlignment = Alignment.Center) { MapGlyph(id, if (isIt) T.accent else ink, 20.dp) }
                         }
-                        // gone, moved or wrong? an OpenStreetMap note at this spot: the map's data is OpenStreetMap's, so the fix is made there and every map gets it
-                        Box(Modifier.size(36.dp).clickable {
-                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}&layers=N")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        }, contentAlignment = Alignment.Center) { PIcon("info", ink, 20.dp) }
-                        // keep the place (a gold dot on the map, listed under Map > Saved places)
-                        // a tap opens the lists (starred, favourites, want to go) under the name
-                        Box(Modifier.size(36.dp).clickable { listsOpen = !listsOpen }, contentAlignment = Alignment.Center) { PIcon("star", if (keptVer >= 0 && MapBookmarks.has(ctx, p)) Color(0xFFF2B705) else ink, 20.dp) }
-                        Box(Modifier.size(36.dp).clickable { place = null; route = null; startPlace = null; stops.clear() }, contentAlignment = Alignment.Center) { PIcon("close", ink, 18.dp) }
-                    }
-                    if (listsOpen) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         MapBookmarks.lists.forEach { l ->
                             PChip(keptVer >= 0 && MapBookmarks.inList(ctx, p, l), MapBookmarks.listName(l)) {
                                 val on = MapBookmarks.toggle(ctx, p, l); keptVer++; listsOpen = false; MapLayers.refreshSaved(style, ctx)
@@ -1507,6 +1497,20 @@ private fun MapsHubBody(back: () -> Unit) {
                     if (!going) {
                     // stars, photos, reviews, hours and menu: Google Places with the person's key, else Google Maps' own pages (no key)
                     PlaceGoogle(p, ink) { street = p.lat to p.lon }
+                    // the address (a tap copies it)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (p.detail.isNotBlank()) Row(Modifier.weight(1f).clickable {
+                        (ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(android.content.ClipData.newPlainText(p.name, p.detail))
+                        saveMsg = tr("Address copied", "Adres kopyalandı")
+                    }, verticalAlignment = Alignment.CenterVertically) {
+                        Text(p.detail.replaceFirstChar { it.uppercase() }, color = ink.copy(alpha = .6f), fontSize = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        PIcon("copy", ink.copy(alpha = .6f), 16.dp)
+                    } else Spacer(Modifier.weight(1f))
+                        // gone, moved or wrong? an OpenStreetMap note at this spot: the map's data is OpenStreetMap's, so the fix is made there and every map gets it
+                        Box(Modifier.size(36.dp).clickable {
+                            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://www.openstreetmap.org/note/new#map=19/${p.lat}/${p.lon}&layers=N")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }, contentAlignment = Alignment.Center) { PIcon("info", ink, 20.dp) }
+                    }
                     // a station in İzmir: its next trains, metros and trams from the operators' own timetables
                     if (r == null) { MapTimetable.Departures(p, ink); StopArrivals.Card(p, ink) }
                     // the place page: OpenStreetMap's hours, phone, website and the stops nearby (a tap on a stop opens it)
