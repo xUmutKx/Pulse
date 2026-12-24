@@ -1733,6 +1733,15 @@ private fun MapsHubBody(back: () -> Unit) {
         }
         }
 
+        // rail lines anywhere in the world, fetched for the place the map rests on
+        LaunchedEffect(style, idleTick, rail) {
+            val s = style ?: return@LaunchedEffect
+            val m = map ?: return@LaunchedEffect
+            val c = m.cameraPosition.target ?: return@LaunchedEffect
+            if (!rail || m.cameraPosition.zoom < 9.5 || IstRail.inArea(c.latitude, c.longitude)) return@LaunchedEffect
+            kotlinx.coroutines.delay(900)
+            scope.launch { if (runCatching { IstRail.loadWorld(c.latitude, c.longitude) }.getOrDefault(false)) runCatching { IstRail.show(s, true) } }
+        }
         LaunchedEffect(railLine, style) { runCatching { IstRail.light(style, railLine) } }
         railLine?.let { l ->
             if (place == null && route == null) RailLineCard(l, glass, ink, Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),

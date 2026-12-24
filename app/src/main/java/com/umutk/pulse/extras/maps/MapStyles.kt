@@ -31,6 +31,12 @@ object MapSources {
         MapSource("positron", "White", "Beyaz", vectorUrl = "https://tiles.openfreemap.org/styles/positron"),
         MapSource("osm", "OpenStreetMap", "OpenStreetMap", tiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
             attribution = "© OpenStreetMap contributors", offline = false),
+        // every kind of public transport and every track of the world, drawn by others and fetched as looked at
+        MapSource("opnv", "Public transport map", "Toplu taşıma haritası", tiles = "https://tileserver.memomaps.de/tilegen/{z}/{x}/{y}.png",
+            attribution = "© OpenStreetMap contributors, map memomaps.de (CC-BY-SA)", maxZoom = 18, offline = false),
+        MapSource("orm", "Railway map", "Demiryolu haritası", tiles = "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+            attribution = "© OpenStreetMap contributors, OpenRailwayMap (CC-BY-SA)", offline = false,
+            overlays = listOf("https://a.tiles.openrailwaymap.org/standard/{z}/{x}/{y}.png")),
         MapSource("s2", "Satellite (Sentinel-2)", "Uydu (Sentinel-2)", tiles = "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg",
             attribution = "Sentinel-2 cloudless by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016)", maxZoom = 15, satellite = true),
         MapSource("esri", "Satellite photo only", "Sadece uydu fotoğrafı", tiles = "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
@@ -55,7 +61,7 @@ object MapSources {
     )
 
     /** The light maps (White, Bright, Google, OpenStreetMap...): the AMOLED switch never paints these black. */
-    fun light(id: String) = id in setOf("game", "story", "positron", "bright", "g_road", "osm", "mb_streets", "yandex")
+    fun light(id: String) = id in setOf("game", "story", "positron", "bright", "g_road", "osm", "mb_streets", "yandex", "opnv", "orm")
 
     private fun sp(c: Context) = c.getSharedPreferences("maps", Context.MODE_PRIVATE)
     /** The person's own tile address ({z}/{x}/{y}), empty when none was added. */
