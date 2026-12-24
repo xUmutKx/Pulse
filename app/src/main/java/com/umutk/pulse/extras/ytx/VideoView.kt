@@ -1163,7 +1163,7 @@ private fun androidx.compose.foundation.layout.BoxScope.FullscreenSuggestions(st
                 val v = list[i]
                 Column(Modifier.width(220.dp).clickable { onClose(); state.open(v) }) {
                     Thumbnail(v.thumbnail, Modifier.fillMaxWidth().aspectRatio(16f / 9f), radius = 14, videoId = v.id)
-                    Text(v.title, color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
+                    Text(DeArrow.title(v.id, v.title), color = Color.White, fontSize = 13.sp, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.padding(top = 6.dp))
                     Text(v.channel, color = Color.White.copy(alpha = .65f), fontSize = 11.sp, maxLines = 1)
                 }
             }

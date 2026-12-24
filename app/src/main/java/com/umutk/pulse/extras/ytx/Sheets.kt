@@ -110,7 +110,7 @@ fun VideoOptionsSheet(video: VideoItem, player: PlayerState, onDismiss: () -> Un
             Thumbnail(video.thumbnail, Modifier.width(80.dp).aspectRatio(16f / 9f), radius = 10)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(video.title, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(DeArrow.title(video.id, video.title), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp, lineHeight = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(video.displayChannel(), color = c.onSurfaceVariant, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -169,7 +169,7 @@ fun QueueCard(player: PlayerState, onOpen: () -> Unit) {
                 "Queue · ${player.queueItems.size}",
                 color = c.onSecondaryContainer, fontWeight = FontWeight.ExtraBold, fontSize = 13.sp,
             )
-            Text(next.title, color = c.onSecondaryContainer, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(DeArrow.title(next.id, next.title), color = c.onSecondaryContainer, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Icon(Icons.AutoMirrored.Rounded.QueueMusic, null, tint = c.onSecondaryContainer)
     }

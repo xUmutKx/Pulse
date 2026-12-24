@@ -107,7 +107,7 @@ fun DownloadQualitySheet(video: VideoItem, onDownloadStarted: ((String) -> Unit)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        video.title,
+                        DeArrow.title(video.id, video.title),
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         lineHeight = 18.sp,
@@ -412,7 +412,7 @@ private fun DownloadRow(task: DownloadTask, onOpen: (() -> Unit)?) {
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    task.title,
+                    DeArrow.title(task.videoId, task.title),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     lineHeight = 18.sp,
