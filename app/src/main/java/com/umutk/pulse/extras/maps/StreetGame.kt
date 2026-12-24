@@ -144,6 +144,41 @@ object StreetGame {
         Row(Modifier.align(Alignment.TopStart).padding(start = (w * s.u + (if (left) (-176).dp else 30.dp)).coerceIn(4.dp, (w - 60.dp).coerceAtLeast(4.dp)), top = (h * s.v - 20.dp).coerceIn(4.dp, (h - 50.dp).coerceAtLeast(4.dp))).clip(RoundedCornerShape(13.dp)).background(glass).padding(horizontal = 10.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { MapGlyph("plane", Color.White, 18.dp)
             Column { Text(s.name, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1); Text("${"%,d".format(s.metres / 10 * 10)} m   ${s.kmh} km/h", color = dim, fontSize = 11.sp, maxLines = 1) } } }
 
+    /** The jobs to take, the one that runs (arrow, distance, time) and the money earned, which stays between games. */
+    @Composable private fun Quests(g: StreetPlay) {
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val buzz = androidx.compose.ui.platform.LocalHapticFeedback.current
+        val kept = remember { ctx.getSharedPreferences("street_quest", android.content.Context.MODE_PRIVATE) }
+        val q = g.quest
+        androidx.compose.runtime.LaunchedEffect(q) { q.money = kept.getInt("money", 0) }
+        var open by remember { mutableStateOf(false) }
+        var seenWon by remember { mutableStateOf(0) }
+        g.tick
+        if (q.won != seenWon) { seenWon = q.won; androidx.compose.runtime.LaunchedEffect(seenWon) { if (seenWon > 0) { buzz.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); kept.edit().putInt("money", q.money).apply() } } }
+        Round(44, { open = !open }) { PIcon("flag", if (q.kind != StreetQuest.NONE) Color(0xFF49E3FF) else Color.White, 21.dp) }
+        if (open) Column(Modifier.clip(RoundedCornerShape(18.dp)).background(glass).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            for ((kind, icon, name) in listOf(Triple(StreetQuest.PARCEL, "zip", com.umutk.pulse.tr("Parcel", "Paket")), Triple(StreetQuest.COINS, "coin", com.umutk.pulse.tr("Coins", "Altın")), Triple(StreetQuest.PLACE, "pin", com.umutk.pulse.tr("Find the place", "Mekânı bul"))))
+                Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { open = false; g.ask { g.startQuest(kind) } }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    PIcon(icon, Color.White, 18.dp); Text(name, color = Color.White, fontSize = 13.sp) }
+            if (q.kind != StreetQuest.NONE) Row(Modifier.clip(RoundedCornerShape(12.dp)).clickable { open = false; g.ask { q.stop() } }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                PIcon("close", Color.White, 18.dp); Text(com.umutk.pulse.tr("Stop", "Bırak"), color = Color.White, fontSize = 13.sp) }
+        }
+        if (q.money > 0 || q.kind != StreetQuest.NONE) Column(Modifier.widthIn(max = 180.dp).clip(RoundedCornerShape(16.dp)).background(glass).padding(horizontal = 11.dp, vertical = 7.dp), horizontalAlignment = Alignment.End) {
+            Text("₺ ${q.money}", color = Color(0xFFFFD23F), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            if (q.kind != StreetQuest.NONE) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (q.kind == StreetQuest.COINS) Text("★ ${12.coerceAtLeast(q.coins.size) - q.coins.size}/12", color = Color.White, fontSize = 13.sp)
+                else {
+                    // the arrow turns with the look: straight up is straight ahead
+                    val turn = Math.toDegrees(kotlin.math.atan2((q.tx - g.x).toDouble(), (q.ty - g.y).toDouble())).toFloat() - g.yaw
+                    Canvas(Modifier.size(18.dp)) { rotate(turn) { drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(size.width / 2, 0f); lineTo(size.width * .88f, size.height); lineTo(size.width / 2, size.height * .72f); lineTo(size.width * .12f, size.height); close() }, Color(0xFF49E3FF)) } }
+                    Text("${q.far.toInt()} m", color = Color.White, fontSize = 13.sp)
+                }
+                Text("${q.left.toInt()} s", color = if (q.left > 0f) dim else Color(0xFFFF6B6B), fontSize = 12.sp)
+            }
+            if (q.kind == StreetQuest.PLACE) Text(q.name, color = Color.White, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+
     @Composable private fun BoxScope.Hud(g: StreetPlay, set: StreetSet, menu: () -> Unit) {
         // ---- the street's name, the hour, the settings
         Column(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { if (!g.indoors) Radar(g)
@@ -151,7 +186,8 @@ object StreetGame {
         if (g.place.isNotEmpty()) Row(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp, start = 122.dp, end = 74.dp).clip(RoundedCornerShape(18.dp)).background(glass).padding(horizontal = 13.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
             MapGlyph(glyph(g.kind), Color.White, 17.dp); Text(g.place, color = Color.White, fontSize = 13.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         Column(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(end = 12.dp, top = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) { Round(44, menu) { PIcon("settings", Color.White, 21.dp) }
-            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) } }
+            Round(44, { set.first = !set.first; set.keep() }) { PIcon(if (set.first) "person" else "eyeOn", Color.White, 21.dp) }
+            if (!g.indoors) Quests(g) }
         // ---- aboard: the line's stops, the next one lit
         if ((g.riding || g.driving) && g.routeNames.isNotEmpty()) {
             var all by remember { mutableStateOf(false) }
