@@ -104,7 +104,7 @@ object StreetGame {
                 delay(if (w == null) 3_000 else 20_000) } }
         var origin by remember { mutableStateOf<Offset?>(null) }; var knob by remember { mutableStateOf(Offset.Zero) }
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(true); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this } }, Modifier.fillMaxSize(), onRelease = { it.onPause() }) }
+            key(g) { AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); setEGLConfigChooser(StreetSmooth); preserveEGLContextOnPause = true; setRenderer(g); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this } }, Modifier.fillMaxSize(), onRelease = { it.onPause() }) }
             Canvas(Modifier.fillMaxSize().pointerInput(g) {
                 val reach = 58.dp.toPx(); val slop = 9.dp.toPx(); val turn = 118f / minOf(size.width, size.height)
                 awaitEachGesture {
@@ -252,4 +252,18 @@ object StreetGame {
         }
     }
     @Composable private fun Snow(c: Color) = Canvas(Modifier.size(20.dp)) { for (i in 0 until 3) rotate(i * 60f) { drawLine(c, Offset(size.width / 2, size.height * .08f), Offset(size.width / 2, size.height * .92f), 1.6.dp.toPx(), StrokeCap.Round); for (e in listOf(-1f, 1f)) for (s in listOf(-1f, 1f)) drawLine(c, Offset(size.width / 2, size.height * (.5f + s * .26f)), Offset(size.width * (.5f + e * .15f), size.height * (.5f + s * .4f)), 1.6.dp.toPx(), StrokeCap.Round) } }
+}
+
+/** Edges smoothed four times over, so that ropes, railings and roof lines are clean and not stairs of dots; a plain picture where the phone cannot. */
+private object StreetSmooth : GLSurfaceView.EGLConfigChooser {
+    override fun chooseConfig(egl: javax.microedition.khronos.egl.EGL10, display: javax.microedition.khronos.egl.EGLDisplay): javax.microedition.khronos.egl.EGLConfig {
+        val out = arrayOfNulls<javax.microedition.khronos.egl.EGLConfig>(1); val n = IntArray(1)
+        for ((samples, depth) in listOf(4 to 24, 4 to 16, 0 to 24, 0 to 16)) {
+            val want = intArrayOf(javax.microedition.khronos.egl.EGL10.EGL_RED_SIZE, 8, javax.microedition.khronos.egl.EGL10.EGL_GREEN_SIZE, 8, javax.microedition.khronos.egl.EGL10.EGL_BLUE_SIZE, 8,
+                javax.microedition.khronos.egl.EGL10.EGL_DEPTH_SIZE, depth, javax.microedition.khronos.egl.EGL10.EGL_RENDERABLE_TYPE, 4, javax.microedition.khronos.egl.EGL10.EGL_SAMPLE_BUFFERS, if (samples > 0) 1 else 0,
+                javax.microedition.khronos.egl.EGL10.EGL_SAMPLES, samples, javax.microedition.khronos.egl.EGL10.EGL_NONE)
+            if (egl.eglChooseConfig(display, want, out, 1, n) && n[0] > 0) return out[0]!!
+        }
+        throw IllegalStateException("no picture to draw on")
+    }
 }

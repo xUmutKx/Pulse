@@ -287,7 +287,7 @@ void main(){
   else if(k==19.0){ vec2 q=vT.xy; vec2 m=abs(q-0.5)*2.0; float e=max(m.x,m.y); vec3 a=c; vec3 b=vec3(0.86,0.76,0.56); vec3 z=c*0.45; float dm=abs(fract(q.x*5.0)-0.5)+abs(fract(q.y*7.0)-0.5); c=mix(a,b,step(dm,0.22)); c=mix(c,z,step(0.22,dm)*step(dm,0.30)); float md=length((q-0.5)*vec2(1.5,2.0)); c=mix(c,z,step(md,0.42)); c=mix(c,b,step(md,0.38)*step(0.33,md)); c=mix(c,a*1.15,step(md,0.33)); if(e>0.78) c=mix(b,z,step(0.5,fract((m.x>m.y?q.y:q.x)*16.0))); if(e>0.93) c=a*0.7; c*=0.88+0.22*h1(floor(q*150.0)); }
   else if(k==23.0){ vec2 q=vec2(vT.x*1.1+floor(vT.y*7.0)*0.37,vT.y*7.0); vec2 i=floor(q); c*=0.80+0.28*h1(i); c*=0.9+0.14*vn(vec2(q.x*2.0,q.y*9.0)); vec2 f=fract(q); c*=1.0-0.4*step(0.95,f.y)-0.3*step(0.985,f.x); gloss=0.25; }
   else if(k==24.0){ vec3 dr=-V; c=dr.z>-0.02+0.09*vn(vec2(atan(dr.x,dr.y)*9.0,1.0))?skyc(vec3(dr.xy,max(dr.z,0.0))):mix(sqrt(uLow)*0.62,vec3(0.20,0.23,0.18)*(1.0-0.8*uNight),0.6); glow=1.0; }
-  else if(k==25.0){ float a=fract(vT.x*7.5); if(d<60.0&&!(a<0.16||vT.y<0.06||vT.y>0.93)) discard; if(d>=60.0&&mod(gl_FragCoord.x+gl_FragCoord.y,3.0)>1.0) discard; }
+  else if(k==25.0){ float a=fract(vT.x*7.5); if(d<60.0&&!(a<0.16||vT.y<0.06||vT.y>0.93)) discard; if(d>=60.0&&vT.y<0.72) discard; }
   else if(k>90.5&&k<105.5){ // old and great buildings
     bool lit=vC.a>199.0&&vC.a<201.0; float w=clamp(1.0-d/160.0,0.0,1.0); vec3 rf=reflect(-V,N); float fl=0.0;
     if(k==91.0||k==92.0){ float old=vn(vec2(vT.x*0.31,vT.y*0.17)); vec2 q=vec2(vT.x/0.98,vT.y/0.44); float brick=0.0; if(k==92.0){ float pr=fract(vT.y/1.25); brick=step(0.56,pr); q=brick>0.5?vec2(vT.x/0.34,vT.y/1.25/0.11):vec2(vT.x/0.72,vT.y/0.35); }
