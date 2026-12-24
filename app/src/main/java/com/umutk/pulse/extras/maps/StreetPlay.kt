@@ -155,7 +155,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         routeAt = best
     }
     /** The round button. */
-    fun use() { when (act) { "in" -> nearDoor()?.let { goIn(it) }; "out" -> goOut(); "car" -> life.near(x, y)?.let { getIn(it) }; "leave" -> getOut(); "stop" -> stop = nearStop(); "sit" -> nearSeat()?.let { sit(it) }; "stand" -> stand(); "board" -> near(1.6f)?.let { if (life.seats.stands(it)) board(it) else life.seats.hail(it) }; "off", "ring" -> alight() } }
+    fun use() { when (act) { "in" -> nearDoor()?.let { goIn(it) }; "out" -> goOut(); "car" -> (life.near(x, y) ?: bridgeCar())?.let { getIn(it) }; "leave" -> getOut(); "stop" -> stop = nearStop(); "sit" -> nearSeat()?.let { sit(it) }; "stand" -> stand(); "board" -> near(1.6f)?.let { if (life.seats.stands(it)) board(it) else life.seats.hail(it) }; "off", "ring" -> alight() } }
     fun use2() { val r = life.ride; when (act2) { "sit" -> if (r != null) life.seats.seat(r).let { if (it >= 0) life.seats.sit(r, it) }; "stand" -> if (r != null) life.seats.rise(r); "hail" -> near(26f)?.let { life.seats.hail(it) } } }
     private fun near(reach: Float) = life.seats.near(x, y, reach)
     private fun nearDoor() = world?.doors?.filter { hypot(it.x - x, it.y - y) < 2.4f }?.minByOrNull { hypot(it.x - x, it.y - y) }
@@ -226,7 +226,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         if (r != null) { val d = door!!; floors = r.floors; floorNow = floor; act = if (y < 2.2f && abs(x - r.w / 2) < 1.2f) "out" else ""; lift = if (r.floors > 1 && hypot(x - r.lx, y) < 2f) (if (floor < r.floors - 1) 1 else 0) or (if (floor > 0) 2 else 0) else 0; place = d.name.ifBlank { StreetWorld.kindName(if (r.storey > 0f) "mall" else if (floor > 0 && d.kind in setOf("shop", "cafe", "restaurant", "market", "pharmacy")) "home" else d.kind) } + (if (r.floors > 1) "  ${if (floor == 0) com.umutk.pulse.tr("G", "Z") else floor}" else ""); kind = d.kind; return }
         lift = 0; if (w == null) return; val rd = life.ride; val own = life.drive; if (rd == null && own != null && wheelLine != null) followRoute(own, wheelLine) else if (rd == null && routeNames.isNotEmpty()) routeNames = emptyList(); if (rd != null) { followRoute(rd.car); act = if (life.seats.stands(rd.car)) "off" else "ring"; act2 = if (rd.seat >= 0 && life.seats.walks(rd.car.type)) "stand" else if (rd.seat < 0 && life.seats.seat(rd) >= 0) "sit" else ""; place = life.boards.getOrNull(rd.car.board)?.takeIf { rd.car.line != null }?.let { (it.first + "  " + it.second).trim() } ?: ""; kind = "bus"; return }
         act2 = if (c == null && nearDoor() == null && near(26f)?.let { it.v > .4f && it.hold <= 0f } == true) "hail" else ""
-        act = if (c != null) "leave" else if (sat != null) "stand" else if (nearDoor() != null) "in" else if (near(1.6f)?.let { life.seats.stands(it) } == true) "board" else if (nearStop() != null) "stop" else if (life.near(x, y) != null) "car" else if (nearSeat() != null) "sit" else ""
+        act = if (c != null) "leave" else if (sat != null) "stand" else if (nearDoor() != null) "in" else if (near(1.6f)?.let { life.seats.stands(it) } == true) "board" else if (nearStop() != null) "stop" else if (life.near(x, y) != null || bridgeCar(false) != null) "car" else if (nearSeat() != null) "sit" else ""
         var bd = 22f; var n = aloft?.m?.name ?: ""; if (n.isEmpty()) for (q in w.roads) if (q.name.isNotBlank()) { val d = StreetShapes.near(q.p, x, y); if (d < bd) { bd = d; n = q.name } }; place = n; kind = "" }
 
     /** Those in the room: each goes to one of their places, stays a while, and goes on. */
@@ -270,6 +270,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         glGenBuffers(1, one, 0); val id = one[0]; glBindBuffer(GL_ARRAY_BUFFER, id); val b = ByteBuffer.allocateDirect(m.n * 4).order(ByteOrder.nativeOrder()); b.asIntBuffer().put(m.a, 0, m.n); glBufferData(GL_ARRAY_BUFFER, m.n * 4, b, GL_STATIC_DRAW); return Buf(id, m.corners, see * 3) }
     // ---- the famous buildings: each its own model, made off the drawing thread when one comes within sight of it, a plainer one from afar
     private class Mark(val m: SFamed, val x: Float, val y: Float) { var z = 0f; var g0 = Float.NaN; var g1 = 0f; var near: Buf? = null; var far: Buf? = null; @Volatile var made: Array<SMesh>? = null; var asked = false }
+    private var drop = false
     private val famous = StreetMarks.near(lat0, lon0, 30_000.0).map { Mark(it, ((it.lon - lon0) * 111320.0 * kotlin.math.cos(Math.toRadians(lat0))).toFloat(), ((it.lat - lat0) * 110540.0).toFloat()) }
     private val makers by lazy { java.util.concurrent.Executors.newSingleThreadExecutor { r -> Thread(r, "street-marks").apply { isDaemon = true; priority = Thread.MIN_PRIORITY } } }; private val markLand by lazy { SRelief(dir, lat0, lon0) }
     private fun marks(p: Prog, l: SLight?) { var given = false; for (q in famous) { val d = hypot(q.x - x, q.y - y); if (d > q.m.sight + q.m.reach) { if (d > q.m.sight * 1.4f + q.m.reach && q.near != null) { drop(q.near); drop(q.far); q.near = null; q.far = null; q.asked = false }; continue }
@@ -293,11 +294,26 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     /** How full the roads are: twice a day everyone is on the way at once. */
     private fun rush(h: Float) = when { h in 7.2f..9.4f -> 1.6f; h in 16.8f..20.4f -> 2f; h in 1f..5.5f -> .35f; h > 22.5f || h < 6.5f -> .7f; else -> 1f }
     /** The traffic on a bridge, where it is too far for the street's own. */
-    private fun stream(p: Prog, q: Mark) { val s = q.m.span!!; if (q.g0.isNaN()) return; val slow = rush(hourNow) > 1.5f; val gap = if (slow) 13f else if (hourNow in 1f..5.5f) 130f else if (hourNow > 22f || hourNow < 6.5f) 52f else 30f; val n = (s.long * 2 / gap).toInt(); val lanes = if (s.half < 18f) 3 else 4; for (i in 0 until n) { val h = StreetShapes.mix(i * 31, 7); val e = if (i % 2 == 0) 1f else -1f; val lane = h % lanes; val v = if (slow) 7f - lane * 1.2f + (if (e > 0) 0f else 9f) else 25f - lane * 3f; val y = -s.long + Math.floorMod(((i * gap + h % 20 * gap / 40f + time * v) * 100).toLong(), (s.long * 200).toLong()) / 100f; val yy = y * e; var x0 = e * (s.half - 2.6f - lane * 3.6f)
+    private fun stream(p: Prog, q: Mark) { val s = q.m.span!!; if (q.g0.isNaN()) return
+        lanes(s) { i, h, e, lane, yy, slow ->
+            var x0 = e * (s.half - 2.6f - lane * 3.6f)
             // whoever comes up to the player goes round
             if (aloft === q) { val lx = q.m.ix(this.x - q.x, this.y - q.y); val ly = q.m.iy(this.x - q.x, this.y - q.y); val near = 1f - ((abs(yy - ly) - 9f) / 34f).coerceIn(0f, 1f); if (near > 0f && abs(x0 - lx) < 3.3f) x0 += (if (abs(x0) > s.half - 4f) -e else if (abs(x0) - 3.6f < 2f) e else if (x0 > lx) 1f else -1f) * 3.7f * near * near * (3 - 2 * near) }
-             val x = q.x + q.m.ex(x0, yy); val yw = q.y + q.m.ey(x0, yy); val d = hypot(x - this.x, yw - this.y); if (d > 2600f) continue
-            val t = intArrayOf(0, 1, 0, 4, 1, 0, 6, 5)[h / 7 % 8].coerceAtMost(rides.size - 1); val z = s.high(yy, q.g0, q.g1, land.at(x, yw)); if (!inView(x, yw, z, 4f)) continue; col(p, "uTint", intArrayOf(0xE9E9E6, 0x1E2124, 0x8E959A, 0xA3222A, 0x2B4A7A, 0xD8D3C6)[h / 3 % 6]); glUniform3f(p["uTint2"], if (light.night > .15f) 1f else 0f, if (slow && e > 0) 1f else 0f, 0f); put(p, x, yw, q.m.head + (if (e > 0) 0f else 180f), z); draw(rides[t][2]) }; put(p, 0f, 0f, 0f) }
+            val x = q.x + q.m.ex(x0, yy); val yw = q.y + q.m.ey(x0, yy); val d = hypot(x - this.x, yw - this.y); if (d > 2600f || taken.contains(q.m.name + i)) return@lanes
+            val t = rideOf(h); val z = s.high(yy, q.g0, q.g1, land.at(x, yw)); if (!inView(x, yw, z, 4f)) return@lanes; col(p, "uTint", tintOf(h)); glUniform3f(p["uTint2"], if (light.night > .15f) 1f else 0f, if (slow && e > 0) 1f else 0f, 0f); put(p, x, yw, q.m.head + (if (e > 0) 0f else 180f), z); draw(rides[t][2]) }
+        put(p, 0f, 0f, 0f) }
+    /** The cars on a bridge at this moment: each one's number, its look, its way (+1 or -1), its lane, where along the bridge it is, and whether the traffic crawls. */
+    private inline fun lanes(s: SSpan, one: (Int, Int, Float, Int, Float, Boolean) -> Unit) { val slow = rush(hourNow) > 1.5f; val gap = if (slow) 13f else if (hourNow in 1f..5.5f) 130f else if (hourNow > 22f || hourNow < 6.5f) 52f else 30f; val n = (s.long * 2 / gap).toInt(); val lanes = if (s.half < 18f) 3 else 4; for (i in 0 until n) { val h = StreetShapes.mix(i * 31, 7); val e = if (i % 2 == 0) 1f else -1f; val lane = h % lanes; val v = if (slow) 7f - lane * 1.2f + (if (e > 0) 0f else 9f) else 25f - lane * 3f; val y = -s.long + Math.floorMod(((i * gap + h % 20 * gap / 40f + time * v) * 100).toLong(), (s.long * 200).toLong()) / 100f; one(i, h, e, lane, y * e, slow) } }
+    private fun rideOf(h: Int) = intArrayOf(0, 1, 0, 4, 1, 0, 6, 5)[h / 7 % 8].coerceAtMost(rides.size - 1)
+    private fun tintOf(h: Int) = intArrayOf(0xE9E9E6, 0x1E2124, 0x8E959A, 0xA3222A, 0x2B4A7A, 0xD8D3C6)[h / 3 % 6]
+    /** Those taken out of the traffic. */
+    private val taken = HashSet<String>()
+    /** The car of the bridge's traffic beside the player, stopped and made one's own; with [take] false it is only looked for. */
+    private fun bridgeCar(take: Boolean = true): SCar? { val q = aloft ?: return null; val s = q.m.span!!; if (q.g0.isNaN()) return null
+        val lx = q.m.ix(x - q.x, y - q.y); val ly = q.m.iy(x - q.x, y - q.y); var best = 14f; var found: SCar? = null; var mark = ""
+        lanes(s) { i, h, e, lane, yy, _ -> val x0 = e * (s.half - 2.6f - lane * 3.6f); val d = hypot(x0 - lx, yy - ly); if (d < best && !taken.contains(q.m.name + i)) { best = d; mark = q.m.name + i
+            found = SCar(rideOf(h), tintOf(h), q.x + q.m.ex(x0, yy), q.y + q.m.ey(x0, yy), q.m.head + (if (e > 0) 0f else 180f)) } }
+        val c = found ?: return null; if (take) { taken += mark; c.parked = true; life.cars += c }; return c }
     /** The bridge the player is on, high over what lies under it. */
     private var aloft: Mark? = null; private var rise = 0f
     private fun deckAt(x: Float, y: Float): Mark? { for (q in famous) { val s = q.m.span ?: continue; if (q.g0.isNaN()) continue; val dx = x - q.x; val dy = y - q.y; if (abs(dx) + abs(dy) < q.m.reach * 1.5f && abs(q.m.ix(dx, dy)) < s.half + 2f && abs(q.m.iy(dx, dy)) < s.long) return q }; return null }
@@ -305,7 +321,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
     /** The height of what the player walks on. */
     private fun floorAt(x: Float, y: Float) = land.at(x, y) + lifted(x, y)
     /** Keeps those on a bridge between its railings, and knows when one goes on or off it. */
-    private fun onBridge() { if (famous.isEmpty() || room != null) { aloft = null; life.aloft = false; return }; val c = life.drive; val q = deckAt(x, y); if (q == null) aloft = null else if (aloft !== q) { val s = q.m.span!!; if (rise(q, x, y) < 3f || abs(q.m.iy(x - q.x, y - q.y)) < s.sea) aloft = q }; life.aloft = aloft != null
+    private fun onBridge() { if (famous.isEmpty() || room != null) { aloft = null; life.aloft = false; return }; val c = life.drive; val q = deckAt(x, y); if (q == null) aloft = null else if (aloft !== q) { val s = q.m.span!!; val r = rise(q, x, y); if (r < 6f && sunk <= 0f || drop && abs(q.m.iy(x - q.x, y - q.y)) < s.sea) aloft = q else if (flying && z >= r - 1f) { aloft = q; z = max(0f, z - r) } }; drop = false; life.aloft = aloft != null
         val a = aloft ?: return; val m = a.m; val s = m.span!!; if (life.ride != null) return; val lx = m.ix(x - a.x, y - a.y); val ly = m.iy(x - a.x, y - a.y); val w = s.half - (if (c != null) c.hw + .35f else .6f); if (abs(lx) > w) { val e = lx.coerceIn(-w, w); x = a.x + m.ex(e, ly); y = a.y + m.ey(e, ly); if (c != null) { c.x = x; c.y = y } } }
     /** The bridge over a road the player is on, and how high up it is. */
     private var deck: SFlyover? = null; private var deckHigh = 0f; private val deckAt2 = FloatArray(2)
@@ -365,15 +381,18 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
         if (stage.any { it.at < it.m.n }) return; if (room != null && world != null && ground != null) return   // swapped once back in the street
         listOf(ground, pools, solid, far, horizon).forEach { drop(it) }; if (glowTex != 0) { one[0] = glowTex; glDeleteTextures(1, one, 0) }; glowTex = made(s.glow ?: SGlow.none(), SGlow.N, SGlow.N, false); glowX = s.cx; glowY = s.cy; ground = Buf(stage[0].id, s.ground.corners); pools = Buf(stage[1].id, s.pools.corners); solid = Buf(stage[2].id, s.solid.corners); far = Buf(stage[3].id, s.far.corners); horizon = Buf(stage[4].id, s.horizon.corners); chunks = s.chunks; orderOf = null; land = s.hills; if (world?.rough == true) carpetKey.fill(Long.MIN_VALUE); stage.clear(); staged = null
         stagedBoard?.let { b -> if (signs != 0) { one[0] = signs; glDeleteTextures(1, one, 0) }; glGenTextures(1, one, 0); signs = one[0]; glBindTexture(GL_TEXTURE_2D, signs); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE); glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE); glTexParameterf(GL_TEXTURE_2D, 0x84FE, 4f); GLUtils.texImage2D(GL_TEXTURE_2D, 0, b, 0); glGenerateMipmap(GL_TEXTURE_2D); b.recycle() }; stagedBoard = null
-        val low = set.quality == 1; world = s; life.enter(s, ((if (low) 7 else 12) * set.crowd * rush(hour())).toInt(), ((if (low) 22 else 42) * set.crowd).toInt()); shX = 1e9f; if (fresh) { fresh = false; begin(s) }; loading = false; failed = false }
+        val low = set.quality == 1; world = s; life.enter(s, ((if (low) 7 else 12) * set.crowd * rush(hour())).toInt(), ((if (low) 22 else 42) * set.crowd).toInt()); shX = 1e9f; if (fresh) { fresh = false; begin(s); drop = true }; loading = false; failed = false }
 
     private fun bind(b: Buf) { glBindBuffer(GL_ARRAY_BUFFER, b.id); glVertexAttribPointer(0, 3, GL_FLOAT, false, 32, 0); glVertexAttribPointer(1, 4, GL_BYTE, false, 32, 12); glVertexAttribPointer(2, 4, GL_UNSIGNED_BYTE, false, 32, 16); glVertexAttribPointer(3, 3, GL_FLOAT, false, 32, 20) }
     private fun draw(b: Buf?) { if (b == null || b.n == 0) return; bind(b); glDrawArrays(GL_TRIANGLES, 0, b.n - b.see) }
-    private fun put(p: Prog, x: Float, y: Float, h: Float, z: Float = 0f, swing: Float = 0f, knee: Float = 0f, pose: Float = 0f, size: Float = 1f) { glUniform4f(p["uAt"], x, y, sn(h), cs(h)); glUniform4f(p["uMove"], swing, knee, pose, size); glUniform1f(p["uZ"], z + rise); glUniform1f(p["uDeck"], if (rise > 20f || decked) .8f else 0f) }
-    private var airBuf: Buf? = null; private var decked = false; private var beam: Buf? = null
+    private fun put(p: Prog, x: Float, y: Float, h: Float, z: Float = 0f, swing: Float = 0f, knee: Float = 0f, pose: Float = 0f, size: Float = 1f) {
+        // high on a bridge each thing stands level at the height of its own middle: bent corner by corner to the land far under it, it all came out crooked
+        var up = z + rise; if (rise > 2f) { lie(p, false); up += land.at(x, y); unlaid = true } else if (unlaid) { lie(p, true); unlaid = false }
+        glUniform4f(p["uAt"], x, y, sn(h), cs(h)); glUniform4f(p["uMove"], swing, knee, pose, size); glUniform1f(p["uZ"], up); glUniform1f(p["uDeck"], if (rise > 20f || decked) .8f else 0f) }
+    private var unlaid = false; private var airBuf: Buf? = null; private var decked = false; private var beam: Buf? = null
     private fun col(p: Prog, n: String, c: Int) = glUniform3f(p[n], (c shr 16 and 255) / 255f, (c shr 8 and 255) / 255f, (c and 255) / 255f)
     /** The land under what is drawn next: on for all that stands in the town, off for what has its height already. */
-    private fun lie(p: Prog, on: Boolean) = glUniform4f(p["uGrid"], land.ox, land.oy, 1f / SHills.STEP, if (on) 1f else 0f)
+    private fun lie(p: Prog, on: Boolean) { unlaid = false; glUniform4f(p["uGrid"], land.ox, land.oy, 1f / SHills.STEP, if (on) 1f else 0f) }
     private fun ground(p: Prog) { glUniform4fv(p["uHill"], 81, land.h, 0); lie(p, true); fade(p); lean(p) }
     /** From where to where things sink away; turned round, where they come up. */
     private fun fade(p: Prog, a: Float = 0f, b: Float = 0f) = glUniform2f(p["uFade"], a, b)

@@ -210,7 +210,12 @@ internal object StreetWorld {
         // what stands where a famous building is made by hand is left out: it comes from StreetMarks, once, at its real place
         val mkx = (111320.0 * cos(Math.toRadians(lat0))).toFloat(); val marks = StreetMarks.near(lat0 + cy / 110540.0, lon0 + cx / mkx, 2600.0).map { Triple(it, ((it.lon - lon0) * mkx).toFloat(), ((it.lat - lat0) * 110540.0).toFloat()) }
         fun famous(p: FloatArray): Boolean { if (marks.isEmpty()) return false; var x = 0f; var y = 0f; val n = p.size / 2; for (i in 0 until n) { x += p[i * 2] / n; y += p[i * 2 + 1] / n }; return marks.any { (m, mx, my) -> m.covers(x - mx, y - my) } }
-        fun home(t: Thing) = !t.node && t.has("building") && !famous(t.p)
+        // nothing of the town's stands in a great bridge's road: its own outline on the map, or a tall thing under its ramps, would come up through the deck
+        fun bridged(t: Thing): Boolean { if (t.s("building") == "bridge" || t.s("man_made") == "bridge") return true; val n = t.p.size / 2; var ax = 0f; var ay = 0f; for (i in 0 until n) { ax += t.p[i * 2] / n; ay += t.p[i * 2 + 1] / n }
+            return marks.any { (m, mx, my) -> val sp = m.span
+                if (sp == null) false else (-1 until n).any { val px = if (it < 0) ax else t.p[it * 2]; val py = if (it < 0) ay else t.p[it * 2 + 1]
+                    abs(m.ix(px - mx, py - my)) < sp.half + 6f && abs(m.iy(px - mx, py - my)) < sp.long + 20f } } }
+        fun home(t: Thing) = !t.node && t.has("building") && !famous(t.p) && !bridged(t)
         // ---- where the town ends: round every house and along the streets one lives in
         val landUse = things.filter { !it.node && !it.has("building") && !it.has("highway") && !it.has("waterway") && !it.has("railway") && !it.has("power") && !it.has("barrier") }
         for (l in listOf(wide, things)) for (t in l) { if (t.node) continue; if (t.s("landuse") == "residential") lay.fill(t.p, 1); if (home(t)) { var ax = 1e9f; var ay = 1e9f; var bx = -1e9f; var by = -1e9f; for (i in 0 until t.p.size / 2) { ax = min(ax, t.p[i * 2]); bx = max(bx, t.p[i * 2]); ay = min(ay, t.p[i * 2 + 1]); by = max(by, t.p[i * 2 + 1]) }; if (abs((ax + bx) / 2 - cx) < 720 && abs((ay + by) / 2 - cy) < 720) lay.seg(ax, (ay + by) / 2, bx, (ay + by) / 2, (by - ay) / 2 + 20f, 1) } else if (t.s("highway") in setOf("residential", "living_street", "pedestrian")) lay.line(t.p, 13f, 1) }
