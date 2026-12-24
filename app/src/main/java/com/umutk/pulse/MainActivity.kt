@@ -105,6 +105,7 @@ open class MainActivity : ComponentActivity() {
         runCatching { com.umutk.pulse.features.PortalLogin.watch(this) }
         // Pulse Files as every app's file picker: on by default with root (Files settings turns it off)
         if (BuildConfig.ROOT_ALLOWED) com.umutk.pulse.features.PickerTakeover.autoOnce(this)
+        com.umutk.pulse.features.PickerTakeover.cover(this)
         if (com.umutk.pulse.StandaloneSetup.gate(this)) return
         // the system's own start screen stays until Pulse has composed its first frame (up to 2.5 s): the first draw waits, so there is no blank window in between
         if (this !is FilesActivity) run {

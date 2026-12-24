@@ -59,6 +59,8 @@ object PickerTakeover {
      * without root the photo alias goes off, so Pulse Files is listed in the phone's picker once more.
      */
     private fun heal(c: Context) {
+        // no other picker answers "save as": Pulse's stays in, root or not, and nothing below may take it out
+        if (lonely(c)) { if (!on(c)) return }
         val hp = c.getSharedPreferences("picker_takeover_heal", 0)
         val now = System.currentTimeMillis()
         if (now - hp.getLong("healAt", 0L) < 24 * 3600_000L) return
@@ -74,6 +76,22 @@ object PickerTakeover {
         if (com.umutk.pulse.Shell.root == null) com.umutk.pulse.Shell.detectRoot()
         if (com.umutk.pulse.Shell.root == true && set(c, true).isEmpty()) return
         photo(c, false)
+    }
+
+    /** True when nothing but Pulse would answer an app's "save as" (the phone's picker is disabled or gone). */
+    @Suppress("DEPRECATION")
+    private fun lonely(c: Context): Boolean = runCatching {
+        c.packageManager.queryIntentActivities(requests()[2], PackageManager.MATCH_DEFAULT_ONLY).none { it.activityInfo.packageName != c.packageName }
+    }.getOrDefault(false)
+
+    /**
+     * Without root too: when the phone's picker is off, an app's export or "save as" has nobody to answer and the app crashes, so Pulse's
+     * document screens go on. The photo alias stays as it is.
+     */
+    fun cover(c: Context) {
+        val app = c.applicationContext
+        if (on(app) || !lonely(app)) return
+        runCatching { app.packageManager.setComponentEnabledSetting(ComponentName(app, ALIAS), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP) }
     }
 
     @Volatile private var busy = false

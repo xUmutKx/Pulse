@@ -97,6 +97,7 @@ class FilesActivity : MainActivity() {
         runCatching { com.umutk.pulse.features.ExDirSizes.warm(this) }
         // with root, Pulse Files becomes every app's file picker once (the switch in Files settings turns it back)
         if (com.umutk.pulse.BuildConfig.ROOT_ALLOWED) com.umutk.pulse.features.PickerTakeover.autoOnce(this)
+        com.umutk.pulse.features.PickerTakeover.cover(this)
     }
 
     // the Files look (default Material) is put in place before the first composition, so the app look never shows first
