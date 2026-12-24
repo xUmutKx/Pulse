@@ -317,7 +317,7 @@ private fun MapsHubBody(back: () -> Unit) {
             when (e) {
                 Lifecycle.Event.ON_START -> view.onStart(); Lifecycle.Event.ON_RESUME -> view.onResume()
                 // the small window of a navigation is a "paused" one: the map goes on being drawn there
-                Lifecycle.Event.ON_PAUSE -> if (!MapNavNotif.active) view.onPause(); Lifecycle.Event.ON_STOP -> view.onStop()
+                Lifecycle.Event.ON_PAUSE -> if (!MapNavNotif.active && !(android.os.Build.VERSION.SDK_INT >= 24 && pipAct?.isInPictureInPictureMode == true)) view.onPause(); Lifecycle.Event.ON_STOP -> view.onStop()
                 else -> {}
             }
         }
@@ -1254,6 +1254,14 @@ private fun MapsHubBody(back: () -> Unit) {
             // the lines and buses: their own button again, as before
             if ("bus" !in hiddenBtns) Box(Modifier.size(46.dp).clip(shape).then(if (showBus) Modifier.border(1.5.dp, T.accent, shape) else Modifier)
                 .clickable { showBus = !showBus; tools = false }, contentAlignment = Alignment.Center) { BusGlyph(size = 24.dp) }
+            // the small window, asked for by hand
+            val small = pipAct
+            if (route != null && android.os.Build.VERSION.SDK_INT >= 26 && small is com.umutk.pulse.MapsActivity) Box(Modifier.size(46.dp).clip(shape).clickable {
+                tools = false; follow = true; navFree = false
+                val done = runCatching { small.enterPictureInPictureMode(android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(3, 4)).build()) }.getOrDefault(false)
+                // refused: the phone has the small window switched off for this app, its page is opened
+                if (!done) runCatching { small.startActivity(android.content.Intent("android.settings.PICTURE_IN_PICTURE_SETTINGS", android.net.Uri.parse("package:" + small.packageName))) }
+            }, contentAlignment = Alignment.Center) { PIcon("open", ink, 22.dp) }
             }
             // north up: only while the map is turned
             if (bearing != 0f) Fab("compass", null, true) { map?.let { m -> m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder(m.cameraPosition).bearing(0.0).build()), 500) } }
