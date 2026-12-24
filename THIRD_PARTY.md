@@ -222,3 +222,9 @@ a hidden display follow the ideas of [Buddy](https://github.com/ghorbelhamdi/bud
 The scan of the Root manager is the headless SDK of [Duck Detector](https://github.com/eltavine/Duck-Detector-Refactoring) by eltavine and contributors, Apache 2.0
 (its licence ships in the APK, `assets/licenses/duck-detector-LICENSE.txt`). Its code is not in this repository: the build workflow makes the AAR from a pinned
 commit and only the full APK of Pulse takes it. Pulse only shows the findings; `duck/DuckEngine.kt` and `DuckEngineImpl.kt` are Pulse's own.
+
+## HMA-OSS (Smart hide in the Root manager)
+
+Smart hide (`features/SmartHide.kt`) works together with [HMA-OSS](https://github.com/frknkrc44/HMA-OSS) by frknkrc44 (a fork of Hide My Applist by Dr-TSNG), AGPL-3.0,
+when it is installed on the phone. No HMA-OSS code is in Pulse: Pulse writes HMA-OSS's own config.json format (a blacklist template named "Pulse" and the
+per-app scope) with root, and HMA-OSS's service applies it.

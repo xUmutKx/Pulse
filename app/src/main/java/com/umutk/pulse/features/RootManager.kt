@@ -95,6 +95,7 @@ fun RootManagerTool() {
     val ctx = LocalContext.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         RootSettings()
+        SmartHideCard()
         PCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 PIcon("shieldOk", T.accent, 22.dp)
@@ -141,4 +142,94 @@ private fun DuckCard(item: DuckItem) {
             }
         }
     }
+}
+
+/** Smart hide (features/SmartHide.kt): pick an app, it is hidden at once, in every user including Secure Folder. No templates or presets. */
+@Composable
+private fun SmartHideCard() {
+    val ctx = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    var msg by androidx.compose.runtime.remember { mutableStateOf("") }
+    var askReboot by androidx.compose.runtime.remember { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        if (SmartHide.apps.isEmpty() && !SmartHide.busy) kotlinx.coroutines.withContext(Dispatchers.IO) { SmartHide.scan(ctx) }
+    }
+    fun work(block: () -> String) {
+        if (SmartHide.busy) return
+        SmartHide.busy = true
+        scope.launch {
+            msg = kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching(block).getOrElse { it.message ?: it.javaClass.simpleName } }
+            SmartHide.busy = false
+        }
+    }
+    val hma = SmartHide.hmaDir.isNotEmpty()
+    PCard {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            PIcon("eyeOff", T.accent, 22.dp)
+            Spacer(Modifier.width(10.dp))
+            Text(tr("Smart hide", "Akıllı gizleme"), color = T.text, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            if (SmartHide.busy) Text("…", color = T.sub, fontSize = 13.sp)
+            else androidx.compose.foundation.layout.Box(Modifier.clickable { scope.launch { kotlinx.coroutines.withContext(Dispatchers.IO) { SmartHide.scan(ctx) } } }.padding(4.dp)) { PIcon("refresh", T.sub, 20.dp) }
+        }
+        val way = when {
+            hma && SmartHide.hmaMode == 1 -> "HMA-OSS ✓"
+            hma -> "HMA-OSS (" + when (SmartHide.hmaMode) { 2 -> tr("no hooks", "kanca yok"); 3 -> tr("loading", "yükleniyor"); 4 -> tr("crashed", "çöktü"); else -> "?" } + ")"
+            com.umutk.pulse.Shell.root == true -> tr("Root: hidden everywhere", "Root: her yerden gizlenir")
+            com.umutk.pulse.Shell.shizukuOk() -> tr("Shizuku: suspended", "Shizuku: askıya alınır")
+            else -> tr("Needs root or Shizuku", "Root veya Shizuku gerekir")
+        }
+        Text(way + "  ·  " + SmartHide.userNames.toSortedMap().values.joinToString(", "), color = T.sub, fontSize = 12.sp)
+        if (!hma && com.umutk.pulse.Shell.root == true) PButton(tr("Get HMA-OSS", "HMA-OSS indir"), Modifier.fillMaxWidth(), compact = true) {
+            runCatching { ctx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://github.com/frknkrc44/HMA-OSS/releases")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(tr("Also remove from the launcher", "Başlatıcıdan da kaldır"), color = T.text, fontSize = 14.sp, modifier = Modifier.weight(1f))
+            com.umutk.pulse.PSwitch(SmartHide.full || !hma, { SmartHide.setFull(ctx, it) }, enabled = hma)
+        }
+        if (msg.isNotEmpty()) Text(msg, color = T.sub, fontSize = 12.sp)
+        if (SmartHide.note.isNotEmpty()) Text(SmartHide.note, color = levelColor(DuckLevel.DANGER, T.sub), fontSize = 12.sp)
+
+        // the hidden apps, each with its way back
+        SmartHide.hidden.toList().forEach { h ->
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.umutk.pulse.AppIcon(h.pkg, 32.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(h.label, color = T.text, fontSize = 14.sp, maxLines = 1)
+                    Text(listOfNotNull(if (h.hma) "HMA" else null, if (h.full) tr("full", "tam") else null).joinToString(" + ") + "  ·  " + h.users.joinToString(", ") { SmartHide.userNames[it] ?: it.toString() }, color = T.sub, fontSize = 11.sp, maxLines = 1)
+                }
+                PButton(tr("Show", "Göster"), compact = true) { work { SmartHide.show(ctx, h) } }
+            }
+        }
+        if (hma && SmartHide.hidden.any { it.hma }) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            PButton(tr("Cover new apps", "Yeni uygulamaları kapsa"), Modifier.weight(1f), compact = true) { work { if (SmartHide.refreshHma(ctx)) tr("Applied to every app.", "Tüm uygulamalara uygulandı.") else tr("HMA config could not be written.", "HMA ayarı yazılamadı.") } }
+            PButton(tr("Soft reboot", "Hızlı yeniden başlat"), Modifier.weight(1f), compact = true) { askReboot = true }
+        }
+
+        com.umutk.pulse.PField(query, { query = it }, tr("Search apps", "Uygulama ara"), Modifier.fillMaxWidth())
+        val q = query.trim().lowercase()
+        val list = SmartHide.apps.filter { !SmartHide.isHidden(it.pkg) && (q.isEmpty() || it.label.lowercase().contains(q) || it.pkg.contains(q)) }
+        list.take(if (q.isEmpty()) 40 else 120).forEach { a ->
+            Row(Modifier.fillMaxWidth().clickable(enabled = !SmartHide.busy) { work { SmartHide.hide(ctx, a) } }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                com.umutk.pulse.AppIcon(a.pkg, 32.dp)
+                Spacer(Modifier.width(10.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(a.label, color = T.text, fontSize = 14.sp, maxLines = 1)
+                    val others = a.users.filter { it != 0 }
+                    Text(a.pkg + if (others.isNotEmpty()) "  ·  " + others.joinToString(", ") { SmartHide.userNames[it] ?: it.toString() } else "", color = T.sub, fontSize = 11.sp, maxLines = 1)
+                }
+                PIcon("eyeOff", T.sub, 20.dp)
+            }
+        }
+        if (list.size > 40 && q.isEmpty()) Text("+${list.size - 40}", color = T.sub, fontSize = 12.sp)
+        Text("frknkrc44/HMA-OSS · AGPL-3.0", color = T.sub, fontSize = 11.sp)
+    }
+    if (askReboot) com.umutk.pulse.PDialog(
+        tr("Soft reboot", "Hızlı yeniden başlat"),
+        tr("Android restarts its framework so HMA-OSS reloads the list. Open apps close.", "Android çerçevesi yeniden başlar, HMA-OSS listeyi yeniden yükler. Açık uygulamalar kapanır."),
+        tr("Restart", "Yeniden başlat"),
+        onConfirm = { askReboot = false; Thread { SmartHide.softReboot() }.start() },
+        onDismiss = { askReboot = false },
+    )
 }

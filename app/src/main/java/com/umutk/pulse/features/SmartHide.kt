@@ -1,0 +1,325 @@
+package com.umutk.pulse.features
+
+import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.umutk.pulse.Shell
+import com.umutk.pulse.tr
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Smart hide: one tap hides an app, no templates or presets to set up.
+ *
+ * The best way that works on this phone is picked by itself:
+ *  - HMA-OSS (github.com/frknkrc44/HMA-OSS, AGPL-3.0) installed: its config.json in /data/misc/hide_my_applist_* is edited with root.
+ *    Pulse keeps one blacklist template ("Pulse") with the hidden apps and puts it on every user app of every user (Secure Folder too),
+ *    and on HMA's default config so new apps get it. HMA's service watches that file and applies it live. The app still opens normally,
+ *    other apps just cannot see it in their app lists. No HMA code is used here: only its config format is written.
+ *  - "Full" (or no HMA): `pm hide --user N` with root, `pm suspend --user N` with Shizuku. The app leaves the launcher and every list until it is shown again.
+ * Every user (owner, work profile, Samsung Secure Folder 150, dual apps 95) is covered: the app is hidden in each user it is installed in.
+ */
+object SmartHide {
+    const val TEMPLATE = "Pulse"
+    private const val PREFS = "smart_hide"
+
+    /** Never put the Pulse template on these: they must keep seeing everything (root managers, the hiders themselves). */
+    private val keepSeeing = setOf(
+        "com.umutk.pulse", "org.frknkrc44.hma_oss", "com.tsng.hidemyapplist", "com.topjohnwu.magisk", "io.github.huskydg.magisk",
+        "io.github.vvb2060.magisk", "me.weishu.kernelsu", "com.rifsxd.ksunext", "me.bmax.apatch", "org.lsposed.manager",
+        "moe.shizuku.privileged.api", "com.android.shell", "com.android.vending", "com.google.android.gms", "com.google.android.gsf",
+    )
+
+    class App(val pkg: String, val label: String, val users: List<Int>)
+    class Hidden(val pkg: String, val label: String, val users: List<Int>, val hma: Boolean, val full: Boolean)
+
+    val apps = mutableStateListOf<App>()
+    val hidden = mutableStateListOf<Hidden>()
+    var busy by mutableStateOf(false)
+    var note by mutableStateOf("")
+    /** The HMA-OSS data folder, "" when HMA is not there (or no root). */
+    var hmaDir by mutableStateOf("")
+    /** HMA's work mode from its status.json: 1 ok, 2 no hooks, 3 loading, 4 crashed, 0 unknown. */
+    var hmaMode by mutableStateOf(0)
+    /** user id to its name ("Secure Folder", "Owner" ...) */
+    val userNames = mutableMapOf<Int, String>()
+    var full by mutableStateOf(false)
+
+    private var rootMode = 0
+
+    private fun root(cmd: String) = Shell.runRoot(cmd, rootMode)
+    /** root when there is root, else Shizuku (shell uid) */
+    private fun priv(cmd: String) = if (Shell.root == true) Shell.runRoot(cmd, rootMode) else Shell.run(cmd)
+
+    /** Writes [text] into [path] in place through su's stdin (the watched file keeps its inode, so HMA's FileObserver sees CLOSE_WRITE). */
+    private fun rootWrite(path: String, text: String): Boolean = try {
+        val p = ProcessBuilder(Shell.rootArgs("cat > '$path' && echo __OK", rootMode)).redirectErrorStream(true).start()
+        p.outputStream.use { it.write(text.toByteArray()) }
+        val out = p.inputStream.bufferedReader().readText()
+        p.waitFor()
+        out.contains("__OK")
+    } catch (_: Throwable) { false }
+
+    // ---- state kept by Pulse: what it hid and what it added to HMA, so Show puts everything back ----
+    private fun prefs(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private fun loadState(c: Context) = runCatching { JSONObject(prefs(c).getString("state", "{}")!!) }.getOrDefault(JSONObject())
+    private fun saveState(c: Context, o: JSONObject) { prefs(c).edit().putString("state", o.toString()).apply() }
+    fun loadFull(c: Context) { full = prefs(c).getBoolean("full", false) }
+    fun setFull(c: Context, v: Boolean) { full = v; prefs(c).edit().putBoolean("full", v).apply() }
+
+    private fun refreshHidden(c: Context) {
+        val st = loadState(c).optJSONObject("apps") ?: JSONObject()
+        hidden.clear()
+        st.keys().forEach { k ->
+            val o = st.getJSONObject(k)
+            hidden.add(Hidden(k, o.optString("label", k), o.optJSONArray("users").ints(), o.optBoolean("hma"), o.optBoolean("full")))
+        }
+        hidden.sortBy { it.label.lowercase() }
+    }
+
+    private fun JSONArray?.ints(): List<Int> = if (this == null) emptyList() else (0 until length()).map { getInt(it) }
+    private fun JSONArray?.strs(): MutableSet<String> = if (this == null) mutableSetOf() else (0 until length()).map { getString(it) }.toMutableSet()
+
+    /** Root, HMA, the users and their apps. Runs off the main thread. */
+    fun scan(c: Context) {
+        busy = true
+        try {
+            if (Shell.root == null) Shell.detectRoot()
+            Shell.refreshShizuku()
+            loadFull(c)
+            refreshHidden(c)
+            findHma()
+            readUsers()
+            readApps(c)
+            note = ""
+        } catch (e: Throwable) { note = e.message ?: e.javaClass.simpleName } finally { busy = false }
+    }
+
+    private fun findHma() {
+        hmaDir = ""; hmaMode = 0
+        if (Shell.root != true) return
+        // the root view that sees /data/misc (an isolated su namespace may not)
+        for (m in listOf(0, 1, 2, 3)) {
+            rootMode = m
+            val r = root("ls -d /data/misc/hide_my_applist_* /data/system/hide_my_applist_* 2>/dev/null").lines().map { it.trim() }.firstOrNull { it.startsWith("/data/") }
+            if (r != null) { hmaDir = r; break }
+        }
+        if (hmaDir.isEmpty()) { rootMode = 0; return }
+        hmaMode = runCatching { JSONObject(root("cat '$hmaDir/status.json' 2>/dev/null")).optInt("workMode", 0) }.getOrDefault(0)
+    }
+
+    private fun readUsers() {
+        userNames.clear()
+        // UserInfo{0:Owner:c13} running / UserInfo{150:Secure Folder:...}
+        Regex("""UserInfo\{(\d+):([^:}]*)""").findAll(priv("pm list users 2>/dev/null")).forEach { userNames[it.groupValues[1].toInt()] = it.groupValues[2] }
+        if (userNames.isEmpty()) userNames[0] = "Owner"
+    }
+
+    private fun readApps(c: Context) {
+        val pm = c.packageManager
+        val byPkg = linkedMapOf<String, MutableList<Int>>()
+        for (u in userNames.keys.sorted()) {
+            priv("pm list packages -3 --user $u 2>/dev/null").lines().forEach { l ->
+                val p = l.trim().removePrefix("package:").trim()
+                if (p.isNotEmpty() && !p.contains(' ')) byPkg.getOrPut(p) { mutableListOf() }.add(u)
+            }
+        }
+        if (byPkg.isEmpty()) {
+            // no root, no Shizuku: only the apps Pulse itself can see (owner user)
+            pm.getInstalledApplications(0).filter { it.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0 }.forEach { byPkg[it.packageName] = mutableListOf(0) }
+        }
+        byPkg.remove(c.packageName)
+        val list = byPkg.map { (p, us) -> App(p, labelFor(c, p, us), us) }.sortedBy { it.label.lowercase() }
+        apps.clear(); apps.addAll(list)
+    }
+
+    /** The label from Pulse's own user, else from the APK of another user (Secure Folder apps are not visible to Pulse). */
+    private fun labelFor(c: Context, pkg: String, users: List<Int>): String {
+        val pm = c.packageManager
+        runCatching { return pm.getApplicationInfo(pkg, 0).loadLabel(pm).toString() }
+        val path = priv("pm path --user ${users.first()} $pkg 2>/dev/null").lines().map { it.trim().removePrefix("package:") }.firstOrNull { it.endsWith("base.apk") }
+        if (path != null) runCatching {
+            val info = pm.getPackageArchiveInfo(path, 0)?.applicationInfo
+            if (info != null) { info.sourceDir = path; info.publicSourceDir = path; return info.loadLabel(pm).toString() }
+        }
+        return pkg
+    }
+
+    fun isHidden(pkg: String) = hidden.any { it.pkg == pkg }
+
+    /** Hides [app] the smartest way available; returns a short result line. */
+    fun hide(c: Context, app: App): String {
+        val useHma = hmaDir.isNotEmpty()
+        val doFull = full || !useHma
+        val out = StringBuilder()
+        var hmaOk = false
+        var fullOk = false
+        if (useHma) {
+            hmaOk = editHma(c) { cfg, st -> addToHma(cfg, st, app.pkg) }
+            out.append(if (hmaOk) tr("Hidden from other apps (HMA-OSS). ", "Diğer uygulamalardan gizlendi (HMA-OSS). ") else tr("HMA config could not be written. ", "HMA ayarı yazılamadı. "))
+        }
+        if (doFull) {
+            val r = fullHide(app, true)
+            fullOk = r.first
+            out.append(r.second)
+        }
+        if (hmaOk || fullOk) {
+            val st = loadState(c)
+            val a = st.optJSONObject("apps") ?: JSONObject().also { st.put("apps", it) }
+            a.put(app.pkg, JSONObject().put("label", app.label).put("users", JSONArray(app.users)).put("hma", hmaOk).put("full", fullOk))
+            saveState(c, st)
+            refreshHidden(c)
+        }
+        return out.toString().trim()
+    }
+
+    fun show(c: Context, h: Hidden): String {
+        val out = StringBuilder()
+        if (h.hma && hmaDir.isNotEmpty()) {
+            val ok = editHma(c) { cfg, st -> removeFromHma(cfg, st, h.pkg) }
+            out.append(if (ok) tr("Visible to other apps again. ", "Diğer uygulamalara yeniden görünür. ") else tr("HMA config could not be written. ", "HMA ayarı yazılamadı. "))
+        }
+        if (h.full) out.append(fullHide(App(h.pkg, h.label, h.users), false).second)
+        val st = loadState(c)
+        st.optJSONObject("apps")?.remove(h.pkg)
+        saveState(c, st)
+        refreshHidden(c)
+        return out.toString().trim()
+    }
+
+    /** pm hide / unhide with root, pm suspend / unsuspend with Shizuku, in every user the app is in. */
+    private fun fullHide(app: App, on: Boolean): Pair<Boolean, String> {
+        val rootOk = Shell.root == true
+        val shOk = Shell.shizukuOk()
+        if (!rootOk && !shOk) return false to tr("Needs root or Shizuku. ", "Root veya Shizuku gerekir. ")
+        var ok = false
+        val fails = mutableListOf<String>()
+        for (u in app.users.ifEmpty { listOf(0) }) {
+            val cmd = if (rootOk) "pm ${if (on) "hide" else "unhide"} --user $u ${app.pkg}" else "pm ${if (on) "suspend" else "unsuspend"} --user $u ${app.pkg}"
+            val r = if (rootOk) Shell.runRoot(cmd, rootMode) else Shell.run(cmd)
+            // pm hide: "... new hidden state: true"; pm suspend: "... new suspended state: true"
+            if (r.contains("state: $on")) ok = true else fails.add("${userNames[u] ?: u}: ${r.trim().lines().lastOrNull().orEmpty().take(80)}")
+        }
+        val what = when {
+            !ok -> tr("Could not hide everywhere. ", "Tamamen gizlenemedi. ")
+            rootOk && on -> tr("Removed from the launcher and all lists. ", "Başlatıcıdan ve tüm listelerden kaldırıldı. ")
+            on -> tr("Suspended with Shizuku. ", "Shizuku ile askıya alındı. ")
+            else -> tr("Back in the launcher. ", "Başlatıcıya geri döndü. ")
+        }
+        return ok to (what + if (fails.isNotEmpty()) fails.joinToString("; ") + " " else "")
+    }
+
+    // ---- HMA-OSS config.json ----
+
+    private fun editHma(c: Context, change: (JSONObject, JSONObject) -> Unit): Boolean {
+        val file = "$hmaDir/config.json"
+        val raw = root("cat '$file' 2>/dev/null").trim()
+        val cfg = runCatching { JSONObject(raw) }.getOrNull() ?: JSONObject().put("configVersion", 95)
+        // one backup of the user's own HMA config, before Pulse touches it the first time
+        root("[ -f '$file' ] && [ ! -f '$file.pulse.bak' ] && cp -p '$file' '$file.pulse.bak'")
+        val st = loadState(c)
+        change(cfg, st)
+        val ok = rootWrite(file, cfg.toString())
+        if (ok) saveState(c, st)
+        return ok
+    }
+
+    private fun obj(o: JSONObject, k: String) = o.optJSONObject(k) ?: JSONObject().also { o.put(k, it) }
+
+    private fun addToHma(cfg: JSONObject, st: JSONObject, pkg: String) {
+        val templates = obj(cfg, "templates")
+        val tpl = templates.optJSONObject(TEMPLATE) ?: JSONObject().put("isWhitelist", false).put("appList", JSONArray())
+        val list = tpl.optJSONArray("appList").strs().apply { add(pkg) }
+        tpl.put("isWhitelist", false).put("appList", JSONArray(list.sorted()))
+        templates.put(TEMPLATE, tpl)
+        applyScope(cfg, st, list)
+        // the apps that were not caught by a blacklist: a whitelist app hides everything not on its list, but its extra "opposite" list hides on top
+        val scope = obj(cfg, "scope")
+        val opp = obj(st, "opp")
+        scope.keys().forEach { caller ->
+            val a = scope.getJSONObject(caller)
+            if (a.optBoolean("useWhitelist") && caller != pkg) {
+                val s = a.optJSONArray("extraOppositeAppList").strs()
+                if (s.add(pkg)) {
+                    a.put("extraOppositeAppList", JSONArray(s.sorted()))
+                    opp.put(caller, JSONArray(opp.optJSONArray(caller).strs().apply { add(pkg) }.sorted()))
+                }
+            }
+        }
+    }
+
+    /** Puts the Pulse template on every user app (all users) except the hidden ones and [keepSeeing], and on the default config for new apps. */
+    private fun applyScope(cfg: JSONObject, st: JSONObject, hiddenSet: Set<String>) {
+        val scope = obj(cfg, "scope")
+        val created = st.optJSONArray("created").strs()
+        val targets = apps.map { it.pkg }.toSet() - hiddenSet - keepSeeing
+        for (p in targets) {
+            val a = scope.optJSONObject(p) ?: JSONObject().also { scope.put(p, it); created.add(p) }
+            if (a.optBoolean("useWhitelist")) continue
+            val t = a.optJSONArray("applyTemplates").strs()
+            if (t.add(TEMPLATE)) a.put("applyTemplates", JSONArray(t.sorted()))
+        }
+        // a hidden app must not lose its own view of the others
+        for (p in hiddenSet) scope.optJSONObject(p)?.let { a ->
+            val t = a.optJSONArray("applyTemplates").strs()
+            if (t.remove(TEMPLATE)) a.put("applyTemplates", JSONArray(t.sorted()))
+        }
+        st.put("created", JSONArray(created.sorted()))
+        val def = cfg.optJSONObject("defaultConfig")
+        if (def == null) { cfg.put("defaultConfig", JSONObject().put("applyTemplates", JSONArray(listOf(TEMPLATE)))); st.put("defaultByPulse", true) }
+        else if (!def.optBoolean("useWhitelist")) {
+            val t = def.optJSONArray("applyTemplates").strs()
+            if (t.add(TEMPLATE)) def.put("applyTemplates", JSONArray(t.sorted()))
+        }
+    }
+
+    private fun removeFromHma(cfg: JSONObject, st: JSONObject, pkg: String) {
+        val templates = obj(cfg, "templates")
+        val tpl = templates.optJSONObject(TEMPLATE)
+        val list = tpl?.optJSONArray("appList").strs().apply { remove(pkg) }
+        val scope = obj(cfg, "scope")
+        // take back what Pulse added to whitelist apps for this one
+        val opp = obj(st, "opp")
+        opp.keys().asSequence().toList().forEach { caller ->
+            val mine = opp.optJSONArray(caller).strs()
+            if (mine.remove(pkg)) {
+                scope.optJSONObject(caller)?.let { a -> a.put("extraOppositeAppList", JSONArray(a.optJSONArray("extraOppositeAppList").strs().apply { remove(pkg) }.sorted())) }
+                if (mine.isEmpty()) opp.remove(caller) else opp.put(caller, JSONArray(mine.sorted()))
+            }
+        }
+        if (list.isNotEmpty()) {
+            tpl!!.put("appList", JSONArray(list.sorted()))
+            applyScope(cfg, st, list)
+            return
+        }
+        // nothing hidden any more: Pulse leaves HMA as it found it
+        templates.remove(TEMPLATE)
+        val created = st.optJSONArray("created").strs()
+        scope.keys().asSequence().toList().forEach { p ->
+            val a = scope.getJSONObject(p)
+            val t = a.optJSONArray("applyTemplates").strs()
+            if (t.remove(TEMPLATE)) a.put("applyTemplates", JSONArray(t.sorted()))
+            if (p in created && t.isEmpty() && a.optJSONArray("applyPresets").strs().isEmpty() && a.optJSONArray("extraAppList").strs().isEmpty() && a.optJSONArray("applySettingTemplates").strs().isEmpty()) scope.remove(p)
+        }
+        st.remove("created")
+        cfg.optJSONObject("defaultConfig")?.let { d ->
+            val t = d.optJSONArray("applyTemplates").strs()
+            t.remove(TEMPLATE)
+            if (st.optBoolean("defaultByPulse") && t.isEmpty()) cfg.put("defaultConfig", JSONObject.NULL) else d.put("applyTemplates", JSONArray(t.sorted()))
+        }
+        st.remove("defaultByPulse")
+    }
+
+    /** Puts the Pulse template on apps installed since the last hide (HMA's default config covers new installs only while HMA runs). */
+    fun refreshHma(c: Context): Boolean {
+        if (hmaDir.isEmpty()) return false
+        val list = hidden.filter { it.hma }.map { it.pkg }.toSet()
+        if (list.isEmpty()) return true
+        return editHma(c) { cfg, st -> applyScope(cfg, st, list) }
+    }
+
+    /** Restarts the Android framework (soft reboot) so HMA reloads its config when its file watcher missed a change. */
+    fun softReboot() { Shell.runRoot("setprop ctl.restart zygote", rootMode) }
+}
