@@ -381,6 +381,13 @@ object OfficePipShape { @Volatile var ratio = 0f }
  * The Word-style ribbon of every tab that has captions: the actions of a tab are grouped by [OAct.cap] (in the order they appear), each group a row of icon cells with
  * its label under the icon, a thin line between groups and the group's name under it. Tabs where no action has a caption are left to the plain row.
  */
+/** What a tab or menu is called on screen; [OAct.group] itself stays the key. */
+internal fun ofTabName(g: String) = when (g) {
+    "File" -> tr("File", "Dosya"); "Home" -> tr("Home", "Giriş"); "Insert" -> tr("Insert", "Ekle"); "View" -> tr("View", "Görünüm"); "Edit" -> tr("Edit", "Düzenle")
+    "Pages" -> tr("Pages", "Sayfalar"); "Tools" -> tr("Tools", "Araçlar"); "Slides" -> tr("Slides", "Slaytlar"); "Table" -> tr("Table", "Tablo"); "Layout" -> tr("Layout", "Düzen")
+    "Data" -> tr("Data", "Veri"); "Formulas" -> tr("Formulas", "Formüller"); "Picture" -> tr("Picture", "Resim"); "Menu" -> tr("Menu", "Menü"); "Draw" -> tr("Draw", "Çizim")
+    "Design" -> tr("Design", "Tasarım"); "Review" -> tr("Review", "Gözden Geçir"); "Format" -> tr("Format", "Biçim"); "Text" -> tr("Text", "Metin"); "Shape" -> tr("Shape", "Şekil"); else -> g }
+
 /** Extra commands the chrome appends as the last group of a caption ribbon (e.g. Picture in picture on View). */
 val LocalOfRibbonTail = androidx.compose.runtime.compositionLocalOf<List<OAct>> { emptyList() }
 
@@ -487,7 +494,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
             Row(Modifier.fillMaxWidth().background(pal.ribbonBg).horizontalScroll(rememberScrollState()).padding(horizontal = 2.dp)) {
                 groups.forEach { g ->
                     Box {
-                        Text(if (g == "Home") "Edit" else g, color = pal.ink, fontSize = 13.sp, modifier = Modifier.clickable { menu = g }.padding(horizontal = 9.dp, vertical = 5.dp))
+                        Text(if (g == "Home") tr("Edit", "Düzen") else ofTabName(g), color = pal.ink, fontSize = 13.sp, modifier = Modifier.clickable { menu = g }.padding(horizontal = 9.dp, vertical = 5.dp))
                         DropdownMenu(menu == g, { menu = "" }, modifier = Modifier.background(pal.ribbonBg)) {
                             (if (g == "File" && fileOps != null) fileItems else acts.filter { it.group == g }).forEach { a ->
                                 DropdownMenuItem(text = { Text(a.label, color = pal.ink, fontSize = 13.sp) }, enabled = a.enabled, onClick = { menu = ""; a.click() },
@@ -530,7 +537,7 @@ fun OfChromeBasic(t: OfTheme, title: String, screenActs: List<OAct>, status: Str
                     Box(Modifier.padding(horizontal = 1.dp).clip(shape)
                         .background(if (file) brand else if (sel && t.base != "365") pal.tabSelBg else Color.Transparent)
                         .clickable { if (g == "File") fileOpen = true else tab = g }.padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        Text(if (g == "File") tr("File", "Dosya") else g, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+                        Text(ofTabName(g), fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
                             color = if (file) Color.White else if (sel) tSel else tInk)
                         if (sel && (t.base == "365" || is17)) Box(Modifier.align(Alignment.BottomCenter).width(18.dp).height(2.dp).background(tSel, RoundedCornerShape(1.dp)))
                     }
@@ -647,7 +654,7 @@ fun OfChromeM365(t: OfTheme, title: String, acts: List<OAct>, status: String, on
             groups.forEach { g ->
                 val sel = g == tab
                 Box(Modifier.clickable { if (g == "File") fileOpen = true else if (sel) open = !open else { tab = g; open = true } }.padding(horizontal = 12.dp, vertical = if (land) 6.dp else 9.dp)) {
-                    Text(g, fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, color = if (sel) tabInk else (if (land) topInk else ink).copy(alpha = .78f))
+                    Text(ofTabName(g), fontSize = 13.sp, fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal, color = if (sel) tabInk else (if (land) topInk else ink).copy(alpha = .78f))
                     if (sel) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(2.dp).background(tabInk))
                 }
             }

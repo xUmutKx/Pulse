@@ -30,14 +30,14 @@ import kotlin.math.tan
 /** What the player chose; kept on the phone. */
 internal class StreetSet(private val sp: android.content.SharedPreferences) {
     @Volatile var speed = sp.getFloat("sg_speed", 1f); @Volatile var look = sp.getFloat("sg_look", 1f); @Volatile var eye = sp.getFloat("sg_eye", 1.7f); @Volatile var fov = sp.getFloat("sg_fov", 62f)
-    /** The hour, or -1 for the clock's; the sky (0 clear, 1 cloud, 2 rain, 3 snow, 4 fog, 5 storm), or -1 for the weather there now. */
-    @Volatile var hour = sp.getFloat("sg_hour", -1f); @Volatile var sky = sp.getInt("sg_sky", -1); @Volatile var first = sp.getBoolean("sg_first", false); @Volatile var crowd = sp.getFloat("sg_crowd", 1f)
+    /** The hour, -1 for the clock's, -2 for an evening whose colours [mood] names (-1: another one each time); the sky (0 clear, 1 cloud, 2 rain, 3 snow, 4 fog, 5 storm), or -1 for the weather there now. */
+    @Volatile var hour = sp.getFloat("sg_time", -2f); @Volatile var mood = sp.getInt("sg_mood", -1); @Volatile var sky = sp.getInt("sg_sky", -1); @Volatile var first = sp.getBoolean("sg_first", false); @Volatile var crowd = sp.getFloat("sg_crowd", 1f)
     /** 0 by itself, 1 light, 2 full. */
     @Volatile var quality = sp.getInt("sg_quality", 0); @Volatile var who = sp.getInt("sg_who", 0)
     /** The picture of an old game. */ @Volatile var old = sp.getBoolean("sg_old", false)
     /** How far one sees, in metres; the weather can bring it nearer. */
     @Volatile var far = sp.getFloat("sg_far", 700f)
-    fun keep() = sp.edit().putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_hour", hour).putInt("sg_sky", sky).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putBoolean("sg_old", old).apply()
+    fun keep() = sp.edit().putFloat("sg_far", far).putFloat("sg_speed", speed).putFloat("sg_look", look).putFloat("sg_eye", eye).putFloat("sg_fov", fov).putFloat("sg_time", hour).putInt("sg_mood", mood).putInt("sg_sky", sky).putBoolean("sg_first", first).putFloat("sg_crowd", crowd).putInt("sg_quality", quality).putInt("sg_who", who).putBoolean("sg_old", old).apply()
 }
 
 /** The street being played: who the player is and where, what moves round them, and the drawing of it all. */
@@ -247,7 +247,9 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     // ================================================================ drawing
 
-    private fun hour(): Float = if (set.hour >= 0) set.hour else { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); ((c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f + lon0.toFloat() / 15f) + 24f) % 24f }
+    private val chance = java.util.Random().nextInt(SLight.EVES.size); private fun mood() = if (set.hour > -1.5f) -1 else if (set.mood in SLight.EVES.indices) set.mood else chance
+    private fun hour(): Float = if (set.hour >= 0) set.hour else if (set.hour < -1.5f) SLight.evening(mood(), java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR), lat0.toFloat()) else { val c = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")); ((c.get(java.util.Calendar.HOUR_OF_DAY) + c.get(java.util.Calendar.MINUTE) / 60f + lon0.toFloat() / 15f) + 24f) % 24f }
+    /** The clouds an evening lights from below. */ private val EVENING = SWeather(1, 0f, .40f, .72f, 3f, 1.4f, 26000f, 0f)
     private var light = SLight.of(12f, 150, 41f, 0, 0f); private var lightKey = ""
     /** A model on the graphics chip; its last [see] corners are glass one sees through, drawn after everything else. */
     private class Buf(val id: Int, val n: Int, val see: Int = 0)
@@ -419,7 +421,7 @@ internal class StreetPlay(private val dir: File?, val lat0: Double, val lon0: Do
 
     override fun onDrawFrame(g: GL10?) { val now = System.nanoTime(); val raw = if (last == 0L) .016f else (now - last) / 1e9f; last = now; val dt = raw.coerceIn(.001f, .05f); take(); val r0 = world; if (r0 == null || ground == null) { if (r0 == null && retryAt != 0L && !busy && System.currentTimeMillis() >= retryAt) { retryAt = 0L; load(x, y) }; glBindFramebuffer(GL_FRAMEBUFFER, 0); glViewport(0, 0, vw, vh); glClearColor(.62f, .76f, .9f, 1f); glClear(GL_COLOR_BUFFER_BIT); return }
         step(dt); if (room == null) fleet?.let { f -> if (fleetIn !== r0) { fleetIn = r0; f.enter(r0) }; f.step(x, y, dt, null) }; pace(raw); size(); if (roomNew) { roomNew = false; drop(airBuf); airBuf = room?.air?.let { buf(it) }; drop(roomBuf); roomBuf = room?.let { b -> buf(b.mesh).also { b.mesh.a = IntArray(0) } } }
-        val h = hour(); val w = if (set.sky >= 0) SWeather.of(set.sky) else air; val sky = w.sky; val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR); val lk = "${(h * 20).toInt()} ${set.sky} ${if (set.sky < 0) System.identityHashCode(w) else 0}"; if (lk != lightKey) { lightKey = lk; val ms = System.currentTimeMillis(); val clock = ((ms / 3_600_000.0 + lon0 / 15) % 24).toFloat(); light = SLight.of(h, day, lat0.toFloat(), sky, w.power, w, SMoon.at(ms + ((h - clock) * 3_600_000).toLong(), lat0, lon0)) }
+        val h = hour(); val md = mood(); val w = if (set.sky >= 0) SWeather.of(set.sky) else if (md >= 0) EVENING else air; val sky = w.sky; val day = java.util.Calendar.getInstance().get(java.util.Calendar.DAY_OF_YEAR); val lk = "$md ${(h * 20).toInt()} ${set.sky} ${if (set.sky < 0) System.identityHashCode(w) else 0}"; if (lk != lightKey) { lightKey = lk; val ms = System.currentTimeMillis(); val clock = ((ms / 3_600_000.0 + lon0 / 15) % 24).toFloat(); light = SLight.of(h, day, lat0.toFloat(), sky, w.power, w, SMoon.at(ms + ((h - clock) * 3_600_000).toLong(), lat0, lon0), md) }
         val l = light; val r = room; val shade = l.sunC[0] + l.sunC[2] > .02f && r == null; drift[0] += l.wind[0] * dt * .0024f; drift[1] += l.wind[1] * dt * .0024f; drift[2] = l.passing; drift[3] = l.passFrom; hills.let { q -> if (q !== hillsShown) { hillsShown = q; if (hillTex != 0) { one[0] = hillTex; glDeleteTextures(1, one, 0) }; hillTex = made(q, 64, 1, false); domeKey = "" } }
         // lightning: twice in quick turn, now and then
         flash = if (sky != 5) 0f else { val q = time % 11.3f; val o = floor(time / 11.3f); if (sin(o * 7.7f) < -.3f) 0f else if (q < .10f) 1f else if (q in .16f.. .42f) (.42f - q) * 3f else 0f }; for (i in 0..3) cov[i] = l.cov[i]; if (flash > 0f) cov[3] = 1f + flash

@@ -479,8 +479,13 @@ internal class SLight(val sun: FloatArray, val sunC: FloatArray, val amb: FloatA
         private fun s(a: Float, b: Float, x: Float): Float { val t = ((x - a) / (b - a)).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
         private fun m(a: FloatArray, b: FloatArray, t: Float) = FloatArray(3) { a[it] + (b[it] - a[it]) * t }
         private fun c(vararg v: Double) = FloatArray(v.size) { v[it].toFloat() }
+        /** Evenings, as photographs of them are: gold, orange, red, pink, violet. The sun's light, what the sky gives, the sky low down and high up, how high the sun stands (its sine), how many lamps are lit. */
+        val EVES = arrayOf(floatArrayOf(3.7f, 2.50f, 1.30f, .74f, .68f, .74f, 1.08f, .80f, .52f, .17f, .32f, .68f, .20f, .05f), floatArrayOf(3.7f, 2.02f, .86f, .72f, .62f, .70f, 1.14f, .64f, .34f, .15f, .25f, .56f, .14f, .12f),
+            floatArrayOf(3.5f, 1.50f, .70f, .72f, .56f, .66f, 1.12f, .46f, .30f, .17f, .19f, .48f, .10f, .20f), floatArrayOf(3.3f, 1.80f, 1.35f, .74f, .62f, .78f, 1.12f, .60f, .68f, .26f, .29f, .66f, .12f, .16f), floatArrayOf(2.6f, 1.40f, 1.20f, .64f, .56f, .80f, .92f, .54f, .72f, .17f, .17f, .50f, .085f, .30f))
+        /** The hour of the afternoon at which the sun stands as low as evening [mood] wants it. */
+        fun evening(mood: Int, day: Int, lat: Float): Float { val r = Math.PI / 180; val dec = 23.44 * r * Math.sin(2 * Math.PI * (284 + day) / 365); val la = lat * r; return (12 + Math.acos(((EVES[mood][12] - Math.sin(la) * Math.sin(dec)) / (Math.cos(la) * Math.cos(dec))).coerceIn(-1.0, 1.0)) / r / 15).toFloat() }
         /** [sky]: 0 clear, 1 some cloud, 2 rain, 3 snow, 4 fog, 5 storm; [at] the whole weather and [moon] where the moon is, when they are known. */
-        fun of(hour: Float, day: Int, lat: Float, sky: Int, power: Float, at: SWeather = SWeather.of(sky, power), moon: FloatArray? = null): SLight {
+        fun of(hour: Float, day: Int, lat: Float, sky: Int, power: Float, at: SWeather = SWeather.of(sky, power), moon: FloatArray? = null, mood: Int = -1): SLight {
             val r = Math.PI / 180; val dec = 23.44 * r * Math.sin(2 * Math.PI * (284 + day) / 365); val h = (hour - 12) * 15 * r; val la = lat * r
             val el = Math.sin(la) * Math.sin(dec) + Math.cos(la) * Math.cos(dec) * Math.cos(h); val east = -Math.cos(dec) * Math.sin(h); val north = Math.cos(la) * Math.sin(dec) - Math.sin(la) * Math.cos(dec) * Math.cos(h); val e = el.toFloat()
             val night = 1 - s(-.16f, .05f, e); val warm = 1 - s(.05f, .50f, e); val day1 = s(-.02f, .22f, e); val wx = sky >= 2; val grey = if (wx) 1f else s(.72f, 1f, at.low); val up = Math.max(el, .07); val n = Math.sqrt(east * east + north * north + up * up)
@@ -490,13 +495,15 @@ internal class SLight(val sun: FloatArray, val sunC: FloatArray, val amb: FloatA
             amb = m(amb, m(c(.10, .115, .16), if (sky == 3) c(1.25, 1.31, 1.40) else if (sky == 5) c(.60, .66, .74) else c(1.22, 1.30, 1.40), day1), .90f * grey)
             var low = m(m(c(.030, .042, .082), c(.70, .54, .48), s(-.18f, .0f, e)), c(.66, .90, 1.24), s(.03f, .36f, e)); var high = m(m(c(.004, .008, .024), c(.095, .150, .34), s(-.2f, .0f, e)), c(.085, .235, .72), s(.0f, .34f, e))
             low = m(low, m(c(.050, .056, .078), if (sky == 3) c(1.12, 1.17, 1.24) else if (sky == 4) c(1.0, 1.04, 1.09) else if (sky == 5) c(.38, .43, .49) else c(.92, .99, 1.08), day1), .94f * grey); high = m(high, m(c(.020, .025, .042), if (sky == 3) c(.62, .67, .74) else if (sky == 4) c(.90, .94, .99) else if (sky == 5) c(.17, .20, .25) else c(.52, .58, .67), day1), .94f * grey)
+            // an evening of its own colours, whatever the season makes of it
+            val eve = mood in EVES.indices && sky < 2; var dusk = night; if (eve) { val q = EVES[mood]; for (i in 0..2) { sunC[i] = q[i]; amb[i] = q[3 + i]; low[i] = q[6 + i]; high[i] = q[9 + i] }; dusk = q[13] }
             // the eye opens as the light goes
-            val eye = Math.pow((5.4 / (sunC[0] * .3 + sunC[1] * .6 + sunC[2] * .1 + 2.2 * amb[1])).coerceIn(1.0, 4.2), .62).toFloat().let { 1f + (it - 1f) * (1f - night) * (1f - .8f * grey) }; for (v in listOf(sunC, amb, low, high)) for (i in 0..2) v[i] *= eye
+            val eye = Math.pow((5.4 / (sunC[0] * .3 + sunC[1] * .6 + sunC[2] * .1 + 2.2 * amb[1])).coerceIn(1.0, 4.2), .62).toFloat().let { if (eve) 1f else 1f + (it - 1f) * (1f - night) * (1f - .8f * grey) }; for (v in listOf(sunC, amb, low, high)) for (i in 0..2) v[i] *= eye
             val a = (hour + 12) % 24; val ma = (a - 12) * 15 * r; val mo = moon ?: doubleArrayOf(-Math.sin(ma) * .8, -.45, .35 + .5 * Math.cos(ma).coerceAtLeast(0.0)).let { v -> val q = Math.sqrt(v.sumOf { it * it }); FloatArray(3) { (v[it] / q).toFloat() } }
             val sol = floatArrayOf(east.toFloat(), north.toFloat(), e); val sun = if (night > .9f) mo.copyOf().also { if (it[2] < .25f) { val q = kotlin.math.sqrt((1 - .0625f) / (it[0] * it[0] + it[1] * it[1]).coerceAtLeast(1e-4f)); it[0] *= q; it[1] *= q; it[2] = .25f } } else floatArrayOf((east / n).toFloat(), (north / n).toFloat(), (up / n).toFloat())
             // moonlight: a little, by how much of the moon is lit and how high it stands
             if (night > .9f) { val full = .5f - .5f * (sol[0] * mo[0] + sol[1] * mo[1] + sol[2] * mo[2]); val k = s(-.02f, .25f, mo[2]) * full * full * (1 - .9f * grey) * s(.9f, 1f, night); sunC[0] = .10f * k; sunC[1] = .125f * k; sunC[2] = .18f * k }
-            return SLight(sun, sunC, amb, low, high, mo, night, if (wx) 1f else at.low, at.sight, if (sky == 2 || sky == 5) .55f + .45f * power else at.damp, at.lying, when (sky) { 2, 5 -> 1; 3 -> 2; else -> 0 }, power, sol, floatArrayOf(if (wx) 1f else at.low, at.high, grey, if (sky == 5) 1f else if (sky == 4) -.9f else if (sky == 2) .35f + .3f * power else .15f * grey), floatArrayOf(at.wx, at.wy))
+            return SLight(sun, sunC, amb, low, high, mo, dusk, if (wx) 1f else at.low, at.sight, if (sky == 2 || sky == 5) .55f + .45f * power else at.damp, at.lying, when (sky) { 2, 5 -> 1; 3 -> 2; else -> 0 }, power, sol, floatArrayOf(if (wx) 1f else at.low, at.high, grey, if (sky == 5) 1f else if (sky == 4) -.9f else if (sky == 2) .35f + .3f * power else .15f * grey), floatArrayOf(at.wx, at.wy))
         }
     }
 }
