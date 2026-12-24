@@ -215,6 +215,30 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         return "$stamp|" + (item.text?.toString()?.take(200) ?: item.uri?.toString().orEmpty())
     }
 
+    /**
+     * When the text copied last was copied, and when the picture or file waiting in the bar was made (the phone's clock, ms). The bar shows the newer of the two by these times,
+     * not by which one the keyboard noticed last: a photo is found late (its file is finished after the shot, or the keyboard was away) and used to push out a text copied after it.
+     */
+    private var textWhen = 0L
+    private var shotWhen = 0L
+
+    /** When this clip was copied. The system's stamp is the phone's clock; a phone that counts from its start instead is turned into it. */
+    private fun clipWhen(clip: android.content.ClipData): Long {
+        val now = System.currentTimeMillis()
+        val stamp = if (android.os.Build.VERSION.SDK_INT >= 26) clip.description.timestamp else 0L
+        return when { stamp <= 0L -> now; stamp > 1_000_000_000_000L -> minOf(stamp, now); else -> minOf(now - SystemClock.elapsedRealtime() + stamp, now) }
+    }
+
+    /** May a picture or file made at [at] take the bar's slot: not when a text was copied after it. */
+    private fun shotTakes(at: Long): Boolean { if (at < textWhen) return false; shotWhen = at; return true }
+
+    /** Nothing but a text waits in the bar's slot any more. */
+    private fun dropShot() {
+        shotExpiry.removeCallbacks(shotExpire)
+        shotItem = null; shotVideo = null; dropShotStack(); shotPinned = false
+        st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotFileName = ""; st.shotExts = emptyList(); st.shotThumb = null
+    }
+
     private var clipLooked = 0L
 
     /** Clipboard listeners are occasionally skipped by other apps; check the current clip when suggestions refresh. */
@@ -251,6 +275,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 val age = if (stamp != 0L) (android.os.SystemClock.elapsedRealtime() - stamp).coerceAtLeast(0L) else 0L
                 KbOtp.take(code, System.currentTimeMillis() - age, "clip")
                 if (KbOtp.fresh() == code) { quickClip = null; quickDeadline = 0L }
+                // the code was copied after the picture in the bar: the picture makes room for it
+                val at = clipWhen(clip); textWhen = maxOf(textWhen, at); if (at >= shotWhen) dropShot()
                 if (!sensitive) scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, code) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
                 updateSuggestions(); return
             }
@@ -277,6 +303,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (uris.size > 1) { takeMany(clip, uris); return }
         val item = clip.getItemAt(0)
         val uri = item.uri
+        val copiedAt = clipWhen(clip)
         // an e-mail address that was copied is remembered, so its first letters offer it in any field
         runCatching {
             val copied = item.text?.toString()?.trim().orEmpty()
@@ -304,6 +331,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     try { r.setDataSource(vf.path); r.getFrameAtTime(0)?.let { b -> android.graphics.Bitmap.createScaledBitmap(b, 240, maxOf(1, 240 * b.height / maxOf(1, b.width)), true).asImageBitmap() } } finally { runCatching { r.release() } }
                 }.getOrNull() }
                 if (f != null) withContext(Dispatchers.Main) {
+                    if (!shotTakes(copiedAt)) return@withContext
                     quickClip = null; shotItem = null; shotGroup = emptyList(); st.shotCount = 0; st.shotThumbs = emptyList(); shotVideo = f; shotVideoMime = mime
                     shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false
                     st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = f.path; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""
@@ -321,7 +349,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     st.clipItems = l
                     val newest = l.firstOrNull { it.src == uri.toString() && it.image != null }
                     val pic = thumb ?: newest?.image?.let { p -> withContext(Dispatchers.IO) { slotPicture(java.io.File(p), -1L) } }
-                    if (newest != null) {
+                    if (newest != null && shotTakes(copiedAt)) {
                         quickClip = null; shotVideo = null; st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); shotItem = newest; dropShotStack()
                         st.shotVideoPath = ""; st.shotFileName = ""
                         shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false; st.shotThumb = pic
@@ -343,6 +371,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     java.io.File(dir, name.replace(Regex("[\\\\/:*?\"<>|]"), "_")).also { out -> contentResolver.openInputStream(uri)?.use { ins -> out.outputStream().use { ins.copyTo(it) } } }
                 }.getOrNull()?.takeIf { it.isFile && it.length() > 0 }
                 if (f != null) withContext(Dispatchers.Main) {
+                    if (!shotTakes(copiedAt)) return@withContext
                     quickClip = null; shotItem = null; shotVideo = f; shotVideoMime = mime; dropShotStack()
                     shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false
                     st.shotThumb = null; st.shotVideo = false; st.shotFile = f.extension.uppercase().take(4).ifEmpty { "FILE" }; st.shotFileName = f.name; st.shotExts = emptyList()
@@ -361,7 +390,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             if (t0 != null && t0.trim().let { it.isEmpty() || it == "?" || it.all { ch -> ch == '\uFFFC' || ch == '?' } }) return
             val t = t0?.let { KbLinks.clean(it) }?.also { c -> if (c != t0) { lastClipSig = "clean|" + c.take(200); runCatching { clipboard?.setPrimaryClip(android.content.ClipData.newPlainText("link", c)) } } } ?: t0
             if (!t.isNullOrEmpty()) { st.clipItems.firstOrNull { it.image == null && ClipStore.sameText(it.text, t) }.let { had -> st.clipItems = listOf(ClipItem(had?.id ?: -System.nanoTime(), t, null, System.currentTimeMillis(), had?.pinned == true, had?.src)) + st.clipItems.filter { it !== had } }
-                shotItem = null; shotVideo = null; dropShotStack(); st.shotVideo = false; st.shotFile = ""; st.shotExts = emptyList(); st.shotThumb = null; quickClip = t; quickAt = SystemClock.elapsedRealtime(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions()
+                textWhen = maxOf(textWhen, copiedAt)
+                // a text older than the picture in the bar (the keyboard only now sees it) goes to the list alone
+                if ((shotItem != null || shotVideo != null) && copiedAt < shotWhen) updateSuggestions()
+                else { dropShot(); quickClip = t; quickAt = SystemClock.elapsedRealtime(); quickLeft = 1; quickPinned = false; st.quickPinned = false; armQuick(); updateSuggestions() }
                 // the clipboard list is written off the main thread: a long copy (a page, a log) took seconds to save there, or failed, and the bar's quick paste never showed
                 scope.launch(Dispatchers.IO) { runCatching { ClipStore.addText(this@PulseKeyboardService, t) }.getOrNull()?.let { l -> withContext(Dispatchers.Main) { st.clipItems = l } } }
                 if (t.length <= 600) st.clips = (listOf(t) + st.clips.filter { it != t }).take(20)
@@ -399,7 +431,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             val more = files.drop(1).take(2).mapNotNull { (f, m) -> runCatching { if (m.startsWith("image/")) slotPicture(f, -1L) else KbThumbs.load(f.path, 240) }.getOrNull() }
             withContext(Dispatchers.Main) {
                 l?.let { st.clipItems = it }
-                if (first == null) return@withContext
+                if (first == null || !shotTakes(clipWhen(clip))) return@withContext
                 quickClip = null; shotItem = null; shotVideo = first.first; shotVideoMime = first.second
                 shotGroup = files.map { it.first }.take(12); st.shotCount = shotGroup.size; st.shotThumbs = more
                 shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false
@@ -865,6 +897,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (!shotLock.tryLock()) return
         var newest: Triple<Long, Long, String>? = null
         val batchPaths = ArrayList<String>()
+        val madeAt = java.util.concurrent.ConcurrentHashMap<Long, Long>()
         try {
             val sp = getSharedPreferences("pulse_kb_shots", MODE_PRIVATE)
             if (shotsTaken.isEmpty()) sp.getString("ids", "").orEmpty().split(',').mapNotNull { it.toLongOrNull() }.forEach { shotsTaken += it }
@@ -905,7 +938,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                             // only what is new: a picture made in the last moments, never the older ones of the gallery
                             // (when the keyboard comes up, e.g. back from the camera or from the recent apps, a wider look: a photo made in the last quarter of an hour)
                             if (shot && age <= (if (fromStart) 60 else 45) || cam && age <= (if (fromStart) 60 else 30) || down && ageD <= (if (fromStart) 60 else 45)) {
-                                out += Triple(c.getLong(0), if (down && !shot && !cam) ageD else age, path)
+                                val a = if (down && !shot && !cam) ageD else age
+                                out += Triple(c.getLong(0), a, path); madeAt[c.getLong(0)] = (nowS - a) * 1000 + 999
                                 if (!shot && (down || cam)) plainIds += c.getLong(0)
                             }
                         }
@@ -936,16 +970,6 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val same = batchPaths.filter { kind(it) == kind(hit.third) }.map { java.io.File(it) }.filter { it.isFile && it.length() > 0 }
         // many pictures at once that are not from the camera or a screenshot (a zip opened, a folder copied) are not a thing to paste: nothing shows in the bar
         if (kind(hit.third) == 2 && same.size > 5) return
-        // each newly detected batch replaces the previous one; an earlier screenshot is never carried into the new stack
-        // pictures that come one by one (a run of screenshots, a few seconds apart) join the stack still waiting in the bar instead of replacing it
-        val imgExt = setOf("png", "jpg", "jpeg", "webp", "gif", "heic", "heif")
-        val prevStack = if (shotVideo != null && !st.shotVideo && st.shotFile.isEmpty() && SystemClock.elapsedRealtime() - shotAt < 60_000L)
-            (if (shotGroup.isNotEmpty()) shotGroup else listOfNotNull(shotVideo)).filter { it.isFile && it.length() > 0 && it.extension.lowercase() in imgExt && kind(it.path) == kind(hit.third) } else emptyList()
-        shotGroup = (listOf(file) + same + prevStack).distinctBy { it.path }.take(12)
-        st.shotCount = shotGroup.size
-        val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic", "heif" -> "image/heic"; else -> "image/jpeg" }
-        // the newest copy wins the slot: a screenshot takes it from a copied text
-        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""; shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false
         // only a screenshot is kept in the clipboard history too; a camera photo or a downloaded picture is offered in the bar for a moment and nothing more
         val isShot = (file.name + "/" + file.path).lowercase(Locale.ROOT).let { both -> listOf("screenshot", "screen_shot", "screen shot", "screen-shot", "screencap", "screen_cap", "ekran g", "ekran_g", "ekrang", "capture", "smartselect", "scrnshot").any { it in both } }
         // every screenshot of a burst goes into the clipboard (only the newest did, and the others reached the bar alone), each once the phone has finished writing it
@@ -957,7 +981,22 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             for (f in shots.sortedBy { it.lastModified() }) runCatching { ClipStore.settle(f); if (f.isFile && f.length() > 0) l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(f)) }
             l?.let { r -> withContext(Dispatchers.Main) { st.clipItems = r } }
         }
-        st.shotThumb = withContext(Dispatchers.IO) { slotPicture(file, hit.first) }
+        // a text copied after this picture was taken stays in the bar (the picture is in the clipboard list all the same)
+        if (!shotTakes(madeAt[hit.first] ?: System.currentTimeMillis())) return
+        // each newly detected batch replaces the previous one; an earlier screenshot is never carried into the new stack
+        // pictures that come one by one (a run of screenshots, a few seconds apart) join the stack still waiting in the bar instead of replacing it
+        val imgExt = setOf("png", "jpg", "jpeg", "webp", "gif", "heic", "heif")
+        val prevStack = if (shotVideo != null && !st.shotVideo && st.shotFile.isEmpty() && SystemClock.elapsedRealtime() - shotAt < 60_000L)
+            (if (shotGroup.isNotEmpty()) shotGroup else listOfNotNull(shotVideo)).filter { it.isFile && it.length() > 0 && it.extension.lowercase() in imgExt && kind(it.path) == kind(hit.third) } else emptyList()
+        shotGroup = (listOf(file) + same + prevStack).distinctBy { it.path }.take(12)
+        st.shotCount = shotGroup.size
+        val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; "gif" -> "image/gif"; "heic", "heif" -> "image/heic"; else -> "image/jpeg" }
+        // the newest copy wins the slot: a screenshot takes it from a copied text
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""; shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false
+        val thumb = withContext(Dispatchers.IO) { slotPicture(file, hit.first) }
+        // a text copied while the small picture was being made has taken the slot
+        if (shotVideo != file) return
+        st.shotThumb = thumb
         // the stack shows its pictures side by side (up to three, each a different one), not one picture repeated behind itself
         st.shotThumbs = if (shotGroup.size > 1) withContext(Dispatchers.IO) {
             shotGroup.filter { it.path != file.path }.take(2).mapNotNull { g -> runCatching { slotPicture(g, -1L) }.getOrNull() }
@@ -1069,20 +1108,24 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         val files = copies.sortedBy { it.second }.map { it.first }
         val file = files.first()
         val mime = when (file.extension.lowercase()) { "png" -> "image/png"; "webp" -> "image/webp"; else -> "image/jpeg" }
-        // the newest copy wins the slot, as for any screenshot; a burst waits as one stack
-        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""
-        shotGroup = files.take(12); st.shotCount = shotGroup.size
-        shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false
         scope.launch(Dispatchers.IO) {
             var l: List<ClipItem>? = null
             for (f in files.asReversed()) runCatching { l = ClipStore.addImage(this@PulseKeyboardService, android.net.Uri.fromFile(f)) }
             l?.let { r -> withContext(Dispatchers.Main) { st.clipItems = r } }
         }
-        st.shotThumb = withContext(Dispatchers.IO) { slotPicture(file, -1L) }
+        if (!shotTakes(System.currentTimeMillis() - copies.minOf { it.second } * 1000)) return
+        // the newest copy wins the slot, as for any screenshot; a burst waits as one stack
+        quickClip = null; shotItem = null; shotVideo = file; shotVideoMime = mime; st.shotVideo = false; st.shotVideoPath = ""; st.shotFile = ""; st.shotExts = emptyList(); st.shotFileName = ""
+        shotGroup = files.take(12); st.shotCount = shotGroup.size
+        shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false
+        val thumb = withContext(Dispatchers.IO) { slotPicture(file, -1L) }
+        if (shotVideo != file) return
+        st.shotThumb = thumb
         st.shotThumbs = if (shotGroup.size > 1) withContext(Dispatchers.IO) { shotGroup.drop(1).take(2).mapNotNull { g -> runCatching { slotPicture(g, -1L) }.getOrNull() } } else emptyList()
         shotExpiry.removeCallbacks(shotExpire); shotExpiry.postDelayed(shotExpire, 15_000L)
         updateSuggestions()
     }
+    @Volatile private var videoAt = 0L
     private suspend fun checkVideo(maxAge: Int = 60) {
         if (st.incognito) return
         val perm = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_VIDEO else android.Manifest.permission.READ_EXTERNAL_STORAGE
@@ -1097,13 +1140,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                     putInt(android.content.ContentResolver.QUERY_ARG_LIMIT, 6)
                 }
                 var out: Triple<Long, String, String>? = null
+                videoAt = 0L
                 (if (android.os.Build.VERSION.SDK_INT >= 26) contentResolver.query(V, cols, q, null)
                 else contentResolver.query(V, cols, null, null, android.provider.MediaStore.Video.Media.DATE_MODIFIED + " DESC LIMIT 4"))?.use { c ->
                     while (c.moveToNext() && out == null) {
                         val id = c.getLong(0); val path = c.getString(1).orEmpty()
                         // finished in the last minute (a download is written for a long time: its last change is when it was done), in a Download folder, not offered before
                         val age = System.currentTimeMillis() / 1000 - c.getLong(2)
-                        if (id !in videosTaken && !offeredBefore(path) && age in 0..maxAge && (path.contains("/download", true) || path.contains("/dcim/", true) || path.contains("/camera/", true)) && java.io.File(path).length() > 0) out = Triple(id, path, c.getString(3) ?: "video/mp4")
+                        if (id !in videosTaken && !offeredBefore(path) && age in 0..maxAge && (path.contains("/download", true) || path.contains("/dcim/", true) || path.contains("/camera/", true)) && java.io.File(path).length() > 0) { out = Triple(id, path, c.getString(3) ?: "video/mp4"); videoAt = c.getLong(2) * 1000 + 999 }
                     }
                 }
                 out
@@ -1119,6 +1163,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 else android.media.ThumbnailUtils.createVideoThumbnail(path, android.provider.MediaStore.Images.Thumbnails.MINI_KIND)
             b?.asImageBitmap()
         }.getOrNull() }
+        if (!shotTakes(videoAt)) return
         quickClip = null; shotItem = null; shotVideo = java.io.File(path); shotVideoMime = mime; dropShotStack()
         shotAt = SystemClock.elapsedRealtime(); shotPinned = false; st.quickPinned = false
         st.shotThumb = thumb; st.shotVideo = true; st.shotVideoPath = path; st.shotFile = ""; st.shotExts = emptyList()
@@ -1136,6 +1181,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private suspend fun checkFile(maxAge: Int = 60) {
         if (st.incognito || android.os.Build.VERSION.SDK_INT < 29) return
         val partialName: (String) -> Boolean = { name -> name.startsWith(".") || name.startsWith("temp_") || listOf(".part", ".crdownload", ".tmp", ".pending").any { name.endsWith(it, true) } }
+        val madeAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
         // every new file of the last moments, not only the newest: several files made together (three zips, the parts of a split file) wait as one stack
         val hits: List<Triple<Long, String, String>> = withContext(Dispatchers.IO) {
             // the whole file list first (a file made in any folder), the Downloads list when the phone does not show that one
@@ -1153,7 +1199,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         // a download keeps the server's date as its "modified" time: the time it reached the phone counts
                         val age = System.currentTimeMillis() / 1000 - maxOf(c.getLong(2), c.getLong(6))
                         // pictures and videos have their own lookups; half-written downloads and Pulse's own temporary files are left alone
-                        if (id !in filesTaken && age in 0..maxAge && !partialName(name) && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile && !offeredBefore(path)) out += Triple(id, path, mime)
+                        if (id !in filesTaken && age in 0..maxAge && !partialName(name) && !mime.startsWith("image/") && !mime.startsWith("video/") && c.getLong(5) > 0 && java.io.File(path).isFile && !offeredBefore(path)) { out += Triple(id, path, mime); madeAt[path] = maxOf(c.getLong(2), c.getLong(6)) * 1000 + 999 }
                     }
                 }
                 out.takeIf { it.isNotEmpty() }
@@ -1175,6 +1221,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (hits.isEmpty()) return
         hits.forEach { filesTaken += it.first; markOffered(it.second) }
         while (filesTaken.size > 40) filesTaken.remove(filesTaken.first())
+        if (!shotTakes(hits.maxOf { madeAt[it.second] ?: java.io.File(it.second).lastModified() })) return
         val now = SystemClock.uptimeMillis()
         // files still waiting in the slot from the last look (not pasted, not a picture) are kept: the new ones join them, so a set that lands over a few seconds is one stack
         val waiting = if (fileStackAt > 0 && now - fileStackAt < 20_000 && shotItem == null && st.shotThumb == null && !st.shotVideo && shotVideo != null)
@@ -4474,6 +4521,11 @@ class PulseKeyboardService : InputMethodService(), KbActions {
 
         // the copied text (quick paste) waits at the right in the middle of a text too: whatever filled the bar, an empty right slot takes it
 
+        // what is left in the slot from before (a picture that is gone, a text copied earlier) makes room for what waits now
+        val held = st.slots.getOrNull(2).orEmpty()
+        if (slotWords.size == 3 && st.slots.size == 3 && (held.startsWith("\u0002") && shotItem == null && shotVideo == null || held.startsWith("\u0001") && held.drop(1).take(14) != quickClip?.replace('\n', ' ')?.take(14))) {
+            slotWords = arrayOf(slotWords[0], slotWords[1], ""); st.slots = listOf(st.slots[0], st.slots[1], "")
+        }
         // the right end belongs to the quick paste while it waits: an emoji or a word that took it moves to the left end instead
         if (currentInputConnection != null && quickClip != null && !st.emailBar && !emailField && !st.plain && (quickPinned || quickDeadline <= 0L || SystemClock.uptimeMillis() < quickDeadline) && slotWords.size == 3 && st.slots.size == 3 && st.slots[2].isNotBlank() && !st.slots[2].startsWith("\u0001")) {
             slotWords = arrayOf(slotWords[2], slotWords[1], "")
