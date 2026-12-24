@@ -1,0 +1,133 @@
+package com.umutk.pulse.extras.maps
+
+import kotlin.math.hypot
+import kotlin.math.min
+import kotlin.math.sin
+
+/**
+ * What makes one wall unlike the next: a ground floor faced in marble, granite, brick or painted over with graffiti, pasted posters,
+ * ivy that climbs, a flag hung out, and across a narrow street a line of pennants or a sign hung from house to house.
+ */
+internal object StreetDecor {
+    private val PAINTS = intArrayOf(0xE5484D, 0x2F80ED, 0xF2B705, 0x27AE60, 0x9B51E0, 0xFF7A1A, 0x12B5B0, 0xF45DA8)
+    private val LEAVES = intArrayOf(0x3E6B2A, 0x4F7F31, 0x2F5424, 0x5C8A38)
+    private val PLAIN = setOf("mosque", "church", "mall", "glass", "roof")
+
+    fun dress(m: SMesh, b: SBuilding, doors: List<SDoor>, free: (Float, Float) -> Boolean) {
+        if (b.kind in PLAIN || b.height < 2.8f) return
+        val n = b.p.size / 2
+        for (i in 0 until n) {
+            val j = (i + 1) % n
+            val x0 = b.p[i * 2]; val y0 = b.p[i * 2 + 1]; val x1 = b.p[j * 2]; val y1 = b.p[j * 2 + 1]
+            val l = hypot(x1 - x0, y1 - y0)
+            if (l < 2.6f) continue
+            val ux = (x1 - x0) / l; val uy = (y1 - y0) / l; val nx = uy; val ny = -ux
+            fun px(a: Float, o: Float) = x0 + ux * a + nx * o
+            fun py(a: Float, o: Float) = y0 + uy * a + ny * o
+            // only a wall one can stand before
+            if (!free(px(l / 2, 1.3f), py(l / 2, 1.3f))) continue
+            fun face(a: Float, e: Float, z0: Float, z1: Float, c: Int, k: Float = K.FLAT, o: Float = .05f) =
+                m.wall(px(a, o), py(a, o), px(e, o), py(e, o), z0, z1, c, k, 0f, e - a, z0, z1)
+            val s = StreetShapes.mix(b.seed, i * 13 + 5)
+            val door = doors.any { it.wall == i }
+            val top = min(3f, b.height - .2f)
+            // the ground floor's own facing, where no door or shop front stands
+            if (!door) when (s % 9) {
+                0 -> { face(0f, l, 0f, top, 0xE9E5DC, K.MARBLE); face(0f, l, top, top + .14f, 0xC9C3B6, K.MARBLE, .09f) }
+                1 -> { face(0f, l, 0f, top * .75f, 0x6E6A6C, K.ASHLAR); face(0f, l, top * .75f, top * .75f + .12f, 0x4C494C, K.FLAT, .09f) }
+                2 -> face(0f, l, 0f, top, 0xA9533A, K.BRICK)
+                3, 4 -> graffiti(::face, l, s)
+                else -> {}
+            }
+            // posters pasted side by side
+            if (!door && s / 9 % 4 == 0) for (k in 0 until 1 + s / 36 % 3) {
+                val a = .4f + k * 1f
+                if (a + .75f > l) break
+                val h = StreetShapes.mix(s, k + 1)
+                face(a, a + .75f, .9f, 2f, 0xF2EEE4, K.FLAT, .075f)
+                face(a + .07f, a + .68f, 1.35f, 1.92f, PAINTS[h % PAINTS.size], K.FLAT, .085f)
+                for (r in 0 until 3) face(a + .12f, a + .63f - (h shr r and 3) * .06f, 1f + r * .1f, 1.04f + r * .1f, 0x3A3A40, K.FLAT, .085f)
+            }
+            // ivy up one side, thick at the foot and thinning above
+            if (s / 7 % 6 == 0) {
+                val from = (s % 100) / 100f * (l - 1.6f)
+                val high = min(b.height - .3f, 2.5f + s % 50 / 10f)
+                for (k in 0 until 34) {
+                    val h = StreetShapes.mix(s, k * 7 + 3)
+                    val t = (h % 1000) / 1000f
+                    val z = high * t * t
+                    val a = from + (h / 1000 % 100) / 100f * 1.6f * (1f - t * .6f)
+                    val w = .28f + (h % 17) / 50f
+                    m.wall(px(a, .08f), py(a, .08f), px(a + w, .08f), py(a + w, .08f), z, z + w, LEAVES[h % LEAVES.size], K.LEAF, 0f, 3f, 0f, 3f)
+                }
+            }
+            // a flag hung out of an upper floor
+            if (s / 11 % 13 == 0 && b.height > 5.5f && l > 3f) {
+                val z = min(b.height - .5f, 5.4f)
+                face(l / 2 - .9f, l / 2 + .9f, z - 1.2f, z, 0xE30A17, K.FLAT, .1f)
+                m.wall(px(l / 2 - .9f, .11f), py(l / 2 - .9f, .11f), px(l / 2 + .9f, .11f), py(l / 2 + .9f, .11f), z - 1.2f, z, 0xE30A17, K.FLAG, 0f, 1f, 0f, 1f)
+            }
+            // across the way to the house opposite
+            if (s / 5 % 6 == 0 && b.height > 4.4f) {
+                var d = 1.5f
+                while (d < 15f && free(px(l / 2, d), py(l / 2, d))) d += .5f
+                if (d in 4f..14.5f) across(m, px(l / 2, .05f), py(l / 2, .05f), nx, ny, d, min(b.height - .3f, 4.4f + s % 16 / 10f), s)
+            }
+        }
+    }
+
+    private fun graffiti(face: (Float, Float, Float, Float, Int, Float, Float) -> Unit, l: Float, s: Int) {
+        // blocks of letters leaning into each other, each with its dark edge
+        var a = .3f; var k = 0
+        val base = .45f + s % 40 / 100f
+        while (a < l - .9f && k < 7) {
+            val h = StreetShapes.mix(s, k + 11)
+            val w = .35f + h % 30 / 100f
+            val high = .6f + h / 7 % 60 / 100f
+            val c = PAINTS[h % PAINTS.size]
+            face(a - .05f, a + w + .05f, base - .05f, base + high + .05f, 0x16161A, K.FLAT, .06f)
+            face(a, a + w, base, base + high, c, K.FLAT, .07f)
+            face(a + w * .3f, a + w * .72f, base + high * .32f, base + high * .6f, if (h % 2 == 0) 0x16161A else 0xFFFFFF, K.FLAT, .08f)
+            a += w + .02f; k++
+        }
+        // a few splashes over it
+        for (q in 0 until 5) {
+            val h = StreetShapes.mix(s, q + 71)
+            val x = .2f + (h % 1000) / 1000f * (l - .7f)
+            val z = .3f + h / 1000 % 160 / 100f
+            face(x, x + .12f + h % 3 * .08f, z, z + .08f, PAINTS[h / 3 % PAINTS.size], K.FLAT, .09f)
+        }
+    }
+
+    /** Hung from a wall at [x],[y] to the one [d] metres along [nx],[ny], at height [z]; seen from both sides. */
+    private fun across(m: SMesh, x: Float, y: Float, nx: Float, ny: Float, d: Float, z: Float, s: Int) {
+        fun px(t: Float) = x + nx * d * t
+        fun py(t: Float) = y + ny * d * t
+        // the line sags in the middle
+        fun pz(t: Float) = z - sin(t * 3.14159f) * .35f
+        fun both(t0: Float, t1: Float, a0: Float, b0: Float, b1: Float, a1: Float, c: Int, k: Float = K.FLAT) {
+            m.quad(px(t0), py(t0), a0, px(t1), py(t1), b0, px(t1), py(t1), b1, px(t0), py(t0), a1, c, k)
+            m.quad(px(t1), py(t1), b0, px(t0), py(t0), a0, px(t0), py(t0), a1, px(t1), py(t1), b1, c, k)
+        }
+        val parts = 10
+        for (i in 0 until parts) { val a = i / parts.toFloat(); val b = (i + 1f) / parts; both(a, b, pz(a), pz(b), pz(b) + .03f, pz(a) + .03f, 0x2A2C30) }
+        if (s % 3 == 0) {
+            // a sign hung in the middle, lettered in white
+            val t0 = .5f - min(1.6f, d * .3f) / d; val t1 = 1f - t0
+            val low = pz(.5f) - .95f
+            both(t0, t1, low, low, low + .8f, low + .8f, PAINTS[s / 3 % PAINTS.size])
+            val span = t1 - t0
+            for (i in 0 until 6) { val a = t0 + span * (.08f + i * .145f); val h = .2f + StreetShapes.mix(s, i) % 22 / 100f; both(a, a + span * .1f, low + .22f, low + .22f, low + .22f + h, low + .22f + h, 0xFFFFFF, K.GLOW) }
+            for (t in floatArrayOf(t0 + span * .05f, t1 - span * .05f)) both(t, t + .02f / d, low + .8f, low + .8f, pz(t), pz(t), 0x2A2C30)
+        } else {
+            // pennants, or the wash put out to dry
+            val count = (d / .6f).toInt()
+            for (i in 1 until count) {
+                val t = i / count.toFloat(); val w = .17f / d
+                val c = PAINTS[StreetShapes.mix(s, i) % PAINTS.size]
+                if (s % 3 == 1) both(t - w, t + w, pz(t), pz(t), pz(t) - .42f, pz(t) - .02f, c)
+                else if (i % 2 == 0) both(t - w * 1.6f, t + w * 1.6f, pz(t) - .55f - i % 3 * .12f, pz(t) - .55f - i % 3 * .12f, pz(t), pz(t), c)
+            }
+        }
+    }
+}
