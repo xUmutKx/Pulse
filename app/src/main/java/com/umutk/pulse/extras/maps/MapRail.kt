@@ -357,7 +357,8 @@ object IstRail {
                     "rel[type=route][route=train][service~\"^(commuter|regional)$\"]$box;" +
                     "rel[type=route][route=train][network~\"JR|S-Bahn|RER|Overground|Elizabeth|Metro\"]$box;);->.r;.r out geom;node(r.r);out body;"
                 raw = runCatching { fetchNetwork(q, null) }.getOrNull()
-                if (raw != null) f?.let { Kept.write(it, raw!!) } else raw = f?.takeIf { it.exists() }?.let { Kept.read(it) }
+                val fresh = raw
+                if (fresh != null) { f?.let { Kept.write(it, fresh) } } else { raw = f?.takeIf { it.exists() }?.let { Kept.read(it) } }
             }
             val got = raw ?: return@withContext false
             val lines = linesFrom(got, ArrayList(), abroad = true).map { RLine("$key|${it.id}", it.ref, it.name, it.kind, it.color, it.dirs, it.operator) }
