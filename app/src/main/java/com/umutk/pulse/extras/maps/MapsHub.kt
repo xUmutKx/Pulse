@@ -15,6 +15,7 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -1347,7 +1348,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         runCatching { ctx.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, text), null).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }, contentAlignment = Alignment.Center) { PIcon("share", ink, 22.dp) }
                     Box(Modifier.size(44.dp).clip(shape).pointerInput(Unit) {
-                        androidx.compose.foundation.gestures.detectTapGestures(onLongPress = { voiceDialog = true }, onTap = { muted = !muted; NavExtras.setMuted(ctx, muted); if (muted) tts[0]?.stop() })
+                        detectTapGestures(onLongPress = { voiceDialog = true }, onTap = { muted = !muted; NavExtras.setMuted(ctx, muted); if (muted) tts[0]?.stop() })
                     }, contentAlignment = Alignment.Center) {
                         PIcon("volume", ink.copy(alpha = if (muted) .45f else 1f), 22.dp)
                         if (muted) androidx.compose.foundation.Canvas(Modifier.size(24.dp)) {
