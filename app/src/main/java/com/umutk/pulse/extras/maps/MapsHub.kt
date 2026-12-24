@@ -170,6 +170,7 @@ private fun MapsHubBody(back: () -> Unit) {
     var sourceId by remember { mutableStateOf(sp.getString("source", null) ?: if (T.dark) "amoled" else "positron") }   // flat dark (or white) first   // the plain Kite-like look first: black or white
     var threeD by remember { mutableStateOf(sp.getBoolean("3d_v2", false)) }   // 3D buildings: off by default (the dark 3D city looked heavy); the tilt is a two-finger drag
     var cityLayer by remember { mutableStateOf(sp.getBoolean("city", false)) }
+    var pure by remember { mutableStateOf(sp.getBoolean("pure_black", false)) }   // full black: the AMOLED map with nothing standing on it (no 3D, trees, boats or greens)
     var amoled by remember { mutableStateOf(sp.getBoolean("amoled", true)) }   // pure black by default (a white map stays white)
     var night by remember { mutableStateOf(sp.getBoolean("night", false)) }
     var facades by remember { mutableStateOf(sp.getBoolean("facades", false)) }   // the 3D buildings painted with windows and walls, as in old city games
@@ -183,13 +184,14 @@ private fun MapsHubBody(back: () -> Unit) {
     var rail by remember { mutableStateOf(sp.getBoolean("rail", true)) }
     var terrain by remember { mutableStateOf(sp.getBoolean("terrain", true)) }   // hills shaded from open elevation data   // İstanbul's metro, Marmaray, tram and metrobüs lines on the map
     var greens by remember { mutableStateOf(sp.getBoolean("ground", true)) }   // the ground: grass, parks, woods, fields, sand and trees
-    MapProps.greens = greens
+    val bare = pure && sourceId == "amoled"
+    MapProps.greens = greens && !bare
     var meModel by remember { mutableStateOf(MeMarker.get(ctx)) }   // the person's own marker: the purple blob, an arrow, a dot, a car, a motorbike, a bicycle
     var startAt by remember { mutableStateOf(sp.getString("start", "me") ?: "me") }   // "me": opens at the person's location, "last": where the map was left
     // a white map stays white: AMOLED black is only for the maps that are not light by themselves
     val black = (amoled && !MapSources.light(sourceId)) || sourceId == "amoled"
     Operators.dark = black
-    fun save() = sp.edit().putString("source", sourceId).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putBoolean("ground", greens).putString("start", startAt).apply()
+    fun save() = sp.edit().putString("source", sourceId).putBoolean("pure_black", pure).putBoolean("3d_v2", threeD).putBoolean("city", cityLayer).putBoolean("amoled", amoled).putBoolean("night", night).putBoolean("facades", facades).putBoolean("traffic", traffic).putBoolean("weather", weather).putBoolean("quakes", quakes).putBoolean("bus_lines", busLines).putBoolean("life2", life).putBoolean("sky_fx", skyFx).putBoolean("rail", rail).putBoolean("terrain", terrain).putBoolean("ground", greens).putString("start", startAt).apply()
 
     // where the person is
     var me by remember { mutableStateOf<Location?>(null) }
@@ -472,18 +474,18 @@ private fun MapsHubBody(back: () -> Unit) {
     }
 
     // style: reloaded when the source or a look switch changes, then Pulse's layers go on top
-    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer, facades, traffic, weather, rail, terrain, greens, keysApplied) {
+    LaunchedEffect(map, sourceId, threeD, amoled, night, cityLayer, facades, traffic, weather, rail, terrain, greens, keysApplied, pure) {
         val m = map ?: return@LaunchedEffect
         // a keyed source (Google, Mapbox, Yandex) gets ready first; when it cannot be used now the free street map stands in
         val want = MapSources.byId(ctx, sourceId)
         val src = if (MapSources.prepare(ctx, want)) want else { saveMsg = tr(want.en, want.trName) + tr(" could not be opened: ", " açılamadı: ") +
             (MapSources.googleWhy.takeIf { want.needs == "google" && it.isNotBlank() } ?: if (want.needs != null && MapKeys.get(ctx, want.needs).isBlank()) tr("it needs a key", "anahtar gerekiyor") else tr("no connection or the key was refused", "bağlantı yok ya da anahtar kabul edilmedi")); MapSources.all.first() }
         m.setStyle(Style.Builder().fromUri(MapSources.styleUri(ctx, src, black))) { s ->
-            MapSources.decorate(s, threeD, black, night, facades)
-            if (sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) runCatching { MapThemes.greens(s, greens, night || black || sourceId == "dark" || sourceId == "mb_dark") }
+            MapSources.decorate(s, threeD && !bare, black, night, facades)
+            if (sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) runCatching { MapThemes.greens(s, greens && !bare, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             // AMOLED on: a dark map is painted pure black (it read as grey with only its background black)
             runCatching { MapThemes.apply(s, if (black && sourceId != "story" && sourceId != "game" && !MapSources.byId(ctx, sourceId).satellite) "amoled" else sourceId) }
-            if (terrain && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story" && sourceId != "game") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
+            if (terrain && !bare && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story" && sourceId != "game") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
             MapProps.install(s, night)
@@ -554,14 +556,14 @@ private fun MapsHubBody(back: () -> Unit) {
     }
     // the pools of light go out the moment the city's lights are switched off, not at the next rebuild
     LaunchedEffect(style, night) { (style?.getLayer("pulse-lamp-light") as? org.maplibre.android.style.layers.CircleLayer)?.setProperties(org.maplibre.android.style.layers.PropertyFactory.circleOpacity(if (night) 0.68f else 0f)) }
-    LaunchedEffect(style, idleTick, threeD, life, m3Rev) {
+    LaunchedEffect(style, idleTick, threeD, life, m3Rev, pure, sourceId) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         // the map rests a moment before the buildings and the street things are read (in İstanbul's dense tiles that read is long,
         // and starting it while the map still settles made it stutter); a frame is drawn between the two reads
         delay(350)
         if (moving[0]) return@LaunchedEffect
         val cam = m.cameraPosition
-        if (!threeD) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapMarks.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
+        if (!threeD || bare) { MapProps.clear(s); MapRoofs.clear(s); MapCustom3d.clear(s); MapMarks.clear(s); MapLife.clear(s); built[2] = -1.0; return@LaunchedEffect }
         // the famous buildings show from farther out than the rest of the city, and need no map data of their own
         if (cam.zoom >= MapMarks.FROM) cam.target?.let { at -> runCatching { MapMarks.update(s, at, night || black) }; kotlin.coroutines.coroutineContext.ensureActive() }
         // zoomed out the city only goes out of sight: back in, the very same one stands there at once
@@ -606,10 +608,10 @@ private fun MapsHubBody(back: () -> Unit) {
         }
     }
     // the ferries on their lines, from a little further off than the street life
-    LaunchedEffect(style, idleTick, threeD, life, rail) {
+    LaunchedEffect(style, idleTick, threeD, life, rail, pure, sourceId) {
         val s = style ?: return@LaunchedEffect; val m = map ?: return@LaunchedEffect
         val z = m.cameraPosition.zoom; val c = m.cameraPosition.target
-        if (!threeD || !life || z < 13.2 || c == null || !IstRail.inArea(c.latitude, c.longitude)) { runCatching { Boats.clear(s) }; return@LaunchedEffect }
+        if (!threeD || bare || !life || z < 13.2 || c == null || !IstRail.inArea(c.latitude, c.longitude)) { runCatching { Boats.clear(s) }; return@LaunchedEffect }
         val on = m.projection.visibleRegion.latLngBounds
         while (true) {
             if (!moving[0]) runCatching { Boats.tick(m, s, on, night || black, z > 15.3) }
@@ -1266,7 +1268,7 @@ private fun MapsHubBody(back: () -> Unit) {
             if (tools) {
                 if ("layers" !in hiddenBtns) Mini(false, { tools = false; panel = "layers"; reloadSaved() }) { PIcon("layers", ink, 20.dp) }
                 if ("rail" !in hiddenBtns) Mini(rail, { rail = !rail; save() }) { MapGlyph("rail", if (rail) T.accent else ink, 20.dp) }
-                if ("3d" !in hiddenBtns) Mini(threeD, { threeD = !threeD; save() }) { MapGlyph("cube", if (threeD) T.accent else ink, 20.dp) }
+                if ("3d" !in hiddenBtns && !(pure && sourceId == "amoled")) Mini(threeD, { threeD = !threeD; save() }) { MapGlyph("cube", if (threeD) T.accent else ink, 20.dp) }
                 // a building's own inside, a doll's-house plan over the map, chosen by the place or the middle of the screen
                 if ("interior" !in hiddenBtns) Mini(interiorAt != null, {
                     val t = place?.let { it.lat to it.lon } ?: map?.cameraPosition?.target?.let { it.latitude to it.longitude }
@@ -1645,12 +1647,13 @@ private fun MapsHubBody(back: () -> Unit) {
                         }
                     }
                 }
-                fun pickSrc(id: String) { sourceId = id; if (id == "amoled") amoled = true; save() }
+                fun pickSrc(id: String) { sourceId = id; pure = false; if (id == "amoled") amoled = true; save() }
                 val looks = buildList<@Composable (Modifier) -> Unit> {
                     add { m -> MapTile("sun", tr("White", "Beyaz"), sourceId == "positron", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "positron"), amoled, pm) }) { pickSrc("positron") } }
                     add { m -> MapTile("moon", tr("Dark", "Karanlık"), sourceId == "dark", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "dark"), amoled, pm) }) { pickSrc("dark") } }
                     if (sats.isNotEmpty()) add { m -> MapTile("globe", tr("Satellite", "Uydu"), cur?.satellite == true, T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(sats.first(), amoled, pm) }) { if (cur?.satellite != true) pickSrc(sats.first().id) } }
-                    add { m -> MapTile("amoled", "AMOLED", sourceId == "amoled", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "amoled"), amoled, pm) }) { pickSrc("amoled") } }
+                    add { m -> MapTile("amoled", "AMOLED", sourceId == "amoled" && !pure, T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "amoled"), amoled, pm) }) { pickSrc("amoled") } }
+                    add { m -> MapTile("amoled", tr("Full black", "Tam siyah"), sourceId == "amoled" && pure, T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "amoled"), true, pm) }) { pickSrc("amoled"); pure = true; save() } }
                     add { m -> MapTile("road", tr("Streets 3D", "Sokak 3D"), sourceId == "liberty", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "liberty"), amoled, pm) }) { pickSrc("liberty") } }
                     add { m -> MapTile("game", tr("Game", "Oyun"), sourceId == "game", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "game"), amoled, pm) }) { pickSrc("game") } }
                     add { m -> MapTile("story", tr("Storybook", "Masal"), sourceId == "story", T.accent, T.text, T.sub, m, preview = { pm -> MapPreview(MapSources.byId(ctx, "story"), amoled, pm) }) { pickSrc("story") } }
