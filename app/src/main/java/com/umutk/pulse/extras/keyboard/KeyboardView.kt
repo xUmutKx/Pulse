@@ -820,7 +820,7 @@ private fun TopBar(th: KbTheme, st: KbState, act: KbActions, onPull: (Float) -> 
             }
             // the three dots always sit at the right end, drawn in Fluent; a long press on them edits the bar right here (which tools, in which order), on a page of its own
             if (th.samsung || KeyboardPrefs.toolbarItems.split(',').contains("menu")) FluentBarIcon(th, "more", on = toolOn("menu", st), onLongClick = { act.longFeedback(); st.panel = "barEdit" }) { act.menu("menu") }
-        } else if ((st.inline.isNotEmpty() || st.vaultChips.isNotEmpty()) && !floatingKeyboard) {
+        } else if ((st.inline.isNotEmpty() || st.vaultChips.isNotEmpty() || codeAlone(st)) && !floatingKeyboard) {
             // a password manager has something for this field (login, password, card): its own suggestions take the bar, close together,
             // each on a grey rounded back; one alone sits in the middle, several scroll with an arrow at each end
             val scroll = rememberScrollState()
@@ -3613,6 +3613,9 @@ private fun emojiTh(th: KbTheme): KbTheme {
 
 
 /** A one-time code that just came: a small pill with a soft light breathing round it. With no code it only asks to read the codes of new SMS. */
+/** A code that just came and no word being offered beside it: it takes the bar as one chip on its back, as the password manager's do. */
+private fun codeAlone(st: KbState) = st.slots.any { it.length > 1 && it.startsWith("\u0005") } && st.slots.all { it.isBlank() || it.startsWith("\u0005") || it.startsWith("\u0001") }
+
 @Composable
 private fun CodeChip(code: String, th: KbTheme) {
     val t = androidx.compose.animation.core.rememberInfiniteTransition(label = "code")

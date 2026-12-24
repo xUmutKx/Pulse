@@ -4328,13 +4328,13 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * The logins of the Pulse password vault in the bar of a user-name or password box, read inside the app (no system autofill service). One chip for each
      * different login: the same user name with the same password shows once. Only for the app the login belongs to; not offered while the vault is behind the screen lock.
      */
-    /** The logins the bar may offer: those of the app; in a browser the page's address is unknown to a keyboard, so every login that belongs to a web address is offered (the chip shows its name). */
+    /**
+     * The logins the bar may offer: those of the app, and in a browser those of the page in front (Pulse's autofill tells the keyboard the site). On a page that
+     * is not known nothing is offered by itself: the vault's own list is one tap away.
+     */
     private fun loginPool(pkg: String?): List<com.umutk.pulse.features.VItem> {
         val own = com.umutk.pulse.features.VaultStore.matches(this, pkg, null)
-        val browsers = setOf("com.android.chrome", "com.sec.android.app.sbrowser", "org.mozilla.firefox", "org.mozilla.firefox_beta", "com.brave.browser", "com.microsoft.emmx", "com.opera.browser", "com.opera.mini.native", "com.vivaldi.browser", "com.duckduckgo.mobile.android", "org.chromium.chrome", "com.kiwibrowser.browser", "com.google.android.apps.chrome")
-        if (pkg !in browsers && !KbVault.isBrowser(this, pkg)) return own
-        val web = com.umutk.pulse.features.VaultStore.all(this).filter { v -> v.type == 1 && v.pass.isNotEmpty() && v.uris.any { u -> com.umutk.pulse.features.VaultStore.packageOf(u) == null } }.sortedBy { it.name.lowercase() }
-        return own + web
+        return (KbVault.pageItems(pkg) + own).distinctBy { it.id }
     }
 
     /**
@@ -4439,7 +4439,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         if (getSharedPreferences("pulse_kb_shots", MODE_PRIVATE).getInt("smsAsked", 0) >= 2 || typedDigits().isNotEmpty()) return false
         val info = currentInputEditorInfo ?: return false
         val label = (info.hintText?.toString().orEmpty() + " " + info.label?.toString().orEmpty() + " " + info.privateImeOptions.orEmpty() + " " + currentInputConnection?.getTextBeforeCursor(4, 0)?.toString().orEmpty()).lowercase()
-        if (listOf("code", "kod", "otp", "sms", "verif", "doğrulama", "dogrulama", "onay", "one-time", "g-").none { it in label }) return false
+        val bare = label.isBlank() && info.inputType and InputType.TYPE_MASK_CLASS == InputType.TYPE_CLASS_NUMBER
+        if (!bare && KbVault.box(info) != KbVault.CODE && listOf("code", "kod", "otp", "sms", "verif", "doğrulama", "dogrulama", "onay", "one-time", "g-").none { it in label }) return false
         val n = maxOf(3, slotWords.size); slotWords = Array(n) { if (it == OTP_SLOT) "" else slotWords.getOrElse(it) { "" } }; st.slots = List(n) { if (it == OTP_SLOT) "\u0005" else st.slots.getOrElse(it) { "" } }
         return true
     }
