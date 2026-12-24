@@ -61,9 +61,9 @@ float tube(vec3 p,vec3 N,float x,float z,float y0,float y1){ vec2 v=vec2(x-p.x,z
 float bulb(vec3 p,vec3 N,vec3 q){ vec3 v=q-p; float d2=dot(v,v); return max(0.0,dot(N,v)/sqrt(d2)*0.9+0.10)/(d2+0.35); }
 int aboard(vec3 p){ for(int i=0;i<2;i++){ vec4 c=uCar[i]; if(c.z>0.0&&abs(p.x-c.x)<c.w-0.03&&abs(p.y-c.y)<c.z&&p.z>-0.06&&p.z<uCarZ+0.02) return i; } return -1; }
 vec3 metro(vec3 p,vec3 N){ float r=uMet.x; float f=uMet.y; float h=uMet.z; float b=uMet.w; vec3 cool=vec3(0.92,1.0,1.0); vec3 e=vec3(0.0);
-  int in0=aboard(p); if(in0>=0){ vec4 c=in0==0?uCar[0]:uCar[1]; float t=tube(p,N,c.x-0.5,uCarZ-0.03,c.y-c.z,c.y+c.z)+tube(p,N,c.x+0.5,uCarZ-0.03,c.y-c.z,c.y+c.z); float lo=smoothstep(-0.1,1.0,p.z); return vec3(1.0,0.97,0.91)*(t*0.42+0.10+0.10*lo)*(0.62+0.38*lo); }
+  int in0=aboard(p); if(in0>=0){ vec4 c=in0==0?uCar[0]:uCar[1]; float t=tube(p,N,c.x-0.5,uCarZ-0.03,c.y-c.z,c.y+c.z)+tube(p,N,c.x+0.5,uCarZ-0.03,c.y-c.z,c.y+c.z); float lo=smoothstep(-0.1,1.0,p.z); return vec3(1.0,0.97,0.91)*(t*0.29+0.075+0.065*lo)*(0.62+0.38*lo); }
   float ay=abs(p.y); bool up=p.z>5.2&&p.y<h+0.6||p.y<h; // the hall and the way out
-  if(up){ float zc=uMet.y*0.0+9.55; float gy=floor((p.y-b-3.0)/5.0+0.5); for(int j=-1;j<2;j++){ float yy=b+3.0+5.0*clamp(gy+float(j),0.0,4.0); for(int i=-1;i<2;i++) e+=vec3(1.0,0.93,0.82)*bulb(p,N,vec3(float(i)*6.0,yy,zc))*1.55; }
+  if(up){ float zc=uMet.y*0.0+9.55; float gy=floor((p.y-b-3.0)/5.0+0.5); for(int j=-1;j<2;j++){ float yy=b+3.0+5.0*clamp(gy+float(j),0.0,4.0); for(int i=-1;i<2;i++) e+=vec3(1.0,0.93,0.82)*bulb(p,N,vec3(float(i)*6.0,yy,zc))*1.45; }
     float w=9.0-abs(p.x); float ao=(0.55+0.45*smoothstep(0.0,0.9,w))*(0.72+0.28*smoothstep(6.3,7.3,p.z)); e=e*ao+0.055*ao; float day=smoothstep(b+4.0,b-7.0,p.y); e+=vec3(0.62,0.80,1.0)*(1.0-0.92*uNight)*day*(0.35+0.65*max(0.0,-N.y*0.4+N.z)); return e; }
   if(ay>r-0.02){ float q=ay-r; float s=p.y>0.0?1.0:-1.0; float sx=p.x>0.0?1.0:-1.0; float k=floor(q/12.0)*12.0+6.0; float lx=sx*6.42+1.86; for(int j=-1;j<2;j++) e+=vec3(1.0,0.70,0.36)*bulb(p,N,vec3(lx,s*(r+k+12.0*float(j)),2.26))*0.75; e+=cool*0.20*exp(-max(q,0.0)/4.5)*(0.5+0.5*max(0.0,-N.y*s)); e+=0.006; }
   else { float t=0.0; if(p.y>f-3.0){ t+=tube(p,N,-3.4,4.24,f+1.0,r-1.0)+tube(p,N,3.4,4.24,f+1.0,r-1.0); } float sd=tube(p,N,p.x>0.0?7.9:-7.9,4.04,-r+0.5,r-0.5); if(abs(p.x)<2.76&&p.y<f){ float sl=(f-p.y)/(f-h); float z=4.2+sl*5.4; e+=cool*(tube(p,N,-2.0,z,h,f)+tube(p,N,2.0,z,h,f))*0.55; sd=0.0; }
@@ -71,7 +71,7 @@ vec3 metro(vec3 p,vec3 N){ float r=uMet.x; float f=uMet.y; float h=uMet.z; float
     if(p.y>f+2.0){ float py=mod(p.y-f-7.0+4.5,9.0)-4.5; if(p.y<r-2.0){ float o=length(vec2(max(abs(p.x)-0.40,0.0),max(abs(py)-0.40,0.0))); if(N.z>0.5) ao*=0.45+0.55*smoothstep(0.0,0.9,o); if(N.z<-0.5&&p.z>3.9) ao*=0.55+0.45*smoothstep(0.0,0.8,o); }
       float by=mod(p.y-f-11.5+9.0,18.0)-9.0; float bo=length(vec2(max(abs(p.x)-0.42,0.0),max(abs(by)-0.95,0.0))); if(N.z>0.5&&p.z<0.1&&p.y<r-8.0) ao*=0.30+0.70*smoothstep(0.0,0.55,bo); }
     float wl=8.7-abs(p.x); ao*=0.70+0.30*smoothstep(0.0,0.8,wl+(abs(N.x)>0.5?9.0:0.0)); if(abs(N.z)<0.4) ao*=(0.70+0.30*smoothstep(4.3,3.7,p.z))*(0.72+0.28*smoothstep(-0.1,0.7,p.z+(abs(p.x)>4.9?1.3:0.0)));
-    e+=cool*(t*0.62+sd*0.30)*ao+vec3(0.045,0.050,0.053)*ao; }
+    e+=cool*(t*0.58+sd*0.22)*ao+vec3(0.034,0.038,0.041)*ao; }
   // a lit train throws its windows on what stands beside it
   for(int i=0;i<2;i++){ vec4 c=uCar[i]; if(c.z<=0.0) continue; float dx=abs(p.x-c.x)-c.w; float dy=abs(p.y-c.y)-c.z; if(dy>1.0||dx<-0.02||dx>5.0) { if(dx<0.05&&p.z<0.0&&dy<0.0) e*=0.35; continue; } float w=0.5+0.5*smoothstep(-0.35,0.35,sin((p.y-c.y)*2.1)); float fc=N.z>0.5?0.55:max(0.0,-N.x*sign(p.x-c.x)); e+=vec3(1.0,0.95,0.86)*0.42*w*fc/(0.6+dx*dx*0.9)*smoothstep(3.0,1.6,p.z)*smoothstep(1.0,-0.5,dy); }
   return e; }
@@ -84,7 +84,7 @@ vec3 lampsIn(vec3 p,vec3 R,float g){ float r=uMet.x; vec3 o=vec3(0.0); int a=abo
     private val METRO_LIT = """  if(uMet.x>0.0){ // a station, its tunnels and its trains
     bool flr=k==27.0&&N.z>0.9; if(flr){ vec4 gr=dt(vP.xy*1.9); vec4 g2=dt(vP.yx*5.3); c*=0.80+0.34*gr.r*g2.g*2.0; c*=0.86+0.22*nz(vP.xy*0.13).r; gloss=0.9; }
     if(k==1.0||k==11.0) c*=0.80+0.36*nz(vP.yz*0.31+vP.xx*0.2).r; if(k==1.0&&abs(vP.y)>uMet.x) c*=0.70+0.45*nz(vec2(vP.y*0.35,vP.z*0.05)).g; // damp runs down the tunnel's wall
-    vec3 alb=c*(0.06+0.88*c); vec3 lit=alb*metro(vP+N*0.01,N)*3.1; vec3 R=reflect(-V,N); float nv=max(0.0,dot(V,N)); float sp=k==27.0?1.0:k==16.0||k==8.0||k==20.0?0.75:k==25.0?0.9:0.0;
+    vec3 alb=c*(0.06+0.88*c); vec3 lit=alb*metro(vP+N*0.01,N)*2.05; vec3 R=reflect(-V,N); float nv=max(0.0,dot(V,N)); float sp=k==27.0?1.0:k==16.0||k==8.0||k==20.0?0.75:k==25.0?0.9:0.0;
     if(flr){ R=normalize(R+vec3((dt(vP.xy*0.8).rg-0.5)*0.035,0.0)); } if(sp>0.0){ float fr=0.045+0.70*pow(1.0-nv,5.0); float dirt=flr?0.45+0.75*nz(vP.xy*0.21+0.3).g:0.8; lit+=lampsIn(vP+N*0.02,R,flr?0.045:0.07)*fr*sp*dirt*2.2; }
     if(glow>0.0) lit=mix(lit,c*c*(k==6.0?2.6:0.95),k==6.0?1.0:clamp(glow,0.0,1.0)*(k==4.0?0.55:0.8)); lit=mix(lit,vec3(0.020,0.022,0.024),1.0-exp(-d/210.0)); gl_FragColor=vec4(film(lit),0.0); return; }
 """.trimEnd() + "\n"
