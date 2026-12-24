@@ -359,60 +359,36 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("extraMusic", tr("Music", "Müzik"), listOf(
-        tr("Play next, repeat a chosen part with two handles, album order without fading, bookmarks, and long songs go on where you left.", "Sıradaki olarak çal, iki tutamaçla bölüm tekrarı, kesintisiz albüm sırası, yer imleri ve uzun parçada kaldığın yerden devam."),
-        tr("Most played online songs are kept on the phone; a long \"all songs\" file or video is split into its songs.", "En çok dinlediğin internet şarkıları telefonda saklanıyor; tek parça \"tüm şarkılar\" dosyası veya videosu şarkılarına ayrılıyor."),
-        tr("Android Auto, sending to a TV, your own server (WebDAV, SMB, Subsonic), scrobbling and ringtones.", "Android Auto, televizyona gönderme, kendi sunucun (WebDAV, SMB, Subsonic), dinleme kaydı ve zil sesi."),
-    )),
-    Triple("video", tr("Video", "Video"), listOf(
-        tr("A-B repeat, audio delay, two subtitles at once, styled subtitles and night mode.", "A-B tekrarı, ses gecikmesi, aynı anda iki altyazı, biçimli altyazılar ve gece modu."),
-        tr("Plays from network shares, sends to a TV, and gets lighter on weak or hot phones.", "Ağ paylaşımlarından oynatıyor, televizyona gönderiyor; zayıf veya ısınan telefonda hafifliyor."),
-    )),
-    Triple("play", tr("YTXTube", "YTXTube"), listOf(
-        tr("Subscription groups, subscriptions without an account with new video notices, chapters and a sleep timer.", "Abonelik grupları, hesapsız abonelik ve yeni video bildirimi, bölümler ve uyku zamanlayıcı."),
-        tr("Words can be blocked, and DeArrow titles and thumbnails can be turned on.", "Kelime engelleme ve isteğe bağlı DeArrow başlık ve kapakları."),
-    )),
-    Triple("folder", tr("Files", "Dosyalar"), listOf(
-        tr("Fixed: the storage size showed 274.9 GB on a 256 GB phone, and free space counted other apps' caches.", "Düzeltildi: 256 GB telefonda depolama 274,9 GB görünüyordu ve boş alana diğer uygulamaların önbelleği de sayılıyordu."),
-        tr("Fixed: the automatic backup ran without end, filled the storage and made the phone slow.", "Düzeltildi: otomatik yedek bitmeden tekrar tekrar çalışıp depoyu dolduruyor ve telefonu kasıyordu."),
-        tr("Tabs, two folders side by side, compare and hash, similar and blurry photos, leftovers of removed apps, and what grew.", "Sekmeler, yan yana iki klasör, karşılaştırma ve hash, benzer ve bulanık fotoğraflar, silinen uygulama kalıntıları ve ne büyüdü."),
-        tr("Pulse's temporary files clean themselves, you are warned when storage runs low, and the free space stays current.", "Pulse'un geçici dosyaları kendiliğinden siliniyor, depo dolarken uyarı geliyor, boş alan bilgisi güncel kalıyor."),
-    )),
-    Triple("bug", tr("Troubleshoot", "Sorun giderme"), listOf(
-        tr("Everyday problems in plain words, with real checks, fix buttons and a report you can share.", "Günlük sorunlar sade dille; gerçek kontroller, çözüm düğmeleri ve paylaşılabilir rapor."),
-    )),
-    Triple("book", tr("Guide", "Rehber"), listOf(
-        tr("Every app and main feature is explained, with search.", "Her uygulama ve ana özellik anlatılıyor, arama var."),
-    )),
-    Triple("apps", tr("App manager", "Uygulama yöneticisi"), listOf(
-        tr("Fixed: uninstalling could keep the app's data, so it vanished but no room came free.", "Düzeltildi: kaldırma uygulamanın verisini bırakabiliyordu; uygulama kayboluyor ama yer açılmıyordu."),
-        tr("Filter groups open on a press; search and filters stay when you come back from an app.", "Filtre grupları basınca açılıyor; uygulamadan dönünce arama ve filtre yerinde kalıyor."),
-    )),
-    Triple("shield", tr("Passwords", "Şifreler"), listOf(
-        tr("The passkey window is never empty: it shows a screen-lock button, and the last tries can be copied from the new passkey window.", "Passkey penceresi artık boş kalmıyor: ekran kilidi düğmesi çıkıyor; son denemeler yeni passkey penceresinden kopyalanabiliyor."),
-    )),
-    Triple("phone", tr("Alarms and notifications", "Alarmlar ve bildirimler"), listOf(
-        tr("Fixed: notifications came in the phone's language instead of the one chosen in Pulse, and many of them had no Turkish text.", "Düzeltildi: bildirimler Pulse'ta seçilen dil yerine telefonun diliyle geliyordu; birçoğunun Türkçesi de yoktu."),
+    Triple("map", tr("Maps", "Haritalar"), listOf(
+        tr("Offline areas have no size limit; a way is found and streets are searched with no connection.", "Çevrimdışı alanlarda boyut sınırı yok; internet olmadan yol bulunuyor ve sokak aranıyor."),
+        tr("Rail lines anywhere in the world; a tapped line shows its stations.", "Dünyanın her yerinde raylı hatlar; dokunulan hattın durakları açılıyor."),
+        tr("Public transport abroad with changes, and new transport and railway map views.", "Yurt dışında aktarmalı toplu taşıma, yeni toplu taşıma ve demiryolu görünümleri."),
+        tr("Navigation stays on in the back, has a small window and shows more of the road.", "Yol tarifi arkada kapanmıyor, küçük penceresi var ve daha geniş alan gösteriyor."),
+        tr("The place name is whole, ways to go come with Route, and buses come first among the lines.", "Yer adı tam okunuyor, gidiş seçenekleri Rota ile geliyor, hatlarda otobüsler önde."),
+        tr("Famous buildings stand with their own shapes; fixed: Maps closing for lack of memory.", "Ünlü yapılar kendi şekliyle duruyor; bellek yetmeyip kapanma düzeldi."),
+        tr("Street game: bridges and underpasses, motorway lights, coaches, a bus tour and a horn; fixed: stuck buses and endless loading.", "Sokak oyunu: köprü ve alt geçitler, otoyol ışıkları, şehirlerarası otobüs, otobüs turu ve korna; takılan otobüs ve bitmeyen yükleme düzeldi."),
     )),
     Triple("terminal", tr("Terminal", "Terminal"), listOf(
-        tr("envinfo says which environment a command runs in: Android shell, root, Shizuku or Termux, with its programs.", "envinfo, komutun nerede çalıştığını söylüyor: Android kabuğu, root, Shizuku ya da Termux; programlarıyla."),
-        tr("The line you type stays above the keyboard.", "Yazdığın satır klavyenin üstünde kalıyor."),
+        tr("Ready commands such as crash and ANR logs, matched as you type.", "Çökme ve ANR logu gibi hazır komutlar, yazdıkça çıkıyor."),
+        tr("No wake lock unless asked from the notification; opens as root when there is root.", "Bildirimden istenmedikçe wake lock yok; root varsa root açılıyor."),
     )),
-    Triple("speed", tr("Battery and speed", "Pil ve hız"), listOf(
-        tr("Power saving at low battery, a lag report, and less work with the screen off.", "Düşük pilde güç tasarrufu, kasma raporu ve ekran kapalıyken daha az iş."),
-        tr("Less memory on weak phones; unused extra apps close themselves.", "Zayıf telefonda daha az bellek; kullanılmayan ek uygulamalar kendiliğinden kapanıyor."),
+    Triple("folder", tr("Storage", "Depolama"), listOf(
+        tr("Fixed: the terminal's shortcut was counted twice, and deleting it could reach your real files.", "Düzeltildi: terminalin kısayolu iki kez sayılıyordu ve silmek gerçek dosyalarına uzanabiliyordu."),
+        tr("One automatic backup is kept, under 500 MB.", "Tek otomatik yedek tutuluyor, 500 MB'ın altında."),
     )),
-    Triple("location", tr("Maps", "Haritalar"), listOf(
-        tr("A favourite bus line held down opens beside the other one in its own colour.", "Favori otobüs hattına basılı tutunca ayrı renkle birlikte açılıyor."),
-        tr("Street game: it opens again, fewer parked cars and trees, moving traffic.", "Sokak oyunu yeniden açılıyor; daha az park araba ve ağaç, hareketli trafik."),
+    Triple("shield", tr("Passwords", "Şifreler"), listOf(
+        tr("Fixed: holding a fill suggestion closed the app being filled.", "Düzeltildi: doldurma önerisine basılı tutunca uygulama kapanıyordu."),
     )),
-    Triple("phone", tr("Launcher", "Launcher"), listOf(
-        tr("Linux desktops: pick the satellites' colour, and the desktop's windows get a glowing frame while they fly.", "Linux masaüstleri: uyduların rengi seçiliyor, uydular uçarken masaüstü pencereleri parlak çerçeve alıyor."),
-        tr("The desktop bird drinks water.", "Masaüstü kuşu su içiyor."),
-        tr("Kali and Linux desktops: a satellite system that follows and opens apps.", "Kali ve Linux masaüstlerinde uygulama açan uydu sistemi."),
+    Triple("play", tr("YTXTube", "YTXTube"), listOf(
+        tr("Search among all subscriptions, with the ones kept on this phone.", "Tüm aboneliklerde arama; bu telefondaki abonelikler de orada."),
+        tr("Replacement titles also in the queue, up next, end screen and Downloads.", "Değiştirilmiş başlıklar sırada, sıradaki kartında, bitiş ekranında ve İndirilenler'de de."),
     )),
-    Triple("search", tr("Screen search", "Ekranda arama"), listOf(
-        tr("The AI answer works with the online provider chosen in Pulse AI, so 32-bit and lite builds have it too.", "AI cevabı Pulse AI'da seçili internet sağlayıcısıyla çalışıyor; 32 bit ve lite sürümlerde de var."),
+    Triple("extraMusic", tr("Music", "Müzik"), listOf(
+        tr("Menus can be edited, there is one song menu, and the library stays where you left it.", "Menüler düzenlenebiliyor, tek şarkı menüsü var, kütüphane bıraktığın yerde kalıyor."),
+        tr("White noise plays from its own page.", "Beyaz gürültü kendi sayfasından çalıyor."),
+    )),
+    Triple("video", tr("Video", "Video"), listOf(
+        tr("Menus are less crowded and can be edited.", "Menüler daha sade ve düzenlenebiliyor."),
     )),
 )
 
