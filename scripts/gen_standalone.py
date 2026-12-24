@@ -58,7 +58,7 @@ GROUPS = {
     "sms": [P + x for x in ("SEND_SMS", "RECEIVE_SMS", "RECEIVE_MMS", "RECEIVE_WAP_PUSH")],
     # reading the inbox only (the keyboard shows a fresh one-time code in its bar), without becoming an SMS app
     "sms_read": [P + "READ_SMS"],
-    "call": [P + "CALL_PHONE", P + "READ_CALL_LOG"],
+    "call": [P + "CALL_PHONE", P + "READ_CALL_LOG", P + "WRITE_CALL_LOG"],
     "contacts": [P + "READ_CONTACTS", P + "WRITE_CONTACTS"],
     "calendar": [P + "READ_CALENDAR", P + "WRITE_CALENDAR"],
     "location": [P + "ACCESS_FINE_LOCATION", P + "ACCESS_COARSE_LOCATION"],

@@ -82,6 +82,8 @@ private sealed interface CtScreen {
     class Group(val id: Long) : CtScreen
     class Custom(val id: Long) : CtScreen
     object Settings : CtScreen
+    object Stats : CtScreen
+    class History(val number: String, val name: String) : CtScreen
     object Dupes : CtScreen
 }
 
@@ -191,7 +193,7 @@ private fun ctBar(): Brush? = when (ctL) {
 }
 private fun ctBarFg(): Color = when (ctL) { "win95", "xp" -> Color.White; "win10" -> onAccent(ctAcc); else -> T.text }
 
-private class CtSearch(val can: Boolean, val open: Boolean, val q: String, val onQ: (String) -> Unit, val onOpen: (Boolean) -> Unit, val onGo: () -> Unit)
+internal class CtSearch(val can: Boolean, val open: Boolean, val q: String, val onQ: (String) -> Unit, val onOpen: (Boolean) -> Unit, val onGo: () -> Unit)
 
 private fun ctFieldShape(): androidx.compose.ui.graphics.Shape = when (ctL) {
     "win95", "win10" -> androidx.compose.ui.graphics.RectangleShape
@@ -201,7 +203,7 @@ private fun ctFieldShape(): androidx.compose.ui.graphics.Shape = when (ctL) {
 }
 
 @Composable
-private fun CtTopBar(title: String, onBack: (() -> Unit)?, search: CtSearch? = null, actions: @Composable RowScope.() -> Unit = {}) {
+internal fun CtTopBar(title: String, onBack: (() -> Unit)?, search: CtSearch? = null, big: Boolean = false, actions: @Composable RowScope.() -> Unit = {}) {
     val bar = ctBar()
     val fg = if (bar != null) ctBarFg() else null
     CompositionLocalProvider(LocalCtFg provides fg) {
@@ -210,8 +212,8 @@ private fun CtTopBar(title: String, onBack: (() -> Unit)?, search: CtSearch? = n
                 val open = search?.open == true
                 val frac by androidx.compose.animation.core.animateFloatAsState(if (open) 1f else 0f, androidx.compose.animation.core.tween(200), label = "ctSearch")
                 if (search != null && search.can) CtIcon(if (open) Icons.AutoMirrored.Outlined.ArrowBack else Icons.Outlined.Search) { search.onOpen(!open) }
-                else if (onBack != null) CtIcon(Icons.AutoMirrored.Outlined.ArrowBack, onClick = onBack) else Spacer(Modifier.width(12.dp))
-                if (frac < .99f) Text(title, color = fg ?: T.text, fontSize = if (T.material) 20.sp else 17.sp, fontWeight = if (ctL == "win95") FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                else if (onBack != null) CtIcon(Icons.AutoMirrored.Outlined.ArrowBack, onClick = onBack) else Spacer(Modifier.width(if (big) 20.dp else 12.dp))
+                if (frac < .99f) Text(title, color = fg ?: T.text, fontSize = if (big) 26.sp else if (T.material) 20.sp else 17.sp, fontWeight = if (big || ctL == "win95") FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight((1f - frac).coerceAtLeast(.0001f)).graphicsLayer { alpha = 1f - frac })
                 if (search != null && frac > .01f) {
                     val fr = remember { androidx.compose.ui.focus.FocusRequester() }
@@ -357,14 +359,14 @@ fun CtRoot() {
     }
 
     // Text / Icon without a colour read LocalContentColor, which is black outside a Surface: AMOLED / dark would show black on black
-    CompositionLocalProvider(LocalContentColor provides T.text) { Box(Modifier.fillMaxSize().background(T.bg)) {
+    CompositionLocalProvider(LocalContentColor provides T.text) { Box(Modifier.fillMaxSize().background(ctPage)) {
         CtMain(ok, { ask.launch(perms) }, list, groups, members,
             onOpen = { id ->
                 val a = ctx as? android.app.Activity
                 if (ctPick && a != null) { a.setResult(android.app.Activity.RESULT_OK, Intent().setData(android.content.ContentUris.withAppendedId(android.provider.ContactsContract.Contacts.CONTENT_URI, id)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)); a.finish() }
                 else push(CtScreen.Detail(id))
             }, onAdd = { push(CtScreen.Edit(0, null)) }, onGroup = { push(CtScreen.Group(it)) },
-            onSettings = { push(CtScreen.Settings) }, onDupes = { push(CtScreen.Dupes) },
+            onHistory = { n, t -> push(CtScreen.History(n, t)) }, onStats = { push(CtScreen.Stats) }, onSettings = { push(CtScreen.Settings) }, onDupes = { push(CtScreen.Dupes) },
             onImport = { importL.launch(arrayOf("text/x-vcard", "text/vcard", "text/plain", "*/*")) }, onExport = { expIds = null; exportL.launch("contacts.vcf") },
             onExportSel = { expIds = ctSel.toSet(); ctSel.clear(); exportL.launch("contacts.vcf") },
             onNewGroup = { t -> scope.launch { if (!withContext(Dispatchers.IO) { ctAddGroup(ctx, t) }) ctx.toast(ctr("Failed", "Başarısız")); tick++ } },
@@ -373,7 +375,7 @@ fun CtRoot() {
         if (s != null) {
         val fa = remember(s) { androidx.compose.animation.core.Animatable(if (CtPrefs.fade) 0f else 1f) }
         LaunchedEffect(s) { fa.animateTo(1f, androidx.compose.animation.core.tween(180)) }
-        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fa.value }.background(T.bg).pointerInput(Unit) { detectTapGestures { } }) {
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = fa.value }.background(ctPage).pointerInput(Unit) { detectTapGestures { } }) {
             when (s) {
                 is CtScreen.Detail -> CtDetailScreen(s.id, groups, onBack = { pop() }, onEdit = { push(CtScreen.Edit(it, null)) }, onCustom = { push(CtScreen.Custom(it)) }, onChanged = { tick++ })
                 is CtScreen.Custom -> CtCustomScreen(s.id, onBack = { pop() }, onChanged = { tick++ })
@@ -390,6 +392,8 @@ fun CtRoot() {
                             if (uri == null || !com.umutk.pulse.DriveSave.open(ctx, uri, "text/x-vcard", name)) ctx.toast(ctr("Failed", "Başarısız"))
                         }
                     }) else null)
+                is CtScreen.History -> CtHistory(s.number, s.name, list, onBack = { pop() }, onOpen = { push(CtScreen.Detail(it)) })
+                CtScreen.Stats -> CtStats(list, onBack = { pop() }, onHistory = { n, t -> push(CtScreen.History(n, t)) })
                 CtScreen.Dupes -> CtDupes(list, onBack = { pop() }, onMerged = { tick++ })
             }
         }
@@ -402,7 +406,7 @@ fun CtRoot() {
 @Composable
 private fun CtTabs(tab: Int, onTab: (Int) -> Unit) {
     val classic = ctL == "win95" || ctL == "xp" || ctL == "win7"
-    Column(Modifier.fillMaxWidth().background(if (classic) T.bg else T.panel).navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().background(if (classic) ctPage else T.panel).navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(if (ctL == "win95") 2.dp else 1.dp).background(T.line))
         Row(Modifier.fillMaxWidth().height(48.dp)) {
             val keys = mapOf(3 to "gridView", 4 to "history", 0 to "person", 1 to "star", 2 to "users")
@@ -423,7 +427,7 @@ private fun CtTabs(tab: Int, onTab: (Int) -> Unit) {
 private fun CtMain(
     ok: Boolean, onAsk: () -> Unit, list: List<CtContact>, groups: List<CtGroup>, members: Map<Long, Set<Long>>,
     onOpen: (Long) -> Unit, onAdd: () -> Unit, onGroup: (Long) -> Unit, onSettings: () -> Unit, onDupes: () -> Unit,
-    onImport: () -> Unit, onExport: () -> Unit, onExportSel: () -> Unit, onNewGroup: (String) -> Unit, onDeleteSel: () -> Unit = {},
+    onImport: () -> Unit, onExport: () -> Unit, onExportSel: () -> Unit, onNewGroup: (String) -> Unit, onDeleteSel: () -> Unit = {}, onHistory: (String, String) -> Unit = { _, _ -> }, onStats: () -> Unit = {},
 ) {
     BackHandler(ctSel.isNotEmpty()) { ctSel.clear() }
     var tab by remember { mutableStateOf(0) }
@@ -431,22 +435,28 @@ private fun CtMain(
     var results by remember { mutableStateOf(false) }
     var q by remember { mutableStateOf("") }
     LaunchedEffect(ctInDial) { if (ctInDial != null) { tab = 3; searching = false; results = false } }
-    LaunchedEffect(ctInTab) { if (ctInTab >= 0) { tab = ctInTab; ctInTab = -1; searching = false; results = false } }
+    LaunchedEffect(ctInTab) { if (ctInTab >= 0) { tab = if (ctOne && ctInTab == 1) 0 else ctInTab; ctInTab = -1; searching = false; results = false } }
+    BackHandler(ctOne && tab in 1..2 && !searching && !results && !ctCover) { tab = 0 }
+    LaunchedEffect(tab) { CtRec.stop() }
     BackHandler(searching && !results && !ctCover) { searching = false; q = "" }
     BackHandler(results && !ctCover) { results = false }
     val canSearch = tab == 0 || tab == 1 || tab == 4
     LaunchedEffect(canSearch) { if (!canSearch) { searching = false; q = "" } }
     var menu by remember { mutableStateOf(false) }
     var newGroup by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    var filter by remember { mutableStateOf(false) }
+    if (filter) SetPickDialog(ctr("Show", "Göster"), ctFilters(), CtRec.filter, { CtRec.filter = it }, { filter = false })
     var askDel by remember { mutableStateOf(false) }
     if (askDel) com.umutk.pulse.WinAlert({ askDel = false }, containerColor = T.panel, warn = true,
         title = { Text(ctr("Delete ${ctSel.size} contacts?", "${ctSel.size} kişi silinsin mi?"), color = T.text) },
         confirmButton = { IconButton({ askDel = false; onDeleteSel() }) { CtGlyph(Icons.Outlined.Delete, null, tint = Color(0xFFE5484D)) } },
         dismissButton = { IconButton({ askDel = false }) { CtGlyph(Icons.Outlined.Close, null, tint = T.sub) } })
     Box(Modifier.fillMaxSize()) {
-    Scaffold(containerColor = T.bg, contentWindowInsets = WindowInsets(0),
+    Scaffold(containerColor = ctPage, contentWindowInsets = WindowInsets(0),
         bottomBar = {
-            if (!T.material) CtTabs(tab) { tab = it }
+            if (ctOne) Unit
+            else if (!T.material) CtTabs(tab) { tab = it }
             else NavigationBar(containerColor = T.panel) {
                 listOf(3 to Icons.Outlined.Dialpad, 4 to Icons.Outlined.History, 0 to Icons.Outlined.Person, 1 to Icons.Outlined.StarOutline, 2 to Icons.Outlined.Groups).forEach { (i, ic) ->
                     NavigationBarItem(tab == i, { tab = i }, { CtGlyph(ic, null) }, colors = NavigationBarItemDefaults.colors(selectedIconColor = onAccent(ctAcc), indicatorColor = ctAcc, unselectedIconColor = T.sub))
@@ -455,7 +465,8 @@ private fun CtMain(
         },
         floatingActionButton = {
             // search sits above the add button, within reach of the thumb
-            if (canSearch && !searching) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (ctOne) Unit
+            else if (canSearch && !searching) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SmallFloatingActionButton({ searching = true }, containerColor = T.panel, contentColor = T.text, shape = RoundedCornerShape(if (T.material) 12.dp else T.radius)) { CtGlyph(Icons.Outlined.Search, null) }
                 if (tab < 3) FloatingActionButton({ if (tab == 2) newGroup = true else onAdd() }, containerColor = fabFill(), contentColor = fabMark(), shape = RoundedCornerShape(if (T.material) 18.dp else T.radius)) {
                     CtGlyph(if (tab == 2) Icons.Outlined.GroupAdd else Icons.Outlined.Add, null)
@@ -475,13 +486,25 @@ private fun CtMain(
                     CtIcon(Icons.Outlined.FileUpload) { onExportSel() }
                     CtIcon(Icons.Outlined.Delete) { askDel = true }
                 }
-            } else CtTopBar(listOf(ctr("Contacts", "Kişiler"), ctr("Favourites", "Favoriler"), ctr("Groups", "Gruplar"), ctr("Keypad", "Tuş takımı"), ctr("Recents", "Son aramalar"))[tab], null, search = CtSearch(canSearch, searching, q, { q = it }, { searching = it; if (!it) q = "" }, { if (q.isNotBlank()) results = true })) {
+            } else CtTopBar(listOf(ctr("Contacts", "Kişiler"), ctr("Favourites", "Favoriler"), ctr("Groups", "Gruplar"), ctr("Keypad", "Tuş takımı"), ctr("Recents", "Son aramalar"))[tab].let { if (!ctOne) it else if (tab == 3) "" else if (tab == 4) ctr("Phone", "Telefon") else it }, null, big = ctOne, search = if (ctOne && !searching) null else CtSearch(canSearch, searching, q, { q = it }, { searching = it; if (!it) q = "" }, { if (q.isNotBlank()) results = true })) {
+                if (ctOne) {
+                    if (tab in 0..2) CtIcon(Icons.Outlined.Add) { if (tab == 2) newGroup = true else onAdd() }
+                    if (tab != 2) CtIcon(Icons.Outlined.Search) { if (tab == 3) tab = 0; searching = true }
+                }
+                if (tab == 4) IconButton({ filter = true }) { PIcon("filter", if (CtRec.filter != 0) ctAcc else LocalCtFg.current ?: T.text, 24.dp) }
                 Box {
                     CtIcon(Icons.Outlined.MoreVert) { menu = true }
                     DropdownMenu(menu, { menu = false }, containerColor = T.panel) {
-                        DropdownMenuItem({ Text(ctr("Import .vcf", "İçe aktar .vcf"), color = T.text) }, { menu = false; onImport() }, leadingIcon = { CtGlyph(Icons.Outlined.FileDownload, null, tint = T.sub) })
-                        DropdownMenuItem({ Text(ctr("Export .vcf", "Dışa aktar .vcf"), color = T.text) }, { menu = false; onExport() }, leadingIcon = { CtGlyph(Icons.Outlined.FileUpload, null, tint = T.sub) })
-                        DropdownMenuItem({ Text(ctr("Duplicates", "Yinelenenler"), color = T.text) }, { menu = false; onDupes() }, leadingIcon = { CtGlyph(Icons.Outlined.MergeType, null, tint = T.sub) })
+                        @Composable fun m(k: String, t: String, go: () -> Unit) = DropdownMenuItem({ Text(t, color = T.text) }, { menu = false; go() }, leadingIcon = { PIcon(k, T.sub, 22.dp) })
+                        if (tab == 4) {
+                            m("delete", ctr("Delete", "Sil")) { CtRec.picking = true }
+                            m("prohibited", if (CtPhone.hideBlocked) ctr("Show blocked calls", "Engellenenleri göster") else ctr("Hide blocked calls", "Engellenenleri gizle")) { CtPhone.hideBlocked = !CtPhone.hideBlocked; CtPhone.save(ctx) }
+                            m("eyeOff", if (CtPhone.hideOther) ctr("Show calls from other apps", "Diğer uygulamaların aramalarını göster") else ctr("Hide calls from other apps", "Diğer uygulamaların aramalarını gizle")) { CtPhone.hideOther = !CtPhone.hideOther; CtPhone.save(ctx) }
+                        }
+                        if (tab == 3 || tab == 4) m("histogram", ctr("Recap", "Özet")) { onStats() }
+                        if (tab < 3) DropdownMenuItem({ Text(ctr("Import .vcf", "İçe aktar .vcf"), color = T.text) }, { menu = false; onImport() }, leadingIcon = { CtGlyph(Icons.Outlined.FileDownload, null, tint = T.sub) })
+                        if (tab < 3) DropdownMenuItem({ Text(ctr("Export .vcf", "Dışa aktar .vcf"), color = T.text) }, { menu = false; onExport() }, leadingIcon = { CtGlyph(Icons.Outlined.FileUpload, null, tint = T.sub) })
+                        if (tab < 3) DropdownMenuItem({ Text(ctr("Duplicates", "Yinelenenler"), color = T.text) }, { menu = false; onDupes() }, leadingIcon = { CtGlyph(Icons.Outlined.MergeType, null, tint = T.sub) })
                         DropdownMenuItem({ Text(ctr("Settings", "Ayarlar"), color = T.text) }, { menu = false; onSettings() }, leadingIcon = { CtGlyph(Icons.Outlined.Settings, null, tint = T.sub) })
                     }
                 }
@@ -490,12 +513,12 @@ private fun CtMain(
                 FilledTonalIconButton(onAsk, Modifier.size(72.dp)) { CtGlyph(Icons.Outlined.Contacts, null, Modifier.size(32.dp)) }
             } else when (tab) {
                 0 -> {
-                    CtList(list.filter { ctMatch(it, q) }, onOpen, true)
+                    CtList(list.filter { ctMatch(it, q) }, onOpen, true, if (ctOne && q.isBlank()) ({ CtContactsTop(list, onOpen) { tab = it } }) else null)
                 }
                 1 -> CtFavGrid(list.filter { it.starred && ctMatch(it, q) }, onOpen)
                 3 -> CtKeypad(list, onOpen)
-                4 -> CtRecents(list, onOpen, q)
-                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+                4 -> CtRecents(list, onOpen, onHistory, q)
+                else -> LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = ctEnd)) {
                     items(groups, key = { it.id }) { g ->
                         Row(Modifier.fillMaxWidth().clickable { onGroup(g.id) }.padding(16.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(44.dp).clip(CircleShape).background(ctAcc.copy(alpha = .2f)), contentAlignment = Alignment.Center) { CtGlyph(Icons.Outlined.Group, null, tint = ctAcc) }
@@ -508,6 +531,7 @@ private fun CtMain(
             }
         }
     }
+    if (ctOne && !searching && ctSel.isEmpty() && !CtRec.picking) CtPhoneBar(tab, Modifier.align(Alignment.BottomCenter)) { tab = it }
     if (results) CtResults(q, tab, list, onOpen, { results = false })
     }
     if (newGroup) {
@@ -524,7 +548,7 @@ private fun CtMain(
 private fun CtFavGrid(favs: List<CtContact>, onOpen: (Long) -> Unit) {
     if (favs.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CtGlyph(Icons.Outlined.StarOutline, null, Modifier.size(48.dp), tint = T.sub) }; return }
     androidx.compose.foundation.lazy.grid.LazyVerticalGrid(androidx.compose.foundation.lazy.grid.GridCells.Fixed(3), Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 88.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 8.dp, bottom = ctEnd), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         items(favs.size, key = { favs[it].id }) { i ->
             val c = favs[i]
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { if (ctSel.isNotEmpty()) ctToggle(c.id) else onOpen(c.id) }.padding(vertical = 6.dp),
@@ -537,7 +561,7 @@ private fun CtFavGrid(favs: List<CtContact>, onOpen: (Long) -> Unit) {
 }
 
 /** Name parts, numbers (digits only) and e-mail. */
-private fun ctMatch(c: CtContact, q: String): Boolean {
+internal fun ctMatch(c: CtContact, q: String): Boolean {
     val t = q.trim()
     if (t.isEmpty()) return true
     val d = t.filter(Char::isDigit)
@@ -574,7 +598,7 @@ private fun CtResults(q: String, tab: Int, all: List<CtContact>, onOpen: (Long) 
             Hit(c.id, c.label(), sub, c.nums.substringBefore('\n').trim(), c.photo)
         }
     }
-    Column(Modifier.fillMaxSize().background(T.bg).pointerInput(Unit) { detectTapGestures { } }) {
+    Column(Modifier.fillMaxSize().background(ctPage).pointerInput(Unit) { detectTapGestures { } }) {
         CtTopBar(q, onBack)
         if (hits.isEmpty()) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CtGlyph(Icons.Outlined.PersonOff, null, Modifier.size(48.dp), tint = T.sub) }
         else LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -613,7 +637,7 @@ private fun CtMsnList(contacts: List<CtContact>, onOpen: (Long) -> Unit) {
     val closed = remember { mutableStateListOf<String>() }
     val dot = listOf(Color(0xFF3FB950), Color(0xFFE5484D), Color(0xFFF0A30A), Color(0xFF9AA0A6))
     val word = listOf("", ctr(" (Busy)", " (Meşgul)"), ctr(" (Away)", " (Uzakta)"), "")
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 88.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = ctEnd)) {
         item {
             Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFEAF3FD), Color(0xFFC9DDF5)))).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(48.dp).clip(RoundedCornerShape(3.dp)).border(2.dp, Color(0xFF7F9DB9), RoundedCornerShape(3.dp)).background(Brush.verticalGradient(listOf(Color(0xFF8DBBF0), Color(0xFF2C62BC)))), contentAlignment = Alignment.Center) {
@@ -658,7 +682,7 @@ private fun CtMsnList(contacts: List<CtContact>, onOpen: (Long) -> Unit) {
 }
 
 @Composable
-private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: Boolean) {
+private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: Boolean, top: (@Composable () -> Unit)? = null) {
     val ctx = LocalContext.current
     val call = rememberCtCaller()
     val rows = remember(contacts, CtPrefs.sortBy, CtPrefs.firstFirst) {
@@ -670,13 +694,14 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
     if (ctL == "xp" && letters) { CtMsnList(contacts, onOpen); return }
     val st = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val heads = rows.mapIndexedNotNull { i, r -> if (r is CtRow.H) r.l to i else null }
+    val heads = rows.mapIndexedNotNull { i, r -> if (r is CtRow.H) r.l to i + (if (top != null) 1 else 0) + (if (ctL == "win95" && letters) 1 else 0) else null }
     // a tap opens a small row of actions under the contact (call, message, details); a second tap closes it
     var openRow by remember { mutableStateOf<Long?>(null) }
     Box(Modifier.fillMaxSize()) {
-        LazyColumn(Modifier.fillMaxSize(), st, contentPadding = PaddingValues(bottom = 88.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), st, contentPadding = PaddingValues(bottom = ctEnd)) {
+            if (top != null) item(key = "top") { top() }
             if (ctL == "win95" && letters) item {
-                Row(Modifier.fillMaxWidth().background(T.bg).border(1.dp, T.line).padding(horizontal = 8.dp, vertical = 3.dp)) {
+                Row(Modifier.fillMaxWidth().background(ctPage).border(1.dp, T.line).padding(horizontal = 8.dp, vertical = 3.dp)) {
                     Text(ctr("Name", "Ad"), color = T.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     Text("${contacts.size}", color = T.sub, fontSize = 12.sp)
                 }
@@ -687,12 +712,16 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
                     is CtRow.H -> when (l) {
                         "win10" -> Box(Modifier.padding(start = 16.dp, top = 10.dp, bottom = 4.dp).size(32.dp).background(ctAcc), contentAlignment = Alignment.Center) { Text(r.l, color = onAccent(ctAcc), fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                         "win7" -> Text(r.l, color = Color(0xFF1E395B), fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFFF2F8FE), Color(0xFFD5E4F5)))).padding(start = 16.dp, top = 3.dp, bottom = 3.dp))
-                        "win95" -> Text(r.l, color = T.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(T.bg).padding(start = 8.dp, top = 1.dp, bottom = 1.dp))
-                        else -> Text(r.l, color = ctAcc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
+                        "win95" -> Text(r.l, color = T.text, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth().background(ctPage).padding(start = 8.dp, top = 1.dp, bottom = 1.dp))
+                        else -> if (ctOne) Text(r.l, color = T.sub, fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 28.dp, top = 16.dp, bottom = 6.dp)) else Text(r.l, color = ctAcc, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 4.dp))
                     }
                     is CtRow.C -> Column(Modifier.fillMaxWidth()) {
                         val small = l == "win95"
-                        val deco = if (l == "win11") Modifier.padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(8.dp)).background(T.panel) else Modifier
+                        val deco = if (l == "win11") Modifier.padding(horizontal = 8.dp, vertical = 1.dp).clip(RoundedCornerShape(8.dp)).background(T.panel) else if (ctOne) {
+                            // the people of one letter share a card
+                            val up = if (i == 0 || rows[i - 1] is CtRow.H) 26.dp else 0.dp; val low = if (i == rows.lastIndex || rows[i + 1] is CtRow.H) 26.dp else 0.dp
+                            Modifier.padding(start = 10.dp, end = if (letters) 26.dp else 10.dp).clip(RoundedCornerShape(up, up, low, low))
+                        } else Modifier
                         // the row slides with the finger: green with a phone when it goes right (call), blue with a message when it goes left; let go far enough and it does it
                         val off = remember(r.c.id) { androidx.compose.animation.core.Animatable(0f) }
                         val num = r.c.nums.substringBefore('\n').trim()
@@ -704,7 +733,7 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
                                     CtGlyph(if (x > 0) Icons.Outlined.Call else Icons.Outlined.Message, null, Modifier.size((20 + 10 * k).dp).graphicsLayer { alpha = .4f + .6f * k }, tint = Color.White)
                                 }
                             }
-                            Row(Modifier.fillMaxWidth().graphicsLayer { translationX = off.value }.background(T.bg).then(if (r.c.id in ctSel) Modifier.background(ctAcc.copy(alpha = .18f)) else Modifier)
+                            Row(Modifier.fillMaxWidth().graphicsLayer { translationX = off.value }.background(if (ctOne) ctCard else ctPage).then(if (r.c.id in ctSel) Modifier.background(ctAcc.copy(alpha = .18f)) else Modifier)
                                 .pointerInput(r.c.id) { detectTapGestures(onLongPress = { ctToggle(r.c.id) }, onTap = { if (ctSel.isNotEmpty()) ctToggle(r.c.id) else if (num.isEmpty()) onOpen(r.c.id) else openRow = if (openRow == r.c.id) null else r.c.id }) }
                                 .pointerInput(r.c.id) {
                                     // a full swipe: more than half of the row, so a small slide of the finger never calls or writes
@@ -730,7 +759,7 @@ private fun CtList(contacts: List<CtContact>, onOpen: (Long) -> Unit, letters: B
                             }
                         }
                         androidx.compose.animation.AnimatedVisibility(openRow == r.c.id && num.isNotEmpty()) {
-                            Row(Modifier.fillMaxWidth().background(T.bg).padding(start = if (small) 36.dp else 76.dp, end = 16.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Row(Modifier.fillMaxWidth().background(ctPage).padding(start = if (small) 36.dp else 76.dp, end = 16.dp, bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 @Composable fun act(v: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) =
                                     Box(Modifier.size(44.dp).clip(CircleShape).background(ctAcc.copy(alpha = .16f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) { CtGlyph(v, null, Modifier.size(22.dp), tint = ctAcc) }
                                 act(Icons.Outlined.Call) { openRow = null; call(num) }
@@ -1327,7 +1356,9 @@ private fun CtSettings(onBack: () -> Unit, onImport: () -> Unit, onExport: () ->
             listOf(false to ctr("Contacts without a photo", "Fotoğrafı olmayan kişiler"), true to ctr("All matched contacts (replace photos)", "Eşleşen tüm kişiler (fotoğrafları değiştir)")),
             null as Boolean?, { waRun(it == true) }, { dlg = "" })
         "phSize" -> SetPickDialog(ctr("Key size", "Tuş boyutu"), listOf(0 to ctr("Small", "Küçük"), 1 to ctr("Normal", "Normal"), 2 to ctr("Large", "Büyük")), CtPhone.size, { CtPhone.size = it; CtPhone.save(ctx) }, { dlg = "" })
-        "phStart" -> SetPickDialog(ctr("Opens on", "Açılış"), listOf(3 to ctr("Keypad", "Tuş takımı"), 4 to ctr("Recents", "Son aramalar"), 1 to ctr("Favourites", "Favoriler")), CtPhone.start, { CtPhone.start = it; CtPhone.save(ctx) }, { dlg = "" })
+        "phSpeed" -> CtSpeedDialog { dlg = "" }
+        "phWords" -> CtLinesDialog(ctr("Decline messages", "Reddetme mesajları"), (0..3).map { "${it + 1}" to CtPhone.replies.getOrElse(it) { "" } }, KeyboardType.Text, { CtPhone.replies = it; CtPhone.save(ctx) }) { dlg = "" }
+        "phStart" -> SetPickDialog(ctr("Opens on", "Açılış"), listOf(3 to ctr("Keypad", "Tuş takımı"), 4 to ctr("Recents", "Son aramalar"), 1 to if (ctOne) ctr("Contacts", "Kişiler") else ctr("Favourites", "Favoriler")), CtPhone.start, { CtPhone.start = it; CtPhone.save(ctx) }, { dlg = "" })
         "saveTo" -> {
             val accs = remember { ctAccounts(ctx) }
             SetPickDialog(ctr("Save new contacts to", "Yeni kişileri kaydet"), listOf("" to ctr("Phone", "Telefon")) + accs.map { (t, n) -> "$t|$n" to (if (t == "com.google") "Google · $n" else n) }, CtPrefs.saveTo, { CtPrefs.saveTo = it; save() }, { dlg = "" })
@@ -1391,6 +1422,23 @@ private fun CtWaDialog(busy: Boolean, step: CtWaStep, log: List<Pair<String, Int
 
 private val lookNames0 = mapOf("material" to "Material", "oneui" to "Samsung", "coloros" to "ColorOS", "win11" to "Windows 11", "win10" to "Windows 10", "win7" to "Windows 7", "xp" to "Windows XP", "win95" to "Windows 95")
 
+/** A few short lines to fill in, each with its own label. */
+@Composable
+private fun CtLinesDialog(title: String, lines: List<Pair<String, String>>, kb: KeyboardType, onSave: (List<String>) -> Unit, onClose: () -> Unit) {
+    val v = remember { mutableStateListOf<String>().also { l -> lines.forEach { l += it.second } } }
+    com.umutk.pulse.WinAlert(onClose, containerColor = T.panel, title = { Text(title, color = T.text) },
+        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) { lines.forEachIndexed { i, (l, _) -> CtInput(v[i], { v[i] = it }, l, Modifier.fillMaxWidth(), kb = kb) } } },
+        confirmButton = { IconButton({ onSave(v.toList()); onClose() }) { CtGlyph(Icons.Outlined.Check, null, tint = ctAcc) } },
+        dismissButton = { IconButton(onClose) { CtGlyph(Icons.Outlined.Close, null, tint = T.sub) } })
+}
+
+@Composable
+private fun CtSpeedDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    CtLinesDialog(ctr("Speed dial", "Hızlı arama"), (2..9).map { "$it" to CtPhone.speed[it].orEmpty() }, KeyboardType.Phone,
+        { l -> CtPhone.speed = l.mapIndexedNotNull { i, x -> x.trim().takeIf { it.isNotEmpty() }?.let { i + 2 to it } }.toMap(); CtPhone.save(ctx) }, onClose)
+}
+
 /** Settings > Phone: Pulse as the phone app and the call screen's choices, all off at first. */
 @Composable
 private fun CtPhoneRows(pick: (String) -> Unit) {
@@ -1402,8 +1450,16 @@ private fun CtPhoneRows(pick: (String) -> Unit) {
         val i = if (mine) Intent(android.provider.Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS) else CtPhone.askIntent(ctx)
         if (i == null || runCatching { ask.launch(i) }.isFailure) ctx.toast(ctr("Failed", "Başarısız"))
     })
-    SetRow({ CtGlyph(Icons.Outlined.Dialpad, null, tint = T.sub) }, ctr("Opens on", "Açılış"), when (CtPhone.start) { 4 -> ctr("Recents", "Son aramalar"); 1 -> ctr("Favourites", "Favoriler"); else -> ctr("Keypad", "Tuş takımı") }, { pick("phStart") })
+    SetRow({ CtGlyph(Icons.Outlined.Dialpad, null, tint = T.sub) }, ctr("Opens on", "Açılış"), when (CtPhone.start) { 4 -> ctr("Recents", "Son aramalar"); 1 -> if (ctOne) ctr("Contacts", "Kişiler") else ctr("Favourites", "Favoriler"); else -> ctr("Keypad", "Tuş takımı") }, { pick("phStart") })
     SetRow({ CtGlyph(Icons.Outlined.Dialpad, null, tint = T.sub) }, ctr("Key size", "Tuş boyutu"), listOf(ctr("Small", "Küçük"), ctr("Normal", "Normal"), ctr("Large", "Büyük"))[CtPhone.size.coerceIn(0, 2)], { pick("phSize") })
+    if (T.material) CtToggleL(ctr("Three pages with a floating bar", "Yüzen çubuklu üç sayfa"), CtPhone.three) { set { CtPhone.three = it } }
+    @Composable fun go(k: String, t: String, f: () -> Unit) = SetRow({ PIcon(k, T.sub, 24.dp) }, t, null, f)
+    fun open(i: Intent?) { if (i == null || runCatching { ctx.startActivity(i) }.isFailure) ctx.toast(ctr("Failed", "Başarısız")) }
+    go("dialpad", ctr("Speed dial", "Hızlı arama")) { pick("phSpeed") }
+    go("chat", ctr("Decline messages", "Reddetme mesajları")) { pick("phWords") }
+    if (mine && Build.VERSION.SDK_INT >= 24) go("prohibited", ctr("Blocked numbers", "Engellenen numaralar")) { open((ctx.getSystemService(Context.TELECOM_SERVICE) as android.telecom.TelecomManager).createManageBlockedNumbersIntent()) }
+    go("bell", ctr("Ringtone and vibration", "Zil sesi ve titreşim")) { open(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS)) }
+    go("settings", ctr("Call forwarding, waiting and SIM", "Yönlendirme, bekletme ve SIM")) { open(Intent(android.telecom.TelecomManager.ACTION_SHOW_CALL_SETTINGS)) }
     CtToggleL(ctr("Swipe to answer", "Kaydırarak yanıtla"), CtPhone.swipe) { set { CtPhone.swipe = it } }
     CtToggleL(ctr("Photo on the whole call screen", "Arama ekranında tam boy fotoğraf"), CtPhone.fullPhoto) { set { CtPhone.fullPhoto = it } }
     CtToggleL(ctr("Vibrate when answered", "Yanıtlanınca titret"), CtPhone.buzz) { set { CtPhone.buzz = it } }
@@ -1428,7 +1484,7 @@ private fun CtToggle(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
 
 /** ACTION_CALL when CALL_PHONE is granted (asked once on first use), the dialer otherwise. */
 @Composable
-private fun rememberCtCaller(): (String) -> Unit {
+internal fun rememberCtCaller(): (String) -> Unit {
     val ctx = LocalContext.current
     var pending by remember { mutableStateOf("") }
     fun dial(n: String) {
@@ -1496,76 +1552,28 @@ private fun CtKeypad(contacts: List<CtContact>, onOpen: (Long) -> Unit) {
             runCatching { (tone[0] ?: android.media.ToneGenerator(android.media.AudioManager.STREAM_DTMF, 70).also { tone[0] = it }).startTone(if (k == '*') android.media.ToneGenerator.TONE_DTMF_S else if (k == '#') android.media.ToneGenerator.TONE_DTMF_P else android.media.ToneGenerator.TONE_DTMF_0 + (k - '0'), 120) }
         }
         fun put(k: Char) { beep(k); n += k; if (k == '#' && CtPhone.code(ctx, n)) n = "" }
-        val keyH = when (CtPhone.size) { 0 -> 50.dp; 2 -> 72.dp; else -> 60.dp }
+        val keyH = when (CtPhone.size) { 0 -> 50.dp; 2 -> 72.dp; else -> 60.dp } + if (ctOne) 8.dp else 0.dp
+        var speed by remember { mutableStateOf(false) }
+        if (speed) CtSpeedDialog { speed = false }
         val subs = mapOf('2' to "ABC", '3' to "DEF", '4' to "GHI", '5' to "JKL", '6' to "MNO", '7' to "PQRS", '8' to "TUV", '9' to "WXYZ", '0' to "+")
         listOf("123", "456", "789", "*0#").forEach { row ->
             Row(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
                 row.forEach { k ->
                     Column(Modifier.weight(1f).height(keyH).pointerInput(k) {
                         detectTapGestures(onTap = { put(k) }, onLongPress = {
-                            if (k == '0') n += "+" else if (k == '1' && n.isEmpty()) runCatching { ctx.startActivity(Intent(if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("voicemail:")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else put(k) })
+                            if (k == '0') n += "+" else if (k == '1' && n.isEmpty()) runCatching { ctx.startActivity(Intent(if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.CALL_PHONE) == PackageManager.PERMISSION_GRANTED) Intent.ACTION_CALL else Intent.ACTION_DIAL, Uri.parse("voicemail:")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } else if (n.isEmpty() && k in '2'..'9') { val to = CtPhone.speed[k - '0']; if (to != null) call(to) else speed = true } else put(k) })
                     }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Text("$k", color = T.text, fontSize = if (CtPhone.size == 2) 32.sp else if (CtPhone.size == 0) 22.sp else 26.sp)
-                        Text(subs[k] ?: " ", color = T.sub, fontSize = 10.sp)
+                        Text("$k", color = T.text, fontSize = ((if (CtPhone.size == 2) 32 else if (CtPhone.size == 0) 22 else 26) + if (ctOne) 5 else 0).sp)
+                        if (k == '1') PIcon("voicemail", T.sub, 14.dp) else Text(subs[k] ?: " ", color = T.sub, fontSize = if (ctOne) 12.sp else 10.sp)
                     }
                 }
             }
         }
-        Box(Modifier.padding(vertical = 12.dp).size(64.dp).clip(CircleShape).background(Color(0xFF2E9E4F)).clickable { if (n.isNotEmpty()) call(n) }, contentAlignment = Alignment.Center) {
-            CtGlyph(Icons.Outlined.Call, null, tint = Color.White)
-        }
-    }
-}
-
-@Composable
-private fun CtRecents(contacts: List<CtContact>, onOpen: (Long) -> Unit, q: String = "") {
-    val ctx = LocalContext.current
-    val call = rememberCtCaller()
-    var ok by remember { mutableStateOf(ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok = it }
-    LaunchedEffect(Unit) { if (!ok) ask.launch(Manifest.permission.READ_CALL_LOG) }
-    var calls by remember { mutableStateOf<List<CtCall>>(emptyList()) }
-    LaunchedEffect(ok) { if (ok) calls = withContext(Dispatchers.IO) { ctLoadCalls(ctx) } }
-    if (!ok) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { FilledTonalIconButton({ ask.launch(Manifest.permission.READ_CALL_LOG) }, Modifier.size(72.dp)) { CtGlyph(Icons.Outlined.History, null, Modifier.size(32.dp)) } }; return }
-    if (calls.isEmpty()) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CtGlyph(Icons.Outlined.History, null, Modifier.size(48.dp), tint = T.sub) }; return }
-    // number -> contact by the last 8 digits
-    val byNum = remember(contacts) {
-        HashMap<String, CtContact>().also { m -> contacts.forEach { c -> c.nums.split('\n').map { it.filter(Char::isDigit) }.filter { it.length >= 4 }.forEach { m.putIfAbsent(it.takeLast(8), c) } } }
-    }
-    val shown = if (q.isBlank()) calls else { val d = q.filter(Char::isDigit); calls.filter { (it.name ?: "").contains(q.trim(), true) || (d.isNotEmpty() && it.number.filter(Char::isDigit).contains(d)) ||
-        byNum[it.number.filter(Char::isDigit).takeLast(8)]?.let { k -> ctMatch(k, q) } == true } }.let { l ->
-        // calls of one number, one after the other, as one row with their count
-        if (!CtPhone.group) l.map { it to 1 } else ArrayList<Pair<CtCall, Int>>().also { o -> l.forEach { c -> val p = o.lastOrNull(); if (p != null && c.number.isNotBlank() && p.first.number == c.number && (p.first.type == 2) == (c.type == 2)) o[o.lastIndex] = p.first to p.second + 1 else o += c to 1 } } }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        items(shown.size) { i ->
-            val (c, times) = shown[i]
-            val known = byNum[c.number.filter(Char::isDigit).takeLast(8)]
-            val title = known?.label() ?: c.name ?: c.number.ifBlank { "?" }
-            val missed = c.type == 3 || c.type == 5 || c.type == 6
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                Row(Modifier.fillMaxWidth().pointerInput(c.number) { detectTapGestures(onTap = { if (c.number.isNotBlank()) call(c.number) }, onLongPress = { menu = true }) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CtAvatar(known?.photo, title, 40.dp)
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(if (times > 1) "$title ($times)" else title, color = if (missed) Color(0xFFE5484D) else T.text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            CtGlyph(when (c.type) { 2 -> Icons.Outlined.CallMade; 1 -> Icons.Outlined.CallReceived; else -> Icons.Outlined.CallMissed }, null, Modifier.size(14.dp), tint = if (missed) Color(0xFFE5484D) else T.sub)
-                            Spacer(Modifier.width(4.dp))
-                            Text(android.text.format.DateUtils.getRelativeTimeSpanString(c.date, System.currentTimeMillis(), android.text.format.DateUtils.MINUTE_IN_MILLIS).toString() +
-                                (if (CtPhone.details) (if (c.secs > 0) "  ·  " + android.text.format.DateUtils.formatElapsedTime(c.secs) else "") + (if (title != c.number && c.number.isNotBlank()) "  ·  " + c.number else "") else ""), color = T.sub, fontSize = 12.sp, maxLines = 1)
-                        }
-                    }
-                }
-                DropdownMenu(menu, { menu = false }, containerColor = T.panel) {
-                    DropdownMenuItem({ Text(ctr("Call", "Ara"), color = T.text) }, { menu = false; call(c.number) }, leadingIcon = { CtGlyph(Icons.Outlined.Call, null, tint = T.sub) })
-                    DropdownMenuItem({ Text(ctr("Message", "Mesaj"), color = T.text) }, { menu = false; runCatching { ctx.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(c.number))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, leadingIcon = { CtGlyph(Icons.Outlined.Sms, null, tint = T.sub) })
-                    if (c.number.isNotBlank() && CtPhone.isDefault(ctx)) DropdownMenuItem({ Text(ctr("Block", "Engelle"), color = T.text) }, { menu = false; ctx.toast(if (CtPhone.block(ctx, c.number)) ctr("Blocked", "Engellendi") else ctr("Failed", "Başarısız")) }, leadingIcon = { CtGlyph(Icons.Outlined.PersonOff, null, tint = T.sub) })
-                    if (known != null) DropdownMenuItem({ Text(ctr("Details", "Ayrıntılar"), color = T.text) }, { menu = false; onOpen(known.id) }, leadingIcon = { CtGlyph(Icons.Outlined.Info, null, tint = T.sub) })
-                    else DropdownMenuItem({ Text(ctr("Add contact", "Kişi ekle"), color = T.text) }, { menu = false; runCatching { ctx.startActivity(Intent(Intent.ACTION_INSERT, android.provider.ContactsContract.Contacts.CONTENT_URI).putExtra(android.provider.ContactsContract.Intents.Insert.PHONE, c.number).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }, leadingIcon = { CtGlyph(Icons.Outlined.Add, null, tint = T.sub) })
-                }
-            }
-        }
+        // with nothing typed the button brings the last dialled number back
+        Box(Modifier.padding(top = 12.dp, bottom = if (ctOne) 104.dp else 12.dp).size(64.dp).clip(if (T.material) CircleShape else RoundedCornerShape(T.radius)).background(if (n.isEmpty() && ctOne) Color(0xFFA8A8AA) else CT_GREEN).clickable {
+            if (n.isNotEmpty()) call(n)
+            else if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.READ_CALL_LOG) == PackageManager.PERMISSION_GRANTED) ctLoadCalls(ctx, 50).firstOrNull { it.type == 2 }?.let { n = it.number }
+        }, contentAlignment = Alignment.Center) { PIcon("phFill", Color.White, 30.dp) }
     }
 }
 

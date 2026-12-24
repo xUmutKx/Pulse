@@ -33,7 +33,7 @@ object CtPhone {
     var tones by mutableStateOf(false)
     var flip by mutableStateOf(false)
     var quietUnknown by mutableStateOf(false)
-    var group by mutableStateOf(false)
+    var group by mutableStateOf(true)
     var details by mutableStateOf(false)
     var confirm by mutableStateOf(false)
     var speaker by mutableStateOf(false)
@@ -42,17 +42,35 @@ object CtPhone {
     /** Which page the phone opens on: 3 keypad, 4 recents, 1 favourites. */
     var start by mutableStateOf(3)
 
+    /** Keypad, recents and contacts on a floating bar (the Material looks); off: the five plain tabs. */
+    var three by mutableStateOf(true)
+    var hideBlocked by mutableStateOf(false)
+    var hideOther by mutableStateOf(false)
+    /** Numbers behind the held keys 2 to 9. */
+    var speed by mutableStateOf<Map<Int, String>>(emptyMap())
+    private var words by mutableStateOf("")
+    /** The missed call whose card was closed. */
+    var seen by mutableStateOf(0L)
+
+    /** The four short answers sent when a call is declined with a message. */
+    var replies: List<String>
+        get() = words.split('\n').filter { it.isNotBlank() }.ifEmpty { listOf(ctr("I'll call you back.", "Seni sonra ararım."), ctr("I can't talk now.", "Şu an konuşamıyorum."), ctr("I'm on my way.", "Yoldayım."), ctr("Can you text me?", "Mesaj atar mısın?")) }
+        set(v) { words = v.joinToString("\n") { it.replace('\n', ' ').trim() } }
+
     private fun sp(c: Context) = c.getSharedPreferences("contacts_phone", Context.MODE_PRIVATE)
     fun load(c: Context) {
         val p = sp(c)
         swipe = p.getBoolean("swipe", false); fullPhoto = p.getBoolean("fullPhoto", false); buzz = p.getBoolean("buzz", false); tones = p.getBoolean("tones", false)
-        flip = p.getBoolean("flip", false); quietUnknown = p.getBoolean("quietUnknown", false); group = p.getBoolean("group", false); details = p.getBoolean("details", false)
+        flip = p.getBoolean("flip", false); quietUnknown = p.getBoolean("quietUnknown", false); group = p.getBoolean("group", true); details = p.getBoolean("details", false)
         confirm = p.getBoolean("confirm", false); speaker = p.getBoolean("speaker", false); size = p.getInt("size", 1); start = p.getInt("start", 3)
+        three = p.getBoolean("three", true); hideBlocked = p.getBoolean("hideBlocked", false); hideOther = p.getBoolean("hideOther", false); words = p.getString("words", "") ?: ""; seen = p.getLong("seen", 0)
+        speed = (2..9).mapNotNull { k -> p.getString("speed$k", null)?.takeIf { it.isNotBlank() }?.let { k to it } }.toMap()
     }
     fun save(c: Context) {
         sp(c).edit().putBoolean("swipe", swipe).putBoolean("fullPhoto", fullPhoto).putBoolean("buzz", buzz).putBoolean("tones", tones).putBoolean("flip", flip)
             .putBoolean("quietUnknown", quietUnknown).putBoolean("group", group).putBoolean("details", details).putBoolean("confirm", confirm).putBoolean("speaker", speaker)
-            .putInt("size", size).putInt("start", start).apply()
+            .putInt("size", size).putInt("start", start).putBoolean("three", three).putBoolean("hideBlocked", hideBlocked).putBoolean("hideOther", hideOther).putString("words", words).putLong("seen", seen)
+            .also { e -> (2..9).forEach { k -> e.putString("speed$k", speed[k]) } }.apply()
     }
 
     /** Whether Pulse is the phone app now: only then do calls come to it. */
@@ -95,6 +113,9 @@ internal object CtCalls {
     var audio by mutableStateOf<CallAudioState?>(null)
     var service: CtCallService? = null
     val all = ArrayList<Call>()
+    /** The call that has just ended, for the page that stays a moment after it. */
+    var ended by mutableStateOf<CtWho?>(null)
+    val out = HashSet<Call>()
     private val who = HashMap<Call, CtWho>()
 
     fun top(): List<Call> = all.filter { it.parent == null }
@@ -104,7 +125,10 @@ internal object CtCalls {
     fun group(c: Call) = c.details?.hasProperty(Call.Details.PROPERTY_CONFERENCE) == true
     fun who(c: Call): CtWho = who[c] ?: number(c).let { n -> CtWho(c.details?.callerDisplayName?.takeIf { it.isNotBlank() } ?: n.ifBlank { ctr("Private number", "Gizli numara") }, n, null, "", false) }
     fun named(c: Call, w: CtWho) { who[c] = w; rev++ }
-    fun gone(c: Call) { all.remove(c); who.remove(c); rev++ }
+    fun gone(c: Call) {
+        if (all.size == 1 && (c in out || (c.details?.connectTimeMillis ?: 0L) > 0L) && !group(c)) ended = who(c)
+        out.remove(c); all.remove(c); who.remove(c); rev++
+    }
     fun state(c: Call): String = when (c.state) {
         Call.STATE_RINGING -> ctr("Incoming call", "Gelen arama")
         Call.STATE_HOLDING -> ctr("On hold", "Beklemede")
@@ -168,7 +192,8 @@ class CtCallService : InCallService() {
         CtCalls.all.add(call); CtCalls.rev++
         call.registerCallback(changes)
         val incoming = call.state == Call.STATE_RINGING
-        if (!incoming) open()
+        CtCalls.ended = null
+        if (!incoming) { CtCalls.out.add(call); open() }
         changed()
         val n = CtCalls.number(call)
         io.execute {
@@ -188,7 +213,7 @@ class CtCallService : InCallService() {
     override fun onDestroy() {
         runCatching { unregisterReceiver(buttons) }
         nm.cancel(ID); io.shutdown()
-        if (CtCalls.service === this) { CtCalls.service = null; CtCalls.all.clear(); CtCalls.audio = null; CtCalls.rev++ }
+        if (CtCalls.service === this) { CtCalls.service = null; CtCalls.all.clear(); CtCalls.out.clear(); CtCalls.audio = null; CtCalls.rev++ }
         super.onDestroy()
     }
 

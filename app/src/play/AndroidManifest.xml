@@ -12,6 +12,7 @@
     <!-- (it only serves installing: nothing in this build uses it) -->
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" tools:node="remove" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" tools:node="remove" />
     <application>
         <!-- ArtCraft downloads and installs APK files of another project: not in the Play build -->
         <!-- Punk Store installs APK files: not in this build -->

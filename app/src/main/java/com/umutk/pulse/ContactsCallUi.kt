@@ -75,8 +75,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val GREEN = Color(0xFF2E9E4F)
-private val RED = Color(0xFFD93A3A)
+private val GREEN = Color(0xFF17A566)
+private val RED = Color(0xFFDB3D36)
 
 /** The call screen: over the lock screen, in the look of Pulse Contacts. */
 @RequiresApi(23)
@@ -96,7 +96,7 @@ class CtCallActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        if (CtCalls.all.isEmpty()) { finish(); return }
+        if (CtCalls.all.isEmpty() && CtCalls.ended == null) { finish(); return }
         Cfg.load(this); Opt.load(this); CtPrefs.load(this); CtPrefs.apply(); CtPhone.load(this)
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         else @Suppress("DEPRECATION") window.addFlags(WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON)
@@ -104,7 +104,7 @@ class CtCallActivity : ComponentActivity() {
         take(intent)
         setContent {
             LookHost(transparent = false, lookId = if (CtPrefs.amoled && CtPrefs.look == "material") "amoled" else CtPrefs.look) { th ->
-                Box(Modifier.fillMaxSize().background(th.bg)) { CtCallScreen(onDone = { finish() }, ear = ::ear) }
+                Box(Modifier.fillMaxSize().background(ctPage)) { CtCallScreen(onDone = { finish() }, ear = ::ear) }
             }
         }
     }
@@ -135,6 +135,8 @@ class CtCallActivity : ComponentActivity() {
 private fun btnShape(): Shape = when (CtPrefs.look) {
     "win95", "win10" -> RoundedCornerShape(0.dp); "xp" -> RoundedCornerShape(3.dp); "win7" -> RoundedCornerShape(5.dp); "win11" -> RoundedCornerShape(10.dp); else -> CircleShape
 }
+/** The six buttons of a running call: very round squares in the Material looks. */
+private fun tileShape(): Shape = if (T.material) RoundedCornerShape(24.dp) else btnShape()
 private val btn: Dp get() = when (CtPhone.size) { 0 -> 56.dp; 2 -> 80.dp; else -> 68.dp }
 
 /** The old looks' buttons have their own face: a raised bevel in 95, a sheen in XP and 7, flat in the rest. */
@@ -145,11 +147,11 @@ private fun Modifier.face(fill: Color, shape: Shape): Modifier = when (CtPrefs.l
 }
 
 @Composable
-private fun Round(icon: String, label: String, ink: Color, fill: Color, size: Dp = btn, turn: Float = 0f, tint: Color = ink, onClick: () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = 84.dp)) {
-        val sh = btnShape()
-        Box(Modifier.size(size).clip(sh).face(fill, sh).clickable(onClick = onClick), contentAlignment = Alignment.Center) { PIcon(icon, tint, size * .42f, Modifier.graphicsLayer { rotationZ = turn }) }
-        if (label.isNotEmpty()) Text(label, color = ink, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 6.dp))
+private fun Round(icon: String, label: String, ink: Color, fill: Color, size: Dp = btn, turn: Float = 0f, tint: Color = ink, shape: Shape = btnShape(), on: Boolean = true, onClick: () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.widthIn(min = 92.dp).graphicsLayer { alpha = if (on) 1f else .4f }) {
+        val sh = shape
+        Box(Modifier.size(size).clip(sh).face(fill, sh).clickable(enabled = on, onClick = onClick), contentAlignment = Alignment.Center) { PIcon(icon, tint, size * .42f, Modifier.graphicsLayer { rotationZ = turn }) }
+        if (label.isNotEmpty()) Text(label, color = ink, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
@@ -159,7 +161,12 @@ private fun CtCallScreen(onDone: () -> Unit, ear: (Boolean) -> Unit) {
     val ctx = LocalContext.current
     val rev = CtCalls.rev
     val call = remember(rev) { CtCalls.main() }
-    if (call == null) { LaunchedEffect(Unit) { delay(500); if (CtCalls.all.isEmpty()) onDone() }; return }
+    if (call == null) {
+        val e = CtCalls.ended
+        LaunchedEffect(e) { delay(if (e != null && e.number.isNotBlank()) 4000 else 500); if (CtCalls.all.isEmpty()) { CtCalls.ended = null; onDone() } }
+        if (e != null && e.number.isNotBlank()) CtEnded(e, onDone)
+        return
+    }
     val who = remember(rev) { CtCalls.who(call) }
     val state = remember(rev) { call.state }
     val audio = CtCalls.audio
@@ -168,20 +175,24 @@ private fun CtCallScreen(onDone: () -> Unit, ear: (Boolean) -> Unit) {
     DisposableEffect(Unit) { onDispose { ear(false) } }
     var pad by remember { mutableStateOf(false) }
     var typed by remember(call) { mutableStateOf("") }
-    var routes by remember { mutableStateOf(false) }
+    var more by remember { mutableStateOf(false) }
     var words by remember { mutableStateOf(false) }
     BackHandler(pad) { pad = false }
 
     // the contact's own call background first; then, when chosen, the photo over the whole screen
     val bg by produceState<CtBg?>(null, who.lookup) { value = if (who.lookup.isEmpty()) null else withContext(Dispatchers.IO) { ctBgAll(ctx)[who.lookup] } }
     val photo by produceState<android.graphics.Bitmap?>(null, who.photo, CtPhone.fullPhoto) { value = who.photo?.takeIf { CtPhone.fullPhoto }?.let { p -> withContext(Dispatchers.IO) { ctPhotoBitmap(ctx, Uri.parse(p)) } } }
-    val b = bg; val ph = photo
-    val over = b != null || ph != null
+    // otherwise the colours of the person's picture, melted together
+    val soften by produceState<android.graphics.Bitmap?>(null, who.photo) { value = who.photo?.let { p -> withContext(Dispatchers.IO) { ctPhotoBitmap(ctx, Uri.parse(p), 96)?.let { ctMelt(it) } } } }
+    val b = bg; val ph = photo; val mist = soften?.takeIf { b == null && ph == null && T.material }
+    val over = b != null || ph != null || mist != null
     val ink = if (over) Color.White else T.text
     val soft = if (over) Color.White.copy(alpha = .8f) else T.sub
     val plain = if (over) Color.Black.copy(alpha = .45f) else if (T.material && !T.dark) Color.Black.copy(alpha = .07f) else if (T.dark) Color.White.copy(alpha = .13f) else T.panel
     if (b != null) CtBgView(b, Modifier.fillMaxSize()) else if (ph != null) Image(ph.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-    if (over) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Black.copy(alpha = .15f), Color.Black.copy(alpha = .65f)))))
+    else if (mist != null) Image(mist.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, filterQuality = androidx.compose.ui.graphics.FilterQuality.High)
+    if (mist != null) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = .5f)))
+    else if (over) Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = .55f), Color.Black.copy(alpha = .15f), Color.Black.copy(alpha = .65f)))))
 
     Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // the other call, waiting: a tap changes over
@@ -195,15 +206,16 @@ private fun CtCallScreen(onDone: () -> Unit, ear: (Boolean) -> Unit) {
                 Text(CtCalls.state(other), color = soft, fontSize = 12.sp)
             }
         }
-        Spacer(Modifier.height(if (pad) 8.dp else 36.dp))
-        if (!pad && !(over && ph != null)) CtAvatar(who.photo, who.name, 112.dp)
-        if (!pad) Spacer(Modifier.height(16.dp))
-        Text(if (CtCalls.group(call)) ctr("Conference", "Konferans") else who.name, color = ink, fontSize = if (pad) 20.sp else 28.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
-        if (who.known && who.number.isNotBlank() && !pad) Text(who.number, color = soft, fontSize = 15.sp, modifier = Modifier.padding(top = 4.dp))
         val since = call.details?.connectTimeMillis ?: 0L
         var now by remember { mutableStateOf(System.currentTimeMillis()) }
         LaunchedEffect(state, since) { while (state == Call.STATE_ACTIVE && since > 0) { now = System.currentTimeMillis(); delay(1000 - (now - since).coerceAtLeast(0) % 1000) } }
-        Text(CtCalls.state(call).ifBlank { if (since > 0) android.text.format.DateUtils.formatElapsedTime((now - since).coerceAtLeast(0) / 1000) else "" }, color = soft, fontSize = 15.sp, modifier = Modifier.padding(top = 6.dp))
+        val done = state == Call.STATE_DISCONNECTED || state == Call.STATE_DISCONNECTING
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (done) PIcon("callEnd", RED, 18.dp, Modifier.padding(end = 8.dp))
+            Text(CtCalls.state(call).ifBlank { if (since > 0) android.text.format.DateUtils.formatElapsedTime((now - since).coerceAtLeast(0) / 1000) else "" }, color = if (done) RED else ink, fontSize = 17.sp)
+        }
+        Spacer(Modifier.height(if (pad) 8.dp else 44.dp))
+        CtFace(if (CtCalls.group(call)) ctr("Conference", "Konferans") else who.name, if (who.known) who.number else "", who.photo.takeIf { ph == null }, ink, soft, pad, ph == null)
         Spacer(Modifier.weight(1f))
 
         when {
@@ -249,29 +261,23 @@ private fun CtCallScreen(onDone: () -> Unit, ear: (Boolean) -> Unit) {
                     val onInk = if (on == Color.White) Color.Black else onAccent(on)
                     val muted = audio?.isMuted == true
                     val route = audio?.route ?: CallAudioState.ROUTE_EARPIECE
-                    val many = ((audio?.supportedRouteMask ?: 0) and CallAudioState.ROUTE_BLUETOOTH) != 0
-                    val held = state == Call.STATE_HOLDING
+                    val wireless = ((audio?.supportedRouteMask ?: 0) and CallAudioState.ROUTE_BLUETOOTH) != 0
+                    val up = state == Call.STATE_ACTIVE || state == Call.STATE_HOLDING
+                    val sh = tileShape()
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        Round(if (muted) "micOff" else "mic", ctr("Mute", "Sessiz"), ink, if (muted) on else plain, tint = if (muted) onInk else ink) { CtCalls.service?.mute(!muted) }
-                        Round("dialpad", ctr("Keypad", "Tuşlar"), ink, plain) { pad = true }
-                        val loud = route == CallAudioState.ROUTE_SPEAKER || route == CallAudioState.ROUTE_BLUETOOTH
-                        Round(if (route == CallAudioState.ROUTE_BLUETOOTH) "bluetooth" else "volume", if (route == CallAudioState.ROUTE_BLUETOOTH) "Bluetooth" else ctr("Speaker", "Hoparlör"), ink, if (loud) on else plain, tint = if (loud) onInk else ink) {
-                            if (many) routes = true else CtCalls.service?.route(if (route == CallAudioState.ROUTE_SPEAKER) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER)
-                        }
-                    }
-                    Spacer(Modifier.height(18.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                        if (call.details?.can(Call.Details.CAPABILITY_HOLD) == true || held)
-                            Round("pause", ctr("Hold", "Beklet"), ink, if (held) on else plain, tint = if (held) onInk else ink) { runCatching { if (held) call.unhold() else call.hold() } }
-                        if (other == null) Round("callAdd", ctr("Add", "Ekle"), ink, plain) {
+                        if (other == null) Round("add", ctr("Add call", "Arama ekle"), ink, plain, shape = sh, on = up) {
                             runCatching { ctx.startActivity(Intent(ctx, ContactsActivity::class.java).setAction(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                        } else {
-                            Round("swapCalls", ctr("Swap", "Değiştir"), ink, plain) { runCatching { other.unhold() } }
-                            val joins = remember(rev) { call.conferenceableCalls?.isNotEmpty() == true || call.details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true }
-                            if (joins) Round("callMerge", ctr("Merge", "Birleştir"), ink, plain) {
-                                runCatching { val with = call.conferenceableCalls?.firstOrNull(); if (with != null) call.conference(with) else call.mergeConference() }
-                            }
-                        }
+                        } else Round("swapCalls", ctr("Swap", "Değiştir"), ink, plain, shape = sh) { runCatching { other.unhold() } }
+                        Round("micOff", ctr("Mute", "Sessiz"), ink, if (muted) on else plain, tint = if (muted) onInk else ink, shape = sh) { CtCalls.service?.mute(!muted) }
+                        val blue = route == CallAudioState.ROUTE_BLUETOOTH
+                        Round("bluetooth", "Bluetooth", ink, if (blue) on else plain, tint = if (blue) onInk else ink, shape = sh, on = wireless) { CtCalls.service?.route(if (blue) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_BLUETOOTH) }
+                    }
+                    Spacer(Modifier.height(26.dp))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                        val loud = route == CallAudioState.ROUTE_SPEAKER
+                        Round("volume", ctr("Speaker", "Hoparlör"), ink, if (loud) on else plain, tint = if (loud) onInk else ink, shape = sh) { CtCalls.service?.route(if (loud) CallAudioState.ROUTE_WIRED_OR_EARPIECE else CallAudioState.ROUTE_SPEAKER) }
+                        Round("dialpad", ctr("Keypad", "Tuşlar"), ink, plain, shape = sh) { pad = true }
+                        Round("more", ctr("More", "Diğer"), ink, plain, shape = sh) { more = true }
                     }
                 }
                 Spacer(Modifier.height(28.dp))
@@ -284,12 +290,61 @@ private fun CtCallScreen(onDone: () -> Unit, ear: (Boolean) -> Unit) {
         }
         Spacer(Modifier.height(20.dp))
     }
-    if (routes) SetPickDialog(ctr("Sound", "Ses"), listOf(CallAudioState.ROUTE_WIRED_OR_EARPIECE to ctr("Phone", "Telefon"), CallAudioState.ROUTE_SPEAKER to ctr("Speaker", "Hoparlör"), CallAudioState.ROUTE_BLUETOOTH to "Bluetooth"),
-        audio?.route?.let { if (it == CallAudioState.ROUTE_EARPIECE || it == CallAudioState.ROUTE_WIRED_HEADSET) CallAudioState.ROUTE_WIRED_OR_EARPIECE else it } ?: 0, { CtCalls.service?.route(it) }, { routes = false })
+    if (more) {
+        val held = state == Call.STATE_HOLDING
+        val other = CtCalls.top().firstOrNull { it !== call }
+        val joins = other != null && (call.conferenceableCalls?.isNotEmpty() == true || call.details?.can(Call.Details.CAPABILITY_MERGE_CONFERENCE) == true)
+        val opts = listOfNotNull(
+            ("hold" to if (held) ctr("Resume", "Sürdür") else ctr("Hold", "Beklet")).takeIf { held || call.details?.can(Call.Details.CAPABILITY_HOLD) == true },
+            ("join" to ctr("Merge calls", "Aramaları birleştir")).takeIf { joins },
+            ("text" to ctr("Message", "Mesaj")).takeIf { who.number.isNotBlank() },
+            ("info" to ctr("Contacts", "Kişiler")))
+        SetPickDialog(ctr("More", "Diğer"), opts, "", { k ->
+            when (k) {
+                "hold" -> runCatching { if (held) call.unhold() else call.hold() }
+                "join" -> runCatching { val with = call.conferenceableCalls?.firstOrNull(); if (with != null) call.conference(with) else call.mergeConference() }
+                "text" -> ctWrite(ctx, who.number)
+                else -> runCatching { ctx.startActivity(Intent(ctx, ContactsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+        }, { more = false })
+    }
     if (words) {
-        val say = listOf(ctr("I'll call you back.", "Seni sonra ararım."), ctr("I can't talk now.", "Şu an konuşamıyorum."), ctr("I'm on my way.", "Yoldayım."), ctr("Can you text me?", "Mesaj atar mısın?"))
+        val say = CtPhone.replies
         SetPickDialog(ctr("Message", "Mesaj"), say.map { it to it }, "", { m -> runCatching { call.reject(true, m) } }, { words = false })
     }
+}
+
+/** The name, the number and the round picture, in the middle of the screen. */
+@Composable
+private fun CtFace(name: String, number: String, photo: String?, ink: Color, soft: Color, small: Boolean, face: Boolean) {
+    Text(name, color = ink, fontSize = if (small) 22.sp else 36.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+    if (number.isNotBlank() && !small) Text(number, color = soft, fontSize = 16.sp, modifier = Modifier.padding(top = 2.dp))
+    if (face && !small) { Spacer(Modifier.height(18.dp)); CtAvatar(photo, name, 96.dp) }
+}
+
+/** After a call: call again, write, or call with a picture. */
+@Composable
+private fun CtEnded(w: CtWho, onDone: () -> Unit) {
+    val ctx = LocalContext.current
+    Column(Modifier.fillMaxSize().background(ctPage).statusBarsPadding().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) { PIcon("callEnd", CT_RED, 18.dp); Text(ctr("Call ended", "Arama bitti"), color = CT_RED, fontSize = 17.sp, modifier = Modifier.padding(start = 10.dp)) }
+        Spacer(Modifier.height(44.dp))
+        CtFace(w.name, if (w.known) w.number else "", w.photo, T.text, T.sub, false, true)
+        Spacer(Modifier.weight(1f))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            fun go(f: () -> Unit) { f(); CtCalls.ended = null; onDone() }
+            Round("phFill", "", T.text, CT_GREEN, 58.dp, tint = Color.White) { go { runCatching { ctx.startActivity(ctDialerFirst(ctx, Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(w.number)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } } }
+            Round("chatFill", "", T.text, CT_BLUE, 58.dp, tint = Color.White) { go { ctWrite(ctx, w.number) } }
+            if (remember { ctCanVideo(ctx) }) Round("videoFill", "", T.text, CT_GREEN, 58.dp, tint = Color.White) { go { ctVideo(ctx, w.number) } }
+        }
+        Spacer(Modifier.weight(.35f))
+    }
+}
+
+/** A picture brought down to a few soft patches of its own colours, to be stretched over the screen. */
+private fun ctMelt(b: android.graphics.Bitmap): android.graphics.Bitmap {
+    val tiny = android.graphics.Bitmap.createScaledBitmap(b, 3, 5, true)
+    return android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createScaledBitmap(tiny, 12, 20, true), 96, 160, true)
 }
 
 /** One handset between the two ends: to the green it answers, to the red it declines. */

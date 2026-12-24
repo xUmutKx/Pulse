@@ -311,15 +311,16 @@ internal fun ctSave(ctx: Context, d: CtDetail, photo: ByteArray?, clearPhoto: Bo
 // ------------------------------------------------------------------------------------------------------------ call log
 
 /** type: CallLog.Calls.TYPE (1 in, 2 out, 3 missed, 5 rejected...). */
-class CtCall(val number: String, val name: String?, val type: Int, val date: Long, val secs: Long = 0)
+class CtCall(val number: String, val name: String?, val type: Int, val date: Long, val secs: Long = 0, val id: Long = 0, val other: Boolean = false)
 
-/** Needs READ_CALL_LOG. Newest 300. */
-internal fun ctLoadCalls(ctx: Context): List<CtCall> {
+/** Needs READ_CALL_LOG. Newest [max] first; [CtCall.other] marks a call another app wrote into the list. */
+internal fun ctLoadCalls(ctx: Context, max: Int = 1000): List<CtCall> {
     val out = ArrayList<CtCall>()
     runCatching {
         ctx.contentResolver.query(android.provider.CallLog.Calls.CONTENT_URI, arrayOf(android.provider.CallLog.Calls.NUMBER, android.provider.CallLog.Calls.CACHED_NAME,
-            android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE, android.provider.CallLog.Calls.DURATION), null, null, "${android.provider.CallLog.Calls.DATE} DESC")?.use { c ->
-            while (c.moveToNext() && out.size < 300) out.add(CtCall(c.getString(0) ?: "", c.getString(1)?.takeIf { it.isNotBlank() }, c.getInt(2), c.getLong(3), c.getLong(4)))
+            android.provider.CallLog.Calls.TYPE, android.provider.CallLog.Calls.DATE, android.provider.CallLog.Calls.DURATION, android.provider.CallLog.Calls._ID, android.provider.CallLog.Calls.PHONE_ACCOUNT_COMPONENT_NAME), null, null, "${android.provider.CallLog.Calls.DATE} DESC")?.use { c ->
+            while (c.moveToNext() && out.size < max) out.add(CtCall(c.getString(0) ?: "", c.getString(1)?.takeIf { it.isNotBlank() }, c.getInt(2), c.getLong(3), c.getLong(4), c.getLong(5),
+                c.getString(6)?.substringBefore('/').orEmpty().let { it.isNotEmpty() && it != "com.android.phone" && it != "com.android.server.telecom" }))
         }
     }
     return out
