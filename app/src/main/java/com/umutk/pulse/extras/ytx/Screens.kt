@@ -694,7 +694,8 @@ fun LibraryScreen(
             topPadding = top,
         ) {
         LazyColumn(state = rememberScrollToTop(scrollToTop), contentPadding = contentPadding.withTop(top)) {
-            if (LocalSubs.enabled) item(key = "localSubs") { LocalSubsRow(onOpenLocalSubs) }
+            // with an account the subscriptions below are the ones that count; without one the row stands only when there is something in it
+            if (LocalSubs.enabled && !signedIn && LocalSubs.channels().isNotEmpty()) item(key = "localSubs") { LocalSubsRow(onOpenLocalSubs) }
             if (!signedIn) {
                 if (lib.history.videos.isNotEmpty()) {
                     item(key = "historyTitleLocal") {

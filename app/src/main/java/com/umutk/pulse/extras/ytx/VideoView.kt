@@ -189,6 +189,7 @@ fun VideoContent(
 
 
     var controlsVisible by remember { mutableStateOf(false) }
+    var chaptersOpen by remember(state.current?.id) { mutableStateOf(false) }
     var touchedAt by remember { mutableLongStateOf(0L) }
     fun touched() { touchedAt = System.nanoTime() }
     SideEffect { state.videoControlsVisible = controlsVisible }
@@ -771,9 +772,9 @@ fun VideoContent(
                         Isolated { Text(formatDuration(state.scrubPreviewMs ?: state.positionMs), color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold) }
                         Text(
                             " / " + formatDuration(state.durationMs),
-                            color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.weight(1f),
+                            color = Color.White.copy(alpha = 0.72f), fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1,
                         )
+                        Box(Modifier.weight(1f).padding(end = 6.dp)) { ChapterLabel(state) { touched(); chaptersOpen = true } }
                         state.askSegment?.let { segment ->
                             SkipSegmentPill(segment, enabled = true) { touched(); state.skipSegment(segment) }
                             Spacer(Modifier.width(6.dp))
@@ -823,6 +824,8 @@ fun VideoContent(
 
         val captionText = state.captionText
         val inPip = pip?.active == true
+        // kept outside the buttons: the list stays when they fade away
+        if (chaptersOpen && !inPip) ChaptersDialog(state) { chaptersOpen = false }
         if (showCaptionOverlay && !inPip && !scrubbing && captionText != null) {
             val captionLift by animateDpAsState(
                 targetValue = if (controlsVisible) EdgeScrubTimeRowBottomPad + EdgeScrubTimeRowHeight + 10.dp else 20.dp,
@@ -978,6 +981,8 @@ fun AudioOnlyStage(
             }
             Spacer(Modifier.height(8.dp))
             var scrubPreview by remember { mutableStateOf<Long?>(null) }
+            var chaptersOpen by remember(state.current?.id) { mutableStateOf(false) }
+            if (chaptersOpen) ChaptersDialog(state) { chaptersOpen = false }
             Isolated {
                 Scrubber(
                     segments = if (SponsorBlock.enabled) state.segments.filter { it.action != SponsorBlock.Action.Off } else emptyList(),
@@ -1005,7 +1010,10 @@ fun AudioOnlyStage(
                     val beforeHl by remember(hl) { derivedStateOf { hl != null && state.positionMs < hl - 3000 } }
                     if (ask != null) SkipSegmentPill(ask, enabled = interactive) { state.skipSegment(ask) }
                     else if (hl != null && SponsorBlock.enabled && beforeHl) HighlightPill(hl, interactive) { state.seekTo(hl) }
-                    else SkippedNote(state, Modifier)
+                    else {
+                        ChapterLabel(state, color = c.onSurfaceVariant, preview = { scrubPreview }) { chaptersOpen = true }
+                        SkippedNote(state, Modifier)
+                    }
                 }
                 Text(
                     formatDuration(state.durationMs), color = c.onSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold,

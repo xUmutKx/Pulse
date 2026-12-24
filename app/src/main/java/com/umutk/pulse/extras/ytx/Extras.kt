@@ -1,8 +1,6 @@
 package com.umutk.pulse.extras.ytx
 
 import android.content.Context
-import androidx.compose.animation.animateContentSize
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,25 +66,15 @@ private fun ChapterRows(state: PlayerState, list: List<Chapter>, onPicked: () ->
     }
 }
 
-/** Under the video's details: the chapter playing now; opened, all of them. Nothing for a video without chapters. */
+/** Inside the player, right beside the time: the chapter being played (or dragged to). A tap opens all of them. Nothing for a video without chapters. */
 @Composable
-internal fun ChaptersCard(state: PlayerState, list: List<Chapter>) {
+internal fun ChapterLabel(state: PlayerState, modifier: Modifier = Modifier, color: Color = Color.White, preview: () -> Long? = { state.scrubPreviewMs }, onOpen: () -> Unit) {
+    val list = state.details?.chapters.orEmpty()
     if (!PlayerExtras.chapters || list.size < 2) return
-    val c = MaterialTheme.colorScheme
-    var open by remember(list) { mutableStateOf(false) }
-    val now by remember(list) { derivedStateOf { current(list, state.positionMs) } }
-    Column(
-        Modifier.padding(top = 16.dp).fillMaxWidth().clip(RoundedCornerShape(if (YtxLook.windows) YtxLook.pTheme().radius else 20.dp))
-            .background(c.surfaceContainerHigh).animateContentSize().padding(horizontal = 14.dp, vertical = 6.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            PIcon("listView", c.onSurface, 18.dp)
-            Text(list.getOrNull(now)?.title.orEmpty(), color = c.onSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f).padding(horizontal = 10.dp))
-            Text("${now + 1}/${list.size}", color = c.onSurfaceVariant, fontSize = 12.sp)
-            PIcon("chevron", c.onSurfaceVariant, 16.dp, Modifier.padding(start = 6.dp).graphicsLayer { rotationZ = if (open) 0f else -90f })
-        }
-        if (open) ChapterRows(state, list) {}
+    val now by remember(list) { derivedStateOf { current(list, preview() ?: state.positionMs) } }
+    Row(modifier.clip(RoundedCornerShape(if (YtxLook.windows) YtxLook.pTheme().radius else 14.dp)).clickable(onClick = onOpen).padding(horizontal = 6.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("·  " + list.getOrNull(now)?.title.orEmpty(), color = color, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        PIcon("chevron", color.copy(alpha = 0.8f), 12.dp, Modifier.padding(start = 3.dp).graphicsLayer { rotationZ = -90f })
     }
 }
 

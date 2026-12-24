@@ -964,15 +964,6 @@ fun MiniPlayer(
         ) {
             Box(Modifier.fillMaxSize()) {
                 Box(
-                    Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.55f), Color.Transparent, Color.Black.copy(alpha = 0.40f)),
-                            ),
-                        ),
-                )
-                Box(
                     modifier = Modifier
                         .align(Alignment.TopStart)
                         .padding(start = 6.dp, top = 6.dp)
@@ -2083,7 +2074,6 @@ private fun VideoDetailsBlock(
             })
         }
         PlayerActions(state)
-        ChaptersCard(state, details?.chapters.orEmpty())
         QueueCard(state, onOpen = { state.sheet = PlayerSheet.Queue })
         CommentsCard(
             state.comments,
