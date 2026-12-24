@@ -558,9 +558,15 @@ fun AllSubscriptionsScreen(
     channels: List<ChannelRef>,
     contentPadding: PaddingValues,
     onBack: () -> Unit,
+    onOpenLocalSubs: () -> Unit = {},
 ) {
     val c = MaterialTheme.colorScheme
     val openChannel = LocalChannelOpener.current
+    var query by remember { mutableStateOf("") }
+    val word = query.trim()
+    val shown = remember(channels, word) { if (word.isEmpty()) channels else channels.filter { it.name.contains(word, true) } }
+    // the channels followed without the account, under the account's own
+    val local = if (LocalSubs.enabled) LocalSubs.channels().filter { word.isEmpty() || it.name.contains(word, true) } else emptyList()
     Box(Modifier.fillMaxSize().background(c.surface)) {
         Column(Modifier.fillMaxSize()) {
             BackScreenHeader(onBack = onBack) {
@@ -575,8 +581,15 @@ fun AllSubscriptionsScreen(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            BasicTextField(
+                query, { query = it }, singleLine = true,
+                textStyle = androidx.compose.ui.text.TextStyle(color = c.onSurface, fontSize = 16.sp),
+                cursorBrush = androidx.compose.ui.graphics.SolidColor(c.primary),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(22.dp)).background(c.surfaceVariant.copy(alpha = .6f)).padding(horizontal = 16.dp, vertical = 12.dp),
+                decorationBox = { inner -> if (query.isEmpty()) Text(I18n.t("search", "Search"), color = c.onSurfaceVariant, fontSize = 16.sp); inner() },
+            )
             LazyColumn(contentPadding = contentPadding) {
-                items(channels, key = { it.id }) { ch ->
+                items(shown, key = { it.id }) { ch ->
                     Row(
                         Modifier
                             .fillMaxWidth()
@@ -594,6 +607,16 @@ fun AllSubscriptionsScreen(
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
+                    }
+                }
+                if (LocalSubs.enabled) {
+                    item(key = "localRow") { LocalSubsRow(onOpenLocalSubs) }
+                    items(local, key = { "local-" + it.id }) { ch ->
+                        Row(Modifier.fillMaxWidth().pressable(onClick = { openChannel(ch.url) }).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ChannelAvatar(ch.avatar, ch.name, size = 48)
+                            Spacer(Modifier.width(14.dp))
+                            Text(ch.name.ifBlank { ch.id }, modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium, fontSize = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
             }

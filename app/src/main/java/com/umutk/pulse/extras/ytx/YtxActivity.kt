@@ -941,6 +941,7 @@ fun YtxTubeApp() {
                 channels = lib.channels,
                 contentPadding = contentPadding,
                 onBack = { openAllSubscriptions = false },
+                onOpenLocalSubs = { openLocalSubs = true },
             )
         }
 
