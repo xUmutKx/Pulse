@@ -14,12 +14,12 @@ internal class STrade(val id: String, val en: String, val tr: String, val icon: 
 internal object StreetTrades {
     // id | English | Turkish | sign | sort | floor wall lamps | till | along the back | along the sides | in the middle | in the window
     private const val TABLE = """
-super|Supermarket|Süpermarket|cart|market|tile white strip|cash|frid:milk,juice,feta+frid:soda,water,beer|shel:cereal,pasta,flour+shel:oil,jar,tin+frid:milk,juice|gond:cereal,chips,tin,can+gond:wash,shampoo,soap,wash+gond:pasta,jar,tea,cookie|crat:apple,orange,tomato
-grocer|Grocer|Bakkal|cart|market|tile cream strip|till|shel:can,tin,oil,jar+frid:soda,water,milk|shel:chips,cereal,tea+shel:soap,wash,shampoo|gond:chips,pasta,choc,can|crat:tomato,orange
-greens|Greengrocer|Manav|apple|market|conc green spot|till|crat:apple,orange,lemon,grape+crat:greens,tomato,banana|crat:tomato,greens,melon+crat:apple,banana,orange|tier:orange,apple,lemon,grape+tier:melon,greens,tomato|crat:grape,apple
+super|Supermarket|Süpermarket|cart|market|tile white strip|cash|frid:milk,juice,feta+frid:soda,water,beer|shel:cereal,pasta,flour+shel:oil,jar,tin+frid:milk,juice|gond:chips,snack,choc,cookie+gond:wash,shampoo,soap,wash+gond:pasta,jar,tea,coffeej+gond:cereal,candy,flour,can|crat:apple,orange,tomato
+grocer|Grocer|Bakkal|cart|market|tile cream strip|till|shel:can,tin,oil,jar+frid:soda,water,milk|shel:chips,cereal,tea+shel:soap,wash,shampoo|gond:chips,snack,choc,candy+gond:pasta,cookie,can,tea|crat:tomato,orange
+greens|Greengrocer|Manav|apple|market|conc green spot|till|crat:apple,pome,lemon,grape+crat:greens,avocado,banana|crat:tomato,lime,melon+crat:kiwi,banana,orange|tier:orange,apple,lemon,grape+tier:melon,greens,tomato|crat:grape,apple
 butcher|Butcher|Kasap|food|market|tile white strip|case:meat,chicken,sausage,meat|hung:sausage,ham|frid:ham,feta+tilew:|chop:|case:meat,ham
 fish|Fishmonger|Balıkçı|food|market|tile blue strip|ice:fish,prawn,fish|tilew:+shel:tin,lemon|tank:+ice:fish,fish|ice:fish,prawn|ice:fish
-bakery|Bakery|Fırın|bread|cafe|tile cream pend|case:bun,simit,borek,slice|oven:+tilt:loaf,bagu,loaf|tilt:loaf,simit,bun+shel:jar,flour|tabl:loaf,bun,simit|tilt:loaf,bagu
+bakery|Bakery|Fırın|bread|cafe|tile cream pend|case:croiss,simit,borek,cake|oven:+tilt:loaf,bagu,loaf|tilt:loaf,simit,bun+shel:jar,flour|tabl:loaf,bun,simit|tilt:loaf,bagu
 pastry|Pastry shop|Pastane|cake|cafe|chek pink pend|case:slice,cake,cookie,slice|shel:bigcake,cake+shel:choc,candy|glas:cake,slice+shel:cookie,choc|tabl:cookie,cake|tier:bigcake,cake
 baklava|Baklava|Baklavacı|cake|cafe|ston gold pend|case:baklava,borek,baklava|shel:choc,lokum,baklava|shel:lokum,honey+glas:baklava|tabl:lokum,baklava|tier:baklava
 choco|Chocolate|Çikolatacı|gift|cafe|dark dark spot|case:choc,slice,choc|shel:choc,candy,gifts|shel:candy,choc+glas:choc,candy|tier:choc,gifts,candy|tier:choc,bigcake
@@ -61,7 +61,7 @@ patis|Coffee & cake|Kahve & tatlı|cake|cafe|herr pink pend|espr:cake,slice,cook
 waffle|Waffles|Waffleci|cake|cafe|chek yell neon|case:cookie,icecream,slice|menu:|post:|dine:round|post:
 juice|Juice bar|Meyve suyu|drop|cafe|tile green ring|fruit:orange,apple,lemon|menu:+shel:glass,juice|crat:orange,banana|dine:round|crat:orange
 pub|Pub|Birahane|wine|cafe|dark wood pend|bar:beer,glass,wine|shel:wine,beer,raki|booth:+tvw:|dine:dark|plan:
-games|Board game café|Kutu oyun kafe|game|cafe|wood blue pend|espr:cookie,bun|shel:puzzle,toybox|shel:puzzle,game,toybox+sofa:|dine:wood|tier:puzzle,figure
+games|Board game café|Kutu oyun kafe|game|cafe|wood blue pend|espr:cookie,croiss|shel:puzzle,toybox|shel:puzzle,game,toybox+sofa:|dine:wood|tier:puzzle,figure
 netcafe|Internet café|İnternet kafe|game|cafe|conc dark neon|till|pcs:|pcs:|pcs2:|post:
 hookah|Tea garden & hookah|Nargile kafe|coffee|cafe|carp red lant|sam:|shel:teaset,bigvase|divan:|divan2:|plan:
 bookcafe|Book café|Kitap kafe|book|cafe|wood green pend|espr:cookie,slice|book:book,oldbook|book:book,bookf+sofa:|dine:round|tier:book,bookf

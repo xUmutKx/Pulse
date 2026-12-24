@@ -79,6 +79,7 @@ object StreetGame {
         val ctx = LocalContext.current; val app = ctx.applicationContext
         val set = remember { StreetSet(app.getSharedPreferences("map3d", android.content.Context.MODE_PRIVATE)) }
         val g = remember(at) { StreetPlay(File(app.cacheDir, "maps").apply { mkdirs() }, at.first, at.second, set, { app.assets.open("map3d/lines.txt").bufferedReader().use { it.readText() } }) { name -> app.assets.open("map3d/$name").use { android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false }) } } }
+        remember(at) { StreetScans.open = { runCatching { app.assets.open("map3d/scans.bin").use { it.readBytes() } }.getOrNull() }; StreetStock.start(app, at.first, at.second) }
         var gl by remember { mutableStateOf<GLSurfaceView?>(null) }; var menu by remember { mutableStateOf(false) }
         val owner = LocalLifecycleOwner.current
         DisposableEffect(owner, gl) {
@@ -238,7 +239,7 @@ object StreetGame {
             @Composable fun pick(items: List<Pair<Int, @Composable (Color) -> Unit>>, now: Int, on: (Int) -> Unit) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) { items.forEach { (i, d) -> Box(Modifier.weight(1f).heightIn(min = 42.dp).clip(RoundedCornerShape(13.dp)).background(if (now == i) Color.White else Color(0x1AFFFFFF)).clickable { on(i); set.keep(); touch() }, contentAlignment = Alignment.Center) { d(if (now == i) Color.Black else Color.White) } } }
             val h = if (set.hour >= 0) set.hour else g.hourNow
             val own = if (set.hour < -1.5f) 0 else if (set.hour < 0) 1 else 2
-            head({ PIcon("weatherSunny", Color.White, 21.dp) }, tr("Light", "Işık"), when (own) { 0 -> tr("Sunset", "Gün batımı"); 1 -> tr("Real time", "Gerçek saat"); else -> "%02d:%02d".format(h.toInt(), (h % 1 * 60).toInt()) })
+            head({ MapGlyph("sun", Color.White, 21.dp) }, tr("Light", "Işık"), when (own) { 0 -> tr("Sunset", "Gün batımı"); 1 -> tr("Real time", "Gerçek saat"); else -> "%02d:%02d".format(h.toInt(), (h % 1 * 60).toInt()) })
             pick(listOf(0 to { c -> Dusk(c) }, 1 to { c -> MapGlyph("clock", c, 20.dp) }, 2 to { c -> MapGlyph(if (h in 6f..19f) "sun" else "moon", c, 20.dp) }), own) { set.hour = when (it) { 0 -> -2f; 1 -> -1f; else -> h } }
             if (own == 0) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { for (i in -1..4) Box(Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(11.dp)).background(if (i < 0) androidx.compose.ui.graphics.Brush.horizontalGradient(EVES.map { it.second }) else androidx.compose.ui.graphics.Brush.verticalGradient(listOf(EVES[i].first, EVES[i].second))).border(2.dp, if (set.mood == i) Color.White else Color.Transparent, RoundedCornerShape(11.dp)).clickable { set.mood = i; set.keep(); touch() }, contentAlignment = Alignment.Center) { if (i < 0) PIcon("shuffle", Color.Black, 17.dp) } }
             if (own == 2) slide({ MapGlyph("clock", Color.White, 21.dp) }, tr("Time", "Saat"), "%02d:%02d".format(h.toInt(), (h % 1 * 60).toInt()), h, 0f..23.98f) { set.hour = it }

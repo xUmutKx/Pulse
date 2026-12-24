@@ -1,0 +1,63 @@
+package com.umutk.pulse.extras.maps
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.graphics.RectF
+import android.graphics.Typeface
+import com.umutk.pulse.extras.ucuzbul.Uc
+import com.umutk.pulse.extras.ucuzbul.UcImg
+import com.umutk.pulse.extras.ucuzbul.UcItem
+import com.umutk.pulse.extras.ucuzbul.dishes
+import com.umutk.pulse.extras.ucuzbul.migrosSearch
+import com.umutk.pulse.extras.ucuzbul.tl
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import kotlin.math.max
+import kotlin.math.min
+
+/** Fills the sheet of StreetMarket from the Ucuz Bul sources: groceries by sort, dishes by kitchen. Kept on the phone for three days. */
+internal object StreetStock {
+    /** Which goods of the shelves, and what to look for; a bar between two searches takes some of each. */
+    private const val SORTS = "chips=cips;snack=django|gofret;choc=çikolata;cookie=bisküvi;candy=şekerleme;cereal=kahvaltılık gevrek;pasta=makarna;flour=un;oil=ayçiçek yağı;jar=reçel;tin=salça;can=konserve;milk=süt;juice=meyve suyu;feta=beyaz peynir;soda=kola|gazoz;water=su;wash=deterjan;shampoo=şampuan;soap=sabun;tea=çay;coffeej=kahve;icecream=dondurma"
+    private const val KITCHENS = "burger=burger;pizza=pizza;doner=döner;kebab=kebap;chicken=tavuk;pide=lahmacun"
+    private const val EACH = 6; private const val DISHES = 9
+    @Volatile private var busy = false
+
+    fun start(app: android.content.Context, lat: Double, lon: Double) {
+        if (busy || lat !in 35.8..42.2 || lon !in 25.6..45.0) return; busy = true
+        Thread({ runCatching { Uc.init(app); val dir = File(app.filesDir, "market").apply { mkdirs() }; val fresh = StreetMarket.stock.isNotEmpty() || kept(dir); if (!fresh || System.currentTimeMillis() - File(dir, "list.txt").lastModified() > 3 * 86_400_000L) fetch(dir, lat, lon) }; busy = false }, "street-stock").apply { isDaemon = true; priority = Thread.MIN_PRIORITY }.start()
+    }
+
+    private fun kept(dir: File): Boolean { val l = File(dir, "list.txt").takeIf { it.exists() }?.readLines() ?: return false; val b = BitmapFactory.decodeFile(File(dir, "sheet.webp").path) ?: return false; if (b.width != StreetMarket.SIDE) return false
+        val o = HashMap<String, ArrayList<StreetMarket.Item>>(); for (s in l) { val p = s.split('\t'); if (p.size == 7) o.getOrPut(p[1]) { ArrayList() } += StreetMarket.Item(p[0].toInt(), p[2], p[3], p[4].toFloat(), p[5].toFloat(), p[6].toInt()) }
+        StreetMarket.sheet = b; StreetMarket.stock = o; StreetMarket.stamp++; return o.isNotEmpty() }
+
+    private fun fetch(dir: File, lat: Double, lon: Double) {
+        val sheet = Bitmap.createBitmap(StreetMarket.SIDE, StreetMarket.SIDE, Bitmap.Config.ARGB_8888); val c = Canvas(sheet); val out = java.util.concurrent.ConcurrentHashMap<String, List<StreetMarket.Item>>(); val pool = Executors.newFixedThreadPool(3); var at = 0
+        for (s in SORTS.split(';')) { val (sort, what) = s.split('='); val from = at; at += EACH; pool.execute { runCatching { val q = what.split('|'); val l = q.flatMap { w -> migrosSearch(w).filter { it.price != null && it.img != null }.distinctBy { it.title }.take(EACH / q.size + 1) }; fill(c, sheet, l, from, EACH, false)?.let { out[sort] = it } } } }
+        for (s in KITCHENS.split(';')) { val (sort, what) = s.split('='); val from = at; at += DISHES; pool.execute { runCatching { fill(c, sheet, dishes(what, lat, lon), from, DISHES, true)?.let { out["*$sort"] = it } } } }
+        pool.shutdown(); pool.awaitTermination(3, TimeUnit.MINUTES); pool.shutdownNow(); if (out.isEmpty()) return
+        synchronized(sheet) { File(dir, "sheet.webp").outputStream().use { @Suppress("DEPRECATION") sheet.compress(Bitmap.CompressFormat.WEBP, 88, it) }; File(dir, "list.txt").writeText(out.entries.joinToString("\n") { (k, l) -> l.joinToString("\n") { "${it.n}\t$k\t${it.name.replace('\t', ' ')}\t${it.price}\t${it.w}\t${it.h}\t${it.c}" } }) }
+        StreetMarket.sheet = sheet; StreetMarket.stock = HashMap(out); StreetMarket.stamp++
+    }
+
+    private fun fill(c: Canvas, sheet: Bitmap, l: List<UcItem>, from: Int, room: Int, dish: Boolean): List<StreetMarket.Item>? { val o = ArrayList<StreetMarket.Item>()
+        for (i in l) { if (o.size >= room || from + o.size >= StreetMarket.COLS * StreetMarket.ROWS) break; val b = UcImg.get(i.img ?: continue) ?: continue; val p = i.price ?: continue; synchronized(sheet) { o += draw(c, b, i.title, tl(p), from + o.size, dish) } }
+        return o.ifEmpty { null } }
+
+    private fun draw(c: Canvas, b: Bitmap, name: String, price: String, n: Int, dish: Boolean): StreetMarket.Item {
+        val x = (n % StreetMarket.COLS * StreetMarket.CELL).toFloat(); val y = (n / StreetMarket.COLS * StreetMarket.TALL).toFloat(); val s = StreetMarket.CELL.toFloat(); val t = StreetMarket.PIC.toFloat(); val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); var x0 = b.width; var x1 = -1; var y0 = b.height; var y1 = -1; var r = 0L; var g = 0L; var bl = 0L; var k = 0
+        for (j in 0 until b.height) for (i in 0 until b.width) { val v = px[j * b.width + i]; if (v ushr 24 < 128) continue; if (i < x0) x0 = i; if (i > x1) x1 = i; if (j < y0) y0 = j; if (j > y1) y1 = j; r += v shr 16 and 255; g += v shr 8 and 255; bl += v and 255; k++ }
+        if (k == 0) { x0 = 0; y0 = 0; x1 = b.width - 1; y1 = b.height - 1; k = 1 }; val w = x1 - x0 + 1f; val h = y1 - y0 + 1f; var fw = 1f; var fh = t / s
+        if (dish) { p.color = 0xFF1B1714.toInt(); c.drawRect(x, y, x + s, y + t, p); val f = max(s / b.width, t / b.height); val cw = s / f; val ch = t / f; val l = (b.width - cw) / 2; val u = (b.height - ch) / 2; c.drawBitmap(b, Rect(l.toInt(), u.toInt(), (l + cw).toInt(), (u + ch).toInt()), RectF(x, y, x + s, y + t), p) }
+        else { val f = min((s - 6) / w, (t - 4) / h); fw = w * f / s; fh = h * f / s; c.drawBitmap(b, Rect(x0, y0, x1 + 1, y1 + 1), RectF(x + (s - w * f) / 2, y + t - h * f, x + (s + w * f) / 2, y + t), p) }
+        // the label: the name small, the price large
+        p.color = if (dish) 0xFF1B1714.toInt() else 0xFFFFE14A.toInt(); c.drawRect(x, y + t + 1, x + s, y + StreetMarket.TALL, p); p.typeface = Typeface.DEFAULT_BOLD; p.textAlign = Paint.Align.CENTER; p.color = if (dish) 0xFFFFF1D6.toInt() else 0xFF1A1A1A.toInt(); p.textSize = 11f; var q = name; while (q.length > 4 && p.measureText(q) > s - 6) q = q.dropLast(1); c.drawText(q, x + s / 2, y + t + 12, p)
+        p.color = if (dish) 0xFFFFC04A.toInt() else 0xFFC8141E.toInt(); p.textSize = 23f; while (p.textSize > 12f && p.measureText(price) > s - 8) p.textSize -= 1f; c.drawText(price, x + s / 2, y + t + 35, p)
+        return StreetMarket.Item(n, name, price, fw, fh, ((r / k).toInt() shl 16) or ((g / k).toInt() shl 8) or (bl / k).toInt()) }
+}

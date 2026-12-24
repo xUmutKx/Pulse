@@ -494,3 +494,18 @@ internal fun geocode(c: Context, addr: String): Pair<Double, Double>? {
         android.location.Geocoder(c, Locale.forLanguageTag("tr-TR")).getFromLocationName(addr, 1)?.firstOrNull()?.let { it.latitude to it.longitude }
     }.getOrNull()
 }
+
+/** What one market has for [q] today, with pictures and prices (the shelves of the street game). */
+internal fun migrosSearch(q: String): List<UcItem> = runCatching { migros(SHOPS.first { it.name == "Migros" }, enc(q)) }.getOrDefault(emptyList())
+
+/** Dishes with pictures from the menus of the kitchens near by that cook [what]. */
+internal fun dishes(what: String, lat: Double, lon: Double): List<UcItem> {
+    val near = kotlinx.coroutines.runBlocking { restaurants(what, lat, lon) }
+    var best = emptyList<UcItem>()
+    for (r in near.take(4)) {
+        val l = runCatching { menuOf(r) }.getOrDefault(emptyList()).filter { it.img != null && it.price != null }.distinctBy { it.title }
+        if (l.size > best.size) best = l
+        if (best.size >= 9) break
+    }
+    return best
+}

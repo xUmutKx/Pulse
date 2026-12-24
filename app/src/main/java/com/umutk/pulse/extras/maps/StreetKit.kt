@@ -80,7 +80,7 @@ internal class SKit(val m: SMesh, val q: SWalls?, val ox: Float, val oy: Float, 
 }
 
 /** One sort of goods: its shape, how much room it takes, and the colours it comes in. */
-internal class SGood(val shape: String, val w: Float, val d: Float, val h: Float, val cols: IntArray)
+internal class SGood(val shape: String, val w: Float, val d: Float, val h: Float, val cols: IntArray, /** Its name in the table. */ val id: String = "")
 
 /** Everything the shops sell, drawn from a few dozen shapes. */
 internal object StreetGoods {
@@ -106,7 +106,7 @@ bottle bottle .075 .075 .28 g;water bottle .085 .085 .3 p;wine bottle .08 .08 .3
 jar jar .09 .09 .13 r;honey jar .09 .09 .13 y;candy jar .16 .16 .24 b;pickle jar .14 .14 .22 g;spicej jar .07 .07 .1 o;cream jar .07 .07 .05 p;coffeej jar .15 .15 .3 k
 chips bag .17 .08 .23 b;beanbag bag .13 .09 .24 k;flour bag .13 .1 .2 w;petfood bag .3 .16 .46 b;chicks bag .2 .14 .3 y;cement bag .42 .3 .16 n
 loaf loaf .26 .13 .12 o;bagu loaf .08 .46 .07 o;bun bun .11 .11 .07 o;simit simit .15 .15 .04 o;pide loaf .34 .16 .04 y;borek tray .36 .3 .06 o;baklava tray .36 .3 .05 y;slice slice .1 .13 .08 p;cake cake .24 .24 .14 p;bigcake cake .34 .34 .3 w;cookie heap .2 .2 .1 o;lokum heap .2 .2 .1 p
-nuts heap .3 .3 .14 o;spice heap .26 .26 .15 r;herbs heap .28 .28 .13 g;tealeaf heap .28 .28 .12 k;olives heap .28 .28 .08 d;beansb heap .3 .3 .12 n;apple fruit .32 .34 .12 r;orange fruit .32 .34 .12 o;tomato fruit .32 .34 .12 r;lemon fruit .32 .34 .11 y;greens leafy .3 .32 .16 g;banana fruit .32 .34 .1 y;grape fruit .32 .34 .11 g;melon melon .34 .34 .26 g
+nuts heap .3 .3 .14 o;snack box .15 .04 .11 b;croiss bun .19 .1 .07 o;pome fruit .34 .36 .13 r;lime fruit .32 .34 .11 g;kiwi fruit .32 .34 .11 n;avocado fruit .32 .34 .13 g;spice heap .26 .26 .15 r;herbs heap .28 .28 .13 g;tealeaf heap .28 .28 .12 k;olives heap .28 .28 .08 d;beansb heap .3 .3 .12 n;apple fruit .32 .34 .12 r;orange fruit .32 .34 .12 o;tomato fruit .32 .34 .12 r;lemon fruit .32 .34 .11 y;greens leafy .3 .32 .16 g;banana fruit .32 .34 .1 y;grape fruit .32 .34 .11 g;melon melon .34 .34 .26 g
 cheese wheel .3 .3 .11 y;feta block .2 .16 .1 w;ham block .16 .24 .12 r;sausage links .12 .1 .5 r;meat meat .22 .18 .07 r;chicken bun .18 .2 .12 y;fish fish .34 .13 .06 s;prawn heap .3 .3 .08 r;egg tray .3 .3 .07 w;olivetub heap .24 .24 .1 g;icecream heap .24 .3 .1 p
 cup cup .09 .09 .1 w;glass cup .08 .08 .13 s;plate plate .24 .24 .1 w;teaset cup .11 .11 .08 r;pan pan .3 .28 .06 d;pot pot .26 .26 .17 s;kettle pot .2 .2 .24 b;vase vase .17 .17 .34 p;bigvase vase .3 .3 .6 b;china vase .16 .16 .26 w;candle candle .07 .07 .18 p;cutlery box .09 .26 .04 s;bucket pot .26 .26 .26 b
 fold fold .3 .32 .16 c;foldb fold .3 .32 .18 e;towel fold .32 .34 .2 p;blanket fold .42 .4 .24 c;shirt hang .07 .46 .72 c;dress hang .1 .46 1.15 p;gown gown .42 .42 1.5 w;suit hang .09 .46 .95 d;kid hang .06 .32 .5 b;jean hang .07 .4 .95 e;coat hang .11 .48 1.1 c;work hang .09 .46 1.0 y;bagged hang .1 .46 1.1 w;scarf hang .12 .1 .7 b;hat hat .3 .3 .14 c;tie hang .05 .05 .5 r
@@ -124,7 +124,7 @@ tyre tyre .66 .24 .66 d;rim rim .5 .2 .5 s;battery box .26 .18 .2 d;helmet helme
 trophy trophy .16 .16 .32 y;gift gift .22 .22 .2 b;gifts gift .13 .13 .1 b;balloon balloon .3 .3 .5 b;snow globe .14 .14 .16 p;magnet box .07 .02 .07 b;evil eye .14 .04 .14 b;turk lamp .24 .24 .3 b;flag box .3 .02 .2 r;shell bun .12 .12 .06 p
 dumb dumb .3 .14 .13 d;yoga roll .13 .13 .6 b;racket racket .26 .04 .66 b;boxing bun .2 .22 .16 r;tent tent 1.5 1.3 .95 b;pack handbag .34 .26 .6 g;flask bottle .08 .08 .26 g;rod stick .04 .04 1.8 d;ski stick .1 .05 1.7 b;bat stick .07 .07 .8 n
 crutch stick .08 .08 1.2 s;chair4 wheelchair .66 .9 .95 d;walker ladder .56 .4 .9 s;scale box .32 .32 .05 w;mask box .18 .1 .08 b;gown2 hang .09 .46 1.0 p;urn vase .34 .34 .8 k;quilt quilt .7 .1 1.2 p;basket basket .34 .3 .24 n;broom stick .08 .08 1.3 n"""
-    private val all: Map<String, SGood> by lazy { val o = HashMap<String, SGood>(); for (l in TABLE.split('\n', ';')) { val p = l.trim().split(' '); if (p.size >= 6) o[p[0]] = SGood(p[1], p[2].toFloat(), p[3].toFloat(), p[4].toFloat(), HUES.getValue(p[5])) }; o }
+    private val all: Map<String, SGood> by lazy { val o = HashMap<String, SGood>(); for (l in TABLE.split('\n', ';')) { val p = l.trim().split(' '); if (p.size >= 6) o[p[0]] = SGood(p[1], p[2].toFloat(), p[3].toFloat(), p[4].toFloat(), HUES.getValue(p[5]), p[0]) }; o }
     val size get() = all.size
     fun of(n: String): SGood = all[n] ?: all.getValue("cereal")
     fun has(n: String) = n in all
@@ -136,6 +136,14 @@ crutch stick .08 .08 1.2 s;chair4 wheelchair .66 .9 .95 d;walker ladder .56 .4 .
     /** One of them, standing on [h] (or hanging down from it) with its middle at [a],[e]; [n] chooses the colour. */
     fun put(k: SKit, g: SGood, a: Float, e: Float, h: Float, n: Int, s: Float = 1f) {
         val c = g.cols[mix(n, 11) % g.cols.size]; val c2 = g.cols[(mix(n, 11) + 1 + mix(n, 5) % (g.cols.size - 1)) % g.cols.size]; val w = g.w * s * .92f; val d = g.d * s * .92f; val t = g.h * s; val m = k.m; val pale = if ((c shr 8 and 255) > 170) 0x3A3E46 else 0xF6F2E8
+        if (k.fine >= .6f || k.fine >= .3f && (g.id == "cake" || g.id == "bigcake" || g.id == "croiss")) when (g.id) { // what was scanned from the real thing
+            "cake" -> if (StreetScans.fit(k, if (n % 2 == 0) "cake1" else "cake2", w, a, e, h)) return
+            "bigcake" -> if (StreetScans.has("cake1")) { k.rod(a, e, h, w * .5f, h + .02f, w * .5f, 0xF2F0EA, K.PANEL, 14); k.rod(a, e, h + .02f, .03f, h + .13f, .03f, 0xF2F0EA, K.PANEL, 8); k.rod(a, e, h + .13f, w * .5f, h + .15f, w * .5f, 0xF2F0EA, K.PANEL, 14); StreetScans.fit(k, if (n % 2 == 0) "cake2" else "cake1", w * .86f, a, e, h + .15f); return }
+            "croiss" -> if (StreetScans.fit(k, "croissant", w, a, e, h, turn = n and 1)) return
+            "apple", "pome", "lime", "kiwi", "avocado" -> if (StreetScans.has(g.id)) { val u = w * (if (g.id == "pome") .3f else .25f); val c0 = if (g.id == "avocado") 0xFFFFFF else 0xF4F4F4; for (i in 0 until 3) for (j in 0 until 3) StreetScans.fit(k, g.id, u, a + (i - 1f) * u * 1.12f, e + (j - 1f) * u * 1.12f, h, shade(c0, .82f + mix(n + i, j) % 20 / 100f), mix(n + i, j + 7) and 3); for (i in 0 until 2) for (j in 0 until 2) StreetScans.fit(k, g.id, u, a + (i - .5f) * u * 1.15f, e + (j - .5f) * u * 1.15f, h + u * .72f, 0xFFFFFF, i + j); return }
+            "plant" -> if (StreetScans.put(k, "plant2", a, e, h, size = t / .84f, turn = n and 3)) return
+            "kettle" -> if (n % 3 == 0 && StreetScans.fit(k, "kettle", w * 1.2f, a, e, h)) return
+            "crutch" -> {} }
         if (k.fine < .45f && w < .2f) when (g.shape) { // among hundreds nobody counts the sides
             "bottle" -> { k.item(a, e, w * .86f, w * .86f, h, h + t * .7f, c); k.item(a, e, w * .34f, w * .34f, h + t * .7f, h + t, if (n % 2 == 0) 0x2B2E32 else c2); k.face(a - w * .435f, a + w * .435f, e - w * .435f, h + t * .18f, h + t * .46f, pale); return }
             "jar", "can", "yarn", "candle", "cup", "heap", "perf" -> { k.item(a, e, w * .88f, w * .88f, h, h + t * .84f, c); k.item(a, e, w * .8f, w * .8f, h + t * .84f, h + t, if (g.shape == "can") c else if (g.shape == "yarn" || g.shape == "heap") shade(c, 1.1f) else 0xD8DCDF); if (g.shape == "can" || g.shape == "jar") k.face(a - w * .445f, a + w * .445f, e - w * .445f, h + t * .3f, h + t * .66f, pale); return }
