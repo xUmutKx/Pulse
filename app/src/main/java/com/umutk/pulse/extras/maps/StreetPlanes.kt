@@ -33,7 +33,8 @@ internal class StreetPlanes(private val lat0: Double, private val lon0: Double) 
             byId.values.removeAll { now - it.seen > 240_000 }; all = byId.values.filter { hypot(it.x, it.y) < REACH }.sortedBy { hypot(it.x, it.y) }.take(14) }
         val e = 1 - min(1f, dt * .25f); pickedFor -= dt; if (pickedFor <= 0) picked = null
         for (p in all) { val a = p.track * PI.toFloat() / 180; p.x += sin(a) * p.speed * dt; p.y += cos(a) * p.speed * dt; p.h = max(150f, p.h + p.climb * dt); p.ex *= e; p.ey *= e; p.eh *= e; p.turn *= e
-            val dx = p.x + p.ex - ex; val dy = p.y + p.ey - ey; val g = hypot(dx, dy).coerceAtLeast(1f); val h = max(p.h + p.eh, g * .10f); val d = sqrt(g * g + h * h); val k = min(1f, AWAY / d); p.at[0] = ex + dx * k; p.at[1] = ey + dy * k; p.at[2] = h * k; p.at[3] = k
+            val dx = p.x + p.ex - ex; val dy = p.y + p.ey - ey; val g = hypot(dx, dy).coerceAtLeast(1f); // a plane far off stands thirty degrees up at least, never on the roofs in front of the eye: it is seen by looking up
+            val h = max(p.h + p.eh, g * .6f); val d = sqrt(g * g + h * h); val k = min(1f, AWAY / d); p.at[0] = ex + dx * k; p.at[1] = ey + dy * k; p.at[2] = h * k; p.at[3] = k
             // far ones are drawn larger than they would look, so they are more than a dot
             p.grown = k * max(1f, d / 7000f).coerceAtMost(9f) * (if (p.small) 6f else 3.4f) } }
     /** The one within [deg] of a look from the eye along [ux],[uy],[uz]. */
