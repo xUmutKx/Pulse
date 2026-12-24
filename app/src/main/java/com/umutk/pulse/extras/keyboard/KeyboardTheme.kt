@@ -59,10 +59,10 @@ object KeyboardThemes {
     fun dynamicOn(): Boolean = KeyboardPrefs.gbTone == "system" && android.os.Build.VERSION.SDK_INT >= 31
 
     /** The picker's order. */
-    val ids = listOf("amoled", "samsung", "gboard", "material", "win11", "win10", "win7", "xp", "win95", "retro", "midnight", "forest", "rose", "sunset", "contrast", "cvd", "custom")
+    val ids = listOf("amoled", "blackline", "blackbare", "samsung", "gboard", "material", "win11", "win10", "win7", "xp", "win95", "retro", "midnight", "forest", "rose", "sunset", "contrast", "cvd", "custom")
 
     fun name(id: String) = when (id) {
-        "amoled" -> "SwiftKey"; "gboard" -> "Google Keyboard"; "material" -> "Material"; "samsung" -> "Samsung"; "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"
+        "amoled" -> "SwiftKey"; "blackline" -> com.umutk.pulse.tr("Black, white outline", "Siyah, beyaz çizgi"); "blackbare" -> com.umutk.pulse.tr("Black, no keys", "Siyah, tuşsuz"); "gboard" -> "Google Keyboard"; "material" -> "Material"; "samsung" -> "Samsung"; "win11" -> "Windows 11"; "win10" -> "Windows 10"; "win7" -> "Windows 7"
         "xp" -> "Windows XP"; "win95" -> "Windows 95"; "retro" -> "Old phone"; "midnight" -> "Midnight"; "forest" -> "Forest"; "rose" -> "Rosé"; "sunset" -> "Sunset"; "contrast" -> "High contrast"; "cvd" -> "Colour-blind safe"; else -> "Custom"
     }
 
@@ -115,6 +115,9 @@ object KeyboardThemes {
             }
         }
         "amoled" -> KbTheme(id, c(0xFF000000), c(0xFF1F1F1F), c(0xFFFFFFFF), c(0xFF141414), c(0xFFFFFFFF), c(0xFFFFFFFF), c(0xFF000000), c(0xFF000000), c(0xFF2B2B2B), c(0xFF9A9A9A), 10, icons = "outlined")
+        // pure black everywhere: every key only a thin white line, or no key at all, just the letters
+        "blackline" -> KbTheme(id, c(0xFF000000), c(0xFF000000), c(0xFFFFFFFF), c(0xFF000000), c(0xFFFFFFFF), c(0xFFFFFFFF), c(0xFF000000), c(0xFF000000), c(0xFF000000), c(0xFFB4B4B4), 10, border = c(0xFFFFFFFF), icons = "outlined")
+        "blackbare" -> KbTheme(id, c(0xFF000000), c(0xFF000000), c(0xFFFFFFFF), c(0xFF000000), c(0xFFFFFFFF), c(0xFFFFFFFF), c(0xFF000000), c(0xFF000000), c(0xFF1A1A1A), c(0xFF9A9A9A), 10, icons = "outlined")
         "material" -> (if (KeyboardPrefs.gbTone == "system") (if (dark) sysDark else sysLight) else null)?.let { sys ->
             // Material You: the board, keys and action key in the phone's own colours (the "System colours" tone)
             KbTheme(id, sys.surfaceContainer, sys.surfaceContainerHighest, sys.onSurface, sys.secondaryContainer, sys.onSecondaryContainer, sys.primary, sys.onPrimary, sys.surfaceContainerHigh, sys.surfaceContainerHighest, sys.onSurfaceVariant, 12, icons = "rounded")

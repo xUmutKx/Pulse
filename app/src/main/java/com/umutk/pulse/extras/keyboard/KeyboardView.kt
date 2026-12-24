@@ -453,6 +453,11 @@ private fun KeyboardViewBody(th: KbTheme, st: KbState, act: KbActions, modifier:
         }
         // the brightness: a black veil over the keys (the pop-up above stays bright)
         if (!float && KeyboardPrefs.bright < 100) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = (100 - KeyboardPrefs.bright) / 100f)))
+        if (KeyboardPrefs.shade != 0) androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val k = KeyboardPrefs.shadeSize / 100f; val w = size.width; val h = size.height
+            val (x, y, sw, sh) = when (KeyboardPrefs.shade) { 2 -> listOf(0f, 0f, w, h * k); 3 -> listOf(0f, h * (1f - k), w, h * k); 4 -> listOf(0f, 0f, w * k, h); 5 -> listOf(w * (1f - k), 0f, w * k, h); else -> listOf(0f, 0f, w, h) }
+            drawRect(Color.Black.copy(alpha = KeyboardPrefs.shadeDark / 100f), androidx.compose.ui.geometry.Offset(x, y), androidx.compose.ui.geometry.Size(sw, sh))
+        }
         Trail(th, st)
         PressFx(th, st)
         Preview(th, st)
@@ -1234,7 +1239,7 @@ private fun BarIcon(th: KbTheme, icon: ImageVector, on: Boolean = false, onClick
 internal fun toolIcon(th: KbTheme, id: String): ImageVector = when (id) {
     "clip", "paste" -> kbIcon(th, "ContentPaste"); "auth" -> Icons.Rounded.Lock; "vault" -> Icons.Rounded.Key; "dict" -> Icons.Rounded.MenuBook; "gif" -> Icons.Rounded.Gif; "stickers" -> Icons.Rounded.StickyNote2; "notes" -> Icons.Rounded.Edit; "bookmarks" -> Icons.Rounded.BookmarkBorder; "grammar" -> Icons.Rounded.Spellcheck; "scan" -> Icons.Rounded.DocumentScanner; "calc" -> Icons.Rounded.Calculate; "convert" -> Icons.Rounded.SwapHoriz; "media" -> Icons.Rounded.PlayArrow; "mediaNext" -> Icons.Rounded.SkipNext; "gamepad" -> Icons.Rounded.SportsEsports; "emoji" -> kbIcon(th, "EmojiEmotions"); "selectAll" -> kbIcon(th, "SelectAll"); "copy" -> kbIcon(th, "ContentCopy")
     "cut" -> kbIcon(th, "ContentCut"); "undo" -> kbIcon(th, "Undo"); "redo" -> kbIcon(th, "Redo"); "menu" -> kbIcon(th, "MoreHoriz"); "resize" -> kbIcon(th, "AspectRatio")
-    "incognito" -> kbIcon(th, "VisibilityOff"); "arrows" -> kbIcon(th, "OpenWith"); "proRow" -> kbIcon(th, "Dashboard"); "keyset" -> kbIcon(th, "Keyboard"); "numbers" -> kbIcon(th, "Pin")
+    "shade" -> kbIcon(th, "Moon"); "incognito" -> kbIcon(th, "VisibilityOff"); "arrows" -> kbIcon(th, "OpenWith"); "proRow" -> kbIcon(th, "Dashboard"); "keyset" -> kbIcon(th, "Keyboard"); "numbers" -> kbIcon(th, "Pin")
     "layout" -> kbIcon(th, "Dashboard")
     "theme" -> kbIcon(th, "Palette"); "settings" -> kbIcon(th, "Settings"); "lang", "languages" -> kbIcon(th, "Language"); "onehand" -> kbIcon(th, "TouchApp"); "float" -> kbIcon(th, "OpenWith"); "keyPreview" -> kbIcon(th, "Search"); "toys" -> kbIcon(th, "Dashboard"); "findFile" -> kbIcon(th, "Search"); "cursorLeft" -> kbIcon(th, "ArrowBack"); "cursorRight" -> kbIcon(th, "ArrowForward")
     "autocorrect" -> kbIcon(th, "Spellcheck"); "glide" -> kbIcon(th, "Gesture"); "aifix", "aiWrite" -> androidx.compose.material.icons.Icons.Rounded.AutoAwesome; "tidy" -> kbIcon(th, "Spellcheck")
@@ -1311,7 +1316,7 @@ private fun androidx.compose.foundation.layout.BoxScope.HoldHint(th: KbTheme, ki
     if (h != "none") Icon(toolIcon(th, h), null, tint = if (listening) th.accent else th.text.copy(alpha = .7f), modifier = Modifier.align(Alignment.TopCenter).padding(top = 3.dp).size(15.dp))
 }
 
-private fun toolOn(id: String, st: KbState) = when (id) { "incognito" -> st.incognito; "autocorrect" -> KeyboardPrefs.autocorrect; "onehand" -> KeyboardPrefs.oneHand != "off"; "float" -> KeyboardPrefs.floatNow; "keyPreview" -> KeyboardPrefs.keyPopups; "glide" -> KeyboardPrefs.glide; "aiWrite" -> st.panel == "aiWrite"; "arrows" -> KeyboardPrefs.arrows; "keyset" -> st.panel == "keyset"; "proRow" -> (if (KeyboardPrefs.theme == "samsung") KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(st.land)); "numbers" -> KeyboardPrefs.numberRowAt(st.land); "layout" -> st.panel == "layout" || st.forceLayout != null; else -> false }
+private fun toolOn(id: String, st: KbState) = when (id) { "shade" -> KeyboardPrefs.shade != 0; "incognito" -> st.incognito; "autocorrect" -> KeyboardPrefs.autocorrect; "onehand" -> KeyboardPrefs.oneHand != "off"; "float" -> KeyboardPrefs.floatNow; "keyPreview" -> KeyboardPrefs.keyPopups; "glide" -> KeyboardPrefs.glide; "aiWrite" -> st.panel == "aiWrite"; "arrows" -> KeyboardPrefs.arrows; "keyset" -> st.panel == "keyset"; "proRow" -> (if (KeyboardPrefs.theme == "samsung") KeyboardPrefs.samProRow else KeyboardPrefs.proRowAt(st.land)); "numbers" -> KeyboardPrefs.numberRowAt(st.land); "layout" -> st.panel == "layout" || st.forceLayout != null; else -> false }
 
 /** The keyboard is drawn for a screen turned sideways (its own height and rows, see KeyboardPrefs.heightAt). */
 @Composable

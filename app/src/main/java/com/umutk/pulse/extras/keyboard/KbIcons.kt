@@ -151,9 +151,17 @@ import androidx.compose.material.icons.sharp.VisibilityOff as SVisibilityOff
 import androidx.compose.material.icons.sharp.KeyboardCapslock as SKeyboardCapslock
 
 /** The keyboard's icons in the icon family of its theme: filled (Windows 7, XP), sharp (Windows 10, 95), rounded (Material) or outlined (AMOLED, Windows 11, custom). */
+/** Fluent's moon (MIT, Microsoft): the dark veil's button, one drawing in every family. */
+private val Moon: ImageVector by lazy {
+    ImageVector.Builder("Moon", androidx.compose.ui.unit.Dp(24f), androidx.compose.ui.unit.Dp(24f), 24f, 24f).addPath(
+        androidx.compose.ui.graphics.vector.addPathNodes("M20.03 17a10 10 0 0 1-16.9.68.75.75 0 0 1 .36-1.13c3.77-1.35 5.79-2.91 6.96-5.15 1.23-2.35 1.55-4.93.69-8.46A.75.75 0 0 1 11.9 2 10 10 0 0 1 20.03 17m-8.25-4.9c-1.25 2.39-3.31 4.1-6.82 5.5a8.5 8.5 0 0 0 13.77-1.35 8.5 8.5 0 0 0-5.9-12.63c.64 3.39.22 6.05-1.05 8.48"),
+        fill = androidx.compose.ui.graphics.SolidColor(androidx.compose.ui.graphics.Color.Black)).build()
+}
+
 fun kbIcon(th: KbTheme, name: String, filled: Boolean = false): ImageVector = when (name) {
     // the pin and the bolt exist in one drawing for every family (the outlined, sharp and filled ones had none, and fell back to an arrow)
     "PushPin" -> ThumbTack
+    "Moon" -> Moon
     "Bolt" -> Icons.Rounded.RBolt
     else -> kbIconFamily(th, name, filled)
 }

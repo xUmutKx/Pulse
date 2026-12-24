@@ -379,8 +379,16 @@ private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
     Triple("doc", tr("Office", "Office"), listOf(
         tr("Tabs and menus in Turkish too.", "Sekmeler ve menüler Türkçe de var."),
     )),
+    Triple("dialpad", tr("Phone", "Telefon"), listOf(
+        tr("Pulse Contacts can be the phone app, with a call screen in every look.", "Pulse Kişiler telefon uygulaması olabiliyor; her görünümde arama ekranı var."),
+        tr("Swipe to answer, full photo and more wait in the settings, off.", "Kaydırarak yanıtlama, tam boy fotoğraf ve dahası ayarlarda, kapalı."),
+    )),
     Triple("person", tr("Contacts", "Kişiler"), listOf(
-        tr("The right person opens from the phone app.", "Telefon uygulamasından doğru kişi açılıyor."),
+        tr("Photos are shown whole and sharp.", "Fotoğraflar tam boy ve net."),
+    )),
+    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
+        tr("Two pure black themes: white outline or no keys.", "İki saf siyah tema: beyaz çizgili veya tuşsuz."),
+        tr("Darken all of the keyboard or one side.", "Klavyenin tamamını veya bir yanını karart."),
     )),
     Triple("quick", tr("Toolkit", "Araç kutusu"), listOf(
         tr("The Root manager is gone; hidden apps come back.", "Root yöneticisi kaldırıldı; gizlenen uygulamalar geri geliyor."),

@@ -3656,6 +3656,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                 startActivity(Intent().setClassName(this, "com.umutk.pulse.ExtraToolActivity").putExtra("route", "keyboard").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             "theme" -> { val l = KeyboardThemes.ids; KeyboardPrefs.theme = l[(l.indexOf(KeyboardPrefs.theme) + 1).mod(l.size)]; KeyboardPrefs.save(this) }
+            // the dark veil on and off, on the part of the keyboard chosen in the settings
+            "shade" -> { if (KeyboardPrefs.shade != 0) { KeyboardPrefs.shadeLast = KeyboardPrefs.shade; KeyboardPrefs.shade = 0 } else KeyboardPrefs.shade = KeyboardPrefs.shadeLast.coerceIn(1, 5); runCatching { KeyboardPrefs.save(this) } }
             "incognito" -> st.incognito = !st.incognito
             // the keyboard floats (or docks again) for as long as it is open; the saved choice in the settings stays as it was
             "toys" -> st.panel = if (st.panel == "toys") "keys" else "toys"

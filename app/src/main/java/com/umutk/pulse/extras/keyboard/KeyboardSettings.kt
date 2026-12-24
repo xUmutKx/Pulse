@@ -1015,6 +1015,12 @@ private fun KeyboardSettingsBody(back: () -> Unit) {
             KbSlide("Brightness", "Parlaklık", "${KeyboardPrefs.bright}%") { PSlider((KeyboardPrefs.bright - 5) / 95f, { KeyboardPrefs.bright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() }) }
             KbSlide("Brightness of the space row and extra keys", "Boşluk satırı ve ek tuşların parlaklığı", "${KeyboardPrefs.bottomBright}%") { PSlider((KeyboardPrefs.bottomBright - 5) / 95f, { KeyboardPrefs.bottomBright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() }) }
             KbSlide("Brightness of the top bar", "Üst çubuğun parlaklığı", "${KeyboardPrefs.topBright}%") { PSlider((KeyboardPrefs.topBright - 5) / 95f, { KeyboardPrefs.topBright = 5 + (it * 95).roundToInt() }, 0f..1f, onDone = { save() }) }
+            Text(tr("Darken", "Karartma"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(0 to tr("Off", "Kapalı"), 1 to tr("Whole keyboard", "Tüm klavye"), 2 to tr("Top", "Üst"), 3 to tr("Bottom", "Alt"), 4 to tr("Left", "Sol"), 5 to tr("Right", "Sağ")).forEach { (v, n) -> PChip(KeyboardPrefs.shade == v, n) { KeyboardPrefs.shade = v; save() } }
+            }
+            if (KeyboardPrefs.shade != 0) KbSlide("Darkness", "Koyuluk", "${KeyboardPrefs.shadeDark}%") { PSlider((KeyboardPrefs.shadeDark - 5) / 90f, { KeyboardPrefs.shadeDark = 5 + (it * 90).roundToInt() }, 0f..1f, onDone = { save() }) }
+            if (KeyboardPrefs.shade > 1) KbSlide("Size of the dark part", "Karanlık bölümün boyu", "${KeyboardPrefs.shadeSize}%") { PSlider((KeyboardPrefs.shadeSize - 10) / 90f, { KeyboardPrefs.shadeSize = 10 + (it * 90).roundToInt() }, 0f..1f, onDone = { save() }) }
             Text(tr("Moving colour light", "Hareketli renk ışığı"), color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(0 to tr("Off", "Kapalı"), 1 to tr("Around the keyboard", "Klavyenin çevresi"), 2 to tr("Around every key", "Her tuşun çevresi"), 3 to tr("Chasing light", "Dönen ışık")).forEach { (v, n) -> PChip(KeyboardPrefs.rgb == v, n) { KeyboardPrefs.rgb = v; save() } }
