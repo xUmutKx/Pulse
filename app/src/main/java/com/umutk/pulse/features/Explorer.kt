@@ -3479,6 +3479,7 @@ private fun FileViewer(f: File, onOpen: (File) -> Unit, onDismiss: () -> Unit) {
     var note by remember(f) { mutableStateOf("") }
     WinAlert(
         onDismissRequest = onDismiss,
+        containerColor = if (T.dark) Color.Black else null,
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(f.name, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)

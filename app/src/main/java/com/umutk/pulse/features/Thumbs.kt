@@ -49,7 +49,7 @@ object Thumbs {
     }
 
     private fun key(f: File): String {
-        val raw = "v3|${f.path}|${f.lastModified()}|${f.length()}"
+        val raw = "v3|${f.path}|${f.lastModified()}|${f.length()}" + if (f.extension.equals("pdf", true) && com.umutk.pulse.T.dark) "|night" else ""
         return MessageDigest.getInstance("MD5").digest(raw.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
@@ -119,6 +119,14 @@ private fun codePreview(f: File): Bitmap? {
     return b
 }
 
+/** The page turned dark: black paper, light writing. */
+private fun inverted(src: Bitmap): Bitmap {
+    val out = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+    val p = android.graphics.Paint().apply { colorFilter = android.graphics.ColorMatrixColorFilter(floatArrayOf(-1f, 0f, 0f, 0f, 255f, 0f, -1f, 0f, 0f, 255f, 0f, 0f, -1f, 0f, 255f, 0f, 0f, 0f, 1f, 0f)) }
+    android.graphics.Canvas(out).drawBitmap(src, 0f, 0f, p)
+    return out
+}
+
 /** A preview for the kinds that are not plain pictures; null for a picture (the caller decodes it) or when nothing could be made. */
 private fun previewOf(ctx: Context, f: File): Bitmap? {
     val e = f.extension.lowercase()
@@ -129,7 +137,7 @@ private fun previewOf(ctx: Context, f: File): Bitmap? {
                 android.graphics.pdf.PdfRenderer(fd).use { r ->
                     r.openPage(0).use { pg ->
                         val w = 320; val h = (w * pg.height / pg.width.toFloat()).toInt().coerceIn(120, 960)
-                        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(android.graphics.Color.WHITE); pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }
+                        Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also { b -> b.eraseColor(android.graphics.Color.WHITE); pg.render(b, null, null, android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY) }.let { if (com.umutk.pulse.T.dark) inverted(it) else it }
                     }
                 }
             }

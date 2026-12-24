@@ -459,13 +459,16 @@ class OfficeViewActivity : ComponentActivity() {
 private fun OfExtTile(ext: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val c = Color(when (ext) { "docx" -> 0xFF2B579A; "xlsx" -> 0xFF217346; "pptx" -> 0xFFC43E1C; "pdf" -> 0xFFB30B00; else -> 0xFF8A6A3F })
     val shape = RoundedCornerShape(6.dp)
-    Column(modifier.aspectRatio(.74f).shadow(3.dp, shape).clip(shape).background(if (ext == "txt") Color(0xFFFFF8E1) else Color.White).clickable { onClick() }) {
+    // on a dark look the sample page is black with light writing
+    val night = com.umutk.pulse.T.dark
+    Column(modifier.aspectRatio(.74f).shadow(3.dp, shape).clip(shape).background(if (night) Color.Black else if (ext == "txt") Color(0xFFFFF8E1) else Color.White)
+        .then(if (night) Modifier.border(1.dp, Color(0xFF2A2C31), shape) else Modifier).clickable { onClick() }) {
         Box(Modifier.fillMaxWidth().height(20.dp).background(c), contentAlignment = Alignment.Center) {
             Text(ext.uppercase(), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
         Canvas(Modifier.fillMaxWidth().weight(1f)) {
             val w = size.width; val h = size.height; val px = w * .1f
-            val gray = Color(0xFFB8BCC2); val dark = Color(0xFF3B3F45)
+            val gray = if (night) Color(0xFF5A5E66) else Color(0xFFB8BCC2); val dark = if (night) Color(0xFFE6E8EB) else Color(0xFF3B3F45)
             fun bar(x: Float, y: Float, x2: Float, col: Color = gray, th: Float = h * .032f) = drawRoundRect(col, Offset(x, y), Size(x2 - x, th), CornerRadius(th / 2))
             when (ext) {
                 "docx" -> {
@@ -478,11 +481,11 @@ private fun OfExtTile(ext: String, modifier: Modifier = Modifier, onClick: () ->
                 "xlsx" -> {
                     val x0 = w * .06f; val y0 = h * .06f; val rn = w * .1f; val cols = 3; val rows = 8
                     val cw = (w - x0 * 2 - rn) / cols; val rh = (h - y0 * 2) / rows
-                    drawRect(Color(0xFFE2F0E8), Offset(x0, y0), Size(w - x0 * 2, rh))
-                    drawRect(Color(0xFFF1F2F4), Offset(x0, y0), Size(rn, rh * rows))
-                    for (r in 0..rows) drawLine(Color(0xFFD0D4D9), Offset(x0, y0 + r * rh), Offset(w - x0, y0 + r * rh), w * .01f)
-                    for (cc in 0..cols) drawLine(Color(0xFFD0D4D9), Offset(x0 + rn + (cc - 0f) * cw, y0), Offset(x0 + rn + cc * cw, y0 + rh * rows), w * .01f)
-                    drawLine(Color(0xFFD0D4D9), Offset(x0, y0), Offset(x0, y0 + rh * rows), w * .01f)
+                    drawRect(Color(if (night) 0xFF10261A else 0xFFE2F0E8), Offset(x0, y0), Size(w - x0 * 2, rh))
+                    drawRect(Color(if (night) 0xFF111214 else 0xFFF1F2F4), Offset(x0, y0), Size(rn, rh * rows))
+                    for (r in 0..rows) drawLine(Color(if (night) 0xFF2A2C31 else 0xFFD0D4D9), Offset(x0, y0 + r * rh), Offset(w - x0, y0 + r * rh), w * .01f)
+                    for (cc in 0..cols) drawLine(Color(if (night) 0xFF2A2C31 else 0xFFD0D4D9), Offset(x0 + rn + (cc - 0f) * cw, y0), Offset(x0 + rn + cc * cw, y0 + rh * rows), w * .01f)
+                    drawLine(Color(if (night) 0xFF2A2C31 else 0xFFD0D4D9), Offset(x0, y0), Offset(x0, y0 + rh * rows), w * .01f)
                     for (cc in 0 until cols) bar(x0 + rn + cc * cw + cw * .3f, y0 + rh * .38f, x0 + rn + cc * cw + cw * .7f, c, rh * .24f)
                     for (r in 1 until rows) {
                         bar(x0 + rn * .3f, y0 + r * rh + rh * .4f, x0 + rn * .7f, gray.copy(alpha = .7f), rh * .2f)
@@ -492,21 +495,21 @@ private fun OfExtTile(ext: String, modifier: Modifier = Modifier, onClick: () ->
                 }
                 "pptx" -> {
                     val sw = w - px * 2; val sh = sw * 9f / 16f; val sy = h * .1f
-                    drawRect(Color(0xFFD9DCE0), Offset(px, sy), Size(sw, sh), style = Stroke(w * .012f))
+                    drawRect(Color(if (night) 0xFF2A2C31 else 0xFFD9DCE0), Offset(px, sy), Size(sw, sh), style = Stroke(w * .012f))
                     drawRect(c.copy(alpha = .1f), Offset(px, sy), Size(sw, sh))
                     drawRect(c, Offset(px, sy), Size(sw * .06f, sh))
                     bar(px + sw * .14f, sy + sh * .16f, px + sw * .7f, dark, sh * .13f)
                     for (i in 0..2) { drawCircle(c, sw * .015f, Offset(px + sw * .16f, sy + sh * (.46f + i * .17f))); bar(px + sw * .2f, sy + sh * (.43f + i * .17f), px + sw * (.62f - i * .08f), gray, sh * .07f) }
                     drawCircle(c, sw * .1f, Offset(px + sw * .82f, sy + sh * .68f))
                     val ty = sy + sh + h * .07f
-                    for (i in 0..1) { drawRect(Color(0xFFD9DCE0), Offset(px, ty + i * h * .2f), Size(sw * .42f, sw * .42f * 9f / 16f), style = Stroke(w * .01f)); bar(px + sw * .5f, ty + i * h * .2f + h * .03f, w - px, gray, h * .026f); bar(px + sw * .5f, ty + i * h * .2f + h * .09f, px + sw * .85f, gray, h * .026f) }
+                    for (i in 0..1) { drawRect(Color(if (night) 0xFF2A2C31 else 0xFFD9DCE0), Offset(px, ty + i * h * .2f), Size(sw * .42f, sw * .42f * 9f / 16f), style = Stroke(w * .01f)); bar(px + sw * .5f, ty + i * h * .2f + h * .03f, w - px, gray, h * .026f); bar(px + sw * .5f, ty + i * h * .2f + h * .09f, px + sw * .85f, gray, h * .026f) }
                 }
                 "pdf" -> {
                     drawRect(c, Offset(0f, 0f), Size(w, h * .03f))
                     bar(px, h * .1f, w * .6f, c, h * .06f)
                     bar(px, h * .2f, w * .4f, gray, h * .028f)
                     for (i in 0..3) bar(px, h * (.3f + i * .055f), w - px)
-                    drawRect(Color(0xFFF3D4D1), Offset(px, h * .54f), Size(w * .36f, h * .18f)); drawRect(c.copy(alpha = .7f), Offset(px, h * .66f), Size(w * .36f, h * .06f))
+                    drawRect(Color(if (night) 0xFF2A1210 else 0xFFF3D4D1), Offset(px, h * .54f), Size(w * .36f, h * .18f)); drawRect(c.copy(alpha = .7f), Offset(px, h * .66f), Size(w * .36f, h * .06f))
                     for (i in 0..3) bar(w * .54f, h * (.55f + i * .045f), w - px)
                     for (i in 0..2) bar(px, h * (.78f + i * .055f), if (i == 2) w * .5f else w - px)
                 }
