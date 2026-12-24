@@ -134,9 +134,9 @@ internal object KaliConf {
     fun workspace(i: Int) = str("xfwm4/general/workspace_names").split('|').getOrNull(i)?.trim().orEmpty().ifEmpty { tr("Workspace ${i + 1}", "Çalışma alanı ${i + 1}") }
     /** The clock's format, in the letters of strftime as Xfce writes it. */
     fun clock(now: Long): String {
-        val java = str("xfce4-panel/plugins/clock/digital-time-format").replace("%H", "HH").replace("%M", "mm").replace("%S", "ss").replace("%I", "hh").replace("%p", "a").replace("%R", "HH:mm").replace("%T", "HH:mm:ss")
+        val shape = str("xfce4-panel/plugins/clock/digital-time-format").replace("%H", "HH").replace("%M", "mm").replace("%S", "ss").replace("%I", "hh").replace("%p", "a").replace("%R", "HH:mm").replace("%T", "HH:mm:ss")
             .replace("%a", "EEE").replace("%d", "dd").replace("%b", "MMM").replace("%m", "MM").replace("%Y", "yyyy")
-        return runCatching { java.text.SimpleDateFormat(java, java.util.Locale.getDefault()).format(java.util.Date(now)) }.getOrElse { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
+        return runCatching { java.text.SimpleDateFormat(shape, java.util.Locale.getDefault()).format(java.util.Date(now)) }.getOrElse { java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date(now)) }
     }
 }
 
