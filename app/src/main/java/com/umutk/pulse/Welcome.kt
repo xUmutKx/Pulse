@@ -359,18 +359,20 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("home", tr("Launcher", "Başlatıcı"), listOf(
-        tr("Kali on KDE Plasma: new panel, tray, launcher with search and recent apps, window animations.", "KDE Plasma'lı Kali: yeni panel, sistem tepsisi, aramalı ve son kullanılanlı menü, pencere animasyonları."),
-        tr("The clock and the Wi-Fi, sound and battery icons of the Kali and Xfce desktops open a calendar and quick settings.", "Kali ve Xfce masaüstlerinde saat ile Wi-Fi, ses ve pil simgeleri takvimi ve hızlı ayarları açıyor."),
-        tr("Desktop assistant: Aria and Kai, voices, sizes, personalities, jokes, stories and three games; English, Turkish and Hindi.", "Masaüstü asistanı: Aria ve Kai, sesler, boyutlar, kişilikler, fıkralar, hikâyeler ve üç oyun; İngilizce, Türkçe ve Hintçe."),
-        tr("A space shuttle commands five satellites, each with its own panel; launch your own by rocket.", "Uzay mekiği, her birinin kendi paneli olan beş uyduyu yönetiyor; kendi uydunu roketle fırlat."),
+    Triple("cloud", tr("Weather", "Hava durumu"), listOf(
+        tr("MGM station values arrive now.", "MGM istasyon değerleri artık geliyor."),
+        tr("Now and each day's high and low are agreed across all services.", "Anlık sıcaklık ve günlük en yüksek / en düşük tüm servislerden birlikte alınıyor."),
+        tr("Your place is written by its name with a small pin.", "Bulunduğun yer küçük bir konum işaretiyle adıyla yazıyor."),
     )),
-    Triple("map", tr("Maps", "Haritalar"), listOf(
-        tr("The route sheet shows only the route: all ways in one row, bus lines, times and duration.", "Rota sayfası yalnızca rotayı gösteriyor: tüm yollar tek sırada, otobüs hatları, saatler ve süre."),
-        tr("Tapping a neighbourhood, district or city name plans the route there.", "Mahalle, ilçe ya da şehir adına dokununca oraya rota çıkıyor."),
+    Triple("widgets", tr("Widgets", "Widget'lar"), listOf(
+        tr("Now an extra app of its own.", "Artık ayrı bir ek uygulama."),
     )),
-    Triple("keyboard", tr("Keyboard", "Klavye"), listOf(
-        tr("Quick paste: a text copied after a photo takes its place.", "Hızlı yapıştır: fotoğraftan sonra kopyalanan metin onun yerini alıyor."),
+    Triple("quick", tr("Toolkit", "Araç kutusu"), listOf(
+        tr("Now an extra app, with Pulse's quick-panel tiles.", "Artık ek uygulama; Pulse'ın hızlı panel kutucuklarıyla."),
+    )),
+    Triple("apps", tr("Extra apps", "Ek uygulamalar"), listOf(
+        tr("The home-screen icon can be changed at any time.", "Ana ekran ikonu her zaman değiştirilebiliyor."),
+        tr("No more two icons for one app.", "Tek uygulamada iki ikon kalmıyor."),
     )),
 )
 
