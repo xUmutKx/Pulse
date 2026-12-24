@@ -123,7 +123,8 @@ abstract class WeatherPartsWidget(private val parts: Set<WeatherPart>, private v
         val dens = ctx.resources.displayMetrics.density
         val sz = WidgetSize.dp(ctx, id) ?: (250 to heightDp)
         val w = (sz.first * dens).toInt().coerceIn(200, 1400); val h = (sz.second * dens).toInt().coerceIn(100, 1400)
-        return RemoteViews(ctx.packageName, R.layout.widget_usage).apply {
+        val clock = WeatherPart.NOW in parts
+        return RemoteViews(ctx.packageName, if (clock) R.layout.widget_weather_parts else R.layout.widget_usage).apply {
             setImageViewBitmap(R.id.tile, WeatherParts.draw(ctx, f, w, h, parts))
             setViewVisibility(R.id.tile, View.VISIBLE)
             setContentDescription(R.id.tile, tr("Weather", "Hava durumu") + " " + (f?.let { com.umutk.pulse.extras.weather.WeatherFmt.temp(it.temp, WeatherFmt.imperial(ctx)) } ?: ""))
@@ -131,6 +132,9 @@ abstract class WeatherPartsWidget(private val parts: Set<WeatherPart>, private v
             setInt(R.id.root, "setBackgroundResource", 0)
             val open = Intent().setComponent(ComponentName(ctx, "com.umutk.pulse.ExtraToolActivity")).putExtra("route", "weather").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             setOnClickPendingIntent(R.id.root, PendingIntent.getActivity(ctx, 9800 + mask * 16 + (id and 0xF), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            // the time opens the clock
+            if (clock) setOnClickPendingIntent(R.id.clock_hit, PendingIntent.getActivity(ctx, 9900 + mask * 16 + (id and 0xF),
+                Intent(android.provider.AlarmClock.ACTION_SHOW_ALARMS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
         }
     }
 
