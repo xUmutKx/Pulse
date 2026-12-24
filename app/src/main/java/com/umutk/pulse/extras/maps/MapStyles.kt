@@ -234,7 +234,8 @@ object MapSources {
             Expression.stop(55, pickOf(8, 9)))
         val sfx = if (dark) "_n" else ""
         val pattern = Expression.concat(Expression.literal("pv"), Expression.toString(wallIx), Expression.literal("_"), Expression.toString(front), Expression.literal(sfx))
-        if (facades) for (w in WALLS.indices) for (f in 0 until FRONTS) { val n = "pv${w}_$f$sfx"; if (style.getImage(n) == null) style.addImage(n, wallPicture(w, f, dark)) }
+        // the windows glow only with the city's lights on: a black ground alone keeps the dark walls with dark panes (they all stayed yellow)
+        if (facades) for (w in WALLS.indices) for (f in 0 until FRONTS) { val n = "pv${w}_$f$sfx"; if (style.getImage(n) == null) style.addImage(n, wallPicture(w, f, dark, night)) }
         // with the textures off: the same fifteen colours, plain
         val colour = wallColours(wallIx, dark)
         val layer = FillExtrusionLayer("pulse-3d", src).withSourceLayer("building").withProperties(
@@ -307,14 +308,14 @@ object MapSources {
         (android.graphics.Color.green(c) * k).toInt().coerceIn(0, 255), (android.graphics.Color.blue(c) * k).toInt().coerceIn(0, 255))
 
     /** One wall picture (64 px, repeated over the building): wall [w] with front [f]; lit windows at night. */
-    private fun wallPicture(w: Int, f: Int, dark: Boolean): android.graphics.Bitmap {
+    private fun wallPicture(w: Int, f: Int, dark: Boolean, lit: Boolean = dark): android.graphics.Bitmap {
         val n = 64; val b = android.graphics.Bitmap.createBitmap(n, n, android.graphics.Bitmap.Config.ARGB_8888); val c = android.graphics.Canvas(b)
         val p = android.graphics.Paint(); val rnd = java.util.Random((w * 31 + f).toLong())
         val wall = wallColour(w, dark)
         val lamps = intArrayOf(0xFFFFD27A.toInt(), 0xFFFFF1C9.toInt(), 0xFFFFB7C8.toInt(), 0xFFB8F0C8.toInt(), 0xFFFFA45C.toInt(), 0xFF9EC8FF.toInt(), 0xFFF6F08A.toInt(), 0xFFFFC9A0.toInt())
         val lamp = lamps[(w + f * 3) % lamps.size]
         val glass = if (dark) 0xFF141A24.toInt() else 0xFF4F6B85.toInt()
-        fun win() = if (!dark) glass else rnd.nextFloat().let { if (it < .32f) lamp else if (it < .4f) 0xFFBFD8FF.toInt() else 0xFF141A24.toInt() }
+        fun win() = if (!dark || !lit) glass else rnd.nextFloat().let { if (it < .32f) lamp else if (it < .4f) 0xFFBFD8FF.toInt() else 0xFF141A24.toInt() }
         val trim = if (dark) shade(wall, 1.5f) else shade(wall, 1.12f).let { if (w == 10) 0xFFFFFFFF.toInt() else it }
         val line = shade(wall, if (dark) 0.7f else 0.82f)
         fun r(x: Float, y: Float, x2: Float, y2: Float, col: Int) { p.color = col; c.drawRect(x, y, x2, y2, p) }
@@ -326,7 +327,7 @@ object MapSources {
                 r(x - 4f, y.toFloat(), x.toFloat(), y + 16f, sh); r(x + 14f, y.toFloat(), x + 18f, y + 16f, sh)
             }
             1 -> {   // a shop: a big lit window and an awning below, two windows above
-                r(4f, 38f, 60f, 62f, if (dark) lamp else 0xFF8FB3CF.toInt())
+                r(4f, 38f, 60f, 62f, if (dark && lit) lamp else if (dark) glass else 0xFF8FB3CF.toInt())
                 for (x in 4 until 60 step 8) r(x.toFloat(), 34f, x + 4f, 38f, if (dark) 0xFF7A2A2A.toInt() else 0xFFD8473B.toInt())
                 for (x in 4 until 60 step 8) r(x + 4f, 34f, x + 8f, 38f, if (dark) 0xFFBBBBBB.toInt() else 0xFFFFFFFF.toInt())
                 for (x in listOf(10, 38)) r(x.toFloat(), 8f, x + 16f, 24f, win())
@@ -368,14 +369,14 @@ object MapSources {
                 }
             }
             8 -> for (y in 0 until n step 12) {   // an office: ribbon windows between floor slabs
-                r(0f, y + 3f, n.toFloat(), y + 10f, if (dark) (if (rnd.nextFloat() < .45f) lamp else 0xFF141A24.toInt()) else 0xFF6F8FAD.toInt())
+                r(0f, y + 3f, n.toFloat(), y + 10f, if (dark) (if (lit && rnd.nextFloat() < .45f) lamp else 0xFF141A24.toInt()) else 0xFF6F8FAD.toInt())
                 for (x in 0 until n step 16) r(x.toFloat(), y + 3f, x + 1f, y + 10f, line)
             }
             else -> {   // a glass tower tinted by its colour, mullions, a sky glint
                 r(0f, 0f, n.toFloat(), n.toFloat(), if (dark) shade(glass, 1f) else shade(wall, .7f))
                 for (x in 0..n step 16) r(x.toFloat(), 0f, x + 1f, n.toFloat(), line)
                 for (y in 0..n step 8) r(0f, y.toFloat(), n.toFloat(), y + 1f, line)
-                if (dark) { for (y in 0 until n step 8) for (x in 0 until n step 16) if (rnd.nextFloat() < .2f) r(x + 2f, y + 2f, x + 14f, y + 6f, lamp) }
+                if (dark && lit) { for (y in 0 until n step 8) for (x in 0 until n step 16) if (rnd.nextFloat() < .2f) r(x + 2f, y + 2f, x + 14f, y + 6f, lamp) }
                 else r(4f, 4f, 20f, 60f, 0x33FFFFFF)
             }
         }

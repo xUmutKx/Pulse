@@ -58,6 +58,7 @@ object MapProps {
     }.getOrNull()
 
     /** The layers, added once after a style loads (under the 3D buildings' level, above the roads). */
+    /** [night]: the lamps' pools of light show; they are off with the city's lights off (a black ground alone does not light them). */
     fun install(s: Style, night: Boolean) {
         if (s.getSource(SRC) == null) s.addSource(GeoJsonSource(SRC, EMPTY))
         if (s.getSource(LIGHT_SRC) == null) s.addSource(GeoJsonSource(LIGHT_SRC, EMPTY))
@@ -72,6 +73,7 @@ object MapProps {
             val under = s.layers.firstOrNull { it is FillExtrusionLayer }?.id
             if (under != null) s.addLayerBelow(l, under) else s.addLayer(l)
         }
+        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (night) 0.68f else 0f))
         if (s.getLayer("pulse-props") == null) {
             val layer = FillExtrusionLayer("pulse-props", SRC).withProperties(
                 PropertyFactory.fillExtrusionColor(Expression.toColor(Expression.get("c"))),
@@ -89,8 +91,8 @@ object MapProps {
     }
 
     /** The lamps, trees and terraces of a city Pulse draws itself, in [area]; none of them stands in or on a building. */
-    internal suspend fun update(s: Style, area: LatLngBounds, night: Boolean, city: CityTiles.City) {
-        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (night) 0.68f else 0f))
+    internal suspend fun update(s: Style, area: LatLngBounds, night: Boolean, city: CityTiles.City, lit: Boolean = night) {
+        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (lit) 0.68f else 0f))
         val (props, lights) = withContext(Dispatchers.Default) {
             fun near(r: DoubleArray): Boolean { var w = 999.0; var e = -999.0; var so = 999.0; var n = -999.0
                 for (i in 0 until r.size / 2) { val x = r[i * 2]; val y = r[i * 2 + 1]; if (x < w) w = x; if (x > e) e = x; if (y < so) so = y; if (y > n) n = y }
@@ -99,17 +101,17 @@ object MapProps {
                 if (f.kind != kind || !keep(c)) null else f.parts.filter { near(it[0]) }.takeIf { it.isNotEmpty() }?.let { Lay(c, f.text("brunnel"), it) } }
             val eats = setOf("cafe", "restaurant", "fast_food", "bar", "pub", "beer", "ice_cream", "bakery")
             build(lay("transportation", 2) { it in roadsUsed }, if (!greens) emptyList() else lay("park", 3) { true } + lay("landcover", 3) { it == "wood" || it == "forest" }, area, night, lay("water", 3) { true },
-                city.layer("poi").filter { it.kind == 1 && it.text("class") in eats }.map { it.parts[0][0] }) { x, y, pad -> city.built(x, y, pad) }
+                city.layer("poi").filter { it.kind == 1 && it.text("class") in eats }.map { it.parts[0][0] }, lit) { x, y, pad -> city.built(x, y, pad) }
         }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(props)
         (s.getSource(LIGHT_SRC) as? GeoJsonSource)?.setGeoJson(lights)
     }
 
     /** Rebuild the lamps and trees for what is on screen (call on the main thread, when the camera stops). */
-    suspend fun update(s: Style, area: LatLngBounds, night: Boolean) {
+    suspend fun update(s: Style, area: LatLngBounds, night: Boolean, lit: Boolean = night) {
         // the glow's own opacity is a paint property, not part of the data: without this it stayed at whatever it was when the style first
         // loaded, so switching night on or off later never actually turned the street lights on or off
-        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (night) 0.68f else 0f))
+        (s.getLayer("pulse-lamp-light") as? CircleLayer)?.setProperties(PropertyFactory.circleOpacity(if (lit) 0.68f else 0f))
         val vs = s.sources.firstOrNull { it is VectorSource } as? VectorSource ?: return
         // the features are read on the main thread (MapLibre wants that), turned into text and built on a worker, so the map keeps moving
         val roadsF = runCatching { vs.querySourceFeatures(arrayOf("transportation"), null) }.getOrDefault(emptyList())
@@ -126,14 +128,14 @@ object MapProps {
             val green = if (!greens) emptyList() else parkF.mapNotNull(::lay) + coverF.mapNotNull(::lay).filter { it.cls == "wood" || it.cls == "forest" }
             val water = waterF.mapNotNull(::lay)
             val eat = poiF.mapNotNull { f -> runCatching { (f.geometry() as? org.maplibre.geojson.Point)?.let { doubleArrayOf(it.longitude(), it.latitude()) } }.getOrNull() }
-            build(roads, green, area, night, water, eat)
+            build(roads, green, area, night, water, eat, lit)
         }
         (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(props)
         (s.getSource(LIGHT_SRC) as? GeoJsonSource)?.setGeoJson(lights)
     }
 
     private fun build(roads: List<Lay>, green: List<Lay>, area: LatLngBounds, night: Boolean, water: List<Lay> = emptyList(),
-                      eat: List<DoubleArray> = emptyList(), built: (Double, Double, Double) -> Boolean = { _, _, _ -> false }): Pair<String, String> {
+                      eat: List<DoubleArray> = emptyList(), lit: Boolean = night, built: (Double, Double, Double) -> Boolean = { _, _, _ -> false }): Pair<String, String> {
         val out = StringBuilder(1 shl 18); val lights = StringBuilder(1 shl 14)
         // the water areas on screen with their bounding boxes (a quick test first, the polygon only when inside the box)
         val wet = ArrayList<Wet>()
@@ -153,7 +155,7 @@ object MapProps {
         var lamps = 0; var trees = 0
         val pole = if (night) "#8A8D93" else "#5B6066"   // a pole you can see at night too (only the lamp heads showed, floating)
         val segs = ArrayList<DoubleArray>()   // street pieces (lon, lat, lon, lat, half width) for the terraces to face
-        val head = if (night) "#FFC24D" else "#C9CDD2"   // a more saturated amber: more visible, closer to a real sodium lamp
+        val head = if (lit) "#FFC24D" else if (night) "#6A6D73" else "#C9CDD2"   // a saturated sodium amber, only with the city's lights on
         // the small shop signs that line a Turkish shopping street: a backlit board in a few local colours (bakkal/eczane/banka style)
         val signPalette = listOf(0xC8372D to 0xFFFFFF, 0x2E8B57 to 0xFFFFFF, 0x1F5FA8 to 0xFFE9A8, 0xE0A030 to 0x3A2A10, 0xB03060 to 0xFFF4E0)
 
@@ -183,11 +185,11 @@ object MapProps {
             if (!inside(lon, lat) || inWater(lon, lat) || built(lon, lat, .8) || !fresh(lon, lat)) return
             val (base, glow) = signPalette[((seed % signPalette.size) + signPalette.size) % signPalette.size]
             val board = String.format("#%06X", 0xFFFFFF and base)
-            val lit = if (night) String.format("#%06X", 0xFFFFFF and glow) else board
+            val glowing = if (lit) String.format("#%06X", 0xFFFFFF and glow) else board
             // a pole and, up on it, a lit shop sign of the kind a small Turkish street has every few doors
             box(lon, lat, 0.12, 0.12, rot, 0.0, 2.6, pole)
             box(lon, lat, 1.6, 0.18, rot, 2.5, 3.3, board)
-            box(lon, lat, 1.3, 0.1, rot, 2.65, 3.15, lit)
+            box(lon, lat, 1.3, 0.1, rot, 2.65, 3.15, glowing)
         }
 
         // where people walk: footways and squares down the middle, streets on the pavement beside them

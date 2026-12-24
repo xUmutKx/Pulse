@@ -40,6 +40,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -57,6 +59,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
@@ -202,6 +205,9 @@ private fun MapsHubBody(back: () -> Unit) {
     var query by remember { mutableStateOf("") }
     var searchFocused by remember { mutableStateOf(false) }
     val results = remember { mutableStateListOf<Place>() }
+    // the found places: two rows show under the search box and the rest scroll; the map shows the pins of those two rows only
+    val resultsList = rememberLazyListState()
+    var resultsFrom by remember { mutableIntStateOf(0) }
     var place by remember { mutableStateOf<Place?>(null) }
     var railLine by remember { mutableStateOf<IstRail.RLine?>(null) }
     var startPlace by remember { mutableStateOf<Place?>(null) }   // where the route starts; null: the person's own location
@@ -476,7 +482,7 @@ private fun MapsHubBody(back: () -> Unit) {
             if (terrain && !MapSources.byId(ctx, sourceId).satellite && sourceId != "story" && sourceId != "game") runCatching { MapThemes.relief(s, black || night || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.traffic(ctx, s, traffic, night || black || sourceId == "dark" || sourceId == "mb_dark") }
             scope.launch { MapSources.weather(s, weather) }
-            MapProps.install(s, night || black)
+            MapProps.install(s, night)
             Map3d.load(ctx); MapRoofs.install(s); MapCustom3d.install(s); MapMarks.install(s)
             MapLife.install(s); Boats.install(s)
             MapLayers.install(s, ctx, night || black || sourceId == "dark")
@@ -569,11 +575,11 @@ private fun MapsHubBody(back: () -> Unit) {
                 val area = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la, mid.longitude + lo, mid.latitude - la, mid.longitude - lo)
                 val wide = org.maplibre.android.geometry.LatLngBounds.from(mid.latitude + la * 3, mid.longitude + lo * 3, mid.latitude - la * 3, mid.longitude - lo * 3)
                 runCatching { MapRoofs.update(s, wide, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
-                runCatching { MapCustom3d.update(s, ctx, mid, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
-                runCatching { MapProps.update(s, area, night || black, city) }; kotlin.coroutines.coroutineContext.ensureActive()
+                runCatching { MapCustom3d.update(s, ctx, mid, night || black, city, night) }; kotlin.coroutines.coroutineContext.ensureActive()
+                runCatching { MapProps.update(s, area, night || black, city, night) }; kotlin.coroutines.coroutineContext.ensureActive()
             } else {
                 // no data of its own (no network, never been here): what the map itself has
-                runCatching { MapProps.update(s, bounds, night || black) }
+                runCatching { MapProps.update(s, bounds, night || black, night) }
                 runCatching { MapRoofs.update(s, bounds, night || black) }
                 MapCustom3d.clear(s); MapSources.boxes(s, true)
             }
@@ -683,9 +689,13 @@ private fun MapsHubBody(back: () -> Unit) {
         }
     }
     // a search's places as pins on the map, and the camera takes in the nearest of them
-    LaunchedEffect(style, results.size) {
-        ResultPins.show(style, results.toList(), T.accent.toArgb())
-        if (results.size > 1) ResultPins.fit(map, results.toList(), (70 * dens).toInt())
+    LaunchedEffect(results.size, results.firstOrNull()) { resultsFrom = 0; runCatching { resultsList.scrollToItem(0) } }
+    LaunchedEffect(resultsList) { snapshotFlow { resultsList.firstVisibleItemIndex }.collect { resultsFrom = it } }
+    LaunchedEffect(style, results.size, results.firstOrNull(), resultsFrom) {
+        val shown = results.toList().drop(resultsFrom).take(ResultPins.MAX)
+        ResultPins.show(style, shown, T.accent.toArgb(), resultsFrom)
+        if (shown.size > 1) ResultPins.fit(map, shown, (70 * dens).toInt())
+        else shown.firstOrNull()?.let { p -> if (resultsFrom > 0) map?.animateCamera(CameraUpdateFactory.newLatLng(LatLng(p.lat, p.lon)), 600) }
     }
     // the measured line and its points
     LaunchedEffect(style, measure.size, measuring) {
@@ -1130,8 +1140,9 @@ private fun MapsHubBody(back: () -> Unit) {
                         // this one place off the list
                         if (onRemove != null) Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { onRemove() }, contentAlignment = Alignment.Center) { PIcon("close", ink.copy(alpha = .6f), 16.dp) }
                     }
-                if (results.isNotEmpty()) Column(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 320.dp).verticalScroll(rememberScrollState())) {
-                    results.forEach { p -> PlaceRow(p, "location", T.accent) }
+                // two places at a time (a long list such as "ayakkabı" covered the map and ran off under the keyboard); the rest scroll
+                if (results.isNotEmpty()) LazyColumn(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 120.dp), state = resultsList) {
+                    items(results.size) { i -> PlaceRow(results[i], "location", T.accent) }
                 }
                 // nothing typed and the box is focused: show recent places and starred places to tap straight away
                 else if (searchFocused && query.isBlank()) {

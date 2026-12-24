@@ -17,12 +17,15 @@ object ResultPins {
     const val SRC = "pulse-results"
     const val LAYER = "pulse-results-dot"
     private const val LABEL = "pulse-results-name"
+    /** At most this many found places stand on the map at once: the ones the list shows. */
+    const val MAX = 2
 
-    fun show(s: Style?, list: List<Place>, accent: Int) {
+    /** [from]: the place in the whole result list of the first of [list], so a tap on a pin still opens the right one. */
+    fun show(s: Style?, list: List<Place>, accent: Int, from: Int = 0) {
         val st = s ?: return
         runCatching {
             val fc = JSONObject().put("type", "FeatureCollection").put("features", JSONArray().apply {
-                list.take(60).forEachIndexed { i, p -> put(MapNav.pointJson(p.lat, p.lon, JSONObject().put("i", i).put("t", p.name))) }
+                list.take(MAX).forEachIndexed { i, p -> put(MapNav.pointJson(p.lat, p.lon, JSONObject().put("i", from + i).put("t", p.name))) }
             }).toString()
             (st.getSource(SRC) as? GeoJsonSource)?.setGeoJson(fc) ?: run {
                 st.addSource(GeoJsonSource(SRC, fc))

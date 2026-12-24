@@ -76,7 +76,8 @@ internal class CityBuilding(val pts: Array<DoubleArray>, val holes: List<Array<D
  * - cars are parked along the small streets.
  * No Android in here, so it can be tried on real map data on a computer.
  */
-internal class CityPlan(private val lon0: Double, private val lat0: Double, private val night: Boolean, private val patterns: Boolean) {
+/** [night]: the dark colours (night or a black ground); [glow]: the windows lit, only with the city's lights on (a black ground alone left every window yellow). */
+internal class CityPlan(private val lon0: Double, private val lat0: Double, private val night: Boolean, private val patterns: Boolean, private val glow: Boolean = night) {
     private val kx = cos(Math.toRadians(lat0)) * 111320.0
     private val ky = 110540.0
     val all = ArrayList<CityBuilding>()
@@ -323,7 +324,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         if (!night) return rgb(r * tint, g * tint, b * tint)
         val glass = pane && b > r + 14 && r + g + b < 480 && b >= g
         // lit windows stand out more clearly at night, a dark one stays properly dark beside them
-        if (glass) return if (lit) 0xE8B45C else 0x141B24
+        if (glass) return if (lit && glow) 0xE8B45C else 0x141B24
         return rgb(r * .5 * tint, g * .5 * tint, b * .52 * tint)
     }
     private fun rgb(r: Double, g: Double, b: Double) = (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
@@ -429,7 +430,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
             val c = ((l - .8) / 3.6).toInt(); val o = (l - c * 3.6) / 2
             for (k in 0 until c) { if (n++ > 150) return
                 val a = o + k * 3.6 + .45; val e = a + 2.7; val lit = mix(b.hash, i * 64 + k) % 100 < 55
-                quad(p[0] + ux * a, p[1] + uy * a, p[0] + ux * e, p[1] + uy * e, p[0] + ux * e + nx, p[1] + uy * e + ny, p[0] + ux * a + nx, p[1] + uy * a + ny, .5, 2.9, if (!night) 0x6E9DB8 else if (lit) 0xD9A85A else 0x18202A) }
+                quad(p[0] + ux * a, p[1] + uy * a, p[0] + ux * e, p[1] + uy * e, p[0] + ux * e + nx, p[1] + uy * e + ny, p[0] + ux * a + nx, p[1] + uy * a + ny, .5, 2.9, if (!night) 0x6E9DB8 else if (lit && glow) 0xD9A85A else 0x18202A) }
         }
     }
 

@@ -71,14 +71,14 @@ object MapCustom3d {
     }
     internal fun metres(f: Feature, key: String, or: Double): Double = runCatching { f.getNumberProperty(key)?.toDouble() }.getOrNull()?.takeIf { !it.isNaN() } ?: or
 
-    internal suspend fun update(s: Style, ctx: Context, at: LatLng, night: Boolean, city: CityTiles.City) {
+    internal suspend fun update(s: Style, ctx: Context, at: LatLng, night: Boolean, city: CityTiles.City, lit: Boolean = night) {
         val small = small(ctx)
         val sfx = if (night) "_n" else ""
         val pictures = s.getImage("pv0_0$sfx") != null
         val holy = MapRoofs.sacred
         val plan = withContext(Dispatchers.Default) {
             Map3d.loadStock(ctx)
-            val c = CityPlan(at.longitude, at.latitude, night, pictures)
+            val c = CityPlan(at.longitude, at.latitude, night, pictures, lit)
             c.read(city.buildings, if (small) 700.0 else 1500.0, if (small) 1100 else 4200, (holy.filter { h -> StreetMarks.near(h[1], h[0], 5.0).isEmpty() } + MapMarks.taken(at)).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), it[2]) })
             val roads = CityRoads.lines(city).map { doubleArrayOf(c.xOf(it[0]), c.yOf(it[1]), c.xOf(it[2]), c.yOf(it[3]), it[4]) }
             val people = Map3d.of("person") + Map3d.stockOf("person")
