@@ -174,11 +174,18 @@ object MapProps {
             open(); for (i in 0..8) { val a = (i % 8) * PI / 4; at(i == 0, lon + r * cos(a) / mx, lat + r * sin(a) / my) }
             shut(b, h, c)
         }
+        // the trees already standing, by 8 m cell: a new one too close to another is left out, or their crowns ran into one lump
+        val stood = HashMap<Long, MutableList<DoubleArray>>()
+        fun crowded(x: Double, y: Double): Boolean {
+            val cx = Math.floor(x / 8).toLong(); val cy = Math.floor(y / 8).toLong()
+            for (i in -1L..1L) for (j in -1L..1L) stood[((cx + i) shl 32) xor ((cy + j) and 0xFFFFFFFFL)]?.forEach { if (Math.hypot(it[0] - x, it[1] - y) < 6.5) return true }
+            stood.getOrPut((cx shl 32) xor (cy and 0xFFFFFFFFL)) { ArrayList() }.add(doubleArrayOf(x, y)); return false
+        }
         fun tree(lon: Double, lat: Double, seed: Int) {
-            if (trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || built(lon, lat, 1.8) || !fresh(lon, lat)) return
+            if (trees >= MAX_TREES || !inside(lon, lat) || inWater(lon, lat) || built(lon, lat, 3.0) || crowded(lon * mx, lat * my) || !fresh(lon, lat)) return
             trees++
             val big = 1.0 + (seed and 3) * 0.18
-            val crown = listOf("#2F6B34", "#3B7A3A", "#285E2E", "#4C8A3F")[seed and 3].let { if (night) "#1C3A20" else it }
+            val crown = listOf("#1F4A24", "#27552A", "#1B411F", "#32602C")[seed and 3].let { if (night) "#122816" else it }
             disc(lon, lat, 0.35, 0.0, 2.6 * big, if (night) "#2A1E14" else "#6B4A2E")
             disc(lon, lat, 2.4 * big, 2.2 * big, 7.5 * big, crown)
             disc(lon, lat, 1.5 * big, 7.5 * big, 9.2 * big, crown)

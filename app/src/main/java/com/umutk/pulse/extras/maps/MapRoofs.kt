@@ -39,9 +39,9 @@ object MapRoofs {
 
     fun clear(s: Style) { (s.getSource(SRC) as? GeoJsonSource)?.setGeoJson(EMPTY) }
 
-    private val tiles = intArrayOf(0xFFB5543A.toInt(), 0xFF7A4B3A.toInt(), 0xFF8A8F96.toInt(), 0xFF5E6E7E.toInt(), 0xFFA9774B.toInt(), 0xFF6E7F5E.toInt(), 0xFF9B4A52.toInt(), 0xFF4D4F57.toInt())
+    private val tiles = intArrayOf(0xFF873F2B.toInt(), 0xFF5B382B.toInt(), 0xFF676B70.toInt(), 0xFF46525E.toInt(), 0xFF7E5938.toInt(), 0xFF525F46.toInt(), 0xFF74373D.toInt(), 0xFF393B41.toInt())
     // the same tiles under the moon: dimmed, but a red tile roof still reads as red on the dark map
-    private val tilesNight = intArrayOf(0xFF6E3324.toInt(), 0xFF5A3526.toInt(), 0xFF4A4E55.toInt(), 0xFF3A4654.toInt(), 0xFF5E4430.toInt(), 0xFF3E4E36.toInt(), 0xFF5A2C32.toInt(), 0xFF35373E.toInt())
+    private val tilesNight = intArrayOf(0xFF52261B.toInt(), 0xFF43271C.toInt(), 0xFF373A3F.toInt(), 0xFF2B343F.toInt(), 0xFF463324.toInt(), 0xFF2E3A28.toInt(), 0xFF432125.toInt(), 0xFF27292E.toInt())
 
     /** A place of worship on the map: where it is and what it is ("mosque" or "church"). */
     private class Holy(val lon: Double, val lat: Double, val kind: String, val name: String = "") { var used = false }

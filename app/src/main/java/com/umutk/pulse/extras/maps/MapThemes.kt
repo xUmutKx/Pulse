@@ -79,12 +79,12 @@ object MapThemes {
         // a dark map gets earth under the town, so that what is not a road or a house is not a hole
         if (dark) style.layers.filterIsInstance<BackgroundLayer>().forEach { it.setProperties(PropertyFactory.backgroundColor("#0D100D")) }
         add("pulse-green-use", "landuse", Expression.match(Expression.get("class"), Expression.color(0),
-            Expression.stop("residential", c("#131315", "#EEEBE4")), Expression.stop("cemetery", c("#14291A", "#D3E2CC")), Expression.stop("pitch", c("#173520", "#C8E2BC")),
+            Expression.stop("residential", c("#131315", "#EEEBE4")), Expression.stop("cemetery", c("#0D1A10", "#D3E2CC")), Expression.stop("pitch", c("#0E2214", "#C8E2BC")),
             Expression.stop("school", c("#1C1814", "#F1E6D8")), Expression.stop("industrial", c("#17151A", "#E6E2E8"))))
-        add("pulse-green-park", "park", c("#12301B", "#D2E8C4"))
+        add("pulse-green-park", "park", c("#0B1F11", "#D2E8C4"))
         add("pulse-green-cover", "landcover", Expression.match(Expression.get("class"), Expression.color(0),
-            Expression.stop("wood", c("#153A1F", "#BBDAAB")), Expression.stop("grass", c("#1B3A1A", "#CFE8BC")), Expression.stop("wetland", c("#12302B", "#C6DED0")),
-            Expression.stop("farmland", c("#312A12", "#EFE2B8")), Expression.stop("sand", c("#373019", "#F1E3B8")), Expression.stop("rock", c("#24242A", "#DAD6CF"))))
+            Expression.stop("wood", c("#0D2514", "#BBDAAB")), Expression.stop("grass", c("#112510", "#CFE8BC")), Expression.stop("wetland", c("#0B1F1B", "#C6DED0")),
+            Expression.stop("farmland", c("#1F1B0B", "#EFE2B8")), Expression.stop("sand", c("#231F10", "#F1E3B8")), Expression.stop("rock", c("#24242A", "#DAD6CF"))))
     }
 
     /**

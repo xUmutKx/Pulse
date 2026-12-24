@@ -696,7 +696,7 @@ internal class CityPlan(private val lon0: Double, private val lat0: Double, priv
         // the architectures come up more often than the plain styles
         val STYLES = listOf("baroque", "city", "ottoman", "vivid", "stone", "rococo", "old", "nouveau", "classic", "timber", "sea", "vivid", "baroque", "modern", "ottoman", "stone", "brick", "rococo", "nouveau", "estate", "timber")
         val HOUSES = listOf("south", "stone", "vivid", "villa", "ottoman", "rococo", "country", "timber", "baroque", "north", "classic", "nouveau")
-        val ROOFS_LOW = intArrayOf(0xC0583C, 0xB5543A, 0x9E4A33, 0xC9774F, 0x8E9298, 0xA9774B, 0xB86B45, 0x7E93A6)
-        val ROOFS_HIGH = intArrayOf(0x9A9B9F, 0xA88E6E, 0x8794A0, 0xA45A3F, 0x849088, 0x8E8F94, 0xB3ABA0, 0x9DA3A8)
+        val ROOFS_LOW = intArrayOf(0x8A3F2B, 0x823C29, 0x713524, 0x905538, 0x66696D, 0x795536, 0x844D31, 0x5A6977)
+        val ROOFS_HIGH = intArrayOf(0x6E6F72, 0x78664F, 0x616A73, 0x76402D, 0x5F6761, 0x66666A, 0x807B73, 0x717578)
     }
 }
