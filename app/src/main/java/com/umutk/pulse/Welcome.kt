@@ -359,20 +359,28 @@ private fun PermissionsCard() {
  * This list is written again for every release (it was left at an old version before, so an old note showed after an update).
  */
 private val WHATS_NEW: List<Triple<String, String, List<String>>> = listOf(
-    Triple("cloud", tr("Weather", "Hava durumu"), listOf(
-        tr("MGM station values arrive now.", "MGM istasyon değerleri artık geliyor."),
-        tr("Now and each day's high and low are agreed across all services.", "Anlık sıcaklık ve günlük en yüksek / en düşük tüm servislerden birlikte alınıyor."),
-        tr("Your place is written by its name with a small pin.", "Bulunduğun yer küçük bir konum işaretiyle adıyla yazıyor."),
+    Triple("map", tr("Maps", "Haritalar"), listOf(
+        tr("Share, star and close are beside a place's name; the address is further down.", "Paylaş, yıldız ve kapat yer adının yanında; adres daha aşağıda."),
+        tr("Kept places are a star, heart or flag.", "Kayıtlı yerler yıldız, kalp veya bayrak."),
+        tr("Street view: richer streets, shops, rooms and people; other countries look like themselves.", "Sokak görünümü: daha zengin sokaklar, dükkanlar, odalar ve insanlar; her ülke kendine benziyor."),
+        tr("Walk into the metro, ride trams and ferries, find 50 hidden things.", "Metroya in, tramvaya ve vapura bin, 50 gizli şeyi bul."),
     )),
-    Triple("widgets", tr("Widgets", "Widget'lar"), listOf(
-        tr("Now an extra app of its own.", "Artık ayrı bir ek uygulama."),
+    Triple("search", tr("Circle to Search", "Circle to Search"), listOf(
+        tr("HD: a larger copy of the selected picture, to share or save.", "HD: seçilen resmin daha büyük hali; paylaş veya kaydet."),
+        tr("The picture itself goes to the AI with the question.", "Resmin kendisi soruyla birlikte yapay zekaya gidiyor."),
+    )),
+    Triple("play", tr("YTX", "YTX"), listOf(
+        tr("Full screen video fills the screen.", "Tam ekran video ekranı dolduruyor."),
+        tr("The chapter's name is beside the time.", "Bölüm adı sürenin yanında."),
+    )),
+    Triple("terminal", tr("Launcher", "Başlatıcı"), listOf(
+        tr("Kali Plasma after Kali's own theme, with its whole menu.", "Kali Plasma, Kali'nin kendi temasıyla ve tüm menüsüyle."),
+    )),
+    Triple("doc", tr("Office", "Office"), listOf(
+        tr("Tabs and menus in Turkish too.", "Sekmeler ve menüler Türkçe de var."),
     )),
     Triple("quick", tr("Toolkit", "Araç kutusu"), listOf(
-        tr("Now an extra app, with Pulse's quick-panel tiles.", "Artık ek uygulama; Pulse'ın hızlı panel kutucuklarıyla."),
-    )),
-    Triple("apps", tr("Extra apps", "Ek uygulamalar"), listOf(
-        tr("The home-screen icon can be changed at any time.", "Ana ekran ikonu her zaman değiştirilebiliyor."),
-        tr("No more two icons for one app.", "Tek uygulamada iki ikon kalmıyor."),
+        tr("The Root manager is gone; hidden apps come back.", "Root yöneticisi kaldırıldı; gizlenen uygulamalar geri geliyor."),
     )),
 )
 

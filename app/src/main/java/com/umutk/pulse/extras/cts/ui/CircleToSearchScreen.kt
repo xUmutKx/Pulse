@@ -4078,6 +4078,9 @@ fun CircleToSearchScreen(
                                     )
                                 }
 
+                                // HD: the same picture, larger, from the web
+                                CtsHdButton(selectedBitmap, MaterialTheme.colorScheme.onSurface)
+
                                 // PIN
                                 androidx.compose.material3.FilledTonalButton(
                                     onClick = {

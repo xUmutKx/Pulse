@@ -206,6 +206,27 @@ internal object CtsYandexMatches {
         Found(name, out)
     }.getOrNull()
 
+    class Size(val w: Int, val h: Int, val url: String)
+    /** The same picture in the other sizes the web has it in, the largest first. */
+    fun sizes(bmp: Bitmap): List<Size> = runCatching {
+        val (id, path) = upload(bmp) ?: return emptyList()
+        val url = "https://yandex.com/images/touch/search?rpt=imageview&cbir_page=about&url=" + Uri.encode(path) + "&cbir_id=" + Uri.encode(id) + "&lang=en"
+        val html = http.newCall(okhttp3.Request.Builder().url(url).header("User-Agent", UA).build()).execute().use { it.body?.string().orEmpty() }
+        val state = Regex("data-state=\"([^\"]{2000,})\"").findAll(html).map { it.groupValues[1] }.firstOrNull { it.contains("cbirOtherSizes") } ?: return emptyList()
+        val groups = org.json.JSONObject(state.replace("&quot;", "\"").replace("&amp;", "&")).getJSONObject("initialState").optJSONObject("cbirOtherSizes")?.optJSONObject("items") ?: return emptyList()
+        val out = ArrayList<Size>()
+        for (k in groups.keys()) {
+            val g = groups.optJSONArray(k) ?: continue
+            for (i in 0 until g.length()) {
+                val o = g.optJSONObject(i) ?: continue
+                val wh = Regex("(\\d+)\\D+(\\d+)").find(o.optString("text")) ?: continue
+                val u = https(o.optString("url"))
+                if (u.startsWith("http")) out += Size(wh.groupValues[1].toInt(), wh.groupValues[2].toInt(), u)
+            }
+        }
+        out.distinctBy { it.url }.sortedByDescending { it.w.toLong() * it.h }
+    }.getOrDefault(emptyList())
+
     /** One page (0, 1, ...) of the sites showing the picture; null when the search could not be made. */
     fun page(bmp: Bitmap, n: Int, turkish: Boolean): List<LensMatch>? = runCatching {
         val (id, path) = upload(bmp) ?: return null
