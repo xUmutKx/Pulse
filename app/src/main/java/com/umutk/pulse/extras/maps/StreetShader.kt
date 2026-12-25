@@ -46,6 +46,7 @@ void main(){
   p.z+=p.x*uLean.z+p.y*uLean.w;
   p=vec3(p.x*uAt.w+p.y*uAt.z+uAt.x,-p.x*uAt.z+p.y*uAt.w+uAt.y,p.z+uZ);
   vN=vec3(n.x*uAt.w+n.y*uAt.z,-n.x*uAt.z+n.y*uAt.w,n.z);
+  if(aT.z>126.5&&aT.z<127.5){ float h=aT.y; float gust=0.55+0.45*sin(uTime*0.43+p.x*0.05+p.y*0.07); float b=h*h*(0.10+0.16*gust)+h*(0.05*sin(uTime*2.1+aT.x*3.1+p.x*0.8)+0.022*sin(uTime*4.3-h*5.0+aT.x*7.0)); vec2 q=normalize(vec2(0.8,0.6)); float o=dot(vN.xy,q)<0.0?-1.0:1.0; vec2 w=vN.xy*o/max(length(vN.xy),0.01); p.xy+=mix(q,w,0.55)*b*0.75; p.z+=b*b*0.35; }
   if(aT.z>28.5&&aT.z<29.5||aT.z>61.5&&aT.z<63.5) p.xy+=vec2(sin(uTime*1.6+p.x*0.9+p.y*0.4),cos(uTime*1.3+p.y*0.8))*0.05*aT.y; else if(aT.z>14.5&&aT.z<15.5){ p.xy+=vec2(sin(uTime*1.3+p.x*0.7+p.z),cos(uTime*1.1+p.y*0.6+p.z*0.8))*0.022*max(0.0,p.z-0.6); }
   if(part>19.5) p.z+=(part-130.0)*0.04;
   // small things sink away with the distance (or, with the two turned round, rise with it), and all of it stands on the land
@@ -196,7 +197,7 @@ vec3 mall(vec3 P,vec3 N,float day,float st){ float lz=mod(P.z+0.004,uStorey); fl
     float w=smoothstep(4.0,0.0,max(abs(P.x-22.0)-7.0,min(abs(P.y-21.5)-5.5,abs(P.y-37.0)-6.0))); o+=mix(vec3(0.05,0.06,0.09),vec3(0.42,0.46,0.52),day)*w*(N.z<-0.5?0.25:0.55+0.45*max(N.z,0.0)); o+=vec3(0.20,0.19,0.17)*smoothstep(9.0,0.0,P.y)*day; }
   return o; }
 void main(){
-  float k=floor(vT.z+0.5); vec3 c=vC.rgb; vec3 V=uEye-vP; float d=length(V); V/=d; vec3 N=normalize(vN); if(dot(N,V)<0.0) N=-N;
+  float k=floor(vT.z+0.5); if(k==127.0) k=122.0; vec3 c=vC.rgb; vec3 V=uEye-vP; float d=length(V); V/=d; vec3 N=normalize(vN); if(dot(N,V)<0.0) N=-N;
   float glow=0.0; float rec=1.0; float gloss=0.0; float shine=0.0; float flat1=step(0.7,N.z); float fine=clamp(1.0-d/45.0,0.0,1.0); vec2 g=vP.xy; vec3 rfl=vec3(0.0); float rfa=0.0; float dull=0.0; float px=d*0.0011/max(abs(V.z),0.06); vec3 bumpN=N; float bumped=0.0; vec3 pc; vec3 pn;
 #ifdef GL_OES_standard_derivatives
   gPx=dFdx(vP); gPy=dFdy(vP);
