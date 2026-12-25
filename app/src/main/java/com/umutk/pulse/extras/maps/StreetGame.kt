@@ -142,6 +142,7 @@ object StreetGame {
             g.stop?.let { s -> key(s) { Board(g, s, at) } }
             if (menu) Menu(g, set) { menu = false }
             if (shop && g.indoors) with(StreetBuy) { Counter(g) { shop = false } } else if (shop) shop = false
+            g.opened?.let { p -> if (!g.loading) key(p) { with(StreetUseUi) { Inside(g, p) } } }
             if (phone && !g.loading) with(StreetPhone) { Phone(g, at, { la, lo -> at = la to lo }, { phone = false }) }
         }
     }
@@ -202,7 +203,7 @@ object StreetGame {
             // somebody has written: a dot on the telephone, which then is there at the wheel too
             val news = set.errands.unread; if (!g.driving || news > 0) Box { Round(54, phone) { PIcon("phone", Color.White, 25.dp) }; if (news > 0) Box(Modifier.align(Alignment.TopEnd).size(14.dp).clip(CircleShape).background(Color(0xFFFF3B30))) }
             if (g.riding && g.kind == "bus") Round(54, { g.ask { g.takeWheel() } }) { MapGlyph("car", Color.White, 26.dp) }
-            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "reel" -> PIcon("close", Color.White, 23.dp); else -> PIcon("down", Color.White, 24.dp) } }
+            if (g.act2.isNotEmpty()) Round(54, { g.ask { g.use2() } }) { when (g.act2) { "hail" -> MapGlyph("bus", Color.White, 26.dp); "stand" -> MapGlyph("walk", Color.White, 27.dp); "hold" -> PIcon("extract", Color.White, 25.dp); "lamp" -> PIcon("light", Color.White, 25.dp); "tv" -> PIcon("video", Color.White, 25.dp); "tune" -> PIcon("music", Color.White, 25.dp); "reel" -> PIcon("close", Color.White, 23.dp); else -> PIcon("down", Color.White, 24.dp) } }
             if (g.act.isNotEmpty()) Box(Modifier.size(66.dp).clip(CircleShape).background(Color.White).clickable { g.ask { g.use() } }, contentAlignment = Alignment.Center) { val ink = Color(0xFF15181B)
                 when (g.act) { "in", "out" -> MapGlyph("door", ink, 30.dp); "car" -> MapGlyph("car", ink, 30.dp); "leave", "stand", "off" -> MapGlyph("walk", ink, 30.dp); "ring" -> PIcon("bell", ink, 28.dp); "stop", "board" -> MapGlyph("bus", ink, 30.dp); "sleep" -> MapGlyph("hotel", ink, 31.dp); "fish" -> MapGlyph("fish", ink, 32.dp); "strum" -> PIcon("music", ink, 28.dp); "zoom" -> PIcon("search", ink, 28.dp); "pull", "rise" -> PIcon("up", ink, 28.dp); else -> PIcon("down", ink, 28.dp) } } }
     }

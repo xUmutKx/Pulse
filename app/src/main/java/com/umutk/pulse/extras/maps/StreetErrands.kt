@@ -62,6 +62,11 @@ internal class StreetErrands(private val sp: android.content.SharedPreferences) 
     var things by mutableStateOf((sp.getString("sg_things", "") ?: "").split('\n').filter { '\t' in it }.map { it.substringBefore('\t') to it.substringAfter('\t') }); private set
     fun take(name: String, price: Int): Boolean { if (money < price) return false; money -= price; things = (listOf(name.replace('\t', ' ').replace('\n', ' ') to "₺%,d".format(price)) + things).take(120); sp.edit().putString("sg_things", things.joinToString("\n") { it.first + "\t" + it.second }).apply(); save(); return true }
     /** What stands in the player's houses. */ val rooms = SHouse(sp)
+    private fun keepThings() = sp.edit().putString("sg_things", things.joinToString("\n") { it.first + "\t" + it.second }).apply()
+    /** One thing out of the bag; false when it is not there. */
+    fun lose(name: String): Boolean { val i = things.indexOfFirst { it.first == name }; if (i < 0) return false; things = things.filterIndexed { k, _ -> k != i }; keepThings(); return true }
+    /** Things that come back into the bag. */
+    fun back(l: List<String>) { if (l.isEmpty()) return; things = l.map { it to "" } + things; keepThings() }
     fun pay(n: Int): Boolean { if (money < n) return false; money -= n; save(); return true }
     /** The player's own house behind this door. */
     fun homeAt(g: StreetPlay, d: SDoor): SHome? { val p = earth(g, d.x + d.nx * 1.2f, d.y + d.ny * 1.2f); return homes.firstOrNull { abs(it.lat - p[0]) < 3e-5 && abs(it.lon - p[1]) < 4e-5 } }

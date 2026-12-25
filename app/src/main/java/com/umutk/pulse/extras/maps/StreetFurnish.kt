@@ -21,6 +21,9 @@ internal class SFurn(val id: String, val room: Int, val en: String, val tr: Stri
 
 /** One of them in a house: its middle, turned by steps of fifteen degrees, its colour (-1 for the one it comes in). */
 internal class SPiece(val f: SFurn, var x: Float, var y: Float, var turn: Int, var tint: Int = -1) { var z = 0f; var fits = true; /** Bought but not yet paid for, or taken up from where it stood. */ var fresh = false
+    /** A lamp: 1 when it is out. The television's channel, 4 when it is off. A radio's music, 0 when it is silent. */ var on = 0
+    /** What has been put into it. */ var goods: List<String> = emptyList(); /** Its doors stand open now. */ var open = false
+    fun same() = SPiece(f, x, y, turn, tint).also { it.on = on; it.goods = goods }
     val a get() = turn * PI.toFloat() / 12f
     /** The corner it is built in: its back side leads away from whoever looks at it. */
     fun kit(m: SMesh, q: SWalls?) = SKit(m, q, x, y, cos(a), sin(a), z)
@@ -148,7 +151,7 @@ lamp 4 Table lamp|Masa lambası 90;turk 4 Mosaic lamp|Mozaik lamba 170;trophy 6 
     fun of(id: String) = byId[id]
 
     /** One piece built where it stands. */
-    fun build(p: SPiece, m: SMesh, q: SWalls?) { val k = p.kit(m, q); p.f.build?.invoke(k, p.col); if (q != null && (p.f.way == 0 || p.f.way == 3 && p.z < .05f && p.f.h > .3f)) k.stop(0f, 0f, max(.1f, p.f.w - .04f), max(.1f, p.f.d - .04f)) }
+    fun build(p: SPiece, m: SMesh, q: SWalls?) { val k = p.kit(m, q); val from = m.n; p.f.build?.invoke(k, p.col); StreetUse.change(p, m, from); if (q != null && (p.f.way == 0 || p.f.way == 3 && p.z < .05f && p.f.h > .3f)) k.stop(0f, 0f, max(.1f, p.f.w - .04f), max(.1f, p.f.d - .04f)) }
     /** All of a house's own pieces put into the room, and where one may sit on them. */
     fun fill(r: SRoom, l: List<SPiece>) { for (p in l) { settle(r, p, l); build(p, r.mesh, r.walls); val n = p.f.sits; for (i in 0 until n) { val k = p.kit(r.mesh, null); val w = p.f.w - (if (n > 1) .4f else 0f); val a = -w / 2 + w * (i + .5f) / n; val e = p.f.d * -.06f + (if (p.f.id == "corner") .39f else 0f); r.seats = r.seats + SSpot(k.x(a, e), k.y(a, e), Math.toDegrees(kotlin.math.atan2(-k.ix, -k.iy).toDouble()).toFloat(), 1) }
         if (p.f.room == 1 && p.f.d > 1.9f) r.beds = r.beds + floatArrayOf(p.x, p.y) } }
@@ -204,7 +207,7 @@ lamp 4 Table lamp|Masa lambası 90;turk 4 Mosaic lamp|Mozaik lamba 170;trophy 6 
 internal class SHouse(private val sp: android.content.SharedPreferences) {
     class Rooms(var bare: Boolean, val l: ArrayList<SPiece>)
     private val all = HashMap<String, Rooms>(); /** Counts every change. */ var stamp by mutableIntStateOf(0); private set
-    init { runCatching { val o = JSONObject(sp.getString("sg_decor", "{}") ?: "{}"); for (k in o.keys()) { val j = o.getJSONObject(k); val a = j.getJSONArray("p"); val l = ArrayList<SPiece>(); for (i in 0 until a.length()) { val q = a.getJSONArray(i); l += SPiece(StreetFurnish.of(q.getString(0)) ?: continue, q.getDouble(1).toFloat(), q.getDouble(2).toFloat(), q.getInt(3), q.getInt(4)) }; all[k] = Rooms(j.optBoolean("b"), l) } } }
+    init { runCatching { val o = JSONObject(sp.getString("sg_decor", "{}") ?: "{}"); for (k in o.keys()) { val j = o.getJSONObject(k); val a = j.getJSONArray("p"); val l = ArrayList<SPiece>(); for (i in 0 until a.length()) { val q = a.getJSONArray(i); l += SPiece(StreetFurnish.of(q.getString(0)) ?: continue, q.getDouble(1).toFloat(), q.getDouble(2).toFloat(), q.getInt(3), q.getInt(4)).also { p -> p.on = q.optInt(5); q.optJSONArray(6)?.let { g -> p.goods = List(g.length()) { g.getString(it) } } } }; all[k] = Rooms(j.optBoolean("b"), l) } } }
     fun of(k: String) = all.getOrPut(k) { Rooms(false, ArrayList()) }
-    fun keep() { stamp++; val o = JSONObject(); for ((k, r) in all) if (r.bare || r.l.isNotEmpty()) o.put(k, JSONObject().put("b", r.bare).put("p", JSONArray().apply { for (p in r.l) put(JSONArray().put(p.f.id).put(p.x.toDouble()).put(p.y.toDouble()).put(p.turn).put(p.tint)) })); sp.edit().putString("sg_decor", o.toString()).apply() }
+    fun keep() { stamp++; val o = JSONObject(); for ((k, r) in all) if (r.bare || r.l.isNotEmpty()) o.put(k, JSONObject().put("b", r.bare).put("p", JSONArray().apply { for (p in r.l) put(JSONArray().put(p.f.id).put(p.x.toDouble()).put(p.y.toDouble()).put(p.turn).put(p.tint).put(p.on).put(JSONArray(p.goods))) })); sp.edit().putString("sg_decor", o.toString()).apply() }
 }
