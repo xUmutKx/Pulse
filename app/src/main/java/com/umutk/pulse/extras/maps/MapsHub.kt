@@ -211,7 +211,9 @@ private fun MapsHubBody(back: () -> Unit) {
     // the found places: two rows show under the search box and the rest scroll; the map shows the pins of those two rows only
     val resultsList = rememberLazyListState()
     var resultsFrom by remember { mutableIntStateOf(0) }
-    var place by remember { mutableStateOf<Place?>(null) }
+    // the place, the way there and whether one is under way: kept together, so that nothing opened on the way takes them away
+    val hold = remember { NavHold() }
+    var place by hold::place
     var railLine by remember { mutableStateOf<IstRail.RLine?>(null) }
     var startPlace by remember { mutableStateOf<Place?>(null) }   // where the route starts; null: the person's own location
     val stops = remember { mutableStateListOf<Place>() }            // stops on the way, in order
@@ -221,9 +223,9 @@ private fun MapsHubBody(back: () -> Unit) {
     var target by remember { mutableStateOf<Place?>(null) }         // the destination, kept while a start or a stop is picked
     // a route starts by public transport unless another way was picked last time (the last pick is kept, transit too)
     var profile by remember { mutableStateOf(sp.getString("profile_v2", null) ?: "transit") }
-    var route by remember { mutableStateOf<Route?>(null) }
+    var route by hold::route
     var busy by remember { mutableStateOf(false) }
-    var navigating by remember { mutableStateOf(false) }
+    var navigating by hold::on
     val pipAct = remember { generateSequence(ctx) { (it as? android.content.ContextWrapper)?.baseContext }.firstNotNullOfOrNull { it as? androidx.activity.ComponentActivity } }
     var inPip by remember { mutableStateOf(false) }
     var voiceDialog by remember { mutableStateOf(false) }
@@ -445,6 +447,7 @@ private fun MapsHubBody(back: () -> Unit) {
                 } else if (ph != null) {
                     place = Place(ph.name, listOf(ph.address, ph.district, ph.phone).filter { it.isNotBlank() }.joinToString(" · "), ph.lat, ph.lon); route = null; follow = false
                     true
+                } else if (hit != null && navigating) { hold.peek = Place(tr(hit.en, hit.trName), "", hit.lat, hit.lon); true
                 } else if (hit != null) {
                     egg = hit
                     m.animateCamera(CameraUpdateFactory.newCameraPosition(CameraPosition.Builder().target(LatLng(hit.lat, hit.lon))
@@ -460,9 +463,11 @@ private fun MapsHubBody(back: () -> Unit) {
                         else (if (m.cameraPosition.zoom >= 14) MapLayers.placeAt(m, tap.x, tap.y, 16 * dens) else null) ?: MapLayers.areaAt(m, tap.x, tap.y, 10 * dens)
                     val line = if (hitPlace == null && rail && m.cameraPosition.zoom >= 9) runCatching { IstRail.lineAt(m, tap.x, tap.y, 14 * dens) }.getOrNull() else null
                     railLine = line
-                    if (line != null) { place = null; route = null; follow = false; true }
+                    if (line != null && !navigating) { place = null; route = null; follow = false; true }
                     // a neighbourhood's, a district's or a town's name: straight to how to go there
-                    else if (hitPlace != null) { place = hitPlace; route = null; follow = false; if (picking == null && MapLayers.isArea(hitPlace)) askFor = hitPlace; true } else false
+                    else if (hitPlace != null) { place = hitPlace; route = null; follow = false; if (!navigating && picking == null && MapLayers.isArea(hitPlace)) askFor = hitPlace; true }
+                    // under way a building without a name tells its address
+                    else if (navigating && m.cameraPosition.zoom >= 15) { scope.launch { MapNav.reverse(p.latitude, p.longitude)?.let { if (navigating) hold.peek = it } }; true } else false
                 }
             }
             m.addOnMapLongClickListener { p ->
@@ -842,6 +847,7 @@ private fun MapsHubBody(back: () -> Unit) {
         if (route === r) { cams = c; style?.let { NavExtras.show(it, c) } }
     }
     LaunchedEffect(style) { style?.let { NavExtras.show(it, cams) } }
+    LaunchedEffect(style, stops.toList(), hold.peek) { style?.let { NavStops.show(it, stops, hold.peek) } }
     LaunchedEffect(style, route, navigating, RouteAlts.choices) { RouteAlts.show(style, route, navigating) }
 
     // picking a start or a stop: the place opened next goes there, and the destination's route is planned again
@@ -944,6 +950,8 @@ private fun MapsHubBody(back: () -> Unit) {
         val st = r.steps.getOrNull(stepIdx) ?: return@LaunchedEffect
         val d = MapNav.meters(loc.latitude, loc.longitude, st.lat, st.lon)
         if (st.type == "arrive" && d < 25) { NavBuzz.go(ctx, 3); say(st.text); arrived = true; navigating = false; route = null; return@LaunchedEffect }
+        // a stop on the way is reached: it is done with, and a new way later on does not lead back to it
+        stops.firstOrNull()?.let { s -> if (MapNav.meters(loc.latitude, loc.longitude, s.lat, s.lon) < 60) { stops.removeAt(0); NavBuzz.go(ctx, 3); say(s.name) } }
         val near = if (profile == "car" || profile == "transit") 300 else 120; val now0 = if (profile == "car") 80 else 30
         if (spoken < 1 && d < near && d > now0 + 20) { say(NavVoice.t("In ${MapNav.distText(d)}, ", "${MapNav.distText(d)} sonra ") + st.voice.replaceFirstChar { it.lowercase() }); NavBuzz.go(ctx, 1); spoken = 1 }
         if (spoken < 2 && d <= now0) { say(st.voice); NavBuzz.go(ctx, 2); spoken = 2 }
@@ -1009,6 +1017,7 @@ private fun MapsHubBody(back: () -> Unit) {
             showBus -> showBus = false
             panel != null -> panel = null
             egg != null -> egg = null
+            hold.peek != null -> hold.peek = null
             navigating -> { navigating = false; tts[0]?.stop() }
             place != null && (askFor === place || route != null) -> endRoute()
             place != null || route != null -> { place = null; route = null }
@@ -1051,6 +1060,7 @@ private fun MapsHubBody(back: () -> Unit) {
             }
             if (navigating) {
                 NavBanner(route, stepIdx, me, amoled, shape) { i -> stepIdx = i; spoken = 2 }
+                NavStopsRow(stops, place, amoled, { i -> stops.add(0, stops.removeAt(i)); place?.let { routeTo(it) } }) { i -> stops.removeAt(i); place?.let { routeTo(it) } }
                 key(lanesTick) {
                     val st = route?.steps?.getOrNull(stepIdx); val at = me
                     val dj = if (st != null && at != null) MapNav.meters(at.latitude, at.longitude, st.lat, st.lon) else Double.MAX_VALUE
@@ -1396,7 +1406,10 @@ private fun MapsHubBody(back: () -> Unit) {
             val p = place; val r = route?.takeIf { navigating || !busy || it.profile == profile }
             if (navigating && r != null) {
                 val screenH = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp
-                NavStepsLeft(r, stepIdx, ink, glass, shape, screenH)
+                val look = hold.peek
+                if (look != null) NavPeek(look, me, stops, p, r, r.seconds * (if (r.coords.size > 1) (1.0 - progress.toDouble() / (r.coords.size - 1)).coerceIn(0.0, 1.0) else 1.0), profile, avoidTolls, ink, glass, shape, T.accent, { street = look.lat to look.lon }, { hold.peek = null }) {
+                    stops.add(0, look); hold.peek = null; navFree = false; place?.let { routeTo(it) } }
+                else NavStepsLeft(r, stepIdx, ink, glass, shape, screenH)
                 Row(Modifier.fillMaxWidth().clip(shape).background(glass).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(MapNav.timeText(r.seconds), color = ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -2099,7 +2112,7 @@ private fun MapPreview(s: MapSource, amoled: Boolean, modifier: Modifier) {
 
 /** The stars, how many rated it and whether it is open: under the place's name, no source named. */
 @Composable
-private fun PlaceRating(p: Place, ink: Color) {
+internal fun PlaceRating(p: Place, ink: Color) {
     var det by remember(p) { mutableStateOf<MapProviders.Details?>(null) }
     LaunchedEffect(p) { det = MapProviders.details(p) ?: MapGoogleFree.details(p) }
     val g = MapGoogleWeb.of(p)
@@ -2123,7 +2136,7 @@ private fun PlaceRating(p: Place, ink: Color) {
 
 /** The place's Google side: stars and status, photos (a tap shows them large), reviews (all on a tap), hours, menu and the Google Maps page. */
 @Composable
-private fun PlaceGoogle(p: Place, ink: Color, street: () -> Unit) {
+internal fun PlaceGoogle(p: Place, ink: Color, street: () -> Unit) {
     MapGoogleWeb.Reader(p)
     MapGoogleWeb.of(p)?.let { g -> MapGoogleWeb.Card(p, g, ink, street); return }
     val ctx = androidx.compose.ui.platform.LocalContext.current
