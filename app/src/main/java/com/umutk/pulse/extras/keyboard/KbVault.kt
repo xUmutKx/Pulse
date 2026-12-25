@@ -82,13 +82,6 @@ internal object KbVault {
     fun pageItems(pkg: String?): List<VItem> = now(pkg)?.items.orEmpty()
     fun pageSite(pkg: String?): String = now(pkg)?.domain.orEmpty()
 
-    /** Three letters in, and none of the logins offered here begins so: they are of no use for what is being typed. */
-    fun astray(pkg: String?, pass: Boolean, typed: String): Boolean {
-        if (typed.length < 3) return false
-        val l = pageItems(pkg)
-        return l.isNotEmpty() && l.none { (if (pass) it.pass else it.user).startsWith(typed, !pass) }
-    }
-
     /** The login used last: its code is the one the next page asks for. */
     private var last: Pair<String, Long>? = null
     fun used(id: String) { last = id to SystemClock.elapsedRealtime() }

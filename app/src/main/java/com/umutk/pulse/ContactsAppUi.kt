@@ -857,7 +857,9 @@ private fun CtDetailScreen(id: Long, groups: List<CtGroup>, onBack: () -> Unit, 
         val big = heroPhoto?.takeIf { minOf(it.width, it.height) >= 300 }
         var look by remember { mutableStateOf(false) }
         if (look) heroPhoto?.let { hp -> androidx.compose.ui.window.Dialog({ look = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-            Box(Modifier.fillMaxSize().background(Color.Black).clickable { look = false }) { Image(hp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
+            Box(Modifier.fillMaxSize().background(Color.Black).clickable { look = false }) { Image(hp.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+                // the picture as it is kept (WhatsApp's full one once it was fetched), into the gallery
+                Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 22.dp).size(54.dp).clip(CircleShape).background(Color(0x99202226)).clickable { scope.launch { val ok = withContext(Dispatchers.IO) { ctPhotoToGallery(ctx, hp, name) }; ctx.toast(if (ok) ctr("Saved", "Kaydedildi") else ctr("Failed", "Başarısız")) } }, contentAlignment = Alignment.Center) { com.umutk.pulse.PIcon("save", Color.White, 25.dp) } }
         } }
         Box(Modifier.fillMaxWidth()) {
         if (bg != null) { CtBgView(bg, Modifier.matchParentSize()); Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = .35f))) }

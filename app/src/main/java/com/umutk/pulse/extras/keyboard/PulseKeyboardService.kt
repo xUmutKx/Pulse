@@ -1689,7 +1689,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         // a hardware keyboard: the screen keyboard still comes up, as its suggestion bar only
         st.hardware = hardwareAttached()
         st.hwOpen = false
-        st.inline = emptyList(); st.emojiQuery = null
+        inlineAll = emptyList(); st.inline = emptyList(); st.emojiQuery = null
         st.forceLayout = null; st.panel = "keys"
         st.clipItems = ClipStore.load(this)
         // the settings may have changed the language since the last field
@@ -1895,7 +1895,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         runCatching { trackLogin() }
         super.onFinishInput()
         askLoginSoon()
-        st.inline = emptyList()
+        inlineAll = emptyList(); st.inline = emptyList()
         lastEmail?.let { e -> getSharedPreferences("pulse_kb_emails", MODE_PRIVATE).let { p -> p.edit().putString("list", (listOf(e) + p.getString("list", "").orEmpty().split('\n').filter { it.isNotBlank() && it != e }).take(5).joinToString("\n")).apply() } }
         lastEmail = null
         word.clear(); lastCorrection = null
@@ -2898,7 +2898,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     @androidx.annotation.RequiresApi(30)
     private fun inlineResponse(response: android.view.inputmethod.InlineSuggestionsResponse): Boolean {
         val list = response.inlineSuggestions
-        if (list.isEmpty()) { st.inline = emptyList(); return false }
+        if (list.isEmpty()) { inlineAll = emptyList(); st.inline = emptyList(); return false }
         val d = resources.displayMetrics.density
         val size = android.util.Size((260 * d).toInt(), (42 * d).toInt())
         val views = arrayOfNulls<android.view.View>(list.size)
@@ -2907,14 +2907,14 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         list.forEachIndexed { i, sug ->
             sug.inflate(this, size, main) { v ->
                 views[i] = v
-                if (--left == 0) { st.inline = views.filterNotNull(); if (inlineAstray()) st.inline = emptyList(); oneOfEach(); armInlineHide() }
+                if (--left == 0) { inlineAll = views.filterNotNull(); inlineByText(); oneOfEach(); armInlineHide() }
             }
         }
         return true
     }
 
     // the autofill chips (an address, a card, a login) leave the bar when none was tapped within ten seconds; the words come back in their place
-    private val inlineHide = Runnable { if (st.inline.isNotEmpty()) { st.inline = emptyList(); runCatching { updateSuggestions() } } }
+    private val inlineHide = Runnable { if (st.inline.isNotEmpty()) { inlineAll = emptyList(); st.inline = emptyList(); runCatching { updateSuggestions() } } }
     private fun armInlineHide() { quickExpiry.removeCallbacks(inlineHide); if (st.inline.isNotEmpty() && !st.numpad && !passwordField) quickExpiry.postDelayed(inlineHide, 10_000L) }
 
     override fun longFeedback() {
@@ -4351,7 +4351,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
         val list = list0.filter { !KeyboardDictionary.isBanned(it) }
         // the system's autofill chips do not follow what is typed (they kept showing other addresses after "umut"): once there is text, only the bar's own suggestions stay
-        if (tok.isNotEmpty() && st.inline.isNotEmpty()) st.inline = emptyList()
+        inlineByText()
         // at least three slots, so the code that reads the first three never meets a short list
         slotWords = (list + listOf("", "", "")).take(maxOf(3, list.size)).toTypedArray()
         st.slots = slotWords.toList()
@@ -4521,8 +4521,9 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         }
     }
 
-    /** The suggestions of the vault do not fit what is typed any more. */
-    private fun inlineAstray(): Boolean = st.inline.isNotEmpty() && KbVault.astray(currentInputEditorInfo?.packageName, passwordField, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty())
+    /** The phone's own autofill chips ("Passwords", an address): kept for the box they came for, and shown only while nothing is typed in it. */
+    private var inlineAll: List<android.view.View> = emptyList()
+    private fun inlineByText() { if (inlineAll.isEmpty() && st.inline.isEmpty()) return; val c = currentInputConnection; val bare = c != null && c.getTextBeforeCursor(1, 0).isNullOrEmpty() && c.getTextAfterCursor(1, 0).isNullOrEmpty(); st.inline = if (bare) inlineAll else emptyList() }
     /** The vault's logins came through Android's autofill too: they stand in the bar once. */
     private fun oneOfEach() { if (st.inline.isNotEmpty() && st.vaultChips.isNotEmpty() && KbVault.pageItems(currentInputEditorInfo?.packageName).isNotEmpty()) st.vaultChips = st.vaultChips.filter { it.icon == "timer" } }
 
@@ -4535,7 +4536,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
         st.vaultChips = if (currentInputConnection == null || st.incognito || !KeyboardPrefs.inlineAutofill || vaultTexts.isNotEmpty()) emptyList() else runCatching {
             KbVault.chips(this, currentInputEditorInfo, currentInputConnection?.getTextBeforeCursor(60, 0)?.toString().orEmpty(), KbVault.pageItems(currentInputEditorInfo?.packageName))
         }.getOrDefault(emptyList())
-        if (inlineAstray()) st.inline = emptyList()
+        inlineByText()
         oneOfEach()
         if (KbVault.openList && currentInputConnection != null && !st.incognito) { KbVault.openList = false; if (SystemClock.elapsedRealtime() < KbVault.openUntil && KbVault.box(currentInputEditorInfo).let { it == KbVault.USER || it == KbVault.PASS }) kbRoot?.post { showVault() } }
         if (showOtp() || showCodeAsk()) return

@@ -12,7 +12,7 @@ internal class SEgg(val id: Int, val en: String, val tr: String, val at: Char, v
 /** One of them where it stands today. */
 internal class SHidden(val egg: SEgg, val x: Float, val y: Float, val z: Float, val head: Float)
 
-/** Sixty-five small surprises. All of them are made of code (nothing to download), and where each one is changes every day. */
+/** Sixty-five small surprises, and as many more as chance puts together. All of them are made of code (nothing to download), and where each one is changes every day. */
 internal object StreetEggs {
     private const val TAU = 2 * PI.toFloat()
     private fun SMesh.b(x: Float, y: Float, sx: Float, sy: Float, z0: Float, z1: Float, c: Int, k: Float = K.PANEL) = box(x, y, sx, sy, z0, z1, c, k)
@@ -101,6 +101,36 @@ internal object StreetEggs {
         SEgg(64, "Visitors", "Ziyaretçiler", 'p') {})
 
     fun below() = of('d'); fun people(i: Int) = all[60 + i]
+    // ------------------------------------------------------------ surprises nobody thought of beforehand
+    private class Say(val en: String, val tr: String)
+    private val PAINT = arrayOf(Say("Golden", "Altın") to 0xF2BE3A, Say("Ruby", "Yakut") to 0xD8203A, Say("Emerald", "Zümrüt") to 0x24B070, Say("Blue", "Mavi") to 0x3A78E0, Say("Pink", "Pembe") to 0xF07AB0, Say("Violet", "Mor") to 0x9A5AD8, Say("Marble", "Mermer") to 0xEDE8DE, Say("Copper", "Bakır") to 0xC8743A, Say("Rainbow", "Gökkuşağı renkli") to -1, Say("", "") to 0, Say("", "") to 0, Say("", "") to 0)
+    private val WITH = arrayOf(Say("with balloons", "balonlu"), Say("with an umbrella", "şemsiyeli"), Say("on wheels", "tekerlekli"), Say("with a crown", "taçlı"), Say("in a ring of mushrooms", "mantar halkasında"), Say("with wings", "kanatlı"), Say("on a pedestal", "kaideli"), Say("in a cage of light", "ışık halkalı"), Say("with a party hat", "parti şapkalı"), Say("and its little ones", "yavrulu"), Say("on a spring", "yaylı"), Say("", ""))
+    private val BASE = intArrayOf(0, 1, 4, 6, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 25, 28, 29, 34, 38, 39, 40, 43, 44, 45, 47, 48, 49, 54, 58)
+    /** One of some ten thousand: a thing, a colour, a size, a companion and a way of moving, put together by chance. */
+    fun odd(h: Int): SEgg { val b = all[BASE[h % BASE.size]]; val (say, paint) = PAINT[h / 31 % PAINT.size]; val w = h / 397 % WITH.size; val big = floatArrayOf(.55f, 1f, 1f, 1.5f, 2.1f)[h / 5003 % 5]; val size = Say(if (big < 1f) "tiny" else if (big > 1.9f) "giant" else "", if (big < 1f) "minik" else if (big > 1.9f) "dev" else "")
+        fun line(vararg q: String) = q.filter { it.isNotEmpty() }.joinToString(" ").lowercase(java.util.Locale.ROOT).replaceFirstChar { it.uppercase() }
+        val en = line(size.en, say.en, b.en.removePrefix("Giant ").removePrefix("The "), WITH[w].en); val trLoc = java.util.Locale("tr"); val tr = listOf(WITH[w].tr, size.tr, say.tr, b.tr.removePrefix("Dev ")).filter { it.isNotEmpty() }.joinToString(" ").lowercase(trLoc).replaceFirstChar { it.titlecase(trLoc) }
+        return SEgg(1000 + h % 100000, en, tr, 's', if (w == 0 || w == 5) .35f else if (w == 10) .16f else 0f, if (w == 6 || w == 7 || h / 77 % 4 == 0) 22f else 0f) { dressed(b, paint, w, big, h) } }
+    private fun SMesh.dressed(b: SEgg, paint: Int, w: Int, big: Float, h: Int) { val m = b.mesh(); var lo = 1e9f; var hi = -1e9f; var wide = 0f; var i = 0; while (i < m.n) { val z = Float.fromBits(m.a[i + 2]); lo = minOf(lo, z); hi = maxOf(hi, z); wide = maxOf(wide, hypot(Float.fromBits(m.a[i]), Float.fromBits(m.a[i + 1]))); i += SMesh.STRIDE }
+        // whatever it is, it comes to the height of a person or so, then smaller or larger by chance
+        val f = big * 1.35f / maxOf(hi - lo, wide * 1.3f, .2f); val foot = when (w) { 0, 5 -> .55f; 2 -> .30f; 6 -> .75f; 10 -> .55f; else -> 0f }
+        fun put(px: Float, py: Float, pz: Float, s: Float, turn: Float) { val c = m.copy(); val ca = cos(turn); val sa = sin(turn); var j = 0; while (j < c.n) { val x = Float.fromBits(c.a[j]); val y = Float.fromBits(c.a[j + 1]); val z = Float.fromBits(c.a[j + 2]); c.a[j] = (px + (x * ca - y * sa) * s).toRawBits(); c.a[j + 1] = (py + (x * sa + y * ca) * s).toRawBits(); c.a[j + 2] = (pz + (z - lo) * s).toRawBits()
+                val n = c.a[j + 3]; val nx = (n shl 24 shr 24).toFloat(); val ny = (n shl 16 shr 24).toFloat(); c.a[j + 3] = (n and 0xFFFF.inv()) or ((nx * ca - ny * sa).toInt() and 255) or (((nx * sa + ny * ca).toInt() and 255) shl 8)
+                if (paint != 0) { val o = c.a[j + 4]; val l = ((o and 255) * .3f + (o shr 8 and 255) * .55f + (o shr 16 and 255) * .15f) / 255f; val t = if (paint > 0) paint else hue(((z - lo) / maxOf(.01f, hi - lo) * .9f + turn) % 1f); val g = .45f + l * .75f; fun q(v: Int): Int { return (v * g).toInt().coerceIn(0, 255) }; if (l > .08f) c.a[j + 4] = q(t shr 16 and 255) or (q(t shr 8 and 255) shl 8) or (q(t and 255) shl 16) or (o and (255 shl 24)) }; j += SMesh.STRIDE }; add(c) }
+        put(0f, 0f, foot, f, 0f); val top = foot + (hi - lo) * f; val r = maxOf(.35f, wide * f)
+        when (w) { 0 -> for (k in 0 until 7) { val a = k * 2.4f; val d = .10f + .09f * k; val z = top + 1.1f + k % 3 * .32f; o(cos(a) * d, sin(a) * d, z, .19f, hue(k / 7f), K.PANEL, rz = .24f, n = 14); rod(cos(a) * d, sin(a) * d, z - .23f, .004f, 0f, 0f, top - .05f, .004f, 0xF0F0F0, n = 3) }
+            1 -> { rod(0f, 0f, top - .1f, .018f, 0f, 0f, top + .75f, .018f, 0x6A4A30, K.WOOD, 8); for (k in 0 until 8) { val a = k * TAU / 8; val e = a + TAU / 8; quad(cos(a) * .85f, sin(a) * .85f, top + .52f, cos(e) * .85f, sin(e) * .85f, top + .52f, 0f, 0f, top + .86f, 0f, 0f, top + .861f, if (k % 2 == 0) 0xE04A3A else 0xF6F0E2, K.PLASTER) } }
+            2 -> { b(0f, 0f, r * 1.5f, r * 1.7f, .20f, .30f, 0xC8402E); for (x in floatArrayOf(-r * .78f, r * .78f)) for (y in floatArrayOf(-r * .55f, r * .55f)) rod(x - .04f, y, .16f, .16f, x + .04f, y, .16f, .16f, 0x22262A, n = 16) }
+            3 -> { rod(0f, 0f, top, .19f, 0f, 0f, top + .13f, .21f, 0xF2BE3A, K.GILT, 18); for (k in 0 until 7) { val a = k * TAU / 7; rod(cos(a) * .19f, sin(a) * .19f, top + .12f, .035f, cos(a) * .23f, sin(a) * .23f, top + .29f, .006f, 0xF2BE3A, K.GILT, 6); o(cos(a) * .23f, sin(a) * .23f, top + .30f, .028f, if (k % 2 == 0) 0xD82038 else 0x2A6AE0, n = 8) } }
+            4 -> for (k in 0 until 15) { val a = k * TAU / 15; StreetWilds.mushrooms(this, cos(a) * (r + .75f), sin(a) * (r + .75f), h + k * 3) }
+            5 -> for (e in floatArrayOf(-1f, 1f)) for (k in 0 until 5) { val a = .15f + k * .22f; limb(e * r * .45f, .08f, top * .55f + foot * .4f, e * (r * .5f + cos(a) * (1.0f - k * .1f)), .22f, top * .55f + foot * .4f + sin(a) * (1.0f - k * .1f), .11f, .02f, .035f, .008f, 7, if (k % 2 == 0) 0xFFFFFF else 0xEAF0FA, K.PLASTER) }
+            6 -> { b(0f, 0f, r * 2f + .3f, r * 2f + .3f, 0f, .14f, 0xCFC8B8, K.MARBLE); b(0f, 0f, r * 1.7f, r * 1.7f, .14f, .64f, 0xE2DCCE, K.MARBLE); b(0f, 0f, r * 1.9f, r * 1.9f, .64f, .75f, 0xCFC8B8, K.MARBLE) }
+            7 -> for (k in 0 until 4) hoop(0f, 0f, .25f + k * (top - .1f) / 3f, r + .30f, .022f, hue(k / 4f), K.GLOW, true, 26)
+            8 -> { rod(0f, 0f, top - .03f, .17f, 0f, 0f, top + .42f, .008f, hue(h % 10 / 10f), n = 16); o(0f, 0f, top + .44f, .06f, 0xFFF0A0, n = 10) }
+            9 -> for (k in 0 until 6) { val a = k * TAU / 6 + .3f; put(cos(a) * (r + .75f), sin(a) * (r + .75f), 0f, f * .30f, a) }
+            10 -> for (k in 0 until 44) { val a = k * .6f; val e = a + .6f; rod(cos(a) * .22f, sin(a) * .22f, k * .55f / 44, .020f, cos(e) * .22f, sin(e) * .22f, (k + 1) * .55f / 44, .020f, 0xB8C0C8, n = 6) } } }
+    private fun hue(t: Float): Int { val h = (t - floor(t)) * 6f; fun c(o: Float): Int { val q = (h + o) % 6f; return (80 + 175 * (if (q < 1f) q else if (q < 3f) 1f else if (q < 4f) 4f - q else 0f)).toInt() }; return (c(2f) shl 16) or (c(0f) shl 8) or c(4f) }
+
     private fun of(c: Char) = kinds[c]!!
     private val kinds = all.groupBy { it.at }
     private const val CELL = 130f
@@ -115,7 +145,7 @@ internal object StreetEggs {
             var bd = 46f; var bx = 0f; var by = 0f; var bh = 0f; val hold = FloatArray(2)
             for (q in w.roads) for (i in 0 until q.p.size / 2 - 1) { val ax = q.p[i * 2]; val ay = q.p[i * 2 + 1]; val dx = q.p[i * 2 + 2] - ax; val dy = q.p[i * 2 + 3] - ay; val l = hypot(dx, dy); if (l < 4f) continue; val t = ((x0 - ax) * dx + (y0 - ay) * dy) / l / l; val u = t.coerceIn(.12f, .88f); val e = q.w / 2 + 1.7f
                 for (s in floatArrayOf(-1f, 1f)) { val px = ax + dx * u + dy / l * e * s; val py = ay + dy * u - dx / l * e * s; val d = hypot(px - x0, py - y0); if (d >= bd) continue; hold[0] = px; hold[1] = py; if (!w.free(px, py) || w.wet(px, py) || w.walls.push(hold, .9f) || w.roads.any { it.cars && StreetShapes.near(it.p, px, py) < it.w / 2 + 1f } || w.doors.any { hypot(it.x - px, it.y - py) < 2.6f } || w.stops.any { hypot(it.x - px, it.y - py) < 5f }) continue; bd = d; bx = px; by = py; bh = Math.toDegrees(kotlin.math.atan2(-dy / l * s, dx / l * s).toDouble()).toFloat() + 90f } }
-            if (bd < 46f) out += SHidden(one('s'), bx, by, 0f, bh) }
+            if (bd < 46f) out += SHidden(if (h / 11 % 5 < 3) odd(StreetShapes.mix(h, day * 7 + 5) and 0x7fffffff) else one('s'), bx, by, 0f, bh) }
         return out }
     /** What waits in a station: one thing in a corner of the hall, one at the far end of the platform. */
     fun hall(h: SHall, day: Int): List<SHidden> { val s = StreetShapes.mix(h.name.hashCode() and 0xffff, day * 5 + h.kind); val l = of('u'); val a = s % l.size; val out = ArrayList<SHidden>(); if (s / 13 % 3 != 0) out += SHidden(l[a], if (s % 2 == 0) 6.9f else -6.9f, StreetSub.back(h.kind) + 2.2f, StreetSub.HALL, if (s % 2 == 0) -130f else 130f)

@@ -139,7 +139,7 @@ internal fun CardPage(m: TcModel) {
             PkRow("camera", tr("Scan the card", "Kartı okut")) { camera.launch(android.Manifest.permission.CAMERA) }
             PkRow("photos", tr("From a picture", "Resimden al")) { photo.launch("image/*") }
             if (now != null) {
-                PkRow("scan", tr("Kind of code", "Kod türü"), now.format.name.replace('_', ' ')) { kinds = true }
+                PkRow("qr", tr("Kind of code", "Kod türü"), now.format.name.replace('_', ' ')) { kinds = true }
                 PkRow("delete", tr("Remove the card", "Kartı kaldır")) { m.ask = TcAsk(tr("Remove the card from this phone?", "Kart bu telefondan kaldırılsın mı?"), tr("Remove", "Kaldır")) { keep(null) } }
             }
         }

@@ -5,6 +5,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** What lives and grows away from the streets: the floor of a wood, brambles and berries, fruit on the trees, crags, huts, hides and camps, and the beasts that walk there. */
 internal object StreetWilds {
@@ -70,7 +71,10 @@ internal object StreetWilds {
         for (k in 0..1) { val q0 = if (k == 0) .04f else l * .55f; val q1 = if (k == 0) l * .55f else l; val z0 = if (k == 0) .03f else l * .62f; val z1 = if (k == 0) l * .62f else l * .48f; val w0 = if (k == 0) w * .5f else w; val w1 = if (k == 0) w else w * .15f
             fun p(q: Float, o: Float, z: Float, uu: Float, v: Float) = m.v(x + dx * q - dy * o, y + dy * q + dx * o, z, dx * .25f, dy * .25f, .94f, c, uu, v, K.LEAF)
             val a0 = u + k * 2f; p(q0, -w0, z0, a0, 0f); p(q1, -w1, z1, a0 + 2f, 0f); p(q1, w1, z1, a0 + 2f, 2f); p(q0, -w0, z0, a0, 0f); p(q1, w1, z1, a0 + 2f, 2f); p(q0, w0, z0, a0, 2f) } } }
-    fun mushrooms(m: SMesh, x: Float, y: Float, s: Int) { val red = s % 3 == 0; for (i in 0 until 5) { val q = mix(s, i); val px = x + (q % 60 - 30) / 60f; val py = y + (q / 60 % 60 - 30) / 60f; val h = .07f + q % 7 * .014f; m.limb(px, py, 0f, px, py, h, .018f, .018f, .013f, .013f, 6, 0xEFE8D8, K.PLASTER, false); m.ball(px, py, h, .055f, .055f, .04f, if (red) 0xC8281E else 0xA9774A, K.PANEL, 8, 4, .45f); if (red) for (k in 0 until 5) { val a = k * 1.3f; m.ball(px + cos(a) * .032f, py + sin(a) * .032f, h + .030f, .007f, .007f, .005f, 0xF6F2EA, K.FLAT, 4, 3) } } }
+    /** A close ring or heap of toadstools: mostly red with white spots, now and then of another colour. */
+    fun mushrooms(m: SMesh, x: Float, y: Float, s: Int) { val n = 5 + s % 8; for (i in 0 until n) { val q = mix(s, i); val a = i * 2.4f + q % 10 * .06f; val d = .05f + .075f * sqrt(i.toFloat()) + q / 11 % 10 * .006f; val px = x + cos(a) * d; val py = y + sin(a) * d; val big = .6f + q / 7 % 10 * .09f; val h = (.07f + q % 7 * .012f) * big; val c = when (q / 13 % 9) { 0 -> 0xB9804C; 1 -> 0xE8A23A; 2 -> 0x8E5AA8; else -> if (q % 2 == 0) 0xD0201A else 0xB8181C }
+        m.limb(px, py, 0f, px, py, h, .017f * big, .017f * big, .012f * big, .012f * big, 6, 0xF2ECDE, K.PLASTER, false); m.ball(px, py, h, .055f * big, .055f * big, .042f * big, c, K.PANEL, 10, 5, .45f)
+        for (k in 0 until 7) { val b = k * 2.4f; val t = if (k == 0) .1f else .35f + k * .28f; m.ball(px + cos(b) * sin(t) * .053f * big, py + sin(b) * sin(t) * .053f * big, h + cos(t) * .040f * big, .0085f * big, .0085f * big, .005f * big, 0xFAF7F0, K.FLAT, 5, 3) } } }
     fun log(m: SMesh, w: SWalls, x: Float, y: Float, s: Int) { val a = s % 628 / 100f; val l = 1.6f + s % 20 / 10f; val dx = cos(a) * l; val dy = sin(a) * l; m.limb(x - dx, y - dy, .2f, x + dx, y + dy, .17f, .22f, .22f, .16f, .16f, 9, 0x5E4A38, K.BARK); m.ball(x, y, .38f, l * .3f, .16f, .03f, 0x6E8E3E, K.GRASS, 7, 3); m.limb(x + dx * .3f, y + dy * .3f, .3f, x + dx * .3f - sin(a) * .5f, y + dy * .3f + cos(a) * .5f, .75f, .06f, .06f, .02f, .02f, 5, 0x5E4A38, K.BARK, false); mushrooms(m, x - dy * .22f, y + dx * .22f, s); w.block(x, y, cos(a), sin(a), l * 2, .4f) }
     fun stump(m: SMesh, w: SWalls, x: Float, y: Float, s: Int) { val r = .22f + s % 16 / 100f; m.limb(x, y, 0f, x, y, .42f, r * 1.35f, r * 1.35f, r, r, 10, 0x5E4A38, K.BARK, false); m.limb(x, y, .42f, x, y, .43f, r, r, r * .96f, r * .96f, 10, 0xC9A574, K.WOOD); w.box(x, y, r * 2, r * 2) }
     /** Great rocks leaning on each other, grown over at the foot. */
@@ -112,18 +116,22 @@ internal object StreetWilds {
             m.limb(x + cos(a + 1f) * 1.7f - sin(a + 1f) * .8f, y + sin(a + 1f) * 1.7f + cos(a + 1f) * .8f, .2f, x + cos(a + 1f) * 1.7f + sin(a + 1f) * .8f, y + sin(a + 1f) * 1.7f - cos(a + 1f) * .8f, .2f, .19f, .19f, .19f, .19f, 8, 0x6A523C, K.BARK) } }
     fun timber(p: StreetProps, x: Float, y: Float, ux: Float, uy: Float, s: Int) { val k = SKit(p.m, p.w, x, y, ux, uy); for (r in 0 until 4) for (i in 0 until 6 - r) { val e = (i - (5 - r) / 2f) * .52f; val z = .26f + r * .45f; val j = (mix(s, r * 9 + i) % 40 - 20) / 80f; k.bar(-2.6f + j, e, z, 2.6f + j, e, z, .25f, 0x6A523C, K.BARK, 9); for (g in intArrayOf(-1, 1)) k.bar(g * 2.6f + j, e, z, g * 2.61f + j, e, z, .24f, 0xD0AC7A, K.WOOD, 9).also { p.m.limb(k.x(g * 2.6f + j, e), k.y(g * 2.6f + j, e), z, k.x(g * 2.62f + j, e), k.y(g * 2.62f + j, e), z, .24f, .24f, .01f, .01f, 9, 0xD0AC7A, K.WOOD, false) } }; k.stop(0f, 0f, 5.2f, 3f) }
 
+    private fun s0(h: Int) = (h % 6).toFloat()
     /** The floor and the clearings of the woods. Called before the trees, so they leave the huts their room. [wood] says where the wood is, [grid] walks a net over the ground. */
-    fun clearings(s: StreetGardens.Site, f: SFields, fumes: MutableList<FloatArray>, peoples: MutableList<FloatArray>, wood: (Float, Float) -> Boolean, grid: (Float, Int, (Float, Float, Int) -> Unit) -> Unit) = grid(27f, 301) { x, y, q0 ->
+    fun clearings(s: StreetGardens.Site, f: SFields, fumes: MutableList<FloatArray>, peoples: MutableList<FloatArray>, posts: MutableList<SSpot>, doors: MutableList<SDoor>, wood: (Float, Float) -> Boolean, grid: (Float, Int, (Float, Float, Int) -> Unit) -> Unit) = grid(27f, 301) { x, y, q0 ->
         if (wood(x, y) && s.room(x, y, 3f)) { val q = q0 % 100; val h = q0 / 100; val d = h % 628 / 100f; val ux = cos(d); val uy = sin(d); val roomy = s.room(x, y, 6f) && wood(x + 6, y) && wood(x - 6, y) && wood(x, y + 6) && wood(x, y - 6)
             // hardly ever: a hamlet of the acorn folk, or the dwarfs' mine
-            val rare = mix(q0, 77) % 170
+            val rare = mix(q0, 77) % 900; fun man(px: Float, py: Float, job: Int, look: Float) { if (s.free(px, py)) posts += SSpot(px, py, look, job) }; fun ax(a: Float, e: Float): Float { return x + ux * a - uy * e }; fun ay(a: Float, e: Float): Float { return y + uy * a + ux * e }; val face = Math.toDegrees(kotlin.math.atan2(uy, -ux).toDouble()).toFloat()
             when { rare == 0 && roomy -> { s.patch(x, y, 4.2f, 0x5E7A3A, K.GRASS, G.NONE, h); StreetFolk.hamlet(s.props(x, y), fumes, x, y, h); s.claim(x, y, 4f); peoples += floatArrayOf(x, y, 0f) }
                 rare == 1 && roomy -> { s.patch(x, y, 6f, 0x7A6E5C, K.EARTH, G.NONE, h); StreetFolk.mine(s.props(x, y), x, y, ux, uy, h); s.claim(x, y, 6f); peoples += floatArrayOf(x - uy * -3.4f, y + ux * -3.4f, 1f) }
-                q < 7 && roomy -> { fumes += floatArrayOf(x + ux * 1.7f - uy * .8f, y + uy * 1.7f + ux * .8f, 5.5f, .5f); s.patch(x, y, 7.5f, 0x8A7A52, K.EARTH, G.NONE, h); cabin(s.high(x, y), x, y, ux, uy, h); s.claim(x, y, 6.5f) }
-                q < 13 && roomy -> { s.patch(x, y, 5f, 0x8A7A52, K.EARTH, G.NONE, h); camp(s.props(x, y), x, y, h); s.claim(x, y, 5f) }
-                q < 20 -> { hide(s.high(x, y), x, y, ux, uy, h); s.claim(x, y, 2.6f) }
-                q < 30 -> { timber(s.props(x, y), x, y, ux, uy, h); s.claim(x, y, 3f) }
+                q < 10 && roomy -> { fumes += floatArrayOf(x + ux * 1.7f - uy * .8f, y + uy * 1.7f + ux * .8f, 5.5f, .5f); s.patch(x, y, 7.5f, 0x8A7A52, K.EARTH, G.NONE, h); cabin(s.high(x, y), x, y, ux, uy, h); s.claim(x, y, 6.5f)
+                    doors += SDoor(SBuilding(floatArrayOf(ax(-3f, -2.4f), ay(-3f, -2.4f), ax(3f, -2.4f), ay(3f, -2.4f), ax(3f, 2.4f), ay(3f, 2.4f), ax(-3f, 2.4f), ay(-3f, 2.4f)), "home", "", 3f, 1, h and 0xffffff, mapOf("cabin" to "1")), "home", "", 0, 3f, 1f, ax(0f, -2.7f), ay(0f, -2.7f), uy, -ux)
+                    man(ax(-4.4f, -2.6f), ay(-4.4f, -2.6f), StreetJobs.WOODCUTTER, face + 180f); if (h % 3 != 0) man(ax(2.2f, -5.2f), ay(2.2f, -5.2f), StreetJobs.HUNTER, face + 20f) }
+                q < 15 && roomy -> { s.patch(x, y, 5f, 0x8A7A52, K.EARTH, G.NONE, h); camp(s.props(x, y), x, y, h); s.claim(x, y, 5f); for (i in 0..1 + h % 2) { val a = i * TAU / 3 + s0(h) + .5f; man(x + cos(a) * 1.9f, y + sin(a) * 1.9f, if (i == 0) StreetJobs.HIKER else if (i == 1) StreetJobs.COFFEE else StreetJobs.TALK, Math.toDegrees(kotlin.math.atan2(-cos(a), -sin(a)).toDouble()).toFloat()) } }
+                q < 20 -> { hide(s.high(x, y), x, y, ux, uy, h); s.claim(x, y, 2.6f); man(ax(1.9f, -2.6f), ay(1.9f, -2.6f), StreetJobs.HUNTER, face) }
+                q < 30 -> { timber(s.props(x, y), x, y, ux, uy, h); s.claim(x, y, 3f); if (h % 2 == 0) man(ax(0f, -3.4f), ay(0f, -3.4f), StreetJobs.WOODCUTTER, face) }
                 q < 48 -> { val b = 1.1f + h % 14 / 10f; val p = s.props(x, y); crag(p.m, p.w, x, y, h, b); s.claim(x, y, b * 1.6f) }
+                q == 49 || q == 50 || q == 51 -> { mushrooms(s.fine(x, y), x, y, h); mushrooms(s.fine(x, y), x + .4f, y + .3f, h + 5); man(x - ux * .8f, y - uy * .8f, StreetJobs.PICKER, Math.toDegrees(kotlin.math.atan2(ux, uy).toDouble()).toFloat()) }
                 q < 54 -> { s.props(x, y).picnic(x, y, ux, uy); s.claim(x, y, 1.8f) }
                 q < 60 -> { s.props(x, y).hives(x, y, ux, uy, h); s.claim(x, y, 2.2f) }
                 q < 82 -> { val k = f.hash(x, y, 60f) % 6; for (i in 0 until 7) { val a = i * 2.4f; val r = kotlin.math.sqrt(i.toFloat()) * .95f; val px = x + cos(a) * r; val py = y + sin(a) * r; if (s.free(px, py)) bramble(s.props(px, py).m, px, py, .65f + mix(h, i) % 40 / 100f, h + i, k) }; s.claim(x, y, 2.4f) } } } }

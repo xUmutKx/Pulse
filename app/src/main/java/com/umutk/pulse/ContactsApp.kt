@@ -215,6 +215,18 @@ internal fun ctBestPhoto(ctx: Context, d: CtDetail): Bitmap? {
     return ctPhotoBitmap(ctx, best, 1440)
 }
 
+/** A contact's picture into Pictures/Contacts, under the contact's name. */
+internal fun ctPhotoToGallery(ctx: Context, b: Bitmap, name: String): Boolean = runCatching {
+    val file = name.replace(Regex("[\\/:*?\"<>|\n]"), " ").trim().ifBlank { "Contact" } + "_" + System.currentTimeMillis() / 1000 + ".jpg"
+    val v = android.content.ContentValues().apply {
+        put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, file); put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "image/jpeg")
+        if (android.os.Build.VERSION.SDK_INT >= 29) put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/Contacts")
+    }
+    val u = ctx.contentResolver.insert(android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v) ?: return@runCatching false
+    val ok = ctx.contentResolver.openOutputStream(u)?.use { b.compress(Bitmap.CompressFormat.JPEG, 97, it) } == true
+    if (!ok) ctx.contentResolver.delete(u, null, null); ok
+}.getOrDefault(false)
+
 internal fun ctJpeg(b: Bitmap): ByteArray = ByteArrayOutputStream().also { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
 
 /** The phone's own contacts account (Samsung keeps its "Phone" contacts in vnd.sec.contact.phone), or null where contacts without an account are the phone's own. */
