@@ -122,13 +122,14 @@ class PulseAutofillService : AutofillService() {
             com.umutk.pulse.extras.keyboard.KbVault.page(form.pkg, form.domain, matches)
             matches.forEachIndexed { idx, m ->
                 val view = RemoteViews(packageName, R.layout.autofill_item)
-                view.setTextViewText(R.id.af_title, m.name.ifBlank { m.user })
-                view.setTextViewText(R.id.af_sub, m.user)
+                // the account comes first: several of them can belong to one site
+                view.setTextViewText(R.id.af_title, m.user.ifBlank { m.name })
+                view.setTextViewText(R.id.af_sub, if (m.user.isBlank()) "" else m.name)
                 // the site's small icon; its first letter on a coloured tile when the site has none
                 val pic = runCatching { VaultIcons.kept(this, m) }.getOrNull() ?: VaultIcons.letter(m)
                 view.setImageViewBitmap(R.id.af_icon, pic); view.setViewVisibility(R.id.af_icon, View.VISIBLE)
                 // the keyboard's own bar shows the suggestion (Android 11+), as other password managers do; behind the lock it carries the name only
-                val inline = if (Build.VERSION.SDK_INT >= 30 && inBar) inlineFor(request, idx, m.name.ifBlank { m.user }, m.user, pic) else null
+                val inline = if (Build.VERSION.SDK_INT >= 30 && inBar) inlineFor(request, idx, m.user.ifBlank { m.name }, if (m.user.isBlank()) "" else m.name, pic) else null
                 if (inline == null && !window) return@forEachIndexed
                 val ds = start(view)
                 if (Build.VERSION.SDK_INT >= 30 && inline != null) ds.setInlinePresentation(inline)

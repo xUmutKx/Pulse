@@ -890,10 +890,26 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      * The new screenshots, camera photos and downloaded pictures: only those made in the last moments, each of them once. The newest waits in the right slot of the bar and is
      * pasted from where it is, like a video: nothing of it goes into the clipboard (its history stays for what the person copied).
      */
+    /** Pictures and videos can be seen: with their own permission, or with the access to all files (which the list of pictures takes too; it was not asked about, and nobody with only that was offered a picture). */
+    private fun maySee(perm: String) = checkSelfPermission(perm) == android.content.pm.PackageManager.PERMISSION_GRANTED ||
+        android.os.Build.VERSION.SDK_INT >= 30 && android.os.Environment.isExternalStorageManager()
+    /** When a file reached its place on the phone: its own date can be the server's, the date of its entry cannot. */
+    private fun landed(f: java.io.File) = runCatching { android.system.Os.stat(f.path).st_ctime }.getOrDefault(f.lastModified() / 1000)
+    /** Pictures in Download and Pictures (and the folders in them) that the phone's list does not have yet; only folders something was put in within the last [secs] are opened. */
+    private fun freshPictures(secs: Long): List<Triple<Long, Long, String>> {
+        if (android.os.Build.VERSION.SDK_INT >= 30 && !android.os.Environment.isExternalStorageManager()) return emptyList()
+        val now = System.currentTimeMillis() / 1000
+        val tops = listOf(android.os.Environment.DIRECTORY_DOWNLOADS, android.os.Environment.DIRECTORY_PICTURES).map { android.os.Environment.getExternalStoragePublicDirectory(it) }
+        return tops.flatMap { t -> listOf(t) + (t.listFiles { f -> f.isDirectory && !f.name.startsWith(".") }?.toList().orEmpty()) }
+            .filter { now - it.lastModified() / 1000 <= secs }
+            .flatMap { d -> d.listFiles { f -> f.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "avif") && !f.name.startsWith(".") }?.toList().orEmpty() }
+            .mapNotNull { f -> val a = now - landed(f); if (a in 0..secs && f.length() > 0) Triple(-(f.path.hashCode().toLong().and(0xffffffffL)) - 2, a, f.path) else null }
+    }
+
     private suspend fun checkShot(fromStart: Boolean = false) {
         if (st.incognito) return
         val perm = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_IMAGES else android.Manifest.permission.READ_EXTERNAL_STORAGE
-        if (checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (!maySee(perm)) return
         if (!shotLock.tryLock()) return
         var newest: Triple<Long, Long, String>? = null
         val batchPaths = ArrayList<String>()
@@ -937,7 +953,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                             val ageD = nowS - c.getLong(2)
                             // only what is new: a picture made in the last moments, never the older ones of the gallery
                             // (when the keyboard comes up, e.g. back from the camera or from the recent apps, a wider look: a photo made in the last quarter of an hour)
-                            if (shot && age <= (if (fromStart) 60 else 45) || cam && age <= (if (fromStart) 60 else 30) || down && ageD <= (if (fromStart) 60 else 45)) {
+                            if (shot && age <= (if (fromStart) 180 else 45) || cam && age <= (if (fromStart) 180 else 30) || down && ageD <= (if (fromStart) 300 else 60)) {
                                 val a = if (down && !shot && !cam) ageD else age
                                 out += Triple(c.getLong(0), a, path); madeAt[c.getLong(0)] = (nowS - a) * 1000 + 999
                                 if (!shot && (down || cam)) plainIds += c.getLong(0)
@@ -945,7 +961,10 @@ class PulseKeyboardService : InputMethodService(), KbActions {
                         }
                     }
                     // several pictures made at once that are not screenshots (a zip unpacked, a folder copied in) are not a picture the person just took: none of them is offered
-                    if (plainIds.size > 2) out.removeAll { it.first in plainIds }
+                    if (plainIds.size > 5) out.removeAll { it.first in plainIds }
+                    // a picture whose app has not told the phone's list of it yet is found in its folder
+                    else { val known = out.mapTo(HashSet()) { it.third }; val more = runCatching { freshPictures(if (fromStart) 300 else 60) }.getOrDefault(emptyList()).filter { it.third !in known }
+                        if (more.size <= 5) more.forEach { out += it; madeAt[it.first] = System.currentTimeMillis() - it.second * 1000 + 999 } }
                     out
                 }.getOrNull()
             }.orEmpty().filter { it.first !in shotsTaken && !offeredBefore(it.third) }
@@ -963,7 +982,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
             sp.edit().putString("ids", shotsTaken.joinToString(",")).apply()
         } finally { shotLock.unlock() }
         val hit = newest ?: return
-        if (hit.second > (if (fromStart) 900 else 40)) return
+        if (hit.second > (if (fromStart) 900 else 90)) return
         val file = java.io.File(hit.third)
         // pictures of the same kind taken together wait as one stack: one tap sends them all
         fun kind(p: String) = if (p.contains("/dcim/", true) || p.contains("/camera/", true)) 1 else if (p.contains("/download", true) || p.contains("/pictures/", true)) 2 else 0
@@ -1129,7 +1148,7 @@ class PulseKeyboardService : InputMethodService(), KbActions {
     private suspend fun checkVideo(maxAge: Int = 60) {
         if (st.incognito) return
         val perm = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_VIDEO else android.Manifest.permission.READ_EXTERNAL_STORAGE
-        if (checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (!maySee(perm)) return
         val V = android.provider.MediaStore.Video.Media.EXTERNAL_CONTENT_URI
         val hit = withContext(Dispatchers.IO) {
             runCatching {
