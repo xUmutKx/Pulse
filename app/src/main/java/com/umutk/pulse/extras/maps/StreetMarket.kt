@@ -8,10 +8,19 @@ internal object StreetMarket {
     /** One product: its cell, how much of the picture it fills ([w], [h] of the cell's width), and its colour as a whole. */
     class Item(val n: Int, val name: String, val price: String, val w: Float, val h: Float, val c: Int)
     /** What each sort of goods (as StreetGoods names them) or kitchen (as StreetTrades names them, with a star before it) has. */
-    @Volatile var stock: Map<String, List<Item>> = emptyMap()
-    @Volatile var sheet: Bitmap? = null
+    @Volatile var stock: Map<String, List<Item>> = emptyMap(); private set
+    @Volatile var sheet: Bitmap? = null; private set
     /** Goes up with every change of the sheet. */
-    @Volatile var stamp = 0
+    @Volatile var stamp = 0; private set
+    /** The trade whose own sheet is out, "" for the groceries and menus that all share; and what sorts the shop one stands in has. */
+    @Volatile var trade = ""; private set
+    @Volatile var here: Set<String> = emptySet()
+    private var shared: Pair<Map<String, List<Item>>, Bitmap>? = null
+    @Synchronized private fun out(p: Pair<Map<String, List<Item>>, Bitmap>) { sheet = p.second; stock = p.first; stamp++ }
+    @Synchronized fun share(l: Map<String, List<Item>>, b: Bitmap) { shared = l to b; if (trade.isEmpty()) out(l to b) }
+    @Synchronized fun own(id: String, l: Map<String, List<Item>>, b: Bitmap) { if (trade == id) out(l to b) }
+    /** True when the sheet of [id] has to be brought. */
+    @Synchronized fun enter(id: String): Boolean { if (trade == id) return false; trade = id; if (id.isEmpty()) { shared?.let { out(it) } ?: run { stock = emptyMap() }; return false }; stock = emptyMap(); return true }
     fun of(sort: String) = stock[sort]?.takeIf { it.size >= 2 }
 
     private fun u(i: Item) = i.n % COLS * CELL / SIDE.toFloat()

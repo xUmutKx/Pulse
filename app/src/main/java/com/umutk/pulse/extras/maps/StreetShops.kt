@@ -47,7 +47,7 @@ internal class ShopFit(val k: SKit, val w: Float, val d: Float, val high: Float,
     private fun row(q: SKit, l: Float, e: Float, h: Float, g: List<SGood>, n: Int, room: Float, deep: Float, edge: Float = 9f) {
         if (g.isEmpty()) return
         // what is really sold, where that is known: runs of one product with its price under them
-        if (t.kind == "market" && g.any { StreetMarket.of(it.id) != null }) { val own = g.filter { StreetMarket.of(it.id) != null }; val f = e - deep * .34f; var o = -l / 2 + .03f; var i = StreetShapes.mix(n, 3) % 6
+        if (g.any { StreetMarket.of(it.id) != null }) { val own = g.filter { StreetMarket.of(it.id) != null }; val f = e - deep * .34f; var o = -l / 2 + .03f; var i = StreetShapes.mix(n, 3) % 6
             while (o < l / 2 - .1f) { val s = own[(StreetShapes.mix(n, 1) + (o + l / 2).toInt()) % own.size]; val a = StreetMarket.of(s.id)!!; val p = a[i++ % a.size]; val tall = min(min(max(s.h * 1.12f, .15f), room - .03f), .34f * p.h / p.w); val w = tall * p.w / p.h + .012f; val run = if (w > .2f) 2 else if (w > .11f) 3 else 4; val from = o; var c = 0
                 while (c < run && o + w <= l / 2 - .01f) { StreetMarket.stand(q, p, o + w / 2, f + StreetShapes.mix(n + i, c) % 3 * .006f, h, tall, if (q.fine >= .6f) 3 else 2, s.shape == "box" || s.shape == "carton"); o += w; c++ }
                 if (c == 0) break; if (edge < 8f) StreetMarket.tag(q, p, (from + o) / 2, edge, h - .001f, min(.17f, (o - from) * .95f)); o += .02f }
@@ -95,7 +95,10 @@ internal class ShopFit(val k: SKit, val w: Float, val d: Float, val high: Float,
                 val doors = max(1, (l / .75f).toInt()); for (i in 0..doors) q.item(-l / 2 + .02f + (l - .04f) * i / doors, -dp - .01f, .035f, .03f, .16f, hi - .2f, 0x5A6066, K.PANEL); for (i in 0 until doors) q.item(-l / 2 + (l) * (i + .82f) / doors, -dp - .04f, .02f, .03f, .9f, 1.35f, 0x9AA0A6, K.PANEL); q.stop(0f, -dp / 2, l, dp); return dp
             } else {
                 val two = kind == "wrac" && g.all { it.h < .85f }; val rows = if (two) floatArrayOf(1.05f, 2.0f) else floatArrayOf(1.85f); q.face(-l / 2, l / 2, -.01f, 0f, 2.15f, StreetWorld.shade(fur, .9f), furK)
-                for (h in rows) { q.bar(-l / 2 + .04f, -.3f, h + .02f, l / 2 - .04f, -.3f, h + .02f, .014f, 0xAEB6BC, K.PANEL); for (o in floatArrayOf(-1f, 1f)) q.box(o * (l / 2 - .05f), -.16f, .025f, .3f, h + .01f, h + .04f, 0xAEB6BC, K.PANEL); var o = -l / 2 + .1f; var i = 0; while (o < l / 2 - .08f) { val s = g[(i / 7 + n) % g.size]; StreetGoods.put(q, s, o, -.3f, h, n + i / 4 + h.toInt() * 31); o += max(.075f, s.w * .95f); i++ } }
+                for (h in rows) { q.bar(-l / 2 + .04f, -.3f, h + .02f, l / 2 - .04f, -.3f, h + .02f, .014f, 0xAEB6BC, K.PANEL); for (o in floatArrayOf(-1f, 1f)) q.box(o * (l / 2 - .05f), -.16f, .025f, .3f, h + .01f, h + .04f, 0xAEB6BC, K.PANEL); var o = -l / 2 + .1f; var i = 0; val real = g.filter { StreetMarket.of(it.id) != null }
+                    // what is really sold hangs with its front to the room, three of each behind one another and the price under it
+                    if (real.isNotEmpty()) { o = -l / 2 + .05f; while (o < l / 2 - .2f) { val s = real[(i / 3 + n) % real.size]; val a = StreetMarket.of(s.id)!!; val p = a[(i + n * 3) % a.size]; val tall = min(s.h * .92f, .46f * p.h / p.w); val wd = tall * p.w / p.h + .03f; if (o + wd > l / 2) break; for (j in 0..2) q.item(o + wd / 2, -.22f + j * .045f, wd * .5f, .008f, h - .035f, h - .02f, 0x8A6A48, K.WOOD); StreetMarket.stand(q, p, o + wd / 2, -.33f, h - .03f - tall, tall, 3, false); StreetMarket.tag(q, p, o + wd / 2, -.335f, h - .045f - tall, min(.16f, wd * .8f)); o += wd; i++ }; continue }
+                    while (o < l / 2 - .08f) { val s = g[(i / 7 + n) % g.size]; StreetGoods.put(q, s, o, -.3f, h, n + i / 4 + h.toInt() * 31); o += max(.075f, s.w * .95f); i++ } }
                 if (!two) { q.item(0f, -.2f, l - .06f, .4f, 2.02f, 2.05f, fur, furK); if (kind == "wrac") row(q, l - .2f, -.22f, 2.05f, listOf(StreetGoods.of("hat"), StreetGoods.of("handbag")), n, .3f, .4f) }; q.stop(0f, -.28f, l, .5f); return .56f }
             "hook", "hangr", "hang", "hung", "keysw", "clocks", "pics", "post", "mags", "tvw", "plates", "tilew", "wallp", "mirr", "menu", "hood", "rates", "jarsw" -> {
                 when (kind) {
@@ -342,7 +345,7 @@ internal class ShopFit(val k: SKit, val w: Float, val d: Float, val high: Float,
 internal object StreetShops {
     private val mix = StreetShapes::mix
     /** A shop, café or restaurant of the street, fitted out for what it sells. */
-    fun room(door: SDoor, floor: Int, night: Float): SRoom { var r = build(door, floor, night, 1f); for (f in floatArrayOf(.72f, .5f, .4f, .3f)) { if (r.mesh.corners < StreetRooms.budget) break; r = build(door, floor, night, f) }; return r }
+    fun room(door: SDoor, floor: Int, night: Float): SRoom { StreetStock.enter(StreetTrades.door(door)); var r = build(door, floor, night, 1f); for (f in floatArrayOf(.72f, .5f, .4f, .3f)) { if (r.mesh.corners < StreetRooms.budget) break; r = build(door, floor, night, f) }; return r }
     private fun build(door: SDoor, floor: Int, night: Float, fine: Float): SRoom {
         val b = door.b; val t = StreetTrades.door(door); val s = mix(door.seed, floor * 31 + 7); fun r(n: Int, of: Int) = mix(s, n) % of;
         val side = kotlin.math.sqrt(b.area.coerceAtLeast(20f)); val big = t.id in setOf("super", "sofa", "cars", "gym", "bowl", "white", "arcade", "cinema", "garden", "beds")

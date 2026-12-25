@@ -219,6 +219,11 @@ private fun searchShop(s: Shop, q: String): List<UcItem> {
     }
 }
 
+/** One quick look: the price list, then the shops that answer without a browser, until there is enough. */
+internal fun quickSearch(q: String): List<UcItem> { val o = ArrayList<UcItem>(); fun some() = o.count { it.price != null && it.img != null } >= 12
+    runCatching { o += akakce(q) }; for (n in listOf("Trendyol", "n11", "Hepsiburada")) { if (some()) break; val s = SHOPS.first { it.name == n }; val e = enc(q); runCatching { o += cards(Jsoup.parse(String(http(s.web(e), HTML), Charsets.UTF_8), s.web(e))).map { it.copy(shop = n) } } }
+    return o }
+
 internal fun migrosDeals(): List<UcItem> = runCatching { searchShop(SHOPS.first { it.name == "Migros" }, "indirim") }.getOrDefault(emptyList())
 
 /** Searches every shop at once; [onPart] gets the list so far each time one answers. */
