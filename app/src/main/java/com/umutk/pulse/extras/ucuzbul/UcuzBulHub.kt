@@ -52,7 +52,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.PCard
 import com.umutk.pulse.PChip
 import com.umutk.pulse.PIcon
@@ -153,7 +152,6 @@ fun UcuzBulHub(back: () -> Unit) {
             settings -> { BackHandler { settings = false }; UcSettings { settings = false } }
             else -> Column(Modifier.fillMaxSize()) {
                 PkBar("Ucuz Bul", back) {
-                    ExtraLookIcon()
                     PkTap(tr("Settings", "Ayarlar"), onClick = { settings = true }) { PIcon("settings", T.text, 22.dp) }
                 }
                 val tabs = listOf(

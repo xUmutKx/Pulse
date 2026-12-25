@@ -147,6 +147,16 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
     fun openGsb(own: Boolean = true) { fill = own; filled = ""; open("gsb", tr("e-Devlet sign-in", "e-Devlet girişi")); front.loadUrl("about:blank") }
     fun openPortal() { fill = true; filled = ""; open("portal", tr("e-Devlet sign-in", "e-Devlet girişi")); signIn("https://giris.turkiye.gov.tr/Giris/gir") }
 
+    /** Signing in to a service that asks e-Devlet itself (e-Nabız): its own page starts the sign-in and is where e-Devlet comes back to, so all of it is one way through one page. */
+    fun openSite(url: String, name: String) { fill = true; filled = ""; vias = 2; site = Uri.parse(url).host.orEmpty().removePrefix("www."); open("site", name); signIn(url) }
+    private var site = ""
+    private var vias = 0
+    /** Counts the pages of the sign-in: one that has settled away from e-Devlet's sign-in is the end of it. */
+    private var turn = 0
+    private fun signedIn() { if (shown != "portal" && shown != "site") return; keepCookies(); close(); m.portalOpen() }
+    /** The sign-in screen has waited long with nothing to draw: the page itself is shown, never an endless wait. */
+    fun stuck() { if (shown == "gsb" || shown == "portal" || shown == "site") pageOnly = true }
+
     fun close() {
         if (shown == "check") { shown = ""; shield.live = false; return }
         shown = ""
@@ -208,7 +218,7 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
     private fun stays(u: String) = u.startsWith("http") || u.startsWith("about:") || u.startsWith("blob:") || u.startsWith("data:")
 
     /** True on the sign-in page, where "Stay signed in" is offered. */
-    val signing get() = (shown == "gsb" || shown == "portal") && host == LOGIN_HOST
+    val signing get() = (shown == "gsb" || shown == "portal" || shown == "site") && host == LOGIN_HOST
     fun stay(on: Boolean) { m.store.stay = on; if (on) front.evaluateJavascript(KEEP_JS + "('$nonce')", null) }
 
     private fun loginPage(w: WebView) {
@@ -242,6 +252,7 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
 
         override fun onPageStarted(w: WebView, u: String, icon: Bitmap?) {
             if (caught(u)) return
+            turn++
             host = if (u.startsWith("about:")) "" else (if (u.startsWith("https://")) "" else "http: ") + Uri.parse(u).host.orEmpty()
             if (m.dark) w.evaluateJavascript(DARK_JS, null)
         }
@@ -252,10 +263,19 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
             cookies().flush()
             if (!u.startsWith("about:") && m.dark) w.evaluateJavascript(DARK_JS, null)
             if (signing && isBelow(u, LOGIN_HOST)) loginPage(w)
-            if (shown == "portal" && u.startsWith("https://www.turkiye.gov.tr") && "giris" !in u) {
-                keepCookies()
-                close()
-                m.portalOpen()
+            val at = ++turn
+            if (shown == "portal" && isBelow(u, "turkiye.gov.tr") && !isBelow(u, LOGIN_HOST)) {
+                // the portal's page after the sign-in; an address on the way there ("…/giris…") moves on by itself, and counts when it does not
+                if ("giris" !in u.lowercase()) signedIn() else main.postDelayed({ if (at == turn) signedIn() }, 2500)
+            }
+            if (shown == "site" && isBelow(u, site)) {
+                // the service's own page: its e-Devlet form is sent; with no such form the user is inside
+                w.evaluateJavascript(IN_JS) { r ->
+                    if (at != turn || shown != "site") return@evaluateJavascript
+                    if (r == "true") signedIn()
+                    else if (vias-- > 0) w.evaluateJavascript(VIA_JS) { x -> if (x != "true" && at == turn) main.postDelayed({ if (at == turn) signedIn() }, 1500) }
+                    else pageOnly = true
+                }
             }
         }
     }
@@ -325,8 +345,20 @@ internal class TcWeb(private val c: Context, private val m: TcModel) {
         }.onSuccess { m.toast(tr("Downloading: ", "İndiriliyor: ") + name) }.onFailure { m.toast(tr("It could not be downloaded", "İndirilemedi")) }
     }
 
+    /** A picture of the page the app drew itself is asked for (the museum card's code): [then] gets it once. */
+    fun picture(js: String, then: (ByteArray?) -> Unit) {
+        val w = hidden
+        if (!ownPage(w.url)) { then(null); return }
+        val id = UUID.randomUUID().toString()
+        shots[id] = then
+        w.evaluateJavascript("$js('$id')", null)
+        main.postDelayed({ shots.remove(id)?.invoke(null) }, 9000)
+    }
+    private val shots = ConcurrentHashMap<String, (ByteArray?) -> Unit>()
+
     /** The one thing a page can call. It answers only to a download started above on a page of the portal or GSB, once. */
     inner class Saver {
+        @JavascriptInterface fun shot(id: String?, data: String?) { val f = shots.remove(id ?: return) ?: return; val b = runCatching { Base64.decode(data.orEmpty(), Base64.DEFAULT) }.getOrNull()?.takeIf { it.size in 60..4_000_000 }; main.post { f(b) } }
         @JavascriptInterface fun save(id: String?, data: String?) {
             val (name, mime) = waiting.remove(id ?: return) ?: return
             runCatching { store(name, mime, Base64.decode(data.orEmpty(), Base64.DEFAULT)) }

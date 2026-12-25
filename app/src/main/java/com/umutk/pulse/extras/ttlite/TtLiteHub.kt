@@ -181,7 +181,6 @@ fun TtLiteHub(back: () -> Unit) {
             else -> Column(Modifier.fillMaxSize()) {
                 PkBar(m.s.get("name").ifEmpty { "TT Lite" }, back, showNumber(m.s.get("msisdn"))) {
                     PkTap(tr("Refresh", "Yenile"), onClick = { m.load() }) { PIcon("refresh", T.text, 22.dp) }
-                    ExtraLookIcon()
                     PkTap(tr("Settings", "Ayarlar"), onClick = { page = "settings" }) { PIcon("settings", T.text, 22.dp) }
                 }
                 TtHome(m) { page = "bill" }

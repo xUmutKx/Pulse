@@ -50,7 +50,7 @@ void main(){
   if(part>19.5) p.z+=(part-130.0)*0.04;
   // small things sink away with the distance (or, with the two turned round, rise with it), and all of it stands on the land
   if(uFade.x!=uFade.y){ float q=clamp((uFade.y-distance(p.xy,uEye.xy))/(uFade.y-uFade.x),0.0,1.0); p.z=p.z*q-(1.0-q)*0.5; }
-  vG=uZ; if(uGrid.w>0.5){ vec2 f=clamp((p.xy-uGrid.xy)*uGrid.z,0.0,16.999); vec2 i=floor(f); f-=i; float o=i.y*18.0+i.x; float a=knot(o); float b=knot(o+1.0); float c=knot(o+18.0); float d=knot(o+19.0); vG=mix(mix(a,b,f.x),mix(c,d,f.x),f.y); p.z+=vG; if(uZ>20.0) vG+=uZ; vN.xy-=vec2(mix(b-a,d-c,f.y),mix(c-a,d-b,f.x))*uGrid.z*vN.z; }
+  vG=uZ; if(uGrid.w>0.5){ vec2 gp=uGrid.w>1.5?mix(uAt.xy,p.xy,1.0-smoothstep(0.03,0.80*max(uMove.w,0.1),p.z)):p.xy; vec2 f=clamp((gp-uGrid.xy)*uGrid.z,0.0,16.999); vec2 i=floor(f); f-=i; float o=i.y*18.0+i.x; float a=knot(o); float b=knot(o+1.0); float c=knot(o+18.0); float d=knot(o+19.0); vG=mix(mix(a,b,f.x),mix(c,d,f.x),f.y); p.z+=vG; if(uZ>20.0) vG+=uZ; if(uGrid.w<1.5) vN.xy-=vec2(mix(b-a,d-c,f.y),mix(c-a,d-b,f.x))*uGrid.z*vN.z; }
   vC=vec4(aC.rgb/255.0,aC.a); vT=aT; vP=p; vL=uLight*vec4(p+vN*0.05,1.0); gl_Position=uM*vec4(p,1.0);
 }"""
 

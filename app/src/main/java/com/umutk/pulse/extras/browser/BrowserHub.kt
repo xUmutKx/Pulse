@@ -47,7 +47,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebSettingsCompat
 import androidx.webkit.WebViewFeature
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.PField
 import com.umutk.pulse.PIcon
 import com.umutk.pulse.PSwitch
@@ -373,7 +372,7 @@ fun BrowserHub(onBack: () -> Unit) {
                     Text(tr("Edit the script", "Betiği düzenle"), color = T.sub, fontSize = 11.sp)
                 }
                 com.umutk.pulse.features.WebEngineRow()
-                ExtraLookIcon(T.text)
+                com.umutk.pulse.ExtraLookRow()
             }
         },
         confirmButton = { androidx.compose.material3.TextButton({ sheet = false }) { Text(tr("Close", "Kapat")) } },

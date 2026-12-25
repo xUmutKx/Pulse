@@ -58,7 +58,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.umutk.pulse.ColorDot
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.ExtraLookRow
 import com.umutk.pulse.Look
 import com.umutk.pulse.PCheck
@@ -224,7 +223,6 @@ fun PanelsHub(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = pageGutter).padding(top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("back", T.text, 22.dp, Modifier.clickable { back() })
             Text(title, color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 12.dp))
-            ExtraLookIcon(T.text)
         }
         if (!ready) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { com.umutk.pulse.PLoader() }; return@Column }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = pageGutter, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {

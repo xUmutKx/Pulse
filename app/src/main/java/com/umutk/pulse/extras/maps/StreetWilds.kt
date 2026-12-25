@@ -15,14 +15,14 @@ internal object StreetWilds {
     /** From this number on a walker is a beast: deer, fox, rabbit, squirrel, boar, hedgehog, cow, sheep, horse, goat, fawn, badger. */
     const val FIRST = 22
     const val DEER = 22; const val FOX = 23; const val RABBIT = 24; const val SQUIRREL = 25; const val BOAR = 26; const val HEDGEHOG = 27; const val COW = 28; const val SHEEP = 29; const val HORSE = 30; const val GOAT = 31; const val FAWN = 32; const val BADGER = 33
-    const val COUNT = 12
+    const val COUNT = 12 + StreetFolk.COUNT
     private val scale = floatArrayOf(3.5f, 1.35f, .62f, .42f, 2.1f, .40f, 3.6f, 1.9f, 4.3f, 1.8f, 2.2f, 1.1f)
     private val pace = floatArrayOf(1.0f, .9f, .8f, .9f, .7f, .25f, .5f, .5f, .9f, .7f, 1.0f, .5f)
-    fun size(who: Int) = scale[who - FIRST]
-    fun speed(who: Int) = pace[who - FIRST]
+    fun size(who: Int) = if (who >= StreetFolk.ACORN) StreetFolk.size(who) else scale[who - FIRST]
+    fun speed(who: Int) = if (who >= StreetFolk.CLOUD) .5f else if (who >= StreetFolk.DWARF) .6f else if (who >= StreetFolk.ACORN) .35f else pace[who - FIRST]
     /** How near one may come before it runs. */
-    fun shy(who: Int) = when (who) { DEER, FAWN -> 16f; FOX, RABBIT -> 9f; SQUIRREL -> 5f; BOAR, BADGER -> 7f; else -> 1.4f }
-    val beasts: Array<SMesh> by lazy { Array(COUNT) { beast(it + FIRST) } }
+    fun shy(who: Int) = when (who) { DEER, FAWN -> 16f; FOX, RABBIT -> 9f; SQUIRREL -> 5f; BOAR, BADGER -> 7f; else -> if (who >= StreetFolk.ACORN) StreetFolk.shy(who) else 1.4f }
+    val beasts: Array<SMesh> by lazy { Array(COUNT) { if (it + FIRST >= StreetFolk.ACORN) StreetFolk.make(it + FIRST) else beast(it + FIRST) } }
 
     /** How a beast is built, all measured with its hips .24 above the ground: half its length, thickness, neck, head, tail and what sits on the head. */
     private fun beast(who: Int): SMesh = SMesh(1 shl 12).apply { style = 0
@@ -113,9 +113,13 @@ internal object StreetWilds {
     fun timber(p: StreetProps, x: Float, y: Float, ux: Float, uy: Float, s: Int) { val k = SKit(p.m, p.w, x, y, ux, uy); for (r in 0 until 4) for (i in 0 until 6 - r) { val e = (i - (5 - r) / 2f) * .52f; val z = .26f + r * .45f; val j = (mix(s, r * 9 + i) % 40 - 20) / 80f; k.bar(-2.6f + j, e, z, 2.6f + j, e, z, .25f, 0x6A523C, K.BARK, 9); for (g in intArrayOf(-1, 1)) k.bar(g * 2.6f + j, e, z, g * 2.61f + j, e, z, .24f, 0xD0AC7A, K.WOOD, 9).also { p.m.limb(k.x(g * 2.6f + j, e), k.y(g * 2.6f + j, e), z, k.x(g * 2.62f + j, e), k.y(g * 2.62f + j, e), z, .24f, .24f, .01f, .01f, 9, 0xD0AC7A, K.WOOD, false) } }; k.stop(0f, 0f, 5.2f, 3f) }
 
     /** The floor and the clearings of the woods. Called before the trees, so they leave the huts their room. [wood] says where the wood is, [grid] walks a net over the ground. */
-    fun clearings(s: StreetGardens.Site, f: SFields, wood: (Float, Float) -> Boolean, grid: (Float, Int, (Float, Float, Int) -> Unit) -> Unit) = grid(27f, 301) { x, y, q0 ->
+    fun clearings(s: StreetGardens.Site, f: SFields, fumes: MutableList<FloatArray>, peoples: MutableList<FloatArray>, wood: (Float, Float) -> Boolean, grid: (Float, Int, (Float, Float, Int) -> Unit) -> Unit) = grid(27f, 301) { x, y, q0 ->
         if (wood(x, y) && s.room(x, y, 3f)) { val q = q0 % 100; val h = q0 / 100; val d = h % 628 / 100f; val ux = cos(d); val uy = sin(d); val roomy = s.room(x, y, 6f) && wood(x + 6, y) && wood(x - 6, y) && wood(x, y + 6) && wood(x, y - 6)
-            when { q < 7 && roomy -> { s.patch(x, y, 7.5f, 0x8A7A52, K.EARTH, G.NONE, h); cabin(s.high(x, y), x, y, ux, uy, h); s.claim(x, y, 6.5f) }
+            // hardly ever: a hamlet of the acorn folk, or the dwarfs' mine
+            val rare = mix(q0, 77) % 170
+            when { rare == 0 && roomy -> { s.patch(x, y, 4.2f, 0x5E7A3A, K.GRASS, G.NONE, h); StreetFolk.hamlet(s.props(x, y), fumes, x, y, h); s.claim(x, y, 4f); peoples += floatArrayOf(x, y, 0f) }
+                rare == 1 && roomy -> { s.patch(x, y, 6f, 0x7A6E5C, K.EARTH, G.NONE, h); StreetFolk.mine(s.props(x, y), x, y, ux, uy, h); s.claim(x, y, 6f); peoples += floatArrayOf(x - uy * -3.4f, y + ux * -3.4f, 1f) }
+                q < 7 && roomy -> { fumes += floatArrayOf(x + ux * 1.7f - uy * .8f, y + uy * 1.7f + ux * .8f, 5.5f, .5f); s.patch(x, y, 7.5f, 0x8A7A52, K.EARTH, G.NONE, h); cabin(s.high(x, y), x, y, ux, uy, h); s.claim(x, y, 6.5f) }
                 q < 13 && roomy -> { s.patch(x, y, 5f, 0x8A7A52, K.EARTH, G.NONE, h); camp(s.props(x, y), x, y, h); s.claim(x, y, 5f) }
                 q < 20 -> { hide(s.high(x, y), x, y, ux, uy, h); s.claim(x, y, 2.6f) }
                 q < 30 -> { timber(s.props(x, y), x, y, ux, uy, h); s.claim(x, y, 3f) }

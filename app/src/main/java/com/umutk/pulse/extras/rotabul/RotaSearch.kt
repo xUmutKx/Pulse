@@ -55,7 +55,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.T
 import com.umutk.pulse.onAccent
 import com.umutk.pulse.tr
@@ -117,7 +116,6 @@ internal fun SearchScreen(mode: Mode, back: () -> Unit) {
     val favs = Store.favs.filter { it.mode == mode }
     RPage(when (mode) { Mode.FLIGHT -> tr("Flight tickets", "Uçak bileti"); Mode.BUS -> tr("Bus tickets", "Otobüs bileti"); Mode.HOTEL -> tr("Hotel & hostel", "Otel & hostel") }, onBack = back, actions = {
         if (mode == Mode.FLIGHT) RIconBtn("gridView", tr("Flight, bus and hotel together", "Uçak, otobüs ve otel birlikte")) { if (Forms.flight.valid()) Nav.go(Screen.All) }
-        ExtraLookIcon()
     }) {
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             if (favs.isNotEmpty() || recents.isNotEmpty()) LazyRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 8.dp)) {

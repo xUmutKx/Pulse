@@ -41,6 +41,7 @@ fun PaletteSettingsTab(st: PaletteState) {
     fun sync() { if (dayNight || follow) ThemeWorker.schedule(ctx, if (follow) 3 else 6) else ThemeWorker.cancel(ctx) }
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = pageGutter, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(tr("Settings", "Ayarlar"), color = T.text, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+        com.umutk.pulse.PCard { com.umutk.pulse.ExtraLookRow() }
 
         SectionTitle(tr("Automation", "Otomasyon"))
         PCard(Modifier.fillMaxWidth()) {

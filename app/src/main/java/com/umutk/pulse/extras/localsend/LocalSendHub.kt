@@ -34,7 +34,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.umutk.pulse.ExtraLookIcon
 import com.umutk.pulse.PButton
 import com.umutk.pulse.PCard
 import com.umutk.pulse.PField
@@ -89,7 +88,6 @@ fun LocalSendHub(back: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clickable { back() }, contentAlignment = Alignment.Center) { PIcon("back", T.text, 22.dp) }
             Text("LocalSend", color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 6.dp))
-            ExtraLookIcon()
         }
         PCard {
             Text(tr("This phone", "Bu telefon"), color = T.sub, fontSize = 12.sp)
@@ -147,6 +145,7 @@ fun LocalSendHub(back: () -> Unit) {
             LocalSendEngine.received.take(20).forEach { p -> Text(p.substringAfterLast('/'), color = T.text, fontSize = 13.sp, modifier = Modifier.padding(vertical = 2.dp)) }
         }
         if (LocalSendEngine.note.isNotEmpty()) Text(LocalSendEngine.note, color = T.sub, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        com.umutk.pulse.ExtraLookRow()
         Spacer(Modifier.height(24.dp))
     }
     LocalSendEngine.incoming?.let { inc ->

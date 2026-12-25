@@ -196,23 +196,14 @@ fun AppIconPage(back: () -> Unit) {
     }
 }
 
-/** The same as a small header button. */
-@Composable
-fun AppIconButton(tint: Color = T.text) {
-    val alias = iconAliasHere() ?: return
-    var open by remember { mutableStateOf(false) }
-    if (open) AppIconDialog(alias) { open = false }
-    Box(Modifier.size(40.dp).clickable { open = true }, contentAlignment = Alignment.Center) { PIcon("apps", tint, 22.dp) }
-}
-
-/** A small palette button for the headers of the standalone tools; draws nothing inside Pulse. */
+/** One settings button for the header of a small tool that has no settings page: its look and its icon are inside; draws nothing inside Pulse. */
 @Composable
 fun ExtraLookIcon(tint: Color = T.text) {
-    AppIconButton(tint)
-    val c = LocalExtraLook.current ?: return
+    if (LocalExtraLook.current == null && iconAliasHere() == null) return
     var open by remember { mutableStateOf(false) }
-    if (open) SetLookDialog(tr("Look", "Görünüm"), ExtraToolLook.ids, c.id, { ExtraToolLook.name(it) }, { c.set(it) }) { open = false }
-    Box(Modifier.size(40.dp).clickable { open = true }, contentAlignment = Alignment.Center) { PIcon("palette", tint, 22.dp) }
+    if (open) WinAlert(onDismissRequest = { open = false }, title = { Text(tr("Settings", "Ayarlar")) }, text = { Column { ExtraLookRow() } },
+        confirmButton = { androidx.compose.material3.TextButton({ open = false }) { Text(tr("Close", "Kapat")) } })
+    Box(Modifier.size(40.dp).clickable { open = true }, contentAlignment = Alignment.Center) { PIcon("settings", tint, 22.dp) }
 }
 
 /**

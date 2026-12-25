@@ -77,7 +77,6 @@ fun IslandHub(onBack: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(horizontal = pageGutter).padding(top = 12.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             PIcon("back", T.text, 22.dp, Modifier.clickable { if (page != "home") page = "home" else onBack() })
             Text(cat?.title?.invoke() ?: tr("Island", "Ada"), color = T.text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 8.dp))
-            com.umutk.pulse.ExtraLookIcon(T.text)
         }
         if (page == "apps") {
             Box(Modifier.weight(1f).padding(horizontal = pageGutter)) { AppsPage() }
@@ -96,6 +95,7 @@ fun IslandHub(onBack: () -> Unit) {
                 "light" -> LightPage()
                 "root" -> { PreviewCard(look, start = "empty"); RootPage() }
             }
+            if (page == "home") com.umutk.pulse.ExtraLookRow()
             Box(Modifier.height(24.dp))
         }
     }

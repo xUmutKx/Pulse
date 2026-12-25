@@ -56,6 +56,8 @@ object Cfg {
     private fun sp(c: Context) = ownPrefs(c, "pulse_settings")
 
     fun load(c: Context) {
+        // a service (an overlay, the app lock) that loads the settings leaves the look of the app on the screen alone
+        if (c !is android.app.Activity && LookKeeper.taken) return
         val p = sp(c)
         Look.theme = Themes.firstOrNull { it.id == p.getString("theme", "amoled") } ?: Themes[0]
         Look.accentIdx = p.getInt("accent2", -1)

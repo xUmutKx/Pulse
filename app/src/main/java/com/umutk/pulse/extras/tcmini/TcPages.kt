@@ -322,9 +322,9 @@ internal fun PortalPage(m: TcModel) {
     when {
         p.state == "login" -> Page {
             // the tap that led here wants the page: the sign-in comes by itself, once
-            LaunchedEffect(Unit) { if (m.web.shown.isEmpty() && !m.portal.askedSign) { m.portal.askedSign = true; m.web.openPortal() } }
+            LaunchedEffect(Unit) { if (m.web.shown.isEmpty() && !m.portal.askedSign) { m.portal.askedSign = true; m.portal.sign() } }
             PCard { InfoRow(R.drawable.tcmini_ic_person, tr("This page needs your e-Devlet sign-in", "Bu sayfa için e-Devlet girişi gerekli"), true) }
-            PButton(tr("Sign in", "Giriş yap"), Modifier.fillMaxWidth()) { m.web.openPortal() }
+            PButton(tr("Sign in", "Giriş yap"), Modifier.fillMaxWidth()) { m.portal.sign() }
         }
         p.state == "fail" -> Page {
             PkEmpty(tr("The page could not be read", "Sayfa okunamadı"))
@@ -335,6 +335,7 @@ internal fun PortalPage(m: TcModel) {
             // a long list of records is searched in place
             if (many) item { PkField(q, { q = it }, tr("Search in the list", "Listede ara"), Modifier.fillMaxWidth(), icon = "search") }
             items(if (q.isBlank()) rows else rows.filter { r -> r !is PRow.Rec || r.cells.any { q.trim().lowercase(TR) in it.second.lowercase(TR) } }) { PortalRow(p, it) }
+            if (p.from == "museumCard") item { PButton(tr("Keep this code as my card", "Bu kodu kartım yap"), Modifier.fillMaxWidth().padding(top = 6.dp)) { MuseumPass.fromPage(m) } }
             if (p.from != "health" && p.from != "museum") item { PButton(tr("Open the site itself", "e-Devlet'te aç"), Modifier.fillMaxWidth().padding(top = 6.dp)) { m.web.reveal(m.title, byUser = true) } }
         }
     }
