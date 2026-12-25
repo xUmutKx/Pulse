@@ -1,7 +1,7 @@
 package com.umutk.pulse.extras.maps
 
 /**
- * How people really put clothes together: a hundred and more ways of dressing, each with its own pieces, colours, patterns, shoes and small things. An outfit of the
+ * How people really put clothes together: two hundred and more ways of dressing, each with its own pieces, colours, patterns, shoes and small things. An outfit of the
  * street is drawn from one of them, so that what is worn goes together and two neighbours do not look alike.
  */
 internal object StreetStyles {
@@ -230,6 +230,12 @@ b|12|31|11|1|gmbn|kdh|9,8|0,5|n|4,7|0|1,3|14|0|0||
     /** One shade of a colour, no two pieces of cloth are dyed quite the same. */
     private fun dyed(c: Int, h: Int): Int { if (c < 0) return c; val f = .90f + h % 21 / 100f; fun p(s: Int, d: Int): Int { return (((c shr s) and 255) * f + d).toInt().coerceIn(8, 246) }; return (p(16, h / 21 % 9 - 4) shl 16) or (p(8, h / 189 % 7 - 3) shl 8) or p(0, h / 1323 % 9 - 4) }
 
+    /** What goes on the feet with it: twenty kinds, by the clothes, the season and the line's own word [b]. */
+    private fun foot(b: Int, cut: Int, legs: Int, lady: Boolean, season: Int, goth: Boolean, a: Int, c: Int): Int { fun o(vararg v: Int): Int { return v[c % v.size] }; val p = a % 100
+        if (!lady && cut in intArrayOf(3, 28)) return o(10, 10, 9, 16, 10); if (lady && cut in intArrayOf(3, 28)) return o(13, 9, 11, 10, 13, 16)
+        when (b) { 1 -> return if (p < 34) 1 else if (season == 0) o(6, 17, 19) else o(16, 17, 19, 6, 16); 2 -> return if (p < 34) 2 else if (goth) o(4, 17, 12, 1) else o(1, 19, 16, 13, 2); 3 -> return if (p < 55) 3 else o(17, 16, 1, 18); 4, 5 -> return if (p < 60) b else o(4, 12, 17, 6) }
+        val skirt = legs in intArrayOf(1, 2, 4, 5, 7, 9, 10, 12, 13)
+        return when { season == 0 && lady -> if (skirt) o(14, 11, 12, 6, 14, 13, 0, 18) else o(6, 14, 7, 0, 15, 11, 8, 18); season == 0 -> if (legs == 3) o(15, 14, 6, 7, 0) else o(6, 0, 7, 9, 8, 14); lady -> if (skirt) o(12, 11, 9, 6, 13, 16, 8) else o(6, 8, 7, 9, 0, 11, 16, 18); season == 2 -> o(17, 16, 8, 7, 10, 6); else -> o(0, 6, 7, 8, 9, 10, 17) } }
     /** Which way of dressing the outfit [k] is of. */
     fun kind(k: Int): Int { val l = bySeason[k % 3]; return l[(k / 3) % l.size] }
     /** The outfit number [k]: every third for the same season. */
@@ -249,6 +255,6 @@ b|12|31|11|1|gmbn|kdh|9,8|0,5|n|4,7|0|1,3|14|0|0||
         val tone = if (goth) of(63, 0x100D10, 0x100D10, 0x15101A, 0x4A1A6A, 0xC85A92, 0x7A1420, 0x2A4A8A, 0xD8D5D0, 0x100D10) else if (h(64) % 100 < (if (lady) 34 else 20)) fair else if (h(64) % 100 > 96) of(65, 0xC85A92, 0x6A9AB8, 0x8A6AB0, 0xD8D5D0) else if (!lady && h(64) % 100 > 86) 0xA8A4A0 else dark
         val hair = if (s[0] == "b") (if (lady) of(66, 3, 4, 6, 9, 11, 13, 16, 17, 18) else of(66, 0, 1, 2, 8, 10, 13, 0, 11, 12, 14)) else n(16, if (lady) 17 else 0)
         val hat = n(10, 0).let { if (it != 0 && h(67) % 3 == 0) 0 else it }; val bag = n(12, 0).let { if (h(68) % 5 == 0) 0 else it }
-        return (if (lady) of(69, 3, 4, 6, 9, 9, 11, 3) else of(69, 0, 1, 2, 8, 10, 12, 13, 0)) to SWear(top, low, n(7, 0), cut = cut, legs = n(3, 0), boots = n(4, 0), shoe = c(9), hat = hat, glass = if (h(70) % 2 == 0) 0 else n(11, 0), bag = bag, gem = n(13, 0), neck = n(14, 0), paint = n(15, 0), hairdo = hair, tone = tone, trim = if (lady) (if (cut in intArrayOf(24, 25, 23, 10, 27, 29, 15, 9, 16)) (if (h(76) % 100 < 62) 1 + h(77) % 2 else if (cut == 24) 3 + h(78) % 7 else 0) else if (cut in intArrayOf(0, 2, 22) && h(76) % 100 < 45) 3 + h(78) % 7 else 0) else if (cut in intArrayOf(0, 2, 22) && h(76) % 100 < 45) 3 + h(78) % 7 else 0,
+        return (if (lady) of(69, 3, 4, 6, 9, 9, 11, 3) else of(69, 0, 1, 2, 8, 10, 12, 13, 0)) to SWear(top, low, n(7, 0), cut = cut, legs = n(3, 0), boots = foot(n(4, 0), cut, n(3, 0), lady, k % 3, goth, h(81), h(82)), shoe = c(9), hat = hat, glass = if (h(70) % 2 == 0) 0 else n(11, 0), bag = bag, gem = n(13, 0), neck = n(14, 0), paint = n(15, 0), hairdo = hair, tone = tone, trim = if (lady) (if (cut in intArrayOf(24, 25, 23, 10, 27, 29, 15, 9, 16)) (if (h(76) % 100 < 62) 1 + h(77) % 2 else if (cut == 24) 3 + h(78) % 7 else 0) else if (cut in intArrayOf(0, 2, 22) && h(76) % 100 < 45) 3 + h(78) % 7 else 0) else if (cut in intArrayOf(0, 2, 22) && h(76) % 100 < 45) 3 + h(78) % 7 else 0,
             beard = if (lady) 0 else of(71, 0, 0, 1, 2, 3, 3, 0), eyes = of(72, 0x3A2414, 0x3A2414, 0x6E4A24, 0x5E7848, 0x5A82A8, 0x4A7AA8, 0x6E8290, 0x9A7434), face = if (lady) of(73, 3, 4, 9, 11, 6, 5) else of(73, 0, 1, 2, 8, 10, 12, 13), weave = n(8, 0)) }
 }
