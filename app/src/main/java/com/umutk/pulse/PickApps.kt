@@ -94,17 +94,16 @@ private fun copyIn(c: Context, u: Uri): File? = runCatching {
     if (ok) f else { f.delete(); null }
 }.getOrNull()
 
-/** The small row over the recent files: the folder of the screenshots first, then the other apps. */
+/** Over the recent files: the folder of the screenshots. The other apps are in the side panel only. */
 @Composable
-internal fun PickShortcuts(shots: File?, apps: List<PickApp>, onDir: (File) -> Unit, onApp: (PickApp) -> Unit) {
-    if (shots == null && apps.isEmpty()) return
+internal fun PickShortcuts(shots: File?, onDir: (File) -> Unit) {
+    if (shots == null) return
     @Composable fun one(name: String, tap: () -> Unit, pic: @Composable () -> Unit) = Column(Modifier.width(68.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = tap).padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)).background(T.panel), contentAlignment = Alignment.Center) { pic() }
         Text(name, color = T.text, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp, start = 3.dp, end = 3.dp))
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp)) {
-        if (shots != null) one(tr("Screenshots", "Ekran görüntüleri"), { onDir(shots) }) { PIcon("screenshot", T.accent, 24.dp) }
-        apps.forEach { a -> one(a.name, { onApp(a) }) { a.icon?.let { Image(it, null, Modifier.size(32.dp)) } ?: PIcon("apps", T.accent, 24.dp) } }
+        one(tr("Screenshots", "Ekran görüntüleri"), { onDir(shots) }) { PIcon("screenshot", T.accent, 24.dp) }
     }
 }
 

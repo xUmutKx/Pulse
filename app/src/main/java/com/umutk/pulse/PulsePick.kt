@@ -693,7 +693,7 @@ internal fun PickerBody(mode: String, mimes: List<String>, suggested: String, on
                 }
             }
             androidx.compose.material3.pulltorefresh.PullToRefreshBox(pulling, { pulling = true; tick++ }, Modifier.weight(1f).fillMaxWidth()) { Column(Modifier.fillMaxSize()) {
-            if (recents && search == null && ticked.isEmpty()) PickShortcuts(if (mimes.isEmpty() || mimes.any { PulsePick.fits("a.png", listOf(it)) }) shots else null, apps, { go(it) }, openApp)
+            if (recents && search == null && ticked.isEmpty()) PickShortcuts(if (mimes.isEmpty() || mimes.any { PulsePick.fits("a.png", listOf(it)) }) shots else null) { go(it) }
             if (featured.isNotEmpty()) {
                 Text(tr("Latest files", "En yeni dosyalar"), color = T.sub, fontSize = 12.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(start = 14.dp, top = 7.dp, bottom = 2.dp))
                 // the row starts at the newest file: a file added while it was open would leave it scrolled one along, the first card cut at the edge
