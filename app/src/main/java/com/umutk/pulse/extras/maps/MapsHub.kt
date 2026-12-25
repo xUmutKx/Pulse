@@ -201,7 +201,8 @@ private fun MapsHubBody(back: () -> Unit) {
     var navGest by remember { mutableIntStateOf(0) }
     var locOn by remember { mutableStateOf(0) } // bumped when location is switched on here, so the listeners start again
     var hasLoc by remember { mutableStateOf(listOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION).any { ContextCompat.checkSelfPermission(ctx, it) == PackageManager.PERMISSION_GRANTED }) }
-    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> hasLoc = r.values.any { it }; if (hasLoc) follow = true }
+    var denied by remember { mutableIntStateOf(0) }   // the permission was asked for and refused
+    val askLoc = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> hasLoc = r.values.any { it }; if (hasLoc) follow = true else denied++ }
 
     // search, place, route, navigation
     var query by remember { mutableStateOf("") }
@@ -792,17 +793,15 @@ private fun MapsHubBody(back: () -> Unit) {
         }
         onDispose { runCatching { stop.cancel() }; runCatching { lm.removeUpdates(l) } }
     }
-    // permission given and location on, yet nothing after a few seconds: with root or Shizuku the phone's own last fix is read
-    LaunchedEffect(hasLoc, locOn, live) {
-        if (!hasLoc || !live) return@LaunchedEffect
-        delay(6000)
-        if (me == null) rootFix(ctx)?.let { if (me == null) me = it }
-    }
+    // the permission may have been given in the phone's settings meanwhile
+    LaunchedEffect(live) { if (live && !hasLoc && ContextCompat.checkSelfPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) hasLoc = true }
+    KeepFinding(hasLoc && live && me == null, locOn, { me != null }, { locOn++ }) { me = it }
 
     fun routeTo(p: Place) {
         val sp0 = startPlace
         val from = me
-        if (sp0 == null && from == null) { if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) else saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
+        // not known yet where the phone is: the sheet waits with its busy sign, and the route comes with the first fix
+        if (sp0 == null && from == null) { askFor = p; busy = true; if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) else saveMsg = tr("Finding your location", "Konumun bulunuyor"); return }
         busy = true
         val mine = ++routeAsk[0]
         val via = stops.toList()
@@ -846,7 +845,7 @@ private fun MapsHubBody(back: () -> Unit) {
     // picking a start or a stop: the place opened next goes there, and the destination's route is planned again
     LaunchedEffect(place) {
         val p = place ?: return@LaunchedEffect
-        if (picking == null && askFor !== p) askFor = null
+        if (picking == null && askFor !== p) { if (askFor != null && me == null) busy = false; askFor = null }
         val t = target ?: return@LaunchedEffect
         val k = picking ?: return@LaunchedEffect
         if (p === t) return@LaunchedEffect
@@ -854,6 +853,13 @@ private fun MapsHubBody(back: () -> Unit) {
         picking = null; target = null; place = t; routeTo(t)
     }
     fun pick(kind: String, dest: Place) { askFor = dest; picking = kind; target = dest; place = null; route = null }
+    // no location to be had (refused, or nothing after a good while): the start is picked by hand, a tap on Car or Transit never ends in nothing
+    LaunchedEffect(askFor, denied, me == null, startPlace == null) {
+        val a = askFor ?: return@LaunchedEffect
+        if (me != null || startPlace != null || picking != null) return@LaunchedEffect
+        if (hasLoc || denied == 0) delay(if (hasLoc) 14_000 else 60_000)
+        if (me == null && startPlace == null && askFor === a && place === a) { busy = false; saveMsg = tr("Pick where to start", "Başlangıcı seç"); pick("start", a) }
+    }
     fun cancelPick() { val t = target; picking = null; target = null; if (t != null) { place = t; routeTo(t) } }
 
     // a geo:, navigation or map link handed in by another app (Maps as the phone's map app): its place opens, a navigation link plans the route
@@ -1168,7 +1174,7 @@ private fun MapsHubBody(back: () -> Unit) {
                         if (onRemove != null) Box(Modifier.size(32.dp).clip(androidx.compose.foundation.shape.CircleShape).clickable { onRemove() }, contentAlignment = Alignment.Center) { PIcon("close", ink.copy(alpha = .6f), 16.dp) }
                     }
                 // two places at a time (a long list such as "ayakkabı" covered the map and ran off under the keyboard); the rest scroll
-                if (results.isNotEmpty()) LazyColumn(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 120.dp), state = resultsList) {
+                if (results.isNotEmpty()) LazyColumn(Modifier.padding(top = 6.dp).fillMaxWidth().clip(shape).background(glass).heightIn(max = 40.dp + with(LocalDensity.current) { 74.sp.toDp() }), state = resultsList) {
                     items(results.size) { i -> PlaceRow(results[i], "location", T.accent) }
                 }
                 // nothing typed and the box is focused: show recent places to tap straight away (the kept ones are on the map already)
@@ -1723,6 +1729,7 @@ private fun MapsHubBody(back: () -> Unit) {
                     PChip(startAt == "me", tr("My location", "Konumum")) { startAt = "me"; save(); if (!hasLoc) askLoc.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }
                     PChip(startAt == "last", tr("Where I left off", "Son bakılan yer")) { startAt = "last"; save() }
                 }
+                BeaconRow(ctx)
                 com.umutk.pulse.ExtraDefaultRow("MapsLauncher")
 
                 // the person's own keys for map services: places, routes with traffic and tolls, transit times and map layers come from
@@ -1949,7 +1956,7 @@ private fun betterFix(new: Location, old: Location?): Boolean {
     return new.accuracy <= old.accuracy * 1.5f
 }
 
-private fun lastFix(c: Context): Location? = runCatching {
+internal fun lastFix(c: Context): Location? = runCatching {
     val lm = c.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     lm.getProviders(true).mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
 }.getOrNull()
