@@ -201,6 +201,7 @@ fun SubScreen(id: String, back: () -> Unit) {
         (id == "linux:sysmon") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxSystemMonitor()
         (id == "linux:store") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxStore()
         (id == "linux:updates") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxStore(start = 2)
+        (id == "win:pc") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.VirtualPcScreen()
         (id == "linux:mix") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxMixCenter()
         (id == "linux:edit") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxTextEditor()
         (id == "linux:disk") && (BuildConfig.APP_LAUNCHER) -> com.umutk.pulse.extras.launcher.LinuxDiskUsage()

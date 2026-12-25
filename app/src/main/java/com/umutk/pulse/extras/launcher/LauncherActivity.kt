@@ -650,6 +650,7 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
         if (route == "kalidesk") { com.umutk.pulse.features.pendingDesk = LauncherPrefs.lxStr("kaliDesk", "xfce").let { if (it == "kde") "kde" else "xfce" }; openDesktopItem(ctx, "pulse:x:linux:x", lookId.ifEmpty { "kali" }); return }
         if (route == "kalitweaks") { KaliBook.kali(ctx, com.umutk.pulse.features.KaliRoot.script("Kali Tweaks", "kali-tweaks", "kali-tweaks", false)); return }
         val title = (desktopItems() + LinuxApps.entries(lookId)).firstOrNull { it.pkg == id }?.label ?: route
+        if (VirtualPc.take(route, title)) return
         if (lookId in WINDOWED_LOOKS && LauncherPrefs.windowedApps) DesktopWindows.open(route, title)
         // the app opens in the look that is on in the launcher (when it has that look)
         else runCatching { ctx.startActivity(Intent(ctx, ExtraToolActivity::class.java).putExtra("route", route).putExtra("look", lookId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -665,6 +666,7 @@ internal fun openDesktopItem(ctx: Context, id: String, lookId: String = "") {
             "pulse:store" -> "store:launcher" to "Microsoft Store"; "pulse:control" -> "controlcenter" to tr("Control Center", "Denetim Merkezi")
             "pulse:freecell" -> "game:freecell" to tr("FreeCell", "FreeCell"); "pulse:games" -> "game:hub" to tr("Games", "Oyunlar"); else -> null }
         if (r != null) {
+            if (VirtualPc.take(r.first, r.second)) return
             // a window of the desktop itself: dragged, several at once, the launcher stays behind (or, with windows turned off, an app of its own)
             if (LauncherPrefs.windowedApps) DesktopWindows.open(r.first, r.second)
             else runCatching { ctx.startActivity(Intent(ctx, ExtraToolActivity::class.java).putExtra("route", r.first).putExtra("look", lookId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

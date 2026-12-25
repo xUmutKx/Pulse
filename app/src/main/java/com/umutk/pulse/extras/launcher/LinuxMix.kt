@@ -60,7 +60,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Linux Mix: twenty distributions on the launcher's Linux desktops. Each one is a desktop Pulse already draws (Plasma, GNOME, Cinnamon, Xfce) in that
+ * Linux Mix: twenty distributions, and one desktop of all of them, on the launcher's Linux desktops. Each one is a desktop Pulse already draws (Plasma, GNOME, Cinnamon, Xfce) in that
  * distribution's own colours, with its logo on the menu, a wallpaper painted for it, its terminal colours and its prompt. The four desktops stay as they are
  * when no mix is on.
  */
@@ -76,6 +76,8 @@ internal object LinuxMix {
     private fun m(id: String, name: String, look: String, desk: String, accent: Long, base: Long, art: Int, term: Long, vararg sky: Long, ink: Long = 0xFFE6E6E6) = Mix(id, name, look, desk, Color(accent), Color(base), sky.toList(), art, term, ink)
 
     val ALL = listOf(
+        // all of them in one: Plasma among the stars, with the space taskbar
+        m("mix", "Linux Mix", "kali", "kde", 0xFF3D8BFF, 0xFF0E1424, 4, 0xFF050A16, 0xFF02040A, 0xFF16264A, 0xFF7A5CFF),
         m("kali", "Kali Linux", "kali", "xfce", 0xFF367BF0, 0xFF23252E, 1, 0xFF000000, 0xFF0B1020, 0xFF16264A, 0xFF05070C),
         m("ubuntu", "Ubuntu", "ubuntu", "gnome", 0xFFE95420, 0xFF2C2C2C, 0, 0xFF300A24, 0xFF2C001E, 0xFF77216F, 0xFFE95420),
         m("parrot", "Parrot OS", "kali", "kde", 0xFF05EEFF, 0xFF1B2431, 2, 0xFF101A24, 0xFF061018, 0xFF0B3A4A, 0xFF0AA5B8),
@@ -108,7 +110,7 @@ internal object LinuxMix {
         LauncherPrefs.setLx(ctx, "mix.${m.look}", m.id); LauncherPrefs.setLx(ctx, "mix.accent.${m.look}", ""); LauncherPrefs.setLx(ctx, "mix.wall.${m.look}", true)
         setLxDesk(ctx, distro(m.look), m.desk)
         switchLauncherLook(ctx, m.look)
-        LauncherPrefs.wallFile = ""; LauncherPrefs.wallFileLand = ""; LauncherPrefs.setLx(ctx, "sky.wall", false); LauncherPrefs.save(ctx); LinuxWalls.rev++
+        LauncherPrefs.wallFile = ""; LauncherPrefs.wallFileLand = ""; val space = m.id == "mix"; LauncherPrefs.setLx(ctx, "sky.wall", space); LauncherPrefs.setLx(ctx, "sky.bar", space); LauncherPrefs.save(ctx); LinuxWalls.rev++
     }
     fun off(ctx: Context) { LauncherPrefs.setLx(ctx, "mix.${LauncherPrefs.look}", ""); LauncherPrefs.setLx(ctx, "mix.icons", ""); LinuxWalls.rev++ }
 
