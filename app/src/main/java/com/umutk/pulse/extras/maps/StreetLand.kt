@@ -195,12 +195,18 @@ internal object StreetGround {
     /** The corners from [from] on belong to one building: what is above its ground floor stands level at [top], however the street before it runs. */
     fun level(m: SMesh, from: Int, h: SHills, top: Float) { var o = from; while (o < m.n) { val z = Float.fromBits(m.a[o + 2]); if (z > 2.2f) { val d = (top - h.at(Float.fromBits(m.a[o]), Float.fromBits(m.a[o + 1]))) * ((z - 2.2f) / .8f).coerceIn(0f, 1f); m.a[o + 3] = (m.a[o + 3] and 0xffffff) or ((130 + Math.round(d / .04f).coerceIn(-110, 120)) shl 24) }; o += SMesh.STRIDE } }
 
+    private val CITY = intArrayOf(0x9A958A, 0x938E84, 0xA19A8C, 0x8D8B82)
     /** The land beyond the town, out to the hills on the horizon: real heights, coloured by what grows there. */
-    fun hills(r: SRelief, h: SHills, f: SFields, sea: Boolean, wood: (Float, Float) -> Boolean): SMesh { val m = SMesh(1 shl 14); val inX0 = h.ox; val inY0 = h.oy; val inX1 = h.x1; val inY1 = h.y1
+    fun hills(r: SRelief, h: SHills, f: SFields, sea: Boolean, /** Whether houses stand there. */ town: (Float, Float) -> Boolean, /** 1 water, 0 land, -1 when the map does not say. */ water: (Float, Float) -> Int, wood: (Float, Float) -> Boolean): SMesh { val m = SMesh(1 shl 14); val inX0 = h.ox; val inY0 = h.oy; val inX1 = h.x1; val inY1 = h.y1
         fun z(x: Float, y: Float): Float { if (x in inX0 - 1..inX1 + 1 && y in inY0 - 1..inY1 + 1) return h.at(x, y); val d = max(max(inX0 - x, x - inX1), max(inY0 - y, y - inY1)); return if (d < 900f) r.at(x, y) else r.far(x, y) }
         fun cell(x: Float, y: Float, s: Float, drop: Float) { val a = z(x, y); val b = z(x + s, y); val c = z(x + s, y + s); val d = z(x, y + s); val mx = x + s / 2; val my = y + s / 2
-            if (sea && max(max(a, b), max(c, d)) <= .02f) { m.flat(x, y, x + s, y + s, -.02f, 0x2F6E8E, K.SEA); return }
-            val steep = (max(max(a, b), max(c, d)) - min(min(a, b), min(c, d))) / s; val q = f.hash(mx, my, 80f); val col = if (wood(mx, my) || steep > .22f || q % 11 == 0) 0x4A6238 else SFields.TINT[f.at(mx, my)] ?: 0x7C9450
+            val low = max(max(a, b), max(c, d)) <= .02f; val built = town(mx, my)
+            // the shore as the map has it, not in squares as large as fields
+            var wet = 0; var dry = 0; if (sea && s < 100f) for (i in 0..2) for (j in 0..2) when (water(x + s * (.02f + i * .48f), y + s * (.02f + j * .48f))) { 1 -> wet++; 0 -> dry++ }
+            if (wet == 9 || sea && low && dry < 1) { m.flat(x, y, x + s, y + s, -.02f, 0x2F6E8E, K.SEA); return }
+            if (wet > 0 && dry > 0) { val n = 8; val t = s / n; val land = if (built) CITY[0] else 0x8C9474; for (j in 0 until n) { var i = 0; while (i < n) { val w = water(x + (i + .5f) * t, y + (j + .5f) * t) == 1; var e = i + 1; while (e < n && (water(x + (e + .5f) * t, y + (j + .5f) * t) == 1) == w) e++
+                val x0 = x + i * t; val x1 = x + e * t; val y0 = y + j * t; val y1 = y0 + t; if (w) m.flat(x0, y0, x1, y1, -.02f, 0x2F6E8E, K.SEA) else { m.style = 60; m.quad(x0, y0, max(z(x0, y0), .1f) - drop, x1, y0, max(z(x1, y0), .1f) - drop, x1, y1, max(z(x1, y1), .1f) - drop, x0, y1, max(z(x0, y1), .1f) - drop, land, K.AFAR); m.style = 255 }; i = e } }; return }
+            val steep = (max(max(a, b), max(c, d)) - min(min(a, b), min(c, d))) / s; val q = f.hash(mx, my, 80f); val col = if (wood(mx, my) || steep > .22f || q % 11 == 0) (if (built && !wood(mx, my)) 0x71805C else 0x4A6238) else if (built) CITY[q / 11 % CITY.size] else SFields.TINT[f.at(mx, my)] ?: 0x7C9450
             m.style = q % 200 + 20; m.quad(x, y, max(a, 0f) - drop, x + s, y, max(b, 0f) - drop, x + s, y + s, max(c, 0f) - drop, x, y + s, max(d, 0f) - drop, col, K.AFAR); m.style = 255 }
         // four rings of ever larger squares, laid on nets of the whole land so they do not wander
         val a = floatArrayOf(inX0, inY0, inX1, inY1); var step = 80f; var pad = 480f

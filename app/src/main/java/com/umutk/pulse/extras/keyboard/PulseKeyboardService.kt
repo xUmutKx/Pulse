@@ -2015,6 +2015,8 @@ class PulseKeyboardService : InputMethodService(), KbActions {
      */
     private fun hardwareKey(keyCode: Int, e: KeyEvent): Boolean {
         if (currentInputConnection == null) return false
+        // a real key is always meant: the pause after the keyboard comes up is for fingers on the screen only
+        shownAt = 0L
         val altGrQ = keyCode == KeyEvent.KEYCODE_Q && (
             e.isAltPressed && e.getUnicodeChar(e.metaState) == '@'.code
             )
